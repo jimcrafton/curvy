@@ -93,9 +93,15 @@ namespace curvy {
         // Scales several shapes by (sx, sy) about `pivot` in one undo step. Refused (before anything changes) for a bad index, a factor that is
         // not a positive finite number or a locked layer; factors of exactly 1 or an empty list are not a step.
         void scaleTraceItems(const std::vector<std::size_t>& indices, const BLPoint& pivot, double sx, double sy);
+        // Turns several shapes by `radians` (clockwise on the page) about `pivot` in one undo step; a rect becomes a closed polyline and an
+        // ellipse a closed curve (see TraceItem::rotatedAbout). Refused for a bad index, a non-finite value or a locked layer; 0 or an empty
+        // list is not a step.
+        void rotateTraceItems(const std::vector<std::size_t>& indices, const BLPoint& pivot, double radians);
         // One undo step; false (and no step) when there were none.
         bool clearTrace();
         void setTraceVisible(bool visible);
+        // Shows or hides the perspective guides alone (not undoable, like setTraceVisible); saved with the document.
+        void setTraceGuidesVisible(bool visible);
         void setTraceLocked(bool locked);
         // How see-through the layer paints (0.05..1, default 0.6); a view choice like visible. Not a finite number is refused.
         void setTraceOpacity(double opacity);

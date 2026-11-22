@@ -52,7 +52,7 @@ Guide shapes drawn over the artwork: reference outlines, and later the snap targ
   the same way (its first corner counts as an own point), and `TraceSelectTool` uses `Snapper::alignMove` for a drag that `snapMove` left alone: the
   moved snap point that needs the smallest pull to line up decides, on the axes it matches.
 - `TraceLayer`: the items plus `visible` and `locked`. A plain copyable value, so the document can snapshot it. Painted outline only, in one
-  fixed colour and width (`kColor`, `kWidth`) at 80% (`kLineOpacity`, a little more solid than the sheet), on a **sheet**: `paintSheet` washes the whole canvas white at `opacity` (default 0.6,
+  fixed width (`kWidth`) in the look's outline colour and opacity (see "Look" below; 80% by default, a little more solid than the sheet), on a **sheet**: `paintSheet` washes the whole canvas white at `opacity` (default 0.6,
   0.05 to 1, so the artwork shows through like tracing paper). The sheet shows while the layer has shapes, or while a trace tool is the current tool
   (`CanvasView::traceSheetActive`, so an empty layer still shows what it is), and not when the layer is hidden. Order in `CanvasView::paint`: artwork,
   sheet, outlines, ruler guides. The layer exists with the document: the first shape is simply added to it. Not clipped to the page.
@@ -89,7 +89,8 @@ unit vectors from a point towards each vanishing point, on demand. Edits go thro
 removeVanishingPoint/clearPerspective` (one undo step each: the undo snapshot is the items plus the rig; removing a point shifts the later ones
 down an index). The canvas paints the horizon (teal) and a crosshair circle per point with the items.
 
-- `TracePerspectiveTool` (id `tracePerspective`, Rulers ring key V): a press on empty canvas drags out a new point, a press on a point drags it; the
+- `TracePerspectiveTool` (id `tracePerspective`, Rulers ring key V): a press on empty canvas drags out the first point only while the rig is empty (afterwards it does nothing, so a finished setup is not
+  disturbed; pick a new setup from the Trace ring P), a press on a point drags it; the
   change is made on release (one step) and shows while dragging. Delete removes the point last touched, Esc drops a drag or the selection, Ctrl no snaps.
 - Snapping: `Snapper::snap` treats the horizon as a horizontal guide and a vanishing point as a point target (`Kind::Center`).
 - Rays: while `TraceLineTool` has a start (and, since 2026-11-21, `TracePolyLineTool` has a vertex, which covers the curve too: the next vertex
@@ -128,6 +129,10 @@ and are not exported. The sheet shows while the layer has pictures too.
 - `TraceSelectTool` has the same card for the selected shapes: Width and Height of their bounding box and Keep proportions. They scale about the box's top
   left corner through `SketchDocument::scaleTraceItems(indices, pivot, sx, sy)` (one undo step; `TraceItem::scaledAbout`). A selection with no width (a
   vertical line) or no height refuses a change on that side; an arc keeps its three points, so unequal factors bend it into another circle through them.
+  The card also has **X** and **Y** (the box's top left; typing moves the selection, `moveTraceItems`) and **Rotate by (deg)**: the typed angle turns the
+  selection clockwise about the centre of its box (`SketchDocument::rotateTraceItems`, `TraceItem::rotatedAbout`, one undo step) and the field shows 0
+  again, since it is a relative turn. A rect cannot be stored turned, so it becomes a closed polyline (4 corners) and an ellipse a closed curve through 32
+  points; lines, polylines, curves and arcs keep their kind. Dragging still translates.
 - Not built: rotation, cropping, embedding the pixels, snapping to a picture's edges, ordering pictures (they stay in the order they were placed).
 
 ## File
@@ -135,6 +140,22 @@ and are not exported. The sheet shows while the layer has pictures too.
 `document.trace`: `{ images: [[path, x, y, w, h, opacity, visible], ...], items: [["rect", x, y, w, h], ["polyline", "curve" or "arc" (always 3 points, closed 0), closed, x1, y1, x2, y2, ...], ...], perspective: [[x, y], ...], locked, visible, opacity }`, written only when there is something to say. A picture's `path` is saved relative to the document's folder when both are on one drive (so the pair can be moved together) and resolved against that
 folder on load; a file that cannot be read stays as a placeholder box with its place kept. The reader is lenient:
 an unknown kind or an invalid shape or picture is dropped. Python: `doc.trace_items` and friends (`docs/py-curvy-module.md`).
+
+## Hiding the perspective guides
+
+`TraceLayer::guidesVisible` (Layer ring G, `trace.toggleGuides`, Python `doc.trace_guides_visible`) switches the rig off on its own: not
+painted (not even by the Perspective tool) and not snapped to (`TraceLayer::guidesShown` = layer visible and guides visible is what the
+snapper and the ray previews check); the points stay. Not undoable, saved as `trace.guidesVisible` (written always with the layer, read
+as shown when absent). Choosing the Perspective tool shows the guides again, since it is for editing them.
+
+## Look (Settings > Drawing)
+
+`TraceLook` (`include/curvy/tracelook.h`, held as `Settings::traceLook`, saved in the Drawing group) sets the outline colour and opacity
+(default #E040FB, 80%), the perspective guide colour and opacity (#00BCD4, 100%; the opacity scales every alpha the rig paints, so the
+fan, horizon, points and the line/polyline tools' ray previews all fade together) and the snap marker colour and radius (#00C853, 5 px;
+also the perpendicular mark of the line tool). The painters are static, so `WorkspaceController` hands the chosen look over with
+`TraceLook::setCurrent` at start and on every settings change; painters read `TraceLook::current()`. Not part of the document. Not in
+the Python module (it is an editor preference, like the theme).
 
 ## Not done yet
 

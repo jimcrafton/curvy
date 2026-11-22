@@ -157,6 +157,7 @@ namespace curvy {
                 snapGrid = defaults.snapGrid;
                 gridSize = defaults.gridSize;
                 snap = defaults.snap;
+                traceLook = defaults.traceLook;
                 toolDefaultsInDocument = defaults.toolDefaultsInDocument;
                 polygonSides = defaults.polygonSides;
                 starPoints = defaults.starPoints;
@@ -240,6 +241,12 @@ namespace curvy {
         flag("snapGuides", snap.guides);
         flag("snapLineUp", snap.lineUp);
         flag("snapPerspective", snap.perspective);
+        text("traceLineColor", hexColor(traceLook.lineColor));
+        number("traceLineOpacity", traceLook.lineOpacity);
+        text("traceGuideColor", hexColor(traceLook.guideColor));
+        number("traceGuideOpacity", traceLook.guideOpacity);
+        text("snapMarkerColor", hexColor(traceLook.snapColor));
+        number("snapMarkerSize", traceLook.snapSize);
         flag("toolDefaultsInDocument", toolDefaultsInDocument);
         number("polygonSides", polygonSides);
         number("starPoints", starPoints);
@@ -373,6 +380,12 @@ namespace curvy {
             readBool(g, "snapGuides", snap.guides);
             readBool(g, "snapLineUp", snap.lineUp);
             readBool(g, "snapPerspective", snap.perspective);
+            readColor(g, "traceLineColor", traceLook.lineColor);
+            readReal(g, "traceLineOpacity", traceLook.lineOpacity, 0.0, 1.0);
+            readColor(g, "traceGuideColor", traceLook.guideColor);
+            readReal(g, "traceGuideOpacity", traceLook.guideOpacity, 0.0, 1.0);
+            readColor(g, "snapMarkerColor", traceLook.snapColor);
+            readReal(g, "snapMarkerSize", traceLook.snapSize, TraceLook::kMinSnapSize, TraceLook::kMaxSnapSize);
             readBool(g, "toolDefaultsInDocument", toolDefaultsInDocument);
             readInt(g, "polygonSides", polygonSides, 3, 60);
             readInt(g, "starPoints", starPoints, 3, 40);

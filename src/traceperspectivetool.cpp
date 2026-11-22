@@ -59,8 +59,13 @@ namespace curvy {
         ensureAnchor();
         boxShown_ = true;
         hover_.reset();
-        if (context_.documentOpen && context_.documentOpen() && context_.document.trace().perspective().empty()) {
-            choose();
+        if (context_.documentOpen && context_.documentOpen()) {
+            if (!context_.document.trace().guidesVisible() && !context_.document.trace().locked()) {
+                context_.document.setTraceGuidesVisible(true);   // choosing the tool to edit them brings them back
+            }
+            if (context_.document.trace().perspective().empty()) {
+                choose();
+            }
         }
     }
 
@@ -197,13 +202,13 @@ namespace curvy {
         } else if (hitBox(event.document, side)) {
             selected_ = PerspectiveRig::kNone;
             beginBox(event, side, false);
-        } else if (rig.points().size() < PerspectiveRig::kMaxPoints) {
+        } else if (rig.empty()) {
             selected_ = PerspectiveRig::kNone;
             mode_ = Mode::Placing;
             point_ = snapped(event);
         } else {
             selected_ = PerspectiveRig::kNone;
-            context_.say("A perspective rig has three vanishing points; drag one to move it");
+            context_.say("Drag a vanishing point or the setup box to change the setup; choose a new setup from the Trace ring (P)");
         }
         context_.canvas.style().markDirty();
         return true;
@@ -395,7 +400,9 @@ namespace curvy {
         }
         const BLPoint* pointer = hover_.has_value() ? &*hover_ : nullptr;
         const BLPoint* aim = layout.valid ? &layout.aim : nullptr;
-        preview.paint(ctx, origin, zoom, shown, pointer, aim);
+        if (context_.document.trace().guidesVisible()) {
+            preview.paint(ctx, origin, zoom, shown, pointer, aim);
+        }
 
         if (boxShown_ && layout.valid) {
             const auto toView = [&](const BLPoint& p) { return BLPoint(origin.x + p.x * zoom, origin.y + p.y * zoom); };

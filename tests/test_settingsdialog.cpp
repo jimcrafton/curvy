@@ -106,6 +106,43 @@ TEST_F(SettingsDialogTest, TypedNumbersAreTakenOrRefused) {
     EXPECT_EQ(std::to_string(working_.spaceTapMs), narrow(hold->text())) << "the box goes back to the kept value";
 }
 
+TEST_F(SettingsDialogTest, theDrawingPageSetsTheTraceLookColoursOpacityAndMarkerSize) {
+    auto* navDrawing = find<newui::Button>("navDrawing");
+    navDrawing->onClick(*navDrawing);
+    EXPECT_EQ("#E040FB", narrow(find<newui::TextField>("traceLineHex")->text()));
+    EXPECT_EQ("80", narrow(find<newui::TextField>("traceLineOpacity")->text()));
+
+    auto type = [this](const char* name, const wchar_t* text) {
+        auto* field = find<newui::TextField>(name);
+        ASSERT_NE(nullptr, field) << name;
+        field->setText(text);
+        field->onReturnPressed(*field);
+    };
+    type("traceLineHex", L"#102030");
+    type("traceLineOpacity", L"50");
+    type("traceGuideHex", L"#405060");
+    type("traceGuideOpacity", L"25");
+    type("snapMarkerHex", L"#708090");
+    type("snapMarkerSize", L"9");
+    EXPECT_EQ(0x102030u, working_.traceLook.lineColor);
+    EXPECT_EQ(0.5, working_.traceLook.lineOpacity);
+    EXPECT_EQ(0x405060u, working_.traceLook.guideColor);
+    EXPECT_EQ(0.25, working_.traceLook.guideOpacity);
+    EXPECT_EQ(0x708090u, working_.traceLook.snapColor);
+    EXPECT_EQ(9.0, working_.traceLook.snapSize);
+    EXPECT_EQ(0x708090u, last_.traceLook.snapColor) << "the change is reported live";
+
+    type("traceLineOpacity", L"150");
+    type("snapMarkerSize", L"1");
+    EXPECT_EQ(0.5, working_.traceLook.lineOpacity) << "out of range is refused";
+    EXPECT_EQ(9.0, working_.traceLook.snapSize);
+
+    auto* reset = find<newui::Button>("settingsReset");
+    reset->onClick(*reset);
+    EXPECT_EQ(0xE040FBu, working_.traceLook.lineColor);
+    EXPECT_EQ("80", narrow(find<newui::TextField>("traceLineOpacity")->text()));
+}
+
 TEST_F(SettingsDialogTest, ResetPageResetsOnlyTheShownPage) {
     find<newui::DropDownList>("themeChoice")->setSelectedIndex(std::size_t(1));
     auto* navPen = find<newui::Button>("navPen");

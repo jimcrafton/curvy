@@ -2,6 +2,7 @@
 
 #include "curvy/canvasview.h"
 #include "curvy/sketchdocument.h"
+#include "curvy/tracelook.h"
 
 #include <newui/keyboard_constants.h>
 
@@ -150,18 +151,18 @@ namespace curvy {
             TraceLayer::paintItem(ctx, kind_ == TraceItem::Kind::Curve ? TraceItem::curve(shown, false) : TraceItem::polyline(shown, false), origin, zoom);
         }
         if (points_.size() >= 3) {
-            ctx.set_fill_style(BLRgba32(TraceLayer::kColor | 0xFF000000u));
+            ctx.set_fill_style(BLRgba32(TraceLook::current().lineArgb()));
             ctx.fill_rect(BLRect(origin.x + points_[0].x * zoom - 4.0, origin.y + points_[0].y * zoom - 4.0, 8.0, 8.0));
         }
         Snapper::paintMarker(ctx, lastSnap_, origin, zoom);
         const TraceLayer& trace = context_.document.trace();
-        if (!points_.empty() && trace.visible() && context_.settings.snap.enabled && context_.settings.snap.perspective) {
+        if (!points_.empty() && trace.guidesShown() && context_.settings.snap.enabled && context_.settings.snap.perspective) {
             constexpr double kFar = 100000.0;
             const double x = origin.x + points_.back().x * zoom, y = origin.y + points_.back().y * zoom;
             for (const BLPoint& ray : trace.perspective().rayDirections(points_.back())) {
                 const bool locked = rayLock_.has_value() && std::abs(rayLock_->x * ray.y - rayLock_->y * ray.x) < 1e-9;
                 ctx.set_stroke_width(1.0);
-                ctx.set_stroke_style(BLRgba32(locked ? 0xCC00BCD4u : 0x4400BCD4u));
+                ctx.set_stroke_style(BLRgba32(TraceLook::current().guideArgb(locked ? 0.8 : 0.27)));
                 ctx.stroke_line(BLPoint(x - ray.x * kFar, y - ray.y * kFar), BLPoint(x + ray.x * kFar, y + ray.y * kFar));
             }
         }

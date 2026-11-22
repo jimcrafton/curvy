@@ -1,15 +1,12 @@
 #include "curvy/perspectiverig.h"
 
+#include "curvy/tracelook.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 
 namespace curvy {
-
-    namespace {
-
-        constexpr std::uint32_t kRigColor = 0x0000BCD4;   // 0x00RRGGBB, apart from the trace outlines' magenta
-    }
 
     void PerspectiveRig::flattenHorizon() {
         for (std::size_t i = 1; i < points_.size() && i < 2; ++i) {
@@ -126,7 +123,7 @@ namespace curvy {
     void PerspectiveRig::paintFan(BLContext& ctx, const BLPoint& from, double alpha, const BLPoint* aim) const {
         constexpr double kFar = 100000.0, kPi = 3.14159265358979323846, kCone = 35.0 * kPi / 180.0;
         ctx.set_stroke_width(1.0);
-        ctx.set_stroke_style(BLRgba32(kRigColor | (std::uint32_t(std::lround(alpha * 255.0)) << 24)));
+        ctx.set_stroke_style(BLRgba32(TraceLook::current().guideArgb(alpha)));
         const double toward = aim != nullptr ? std::atan2(aim->y - from.y, aim->x - from.x) : 0.0;
         for (double degrees = 0.0; degrees < 180.0 - 1e-9; degrees += step_) {
             const double angle = degrees * kPi / 180.0;
@@ -148,6 +145,7 @@ namespace curvy {
     // The fan, each line fading out along its length from the point nearest the pointer (view pixels): full within reach, gone at kReach.
     void PerspectiveRig::paintFade(BLContext& ctx, const BLPoint& from, const BLPoint& pointer) const {
         constexpr double kPi = 3.14159265358979323846, kReach = 260.0, kFar = 100000.0;
+        const TraceLook& look = TraceLook::current();
         ctx.set_stroke_width(1.0);
         for (double degrees = 0.0; degrees < 180.0 - 1e-9; degrees += step_) {
             const double angle = degrees * kPi / 180.0;
@@ -161,9 +159,9 @@ namespace curvy {
             const BLPoint start(from.x + dx * (along - half), from.y + dy * (along - half));
             const BLPoint end(from.x + dx * (along + half), from.y + dy * (along + half));
             BLGradient gradient(BLLinearGradientValues(start.x, start.y, end.x, end.y));
-            gradient.add_stop(0.0, BLRgba32(kRigColor));
-            gradient.add_stop(0.5, BLRgba32(kRigColor | (std::uint32_t(std::lround((1.0 - off / kReach) * 0.9 * 255.0)) << 24)));
-            gradient.add_stop(1.0, BLRgba32(kRigColor));
+            gradient.add_stop(0.0, BLRgba32(look.guideArgb(0.0)));
+            gradient.add_stop(0.5, BLRgba32(look.guideArgb((1.0 - off / kReach) * 0.9)));
+            gradient.add_stop(1.0, BLRgba32(look.guideArgb(0.0)));
             ctx.set_stroke_style(gradient);
             ctx.stroke_line(BLPoint(from.x - dx * kFar, from.y - dy * kFar), BLPoint(from.x + dx * kFar, from.y + dy * kFar));
         }
@@ -186,7 +184,7 @@ namespace curvy {
                         continue;
                     }
                     ctx.set_stroke_width(i == act ? 1.5 : 1.0);
-                    ctx.set_stroke_style(BLRgba32(kRigColor | (i == act ? 0xF2000000u : 0x80000000u)));
+                    ctx.set_stroke_style(BLRgba32(TraceLook::current().guideArgb(i == act ? 0.95 : 0.5)));
                     ctx.stroke_line(from, BLPoint(from.x + dx / length * kFar, from.y + dy / length * kFar));
                 }
             }
@@ -210,13 +208,13 @@ namespace curvy {
         }
         const double y = std::floor(origin.y + horizon() * zoom) + 0.5;
         ctx.set_stroke_width(1.0);
-        ctx.set_stroke_style(BLRgba32(kRigColor | 0x99000000u));
+        ctx.set_stroke_style(BLRgba32(TraceLook::current().guideArgb(0.6)));
         ctx.stroke_line(BLPoint(-kFar, y), BLPoint(kFar, y));
         for (std::size_t i = 0; i < points_.size(); ++i) {
             const double x = origin.x + points_[i].x * zoom, py = origin.y + points_[i].y * zoom;
             const double r = i == selected ? 8.0 : 6.0;
             ctx.set_stroke_width(i == selected ? 2.0 : 1.5);
-            ctx.set_stroke_style(BLRgba32(kRigColor | 0xFF000000u));
+            ctx.set_stroke_style(BLRgba32(TraceLook::current().guideArgb()));
             ctx.stroke_circle(BLCircle(x, py, r));
             ctx.stroke_line(BLPoint(x - r - 3.0, py), BLPoint(x + r + 3.0, py));
             ctx.stroke_line(BLPoint(x, py - r - 3.0), BLPoint(x, py + r + 3.0));

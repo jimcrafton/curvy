@@ -322,6 +322,39 @@ namespace curvy {
         return scaled;
     }
 
+    TraceItem TraceItem::rotatedAbout(const BLPoint& pivot, double radians) const {
+        if (!std::isfinite(radians) || !std::isfinite(pivot.x) || !std::isfinite(pivot.y) || radians == 0.0) {
+            return *this;
+        }
+        const double c = std::cos(radians), s = std::sin(radians);
+        const auto turn = [&](const BLPoint& p) {
+            const double dx = p.x - pivot.x, dy = p.y - pivot.y;
+            return BLPoint(pivot.x + dx * c - dy * s, pivot.y + dx * s + dy * c);
+        };
+        if (kind == Kind::Line) {
+            const BLPoint a = turn(BLPoint(x, y)), b = turn(BLPoint(endX(), endY()));
+            return TraceItem::line(a.x, a.y, b.x, b.y);
+        }
+        if (hasPoints()) {
+            TraceItem turned = *this;
+            for (BLPoint& point : turned.points) {
+                point = turn(point);
+            }
+            turned.updateBox();
+            return turned;
+        }
+        if (kind == Kind::Ellipse) {
+            constexpr double kPi = 3.14159265358979323846;
+            std::vector<BLPoint> around;
+            for (int i = 0; i < kRotatedEllipsePoints; ++i) {
+                const double t = 2.0 * kPi * double(i) / double(kRotatedEllipsePoints);
+                around.push_back(turn(BLPoint(x + width / 2.0 + width / 2.0 * std::cos(t), y + height / 2.0 + height / 2.0 * std::sin(t))));
+            }
+            return TraceItem::curve(around, true);
+        }
+        return TraceItem::polyline({turn(BLPoint(x, y)), turn(BLPoint(x + width, y)), turn(BLPoint(x + width, y + height)), turn(BLPoint(x, y + height))}, true);
+    }
+
     std::vector<TraceSnapPoint> TraceItem::snapPoints() const {
         if (kind == Kind::Line) {
             using LineKind = TraceSnapPoint::Kind;
@@ -524,7 +557,7 @@ namespace curvy {
     }
 
     void TraceLayer::paintItem(BLContext& ctx, const TraceItem& item, const BLPoint& origin, double zoom) {
-        paintItemAs(ctx, item, origin, zoom, BLRgba32(kColor | (std::uint32_t(std::lround(kLineOpacity * 255.0)) << 24)), kWidth);
+        paintItemAs(ctx, item, origin, zoom, BLRgba32(TraceLook::current().lineOutlineArgb()), kWidth);
     }
 
     void TraceLayer::paintItemAs(BLContext& ctx, const TraceItem& item, const BLPoint& origin, double zoom, const BLRgba32& color, double width) {
@@ -596,7 +629,7 @@ namespace curvy {
         for (const TraceItem& item : items_) {
             paintItem(ctx, item, origin, zoom);
         }
-        if (withRig) {
+        if (withRig && guidesVisible_) {
             rig_.paint(ctx, origin, zoom);
         }
     }

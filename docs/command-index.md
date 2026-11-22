@@ -112,6 +112,7 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | Command | Description | Hotkey | Status |
 | --- | --- | --- | --- |
 | `view.toggleTrace` | Show / hide the trace layer | Trace Layer ring H | wired |
+| `trace.toggleGuides` | Show / hide the perspective guides alone (vanishing points, horizon, fan; hidden guides are not snapped to; choosing the Perspective tool shows them again) | Trace Layer ring G | wired |
 | `trace.lock` | Lock / unlock the trace layer | Trace Layer ring K | wired |
 | `trace.clear` | Delete every trace item (one undo step) | Trace Layer ring X | wired |
 | `trace.placeImage` | Choose an image file and place it on the trace layer (linked, fitted to the page, then the Trace image tool is current) | Trace Layer ring P | wired |

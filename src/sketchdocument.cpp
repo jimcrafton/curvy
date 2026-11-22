@@ -456,7 +456,7 @@ namespace curvy {
             return;
         }
         const auto restore = [this](const Snapshot& snapshot) {
-            const bool visible = trace_.visible(), locked = trace_.locked();
+            const bool visible = trace_.visible(), guides = trace_.guidesVisible(), locked = trace_.locked();
             const double opacity = trace_.opacity();
             trace_ = TraceLayer();
             for (const TraceItem& item : snapshot.items) {
@@ -467,6 +467,7 @@ namespace curvy {
             }
             trace_.perspective() = snapshot.rig;
             trace_.setVisible(visible);
+            trace_.setGuidesVisible(guides);
             trace_.setLocked(locked);
             trace_.setOpacity(opacity);
             changed();
@@ -535,6 +536,26 @@ namespace curvy {
             const std::set<std::size_t> once(indices.begin(), indices.end());
             for (const std::size_t index : once) {
                 trace_.set(index, trace_.items()[index].scaledAbout(pivot, sx, sy));
+            }
+        });
+    }
+
+    void SketchDocument::rotateTraceItems(const std::vector<std::size_t>& indices, const BLPoint& pivot, double radians) {
+        if (!std::isfinite(radians) || !std::isfinite(pivot.x) || !std::isfinite(pivot.y)) {
+            throw std::runtime_error("a trace shape can only be rotated by a finite angle about a finite point");
+        }
+        for (const std::size_t index : indices) {
+            if (index >= trace_.items().size()) {
+                throw std::runtime_error("no such trace shape");
+            }
+        }
+        if (indices.empty() || radians == 0.0) {
+            return;
+        }
+        editTrace("Rotate Trace Shapes", [&]() {
+            const std::set<std::size_t> once(indices.begin(), indices.end());
+            for (const std::size_t index : once) {
+                trace_.set(index, trace_.items()[index].rotatedAbout(pivot, radians));
             }
         });
     }
@@ -691,6 +712,15 @@ namespace curvy {
         requireUnlocked();
         if (visible != trace_.visible()) {
             trace_.setVisible(visible);
+            updateAllViews();
+            onTraceChanged(*this);
+        }
+    }
+
+    void SketchDocument::setTraceGuidesVisible(bool visible) {
+        requireUnlocked();
+        if (visible != trace_.guidesVisible()) {
+            trace_.setGuidesVisible(visible);
             updateAllViews();
             onTraceChanged(*this);
         }
@@ -1281,7 +1311,7 @@ namespace curvy {
             }
             if (!trace_.empty() || !trace_.images().empty() || !trace_.perspective().empty() || trace_.perspective().step() != PerspectiveRig::kDefaultStep ||
                 trace_.perspective().guideStyle() != PerspectiveRig::kDefaultGuideStyle ||
-                trace_.locked() || !trace_.visible() || trace_.opacity() != TraceLayer::kDefaultOpacity) {
+                trace_.locked() || !trace_.visible() || !trace_.guidesVisible() || trace_.opacity() != TraceLayer::kDefaultOpacity) {
                 b.push_object();
                 if (!trace_.images().empty()) {
                     // A picture is a link: the path is saved relative to the document when both are on one drive, so the pair can be moved together.
@@ -1344,6 +1374,7 @@ namespace curvy {
                 b["items"] = b.pop();
                 b["locked"] = json5::value(trace_.locked() ? 1.0 : 0.0);
                 b["visible"] = json5::value(trace_.visible() ? 1.0 : 0.0);
+                b["guidesVisible"] = json5::value(trace_.guidesVisible() ? 1.0 : 0.0);
                 b["opacity"] = json5::value(trace_.opacity());
                 b["trace"] = b.pop();
             }
@@ -1579,6 +1610,9 @@ namespace curvy {
                 }
                 if (find(tracePart, "visible", flag) && flag.is_number()) {
                     trace.setVisible(flag.get<double>() != 0.0);
+                }
+                if (find(tracePart, "guidesVisible", flag) && flag.is_number()) {
+                    trace.setGuidesVisible(flag.get<double>() != 0.0);
                 }
                 if (find(tracePart, "opacity", flag) && flag.is_number() && std::isfinite(flag.get<double>())) {
                     trace.setOpacity(flag.get<double>());

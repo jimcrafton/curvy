@@ -109,7 +109,8 @@ namespace curvy {
         RadialRing traceLayerRing() {
             return {"Layer", "Back", "ring.trace", {
                 {"Show / hide", "H", "view.toggleTrace"}, {"Lock", "K", "trace.lock"}, {"Delete all", "X", "trace.clear"},
-                {"Place image", "P", "trace.placeImage"}, {"Image tool", "I", "tool.traceImage", "options.traceImage"}}};
+                {"Place image", "P", "trace.placeImage"}, {"Image tool", "I", "tool.traceImage", "options.traceImage"},
+                {"Guides", "G", "trace.toggleGuides"}}};
         }
         RadialRing exportRing() {
             return {"Export", "Back", "ring.document", {
@@ -180,6 +181,7 @@ namespace curvy {
         const bool dark = settings.darkTheme();
         const bool themeChanged = dark != Theme::current().isDark;
         settings_ = settings;
+        TraceLook::setCurrent(settings_.traceLook);
         if (canvas_ != nullptr) {
             canvas_->setRulersVisible(settings_.rulersVisible);
         }
@@ -319,6 +321,7 @@ namespace curvy {
     WorkspaceController::WorkspaceController(Frame& frame, Settings& settings, const std::string& settingsPath) : FrameController(frame), frame_(frame), settings_(settings), settingsPath_(settingsPath), document_(*new SketchDocument()) {
         documents_.addDocument(&document_);
         loop_ = &RunLoop::current();
+        TraceLook::setCurrent(settings_.traceLook);
     }
 
     std::string WorkspaceController::scriptStatusText(bool finished) const {
@@ -2079,6 +2082,11 @@ namespace curvy {
             model_->say(settings_.snap.enabled ? "Snapping on" : "Snapping off");
         } else if (command == "options.snap") {
             showToolOptions("snap", menu_->optionAnchor());
+        } else if (command == "trace.toggleGuides") {
+            if (model_->documentOpen()) {
+                document_.setTraceGuidesVisible(!document_.trace().guidesVisible());
+                model_->say(document_.trace().guidesVisible() ? "Perspective guides shown" : "Perspective guides hidden");
+            }
         } else if (command == "trace.lock") {
             if (model_->documentOpen()) {
                 document_.setTraceLocked(!document_.trace().locked());

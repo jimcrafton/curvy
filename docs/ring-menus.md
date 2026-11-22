@@ -157,7 +157,7 @@ PolyLine: closed; Curve: smooth through points or bezier handles, closed). A Cur
 ### Built (2026-11-20): the Trace ring
 
 `openRing` opens TRACE whenever the current tool's id starts with `trace` (before the shape test). Slots: Draw >, Select, Dimension, Snap >, Perspective, Done
-(-> `tool.select`); the hub "Layer..." opens the Layer ring (Show / hide, Lock `trace.lock`, Delete all `trace.clear`, Place image `trace.placeImage` key P,
+(-> `tool.select`); the hub "Layer..." opens the Layer ring (Show / hide, Guides `trace.toggleGuides` key G, Lock `trace.lock`, Delete all `trace.clear`, Place image `trace.placeImage` key P,
 Image tool `tool.traceImage` key I with option box `options.traceImage`; there is no Calibrate: a picture's size is typed on its card), so Layer is the hub,
 not a slot, and the Layer ring has five slots.
 Sub-rings: Draw (Line, Rect, Ellipse, Curve, Arc, PolyLine) and Layer, each with hub Back -> TRACE. **Snap is not a sub-ring** (changed 2026-11-21, mockup

@@ -4,6 +4,7 @@
 #include "curvy/sketchdocument.h"
 #include "curvy/snapper.h"
 #include "curvy/tracelayer.h"
+#include "curvy/tracelook.h"
 #include "curvy/traceperspectivetool.h"
 
 #include "testsupport.h"
@@ -15,6 +16,36 @@
 
 using curvy::PerspectiveRig;
 using curvy::TraceItem;
+
+TEST(TraceLook, theGuideColourAndOpacityDecideWhatTheRigPaintsAndOpacityZeroPaintsNothing) {
+    const curvy::TraceLook saved = curvy::TraceLook::current();
+    curvy::PerspectiveRig rig;
+    rig.add(BLPoint(20.0, 20.0));
+    const auto horizonPixel = [&](const curvy::TraceLook& look) {
+        curvy::TraceLook::setCurrent(look);
+        BLImage image(40, 40, BL_FORMAT_PRGB32);
+        BLContext ctx(image);
+        ctx.set_fill_style(BLRgba32(0xFF000000u));
+        ctx.fill_all();
+        rig.paint(ctx, BLPoint(0.0, 0.0), 1.0, curvy::PerspectiveRig::kNone, nullptr, nullptr);
+        ctx.end();
+        BLImageData data;
+        image.get_data(&data);
+        return static_cast<const std::uint32_t*>(data.pixel_data)[20 * (data.stride / 4) + 35];
+    };
+    curvy::TraceLook look;
+    look.guideColor = 0xFF0000;
+    look.guideOpacity = 1.0;
+    const std::uint32_t red = (horizonPixel(look) >> 16) & 0xFF;
+    EXPECT_GT(red, 100u) << "the horizon is drawn in the guide colour";
+    look.guideOpacity = 0.5;
+    const std::uint32_t half = (horizonPixel(look) >> 16) & 0xFF;
+    EXPECT_GT(half, 0u);
+    EXPECT_LT(half, red) << "less opacity, less guide (the fan line along the horizon overlaps it, so not exactly half)";
+    look.guideOpacity = 0.0;
+    EXPECT_EQ(0xFF000000u, horizonPixel(look));
+    curvy::TraceLook::setCurrent(saved);
+}
 
 TEST(PerspectiveRig, theFirstTwoPointsShareTheHorizonAndAFourthIsRefused) {
     PerspectiveRig rig;
@@ -62,6 +93,30 @@ TEST(PerspectiveRig, theFanSnapsToTheNearestLineThroughAVanishingPoint) {
     EXPECT_EQ(90.0, rig.step());
     rig.setStep(-3.0);
     EXPECT_EQ(0.0, rig.step());
+}
+
+TEST(PerspectiveDocument, hidingTheGuidesStopsSnappingToThemKeepsThePointsAndIsSaved) {
+    const std::filesystem::path path = curvytest::tempFile("curvyGuidesHidden.curvy");
+    {
+        curvy::SketchDocument document;
+        document.newBlank("Perspective", 612.0f, 792.0f);
+        document.addVanishingPoint(100.0, 100.0);
+        const curvy::Snapper snapper(document, nullptr);
+        EXPECT_TRUE(snapper.snap(BLPoint(100.5, 100.5), 1.0).snapped()) << "the vanishing point snaps while the guides are shown";
+        document.setTraceGuidesVisible(false);
+        EXPECT_FALSE(snapper.snap(BLPoint(100.5, 100.5), 1.0).snapped());
+        EXPECT_EQ(1u, document.trace().perspective().points().size());
+        EXPECT_TRUE(document.trace().visible());
+        document.setPerspectiveStep(45.0);
+        document.undoStack().undo();
+        EXPECT_FALSE(document.trace().guidesVisible()) << "an undo of another edit leaves the switch alone";
+        ASSERT_TRUE(document.save(path.u8string())) << document.lastError();
+    }
+    curvy::SketchDocument loaded;
+    ASSERT_TRUE(loaded.load(path.u8string())) << loaded.lastError();
+    EXPECT_FALSE(loaded.trace().guidesVisible());
+    EXPECT_EQ(1u, loaded.trace().perspective().points().size());
+    std::filesystem::remove(path);
 }
 
 TEST(PerspectiveDocument, theFanStepIsUndoableSavedAndKeptWithNoPoints) {
@@ -154,6 +209,9 @@ TEST_F(PerspectiveToolTest, clicksPlaceAndDragsMoveVanishingPointsInOneUndoStepE
     EXPECT_NEAR(200.0, rig().points()[0].y, 0.6);
 
     drag(500.0, 260.0, 500.0, 260.0);
+    ASSERT_EQ(1u, rig().points().size()) << "a press on empty canvas leaves a finished setup alone";
+    EXPECT_NEAR(300.0, rig().points()[0].x, 0.6);
+    window().document().addVanishingPoint(500.0, 260.0);
     ASSERT_EQ(2u, rig().points().size());
     EXPECT_NEAR(rig().points()[0].y, rig().points()[1].y, 1e-9) << "the second point is put on the horizon";
 

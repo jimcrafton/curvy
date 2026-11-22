@@ -665,7 +665,7 @@ the three) and `curvy.TraceItem.arc_from_centre(centre, start, end, clockwise=Fa
 index changes nothing) and `doc.clear_trace()` (False when empty) are one undo step each and raise on a bad
 index, a shape with no size or a locked layer. `doc.snap_point(x, y, zoom=1.0)` returns `(x, y, kind)`: the point pulled onto the visible trace shapes and ruler guides within 8 screen pixels at that zoom
 (`kind` is `'none'`, `'corner'`, `'midpoint'`, `'center'`, `'intersection'`, `'edge'` or `'guide'`; for `'none'` the point comes back as given).
-`doc.trace_visible`, `doc.trace_locked` and `doc.trace_opacity` (0.05 to 1, default 0.6) are view choices like the guides': not undoable. The layer
+`doc.trace_visible`, `doc.trace_guides_visible` (the perspective guides alone), `doc.trace_locked` and `doc.trace_opacity` (0.05 to 1, default 0.6) are view choices like the guides': not undoable. The layer
 is guide geometry for snapping and tracing, never a node: see `docs/trace-layer.md`. Tests: `ScriptModule.traceLayer`, `tests/test_trace.cpp`.
 
 Reference pictures (`TraceImage`, linked by path, never embedded): `doc.trace_images` (copies, bottom first), `doc.add_trace_image(path)` (reads the file,
@@ -673,7 +673,8 @@ fits it inside the page without enlarging it, centres it, returns the index; rai
 (store an edited copy: `x`, `y`, `width`, `height`, `opacity` 0 to 1 and `visible` are read-write on the copy, `path`, `pixel_width`, `pixel_height` and
 `loaded` are read-only; a copy whose `path` differs is read again) and `doc.remove_trace_image(i)`: one undo step each, raising on a bad index, an invalid box or a
 locked layer. Setting a size is `im.width = ...; im.height = ...; doc.set_trace_image(i, im)`. `doc.scale_trace_items(indices, (px, py), sx, sy)` scales trace
-shapes about a pivot in one undo step. `TraceImage` is a value like `TraceItem`, so it has no document handle and is not in `guardClass`. Test:
+shapes about a pivot in one undo step, `doc.rotate_trace_items(indices, (px, py), degrees)` turns them clockwise about a pivot (a rect becomes a closed polyline, an
+ellipse a closed curve). `TraceImage` is a value like `TraceItem`, so it has no document handle and is not in `guardClass`. Test:
 `ScriptModule.traceImagesAreLinkedAndEdited`.
 
 The perspective rig: `doc.vanishing_points` (a list of `(x, y)`, at most three), `doc.horizon` (y, or `None` with no point), `doc.add_vanishing_point(x, y)`

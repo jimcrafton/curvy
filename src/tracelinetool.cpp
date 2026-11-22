@@ -2,6 +2,7 @@
 
 #include "curvy/canvasview.h"
 #include "curvy/sketchdocument.h"
+#include "curvy/tracelook.h"
 
 #include <newui/keyboard_constants.h>
 
@@ -136,7 +137,7 @@ namespace curvy {
         // A drag close to the line towards a vanishing point locks onto it (either way along it), and stacks the same ray snaps.
         const TraceLayer& trace = context_.document.trace();
         const SnapOptions& snapOn = context_.settings.snap;
-        if (trace.visible() && snapOn.enabled && snapOn.perspective) {
+        if (trace.guidesShown() && snapOn.enabled && snapOn.perspective) {
             const double rayLimit = std::sin(kRayDegrees * 3.14159265358979323846 / 180.0);
             for (const BLPoint& ray : trace.perspective().rayDirections(*start_)) {
                 if (std::abs(raw.x * ray.y - raw.y * ray.x) / length < rayLimit) {
@@ -195,13 +196,13 @@ namespace curvy {
         }
         Snapper::paintMarker(ctx, lastSnap_, origin, zoom);
         const TraceLayer& trace = context_.document.trace();
-        if (start_.has_value() && trace.visible() && context_.settings.snap.enabled && context_.settings.snap.perspective) {
+        if (start_.has_value() && trace.guidesShown() && context_.settings.snap.enabled && context_.settings.snap.perspective) {
             constexpr double kFar = 100000.0;
             const double x = origin.x + start_->x * zoom, y = origin.y + start_->y * zoom;
             for (const BLPoint& ray : trace.perspective().rayDirections(*start_)) {
                 const bool locked = rayLock_.has_value() && std::abs(rayLock_->x * ray.y - rayLock_->y * ray.x) < 1e-9;
                 ctx.set_stroke_width(1.0);
-                ctx.set_stroke_style(BLRgba32(locked ? 0xCC00BCD4u : 0x4400BCD4u));
+                ctx.set_stroke_style(BLRgba32(TraceLook::current().guideArgb(locked ? 0.8 : 0.27)));
                 ctx.stroke_line(BLPoint(x - ray.x * kFar, y - ray.y * kFar), BLPoint(x + ray.x * kFar, y + ray.y * kFar));
             }
         }
@@ -217,7 +218,7 @@ namespace curvy {
                 mark.line_to(x + (a.x + b.x) * r, y + (a.y + b.y) * r);
                 mark.line_to(x + b.x * r, y + b.y * r);
                 ctx.set_stroke_width(1.5);
-                ctx.set_stroke_style(BLRgba32(0xFF00C853u));
+                ctx.set_stroke_style(BLRgba32(TraceLook::current().snapArgb()));
                 ctx.stroke_path(mark);
             }
         }

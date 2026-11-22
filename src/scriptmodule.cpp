@@ -1275,6 +1275,10 @@ namespace curvy {
                          d.get().scaleTraceItems(indices, BLPoint(pivot.first, pivot.second), sx, sy);
                      }, py::arg("indices"), py::arg("pivot"), py::arg("sx"), py::arg("sy"),
                      "Scales several trace shapes by (sx, sy) about the point `pivot` (x, y) in one undo step. Raises on a bad index, a factor that is not above zero or a locked layer.")
+                .def("rotate_trace_items", [](const ScriptDocument& d, const std::vector<std::size_t>& indices, std::pair<double, double> pivot, double degrees) {
+                         d.get().rotateTraceItems(indices, BLPoint(pivot.first, pivot.second), degrees * 3.14159265358979323846 / 180.0);
+                     }, py::arg("indices"), py::arg("pivot"), py::arg("degrees"),
+                     "Rotates several trace shapes by `degrees` (clockwise on the page) about the point `pivot` (x, y) in one undo step. A rect becomes a closed polyline and an ellipse a closed curve. Raises on a bad index, a non-finite value or a locked layer.")
                 .def("remove_trace_items", [](const ScriptDocument& d, const std::vector<std::size_t>& indices) { d.get().removeTraceItems(indices); }, py::arg("indices"),
                      "Removes several trace shapes in one undo step. Raises on a bad index or a locked layer.")
                 .def("clear_trace", [](const ScriptDocument& d) { return d.get().clearTrace(); }, "Removes every trace shape; False when there were none. Raises when locked.")
@@ -1331,6 +1335,9 @@ namespace curvy {
                      "the box centred on (x, y), its sizes in pixels times scale (1 / zoom). One undo step; raises for a kind or variant out of range, a bad position or scale, or a locked layer.")
                 .def("clear_perspective",[](const ScriptDocument& d) { return d.get().clearPerspective(); },
                      "Removes every vanishing point; False when there were none.")
+                .def_property("trace_guides_visible", [](const ScriptDocument& d) { return d.get().trace().guidesVisible(); },
+                              [](const ScriptDocument& d, bool visible) { d.get().setTraceGuidesVisible(visible); },
+                              "Whether the perspective guides (vanishing points, horizon, fan) are shown and snapped to. Not undoable.")
                 .def_property("trace_visible", [](const ScriptDocument& d) { return d.get().trace().visible(); },
                               [](const ScriptDocument& d, bool visible) { d.get().setTraceVisible(visible); }, "Not undoable.")
                 .def_property("trace_opacity", [](const ScriptDocument& d) { return d.get().trace().opacity(); },

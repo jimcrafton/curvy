@@ -2,6 +2,7 @@
 
 #include "curvy/perspectiverig.h"
 #include "curvy/traceimage.h"
+#include "curvy/tracelook.h"
 
 #include <array>
 #include <blend2d/blend2d.h>
@@ -102,6 +103,11 @@ namespace curvy {
         // The same shape scaled by (sx, sy) about `pivot`, which stays where it is. Both factors must be positive and finite (else the shape is
         // returned unchanged). An arc keeps its three points, so a different sx and sy bends it into another circle through them.
         TraceItem scaledAbout(const BLPoint& pivot, double sx, double sy) const;
+        // The same shape turned by `radians` about `pivot` (positive is clockwise on the page, y down). A rect and an ellipse cannot be stored
+        // turned, so they come back as a closed polyline (4 corners) and a closed curve through kRotatedEllipsePoints points of the ellipse;
+        // the other kinds keep their kind. 0 returns the shape unchanged.
+        TraceItem rotatedAbout(const BLPoint& pivot, double radians) const;
+        static constexpr int kRotatedEllipsePoints = 32;
         // What snapping reads: the points of the shape (a rect: 4 corners, 4 edge midpoints, the centre) and its straight outline pieces.
         std::vector<TraceSnapPoint> snapPoints() const;
         std::vector<TraceSegment> segments() const;
@@ -115,8 +121,6 @@ namespace curvy {
     // @reflect ignore=true
     class TraceLayer {
     public:
-        static constexpr std::uint32_t kColor = 0x00E040FB;   // the outlines, 0x00RRGGBB; their alpha is kLineOpacity
-        static constexpr double kLineOpacity = 0.8;           // a little more solid than the sheet, so the lines read over it
         static constexpr std::uint32_t kSheetColor = 0x00FFFFFF;   // 0x00RRGGBB; the sheet's alpha comes from the layer's opacity
         static constexpr double kWidth = 1.0;                 // screen pixels
         static constexpr double kDefaultOpacity = 0.6;
@@ -126,6 +130,11 @@ namespace curvy {
         bool visible() const { return visible_; }
         bool locked() const { return locked_; }
         void setVisible(bool visible) { visible_ = visible; }
+        // The perspective guides (vanishing points, horizon, fan) have a switch of their own, kept with the layer. Hidden, the rig is neither
+        // painted nor snapped to; its points stay.
+        bool guidesVisible() const { return guidesVisible_; }
+        void setGuidesVisible(bool visible) { guidesVisible_ = visible; }
+        bool guidesShown() const { return visible_ && guidesVisible_; }
         void setLocked(bool locked) { locked_ = locked; }
         // How opaque the layer's sheet is (1 = solid white), so the artwork shows through it like tracing paper. Clamped to kMinOpacity..1.
         double opacity() const { return opacity_; }
@@ -178,6 +187,7 @@ namespace curvy {
         std::vector<TraceItem> items_;
         std::vector<TraceImage> images_;
         bool visible_ = true;
+        bool guidesVisible_ = true;
         bool locked_ = false;
         double opacity_ = kDefaultOpacity;
     };

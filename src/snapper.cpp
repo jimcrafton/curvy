@@ -1,6 +1,7 @@
 #include "curvy/snapper.h"
 
 #include "curvy/sketchdocument.h"
+#include "curvy/tracelook.h"
 
 #include <algorithm>
 #include <cmath>
@@ -88,7 +89,7 @@ namespace curvy {
         if (!on.enabled) {
             return result;
         }
-        useRig = useRig && on.perspective;
+        useRig = useRig && on.perspective && document_.trace().guidesShown();
         const double reach = kPixels / zoom;
         const TraceLayer& trace = document_.trace();
 
@@ -284,7 +285,7 @@ namespace curvy {
     std::optional<Snapper::RayLock> Snapper::perspectiveLock(const BLPoint& origin, const BLPoint& point, double zoom, const std::vector<std::size_t>& exclude) const {
         const SnapOptions snapOn = on();
         const TraceLayer& trace = document_.trace();
-        if (!(zoom > 0.0) || !trace.visible() || !snapOn.enabled || !snapOn.perspective) {
+        if (!(zoom > 0.0) || !trace.guidesShown() || !snapOn.enabled || !snapOn.perspective) {
             return std::nullopt;
         }
         const BLPoint raw(point.x - origin.x, point.y - origin.y);
@@ -436,9 +437,10 @@ namespace curvy {
             return;
         }
         const double x = origin.x + result.point.x * zoom, y = origin.y + result.point.y * zoom;
-        constexpr double r = 5.0;
+        const TraceLook& look = TraceLook::current();
+        const double r = look.snapSize;
         ctx.set_stroke_width(1.5);
-        ctx.set_stroke_style(BLRgba32(0xFF00C853u));
+        ctx.set_stroke_style(BLRgba32(look.snapArgb()));
         if (result.kind == SnapResult::Kind::Align) {
             ctx.set_stroke_width(1.0);
             for (int i = 0; i < result.references && i < 2; ++i) {

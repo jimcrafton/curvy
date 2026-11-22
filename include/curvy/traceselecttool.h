@@ -31,8 +31,9 @@ namespace curvy {
         void inputUp(const ToolEvent& event) override;
         bool keyDown(const ToolKeyEvent& event) override;
         void paintOverlay(BLContext& ctx) const override;
-        // Width and height of the selection's bounding box, typed in the document's unit, with a lock that keeps the proportions. The shapes
-        // scale about the box's top left corner.
+        // X and Y (the selection box's top left, typed to move), Width and height of the box, typed in the document's unit, with a lock that
+        // keeps the proportions (the shapes scale about the box's top left corner), and Rotate by: degrees typed turn the selection about the
+        // centre of its box (the field shows 0 again). A rotated rect or ellipse becomes a polyline or curve (TraceItem::rotatedAbout).
         std::vector<ToolOption> options() override;
         std::string optionsNote() const override { return "Applies to the selected shapes"; }
         bool optionsStayOpen() const override { return true; }

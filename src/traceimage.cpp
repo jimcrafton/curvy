@@ -130,8 +130,9 @@ namespace curvy {
             ctx.set_global_alpha(1.0);
             return;
         }
-        const BLRgba32 color(TraceLayer::kColor | 0xFF000000u);
-        ctx.set_fill_style(BLRgba32(TraceLayer::kColor | 0x20000000u));
+        const TraceLook& look = TraceLook::current();
+        const BLRgba32 color(look.lineArgb());
+        ctx.set_fill_style(BLRgba32(look.lineArgb(0.125)));
         ctx.fill_rect(box);
         ctx.set_stroke_width(TraceLayer::kWidth);
         ctx.set_stroke_style(color);

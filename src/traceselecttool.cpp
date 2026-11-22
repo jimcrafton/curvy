@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <stdexcept>
 
 namespace curvy {
@@ -289,7 +290,58 @@ namespace curvy {
         lock.reset = 1.0;
         lock.get = [this] { return lockProportions_ ? 1.0 : 0.0; };
         lock.set = [this](double value) { lockProportions_ = value >= 0.5; };
-        return {side("traceSelectWidth", "Width", true), side("traceSelectHeight", "Height", false), lock};
+        const auto position = [this](const std::string& id, const std::string& label, bool isX) {
+            ToolOption option;
+            option.id = id;
+            option.label = label;
+            option.kind = ToolOption::Kind::Text;
+            option.enabled = [this] { return selectionBox().has_value(); };
+            option.text = [this, isX] {
+                const std::optional<BLBox> box = selectionBox();
+                return box.has_value() ? SizeText::format(context_.document, isX ? box->x0 : box->y0) : std::string();
+            };
+            option.setText = [this, isX](const std::string& typed) {
+                const std::optional<BLBox> box = selectionBox();
+                double value = 0.0;
+                if (!box.has_value() || !SizeText::parse(context_.document, typed, value)) {
+                    context_.say("'" + typed + "' is not a length");
+                    return false;
+                }
+                try {
+                    context_.document.moveTraceItems(selection(), isX ? value - box->x0 : 0.0, isX ? 0.0 : value - box->y0);
+                } catch (const std::runtime_error& problem) {
+                    context_.say(problem.what());
+                    return false;
+                }
+                return true;
+            };
+            return option;
+        };
+        ToolOption rotate;
+        rotate.id = "traceSelectRotate";
+        rotate.label = "Rotate by (deg)";
+        rotate.kind = ToolOption::Kind::Text;
+        rotate.enabled = [this] { return selectionBox().has_value(); };
+        rotate.text = [] { return std::string("0"); };
+        rotate.setText = [this](const std::string& typed) {
+            const std::optional<BLBox> box = selectionBox();
+            char* end = nullptr;
+            const double degrees = std::strtod(typed.c_str(), &end);
+            if (!box.has_value() || end == typed.c_str() || !std::isfinite(degrees)) {
+                context_.say("'" + typed + "' is not an angle in degrees");
+                return false;
+            }
+            try {
+                context_.document.rotateTraceItems(selection(), BLPoint((box->x0 + box->x1) / 2.0, (box->y0 + box->y1) / 2.0),
+                                                   degrees * 3.14159265358979323846 / 180.0);
+            } catch (const std::runtime_error& problem) {
+                context_.say(problem.what());
+                return false;
+            }
+            return true;
+        };
+        return {side("traceSelectWidth", "Width", true), side("traceSelectHeight", "Height", false), lock,
+                position("traceSelectX", "X", true), position("traceSelectY", "Y", false), rotate};
     }
 
 }

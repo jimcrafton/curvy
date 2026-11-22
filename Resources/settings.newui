@@ -1859,6 +1859,324 @@
                             }
                           }
                         ]
+                      },
+                      {
+                        type: "SubView",
+                        bounds: {
+                          type: "Rect",
+                          pos: { type: "Point", x: 14, y: 170 },
+                          size: { type: "Size", width: 542, height: 26 }
+                        },
+                        visible: true,
+                        layout: {
+                          type: "FlexLayout",
+                          orientation: "Horizontal",
+                          crossAxisAlignment: "Center",
+                          spacing: 8
+                        },
+                        desiredSize: { type: "Size", width: 542, height: 26 },
+                        desiredSizeOverride: true,
+                        childViews: [
+                          {
+                            type: "Label",
+                            text: "Trace lines",
+                            textAlignment: "Left",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 0, y: 4 },
+                              size: { type: "Size", width: 190, height: 17 }
+                            },
+                            style: {
+                              type: "LabelStyle",
+                              text: "Trace lines",
+                              wordWrap: true,
+                              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                              textColor: "#f0f0f0",
+                              textAlignment: "Left"
+                            },
+                            desiredSize: { type: "Size", width: 190, height: 17 },
+                            desiredSizeOverride: true
+                          },
+                          {
+                            type: "SubView",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 198, y: 2 },
+                              size: { type: "Size", width: 22, height: 22 }
+                            },
+                            visible: true,
+                            name: "traceLineWell",
+                            style: {
+                              type: "ViewStyle",
+                              backgroundFill: { type: "Fill", kind: "Color", color: "#e040fb" },
+                              borderWidth: 1,
+                              borderFill: "#4a4a4a"
+                            },
+                            desiredSize: { type: "Size", width: 22, height: 22 },
+                            desiredSizeOverride: true,
+                            childViews: []
+                          },
+                          {
+                            type: "TextField",
+                            text: "#E040FB",
+                            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                            textColor: "#f0f0f0",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 228, y: 2 },
+                              size: { type: "Size", width: 70, height: 22 }
+                            },
+                            name: "traceLineHex",
+                            desiredSize: { type: "Size", width: 70, height: 22 },
+                            desiredSizeOverride: true
+                          },
+                          {
+                            type: "TextField",
+                            text: "80",
+                            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                            textColor: "#f0f0f0",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 306, y: 2 },
+                              size: { type: "Size", width: 44, height: 22 }
+                            },
+                            name: "traceLineOpacity",
+                            desiredSize: { type: "Size", width: 44, height: 22 },
+                            desiredSizeOverride: true
+                          },
+                          {
+                            type: "Label",
+                            text: "% opacity",
+                            textAlignment: "Left",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 358, y: 4 },
+                              size: { type: "Size", width: 80, height: 17 }
+                            },
+                            style: {
+                              type: "LabelStyle",
+                              text: "% opacity",
+                              wordWrap: true,
+                              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                              textColor: "#a0a0a0",
+                              textAlignment: "Left"
+                            },
+                            desiredSize: { type: "Size", width: 80, height: 17 },
+                            desiredSizeOverride: true
+                          }
+                        ]
+                      },
+                      {
+                        type: "SubView",
+                        bounds: {
+                          type: "Rect",
+                          pos: { type: "Point", x: 14, y: 202 },
+                          size: { type: "Size", width: 542, height: 26 }
+                        },
+                        visible: true,
+                        layout: {
+                          type: "FlexLayout",
+                          orientation: "Horizontal",
+                          crossAxisAlignment: "Center",
+                          spacing: 8
+                        },
+                        desiredSize: { type: "Size", width: 542, height: 26 },
+                        desiredSizeOverride: true,
+                        childViews: [
+                          {
+                            type: "Label",
+                            text: "Perspective guides",
+                            textAlignment: "Left",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 0, y: 4 },
+                              size: { type: "Size", width: 190, height: 17 }
+                            },
+                            style: {
+                              type: "LabelStyle",
+                              text: "Perspective guides",
+                              wordWrap: true,
+                              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                              textColor: "#f0f0f0",
+                              textAlignment: "Left"
+                            },
+                            desiredSize: { type: "Size", width: 190, height: 17 },
+                            desiredSizeOverride: true
+                          },
+                          {
+                            type: "SubView",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 198, y: 2 },
+                              size: { type: "Size", width: 22, height: 22 }
+                            },
+                            visible: true,
+                            name: "traceGuideWell",
+                            style: {
+                              type: "ViewStyle",
+                              backgroundFill: { type: "Fill", kind: "Color", color: "#00bcd4" },
+                              borderWidth: 1,
+                              borderFill: "#4a4a4a"
+                            },
+                            desiredSize: { type: "Size", width: 22, height: 22 },
+                            desiredSizeOverride: true,
+                            childViews: []
+                          },
+                          {
+                            type: "TextField",
+                            text: "#00BCD4",
+                            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                            textColor: "#f0f0f0",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 228, y: 2 },
+                              size: { type: "Size", width: 70, height: 22 }
+                            },
+                            name: "traceGuideHex",
+                            desiredSize: { type: "Size", width: 70, height: 22 },
+                            desiredSizeOverride: true
+                          },
+                          {
+                            type: "TextField",
+                            text: "100",
+                            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                            textColor: "#f0f0f0",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 306, y: 2 },
+                              size: { type: "Size", width: 44, height: 22 }
+                            },
+                            name: "traceGuideOpacity",
+                            desiredSize: { type: "Size", width: 44, height: 22 },
+                            desiredSizeOverride: true
+                          },
+                          {
+                            type: "Label",
+                            text: "% opacity",
+                            textAlignment: "Left",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 358, y: 4 },
+                              size: { type: "Size", width: 80, height: 17 }
+                            },
+                            style: {
+                              type: "LabelStyle",
+                              text: "% opacity",
+                              wordWrap: true,
+                              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                              textColor: "#a0a0a0",
+                              textAlignment: "Left"
+                            },
+                            desiredSize: { type: "Size", width: 80, height: 17 },
+                            desiredSizeOverride: true
+                          }
+                        ]
+                      },
+                      {
+                        type: "SubView",
+                        bounds: {
+                          type: "Rect",
+                          pos: { type: "Point", x: 14, y: 234 },
+                          size: { type: "Size", width: 542, height: 26 }
+                        },
+                        visible: true,
+                        layout: {
+                          type: "FlexLayout",
+                          orientation: "Horizontal",
+                          crossAxisAlignment: "Center",
+                          spacing: 8
+                        },
+                        desiredSize: { type: "Size", width: 542, height: 26 },
+                        desiredSizeOverride: true,
+                        childViews: [
+                          {
+                            type: "Label",
+                            text: "Snap marker",
+                            textAlignment: "Left",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 0, y: 4 },
+                              size: { type: "Size", width: 190, height: 17 }
+                            },
+                            style: {
+                              type: "LabelStyle",
+                              text: "Snap marker",
+                              wordWrap: true,
+                              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                              textColor: "#f0f0f0",
+                              textAlignment: "Left"
+                            },
+                            desiredSize: { type: "Size", width: 190, height: 17 },
+                            desiredSizeOverride: true
+                          },
+                          {
+                            type: "SubView",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 198, y: 2 },
+                              size: { type: "Size", width: 22, height: 22 }
+                            },
+                            visible: true,
+                            name: "snapMarkerWell",
+                            style: {
+                              type: "ViewStyle",
+                              backgroundFill: { type: "Fill", kind: "Color", color: "#00c853" },
+                              borderWidth: 1,
+                              borderFill: "#4a4a4a"
+                            },
+                            desiredSize: { type: "Size", width: 22, height: 22 },
+                            desiredSizeOverride: true,
+                            childViews: []
+                          },
+                          {
+                            type: "TextField",
+                            text: "#00C853",
+                            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                            textColor: "#f0f0f0",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 228, y: 2 },
+                              size: { type: "Size", width: 70, height: 22 }
+                            },
+                            name: "snapMarkerHex",
+                            desiredSize: { type: "Size", width: 70, height: 22 },
+                            desiredSizeOverride: true
+                          },
+                          {
+                            type: "TextField",
+                            text: "5",
+                            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                            textColor: "#f0f0f0",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 306, y: 2 },
+                              size: { type: "Size", width: 44, height: 22 }
+                            },
+                            name: "snapMarkerSize",
+                            desiredSize: { type: "Size", width: 44, height: 22 },
+                            desiredSizeOverride: true
+                          },
+                          {
+                            type: "Label",
+                            text: "px size",
+                            textAlignment: "Left",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 358, y: 4 },
+                              size: { type: "Size", width: 80, height: 17 }
+                            },
+                            style: {
+                              type: "LabelStyle",
+                              text: "px size",
+                              wordWrap: true,
+                              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                              textColor: "#a0a0a0",
+                              textAlignment: "Left"
+                            },
+                            desiredSize: { type: "Size", width: 80, height: 17 },
+                            desiredSizeOverride: true
+                          }
+                        ]
                       }
                     ]
                   },

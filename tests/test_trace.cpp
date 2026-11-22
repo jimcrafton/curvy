@@ -162,7 +162,8 @@ TEST(TraceLayer, theSheetWashesTheCanvasWhiteAtTheLayersOpacityAndOutlinesStaySo
     const std::uint32_t corner = pixel(2, 2);
     EXPECT_NEAR(0.6 * 255.0, double(corner & 0xFF), 2.0) << "black washed with 60% white";
     EXPECT_NEAR(0.6 * 255.0, double((corner >> 8) & 0xFF), 2.0);
-    const double expectedRed = curvy::TraceLayer::kLineOpacity * 224.0 + (1.0 - curvy::TraceLayer::kLineOpacity) * (0.6 * 255.0);
+    const double lineOpacity = curvy::TraceLook::current().lineOpacity;
+    const double expectedRed = lineOpacity * 224.0 + (1.0 - lineOpacity) * (0.6 * 255.0);
     EXPECT_NEAR(expectedRed, double((pixel(10, 20) >> 16) & 0xFF), 3.0) << "the outline is the trace colour at 80%, over the sheet";
 
     layer.setVisible(false);
@@ -1155,7 +1156,7 @@ TEST(TraceDocument, severalShapesScaleInOneUndoStep) {
 
 TEST_F(TraceSelectToolTest, widthAndHeightResizeTheSelectionAboutItsTopLeftAndTheLockKeepsTheProportions) {
     std::vector<curvy::ToolOption> options = tool().options();
-    ASSERT_EQ(3u, options.size());
+    ASSERT_EQ(6u, options.size());
     EXPECT_FALSE(options[0].enabled()) << "nothing is selected";
     drag(150.0, 100.0, 150.0, 100.0);
     drag(350.0, 300.0, 350.0, 300.0, newui::kmShift);
@@ -1176,6 +1177,89 @@ TEST_F(TraceSelectToolTest, widthAndHeightResizeTheSelectionAboutItsTopLeftAndTh
     EXPECT_NEAR(80.0, trace().items()[0].height, 1e-9);
     window().document().undoStack().undo();
     EXPECT_NEAR(160.0, trace().items()[0].height, 1e-9);
+}
+
+TEST(TraceItem, rotatingTurnsEveryKindAboutThePivot) {
+    constexpr double kHalfPi = 1.57079632679489661923;
+    const BLPoint origin(0.0, 0.0);
+    const TraceItem line = TraceItem::line(10.0, 0.0, 20.0, 0.0).rotatedAbout(origin, kHalfPi);
+    EXPECT_EQ(TraceItem::Kind::Line, line.kind);
+    EXPECT_NEAR(0.0, line.x, 1e-9);
+    EXPECT_NEAR(10.0, line.y, 1e-9) << "clockwise on the page (y down): +x turns to +y";
+    EXPECT_NEAR(0.0, line.width, 1e-9);
+    EXPECT_NEAR(10.0, line.height, 1e-9);
+
+    const TraceItem rect = TraceItem::rect(10.0, 0.0, 30.0, 10.0).rotatedAbout(origin, kHalfPi);
+    ASSERT_EQ(TraceItem::Kind::PolyLine, rect.kind) << "a rect cannot be stored turned";
+    EXPECT_TRUE(rect.closed);
+    ASSERT_EQ(4u, rect.points.size());
+    EXPECT_NEAR(0.0, rect.points[0].x, 1e-9);
+    EXPECT_NEAR(10.0, rect.points[0].y, 1e-9);
+    EXPECT_NEAR(-10.0, rect.x, 1e-9) << "the box follows the corners";
+    EXPECT_NEAR(10.0, rect.width, 1e-9);
+    EXPECT_NEAR(20.0, rect.height, 1e-9);
+
+    const TraceItem ellipse = TraceItem::ellipse(0.0, 0.0, 40.0, 20.0).rotatedAbout(BLPoint(20.0, 10.0), kHalfPi);
+    ASSERT_EQ(TraceItem::Kind::Curve, ellipse.kind);
+    EXPECT_TRUE(ellipse.closed);
+    EXPECT_NEAR(20.0, ellipse.width, 0.5) << "40 by 20 turned a quarter is 20 by 40";
+    EXPECT_NEAR(40.0, ellipse.height, 0.5);
+
+    const TraceItem arc = TraceItem::arc(BLPoint(10.0, 0.0), BLPoint(0.0, 10.0), BLPoint(-10.0, 0.0)).rotatedAbout(origin, kHalfPi);
+    EXPECT_EQ(TraceItem::Kind::Arc, arc.kind);
+    EXPECT_NEAR(0.0, arc.points[0].x, 1e-9);
+    EXPECT_NEAR(10.0, arc.points[0].y, 1e-9);
+
+    const TraceItem same = TraceItem::rect(1.0, 2.0, 3.0, 4.0);
+    EXPECT_EQ(same, same.rotatedAbout(origin, 0.0));
+    EXPECT_EQ(same, same.rotatedAbout(origin, std::nan("")));
+}
+
+TEST(TraceDocument, severalShapesRotateInOneUndoStep) {
+    curvy::SketchDocument document;
+    document.newBlank("Trace", 612.0f, 792.0f);
+    document.addTraceItem(TraceItem::line(10.0, 0.0, 20.0, 0.0));
+    document.addTraceItem(TraceItem::line(0.0, 10.0, 0.0, 20.0));
+    document.rotateTraceItems({1, 0}, BLPoint(0.0, 0.0), 3.14159265358979323846 / 2.0);
+    EXPECT_NEAR(10.0, document.trace().items()[0].y, 1e-9);
+    EXPECT_NEAR(-10.0, document.trace().items()[1].x, 1e-9);
+    document.undoStack().undo();
+    EXPECT_NEAR(10.0, document.trace().items()[0].x, 1e-9);
+    EXPECT_NEAR(0.0, document.trace().items()[1].x, 1e-9);
+    const std::string steps = document.undoStack().undoDescription();
+    document.rotateTraceItems({0}, BLPoint(0.0, 0.0), 0.0);
+    document.rotateTraceItems({}, BLPoint(0.0, 0.0), 1.0);
+    EXPECT_EQ(steps, document.undoStack().undoDescription()) << "no angle or no shapes is not a step";
+    EXPECT_THROW(document.rotateTraceItems({9}, BLPoint(0.0, 0.0), 1.0), std::runtime_error);
+    EXPECT_THROW(document.rotateTraceItems({0}, BLPoint(0.0, 0.0), std::nan("")), std::runtime_error);
+    document.setTraceLocked(true);
+    EXPECT_THROW(document.rotateTraceItems({0}, BLPoint(0.0, 0.0), 1.0), std::runtime_error);
+}
+
+TEST_F(TraceSelectToolTest, positionAndRotateOptionsMoveAndTurnTheSelection) {
+    std::vector<curvy::ToolOption> options = tool().options();
+    ASSERT_EQ(6u, options.size());
+    EXPECT_EQ("traceSelectX", options[3].id);
+    EXPECT_EQ("traceSelectRotate", options[5].id);
+    EXPECT_FALSE(options[3].enabled()) << "nothing is selected";
+    drag(150.0, 100.0, 150.0, 100.0);
+    ASSERT_EQ((std::vector<std::size_t>{0}), tool().selection());
+    ASSERT_TRUE(options[3].setText("150pt"));
+    EXPECT_DOUBLE_EQ(150.0, trace().items()[0].x);
+    EXPECT_DOUBLE_EQ(100.0, trace().items()[0].y);
+    ASSERT_TRUE(options[4].setText("120pt"));
+    EXPECT_DOUBLE_EQ(120.0, trace().items()[0].y);
+    EXPECT_FALSE(options[3].setText("nonsense"));
+
+    EXPECT_EQ("0", options[5].text());
+    EXPECT_FALSE(options[5].setText("sideways"));
+    ASSERT_TRUE(options[5].setText("90"));
+    EXPECT_EQ(curvy::TraceItem::Kind::PolyLine, trace().items()[0].kind);
+    EXPECT_EQ("0", options[5].text()) << "the field is a relative turn and shows 0 again";
+    window().document().undoStack().undo();
+    EXPECT_EQ(curvy::TraceItem::Kind::Rect, trace().items()[0].kind);
+    window().document().undoStack().undo();
+    EXPECT_DOUBLE_EQ(100.0, trace().items()[0].y);
 }
 
 TEST_F(TraceSelectToolTest, shiftAddsAndRemoves) {

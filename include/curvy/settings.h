@@ -1,6 +1,7 @@
 #pragma once
 
 #include "curvy/snapoptions.h"
+#include "curvy/tracelook.h"
 #include "curvy/units.h"
 
 #include <cstdint>
@@ -82,6 +83,7 @@ namespace curvy {
         bool snapGrid = false;
         double gridSize = 10.0;
         SnapOptions snap;   // the trace snaps: master switch and the individual ones (snap.guides is the Drawing page's "snap to guides")
+        TraceLook traceLook;   // trace outline, perspective guide and snap marker colours, opacity and size
         bool toolDefaultsInDocument = false;
         int polygonSides = 5;   // the tool defaults kept per user (in the document instead when toolDefaultsInDocument)
         int starPoints = 5;

@@ -11,9 +11,9 @@
 
 namespace curvy {
 
-    // Places and moves the vanishing points of the trace layer's perspective rig (see PerspectiveRig). A press on empty canvas drags out a new
-    // point (up to three; the first two share the horizon) and a press on a point drags that one; the change is made on release, as one undo
-    // step, and shows while dragging. Delete removes the point last touched, Escape drops a drag or the selection. Points snap like the
+    // Places and moves the vanishing points of the trace layer's perspective rig (see PerspectiveRig). A press on empty canvas drags out the
+    // first point only while the rig is empty (later presses on empty canvas do nothing, so a finished setup is not disturbed); a press on a
+    // point drags that one; the change is made on release, as one undo step, and shows while dragging. Delete removes the point last touched, Escape drops a drag or the selection. Points snap like the
     // other trace tools (Ctrl turns it off). Nothing here touches the node graph.
     //
     // With no rig the tool offers the setup picker (ToolContext::pickPerspective: 1, 2 or 3 point, and a variant), which makes the points and shows

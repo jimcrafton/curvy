@@ -26,6 +26,12 @@ namespace {
         changed.snapGrid = true;
         changed.gridSize = 12.5;
         changed.snap = {false, false, false, true, false, false, true};
+        changed.traceLook.lineColor = 0x112233;
+        changed.traceLook.lineOpacity = 0.5;
+        changed.traceLook.guideColor = 0x445566;
+        changed.traceLook.guideOpacity = 0.25;
+        changed.traceLook.snapColor = 0x778899;
+        changed.traceLook.snapSize = 9.0;
         changed.toolDefaultsInDocument = true;
         changed.polygonSides = 7;
         changed.starPoints = 9;
@@ -89,6 +95,12 @@ TEST(SettingsFile, EverySettingRoundTrips) {
     EXPECT_FALSE(back.snap.guides);
     EXPECT_FALSE(back.snap.lineUp);
     EXPECT_TRUE(back.snap.perspective);
+    EXPECT_EQ(0x112233u, back.traceLook.lineColor);
+    EXPECT_EQ(0.5, back.traceLook.lineOpacity);
+    EXPECT_EQ(0x445566u, back.traceLook.guideColor);
+    EXPECT_EQ(0.25, back.traceLook.guideOpacity);
+    EXPECT_EQ(0x778899u, back.traceLook.snapColor);
+    EXPECT_EQ(9.0, back.traceLook.snapSize);
     EXPECT_TRUE(back.toolDefaultsInDocument);
     EXPECT_EQ(7, back.polygonSides);
     EXPECT_EQ(9, back.starPoints);

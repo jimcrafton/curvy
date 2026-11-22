@@ -14,6 +14,7 @@
 #include <newui/rootview.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
@@ -153,6 +154,16 @@ namespace curvy::settingsdialog {
             number("spaceTap", 100, 1000, [this](double v) { working_.spaceTapMs = int(v); }, [this] { return double(working_.spaceTapMs); });
             number("gridSize", 0.1, 1000, [this](double v) { working_.gridSize = v; }, [this] { return working_.gridSize; });
             number("autosaveMinutes", 1, 120, [this](double v) { working_.autosaveMinutes = int(v); }, [this] { return double(working_.autosaveMinutes); });
+
+            colorRow("traceLineHex", "traceLineWell", working_.traceLook.lineColor);
+            colorRow("traceGuideHex", "traceGuideWell", working_.traceLook.guideColor);
+            colorRow("snapMarkerHex", "snapMarkerWell", working_.traceLook.snapColor);
+            number("traceLineOpacity", 0, 100, [this](double v) { working_.traceLook.lineOpacity = v / 100.0; },
+                   [this] { return std::round(working_.traceLook.lineOpacity * 100.0); });
+            number("traceGuideOpacity", 0, 100, [this](double v) { working_.traceLook.guideOpacity = v / 100.0; },
+                   [this] { return std::round(working_.traceLook.guideOpacity * 100.0); });
+            number("snapMarkerSize", TraceLook::kMinSnapSize, TraceLook::kMaxSnapSize, [this](double v) { working_.traceLook.snapSize = v; },
+                   [this] { return working_.traceLook.snapSize; });
 
             wireScriptEditor();
 
@@ -342,6 +353,33 @@ namespace curvy::settingsdialog {
             preview->setTextColor(BLRgba32(0xFF000000u | colorOf("text")));
             preview->style().setBackgroundColor(newui::Color(std::uint32_t(0xFF000000u | colorOf("background")), true));
             preview->style().markDirty();
+        }
+
+        // A colour well and the hex field beside it, for one 0xRRGGBB field of the working settings.
+        void colorRow(const char* hexName, const char* wellName, std::uint32_t& field) {
+            using namespace newui;
+            auto* hexField = find<TextField>(hexName);
+            if (hexField == nullptr) {
+                return;
+            }
+            auto commit = [this, hexField, &field] {
+                std::uint32_t rgb = 0;
+                if (!updating_ && parseHex(narrow(hexField->text()), rgb)) {
+                    field = rgb;
+                }
+                refresh();
+                edited();
+            };
+            hexField->onReturnPressed += [commit](TextField&) { commit(); return SyncReturn::Handled; };
+            hexField->onLostFocus += [commit](View&) { commit(); return SyncReturn::Handled; };
+            const std::string well = wellName;
+            syncs_.push_back([this, hexField, well, &field] {
+                hexField->setText(widen(hex(field)));
+                if (auto* view = root_.findView(well.c_str())) {
+                    view->style().setBackgroundColor(Color(std::uint32_t(0xFF000000u | field), true));
+                    view->redraw();
+                }
+            });
         }
 
         template <typename T>
