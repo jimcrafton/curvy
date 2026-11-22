@@ -1,0 +1,56 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy perspective setup picker</title>
+<!-- The card the Perspective tool opens while the rig has no points (and from its options card, "Choose type..."): the nine setups of docs/perspective-setup.md,
+     one column per point count, one row per variant. PerspectivePicker draws each cell (the picture is the setup box in that perspective) and
+     takes the press; the frame, the captions and the close button come from here.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/perspectivePicker.html -o Resources/perspectivePicker.newui --name perspectivePicker --fragment -->
+<style>
+  body { width: 486px; height: 372px; margin: 0; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
+  #pickerCard { display: flex; flex-direction: column; background: #1E1E1EF2; border: 1px solid #4A4A4A; }
+  #pickerHead { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 24px; padding: 0 8px; background: #2E2E2EF2; }
+  #pickerTitle { font-weight: 700; flex-grow: 1; }
+  #pickerClose { width: 22px; height: 20px; }
+  #pickerBody { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+  #pickerSub { color: #A0A0A0; height: 17px; }
+  .grid { display: flex; flex-direction: row; gap: 8px; }
+  .col { display: flex; flex-direction: column; gap: 8px; }
+  .cell { width: 150px; height: 88px; background: #FAFAF8; border-radius: 6px; }
+  .names { display: flex; flex-direction: row; gap: 8px; height: 17px; }
+  .name { width: 150px; font-weight: 700; text-align: center; color: #A0A0A0; }
+  #pickerNote { color: #FFB454; height: 17px; }
+</style>
+</head>
+<body>
+  <div id="pickerCard">
+    <div id="pickerHead">
+      <span id="pickerTitle">Set up perspective</span>
+      <canvas id="pickerClose" data-newui-type="ToolbarButton"></canvas>
+    </div>
+    <div id="pickerBody">
+      <span id="pickerSub">Pick how the drawing is seen</span>
+      <div class="grid">
+        <div class="col">
+          <div id="pick_1_1" class="cell"></div>
+          <div id="pick_1_2" class="cell"></div>
+          <div id="pick_1_3" class="cell"></div>
+        </div>
+        <div class="col">
+          <div id="pick_2_1" class="cell"></div>
+          <div id="pick_2_2" class="cell"></div>
+          <div id="pick_2_3" class="cell"></div>
+        </div>
+        <div class="col">
+          <div id="pick_3_1" class="cell"></div>
+          <div id="pick_3_2" class="cell"></div>
+          <div id="pick_3_3" class="cell"></div>
+        </div>
+      </div>
+      <div class="names"><span class="name">1-POINT</span><span class="name">2-POINT</span><span class="name">3-POINT</span></div>
+      <span id="pickerNote">Esc closes; the rig is saved with the document</span>
+    </div>
+  </div>
+</body>
+</html>

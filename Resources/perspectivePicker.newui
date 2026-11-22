@@ -1,0 +1,437 @@
+{
+  meta: {
+    author: "",
+    date: "2026-11-21",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 486, height: 372 }
+  },
+  visible: true,
+  name: "perspectivePicker",
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 486, height: 399 }
+      },
+      visible: true,
+      name: "pickerCard",
+      layout: { type: "FlexLayout", orientation: "Vertical" },
+      style: {
+        type: "ViewStyle",
+        backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1ef2" },
+        borderWidth: 1,
+        borderFill: "#4a4a4a"
+      },
+      childViews: [
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 0 },
+            size: { type: "Size", width: 486, height: 24 }
+          },
+          visible: true,
+          name: "pickerHead",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6,
+            padding: 4
+          },
+          style: {
+            type: "ViewStyle",
+            backgroundFill: { type: "Fill", kind: "Color", color: "#2e2e2ef2" }
+          },
+          desiredSize: { type: "Size", width: 486, height: 24 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "Set up perspective",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 4, y: 3 },
+                size: { type: "Size", width: 450, height: 17 }
+              },
+              name: "pickerTitle",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              style: {
+                type: "LabelStyle",
+                text: "Set up perspective",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+                textColor: "#f0f0f0",
+                textAlignment: "Left"
+              }
+            },
+            {
+              type: "ToolbarButton",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 460, y: 2 },
+                size: { type: "Size", width: 22, height: 20 }
+              },
+              name: "pickerClose",
+              desiredSize: { type: "Size", width: 22, height: 20 },
+              desiredSizeOverride: true
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 24 },
+            size: { type: "Size", width: 486, height: 375 }
+          },
+          visible: true,
+          name: "pickerBody",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Vertical",
+            spacing: 8,
+            padding: 10
+          },
+          childViews: [
+            {
+              type: "Label",
+              text: "Pick how the drawing is seen",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 10, y: 10 },
+                size: { type: "Size", width: 466, height: 17 }
+              },
+              name: "pickerSub",
+              style: {
+                type: "LabelStyle",
+                text: "Pick how the drawing is seen",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textColor: "#a0a0a0",
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 466, height: 17 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 10, y: 35 },
+                size: { type: "Size", width: 466, height: 280 }
+              },
+              visible: true,
+              layout: { type: "FlexLayout", orientation: "Horizontal", spacing: 8 },
+              childViews: [
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 0 },
+                    size: { type: "Size", width: 150, height: 280 }
+                  },
+                  visible: true,
+                  layout: { type: "FlexLayout", orientation: "Vertical", spacing: 8 },
+                  childViews: [
+                    {
+                      type: "SubView",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 0 },
+                        size: { type: "Size", width: 150, height: 88 }
+                      },
+                      visible: true,
+                      name: "pick_1_1",
+                      style: {
+                        type: "ViewStyle",
+                        backgroundFill: { type: "Fill", kind: "Color", color: "#fafaf8" },
+                        rectRadius: 6
+                      },
+                      desiredSize: { type: "Size", width: 150, height: 88 },
+                      desiredSizeOverride: true,
+                      childViews: []
+                    },
+                    {
+                      type: "SubView",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 96 },
+                        size: { type: "Size", width: 150, height: 88 }
+                      },
+                      visible: true,
+                      name: "pick_1_2",
+                      style: {
+                        type: "ViewStyle",
+                        backgroundFill: { type: "Fill", kind: "Color", color: "#fafaf8" },
+                        rectRadius: 6
+                      },
+                      desiredSize: { type: "Size", width: 150, height: 88 },
+                      desiredSizeOverride: true,
+                      childViews: []
+                    },
+                    {
+                      type: "SubView",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 192 },
+                        size: { type: "Size", width: 150, height: 88 }
+                      },
+                      visible: true,
+                      name: "pick_1_3",
+                      style: {
+                        type: "ViewStyle",
+                        backgroundFill: { type: "Fill", kind: "Color", color: "#fafaf8" },
+                        rectRadius: 6
+                      },
+                      desiredSize: { type: "Size", width: 150, height: 88 },
+                      desiredSizeOverride: true,
+                      childViews: []
+                    }
+                  ]
+                },
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 158, y: 0 },
+                    size: { type: "Size", width: 150, height: 280 }
+                  },
+                  visible: true,
+                  layout: { type: "FlexLayout", orientation: "Vertical", spacing: 8 },
+                  childViews: [
+                    {
+                      type: "SubView",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 0 },
+                        size: { type: "Size", width: 150, height: 88 }
+                      },
+                      visible: true,
+                      name: "pick_2_1",
+                      style: {
+                        type: "ViewStyle",
+                        backgroundFill: { type: "Fill", kind: "Color", color: "#fafaf8" },
+                        rectRadius: 6
+                      },
+                      desiredSize: { type: "Size", width: 150, height: 88 },
+                      desiredSizeOverride: true,
+                      childViews: []
+                    },
+                    {
+                      type: "SubView",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 96 },
+                        size: { type: "Size", width: 150, height: 88 }
+                      },
+                      visible: true,
+                      name: "pick_2_2",
+                      style: {
+                        type: "ViewStyle",
+                        backgroundFill: { type: "Fill", kind: "Color", color: "#fafaf8" },
+                        rectRadius: 6
+                      },
+                      desiredSize: { type: "Size", width: 150, height: 88 },
+                      desiredSizeOverride: true,
+                      childViews: []
+                    },
+                    {
+                      type: "SubView",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 192 },
+                        size: { type: "Size", width: 150, height: 88 }
+                      },
+                      visible: true,
+                      name: "pick_2_3",
+                      style: {
+                        type: "ViewStyle",
+                        backgroundFill: { type: "Fill", kind: "Color", color: "#fafaf8" },
+                        rectRadius: 6
+                      },
+                      desiredSize: { type: "Size", width: 150, height: 88 },
+                      desiredSizeOverride: true,
+                      childViews: []
+                    }
+                  ]
+                },
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 316, y: 0 },
+                    size: { type: "Size", width: 150, height: 280 }
+                  },
+                  visible: true,
+                  layout: { type: "FlexLayout", orientation: "Vertical", spacing: 8 },
+                  childViews: [
+                    {
+                      type: "SubView",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 0 },
+                        size: { type: "Size", width: 150, height: 88 }
+                      },
+                      visible: true,
+                      name: "pick_3_1",
+                      style: {
+                        type: "ViewStyle",
+                        backgroundFill: { type: "Fill", kind: "Color", color: "#fafaf8" },
+                        rectRadius: 6
+                      },
+                      desiredSize: { type: "Size", width: 150, height: 88 },
+                      desiredSizeOverride: true,
+                      childViews: []
+                    },
+                    {
+                      type: "SubView",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 96 },
+                        size: { type: "Size", width: 150, height: 88 }
+                      },
+                      visible: true,
+                      name: "pick_3_2",
+                      style: {
+                        type: "ViewStyle",
+                        backgroundFill: { type: "Fill", kind: "Color", color: "#fafaf8" },
+                        rectRadius: 6
+                      },
+                      desiredSize: { type: "Size", width: 150, height: 88 },
+                      desiredSizeOverride: true,
+                      childViews: []
+                    },
+                    {
+                      type: "SubView",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 192 },
+                        size: { type: "Size", width: 150, height: 88 }
+                      },
+                      visible: true,
+                      name: "pick_3_3",
+                      style: {
+                        type: "ViewStyle",
+                        backgroundFill: { type: "Fill", kind: "Color", color: "#fafaf8" },
+                        rectRadius: 6
+                      },
+                      desiredSize: { type: "Size", width: 150, height: 88 },
+                      desiredSizeOverride: true,
+                      childViews: []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 10, y: 323 },
+                size: { type: "Size", width: 466, height: 17 }
+              },
+              visible: true,
+              layout: { type: "FlexLayout", orientation: "Horizontal", spacing: 8 },
+              desiredSize: { type: "Size", width: 466, height: 17 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Label",
+                  text: "1-POINT",
+                  textAlignment: "Center",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 0 },
+                    size: { type: "Size", width: 150, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "1-POINT",
+                    wordWrap: true,
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+                    textColor: "#a0a0a0",
+                    textAlignment: "Center"
+                  },
+                  desiredSize: { type: "Size", width: 150, height: 17 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Label",
+                  text: "2-POINT",
+                  textAlignment: "Center",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 158, y: 0 },
+                    size: { type: "Size", width: 150, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "2-POINT",
+                    wordWrap: true,
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+                    textColor: "#a0a0a0",
+                    textAlignment: "Center"
+                  },
+                  desiredSize: { type: "Size", width: 150, height: 17 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Label",
+                  text: "3-POINT",
+                  textAlignment: "Center",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 316, y: 0 },
+                    size: { type: "Size", width: 150, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "3-POINT",
+                    wordWrap: true,
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+                    textColor: "#a0a0a0",
+                    textAlignment: "Center"
+                  },
+                  desiredSize: { type: "Size", width: 150, height: 17 },
+                  desiredSizeOverride: true
+                }
+              ]
+            },
+            {
+              type: "Label",
+              text: "Esc closes; the rig is saved with the document",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 10, y: 348 },
+                size: { type: "Size", width: 466, height: 17 }
+              },
+              name: "pickerNote",
+              style: {
+                type: "LabelStyle",
+                text: "Esc closes; the rig is saved with the document",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textColor: "#ffb454",
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 466, height: 17 },
+              desiredSizeOverride: true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

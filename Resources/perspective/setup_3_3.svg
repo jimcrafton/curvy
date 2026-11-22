@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="120 80 660 388" width="330" height="194">
+<line x1="-2000" x2="3000" y1="409.3939393939394" y2="409.3939393939394" stroke="#bbb" stroke-width="2"/>
+<line x1="250.0" y1="409.4" x2="450.0" y2="214.0" stroke="#b5b5b5" stroke-width="4"/>
+<line x1="680.0" y1="409.4" x2="450.0" y2="214.0" stroke="#b5b5b5" stroke-width="4"/>
+<line x1="250.0" y1="409.4" x2="450.0" y2="326.0" stroke="#b5b5b5" stroke-width="4"/>
+<line x1="680.0" y1="409.4" x2="450.0" y2="326.0" stroke="#b5b5b5" stroke-width="4"/>
+<line x1="450.0" y1="79.4" x2="450.0" y2="214.0" stroke="#b5b5b5" stroke-width="4"/>
+<line x1="450.0" y1="79.4" x2="450.0" y2="326.0" stroke="#b5b5b5" stroke-width="4"/>
+<polygon points="450.0,326.0 325.3,378.0 441.1,388.3 579.5,373.0" fill="#fff" stroke="#111" stroke-width="9" stroke-linejoin="round"/>
+<polygon points="450.0,214.0 450.0,326.0 325.3,378.0 355.0,306.8" fill="#fff" stroke="#111" stroke-width="9" stroke-linejoin="round"/>
+<polygon points="450.0,214.0 450.0,326.0 579.5,373.0 545.0,294.7" fill="#fff" stroke="#111" stroke-width="9" stroke-linejoin="round"/>
+</svg>

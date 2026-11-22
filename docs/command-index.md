@@ -1,0 +1,173 @@
+# Command index
+
+The master list of editor commands (the strings `WorkspaceController::runCommand` takes). **Update this file whenever a command is added,
+renamed, rebound, wired or removed.** Tools are described in `docs/tool-index.md`, the rings in `docs/ring-menus.md`, the planned command
+registry and Keyboard settings page in `docs/actions-plan.md` (tracker AC-01).
+
+Last updated 2026-11-21.
+
+**Hotkeys.** There are no global hotkeys yet: commands are reached from rings (Space tap, or a secondary press on the canvas) and from the
+graph view's node ring. The "Hotkey" column gives the key as `Ring + letter`, which works only while that ring is open (Shift + letter = the
+slot's option box). A key written bare (`D`) works directly in the context named. "none" = no key at all (reachable only by a ring click or
+from code). Status: **wired** = does something, **dimmed** = a ring slot exists but the command is not built yet (the ring shows it
+disabled).
+
+## Files and documents
+
+| Command | Description | Hotkey | Status |
+| --- | --- | --- | --- |
+| `file.open` | Open a document (file dialog) | New ring O; Document ring O | wired |
+| `file.save` | Save the document | Document ring S | wired |
+| `dialog.new` | New document dialog | New ring hub "Create..." | wired |
+| `dialog.setup` | Document setup dialog | Document ring hub "Setup..." | wired |
+| `dialog.settings` | Settings dialog | New ring S; View ring S | wired |
+| `new.letter` | New document, Letter (612 x 792) | New ring 1 | wired |
+| `new.a4` | New document, A4 (595 x 842) | New ring 2 | wired |
+| `new.fullhd` | New document, Full HD (1920 x 1080) | New ring 3 | wired |
+| `new.square` | New document, Square 1080 | New ring 4 | wired |
+| `file.importPdf` | Import PDF / AI | New ring I; Import ring F | dimmed (port from `tmp/`) |
+| `file.placeImage` | Place a picture | Import ring P | dimmed |
+| `file.traceImage` | Trace a picture | Import ring T | dimmed |
+| `file.exportImage` | Export image | Export ring I | dimmed (port from `tmp/`) |
+| `file.exportPdf` | Export PDF | Export ring P | dimmed |
+| `file.exportEps` | Export EPS | Export ring E | dimmed |
+| `file.exportArtboards` | Export artboards | Export ring A | dimmed |
+| `doc.newArtboard` | New artboard | Document ring A | dimmed |
+
+## Rings (open another ring)
+
+| Command | Description | Hotkey | Status |
+| --- | --- | --- | --- |
+| `ring.new` | New ring (the ring shown when no document is open) | Document ring N | wired |
+| `ring.create` | Create ring: shape tools and Select | Space tap over the page (no shape under the pointer) | wired |
+| `ring.document` | Document ring | Space tap over the grey workspace around the page; Back from Export / Import / View | wired |
+| `ring.export` | Export sub-ring | Document ring E | wired |
+| `ring.import` | Import sub-ring | Document ring I | wired |
+| `ring.view` | View sub-ring | Document ring V; Back from Rulers | wired |
+| `ring.rulers` | Rulers / guides sub-ring | View ring G | wired |
+| `ring.object` | Object ring | Space tap over a shape (selects it first) | wired |
+| `ring.arrange` | Arrange sub-ring | Object ring 1 | wired |
+| `ring.trace` | Trace ring (opens by itself while a trace tool is current) | Document ring T chooses the Trace line tool, which opens it | wired |
+| `ring.traceDraw` | Trace Draw sub-ring | Trace ring D | wired |
+| `ring.traceLayer` | Trace Layer sub-ring | Trace ring hub "Layer..." | wired |
+
+## Tools and options cards
+
+Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool current; `options.*` makes it current and opens its options card.
+
+| Command | Description | Hotkey | Status |
+| --- | --- | --- | --- |
+| `tool.select` | Select tool | Create ring V; Trace ring X (Done) | wired |
+| `options.select` | Select tool options card | Create ring Shift+V | wired |
+| `tool.traceLine` | Trace line | Document ring T; Trace Draw ring L | wired |
+| `tool.traceRect` | Trace rectangle | Trace Draw ring R | wired |
+| `tool.traceEllipse` | Trace ellipse | Trace Draw ring E | wired |
+| `tool.tracePolyline` | Trace polyline | Trace Draw ring P | wired |
+| `options.tracePolyline` | Polyline options card | Trace Draw ring Shift+P | wired |
+| `tool.traceCurve` | Trace curve | Trace Draw ring C | wired |
+| `options.traceCurve` | Curve options card | Trace Draw ring Shift+C | wired |
+| `tool.traceArc` | Trace arc | Trace Draw ring A | wired |
+| `options.traceArc` | Arc options card | Trace Draw ring Shift+A | wired |
+| `tool.traceDimension` | Trace dimension (figures on trace shapes) | Trace ring M | wired |
+| `tool.traceSelect` | Trace select | Trace ring S | wired |
+| `tool.tracePerspective` | Perspective rig (opens the setup picker while the rig has no points) | Trace ring P | wired |
+| `options.tracePerspective` | Perspective options card (Setup, Spacing, Guide style) | Trace ring Shift+P | wired |
+| `tool.rect` | Rectangle | Create ring R | dimmed ("not built yet" message) |
+| `tool.ellipse` | Ellipse | Create ring E | dimmed |
+| `tool.polygon` | Polygon | Create ring P | dimmed |
+| `options.polygon` | Polygon options | Create ring Shift+P | dimmed |
+| `tool.star` | Star | Create ring S | dimmed |
+| `options.star` | Star options | Create ring Shift+S | dimmed |
+| `tool.line` | Line | Create ring L | dimmed |
+| `tool.pencil` | Freehand | Create ring B | dimmed |
+| `options.pencil` | Freehand options | Create ring Shift+B | dimmed |
+| `tool.text` | Text | Create ring T | dimmed |
+| `dialog.shape` | Shape options (hub of the Create ring) | Create ring hub | dimmed |
+
+## Select
+
+| Command | Description | Hotkey | Status |
+| --- | --- | --- | --- |
+| `select.by` | Show the Select by panel | Select options card "By..." button | wired |
+| `select.similar` | Select shapes sharing the selection's value | Select options card "Similar" button | wired |
+
+## View
+
+| Command | Description | Hotkey | Status |
+| --- | --- | --- | --- |
+| `view.fitPage` | Zoom to fit the page | View ring 0 | wired |
+| `view.toolbar` | Show / hide the left dock | View ring T | wired |
+| `view.properties` | Show / hide the right dock | View ring P | wired |
+| `view.theme` | Toggle dark / light theme (allowed while busy) | View ring L | wired |
+| `view.graph` | Show / hide the node graph | View ring N; Tab (canvas or graph focus) | wired |
+| `view.timeline` | Timeline | View ring M | dimmed |
+| `view.toggleRulers` | Show / hide rulers | Rulers ring R | wired |
+| `view.toggleGuides` | Show / hide guides | Rulers ring G | wired |
+| `view.lockGuides` | Lock / unlock guides | Rulers ring L | wired |
+| `view.clearGuides` | Delete all guides | Rulers ring C | wired |
+| `view.resetRulerOrigin` | Ruler origin back to the page corner | Rulers ring O | wired |
+
+## Trace layer and snapping
+
+| Command | Description | Hotkey | Status |
+| --- | --- | --- | --- |
+| `view.toggleTrace` | Show / hide the trace layer | Trace Layer ring H | wired |
+| `trace.lock` | Lock / unlock the trace layer | Trace Layer ring K | wired |
+| `trace.clear` | Delete every trace item (one undo step) | Trace Layer ring X | wired |
+| `trace.placeImage` | Choose an image file and place it on the trace layer (linked, fitted to the page, then the Trace image tool is current) | Trace Layer ring P | wired |
+| `tool.traceImage` | Trace image tool: choose, move, resize and delete reference pictures | Trace Layer ring I | wired |
+| `options.traceImage` | Trace image options card (width, height, keep proportions, opacity of the chosen picture); it also opens with `tool.traceImage` and `trace.placeImage` | Trace Layer ring Shift+I | wired |
+| `snap.toggle` | Snapping on / off (`Settings::snap.enabled`) | Trace ring N | wired |
+| `options.snap` | Snap options card | Trace ring Shift+N | wired |
+
+## Node graph
+
+These work in the graph view; `D B F R G U E X` are also bare hotkeys there (no Shift, Ctrl or Alt), as well as slots of the node ring.
+
+| Command | Description | Hotkey | Status |
+| --- | --- | --- | --- |
+| `graph.display` | Show the selected node on the canvas | D (graph focus); node ring D | wired |
+| `graph.bypass` | Bypass / enable the selected node | B | wired |
+| `graph.freeze` | Freeze / unfreeze the selected node | F | wired |
+| `graph.rename` | Focus the Node panel name field | R | wired |
+| `graph.group` | Group the selected node | G | wired |
+| `graph.ungroup` | Ungroup the selected group | U | wired |
+| `graph.enter` | Enter the selected layer or group | E | wired |
+| `graph.exit` | Leave the current network (one level up) | X | wired |
+| `graph.data` | Point table for the selected node (node ring hub "Data...") | none | wired |
+
+## Object and edit (ring slots only)
+
+| Command | Description | Hotkey | Status |
+| --- | --- | --- | --- |
+| `dialog.object` | Object properties (hub of the Object ring) | Object ring hub | dimmed |
+| `object.group` | Group the selected shapes | Object ring 2 | dimmed |
+| `object.flipHorizontal` | Flip horizontally | Object ring F | dimmed |
+| `object.lock` | Lock the selection | Object ring K | dimmed |
+| `card.color` | Colour card | Object ring 3 | dimmed |
+| `card.stroke` | Stroke card | Object ring 4 | dimmed |
+| `edit.duplicate` | Duplicate | Object ring D | dimmed |
+| `edit.delete` | Delete | Object ring X | dimmed |
+| `arrange.bringToFront` | Bring to front | Arrange ring F | dimmed |
+| `arrange.bringForward` | Bring forward | Arrange ring W | dimmed |
+| `arrange.sendBackward` | Send backward | Arrange ring B | dimmed |
+| `arrange.sendToBack` | Send to back | Arrange ring K | dimmed |
+
+## Keys and gestures that are not commands
+
+These are handled directly by the key filter (`WorkspaceController::filterKey`, `filterGraphKey`) or by a tool, not through `runCommand`. They
+become commands when the registry in `docs/actions-plan.md` is built.
+
+| Key / gesture | Does | Where |
+| --- | --- | --- |
+| Space (tap) | Open the ring for what is under the pointer: New (no document), Node ring (graph), Trace ring (trace tool), Object, Create, Document | canvas, graph |
+| Space (hold) + drag | Pan; with Ctrl, zoom around the press | canvas |
+| Secondary press (right button, pen barrel) | Open the ring (pen barrel can be set to pan) | canvas, graph |
+| Esc | Close the ring; close the options card; cancel a running task; tool cancel | canvas |
+| Tab / Shift+Tab | Select tool: cycle shapes; otherwise Tab toggles the graph | canvas |
+| Tab | Toggle the graph | graph |
+| Ctrl+A | Select all | canvas |
+| 1 to 8 | Apply a recent colour while the Node panel colour card is open | canvas, graph |
+| A ring's letter / number | Run that slot (Shift = its option box) | ring open |
+
+Keys inside a tool (Enter, Backspace, Delete, M, F and so on) are in the "Keys in the tool" column of `docs/tool-index.md`.

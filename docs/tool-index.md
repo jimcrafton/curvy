@@ -1,0 +1,50 @@
+# Tool index
+
+The master list of canvas tools. **Update this file whenever a tool is added, renamed, rebound or removed.** Design of the tool system
+itself is in `docs/tools.md`; the trace tools are described in `docs/trace-layer.md`; the rings in `docs/ring-menus.md`.
+
+Last updated 2026-11-21. The commands behind the ring slots are in `docs/command-index.md`.
+
+**Hotkeys.** No tool has a global hotkey today: a tool is chosen from a ring (Space, or a secondary press on the canvas), and the key is the
+letter on its ring slot, pressed while that ring is open. The "Ring key" column gives the ring and the letter. Keys a tool handles once it
+is the current tool are in the "Keys in the tool" column.
+
+## Built tools
+
+| Tool (id) | Description | Chosen from (ring key) | Keys in the tool |
+| --- | --- | --- | --- |
+| Select (`select`) | Click, marquee, group isolation, Tab cycling, drag-resize dimension scrub. Default tool. | Create ring V (option box: options card); Trace ring Done X returns to it | Esc cancel / leave group / clear; Enter close marquee; M cycle region; Ctrl+A all; Tab / Shift+Tab cycle |
+| Trace line (`traceLine`) | Draw a guide line on the trace layer; perpendicular lock, ray snaps, line-up. | Document ring T; Trace Draw ring L | Esc cancel |
+| Trace rectangle (`traceRect`) | Drag a rectangle on the trace layer (Shift square, Alt from centre). | Trace Draw ring R | Esc cancel |
+| Trace ellipse (`traceEllipse`) | Drag an ellipse (Shift circle, Alt from centre). | Trace Draw ring E | Esc cancel |
+| Trace polyline (`tracePolyline`) | Click vertices; Enter or double-click finishes; click first vertex closes. Option: close the shape. | Trace Draw ring P (option box) | Esc cancel; Enter finish; Backspace remove last vertex; Shift 45 degrees |
+| Trace curve (`traceCurve`) | Smooth curve through clicked points (Catmull-Rom). Two points are legal. | Trace Draw ring C (option box) | as polyline |
+| Trace arc (`traceArc`) | Arc by three points or centre, start, end. Options: place by, clockwise. | Trace Draw ring A (option box) | Esc cancel; Backspace remove last point |
+| Trace dimension (`traceDimension`) | Click a trace shape to show its figures; double-click a label to type a value. | Trace ring M | Esc deselect shape |
+| Trace select (`traceSelect`) | Select, move and delete trace items. Its card stays open: type Width and Height of the selection (scaled about its top left; "Keep proportions" lock on by default). | Trace ring S | Esc cancel / clear; Delete or Backspace delete |
+| Trace image (`traceImage`) | Choose, move (drag), resize in proportion (drag a corner) and delete reference pictures. Its card opens with the tool and stays open: type Width and Height (document unit, "Keep proportions" lock on by default) and set Opacity. | Trace Layer ring I | Esc drop drag / choice; Delete or Backspace delete |
+| Perspective (`tracePerspective`) | Set up and edit the perspective rig: a picker of nine setups (1, 2, 3 point, three variants) makes the points and a setup box to drag; press on empty canvas places a point, on a point drags it. Guides come from the active point in five styles; spacing and style are its options. See `docs/perspective-setup.md`. | Trace ring P (options: Shift+P) | Esc cancel / deselect; F step the fan spacing; Tab next active point; Enter put the setup box away; B show it; Delete remove the selected point |
+
+The Trace ring opens whenever the current tool's id starts with `trace`. Its other slots: Draw (sub-ring), Snap N (press = snapping on/off; option
+box = the Snap card with Points, Edges, Crossings, Guides, Line-up, Perspective rays), Layer... (hub, a sub-ring
+with Show / hide H, Lock K, Delete all X), Done X (back to Select).
+
+### Options-only tools (registered, never current)
+
+| Tool (id) | Description | Chosen from |
+| --- | --- | --- |
+| Snap (`snap`) | Carries the snap settings (`Settings::snap`) for the Snap card. | Trace ring Snap slot's option box |
+
+## Not built yet (ring slots exist, dimmed)
+
+| Tool | Ring slot | Notes |
+| --- | --- | --- |
+| Rectangle | Create ring R | v1 code in `tmp/`; recommended next tool |
+| Ellipse | Create ring E | |
+| Polygon | Create ring P (option box) | |
+| Star | Create ring S (option box) | |
+| Line | Create ring L | |
+| Freehand | Create ring B (option box) | |
+| Text | Create ring T | |
+| Pen | none | still in `WorkspaceController` and `sketchobjects.cpp`; to become a `PenTool` |
+

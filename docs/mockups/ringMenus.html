@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Curvy ring menus: context and transitions</title>
+<style>
+  :root { --bg:#1e1f22; --panel:#26272b; --workspace:#2b2d31; --text:#e6e7ea; --muted:#9a9ea8; --accent:#4c8dff; --amber:#ffb454; --slot:#313338; --line:#4a4d55; --trace:#e040fb; --teal:#00bcd4; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.4 "Segoe UI", system-ui, sans-serif; }
+  header { padding:12px 16px; background:var(--panel); border-bottom:1px solid #000; }
+  header h1 { margin:0 0 4px; font-size:15px; }
+  header p { margin:0; color:var(--muted); max-width:1100px; }
+  .controls { display:flex; flex-wrap:wrap; gap:16px; padding:10px 16px; background:#222327; border-bottom:1px solid #000; align-items:center; }
+  .group { display:flex; align-items:center; gap:6px; }
+  .group > span { color:var(--muted); margin-right:2px; }
+  button { background:var(--slot); color:var(--text); border:1px solid var(--line); border-radius:14px; padding:3px 12px; font:inherit; cursor:pointer; }
+  button.on { background:var(--accent); border-color:var(--accent); }
+  button:disabled { opacity:.4; cursor:default; }
+  select { background:#2a2c31; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:2px 6px; font:inherit; }
+  label { color:var(--muted); display:flex; align-items:center; gap:5px; }
+  #wrap { display:flex; gap:16px; padding:16px; align-items:flex-start; flex-wrap:wrap; justify-content:center; }
+  #stage { position:relative; width:760px; height:520px; background:var(--workspace); border:1px solid #000; overflow:hidden; user-select:none; }
+  #page { position:absolute; left:80px; top:50px; width:600px; height:400px; background:#fff; box-shadow:0 2px 10px #0008; }
+  #sheet { position:absolute; left:80px; top:50px; width:600px; height:400px; background:#ffffff99; display:none; pointer-events:none; }
+  #stage.tracing #sheet { display:block; }
+  #stage.tracing { cursor:crosshair; }
+  .shape { position:absolute; border-radius:50%; background:#f5a623; border:2px solid #b36b00; left:130px; top:110px; width:110px; height:110px; }
+  #art { position:absolute; left:0; top:0; pointer-events:none; }
+  #tlabel { position:absolute; color:#6a6e78; font-size:11px; left:90px; top:456px; }
+  .dim { font:600 11px "Segoe UI"; fill:#00796b; paint-order:stroke; stroke:#ffffffcc; stroke-width:3px; }
+  #ring { position:absolute; width:0; height:0; z-index:8; display:none; }
+  #ring .hub { position:absolute; left:-40px; top:-40px; width:80px; height:80px; border-radius:50%; background:#17181bf0; border:1px solid #5a5d66; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:12px; color:var(--amber); line-height:1.2; text-align:center; cursor:pointer; }
+  #ring .hub:hover { border-color:var(--amber); }
+  #ring .hub small { color:var(--muted); font-size:10px; }
+  #ring .slot { position:absolute; transform:translate(-50%,-50%); min-width:126px; height:30px; display:flex; align-items:center; gap:6px; padding:0 8px; border-radius:15px; background:#17181bf0; border:1px solid #5a5d66; color:var(--text); cursor:pointer; font-size:12px; white-space:nowrap; }
+  #ring .slot:hover { border-color:var(--amber); background:#2b2d33; }
+  #ring .slot.sub { padding-right:22px; }
+  #ring .slot.sub::after { content:"\203A"; position:absolute; right:9px; color:var(--amber); font-weight:700; }
+  #ring .slot.cur { border-color:var(--amber); }
+  #ring .slot.on { background:#1d3a2c; border-color:#4caf50; }
+  #ring .slot.weak { border-style:dashed; color:var(--muted); }
+  #ring .obox { display:inline-block; width:14px; height:12px; border:1.3px solid var(--amber); border-top-width:3.2px; border-radius:2.5px; margin-left:auto; flex:none; }
+  #ring .obox:hover { background:#ffb45444; }
+  .key { display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 4px; border-radius:6px; background:#3a3d43; border:1px solid #5a5d66; font:600 11px "Segoe UI"; }
+  #hint { position:absolute; left:0; right:0; bottom:0; height:28px; background:var(--panel); border-top:1px solid #000; color:var(--muted); padding:3px 10px; display:flex; align-items:center; gap:12px; font-size:12px; z-index:3; white-space:nowrap; overflow:hidden; }
+  #hint b { color:var(--amber); }
+  #optcard { position:absolute; display:none; width:210px; padding:8px 12px; background:#17181bf5; border:1px solid #5a5d66; border-radius:10px; z-index:9; color:var(--muted); font-size:12px; }
+  #optcard b { color:var(--text); }
+  #side { width:350px; display:flex; flex-direction:column; gap:12px; }
+  .card { background:var(--panel); border:1px solid #000; border-radius:8px; padding:10px 12px; }
+  .card h2 { margin:0 0 6px; font-size:13px; }
+  #ctx { color:var(--amber); }
+  #trail { display:flex; flex-wrap:wrap; gap:4px; align-items:center; min-height:24px; }
+  #trail .step { padding:1px 8px; border-radius:10px; background:#17181b; border:1px solid #5a5d66; font-size:12px; }
+  #trail .arrow { color:var(--muted); }
+  #hops { margin-top:6px; color:var(--muted); }
+  #hops b { color:var(--text); }
+  .goalrow { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .goalrow button { font-size:12px; padding:2px 10px; }
+  #log { max-height:120px; overflow:auto; color:var(--muted); font-size:12px; }
+  #log div b { color:var(--text); }
+  #notes { max-width:1280px; margin:0 auto; padding:0 16px 28px; color:var(--muted); }
+  #notes h2 { color:var(--text); font-size:14px; margin:20px 0 6px; }
+  #notes li { margin-bottom:4px; }
+  #notes b { color:var(--text); }
+  .maps { display:grid; grid-template-columns:repeat(auto-fit,minmax(380px,1fr)); gap:16px; }
+  .map { background:var(--panel); border:1px solid #000; border-radius:8px; padding:10px 12px; }
+  .map h3 { margin:0 0 8px; font-size:13px; color:var(--text); }
+  .node { margin:3px 0; }
+  .ctxbox { display:inline-block; padding:1px 8px; border-radius:6px; background:#1b2a44; border:1px solid #2f4a7a; color:#a8c4ff; }
+  .ringbox { display:inline-block; padding:1px 8px; border-radius:10px; background:#17181b; border:1px solid #5a5d66; color:var(--text); font-weight:600; }
+  .ringbox.new { border-color:var(--amber); color:var(--amber); }
+  .go { color:var(--muted); margin:0 4px; }
+  .children { margin-left:22px; border-left:1px solid var(--line); padding-left:10px; }
+  .toolbox { display:inline-block; padding:1px 8px; border-radius:6px; background:#2a2230; border:1px solid #6a3f78; color:#e2b4f0; }
+  .hopbad { color:#ff8a80; }
+  .hopgood { color:#80e27e; }
+  table.inv { border-collapse:collapse; margin-top:6px; }
+  table.inv td, table.inv th { border:1px solid var(--line); padding:3px 10px; text-align:left; }
+  table.inv th { color:var(--text); background:#222327; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ring menus: which ring opens where, and where each slot leads</h1>
+  <p>Right-click on the stage (or press <span class="key">Space</span>) to open the ring for the context under the pointer. <b>As built</b> is today's code; <b>Proposed</b> adds a Trace ring because the trace layer now needs six drawing tools (Line, Rect/Square, Ellipse/Circle, Curve, Arc, PolyLine), Select, Dimension and Snap. Two layouts of the Trace ring are compared. While a trace tool is current, <b>draw on the stage with the left button</b>: every tool shows a live dimension, and the Dimension tool keeps the dimension on a shape (click it). Snapping follows the Snap toggles. Esc closes a ring or cancels a drawing; Enter (or a double-click) finishes a PolyLine or Curve (click 2 or more points; the Curve is a smooth curve through them); an Arc is three clicks.</p>
+</header>
+
+<div class="controls">
+  <div class="group"><span>Scheme</span><button id="sBuilt" class="on">As built</button><button id="sProp">Proposed</button></div>
+  <div class="group" id="layoutGroup"><span>Trace ring layout</span><button id="lA">A: tools flat</button><button id="lB" class="on">B: grouped (chosen)</button></div>
+  <div class="group"><span>Current tool</span><select id="tool"></select></div>
+  <div class="group"><label><input id="cDoc" type="checkbox" checked> document open</label><label><input id="cGraph" type="checkbox"> node graph shown</label><button id="bClear">Clear trace</button></div>
+</div>
+
+<div id="wrap">
+  <div id="stage">
+    <div id="page"></div>
+    <div class="shape"></div>
+    <div id="sheet"></div>
+    <svg id="art" width="760" height="520" viewBox="0 0 760 520"></svg>
+    <div id="tlabel">orange = artwork shape (right-click &rarr; Object ring) &nbsp;|&nbsp; white = page &nbsp;|&nbsp; grey = workspace</div>
+    <div id="optcard"></div>
+    <div id="ring"></div>
+    <div id="hint"></div>
+  </div>
+
+  <div id="side">
+    <div class="card"><h2>Context under the pointer</h2><div id="ctx">Right-click the stage.</div></div>
+    <div class="card"><h2>Trail</h2><div id="trail"></div><div id="hops"></div>
+      <div class="goalrow" id="goals"></div></div>
+    <div class="card"><h2>Snap (state)</h2><div id="snapState" style="color:var(--muted)"></div></div>
+    <div class="card"><h2>What was chosen</h2><div id="log"></div></div>
+  </div>
+</div>
+
+<div id="notes">
+  <h2>Trace tools and what each needs</h2>
+  <table class="inv" id="inv"></table>
+
+  <h2>Context rules, side by side</h2>
+  <div class="maps" id="maps"></div>
+
+  <h2>Reading the two layouts</h2>
+  <ul>
+    <li><b>The rule is the same in both:</b> "a trace tool is the current tool" picks the Trace ring anywhere on the canvas, ahead of the shape / page / grey tests. Document &rarr; <b>Trace</b> is the one-hop way in. Rulers goes back to five slots.</li>
+    <li><b>A: tools flat.</b> The six drawing tools, Select and Dimension fill the ring (8), so switching tools is <b>one tap</b>, which is what you do most while tracing. Everything about the layer (Snap, Perspective, show/hide, lock, delete all, Done) sits one hop away behind the hub ("Layer..."). Cost: Done and Snap are two taps.</li>
+    <li><b>B: grouped.</b> The ring is Draw &rsaquo;, Select, Dimension, Snap &rsaquo;, Perspective, Layer &rsaquo;, Done, so the top ring is short and tidy and Done is one tap. Cost: every switch between drawing tools is <b>two taps</b> (Draw, then the tool).</li>
+    <li><b>Snap is a ring of toggles</b> in both layouts (Points, Edges, Crossings, Guides, Line-up, Perspective rays). It stays open while you toggle, and a green slot means on. Ctrl still turns every snap off while held.</li>
+    <li><b>Dimension</b> is a tool: click a trace shape to keep its dimensions on view (click again to hide them), double-click a figure to type a value. Every drawing tool also shows its live dimension while you drag, which is the same text the Dimension tool keeps.</li>
+    <li><b>Option boxes</b> (the small amber box on a slot) carry per-tool options: Rect (square, from centre), Ellipse (circle, from centre), Arc (three points or centre-start-end), PolyLine (closed), Curve (smooth through points or bezier handles, closed). Line has none.</li>
+    <li><b>Perspective</b> is a dashed placeholder while it is being reworked.</li>
+  </ul>
+</div>
+
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const stage = el("stage"), ringEl = el("ring"), svg = el("art");
+const SVGNS = "http://www.w3.org/2000/svg";
+
+// ---------- tools ----------
+const TOOLS = {
+  select:"Select", rect:"Rectangle",
+  traceLine:"Trace: Line", traceRect:"Trace: Rect / Square", traceEllipse:"Trace: Ellipse / Circle", traceCurve:"Trace: Curve",
+  traceArc:"Trace: Arc", tracePoly:"Trace: PolyLine", traceSelect:"Trace: Select", traceDim:"Trace: Dimension", tracePersp:"Trace: Perspective",
+};
+const BUILT_TOOLS = ["select","rect","traceLine","traceRect","traceSelect","tracePersp"];
+const isTrace = t => t.startsWith("trace");
+const DRAW = ["traceLine","traceRect","traceEllipse","traceCurve","traceArc","tracePoly"];
+const OPTIONS = {
+  traceRect:"<b>Rect / Square</b><br>&#9744; Square (Shift)<br>&#9744; From centre (Alt)",
+  traceEllipse:"<b>Ellipse / Circle</b><br>&#9744; Circle (Shift)<br>&#9744; From centre (Alt)",
+  traceCurve:"<b>Curve</b><br>(&#9679;) Smooth through points &nbsp; ( ) Bezier handles<br>&#9744; Closed<br>2 or more points; Enter finishes",
+  traceArc:"<b>Arc</b><br>(&#9679;) Three points &nbsp; ( ) Centre, start, end",
+  tracePoly:"<b>PolyLine</b><br>&#9744; Closed<br>Enter finishes, Esc cancels",
+};
+
+// ---------- ring data ----------
+const R = (title, hubLabel, hubCmd, slots, bottom) => ({ title, hubLabel, hubCmd, slots, bottom });
+const S = (label, key, cmd, x) => Object.assign({ label, key, cmd }, x || {});
+const snap = { points:true, edges:true, crossings:true, guides:true, lineup:true, rays:false };
+const SNAPNAMES = { points:["Points","P"], edges:["Edges","E"], crossings:["Crossings","X"], guides:["Guides","G"], lineup:["Line-up","L"], rays:["Persp. rays","R"] };
+
+function snapRing(backTo) {
+  return R("Snap", "Back", "ring:" + backTo, Object.keys(snap).map(k => S(SNAPNAMES[k][0], SNAPNAMES[k][1], "toggle:" + k, { checked: snap[k] })));
+}
+const COMMON = () => ({
+  new:     R("New", "Create...", "act:New document dialog", [S("Letter","1","act:New Letter"),S("A4","2","act:New A4"),S("Full HD","3","act:New Full HD"),S("Square","4","act:New Square"),S("Open","O","act:Open file"),S("Import","I","act:Import PDF"),S("Settings","S","act:Settings dialog")], 3),
+  create:  R("Create", "Shape options...", "act:Shape options dialog", [S("Rectangle","R","tool:rect"),S("Ellipse","E","act:Ellipse tool"),S("Polygon","P","act:Polygon tool"),S("Star","S","act:Star tool"),S("Line","L","act:Line tool"),S("Freehand","B","act:Freehand tool"),S("Text","T","act:Text tool"),S("Select","V","tool:select")]),
+  object:  R("Object", "Properties...", "act:Object properties dialog", [S("Arrange","1","ring:arrange"),S("Group","2","act:Group"),S("Color","3","act:Color card"),S("Stroke","4","act:Stroke card"),S("Duplicate","D","act:Duplicate"),S("Delete","X","act:Delete"),S("Flip","F","act:Flip"),S("Lock","K","act:Lock")]),
+  arrange: R("Arrange", "Back", "ring:object", [S("To front","F","act:To front"),S("Forward","W","act:Forward"),S("Backward","B","act:Backward"),S("To back","K","act:To back")]),
+  export:  R("Export", "Back", "ring:document", [S("Image","I","act:Export image"),S("PDF","P","act:Export PDF"),S("EPS","E","act:Export EPS"),S("Artboards","A","act:Export artboards")]),
+  import:  R("Import", "Back", "ring:document", [S("Picture","P","act:Place picture"),S("Trace image","T","act:Trace image"),S("PDF / AI","F","act:Import PDF")]),
+  select:  R("Select", "Back", "ring:document", [S("By...","B","act:Select by"),S("Similar","S","act:Select similar")]),
+  node:    R("Node", "Data...", "act:Node data", [S("Display","D","act:Display"),S("Bypass","B","act:Bypass"),S("Freeze","F","act:Freeze"),S("Rename","R","act:Rename"),S("Group","G","act:Group nodes"),S("Ungroup","U","act:Ungroup"),S("Enter","E","act:Enter"),S("Exit","X","act:Exit")]),
+  view:    R("View", "Back", "ring:document", [S("Toolbar","T","act:Toolbar"),S("Properties","P","act:Properties"),S("Rulers","G","ring:rulers"),S("Fit page","0","act:Fit page"),S("Theme","L","act:Theme"),S("Graph","N","act:Graph"),S("Timeline","M","act:Timeline"),S("Settings","S","act:Settings")]),
+});
+const drawSlots = () => [
+  S("Line","L","tool:traceLine"), S("Rect / Square","R","tool:traceRect",{ opts:true }), S("Ellipse / Circle","E","tool:traceEllipse",{ opts:true }),
+  S("Curve","C","tool:traceCurve",{ opts:true }), S("Arc","A","tool:traceArc",{ opts:true }), S("PolyLine","P","tool:tracePoly",{ opts:true }),
+];
+function builtRings() {
+  return Object.assign(COMMON(), {
+    document: R("Document", "Setup...", "act:Document setup dialog", [S("New artboard","A","act:New artboard"),S("New document","N","ring:new"),S("Open","O","act:Open"),S("Save","S","act:Save"),S("Export","E","ring:export"),S("Import","I","ring:import"),S("View","V","ring:view"),S("Select","L","ring:select")]),
+    rulers: R("Rulers", "Back", "ring:view", [S("Rulers","R","act:Rulers"),S("Guides","G","act:Guides"),S("Lock guides","L","act:Lock guides"),S("Clear guides","C","act:Clear guides"),S("Reset origin","O","act:Reset origin"),S("Trace rect","T","tool:traceRect"),S("Trace line","I","tool:traceLine"),S("Trace layer","H","act:Show/hide trace"),S("Trace select","S","tool:traceSelect"),S("Perspective","V","tool:tracePersp")]),
+  });
+}
+function propRings(layout) {
+  const base = Object.assign(COMMON(), {
+    document: R("Document", "Setup...", "act:Document setup dialog", [S("New artboard","A","act:New artboard"),S("New document","N","ring:new"),S("Open","O","act:Open"),S("Save","S","act:Save"),S("Export","E","ring:export"),S("Import","I","ring:import"),S("View","V","ring:view"),S("Trace","T","tool:traceLine",{ isNew:true })]),
+    rulers: R("Rulers", "Back", "ring:view", [S("Rulers","R","act:Rulers"),S("Guides","G","act:Guides"),S("Lock guides","L","act:Lock guides"),S("Clear guides","C","act:Clear guides"),S("Reset origin","O","act:Reset origin")]),
+  });
+  if (layout === "A") {
+    base.trace = R("Trace", "Layer...", "ring:tracelayer", drawSlots().concat([S("Select","S","tool:traceSelect"), S("Dimension","D","tool:traceDim",{ isNew:true })]));
+    base.tracelayer = R("Trace layer", "Back", "ring:trace", [
+      S("Snap","N","ring:snap",{ isNew:true }), S("Perspective","P","tool:tracePersp",{ weak:true }), S("Show / hide","H","act:Show/hide trace layer"),
+      S("Lock layer","K","act:Lock trace layer"), S("Delete all","X","act:Clear trace layer"), S("Done","D","tool:select",{ isNew:true })]);
+    base.snap = snapRing("tracelayer");
+  } else {
+    base.trace = R("Trace", "Layer options...", "act:Trace layer options card", [
+      S("Draw","D","ring:draw"), S("Select","S","tool:traceSelect"), S("Dimension","M","tool:traceDim",{ isNew:true }), S("Snap","N","ring:snap",{ isNew:true }),
+      S("Perspective","P","tool:tracePersp",{ weak:true }), S("Layer","Y","ring:tracelayer"), S("Done","X","tool:select",{ isNew:true })]);
+    base.draw = R("Draw", "Back", "ring:trace", drawSlots());
+    base.tracelayer = R("Trace layer", "Back", "ring:trace", [S("Show / hide","H","act:Show/hide trace layer"), S("Lock layer","K","act:Lock trace layer"), S("Delete all","X","act:Clear trace layer")]);
+    base.snap = snapRing("trace");
+  }
+  return base;
+}
+
+// ---------- state ----------
+let scheme = "built", layout = "B", ringId = null, ringAt = { x:0, y:0 }, trail = [], hops = 0, goal = null, pointer = { x:380, y:260 };
+let items = [], drag = null, preview = null, polyPts = null, clickPts = null, snapMark = null, lineup = [];
+const rings = () => scheme === "built" ? builtRings() : propRings(layout);
+const tool = () => el("tool").value;
+
+function fillTools() {
+  const names = scheme === "built" ? BUILT_TOOLS : Object.keys(TOOLS);
+  const cur = el("tool").value;
+  el("tool").innerHTML = names.map(k => '<option value="' + k + '">' + TOOLS[k] + "</option>").join("");
+  el("tool").value = names.includes(cur) ? cur : "select";
+}
+
+// ---------- context ----------
+function hitContext(x, y) {
+  if (x >= 130 && x <= 240 && y >= 110 && y <= 220) { return "shape"; }
+  if (x >= 80 && x <= 680 && y >= 50 && y <= 450) { return "page"; }
+  return "grey";
+}
+function resolve(where) {
+  if (el("cGraph").checked) { return { ring:"node", why:"node graph shown, a node is selected" }; }
+  if (!el("cDoc").checked) { return { ring:"new", why:"no document is open" }; }
+  if (scheme === "prop" && isTrace(tool())) { return { ring:"trace", why:"a trace tool is the current tool (new rule, anywhere on the canvas)" }; }
+  if (where === "shape") { return { ring:"object", why:"pointer over a shape" }; }
+  if (where === "page") { return { ring:"create", why:"pointer on the page, no shape" }; }
+  return { ring:"document", why:"pointer on the grey workspace" };
+}
+
+// ---------- ring drawing ----------
+function openRing(id, at) {
+  const ring = rings()[id];
+  ringId = id; ringAt = at;
+  ringEl.innerHTML = "";
+  el("optcard").style.display = "none";
+  const n = ring.slots.length;
+  const phase = ring.bottom != null ? 0.5 - ring.bottom / n : 0;
+  const hub = document.createElement("div");
+  hub.className = "hub";
+  hub.innerHTML = ring.title + "<small>" + ring.hubLabel + "</small>";
+  hub.onclick = e => { e.stopPropagation(); choose(ring.hubCmd, ring.hubLabel); };
+  ringEl.appendChild(hub);
+  const radius = n > 8 ? 128 : 118;
+  ring.slots.forEach((slot, i) => {
+    const a = (i / n + phase) * Math.PI * 2;
+    const d = document.createElement("div");
+    d.className = "slot" + (slot.cmd.startsWith("ring:") ? " sub" : "") + (slot.weak ? " weak" : "") + (slot.cmd === "tool:" + tool() ? " cur" : "") + (slot.checked ? " on" : "");
+    d.style.left = Math.sin(a) * radius + "px";
+    d.style.top = -Math.cos(a) * radius + "px";
+    d.innerHTML = '<span class="key">' + slot.key + "</span>" + (slot.checked !== undefined ? (slot.checked ? "&#10003; " : "") : "") + slot.label +
+      (slot.isNew ? ' <span style="color:var(--amber)">&#9733;</span>' : "") + (slot.opts ? '<span class="obox" title="options"></span>' : "");
+    d.onclick = e => {
+      e.stopPropagation();
+      if (e.target.classList.contains("obox")) { showOptions(slot, a, radius); return; }
+      choose(slot.cmd, slot.label);
+    };
+    ringEl.appendChild(d);
+  });
+  ringEl.style.left = at.x + "px";
+  ringEl.style.top = at.y + "px";
+  ringEl.style.display = "block";
+  trail.push(ring.title);
+  renderTrail();
+}
+function closeRing() { ringEl.style.display = "none"; ringId = null; el("optcard").style.display = "none"; }
+function showOptions(slot, a, radius) {
+  const key = slot.cmd.slice(5);
+  const card = el("optcard");
+  card.innerHTML = (OPTIONS[key] || "No options") + '<div style="margin-top:6px;color:var(--amber)">(card beside the slot; tool defaults for the next shape)</div>';
+  card.style.left = Math.min(540, ringAt.x + Math.sin(a) * radius + (Math.sin(a) < 0 ? -240 : 80)) + "px";
+  card.style.top = Math.max(10, ringAt.y - Math.cos(a) * radius - 20) + "px";
+  card.style.display = "block";
+}
+
+function choose(cmd, label) {
+  const kind = cmd.split(":")[0], arg = cmd.slice(cmd.indexOf(":") + 1);
+  hops++;
+  if (kind === "ring") { openRing(arg, ringAt); return; }
+  if (kind === "toggle") {
+    snap[arg] = !snap[arg];
+    logLine("Snap <b>" + SNAPNAMES[arg][0] + "</b> " + (snap[arg] ? "on" : "off"));
+    goalCheck("snap");
+    renderSnap();
+    openRing(ringId, ringAt);
+    trail.pop();
+    renderTrail();
+    return;
+  }
+  closeRing();
+  if (kind === "tool") {
+    el("tool").value = arg;
+    logLine("Tool: <b>" + TOOLS[arg] + "</b> (via " + trail.join(" &rsaquo; ") + ")");
+    applyTool();
+  } else {
+    logLine("<b>" + label + "</b> (via " + trail.join(" &rsaquo; ") + ")");
+  }
+  goalCheck("done");
+  renderTrail(true);
+}
+
+// ---------- trail and goals ----------
+let goalText = "";
+function renderTrail(done) {
+  el("trail").innerHTML = trail.map((t, i) => (i ? '<span class="arrow">&rarr;</span>' : "") + '<span class="step">' + t + "</span>").join("") +
+    (done ? '<span class="arrow">&rarr;</span><span class="step" style="border-color:var(--amber);color:var(--amber)">action</span>' : "");
+  el("hops").innerHTML = "Taps after the right-click: <b>" + hops + "</b>" + (goalText ? "<br>" + goalText : "");
+}
+function logLine(html) { const d = document.createElement("div"); d.innerHTML = html; el("log").prepend(d); }
+const GOALS = [
+  { id:"enter", label:"Enter tracing from the grey area", prop:false, setup:() => { setTool("select"); return { x:40, y:150 }; }, test:() => tool() === "traceLine" },
+  { id:"ellipse", label:"While tracing: switch to Ellipse", prop:true, setup:() => { setTool("traceLine"); return { x:420, y:330 }; }, test:() => tool() === "traceEllipse" },
+  { id:"snap", label:"While tracing: toggle a snap", prop:true, setup:() => { setTool("traceRect"); return { x:420, y:330 }; }, test:() => false, onSnap:true },
+  { id:"dim", label:"While tracing: pick Dimension", prop:true, setup:() => { setTool("traceArc"); return { x:420, y:330 }; }, test:() => tool() === "traceDim" },
+  { id:"done", label:"While tracing: leave (Done)", prop:true, setup:() => { setTool("traceLine"); return { x:420, y:330 }; }, test:() => tool() === "select" },
+];
+function setTool(t) { el("tool").value = t; applyTool(); }
+function goalCheck(event) {
+  if (!goal) { return; }
+  const hit = goal.onSnap ? event === "snap" : (event === "done" && goal.test());
+  if (hit) {
+    goalText = '<span class="' + (hops <= 2 ? "hopgood" : "hopbad") + '">Goal "' + goal.label + '" reached in ' + hops + " tap" + (hops === 1 ? "" : "s") + "</span>";
+    goal = null;
+  }
+}
+function buildGoals() {
+  el("goals").innerHTML = "";
+  GOALS.forEach(g => {
+    const b = document.createElement("button");
+    b.textContent = g.label;
+    b.disabled = g.prop && scheme !== "prop";
+    b.onclick = () => { closeRing(); goal = g; goalText = "Goal: " + g.label; const pos = g.setup(); openAt(pos.x, pos.y); };
+    el("goals").appendChild(b);
+  });
+}
+
+// ---------- opening ----------
+function openAt(x, y) {
+  const where = hitContext(x, y), res = resolve(where);
+  hops = 0; trail = [];
+  el("ctx").innerHTML = "Over <b>" + where + "</b> &rarr; <b>" + rings()[res.ring].title.toUpperCase() + "</b> ring<br><span style='color:var(--muted)'>" + res.why + "</span>";
+  openRing(res.ring, { x:Math.min(Math.max(x, 170), 590), y:Math.min(Math.max(y, 160), 350) });
+  if (!goal) { goalText = ""; }
+  renderTrail();
+}
+stage.addEventListener("contextmenu", e => {
+  e.preventDefault();
+  cancelDrawing();
+  const st = stage.getBoundingClientRect();
+  pointer = { x:e.clientX - st.left, y:e.clientY - st.top };
+  goal = null; goalText = "";
+  openAt(pointer.x, pointer.y);
+});
+window.addEventListener("keydown", e => {
+  if (e.key === "Escape") { if (ringId) { closeRing(); } else { cancelDrawing(); } return; }
+  if (e.key === "Enter" && polyPts) { finishPoly(false); return; }
+  if (e.key === " " && !ringId) { e.preventDefault(); goal = null; goalText = ""; openAt(pointer.x, pointer.y); return; }
+  if (!ringId) { return; }
+  const k = e.key.toUpperCase();
+  const slot = rings()[ringId].slots.find(s => s.key.toUpperCase() === k);
+  if (slot) { e.preventDefault(); choose(slot.cmd, slot.label); }
+});
+
+// ---------- the tracing simulation ----------
+const fmt = v => v.toFixed(1);
+const dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+function snapPointsOf(it) {
+  const p = it.pts;
+  switch (it.kind) {
+    case "line": return [p[0], p[1], { x:(p[0].x + p[1].x) / 2, y:(p[0].y + p[1].y) / 2 }];
+    case "rect": { const [a, b] = p; return [a, { x:b.x, y:a.y }, b, { x:a.x, y:b.y }, { x:(a.x + b.x) / 2, y:(a.y + b.y) / 2 }]; }
+    case "ellipse": { const [a, b] = p; const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2; return [{ x:cx, y:cy }, { x:a.x, y:cy }, { x:b.x, y:cy }, { x:cx, y:a.y }, { x:cx, y:b.y }]; }
+    default: return p.slice();
+  }
+}
+function segmentsOf(it) {
+  const p = it.pts;
+  if (it.kind === "line") { return [[p[0], p[1]]]; }
+  if (it.kind === "rect") { const [a, b] = p; return [[a, { x:b.x, y:a.y }], [{ x:b.x, y:a.y }, b], [b, { x:a.x, y:b.y }], [{ x:a.x, y:b.y }, a]]; }
+  if (it.kind === "poly") { const s = []; for (let i = 1; i < p.length; i++) { s.push([p[i - 1], p[i]]); } if (it.closed) { s.push([p[p.length - 1], p[0]]); } return s; }
+  return [];
+}
+function nearestOn(seg, q) {
+  const [a, b] = seg, dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+  const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2));
+  return { x:a.x + t * dx, y:a.y + t * dy };
+}
+function snapTo(q, ctrl) {
+  snapMark = null; lineup = [];
+  if (ctrl) { return q; }
+  const reach = 9;
+  if (snap.points) {
+    let best = reach, hit = null;
+    items.forEach(it => snapPointsOf(it).forEach(p => { const d = dist(p, q); if (d <= best) { best = d; hit = p; } }));
+    if (hit) { snapMark = { p:hit, label:"point" }; return { x:hit.x, y:hit.y }; }
+  }
+  if (snap.edges) {
+    let best = reach, hit = null;
+    items.forEach(it => segmentsOf(it).forEach(s => { const p = nearestOn(s, q), d = dist(p, q); if (d <= best) { best = d; hit = p; } }));
+    if (hit) { snapMark = { p:hit, label:"edge" }; return hit; }
+  }
+  if (snap.lineup) {
+    const out = { x:q.x, y:q.y };
+    let bx = reach, by = reach;
+    items.forEach(it => snapPointsOf(it).forEach(p => {
+      if (Math.abs(p.x - q.x) <= bx) { bx = Math.abs(p.x - q.x); out.x = p.x; lineup[0] = p; }
+      if (Math.abs(p.y - q.y) <= by) { by = Math.abs(p.y - q.y); out.y = p.y; lineup[1] = p; }
+    }));
+    if (lineup[0] || lineup[1]) { snapMark = { p:out, label:"line-up" }; return out; }
+  }
+  return q;
+}
+// A smooth curve through every point (Catmull-Rom turned into cubic segments); two points give a straight line.
+function curveSegments(pts) {
+  const out = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    out.push([p1, { x:p1.x + (p2.x - p0.x) / 6, y:p1.y + (p2.y - p0.y) / 6 }, { x:p2.x - (p3.x - p1.x) / 6, y:p2.y - (p3.y - p1.y) / 6 }, p2]);
+  }
+  return out;
+}
+function curvePath(pts) {
+  return "M" + pts[0].x + "," + pts[0].y + curveSegments(pts).map(s => " C" + s[1].x + "," + s[1].y + " " + s[2].x + "," + s[2].y + " " + s[3].x + "," + s[3].y).join("");
+}
+function curveLength(pts) {
+  let len = 0;
+  curveSegments(pts).forEach(s => {
+    let prev = s[0];
+    for (let i = 1; i <= 20; i++) {
+      const t = i / 20, u = 1 - t;
+      const p = { x:u * u * u * s[0].x + 3 * u * u * t * s[1].x + 3 * u * t * t * s[2].x + t * t * t * s[3].x, y:u * u * u * s[0].y + 3 * u * u * t * s[1].y + 3 * u * t * t * s[2].y + t * t * t * s[3].y };
+      len += dist(prev, p); prev = p;
+    }
+  });
+  return len;
+}
+function arcInfo(A, B, C) {
+  const cross = (B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x);
+  if (Math.abs(cross) < 1e-6) { return null; }
+  const d = 2 * (A.x * (B.y - C.y) + B.x * (C.y - A.y) + C.x * (A.y - B.y));
+  const a2 = A.x * A.x + A.y * A.y, b2 = B.x * B.x + B.y * B.y, c2 = C.x * C.x + C.y * C.y;
+  const O = { x:(a2 * (B.y - C.y) + b2 * (C.y - A.y) + c2 * (A.y - B.y)) / d, y:(a2 * (C.x - B.x) + b2 * (A.x - C.x) + c2 * (B.x - A.x)) / d };
+  const r = dist(O, A), chord = dist(A, B);
+  const sweep = cross < 0 ? 1 : 0;
+  const side = (B.x - A.x) * (O.y - A.y) - (B.y - A.y) * (O.x - A.x);
+  const large = Math.sign(side) === Math.sign(cross) ? 1 : 0;
+  const span = large ? 2 * Math.PI - 2 * Math.asin(Math.min(1, chord / (2 * r))) : 2 * Math.asin(Math.min(1, chord / (2 * r)));
+  return { O, r, sweep, large, span, length:r * span };
+}
+function dimsOf(it) {
+  const p = it.pts;
+  switch (it.kind) {
+    case "line": { const a = Math.atan2(-(p[1].y - p[0].y), p[1].x - p[0].x) * 180 / Math.PI; return [{ at:{ x:(p[0].x + p[1].x) / 2, y:(p[0].y + p[1].y) / 2 - 8 }, text:fmt(dist(p[0], p[1])) + " pt  " + fmt(a) + "°" }]; }
+    case "rect": { const w = Math.abs(p[1].x - p[0].x), h = Math.abs(p[1].y - p[0].y); const l = Math.min(p[0].x, p[1].x), t = Math.min(p[0].y, p[1].y);
+      return [{ at:{ x:l + w / 2, y:t - 6 }, text:Math.abs(w - h) < 0.5 ? "square " + fmt(w) : fmt(w) + " × " + fmt(h) }]; }
+    case "ellipse": { const rx = Math.abs(p[1].x - p[0].x) / 2, ry = Math.abs(p[1].y - p[0].y) / 2; const cx = (p[0].x + p[1].x) / 2, t = Math.min(p[0].y, p[1].y);
+      return [{ at:{ x:cx, y:t - 6 }, text:Math.abs(rx - ry) < 0.3 ? "circle r " + fmt(rx) : "rx " + fmt(rx) + "  ry " + fmt(ry) }]; }
+    case "poly": { const out = []; let total = 0; const segs = segmentsOf(it);
+      segs.forEach(s => { const l = dist(s[0], s[1]); total += l; out.push({ at:{ x:(s[0].x + s[1].x) / 2, y:(s[0].y + s[1].y) / 2 - 6 }, text:fmt(l) }); });
+      out.push({ at:{ x:p[p.length - 1].x + 8, y:p[p.length - 1].y + 14 }, text:"Σ " + fmt(total) }); return out; }
+    case "arc": { const info = arcInfo(p[0], p[1], p[2]); if (!info) { return []; }
+      return [{ at:{ x:p[2].x, y:p[2].y - 8 }, text:"r " + fmt(info.r) + "  ∠ " + fmt(info.span * 180 / Math.PI) + "°  arc " + fmt(info.length) }]; }
+    case "curve": return [{ at:{ x:p[p.length - 1].x + 8, y:p[p.length - 1].y + 14 }, text:p.length + " pts  ≈ " + fmt(curveLength(p)) + " pt" }];
+  }
+  return [];
+}
+function shapeSvg(it, color, dash) {
+  const p = it.pts, g = document.createElementNS(SVGNS, "g");
+  g.setAttribute("stroke", color); g.setAttribute("fill", "none"); g.setAttribute("stroke-width", "1.5");
+  if (dash) { g.setAttribute("stroke-dasharray", "4 3"); }
+  let e;
+  if (it.kind === "line") { e = document.createElementNS(SVGNS, "line"); e.setAttribute("x1", p[0].x); e.setAttribute("y1", p[0].y); e.setAttribute("x2", p[1].x); e.setAttribute("y2", p[1].y); }
+  else if (it.kind === "rect") { e = document.createElementNS(SVGNS, "rect"); e.setAttribute("x", Math.min(p[0].x, p[1].x)); e.setAttribute("y", Math.min(p[0].y, p[1].y)); e.setAttribute("width", Math.abs(p[1].x - p[0].x)); e.setAttribute("height", Math.abs(p[1].y - p[0].y)); }
+  else if (it.kind === "ellipse") { e = document.createElementNS(SVGNS, "ellipse"); e.setAttribute("cx", (p[0].x + p[1].x) / 2); e.setAttribute("cy", (p[0].y + p[1].y) / 2); e.setAttribute("rx", Math.abs(p[1].x - p[0].x) / 2); e.setAttribute("ry", Math.abs(p[1].y - p[0].y) / 2); }
+  else if (it.kind === "poly") { e = document.createElementNS(SVGNS, it.closed ? "polygon" : "polyline"); e.setAttribute("points", p.map(q => q.x + "," + q.y).join(" ")); }
+  else if (it.kind === "curve") { e = document.createElementNS(SVGNS, "path"); e.setAttribute("d", curvePath(p)); }
+  else if (it.kind === "arc") {
+    const info = arcInfo(p[0], p[1], p[2]);
+    e = document.createElementNS(SVGNS, "path");
+    e.setAttribute("d", info ? "M" + p[0].x + "," + p[0].y + " A" + info.r + "," + info.r + " 0 " + info.large + " " + info.sweep + " " + p[1].x + "," + p[1].y : "M" + p[0].x + "," + p[0].y + " L" + p[1].x + "," + p[1].y);
+  }
+  g.appendChild(e);
+  return g;
+}
+function addText(parent, d, color) {
+  const t = document.createElementNS(SVGNS, "text");
+  t.setAttribute("x", d.at.x); t.setAttribute("y", d.at.y); t.setAttribute("text-anchor", "middle"); t.setAttribute("class", "dim");
+  if (color) { t.setAttribute("fill", color); }
+  t.textContent = d.text;
+  parent.appendChild(t);
+}
+function render() {
+  svg.innerHTML = "";
+  items.forEach(it => {
+    svg.appendChild(shapeSvg(it, "#e040fb", false));
+    if (it.dim) { dimsOf(it).forEach(d => addText(svg, d)); snapPointsOf(it).slice(0, 3).forEach(() => {}); }
+  });
+  if (preview) { svg.appendChild(shapeSvg(preview, "#e040fb", true)); dimsOf(preview).forEach(d => addText(svg, d, "#e65100")); }
+  if (clickPts && clickPts.length) {
+    clickPts.forEach(p => { const c = document.createElementNS(SVGNS, "circle"); c.setAttribute("cx", p.x); c.setAttribute("cy", p.y); c.setAttribute("r", 3); c.setAttribute("fill", "#e040fb"); svg.appendChild(c); });
+  }
+  lineup.forEach(p => {
+    if (!p || !snapMark) { return; }
+    const l = document.createElementNS(SVGNS, "line");
+    l.setAttribute("x1", p.x); l.setAttribute("y1", p.y); l.setAttribute("x2", snapMark.p.x); l.setAttribute("y2", snapMark.p.y);
+    l.setAttribute("stroke", "#ffb454"); l.setAttribute("stroke-dasharray", "3 3"); svg.appendChild(l);
+  });
+  if (snapMark) {
+    const r = document.createElementNS(SVGNS, "rect");
+    r.setAttribute("x", snapMark.p.x - 4); r.setAttribute("y", snapMark.p.y - 4); r.setAttribute("width", 8); r.setAttribute("height", 8);
+    r.setAttribute("fill", "none"); r.setAttribute("stroke", "#ffb454"); r.setAttribute("stroke-width", "2"); svg.appendChild(r);
+    const t = document.createElementNS(SVGNS, "text");
+    t.setAttribute("x", snapMark.p.x + 8); t.setAttribute("y", snapMark.p.y - 8); t.setAttribute("fill", "#ff8f00"); t.setAttribute("font-size", "10"); t.textContent = snapMark.label;
+    svg.appendChild(t);
+  }
+}
+function cancelDrawing() { drag = null; preview = null; polyPts = null; clickPts = null; snapMark = null; lineup = []; render(); }
+function constrain(a, b, e) {
+  let q = { x:b.x, y:b.y };
+  const t = tool();
+  if (e.shiftKey && (t === "traceRect" || t === "traceEllipse")) { const s = Math.max(Math.abs(q.x - a.x), Math.abs(q.y - a.y)); q = { x:a.x + Math.sign(q.x - a.x || 1) * s, y:a.y + Math.sign(q.y - a.y || 1) * s }; }
+  if (e.shiftKey && t === "traceLine") { const ang = Math.round(Math.atan2(q.y - a.y, q.x - a.x) / (Math.PI / 4)) * Math.PI / 4, l = dist(a, q); q = { x:a.x + l * Math.cos(ang), y:a.y + l * Math.sin(ang) }; }
+  return q;
+}
+function local(e) { const st = stage.getBoundingClientRect(); return { x:e.clientX - st.left, y:e.clientY - st.top }; }
+function finishPoly(closed) {
+  if (polyPts && polyPts.length >= 2) { items.push({ kind:tool() === "traceCurve" ? "curve" : "poly", pts:polyPts.slice(), closed, dim:false }); }
+  polyPts = null; preview = null; render();
+}
+stage.addEventListener("mousedown", e => {
+  if (e.button !== 0 || e.target.closest("#ring") || e.target.closest("#optcard")) { return; }
+  if (ringId) { closeRing(); return; }
+  const t = tool();
+  if (!isTrace(t)) { return; }
+  const p = snapTo(local(e), e.ctrlKey);
+  if (DRAW.includes(t) && (t === "traceLine" || t === "traceRect" || t === "traceEllipse")) {
+    drag = { start:p };
+    preview = { kind:t === "traceLine" ? "line" : t === "traceRect" ? "rect" : "ellipse", pts:[p, p] };
+  } else if (t === "tracePoly" || t === "traceCurve") {
+    polyPts = polyPts || [];
+    polyPts.push(p);
+    preview = { kind:t === "tracePoly" ? "poly" : "curve", pts:polyPts.concat([p]) };
+  } else if (t === "traceArc") {
+    clickPts = clickPts || [];
+    clickPts.push(p);
+    if (clickPts.length === 3) {
+      items.push({ kind:"arc", pts:clickPts.slice(), dim:false });
+      clickPts = null; preview = null;
+    } else { preview = clickPts.length === 2 ? { kind:"arc", pts:[clickPts[0], clickPts[1], p] } : null; }
+  } else if (t === "traceDim" || t === "traceSelect") {
+    const hit = pickItem(p);
+    if (hit) { if (t === "traceDim") { hit.dim = !hit.dim; logLine("Dimension " + (hit.dim ? "shown" : "hidden") + " on the " + hit.kind); } }
+  }
+  render();
+});
+stage.addEventListener("dblclick", e => { if (polyPts && (tool() === "tracePoly" || tool() === "traceCurve")) { polyPts.pop(); finishPoly(false); } });
+stage.addEventListener("mousemove", e => {
+  const raw = local(e);
+  pointer = raw;
+  const t = tool();
+  if (!isTrace(t) || ringId) { return; }
+  const p = snapTo(raw, e.ctrlKey);
+  if (drag) {
+    const q = constrain(drag.start, p, e);
+    preview.pts = [drag.start, q];
+  } else if (polyPts) {
+    preview.pts = polyPts.concat([p]);
+  } else if (clickPts && clickPts.length === 1) {
+    preview = { kind:"line", pts:[clickPts[0], p] };
+  } else if (clickPts && clickPts.length === 2) {
+    preview = { kind:"arc", pts:[clickPts[0], clickPts[1], p] };
+  }
+  render();
+});
+stage.addEventListener("mouseup", e => {
+  if (!drag || e.button !== 0) { return; }
+  const q = preview.pts[1];
+  if (dist(drag.start, q) > 3) { items.push({ kind:preview.kind, pts:[drag.start, q], dim:false }); }
+  drag = null; preview = null; snapMark = null; lineup = [];
+  render();
+});
+function pickItem(q) {
+  let best = 10, hit = null;
+  items.forEach(it => {
+    let d = 1e9;
+    segmentsOf(it).forEach(s => { d = Math.min(d, dist(nearestOn(s, q), q)); });
+    if (it.kind === "ellipse") { const [a, b] = it.pts; const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, rx = Math.abs(b.x - a.x) / 2 || 1, ry = Math.abs(b.y - a.y) / 2 || 1; d = Math.abs(Math.hypot((q.x - cx) / rx, (q.y - cy) / ry) - 1) * Math.min(rx, ry); }
+    if (it.kind === "arc" || it.kind === "curve") { d = Math.min(...it.pts.map(p => dist(p, q))); }
+    if (d < best) { best = d; hit = it; }
+  });
+  return hit;
+}
+
+// ---------- panels ----------
+function renderSnap() {
+  el("snapState").innerHTML = Object.keys(snap).map(k => '<span style="color:' + (snap[k] ? "#80e27e" : "#ff8a80") + '">' + (snap[k] ? "&#10003; " : "&#10007; ") + SNAPNAMES[k][0] + "</span>").join(" &nbsp; ") +
+    "<br>Simulated here: points, edges (line / rect / polyline), line-up. Ctrl held = no snapping.";
+}
+function applyTool() {
+  const t = tool();
+  stage.classList.toggle("tracing", isTrace(t));
+  el("hint").innerHTML = "Current tool: <b>" + TOOLS[t] + "</b>" + (isTrace(t) ? " &nbsp; trace sheet shown &nbsp; drag / click to draw" : "") +
+    ' <span style="flex:1"></span> right-click or <span class="key">Space</span> opens the ring';
+  cancelDrawing();
+}
+
+// ---------- static maps and inventory ----------
+const ctx = t => '<span class="ctxbox">' + t + "</span>";
+const rg = (t, nw) => '<span class="ringbox' + (nw ? " new" : "") + '">' + t + "</span>";
+const tl = t => '<span class="toolbox">' + t + "</span>";
+const go = '<span class="go">&rarr;</span>';
+const walk = n => '<div class="node">' + n.pre + (n.kids ? '<div class="children">' + n.kids.map(walk).join("") + "</div>" : "") + "</div>";
+const mapHtml = (title, tree) => '<div class="map"><h3>' + title + "</h3>" + tree.map(walk).join("") + "</div>";
+const common = [
+  { pre:ctx("no document") + go + rg("NEW") },
+  { pre:ctx("graph shown + node") + go + rg("NODE") },
+];
+const normal = [
+  { pre:ctx("over a shape") + go + rg("OBJECT") + ' <span class="go">Arrange &rsaquo;</span>' },
+  { pre:ctx("on the page") + go + rg("CREATE") },
+];
+el("maps").innerHTML =
+  mapHtml("As built", common.concat(normal, [
+    { pre:ctx("grey workspace") + go + rg("DOCUMENT"), kids:[
+      { pre:"View " + go + rg("VIEW") + go + "Rulers " + go + rg("RULERS") + " (10 slots)", kids:[{ pre:'<span class="hopbad">Trace rect / line / select / layer / Perspective</span> ' + go + tl("trace tools") }] },
+      { pre:"Select " + go + rg("SELECT") + ' <span class="go">(By..., Similar)</span>' },
+    ] },
+    { pre:'<span class="hopbad">A trace tool current: no change. The ring still shows Create / Object / Document.</span>' },
+  ])) +
+  mapHtml("Proposed A: tools flat", common.concat([
+    { pre:ctx("a trace tool is current, anywhere") + go + rg("TRACE", true), kids:[
+      { pre:"Line, Rect/Square, Ellipse/Circle, Curve, Arc, PolyLine, Select, Dimension " + go + tl("1 tap") },
+      { pre:"hub Layer... " + go + rg("TRACE LAYER"), kids:[
+        { pre:"Snap " + go + rg("SNAP") + ' <span class="go">(toggles, stays open)</span>' },
+        { pre:"Perspective, Show/hide, Lock, Delete all " + go + " layer actions" },
+        { pre:"Done " + go + tl("Select tool") + ' <span class="go">(normal rings return)</span>' },
+      ] },
+    ] },
+  ], normal, [
+    { pre:ctx("grey workspace") + go + rg("DOCUMENT"), kids:[{ pre:'<span class="hopgood">Trace</span> ' + go + tl("Trace line") + ' <span class="go">(enters the mode)</span>' }, { pre:"View " + go + rg("VIEW") + go + "Rulers " + go + rg("RULERS") + " (5 slots)" }] },
+  ])) +
+  mapHtml("Proposed B: grouped", common.concat([
+    { pre:ctx("a trace tool is current, anywhere") + go + rg("TRACE", true), kids:[
+      { pre:"Draw " + go + rg("DRAW") + go + "Line ... PolyLine " + go + tl("2 taps") },
+      { pre:"Select, Dimension, Perspective " + go + tl("1 tap") },
+      { pre:"Snap " + go + rg("SNAP") + " / Layer " + go + rg("TRACE LAYER") + ' <span class="go">(show/hide, lock, delete all)</span>' },
+      { pre:"Done " + go + tl("Select tool") + ' <span class="go">(1 tap)</span>' },
+    ] },
+  ], normal, [
+    { pre:ctx("grey workspace") + go + rg("DOCUMENT"), kids:[{ pre:'<span class="hopgood">Trace</span> ' + go + tl("Trace line") }, { pre:"View " + go + rg("VIEW") + go + "Rulers " + go + rg("RULERS") + " (5 slots)" }] },
+  ]));
+el("inv").innerHTML = "<tr><th>Tool</th><th>Gesture</th><th>Live dimension</th><th>Snap targets</th><th>Options (box on slot)</th></tr>" + [
+  ["Line", "press, drag, release (Shift 45°)", "length, angle", "ends, midpoint, edges, crossings, line-up", "none"],
+  ["Rect / Square", "press corner, drag (Shift square)", "W × H, or square", "corners, edge midpoints, centre, edges", "square, from centre"],
+  ["Ellipse / Circle", "press, drag the box (Shift circle)", "rx, ry, or circle r", "centre, 4 quadrants", "circle, from centre"],
+  ["Curve", "click 2 or more points, Enter or double-click (smooth curve through them)", "point count, length", "every point, ends", "smooth / bezier handles, closed"],
+  ["Arc", "click start, end, point on the arc", "radius, angle, arc length", "ends, centre", "three points / centre-start-end"],
+  ["PolyLine", "click points, Enter or double-click", "each segment, total", "every vertex, edges", "closed"],
+  ["Dimension", "click a shape to keep / hide its figures; double-click a figure to type", "all figures of that shape", "n/a", "none"],
+].map(r => "<tr>" + r.map(c => "<td>" + c + "</td>").join("") + "</tr>").join("");
+
+// ---------- controls ----------
+el("tool").onchange = () => { closeRing(); applyTool(); };
+el("cDoc").onchange = el("cGraph").onchange = closeRing;
+el("sBuilt").onclick = () => setScheme("built");
+el("sProp").onclick = () => setScheme("prop");
+el("lA").onclick = () => setLayout("A");
+el("lB").onclick = () => setLayout("B");
+el("bClear").onclick = () => { items = []; cancelDrawing(); };
+function setScheme(s) {
+  scheme = s;
+  el("sBuilt").classList.toggle("on", s === "built");
+  el("sProp").classList.toggle("on", s === "prop");
+  el("layoutGroup").style.opacity = s === "prop" ? 1 : 0.35;
+  closeRing(); fillTools(); applyTool(); buildGoals();
+}
+function setLayout(l) {
+  layout = l;
+  el("lA").classList.toggle("on", l === "A");
+  el("lB").classList.toggle("on", l === "B");
+  closeRing();
+}
+setScheme("built");
+renderSnap();
+renderTrail();
+</script>
+</body>
+</html>

@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Curvy: Select shortcuts and Snap ring toggles</title>
+<style>
+  :root { --bg:#1e1f22; --panel:#26272b; --workspace:#2b2d31; --text:#e6e7ea; --muted:#9a9ea8; --accent:#4c8dff; --amber:#ffb454; --slot:#313338; --line:#4a4d55; --green:#4caf50; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.4 "Segoe UI", system-ui, sans-serif; }
+  header { padding:12px 16px; background:var(--panel); border-bottom:1px solid #000; }
+  header h1 { margin:0 0 4px; font-size:15px; }
+  header p { margin:0; color:var(--muted); max-width:1000px; }
+  #wrap { display:flex; flex-wrap:wrap; gap:16px; padding:16px; justify-content:center; }
+  .col { width:560px; }
+  .col h2 { font-size:14px; margin:0 0 6px; }
+  .col p.note { color:var(--muted); margin:0 0 8px; }
+  .stage { position:relative; height:400px; background:var(--workspace); border:1px solid #000; overflow:hidden; user-select:none; }
+  .page { position:absolute; left:40px; top:30px; width:480px; height:340px; background:#fff; box-shadow:0 2px 10px #0008; }
+  .shape { position:absolute; border:2px solid #b36b00; background:#f5a623; }
+  .sel { outline:2px solid var(--accent); }
+  .guide { position:absolute; background:#00bcd4; }
+  .hint { position:absolute; left:0; right:0; bottom:0; height:26px; background:var(--panel); border-top:1px solid #000; color:var(--muted); padding:3px 10px; font-size:12px; }
+  .hint b { color:var(--amber); }
+
+  .card { position:absolute; width:230px; padding:10px 12px; background:#17181bf5; border:1px solid #5a5d66; border-radius:10px; color:var(--muted); font-size:12px; z-index:5; }
+  .card .title { color:var(--text); font-weight:600; margin-bottom:6px; }
+  .card .lbl { margin:8px 0 3px; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .seg span { flex:1; text-align:center; padding:3px 0; background:#2a2c31; color:var(--text); cursor:pointer; }
+  .seg span.on { background:var(--accent); }
+  .row { display:flex; align-items:center; justify-content:space-between; margin-top:6px; color:var(--text); }
+  .tog { width:30px; height:16px; border-radius:8px; background:#3a3d43; position:relative; cursor:pointer; flex:none; }
+  .tog::after { content:""; position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background:#aaa; }
+  .tog.on { background:var(--accent); }
+  .tog.on::after { left:16px; background:#fff; }
+  .btns { display:flex; gap:6px; margin-top:10px; }
+  .btn { flex:1; text-align:center; padding:4px 0; border-radius:6px; background:var(--slot); border:1px solid var(--line); color:var(--text); cursor:pointer; }
+  .btn:hover { border-color:var(--amber); }
+  .btn.dis { opacity:.4; cursor:default; }
+  .btn.dis:hover { border-color:var(--line); }
+  .key { display:inline-flex; align-items:center; justify-content:center; min-width:16px; height:16px; padding:0 3px; border-radius:5px; background:#3a3d43; border:1px solid #5a5d66; font:600 10px "Segoe UI"; margin-left:5px; }
+
+  .panelmock { position:absolute; right:0; top:0; bottom:26px; width:190px; background:var(--panel); border-left:1px solid #000; padding:8px 10px; color:var(--muted); font-size:12px; z-index:4; }
+  .panelmock .head { color:var(--text); font-weight:600; border-bottom:1px solid var(--line); padding-bottom:4px; margin-bottom:6px; }
+  .panelmock .item { padding:2px 4px; border-radius:4px; color:var(--text); }
+  .panelmock .item.act { background:#1b2a44; }
+
+  #ring { position:absolute; width:0; height:0; z-index:8; }
+  #ring .hub { position:absolute; left:-40px; top:-40px; width:80px; height:80px; border-radius:50%; background:#17181bf0; border:1px solid #5a5d66; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:12px; color:var(--amber); text-align:center; line-height:1.2; cursor:pointer; }
+  #ring .hub small { color:var(--muted); font-size:10px; }
+  #ring .slot { position:absolute; transform:translate(-50%,-50%); width:150px; height:28px; display:flex; align-items:center; gap:7px; padding:0 9px; border-radius:14px; background:#17181bf0; border:1px solid #5a5d66; font-size:12px; cursor:pointer; white-space:nowrap; }
+  #ring .slot:hover { border-color:var(--amber); }
+  #ring .slot .dot { width:10px; height:10px; border-radius:50%; border:1.5px solid var(--muted); flex:none; }
+  #ring .slot.on { background:#1d3a2c; border-color:var(--green); }
+  #ring .slot.on .dot { background:var(--green); border-color:var(--green); }
+  #ring .slot .k { margin-left:auto; color:var(--muted); font-size:11px; }
+  .ringline { position:absolute; width:0; height:0; z-index:7; }
+  .cap { margin-top:8px; color:var(--muted); }
+  .cap b { color:var(--text); }
+  #log { margin-top:6px; color:var(--muted); font-size:12px; min-height:34px; }
+  #notes { max-width:1180px; margin:0 auto; padding:0 16px 28px; color:var(--muted); }
+  #notes h2 { color:var(--text); font-size:14px; margin:18px 0 6px; }
+  #notes b { color:var(--text); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Select shortcuts and Snap ring toggles</h1>
+  <p>Two proposals. A: By... / Similar as buttons on the Select tool options card, next to the Select by panel they open. B: the Snap ring turned into toggles that stay open until you leave. Everything below is clickable.</p>
+</header>
+
+<div id="wrap">
+  <div class="col">
+    <h2>A. Select options card with shortcuts</h2>
+    <p class="note">Opened by the option box on the ring's Select slot (existing). New: a "Select by" row at the bottom.</p>
+    <div class="stage" id="stageA">
+      <div class="page">
+        <div class="shape sel" style="left:50px;top:60px;width:90px;height:90px;border-radius:50%"></div>
+        <div class="shape" style="left:170px;top:90px;width:80px;height:80px;border-radius:50%"></div>
+        <div class="shape" style="left:90px;top:210px;width:110px;height:60px"></div>
+      </div>
+      <div class="panelmock" id="selpanel" style="display:none">
+        <div class="head">Select by</div>
+        <div class="item act">Fill colour</div>
+        <div class="item">Stroke colour</div>
+        <div class="item">Stroke width</div>
+        <div class="item">Opacity</div>
+        <div class="item">Blend mode</div>
+        <div style="margin-top:10px">Within: Document</div>
+      </div>
+      <div class="card" style="left:260px;top:40px" id="selcard">
+        <div class="title">Select</div>
+        <div class="lbl">Click picks</div>
+        <div class="seg"><span class="on">Object</span><span>Group</span><span>Path</span></div>
+        <div class="row">Marquee touches <span class="tog on"></span></div>
+        <div class="row">Show bounds <span class="tog on"></span></div>
+        <div class="lbl" style="margin-top:12px;border-top:1px solid var(--line);padding-top:8px">Select by</div>
+        <div class="btns">
+          <div class="btn" id="byBtn">By...<span class="key">B</span></div>
+          <div class="btn" id="simBtn">Similar<span class="key">S</span></div>
+        </div>
+        <div style="margin-top:6px" id="simNote">Similar needs one shape selected (it is).</div>
+      </div>
+      <div class="hint" id="hintA"><b>Select</b> &nbsp; click a shape, or open Select by...</div>
+    </div>
+    <div class="cap">Click <b>By...</b> to expand the Select by panel in the dock (the panel is the only place with the property list). <b>Similar</b> selects what shares the selected shape's value of the property last chosen in the panel; it greys out unless exactly one shape is selected. <label><input type="checkbox" id="multi"> pretend 2 shapes are selected</label></div>
+  </div>
+
+  <div class="col">
+    <h2>B. Snap as a toggle slot with an option box</h2>
+    <p class="note">Trace ring: the Snap slot switches snapping on or off (state dot). Its option box (the amber box at the end) opens the Snap options card with the individual snaps.</p>
+    <div class="stage" id="stageB">
+      <div class="page">
+        <div class="shape" style="left:60px;top:80px;width:140px;height:90px;background:#f5a62366"></div>
+        <div class="guide" style="left:0;right:0;top:230px;height:1px"></div>
+      </div>
+      <div id="ring" style="left:230px;top:190px"></div>
+      <div class="card" id="snapcard" style="left:330px;top:30px;display:none;width:200px">
+        <div class="title">Snap</div>
+        <div id="snaprows"></div>
+      </div>
+      <div class="hint" id="hintB"><b>Trace</b> &nbsp; <span id="snapState"></span></div>
+    </div>
+    <div class="cap">Click the <b>Snap</b> slot: master on/off, ring closes as for any slot. Click its <b>option box</b>: the card opens, and the individual toggles stay editable there without reopening the ring. With master off the rows grey out but keep their settings. The hint line shows the active set. The same flags are the Settings dialog's Snapping section.</div>
+    <div id="log"></div>
+  </div>
+</div>
+
+<div id="notes">
+  <h2>Decisions this mockup asks for</h2>
+  <ul>
+    <li><b>A</b>: buttons on the options card, or leave the Select by panel as the only home (the card then stays as in the app today)?</li>
+    <li><b>A</b>: should Similar with no property chosen in the panel default to Fill colour?</li>
+    <li><b>B</b>: Snap slot = master on/off; the card holds the six individual snaps (the card stays open while toggling, so no keep-open ring flag is needed). Double-click the stage to reopen the ring in this mockup.</li>
+    <li><b>B</b>: Perspective rays toggle is disabled (dashed) when the layer has no perspective rig.</li>
+    <li><b>B</b>: plain flags, no per-tool overrides. Holding a modifier to suspend snapping temporarily is not part of this.</li>
+  </ul>
+</div>
+
+<script>
+  // A
+  var multi = document.getElementById('multi');
+  function simState() {
+    var dis = multi.checked;
+    document.getElementById('simBtn').classList.toggle('dis', dis);
+    document.getElementById('simNote').textContent = dis ? 'Similar needs exactly one shape selected.' : 'Similar needs one shape selected (it is).';
+  }
+  multi.onchange = simState;
+  document.getElementById('byBtn').onclick = function () {
+    document.getElementById('selpanel').style.display = 'block';
+    document.getElementById('hintA').innerHTML = '<b>Select by</b> &nbsp; panel expanded in the dock';
+  };
+  document.getElementById('simBtn').onclick = function () {
+    if (multi.checked) { return; }
+    document.getElementById('hintA').innerHTML = '<b>Similar</b> &nbsp; 2 shapes selected (same fill colour)';
+  };
+  document.querySelectorAll('#selcard .seg span').forEach(function (s) {
+    s.onclick = function () { s.parentNode.querySelectorAll('span').forEach(function (o) { o.classList.remove('on'); }); s.classList.add('on'); };
+  });
+  document.querySelectorAll('#selcard .tog').forEach(function (t) { t.onclick = function () { t.classList.toggle('on'); }; });
+
+  // B
+  var snaps = [
+    { id: 'points', name: 'Points', key: 'P', on: true },
+    { id: 'edges', name: 'Edges', key: 'E', on: true },
+    { id: 'cross', name: 'Crossings', key: 'X', on: false },
+    { id: 'guides', name: 'Guides', key: 'G', on: true },
+    { id: 'lineup', name: 'Line-up', key: 'L', on: true },
+    { id: 'persp', name: 'Perspective rays', key: 'R', on: false }
+  ];
+  var master = true;
+  var ring = document.getElementById('ring');
+  var ringOpen = true;
+  var others = ['Draw', 'Select', 'Dimension', 'Perspective', 'Layer...'];
+  function log(t) { document.getElementById('log').textContent = t; }
+  function drawRing() {
+    ring.style.display = ringOpen ? 'block' : 'none';
+    var labels = ['Draw', 'Select', 'Dimension', 'Snap', 'Perspective', 'Done'];
+    var html = '<div class="hub">Layer...<small>Trace ring</small></div>';
+    labels.forEach(function (name, i) {
+      var a = (-90 + i * 60) * Math.PI / 180;
+      var x = Math.cos(a) * 150, y = Math.sin(a) * 118;
+      var isSnap = name === 'Snap';
+      html += '<div class="slot' + (isSnap && master ? ' on' : '') + '" data-n="' + name + '" style="left:' + x + 'px;top:' + y + 'px">'
+        + (isSnap ? '<span class="dot"></span>' : '') + name
+        + (isSnap ? '<span class="obox" id="obox" style="margin-left:auto;width:14px;height:12px;border:1.3px solid var(--amber);border-top-width:3.2px;border-radius:2.5px"></span>' : '')
+        + '</div>';
+    });
+    ring.innerHTML = html;
+    ring.querySelectorAll('.slot').forEach(function (el) {
+      el.onclick = function (e) {
+        if (el.dataset.n !== 'Snap') { ringOpen = false; log(el.dataset.n + ': ring closes'); drawAll(); return; }
+        if (e.target.id === 'obox') { ringOpen = false; showCard(true); log('Option box: ring closes, Snap card opens'); drawAll(); return; }
+        master = !master;
+        ringOpen = false;
+        log('Snapping ' + (master ? 'on' : 'off') + ' (ring closes)');
+        drawAll();
+      };
+    });
+  }
+  function showCard(show) { document.getElementById('snapcard').style.display = show ? 'block' : 'none'; }
+  function drawCard() {
+    var h = '<div class="row">Snapping <span class="tog' + (master ? ' on' : '') + '" data-m="1"></span></div><div style="opacity:' + (master ? 1 : .4) + ';margin-top:6px;border-top:1px solid var(--line);padding-top:4px">';
+    snaps.forEach(function (s, i) {
+      h += '<div class="row">' + s.name + ' <span class="tog' + (s.on ? ' on' : '') + '" data-i="' + i + '"></span></div>';
+    });
+    document.getElementById('snaprows').innerHTML = h + '</div>';
+    document.querySelectorAll('#snaprows .tog').forEach(function (t) {
+      t.onclick = function () {
+        if (t.dataset.m) { master = !master; } else { snaps[+t.dataset.i].on = !snaps[+t.dataset.i].on; }
+        log('Card toggle changed; the card stays open');
+        drawAll();
+      };
+    });
+  }
+  function drawAll() {
+    drawRing();
+    drawCard();
+    document.getElementById('snapState').textContent = master
+      ? 'Snap on: ' + snaps.filter(function (s) { return s.on; }).map(function (s) { return s.name; }).join(', ')
+      : 'Snap off';
+  }
+  document.getElementById('stageB').ondblclick = function () { ringOpen = true; showCard(false); drawAll(); log('Ring reopened (double-click the stage)'); };
+  drawAll();
+  simState();
+</script>
+</body>
+</html>

@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Curvy: Perspective setup (1, 2 or 3 point)</title>
+<style>
+  :root { --bg:#1e1f22; --panel:#26272b; --workspace:#2b2d31; --text:#e6e7ea; --muted:#9a9ea8; --accent:#4c8dff; --amber:#ffb454; --slot:#313338; --line:#4a4d55; --green:#4caf50; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.4 "Segoe UI", system-ui, sans-serif; }
+  header { padding:12px 16px; background:var(--panel); border-bottom:1px solid #000; }
+  header h1 { margin:0 0 4px; font-size:15px; }
+  header p { margin:0 0 4px; color:var(--muted); max-width:1000px; }
+  #wrap { display:flex; flex-wrap:wrap; gap:16px; padding:16px; justify-content:center; align-items:flex-start; }
+  #stageCol { width:900px; max-width:100%; }
+  #side { width:340px; }
+  .stage { position:relative; background:var(--workspace); border:1px solid #000; user-select:none; }
+  .stage svg.main { display:block; width:100%; height:auto; background:#fafaf8; }
+  .hint { min-height:26px; background:var(--panel); border:1px solid #000; border-top:0; color:var(--muted); padding:3px 10px; font-size:12px; }
+  .hint b { color:var(--amber); }
+  .bar { display:flex; gap:8px; align-items:center; padding:8px 10px; background:var(--panel); border:1px solid #000; border-bottom:0; flex-wrap:wrap; }
+  button { background:var(--slot); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:4px 10px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  .box { cursor:move; pointer-events:all; }
+  .vp { cursor:pointer; }
+  .picker { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:#fafaf8; border:1px solid #5a5d66; border-radius:12px; padding:10px 14px 8px; z-index:5; text-align:center; box-shadow:0 6px 24px #0008; color:#222; }
+  .picker .title { font-weight:600; margin-bottom:2px; }
+  .picker .sub { color:#666; font-size:12px; margin-bottom:6px; }
+  .grid { display:grid; grid-template-columns:repeat(3, 190px); gap:4px 10px; }
+  .choice { padding:0; background:#fff; border:2px solid #e4e4e0; border-radius:8px; color:#222; }
+  .choice:hover { border-color:var(--accent); background:#f3f7ff; }
+  .choice svg { display:block; width:100%; height:auto; }
+  .col { font-weight:700; letter-spacing:.15em; font-size:12px; margin-top:4px; }
+  .picker .esc { margin-top:6px; color:#666; font-size:12px; }
+  .done { position:absolute; right:12px; top:12px; z-index:4; background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; padding:5px 18px; }
+  .gcard { display:flex; gap:24px; flex-wrap:wrap; padding:8px 12px; background:var(--panel); border:1px solid #000; border-top:0; color:var(--muted); font-size:12px; }
+  .gcol { flex:1; min-width:280px; }
+  .gtitle { color:var(--text); font-weight:600; margin:0 0 4px; }
+  .gtitle span { color:var(--amber); font-weight:400; }
+  .row { display:flex; gap:4px; margin-bottom:6px; }
+  .row button { flex:1; padding:2px 0; font-size:12px; }
+  .row button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .gcard input { width:100%; }
+  .gnote { margin-top:4px; }
+  .panel { background:var(--panel); border:1px solid #000; padding:10px 12px; margin-bottom:12px; }
+  .panel h2 { font-size:13px; margin:0 0 6px; }
+  .panel p, .panel li { color:var(--muted); margin:0 0 4px; }
+  .panel ul { margin:0; padding-left:18px; }
+  pre { margin:0; color:var(--text); font:12px/1.4 Consolas, monospace; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Perspective setup: pick a 1, 2 or 3 point setup, then drag the box</h1>
+  <p>A new document has no perspective rig, so the Perspective tool opens this picker. Each count has three variants, as in the reference drawing. Picking one puts a sample box on the page with that orientation and the vanishing points on the horizon.
+  In three point the points are not independent: the centre of vision is the orthocenter of the triangle of the three points, so the box is drawn around it and the vertical point cannot come closer than the other two allow.</p>
+  <p>Dragging a face of the box moves the point it points to (right or up = further, 200 px per doubling). Guide lines come from one <b>active</b> point at a time (click a point, or drag a face of the box, or press Tab); the Style row below tries five ways of showing them.
+  The box is a gizmo of the rig, not a trace item.</p>
+</header>
+
+<div id="wrap">
+  <div id="stageCol">
+    <div class="bar">
+      <button id="btnNew">New document (no rig)</button>
+      <button id="btnSaved">Re-open saved document (has a 2-point rig)</button>
+      <button id="btnChange">Change type...</button>
+      <button id="btnReset">Reset</button>
+    </div>
+    <div class="stage" id="stage">
+      <svg class="main" id="svg" viewBox="0 0 900 520"></svg>
+      <div class="picker" id="picker">
+        <div class="title">Set up perspective</div>
+        <div class="sub">Pick how the drawing is seen</div>
+        <div class="grid" id="grid"></div>
+        <div class="grid">
+          <div class="col">1-POINT</div><div class="col">2-POINT</div><div class="col">3-POINT</div>
+        </div>
+        <div class="esc" id="esc">Esc keeps the current setup</div>
+      </div>
+      <button class="done" id="btnDone">Done</button>
+    </div>
+    <div class="gcard" id="gcard">
+      <div class="gcol">
+        <div class="gtitle">Guide style <span id="sval"></span></div>
+        <div class="row" id="styles"></div>
+        <div class="gnote" id="gnote"></div>
+      </div>
+      <div class="gcol">
+        <div class="gtitle">Spacing <span id="gval"></span></div>
+        <div class="row" id="presets"></div>
+        <input type="range" id="gslider" min="0" max="90" step="1">
+      </div>
+    </div>
+    <div class="hint" id="hint"></div>
+  </div>
+
+  <div id="side">
+    <div class="panel">
+      <h2>Rig as saved in the document</h2>
+      <pre id="json"></pre>
+    </div>
+    <div class="panel">
+      <h2>Guide styles (from the active point)</h2>
+      <ul>
+        <li><b>Active</b>: the full fan of the active point only; the other points are dots.</li>
+        <li><b>+Faint</b>: the active fan strong, the others very faint, so the whole rig is still readable.</li>
+        <li><b>Cone</b>: only the rays that point toward the box (about 35 degrees either side), so the fan never covers the far side of the page.</li>
+        <li><b>Fade</b>: the full active fan, fading away from the pointer, so the lines are strongest where you are drawing.</li>
+        <li><b>Rays</b>: no fan; one ray from every point through the pointer, the active one strongest, showing where a stroke here would head.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h2>Drag rules</h2>
+      <ul>
+        <li><b>Left drag on a face</b>: left face moves the left point, right face the right point, top or bottom both. Right-drag (three point): the vertical point.</li>
+        <li><b>One point</b>: the point follows the mouse in both directions.</li>
+        <li><b>Three point</b>: the centre of vision (cross) and the triangle follow from the three points; the vertical point stops at the closest distance that keeps the triangle acute.</li>
+        <li><b>Done</b> (or Enter) dismisses the box; <b>Adjust rig</b> brings it back. F cycles the spacing, Tab the active point.</li>
+        <li>A point off the page shows as an arrow on the edge with its distance.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h2>Open questions</h2>
+      <ul>
+        <li>Which style should be the default (and is it a Settings choice)?</li>
+        <li>Can the horizon be dragged afterwards, or does Change type... pick a new variant for that?</li>
+        <li>In the real tool, a press off the box still places or drags points as today.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+const W = 900, H = 520, CX = 450, CY = 270, MIN_D = 160, MAX_D = 6000;
+const NAMES = {
+  1: ['Looking into the box', 'Level, point to the side', 'Point above, box below'],
+  2: ['Eye above the box', 'Eye level with the box', 'Eye below the box'],
+  3: ['Looking down', 'Slight tilt down', 'Looking up']
+};
+const STYLES = ['Active', '+Faint', 'Cone', 'Fade', 'Rays'];
+const STYLE_NOTES = [
+  'The full fan of the active point only.',
+  'Active fan strong, the other points very faint.',
+  'Only the rays that point toward the box.',
+  'The active fan fades away from the pointer.',
+  'One ray per point through the pointer.'
+];
+const PRESETS = [0, 5, 10, 15, 30, 45];
+let rig = null;        // null = a new document with nothing set up
+let picking = false;
+let drag = null;
+let boxShown = true;   // the sample box is a gizmo for setting the rig up; Done dismisses it and leaves the guides
+let step = 15;         // degrees between guide lines, 0 = off (PerspectiveRig::step(), default 15)
+let style = 0;         // index into STYLES
+let active = 0;        // index of the active point in the rig's list of points
+let ptr = { x: CX + 120, y: CY - 40 };
+
+const svg = document.getElementById('svg');
+const picker = document.getElementById('picker');
+const hint = document.getElementById('hint');
+
+function defaults(kind, variant) {
+  const r = { kind: kind, variant: variant, ox: 0, oy: 0, dL: 260, dR: 312, dv: 330 };
+  if (kind === 1) {
+    const o = variant === 1 ? { ox: 0, oy: 0 } : variant === 2 ? { ox: 335, oy: -10 } : { ox: 192, oy: -135 };
+    return Object.assign(r, o);
+  }
+  if (kind === 3) {
+    r.dL = 200;
+    r.dR = 230;
+    r.dv = [330, 900, 330][variant - 1];
+  }
+  return r;
+}
+
+function intersect(p1, p2, p3, p4) {
+  const d1x = p2.x - p1.x, d1y = p2.y - p1.y, d2x = p4.x - p3.x, d2y = p4.y - p3.y;
+  const den = d1x * d2y - d1y * d2x;
+  if (Math.abs(den) < 1e-9) { return { x: p1.x, y: p1.y }; }
+  const t = ((p3.x - p1.x) * d2y - (p3.y - p1.y) * d2x) / den;
+  return { x: p1.x + d1x * t, y: p1.y + d1y * t };
+}
+
+function lerp(a, b, t) { return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }; }
+
+function buildOne(r) {
+  const x0 = CX - 75, x1 = CX + 75, y0 = CY - 55, y1 = CY + 55;
+  const c = [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+  const out = { hy: 0, vps: [], faces: [], rays: [], target: { x: CX, y: CY } };
+  const V = { x: CX + r.ox, y: CY + r.oy };
+  out.hy = V.y;
+  out.vps.push({ p: V, label: 'VP' });
+  if (V.x > x0 && V.x < x1 && V.y > y0 && V.y < y1) {
+    const back = c.map((p) => lerp(V, p, 0.4));
+    out.faces.push({ pts: c, fill: 'none' }, { pts: back, fill: 'none' });
+    c.forEach((p, i) => { out.rays.push([p, back[i]]); });
+    return out;
+  }
+  const t = Math.min(0.7, 90 / Math.hypot(r.ox, r.oy));
+  const back = c.map((p) => lerp(p, V, t));
+  const quad = (i, j) => ({ pts: [c[i], c[j], back[j], back[i]], fill: '#fff' });
+  if (V.y < y0) { out.faces.push(quad(0, 1)); }
+  if (V.y > y1) { out.faces.push(quad(3, 2)); }
+  if (V.x > x1) { out.faces.push(quad(1, 2)); }
+  if (V.x < x0) { out.faces.push(quad(0, 3)); }
+  out.faces.push({ pts: c, fill: '#fff' });
+  c.forEach((p) => out.rays.push([V, p]));
+  return out;
+}
+
+// The least vertical distance that keeps the vanishing-point triangle acute: the centre of vision then lies inside it.
+function minVertical(r) { return 1.05 * Math.sqrt(r.dL * r.dR); }
+
+// Everything to draw for a rig: the horizon, the points, the faces, the gray rays, and for three point the centre of vision.
+function build(r) {
+  if (r.kind === 1) { return buildOne(r); }
+  const out = { hy: 0, vps: [], faces: [], rays: [], target: { x: CX, y: CY } };
+  let V = null;
+  if (r.kind === 3) {
+    const up = r.variant === 3;
+    const offset = r.dL * r.dR / r.dv;   // the centre of vision (orthocenter) is this far from the horizon, toward the vertical point
+    out.hy = up ? CY + offset : CY - offset;
+    V = { x: CX, y: up ? out.hy - r.dv : out.hy + r.dv };
+    out.centre = { x: CX, y: CY };
+  } else {
+    out.hy = CY + [-112, 0, 112][r.variant - 1];
+  }
+  const L = { x: CX - r.dL, y: out.hy }, R = { x: CX + r.dR, y: out.hy };
+  out.vps.push({ p: L, label: 'L' }, { p: R, label: 'R' });
+  if (V) {
+    out.vps.push({ p: V, label: 'V' });
+    out.tri = [L, R, V];
+  }
+  const N0 = { x: CX, y: CY - 56 }, N1 = { x: CX, y: CY + 56 };
+  const sL = Math.min(0.7, 95 / (CX - L.x)), sR = Math.min(0.7, 95 / (R.x - CX));
+  const BL0 = lerp(N0, L, sL), BR0 = lerp(N0, R, sR);
+  const along = (b) => (V ? V : { x: b.x, y: b.y + 100 });
+  const BL1 = intersect(N1, L, BL0, along(BL0));
+  const BR1 = intersect(N1, R, BR0, along(BR0));
+  const F0 = intersect(BL0, R, BR0, L);
+  const F1 = intersect(BL1, R, BR1, L);
+  if (N0.y > out.hy) { out.faces.push({ pts: [N0, BL0, F0, BR0], fill: '#fff', side: 'B' }); }
+  if (N1.y < out.hy) { out.faces.push({ pts: [N1, BL1, F1, BR1], fill: '#fff', side: 'B' }); }
+  out.faces.push({ pts: [N0, N1, BL1, BL0], fill: '#fff', side: 'L' });
+  out.faces.push({ pts: [N0, N1, BR1, BR0], fill: '#fff', side: 'R' });
+  [N0, N1].forEach((p) => { out.rays.push([L, p]); out.rays.push([R, p]); });
+  if (V) { out.rays.push([V, N0]); out.rays.push([V, N1]); }
+  return out;
+}
+
+function pts(poly) { return poly.map((p) => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' '); }
+
+function line(a, b, color, width, opacity) {
+  return '<line x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '" stroke="' + color + '" stroke-width="' + width + '" stroke-opacity="' + opacity + '"/>';
+}
+
+// The fan of one point. 'toward' limits it to the rays pointing at the box (the Cone style).
+function fan(v, opacity, toward) {
+  let s = '';
+  const aim = Math.atan2(toward.y - v.p.y, toward.x - v.p.x);
+  for (let a = 0; a < 180; a += step) {
+    const rad = a * Math.PI / 180;
+    const dx = Math.cos(rad) * 5000, dy = Math.sin(rad) * 5000;
+    if (style === 2) {
+      [rad, rad + Math.PI].forEach((ang) => {
+        let diff = Math.abs(ang - aim) % (2 * Math.PI);
+        diff = Math.min(diff, 2 * Math.PI - diff);
+        if (diff < 35 * Math.PI / 180) {
+          const sgn = ang === rad ? 1 : -1;
+          s += line(v.p, { x: v.p.x + sgn * dx, y: v.p.y + sgn * dy }, '#4c8dff', 0.9, opacity);
+        }
+      });
+    } else {
+      s += line({ x: v.p.x - dx, y: v.p.y - dy }, { x: v.p.x + dx, y: v.p.y + dy }, '#4c8dff', 0.8, opacity);
+    }
+  }
+  return s;
+}
+
+function guides(g) {
+  let s = '';
+  const act = Math.min(active, g.vps.length - 1);
+  if (style === 4) {
+    g.vps.forEach((v, i) => {
+      const dx = ptr.x - v.p.x, dy = ptr.y - v.p.y, len = Math.hypot(dx, dy) || 1;
+      s += line(v.p, { x: v.p.x + dx / len * 5000, y: v.p.y + dy / len * 5000 }, '#4c8dff', i === act ? 1.4 : 1, i === act ? 0.95 : 0.5);
+    });
+    return s;
+  }
+  if (step <= 0) { return s; }
+  g.vps.forEach((v, i) => {
+    if (i !== act && style !== 1) { return; }
+    const own = i === act ? (style === 3 ? 0.9 : style === 1 ? 0.45 : 0.4) : 0.12;
+    const markup = fan(v, own, g.target);
+    s += style === 3 && i === act ? '<g mask="url(#fadeMask)">' + markup + '</g>' : markup;
+  });
+  return s;
+}
+
+// Markup for one rig. 'thumb' draws only what the picker's small pictures need.
+function draw(r, thumb) {
+  const g = build(r);
+  let s = '<defs><radialGradient id="fadeGrad" gradientUnits="userSpaceOnUse" cx="' + ptr.x + '" cy="' + ptr.y + '" r="260"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>' +
+    '<mask id="fadeMask" maskUnits="userSpaceOnUse" x="0" y="0" width="' + W + '" height="' + H + '"><rect width="' + W + '" height="' + H + '" fill="url(#fadeGrad)"/></mask></defs>';
+  s += '<line x1="-2000" x2="3000" y1="' + g.hy + '" y2="' + g.hy + '" stroke="#bbb" stroke-width="' + (thumb ? 2 : 1) + '" ' + (thumb ? '' : 'stroke-dasharray="6 4"') + '/>';
+  if (!thumb) { s += guides(g); }
+  if (!thumb && !boxShown) { g.rays = []; g.faces = []; g.tri = null; g.centre = null; }
+  if (g.tri) { s += '<polygon points="' + pts(g.tri) + '" fill="none" stroke="#4c8dff" stroke-opacity="0.5" stroke-width="1" stroke-dasharray="3 4"/>'; }
+  g.rays.forEach((l) => { s += line(l[0], l[1], '#b5b5b5', thumb ? 3 : 1.2, 1); });
+  g.faces.forEach((f) => { s += '<polygon class="box" data-side="' + (f.side || 'B') + '" points="' + pts(f.pts) + '" fill="' + f.fill + '" stroke="#111" stroke-width="' + (thumb ? 6 : 3.5) + '" stroke-linejoin="round"/>'; });
+  if (g.centre && !thumb) {
+    const c = g.centre;
+    s += '<g stroke="#e0457b" stroke-width="1.5"><line x1="' + (c.x - 8) + '" y1="' + c.y + '" x2="' + (c.x + 8) + '" y2="' + c.y + '"/><line x1="' + c.x + '" y1="' + (c.y - 8) + '" x2="' + c.x + '" y2="' + (c.y + 8) + '"/></g>';
+    s += '<text x="' + (c.x + 12) + '" y="' + (c.y + 4) + '" font-size="11" fill="#e0457b">centre of vision</text>';
+  }
+  const act = Math.min(active, g.vps.length - 1);
+  g.vps.forEach((v, i) => {
+    const inside = v.p.x > 10 && v.p.x < W - 10 && v.p.y > 10 && v.p.y < H - 10;
+    if (inside) {
+      if (!thumb) {
+        s += '<circle cx="' + v.p.x + '" cy="' + v.p.y + '" r="5" fill="#4c8dff"/>';
+        if (i === act && g.vps.length > 1) { s += '<circle cx="' + v.p.x + '" cy="' + v.p.y + '" r="10" fill="none" stroke="#4c8dff" stroke-width="2"/>'; }
+        s += '<text x="' + (v.p.x + 12) + '" y="' + (v.p.y - 10) + '" font-size="12" fill="#4c8dff">' + v.label + '</text>';
+        s += '<circle class="vp" data-vp="' + i + '" cx="' + v.p.x + '" cy="' + v.p.y + '" r="15" fill="transparent"/>';
+      }
+      return;
+    }
+    if (thumb) { return; }
+    const x = Math.min(W - 14, Math.max(14, v.p.x)), y = Math.min(H - 14, Math.max(14, v.p.y));
+    const ang = Math.atan2(v.p.y - y, v.p.x - x) * 180 / Math.PI;
+    const dist = Math.round(Math.hypot(v.p.x - CX, v.p.y - CY));
+    const lx = x < 100 ? x + 20 : x > W - 100 ? x - 20 : x, anchor = x < 100 ? 'start' : x > W - 100 ? 'end' : 'middle';
+    const ly = y < 30 ? y + 24 : y - 12;
+    s += '<g transform="translate(' + x + ' ' + y + ') rotate(' + ang + ')"><polygon points="8,0 -6,-7 -6,7" fill="#4c8dff"/></g>';
+    if (i === act && g.vps.length > 1) { s += '<circle cx="' + x + '" cy="' + y + '" r="11" fill="none" stroke="#4c8dff" stroke-width="2"/>'; }
+    s += '<text x="' + lx + '" y="' + ly + '" font-size="12" text-anchor="' + anchor + '" fill="#4c8dff">' + v.label + ' ' + dist + ' px</text>';
+    s += '<circle class="vp" data-vp="' + i + '" cx="' + x + '" cy="' + y + '" r="15" fill="transparent"/>';
+  });
+  return s;
+}
+
+function thumbSvg(kind, variant) {
+  const r = defaults(kind, variant);
+  const vb = [CX - 330, CY - 190, 660, 400];
+  return '<svg viewBox="' + vb.join(' ') + '"><rect x="' + vb[0] + '" y="' + vb[1] + '" width="' + vb[2] + '" height="' + vb[3] + '" fill="#fff"/>' + draw(r, true) + '</svg>';
+}
+
+function buildPicker() {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  for (let variant = 1; variant <= 3; variant++) {
+    for (let kind = 1; kind <= 3; kind++) {
+      const b = document.createElement('button');
+      b.className = 'choice';
+      b.title = kind + '-point: ' + NAMES[kind][variant - 1];
+      b.innerHTML = thumbSvg(kind, variant);
+      b.onclick = () => { picking = false; choose(kind, variant); };
+      grid.appendChild(b);
+    }
+  }
+}
+
+function buildGuideCard() {
+  const addRow = (id, labels, values, onPick) => {
+    const el = document.getElementById(id);
+    el.innerHTML = '';
+    labels.forEach((text, i) => {
+      const b = document.createElement('button');
+      b.textContent = text;
+      b.dataset.value = values[i];
+      b.onclick = () => { onPick(values[i]); render(); };
+      el.appendChild(b);
+    });
+  };
+  addRow('styles', STYLES, STYLES.map((_, i) => i), (v) => { style = v; });
+  addRow('presets', PRESETS.map((p) => (p === 0 ? 'Off' : p + '°')), PRESETS, (v) => { step = v; });
+  document.getElementById('gslider').oninput = (e) => { step = Number(e.target.value); render(); };
+}
+
+function choose(kind, variant) {
+  boxShown = true;
+  active = 0;
+  rig = defaults(kind, variant);
+  render();
+}
+
+function render() {
+  picker.style.display = (rig === null || picking) ? 'block' : 'none';
+  const live = rig !== null && !picking;
+  document.getElementById('gcard').style.display = live ? 'flex' : 'none';
+  document.getElementById('btnDone').style.display = live ? 'block' : 'none';
+  document.getElementById('btnDone').textContent = boxShown ? 'Done' : 'Adjust rig';
+  document.getElementById('sval').textContent = '(' + STYLES[style] + ')';
+  document.getElementById('gnote').textContent = STYLE_NOTES[style];
+  document.getElementById('gval').textContent = step === 0 ? '(off)' : '(every ' + step + '°)';
+  document.getElementById('gslider').value = step;
+  document.querySelectorAll('#styles button').forEach((b) => { b.classList.toggle('on', Number(b.dataset.value) === style); });
+  document.querySelectorAll('#presets button').forEach((b) => { b.classList.toggle('on', Number(b.dataset.value) === step); });
+  document.getElementById('esc').style.display = rig === null ? 'none' : 'block';
+  if (rig === null) {
+    svg.innerHTML = '<text x="450" y="60" text-anchor="middle" font-size="13" fill="#999">No perspective rig in this document</text>';
+    document.getElementById('json').textContent = '(no perspective in the document)';
+    hint.innerHTML = 'Perspective tool: <b>pick a setup</b> to start';
+    return;
+  }
+  const g = build(rig);
+  svg.innerHTML = draw(rig, false);
+  const o = { kind: rig.kind + '-point', variant: NAMES[rig.kind][rig.variant - 1], horizonY: Math.round(g.hy) };
+  if (rig.kind === 1) {
+    o.pointFromBoxCentre = [Math.round(rig.ox), Math.round(rig.oy)];
+  } else {
+    o.leftDistance = Math.round(rig.dL);
+    o.rightDistance = Math.round(rig.dR);
+  }
+  if (rig.kind === 3) {
+    o.verticalDistance = Math.round(rig.dv);
+    o.centreOfVisionBelowHorizon = Math.round(CY - g.hy);
+  }
+  if (step !== 15) { o.perspectiveStep = step; }
+  document.getElementById('json').textContent = 'document.trace.perspective = ' + JSON.stringify(o, null, 2);
+  const act = Math.min(active, g.vps.length - 1);
+  const who = g.vps.length > 1 ? ' Active point: <b>' + g.vps[act].label + '</b> (click a point, or Tab).' : '';
+  if (!boxShown) {
+    hint.innerHTML = 'Guides from the active point, style <b>' + STYLES[style] + '</b>, every <b>' + (step || 'off') + '</b>.' + who + ' <b>Adjust rig</b> brings the box back.';
+    return;
+  }
+  const sides = rig.kind === 1 ? ' The point follows the mouse, sideways and up or down, and the horizon goes with it.'
+    : ' The <b>left face</b> moves the left point, the <b>right face</b> the right one, the top or bottom both.' + (rig.kind === 3 ? ' <b>Right-drag</b>: the vertical point.' : '');
+  hint.innerHTML = '<b>Drag</b> the box:' + (rig.kind === 1 ? '' : ' points away/closer (right or up = further).') + sides + who;
+}
+
+function svgPoint(e) {
+  const m = svg.getScreenCTM();
+  if (!m) { return ptr; }
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+  return { x: p.x, y: p.y };
+}
+
+svg.addEventListener('contextmenu', (e) => e.preventDefault());
+svg.addEventListener('mousedown', (e) => {
+  if (!rig) { return; }
+  const vp = e.target.dataset ? e.target.dataset.vp : undefined;
+  if (vp !== undefined) {
+    active = Number(vp);
+    render();
+    return;
+  }
+  if (!e.target.classList.contains('box')) { return; }
+  if (e.button === 2 && rig.kind !== 3) { hint.innerHTML = 'Right-drag only does something in <b>3-point</b> (the vertical point)'; return; }
+  if (e.button !== 0 && e.button !== 2) { return; }
+  const side = e.target.dataset.side;
+  if (rig.kind === 1) {
+    active = 0;
+  } else if (e.button === 2) {
+    active = 2;
+  } else if (side === 'L') {
+    active = 0;
+  } else if (side === 'R') {
+    active = 1;
+  }
+  drag = { button: e.button, side: side, x: e.clientX, y: e.clientY, ox: rig.ox, oy: rig.oy, dL: rig.dL, dR: rig.dR, dv: rig.dv };
+  e.preventDefault();
+});
+svg.addEventListener('mousemove', (e) => {
+  ptr = svgPoint(e);
+  if (!drag && rig && (style === 3 || style === 4)) { render(); }
+});
+window.addEventListener('mousemove', (e) => {
+  if (!drag) { return; }
+  const travel = (e.clientX - drag.x) + (drag.y - e.clientY);
+  const factor = Math.pow(2, travel / 200);
+  const clamp = (v) => Math.min(MAX_D, Math.max(MIN_D, v));
+  if (rig.kind === 1) {
+    const scale = 900 / svg.getBoundingClientRect().width;
+    rig.ox = Math.max(-MAX_D, Math.min(MAX_D, drag.ox + (e.clientX - drag.x) * scale));
+    rig.oy = Math.max(-MAX_D, Math.min(MAX_D, drag.oy + (e.clientY - drag.y) * scale));
+  } else if (drag.button === 2) {
+    rig.dv = Math.min(MAX_D, Math.max(minVertical(rig), drag.dv * factor));
+  } else {
+    rig.dL = drag.side !== 'R' ? clamp(drag.dL * factor) : drag.dL;
+    rig.dR = drag.side !== 'L' ? clamp(drag.dR * factor) : drag.dR;
+    if (rig.kind === 3) {
+      const room = Math.pow(rig.dv / 1.05, 2);
+      if (rig.dL * rig.dR > room) {
+        if (drag.side === 'L') {
+          rig.dL = room / rig.dR;
+        } else if (drag.side === 'R') {
+          rig.dR = room / rig.dL;
+        } else {
+          const k = Math.sqrt(room / (rig.dL * rig.dR));
+          rig.dL *= k;
+          rig.dR *= k;
+        }
+      }
+    }
+  }
+  render();
+});
+window.addEventListener('mouseup', () => { drag = null; });
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && picking) { picking = false; render(); }
+  if (!rig || picking) { return; }
+  if (e.key === 'f' || e.key === 'F') {
+    step = PRESETS[(PRESETS.indexOf(step) + 1) % PRESETS.length];
+    render();
+  }
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    active = (active + 1) % build(rig).vps.length;
+    render();
+  }
+  if (e.key === 'Enter' && boxShown) { boxShown = false; render(); }
+});
+document.getElementById('btnDone').onclick = () => { boxShown = !boxShown; render(); };
+
+document.getElementById('btnNew').onclick = () => { rig = null; picking = false; render(); };
+document.getElementById('btnSaved').onclick = () => { rig = Object.assign(defaults(2, 1), { dL: 340, dR: 400 }); active = 0; picking = false; render(); };
+document.getElementById('btnChange').onclick = () => { if (rig) { picking = true; render(); } };
+document.getElementById('btnReset').onclick = () => { if (rig) { Object.assign(rig, defaults(rig.kind, rig.variant)); render(); } };
+
+buildPicker();
+buildGuideCard();
+render();
+</script>
+</body>
+</html>
