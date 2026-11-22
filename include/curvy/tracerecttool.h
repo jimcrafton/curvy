@@ -16,7 +16,8 @@ namespace curvy {
     // @reflect ignore=true
     class TraceRectTool : public Tool {
     public:
-        explicit TraceRectTool(ToolContext context) : context_(std::move(context)), snapper_(context_.document) {}
+        explicit TraceRectTool(ToolContext context, TraceItem::Kind kind = TraceItem::Kind::Rect)
+            : context_(std::move(context)), snapper_(context_.document, &context_.settings.snap), kind_(kind) {}
 
         std::string id() const override { return "traceRect"; }
         std::string title() const override { return "Trace rectangle"; }
@@ -29,7 +30,7 @@ namespace curvy {
         bool keyDown(const ToolKeyEvent& event) override;
         void paintOverlay(BLContext& ctx) const override;
 
-        // The rect between the press point and a document point, with the Shift and Alt rules applied.
+        // The box shape between the press point and a document point, with the Shift and Alt rules applied.
         TraceItem itemTo(const BLPoint& to, std::uint32_t keys) const;
 
     private:
@@ -38,9 +39,20 @@ namespace curvy {
 
         ToolContext context_;
         Snapper snapper_;
+        TraceItem::Kind kind_;   // Rect or Ellipse: both are dragged out as a box
         SnapResult lastSnap_;
         std::optional<BLPoint> start_;
         std::optional<TraceItem> preview_;
+    };
+
+    // The same drag as TraceRectTool, making an ellipse in the box (Shift a circle, Alt from the centre).
+    // @reflect ignore=true
+    class TraceEllipseTool : public TraceRectTool {
+    public:
+        explicit TraceEllipseTool(ToolContext context) : TraceRectTool(std::move(context), TraceItem::Kind::Ellipse) {}
+
+        std::string id() const override { return "traceEllipse"; }
+        std::string title() const override { return "Trace ellipse"; }
     };
 
 }

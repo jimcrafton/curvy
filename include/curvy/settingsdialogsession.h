@@ -143,7 +143,7 @@ namespace curvy::settingsdialog {
             toggle("showDimensions", [this] { return working_.showDimensions; }, [this](bool v) { working_.showDimensions = v; });
             toggle("hintsFade",[this] { return working_.hintsFade; }, [this](bool v) { working_.hintsFade = v; });
             toggle("snapGrid", [this] { return working_.snapGrid; }, [this](bool v) { working_.snapGrid = v; });
-            toggle("snapGuides", [this] { return working_.snapGuides; }, [this](bool v) { working_.snapGuides = v; });
+            toggle("snapGuides", [this] { return working_.snap.guides; }, [this](bool v) { working_.snap.guides = v; });
             toggle("autosave", [this] { return working_.autosave; }, [this](bool v) { working_.autosave = v; });
 
             slider("propertyTextSize", "propertyTextSizeValue", 10, 20, working_.propertyTextSize);

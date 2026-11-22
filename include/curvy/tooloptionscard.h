@@ -39,7 +39,12 @@ namespace curvy {
         const std::string& toolId() const { return toolId_; }
         // What row `row` holds now, for the checks.
         double value(std::size_t row) const;
+        // What a Text row's field shows now.
+        std::string textOf(std::size_t row) const;
         std::size_t rowCount() const { return rows_.size(); }
+        // Reads every row's value from the tool again (a Text row being typed in keeps its text). The host calls it after the tool or the
+        // document changed something the open card shows.
+        void refresh();
         // Sets row `row` as the user would (a click on the segment, the check box, a typed number); the tool's setter runs.
         void apply(std::size_t row, double value);
         // The control of a row, for automation and tests.
@@ -50,6 +55,7 @@ namespace curvy {
 
         // The card's x was pressed: the host puts focus back on the canvas so Space still opens the ring.
         std::function<void()> onDismissed;
+        std::function<void()> onToggled;
 
     private:
         struct Row {
@@ -59,10 +65,11 @@ namespace curvy {
             newui::Toggle* toggle = nullptr;
             newui::Slider* slider = nullptr;
             newui::TextField* field = nullptr;
+            std::vector<newui::Button*> buttons;   // an Action row
         };
 
         void clearRows();
-        void refresh();
+        void commitText(std::size_t row, bool refocus);
 
         newui::SubView& parent_;
         newui::SubView* card_ = nullptr;
@@ -77,6 +84,7 @@ namespace curvy {
         std::string toolId_;
         bool open_ = false;
         bool updating_ = false;
+        bool committing_ = false;
     };
 
 }

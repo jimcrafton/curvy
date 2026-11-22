@@ -78,18 +78,23 @@ namespace curvy {
         }
     }
 
-    SnapResult Snapper::snap(const BLPoint& point, double zoom, const std::vector<std::size_t>& exclude) const {
+    SnapResult Snapper::snap(const BLPoint& point, double zoom, const std::vector<std::size_t>& exclude, bool useRig) const {
         SnapResult result;
         result.point = point;
         if (!(zoom > 0.0)) {
             return result;
         }
+        const SnapOptions on = this->on();
+        if (!on.enabled) {
+            return result;
+        }
+        useRig = useRig && on.perspective;
         const double reach = kPixels / zoom;
         const TraceLayer& trace = document_.trace();
 
         if (trace.visible()) {
             double best = reach;
-            for (std::size_t i = 0; i < trace.items().size(); ++i) {
+            for (std::size_t i = 0; i < trace.items().size() && on.points; ++i) {
                 if (excluded(exclude, i)) {
                     continue;
                 }
@@ -102,7 +107,14 @@ namespace curvy {
                     }
                 }
             }
-            for (std::size_t i = 0; i < trace.items().size(); ++i) {
+            for (const BLPoint& vanishing : useRig ? trace.perspective().points() : std::vector<BLPoint>()) {
+                if (distance(point, vanishing) <= best) {
+                    best = distance(point, vanishing);
+                    result.point = vanishing;
+                    result.kind = SnapResult::Kind::Center;
+                }
+            }
+            for (std::size_t i = 0; i < trace.items().size() && on.crossings; ++i) {
                 if (excluded(exclude, i)) {
                     continue;
                 }
@@ -123,9 +135,10 @@ namespace curvy {
                 }
             }
             if (result.snapped()) {
+                result.heldX = result.heldY = true;
                 return result;
             }
-            for (std::size_t i = 0; i < trace.items().size(); ++i) {
+            for (std::size_t i = 0; i < trace.items().size() && on.edges; ++i) {
                 if (excluded(exclude, i)) {
                     continue;
                 }
@@ -139,12 +152,27 @@ namespace curvy {
                     }
                 }
             }
+            BLPoint onFan;
+            if (useRig && trace.perspective().nearestFanPoint(point, best, onFan) && distance(point, onFan) <= best) {
+                result.point = onFan;
+                result.kind = SnapResult::Kind::Edge;
+            }
         }
 
-        if (document_.guidesVisible()) {
+        result.heldX = result.heldY = result.snapped();
+        const bool horizon = useRig && trace.visible() && trace.perspective().hasHorizon();
+        const bool guidesOn = document_.guidesVisible() && on.guides;
+        if (guidesOn || horizon) {
             std::optional<double> x, y;
             double bestX = reach, bestY = reach;
+            if (horizon && std::abs(point.y - trace.perspective().horizon()) <= bestY) {
+                bestY = std::abs(point.y - trace.perspective().horizon());
+                y = trace.perspective().horizon();
+            }
             for (const Guide& guide : document_.guides()) {
+                if (!guidesOn) {
+                    break;
+                }
                 const double d = std::abs((guide.vertical ? point.x : point.y) - guide.position);
                 if (guide.vertical && d <= bestX) {
                     bestX = d;
@@ -156,13 +184,49 @@ namespace curvy {
             }
             if (x.has_value()) {
                 result.point.x = *x;
+                result.heldX = true;
                 result.kind = SnapResult::Kind::Guide;
             }
             if (y.has_value()) {
                 result.point.y = *y;
+                result.heldY = true;
                 result.kind = SnapResult::Kind::Guide;
             }
         }
+        return result;
+    }
+
+    SnapResult Snapper::snapAligned(const BLPoint& point, double zoom, const std::vector<BLPoint>& extra, const std::vector<std::size_t>& exclude) const {
+        SnapResult result = snap(point, zoom, exclude);
+        if (!result.snapped()) {
+            return align(point, zoom, extra, exclude);
+        }
+        if (result.heldX && result.heldY) {
+            return result;
+        }
+        const SnapResult lined = align(point, zoom, extra, exclude);
+        if (!lined.snapped()) {
+            return result;
+        }
+        const bool takeX = !result.heldX && lined.point.x != point.x;
+        const bool takeY = !result.heldY && lined.point.y != point.y;
+        if (!takeX && !takeY) {
+            return result;
+        }
+        const bool matchedBoth = lined.references == 2;
+        result.references = 0;
+        if (takeX) {
+            result.point.x = lined.point.x;
+            result.reference = lined.reference;
+            result.references = 1;
+        }
+        if (takeY) {
+            const BLPoint& ref = matchedBoth ? lined.reference2 : lined.reference;
+            (result.references == 0 ? result.reference : result.reference2) = ref;
+            result.point.y = lined.point.y;
+            ++result.references;
+        }
+        result.kind = SnapResult::Kind::Align;
         return result;
     }
 
@@ -170,6 +234,9 @@ namespace curvy {
         SnapResult result;
         result.point = point;
         if (!(zoom > 0.0)) {
+            return result;
+        }
+        if (!on().enabled || !on().lineUp) {
             return result;
         }
         const double reach = kPixels / zoom;
@@ -214,11 +281,44 @@ namespace curvy {
         return result;
     }
 
+    std::optional<Snapper::RayLock> Snapper::perspectiveLock(const BLPoint& origin, const BLPoint& point, double zoom, const std::vector<std::size_t>& exclude) const {
+        const SnapOptions snapOn = on();
+        const TraceLayer& trace = document_.trace();
+        if (!(zoom > 0.0) || !trace.visible() || !snapOn.enabled || !snapOn.perspective) {
+            return std::nullopt;
+        }
+        const BLPoint raw(point.x - origin.x, point.y - origin.y);
+        const double length = std::hypot(raw.x, raw.y);
+        if (length * zoom < 4.0) {
+            return std::nullopt;
+        }
+        const double limit = std::sin(kRayDegrees * 3.14159265358979323846 / 180.0);
+        for (const BLPoint& ray : trace.perspective().rayDirections(origin)) {
+            if (std::abs(raw.x * ray.y - raw.y * ray.x) / length >= limit) {
+                continue;
+            }
+            const double sign = raw.x * ray.x + raw.y * ray.y < 0.0 ? -1.0 : 1.0;
+            const BLPoint direction(ray.x * sign, ray.y * sign);
+            const double along = std::abs(raw.x * ray.x + raw.y * ray.y);
+            const BLPoint onRay(origin.x + direction.x * along, origin.y + direction.y * along);
+            RayLock lock;
+            lock.direction = direction;
+            lock.snap = snapOnRay(origin, direction, onRay, zoom, exclude);
+            lock.point = lock.snap.snapped() ? lock.snap.point : onRay;
+            return lock;
+        }
+        return std::nullopt;
+    }
+
     SnapResult Snapper::snapOnRay(const BLPoint& origin, const BLPoint& direction, const BLPoint& point, double zoom,
                                   const std::vector<std::size_t>& exclude) const {
         SnapResult result;
         result.point = point;
         if (!(zoom > 0.0)) {
+            return result;
+        }
+        const SnapOptions on = this->on();
+        if (!on.enabled) {
             return result;
         }
         double best = kPixels / zoom;
@@ -238,7 +338,7 @@ namespace curvy {
             }
         };
         const TraceLayer& trace = document_.trace();
-        if (trace.visible()) {
+        if (trace.visible() && on.crossings) {
             const TraceSegment ray{origin, BLPoint(origin.x + direction.x * 1e6, origin.y + direction.y * 1e6)};
             for (std::size_t i = 0; i < trace.items().size(); ++i) {
                 if (excluded(exclude, i)) {
@@ -252,7 +352,7 @@ namespace curvy {
                 }
             }
         }
-        if (document_.guidesVisible()) {
+        if (document_.guidesVisible() && on.guides) {
             for (const Guide& guide : document_.guides()) {
                 const double along = guide.vertical ? direction.x : direction.y;
                 if (along == 0.0) {
@@ -262,7 +362,7 @@ namespace curvy {
                 consider(BLPoint(origin.x + direction.x * t, origin.y + direction.y * t), SnapResult::Kind::Guide);
             }
         }
-        if (trace.visible()) {
+        if (trace.visible() && on.lineUp) {
             for (std::size_t i = 0; i < trace.items().size(); ++i) {
                 if (excluded(exclude, i)) {
                     continue;

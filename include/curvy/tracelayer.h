@@ -1,7 +1,10 @@
 #pragma once
 
-#include <blend2d/blend2d.h>
+#include "curvy/perspectiverig.h"
+#include "curvy/traceimage.h"
 
+#include <array>
+#include <blend2d/blend2d.h>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -26,17 +29,22 @@ namespace curvy {
 
     // One guide shape on the trace layer, in document points. Rect and Line exist so far; the other kinds (polygon, curve) add a Kind and
     // use the same fields. Not a node: the trace layer never goes through the graph.
+    // An ellipse is stored as its bounding box, exactly like a rect. A polyline keeps its vertices in `points`.
     // A rect is (x, y) its top left corner and (width, height) its size, both positive. A line is (x, y) its start and (width, height) the
     // vector to its end (either may be negative or zero, not both), so the file entry and translating are the same for every kind.
     // @reflect ignore=true
     struct TraceItem {
-        enum class Kind { Rect, Line };
+        enum class Kind { Rect, Line, Ellipse, PolyLine, Curve, Arc };
 
         Kind kind = Kind::Rect;
         double x = 0.0;
         double y = 0.0;
         double width = 0.0;
         double height = 0.0;
+        // PolyLine and Curve only: the vertices in document points (x, y, width, height then hold their bounding box, so bounds and the other box
+        // readers work for every kind) and whether the last vertex joins back to the first.
+        std::vector<BLPoint> points;
+        bool closed = false;
 
         static std::string kindName(Kind kind);
         // Rect for an unknown name, with `known` (if given) false.
@@ -46,6 +54,38 @@ namespace curvy {
         static TraceItem rect(double x1, double y1, double x2, double y2);
         // A line from the first point to the second.
         static TraceItem line(double x1, double y1, double x2, double y2);
+        // Straight pieces through the vertices, the last one back to the first when `closed`. Needs 2 (3 when closed) or more.
+        static TraceItem polyline(const std::vector<BLPoint>& points, bool closed);
+        // A smooth curve through the points (a Catmull-Rom spline as cubic Beziers); two points are a straight piece, so two is legal and more
+        // are optional. Closed needs three. Uses the PolyLine fields: `points`, `closed` and the bounding box of the points.
+        static TraceItem curve(const std::vector<BLPoint>& points, bool closed);
+        // A Curve's cubic pieces (start, two controls, end), one per gap between points (plus the closing one when closed).
+        std::vector<std::array<BLPoint, 4>> curvePieces() const;
+        // The circular arc that starts at `start`, passes through `via` and ends at `end` (three points on the circle). Stored as those three
+        // points, so the file entry and translating are the same as for a polyline. Three points on a line are drawn as that polyline.
+        static TraceItem arc(const BLPoint& start, const BLPoint& via, const BLPoint& end);
+        // The arc about `centre` from `start` round to the direction of `end` (so it ends on the circle through `start`). Counterclockwise as
+        // seen on the page unless `clockwise`. Stored as the equivalent three points.
+        static TraceItem arcFromCentre(const BLPoint& centre, const BLPoint& start, const BLPoint& end, bool clockwise);
+        // The arc about `centre` that starts at angle `start` (radians, atan2 on the page, y down, so increasing is clockwise) and sweeps by
+        // `sweep` (signed radians, 0 < |sweep| < 2 pi). Stored as the equivalent three points.
+        static TraceItem arcFromAngles(const BLPoint& centre, double radius, double start, double sweep);
+        // An Arc's circle: false (and nothing set) when its three points are on a line.
+        bool arcCircle(BLPoint& centre, double& radius) const;
+        // An Arc's start angle and signed sweep in radians (see arcFromAngles); false when the points are on a line.
+        bool arcAngles(double& start, double& sweep) const;
+        // An Arc's outline as points (straight pieces between them), for painting, snapping and the bounding box.
+        std::vector<BLPoint> arcPoints() const;
+        static constexpr int kArcSteps = 48;
+        // The ellipse inscribed in the box between two opposite corners (same fields as a rect: the box).
+        static TraceItem ellipse(double x1, double y1, double x2, double y2);
+        // An ellipse's outline as straight pieces, for snapping and hit tests.
+        static constexpr int kEllipseSegments = 64;
+
+        // True for the kinds that keep their vertices in `points` (PolyLine, Curve and Arc).
+        bool hasPoints() const { return kind == Kind::PolyLine || kind == Kind::Curve || kind == Kind::Arc; }
+        // Recomputes x, y, width and height from `points` (a PolyLine whose vertices were set directly, as the file reader does).
+        void updateBox();
 
         double endX() const { return x + width; }
         double endY() const { return y + height; }
@@ -59,6 +99,9 @@ namespace curvy {
         BLPath path() const;
         // The same shape moved by (dx, dy) points.
         TraceItem translated(double dx, double dy) const;
+        // The same shape scaled by (sx, sy) about `pivot`, which stays where it is. Both factors must be positive and finite (else the shape is
+        // returned unchanged). An arc keeps its three points, so a different sx and sy bends it into another circle through them.
+        TraceItem scaledAbout(const BLPoint& pivot, double sx, double sy) const;
         // What snapping reads: the points of the shape (a rect: 4 corners, 4 edge midpoints, the centre) and its straight outline pieces.
         std::vector<TraceSnapPoint> snapPoints() const;
         std::vector<TraceSegment> segments() const;
@@ -102,18 +145,38 @@ namespace curvy {
         void paintSheet(BLContext& ctx, const BLRect& area) const;
 
         // Strokes every item when the layer is visible; the page's top left is at `origin` in the context's pixels, `zoom` pixels per point.
-        void paint(BLContext& ctx, const BLPoint& origin, double zoom) const;
+        // `withRig` false leaves the perspective rig to the caller (the Perspective tool paints it with the pointer and the setup box).
+        void paint(BLContext& ctx, const BLPoint& origin, double zoom, bool withRig = true) const;
 
         // Draws one item (also a tool's preview of the one being made).
         static void paintItem(BLContext& ctx, const TraceItem& item, const BLPoint& origin, double zoom);
         // The same in another colour and width (a selected shape).
         static void paintItemAs(BLContext& ctx, const TraceItem& item, const BLPoint& origin, double zoom, const BLRgba32& color, double width);
 
-        bool operator==(const TraceLayer& other) const { return items_ == other.items_; }
+        // The vanishing points and horizon; painted with the items, snapped to like a guide, and saved with the layer. Edited through
+        // SketchDocument (one undo step each), which is why only the const view is public for readers.
+        const PerspectiveRig& perspective() const { return rig_; }
+        PerspectiveRig& perspective() { return rig_; }
+
+        // The reference pictures, bottom first. They are painted over the sheet and under the outlines, are not snap targets and are never
+        // exported. Edited through SketchDocument (one undo step each).
+        const std::vector<TraceImage>& images() const { return images_; }
+        std::size_t addImage(const TraceImage& image);
+        void setImage(std::size_t index, const TraceImage& image);
+        void removeImage(std::size_t index);
+        void clearImages() { images_.clear(); }
+        // The topmost visible picture whose box holds the point; images().size() for none.
+        std::size_t imageAt(const BLPoint& point) const;
+        // Draws every visible picture when the layer is visible.
+        void paintImages(BLContext& ctx, const BLPoint& origin, double zoom) const;
+
+        bool operator==(const TraceLayer& other) const { return items_ == other.items_ && rig_ == other.rig_ && images_ == other.images_; }
         bool operator!=(const TraceLayer& other) const { return !(*this == other); }
 
     private:
+        PerspectiveRig rig_;
         std::vector<TraceItem> items_;
+        std::vector<TraceImage> images_;
         bool visible_ = true;
         bool locked_ = false;
         double opacity_ = kDefaultOpacity;

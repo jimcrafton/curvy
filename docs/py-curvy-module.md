@@ -652,8 +652,14 @@ for a non-finite number; not undoable, saved as `document.rulerOrigin`). The C++
 
 ### Trace layer (2026-11-19)
 
-`doc.trace_items` is a list of `curvy.TraceItem` copies (`kind` is `'rect'` or `'line'`, `x`, `y`, `width`, `height` read-only, points from the page's top
-left; `curvy.TraceItem(x1, y1, x2, y2)` builds a rectangle from two opposite corners and `curvy.TraceItem.line(x1, y1, x2, y2)` a line; for a line
+`doc.trace_items` is a list of `curvy.TraceItem` copies (`kind` is `'rect'`, `'ellipse'`, `'polyline'`, `'curve'`, `'arc'` or `'line'`, `x`, `y`, `width`, `height` read-only, points from the page's top
+left; `curvy.TraceItem(x1, y1, x2, y2)` builds a rectangle from two opposite corners, `curvy.TraceItem.ellipse(x1, y1, x2, y2)` the ellipse in that box,
+`curvy.TraceItem.polyline([(x, y), ...], closed=False)` a polyline (and `curvy.TraceItem.curve(points, closed=False)`, a smooth curve through them, two points being enough; read back with `points` and `closed`; `x`, `y`, `width`, `height` are its bounding box), `curvy.TraceItem.arc(start, via, end)` the circular arc through three (x, y) points (`points` holds
+the three) and `curvy.TraceItem.arc_from_centre(centre, start, end, clockwise=False)` the arc about a centre (counterclockwise as seen on the page unless
+`clockwise`; stored as the same three points), and
+`item.figures()` lists its measurements as `(name, value)` pairs (lengths in points, `angle` and `sweep` in degrees; names per kind in `docs/trace-layer.md`) and
+`item.with_figure(name, value)` returns a copy with one set (raises when it is read-only, unknown or does not fit; store it with `set_trace_item`), and
+`curvy.TraceItem.line(x1, y1, x2, y2)` a line; for a line
 `x`, `y` is the start, `width`, `height` the vector to the end, and `end_x`, `end_y` the end). `doc.add_trace_item(item)` (returns the index),
 `doc.set_trace_item(i, item)`, `doc.remove_trace_item(i)`, `doc.move_trace_items([i, ...], dx, dy)`, `doc.remove_trace_items([i, ...])` (several in one step; a bad
 index changes nothing) and `doc.clear_trace()` (False when empty) are one undo step each and raise on a bad
@@ -661,3 +667,30 @@ index, a shape with no size or a locked layer. `doc.snap_point(x, y, zoom=1.0)` 
 (`kind` is `'none'`, `'corner'`, `'midpoint'`, `'center'`, `'intersection'`, `'edge'` or `'guide'`; for `'none'` the point comes back as given).
 `doc.trace_visible`, `doc.trace_locked` and `doc.trace_opacity` (0.05 to 1, default 0.6) are view choices like the guides': not undoable. The layer
 is guide geometry for snapping and tracing, never a node: see `docs/trace-layer.md`. Tests: `ScriptModule.traceLayer`, `tests/test_trace.cpp`.
+
+Reference pictures (`TraceImage`, linked by path, never embedded): `doc.trace_images` (copies, bottom first), `doc.add_trace_image(path)` (reads the file,
+fits it inside the page without enlarging it, centres it, returns the index; raises for a file that is not an image), `doc.set_trace_image(i, image)`
+(store an edited copy: `x`, `y`, `width`, `height`, `opacity` 0 to 1 and `visible` are read-write on the copy, `path`, `pixel_width`, `pixel_height` and
+`loaded` are read-only; a copy whose `path` differs is read again) and `doc.remove_trace_image(i)`: one undo step each, raising on a bad index, an invalid box or a
+locked layer. Setting a size is `im.width = ...; im.height = ...; doc.set_trace_image(i, im)`. `doc.scale_trace_items(indices, (px, py), sx, sy)` scales trace
+shapes about a pivot in one undo step. `TraceImage` is a value like `TraceItem`, so it has no document handle and is not in `guardClass`. Test:
+`ScriptModule.traceImagesAreLinkedAndEdited`.
+
+The perspective rig: `doc.vanishing_points` (a list of `(x, y)`, at most three), `doc.horizon` (y, or `None` with no point), `doc.add_vanishing_point(x, y)`
+(returns the index; a fourth raises), `doc.set_vanishing_point(i, x, y)` (for the first two the y moves the shared horizon),
+`doc.remove_vanishing_point(i)`, `doc.clear_perspective()` (False when none) and `doc.perspective_step` (degrees between the fan lines from each
+point, 0 = none, 1 to 90, default 15): one undo step each, raising on a bad index, a non-finite position or a
+locked layer. `doc.snap_point` also snaps to the horizon (`'guide'`) and the points (`'center'`). Tests: `ScriptModule.perspectiveRig`, `tests/test_perspective.cpp`.
+Setup and guide styles (docs/perspective-setup.md): `doc.setup_perspective(kind, variant, x, y, scale=1.0)` replaces the points with a setup (kind 1 to 3 points,
+variant 1 to 3, the setup box centred on `(x, y)`, sizes in pixels times `scale`; one undo step, raises for a bad kind, variant, position or scale),
+`doc.perspective_style` (`'active'` default, `'faint'`, `'cone'`, `'fade'`, `'rays'`; one undo step, raises for another name; a script has no pointer, so `'rays'` draws
+nothing for it) and `doc.perspective_active` (the point the guides come from; not undoable, not saved, raises for an index with no point). Test:
+`ScriptModule.perspectiveSetupAndGuideStyle`.
+
+Snap flags (2026-11-21): `curvy.SnapOptions` is a plain value (a copy) with `enabled` (the master switch), `points`, `edges`, `crossings`, `guides`, `line_up` and
+`perspective`, all True by default. `doc.snap_options` returns a copy of the editor's flags, the ones the Trace ring's Snap card shows, and assigning a
+`SnapOptions` writes them back (not an undo step; the settings file is written the next time the editor saves its settings). It is the one place the
+wrapper reaches `Settings`: `ScriptConsole::setSnapOptions(&settings.snap)` hands the console the pointer, `makeScriptDocument` passes it to
+`ScriptDocument`, and the controller clears it when it goes away (a shared test console must not keep a pointer into a dead window). Without it (a plain
+console, a test) `doc.snap_options` raises. `doc.snap_point(x, y, zoom=1.0, options=None)` follows `options` when given, else the editor's flags, else has
+everything on. Test: `ScriptModule.theSnapFlagsAreSharedWithTheEditorAndSnapPointFollowsThem`.

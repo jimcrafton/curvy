@@ -494,10 +494,11 @@ namespace curvy {
             paintPage(ctx, client);
             renderArtwork(ctx, client);
             const TraceLayer& trace = document_->trace();
-            if (!trace.empty() || (traceSheetActive && traceSheetActive())) {
+            if (!trace.empty() || !trace.images().empty() || (traceSheetActive && traceSheetActive())) {
                 trace.paintSheet(ctx, BLRect(client.left(), client.top(), client.width(), client.height()));
             }
-            trace.paint(ctx, toView(BLPoint(0.0, 0.0)), double(zoom_));
+            trace.paintImages(ctx, toView(BLPoint(0.0, 0.0)), double(zoom_));
+            trace.paint(ctx, toView(BLPoint(0.0, 0.0)), double(zoom_), !(traceRigByTool && traceRigByTool()));
             paintGuides(ctx, client);
         }
         if (onPaintTop) {

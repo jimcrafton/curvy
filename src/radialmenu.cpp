@@ -217,7 +217,8 @@ namespace curvy {
             if (blFont != nullptr && blFont->is_valid()) {
                 // A small key chip, then the label; the content sits in the part of the pill the option box (at the outer end) leaves free.
                 constexpr double chip = 17.0, gap = 6.0, boxZone = 26.0;
-                const bool hasBox = !slot.optionsCommand.empty();
+                const bool isSubRing = slot.command.rfind("ring.", 0) == 0;
+                const bool hasBox = !slot.optionsCommand.empty() || isSubRing;
                 const bool left = RadialLayout::slotOnLeft(i, count, ring_.phase());
                 const double labelWidth = double(font.measureText(slot.label).width);
                 const double contentWidth = (slot.key.empty() ? 0.0 : chip + gap) + labelWidth;
@@ -234,6 +235,19 @@ namespace curvy {
                 }
                 ctx.set_fill_style(hot ? rgb(theme.onAccent) : faded(enabled ? theme.textPrimary : theme.textMuted));
                 ctx.fill_utf8_text(BLPoint(tx, y + h * 0.5 + 4.0), *blFont, slot.label.c_str(), slot.label.size());
+                if (isSubRing && slot.optionsCommand.empty()) {
+                    // Right-pointing arrow at the outer end marks a slot that opens another ring.
+                    const double ax = left ? x + h * 0.35 + boxZone * 0.5 : x + w - h * 0.35 - boxZone * 0.5;
+                    const double ay = y + h * 0.5;
+                    ctx.set_stroke_style(hot ? rgb(theme.onAccent) : faded(theme.highlight));
+                    ctx.set_stroke_width(1.6);
+                    ctx.stroke_line(BLLine(ax - 5.0, ay, ax + 5.0, ay));
+                    BLPath head;
+                    head.move_to(ax + 1.5, ay - 3.5);
+                    head.line_to(ax + 5.0, ay);
+                    head.line_to(ax + 1.5, ay + 3.5);
+                    ctx.stroke_path(head);
+                }
             }
             if (!slot.optionsCommand.empty()) {
                 // The option box (a tiny dialog glyph, heavier top edge) at the slot's outer end; it is a tap target. Dimmed when what it opens

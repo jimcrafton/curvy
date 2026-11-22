@@ -112,6 +112,8 @@ namespace curvy {
         std::function<bool(const std::string& key)> shapeDimmed;
         // True while the trace sheet should show although the trace layer has no shapes yet (a trace tool is the current tool).
         std::function<bool()> traceSheetActive;
+        // True while the current tool paints the perspective rig itself (the Perspective tool), so the trace layer leaves it out.
+        std::function<bool()> traceRigByTool;
 
         void paint(BLContext& ctx) override;
 

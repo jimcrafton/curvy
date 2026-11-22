@@ -373,6 +373,22 @@ namespace curvy {
         };
         containment.enabled = [&settings] { return !settings.selectTwoButton; };   // the two buttons decide it otherwise
         list.push_back(containment);
+
+        ToolOption by;
+        by.id = "selectBy";
+        by.label = "Select by";
+        by.kind = ToolOption::Kind::Action;
+        by.choices = {"By...", "Similar"};
+        by.set = [this](double v) {
+            if (v < 0.5) {
+                if (context_.showSelectBy) {
+                    context_.showSelectBy();
+                }
+            } else if (context_.selectSimilar) {
+                context_.selectSimilar();
+            }
+        };
+        list.push_back(by);
         return list;
     }
 

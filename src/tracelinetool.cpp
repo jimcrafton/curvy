@@ -18,6 +18,7 @@ namespace curvy {
             preview_.reset();
             references_.clear();
             perpendicularTo_.reset();
+            rayLock_.reset();
             lastSnap_ = SnapResult();
             context_.canvas.style().markDirty();
         }
@@ -42,15 +43,12 @@ namespace curvy {
             return event.document;
         }
         const double zoom = double(context_.canvas.zoom());
-        lastSnap_ = snapper_.snap(event.document, zoom);
-        if (!lastSnap_.snapped()) {
-            // Nothing to land on: line up with the x or y of another shape's point, or of this line's own start.
-            std::vector<BLPoint> own;
-            if (start_.has_value()) {
-                own.push_back(*start_);
-            }
-            lastSnap_ = snapper_.align(event.document, zoom, own);
+        // Whatever axis nothing landed on lines up with the x or y of another shape's point, or of this line's own start.
+        std::vector<BLPoint> own;
+        if (start_.has_value()) {
+            own.push_back(*start_);
         }
+        lastSnap_ = snapper_.snapAligned(event.document, zoom, own);
         return lastSnap_.point;
     }
 
@@ -89,9 +87,24 @@ namespace curvy {
 
     BLPoint TraceLineTool::endPoint(const ToolEvent& event) {
         perpendicularTo_.reset();
-        if ((event.keys & kmShift) != 0 || !start_.has_value()) {
-            lastSnap_ = SnapResult();   // a snap would pull the end off the 45 degree ray
-            return (event.keys & kmShift) != 0 ? event.document : snapped(event);
+        rayLock_.reset();
+        if ((event.keys & kmShift) != 0 && start_.has_value()) {
+            lastSnap_ = SnapResult();
+            const BLPoint raw(event.document.x - start_->x, event.document.y - start_->y);
+            const double length = std::hypot(raw.x, raw.y);
+            if ((event.keys & kmCtrl) != 0 || length == 0.0) {
+                return event.document;
+            }
+            constexpr double kStep = 3.14159265358979323846 / 4.0;
+            const double angle = std::round(std::atan2(raw.y, raw.x) / kStep) * kStep;
+            const BLPoint direction(std::cos(angle), std::sin(angle));
+            const BLPoint onRay(start_->x + direction.x * length, start_->y + direction.y * length);
+            // Only snaps that sit on the 45 degree ray itself are taken, so the end stays on it.
+            lastSnap_ = snapper_.snapOnRay(*start_, direction, onRay, double(context_.canvas.zoom()));
+            return lastSnap_.snapped() ? lastSnap_.point : onRay;
+        }
+        if (!start_.has_value()) {
+            return snapped(event);
         }
         const BLPoint end = snapped(event);
         if ((event.keys & kmCtrl) != 0) {
@@ -118,6 +131,23 @@ namespace curvy {
                 const double sign = reach < 0.0 ? -1.0 : 1.0;
                 lastSnap_ = snapper_.snapOnRay(*start_, BLPoint(-reference.y * sign, reference.x * sign), onRay, double(context_.canvas.zoom()));
                 return lastSnap_.snapped() ? lastSnap_.point : onRay;
+            }
+        }
+        // A drag close to the line towards a vanishing point locks onto it (either way along it), and stacks the same ray snaps.
+        const TraceLayer& trace = context_.document.trace();
+        const SnapOptions& snapOn = context_.settings.snap;
+        if (trace.visible() && snapOn.enabled && snapOn.perspective) {
+            const double rayLimit = std::sin(kRayDegrees * 3.14159265358979323846 / 180.0);
+            for (const BLPoint& ray : trace.perspective().rayDirections(*start_)) {
+                if (std::abs(raw.x * ray.y - raw.y * ray.x) / length < rayLimit) {
+                    const double sign = raw.x * ray.x + raw.y * ray.y < 0.0 ? -1.0 : 1.0;
+                    const BLPoint direction(ray.x * sign, ray.y * sign);
+                    const double along = std::abs(raw.x * ray.x + raw.y * ray.y);
+                    const BLPoint onRay(start_->x + direction.x * along, start_->y + direction.y * along);
+                    rayLock_ = direction;
+                    lastSnap_ = snapper_.snapOnRay(*start_, direction, onRay, double(context_.canvas.zoom()));
+                    return lastSnap_.snapped() ? lastSnap_.point : onRay;
+                }
             }
         }
         return end;
@@ -164,6 +194,17 @@ namespace curvy {
             TraceLayer::paintItem(ctx, *preview_, origin, zoom);
         }
         Snapper::paintMarker(ctx, lastSnap_, origin, zoom);
+        const TraceLayer& trace = context_.document.trace();
+        if (start_.has_value() && trace.visible() && context_.settings.snap.enabled && context_.settings.snap.perspective) {
+            constexpr double kFar = 100000.0;
+            const double x = origin.x + start_->x * zoom, y = origin.y + start_->y * zoom;
+            for (const BLPoint& ray : trace.perspective().rayDirections(*start_)) {
+                const bool locked = rayLock_.has_value() && std::abs(rayLock_->x * ray.y - rayLock_->y * ray.x) < 1e-9;
+                ctx.set_stroke_width(1.0);
+                ctx.set_stroke_style(BLRgba32(locked ? 0xCC00BCD4u : 0x4400BCD4u));
+                ctx.stroke_line(BLPoint(x - ray.x * kFar, y - ray.y * kFar), BLPoint(x + ray.x * kFar, y + ray.y * kFar));
+            }
+        }
         if (perpendicularTo_.has_value() && start_.has_value() && preview_.has_value()) {
             const double length = std::hypot(preview_->width, preview_->height);
             if (length > 0.0) {

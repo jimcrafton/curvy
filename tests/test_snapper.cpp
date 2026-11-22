@@ -105,6 +105,52 @@ TEST_F(SnapperTest, guidesSetTheirOwnAxisAndHiddenGuidesDoNot) {
     EXPECT_EQ(Kind::None, snap(304.0, 50.0).kind);
 }
 
+TEST_F(SnapperTest, eachSnapCanBeSwitchedOffAndTheMasterSwitchStopsAll) {
+    document_.addTraceItem(TraceItem::line(150.0, 50.0, 150.0, 250.0));
+    document_.addGuide(true, 300.0);
+    curvy::SnapOptions options;
+    const auto with = [&](double x, double y) { return Snapper(document_, &options).snap(BLPoint(x, y), 1.0); };
+
+    options.points = false;
+    EXPECT_EQ(Kind::Edge, with(103.0, 98.0).kind) << "no corner: the edge catches the point instead";
+    options.points = true;
+
+    options.crossings = false;
+    EXPECT_NE(Kind::Intersection, with(152.0, 103.0).kind);
+    options.crossings = true;
+
+    options.edges = false;
+    EXPECT_EQ(Kind::None, with(130.0, 104.0).kind);
+    options.edges = true;
+
+    options.guides = false;
+    EXPECT_EQ(Kind::None, with(304.0, 20.0).kind);
+    options.guides = true;
+    EXPECT_EQ(Kind::Guide, with(304.0, 20.0).kind);
+
+    options.lineUp = false;
+    EXPECT_EQ(Kind::None, Snapper(document_, &options).align(BLPoint(103.0, 397.0), 1.0).kind);
+    options.lineUp = true;
+    EXPECT_EQ(Kind::Align, Snapper(document_, &options).align(BLPoint(103.0, 397.0), 1.0).kind);
+
+    options.enabled = false;
+    EXPECT_EQ(Kind::None, with(103.0, 98.0).kind);
+    EXPECT_EQ(Kind::None, Snapper(document_, &options).align(BLPoint(103.0, 397.0), 1.0).kind);
+    EXPECT_EQ(Kind::None, Snapper(document_, &options).snapOnRay(BLPoint(0.0, 0.0), BLPoint(1.0, 0.0), BLPoint(152.0, 2.0), 1.0).kind);
+}
+
+TEST_F(SnapperTest, aGuideOnOneAxisStillLetsTheOtherAxisLineUp) {
+    document_.addGuide(false, 400.0);
+    const SnapResult result = Snapper(document_).snapAligned(BLPoint(103.0, 397.0), 1.0);
+    EXPECT_EQ(Kind::Align, result.kind);
+    EXPECT_EQ(100.0, result.point.x) << "lines up with the rectangle's left side";
+    EXPECT_EQ(400.0, result.point.y) << "the guide keeps y";
+    EXPECT_EQ(1, result.references);
+
+    const SnapResult held = Snapper(document_).snapAligned(BLPoint(103.0, 104.0), 1.0);
+    EXPECT_EQ(Kind::Corner, held.kind);
+}
+
 TEST_F(SnapperTest, aGuideWinsOverAnEdgeOnItsOwnAxis) {
     document_.addGuide(true, 130.0);
     const SnapResult result = snap(133.0, 104.0);

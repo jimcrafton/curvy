@@ -1,6 +1,7 @@
 #include "pythonconsole.h"
 #include "testsupport.h"
 
+#include "curvy/perspectiverig.h"
 #include "curvy/selectionmodel.h"
 #include "curvy/sketchdocument.h"
 
@@ -19,6 +20,32 @@ namespace {
         return curvytest::sharedConsole().run(code, &document);
     }
 
+}
+
+TEST(ScriptModule, theSnapFlagsAreSharedWithTheEditorAndSnapPointFollowsThem) {
+    curvy::SketchDocument document;
+    document.newBlank("Snap", 612.0f, 792.0f);
+    EXPECT_FALSE(runOn(document, "doc.snap_options").ok) << "no editor settings in this run";
+    EXPECT_TRUE(runOn(document, "doc.add_trace_item(curvy.TraceItem(100, 100, 200, 180))\nprint(doc.snap_point(103, 98)[2])").ok);
+
+    curvy::SnapOptions editor;
+    curvytest::sharedConsole().setSnapOptions(&editor);
+    auto result = runOn(document,
+                        "o = doc.snap_options\n"
+                        "print(o.enabled, o.points, o.edges, o.crossings, o.guides, o.line_up, o.perspective)\n"
+                        "o.points = False\n"
+                        "doc.snap_options = o\n"
+                        "print(doc.snap_point(103, 98)[2])\n"
+                        "print(doc.snap_point(103, 98, 1.0, curvy.SnapOptions())[2])\n"
+                        "o.enabled = False\n"
+                        "doc.snap_options = o\n"
+                        "print(doc.snap_point(103, 98)[2], doc.snap_options.enabled)");
+    curvytest::sharedConsole().setSnapOptions(nullptr);
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "True True True True True True True\nedge\ncorner\nnone False\n");
+    EXPECT_FALSE(editor.enabled) << "the script wrote the editor's flags";
+    EXPECT_FALSE(editor.points);
+    EXPECT_TRUE(editor.edges);
 }
 
 TEST(ScriptModule, everySampleScriptRunsAndDrawsSomething) {
@@ -89,6 +116,43 @@ TEST(ScriptModule, guides) {
     EXPECT_FALSE(runOn(document, "doc.remove_guide(3)").ok);
 }
 
+TEST(ScriptModule, perspectiveRig) {
+    curvy::SketchDocument document;
+    document.newBlank("Perspective", 100.0f, 100.0f);
+    auto result = runOn(document,
+                        "print(doc.horizon, doc.vanishing_points)\n"
+                        "a = doc.add_vanishing_point(80, 30)\n"
+                        "b = doc.add_vanishing_point(-20, 55)\n"
+                        "doc.add_vanishing_point(40, 300)\n"
+                        "print(a, b, doc.horizon, doc.vanishing_points)\n"
+                        "doc.set_vanishing_point(1, -20, 10)\n"
+                        "print(doc.horizon)\n"
+                        "doc.remove_vanishing_point(2)\n"
+                        "print(len(doc.vanishing_points), doc.clear_perspective(), doc.clear_perspective())");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output,
+              "None []\n0 1 30.0 [(80.0, 30.0), (-20.0, 30.0), (40.0, 300.0)]\n10.0\n2 True False\n");
+    EXPECT_FALSE(runOn(document, "[doc.add_vanishing_point(i, i) for i in range(4)]").ok) << "a fourth point is refused";
+}
+
+TEST(ScriptModule, perspectiveSetupAndGuideStyle) {
+    curvy::SketchDocument document;
+    document.newBlank("Perspective", 612.0f, 792.0f);
+    auto result = runOn(document,
+                        "print(doc.perspective_style, doc.perspective_active)\n"
+                        "doc.setup_perspective(3, 1, 300, 400)\n"
+                        "print(len(doc.vanishing_points), doc.perspective_active)\n"
+                        "doc.perspective_style = 'cone'\n"
+                        "doc.perspective_active = 2\n"
+                        "print(doc.perspective_style, doc.perspective_active)\n");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "active 0\n3 0\ncone 2\n");
+    EXPECT_EQ(curvy::PerspectiveRig::GuideStyle::Cone, document.trace().perspective().guideStyle());
+    EXPECT_FALSE(runOn(document, "doc.perspective_style = 'sparkly'").ok);
+    EXPECT_FALSE(runOn(document, "doc.setup_perspective(4, 1, 0, 0)").ok);
+    EXPECT_FALSE(runOn(document, "doc.perspective_active = 9").ok);
+}
+
 TEST(ScriptModule, traceLayer) {
     curvy::SketchDocument document;
     document.newBlank("Trace", 100.0f, 100.0f);
@@ -134,6 +198,74 @@ TEST(ScriptModule, traceLayer) {
     EXPECT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output, "True False\n");
     EXPECT_TRUE(document.trace().empty());
+}
+
+TEST(ScriptModule, traceImagesAreLinkedAndEdited) {
+    const std::filesystem::path path = curvytest::tempFile("curvyScriptTraceImage.png");
+    {
+        BLImage image(100, 50, BL_FORMAT_PRGB32);
+        BLContext ctx(image);
+        ctx.set_fill_style(BLRgba32(0xFF3070C0u));
+        ctx.fill_all();
+        ctx.end();
+        image.write_to_file(path.u8string().c_str());
+    }
+    curvy::SketchDocument document;
+    document.newBlank("Trace", 600.0f, 800.0f);
+    std::string code = "i = doc.add_trace_image(r'" + path.u8string() + "')\n"
+                       "im = doc.trace_images[i]\n"
+                       "print(i, im.width, im.height, im.loaded, im.pixel_width, im.x)\n"
+                       "im.opacity = 0.25\n"
+                       "im.x = 5\n"
+                       "doc.set_trace_image(i, im)\n"
+                       "print(doc.trace_images[0].opacity, doc.trace_images[0].x)\n"
+                       "im = doc.trace_images[0]\n"
+                       "im.width = 300\n"
+                       "im.height = 150\n"
+                       "doc.set_trace_image(0, im)\n"
+                       "print(doc.trace_images[0].width)\n"
+                       "doc.remove_trace_image(0)\n"
+                       "print(len(doc.trace_images))";
+    auto result = runOn(document, code);
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "0 100.0 50.0 True 100 250.0\n0.25 5.0\n300.0\n0\n");
+    EXPECT_FALSE(runOn(document, "doc.add_trace_image('no such file.png')").ok);
+    EXPECT_FALSE(runOn(document, "doc.remove_trace_image(0)").ok) << "no such picture";
+    std::filesystem::remove(path);
+}
+
+TEST(ScriptModule, traceArcsAreBuiltFromThreePointsOrACentre) {
+    curvy::SketchDocument document;
+    document.newBlank("Trace", 600.0f, 600.0f);
+    auto result = runOn(document,
+                        "a = curvy.TraceItem.arc((100, 300), (200, 200), (300, 300))\n"
+                        "b = curvy.TraceItem.arc_from_centre((200, 300), (300, 300), (200, 200))\n"
+                        "c = curvy.TraceItem.arc_from_centre((200, 300), (300, 300), (200, 200), clockwise=True)\n"
+                        "doc.add_trace_item(a)\n"
+                        "print(a.kind, a.points, round(b.points[2][1]), round(c.points[2][1]), len(doc.trace_items))");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "arc [(100.0, 300.0), (200.0, 200.0), (300.0, 300.0)] 200 200 1\n");
+    EXPECT_FALSE(runOn(document, "doc.add_trace_item(curvy.TraceItem.arc((1, 1), (1, 1), (1, 1)))").ok) << "no size, no arc";
+    EXPECT_EQ(document.trace().items().size(), 1u);
+}
+
+TEST(ScriptModule, traceFiguresAreReadAndSetThroughACopy) {
+    curvy::SketchDocument document;
+    document.newBlank("Trace", 600.0f, 600.0f);
+    auto result = runOn(document,
+                        "i = doc.add_trace_item(curvy.TraceItem(10, 20, 110, 70))\n"
+                        "r = doc.trace_items[i]\n"
+                        "print(r.figures())\n"
+                        "doc.set_trace_item(i, r.with_figure('width', 150))\n"
+                        "print(doc.trace_items[i].width)\n"
+                        "l = curvy.TraceItem.line(0, 0, 100, 0)\n"
+                        "print(l.with_figure('length', 40).end_x)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "[('width', 100.0), ('height', 50.0)]\n150.0\n40.0\n");
+    EXPECT_FALSE(runOn(document, "curvy.TraceItem.line(0, 0, 100, 0).with_figure('angle', 90)").ok) << "a line has no angle figure";
+    EXPECT_FALSE(runOn(document, "curvy.TraceItem(0, 0, 10, 10).with_figure('width', -1)").ok);
+    EXPECT_FALSE(runOn(document, "curvy.TraceItem(0, 0, 10, 10).with_figure('radius', 4)").ok);
+    EXPECT_FALSE(runOn(document, "curvy.TraceItem.curve([(0, 0), (9, 9)]).with_figure('length', 4)").ok) << "a curve's length is read-only";
 }
 
 TEST(ScriptModule, selectionDimensionsAreReadAndSetInOneUndoStep) {

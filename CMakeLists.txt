@@ -115,9 +115,21 @@ add_library(curvy_core STATIC
     src/selecttool.cpp
     src/tracelayer.cpp
     src/snapper.cpp
+    src/perspectiverig.cpp
+    src/perspectivegizmo.cpp
+    src/perspectivepicker.cpp
+    src/traceperspectivetool.cpp
     src/tracelinetool.cpp
+    src/tracepolylinetool.cpp
+    src/tracearctool.cpp
+    src/sizetext.cpp
+    src/traceimage.cpp
+    src/traceimagetool.cpp
+    src/tracedimensions.cpp
+    src/tracedimensiontool.cpp
     src/tracerecttool.cpp
     src/traceselecttool.cpp
+    src/snaptool.cpp
     src/dimensions.cpp
     src/dimensionoverlay.cpp
     src/tooloptionscard.cpp

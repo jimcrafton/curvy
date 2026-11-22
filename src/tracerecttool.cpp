@@ -30,10 +30,10 @@ namespace curvy {
             dx = dx < 0.0 ? -side : side;
             dy = dy < 0.0 ? -side : side;
         }
-        if ((keys & kmAlt) != 0) {
-            return TraceItem::rect(from.x - dx, from.y - dy, from.x + dx, from.y + dy);
-        }
-        return TraceItem::rect(from.x, from.y, from.x + dx, from.y + dy);
+        TraceItem item = (keys & kmAlt) != 0 ? TraceItem::rect(from.x - dx, from.y - dy, from.x + dx, from.y + dy)
+                                             : TraceItem::rect(from.x, from.y, from.x + dx, from.y + dy);
+        item.kind = kind_;
+        return item;
     }
 
     BLPoint TraceRectTool::snapped(const ToolEvent& event) {
@@ -42,14 +42,21 @@ namespace curvy {
             return event.document;
         }
         const double zoom = double(context_.canvas.zoom());
-        lastSnap_ = snapper_.snap(event.document, zoom);
-        if (!lastSnap_.snapped()) {
-            std::vector<BLPoint> own;
-            if (start_.has_value()) {
-                own.push_back(*start_);
-            }
-            lastSnap_ = snapper_.align(event.document, zoom, own);
+        if ((event.keys & kmShift) != 0 && start_.has_value()) {
+            // The square lock keeps the corner on the diagonal, so only a snap on that diagonal is taken.
+            const double dx = event.document.x - start_->x, dy = event.document.y - start_->y;
+            const double side = (std::max)(std::abs(dx), std::abs(dy));
+            const double sx = dx < 0.0 ? -1.0 : 1.0, sy = dy < 0.0 ? -1.0 : 1.0;
+            const BLPoint onDiagonal(start_->x + sx * side, start_->y + sy * side);
+            const double root = std::sqrt(0.5);
+            lastSnap_ = snapper_.snapOnRay(*start_, BLPoint(sx * root, sy * root), onDiagonal, zoom);
+            return lastSnap_.point;
         }
+        std::vector<BLPoint> own;
+        if (start_.has_value()) {
+            own.push_back(*start_);
+        }
+        lastSnap_ = snapper_.snapAligned(event.document, zoom, own);
         return lastSnap_.point;
     }
 
@@ -85,7 +92,7 @@ namespace curvy {
         }
         try {
             context_.document.addTraceItem(item);
-            context_.say("Trace rectangle added");
+            context_.say(kind_ == TraceItem::Kind::Ellipse ? "Trace ellipse added" : "Trace rectangle added");
         } catch (const std::runtime_error& problem) {
             context_.say(problem.what());
         }

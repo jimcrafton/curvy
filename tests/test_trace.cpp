@@ -240,6 +240,14 @@ TEST_F(TraceRectToolTest, dragRightToLeftAndShiftMakesASquare) {
     EXPECT_NEAR(200.0, item.x, 0.6);
 }
 
+TEST_F(TraceRectToolTest, aShiftSquareStillSnapsWhereTheDiagonalMeetsAnotherLine) {
+    window().document().addTraceItem(TraceItem::line(300.0, 100.0, 100.0, 300.0));   // x + y = 400 crosses the diagonal at (200, 200)
+    drag(100.0, 100.0, 198.0, 201.0, newui::kmShift);
+    ASSERT_EQ(2u, trace().items().size());
+    EXPECT_NEAR(100.0, trace().items()[1].width, 0.01);
+    EXPECT_NEAR(100.0, trace().items()[1].height, 0.01);
+}
+
 TEST_F(TraceRectToolTest, aClickAddsNothingAndEscapeDropsTheDrag) {
     drag(100.0, 100.0, 100.5, 100.5);
     EXPECT_TRUE(trace().empty());
@@ -320,6 +328,591 @@ TEST(TraceDocument, linesMoveAndSurviveSaveAndOpen) {
     std::filesystem::remove(path);
 }
 
+TEST(TraceLayer, anEllipseIsHitOnItsCurveSnapsToItsQuadrantsAndIsSavedAsEllipse) {
+    const TraceItem ellipse = TraceItem::ellipse(100.0, 100.0, 300.0, 200.0);
+    EXPECT_EQ(TraceItem::Kind::Ellipse, ellipse.kind);
+    EXPECT_TRUE(ellipse.valid());
+    EXPECT_FALSE(TraceItem::ellipse(5.0, 5.0, 5.0, 50.0).valid());
+
+    curvy::TraceLayer layer;
+    layer.add(ellipse);
+    EXPECT_EQ(0u, layer.hitTest(BLPoint(300.0, 150.0), 1.0)) << "the right-most point";
+    EXPECT_EQ(0u, layer.hitTest(BLPoint(200.0, 100.0), 1.0)) << "the top";
+    EXPECT_EQ(1u, layer.hitTest(BLPoint(100.0, 100.0), 5.0)) << "the box corner is off the curve";
+    EXPECT_EQ(1u, layer.hitTest(BLPoint(200.0, 150.0), 5.0)) << "and so is the inside";
+
+    const std::vector<curvy::TraceSnapPoint> points = ellipse.snapPoints();
+    ASSERT_EQ(5u, points.size());
+    EXPECT_EQ(curvy::TraceSnapPoint::Kind::Center, points.back().kind);
+
+    curvy::SketchDocument document;
+    document.newBlank("Trace", 612.0f, 792.0f);
+    document.addTraceItem(ellipse);
+    document.moveTraceItems({0}, 10.0, 0.0);
+    const std::filesystem::path path = curvytest::tempFile("curvyTraceEllipse.curvy");
+    ASSERT_TRUE(document.save(path.u8string())) << document.lastError();
+    curvy::SketchDocument reopened;
+    ASSERT_TRUE(reopened.load(path.u8string())) << reopened.lastError();
+    ASSERT_EQ(1u, reopened.trace().items().size());
+    EXPECT_EQ(TraceItem::Kind::Ellipse, reopened.trace().items()[0].kind);
+    EXPECT_EQ(110.0, reopened.trace().items()[0].x);
+    std::filesystem::remove(path);
+}
+
+namespace {
+
+    class TraceEllipseToolTest : public TraceRectToolTest {
+    protected:
+        void SetUp() override {
+            TraceRectToolTest::SetUp();
+            window().runCommand("tool.traceEllipse");
+        }
+    };
+
+}
+
+TEST_F(TraceEllipseToolTest, aDragAddsOneEllipseAndShiftAndAltMakeItACircleFromTheCentre) {
+    EXPECT_EQ("traceEllipse", window().tools().current()->id());
+    drag(100.0, 150.0, 300.0, 260.0);
+    ASSERT_EQ(1u, trace().items().size());
+    EXPECT_EQ(TraceItem::Kind::Ellipse, trace().items()[0].kind);
+    EXPECT_NEAR(200.0, trace().items()[0].width, 0.6);
+
+    drag(400.0, 400.0, 450.0, 420.0, newui::kmShift | newui::kmAlt);
+    ASSERT_EQ(2u, trace().items().size());
+    const TraceItem& circle = trace().items()[1];
+    EXPECT_NEAR(circle.width, circle.height, 1e-6);
+    EXPECT_NEAR(100.0, circle.width, 0.6);
+    EXPECT_NEAR(350.0, circle.x, 0.6) << "the press point is the centre";
+
+    window().document().undoStack().undo();
+    EXPECT_EQ(1u, trace().items().size());
+}
+
+TEST(TraceLayer, aPolyLineHasVerticesAClosingPieceAndAFileEntryThatReadsBack) {
+    const std::vector<BLPoint> corners = {BLPoint(10.0, 10.0), BLPoint(110.0, 10.0), BLPoint(60.0, 90.0)};
+    const TraceItem open = TraceItem::polyline(corners, false);
+    const TraceItem closed = TraceItem::polyline(corners, true);
+    EXPECT_TRUE(open.valid());
+    EXPECT_EQ(2u, open.segments().size());
+    EXPECT_EQ(3u, closed.segments().size());
+    EXPECT_EQ(3u + 2u, open.snapPoints().size()) << "vertices and piece midpoints";
+    EXPECT_EQ(10.0, open.x);
+    EXPECT_EQ(100.0, open.width);
+    EXPECT_EQ(80.0, open.height);
+    EXPECT_FALSE(TraceItem::polyline({BLPoint(1.0, 1.0)}, false).valid());
+    EXPECT_FALSE(TraceItem::polyline({BLPoint(1.0, 1.0), BLPoint(5.0, 5.0)}, true).valid()) << "a closed shape needs three";
+    EXPECT_FALSE(TraceItem::polyline({BLPoint(1.0, 1.0), BLPoint(1.0, 1.0)}, false).valid());
+
+    curvy::TraceLayer layer;
+    layer.add(open);
+    EXPECT_EQ(0u, layer.hitTest(BLPoint(60.0, 10.0), 1.0));
+    EXPECT_EQ(1u, layer.hitTest(BLPoint(35.0, 50.0), 1.0)) << "the closing piece is not there when open";
+    const TraceItem moved = closed.translated(5.0, -5.0);
+    EXPECT_EQ(15.0, moved.points[0].x);
+    EXPECT_EQ(5.0, moved.points[0].y);
+    EXPECT_EQ(15.0, moved.x);
+
+    curvy::SketchDocument document;
+    document.newBlank("Trace", 612.0f, 792.0f);
+    document.addTraceItem(open);
+    document.addTraceItem(closed);
+    const std::filesystem::path path = curvytest::tempFile("curvyTracePolyline.curvy");
+    ASSERT_TRUE(document.save(path.u8string())) << document.lastError();
+    curvy::SketchDocument reopened;
+    ASSERT_TRUE(reopened.load(path.u8string())) << reopened.lastError();
+    ASSERT_EQ(2u, reopened.trace().items().size());
+    EXPECT_EQ(open, reopened.trace().items()[0]);
+    EXPECT_EQ(closed, reopened.trace().items()[1]);
+    EXPECT_TRUE(reopened.trace().items()[1].closed);
+    std::filesystem::remove(path);
+}
+
+namespace {
+
+    class TracePolyLineToolTest : public TraceRectToolTest {
+    protected:
+        void SetUp() override {
+            TraceRectToolTest::SetUp();
+            window().runCommand("tool.tracePolyline");
+        }
+        void click(double x, double y, std::uint32_t keys = 0) {
+            window().pressed(pen_, at(x, y), newui::mbmLeftButton, keys);
+            canvas().onMouseUp(canvas(), at(x, y), newui::mbmLeftButton, keys);
+        }
+        bool key(std::uint32_t vk) { return window().tools().current()->keyDown({vk, 0}); }
+    };
+
+}
+
+TEST_F(TracePolyLineToolTest, clicksAddVerticesAndEnterFinishesOneOpenShapeInOneUndoStep) {
+    EXPECT_EQ("tracePolyline", window().tools().current()->id());
+    click(100.0, 100.0);
+    click(200.0, 150.0);
+    click(150.0, 300.0);
+    EXPECT_TRUE(trace().empty()) << "nothing is added until it is finished";
+    EXPECT_TRUE(window().tools().current()->busy());
+    EXPECT_TRUE(key(newui::vkReturn));
+    ASSERT_EQ(1u, trace().items().size());
+    const TraceItem& item = trace().items()[0];
+    EXPECT_EQ(TraceItem::Kind::PolyLine, item.kind);
+    EXPECT_FALSE(item.closed);
+    ASSERT_EQ(3u, item.points.size());
+    EXPECT_NEAR(150.0, item.points[2].x, 0.6);
+
+    window().document().undoStack().undo();
+    EXPECT_TRUE(trace().empty());
+}
+
+TEST_F(TracePolyLineToolTest, aShiftVertexStillSnapsWhereTheLockedRayMeetsAnotherLine) {
+    window().document().addTraceItem(TraceItem::line(400.0, 50.0, 400.0, 400.0));
+    click(100.0, 100.0);
+    click(397.0, 103.0, newui::kmShift);
+    key(newui::vkReturn);
+    ASSERT_EQ(2u, trace().items().size());
+    ASSERT_EQ(2u, trace().items()[1].points.size());
+    EXPECT_NEAR(400.0, trace().items()[1].points[1].x, 0.01);
+    EXPECT_NEAR(100.0, trace().items()[1].points[1].y, 0.01);
+}
+
+TEST_F(TracePolyLineToolTest, aVertexNearTheRayToAVanishingPointLocksOntoItLikeALine) {
+    window().document().addVanishingPoint(500.0, 100.0);
+    click(100.0, 300.0);
+    click(300.0, 203.0);   // the ray from (100, 300) to (500, 100) passes through (300, 200)
+    key(newui::vkReturn);
+    ASSERT_EQ(1u, trace().items().size());
+    const TraceItem& item = trace().items()[0];
+    ASSERT_EQ(2u, item.points.size());
+    const double cross = (item.points[1].x - 100.0) * -200.0 - (item.points[1].y - 300.0) * 400.0;
+    EXPECT_NEAR(0.0, cross / std::hypot(400.0, 200.0), 1e-3) << "the vertex is on the line to the vanishing point";
+    EXPECT_GT(item.points[1].x, 150.0);
+
+    click(100.0, 300.0);
+    click(300.0, 280.0);   // far from the ray: free
+    key(newui::vkReturn);
+    ASSERT_EQ(2u, trace().items().size());
+    EXPECT_NEAR(280.0, trace().items()[1].points[1].y, 0.6);
+
+    window().settings().snap.perspective = false;
+    click(50.0, 700.0);
+    click(260.0, 423.0);
+    key(newui::vkReturn);
+    ASSERT_EQ(3u, trace().items().size());
+    EXPECT_NEAR(423.0, trace().items()[2].points[1].y, 0.6) << "the Snap card's Perspective switch turns the lock off";
+}
+
+TEST_F(TracePolyLineToolTest, aClickOnTheFirstVertexClosesItAndADoubleClickFinishesOpen) {
+    click(100.0, 100.0);
+    click(300.0, 100.0);
+    click(200.0, 250.0);
+    click(100.0, 100.0);
+    ASSERT_EQ(1u, trace().items().size());
+    EXPECT_TRUE(trace().items()[0].closed);
+    EXPECT_EQ(3u, trace().items()[0].points.size());
+
+    click(400.0, 400.0);
+    click(450.0, 450.0);   // the first press of the double-click adds its vertex; the system sends the second as a double-click
+    window().doubleClicked(pen_, at(450.0, 450.0), newui::mbmLeftButton, 0);
+    ASSERT_EQ(2u, trace().items().size());
+    EXPECT_FALSE(trace().items()[1].closed);
+    EXPECT_FALSE(window().tools().current()->busy());
+}
+
+TEST_F(TracePolyLineToolTest, backspaceRemovesTheLastVertexAndEscapeDropsEverything) {
+    click(100.0, 100.0);
+    click(200.0, 100.0);
+    click(200.0, 200.0);
+    EXPECT_TRUE(key(newui::vkBackSpace));
+    EXPECT_TRUE(key(newui::vkReturn));
+    ASSERT_EQ(1u, trace().items().size());
+    EXPECT_EQ(2u, trace().items()[0].points.size());
+
+    click(100.0, 100.0);
+    click(200.0, 100.0);
+    EXPECT_TRUE(key(newui::vkEscape));
+    EXPECT_EQ(1u, trace().items().size());
+    EXPECT_FALSE(window().tools().current()->busy());
+}
+
+TEST_F(TracePolyLineToolTest, oneVertexAddsNothingAndTheCloseOptionClosesOnEnter) {
+    click(100.0, 100.0);
+    EXPECT_TRUE(key(newui::vkReturn));
+    EXPECT_TRUE(trace().empty());
+
+    auto* tool = dynamic_cast<curvy::TracePolyLineTool*>(window().tools().current());
+    ASSERT_NE(nullptr, tool);
+    ASSERT_EQ(1u, tool->options().size());
+    tool->options()[0].set(1.0);
+    click(100.0, 100.0);
+    click(300.0, 100.0);
+    click(200.0, 250.0);
+    key(newui::vkReturn);
+    ASSERT_EQ(1u, trace().items().size());
+    EXPECT_TRUE(trace().items()[0].closed);
+}
+
+TEST(TraceLayer, aCurveNeedsOnlyTwoPointsAndPassesThroughEveryOneItGets) {
+    const TraceItem two = TraceItem::curve({BLPoint(10.0, 10.0), BLPoint(110.0, 10.0)}, false);
+    EXPECT_TRUE(two.valid());
+    EXPECT_EQ(1u, two.curvePieces().size());
+    curvy::TraceLayer layer;
+    layer.add(two);
+    EXPECT_EQ(0u, layer.hitTest(BLPoint(60.0, 10.0), 0.5)) << "two points make a straight piece";
+
+    const std::vector<BLPoint> bent = {BLPoint(0.0, 0.0), BLPoint(100.0, 80.0), BLPoint(200.0, 0.0)};
+    const TraceItem three = TraceItem::curve(bent, false);
+    EXPECT_EQ(2u, three.curvePieces().size());
+    EXPECT_EQ(3u, three.snapPoints().size());
+    curvy::TraceLayer second;
+    second.add(three);
+    EXPECT_EQ(0u, second.hitTest(BLPoint(100.0, 80.0), 0.5)) << "it goes through the middle point";
+    EXPECT_EQ(1u, second.hitTest(BLPoint(50.0, 40.0), 0.5)) << "and is not the straight polyline between them";
+
+    const TraceItem loop = TraceItem::curve(bent, true);
+    EXPECT_EQ(3u, loop.curvePieces().size());
+    EXPECT_FALSE(TraceItem::curve({BLPoint(0.0, 0.0), BLPoint(9.0, 9.0)}, true).valid());
+    EXPECT_FALSE(TraceItem::curve({BLPoint(0.0, 0.0)}, false).valid());
+
+    curvy::SketchDocument document;
+    document.newBlank("Trace", 612.0f, 792.0f);
+    document.addTraceItem(two);
+    document.addTraceItem(loop);
+    const std::filesystem::path path = curvytest::tempFile("curvyTraceCurve.curvy");
+    ASSERT_TRUE(document.save(path.u8string())) << document.lastError();
+    curvy::SketchDocument reopened;
+    ASSERT_TRUE(reopened.load(path.u8string())) << reopened.lastError();
+    ASSERT_EQ(2u, reopened.trace().items().size());
+    EXPECT_EQ(TraceItem::Kind::Curve, reopened.trace().items()[1].kind);
+    EXPECT_EQ(loop, reopened.trace().items()[1]);
+    std::filesystem::remove(path);
+}
+
+namespace {
+
+    class TraceCurveToolTest : public TracePolyLineToolTest {
+    protected:
+        void SetUp() override {
+            TracePolyLineToolTest::SetUp();
+            window().runCommand("tool.traceCurve");
+        }
+    };
+
+}
+
+TEST_F(TraceCurveToolTest, twoClicksAreEnoughAndMoreClicksAreAllowed) {
+    EXPECT_EQ("traceCurve", window().tools().current()->id());
+    click(100.0, 100.0);
+    click(300.0, 200.0);
+    EXPECT_TRUE(key(newui::vkReturn));
+    ASSERT_EQ(1u, trace().items().size());
+    EXPECT_EQ(TraceItem::Kind::Curve, trace().items()[0].kind);
+    EXPECT_EQ(2u, trace().items()[0].points.size());
+
+    click(100.0, 400.0);
+    click(200.0, 450.0);
+    click(300.0, 400.0);
+    click(400.0, 450.0);
+    EXPECT_TRUE(key(newui::vkReturn));
+    ASSERT_EQ(2u, trace().items().size());
+    EXPECT_EQ(4u, trace().items()[1].points.size());
+    EXPECT_FALSE(trace().items()[1].closed);
+
+    window().document().undoStack().undo();
+    EXPECT_EQ(1u, trace().items().size());
+}
+
+TEST_F(TraceCurveToolTest, aClickOnTheFirstPointClosesIt) {
+    click(100.0, 100.0);
+    click(300.0, 100.0);
+    click(200.0, 250.0);
+    click(100.0, 100.0);
+    ASSERT_EQ(1u, trace().items().size());
+    EXPECT_TRUE(trace().items()[0].closed);
+}
+
+TEST(TraceArcItem, threePointsGiveTheCircleAndTheArcBetweenTheEnds) {
+    const TraceItem upper = TraceItem::arc(BLPoint(100.0, 0.0), BLPoint(0.0, 100.0), BLPoint(-100.0, 0.0));
+    ASSERT_TRUE(upper.valid());
+    BLPoint centre;
+    double radius = 0.0;
+    ASSERT_TRUE(upper.arcCircle(centre, radius));
+    EXPECT_NEAR(0.0, centre.x, 1e-9);
+    EXPECT_NEAR(0.0, centre.y, 1e-9);
+    EXPECT_NEAR(100.0, radius, 1e-9);
+    EXPECT_NEAR(-100.0, upper.x, 1e-6);
+    EXPECT_NEAR(200.0, upper.width, 1e-6);
+    EXPECT_NEAR(0.0, upper.y, 1e-6);
+    EXPECT_NEAR(100.0, upper.height, 1e-6);
+    EXPECT_NEAR(0.0, upper.distanceTo(BLPoint(0.0, 100.0)), 0.01);
+    EXPECT_GT(upper.distanceTo(BLPoint(0.0, -100.0)), 50.0) << "the other half of the circle is not part of it";
+
+    const TraceItem longWay = TraceItem::arc(BLPoint(100.0, 0.0), BLPoint(0.0, -100.0), BLPoint(0.0, 100.0));
+    EXPECT_NEAR(0.0, longWay.distanceTo(BLPoint(-100.0, 0.0)), 0.5) << "the way round follows the middle point";
+    EXPECT_GT(longWay.distanceTo(BLPoint(70.7, 70.7)), 20.0);
+
+    const TraceItem straight = TraceItem::arc(BLPoint(0.0, 0.0), BLPoint(5.0, 5.0), BLPoint(10.0, 10.0));
+    EXPECT_FALSE(straight.arcCircle(centre, radius));
+    EXPECT_TRUE(straight.valid());
+    EXPECT_NEAR(0.0, straight.distanceTo(BLPoint(7.0, 7.0)), 1e-9);
+
+    EXPECT_FALSE(TraceItem::arc(BLPoint(1.0, 1.0), BLPoint(1.0, 1.0), BLPoint(1.0, 1.0)).valid());
+    EXPECT_EQ(4u, upper.snapPoints().size()) << "the two ends, the middle of the arc and the centre";
+}
+
+TEST(TraceArcItem, aCentreStartAndEndGoRoundTheChosenWay) {
+    const TraceItem counter = TraceItem::arcFromCentre(BLPoint(0.0, 0.0), BLPoint(100.0, 0.0), BLPoint(0.0, -50.0), false);
+    ASSERT_EQ(3u, counter.points.size());
+    EXPECT_NEAR(100.0, counter.points[0].x, 1e-9);
+    EXPECT_NEAR(0.0, counter.points[2].x, 1e-6);
+    EXPECT_NEAR(-100.0, counter.points[2].y, 1e-6) << "counterclockwise on the page, y down: east to north, ending on the circle";
+    EXPECT_LT(counter.points[1].y, 0.0);
+
+    const TraceItem clock = TraceItem::arcFromCentre(BLPoint(0.0, 0.0), BLPoint(100.0, 0.0), BLPoint(0.0, -50.0), true);
+    EXPECT_NEAR(-100.0, clock.points[2].y, 1e-6);
+    EXPECT_LT(clock.points[1].x, 0.0) << "the long way round, through the west";
+
+    EXPECT_FALSE(TraceItem::arcFromCentre(BLPoint(5.0, 5.0), BLPoint(5.0, 5.0), BLPoint(9.0, 9.0), false).valid());
+}
+
+TEST(TraceArcItem, anArcMovesAndSurvivesSavingAndOpening) {
+    const TraceItem arc = TraceItem::arc(BLPoint(100.0, 300.0), BLPoint(200.0, 200.0), BLPoint(300.0, 300.0));
+    const TraceItem moved = arc.translated(10.0, 5.0);
+    EXPECT_EQ(110.0, moved.points[0].x);
+    EXPECT_EQ(TraceItem::Kind::Arc, moved.kind);
+    EXPECT_EQ("arc", TraceItem::kindName(TraceItem::Kind::Arc));
+    EXPECT_FALSE(TraceItem::arc(BLPoint(0.0, 0.0), BLPoint(1.0, 1.0), BLPoint(2.0, 0.0)).closed);
+
+    curvy::SketchDocument document;
+    document.newBlank("Trace", 612.0f, 792.0f);
+    document.addTraceItem(arc);
+    const std::filesystem::path path = curvytest::tempFile("curvyTraceArc.curvy");
+    ASSERT_TRUE(document.save(path.u8string())) << document.lastError();
+    curvy::SketchDocument reopened;
+    ASSERT_TRUE(reopened.load(path.u8string())) << reopened.lastError();
+    ASSERT_EQ(1u, reopened.trace().items().size());
+    EXPECT_EQ(arc, reopened.trace().items()[0]);
+    std::filesystem::remove(path);
+}
+
+namespace {
+
+    class TraceArcToolTest : public TracePolyLineToolTest {
+    protected:
+        void SetUp() override {
+            TracePolyLineToolTest::SetUp();
+            window().runCommand("tool.traceArc");
+        }
+        curvy::TraceArcTool& arcTool() { return static_cast<curvy::TraceArcTool&>(*window().tools().current()); }
+    };
+
+}
+
+TEST_F(TraceArcToolTest, threeClicksAddOneArcInOneUndoStep) {
+    EXPECT_EQ("traceArc", window().tools().current()->id());
+    click(100.0, 300.0);
+    click(200.0, 200.0);
+    EXPECT_TRUE(trace().empty());
+    EXPECT_TRUE(window().tools().current()->busy());
+    click(300.0, 300.0);
+    ASSERT_EQ(1u, trace().items().size());
+    const TraceItem& item = trace().items()[0];
+    EXPECT_EQ(TraceItem::Kind::Arc, item.kind);
+    EXPECT_NEAR(200.0, item.points[1].x, 0.6);
+    EXPECT_NEAR(300.0, item.points[2].x, 0.6);
+    EXPECT_FALSE(window().tools().current()->busy());
+
+    window().document().undoStack().undo();
+    EXPECT_TRUE(trace().empty());
+}
+
+TEST_F(TraceArcToolTest, theCentreModeTakesCentreStartAndEnd) {
+    arcTool().setMode(curvy::TraceArcTool::Mode::CentreStartEnd);
+    click(200.0, 300.0);
+    click(300.0, 300.0);
+    click(200.0, 200.0);
+    ASSERT_EQ(1u, trace().items().size());
+    EXPECT_NEAR(300.0, trace().items()[0].points[0].x, 0.6);
+    EXPECT_NEAR(200.0, trace().items()[0].points[2].x, 0.6);
+    EXPECT_NEAR(200.0, trace().items()[0].points[2].y, 0.6);
+    EXPECT_LT(trace().items()[0].points[1].y, 300.0) << "counterclockwise: through the top";
+
+    arcTool().setClockwise(true);
+    click(200.0, 500.0);
+    click(300.0, 500.0);
+    click(200.0, 400.0);
+    ASSERT_EQ(2u, trace().items().size());
+    EXPECT_GT(trace().items()[1].points[1].y, 500.0) << "clockwise: the long way, through the bottom";
+}
+
+TEST_F(TraceArcToolTest, escapeAndBackspaceDropClicksAndChangingTheModeStartsOver) {
+    click(100.0, 300.0);
+    click(200.0, 200.0);
+    EXPECT_TRUE(key(newui::vkBackSpace));
+    EXPECT_EQ(1u, arcTool().points().size());
+    EXPECT_TRUE(key(newui::vkEscape));
+    EXPECT_FALSE(window().tools().current()->busy());
+    click(100.0, 300.0);
+    arcTool().setMode(curvy::TraceArcTool::Mode::CentreStartEnd);
+    EXPECT_TRUE(arcTool().points().empty());
+    EXPECT_TRUE(trace().empty());
+}
+
+namespace {
+
+    double figureValue(const TraceItem& item, const std::string& name) {
+        for (const curvy::TraceFigure& figure : curvy::TraceDimensions::figures(item)) {
+            if (figure.name == name) {
+                return figure.value;
+            }
+        }
+        return -1e9;
+    }
+
+}
+
+TEST(TraceDimensions, rectsAndEllipsesResizeFromTheirTopLeftCorner) {
+    const TraceItem rect = TraceItem::rect(10.0, 20.0, 110.0, 70.0);
+    EXPECT_EQ(100.0, figureValue(rect, "width"));
+    EXPECT_EQ(50.0, figureValue(rect, "height"));
+    const std::optional<TraceItem> wider = curvy::TraceDimensions::apply(rect, "width", 150.0);
+    ASSERT_TRUE(wider.has_value());
+    EXPECT_EQ(10.0, wider->x);
+    EXPECT_EQ(150.0, wider->width);
+    EXPECT_EQ(50.0, wider->height);
+    EXPECT_FALSE(curvy::TraceDimensions::apply(rect, "width", 0.0).has_value());
+    EXPECT_FALSE(curvy::TraceDimensions::apply(rect, "width", -5.0).has_value());
+    EXPECT_FALSE(curvy::TraceDimensions::apply(rect, "radius", 5.0).has_value());
+    const std::optional<TraceItem> taller = curvy::TraceDimensions::apply(TraceItem::ellipse(0.0, 0.0, 40.0, 20.0), "height", 30.0);
+    ASSERT_TRUE(taller.has_value());
+    EXPECT_EQ(TraceItem::Kind::Ellipse, taller->kind);
+    EXPECT_EQ(30.0, taller->height);
+}
+
+TEST(TraceDimensions, aLineKeepsItsStartAndAngleWhileItsLengthChangesAndHasNoAngleFigure) {
+    const TraceItem line = TraceItem::line(10.0, 10.0, 110.0, 10.0);
+    EXPECT_NEAR(100.0, figureValue(line, "length"), 1e-9);
+    EXPECT_EQ(1u, curvy::TraceDimensions::figures(line).size());
+    const std::optional<TraceItem> shorter = curvy::TraceDimensions::apply(line, "length", 40.0);
+    ASSERT_TRUE(shorter.has_value());
+    EXPECT_NEAR(50.0, shorter->endX(), 1e-9);
+    EXPECT_FALSE(curvy::TraceDimensions::apply(line, "angle", 90.0).has_value());
+}
+
+TEST(TraceDimensions, anArcChangesRadiusSweepAndLengthAndKeepsItsDirection) {
+    const TraceItem half = TraceItem::arc(BLPoint(100.0, 0.0), BLPoint(0.0, 100.0), BLPoint(-100.0, 0.0));
+    EXPECT_NEAR(100.0, figureValue(half, "radius"), 1e-9);
+    EXPECT_NEAR(180.0, figureValue(half, "sweep"), 1e-9);
+    EXPECT_NEAR(314.159265, figureValue(half, "length"), 1e-5);
+
+    const std::optional<TraceItem> smaller = curvy::TraceDimensions::apply(half, "radius", 50.0);
+    ASSERT_TRUE(smaller.has_value());
+    EXPECT_NEAR(50.0, figureValue(*smaller, "radius"), 1e-6);
+    EXPECT_NEAR(180.0, figureValue(*smaller, "sweep"), 1e-6);
+    EXPECT_NEAR(50.0, smaller->points[0].x, 1e-6) << "the centre and the start angle stay";
+
+    const std::optional<TraceItem> quarter = curvy::TraceDimensions::apply(half, "sweep", 90.0);
+    ASSERT_TRUE(quarter.has_value());
+    EXPECT_NEAR(90.0, figureValue(*quarter, "sweep"), 1e-6);
+    EXPECT_NEAR(100.0, quarter->points[0].x, 1e-6);
+    EXPECT_GT(quarter->points[1].y, 0.0) << "it still goes through the lower half, where it went before";
+
+    const std::optional<TraceItem> shorter = curvy::TraceDimensions::apply(half, "length", 100.0);
+    ASSERT_TRUE(shorter.has_value());
+    EXPECT_NEAR(100.0, figureValue(*shorter, "length"), 1e-6);
+
+    EXPECT_FALSE(curvy::TraceDimensions::apply(half, "sweep", 360.0).has_value());
+    EXPECT_FALSE(curvy::TraceDimensions::apply(half, "radius", 0.0).has_value());
+    EXPECT_FALSE(curvy::TraceDimensions::apply(half, "length", 700.0).has_value());
+
+    const TraceItem straight = TraceItem::arc(BLPoint(0.0, 0.0), BLPoint(5.0, 0.0), BLPoint(10.0, 0.0));
+    ASSERT_EQ(1u, curvy::TraceDimensions::figures(straight).size());
+    EXPECT_FALSE(curvy::TraceDimensions::figures(straight)[0].editable);
+}
+
+TEST(TraceDimensions, aPolylinePieceMovesEveryLaterVertexAndACurveIsReadOnly) {
+    const TraceItem open = TraceItem::polyline({BLPoint(0.0, 0.0), BLPoint(100.0, 0.0), BLPoint(100.0, 100.0)}, false);
+    EXPECT_EQ(2u, curvy::TraceDimensions::figures(open).size());
+    EXPECT_EQ(100.0, figureValue(open, "length1"));
+    const std::optional<TraceItem> longer = curvy::TraceDimensions::apply(open, "length1", 150.0);
+    ASSERT_TRUE(longer.has_value());
+    EXPECT_EQ(150.0, longer->points[1].x);
+    EXPECT_EQ(150.0, longer->points[2].x);
+    EXPECT_EQ(100.0, longer->points[2].y);
+    EXPECT_EQ(150.0, longer->width) << "the box follows";
+
+    const TraceItem closed = TraceItem::polyline({BLPoint(0.0, 0.0), BLPoint(100.0, 0.0), BLPoint(100.0, 100.0)}, true);
+    EXPECT_EQ(3u, curvy::TraceDimensions::figures(closed).size());
+    EXPECT_TRUE(curvy::TraceDimensions::figures(closed)[1].editable);
+    EXPECT_FALSE(curvy::TraceDimensions::figures(closed)[2].editable);
+    EXPECT_FALSE(curvy::TraceDimensions::apply(closed, "length3", 10.0).has_value());
+    EXPECT_FALSE(curvy::TraceDimensions::apply(open, "length9", 10.0).has_value());
+
+    const TraceItem curve = TraceItem::curve({BLPoint(0.0, 0.0), BLPoint(100.0, 0.0)}, false);
+    ASSERT_EQ(1u, curvy::TraceDimensions::figures(curve).size());
+    EXPECT_NEAR(100.0, curvy::TraceDimensions::figures(curve)[0].value, 1e-6);
+    EXPECT_FALSE(curvy::TraceDimensions::figures(curve)[0].editable);
+    EXPECT_FALSE(curvy::TraceDimensions::apply(curve, "length", 50.0).has_value());
+}
+
+namespace {
+
+    class TraceDimensionToolTest : public TracePolyLineToolTest {
+    protected:
+        void SetUp() override {
+            TracePolyLineToolTest::SetUp();
+            window().document().addTraceItem(TraceItem::rect(100.0, 100.0, 300.0, 200.0));
+            window().runCommand("tool.traceDimension");
+        }
+        curvy::TraceDimensionTool& dimensionTool() { return static_cast<curvy::TraceDimensionTool&>(*window().tools().current()); }
+        newui::Point centreOf(std::size_t label) {
+            const newui::Rect& r = dimensionTool().labels()[label].rect;
+            return newui::Point(r.left() + r.width() * 0.5f, r.top() + r.height() * 0.5f);
+        }
+    };
+
+}
+
+TEST_F(TraceDimensionToolTest, aClickOnAShapeLabelsItsFiguresAndAClickElsewhereDropsThem) {
+    EXPECT_EQ("traceDimension", window().tools().current()->id());
+    EXPECT_FALSE(dimensionTool().chosen().has_value());
+    click(200.0, 100.0);
+    ASSERT_TRUE(dimensionTool().chosen().has_value());
+    EXPECT_EQ(0u, *dimensionTool().chosen());
+    ASSERT_EQ(2u, dimensionTool().labels().size());
+    EXPECT_EQ("width", dimensionTool().labels()[0].figure.name);
+    click(500.0, 600.0);
+    EXPECT_FALSE(dimensionTool().chosen().has_value());
+    EXPECT_TRUE(dimensionTool().labels().empty());
+}
+
+TEST_F(TraceDimensionToolTest, doubleClickingAFigureAndTypingAValueResizesTheShapeInOneUndoStep) {
+    click(200.0, 100.0);
+    ASSERT_EQ(2u, dimensionTool().labels().size());
+    ASSERT_TRUE(dimensionTool().beginEdit(centreOf(0)));
+    EXPECT_TRUE(dimensionTool().editing());
+    EXPECT_TRUE(window().tools().current()->busy());
+    EXPECT_TRUE(dimensionTool().commitEdit("150pt"));
+    EXPECT_FALSE(dimensionTool().editing());
+    EXPECT_EQ(150.0, trace().items()[0].width);
+    EXPECT_EQ(100.0, trace().items()[0].x);
+
+    window().document().undoStack().undo();
+    EXPECT_EQ(200.0, trace().items()[0].width);
+}
+
+TEST_F(TraceDimensionToolTest, textThatIsNotALengthOrAValueThatDoesNotFitChangesNothing) {
+    click(200.0, 100.0);
+    ASSERT_TRUE(dimensionTool().beginEdit(centreOf(1)));
+    EXPECT_FALSE(dimensionTool().commitEdit("tall"));
+    EXPECT_EQ(100.0, trace().items()[0].height);
+    ASSERT_TRUE(dimensionTool().beginEdit(centreOf(1)));
+    EXPECT_FALSE(dimensionTool().commitEdit("-5pt"));
+    EXPECT_EQ(100.0, trace().items()[0].height);
+    ASSERT_TRUE(dimensionTool().beginEdit(centreOf(1)));
+    dimensionTool().cancelEdit();
+    EXPECT_FALSE(dimensionTool().editing());
+}
+
 namespace {
 
     class TraceLineToolTest : public curvytest::WorkspaceTest {
@@ -372,6 +965,14 @@ TEST_F(TraceLineToolTest, shiftLocksTheAngleAndAClickAddsNothing) {
 
     drag(100.0, 100.0, 100.5, 100.5);
     EXPECT_EQ(1u, trace().items().size());
+}
+
+TEST_F(TraceLineToolTest, shiftStillSnapsWhereTheLockedRayMeetsAnotherLine) {
+    window().document().addTraceItem(TraceItem::line(400.0, 50.0, 400.0, 400.0));
+    drag(100.0, 100.0, 397.0, 103.0, newui::kmShift);
+    ASSERT_EQ(2u, trace().items().size());
+    EXPECT_NEAR(400.0, trace().items()[1].endX(), 0.01) << "the end lands on the crossing, on the horizontal ray";
+    EXPECT_NEAR(100.0, trace().items()[1].endY(), 0.01);
 }
 
 TEST_F(TraceLineToolTest, aLineStartedOnAnEdgeLocksSquareToItWhenTheDragIsNearlySquare) {
@@ -503,6 +1104,78 @@ TEST_F(TraceSelectToolTest, aClickOnAnOutlineSelectsItAndTheInsideDoesNot) {
     EXPECT_TRUE(tool().selection().empty()) << "the middle of a rectangle is empty canvas, which clears the selection";
     drag(350.0, 300.0, 350.0, 300.0);
     EXPECT_EQ((std::vector<std::size_t>{1}), tool().selection());
+}
+
+TEST(TraceItemScale, everyKindScalesAboutThePivotAndABadFactorChangesNothing) {
+    const TraceItem rect = TraceItem::rect(100.0, 100.0, 200.0, 180.0);
+    const TraceItem scaled = rect.scaledAbout(BLPoint(100.0, 100.0), 2.0, 0.5);
+    EXPECT_DOUBLE_EQ(100.0, scaled.x);
+    EXPECT_DOUBLE_EQ(200.0, scaled.width);
+    EXPECT_DOUBLE_EQ(40.0, scaled.height);
+    const TraceItem aroundCentre = rect.scaledAbout(BLPoint(150.0, 140.0), 2.0, 2.0);
+    EXPECT_DOUBLE_EQ(50.0, aroundCentre.x) << "the pivot stays put";
+    EXPECT_DOUBLE_EQ(60.0, aroundCentre.y);
+
+    const TraceItem line = TraceItem::line(10.0, 10.0, 30.0, 0.0);
+    const TraceItem longer = line.scaledAbout(BLPoint(10.0, 10.0), 3.0, 3.0);
+    EXPECT_DOUBLE_EQ(60.0, longer.width) << "a line's vector scales with the pivot at its start";
+    EXPECT_DOUBLE_EQ(-30.0, longer.height);
+
+    const TraceItem poly = TraceItem::polyline({BLPoint(0.0, 0.0), BLPoint(10.0, 0.0), BLPoint(10.0, 10.0)}, false);
+    const TraceItem bigger = poly.scaledAbout(BLPoint(0.0, 0.0), 2.0, 3.0);
+    EXPECT_DOUBLE_EQ(20.0, bigger.points[2].x);
+    EXPECT_DOUBLE_EQ(30.0, bigger.points[2].y);
+    EXPECT_DOUBLE_EQ(20.0, bigger.width) << "the box follows the vertices";
+    EXPECT_DOUBLE_EQ(30.0, bigger.height);
+
+    EXPECT_EQ(rect, rect.scaledAbout(BLPoint(0.0, 0.0), 0.0, 1.0));
+    EXPECT_EQ(rect, rect.scaledAbout(BLPoint(0.0, 0.0), 1.0, std::nan("")));
+}
+
+TEST(TraceDocument, severalShapesScaleInOneUndoStep) {
+    curvy::SketchDocument document;
+    document.newBlank("Trace", 612.0f, 792.0f);
+    document.addTraceItem(TraceItem::rect(100.0, 100.0, 200.0, 180.0));
+    document.addTraceItem(TraceItem::rect(300.0, 300.0, 400.0, 360.0));
+    document.scaleTraceItems({1, 0, 0}, BLPoint(100.0, 100.0), 2.0, 2.0);
+    EXPECT_DOUBLE_EQ(200.0, document.trace().items()[0].width);
+    EXPECT_DOUBLE_EQ(500.0, document.trace().items()[1].x);
+    document.undoStack().undo();
+    EXPECT_DOUBLE_EQ(100.0, document.trace().items()[0].width);
+    EXPECT_DOUBLE_EQ(300.0, document.trace().items()[1].x);
+    const std::string steps = document.undoStack().undoDescription();
+    document.scaleTraceItems({0}, BLPoint(0.0, 0.0), 1.0, 1.0);
+    document.scaleTraceItems({}, BLPoint(0.0, 0.0), 2.0, 2.0);
+    EXPECT_EQ(steps, document.undoStack().undoDescription()) << "a factor of 1 or no shapes is not a step";
+    EXPECT_THROW(document.scaleTraceItems({0, 9}, BLPoint(0.0, 0.0), 2.0, 2.0), std::runtime_error);
+    EXPECT_THROW(document.scaleTraceItems({0}, BLPoint(0.0, 0.0), 0.0, 2.0), std::runtime_error);
+    document.setTraceLocked(true);
+    EXPECT_THROW(document.scaleTraceItems({0}, BLPoint(0.0, 0.0), 2.0, 2.0), std::runtime_error);
+}
+
+TEST_F(TraceSelectToolTest, widthAndHeightResizeTheSelectionAboutItsTopLeftAndTheLockKeepsTheProportions) {
+    std::vector<curvy::ToolOption> options = tool().options();
+    ASSERT_EQ(3u, options.size());
+    EXPECT_FALSE(options[0].enabled()) << "nothing is selected";
+    drag(150.0, 100.0, 150.0, 100.0);
+    drag(350.0, 300.0, 350.0, 300.0, newui::kmShift);
+    ASSERT_EQ((std::vector<std::size_t>{0, 1}), tool().selection());
+    ASSERT_TRUE(options[0].enabled());
+    EXPECT_FALSE(options[0].text().empty());
+    EXPECT_FALSE(options[0].setText("nonsense"));
+
+    // The two rectangles span (100, 100) to (400, 360): 300 by 260 points.
+    ASSERT_TRUE(options[0].setText("600pt"));
+    EXPECT_DOUBLE_EQ(200.0, trace().items()[0].width) << "locked: both sides doubled";
+    EXPECT_DOUBLE_EQ(100.0, trace().items()[0].x) << "about the top left of the selection";
+    EXPECT_DOUBLE_EQ(500.0, trace().items()[1].x);
+    EXPECT_DOUBLE_EQ(160.0, trace().items()[0].height);
+    options[2].set(0.0);
+    ASSERT_TRUE(options[1].setText("260pt"));   // the selection is 520 points high now, so the height is halved
+    EXPECT_DOUBLE_EQ(200.0, trace().items()[0].width) << "unlocked: the width is unchanged";
+    EXPECT_NEAR(80.0, trace().items()[0].height, 1e-9);
+    window().document().undoStack().undo();
+    EXPECT_NEAR(160.0, trace().items()[0].height, 1e-9);
 }
 
 TEST_F(TraceSelectToolTest, shiftAddsAndRemoves) {

@@ -25,7 +25,7 @@ namespace {
         changed.eraserEnd = Settings::EraserAction::Undo;
         changed.snapGrid = true;
         changed.gridSize = 12.5;
-        changed.snapGuides = false;
+        changed.snap = {false, false, false, true, false, false, true};
         changed.toolDefaultsInDocument = true;
         changed.polygonSides = 7;
         changed.starPoints = 9;
@@ -82,7 +82,13 @@ TEST(SettingsFile, EverySettingRoundTrips) {
     EXPECT_EQ(Settings::EraserAction::Undo, back.eraserEnd);
     EXPECT_TRUE(back.snapGrid);
     EXPECT_EQ(12.5, back.gridSize);
-    EXPECT_FALSE(back.snapGuides);
+    EXPECT_FALSE(back.snap.enabled);
+    EXPECT_FALSE(back.snap.points);
+    EXPECT_FALSE(back.snap.edges);
+    EXPECT_TRUE(back.snap.crossings);
+    EXPECT_FALSE(back.snap.guides);
+    EXPECT_FALSE(back.snap.lineUp);
+    EXPECT_TRUE(back.snap.perspective);
     EXPECT_TRUE(back.toolDefaultsInDocument);
     EXPECT_EQ(7, back.polygonSides);
     EXPECT_EQ(9, back.starPoints);

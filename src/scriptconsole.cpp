@@ -93,6 +93,8 @@ namespace curvy {
     }
 
     struct ScriptConsole::Impl {
+        SnapOptions* snap = nullptr;   // the editor's snap flags, shared with scripts as doc.snap_options
+
         explicit Impl(const std::filesystem::path& home) : runtime({home, {}}) {
             registerCurvyModule();
             scope = runtime.newScope();
@@ -130,7 +132,7 @@ namespace curvy {
             scope["args"] = argumentList;
             if (document != nullptr) {
                 transaction.begin(*document);
-                scope["doc"] = makeScriptDocument(*document, transaction, selection);
+                scope["doc"] = makeScriptDocument(*document, transaction, selection, snap);
                 scope["network"] = jitnodes::python::wrapNetwork(document->network());
                 scope["selection"] = scope["doc"].attr("selection");
             } else {
@@ -356,6 +358,10 @@ namespace curvy {
 
     void ScriptConsole::setDocumentFileHook(ScriptDocumentFileHook hook) {
         setScriptDocumentFileHook(std::move(hook));
+    }
+
+    void ScriptConsole::setSnapOptions(SnapOptions* options) {
+        impl_->snap = options;
     }
 
     void ScriptConsole::setTimeout(std::chrono::seconds limit) {

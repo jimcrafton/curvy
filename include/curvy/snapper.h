@@ -1,10 +1,12 @@
 #pragma once
 
+#include "curvy/snapoptions.h"
 #include "curvy/tracelayer.h"
 
 #include <blend2d/blend2d.h>
 
 #include <cstddef>
+#include <optional>
 #include <vector>
 
 namespace curvy {
@@ -22,6 +24,9 @@ namespace curvy {
         BLPoint reference;
         BLPoint reference2;
         int references = 0;
+        // Axes already fixed by a trace edge or a guide, so a line-up may only take the others.
+        bool heldX = false;
+        bool heldY = false;
         bool snapped() const { return kind != Kind::None; }
         // "none", "corner", "midpoint", "center", "intersection", "edge", "guide" or "align": what scripts see.
         static const char* kindName(Kind kind);
@@ -39,14 +44,19 @@ namespace curvy {
     public:
         static constexpr double kPixels = 8.0;
 
-        explicit Snapper(const SketchDocument& document) : document_(document) {}
+        // `options` is read at every query (not copied), so a toggle takes effect at once; null means everything on.
+        explicit Snapper(const SketchDocument& document, const SnapOptions* options = nullptr) : document_(document), options_(options) {}
 
         // `exclude` names trace shapes that do not attract (the ones being moved).
-        SnapResult snap(const BLPoint& point, double zoom, const std::vector<std::size_t>& exclude = {}) const;
+        // `useRig` false leaves the perspective rig out (horizon, vanishing points, fan), for dragging the rig's own points.
+        SnapResult snap(const BLPoint& point, double zoom, const std::vector<std::size_t>& exclude = {}, bool useRig = true) const;
 
         // Lines a free point up with the x and/or y of the corners, midpoints and centres of the visible trace shapes (and of `extra`, such as
         // the start of the line being drawn) within reach: Align when either axis matched, else None. For a point nothing else snapped.
         SnapResult align(const BLPoint& point, double zoom, const std::vector<BLPoint>& extra = {}, const std::vector<std::size_t>& exclude = {}) const;
+
+        // snap(), then line-up on whichever axis is still free (a guide fixes only one axis, so the other can still line up with a shape).
+        SnapResult snapAligned(const BLPoint& point, double zoom, const std::vector<BLPoint>& extra = {}, const std::vector<std::size_t>& exclude = {}) const;
 
         // For a point that is held on a ray (a line locked square to an edge): `point` is where the pointer put it on the ray from `origin` in
         // unit direction `direction`. It is pulled to where the ray crosses a trace shape's edge or a ruler guide ahead of the origin, when that is
@@ -54,6 +64,18 @@ namespace curvy {
         // centre of a trace shape (Align, with `reference` set): the spot on the ray at that point's x or that point's y. The result stays on
         // the ray; not snapped returns `point`.
         SnapResult snapOnRay(const BLPoint& origin, const BLPoint& direction, const BLPoint& point, double zoom, const std::vector<std::size_t>& exclude = {}) const;
+
+        // A point dragged from `origin` that heads within kRayDegrees of a vanishing point locks onto the line to it (either way along it) and
+        // stacks the ray snaps of snapOnRay. `point` is the final place (the snap, or the nearest spot on the ray), `snap` the ray snap that
+        // was taken (not snapped when none) and `direction` the ray locked onto. Nothing (no lock) when the perspective snap is off, the layer is
+        // hidden, there is no vanishing point in line or the drag is under 4 pixels.
+        static constexpr double kRayDegrees = 3.0;
+        struct RayLock {
+            BLPoint point;
+            SnapResult snap;
+            BLPoint direction;
+        };
+        std::optional<RayLock> perspectiveLock(const BLPoint& origin, const BLPoint& point, double zoom, const std::vector<std::size_t>& exclude = {}) const;
 
         // For a shape that is being dragged: `points` are its snap points where it started, `delta` how far it has been dragged. Returns the
         // delta corrected by the pull of one of the points (the delta itself when none feels any), and where that point landed. A point that
@@ -72,7 +94,10 @@ namespace curvy {
         static void paintMarker(BLContext& ctx, const SnapResult& result, const BLPoint& origin, double zoom);
 
     private:
+        SnapOptions on() const { return options_ != nullptr ? *options_ : SnapOptions(); }
+
         const SketchDocument& document_;
+        const SnapOptions* options_ = nullptr;
     };
 
 }

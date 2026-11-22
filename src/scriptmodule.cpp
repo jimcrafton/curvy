@@ -8,6 +8,7 @@
 #include "curvy/shapetable.h"
 #include "curvy/sketchdocument.h"
 #include "curvy/snapper.h"
+#include "curvy/tracedimensions.h"
 #include "curvy/wranglecheck.h"
 
 #include <pyGuard.h>
@@ -96,16 +97,18 @@ namespace curvy {
 
         class ScriptDocument {
         public:
-            ScriptDocument(SketchDocument& document, ScriptTransaction& transaction, SelectionModel* selection)
-                : guard_(std::make_shared<DocumentGuard>(document, transaction)), selection_(selection) {}
+            ScriptDocument(SketchDocument& document, ScriptTransaction& transaction, SelectionModel* selection, SnapOptions* snap)
+                : guard_(std::make_shared<DocumentGuard>(document, transaction)), selection_(selection), snap_(snap) {}
 
             SketchDocument& get() const { return guard_->get(); }
             const std::shared_ptr<DocumentGuard>& guard() const { return guard_; }
             SelectionModel* selection() const { return selection_; }
+            SnapOptions* snap() const { return snap_; }
 
         private:
             std::shared_ptr<DocumentGuard> guard_;
             SelectionModel* selection_;
+            SnapOptions* snap_;
         };
 
         NodeRef refOf(SketchDocument& document, const py::object& value);
@@ -297,17 +300,93 @@ namespace curvy {
                     return "Swatch(" + std::to_string(s.r) + ", " + std::to_string(s.g) + ", " + std::to_string(s.b) + ", " + std::to_string(s.a) + ", '" + s.name + "')";
                 });
 
+            py::class_<SnapOptions>(module, "SnapOptions", "Which snaps are on (a copy: assign it back to `doc.snap_options`). `enabled` is the master switch; points (corners, midpoints, centres), edges, crossings, guides, line_up and perspective switch one kind each. All default to True.")
+                .def(py::init<>())
+                .def_readwrite("enabled", &SnapOptions::enabled)
+                .def_readwrite("points", &SnapOptions::points)
+                .def_readwrite("edges", &SnapOptions::edges)
+                .def_readwrite("crossings", &SnapOptions::crossings)
+                .def_readwrite("guides", &SnapOptions::guides)
+                .def_readwrite("line_up", &SnapOptions::lineUp)
+                .def_readwrite("perspective", &SnapOptions::perspective)
+                .def("__repr__", [](const SnapOptions& o) {
+                    return std::string("SnapOptions(enabled=") + (o.enabled ? "True" : "False") + ", points=" + (o.points ? "True" : "False") + ", edges=" + (o.edges ? "True" : "False") +
+                           ", crossings=" + (o.crossings ? "True" : "False") + ", guides=" + (o.guides ? "True" : "False") + ", line_up=" + (o.lineUp ? "True" : "False") +
+                           ", perspective=" + (o.perspective ? "True" : "False") + ")";
+                });
+
             py::class_<Guide>(module, "Guide", "A ruler guide (a copy: edit through the document). `vertical` is True for a line at x = position, False for y = position; position is in points from the page's top left.")
                 .def(py::init([](bool vertical, double position) { return Guide{vertical, position}; }), py::arg("vertical"), py::arg("position"))
                 .def_readonly("vertical", &Guide::vertical)
                 .def_readonly("position", &Guide::position)
                 .def("__eq__", [](const Guide& a, const Guide& b) { return a == b; })
                 .def("__repr__", [](const Guide& g) { return std::string("Guide(") + (g.vertical ? "vertical" : "horizontal") + ", " + std::to_string(g.position) + ")"; });
-            py::class_<TraceItem>(module, "TraceItem", "A guide shape on the trace layer (a copy: edit through the document). Kinds 'rect' (x, y its top left corner, width and height its size) and 'line' (x, y its start, width and height the vector to its end; see end_x, end_y), in points from the page's top left.")
+            py::class_<TraceImage>(module, "TraceImage", "A reference picture on the trace layer, linked by file path (a copy: edit it, then store it with set_trace_image). x, y, width and height are its box in points from the page's top left; opacity runs 0 to 1.")
+                .def_readwrite("x", &TraceImage::x)
+                .def_readwrite("y", &TraceImage::y)
+                .def_readwrite("width", &TraceImage::width)
+                .def_readwrite("height", &TraceImage::height)
+                .def_readwrite("opacity", &TraceImage::opacity)
+                .def_readwrite("visible", &TraceImage::visible)
+                .def_readonly("path", &TraceImage::path)
+                .def_readonly("pixel_width", &TraceImage::pixelWidth)
+                .def_readonly("pixel_height", &TraceImage::pixelHeight)
+                .def_property_readonly("loaded", [](const TraceImage& i) { return i.loaded(); }, "False while the linked file is missing or unreadable (the picture then shows as a crossed box).")
+                .def("__repr__", [](const TraceImage& i) { return "TraceImage('" + i.path + "', " + std::to_string(i.x) + ", " + std::to_string(i.y) + ", " + std::to_string(i.width) + ", " + std::to_string(i.height) + ")"; });
+            py::class_<TraceItem>(module, "TraceItem", "A guide shape on the trace layer (a copy: edit through the document). Kinds 'rect' and 'ellipse' (x, y the top left corner of the box, width and height its size), 'polyline', 'curve' and 'arc' (points and closed; x, y, width, height are its bounding box) and 'line' (x, y its start, width and height the vector to its end; see end_x, end_y), in points from the page's top left.")
                 .def(py::init([](double x1, double y1, double x2, double y2) { return TraceItem::rect(x1, y1, x2, y2); }), py::arg("x1"), py::arg("y1"), py::arg("x2"), py::arg("y2"),
                      "A rectangle between two opposite corners.")
                 .def_static("line", [](double x1, double y1, double x2, double y2) { return TraceItem::line(x1, y1, x2, y2); }, py::arg("x1"), py::arg("y1"), py::arg("x2"), py::arg("y2"),
                             "A straight line from the first point to the second.")
+                .def_static("ellipse", [](double x1, double y1, double x2, double y2) { return TraceItem::ellipse(x1, y1, x2, y2); }, py::arg("x1"), py::arg("y1"), py::arg("x2"), py::arg("y2"),
+                            "The ellipse inscribed in the box between two opposite corners.")
+                .def_static("polyline", [](const std::vector<std::pair<double, double>>& points, bool closed) {
+                                std::vector<BLPoint> vertices;
+                                for (const std::pair<double, double>& point : points) {
+                                    vertices.push_back(BLPoint(point.first, point.second));
+                                }
+                                return TraceItem::polyline(vertices, closed);
+                            }, py::arg("points"), py::arg("closed") = false,
+                            "Straight pieces through a list of (x, y) points; closed joins the last point back to the first (needs 3 or more).")
+                .def_static("curve", [](const std::vector<std::pair<double, double>>& points, bool closed) {
+                                std::vector<BLPoint> vertices;
+                                for (const std::pair<double, double>& point : points) {
+                                    vertices.push_back(BLPoint(point.first, point.second));
+                                }
+                                return TraceItem::curve(vertices, closed);
+                            }, py::arg("points"), py::arg("closed") = false,
+                            "A smooth curve through a list of (x, y) points: two are a straight piece, more bend it; closed joins the last back to the first (needs 3 or more).")
+                .def_static("arc", [](std::pair<double, double> start, std::pair<double, double> via, std::pair<double, double> end) {
+                                return TraceItem::arc(BLPoint(start.first, start.second), BLPoint(via.first, via.second), BLPoint(end.first, end.second));
+                            }, py::arg("start"), py::arg("via"), py::arg("end"),
+                            "The circular arc from `start` through `via` to `end` (three (x, y) points on the circle); points holds those three.")
+                .def_static("arc_from_centre", [](std::pair<double, double> centre, std::pair<double, double> start, std::pair<double, double> end, bool clockwise) {
+                                return TraceItem::arcFromCentre(BLPoint(centre.first, centre.second), BLPoint(start.first, start.second), BLPoint(end.first, end.second), clockwise);
+                            }, py::arg("centre"), py::arg("start"), py::arg("end"), py::arg("clockwise") = false,
+                            "The arc about `centre` from `start` round to the direction of `end`, counterclockwise as seen on the page unless clockwise; stored as three points like arc().")
+                .def("figures", [](const TraceItem& t) {
+                         std::vector<std::pair<std::string, double>> out;
+                         for (const TraceFigure& figure : TraceDimensions::figures(t)) {
+                             out.emplace_back(figure.name, figure.value);
+                         }
+                         return out;
+                     }, "The shape's measurements as (name, value) pairs: lengths in points, angles ('angle', 'sweep') in degrees. rect/ellipse: width, height; line: length, angle; arc: radius, sweep, length; polyline: length1, length2, ...; curve: length.")
+                .def("with_figure", [](const TraceItem& t, const std::string& name, double value) {
+                         const std::optional<TraceItem> changed = TraceDimensions::apply(t, name, value);
+                         if (!changed.has_value()) {
+                             throw std::runtime_error("cannot set '" + name + "' to that value on this shape");
+                         }
+                         return *changed;
+                     }, py::arg("name"), py::arg("value"),
+                     "A copy with one measurement set (see figures; the rules are in docs/trace-layer.md). Raises when the figure is read-only, unknown or the value does not fit; store the result with set_trace_item.")
+                .def_property_readonly("points", [](const TraceItem& t) {
+                    std::vector<std::pair<double, double>> out;
+                    for (const BLPoint& point : t.points) {
+                        out.emplace_back(point.x, point.y);
+                    }
+                    return out;
+                })
+                .def_property_readonly("closed", [](const TraceItem& t) { return t.closed; })
                 .def_property_readonly("end_x", [](const TraceItem& t) { return t.endX(); })
                 .def_property_readonly("end_y", [](const TraceItem& t) { return t.endY(); })
                 .def_property_readonly("kind", [](const TraceItem& t) { return TraceItem::kindName(t.kind); })
@@ -1167,18 +1246,91 @@ namespace curvy {
                 .def("set_trace_item", [](const ScriptDocument& d, std::size_t index, const TraceItem& item) { d.get().setTraceItem(index, item); },
                      py::arg("index"), py::arg("item"), "Replaces a shape. One undo step. Raises when locked.")
                 .def("remove_trace_item", [](const ScriptDocument& d, std::size_t index) { d.get().removeTraceItem(index); }, "Raises when locked.")
-                .def("snap_point", [](const ScriptDocument& d, double x, double y, double zoom) {
-                         const SnapResult hit = Snapper(d.get()).snap(BLPoint(x, y), zoom);
+                .def("snap_point", [](const ScriptDocument& d, double x, double y, double zoom, const std::optional<SnapOptions>& options) {
+                         const SnapOptions* use = options.has_value() ? &*options : d.snap();
+                         const SnapResult hit = Snapper(d.get(), use).snap(BLPoint(x, y), zoom);
                          return py::make_tuple(hit.point.x, hit.point.y, std::string(SnapResult::kindName(hit.kind)));
                      },
-                     py::arg("x"), py::arg("y"), py::arg("zoom") = 1.0,
+                     py::arg("x"), py::arg("y"), py::arg("zoom") = 1.0, py::arg("options") = py::none(),
                      "Pulls a point (document points) onto the visible trace shapes and ruler guides within 8 screen pixels at `zoom`. Returns (x, y, kind); kind is 'none' "
-                     "(the point comes back as it was), 'corner', 'midpoint', 'center', 'edge' or 'guide'.")
+                     "(the point comes back as it was), 'corner', 'midpoint', 'center', 'edge' or 'guide'. Follows `options` (a SnapOptions) when given, else the "
+                     "editor's `snap_options`, else has every snap on.")
+                .def_property("snap_options", [](const ScriptDocument& d) {
+                                  if (d.snap() == nullptr) {
+                                      throw std::runtime_error("snap_options: this run has no editor settings");
+                                  }
+                                  return *d.snap();
+                              },
+                              [](const ScriptDocument& d, const SnapOptions& options) {
+                                  if (d.snap() == nullptr) {
+                                      throw std::runtime_error("snap_options: this run has no editor settings");
+                                  }
+                                  *d.snap() = options;
+                              },
+                              "A copy of the editor's snap flags (what the Trace ring's Snap card shows); assign a SnapOptions to change them for the rest of the session "
+                              "(the settings file is written the next time the editor saves its settings). Not an undo step. Raises when the run has no editor settings.")
                 .def("move_trace_items", [](const ScriptDocument& d, const std::vector<std::size_t>& indices, double dx, double dy) { d.get().moveTraceItems(indices, dx, dy); },
                      py::arg("indices"), py::arg("dx"), py::arg("dy"), "Moves several trace shapes by (dx, dy) points in one undo step. Raises on a bad index, a non-finite distance or a locked layer.")
+                .def("scale_trace_items", [](const ScriptDocument& d, const std::vector<std::size_t>& indices, std::pair<double, double> pivot, double sx, double sy) {
+                         d.get().scaleTraceItems(indices, BLPoint(pivot.first, pivot.second), sx, sy);
+                     }, py::arg("indices"), py::arg("pivot"), py::arg("sx"), py::arg("sy"),
+                     "Scales several trace shapes by (sx, sy) about the point `pivot` (x, y) in one undo step. Raises on a bad index, a factor that is not above zero or a locked layer.")
                 .def("remove_trace_items", [](const ScriptDocument& d, const std::vector<std::size_t>& indices) { d.get().removeTraceItems(indices); }, py::arg("indices"),
                      "Removes several trace shapes in one undo step. Raises on a bad index or a locked layer.")
                 .def("clear_trace", [](const ScriptDocument& d) { return d.get().clearTrace(); }, "Removes every trace shape; False when there were none. Raises when locked.")
+                .def_property_readonly("trace_images", [](const ScriptDocument& d) { return d.get().trace().images(); },
+                                       "Copies of the reference pictures on the trace layer, bottom first.")
+                .def("add_trace_image", [](const ScriptDocument& d, const std::string& path) { return d.get().addTraceImage(path); }, py::arg("path"),
+                     "Links an image file (PNG, JPEG, BMP, QOI), fits it inside the page and centres it, and returns its index. One undo step. Raises when the file is not an image or the layer is locked.")
+                .def("set_trace_image", [](const ScriptDocument& d, std::size_t index, const TraceImage& image) { d.get().setTraceImage(index, image); },
+                     py::arg("index"), py::arg("image"), "Replaces a picture's box, opacity or visibility (a different path is read again). One undo step. Raises on a bad index, an invalid box or a locked layer.")
+                .def("remove_trace_image", [](const ScriptDocument& d, std::size_t index) { d.get().removeTraceImage(index); }, py::arg("index"), "One undo step. Raises when locked.")
+                .def_property_readonly("vanishing_points", [](const ScriptDocument& d) {
+                    std::vector<std::pair<double, double>> points;
+                    for (const BLPoint& point : d.get().trace().perspective().points()) {
+                        points.emplace_back(point.x, point.y);
+                    }
+                    return points;
+                }, "The perspective rig's vanishing points as (x, y) pairs, at most three; the first two share the horizon, the third is the vertical one.")
+                .def_property_readonly("horizon", [](const ScriptDocument& d) -> py::object {
+                    const PerspectiveRig& rig = d.get().trace().perspective();
+                    return rig.hasHorizon() ? py::object(py::float_(rig.horizon())) : py::none();
+                }, "The horizon's y in points, or None while there is no vanishing point.")
+                .def("add_vanishing_point", [](const ScriptDocument& d, double x, double y) { return d.get().addVanishingPoint(x, y); }, py::arg("x"), py::arg("y"),
+                     "Adds a vanishing point and returns its index. One undo step. Raises for a fourth point, a non-finite position or a locked layer.")
+                .def("set_vanishing_point", [](const ScriptDocument& d, std::size_t index, double x, double y) { d.get().setVanishingPoint(index, x, y); },
+                     py::arg("index"), py::arg("x"), py::arg("y"), "Moves a vanishing point; for the first two the y moves the shared horizon. One undo step.")
+                .def("remove_vanishing_point", [](const ScriptDocument& d, std::size_t index) { d.get().removeVanishingPoint(index); }, py::arg("index"),
+                     "Removes a vanishing point (later ones move up an index). One undo step.")
+                .def_property("perspective_step", [](const ScriptDocument& d) { return d.get().trace().perspective().step(); },
+                              [](const ScriptDocument& d, double degrees) { d.get().setPerspectiveStep(degrees); },
+                              "Degrees between the fan lines drawn from each vanishing point: 0 for none, else 1 to 90 (default 15). One undo step; raises for a non-finite number.")
+                .def_property("perspective_style", [](const ScriptDocument& d) {
+                                  static const char* const names[] = {"active", "faint", "cone", "fade", "rays"};
+                                  return std::string(names[int(d.get().trace().perspective().guideStyle())]);
+                              },
+                              [](const ScriptDocument& d, const std::string& name) {
+                                  static const char* const names[] = {"active", "faint", "cone", "fade", "rays"};
+                                  for (int i = 0; i < int(PerspectiveRig::kGuideStyleCount); ++i) {
+                                      if (name == names[i]) {
+                                          d.get().setPerspectiveStyle(PerspectiveRig::GuideStyle(i));
+                                          return;
+                                      }
+                                  }
+                                  throw std::runtime_error("the perspective style is one of 'active', 'faint', 'cone', 'fade' or 'rays'");
+                              },
+                              "How the fan lines are shown: 'active' (the active point's fan only, the default), 'faint' (the others very faint), 'cone' (rays toward the setup box), "
+                              "'fade' (fading away from the pointer) or 'rays' (one ray per point through the pointer; a script has no pointer, so none are drawn). One undo step; "
+                              "raises for another name.")
+                .def_property("perspective_active", [](const ScriptDocument& d) { return d.get().trace().perspective().active(); },
+                              [](const ScriptDocument& d, std::size_t index) { d.get().setPerspectiveActive(index); },
+                              "The vanishing point the guides come from (an index; 0 while there are none). Not undoable, not saved; raises for an index with no point.")
+                .def("setup_perspective", [](const ScriptDocument& d, int kind, int variant, double x, double y, double scale) { d.get().setupPerspective(kind, variant, x, y, scale); },
+                     py::arg("kind"), py::arg("variant"), py::arg("x"), py::arg("y"), py::arg("scale") = 1.0,
+                     "Replaces the rig's points with a setup: kind 1, 2 or 3 points, variant 1 to 3 (how the horizon sits against the setup box; see docs/perspective-setup.md), "
+                     "the box centred on (x, y), its sizes in pixels times scale (1 / zoom). One undo step; raises for a kind or variant out of range, a bad position or scale, or a locked layer.")
+                .def("clear_perspective",[](const ScriptDocument& d) { return d.get().clearPerspective(); },
+                     "Removes every vanishing point; False when there were none.")
                 .def_property("trace_visible", [](const ScriptDocument& d) { return d.get().trace().visible(); },
                               [](const ScriptDocument& d, bool visible) { d.get().setTraceVisible(visible); }, "Not undoable.")
                 .def_property("trace_opacity", [](const ScriptDocument& d) { return d.get().trace().opacity(); },
@@ -1486,8 +1638,8 @@ namespace curvy {
         return document_ == &document && !alive_.expired();
     }
 
-    py::object makeScriptDocument(SketchDocument& document, ScriptTransaction& transaction, SelectionModel* selection) {
-        return py::cast(ScriptDocument(document, transaction, selection));
+    py::object makeScriptDocument(SketchDocument& document, ScriptTransaction& transaction, SelectionModel* selection, SnapOptions* snap) {
+        return py::cast(ScriptDocument(document, transaction, selection, snap));
     }
 
 }

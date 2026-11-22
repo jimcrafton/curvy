@@ -18,7 +18,7 @@ namespace curvy {
     // @reflect ignore=true
     class TraceLineTool : public Tool {
     public:
-        explicit TraceLineTool(ToolContext context) : context_(std::move(context)), snapper_(context_.document) {}
+        explicit TraceLineTool(ToolContext context) : context_(std::move(context)), snapper_(context_.document, &context_.settings.snap) {}
 
         std::string id() const override { return "traceLine"; }
         std::string title() const override { return "Trace line"; }
@@ -36,6 +36,8 @@ namespace curvy {
 
         // Within this many degrees of square to a shape's edge the line locks to exactly square.
         static constexpr double kPerpendicularDegrees = 5.0;
+        // The same for the line towards a perspective vanishing point.
+        static constexpr double kRayDegrees = 3.0;
 
     private:
         BLPoint snapped(const ToolEvent& event);
@@ -52,6 +54,7 @@ namespace curvy {
         std::optional<TraceItem> preview_;
         std::vector<BLPoint> references_;
         std::optional<BLPoint> perpendicularTo_;   // the edge direction the drag is currently square to
+        std::optional<BLPoint> rayLock_;           // the direction (towards or away from a vanishing point) the drag is locked on
     };
 
 }

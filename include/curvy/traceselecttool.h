@@ -18,7 +18,7 @@ namespace curvy {
     // @reflect ignore=true
     class TraceSelectTool : public Tool {
     public:
-        explicit TraceSelectTool(ToolContext context) : context_(std::move(context)), snapper_(context_.document) {}
+        explicit TraceSelectTool(ToolContext context) : context_(std::move(context)), snapper_(context_.document, &context_.settings.snap) {}
 
         std::string id() const override { return "traceSelect"; }
         std::string title() const override { return "Trace select"; }
@@ -31,6 +31,11 @@ namespace curvy {
         void inputUp(const ToolEvent& event) override;
         bool keyDown(const ToolKeyEvent& event) override;
         void paintOverlay(BLContext& ctx) const override;
+        // Width and height of the selection's bounding box, typed in the document's unit, with a lock that keeps the proportions. The shapes
+        // scale about the box's top left corner.
+        std::vector<ToolOption> options() override;
+        std::string optionsNote() const override { return "Applies to the selected shapes"; }
+        bool optionsStayOpen() const override { return true; }
 
         // The selected shapes (indices into the trace layer), in ascending order. Indices that no longer exist are left out.
         std::vector<std::size_t> selection() const;
@@ -43,6 +48,8 @@ namespace curvy {
         std::size_t hitAt(const BLPoint& document) const;
         bool selected(std::size_t index) const;
         void dropStale();
+        // The bounding box of the selected shapes; nothing when none is selected.
+        std::optional<BLBox> selectionBox() const;
         // The marquee's rectangle in document points, between the press and the pointer.
         BLBox marqueeBox() const;
         void finishMarquee();
@@ -57,6 +64,7 @@ namespace curvy {
         BLPoint delta_;
         std::vector<std::size_t> selected_;
         Mode mode_ = Mode::Idle;
+        bool lockProportions_ = true;
         BLPoint pressAt_;
         BLPoint pointer_;
     };

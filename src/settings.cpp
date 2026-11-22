@@ -156,7 +156,7 @@ namespace curvy {
             case SettingsPage::Drawing:
                 snapGrid = defaults.snapGrid;
                 gridSize = defaults.gridSize;
-                snapGuides = defaults.snapGuides;
+                snap = defaults.snap;
                 toolDefaultsInDocument = defaults.toolDefaultsInDocument;
                 polygonSides = defaults.polygonSides;
                 starPoints = defaults.starPoints;
@@ -233,7 +233,13 @@ namespace curvy {
         b.push_object();
         flag("snapGrid", snapGrid);
         number("gridSize", gridSize);
-        flag("snapGuides", snapGuides);
+        flag("snapEnabled", snap.enabled);
+        flag("snapPoints", snap.points);
+        flag("snapEdges", snap.edges);
+        flag("snapCrossings", snap.crossings);
+        flag("snapGuides", snap.guides);
+        flag("snapLineUp", snap.lineUp);
+        flag("snapPerspective", snap.perspective);
         flag("toolDefaultsInDocument", toolDefaultsInDocument);
         number("polygonSides", polygonSides);
         number("starPoints", starPoints);
@@ -360,7 +366,13 @@ namespace curvy {
         if (group(root, "drawing", g)) {
             readBool(g, "snapGrid", snapGrid);
             readReal(g, "gridSize", gridSize, 0.001, 1000.0);
-            readBool(g, "snapGuides", snapGuides);
+            readBool(g, "snapEnabled", snap.enabled);
+            readBool(g, "snapPoints", snap.points);
+            readBool(g, "snapEdges", snap.edges);
+            readBool(g, "snapCrossings", snap.crossings);
+            readBool(g, "snapGuides", snap.guides);
+            readBool(g, "snapLineUp", snap.lineUp);
+            readBool(g, "snapPerspective", snap.perspective);
             readBool(g, "toolDefaultsInDocument", toolDefaultsInDocument);
             readInt(g, "polygonSides", polygonSides, 3, 60);
             readInt(g, "starPoints", starPoints, 3, 40);

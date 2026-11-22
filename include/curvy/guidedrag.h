@@ -19,7 +19,7 @@ namespace curvy {
         GuideDrag(SketchDocument& document, CanvasView& canvas);
 
         // True when this press starts a drag (the caller then does not give it to the tool).
-        bool begin(const newui::Point& viewPoint);
+        bool begin(const newui::Point& viewPoint, bool grabExisting = true);
         // Follows the pointer; false when no drag is running.
         bool move(const newui::Point& viewPoint);
         // Ends the drag and makes the edit; false when no drag was running.

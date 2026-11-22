@@ -13,8 +13,12 @@ controller. v2 uses one class per tool instead.
 - `Tool`: `id()` / `title()`, `activate` / `deactivate` / `cancel` / `busy`, `inputDown` / `inputMove` / `inputUp`, `keyDown` / `keyUp`,
   `paintOverlay`, `options()` and `optionsNote()`. No `exec()`: a tool changes the document through the same operations scripts use, so a
   finished gesture is one undo step (see the undo-step rule in `docs/py-curvy-module.md`).
-- `ToolOption`: one setting the tool offers for its next use (`Choice`, `Toggle`, `Number`; id, label, choices, range, `reset`, `get`,
-  `set`, optional `enabled`). Values are doubles: a choice is an index, a toggle 0 or 1. The tool draws no UI.
+- `ToolOption`: one setting the tool offers for its next use (`Choice`, `Toggle`, `Number`, `Action`, `Text`; id, label, choices, range, `reset`, `get`,
+  `set`, optional `enabled`). Values are doubles: a choice is an index, a toggle 0 or 1. A `Text` option is a typed value: `text()` gives what the field
+  shows and `setText(typed)` takes it (false refuses it and the field goes back); `SizeText` formats and parses a length in the document's unit.
+  The tool draws no UI. `Tool::optionsStayOpen()` is true for a tool whose card is about what it has *chosen* (the picture tool, trace select): the
+  card opens with the tool, stays open across canvas presses and is read again after every press, release, key and command
+  (`WorkspaceController::syncOptionsCard`), and closes when another tool becomes current.
 - `ToolRegistry`: tools by string id in the order added; the first is current; `setCurrent(id)` deactivates the old tool and activates the
   new one. Ids are strings (not an enum) so ring slots, commands and Python can name tools and later tools can register themselves.
 
@@ -64,7 +68,8 @@ pixels from where the pointer already is. The head and body are placed by hand (
 94 px and clipped the rows; a test checks the body is as tall as its rows and footer). The frame (head with the tool's name and a close button, a body, a foot with Reset and the tool's note)
 is `Resources/toolOptionsCard.newui`, from the approved mockup `docs/mockups/toolOptionsCard.html`; the two slider rows of that mockup are
 removed on load and the rows are made from `Tool::options()`: a choice is a `SegmentedControl` under its label, a toggle a `Toggle` with
-its text, a number a `Slider` and a field. The card widens to fit the widest segmented control. Controls are named `option_<id>` (GUI
+its text (18 x 18 check box, as in the Settings dialog, in a 24 px row; only standard control sizes go on the card), a number a `Slider` and a field, a text a wide field (Enter or losing the focus applies it; Enter also gives the canvas the focus back), an `Action` a row of buttons (one per entry of `choices`, `set(index)` runs; no value, Reset skips it:
+the Select card's By... / Similar). The card widens to fit the widest segmented control. Controls are named `option_<id>` (GUI
 tests find them by it). A row whose `enabled` says no is greyed; Reset applies every option's `reset` value. Opened by
 `WorkspaceController::showToolOptions(toolId, at)`; the option box on the Create ring's Select slot (command `options.select`) calls it. This
 supersedes `tmp/include/curvy/tooloptionscard.h`, which was tied to the `SketchTool` enum and the `CanvasView` defaults; port the shape

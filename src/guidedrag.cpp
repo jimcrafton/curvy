@@ -12,7 +12,7 @@ namespace curvy {
     GuideDrag::GuideDrag(SketchDocument& document, CanvasView& canvas) : document_(document), canvas_(canvas) {
     }
 
-    bool GuideDrag::begin(const newui::Point& viewPoint) {
+    bool GuideDrag::begin(const newui::Point& viewPoint, bool grabExisting) {
         active_ = false;
         const Rulers::Region region = canvas_.rulerAt(viewPoint);
         origin_ = false;
@@ -29,7 +29,7 @@ namespace curvy {
             index_.reset();
         } else {
             const std::optional<std::size_t> hit = canvas_.guideAt(viewPoint);
-            if (!hit || document_.guidesLocked()) {
+            if (!grabExisting || !hit || document_.guidesLocked()) {
                 return false;
             }
             guide_ = document_.guides()[*hit];

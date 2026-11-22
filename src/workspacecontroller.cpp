@@ -94,10 +94,22 @@ namespace curvy {
         RadialRing documentRing() {
             return {"Document", "Setup...", "dialog.setup", {
                 {"New artboard", "A", "doc.newArtboard"}, {"New document", "N", "ring.new"}, {"Open", "O", "file.open"}, {"Save", "S", "file.save"},
-                {"Export", "E", "ring.export"}, {"Import", "I", "ring.import"}, {"View", "V", "ring.view"}, {"Select", "L", "ring.select"}}};
+                {"Export", "E", "ring.export"}, {"Import", "I", "ring.import"}, {"View", "V", "ring.view"}, {"Trace", "T", "tool.traceLine"}}};
         }
-        RadialRing selectRing() {
-            return {"Select", "Back", "ring.document", {{"By...", "B", "select.by"}, {"Similar", "S", "select.similar"}}};
+        RadialRing traceRing() {
+            return {"Trace", "Layer...", "ring.traceLayer", {
+                {"Draw", "D", "ring.traceDraw"}, {"Select", "S", "tool.traceSelect"}, {"Dimension", "M", "tool.traceDimension"}, {"Snap", "N", "snap.toggle", "options.snap"},
+                {"Perspective", "P", "tool.tracePerspective", "options.tracePerspective"}, {"Done", "X", "tool.select"}}};
+        }
+        RadialRing traceDrawRing() {
+            return {"Draw", "Back", "ring.trace", {
+                {"Line", "L", "tool.traceLine"}, {"Rect", "R", "tool.traceRect"}, {"Ellipse", "E", "tool.traceEllipse"}, {"Curve", "C", "tool.traceCurve", "options.traceCurve"},
+                {"Arc", "A", "tool.traceArc", "options.traceArc"}, {"PolyLine", "P", "tool.tracePolyline", "options.tracePolyline"}}};
+        }
+        RadialRing traceLayerRing() {
+            return {"Layer", "Back", "ring.trace", {
+                {"Show / hide", "H", "view.toggleTrace"}, {"Lock", "K", "trace.lock"}, {"Delete all", "X", "trace.clear"},
+                {"Place image", "P", "trace.placeImage"}, {"Image tool", "I", "tool.traceImage", "options.traceImage"}}};
         }
         RadialRing exportRing() {
             return {"Export", "Back", "ring.document", {
@@ -115,8 +127,7 @@ namespace curvy {
         RadialRing rulersRing() {
             return {"Rulers", "Back", "ring.view", {
                 {"Rulers", "R", "view.toggleRulers"}, {"Guides", "G", "view.toggleGuides"}, {"Lock guides", "L", "view.lockGuides"},
-                {"Clear guides", "C", "view.clearGuides"}, {"Reset origin", "O", "view.resetRulerOrigin"},
-                {"Trace rect", "T", "tool.traceRect"}, {"Trace line", "I", "tool.traceLine"}, {"Trace layer", "H", "view.toggleTrace"}, {"Trace select", "S", "tool.traceSelect"}}};
+                {"Clear guides", "C", "view.clearGuides"}, {"Reset origin", "O", "view.resetRulerOrigin"}}};
         }
         RadialRing objectRing() {
             return {"Object", "Properties...", "dialog.object", {
@@ -143,7 +154,8 @@ namespace curvy {
         const RingEntry kRings[] = {
             {"ring.new", newRing}, {"ring.create", createRing}, {"ring.document", documentRing}, {"ring.export", exportRing},
             {"ring.import", importRing}, {"ring.view", viewRing}, {"ring.object", objectRing}, {"ring.arrange", arrangeRing},
-            {"ring.select", selectRing}, {"ring.rulers", rulersRing}};
+            {"ring.rulers", rulersRing}, {"ring.trace", traceRing}, {"ring.traceDraw", traceDrawRing},
+            {"ring.traceLayer", traceLayerRing}};
     }
 
     void WorkspaceController::applyTheme(bool dark) {
@@ -422,6 +434,7 @@ namespace curvy {
     void WorkspaceController::setScriptConsole(ScriptConsole* console) {
         if (scriptConsole_ != nullptr && scriptConsole_ != console) {
             scriptConsole_->setDocumentFileHook(nullptr);   // the old console must not call into this window any more
+            scriptConsole_->setSnapOptions(nullptr);
         }
         scriptConsole_ = console;
         assetEvents_.reset();
@@ -469,6 +482,7 @@ namespace curvy {
             RunLoop* loop = loop_;
             console->setMainThreadPoster([loop](std::function<void()> task) { loop->post(std::move(task)); });
             console->setTimeout(std::chrono::seconds(settings_.scriptTimeout ? settings_.scriptTimeoutSeconds : 0));
+            console->setSnapOptions(&settings_.snap);
             console->setDocumentFileHook([this](bool contentReplaced) {
                 if (contentReplaced) {
                     showDocument();   // the canvas, graph view and panels show the new file; its saved view is applied
@@ -884,6 +898,31 @@ namespace curvy {
             model_->say("Imported " + std::to_string(count) + (count == 1 ? " colour" : " colours") + " from " + fileNameOf(file));
         } catch (const std::runtime_error& problem) {
             model_->say(problem.what());
+        }
+    }
+
+    void WorkspaceController::placeTraceImage() {
+        if (!model_->documentOpen()) {
+            model_->say("Nothing is open to place an image in");
+            return;
+        }
+        FileDialogOptions options;
+        options.title = "Place reference image";
+        options.filters.push_back({"Images", "*.png;*.jpg;*.jpeg;*.bmp;*.qoi"});
+        options.filters.push_back({"All Files", "*.*"});
+        std::string file;
+        if (!Dialog::showOpenFile(frame_.frameHandle(), options, file) || file.empty()) {
+            return;
+        }
+        try {
+            document_.addTraceImage(file);
+            tools_.setCurrent("traceImage");
+            static_cast<TraceImageTool*>(tools_.current())->choose(document_.trace().images().size() - 1);
+            canvas_->style().markDirty();
+            showChosenSizeCard("traceImage");
+            model_->say("Placed " + fileNameOf(file) + " on the trace layer: drag to move, drag a corner to resize");
+        } catch (const std::runtime_error& problem) {
+            model_->say("Could not place " + fileNameOf(file) + ": " + problem.what());
         }
     }
 
@@ -1340,6 +1379,7 @@ namespace curvy {
         if (scriptConsole_ != nullptr) {
             scriptConsole_->abort();   // a background script edits the document that is about to go
             scriptConsole_->setDocumentFileHook(nullptr);
+            scriptConsole_->setSnapOptions(nullptr);   // it points into settings_, which goes with this window
         }
         stopScriptStatus();
         task_.cancel();
@@ -1573,6 +1613,7 @@ namespace curvy {
             return SyncReturn::Ignored;
         };
         canvas_->traceSheetActive = [this]() { return tools_.current() != nullptr && tools_.current()->id().compare(0, 5, "trace") == 0; };
+        canvas_->traceRigByTool = [this]() { return tools_.current() != nullptr && tools_.current()->id() == "tracePerspective"; };
         canvas_->onPressFilter = [this](const Point& pt, std::uint32_t buttons, std::uint32_t keys) { return filterPress(pt, buttons, keys); };
         canvas_->onDoubleClickFilter = [this](const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
             const RootView* root = canvas_->rootView();
@@ -1776,6 +1817,10 @@ namespace curvy {
             showRing(newRing(), ringPoint(), byPress);
             return;
         }
+        if (tools_.current() != nullptr && tools_.current()->id().compare(0, 5, "trace") == 0) {
+            showRing(traceRing(), ringPoint(), byPress);
+            return;
+        }
         // Over a shape: the object ring (the shape is selected first, unless it already is, so Group and Arrange act on the whole selection).
         // Over the page: the creation ring. Over the grey workspace around it: the document ring.
         const Point at = ringPoint();
@@ -1897,7 +1942,7 @@ namespace curvy {
     bool WorkspaceController::commandWired(const std::string& command) {
         static const std::set<std::string> wired = {
             "file.open", "file.save", "dialog.new", "dialog.setup", "dialog.settings", "view.fitPage", "view.toolbar", "view.properties", "view.toggleRulers", "view.toggleGuides", "view.lockGuides", "view.clearGuides", "view.resetRulerOrigin",
-            "view.graph", "view.theme", "select.by", "select.similar", "tool.select", "options.select", "tool.traceRect", "tool.traceLine", "tool.traceSelect", "view.toggleTrace",
+            "view.graph", "view.theme", "select.by", "select.similar", "tool.select", "options.select", "tool.traceRect", "tool.traceEllipse", "tool.tracePolyline", "options.tracePolyline", "tool.traceCurve", "options.traceCurve", "tool.traceArc", "options.traceArc", "tool.traceDimension", "tool.traceLine", "tool.traceSelect", "tool.tracePerspective", "options.tracePerspective", "view.toggleTrace", "trace.lock", "trace.clear", "trace.placeImage", "tool.traceImage", "options.traceImage", "snap.toggle", "options.snap",
             "graph.display", "graph.bypass", "graph.freeze", "graph.rename", "graph.group", "graph.ungroup", "graph.enter", "graph.exit", "graph.data"};
         if (wired.count(command) != 0) {
             return true;
@@ -1916,6 +1961,10 @@ namespace curvy {
     }
 
     void WorkspaceController::runCommand(const std::string& command) {
+        struct CardSync {
+            WorkspaceController& self;
+            ~CardSync() { self.syncOptionsCard(); }
+        } cardSync{*this};
         if (busy_ && command != "view.theme" && command.rfind("ring.", 0) != 0) {
             model_->say(taskLabel_ + " - wait for it to finish, or press Esc to cancel");
             return;
@@ -1970,6 +2019,38 @@ namespace curvy {
             tools_.setCurrent("traceRect");
             canvas_->style().markDirty();   // the trace sheet shows while this tool is current
             model_->say("Trace rectangle: drag on the canvas (Shift square, Alt from the centre)");
+        } else if (command == "tool.traceEllipse") {
+            tools_.setCurrent("traceEllipse");
+            canvas_->style().markDirty();
+            model_->say("Trace ellipse: drag on the canvas (Shift circle, Alt from the centre)");
+        } else if (command == "tool.tracePolyline") {
+            tools_.setCurrent("tracePolyline");
+            canvas_->style().markDirty();
+            model_->say("Trace polyline: click to add points, Enter or double-click to finish, click the first point to close");
+        } else if (command == "tool.traceCurve") {
+            tools_.setCurrent("traceCurve");
+            canvas_->style().markDirty();
+            model_->say("Trace curve: click two or more points, Enter or double-click to finish, click the first point to close");
+        } else if (command == "tool.traceArc") {
+            tools_.setCurrent("traceArc");
+            canvas_->style().markDirty();
+            model_->say("Trace arc: three clicks (start, a point on the arc, end); the options card has centre, start, end");
+        } else if (command == "tool.traceDimension") {
+            tools_.setCurrent("traceDimension");
+            canvas_->style().markDirty();
+            model_->say("Trace dimension: click a shape to show its figures, double-click a figure to type a new value");
+        } else if (command == "options.traceArc") {
+            tools_.setCurrent("traceArc");
+            canvas_->style().markDirty();
+            showToolOptions("traceArc", menu_->optionAnchor());
+        } else if (command == "options.traceCurve") {
+            tools_.setCurrent("traceCurve");
+            canvas_->style().markDirty();
+            showToolOptions("traceCurve", menu_->optionAnchor());
+        } else if (command == "options.tracePolyline") {
+            tools_.setCurrent("tracePolyline");
+            canvas_->style().markDirty();
+            showToolOptions("tracePolyline", menu_->optionAnchor());
         } else if (command == "tool.traceLine") {
             tools_.setCurrent("traceLine");
             canvas_->style().markDirty();
@@ -1977,11 +2058,54 @@ namespace curvy {
         } else if (command == "tool.traceSelect") {
             tools_.setCurrent("traceSelect");
             canvas_->style().markDirty();
+            showChosenSizeCard("traceSelect");
             model_->say("Trace select: click or drag a box to select, drag to move, Delete removes");
+        } else if (command == "tool.tracePerspective") {
+            tools_.setCurrent("tracePerspective");
+            canvas_->style().markDirty();
+            model_->say("Perspective: click to place a vanishing point (up to three), drag one to move it, Delete removes");
+        } else if (command == "options.tracePerspective") {
+            tools_.setCurrent("tracePerspective");
+            canvas_->style().markDirty();
+            showToolOptions("tracePerspective", menu_->optionAnchor());
         } else if (command == "view.toggleTrace") {
             if (model_->documentOpen()) {
                 document_.setTraceVisible(!document_.trace().visible());
                 model_->say(document_.trace().visible() ? "Trace layer shown" : "Trace layer hidden");
+            }
+        } else if (command == "snap.toggle") {
+            settings_.snap.enabled = !settings_.snap.enabled;
+            saveSettings();
+            model_->say(settings_.snap.enabled ? "Snapping on" : "Snapping off");
+        } else if (command == "options.snap") {
+            showToolOptions("snap", menu_->optionAnchor());
+        } else if (command == "trace.lock") {
+            if (model_->documentOpen()) {
+                document_.setTraceLocked(!document_.trace().locked());
+                model_->say(document_.trace().locked() ? "Trace layer locked" : "Trace layer unlocked");
+            }
+        } else if (command == "trace.placeImage") {
+            placeTraceImage();
+        } else if (command == "tool.traceImage") {
+            tools_.setCurrent("traceImage");
+            canvas_->style().markDirty();
+            showChosenSizeCard("traceImage");
+            if (document_.trace().images().empty()) {
+                model_->say("Image tool: there is no reference image yet, use Place image first");
+            } else {
+                model_->say("Trace image: click a picture to choose it, drag to move, drag a corner to resize, Delete removes");
+            }
+        } else if (command == "options.traceImage") {
+            tools_.setCurrent("traceImage");
+            canvas_->style().markDirty();
+            showToolOptions("traceImage", menu_->optionAnchor());
+        } else if (command == "trace.clear") {
+            if (model_->documentOpen()) {
+                try {
+                    model_->say(document_.clearTrace() ? "Trace layer cleared" : "The trace layer is empty");
+                } catch (const std::runtime_error& error) {
+                    model_->say(error.what());
+                }
             }
         } else if (command.compare(0, 5, "tool.") == 0) {
             model_->say("The " + command.substr(5) + " tool is not built yet");
@@ -2036,12 +2160,45 @@ namespace curvy {
     }
 
     bool WorkspaceController::pressed(const PenState& pen, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
+        const bool used = pressedOnCanvas(pen, pt, buttons, keys);
+        syncOptionsCard();
+        return used;
+    }
+
+    void WorkspaceController::syncOptionsCard() {
+        if (optionsCard_ == nullptr || !optionsCard_->isOpen()) {
+            return;
+        }
+        const Tool* cardTool = tools_.find(optionsCard_->toolId());
+        if (cardTool == nullptr || !cardTool->optionsStayOpen()) {
+            return;
+        }
+        if (cardTool != tools_.current()) {
+            optionsCard_->close();
+            return;
+        }
+        optionsCard_->refresh();
+    }
+
+    void WorkspaceController::showChosenSizeCard(const std::string& toolId) {
+        if (model_->documentOpen()) {
+            showToolOptions(toolId, Point(8.0f, 8.0f));
+        }
+    }
+
+    bool WorkspaceController::pressedOnCanvas(const PenState& pen, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
         pointer_ = pt;
         pointerKnown_ = true;
         panning_ = false;
         zooming_ = false;
+        if (perspectivePicker_ != nullptr && perspectivePicker_->isOpen() && !perspectivePicker_->contains(pt)) {
+            perspectivePicker_->close();
+        }
         if (optionsCard_ != nullptr && optionsCard_->isOpen() && !optionsCard_->contains(pt)) {
-            optionsCard_->close();
+            const Tool* cardTool = tools_.find(optionsCard_->toolId());
+            if (cardTool == nullptr || !cardTool->optionsStayOpen() || cardTool != tools_.current()) {
+                optionsCard_->close();
+            }
         }
         if (pen.eraser && (buttons & mbmLeftButton) != 0) {
             switch (settings_.eraserEnd) {
@@ -2094,7 +2251,9 @@ namespace curvy {
         if ((buttons & mbmLeftButton) == 0) {
             return false;
         }
-        if (!graphOverlay_->isVisible() && !menu_->isOpen() && guideDrag_->begin(pt)) {
+        // A trace tool snaps to guides, so a press on one must start the tool's stroke, not move the guide.
+        const bool tracing = tools_.current() != nullptr && tools_.current()->id().compare(0, 5, "trace") == 0;
+        if (!graphOverlay_->isVisible() && !menu_->isOpen() && guideDrag_->begin(pt, !tracing)) {
             return true;
         }
         return tools_.current()->inputDown(toolEvent(pt, buttons, keys, false));
@@ -2121,12 +2280,31 @@ namespace curvy {
         context.documentOpen = [this]() { return model_->documentOpen(); };
         context.graphShown = [this]() { return graphOverlay_->isVisible(); };
         context.menuOpen = [this]() { return menu_->isOpen(); };
+        context.showSelectBy = [this]() { runCommand("select.by"); };
+        context.selectSimilar = [this]() { runCommand("select.similar"); };
+        context.pickPerspective = [this](std::function<void(int, int)> onPick) {
+            if (optionsCard_ != nullptr) {
+                optionsCard_->close();
+            }
+            perspectivePicker_->show(std::move(onPick));
+        };
         selectTool_ = static_cast<SelectTool*>(&tools_.add(std::make_unique<SelectTool>(context)));
         tools_.add(std::make_unique<TraceRectTool>(context));
+        tools_.add(std::make_unique<TraceEllipseTool>(context));
+        tools_.add(std::make_unique<TracePolyLineTool>(context));
+        tools_.add(std::make_unique<TraceCurveTool>(context));
+        tools_.add(std::make_unique<TraceArcTool>(context));
+        tools_.add(std::make_unique<TraceDimensionTool>(context));
         tools_.add(std::make_unique<TraceLineTool>(context));
         tools_.add(std::make_unique<TraceSelectTool>(context));
+        tools_.add(std::make_unique<TracePerspectiveTool>(context));
+        tools_.add(std::make_unique<TraceImageTool>(context));
+        tools_.add(std::make_unique<SnapTool>(context));
+        perspectivePicker_ = std::make_unique<PerspectivePicker>(*canvas_);
+        perspectivePicker_->onDismissed = [this]() { focusCanvas(); };
         optionsCard_ = std::make_unique<ToolOptionsCard>(*canvas_);
         optionsCard_->onDismissed = [this]() { focusCanvas(); };
+        optionsCard_->onToggled = [this]() { focusCanvas(); };   // the check box keeps the key focus otherwise and Escape never reaches the key filter
     }
 
     bool WorkspaceController::showToolOptions(const std::string& toolId, const Point& at) {
@@ -2235,6 +2413,7 @@ namespace curvy {
         if (tools_.current() != nullptr) {
             tools_.current()->inputUp(toolEvent(pt, buttons, keys, (buttons & mbmRightButton) != 0));
         }
+        syncOptionsCard();
         if (menu_->isOpen()) {
             menu_->onMouseUp(*menu_, pt, buttons, keys);
         }
@@ -2346,6 +2525,10 @@ namespace curvy {
             }
             return true;
         }
+        if (vk == vkEscape && perspectivePicker_ != nullptr && perspectivePicker_->isOpen()) {
+            perspectivePicker_->close();
+            return true;
+        }
         if (vk == vkEscape && optionsCard_ != nullptr && optionsCard_->isOpen()) {
             optionsCard_->close();
             return true;
@@ -2354,6 +2537,7 @@ namespace curvy {
         keyEvent.vk = vk;
         keyEvent.mask = mask;
         if (tools_.current()->keyDown(keyEvent)) {
+            syncOptionsCard();
             return true;
         }
         if (recentColorKey(vk, shift)) {

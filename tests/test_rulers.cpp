@@ -152,6 +152,35 @@ TEST_F(GuideDragTest, aGuideIsPickedUpAndMovedAsOneStep) {
     EXPECT_EQ(before + 1, doc().undoStack().depth());
 }
 
+TEST_F(GuideDragTest, aTraceToolGetsThePressOnAGuideInsteadOfMovingTheGuide) {
+    doc().addGuide(true, 200.0);
+    window().runCommand("tool.traceLine");
+    const std::size_t steps = doc().undoStack().depth();
+    EXPECT_TRUE(press(at(200.0, 300.0)));
+    drag(at(260.0, 340.0));
+    release(at(260.0, 340.0));
+    EXPECT_DOUBLE_EQ(200.0, doc().guides()[0].position) << "the guide stays where it was";
+    ASSERT_EQ(1u, doc().trace().items().size()) << "the press started a trace line";
+    EXPECT_EQ(steps + 1, doc().undoStack().depth()) << "one step, for the trace line and not for a guide move";
+}
+
+TEST_F(GuideDragTest, aTraceToolStillLetsANewGuideBePulledOutOfARuler) {
+    window().runCommand("tool.traceLine");
+    EXPECT_TRUE(press(onTopRuler(200.0f)));
+    release(at(300.0, 150.0));
+    ASSERT_EQ(1u, doc().guides().size());
+    EXPECT_TRUE(doc().trace().items().empty());
+}
+
+TEST_F(GuideDragTest, leavingTheTraceToolMakesGuidesMovableAgain) {
+    doc().addGuide(true, 200.0);
+    window().runCommand("tool.traceLine");
+    window().runCommand("tool.select");
+    EXPECT_TRUE(press(at(200.0, 300.0)));
+    release(at(250.0, 300.0));
+    EXPECT_NEAR(250.0, doc().guides()[0].position, 0.01);
+}
+
 TEST_F(GuideDragTest, droppingAGuideBackOnItsRulerDeletesIt) {
     doc().addGuide(false, 300.0);
     EXPECT_TRUE(press(at(100.0, 300.0)));

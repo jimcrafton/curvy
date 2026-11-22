@@ -21,6 +21,7 @@ namespace curvy {
 
     class SketchDocument;
     class SelectionModel;
+    struct SnapOptions;
 
     // The folder of the running executable.
     std::filesystem::path executableDirectory();
@@ -113,6 +114,11 @@ namespace curvy {
         // Called on the main thread when a script saved the document to a file or opened one into it (see setScriptDocumentFileHook), so
         // the window can refresh its title or everything it shows of the document.
         void setDocumentFileHook(ScriptDocumentFileHook hook);
+
+        // The snap flags scripts read and write as `doc.snap_options` and that `doc.snap_point` follows (the editor passes its Settings::snap, so a
+        // script sees what the Snap card shows). Null, the default: `doc.snap_options` raises and `snap_point` has everything on. Applies to the
+        // runs that start after the call; the pointer must outlive the console.
+        void setSnapOptions(SnapOptions* options);
 
         // Stops a script that runs longer than this, as cancel() does (and with the same limits: a long call into C++ finishes first). Zero,
         // the default, means no limit. Applies to the runs that start after the call.

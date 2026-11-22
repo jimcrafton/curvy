@@ -1,6 +1,7 @@
 #include "curvy/sketchdocument.h"
 
 #include "curvy/objectnode.h"
+#include "curvy/perspectivegizmo.h"
 
 #include <jitnodes/graph/serializeValue.h>
 #include <json5/json5.hpp>
@@ -442,20 +443,32 @@ namespace curvy {
         if (trace_.locked()) {
             throw std::runtime_error("the trace layer is locked");
         }
-        const auto before = std::make_shared<const std::vector<TraceItem>>(trace_.items());
+        struct Snapshot {
+            std::vector<TraceItem> items;
+            PerspectiveRig rig;
+            std::vector<TraceImage> images;
+            bool operator==(const Snapshot& other) const { return items == other.items && rig == other.rig && images == other.images; }
+        };
+        const auto before = std::make_shared<const Snapshot>(Snapshot{trace_.items(), trace_.perspective(), trace_.images()});
         edit();
-        const auto after = std::make_shared<const std::vector<TraceItem>>(trace_.items());
+        const auto after = std::make_shared<const Snapshot>(Snapshot{trace_.items(), trace_.perspective(), trace_.images()});
         if (*before == *after) {
             return;
         }
-        const auto restore = [this](const std::vector<TraceItem>& items) {
+        const auto restore = [this](const Snapshot& snapshot) {
             const bool visible = trace_.visible(), locked = trace_.locked();
+            const double opacity = trace_.opacity();
             trace_ = TraceLayer();
-            for (const TraceItem& item : items) {
+            for (const TraceItem& item : snapshot.items) {
                 trace_.add(item);
             }
+            for (const TraceImage& image : snapshot.images) {
+                trace_.addImage(image);
+            }
+            trace_.perspective() = snapshot.rig;
             trace_.setVisible(visible);
             trace_.setLocked(locked);
+            trace_.setOpacity(opacity);
             changed();
             onTraceChanged(*this);
         };
@@ -506,6 +519,26 @@ namespace curvy {
         });
     }
 
+    void SketchDocument::scaleTraceItems(const std::vector<std::size_t>& indices, const BLPoint& pivot, double sx, double sy) {
+        if (!(sx > 0.0) || !(sy > 0.0) || !std::isfinite(sx) || !std::isfinite(sy) || !std::isfinite(pivot.x) || !std::isfinite(pivot.y)) {
+            throw std::runtime_error("a trace shape can only be scaled by a positive finite factor");
+        }
+        for (const std::size_t index : indices) {
+            if (index >= trace_.items().size()) {
+                throw std::runtime_error("no such trace shape");
+            }
+        }
+        if (indices.empty() || (sx == 1.0 && sy == 1.0)) {
+            return;
+        }
+        editTrace("Resize Trace Shapes", [&]() {
+            const std::set<std::size_t> once(indices.begin(), indices.end());
+            for (const std::size_t index : once) {
+                trace_.set(index, trace_.items()[index].scaledAbout(pivot, sx, sy));
+            }
+        });
+    }
+
     void SketchDocument::removeTraceItems(const std::vector<std::size_t>& indices) {
         for (const std::size_t index : indices) {
             if (index >= trace_.items().size()) {
@@ -521,6 +554,129 @@ namespace curvy {
                 trace_.remove(index);
             }
         });
+    }
+
+    std::size_t SketchDocument::addTraceImage(const std::string& path) {
+        requireUnlocked();
+        if (trace_.locked()) {
+            throw std::runtime_error("the trace layer is locked");
+        }
+        TraceImage image;
+        std::string error;
+        if (!TraceImage::load(path, image, &error)) {
+            throw std::runtime_error(error);
+        }
+        const double room = 0.9;
+        const double fit = (std::min)({1.0, room * double(pageWidth()) / image.width, room * double(pageHeight()) / image.height});
+        if (fit > 0.0 && std::isfinite(fit)) {
+            image.width *= fit;
+            image.height *= fit;
+        }
+        image.x = (double(pageWidth()) - image.width) * 0.5;
+        image.y = (double(pageHeight()) - image.height) * 0.5;
+        editTrace("Add Trace Image", [&]() { trace_.addImage(image); });
+        return trace_.images().size() - 1;
+    }
+
+    void SketchDocument::setTraceImage(std::size_t index, const TraceImage& image) {
+        if (index >= trace_.images().size()) {
+            throw std::runtime_error("no such trace image");
+        }
+        TraceImage next = image;
+        if (next.path != trace_.images()[index].path) {
+            if (!next.reload()) {
+                throw std::runtime_error("the file is not an image this program can read");
+            }
+        } else if (!next.loaded()) {
+            next.pixels = trace_.images()[index].pixels;
+            next.pixelWidth = trace_.images()[index].pixelWidth;
+            next.pixelHeight = trace_.images()[index].pixelHeight;
+        }
+        editTrace("Edit Trace Image", [&]() { trace_.setImage(index, next); });
+    }
+
+    void SketchDocument::removeTraceImage(std::size_t index) {
+        if (index >= trace_.images().size()) {
+            throw std::runtime_error("no such trace image");
+        }
+        editTrace("Delete Trace Image", [&]() { trace_.removeImage(index); });
+    }
+
+    std::size_t SketchDocument::addVanishingPoint(double x, double y) {
+        if (trace_.perspective().points().size() >= PerspectiveRig::kMaxPoints) {
+            throw std::runtime_error("a perspective rig has at most three vanishing points");
+        }
+        if (!std::isfinite(x) || !std::isfinite(y)) {
+            throw std::runtime_error("a vanishing point must be a finite position");
+        }
+        editTrace("Add Vanishing Point", [&]() { trace_.perspective().add(BLPoint(x, y)); });
+        return trace_.perspective().points().size() - 1;
+    }
+
+    void SketchDocument::setVanishingPoint(std::size_t index, double x, double y) {
+        if (index >= trace_.perspective().points().size()) {
+            throw std::runtime_error("no such vanishing point");
+        }
+        if (!std::isfinite(x) || !std::isfinite(y)) {
+            throw std::runtime_error("a vanishing point must be a finite position");
+        }
+        editTrace("Move Vanishing Point", [&]() { trace_.perspective().set(index, BLPoint(x, y)); });
+    }
+
+    void SketchDocument::removeVanishingPoint(std::size_t index) {
+        if (index >= trace_.perspective().points().size()) {
+            throw std::runtime_error("no such vanishing point");
+        }
+        editTrace("Delete Vanishing Point", [&]() { trace_.perspective().remove(index); });
+    }
+
+    bool SketchDocument::clearPerspective() {
+        if (trace_.perspective().empty()) {
+            return false;
+        }
+        editTrace("Clear Perspective", [&]() { trace_.perspective().clear(); });
+        return true;
+    }
+
+    void SketchDocument::setPerspectiveStep(double degrees) {
+        if (!std::isfinite(degrees)) {
+            throw std::runtime_error("the perspective step must be a finite number of degrees");
+        }
+        editTrace("Perspective Lines", [&]() { trace_.perspective().setStep(degrees); });
+    }
+
+    void SketchDocument::setPerspectiveStyle(PerspectiveRig::GuideStyle style) {
+        editTrace("Perspective Guide Style", [&]() { trace_.perspective().setGuideStyle(style); });
+    }
+
+    void SketchDocument::setPerspectiveActive(std::size_t index) {
+        if (index >= trace_.perspective().points().size()) {
+            throw std::runtime_error("no such vanishing point");
+        }
+        if (index != trace_.perspective().active()) {
+            trace_.perspective().setActive(index);
+            updateAllViews();
+        }
+    }
+
+    void SketchDocument::setupPerspective(int kind, int variant, double x, double y, double scale) {
+        if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(scale) || scale <= 0.0) {
+            throw std::runtime_error("the perspective setup needs a finite position and a scale above zero");
+        }
+        const std::vector<BLPoint> points = PerspectiveGizmo::setup(kind, variant, BLPoint(x, y), scale);
+        if (points.empty()) {
+            throw std::runtime_error("a perspective setup has 1 to 3 points and variant 1 to 3");
+        }
+        setPerspectivePoints(points);
+        trace_.perspective().setActive(0);
+    }
+
+    void SketchDocument::setPerspectivePoints(const std::vector<BLPoint>& points) {
+        PerspectiveRig check;
+        if (!check.setPoints(points)) {
+            throw std::runtime_error("a perspective rig has at most three vanishing points, each a finite position");
+        }
+        editTrace("Set Up Perspective", [&]() { trace_.perspective().setPoints(points); });
     }
 
     bool SketchDocument::clearTrace() {
@@ -1123,12 +1279,62 @@ namespace curvy {
                 b["visible"] = json5::value(guidesVisible_ ? 1.0 : 0.0);
                 b["guides"] = b.pop();
             }
-            if (!trace_.empty() || trace_.locked() || !trace_.visible() || trace_.opacity() != TraceLayer::kDefaultOpacity) {
+            if (!trace_.empty() || !trace_.images().empty() || !trace_.perspective().empty() || trace_.perspective().step() != PerspectiveRig::kDefaultStep ||
+                trace_.perspective().guideStyle() != PerspectiveRig::kDefaultGuideStyle ||
+                trace_.locked() || !trace_.visible() || trace_.opacity() != TraceLayer::kDefaultOpacity) {
                 b.push_object();
+                if (!trace_.images().empty()) {
+                    // A picture is a link: the path is saved relative to the document when both are on one drive, so the pair can be moved together.
+                    const std::filesystem::path home = std::filesystem::u8path(path).parent_path();
+                    b.push_array();
+                    for (const TraceImage& image : trace_.images()) {
+                        std::string stored = image.path;
+                        std::error_code problem;
+                        const std::filesystem::path relative = std::filesystem::relative(std::filesystem::u8path(image.path), home, problem);
+                        if (!problem && !relative.empty()) {
+                            stored = relative.generic_u8string();
+                        }
+                        b.push_array();
+                        b += b.new_string(stored);
+                        b += json5::value(image.x);
+                        b += json5::value(image.y);
+                        b += json5::value(image.width);
+                        b += json5::value(image.height);
+                        b += json5::value(image.opacity);
+                        b += json5::value(image.visible ? 1.0 : 0.0);
+                        b += b.pop();
+                    }
+                    b["images"] = b.pop();
+                }
+                if (trace_.perspective().step() != PerspectiveRig::kDefaultStep) {
+                    b["perspectiveStep"] = json5::value(trace_.perspective().step());
+                }
+                if (trace_.perspective().guideStyle() != PerspectiveRig::kDefaultGuideStyle) {
+                    b["perspectiveStyle"] = json5::value(double(int(trace_.perspective().guideStyle())));
+                }
+                if (!trace_.perspective().empty()) {
+                    b.push_array();
+                    for (const BLPoint& point : trace_.perspective().points()) {
+                        b.push_array();
+                        b += json5::value(point.x);
+                        b += json5::value(point.y);
+                        b += b.pop();
+                    }
+                    b["perspective"] = b.pop();
+                }
                 b.push_array();
                 for (const TraceItem& item : trace_.items()) {
                     b.push_array();
                     b += b.new_string(TraceItem::kindName(item.kind));
+                    if (item.hasPoints()) {
+                        b += json5::value(item.closed ? 1.0 : 0.0);
+                        for (const BLPoint& point : item.points) {
+                            b += json5::value(point.x);
+                            b += json5::value(point.y);
+                        }
+                        b += b.pop();
+                        continue;
+                    }
                     b += json5::value(item.x);
                     b += json5::value(item.y);
                     b += json5::value(item.width);
@@ -1274,12 +1480,33 @@ namespace curvy {
                     const json5::array_view list(itemsPart);
                     for (std::size_t t = 0; list.is_valid() && t < list.size(); ++t) {
                         const json5::array_view entry(list[t]);
-                        if (!entry.is_valid() || entry.size() != 5 || !entry[0].is_string()) {
+                        if (!entry.is_valid() || entry.size() < 5 || !entry[0].is_string()) {
                             continue;
                         }
                         bool known = false;
                         TraceItem item;
                         item.kind = TraceItem::kindFromName(entry[0].get_c_str(), &known);
+                        if (known && item.hasPoints()) {
+                            bool numbers = entry.size() % 2 == 0 && entry[1].is_number();
+                            for (std::size_t n = 2; numbers && n < entry.size(); ++n) {
+                                numbers = entry[n].is_number();
+                            }
+                            if (!numbers) {
+                                continue;
+                            }
+                            item.closed = entry[1].get<double>() != 0.0;
+                            for (std::size_t n = 2; n + 1 < entry.size(); n += 2) {
+                                item.points.push_back(BLPoint(entry[n].get<double>(), entry[n + 1].get<double>()));
+                            }
+                            item.updateBox();
+                            if (item.valid()) {
+                                trace.add(item);
+                            }
+                            continue;
+                        }
+                        if (entry.size() != 5) {
+                            continue;
+                        }
                         if (!known || !entry[1].is_number() || !entry[2].is_number() || !entry[3].is_number() || !entry[4].is_number()) {
                             continue;
                         }
@@ -1292,7 +1519,61 @@ namespace curvy {
                         }
                     }
                 }
+                json5::value imagesPart;
+                if (find(tracePart, "images", imagesPart)) {
+                    const std::filesystem::path home = std::filesystem::u8path(path).parent_path();
+                    const json5::array_view list(imagesPart);
+                    for (std::size_t t = 0; list.is_valid() && t < list.size(); ++t) {
+                        const json5::array_view entry(list[t]);
+                        if (!entry.is_valid() || entry.size() != 7 || !entry[0].is_string()) {
+                            continue;
+                        }
+                        bool numbers = true;
+                        for (std::size_t n = 1; n < entry.size(); ++n) {
+                            numbers = numbers && entry[n].is_number();
+                        }
+                        if (!numbers) {
+                            continue;
+                        }
+                        TraceImage image;
+                        std::filesystem::path linked = std::filesystem::u8path(entry[0].get_c_str());
+                        if (linked.is_relative()) {
+                            linked = (home / linked).lexically_normal();
+                        }
+                        image.path = linked.u8string();
+                        image.x = entry[1].get<double>();
+                        image.y = entry[2].get<double>();
+                        image.width = entry[3].get<double>();
+                        image.height = entry[4].get<double>();
+                        image.opacity = entry[5].get<double>();
+                        image.visible = entry[6].get<double>() != 0.0;
+                        if (!image.valid()) {
+                            continue;
+                        }
+                        image.reload();   // a file that is gone stays as a placeholder box, so the link and the place are not lost
+                        trace.addImage(image);
+                    }
+                }
+                json5::value perspectivePart;
+                if (find(tracePart, "perspective", perspectivePart)) {
+                    const json5::array_view list(perspectivePart);
+                    for (std::size_t t = 0; list.is_valid() && t < list.size(); ++t) {
+                        const json5::array_view entry(list[t]);
+                        if (entry.is_valid() && entry.size() == 2 && entry[0].is_number() && entry[1].is_number()) {
+                            trace.perspective().add(BLPoint(entry[0].get<double>(), entry[1].get<double>()));
+                        }
+                    }
+                }
                 json5::value flag;
+                if (find(tracePart, "perspectiveStep", flag) && flag.is_number()) {
+                    trace.perspective().setStep(flag.get<double>());
+                }
+                if (find(tracePart, "perspectiveStyle", flag) && flag.is_number()) {
+                    const double style = flag.get<double>();
+                    if (style >= 0.0 && style < double(PerspectiveRig::kGuideStyleCount)) {
+                        trace.perspective().setGuideStyle(PerspectiveRig::GuideStyle(int(style)));
+                    }
+                }
                 if (find(tracePart, "locked", flag) && flag.is_number()) {
                     trace.setLocked(flag.get<double>() != 0.0);
                 }

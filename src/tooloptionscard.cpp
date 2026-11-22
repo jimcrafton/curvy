@@ -20,7 +20,8 @@ namespace curvy {
         constexpr float kSpacing = 4.0f;
         constexpr float kLineHeight = 17.0f;
         constexpr float kControlHeight = 24.0f;
-        constexpr float kToggleHeight = 34.0f;
+        constexpr float kToggleHeight = 24.0f;   // a row is one standard control height
+        constexpr float kToggleSize = 18.0f;     // the check box size the Settings and palette dialogs use
 
         template <typename T>
         T* find(View& root, const char* name) {
@@ -84,7 +85,9 @@ namespace curvy {
         if (reset_ != nullptr) {
             reset_->onClick += [this](Control&) {
                 for (std::size_t i = 0; i < rows_.size(); ++i) {
-                    apply(i, rows_[i].option.reset);
+                    if (rows_[i].option.kind != ToolOption::Kind::Action && rows_[i].option.kind != ToolOption::Kind::Text) {
+                        apply(i, rows_[i].option.reset);
+                    }
                 }
                 return SyncReturn::Handled;
             };
@@ -93,6 +96,7 @@ namespace curvy {
     }
 
     void ToolOptionsCard::clearRows() {
+        updating_ = true;   // a field losing the focus as it goes must not commit
         if (body_ != nullptr) {
             for (SubView* child : std::vector<SubView*>(body_->childViews())) {
                 if (child != foot_) {
@@ -102,6 +106,7 @@ namespace curvy {
             }
         }
         rows_.clear();
+        updating_ = false;
     }
 
     bool ToolOptionsCard::show(Tool& tool, const Point& at) {
@@ -158,14 +163,58 @@ namespace curvy {
                 case ToolOption::Kind::Toggle: {
                     height = kToggleHeight;
                     row.toggle = new Toggle();
-                    row.toggle->setBounds(Rect(0.0f, 2.0f, 20.0f, 20.0f));
-                    row.label->setBounds(Rect(26.0f, 0.0f, inside - 26.0f, kToggleHeight));
+                    row.toggle->setBounds(Rect(0.0f, (kToggleHeight - kToggleSize) * 0.5f, kToggleSize, kToggleSize));
+                    row.label->setBounds(Rect(kToggleSize + 6.0f, 0.0f, inside - kToggleSize - 6.0f, kToggleHeight));
                     holder->addChild(row.toggle);
                     holder->addChild(row.label);
                     row.toggle->onCheckedChanged += [this, index](Toggle& changed) {
                         if (!updating_) {
                             apply(index, changed.isChecked() ? 1.0 : 0.0);
+                            if (onToggled) {
+                                onToggled();
+                            }
                         }
+                        return SyncReturn::Handled;
+                    };
+                    break;
+                }
+                case ToolOption::Kind::Action: {
+                    height = kLineHeight + 3.0f + kControlHeight;
+                    row.label->setBounds(Rect(0.0f, 0.0f, inside, kLineHeight));
+                    holder->addChild(row.label);
+                    const std::size_t count = std::max<std::size_t>(1, row.option.choices.size());
+                    const float gap = 6.0f;
+                    const float each = (inside - gap * float(count - 1)) / float(count);
+                    for (std::size_t i = 0; i < row.option.choices.size(); ++i) {
+                        auto* button = new Button();
+                        button->setText(row.option.choices[i]);
+                        button->setName("option_" + row.option.id + "_" + std::to_string(i));
+                        button->setBounds(Rect(float(i) * (each + gap), kLineHeight + 3.0f, each, kControlHeight));
+                        button->setVisible(true);
+                        button->onClick += [this, index, i](Control&) {
+                            const ToolOption& option = rows_[index].option;
+                            if (option.set) {
+                                option.set(double(i));
+                            }
+                            return SyncReturn::Handled;
+                        };
+                        holder->addChild(button);
+                        row.buttons.push_back(button);
+                    }
+                    break;
+                }
+                case ToolOption::Kind::Text: {
+                    row.label->setBounds(Rect(0.0f, 3.0f, 90.0f, kLineHeight));
+                    row.field = new TextField();
+                    row.field->setBounds(Rect(96.0f, 2.0f, inside - 96.0f, 20.0f));
+                    holder->addChild(row.label);
+                    holder->addChild(row.field);
+                    row.field->onReturnPressed += [this, index](TextField&) {
+                        commitText(index, true);
+                        return SyncReturn::Handled;
+                    };
+                    row.field->onLostFocus += [this, index](View&) {
+                        commitText(index, false);
                         return SyncReturn::Handled;
                     };
                     break;
@@ -213,13 +262,17 @@ namespace curvy {
             rowsHeight += height + kSpacing;
         }
         body_->addChild(foot_);
-        foot_->setDesiredSize(Size(inside, kFootHeight));
+        // A long note wraps beside the Reset button, so the foot grows by a line for each extra line instead of clipping it.
+        const float noteWidth = std::max(40.0f, inside - 60.0f - 20.0f);
+        const std::size_t noteLines = std::max<std::size_t>(1, std::size_t(std::ceil(double(tool.optionsNote().size()) * 6.4 / double(noteWidth))));
+        const float footHeight = std::max(kFootHeight, float(noteLines) * kLineHeight + 6.0f);
+        foot_->setDesiredSize(Size(inside, footHeight));
 
         open_ = true;
         restyle();
         refresh();
 
-        const float bodyHeight = 2.0f * kPadding + rowsHeight + kFootHeight;
+        const float bodyHeight = 2.0f * kPadding + rowsHeight + footHeight;
         const float height = kHeadHeight + bodyHeight;
         const Rect client = parent_.getClientBounds();
         // Beside the anchor, never over it: to its right and a little above, or to its left when there is no room on the right; then pulled
@@ -266,7 +319,30 @@ namespace curvy {
     }
 
     double ToolOptionsCard::value(std::size_t row) const {
-        return row < rows_.size() ? rows_[row].option.get() : 0.0;
+        return row < rows_.size() && rows_[row].option.get ? rows_[row].option.get() : 0.0;
+    }
+
+    std::string ToolOptionsCard::textOf(std::size_t row) const {
+        return row < rows_.size() && rows_[row].field != nullptr ? narrow(rows_[row].field->text()) : std::string();
+    }
+
+    void ToolOptionsCard::commitText(std::size_t row, bool refocus) {
+        if (updating_ || committing_ || row >= rows_.size() || rows_[row].field == nullptr) {
+            return;
+        }
+        committing_ = true;
+        const ToolOption& option = rows_[row].option;
+        const std::string typed = narrow(rows_[row].field->text());
+        const bool enabled = !option.enabled || option.enabled();
+        if (enabled && typed != option.text()) {
+            option.setText(typed);
+        }
+        refresh();
+        rows_[row].field->setText(widen(option.text()));   // the field being typed in is skipped by refresh: a refused value goes back to the kept one
+        committing_ = false;
+        if (refocus && onToggled) {   // gives the canvas the focus back; only Enter does, because the field losing the focus commits again and must not come back here
+            onToggled();
+        }
     }
 
     View* ToolOptionsCard::controlOf(std::size_t row) const {
@@ -274,11 +350,17 @@ namespace curvy {
             return nullptr;
         }
         const Row& r = rows_[row];
+        if (r.option.kind == ToolOption::Kind::Text) {
+            return r.field;
+        }
         if (r.segments != nullptr) {
             return r.segments;
         }
         if (r.toggle != nullptr) {
             return r.toggle;
+        }
+        if (!r.buttons.empty()) {
+            return r.buttons.front();
         }
         return r.slider;
     }
@@ -299,8 +381,23 @@ namespace curvy {
     void ToolOptionsCard::refresh() {
         updating_ = true;
         for (Row& row : rows_) {
-            const double v = row.option.get();
+            if (row.option.kind == ToolOption::Kind::Action) {
+                continue;
+            }
             const bool enabled = !row.option.enabled || row.option.enabled();
+            if (row.option.kind == ToolOption::Kind::Text) {
+                if (row.field != nullptr) {
+                    if (!row.field->isFocused()) {   // never rewrite what is being typed
+                        row.field->setText(widen(row.option.text()));
+                    }
+                    row.field->setEnabled(enabled);
+                }
+                if (row.label != nullptr) {
+                    row.label->setEnabled(enabled);
+                }
+                continue;
+            }
+            const double v = row.option.get();
             if (row.segments != nullptr) {
                 row.segments->setSelectedIndex(std::size_t(std::max(0.0, v)));
             }

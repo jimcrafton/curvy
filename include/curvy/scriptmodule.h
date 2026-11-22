@@ -13,6 +13,7 @@ namespace curvy {
 
     class SketchDocument;
     class SelectionModel;
+    struct SnapOptions;
 
     // Registers the `curvy` Python module (Document, Object, Selection, Swatch, Palette) in sys.modules. Needs the interpreter to be running and is
     // called once, by ScriptConsole, on the main thread.
@@ -63,6 +64,8 @@ namespace curvy {
     // The `curvy.Document` a script sees as `doc`. It reaches the document through its lifetime token, so a script that keeps it after the
     // document closed gets an error instead of a crash. `transaction` must outlive every script object (the console owns both).
     // `selection` (the editor's, may be null) becomes `doc.selection`; it must outlive the script objects too.
-    pybind11::object makeScriptDocument(SketchDocument& document, ScriptTransaction& transaction, SelectionModel* selection = nullptr);
+    // `snap` (the editor's snap flags, may be null) is what `doc.snap_options` reads and writes and `doc.snap_point` follows; it must outlive them too.
+    pybind11::object makeScriptDocument(SketchDocument& document, ScriptTransaction& transaction, SelectionModel* selection = nullptr,
+                                        SnapOptions* snap = nullptr);
 
 }

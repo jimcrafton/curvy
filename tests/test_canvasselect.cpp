@@ -470,7 +470,8 @@ TEST_F(CanvasSelectTest, theSelectToolIsRegisteredAndCurrent) {
 
 TEST_F(CanvasSelectTest, theSelectToolOffersItsSettingsAsOptions) {
     std::vector<curvy::ToolOption> options = window().tools().find("select")->options();
-    ASSERT_EQ(options.size(), 3u);
+    ASSERT_EQ(options.size(), 4u);
+    EXPECT_EQ(options[3].kind, curvy::ToolOption::Kind::Action);
     EXPECT_EQ(options[0].id, "region");
     EXPECT_EQ(options[0].choices.size(), 4u);
     EXPECT_EQ(options[0].get(), 0.0);
@@ -492,7 +493,7 @@ TEST_F(CanvasSelectTest, theOptionsCardIsBuiltFromTheOptionsAndChangesTheSetting
     ASSERT_TRUE(window().showToolOptions("select", newui::Point(10.0f, 10.0f)));
     curvy::ToolOptionsCard& card = window().optionsCard();
     EXPECT_TRUE(card.isOpen());
-    EXPECT_EQ(card.rowCount(), 3u);
+    EXPECT_EQ(card.rowCount(), 4u);
     EXPECT_EQ(card.value(1), 1.0);
     for (std::size_t row = 0; row < card.rowCount(); ++row) {
         ASSERT_NE(card.controlOf(row), nullptr);
@@ -514,6 +515,23 @@ TEST_F(CanvasSelectTest, theOptionsCardIsBuiltFromTheOptionsAndChangesTheSetting
     card.apply(1, 1.0);
     card.apply(2, 0.0);
     EXPECT_EQ(settings_.selectContainment, curvy::Settings::SelectContainment::Touches) << "greyed while the two buttons decide";
+}
+
+TEST_F(CanvasSelectTest, theCardsSelectByRowHasTwoButtonsAndResetLeavesItAlone) {
+    ASSERT_TRUE(window().showToolOptions("select", newui::Point(10.0f, 10.0f)));
+    curvy::ToolOptionsCard& card = window().optionsCard();
+    ASSERT_EQ(card.rowCount(), 4u);
+    const newui::View* by = card.controlOf(3);
+    ASSERT_NE(by, nullptr);
+    EXPECT_EQ(by->name(), "option_selectBy");
+    ASSERT_NE(card.footView(), nullptr);
+    const newui::View* similar = by->parent()->findView("option_selectBy_1");
+    ASSERT_NE(similar, nullptr);
+    EXPECT_TRUE(similar->isVisible());
+    EXPECT_GT(similar->bounds().left(), by->bounds().right() - 0.5f) << "the two buttons sit side by side";
+
+    card.apply(3, 1.0);   // Similar: runs the command, which has nothing to say about the options themselves
+    EXPECT_TRUE(card.isOpen());
 }
 
 TEST_F(CanvasSelectTest, everyRowAndTheFootLieInsideTheCardWithoutOverlap) {
@@ -620,12 +638,108 @@ TEST_F(RingChoiceTest, theCreationRingsSelectSlotHasAnOptionBoxAndPicksTheSelect
     EXPECT_EQ(window().tools().current()->id(), "select");
 }
 
+TEST_F(RingChoiceTest, whileATraceToolIsCurrentTheTraceRingOpensEverywhereAndDoneLeavesIt) {
+    window().runCommand("tool.traceLine");
+    EXPECT_EQ(ringAt(100.0, 100.0), "Trace") << "even over a shape";
+    EXPECT_EQ(ringAt(400.0, 500.0), "Trace");
+    EXPECT_EQ(ringAt(-60.0, -60.0), "Trace") << "and over the grey workspace";
+    window().menu().close();
+
+    window().runCommand("tool.select");
+    EXPECT_EQ(ringAt(400.0, 500.0), "Create");
+}
+
+TEST_F(RingChoiceTest, theTraceRingGroupsItsToolsIntoSubRingsThatGoBackToIt) {
+    window().runCommand("tool.traceSelect");
+    ASSERT_EQ(ringAt(400.0, 500.0), "Trace");
+    std::vector<std::string> labels;
+    for (const curvy::RadialSlot& slot : window().menu().ring().slots) {
+        labels.push_back(slot.label);
+    }
+    EXPECT_EQ(labels, (std::vector<std::string>{"Draw", "Select", "Dimension", "Snap", "Perspective", "Done"}));
+
+    for (const char* sub : {"ring.traceDraw", "ring.traceLayer"}) {
+        window().runCommand(sub);
+        ASSERT_TRUE(window().menu().isOpen()) << sub;
+        EXPECT_EQ(window().menu().ring().hubCommand, "ring.trace") << sub;
+    }
+
+    window().runCommand("ring.traceDraw");
+    EXPECT_TRUE(window().menu().commandEnabled("tool.traceLine"));
+    EXPECT_TRUE(window().menu().commandEnabled("tool.traceRect"));
+    EXPECT_TRUE(window().menu().commandEnabled("tool.traceEllipse"));
+    EXPECT_TRUE(window().menu().commandEnabled("tool.tracePolyline"));
+    EXPECT_TRUE(window().menu().commandEnabled("tool.traceCurve"));
+    EXPECT_TRUE(window().menu().commandEnabled("tool.traceArc"));
+}
+
+TEST_F(RingChoiceTest, theSnapSlotSwitchesSnappingAndItsOptionBoxOpensTheSnapCard) {
+    window().runCommand("tool.traceSelect");
+    ASSERT_EQ(ringAt(400.0, 500.0), "Trace");
+    const auto& slots = window().menu().ring().slots;
+    const auto snap = std::find_if(slots.begin(), slots.end(), [](const curvy::RadialSlot& slot) { return slot.label == "Snap"; });
+    ASSERT_NE(snap, slots.end());
+    EXPECT_EQ(snap->command, "snap.toggle");
+    EXPECT_EQ(snap->optionsCommand, "options.snap");
+    window().menu().close();
+
+    EXPECT_TRUE(window().settings().snap.enabled);
+    window().runCommand("snap.toggle");
+    EXPECT_FALSE(window().settings().snap.enabled);
+    window().runCommand("snap.toggle");
+    EXPECT_TRUE(window().settings().snap.enabled);
+
+    ASSERT_TRUE(window().showToolOptions("snap", newui::Point(10.0f, 10.0f)));
+    curvy::ToolOptionsCard& card = window().optionsCard();
+    EXPECT_EQ(card.rowCount(), 7u);
+    card.apply(0, 0.0);   // master off
+    EXPECT_FALSE(window().settings().snap.enabled);
+    card.apply(2, 0.0);   // greyed while snapping is off: refused
+    EXPECT_TRUE(window().settings().snap.edges);
+    card.apply(0, 1.0);
+    card.apply(2, 0.0);
+    EXPECT_FALSE(window().settings().snap.edges);
+}
+
+TEST_F(RingChoiceTest, everyControlOnTheSnapCardHasAStandardSize) {
+    ASSERT_TRUE(window().showToolOptions("snap", newui::Point(10.0f, 10.0f)));
+    curvy::ToolOptionsCard& card = window().optionsCard();
+    ASSERT_EQ(card.rowCount(), 7u);
+    for (std::size_t row = 0; row < card.rowCount(); ++row) {
+        const newui::View* toggle = card.controlOf(row);
+        ASSERT_NE(toggle, nullptr);
+        EXPECT_FLOAT_EQ(toggle->bounds().width(), 18.0f) << "row " << row << " check box width (the Settings dialog's size)";
+        EXPECT_FLOAT_EQ(toggle->bounds().height(), 18.0f) << "row " << row << " check box height";
+        EXPECT_FLOAT_EQ(toggle->parent()->bounds().height(), 24.0f) << "row " << row << " is one standard control height";
+    }
+}
+
+TEST_F(RingChoiceTest, theDocumentRingEntersTheTraceModeAndTheRulersRingNoLongerCarriesTraceTools) {
+    ASSERT_EQ(ringAt(-60.0, -60.0), "Document");
+    const auto& slots = window().menu().ring().slots;
+    const auto trace = std::find_if(slots.begin(), slots.end(), [](const curvy::RadialSlot& slot) { return slot.label == "Trace"; });
+    ASSERT_NE(trace, slots.end());
+    window().runCommand(trace->command);
+    EXPECT_EQ(window().tools().current()->id(), "traceLine");
+
+    window().runCommand("ring.rulers");
+    EXPECT_EQ(window().menu().ring().slots.size(), 5u);
+}
+
+TEST_F(RingChoiceTest, theLayerRingLocksAndClearsTheTraceLayer) {
+    window().runCommand("trace.lock");
+    EXPECT_TRUE(window().document().trace().locked());
+    window().runCommand("trace.lock");
+    EXPECT_FALSE(window().document().trace().locked());
+    EXPECT_NO_THROW(window().runCommand("trace.clear"));
+}
+
 TEST(CommandWiredTest, onlyWhatRunCommandDoesIsWired) {
-    for (const char* command : {"file.open", "file.save", "new.a4", "ring.create", "ring.select", "tool.select", "options.select", "select.by",
+    for (const char* command : {"file.open", "file.save", "new.a4", "ring.create", "tool.select", "options.select", "select.by",
                                 "dialog.settings", "graph.bypass", "view.theme", "view.toggleRulers"}) {
         EXPECT_TRUE(curvy::WorkspaceController::commandWired(command)) << command;
     }
-    for (const char* command : {"tool.rect", "tool.star", "options.polygon", "options.star", "object.group", "arrange.bringToFront",
+    for (const char* command : {"ring.select", "ring.traceSnap", "tool.rect", "tool.star", "options.polygon", "options.star", "object.group", "arrange.bringToFront",
                                 "file.exportPdf", "doc.newArtboard", "dialog.shape", "dialog.object", ""}) {
         EXPECT_FALSE(curvy::WorkspaceController::commandWired(command)) << command;
     }

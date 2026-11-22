@@ -90,12 +90,41 @@ namespace curvy {
         // `indices` count once). Moving by (0, 0) or an empty list is not a step.
         void moveTraceItems(const std::vector<std::size_t>& indices, double dx, double dy);
         void removeTraceItems(const std::vector<std::size_t>& indices);
+        // Scales several shapes by (sx, sy) about `pivot` in one undo step. Refused (before anything changes) for a bad index, a factor that is
+        // not a positive finite number or a locked layer; factors of exactly 1 or an empty list are not a step.
+        void scaleTraceItems(const std::vector<std::size_t>& indices, const BLPoint& pivot, double sx, double sy);
         // One undo step; false (and no step) when there were none.
         bool clearTrace();
         void setTraceVisible(bool visible);
         void setTraceLocked(bool locked);
         // How see-through the layer paints (0.05..1, default 0.6); a view choice like visible. Not a finite number is refused.
         void setTraceOpacity(double opacity);
+        // Reference pictures (TraceImage), linked by path. One undo step each, refused like the shape edits (a locked layer, a bad index, a value
+        // that is not valid). addTraceImage reads the file, fits it inside the page (never enlarged, so a small picture keeps one pixel to a
+        // point) and centres it; it throws when the file is not an image. Returns the new picture's index. setTraceImage replaces one picture's
+        // box, opacity or visibility; a path that differs from the old one is read again (and refused when unreadable).
+        std::size_t addTraceImage(const std::string& path);
+        void setTraceImage(std::size_t index, const TraceImage& image);
+        void removeTraceImage(std::size_t index);
+        // The perspective rig (vanishing points and horizon, PerspectiveRig): one undo step each, refused like the shape edits. A fourth point
+        // is refused; setting one of the first two moves the shared horizon. addVanishingPoint returns the new point's index.
+        std::size_t addVanishingPoint(double x, double y);
+        void setVanishingPoint(std::size_t index, double x, double y);
+        void removeVanishingPoint(std::size_t index);
+        bool clearPerspective();
+        // The angle between the fan lines drawn from each vanishing point, in degrees (0 = no fan, else 1..90; default 15). One undo step; a
+        // number that is not finite is refused.
+        void setPerspectiveStep(double degrees);
+        // How the fan is shown (PerspectiveRig::GuideStyle). One undo step.
+        void setPerspectiveStyle(PerspectiveRig::GuideStyle style);
+        // The point the guides come from. Not an undo step and not saved (it is where the user is working); out of range is refused.
+        void setPerspectiveActive(std::size_t index);
+        // Replaces every vanishing point with the ones a setup makes (PerspectiveGizmo::setup): `kind` 1..3 points, `variant` 1..3, the setup box
+        // centred on (x, y) with sizes in pixels times `scale` (1 / zoom). One undo step; throws for a kind or variant out of range, a position or
+        // scale that is not usable or a locked layer.
+        void setupPerspective(int kind, int variant, double x, double y, double scale);
+        // Replaces every vanishing point (the setup box dragged them): one undo step, refused for more than three or a point that is not finite.
+        void setPerspectivePoints(const std::vector<BLPoint>& points);
         // Called after the trace layer changed by an edit, undo, redo or the setters. Not called by New or a load.
         newui::Delegate<SketchDocument> onTraceChanged;
 

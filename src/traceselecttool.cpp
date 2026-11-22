@@ -1,6 +1,7 @@
 #include "curvy/traceselecttool.h"
 
 #include "curvy/canvasview.h"
+#include "curvy/sizetext.h"
 #include "curvy/sketchdocument.h"
 #include "curvy/theme.h"
 
@@ -223,6 +224,72 @@ namespace curvy {
             ctx.set_stroke_style(accent);
             ctx.stroke_rect(rect);
         }
+    }
+
+    std::optional<BLBox> TraceSelectTool::selectionBox() const {
+        const std::vector<TraceItem>& items = context_.document.trace().items();
+        std::optional<BLBox> box;
+        for (const std::size_t index : selection()) {
+            const BLBox one = items[index].bounds();
+            if (!box.has_value()) {
+                box = one;
+            } else {
+                box->x0 = (std::min)(box->x0, one.x0);
+                box->y0 = (std::min)(box->y0, one.y0);
+                box->x1 = (std::max)(box->x1, one.x1);
+                box->y1 = (std::max)(box->y1, one.y1);
+            }
+        }
+        return box;
+    }
+
+    std::vector<ToolOption> TraceSelectTool::options() {
+        const auto side = [this](const std::string& id, const std::string& label, bool isWidth) {
+            ToolOption option;
+            option.id = id;
+            option.label = label;
+            option.kind = ToolOption::Kind::Text;
+            option.enabled = [this] { return selectionBox().has_value(); };
+            option.text = [this, isWidth] {
+                const std::optional<BLBox> box = selectionBox();
+                if (!box.has_value()) {
+                    return std::string();
+                }
+                return SizeText::format(context_.document, isWidth ? box->x1 - box->x0 : box->y1 - box->y0);
+            };
+            option.setText = [this, isWidth](const std::string& typed) {
+                const std::optional<BLBox> box = selectionBox();
+                double value = 0.0;
+                if (!box.has_value() || !SizeText::parse(context_.document, typed, value)) {
+                    context_.say("'" + typed + "' is not a length");
+                    return false;
+                }
+                const double current = isWidth ? box->x1 - box->x0 : box->y1 - box->y0;
+                if (!(current > 0.0)) {
+                    context_.say(isWidth ? "The selection has no width to change" : "The selection has no height to change");
+                    return false;
+                }
+                const double factor = value / current;
+                const double sx = isWidth || lockProportions_ ? factor : 1.0;
+                const double sy = !isWidth || lockProportions_ ? factor : 1.0;
+                try {
+                    context_.document.scaleTraceItems(selection(), BLPoint(box->x0, box->y0), sx, sy);
+                } catch (const std::runtime_error& problem) {
+                    context_.say(problem.what());
+                    return false;
+                }
+                return true;
+            };
+            return option;
+        };
+        ToolOption lock;
+        lock.id = "traceSelectLock";
+        lock.label = "Keep proportions";
+        lock.kind = ToolOption::Kind::Toggle;
+        lock.reset = 1.0;
+        lock.get = [this] { return lockProportions_ ? 1.0 : 0.0; };
+        lock.set = [this](double value) { lockProportions_ = value >= 0.5; };
+        return {side("traceSelectWidth", "Width", true), side("traceSelectHeight", "Height", false), lock};
     }
 
 }

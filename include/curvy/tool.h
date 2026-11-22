@@ -1,5 +1,7 @@
 #pragma once
 
+#include "curvy/settings.h"
+
 #include <blend2d/blend2d.h>
 #include <newui/geometry.h>
 
@@ -15,7 +17,6 @@ namespace curvy {
     class CanvasView;
     class SelectionModel;
     class SketchDocument;
-    struct Settings;
 
     // One press, drag step or release as the pen or mouse made it, in the canvas's own pixels and in document units.
     // @reflect ignore=true
@@ -38,7 +39,11 @@ namespace curvy {
     // read by the Settings dialog or a script. Every value is a double: a choice is the index into `choices`, a toggle is 0 or 1.
     // @reflect ignore=true
     struct ToolOption {
-        enum class Kind { Choice, Toggle, Number };
+        // Action: a row of buttons, one per entry of `choices`; pressing one calls set(index). It holds no value (get is not called) and
+        // the card's Reset skips it.
+        // Text: a typed value (a length with its unit, say). `text` gives what the field shows and `setText` takes what was typed, returning
+        // false for a value it refuses (the field then shows `text` again). get and set are not used.
+        enum class Kind { Choice, Toggle, Number, Action, Text };
 
         std::string id;
         std::string label;
@@ -49,6 +54,8 @@ namespace curvy {
         double reset = 0.0;              // what the card's Reset puts back
         std::function<double()> get;
         std::function<void(double)> set;
+        std::function<std::string()> text;
+        std::function<bool(const std::string&)> setText;
         std::function<bool()> enabled;   // empty: always; false: the row is shown greyed or hidden by the card
     };
 
@@ -66,6 +73,10 @@ namespace curvy {
         std::function<bool()> documentOpen;
         std::function<bool()> graphShown;
         std::function<bool()> menuOpen;
+        std::function<void()> showSelectBy;            // expands the Select by panel
+        std::function<void()> selectSimilar;           // selects what has the selected shape's value of the panel's property
+        // Opens the perspective setup picker; the host calls back with the kind (1..3 points) and variant (1..3) the user chose.
+        std::function<void(std::function<void(int, int)>)> pickPerspective;
     };
 
     // A canvas tool: it owns its gesture state, turns input into document or selection changes and paints its own overlay. The controller
@@ -102,6 +113,9 @@ namespace curvy {
         virtual void paintOverlay(BLContext&) const {}
 
         virtual std::vector<ToolOption> options() { return {}; }
+        // True when the card is about what the tool has chosen (a picture's size): it stays open while the tool is current, a press on the
+        // canvas does not close it and it shows the values again after each edit. False: it holds what the next use will do and a press closes it.
+        virtual bool optionsStayOpen() const { return false; }
         // The line at the foot of the options card.
         virtual std::string optionsNote() const { return "Applies to the next use"; }
     };

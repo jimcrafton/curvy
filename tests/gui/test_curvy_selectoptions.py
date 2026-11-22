@@ -38,6 +38,14 @@ class SelectOptionsGui(CanvasSelectBase):
         for name in ("option_region", "option_secondTouches", "option_containment"):
             self.assertGreater(self.app.find(name).h, 0, name + " is on the card")
 
+    def test_the_card_has_the_by_and_similar_buttons(self):
+        self.scene()
+        self.open_card_from_the_ring()
+        self.assertGreater(self.app.find("option_selectBy").h, 0, "By...")
+        self.assertGreater(self.app.find("option_selectBy_1").h, 0, "Similar")
+        self.app.click("option_selectBy")                           # By... expands the Select by panel
+        self.app.wait_until(lambda: self.app.find("selectValues").h > 0, "the Select by panel to show")
+
     def test_a_click_on_a_segment_changes_the_region(self):
         self.scene()
         self.open_card_from_the_ring()

@@ -14,10 +14,17 @@
 #include "curvy/graphview.h"
 #include "curvy/marquee.h"
 #include "curvy/selecttool.h"
+#include "curvy/snaptool.h"
+#include "curvy/traceperspectivetool.h"
 #include "curvy/tracelinetool.h"
+#include "curvy/tracearctool.h"
+#include "curvy/tracedimensiontool.h"
+#include "curvy/traceimagetool.h"
+#include "curvy/tracepolylinetool.h"
 #include "curvy/tracerecttool.h"
 #include "curvy/traceselecttool.h"
 #include "curvy/tool.h"
+#include "curvy/perspectivepicker.h"
 #include "curvy/tooloptionscard.h"
 #include "curvy/newdocumentdialog.h"
 #include "curvy/pointtable.h"
@@ -187,8 +194,13 @@ namespace curvy {
         // The tools, and the card their options open in (built from Tool::options()).
         ToolRegistry& tools() { return tools_; }
         ToolOptionsCard& optionsCard() { return *optionsCard_; }
+        // The Perspective tool's setup picker (opened when that tool starts with no rig, and from its options).
+        PerspectivePicker& perspectivePicker() { return *perspectivePicker_; }
         // Opens the options card of a tool at a point of the canvas; false for an unknown tool or one with no options.
         bool showToolOptions(const std::string& toolId, const newui::Point& at);
+        // Reads the open options card again, or closes it when it belongs to a tool that stays open (optionsStayOpen) and is no longer the
+        // current one. Runs after every press, release, key and command.
+        void syncOptionsCard();
         void runCommand(const std::string& command);
         // True when runCommand does something for this command; the rings show every other slot dimmed and ignore it. When a command gets
         // built, add it here (the list is the one place that says what works).
@@ -247,6 +259,7 @@ namespace curvy {
         void applySwatchToSelection(const Swatch& swatch);
         void importPalette();
         void paletteFromImage();
+        void placeTraceImage();
         void selectColorUsers(const std::vector<NodeRef>& users);
 
         void startDocument(const NewDocumentModel& settings);
@@ -258,6 +271,9 @@ namespace curvy {
         void showScriptsMenu(const newui::Point& screen);
         void showRulerMenu(const newui::Point& at);
         void runGuideCommand(const std::string& command);
+        bool pressedOnCanvas(const newui::PenState& pen, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
+        // Opens the card of a tool that edits what it has chosen (the picture tool, trace select) at the canvas's top left.
+        void showChosenSizeCard(const std::string& toolId);
         void runMenuScript(const ScriptFile& file);
         void showPanelMenu(Panel& panel, const newui::Point& screen);
         void buildGraphOverlay();
@@ -364,6 +380,7 @@ namespace curvy {
         ToolRegistry tools_;
         SelectTool* selectTool_ = nullptr;   // owned by tools_
         std::unique_ptr<ToolOptionsCard> optionsCard_;
+        std::unique_ptr<PerspectivePicker> perspectivePicker_;
         std::unique_ptr<GuideDrag> guideDrag_;   // above the tools: a press in a ruler or on a guide is its drag
     };
 
