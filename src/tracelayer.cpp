@@ -322,6 +322,25 @@ namespace curvy {
         return scaled;
     }
 
+    bool TraceTransform::valid() const {
+        return sx > 0.0 && sy > 0.0 && std::isfinite(sx) && std::isfinite(sy) && std::isfinite(radians) && std::isfinite(scalePivot.x) &&
+               std::isfinite(scalePivot.y) && std::isfinite(rotatePivot.x) && std::isfinite(rotatePivot.y) && std::isfinite(move.x) && std::isfinite(move.y);
+    }
+
+    TraceItem TraceTransform::apply(const TraceItem& item) const {
+        TraceItem result = item;
+        if (sx != 1.0 || sy != 1.0) {
+            result = result.scaledAbout(scalePivot, sx, sy);
+        }
+        if (radians != 0.0) {
+            result = result.rotatedAbout(rotatePivot, radians);
+        }
+        if (move.x != 0.0 || move.y != 0.0) {
+            result = result.translated(move.x, move.y);
+        }
+        return result;
+    }
+
     TraceItem TraceItem::rotatedAbout(const BLPoint& pivot, double radians) const {
         if (!std::isfinite(radians) || !std::isfinite(pivot.x) || !std::isfinite(pivot.y) || radians == 0.0) {
             return *this;

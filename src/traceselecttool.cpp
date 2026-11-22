@@ -4,11 +4,13 @@
 #include "curvy/sizetext.h"
 #include "curvy/sketchdocument.h"
 #include "curvy/theme.h"
+#include "curvy/units.h"
 
 #include <newui/keyboard_constants.h>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <stdexcept>
 
@@ -30,6 +32,8 @@ namespace curvy {
     void TraceSelectTool::cancel() {
         if (mode_ != Mode::Idle) {
             mode_ = Mode::Idle;
+            scrub_ = Scrub::None;
+            transform_ = TraceTransform();
             lastSnap_ = SnapResult();
             context_.canvas.style().markDirty();
         }
@@ -72,6 +76,12 @@ namespace curvy {
         dropStale();
         const bool additive = (event.keys & kmShift) != 0;
         pressAt_ = pointer_ = event.document;
+        const Handle grabbed = handleAt(event.document);
+        if (grabbed.valid) {
+            beginHandle(grabbed, event.document);
+            context_.canvas.style().markDirty();
+            return true;
+        }
         const std::size_t hit = hitAt(event.document);
         if (hit < context_.document.trace().items().size()) {
             if (additive) {
@@ -123,6 +133,11 @@ namespace curvy {
             return;
         }
         pointer_ = event.document;
+        if (mode_ == Mode::Scaling || mode_ == Mode::Rotating) {
+            dragHandle(event);
+            context_.canvas.style().markDirty();
+            return;
+        }
         if (mode_ == Mode::Pressed) {
             const double distance = std::hypot(pointer_.x - pressAt_.x, pointer_.y - pressAt_.y) * double(context_.canvas.zoom());
             if (distance >= kDragPixels) {
@@ -154,6 +169,18 @@ namespace curvy {
         }
         pointer_ = event.document;
         const Mode mode = mode_;
+        if (mode == Mode::Scrubbing) {
+            return;   // the card's scrub ends it
+        }
+        if (mode == Mode::Scaling || mode == Mode::Rotating) {
+            dragHandle(event);
+            const TraceTransform done = transform_;
+            mode_ = Mode::Idle;
+            transform_ = TraceTransform();
+            commit(done, mode == Mode::Rotating ? "Rotate" : "Scale");
+            context_.canvas.style().markDirty();
+            return;
+        }
         mode_ = Mode::Idle;
         lastSnap_ = SnapResult();
         if (mode == Mode::Moving) {
@@ -211,11 +238,42 @@ namespace curvy {
         const BLRgba32 accent(Theme::argb(Theme::current().accent));
         const std::vector<TraceItem>& items = context_.document.trace().items();
         const bool moving = mode_ == Mode::Moving;
+        const TraceTransform preview = previewTransform();
         for (const std::size_t index : selection()) {
             const TraceItem& item = items[index];
-            TraceLayer::paintItemAs(ctx, moving ? item.translated(delta_.x, delta_.y) : item, origin, zoom, accent, 2.0);
+            TraceLayer::paintItemAs(ctx, moving ? item.translated(delta_.x, delta_.y) : preview.apply(item), origin, zoom, accent, 2.0);
         }
         Snapper::paintMarker(ctx, lastSnap_, origin, zoom);
+        if (!moving && mode_ != Mode::Marquee) {
+            const std::optional<BLBox> box = selectionBox();
+            if (box.has_value()) {
+                const BLRect outline(origin.x + box->x0 * zoom, origin.y + box->y0 * zoom, (box->x1 - box->x0) * zoom, (box->y1 - box->y0) * zoom);
+                ctx.set_stroke_width(1.0);
+                ctx.set_stroke_style(BLRgba32((Theme::argb(Theme::current().accent) & 0x00FFFFFFu) | 0x90000000u));
+                ctx.stroke_rect(outline);
+                const BLPoint knob(origin.x + (box->x0 + box->x1) / 2.0 * zoom, origin.y + box->y0 * zoom - kRotateOffset);
+                ctx.stroke_line(BLPoint(knob.x, outline.y), knob);
+                ctx.set_fill_style(BLRgba32(0xFFFFFFFFu));
+                ctx.set_stroke_style(accent);
+                ctx.fill_circle(BLCircle(knob.x, knob.y, kHandlePixels / 2.0 + 1.0));
+                ctx.stroke_circle(BLCircle(knob.x, knob.y, kHandlePixels / 2.0 + 1.0));
+                for (int hy = -1; hy <= 1; ++hy) {
+                    for (int hx = -1; hx <= 1; ++hx) {
+                        Handle h;
+                        h.hx = hx;
+                        h.hy = hy;
+                        const bool offered = (hx != 0 || hy != 0) && (hx == 0 || box->x1 > box->x0) && (hy == 0 || box->y1 > box->y0);
+                        if (!offered) {
+                            continue;
+                        }
+                        const BLPoint at = handlePoint(*box, h);
+                        const double x = origin.x + at.x * zoom, y = origin.y + at.y * zoom, r = kHandlePixels / 2.0;
+                        ctx.fill_rect(BLRect(x - r, y - r, 2.0 * r, 2.0 * r));
+                        ctx.stroke_rect(BLRect(x - r, y - r, 2.0 * r, 2.0 * r));
+                    }
+                }
+            }
+        }
         if (mode_ == Mode::Marquee) {
             const BLBox box = marqueeBox();
             const BLRect rect(origin.x + box.x0 * zoom, origin.y + box.y0 * zoom, (box.x1 - box.x0) * zoom, (box.y1 - box.y0) * zoom);
@@ -227,11 +285,203 @@ namespace curvy {
         }
     }
 
+    TraceTransform TraceSelectTool::previewTransform() const {
+        return previewing() ? transform_ : TraceTransform();
+    }
+
+    BLPoint TraceSelectTool::handlePoint(const BLBox& box, const Handle& handle) const {
+        if (handle.rotate) {
+            return BLPoint((box.x0 + box.x1) / 2.0, box.y0 - kRotateOffset / double(context_.canvas.zoom()));
+        }
+        return BLPoint(handle.hx < 0 ? box.x0 : handle.hx > 0 ? box.x1 : (box.x0 + box.x1) / 2.0,
+                       handle.hy < 0 ? box.y0 : handle.hy > 0 ? box.y1 : (box.y0 + box.y1) / 2.0);
+    }
+
+    TraceSelectTool::Handle TraceSelectTool::handleAt(const BLPoint& document) const {
+        Handle none;
+        const std::optional<BLBox> box = selectionBox();
+        if (!box.has_value() || mode_ != Mode::Idle) {
+            return none;
+        }
+        const double reach = kHandleReach / double(context_.canvas.zoom());
+        const auto closeTo = [&](const Handle& h) {
+            const BLPoint at = handlePoint(*box, h);
+            return std::abs(document.x - at.x) <= reach && std::abs(document.y - at.y) <= reach;
+        };
+        Handle knob;
+        knob.rotate = true;
+        knob.valid = true;
+        if (closeTo(knob)) {
+            return knob;
+        }
+        // Corners before edges, so that on a small box the corner wins.
+        for (const int corners : {1, 0}) {
+            for (int hy = -1; hy <= 1; ++hy) {
+                for (int hx = -1; hx <= 1; ++hx) {
+                    const bool isCorner = hx != 0 && hy != 0;
+                    if ((hx == 0 && hy == 0) || isCorner != (corners == 1)) {
+                        continue;
+                    }
+                    if ((hx != 0 && !(box->x1 > box->x0)) || (hy != 0 && !(box->y1 > box->y0))) {
+                        continue;
+                    }
+                    Handle h;
+                    h.hx = hx;
+                    h.hy = hy;
+                    h.valid = true;
+                    if (closeTo(h)) {
+                        return h;
+                    }
+                }
+            }
+        }
+        return none;
+    }
+
+    void TraceSelectTool::beginHandle(const Handle& handle, const BLPoint& at) {
+        gestureBox_ = *selectionBox();
+        handle_ = handle;
+        transform_ = TraceTransform();
+        pressAt_ = pointer_ = at;
+        mode_ = handle.rotate ? Mode::Rotating : Mode::Scaling;
+    }
+
+    void TraceSelectTool::dragHandle(const ToolEvent& event) {
+        constexpr double kPi = 3.14159265358979323846;
+        const BLBox box = gestureBox_;
+        const BLPoint centre((box.x0 + box.x1) / 2.0, (box.y0 + box.y1) / 2.0);
+        const BLPoint at = event.document;
+        const bool shift = (event.keys & kmShift) != 0;
+        TraceTransform next;
+        if (handle_.rotate) {
+            double turn = std::atan2(at.y - centre.y, at.x - centre.x) - std::atan2(pressAt_.y - centre.y, pressAt_.x - centre.x);
+            turn = std::remainder(turn, 2.0 * kPi);
+            if (shift) {
+                const double step = kPi / 12.0;
+                turn = std::round(turn / step) * step;
+            }
+            next.rotatePivot = centre;
+            next.radians = turn;
+        } else {
+            const BLPoint held = handlePoint(box, handle_);
+            Handle opposite;
+            opposite.hx = -handle_.hx;
+            opposite.hy = -handle_.hy;
+            const BLPoint pivot = (event.keys & kmAlt) != 0 ? centre : handlePoint(box, opposite);
+            const double dx = held.x - pivot.x, dy = held.y - pivot.y;
+            double fx = handle_.hx != 0 && dx != 0.0 ? (at.x - pivot.x) / dx : 1.0;
+            double fy = handle_.hy != 0 && dy != 0.0 ? (at.y - pivot.y) / dy : 1.0;
+            if (lockProportions_ != shift) {
+                double f = handle_.hx != 0 ? fx : fy;
+                if (handle_.hx != 0 && handle_.hy != 0) {
+                    const double along = dx * dx + dy * dy;
+                    f = along > 0.0 ? ((at.x - pivot.x) * dx + (at.y - pivot.y) * dy) / along : 1.0;
+                }
+                fx = fy = f;
+            }
+            constexpr double kSmallest = 0.01;
+            next.scalePivot = pivot;
+            next.sx = (std::max)(fx, kSmallest);
+            next.sy = (std::max)(fy, kSmallest);
+        }
+        transform_ = next;
+    }
+
+    bool TraceSelectTool::commit(const TraceTransform& transform, const char* what) {
+        try {
+            context_.document.transformTraceItems(selection(), transform);
+        } catch (const std::runtime_error& problem) {
+            context_.say(problem.what());
+            return false;
+        }
+        (void)what;
+        return true;
+    }
+
+    bool TraceSelectTool::scrubBegin(Scrub scrub, double& value) {
+        const std::optional<BLBox> box = selectionBox();
+        if (!box.has_value() || mode_ != Mode::Idle) {
+            return false;
+        }
+        const SketchDocument& document = context_.document;
+        const double scale = Units::displayScale(Quantity::Length, document.units(), double(document.ppi()));
+        gestureBox_ = *box;
+        scrub_ = scrub;
+        transform_ = TraceTransform();
+        mode_ = Mode::Scrubbing;
+        switch (scrub) {
+            case Scrub::X: value = box->x0 * scale; break;
+            case Scrub::Y: value = box->y0 * scale; break;
+            case Scrub::Width: value = (box->x1 - box->x0) * scale; break;
+            case Scrub::Height: value = (box->y1 - box->y0) * scale; break;
+            default: value = 0.0; break;
+        }
+        return true;
+    }
+
+    void TraceSelectTool::scrubChange(double value) {
+        if (scrub_ == Scrub::None) {
+            return;
+        }
+        constexpr double kPi = 3.14159265358979323846;
+        const SketchDocument& document = context_.document;
+        const double scale = Units::displayScale(Quantity::Length, document.units(), double(document.ppi()));
+        const BLBox box = gestureBox_;
+        TraceTransform next;
+        const double points = scale != 0.0 ? value / scale : 0.0;
+        switch (scrub_) {
+            case Scrub::X: next.move = BLPoint(points - box.x0, 0.0); break;
+            case Scrub::Y: next.move = BLPoint(0.0, points - box.y0); break;
+            case Scrub::Width:
+            case Scrub::Height: {
+                const bool wide = scrub_ == Scrub::Width;
+                const double current = wide ? box.x1 - box.x0 : box.y1 - box.y0;
+                if (current > 0.0) {
+                    const double factor = (std::max)(points / current, 0.01);
+                    next.scalePivot = BLPoint(box.x0, box.y0);
+                    next.sx = wide || lockProportions_ ? factor : 1.0;
+                    next.sy = !wide || lockProportions_ ? factor : 1.0;
+                }
+                break;
+            }
+            case Scrub::Rotation:
+                next.rotatePivot = BLPoint((box.x0 + box.x1) / 2.0, (box.y0 + box.y1) / 2.0);
+                next.radians = value * kPi / 180.0;
+                break;
+            default: break;
+        }
+        transform_ = next;
+        context_.canvas.style().markDirty();
+    }
+
+    void TraceSelectTool::scrubEnd(bool changed) {
+        if (scrub_ == Scrub::None) {
+            return;
+        }
+        const TraceTransform done = transform_;
+        scrub_ = Scrub::None;
+        mode_ = Mode::Idle;
+        transform_ = TraceTransform();
+        if (changed) {
+            commit(done, "Scrub");
+        }
+        context_.canvas.style().markDirty();
+    }
+
+    ToolOption TraceSelectTool::scrubbed(ToolOption option, Scrub scrub, double unit) {
+        option.scrubUnit = unit;
+        option.scrubBegin = [this, scrub](double& value) { return scrubBegin(scrub, value); };
+        option.scrubChange = [this](double value) { scrubChange(value); };
+        option.scrubEnd = [this](bool changed) { scrubEnd(changed); };
+        return option;
+    }
+
     std::optional<BLBox> TraceSelectTool::selectionBox() const {
         const std::vector<TraceItem>& items = context_.document.trace().items();
+        const TraceTransform shown = previewTransform();
         std::optional<BLBox> box;
         for (const std::size_t index : selection()) {
-            const BLBox one = items[index].bounds();
+            const BLBox one = shown.apply(items[index]).bounds();
             if (!box.has_value()) {
                 box = one;
             } else {
@@ -303,7 +553,7 @@ namespace curvy {
             option.setText = [this, isX](const std::string& typed) {
                 const std::optional<BLBox> box = selectionBox();
                 double value = 0.0;
-                if (!box.has_value() || !SizeText::parse(context_.document, typed, value)) {
+                if (!box.has_value() || !SizeText::parseSigned(context_.document, typed, value)) {
                     context_.say("'" + typed + "' is not a length");
                     return false;
                 }
@@ -322,7 +572,11 @@ namespace curvy {
         rotate.label = "Rotate by (deg)";
         rotate.kind = ToolOption::Kind::Text;
         rotate.enabled = [this] { return selectionBox().has_value(); };
-        rotate.text = [] { return std::string("0"); };
+        rotate.text = [this] {
+            char shown[32];
+            std::snprintf(shown, sizeof(shown), "%g", scrub_ == Scrub::Rotation ? std::round(transform_.radians * 18000.0 / 3.14159265358979323846) / 100.0 : 0.0);
+            return std::string(shown);
+        };
         rotate.setText = [this](const std::string& typed) {
             const std::optional<BLBox> box = selectionBox();
             char* end = nullptr;
@@ -340,8 +594,10 @@ namespace curvy {
             }
             return true;
         };
-        return {side("traceSelectWidth", "Width", true), side("traceSelectHeight", "Height", false), lock,
-                position("traceSelectX", "X", true), position("traceSelectY", "Y", false), rotate};
+        return {scrubbed(side("traceSelectWidth", "Width", true), Scrub::Width, 1.0),
+                scrubbed(side("traceSelectHeight", "Height", false), Scrub::Height, 1.0), lock,
+                scrubbed(position("traceSelectX", "X", true), Scrub::X, 1.0),
+                scrubbed(position("traceSelectY", "Y", false), Scrub::Y, 1.0), scrubbed(rotate, Scrub::Rotation, 1.0)};
     }
 
 }

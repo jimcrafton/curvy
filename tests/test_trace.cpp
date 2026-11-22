@@ -1262,6 +1262,128 @@ TEST_F(TraceSelectToolTest, positionAndRotateOptionsMoveAndTurnTheSelection) {
     EXPECT_DOUBLE_EQ(100.0, trace().items()[0].y);
 }
 
+TEST(TraceTransform, appliesScaleThenRotationThenMoveAndTheIdentityLeavesAShapeAlone) {
+    const TraceItem rect = TraceItem::rect(10.0, 10.0, 20.0, 20.0);
+    curvy::TraceTransform none;
+    EXPECT_TRUE(none.identity());
+    EXPECT_EQ(rect, none.apply(rect)) << "a rect stays a rect";
+    curvy::TraceTransform scale;
+    scale.scalePivot = BLPoint(0.0, 0.0);
+    scale.sx = 2.0;
+    scale.sy = 3.0;
+    scale.move = BLPoint(5.0, 0.0);
+    EXPECT_FALSE(scale.identity());
+    const TraceItem big = scale.apply(rect);
+    EXPECT_EQ(TraceItem::Kind::Rect, big.kind);
+    EXPECT_DOUBLE_EQ(25.0, big.x);
+    EXPECT_DOUBLE_EQ(30.0, big.y);
+    EXPECT_DOUBLE_EQ(20.0, big.width);
+    EXPECT_DOUBLE_EQ(30.0, big.height);
+    curvy::TraceTransform bad;
+    bad.sx = 0.0;
+    EXPECT_FALSE(bad.valid());
+    curvy::SketchDocument document;
+    document.newBlank("Trace", 612.0f, 792.0f);
+    document.addTraceItem(rect);
+    EXPECT_THROW(document.transformTraceItems({0}, bad), std::runtime_error);
+    EXPECT_THROW(document.transformTraceItems({3}, scale), std::runtime_error);
+    document.transformTraceItems({0}, scale);
+    EXPECT_DOUBLE_EQ(25.0, document.trace().items()[0].x);
+    document.undoStack().undo();
+    EXPECT_EQ(rect, document.trace().items()[0]) << "one undo step for the whole transform";
+}
+
+TEST_F(TraceSelectToolTest, draggingACornerHandleScalesTheSelectionInProportionAboutTheOppositeCorner) {
+    drag(150.0, 100.0, 150.0, 100.0);
+    ASSERT_EQ((std::vector<std::size_t>{0}), tool().selection());
+    const curvy::TraceSelectTool::Handle corner = tool().handleAt(BLPoint(200.0, 180.0));
+    ASSERT_TRUE(corner.valid);
+    EXPECT_EQ(1, corner.hx);
+    EXPECT_EQ(1, corner.hy);
+    EXPECT_FALSE(tool().handleAt(BLPoint(150.0, 140.0)).valid) << "the middle of the box is not a handle";
+    window().pressed(pen_, at(200.0, 180.0), newui::mbmLeftButton, 0);
+    ASSERT_TRUE(tool().busy());
+    canvas().onMouseMove(canvas(), at(300.0, 260.0), newui::mbmLeftButton, 0);
+    EXPECT_EQ(100.0, trace().items()[0].width) << "only a preview until the button is let go";
+    canvas().onMouseUp(canvas(), at(300.0, 260.0), newui::mbmLeftButton, 0);
+    EXPECT_FALSE(tool().busy());
+    EXPECT_NEAR(100.0, trace().items()[0].x, 1e-6);
+    EXPECT_NEAR(100.0, trace().items()[0].y, 1e-6);
+    EXPECT_NEAR(200.0, trace().items()[0].width, 0.5);
+    EXPECT_NEAR(160.0, trace().items()[0].height, 0.5);
+    window().document().undoStack().undo();
+    EXPECT_DOUBLE_EQ(100.0, trace().items()[0].width);
+}
+
+TEST_F(TraceSelectToolTest, anEdgeHandleScalesOneSideWhenTheLockIsOffAndEscapeDropsTheDrag) {
+    tool().options()[2].set(0.0);
+    drag(150.0, 100.0, 150.0, 100.0);
+    ASSERT_EQ((std::vector<std::size_t>{0}), tool().selection());
+    drag(200.0, 140.0, 300.0, 140.0);
+    EXPECT_NEAR(200.0, trace().items()[0].width, 0.5);
+    EXPECT_DOUBLE_EQ(80.0, trace().items()[0].height) << "the other side is untouched";
+    window().document().undoStack().undo();
+
+    window().pressed(pen_, at(200.0, 140.0), newui::mbmLeftButton, 0);
+    canvas().onMouseMove(canvas(), at(260.0, 140.0), newui::mbmLeftButton, 0);
+    ASSERT_TRUE(tool().busy());
+    key(newui::vkEscape);
+    EXPECT_FALSE(tool().busy());
+    canvas().onMouseUp(canvas(), at(260.0, 140.0), newui::mbmLeftButton, 0);
+    EXPECT_DOUBLE_EQ(100.0, trace().items()[0].width) << "Escape drops it";
+}
+
+TEST_F(TraceSelectToolTest, theRotateKnobTurnsTheSelectionAboutTheCentreOfItsBox) {
+    drag(150.0, 100.0, 150.0, 100.0);
+    ASSERT_EQ((std::vector<std::size_t>{0}), tool().selection());
+    const double knobY = 100.0 - curvy::TraceSelectTool::kRotateOffset / double(canvas().zoom());
+    ASSERT_TRUE(tool().handleAt(BLPoint(150.0, knobY)).rotate);
+    // The box centre is (150, 140); the knob is straight above it, so a drag to the right of the centre is a quarter turn clockwise.
+    drag(150.0, knobY, 250.0, 140.0);
+    ASSERT_EQ(2u, trace().items().size());
+    EXPECT_EQ(TraceItem::Kind::PolyLine, trace().items()[0].kind);
+    EXPECT_NEAR(80.0, trace().items()[0].width, 0.05) << "100 by 80 turned 90 degrees is 80 by 100";
+    EXPECT_NEAR(100.0, trace().items()[0].height, 0.05);
+    EXPECT_NEAR(110.0, trace().items()[0].x, 0.05);
+    window().document().undoStack().undo();
+    EXPECT_EQ(TraceItem::Kind::Rect, trace().items()[0].kind);
+}
+
+TEST_F(TraceSelectToolTest, scrubbingTheCardLabelsPreviewsAndEndsAsOneUndoStep) {
+    drag(150.0, 100.0, 150.0, 100.0);
+    std::vector<curvy::ToolOption> options = tool().options();
+    ASSERT_EQ(6u, options.size());
+    for (const std::size_t row : {0u, 1u, 3u, 4u, 5u}) {
+        EXPECT_GT(options[row].scrubUnit, 0.0) << options[row].id;
+    }
+    EXPECT_EQ(0.0, options[2].scrubUnit) << "the lock is not a number";
+
+    double value = 0.0;
+    ASSERT_TRUE(options[3].scrubBegin(value));
+    EXPECT_DOUBLE_EQ(100.0, value) << "X in the document's unit (points)";
+    EXPECT_TRUE(tool().busy());
+    options[3].scrubChange(130.0);
+    EXPECT_DOUBLE_EQ(100.0, trace().items()[0].x) << "a preview only";
+    options[3].scrubEnd(true);
+    EXPECT_DOUBLE_EQ(130.0, trace().items()[0].x);
+    EXPECT_FALSE(tool().busy());
+    window().document().undoStack().undo();
+    EXPECT_DOUBLE_EQ(100.0, trace().items()[0].x);
+
+    ASSERT_TRUE(options[5].scrubBegin(value));
+    options[5].scrubChange(90.0);
+    EXPECT_EQ("90", options[5].text()) << "the field follows the scrub";
+    options[5].scrubEnd(true);
+    EXPECT_EQ(TraceItem::Kind::PolyLine, trace().items()[0].kind);
+    window().document().undoStack().undo();
+
+    ASSERT_TRUE(options[0].scrubBegin(value));
+    EXPECT_DOUBLE_EQ(100.0, value);
+    options[0].scrubChange(150.0);
+    options[0].scrubEnd(false);
+    EXPECT_DOUBLE_EQ(100.0, trace().items()[0].width) << "no change, no step";
+}
+
 TEST_F(TraceSelectToolTest, shiftAddsAndRemoves) {
     drag(150.0, 100.0, 150.0, 100.0);
     drag(350.0, 300.0, 350.0, 300.0, newui::kmShift);
@@ -1314,23 +1436,24 @@ TEST_F(TraceSelectToolTest, deleteRemovesTheSelectionAndEscapeClearsIt) {
 }
 
 TEST_F(TraceSelectToolTest, aMoveSnapsTheShapeOntoItsNeighbourAndCtrlTurnsItOff) {
-    drag(150.0, 100.0, 347.0, 203.0 + 100.0);
+    // Pressed at x = 120, not at the middle of the edge: once the shape is selected that spot is a scale handle.
+    drag(120.0, 100.0, 317.0, 203.0 + 100.0);
     EXPECT_NEAR(300.0, trace().items()[0].x, 1e-6) << "the corner of the moved rectangle landed on the corner of the other";
     EXPECT_NEAR(300.0, trace().items()[0].y, 1e-6);
 
     window().document().undoStack().undo();
-    drag(150.0, 100.0, 347.0, 303.0, newui::kmCtrl);
+    drag(120.0, 100.0, 317.0, 303.0, newui::kmCtrl);
     EXPECT_NEAR(297.0, trace().items()[0].x, 0.6);
     EXPECT_NEAR(303.0, trace().items()[0].y, 0.6);
 }
 
 TEST_F(TraceSelectToolTest, aMoveLinesUpWithAnotherShapeWhenNothingCloserSnaps) {
-    drag(150.0, 100.0, 210.0, 218.0);
+    drag(120.0, 100.0, 180.0, 218.0);
     EXPECT_NEAR(160.0, trace().items()[0].x, 0.6) << "nothing to line up with in x";
     EXPECT_NEAR(220.0, trace().items()[0].y, 1e-6) << "the bottom edge (298) lined up in y with the top of the other rectangle (300)";
 
     window().document().undoStack().undo();
-    drag(150.0, 100.0, 210.0, 218.0, newui::kmCtrl);
+    drag(120.0, 100.0, 180.0, 218.0, newui::kmCtrl);
     EXPECT_NEAR(218.0, trace().items()[0].y, 0.6) << "Ctrl turns it off";
 }
 

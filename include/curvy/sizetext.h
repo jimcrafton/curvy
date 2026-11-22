@@ -14,6 +14,8 @@ namespace curvy {
         static std::string format(const SketchDocument& document, double points);
         // False for text that is not a length greater than zero.
         static bool parse(const SketchDocument& document, const std::string& text, double& points);
+        // The same for a position: any finite length, zero and negative included.
+        static bool parseSigned(const SketchDocument& document, const std::string& text, double& points);
     };
 
 }

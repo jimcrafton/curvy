@@ -116,6 +116,22 @@ namespace curvy {
         bool operator!=(const TraceItem& other) const { return !(*this == other); }
     };
 
+    // A scale, then a rotation, then a move, applied to trace shapes together: what a handle drag or a scrub previews and the document commits as one
+    // undo step. The identity leaves a shape as it is (apply returns it unchanged, so a rect stays a rect).
+    // @reflect ignore=true
+    struct TraceTransform {
+        BLPoint scalePivot = BLPoint(0.0, 0.0);
+        double sx = 1.0;
+        double sy = 1.0;
+        BLPoint rotatePivot = BLPoint(0.0, 0.0);
+        double radians = 0.0;
+        BLPoint move = BLPoint(0.0, 0.0);
+
+        bool identity() const { return sx == 1.0 && sy == 1.0 && radians == 0.0 && move.x == 0.0 && move.y == 0.0; }
+        bool valid() const;
+        TraceItem apply(const TraceItem& item) const;
+    };
+
     // The guide shapes drawn over the artwork: outlines only, one fixed colour and width, never rendered by the graph and never exported.
     // A plain value so the document can snapshot it for undo; SketchDocument owns the one that is saved and wraps every edit in an undo step.
     // @reflect ignore=true

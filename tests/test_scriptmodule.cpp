@@ -1,7 +1,10 @@
 #include "pythonconsole.h"
 #include "testsupport.h"
 
+#include "curvy/commandregistry.h"
+#include "curvy/keymap.h"
 #include "curvy/perspectiverig.h"
+#include "curvy/scriptmodule.h"
 #include "curvy/selectionmodel.h"
 #include "curvy/sketchdocument.h"
 
@@ -1421,4 +1424,210 @@ TEST(ScriptModule, rulerOrigin) {
     EXPECT_EQ(result.output, "(0.0, 0.0)\n(10.0, 20.5)\n");
     EXPECT_EQ(document.rulerOrigin(), (curvy::RulerOrigin{10.0, 20.5}));
     EXPECT_FALSE(runOn(document, "doc.ruler_origin = (float('nan'), 0)").ok);
+}
+
+namespace {
+
+    // A registry and key map like the editor's, wired into curvy.commands for one test.
+    class CommandHostFixture {
+    public:
+        CommandHostFixture() {
+            registry.add("edit.undo", "Undo", "Edit", [] {}).bindings = {{"global", newui::vkLetterZ, newui::kmCtrl}};
+            registry.add("edit.redo", "Redo", "Edit", [] {}).bindings = {{"global", newui::vkLetterY, newui::kmCtrl}, {"global", newui::vkLetterZ, newui::kmCtrl | newui::kmShift}};
+            registry.add("edit.selectAll", "Select all", "Select", [this] { ++selectAllRuns; }).bindings = {{"canvas", newui::vkLetterA, newui::kmCtrl}};
+            curvy::CommandRegistry::Entry& needsDocument = registry.add("view.fitPage", "Fit page", "View", [this] { ++fitRuns; });
+            needsDocument.enabled = [this] { return documentOpen; };
+            keys.setDefaults(registry);
+            host.commands = &registry;
+            host.keys = &keys;
+            host.run = [this](const std::string& id) { return registry.run(id); };
+            host.keysChanged = [this] { ++keyChanges; };
+            host.addCommand = [this](const std::string& id, const std::string& title, const std::string& category, const std::string& context, const std::string& key) {
+                if (registry.has(id)) {
+                    return std::string("'" + id + "' is a built-in command");
+                }
+                added.push_back(id + "|" + title + "|" + category + "|" + context + "|" + key);
+                return std::string();
+            };
+            host.removeCommand = [this](const std::string& id) {
+                if (registry.has(id)) {
+                    return std::string("'" + id + "' is a built-in command");
+                }
+                const auto found = std::find_if(added.begin(), added.end(), [&id](const std::string& line) { return line.compare(0, id.size() + 1, id + "|") == 0; });
+                if (found == added.end()) {
+                    return std::string("no command '" + id + "'");
+                }
+                added.erase(found);
+                removed.push_back(id);
+                return std::string();
+            };
+            curvy::setScriptCommandHost(&host);
+        }
+        ~CommandHostFixture() { curvy::clearScriptCommandHost(&host); }
+
+        curvy::CommandRegistry registry;
+        curvy::KeyMap keys;
+        curvy::ScriptCommandHost host;
+        std::vector<std::string> added;
+        std::vector<std::string> removed;
+        int selectAllRuns = 0, fitRuns = 0, keyChanges = 0;
+        bool documentOpen = false;
+    };
+
+}
+
+TEST(ScriptModule, commandsListAndDescribeTheRegistry) {
+    CommandHostFixture fixture;
+    curvy::SketchDocument document;
+    document.newBlank("Commands", 100.0f, 100.0f);
+    auto result = runOn(document,
+                        "import curvy.commands as commands\n"
+                        "print([c.id for c in commands.list()])\n"
+                        "print([c.id for c in commands.list('select')])\n"
+                        "c = commands.get('edit.redo')\n"
+                        "print(c.title, c.category, c.enabled, c.shortcuts)\n"
+                        "print(commands.get('view.fitPage').enabled, commands.contexts()[:2])");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output,
+              "['edit.undo', 'edit.redo', 'edit.selectAll', 'view.fitPage']\n"
+              "['edit.selectAll']\n"
+              "Redo Edit True {'global': ['Ctrl+Y', 'Ctrl+Shift+Z']}\n"
+              "False ['global', 'canvas']\n");
+    EXPECT_FALSE(runOn(document, "curvy.commands.get('nope')").ok);
+}
+
+TEST(ScriptModule, commandsRunAndRefuseWhatCannotRun) {
+    CommandHostFixture fixture;
+    curvy::SketchDocument document;
+    document.newBlank("Commands", 100.0f, 100.0f);
+    EXPECT_TRUE(runOn(document, "curvy.commands.run('edit.selectAll')").ok);
+    EXPECT_EQ(fixture.selectAllRuns, 1);
+    auto disabled = runOn(document, "curvy.commands.run('view.fitPage')");
+    EXPECT_FALSE(disabled.ok);
+    EXPECT_NE(disabled.error.find("not available"), std::string::npos) << disabled.error;
+    fixture.documentOpen = true;
+    EXPECT_TRUE(runOn(document, "curvy.commands.run('view.fitPage')").ok);
+    EXPECT_EQ(fixture.fitRuns, 1);
+    EXPECT_FALSE(runOn(document, "curvy.commands.run('nope')").ok);
+    auto undo = runOn(document, "curvy.commands.run('edit.undo')");
+    EXPECT_FALSE(undo.ok) << "undo and redo go through doc.undo() so the run stays one step";
+    EXPECT_NE(undo.error.find("doc.undo"), std::string::npos) << undo.error;
+}
+
+TEST(ScriptModule, commandsReadAndChangeShortcuts) {
+    CommandHostFixture fixture;
+    curvy::SketchDocument document;
+    document.newBlank("Commands", 100.0f, 100.0f);
+    auto result = runOn(document,
+                        "c = curvy.commands\n"
+                        "print(c.shortcut('edit.redo'), c.shortcut('edit.selectAll'), c.shortcut('edit.selectAll', 'global'))\n"
+                        "c.set_shortcut('view.fitPage', 'Ctrl+0')\n"
+                        "c.set_shortcut('edit.redo', ['F5', 'Ctrl+Shift+R'])\n"
+                        "print(c.shortcut('view.fitPage'), c.shortcut('edit.redo'))\n"
+                        "c.set_shortcut('edit.selectAll', '', 'canvas')\n"
+                        "print(c.shortcut('edit.selectAll'), c.get('edit.redo').shortcuts)\n"
+                        "c.reset('edit.redo')\n"
+                        "print(c.shortcut('edit.redo'))");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output,
+              "['Ctrl+Y', 'Ctrl+Shift+Z'] ['Ctrl+A'] []\n"
+              "['Ctrl+0'] ['F5', 'Ctrl+Shift+R']\n"
+              "[] {'global': ['F5', 'Ctrl+Shift+R']}\n"
+              "['Ctrl+Y', 'Ctrl+Shift+Z']\n");
+    EXPECT_EQ(fixture.keyChanges, 4) << "the window is told after each change (to re-bind and save)";
+    EXPECT_TRUE(fixture.keys.isOverridden("view.fitPage"));
+    EXPECT_FALSE(fixture.keys.isOverridden("edit.redo"));
+}
+
+TEST(ScriptModule, commandsRejectBadShortcuts) {
+    CommandHostFixture fixture;
+    curvy::SketchDocument document;
+    document.newBlank("Commands", 100.0f, 100.0f);
+    for (const char* code : {"curvy.commands.set_shortcut('edit.redo', 'Esc')", "curvy.commands.set_shortcut('edit.redo', 'Ctrl+')",
+                             "curvy.commands.set_shortcut('edit.redo', 'Space')", "curvy.commands.set_shortcut('nope', 'F5')",
+                             "curvy.commands.set_shortcut('edit.redo', 'F5', 'nowhere')", "curvy.commands.shortcut('edit.redo', 'nowhere')",
+                             "curvy.commands.reset('nope')"}) {
+        EXPECT_FALSE(runOn(document, code).ok) << code;
+    }
+    EXPECT_EQ(fixture.keyChanges, 0);
+    EXPECT_FALSE(fixture.keys.isOverridden("edit.redo"));
+}
+
+TEST(ScriptModule, commandsTakeChordShortcuts) {
+    CommandHostFixture fixture;
+    curvy::SketchDocument document;
+    document.newBlank("Commands", 100.0f, 100.0f);
+    auto result = runOn(document,
+                        "c = curvy.commands\n"
+                        "c.set_shortcut('view.fitPage', 'ctrl+k, shift+c')\n"
+                        "print(c.shortcut('view.fitPage'))\n"
+                        "c.set_shortcut('view.fitPage', ['Ctrl+K, Q', 'F5'])\n"
+                        "print(c.get('view.fitPage').shortcuts)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "['Ctrl+K, Shift+C']\n{'global': ['Ctrl+K, Q', 'F5']}\n");
+    for (const char* code : {"curvy.commands.set_shortcut('view.fitPage', 'Ctrl+K, Esc')", "curvy.commands.set_shortcut('view.fitPage', 'Ctrl+K, ')",
+                             "curvy.commands.set_shortcut('view.fitPage', 'Ctrl+K, Q, W')", "curvy.commands.set_shortcut('view.fitPage', 'K, Ctrl+K')"}) {
+        EXPECT_FALSE(runOn(document, code).ok) << code;
+    }
+}
+
+TEST(ScriptModule, aScriptUnregistersItsOwnCommandButNotABuiltInOne) {
+    CommandHostFixture fixture;
+    curvy::SketchDocument document;
+    document.newBlank("Commands", 100.0f, 100.0f);
+    EXPECT_TRUE(runOn(document, "curvy.commands.register('my.temp', 'Temp', lambda d: None, shortcut='Ctrl+K')").ok);
+    auto result = runOn(document,
+                        "import curvy.commands as commands\n"
+                        "commands.unregister('my.temp')\n"
+                        "try:\n"
+                        "    commands._invoke('my.temp', doc)\n"
+                        "except ValueError as e:\n"
+                        "    print('gone')");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "gone\n");
+    EXPECT_EQ(fixture.removed, std::vector<std::string>{"my.temp"});
+    EXPECT_FALSE(runOn(document, "curvy.commands.unregister('my.temp')").ok) << "already removed";
+    EXPECT_FALSE(runOn(document, "curvy.commands.unregister('edit.undo')").ok) << "a built-in command stays";
+}
+
+TEST(ScriptModule, commandsAreUnavailableWithoutAWindow) {
+    curvy::SketchDocument document;
+    document.newBlank("Commands", 100.0f, 100.0f);
+    auto result = runOn(document, "curvy.commands.list()");
+    EXPECT_FALSE(result.ok);
+    EXPECT_NE(result.error.find("not available"), std::string::npos) << result.error;
+}
+
+TEST(ScriptModule, aScriptRegistersItsOwnCommandAndTheEditorRunsItsCallbackWithTheDocument) {
+    CommandHostFixture fixture;
+    curvy::SketchDocument document;
+    document.newBlank("Commands", 100.0f, 100.0f);
+    auto result = runOn(document,
+                        "import curvy.commands as commands\n"
+                        "calls = []\n"
+                        "commands.register('my.mark', 'Mark the page', lambda d: calls.append(d.name), shortcut='Ctrl+K')\n"
+                        "commands.register('my.plain', 'Plain', lambda d: None, category='Mine', shortcut='Q', context='canvas')\n"
+                        "commands._invoke('my.mark', doc)\n"
+                        "print(calls)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "['Commands']\n");
+    EXPECT_EQ(fixture.added, (std::vector<std::string>{"my.mark|Mark the page|Script|canvas|Ctrl+K", "my.plain|Plain|Mine|canvas|Q"}));
+    EXPECT_EQ(fixture.keyChanges, 2) << "the window re-binds after each registration";
+}
+
+TEST(ScriptModule, registeringRefusesBadIdsCallbacksKeysAndBuiltInCommands) {
+    CommandHostFixture fixture;
+    curvy::SketchDocument document;
+    document.newBlank("Commands", 100.0f, 100.0f);
+    for (const char* code : {"curvy.commands.register('', 'x', lambda d: None)", "curvy.commands.register('has space', 'x', lambda d: None)",
+                             "curvy.commands.register('my.x', 'x', 'not callable')", "curvy.commands.register('my.x', 'x', lambda d: None, shortcut='Ctrl+')",
+                             "curvy.commands.register('my.x', 'x', lambda d: None, shortcut='Esc')",
+                             "curvy.commands.register('my.x', 'x', lambda d: None, shortcut='Q', context='global')",
+                             "curvy.commands.register('my.x', 'x', lambda d: None, shortcut='Ctrl+K', context='nowhere')",
+                             "curvy.commands.register('edit.undo', 'x', lambda d: None)", "curvy.commands._invoke('never.registered', doc)"}) {
+        EXPECT_FALSE(runOn(document, code).ok) << code;
+    }
+    EXPECT_TRUE(fixture.added.empty());
+    EXPECT_TRUE(runOn(document, "curvy.commands.register('my.ok', 'x', lambda d: None, shortcut='Ctrl+Q', context='global')").ok);
+    EXPECT_TRUE(runOn(document, "curvy.commands.register('my.ok', 'again', lambda d: None)").ok) << "registering the same id again is allowed (the host replaces it)";
 }

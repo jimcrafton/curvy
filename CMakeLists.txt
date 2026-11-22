@@ -43,6 +43,10 @@ target_compile_features(lex PUBLIC cxx_std_17)
 
 add_library(curvy_core STATIC
     src/canvasview.cpp
+    src/commandregistry.cpp
+    src/keyboardpage.cpp
+    src/commandpalette.cpp
+    src/keymap.cpp
     src/geometrytable.cpp
     src/colorpickercard.cpp
     src/colorwheel.cpp

@@ -7,7 +7,7 @@ jitnodes bindings) and `docs/py_scripting_plan.md` (the whole feature). User-fac
 
 | File | Role |
 |---|---|
-| `src/scriptmodule.cpp`, `include/curvy/scriptmodule.h` | The `curvy` module: `Document`, `Object`, `Selection`, `Swatch`, `Palette`. Hand-written pybind11. |
+| `src/scriptmodule.cpp`, `include/curvy/scriptmodule.h` | The `curvy` module: `Document`, `Object`, `Selection`, `Swatch`, `Palette`, and the `curvy.commands` submodule. Hand-written pybind11. |
 | `src/scriptconsole.cpp`, `include/curvy/scriptconsole.h` | `ScriptConsole`: starts the interpreter, owns the one scope console input runs in, runs code with `doc` and `network` bound. |
 | `src/pyconsolepanel.cpp`, `include/curvy/pyconsolepanel.h` | The right-dock panel that feeds `ScriptConsole::run`. |
 | `src/scripteditorpanel.cpp`, `include/curvy/scripteditorpanel.h` | The script editor panel (open, save, run through the console, scratch file, title); the editor itself is a `CodeEditorView`. |
@@ -695,3 +695,68 @@ wrapper reaches `Settings`: `ScriptConsole::setSnapOptions(&settings.snap)` hand
 `ScriptDocument`, and the controller clears it when it goes away (a shared test console must not keep a pointer into a dead window). Without it (a plain
 console, a test) `doc.snap_options` raises. `doc.snap_point(x, y, zoom=1.0, options=None)` follows `options` when given, else the editor's flags, else has
 everything on. Test: `ScriptModule.theSnapFlagsAreSharedWithTheEditorAndSnapPointFollowsThem`.
+
+### Commands: `curvy.commands` (2026-11-22, AC-01 phase 7)
+
+The editor's commands (`CommandRegistry`, docs/actions-plan.md, docs/command-index.md) and their keyboard shortcuts (`KeyMap`). It is a submodule
+(`import curvy.commands as commands`, or `curvy.commands`) made by `bindCommands` in `scriptmodule.cpp` and put in `sys.modules["curvy.commands"]`.
+
+- `commands.list(search=None)` returns `Command` snapshots in registration order (`id`, `title`, `category`, `enabled`, `shortcuts`: context to key names);
+  `search` is `CommandRegistry::search` (every word, case-insensitive). `commands.get(id)` returns one (ValueError for an unknown id).
+- `commands.run(id)` runs the command as if its key had been pressed. ValueError for an unknown id, RuntimeError when it is disabled (a command with no
+  document open, for example). It skips the busy gate that the UI applies (a running script is the busy task), and `edit.undo` / `edit.redo` are refused
+  (ValueError): use `doc.undo()` / `doc.redo()`, which end and restart the script's one undo step. A command that replaces the document (`file.open`, the
+  `new.*` ones) closes it under the script like `doc.open` does.
+- `commands.shortcut(id, context=None)` returns the key names (`['Ctrl+Y', 'Ctrl+Shift+Z']`); without a context, the one the command's first key is bound in
+  (`'global'` when it has none). `commands.set_shortcut(id, keys, context=None)` replaces the keys of that command in that context (one name or a list;
+  `''` or `[]` unbinds); ValueError for an unknown command or context or a key `KeyMap::parseKey` refuses (Esc, Space, a bare modifier). `commands.reset(id)`
+  restores the defaults in every context. `commands.contexts()` lists the context names (`KeyboardPage::contexts()`).
+- Key names are the ones `KeyMap::formatKey` writes (`Ctrl+Shift+Z`, `F5`, `[`). A **chord** is two strokes in a row, written `"Ctrl+K, Ctrl+C"` (comma and a
+  space between the strokes; the comma key itself is `"Ctrl+,"`). It works anywhere a key name does (`set_shortcut`, `register(shortcut=...)`, `shortcut()` returns
+  it as one string). Only the first stroke has to follow `KeyMap::allowedIn` (Ctrl or Alt in `global` / `textInput`); the second may be a bare letter. Esc and Space
+  are refused in either stroke. While the editor waits for the second stroke the status bar shows `Ctrl+K, ... (Esc cancels)`; any other key ends the wait and
+  is swallowed. A one-stroke key that equals a chord's first stroke wins, so the chord could never start (the Keyboard page and `KeyMap::conflicts` report it).
+
+How it reaches the window: `ScriptCommandHost` (in `scriptmodule.h`: the registry, the key map, a `run` function and a `keysChanged` function) is
+set by `WorkspaceController::registerActions` with `setScriptCommandHost` and cleared by its destructor with `clearScriptCommandHost(&host)` (which only
+clears when the host is still that one, like the snap pointer). Without a host (a plain console) every call raises RuntimeError "not available". Each
+function is wrapped with `guarded(...)`, so a script on a worker thread reaches the registry and key map on the main thread. `keysChanged` makes the
+window re-bind its Actions (`applyKeyMap`) and save `keymap.json5`, so a script's shortcut survives a restart exactly like one set on the Keyboard page.
+
+Tests (`tests/test_scriptmodule.cpp`, a `CommandHostFixture` with a small registry): `ScriptModule.commandsListAndDescribeTheRegistry`,
+`commandsRunAndRefuseWhatCannotRun`, `commandsReadAndChangeShortcuts`, `commandsRejectBadShortcuts`, `commandsAreUnavailableWithoutAWindow`.
+
+#### Registering your own commands: `commands.register` (2026-11-22, AC-01 phase 8)
+
+`commands.register(id, title, callback, category="Script", shortcut="", context="canvas")` adds a command to the editor's registry, so it shows in the command
+palette (Ctrl+Shift+P) and on the Settings Keyboard page, and runs from `shortcut` (a default key such as `"Ctrl+K"`, in `context`; the user can change or remove it
+on the Keyboard page like any other). `callback(doc)` runs as an ordinary script run (`PyConsolePanel::runScript` with `curvy.commands._invoke(id, doc)`), so it gets
+`doc`, is one undo step, prints to the console and has the script time limit. Rules:
+
+- `id` is letters, digits, `.`, `_`, `-`. Registering the same id again replaces title, callback, category and default key (the entry and its Action stay); an id
+  that belongs to a built-in command raises ValueError (`WorkspaceController::scriptCommandIds_` is the set of ids a script may replace).
+- A `shortcut` in `global` or `textInput` needs Ctrl or Alt (or is an F key): `KeyMap::allowedIn`, because a bare key there would fire while the user types in a field.
+  The Keyboard page and `set_shortcut` apply the same rule. Esc, Space and bare modifiers are refused everywhere.
+- The command lasts until the editor closes: put the registering script in the **startup folder** (below) to have it back every time, or run it again.
+- `commands.unregister(id)` removes a command a script registered (2026-11-22): its entry, its Action (taken out of the run loop first) and its default keys, and
+  the callback in `_callbacks`. ValueError for an unknown id or a built-in command. Keys the user set for it stay in `keymap.json5` (they move to `pending_`) and
+  apply again if the command is registered again. `CommandRegistry::remove` erases the entry (so `Entry` pointers die with it), `KeyMap::removeDefaults`
+  forgets it, and the controller's Actions live in a `std::list` so removing one leaves the others where the run loop points. Hook:
+  `ScriptCommandHost::removeCommand` (`WorkspaceController::removeScriptCommand`).
+- A key the user set for a script command is kept in `keymap.json5` even while the script has not run: `KeyMap` keeps overrides of commands it does not know
+  (`pending_`) and applies them when `addDefaults` sees the command.
+- The callbacks live in `curvy.commands._callbacks` (a dict in the module, released with the interpreter); the module is looked up by name when needed, never
+  captured.
+
+**Startup folder (2026-11-22).** Every `.py` in `startup/` next to `settings.json5` (`%LOCALAPPDATA%\curvy\startup`, a sibling of `scripts/`) runs once at launch, in name
+order (case-insensitive, so `01_commands.py` before `02_more.py`), after the window is up and before a `--run` script. They run one after the other as ordinary
+script runs (`doc`, console output, time limit, one undo step) named `startup/<file>.py` in the console; the next starts from the console's `onFinished`
+(`WorkspaceController::runStartupScripts` / `runNextStartupScript`, `startupQueue_`). A script that raises is shown in the console and the status bar and the
+rest still run; an empty or unreadable file is skipped. If a `--open` file is still loading the run waits for it. The folder is not created for the user, and a
+window without a settings path (the unit tests) never reads it. Trust: the folder is the user's own, like `scripts/`, so there is no allow prompt.
+
+`ScriptCommandHost::addCommand` is the hook (`WorkspaceController::addScriptCommand`: `CommandRegistry::add` or `replace`, `KeyMap::addDefaults`, one Action).
+Tests: `ScriptModule.aScriptRegistersItsOwnCommandAndTheEditorRunsItsCallbackWithTheDocument`, `registeringRefusesBadIdsCallbacksKeysAndBuiltInCommands`, and
+`MarqueeTest.aScriptCanRegisterACommandWithAKeyAndRegisteringAgainReplacesIt` (the real window). Chords and unregister: `commandsTakeChordShortcuts`,
+`aScriptUnregistersItsOwnCommandButNotABuiltInOne`. The startup runner and `removeScriptCommand` are controller code with no unit test (private members); a GUI
+check is still to do.

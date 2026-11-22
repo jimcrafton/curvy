@@ -12,9 +12,18 @@ namespace curvy {
         return Units::format(Units::toDisplay(points, Quantity::Length, units, double(document.ppi())), units.length, 2);
     }
 
+    bool SizeText::parseSigned(const SketchDocument& document, const std::string& text, double& points) {
+        double parsed = 0.0;
+        if (!Units::parseQuantity(text, Quantity::Length, document.units(), double(document.ppi()), parsed) || !std::isfinite(parsed)) {
+            return false;
+        }
+        points = parsed;
+        return true;
+    }
+
     bool SizeText::parse(const SketchDocument& document, const std::string& text, double& points) {
         double parsed = 0.0;
-        if (!Units::parseQuantity(text, Quantity::Length, document.units(), double(document.ppi()), parsed) || !std::isfinite(parsed) || parsed <= 0.0) {
+        if (!parseSigned(document, text, parsed) || parsed <= 0.0) {
             return false;
         }
         points = parsed;

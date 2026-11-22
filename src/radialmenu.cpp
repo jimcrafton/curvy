@@ -249,6 +249,14 @@ namespace curvy {
                     ctx.stroke_path(head);
                 }
             }
+            if (hot && !slot.shortcut.empty() && blSmall != nullptr) {
+                const double hintWidth = double(tiny.measureText(slot.shortcut).width) + 12.0;
+                const double hx = x + (w - hintWidth) * 0.5, hy = y + h + 2.0;
+                ctx.set_fill_style(rgb(theme.bgSurface));
+                ctx.fill_round_rect(BLRoundRect(hx, hy, hintWidth, 15.0, 4.0));
+                ctx.set_fill_style(rgb(theme.textMuted));
+                ctx.fill_utf8_text(BLPoint(hx + 6.0, hy + 11.0), *blSmall, slot.shortcut.c_str(), slot.shortcut.size());
+            }
             if (!slot.optionsCommand.empty()) {
                 // The option box (a tiny dialog glyph, heavier top edge) at the slot's outer end; it is a tap target. Dimmed when what it opens
                 // is not built.

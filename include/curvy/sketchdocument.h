@@ -96,6 +96,9 @@ namespace curvy {
         // Turns several shapes by `radians` (clockwise on the page) about `pivot` in one undo step; a rect becomes a closed polyline and an
         // ellipse a closed curve (see TraceItem::rotatedAbout). Refused for a bad index, a non-finite value or a locked layer; 0 or an empty
         // list is not a step.
+        // Applies a scale, a rotation and a move to several shapes in one undo step (what a handle drag on the canvas commits). Refused for a bad
+        // index, an invalid transform or a locked layer; the identity or an empty list is not a step.
+        void transformTraceItems(const std::vector<std::size_t>& indices, const TraceTransform& transform);
         void rotateTraceItems(const std::vector<std::size_t>& indices, const BLPoint& pivot, double radians);
         // One undo step; false (and no step) when there were none.
         bool clearTrace();

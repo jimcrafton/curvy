@@ -3,9 +3,11 @@
 The master list of canvas tools. **Update this file whenever a tool is added, renamed, rebound or removed.** Design of the tool system
 itself is in `docs/tools.md`; the trace tools are described in `docs/trace-layer.md`; the rings in `docs/ring-menus.md`.
 
-Last updated 2026-11-21. The commands behind the ring slots are in `docs/command-index.md`.
+Last updated 2026-11-22. The commands behind the ring slots are in `docs/command-index.md`.
 
-**Hotkeys.** No tool has a global hotkey today: a tool is chosen from a ring (Space, or a secondary press on the canvas), and the key is the
+**Hotkeys.** Since 2026-11-22 a tool has a plain-letter default key, bound in the `canvas` context (Select: V) or the `trace` context (trace tools: L line, R rect,
+E ellipse, P polyline, C curve, A arc, M dimension, S trace select, I image, G perspective): it fires only while the canvas has the focus, never while typing. The
+keys can be changed on the Settings Keyboard page or with `curvy.commands.set_shortcut`. A tool is also chosen from a ring (Space, or a secondary press on the canvas), and the key is the
 letter on its ring slot, pressed while that ring is open. The "Ring key" column gives the ring and the letter. Keys a tool handles once it
 is the current tool are in the "Keys in the tool" column.
 
@@ -21,7 +23,7 @@ is the current tool are in the "Keys in the tool" column.
 | Trace curve (`traceCurve`) | Smooth curve through clicked points (Catmull-Rom). Two points are legal. | Trace Draw ring C (option box) | as polyline |
 | Trace arc (`traceArc`) | Arc by three points or centre, start, end. Options: place by, clockwise. | Trace Draw ring A (option box) | Esc cancel; Backspace remove last point |
 | Trace dimension (`traceDimension`) | Click a trace shape to show its figures; double-click a label to type a value. | Trace ring M | Esc deselect shape |
-| Trace select (`traceSelect`) | Select, move and delete trace items. Its card stays open: type Width and Height of the selection (scaled about its top left; "Keep proportions" lock on by default), X and Y (move) and Rotate by (deg) (turns about the box centre; rect and ellipse become polyline and curve). | Trace ring S | Esc cancel / clear; Delete or Backspace delete |
+| Trace select (`traceSelect`) | Select, move and delete trace items. Its card stays open: type Width and Height of the selection (scaled about its top left; "Keep proportions" lock on by default), X and Y (move) and Rotate by (deg) (turns about the box centre; rect and ellipse become polyline and curve); the card labels scrub; the selection box has 8 scale handles and a rotate knob (Alt about centre, Shift flips proportion / 15 deg steps). | Trace ring S | Esc cancel / clear; Delete or Backspace delete |
 | Trace image (`traceImage`) | Choose, move (drag), resize in proportion (drag a corner) and delete reference pictures. Its card opens with the tool and stays open: type Width and Height (document unit, "Keep proportions" lock on by default) and set Opacity. | Trace Layer ring I | Esc drop drag / choice; Delete or Backspace delete |
 | Perspective (`tracePerspective`) | Set up and edit the perspective rig: a picker of nine setups (1, 2, 3 point, three variants) makes the points and a setup box to drag; press on empty canvas places a point only while the rig is empty, on a point drags it. Guides come from the active point in five styles; spacing and style are its options. See `docs/perspective-setup.md`. | Trace ring P (options: Shift+P) | Esc cancel / deselect; F step the fan spacing; Tab next active point; Enter put the setup box away; B show it; Delete remove the selected point |
 

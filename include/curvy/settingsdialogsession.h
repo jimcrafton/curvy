@@ -4,6 +4,7 @@
 // the settings in step. It lives in a header so the tests can drive it without showing a window.
 
 #include "curvy/editorfonts.h"
+#include "curvy/keyboardpage.h"
 #include "curvy/pythonhighlight.h"
 #include "curvy/settings.h"
 
@@ -50,7 +51,8 @@ namespace curvy::settingsdialog {
         {"navPen", "pagePen", SettingsPage::Pen},
         {"navDrawing", "pageDrawing", SettingsPage::Drawing},
         {"navFiles", "pageFiles", SettingsPage::Files},
-        {"navScriptEditor", "pageScriptEditor", SettingsPage::ScriptEditor}};
+        {"navScriptEditor", "pageScriptEditor", SettingsPage::ScriptEditor},
+        {"navKeyboard", "pageKeyboard", SettingsPage::Keyboard}};
 
     constexpr int leftDock = 1, rightDock = 2;   // Settings::docks indexes: top, left, right, bottom
 
@@ -82,6 +84,12 @@ namespace curvy::settingsdialog {
 
         newui::RootView& root() { return root_; }
 
+        // Gives the Keyboard page the commands and a working copy of the key map; `changed` is called after each edit. Call before wire().
+        void setKeyboard(const CommandRegistry& commands, KeyMap& keys, const newui::ActionContextTree& tree, std::function<void()> changed) {
+            keyboard_ = std::make_unique<KeyboardPage>(root_, commands, keys, tree, std::move(changed));
+        }
+        KeyboardPage* keyboard() { return keyboard_.get(); }
+
         void wire(const std::function<void(newui::DialogResult)>& closeWith) {
             using namespace newui;
             for (std::size_t i = 0; i < std::size(kPages); ++i) {
@@ -92,6 +100,9 @@ namespace curvy::settingsdialog {
             if (auto* reset = find<Button>("settingsReset")) {
                 reset->onClick += [this](Control&) {
                     working_.resetPage(kPages[page_].id);
+                    if (keyboard_ != nullptr && kPages[page_].id == SettingsPage::Keyboard) {
+                        keyboard_->resetAll();
+                    }
                     refresh();
                     changed_(working_);
                     return SyncReturn::Handled;
@@ -166,6 +177,9 @@ namespace curvy::settingsdialog {
                    [this] { return working_.traceLook.snapSize; });
 
             wireScriptEditor();
+            if (keyboard_ != nullptr) {
+                keyboard_->wire();
+            }
 
             if (auto* hexField = find<TextField>("canvasBackgroundHex")) {
                 auto commit = [this, hexField] {
@@ -504,6 +518,7 @@ namespace curvy::settingsdialog {
         Settings& working_;
         std::function<void(const Settings&)> changed_;
         std::vector<std::function<void()>> syncs_;
+        std::unique_ptr<KeyboardPage> keyboard_;
         std::size_t page_ = 0;
         bool updating_ = false;
     };

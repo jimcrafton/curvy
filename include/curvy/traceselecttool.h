@@ -20,6 +20,11 @@ namespace curvy {
     public:
         explicit TraceSelectTool(ToolContext context) : context_(std::move(context)), snapper_(context_.document, &context_.settings.snap) {}
 
+        // A selected shape set has handles on its bounding box: dragging a corner or an edge scales (about the opposite side, about the centre
+        // with Alt, in proportion when "Keep proportions" is on, the other way round with Shift) and the knob above the box rotates about
+        // its centre (Shift steps 15 degrees). The labels of X, Y, Width, Height and Rotate on the card scrub too. All of it previews live
+        // and ends as one undo step (TraceTransform, SketchDocument::transformTraceItems).
+
         std::string id() const override { return "traceSelect"; }
         std::string title() const override { return "Trace select"; }
 
@@ -43,8 +48,39 @@ namespace curvy {
         // Deletes the selected shapes; false when nothing was selected or the layer refused (locked).
         bool deleteSelection();
 
+        // Handle sizes, in screen pixels.
+        static constexpr double kHandlePixels = 8.0;
+        static constexpr double kHandleReach = 7.0;
+        static constexpr double kRotateOffset = 26.0;
+        // A scale handle: which edge or corner of the selection's box (-1 left/top, 0 middle, 1 right/bottom on each axis), or the rotate knob.
+        // @reflect ignore=true
+        struct Handle {
+            int hx = 0;
+            int hy = 0;
+            bool rotate = false;
+            bool valid = false;
+        };
+        // The handle under a document point (none when nothing is selected or the pointer is elsewhere). A scale handle on an axis where the
+        // selection has no extent is not offered.
+        Handle handleAt(const BLPoint& document) const;
+        // True while a handle drag or a scrub is previewing a transform.
+        bool previewing() const { return mode_ == Mode::Scaling || mode_ == Mode::Rotating || mode_ == Mode::Scrubbing; }
+        // What the previewed gesture would do to the selection (the identity when none).
+        TraceTransform previewTransform() const;
+
     private:
-        enum class Mode { Idle, Pressed, Moving, Marquee };
+        enum class Mode { Idle, Pressed, Moving, Marquee, Scaling, Rotating, Scrubbing };
+        enum class Scrub { None, X, Y, Width, Height, Rotation };
+
+        BLPoint handlePoint(const BLBox& box, const Handle& handle) const;
+        void beginHandle(const Handle& handle, const BLPoint& at);
+        // Turns the pointer into transform_ for the handle being dragged.
+        void dragHandle(const ToolEvent& event);
+        ToolOption scrubbed(ToolOption option, Scrub scrub, double unit);
+        bool scrubBegin(Scrub scrub, double& value);
+        void scrubChange(double value);
+        void scrubEnd(bool changed);
+        bool commit(const TraceTransform& transform, const char* what);
 
         std::size_t hitAt(const BLPoint& document) const;
         bool selected(std::size_t index) const;
@@ -68,6 +104,10 @@ namespace curvy {
         bool lockProportions_ = true;
         BLPoint pressAt_;
         BLPoint pointer_;
+        TraceTransform transform_;
+        BLBox gestureBox_ = BLBox(0.0, 0.0, 0.0, 0.0);   // the selection's box when a handle drag or a scrub began
+        Handle handle_;           // the handle being dragged
+        Scrub scrub_ = Scrub::None;
     };
 
 }

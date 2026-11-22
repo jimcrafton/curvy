@@ -11,6 +11,8 @@ namespace pybind11 {
 
 namespace curvy {
 
+    class CommandRegistry;
+    class KeyMap;
     class SketchDocument;
     class SelectionModel;
     struct SnapOptions;
@@ -18,6 +20,25 @@ namespace curvy {
     // Registers the `curvy` Python module (Document, Object, Selection, Swatch, Palette) in sys.modules. Needs the interpreter to be running and is
     // called once, by ScriptConsole, on the main thread.
     void registerCurvyModule();
+
+    // What `curvy.commands` works on: the editor's command registry and key map, a way to run one command, and what to do after the key map changed
+    // (the window re-binds its Actions and saves keymap.json5). Set by the window on the main thread; calls from scripts reach it through the main thread.
+    // @reflect ignore=true
+    struct ScriptCommandHost {
+        CommandRegistry* commands = nullptr;
+        KeyMap* keys = nullptr;
+        std::function<bool(const std::string&)> run;   // false when the command is unknown or disabled
+        std::function<void()> keysChanged;
+        // Adds a command a script registers (or refreshes one the same script registered before), with an optional default key ("Ctrl+K", "" for none) in
+        // a context. Its handler runs the script's callback. Returns "" when done, else why not (a built-in command has that id, the key is not allowed).
+        std::function<std::string(const std::string& id, const std::string& title, const std::string& category, const std::string& context,
+                                  const std::string& key)> addCommand;
+        // Removes a command a script registered (a built-in one is refused). Returns "" when done, else why not.
+        std::function<std::string(const std::string& id)> removeCommand;
+    };
+    void setScriptCommandHost(const ScriptCommandHost* host);
+    // Clears the host only if it is still `host` (a window that closes after a newer one opened leaves the newer one alone).
+    void clearScriptCommandHost(const ScriptCommandHost* host);
 
     // Runs `task` on the main thread, later; callable from any thread (the application passes RunLoop::post).
     using MainThreadPoster = std::function<void(std::function<void()>)>;

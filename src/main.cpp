@@ -126,6 +126,7 @@ int main(int argc, char** argv) {
     if (!options.openPath.empty()) {
         app.runLoop().post([&window, path = options.openPath]() { window.openFile(path); });   // the worker and its timer need the loop running
     }
+    app.runLoop().post([&window]() { window.runStartupScripts(); });   // before --run: a script given there may use what they register
     if (!options.runPath.empty()) {
         app.runLoop().post([&window, &options]() { window.runScriptFile(options.runPath, options.runArguments, options.exitAfterRun); });
     }

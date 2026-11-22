@@ -217,6 +217,28 @@ namespace curvy {
                         commitText(index, false);
                         return SyncReturn::Handled;
                     };
+                    if (row.option.scrubUnit > 0.0 && row.option.scrubBegin && row.option.scrubChange) {
+                        row.scrubber = NumberScrubber::attach(*row.label, row.option.scrubUnit, -1e9, 1e9);
+                        row.scrubber->onBegin += [this, index](NumberScrubber&, double& value) {
+                            const ToolOption& option = rows_[index].option;
+                            if ((option.enabled && !option.enabled()) || !option.scrubBegin(value)) {
+                                return SyncReturn(SyncReturn::Ignored);
+                            }
+                            return SyncReturn(SyncReturn::Handled);
+                        };
+                        row.scrubber->onChange += [this, index](NumberScrubber&, double value) {
+                            rows_[index].option.scrubChange(value);
+                            refresh();
+                            return SyncReturn::Handled;
+                        };
+                        row.scrubber->onEnd += [this, index](NumberScrubber&, bool changed) {
+                            if (rows_[index].option.scrubEnd) {
+                                rows_[index].option.scrubEnd(changed);
+                            }
+                            refresh();
+                            return SyncReturn::Handled;
+                        };
+                    }
                     break;
                 }
                 case ToolOption::Kind::Number: {

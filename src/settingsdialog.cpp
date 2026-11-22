@@ -12,7 +12,8 @@ namespace curvy {
 
     using namespace newui;
 
-    bool SettingsDialog::run(Frame& owner, Settings& settings, const std::function<void(const Settings&)>& apply) {
+    bool SettingsDialog::run(Frame& owner, Settings& settings, const std::function<void(const Settings&)>& apply,
+                             const Keyboard* keyboard) {
         Dialog dialog;
         dialog.setName("settings");
         if (!Bundle::instance().loadDialog(dialog)) {
@@ -21,6 +22,11 @@ namespace curvy {
         const Settings original = settings;
         Settings working = settings;
         settingsdialog::Session session(dialog.rootView(), working, apply);
+        const KeyMap originalKeys = keyboard != nullptr ? keyboard->keys : KeyMap();
+        KeyMap workingKeys = originalKeys;
+        if (keyboard != nullptr) {
+            session.setKeyboard(keyboard->commands, workingKeys, keyboard->tree, [&] { keyboard->apply(workingKeys); });
+        }
         session.wire([&dialog](DialogResult result) { dialog.close(result); });
         session.start();
 #ifdef CURVY_GUI_AUTOMATION
@@ -29,9 +35,15 @@ namespace curvy {
 #endif
         if (dialog.showModal(&owner) != DialogResult::Ok) {
             apply(original);
+            if (keyboard != nullptr) {
+                keyboard->apply(originalKeys);
+            }
             return false;
         }
         settings = working;
+        if (keyboard != nullptr) {
+            keyboard->keys = workingKeys;
+        }
         return true;
     }
 

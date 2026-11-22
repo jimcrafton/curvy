@@ -1,5 +1,6 @@
 #pragma once
 
+#include "curvy/numberscrubber.h"
 #include "curvy/tool.h"
 
 #include <newui/controls.h>
@@ -8,6 +9,7 @@
 #include <newui/subview.h>
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -66,6 +68,7 @@ namespace curvy {
             newui::Slider* slider = nullptr;
             newui::TextField* field = nullptr;
             std::vector<newui::Button*> buttons;   // an Action row
+            std::shared_ptr<NumberScrubber> scrubber;   // a Text row whose option scrubs
         };
 
         void clearRows();

@@ -179,6 +179,8 @@ namespace curvy {
                 pythonNodeSeconds = defaults.pythonNodeSeconds;
                 editorColors = defaults.editorColors;
                 break;
+            case SettingsPage::Keyboard:
+                break;   // the keys live in keymap.json5, not in the settings; the page resets them itself
         }
     }
 

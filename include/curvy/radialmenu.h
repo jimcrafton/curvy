@@ -17,6 +17,7 @@ namespace curvy {
         std::string key;       // shown on the slot and picked with the same key while the ring is open
         std::string command;
         std::string optionsCommand;   // when set the slot carries an option box at its outer end; tapping the box (or Shift + the key) runs this instead
+        std::string shortcut;         // the command's key from the key map ("Ctrl+Z"), shown under the slot while the pointer is on it; filled in by showRing
     };
 
     // @reflect ignore=true

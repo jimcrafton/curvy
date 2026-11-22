@@ -2,6 +2,7 @@
 #include <pyPythonNode.h>
 #include "curvy/assetpropertiesdialog.h"
 #include "curvy/assetpropertiesdialogsession.h"
+#include "curvy/commandpalette.h"
 #include "curvy/selectionmodel.h"
 #include "curvy/settingsdialog.h"
 #include "curvy/paletteimagedialog.h"
@@ -197,11 +198,13 @@ namespace curvy {
     }
 
     bool WorkspaceController::settingsDialog() {
-        if (!SettingsDialog::run(frame_, settings_, [this](const Settings& settings) { applySettings(settings); })) {
+        const SettingsDialog::Keyboard keyboard{commands_, keyMap_, loop_->contexts(), [this](const KeyMap& keys) { applyKeyMap(keys); }};
+        if (!SettingsDialog::run(frame_, settings_, [this](const Settings& settings) { applySettings(settings); }, &keyboard)) {
             return false;
         }
         applySettings(settings_);
         saveSettings();
+        saveKeyMap();
         model_->say("Settings saved");
         return true;
     }
@@ -571,7 +574,9 @@ namespace curvy {
 
         buildGraphOverlay();
         menu_ = new RadialMenu();
-        menu_->isEnabled = [](const std::string& command) { return commandWired(command); };
+        registerCommands();
+        registerActions();
+        menu_->isEnabled = [this](const std::string& command) { return commands_.enabled(command); };
         canvas_->addChild(menu_);
         docks_ = std::make_unique<DockController>(frame_, settings_, [this]() { saveSettings(); });
         buildRightDock();
@@ -704,6 +709,14 @@ namespace curvy {
                 ::UpdateWindow(frame_.rootView().windowHandle());
             };
             pyConsolePanel_->onFinished = [this](const ScriptResult& result) {
+                if (startupRunning_) {
+                    startupRunning_ = false;
+                    if (!result.ok) {
+                        model_->say("A startup script failed; see the console");
+                    }
+                    runNextStartupScript();
+                    return;
+                }
                 if (!commandLineRun_) {
                     return;
                 }
@@ -1039,7 +1052,6 @@ namespace curvy {
         };
         graphView_->onCloseRequested = [this]() { showGraph(false); };
         graphView_->onMessage = [this](const std::string& text) { model_->say(text); };
-        registerHistoryActions();
         graphView_->onKeyFilter = [this](std::uint32_t mask, std::uint32_t vk) { return filterGraphKey(mask, vk); };
         graphView_->onPasted = [this](std::uint32_t scope, const std::vector<NodeRef>& pasted) {
             if (!assetEvents_) {
@@ -1169,10 +1181,6 @@ namespace curvy {
             } else {
                 menu_->handleKey(keyName(vk), shift);
             }
-            return true;
-        }
-        if (vk == vkTab && !shift) {
-            toggleGraph();
             return true;
         }
         if (vk == vkSpaceBar) {
@@ -1343,7 +1351,8 @@ namespace curvy {
         document_.beforeRemove = nullptr;
         document_.afterRemove = nullptr;
         document_.onTimeMoved = nullptr;
-        for (Action& action : historyActions_) {
+        clearScriptCommandHost(&scriptCommands_);
+        for (Action& action : commandActions_) {
             loop_->unregisterAction(&action);
         }
         if (transformPanel_ != nullptr) {
@@ -1716,6 +1725,50 @@ namespace curvy {
         pyConsolePanel_->runScript(code, file.name + ".py");
     }
 
+    std::filesystem::path WorkspaceController::startupScriptsFolder() const {
+        const std::string settingsFile = settingsPath_.empty() ? Settings::defaultPath() : settingsPath_;
+        return std::filesystem::u8path(settingsFile).parent_path() / "startup";
+    }
+
+    void WorkspaceController::runStartupScripts() {
+        if (scriptConsole_ == nullptr || pyConsolePanel_ == nullptr || settingsPath_.empty()) {   // a window without a settings file (the tests) never reads the user's folder
+            return;
+        }
+        startupQueue_.clear();
+        for (const ScriptFile& file : ScriptsMenu::scriptsIn(startupScriptsFolder(), false)) {
+            startupQueue_.push_back(file);
+        }
+        runNextStartupScript();
+    }
+
+    void WorkspaceController::runNextStartupScript() {
+        if (busy_) {   // a file given with --open is still loading
+            loop_->postDelayed(std::chrono::milliseconds(50), [this, alive = alive_]() {
+                if (*alive) {
+                    runNextStartupScript();
+                }
+                return true;
+            });
+            return;
+        }
+        while (!startupQueue_.empty()) {
+            const ScriptFile file = startupQueue_.front();
+            startupQueue_.pop_front();
+            std::string code;
+            if (!ScriptsMenu::readScript(file.path, code)) {
+                model_->say("Could not read the startup script " + file.name + ".py");
+                continue;
+            }
+            if (code.find_first_not_of(" \t\r\n") == std::string::npos) {
+                continue;
+            }
+            // The next one starts from the console's onFinished, when this one is done.
+            startupRunning_ = true;
+            pyConsolePanel_->runScript(code, "startup/" + file.name + ".py");
+            return;
+        }
+    }
+
     void WorkspaceController::showPanelsMenu(const Point& screen) {
         const bool shown = !docks_->collapsed(DockSide::Right);
         presentMenu(panelsMenuEntries(shown), screen);
@@ -1802,7 +1855,11 @@ namespace curvy {
     }
 
     void WorkspaceController::showRing(const RadialRing& ring, const Point& at, bool byPress) {
-        menu_->open(ring, at, byPress);
+        RadialRing shown = ring;
+        for (RadialSlot& slot : shown.slots) {
+            slot.shortcut = shortcutFor(slot.command);
+        }
+        menu_->open(shown, at, byPress);
         model_->setRing(ring.title);
     }
 
@@ -1942,159 +1999,136 @@ namespace curvy {
         return SyncReturn::Handled;
     }
 
-    bool WorkspaceController::commandWired(const std::string& command) {
-        static const std::set<std::string> wired = {
-            "file.open", "file.save", "dialog.new", "dialog.setup", "dialog.settings", "view.fitPage", "view.toolbar", "view.properties", "view.toggleRulers", "view.toggleGuides", "view.lockGuides", "view.clearGuides", "view.resetRulerOrigin",
-            "view.graph", "view.theme", "select.by", "select.similar", "tool.select", "options.select", "tool.traceRect", "tool.traceEllipse", "tool.tracePolyline", "options.tracePolyline", "tool.traceCurve", "options.traceCurve", "tool.traceArc", "options.traceArc", "tool.traceDimension", "tool.traceLine", "tool.traceSelect", "tool.tracePerspective", "options.tracePerspective", "view.toggleTrace", "trace.lock", "trace.clear", "trace.placeImage", "tool.traceImage", "options.traceImage", "snap.toggle", "options.snap",
-            "graph.display", "graph.bypass", "graph.freeze", "graph.rename", "graph.group", "graph.ungroup", "graph.enter", "graph.exit", "graph.data"};
-        if (wired.count(command) != 0) {
-            return true;
-        }
-        for (const PageSize& page : kPages) {
-            if (command == page.command) {
-                return true;
-            }
-        }
-        for (const RingEntry& ring : kRings) {
-            if (command == ring.command) {
-                return true;
-            }
-        }
-        return false;
-    }
+    void WorkspaceController::registerCommands() {
+        const auto tool = [this](const char* id, const char* title, const char* toolId, const char* message, bool sizeCard = false) -> CommandRegistry::Entry& {
+            return commands_.add(id, title, "Tools", [this, toolId, message, sizeCard] {
+                tools_.setCurrent(toolId);
+                canvas_->style().markDirty();   // the trace sheet shows while a trace tool is current
+                if (sizeCard) {
+                    showChosenSizeCard(toolId);
+                }
+                model_->say(message);
+            });
+        };
+        const auto options = [this](const char* id, const char* title, const char* toolId) {
+            commands_.add(id, title, "Tools", [this, toolId] {
+                tools_.setCurrent(toolId);
+                canvas_->style().markDirty();
+                showToolOptions(toolId, menu_->optionAnchor());
+            });
+        };
+        const auto graph = [this](const char* id, const char* title) {
+            const std::string command = id;
+            commands_.add(id, title, "Node graph", [this, command] { runGraphCommand(command); });
+        };
+        const auto guide = [this](const char* id, const char* title) {
+            const std::string command = id;
+            commands_.add(id, title, "View", [this, command] { runGuideCommand(command); });
+        };
 
-    void WorkspaceController::runCommand(const std::string& command) {
-        struct CardSync {
-            WorkspaceController& self;
-            ~CardSync() { self.syncOptionsCard(); }
-        } cardSync{*this};
-        if (busy_ && command != "view.theme" && command.rfind("ring.", 0) != 0) {
-            model_->say(taskLabel_ + " - wait for it to finish, or press Esc to cancel");
-            return;
-        }
-        if (runGraphCommand(command)) {
-            return;
-        }
-        if (command == "file.open") {
-            openFile();
-            return;
-        }
-        if (command == "file.save") {
-            saveFile();
-            return;
-        }
+        commands_.add("file.open", "Open", "File", [this] { openFile(); });
+        commands_.add("file.save", "Save", "File", [this] { saveFile(); });
+        commands_.add("dialog.new", "New document...", "File", [this] { newDocumentDialog(); });
+        commands_.add("dialog.setup", "Document setup...", "File", [this] { documentSetup(); });
+        commands_.add("dialog.settings", "Settings...", "File", [this] { settingsDialog(); });
         for (const PageSize& page : kPages) {
-            if (command == page.command) {
-                newDocument(page.name, page.width, page.height);
-                return;
-            }
+            commands_.add(page.command, std::string("New ") + page.name, "File", [this, &page] { newDocument(page.name, page.width, page.height); });
         }
         for (const RingEntry& ring : kRings) {
-            if (command == ring.command) {
+            commands_.add(ring.command, std::string("Ring: ") + (ring.command + 5), "Rings", [this, &ring] {
                 const RadialRing made = ring.make();
                 showRing(made, ringPoint(), false);
-                return;
-            }
+            }).allowedWhileBusy = true;
         }
-        if (command == "dialog.new") {
-            newDocumentDialog();
-        } else if (command == "dialog.setup") {
-            documentSetup();
-        } else if (command == "view.fitPage") {
+
+        commands_.add("view.fitPage", "Fit page", "View", [this] {
             if (model_->documentOpen()) {
                 canvas_->zoomToFit();
                 model_->say("Fit page");
             }
-        } else if (command == "view.toggleRulers") {
+        });
+        commands_.add("view.toolbar", "Show / hide the left dock", "View", [this] { toggleDock(DockSide::Left); });
+        commands_.add("view.properties", "Show / hide the right dock", "View", [this] { toggleDock(DockSide::Right); });
+        CommandRegistry::Entry& graphToggle = commands_.add("view.graph", "Show / hide the node graph", "View", [this] { toggleGraph(); });
+        graphToggle.bindings = {{"graph", vkTab, kmUndefined}};
+        graphToggle.allowedWhileBusy = true;   // Tab in the graph worked during a task before it was a command
+        const auto history = [this](const char* id, const char* title, bool forward, std::uint32_t key, std::uint32_t mask) {
+            CommandRegistry::Entry& entry = commands_.add(id, title, "Edit", [this, forward] { stepHistory(forward); });
+            entry.allowedWhileBusy = true;
+            entry.bindings.push_back({"global", key, mask});
+            return &entry;
+        };
+        history("edit.undo", "Undo", false, vkLetterZ, kmCtrl);
+        history("edit.redo", "Redo", true, vkLetterY, kmCtrl)->bindings.push_back({"global", vkLetterZ, kmCtrl | kmShift});
+        const auto textHistory = [this](const char* id, const char* title, bool forward, std::uint32_t key, std::uint32_t mask) {
+            CommandRegistry::Entry& entry = commands_.add(id, title, "Edit", [this, forward] {
+                if (auto* editor = dynamic_cast<TextControl*>(frame_.rootView().focusedSubView())) {
+                    if (forward) {
+                        editor->redo();
+                    } else {
+                        editor->undo();
+                    }
+                }
+            });
+            entry.allowedWhileBusy = true;
+            entry.bindings.push_back({"textInput", key, mask});
+            return &entry;
+        };
+        textHistory("text.undo", "Undo text", false, vkLetterZ, kmCtrl);
+        textHistory("text.redo", "Redo text", true, vkLetterY, kmCtrl)->bindings.push_back({"textInput", vkLetterZ, kmCtrl | kmShift});
+        CommandRegistry::Entry& selectAll = commands_.add("edit.selectAll", "Select all", "Select", [this] { selectTool_->selectAll(); });
+        selectAll.enabled = [this] { return model_->documentOpen(); };
+        selectAll.allowedWhileBusy = true;
+        selectAll.bindings = {{"canvas", vkLetterA, kmCtrl}};
+        CommandRegistry::Entry& palette = commands_.add("app.commandPalette", "Command palette...", "Edit", [this] {
+            const std::string chosen = CommandPalette::choose(frame_, commands_, keyMap_);
+            if (!chosen.empty()) {
+                runCommand(chosen);
+            }
+        });
+        palette.allowedWhileBusy = true;
+        palette.bindings = {{"global", vkLetterP, kmCtrl | kmShift}};
+        commands_.add("view.theme", "Toggle dark / light theme", "View", [this] {
+            setDarkTheme(!Theme::current().isDark);
+            model_->say(Theme::current().isDark ? "Dark theme" : "Light theme");
+        }).allowedWhileBusy = true;
+        commands_.add("view.toggleRulers", "Show / hide rulers", "View", [this] {
             settings_.rulersVisible = !settings_.rulersVisible;
             canvas_->setRulersVisible(settings_.rulersVisible);
             saveSettings();
             model_->say(settings_.rulersVisible ? "Rulers shown" : "Rulers hidden");
-        } else if (command == "view.toggleGuides" || command == "view.lockGuides" || command == "view.clearGuides" || command == "view.resetRulerOrigin") {
-            runGuideCommand(command);
-        } else if (command == "select.by") {
-            showSelectPanel();
-        } else if (command == "tool.select") {
-            tools_.setCurrent("select");
-            canvas_->style().markDirty();
-            model_->say("Select");
-        } else if (command == "tool.traceRect") {
-            tools_.setCurrent("traceRect");
-            canvas_->style().markDirty();   // the trace sheet shows while this tool is current
-            model_->say("Trace rectangle: drag on the canvas (Shift square, Alt from the centre)");
-        } else if (command == "tool.traceEllipse") {
-            tools_.setCurrent("traceEllipse");
-            canvas_->style().markDirty();
-            model_->say("Trace ellipse: drag on the canvas (Shift circle, Alt from the centre)");
-        } else if (command == "tool.tracePolyline") {
-            tools_.setCurrent("tracePolyline");
-            canvas_->style().markDirty();
-            model_->say("Trace polyline: click to add points, Enter or double-click to finish, click the first point to close");
-        } else if (command == "tool.traceCurve") {
-            tools_.setCurrent("traceCurve");
-            canvas_->style().markDirty();
-            model_->say("Trace curve: click two or more points, Enter or double-click to finish, click the first point to close");
-        } else if (command == "tool.traceArc") {
-            tools_.setCurrent("traceArc");
-            canvas_->style().markDirty();
-            model_->say("Trace arc: three clicks (start, a point on the arc, end); the options card has centre, start, end");
-        } else if (command == "tool.traceDimension") {
-            tools_.setCurrent("traceDimension");
-            canvas_->style().markDirty();
-            model_->say("Trace dimension: click a shape to show its figures, double-click a figure to type a new value");
-        } else if (command == "options.traceArc") {
-            tools_.setCurrent("traceArc");
-            canvas_->style().markDirty();
-            showToolOptions("traceArc", menu_->optionAnchor());
-        } else if (command == "options.traceCurve") {
-            tools_.setCurrent("traceCurve");
-            canvas_->style().markDirty();
-            showToolOptions("traceCurve", menu_->optionAnchor());
-        } else if (command == "options.tracePolyline") {
-            tools_.setCurrent("tracePolyline");
-            canvas_->style().markDirty();
-            showToolOptions("tracePolyline", menu_->optionAnchor());
-        } else if (command == "tool.traceLine") {
-            tools_.setCurrent("traceLine");
-            canvas_->style().markDirty();
-            model_->say("Trace line: drag on the canvas (Shift locks the angle to 45 degrees)");
-        } else if (command == "tool.traceSelect") {
-            tools_.setCurrent("traceSelect");
-            canvas_->style().markDirty();
-            showChosenSizeCard("traceSelect");
-            model_->say("Trace select: click or drag a box to select, drag to move, Delete removes");
-        } else if (command == "tool.tracePerspective") {
-            tools_.setCurrent("tracePerspective");
-            canvas_->style().markDirty();
-            model_->say("Perspective: click to place a vanishing point (up to three), drag one to move it, Delete removes");
-        } else if (command == "options.tracePerspective") {
-            tools_.setCurrent("tracePerspective");
-            canvas_->style().markDirty();
-            showToolOptions("tracePerspective", menu_->optionAnchor());
-        } else if (command == "view.toggleTrace") {
-            if (model_->documentOpen()) {
-                document_.setTraceVisible(!document_.trace().visible());
-                model_->say(document_.trace().visible() ? "Trace layer shown" : "Trace layer hidden");
+        });
+        guide("view.toggleGuides", "Show / hide guides");
+        guide("view.lockGuides", "Lock / unlock guides");
+        guide("view.clearGuides", "Delete all guides");
+        guide("view.resetRulerOrigin", "Reset the ruler origin");
+
+        commands_.add("select.by", "Select by...", "Select", [this] { showSelectPanel(); });
+        commands_.add("select.similar", "Select similar", "Select", [this] {
+            if (selectPanel_ != nullptr && !selectPanel_->selectSimilar()) {
+                model_->say(selectPanel_->status());
             }
-        } else if (command == "snap.toggle") {
-            settings_.snap.enabled = !settings_.snap.enabled;
-            saveSettings();
-            model_->say(settings_.snap.enabled ? "Snapping on" : "Snapping off");
-        } else if (command == "options.snap") {
-            showToolOptions("snap", menu_->optionAnchor());
-        } else if (command == "trace.toggleGuides") {
-            if (model_->documentOpen()) {
-                document_.setTraceGuidesVisible(!document_.trace().guidesVisible());
-                model_->say(document_.trace().guidesVisible() ? "Perspective guides shown" : "Perspective guides hidden");
-            }
-        } else if (command == "trace.lock") {
-            if (model_->documentOpen()) {
-                document_.setTraceLocked(!document_.trace().locked());
-                model_->say(document_.trace().locked() ? "Trace layer locked" : "Trace layer unlocked");
-            }
-        } else if (command == "trace.placeImage") {
-            placeTraceImage();
-        } else if (command == "tool.traceImage") {
+        });
+
+        tool("tool.select", "Select tool", "select", "Select").bindings = {{"canvas", vkLetterV, kmUndefined}};
+        commands_.add("options.select", "Select tool options", "Tools", [this] { showToolOptions("select", menu_->optionAnchor()); });
+        tool("tool.traceRect", "Trace rectangle", "traceRect", "Trace rectangle: drag on the canvas (Shift square, Alt from the centre)").bindings = {{"trace", vkLetterR, kmUndefined}};
+        tool("tool.traceEllipse", "Trace ellipse", "traceEllipse", "Trace ellipse: drag on the canvas (Shift circle, Alt from the centre)").bindings = {{"trace", vkLetterE, kmUndefined}};
+        tool("tool.tracePolyline", "Trace polyline", "tracePolyline",
+             "Trace polyline: click to add points, Enter or double-click to finish, click the first point to close").bindings = {{"trace", vkLetterP, kmUndefined}};
+        options("options.tracePolyline", "Polyline options", "tracePolyline");
+        tool("tool.traceCurve", "Trace curve", "traceCurve", "Trace curve: click two or more points, Enter or double-click to finish, click the first point to close").bindings = {{"trace", vkLetterC, kmUndefined}};
+        options("options.traceCurve", "Curve options", "traceCurve");
+        tool("tool.traceArc", "Trace arc", "traceArc", "Trace arc: three clicks (start, a point on the arc, end); the options card has centre, start, end").bindings = {{"trace", vkLetterA, kmUndefined}};
+        options("options.traceArc", "Arc options", "traceArc");
+        tool("tool.traceDimension", "Trace dimension", "traceDimension",
+             "Trace dimension: click a shape to show its figures, double-click a figure to type a new value").bindings = {{"trace", vkLetterM, kmUndefined}};
+        tool("tool.traceLine", "Trace line", "traceLine", "Trace line: drag on the canvas (Shift locks the angle to 45 degrees)").bindings = {{"trace", vkLetterL, kmUndefined}};
+        tool("tool.traceSelect", "Trace select", "traceSelect", "Trace select: click or drag a box to select, drag to move, Delete removes", true).bindings = {{"trace", vkLetterS, kmUndefined}};
+        tool("tool.tracePerspective", "Perspective", "tracePerspective",
+             "Perspective: click to place a vanishing point (up to three), drag one to move it, Delete removes").bindings = {{"trace", vkLetterG, kmUndefined}};
+        options("options.tracePerspective", "Perspective options", "tracePerspective");
+        CommandRegistry::Entry& traceImage = commands_.add("tool.traceImage", "Trace image", "Tools", [this] {
             tools_.setCurrent("traceImage");
             canvas_->style().markDirty();
             showChosenSizeCard("traceImage");
@@ -2103,11 +2137,29 @@ namespace curvy {
             } else {
                 model_->say("Trace image: click a picture to choose it, drag to move, drag a corner to resize, Delete removes");
             }
-        } else if (command == "options.traceImage") {
-            tools_.setCurrent("traceImage");
-            canvas_->style().markDirty();
-            showToolOptions("traceImage", menu_->optionAnchor());
-        } else if (command == "trace.clear") {
+        });
+        traceImage.bindings = {{"trace", vkLetterI, kmUndefined}};
+        options("options.traceImage", "Trace image options", "traceImage");
+
+        commands_.add("view.toggleTrace", "Show / hide the trace layer", "Trace", [this] {
+            if (model_->documentOpen()) {
+                document_.setTraceVisible(!document_.trace().visible());
+                model_->say(document_.trace().visible() ? "Trace layer shown" : "Trace layer hidden");
+            }
+        });
+        commands_.add("trace.toggleGuides", "Show / hide the perspective guides", "Trace", [this] {
+            if (model_->documentOpen()) {
+                document_.setTraceGuidesVisible(!document_.trace().guidesVisible());
+                model_->say(document_.trace().guidesVisible() ? "Perspective guides shown" : "Perspective guides hidden");
+            }
+        });
+        commands_.add("trace.lock", "Lock / unlock the trace layer", "Trace", [this] {
+            if (model_->documentOpen()) {
+                document_.setTraceLocked(!document_.trace().locked());
+                model_->say(document_.trace().locked() ? "Trace layer locked" : "Trace layer unlocked");
+            }
+        });
+        commands_.add("trace.clear", "Delete every trace item", "Trace", [this] {
             if (model_->documentOpen()) {
                 try {
                     model_->say(document_.clearTrace() ? "Trace layer cleared" : "The trace layer is empty");
@@ -2115,28 +2167,76 @@ namespace curvy {
                     model_->say(error.what());
                 }
             }
-        } else if (command.compare(0, 5, "tool.") == 0) {
-            model_->say("The " + command.substr(5) + " tool is not built yet");
-        } else if (command == "options.select") {
-            showToolOptions("select", menu_->optionAnchor());
-        } else if (command == "select.similar") {
-            if (selectPanel_ != nullptr && !selectPanel_->selectSimilar()) {
-                model_->say(selectPanel_->status());
+        });
+        commands_.add("trace.placeImage", "Place a reference image", "Trace", [this] { placeTraceImage(); });
+        commands_.add("snap.toggle", "Snapping on / off", "Trace", [this] {
+            settings_.snap.enabled = !settings_.snap.enabled;
+            saveSettings();
+            model_->say(settings_.snap.enabled ? "Snapping on" : "Snapping off");
+        });
+        commands_.add("options.snap", "Snap options", "Trace", [this] { showToolOptions("snap", menu_->optionAnchor()); });
+
+        graph("graph.display", "Show the node on the canvas");
+        graph("graph.bypass", "Bypass / enable the node");
+        graph("graph.freeze", "Freeze / unfreeze the node");
+        graph("graph.rename", "Rename the node");
+        graph("graph.group", "Group the node");
+        graph("graph.ungroup", "Ungroup the node");
+        graph("graph.enter", "Enter the layer or group");
+        graph("graph.exit", "Leave the current network");
+        graph("graph.data", "Point table of the node");
+
+        registerPlannedCommands();
+    }
+
+    void WorkspaceController::registerPlannedCommands() {
+        struct Planned {
+            const char* id;
+            const char* title;
+            const char* category;
+        };
+        const Planned planned[] = {
+            {"tool.rect", "Rectangle", "Tools"}, {"tool.ellipse", "Ellipse", "Tools"}, {"tool.polygon", "Polygon", "Tools"}, {"options.polygon", "Polygon options", "Tools"},
+            {"tool.star", "Star", "Tools"}, {"options.star", "Star options", "Tools"}, {"tool.line", "Line", "Tools"}, {"tool.pencil", "Freehand", "Tools"},
+            {"options.pencil", "Freehand options", "Tools"}, {"tool.text", "Text", "Tools"}, {"dialog.shape", "Shape options...", "Tools"},
+            {"file.importPdf", "Import PDF / AI", "File"}, {"file.placeImage", "Place a picture", "File"}, {"file.traceImage", "Trace a picture", "File"},
+            {"file.exportImage", "Export image", "File"}, {"file.exportPdf", "Export PDF", "File"}, {"file.exportEps", "Export EPS", "File"},
+            {"file.exportArtboards", "Export artboards", "File"}, {"doc.newArtboard", "New artboard", "File"}, {"view.timeline", "Timeline", "View"},
+            {"dialog.object", "Object properties...", "Object"}, {"object.group", "Group the selected shapes", "Object"},
+            {"object.flipHorizontal", "Flip horizontally", "Object"}, {"object.lock", "Lock the selection", "Object"}, {"card.color", "Colour card", "Object"},
+            {"card.stroke", "Stroke card", "Object"}, {"edit.duplicate", "Duplicate", "Edit"}, {"edit.delete", "Delete", "Edit"},
+            {"arrange.bringToFront", "Bring to front", "Arrange"}, {"arrange.bringForward", "Bring forward", "Arrange"},
+            {"arrange.sendBackward", "Send backward", "Arrange"}, {"arrange.sendToBack", "Send to back", "Arrange"}};
+        for (const Planned& entry : planned) {
+            if (commands_.has(entry.id)) {
+                continue;
             }
-        } else if (command == "dialog.settings") {
-            settingsDialog();
-        } else if (command == "view.toolbar") {
-            toggleDock(DockSide::Left);
-        } else if (command == "view.properties") {
-            toggleDock(DockSide::Right);
-        } else if (command == "view.graph") {
-            toggleGraph();
-        } else if (command == "view.theme") {
-            setDarkTheme(!Theme::current().isDark);
-            model_->say(Theme::current().isDark ? "Dark theme" : "Light theme");
-        } else {
-            model_->say("(" + command + " is not wired yet)");
+            const std::string title = entry.title;
+            CommandRegistry::Entry& added = commands_.add(entry.id, entry.title, entry.category, [this, title] { model_->say(title + " is not built yet"); });
+            added.enabled = [] { return false; };
+            added.planned = true;
         }
+    }
+
+    void WorkspaceController::runCommand(const std::string& command) {
+        struct CardSync {
+            WorkspaceController& self;
+            ~CardSync() { self.syncOptionsCard(); }
+        } cardSync{*this};
+        const CommandRegistry::Entry* entry = commands_.find(command);
+        if (busy_ && (entry == nullptr || !entry->allowedWhileBusy)) {
+            model_->say(taskLabel_ + " - wait for it to finish, or press Esc to cancel");
+            return;
+        }
+        if (entry == nullptr) {
+            model_->say("(" + command + " is not wired yet)");
+            return;
+        }
+        if (entry->planned) {
+            model_->say(command.compare(0, 5, "tool.") == 0 ? "The " + command.substr(5) + " tool is not built yet" : entry->title + " is not built yet");
+            return;
+        }
+        commands_.run(command);
     }
 
     void WorkspaceController::showSelectPanel() {
@@ -2440,33 +2540,167 @@ namespace curvy {
         return std::string();
     }
 
-    void WorkspaceController::registerHistoryActions() {
-        struct Binding {
-            VirtualKeyCode key;
-            std::uint32_t mask;
-            bool forward;
+    // One Action per command; the run loop matches the ones with keys, per context, before any view sees the key.
+    void WorkspaceController::registerActions() {
+        newui::ActionContextTree& tree = loop_->contexts();
+        const newui::ActionContext global = newui::ActionContext::global();
+        tree.setParent(newui::ActionContext("canvas"), global);
+        tree.setParent(newui::ActionContext("graph"), global);
+        tree.setParent(newui::ActionContext("trace"), newui::ActionContext("canvas"));
+        tree.setParent(newui::ActionContext("textInput"), global);
+        tree.setParent(newui::ActionContext("ring"), global);
+        loop_->setActiveContextsProvider([this] { return activeContexts(); });
+        loop_->onChordPending = [this](bool pending, std::uint32_t key, std::uint32_t mask) {
+            model_->say(pending ? KeyMap::formatKey(KeyMap::Key{key, mask}) + ", ... (Esc cancels)" : std::string());
         };
-        const Binding bindings[] = {{vkLetterZ, kmCtrl, false}, {vkLetterY, kmCtrl, true}, {vkLetterZ, kmCtrl | kmShift, true}};
-        for (std::size_t i = 0; i < historyActions_.size(); ++i) {
-            Action& action = historyActions_[i];
-            action.text = bindings[i].forward ? "Redo" : "Undo";
-            action.setHotkey(bindings[i].key, bindings[i].mask);
-            action.onActionPerformed.add([this, forward = bindings[i].forward](Action&) {
-                // The hotkey is taken before any view sees the key, so a multi-line editor with the focus undoes its own text here (and
-                // the document is left alone). Single-line panel fields keep the document's undo: they commit to the document as they change.
-                if (auto* editor = dynamic_cast<TextControl*>(frame_.rootView().focusedSubView())) {
-                    if (forward) {
-                        editor->redo();
-                    } else {
-                        editor->undo();
-                    }
-                    return SyncReturn::Handled;
-                }
-                stepHistory(forward);
-                return SyncReturn::Handled;
-            });
-            loop_->registerAction(&action);
+        keyMap_.setDefaults(commands_);
+        if (!settingsPath_.empty()) {   // a window without a settings file (the tests) never reads the user's keymap
+            keyMap_.load(keyMapPath());
         }
+        for (const CommandRegistry::Entry& entry : commands_.all()) {
+            makeCommandAction(entry);
+        }
+        // A script's commands.run skips the busy gate: the script is the task that is busy.
+        scriptCommands_.commands = &commands_;
+        scriptCommands_.keys = &keyMap_;
+        scriptCommands_.run = [this](const std::string& id) {
+            const bool ran = commands_.run(id);
+            syncOptionsCard();
+            return ran;
+        };
+        scriptCommands_.addCommand = [this](const std::string& id, const std::string& title, const std::string& category, const std::string& context,
+                                            const std::string& key) { return addScriptCommand(id, title, category, context, key); };
+        scriptCommands_.removeCommand = [this](const std::string& id) { return removeScriptCommand(id); };
+        scriptCommands_.keysChanged = [this] {
+            applyKeyMap(keyMap_);
+            saveKeyMap();
+        };
+        setScriptCommandHost(&scriptCommands_);
+    }
+
+    newui::Action& WorkspaceController::makeCommandAction(const CommandRegistry::Entry& entry) {
+        Action& action = commandActions_.emplace_back(newui::CommandId(entry.id), entry.title);
+        keyMap_.applyTo(action, entry.id);
+        action.onActionPerformed.add([this, id = entry.id](Action&) {
+            runCommand(id);
+            return SyncReturn::Handled;
+        });
+        loop_->registerAction(&action);   // a user key can be added to any command later
+        return action;
+    }
+
+    std::string WorkspaceController::addScriptCommand(const std::string& id, const std::string& title, const std::string& category, const std::string& context,
+                                                      const std::string& key) {
+        if (commands_.has(id) && scriptCommandIds_.count(id) == 0) {
+            return "'" + id + "' is a built-in command; pick another id";
+        }
+        std::vector<CommandRegistry::Binding> bindings;
+        if (!key.empty()) {
+            KeyMap::Key parsed;
+            if (!KeyMap::parseKey(key, parsed) || !KeyMap::allowedIn(context, parsed)) {
+                return "'" + key + "' cannot be used in the '" + context + "' context";
+            }
+            bindings.push_back({context, parsed.key, parsed.mask, parsed.key2, parsed.mask2});
+        }
+        // The handler runs the callback as a script run, so it gets the document, one undo step, the console's output and its time limit.
+        const auto handler = [this, id, title] {
+            if (pyConsolePanel_ == nullptr) {
+                model_->say("Python is not available, so " + title + " cannot run");
+                return;
+            }
+            pyConsolePanel_->runScript("import curvy.commands\ncurvy.commands._invoke('" + id + "', doc)", title);
+        };
+        const bool known = commands_.has(id);
+        CommandRegistry::Entry& entry = known ? commands_.replace(id, title, category, handler) : commands_.add(id, title, category, handler);
+        entry.bindings = bindings;
+        scriptCommandIds_.insert(id);
+        keyMap_.addDefaults(entry);
+        if (Action* action = actionFor(id)) {
+            action->text = title;
+            keyMap_.applyTo(*action, id);
+        } else {
+            makeCommandAction(entry);
+        }
+        return std::string();
+    }
+
+    std::string WorkspaceController::removeScriptCommand(const std::string& id) {
+        if (!commands_.has(id)) {
+            return "no command '" + id + "'";
+        }
+        if (scriptCommandIds_.count(id) == 0) {
+            return "'" + id + "' is a built-in command and cannot be unregistered";
+        }
+        for (auto it = commandActions_.begin(); it != commandActions_.end(); ++it) {
+            if (it->commandId().has_value() && it->commandId()->toString() == id) {
+                loop_->unregisterAction(&*it);
+                commandActions_.erase(it);
+                break;
+            }
+        }
+        keyMap_.removeDefaults(id);
+        commands_.remove(id);
+        scriptCommandIds_.erase(id);
+        return std::string();
+    }
+
+    newui::Action* WorkspaceController::actionFor(const std::string& command) {
+        for (Action& action : commandActions_) {
+            if (action.commandId().has_value() && action.commandId()->toString() == command) {
+                return &action;
+            }
+        }
+        return nullptr;
+    }
+
+    // The first key of a command in a context a ring user can reach (not the ring's own or a text field's), for the hint under a ring slot.
+    std::string WorkspaceController::shortcutFor(const std::string& command) const {
+        for (const KeyMap::Binding& binding : keyMap_.bindingsFor(command)) {
+            if (binding.context != "ring" && binding.context != "textInput") {
+                return KeyMap::formatKey(binding.key);
+            }
+        }
+        return std::string();
+    }
+
+    void WorkspaceController::applyKeyMap(const KeyMap& keys) {
+        keyMap_ = keys;
+        for (Action& action : commandActions_) {
+            if (action.commandId().has_value()) {
+                keyMap_.applyTo(action, action.commandId()->toString());
+            }
+        }
+    }
+
+    void WorkspaceController::saveKeyMap() const {
+        if (!settingsPath_.empty()) {
+            keyMap_.save(keyMapPath());
+        }
+    }
+
+    std::string WorkspaceController::keyMapPath() const {
+        return (std::filesystem::u8path(settingsPath_).parent_path() / "keymap.json5").u8string();
+    }
+
+    // The most specific contexts the key goes to. A text control with the focus gets its own undo (single-line panel fields commit to the document as
+    // they change, but they are text controls too and keep their own undo); the canvas and graph only count while they have the focus.
+    std::vector<newui::ActionContext> WorkspaceController::activeContexts() const {
+        if (menu_ != nullptr && menu_->isOpen()) {
+            return {newui::ActionContext("ring")};
+        }
+        View* focused = frame_.rootView().focusedSubView();
+        if (dynamic_cast<TextControl*>(focused) != nullptr) {
+            return {newui::ActionContext("textInput")};
+        }
+        if (focused != nullptr && focused == canvas_) {
+            const Tool* tool = tools_.current();
+            const bool trace = tool != nullptr && tool->id().compare(0, 5, "trace") == 0;
+            return {newui::ActionContext(trace ? "trace" : "canvas")};
+        }
+        if (focused != nullptr && focused == graphView_) {
+            return {newui::ActionContext("graph")};
+        }
+        return {};
     }
 
     bool WorkspaceController::stepHistory(bool forward) {
@@ -2506,10 +2740,6 @@ namespace curvy {
     }
 
     bool WorkspaceController::filterKey(std::uint32_t mask, std::uint32_t vk) {
-        if ((mask & kmCtrl) != 0 && (mask & kmAlt) == 0 && (mask & kmShift) == 0 && vk == vkLetterA && !menu_->isOpen() && model_->documentOpen()) {
-            selectTool_->selectAll();   // the canvas has the focus when this filter runs, so a text field keeps its own Ctrl+A
-            return true;
-        }
         if ((mask & kmAlt) != 0 || ((mask & kmCtrl) != 0 && vk != vkSpaceBar)) {   // Ctrl+Space is the zoom drag
             return false;
         }

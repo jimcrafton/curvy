@@ -57,6 +57,13 @@ namespace curvy {
         std::function<std::string()> text;
         std::function<bool(const std::string&)> setText;
         std::function<bool()> enabled;   // empty: always; false: the row is shown greyed or hidden by the card
+        // Text rows only: dragging sideways on the label scrubs a number (see NumberScrubber). scrubUnit is the plain step in the row's own unit
+        // (0: the label does not scrub). scrubBegin sets the current value and returns false when there is nothing to scrub; scrubChange
+        // previews a value without an undo step; scrubEnd(changed) makes the one undo step (or drops the preview).
+        double scrubUnit = 0.0;
+        std::function<bool(double&)> scrubBegin;
+        std::function<void(double)> scrubChange;
+        std::function<void(bool)> scrubEnd;
     };
 
     // What a tool reaches the editor through. The controller fills it in; tools hold it by reference and never see the controller.

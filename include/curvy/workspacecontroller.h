@@ -2,6 +2,7 @@
 
 #include "curvy/backgroundtask.h"
 #include "curvy/canvasview.h"
+#include "curvy/commandregistry.h"
 #include "curvy/dockcontroller.h"
 #include "curvy/docklayout.h"
 #include "curvy/documentpanel.h"
@@ -9,10 +10,12 @@
 #include "curvy/paneldock.h"
 #include "curvy/panelsmenu.h"
 #include "curvy/graphcrumbs.h"
+#include "curvy/keymap.h"
 #include "curvy/guidedrag.h"
 #include "curvy/nodepanel.h"
 #include "curvy/graphview.h"
 #include "curvy/marquee.h"
+#include "curvy/scriptmodule.h"
 #include "curvy/selecttool.h"
 #include "curvy/snaptool.h"
 #include "curvy/traceperspectivetool.h"
@@ -56,6 +59,9 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <deque>
+#include <list>
+#include <set>
 #include <functional>
 #include <map>
 #include <memory>
@@ -95,6 +101,10 @@ namespace curvy {
         // ends when the script does, so `curvy --run fix.py --exit-after-run -- a.curvy` is a batch command. exitCode(): 0 the script ended
         // normally, 1 it raised, 2 it was cancelled or timed out, 3 the file could not be read, 4 Python is not available.
         void runScriptFile(const std::string& path, std::vector<std::string> arguments, bool exitWhenDone);
+        // Runs every .py in the startup folder (next to settings.json5), in name order, one after the other; called once when the window is up.
+        // A script that fails is reported in the console and the status bar and the rest still run. Does nothing without Python.
+        void runStartupScripts();
+        std::filesystem::path startupScriptsFolder() const;
         int exitCode() const { return exitCode_; }
         void saveSettings() const;
         // Puts the window where the last session left it (when that is still on a screen), maximized if it was; call before the window is
@@ -202,9 +212,13 @@ namespace curvy {
         // current one. Runs after every press, release, key and command.
         void syncOptionsCard();
         void runCommand(const std::string& command);
-        // True when runCommand does something for this command; the rings show every other slot dimmed and ignore it. When a command gets
-        // built, add it here (the list is the one place that says what works).
-        static bool commandWired(const std::string& command);
+        // True when the command is registered; the rings show every other slot dimmed and ignore it. A command gets built by registering it
+        // in WorkspaceController::registerCommands (the one place that says what works).
+        bool commandWired(const std::string& command) const {
+            const CommandRegistry::Entry* entry = commands_.find(command);
+            return entry != nullptr && !entry->planned;
+        }
+        const CommandRegistry& commands() const { return commands_; }
 
         // One step back or forward in the document's history (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z); the graph panel is shown again so it follows.
         // False when there was nothing to do.
@@ -223,7 +237,22 @@ namespace curvy {
         bool filterPress(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         bool filterKey(std::uint32_t keyMask, std::uint32_t vkCode);
         bool stepHistory(bool forward);
-        void registerHistoryActions();
+        void registerActions();
+        std::string keyMapPath() const;
+        // Makes `keys` the key map and gives every command Action its bindings; the Settings Keyboard page calls it after each edit.
+        void applyKeyMap(const KeyMap& keys);
+        std::string shortcutFor(const std::string& command) const;
+        // curvy.commands.register: adds (or refreshes) a script's command and its Action. "" when done, else why not.
+        std::string addScriptCommand(const std::string& id, const std::string& title, const std::string& category, const std::string& context,
+                                     const std::string& key);
+        // curvy.commands.unregister: removes a command a script registered, with its Action and default keys. "" when done, else why not.
+        std::string removeScriptCommand(const std::string& id);
+        newui::Action& makeCommandAction(const CommandRegistry::Entry& entry);
+        // The Action of a command, null when there is none.
+        newui::Action* actionFor(const std::string& command);
+        void saveKeyMap() const;
+        KeyMap keyMap_;
+        std::vector<newui::ActionContext> activeContexts() const;
         newui::SyncReturn handleKeyUp(newui::View& sender, std::uint32_t keyMask, int keyChar, int repeatCount, std::uint32_t vkCode);
         newui::SyncReturn handleMouseMove(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         newui::SyncReturn handleMouseUp(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
@@ -275,6 +304,9 @@ namespace curvy {
         // Opens the card of a tool that edits what it has chosen (the picture tool, trace select) at the canvas's top left.
         void showChosenSizeCard(const std::string& toolId);
         void runMenuScript(const ScriptFile& file);
+        void runNextStartupScript();
+        std::deque<ScriptFile> startupQueue_;
+        bool startupRunning_ = false;   // the script that is running now came from the startup folder
         void showPanelMenu(Panel& panel, const newui::Point& screen);
         void buildGraphOverlay();
         void buildRightDock();
@@ -323,7 +355,7 @@ namespace curvy {
         bool installFlushQueued_ = false;
         PyConsolePanel* pyConsolePanel_ = nullptr;   // likewise
         ScriptEditorPanel* scriptEditorPanel_ = nullptr;   // likewise
-        std::array<newui::Action, 3> historyActions_;   // Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z; the run loop matches them whichever view has focus
+        std::list<newui::Action> commandActions_;   // one per registry entry (a list: removing one leaves the others where the run loop points)
         std::unique_ptr<GraphCrumbs> graphCrumbs_;
         RadialMenu* menu_ = nullptr;
         std::unique_ptr<DockController> docks_;
@@ -376,6 +408,12 @@ namespace curvy {
         // Shows the right dock and the Select by panel (the ring's "By..." slot).
         void showSelectPanel();
         void makeTools();
+        void registerCommands();
+        // The commands the rings and docs list that are not built yet, as disabled entries (so the palette and the Keyboard page show them).
+        void registerPlannedCommands();
+        CommandRegistry commands_;
+        std::set<std::string> scriptCommandIds_;   // the commands scripts registered (the only ones a script may replace)
+        ScriptCommandHost scriptCommands_;   // what curvy.commands uses; set in registerActions
         ToolEvent toolEvent(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys, bool secondary) const;
         ToolRegistry tools_;
         SelectTool* selectTool_ = nullptr;   // owned by tools_

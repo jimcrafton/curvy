@@ -199,6 +199,22 @@
                     },
                     desiredSize: { type: "Size", width: 132, height: 28 },
                     desiredSizeOverride: true
+                  },
+                  {
+                    type: "Button",
+                    text: "Keyboard",
+                    bounds: {
+                      type: "Rect",
+                      pos: { type: "Point", x: 9, y: 215 },
+                      size: { type: "Size", width: 132, height: 28 }
+                    },
+                    name: "navKeyboard",
+                    style: {
+                      type: "ThemedButtonStyle",
+                      font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                    },
+                    desiredSize: { type: "Size", width: 132, height: 28 },
+                    desiredSizeOverride: true
                   }
                 ]
               },
@@ -3732,6 +3748,496 @@
                         layoutParams: { type: "FlexLayoutParams", weight: 1 },
                         desiredSize: { type: "Size", width: 542, height: 0 },
                         desiredSizeOverride: true
+                      }
+                    ]
+                  },
+                  {
+                    type: "SubView",
+                    bounds: {
+                      type: "Rect",
+                      pos: { type: "Point", x: 0, y: 0 },
+                      size: { type: "Size", width: 538, height: 570 }
+                    },
+                    visible: true,
+                    name: "pageKeyboard",
+                    layout: {
+                      type: "FlexLayout",
+                      orientation: "Vertical",
+                      spacing: 6,
+                      padding: 14
+                    },
+                    layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                    style: {
+                      type: "ViewStyle",
+                      backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" }
+                    },
+                    childViews: [
+                      {
+                        type: "Label",
+                        text: "Keyboard",
+                        textAlignment: "Left",
+                        bounds: {
+                          type: "Rect",
+                          pos: { type: "Point", x: 14, y: 14 },
+                          size: { type: "Size", width: 510, height: 22 }
+                        },
+                        style: {
+                          type: "LabelStyle",
+                          text: "Keyboard",
+                          wordWrap: true,
+                          font: { type: "Font", name: "Segoe UI", size: 14, bold: true, italic: false, strikeThrough: false, underlined: false },
+                          textColor: "#f0f0f0",
+                          textAlignment: "Left"
+                        },
+                        desiredSize: { type: "Size", width: 510, height: 22 },
+                        desiredSizeOverride: true
+                      },
+                      {
+                        type: "SubView",
+                        bounds: {
+                          type: "Rect",
+                          pos: { type: "Point", x: 14, y: 42 },
+                          size: { type: "Size", width: 510, height: 24 }
+                        },
+                        visible: true,
+                        layout: {
+                          type: "FlexLayout",
+                          orientation: "Horizontal",
+                          crossAxisAlignment: "Center",
+                          spacing: 8
+                        },
+                        desiredSize: { type: "Size", width: 510, height: 24 },
+                        desiredSizeOverride: true,
+                        childViews: [
+                          {
+                            type: "TextField",
+                            placeholder: "Search commands",
+                            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                            textColor: "#f0f0f0",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 0, y: 1 },
+                              size: { type: "Size", width: 352, height: 22 }
+                            },
+                            name: "keyboardSearch",
+                            layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                            desiredSize: { type: "Size", width: 352, height: 22 },
+                            desiredSizeOverride: true
+                          },
+                          {
+                            type: "DropDownList",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 360, y: 0 },
+                              size: { type: "Size", width: 150, height: 24 }
+                            },
+                            name: "keyboardContextFilter",
+                            desiredSize: { type: "Size", width: 150, height: 24 },
+                            desiredSizeOverride: true
+                          }
+                        ]
+                      },
+                      {
+                        type: "ScrollView",
+                        bounds: {
+                          type: "Rect",
+                          pos: { type: "Point", x: 14, y: 72 },
+                          size: { type: "Size", width: 510, height: 298 }
+                        },
+                        name: "keyboardScroll",
+                        layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                        style: {
+                          type: "ViewStyle",
+                          backgroundFill: { type: "Fill", kind: "Color", color: "#121212" },
+                          borderWidth: 1,
+                          borderFill: "#4a4a4a"
+                        },
+                        childViews: [
+                          {
+                            type: "ListView",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 0, y: 0 },
+                              size: { type: "Size", width: 510, height: 120 }
+                            },
+                            name: "keyboardList"
+                          }
+                        ]
+                      },
+                      {
+                        type: "Label",
+                        text: "SELECTED COMMAND",
+                        textAlignment: "Left",
+                        bounds: {
+                          type: "Rect",
+                          pos: { type: "Point", x: 14, y: 376 },
+                          size: { type: "Size", width: 510, height: 16 }
+                        },
+                        style: {
+                          type: "LabelStyle",
+                          text: "SELECTED COMMAND",
+                          wordWrap: true,
+                          font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
+                          textColor: "#a0a0a0",
+                          textAlignment: "Left"
+                        },
+                        desiredSize: { type: "Size", width: 510, height: 16 },
+                        desiredSizeOverride: true
+                      },
+                      {
+                        type: "SubView",
+                        bounds: {
+                          type: "Rect",
+                          pos: { type: "Point", x: 14, y: 398 },
+                          size: { type: "Size", width: 510, height: 158 }
+                        },
+                        visible: true,
+                        name: "keyboardDetail",
+                        layout: {
+                          type: "FlexLayout",
+                          orientation: "Vertical",
+                          spacing: 4,
+                          padding: 8
+                        },
+                        style: {
+                          type: "ViewStyle",
+                          backgroundFill: { type: "Fill", kind: "Color", color: "#181818" },
+                          borderWidth: 1,
+                          borderFill: "#4a4a4a"
+                        },
+                        childViews: [
+                          {
+                            type: "Label",
+                            text: "Redo",
+                            textAlignment: "Left",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 8, y: 8 },
+                              size: { type: "Size", width: 494, height: 18 }
+                            },
+                            name: "keyboardCommandTitle",
+                            style: {
+                              type: "LabelStyle",
+                              text: "Redo",
+                              wordWrap: true,
+                              font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+                              textColor: "#f0f0f0",
+                              textAlignment: "Left"
+                            },
+                            desiredSize: { type: "Size", width: 494, height: 18 },
+                            desiredSizeOverride: true
+                          },
+                          {
+                            type: "Label",
+                            text: "edit.redo - Edit",
+                            textAlignment: "Left",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 8, y: 30 },
+                              size: { type: "Size", width: 494, height: 16 }
+                            },
+                            name: "keyboardCommandInfo",
+                            style: {
+                              type: "LabelStyle",
+                              text: "edit.redo - Edit",
+                              wordWrap: true,
+                              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                              textColor: "#a0a0a0",
+                              textAlignment: "Left"
+                            },
+                            desiredSize: { type: "Size", width: 494, height: 16 },
+                            desiredSizeOverride: true
+                          },
+                          {
+                            type: "SubView",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 8, y: 50 },
+                              size: { type: "Size", width: 494, height: 24 }
+                            },
+                            visible: true,
+                            layout: {
+                              type: "FlexLayout",
+                              orientation: "Horizontal",
+                              crossAxisAlignment: "Center",
+                              spacing: 8
+                            },
+                            desiredSize: { type: "Size", width: 494, height: 24 },
+                            desiredSizeOverride: true,
+                            childViews: [
+                              {
+                                type: "Label",
+                                text: "Context",
+                                textAlignment: "Left",
+                                bounds: {
+                                  type: "Rect",
+                                  pos: { type: "Point", x: 0, y: 3 },
+                                  size: { type: "Size", width: 60, height: 17 }
+                                },
+                                style: {
+                                  type: "LabelStyle",
+                                  text: "Context",
+                                  wordWrap: true,
+                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                                  textColor: "#a0a0a0",
+                                  textAlignment: "Left"
+                                },
+                                desiredSize: { type: "Size", width: 60, height: 17 },
+                                desiredSizeOverride: true
+                              },
+                              {
+                                type: "DropDownList",
+                                bounds: {
+                                  type: "Rect",
+                                  pos: { type: "Point", x: 68, y: 0 },
+                                  size: { type: "Size", width: 150, height: 24 }
+                                },
+                                name: "keyboardContext",
+                                desiredSize: { type: "Size", width: 150, height: 24 },
+                                desiredSizeOverride: true
+                              },
+                              {
+                                type: "Label",
+                                text: "Keys",
+                                textAlignment: "Left",
+                                bounds: {
+                                  type: "Rect",
+                                  pos: { type: "Point", x: 226, y: 3 },
+                                  size: { type: "Size", width: 60, height: 17 }
+                                },
+                                style: {
+                                  type: "LabelStyle",
+                                  text: "Keys",
+                                  wordWrap: true,
+                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                                  textColor: "#a0a0a0",
+                                  textAlignment: "Left"
+                                },
+                                desiredSize: { type: "Size", width: 60, height: 17 },
+                                desiredSizeOverride: true
+                              },
+                              {
+                                type: "Label",
+                                text: "Ctrl+Y, Ctrl+Shift+Z",
+                                textAlignment: "Left",
+                                bounds: {
+                                  type: "Rect",
+                                  pos: { type: "Point", x: 294, y: 1 },
+                                  size: { type: "Size", width: 200, height: 22 }
+                                },
+                                name: "keyboardKeys",
+                                layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                                style: {
+                                  type: "LabelStyle",
+                                  text: "Ctrl+Y, Ctrl+Shift+Z",
+                                  wordWrap: true,
+                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                                  textColor: "#f0f0f0",
+                                  textAlignment: "Left"
+                                },
+                                desiredSize: { type: "Size", width: 200, height: 22 },
+                                desiredSizeOverride: true
+                              }
+                            ]
+                          },
+                          {
+                            type: "SubView",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 8, y: 78 },
+                              size: { type: "Size", width: 494, height: 24 }
+                            },
+                            visible: true,
+                            layout: {
+                              type: "FlexLayout",
+                              orientation: "Horizontal",
+                              crossAxisAlignment: "Center",
+                              spacing: 8
+                            },
+                            desiredSize: { type: "Size", width: 494, height: 24 },
+                            desiredSizeOverride: true,
+                            childViews: [
+                              {
+                                type: "Label",
+                                text: "New key",
+                                textAlignment: "Left",
+                                bounds: {
+                                  type: "Rect",
+                                  pos: { type: "Point", x: 0, y: 3 },
+                                  size: { type: "Size", width: 60, height: 17 }
+                                },
+                                style: {
+                                  type: "LabelStyle",
+                                  text: "New key",
+                                  wordWrap: true,
+                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                                  textColor: "#a0a0a0",
+                                  textAlignment: "Left"
+                                },
+                                desiredSize: { type: "Size", width: 60, height: 17 },
+                                desiredSizeOverride: true
+                              },
+                              {
+                                type: "TextField",
+                                placeholder: "Click here, then press the keys",
+                                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                                textColor: "#f0f0f0",
+                                bounds: {
+                                  type: "Rect",
+                                  pos: { type: "Point", x: 68, y: 1 },
+                                  size: { type: "Size", width: 234, height: 22 }
+                                },
+                                name: "keyboardCapture",
+                                layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                                desiredSize: { type: "Size", width: 234, height: 22 },
+                                desiredSizeOverride: true
+                              },
+                              {
+                                type: "Button",
+                                text: "Then key",
+                                bounds: {
+                                  type: "Rect",
+                                  pos: { type: "Point", x: 310, y: -2 },
+                                  size: { type: "Size", width: 88, height: 28 }
+                                },
+                                name: "keyboardChord",
+                                style: {
+                                  type: "ThemedButtonStyle",
+                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                                },
+                                desiredSize: { type: "Size", width: 88, height: 28 },
+                                desiredSizeOverride: true
+                              },
+                              {
+                                type: "Button",
+                                text: "Add",
+                                bounds: {
+                                  type: "Rect",
+                                  pos: { type: "Point", x: 310, y: -2 },
+                                  size: { type: "Size", width: 88, height: 28 }
+                                },
+                                name: "keyboardAdd",
+                                style: {
+                                  type: "ThemedButtonStyle",
+                                  backgroundFill: { type: "Fill", kind: "Color", color: "#ffb454" },
+                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                                },
+                                desiredSize: { type: "Size", width: 88, height: 28 },
+                                desiredSizeOverride: true
+                              },
+                              {
+                                type: "Button",
+                                text: "Unbind",
+                                bounds: {
+                                  type: "Rect",
+                                  pos: { type: "Point", x: 406, y: -2 },
+                                  size: { type: "Size", width: 88, height: 28 }
+                                },
+                                name: "keyboardRemove",
+                                style: {
+                                  type: "ThemedButtonStyle",
+                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                                },
+                                desiredSize: { type: "Size", width: 88, height: 28 },
+                                desiredSizeOverride: true
+                              }
+                            ]
+                          },
+                          {
+                            type: "Label",
+                            text: "Ctrl+Y is already used by Redo in the same context.",
+                            textAlignment: "Left",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 8, y: 106 },
+                              size: { type: "Size", width: 494, height: 16 }
+                            },
+                            name: "keyboardConflict",
+                            style: {
+                              type: "LabelStyle",
+                              text: "Ctrl+Y is already used by Redo in the same context.",
+                              wordWrap: true,
+                              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                              textColor: "#ffb454",
+                              textAlignment: "Left"
+                            },
+                            desiredSize: { type: "Size", width: 494, height: 16 },
+                            desiredSizeOverride: true
+                          },
+                          {
+                            type: "SubView",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 8, y: 126 },
+                              size: { type: "Size", width: 494, height: 24 }
+                            },
+                            visible: true,
+                            layout: {
+                              type: "FlexLayout",
+                              orientation: "Horizontal",
+                              crossAxisAlignment: "Center",
+                              spacing: 8
+                            },
+                            desiredSize: { type: "Size", width: 494, height: 24 },
+                            desiredSizeOverride: true,
+                            childViews: [
+                              {
+                                type: "Label",
+                                text: "Esc, Space and bare modifier keys cannot be assigned.",
+                                textAlignment: "Left",
+                                bounds: {
+                                  type: "Rect",
+                                  pos: { type: "Point", x: 0, y: 4 },
+                                  size: { type: "Size", width: 302, height: 16 }
+                                },
+                                name: "keyboardNote",
+                                layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                                style: {
+                                  type: "LabelStyle",
+                                  text: "Esc, Space and bare modifier keys cannot be assigned.",
+                                  wordWrap: true,
+                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                                  textColor: "#a0a0a0",
+                                  textAlignment: "Left"
+                                },
+                                desiredSize: { type: "Size", width: 302, height: 16 },
+                                desiredSizeOverride: true
+                              },
+                              {
+                                type: "Button",
+                                text: "Reset command",
+                                bounds: {
+                                  type: "Rect",
+                                  pos: { type: "Point", x: 310, y: -2 },
+                                  size: { type: "Size", width: 88, height: 28 }
+                                },
+                                name: "keyboardResetCommand",
+                                style: {
+                                  type: "ThemedButtonStyle",
+                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                                },
+                                desiredSize: { type: "Size", width: 88, height: 28 },
+                                desiredSizeOverride: true
+                              },
+                              {
+                                type: "Button",
+                                text: "Reset all keys",
+                                bounds: {
+                                  type: "Rect",
+                                  pos: { type: "Point", x: 406, y: -2 },
+                                  size: { type: "Size", width: 88, height: 28 }
+                                },
+                                name: "keyboardResetAll",
+                                style: {
+                                  type: "ThemedButtonStyle",
+                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                                },
+                                desiredSize: { type: "Size", width: 88, height: 28 },
+                                desiredSizeOverride: true
+                              }
+                            ]
+                          }
+                        ]
                       }
                     ]
                   }

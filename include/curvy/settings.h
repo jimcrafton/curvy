@@ -11,7 +11,7 @@
 
 namespace curvy {
 
-    enum class SettingsPage { Appearance, Workspace, Units, Pen, Drawing, Files, ScriptEditor };
+    enum class SettingsPage { Appearance, Workspace, Units, Pen, Drawing, Files, ScriptEditor, Keyboard };
 
     // The per-user preferences and the state the app keeps between sessions, in one json5 file (<local app data>/curvy/settings.json5, or
     // the path given with --settings). The window and the dock areas are kept here too, so a session starts as the last one ended. Unknown

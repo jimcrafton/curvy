@@ -4,13 +4,15 @@ The master list of editor commands (the strings `WorkspaceController::runCommand
 renamed, rebound, wired or removed.** Tools are described in `docs/tool-index.md`, the rings in `docs/ring-menus.md`, the planned command
 registry and Keyboard settings page in `docs/actions-plan.md` (tracker AC-01).
 
-Last updated 2026-11-21.
+Last updated 2026-11-22. Since 2026-11-22 a command is **wired** when it is registered in `CommandRegistry`
+(`include/curvy/commandregistry.h`, filled by `WorkspaceController::registerCommands`); `commandWired` and the `runCommand` if-chain are gone. This
+file is the inventory (plan phase 1) the registry's ids, titles and categories were taken from.
 
 **Hotkeys.** There are no global hotkeys yet: commands are reached from rings (Space tap, or a secondary press on the canvas) and from the
 graph view's node ring. The "Hotkey" column gives the key as `Ring + letter`, which works only while that ring is open (Shift + letter = the
 slot's option box). A key written bare (`D`) works directly in the context named. "none" = no key at all (reachable only by a ring click or
 from code). Status: **wired** = does something, **dimmed** = a ring slot exists but the command is not built yet (the ring shows it
-disabled).
+disabled). A dimmed command is registered as a disabled `planned` entry, so the command palette and the Keyboard page list it; running it only says it is not built yet.
 
 ## Files and documents
 
@@ -57,20 +59,20 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 
 | Command | Description | Hotkey | Status |
 | --- | --- | --- | --- |
-| `tool.select` | Select tool | Create ring V; Trace ring X (Done) | wired |
+| `tool.select` | Select tool | V (canvas); Create ring V; Trace ring X (Done) | wired |
 | `options.select` | Select tool options card | Create ring Shift+V | wired |
-| `tool.traceLine` | Trace line | Document ring T; Trace Draw ring L | wired |
-| `tool.traceRect` | Trace rectangle | Trace Draw ring R | wired |
-| `tool.traceEllipse` | Trace ellipse | Trace Draw ring E | wired |
-| `tool.tracePolyline` | Trace polyline | Trace Draw ring P | wired |
+| `tool.traceLine` | Trace line | L (trace); Document ring T; Trace Draw ring L | wired |
+| `tool.traceRect` | Trace rectangle | R (trace); Trace Draw ring R | wired |
+| `tool.traceEllipse` | Trace ellipse | E (trace); Trace Draw ring E | wired |
+| `tool.tracePolyline` | Trace polyline | P (trace); Trace Draw ring P | wired |
 | `options.tracePolyline` | Polyline options card | Trace Draw ring Shift+P | wired |
-| `tool.traceCurve` | Trace curve | Trace Draw ring C | wired |
+| `tool.traceCurve` | Trace curve | C (trace); Trace Draw ring C | wired |
 | `options.traceCurve` | Curve options card | Trace Draw ring Shift+C | wired |
-| `tool.traceArc` | Trace arc | Trace Draw ring A | wired |
+| `tool.traceArc` | Trace arc | A (trace); Trace Draw ring A | wired |
 | `options.traceArc` | Arc options card | Trace Draw ring Shift+A | wired |
-| `tool.traceDimension` | Trace dimension (figures on trace shapes) | Trace ring M | wired |
-| `tool.traceSelect` | Trace select | Trace ring S | wired |
-| `tool.tracePerspective` | Perspective rig (opens the setup picker while the rig has no points) | Trace ring P | wired |
+| `tool.traceDimension` | Trace dimension (figures on trace shapes) | M (trace); Trace ring M | wired |
+| `tool.traceSelect` | Trace select | S (trace); Trace ring S | wired |
+| `tool.tracePerspective` | Perspective rig (opens the setup picker while the rig has no points) | G (trace); Trace ring P | wired |
 | `options.tracePerspective` | Perspective options card (Setup, Spacing, Guide style) | Trace ring Shift+P | wired |
 | `tool.rect` | Rectangle | Create ring R | dimmed ("not built yet" message) |
 | `tool.ellipse` | Ellipse | Create ring E | dimmed |
@@ -99,7 +101,7 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `view.toolbar` | Show / hide the left dock | View ring T | wired |
 | `view.properties` | Show / hide the right dock | View ring P | wired |
 | `view.theme` | Toggle dark / light theme (allowed while busy) | View ring L | wired |
-| `view.graph` | Show / hide the node graph | View ring N; Tab (canvas or graph focus) | wired |
+| `view.graph` | Show / hide the node graph (allowed while busy) | View ring N; Tab (graph context; in the canvas the key filter still handles it) | wired |
 | `view.timeline` | Timeline | View ring M | dimmed |
 | `view.toggleRulers` | Show / hide rulers | Rulers ring R | wired |
 | `view.toggleGuides` | Show / hide guides | Rulers ring G | wired |
@@ -116,7 +118,7 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `trace.lock` | Lock / unlock the trace layer | Trace Layer ring K | wired |
 | `trace.clear` | Delete every trace item (one undo step) | Trace Layer ring X | wired |
 | `trace.placeImage` | Choose an image file and place it on the trace layer (linked, fitted to the page, then the Trace image tool is current) | Trace Layer ring P | wired |
-| `tool.traceImage` | Trace image tool: choose, move, resize and delete reference pictures | Trace Layer ring I | wired |
+| `tool.traceImage` | Trace image tool: choose, move, resize and delete reference pictures | I (trace); Trace Layer ring I | wired |
 | `options.traceImage` | Trace image options card (width, height, keep proportions, opacity of the chosen picture); it also opens with `tool.traceImage` and `trace.placeImage` | Trace Layer ring Shift+I | wired |
 | `snap.toggle` | Snapping on / off (`Settings::snap.enabled`) | Trace ring N | wired |
 | `options.snap` | Snap options card | Trace ring Shift+N | wired |
@@ -136,6 +138,17 @@ These work in the graph view; `D B F R G U E X` are also bare hotkeys there (no 
 | `graph.enter` | Enter the selected layer or group | E | wired |
 | `graph.exit` | Leave the current network (one level up) | X | wired |
 | `graph.data` | Point table for the selected node (node ring hub "Data...") | none | wired |
+
+## Edit (keys, through run-loop Actions)
+
+| Command | Description | Hotkey | Status |
+| --- | --- | --- | --- |
+| `edit.undo` | Undo (allowed while busy) | Ctrl+Z (global) | wired |
+| `edit.redo` | Redo (allowed while busy) | Ctrl+Y, Ctrl+Shift+Z (global) | wired |
+| `text.undo` | Undo in the focused text control | Ctrl+Z (textInput) | wired |
+| `text.redo` | Redo in the focused text control | Ctrl+Y, Ctrl+Shift+Z (textInput) | wired |
+| `edit.selectAll` | Select all shapes (allowed while busy) | Ctrl+A (canvas) | wired |
+| `app.commandPalette` | Command palette: search every command, Enter runs it (allowed while busy) | Ctrl+Shift+P (global) | wired |
 
 ## Object and edit (ring slots only)
 
@@ -167,7 +180,6 @@ become commands when the registry in `docs/actions-plan.md` is built.
 | Esc | Close the ring; close the options card; cancel a running task; tool cancel | canvas |
 | Tab / Shift+Tab | Select tool: cycle shapes; otherwise Tab toggles the graph | canvas |
 | Tab | Toggle the graph | graph |
-| Ctrl+A | Select all | canvas |
 | 1 to 8 | Apply a recent colour while the Node panel colour card is open | canvas, graph |
 | A ring's letter / number | Run that slot (Shift = its option box) | ring open |
 

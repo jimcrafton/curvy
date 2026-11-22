@@ -540,6 +540,26 @@ namespace curvy {
         });
     }
 
+    void SketchDocument::transformTraceItems(const std::vector<std::size_t>& indices, const TraceTransform& transform) {
+        if (!transform.valid()) {
+            throw std::runtime_error("a trace shape can only be transformed by a positive finite scale, a finite angle and a finite move");
+        }
+        for (const std::size_t index : indices) {
+            if (index >= trace_.items().size()) {
+                throw std::runtime_error("no such trace shape");
+            }
+        }
+        if (indices.empty() || transform.identity()) {
+            return;
+        }
+        editTrace("Transform Trace Shapes", [&]() {
+            const std::set<std::size_t> once(indices.begin(), indices.end());
+            for (const std::size_t index : once) {
+                trace_.set(index, transform.apply(trace_.items()[index]));
+            }
+        });
+    }
+
     void SketchDocument::rotateTraceItems(const std::vector<std::size_t>& indices, const BLPoint& pivot, double radians) {
         if (!std::isfinite(radians) || !std::isfinite(pivot.x) || !std::isfinite(pivot.y)) {
             throw std::runtime_error("a trace shape can only be rotated by a finite angle about a finite point");

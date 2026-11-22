@@ -133,6 +133,15 @@ and are not exported. The sheet shows while the layer has pictures too.
   selection clockwise about the centre of its box (`SketchDocument::rotateTraceItems`, `TraceItem::rotatedAbout`, one undo step) and the field shows 0
   again, since it is a relative turn. A rect cannot be stored turned, so it becomes a closed polyline (4 corners) and an ellipse a closed curve through 32
   points; lines, polylines, curves and arcs keep their kind. Dragging still translates.
+  **On-canvas handles:** the selection shows its bounding box with eight scale handles (corners and edge middles; one is left out on an axis where the
+  selection has no extent) and a rotate knob 26 px above the top middle. Dragging a handle scales about the opposite side (**Alt**: about the centre);
+  it is proportional when "Keep proportions" is on (**Shift** turns that the other way round for the drag). Dragging the knob rotates about the box
+  centre (**Shift** steps 15 degrees). Esc drops the drag. A handle drag and a card scrub both preview through a `TraceTransform` (scale, then
+  rotation, then move; `include/curvy/tracelayer.h`) that the tool paints and `SketchDocument::transformTraceItems` commits as one undo step.
+  A handle sits where an outline would be pressed, so on a selected shape the press at an edge middle or corner grabs the handle rather than moving it.
+  **Scrubbing:** dragging sideways on the label of X, Y, Width, Height or Rotate by on the card scrubs the number (`ToolOption::scrubUnit`,
+  `scrubBegin/Change/End`; the same `NumberScrubber` as the Node and Transform panels: Shift a tenth, Ctrl+Shift a hundredth of a unit); the shapes
+  and the card fields follow live and the drag ends as one undo step.
 - Not built: rotation, cropping, embedding the pixels, snapping to a picture's edges, ordering pictures (they stay in the order they were placed).
 
 ## File

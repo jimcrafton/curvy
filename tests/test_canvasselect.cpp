@@ -1,8 +1,11 @@
+#include "pythonconsole.h"
 #include "testsupport.h"
 
 #include <newui/keyboard_constants.h>
 #include <newui/mouse_constants.h>
 #include <newui/pen.h>
+
+#include <set>
 
 namespace {
 
@@ -363,9 +366,90 @@ TEST_F(MarqueeTest, theRegionQueryReadsTheArtworkDirectly) {
     EXPECT_TRUE(curvy::ShapeGeometry(*artwork).keysInRegion({}, curvy::RegionMode::Touches).empty());
 }
 
-TEST_F(MarqueeTest, controlAselectsEveryShape) {
-    EXPECT_TRUE(canvas().onKeyFilter(newui::kmCtrl, newui::vkLetterA));
+TEST_F(MarqueeTest, selectAllSelectsEveryShapeAndIsBoundToControlAInTheCanvasContext) {
+    const curvy::CommandRegistry::Entry* entry = window().commands().find("edit.selectAll");
+    ASSERT_NE(entry, nullptr);
+    ASSERT_EQ(entry->bindings.size(), 1u);
+    EXPECT_EQ(entry->bindings[0].context, "canvas");
+    EXPECT_EQ(entry->bindings[0].key, std::uint32_t(newui::vkLetterA));
+    EXPECT_EQ(entry->bindings[0].mask, std::uint32_t(newui::kmCtrl));
+    window().runCommand("edit.selectAll");
     EXPECT_EQ(selection().items().size(), 2u);
+}
+
+TEST_F(MarqueeTest, undoAndRedoAreBoundGloballyAndTheTextVersionsInTheTextInputContext) {
+    const auto contextOf = [this](const char* id, std::uint32_t key, std::uint32_t mask) {
+        const curvy::CommandRegistry::Entry* entry = window().commands().find(id);
+        EXPECT_NE(entry, nullptr) << id;
+        if (entry != nullptr) {
+            for (const auto& binding : entry->bindings) {
+                if (binding.key == key && binding.mask == mask) {
+                    return binding.context;
+                }
+            }
+        }
+        return std::string();
+    };
+    EXPECT_EQ(contextOf("edit.undo", newui::vkLetterZ, newui::kmCtrl), "global");
+    EXPECT_EQ(contextOf("edit.redo", newui::vkLetterY, newui::kmCtrl), "global");
+    EXPECT_EQ(contextOf("edit.redo", newui::vkLetterZ, newui::kmCtrl | newui::kmShift), "global");
+    EXPECT_EQ(contextOf("text.undo", newui::vkLetterZ, newui::kmCtrl), "textInput");
+    EXPECT_EQ(contextOf("text.redo", newui::vkLetterY, newui::kmCtrl), "textInput");
+    EXPECT_EQ(contextOf("view.graph", newui::vkTab, 0), "graph");
+}
+
+TEST_F(MarqueeTest, theToolLettersAreBoundInTheCanvasAndTraceContextsAndNothingClashes) {
+    const std::pair<const char*, std::pair<const char*, std::uint32_t>> letters[] = {
+        {"tool.select", {"canvas", newui::vkLetterV}}, {"tool.traceLine", {"trace", newui::vkLetterL}}, {"tool.traceRect", {"trace", newui::vkLetterR}},
+        {"tool.traceEllipse", {"trace", newui::vkLetterE}}, {"tool.tracePolyline", {"trace", newui::vkLetterP}}, {"tool.traceCurve", {"trace", newui::vkLetterC}},
+        {"tool.traceArc", {"trace", newui::vkLetterA}}, {"tool.traceDimension", {"trace", newui::vkLetterM}}, {"tool.traceSelect", {"trace", newui::vkLetterS}},
+        {"tool.traceImage", {"trace", newui::vkLetterI}}, {"tool.tracePerspective", {"trace", newui::vkLetterG}}};
+    for (const auto& [id, where] : letters) {
+        const curvy::CommandRegistry::Entry* entry = window().commands().find(id);
+        ASSERT_NE(entry, nullptr) << id;
+        ASSERT_EQ(entry->bindings.size(), 1u) << id;
+        EXPECT_EQ(entry->bindings[0].context, where.first) << id;
+        EXPECT_EQ(entry->bindings[0].key, where.second) << id;
+        EXPECT_EQ(entry->bindings[0].mask, 0u) << id << ": a plain letter, so Shift+letter and Ctrl+letter stay free";
+    }
+    curvy::KeyMap keys;
+    keys.setDefaults(window().commands());
+    newui::ActionContextTree tree;
+    tree.setParent(newui::ActionContext("canvas"), newui::ActionContext::global());
+    tree.setParent(newui::ActionContext("graph"), newui::ActionContext::global());
+    tree.setParent(newui::ActionContext("trace"), newui::ActionContext("canvas"));
+    tree.setParent(newui::ActionContext("textInput"), newui::ActionContext::global());
+    tree.setParent(newui::ActionContext("ring"), newui::ActionContext::global());
+    for (const auto& conflict : keys.conflicts(tree)) {
+        EXPECT_TRUE(conflict.shadows) << conflict.first.command << " and " << conflict.second.command << " share a key in one context";
+    }
+}
+
+TEST_F(MarqueeTest, aScriptCanRegisterACommandWithAKeyAndRegisteringAgainReplacesIt) {
+    curvy::SketchDocument scratch;
+    scratch.newBlank("Scratch", 100.0f, 100.0f);
+    auto result = curvytest::sharedConsole().run(
+        "import curvy.commands as c\n"
+        "c.register('my.mark', 'Mark', lambda d: None, category='Mine', shortcut='Ctrl+K', context='canvas')", &scratch);
+    ASSERT_TRUE(result.ok) << result.error;
+    const curvy::CommandRegistry::Entry* entry = window().commands().find("my.mark");
+    ASSERT_NE(entry, nullptr);
+    EXPECT_EQ("Mark", entry->title);
+    EXPECT_EQ("Mine", entry->category);
+    ASSERT_EQ(1u, entry->bindings.size());
+    EXPECT_EQ("canvas", entry->bindings[0].context);
+    EXPECT_EQ(newui::vkLetterK, entry->bindings[0].key);
+    EXPECT_EQ(newui::kmCtrl, entry->bindings[0].mask);
+
+    const std::size_t count = window().commands().all().size();
+    result = curvytest::sharedConsole().run("c.register('my.mark', 'Mark again', lambda d: None)", &scratch);
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(count, window().commands().all().size()) << "the same entry, not a second one";
+    EXPECT_EQ("Mark again", window().commands().find("my.mark")->title);
+    EXPECT_TRUE(window().commands().find("my.mark")->bindings.empty());
+
+    result = curvytest::sharedConsole().run("c.register('edit.undo', 'Mine', lambda d: None)", &scratch);
+    EXPECT_FALSE(result.ok) << "a built-in id cannot be taken over";
 }
 
 TEST_F(MarqueeTest, escapeClearsTheSelectionAndLeavesAnEmptyOneAlone) {
@@ -734,15 +818,78 @@ TEST_F(RingChoiceTest, theLayerRingLocksAndClearsTheTraceLayer) {
     EXPECT_NO_THROW(window().runCommand("trace.clear"));
 }
 
-TEST(CommandWiredTest, onlyWhatRunCommandDoesIsWired) {
+TEST_F(RingChoiceTest, onlyWhatIsRegisteredIsWired) {
     for (const char* command : {"file.open", "file.save", "new.a4", "ring.create", "tool.select", "options.select", "select.by",
-                                "dialog.settings", "graph.bypass", "view.theme", "view.toggleRulers"}) {
-        EXPECT_TRUE(curvy::WorkspaceController::commandWired(command)) << command;
+                                "dialog.settings", "graph.bypass", "view.theme", "view.toggleRulers", "trace.toggleGuides", "trace.lock", "trace.clear"}) {
+        EXPECT_TRUE(window().commandWired(command)) << command;
     }
     for (const char* command : {"ring.select", "ring.traceSnap", "tool.rect", "tool.star", "options.polygon", "options.star", "object.group", "arrange.bringToFront",
                                 "file.exportPdf", "doc.newArtboard", "dialog.shape", "dialog.object", ""}) {
-        EXPECT_FALSE(curvy::WorkspaceController::commandWired(command)) << command;
+        EXPECT_FALSE(window().commandWired(command)) << command;
     }
+}
+
+TEST_F(RingChoiceTest, everyRingAndPageCommandIsRegisteredAndEveryEntryHasATitleAndCategory) {
+    for (const char* command : {"ring.new", "ring.create", "ring.document", "ring.export", "ring.import", "ring.view", "ring.object", "ring.arrange",
+                                "ring.rulers", "ring.trace", "ring.traceDraw", "ring.traceLayer", "new.letter", "new.a4", "new.fullhd", "new.square"}) {
+        EXPECT_TRUE(window().commands().has(command)) << command;
+    }
+    for (const curvy::CommandRegistry::Entry& entry : window().commands().all()) {
+        EXPECT_FALSE(entry.title.empty()) << entry.id;
+        EXPECT_FALSE(entry.category.empty()) << entry.id;
+    }
+    EXPECT_TRUE(window().commands().find("view.theme")->allowedWhileBusy);
+    EXPECT_TRUE(window().commands().find("ring.view")->allowedWhileBusy);
+    EXPECT_FALSE(window().commands().find("file.save")->allowedWhileBusy);
+}
+
+TEST_F(RingChoiceTest, everyRingSlotHubAndOptionBoxCommandIsRegisteredAndTheUnbuiltOnesAreDisabledPlannedEntries) {
+    std::set<std::string> planned;
+    for (const char* ring : {"ring.new", "ring.create", "ring.document", "ring.export", "ring.import", "ring.view", "ring.object", "ring.arrange",
+                             "ring.rulers", "ring.trace", "ring.traceDraw", "ring.traceLayer"}) {
+        window().runCommand(ring);
+        const curvy::RadialRing& open = window().menu().ring();
+        std::vector<std::string> commands = {open.hubCommand};
+        for (const curvy::RadialSlot& slot : open.slots) {
+            commands.push_back(slot.command);
+            commands.push_back(slot.optionsCommand);
+        }
+        for (const std::string& command : commands) {
+            if (command.empty()) {
+                continue;
+            }
+            const curvy::CommandRegistry::Entry* entry = window().commands().find(command);
+            ASSERT_NE(entry, nullptr) << ring << " has a slot for " << command << " that is not registered";
+            if (entry->planned) {
+                planned.insert(command);
+                EXPECT_FALSE(window().commands().enabled(command)) << command;
+                EXPECT_FALSE(window().commandWired(command)) << command;
+            }
+        }
+        window().menu().handleEscape();
+    }
+    for (const char* command : {"tool.rect", "tool.text", "file.exportPdf", "doc.newArtboard", "object.group", "arrange.sendToBack", "dialog.shape"}) {
+        EXPECT_TRUE(planned.count(command) == 1) << command;
+    }
+    EXPECT_EQ(planned.count("tool.select"), 0u);
+    EXPECT_EQ(planned.count("file.open"), 0u);
+}
+
+TEST_F(RingChoiceTest, runningAPlannedCommandOnlySaysItIsNotBuilt) {
+    window().runCommand("tool.rect");
+    EXPECT_EQ(window().tools().current()->id(), "select");
+    EXPECT_EQ(window().workspace().hintKeys(), "The rect tool is not built yet");
+    window().runCommand("file.exportPdf");
+    EXPECT_EQ(window().workspace().hintKeys(), "Export PDF is not built yet");
+}
+
+TEST_F(RingChoiceTest, runCommandRunsARegisteredHandlerAndAnUnknownOneIsHarmless) {
+    window().runCommand("trace.lock");
+    EXPECT_TRUE(window().document().trace().locked());
+    window().runCommand("trace.lock");
+    EXPECT_FALSE(window().document().trace().locked());
+    EXPECT_NO_THROW(window().runCommand("tool.rect"));
+    EXPECT_NO_THROW(window().runCommand("no.suchCommand"));
 }
 
 TEST_F(RingChoiceTest, theCardOpensBesideTheOptionBoxThatWasChosen) {
