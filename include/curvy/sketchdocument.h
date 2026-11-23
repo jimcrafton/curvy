@@ -29,10 +29,13 @@ namespace curvy {
         SketchDocument() = default;
 
         // The page size in points (1/72 in) and the pixel density used when exporting or previewing.
-        float pageWidth() const { return pageWidth_; }
-        float pageHeight() const { return pageHeight_; }
+        // The page is a setting of the document's render node (pageWidth, pageHeight and the background colour), so the picture it renders matches
+        // the page and the node's own parameters edit it. A document that has no render node yet (no layer was added) keeps the values itself and
+        // gives them to the node when it is made.
+        float pageWidth() const;
+        float pageHeight() const;
         float ppi() const { return ppi_; }
-        // Sizes are made at least 1 point. Not undoable (it is the document's setup, like New).
+        // Sizes are made at least 1 point. One undo step when the render node holds the page.
         void setPageSize(float width, float height);
         void setPpi(float ppi);
 
@@ -43,9 +46,9 @@ namespace curvy {
         void setUnits(const DocumentUnits& units);
 
         // The page's fill: opaque white by default. A color with alpha 0 is a transparent page, drawn as a checkerboard.
-        const newui::Color& pageColor() const { return pageColor_; }
+        newui::Color pageColor() const;
         void setPageColor(const newui::Color& color);
-        bool pageTransparent() const { return pageColor_.a <= 0.0f; }
+        bool pageTransparent() const { return pageColor().a <= 0.0f; }
 
         // RGB or CMYK; other spaces are ignored.
         ColorSpace colorMode() const { return colorMode_; }
@@ -272,6 +275,9 @@ namespace curvy {
         struct PathPoint {
             float x = 0.0f;
             float y = 0.0f;
+            // The stroke's width here as a multiple of the stroke width (pen pressure); stored as the point attribute `w`, and only when some
+            // point is not 1.
+            float w = 1.0f;
         };
         // The look of a new path: a fill and/or a stroke (neither leaves the bare geometry in the object's merge).
         struct PathLook {
@@ -280,6 +286,12 @@ namespace curvy {
             bool hasStroke = false;
             newui::Color stroke{0.0f, 0.0f, 0.0f, 1.0f};
             float strokeWidth = 1.0f;
+            // A calligraphic pen: a `calligraphy` node after the points sweeps the path with a nib, and the outlines take the fill (`hasFill`,
+            // `fill`) in place of a stroke. The nib's long diameter, its tilt in degrees and its thickness as a percentage of its length.
+            bool calligraphy = false;
+            float nibWidth = 8.0f;
+            float nibAngle = 45.0f;
+            float nibRoundness = 25.0f;
         };
         // Adds a `geometry` node holding one primitive through `points` (a polyline, or with `cubic` Bezier control points in SVG order: anchor,
         // out handle, in handle, anchor ...; 3n+1 points open, 3n closed), a fill and/or stroke after it, wired on top of the object's merge, as
@@ -298,9 +310,20 @@ namespace curvy {
         bool pathClosed(const NodeRef& pathNode) const;
         bool pathCubic(const NodeRef& pathNode) const;
 
-        // What the document draws: the cooked result of the layers' merge, with each primitive carrying its fill.* / stroke.* attributes.
-        // Null when there is no layer yet or the graph fails to cook. Not const because cooking caches in the network.
+        // The geometry the document's render node draws: the cooked result of whatever node is wired into it (the layers' merge), with each
+        // primitive carrying its fill.* / stroke.* attributes. Null when there is no render node (nothing is displayed, so there is nothing to pick
+        // or edit), nothing is wired into it, or the graph fails to cook. Not const because cooking caches in the network.
         jitnodes::GeometryHandle artwork();
+        // The node whose picture is shown: the display node when it is a renderer, else the document's own render node; invalid when there is none.
+        jitnodes::NodeId rendererNode() const;
+        // Gives the document a renderer when it has none (the user deleted it): the full Render node, or with `proxy` the outline-only Proxy
+        // Renderer, wired after the layers' merge (made too if missing) and shown. One undo step; returns the existing renderer when there is one.
+        jitnodes::NodeId createRenderNode(bool proxy = false);
+        // True when the document's render node is the outline-only Proxy Renderer.
+        bool rendererIsProxy() const;
+        // Swaps the document's render node between the full Render node and the Proxy Renderer: the same node id, name, place, wiring, tags and
+        // page parameters, one undo step. Throws std::runtime_error when the document has no render node; does nothing when it already is that kind.
+        void setRendererProxy(bool proxy);
 
         // A layer or group whose structure is not what the document expects (a missing or doubled xform or merge, a merge that does not feed
         // the xform), found when a file loads. Loading changes nothing: the user decides whether to repair, because the odd structure may be
@@ -386,6 +409,13 @@ namespace curvy {
         std::atomic<bool> locked_{false};
         TaskProgress* taskProgress_ = nullptr;
         std::string lastError_;
+
+        // Copies the page held in the members to the render node (a new node, or after a file load).
+        void pushPageToRenderer();
+        // ObjectTree::ensureRootMerge, and when it had to make the render node, gives the node the page the members hold.
+        jitnodes::NodeId ensureRootMergeWithPage();
+        const jitnodes::Node* pageRenderNode() const;
+        mutable jitnodes::NodeId pageRenderId_ = jitnodes::invalidNodeId;
 
         std::string name_ = "Untitled";
         float pageWidth_ = 612.0f;

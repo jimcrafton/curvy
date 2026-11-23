@@ -77,7 +77,8 @@ TEST_F(SketchObjectsTest, layersGetNumberedNamesAndStackInOrder) {
     EXPECT_EQ(nameOf(document_, b), "Layer2");
     EXPECT_TRUE(document_.node(named).hasTag(curvy::layerTag));
     EXPECT_EQ(namesOf(document_, curvy::kNoNode), (std::vector<std::string>{"Layer1", "Layer2", "Sky"}));
-    EXPECT_EQ(document_.cook(document_.network().displayNode())->pointCount(), 0u);
+    ASSERT_NE(document_.artwork(), nullptr);
+    EXPECT_EQ(document_.artwork()->pointCount(), 0u);
 }
 
 TEST_F(SketchObjectsTest, addingIsOneUndoStepAndUndoRemovesTheRootMergeAndRenderToo) {

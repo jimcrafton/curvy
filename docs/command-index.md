@@ -81,8 +81,10 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `tool.star` | Star | Create ring S | dimmed |
 | `options.star` | Star options | Create ring Shift+S | dimmed |
 | `tool.line` | Line | Create ring L | dimmed |
-| `tool.pencil` | Freehand | Create ring B | dimmed |
-| `options.pencil` | Freehand options | Create ring Shift+B | dimmed |
+| `tool.pencil` | Freehand | B (canvas); Create ring B | wired |
+| `options.pencil` | Freehand options | Create ring Shift+B | wired |
+| `tool.paintbrush` | Paintbrush (calligraphic nib) | Shift+B (canvas) | wired |
+| `options.paintbrush` | Paintbrush options | - | wired |
 | `tool.text` | Text | Create ring T | dimmed |
 | `dialog.shape` | Shape options (hub of the Create ring) | Create ring hub | dimmed |
 
@@ -103,6 +105,7 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `view.theme` | Toggle dark / light theme (allowed while busy) | View ring L | wired |
 | `view.graph` | Show / hide the node graph (allowed while busy) | View ring N; Tab (graph context; in the canvas the key filter still handles it) | wired |
 | `view.timeline` | Timeline | View ring M | dimmed |
+| `view.renderer` | Switch the document's renderer between the full Render node and the outline-only Proxy Renderer (one undo step; disabled while there is no render node) | none (command palette; bindable on the Keyboard page) | wired |
 | `view.toggleRulers` | Show / hide rulers | Rulers ring R | wired |
 | `view.toggleGuides` | Show / hide guides | Rulers ring G | wired |
 | `view.lockGuides` | Lock / unlock guides | Rulers ring L | wired |

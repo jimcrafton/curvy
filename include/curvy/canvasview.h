@@ -58,7 +58,8 @@ namespace curvy {
         // @reflect ignore=true
         std::optional<ShapeHit> shapeAt(const newui::Point& viewPoint, float tolerancePx = 3.0f) const;
 
-        // Draws the document's cooked artwork with the page's top-left at (originX, originY) and `scale` pixels per point, clipped to the page.
+        // Draws the document's cooked artwork directly (not through the render node) with the page's top-left at (originX, originY) and `scale`
+        // pixels per point, clipped to the page: for page previews and tests; the canvas itself shows the render node's picture.
         // @reflect ignore=true
         // `dimmed` (optional) names the shapes drawn faded, by key: what lies outside the group that is being edited.
         // `visible` (optional, in the same pixel space as the page origin) skips the shapes that lie wholly outside it: the part of the view being repainted.
@@ -109,7 +110,8 @@ namespace curvy {
         std::function<bool(std::uint32_t keyMask, std::uint32_t vkCode)> onKeyFilter;
         // Painted over everything the canvas draws.
         std::function<void(BLContext& ctx)> onPaintTop;
-        std::function<bool(const std::string& key)> shapeDimmed;
+        // The uid of the layer or group being isolated (the rest is shown faded), or 0; handed to the render node on every paint.
+        std::function<std::uint32_t()> isolatedUid;
         // True while the trace sheet should show although the trace layer has no shapes yet (a trace tool is the current tool).
         std::function<bool()> traceSheetActive;
         // True while the current tool paints the perspective rig itself (the Perspective tool), so the trace layer leaves it out.
@@ -121,8 +123,12 @@ namespace curvy {
         void paintPage(BLContext& ctx, const newui::Rect& client) const;
         void paintGuides(BLContext& ctx, const newui::Rect& client) const;
         void updateRulers();
-        // Draws the document's cooked artwork: each primitive as a path, filled and stroked from its fill.* / stroke.* attributes, clipped to the page.
-        void renderArtwork(BLContext& ctx, const newui::Rect& client);
+        // Shows the picture the document's render node made: tells the node the window (the zoom and pan, the size of the view), cooks it (a pan
+        // inside the region it already drew costs nothing) and places the picture under the window. Without a render node there is nothing to show,
+        // so the page carries a notice with a button for making one.
+        void paintRender(BLContext& ctx, const newui::Rect& client);
+        void paintNoRenderer(BLContext& ctx, const newui::Rect& client);
+        void paintRenderError(BLContext& ctx, const newui::Rect& client, const std::string& message) const;
         newui::SyncReturn handleMouseDown(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         newui::SyncReturn handleMouseDoubleClick(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         newui::SyncReturn handleKeyDown(newui::View& sender, std::uint32_t keyMask, int keyChar, int repeatCount, std::uint32_t vkCode);
@@ -139,6 +145,9 @@ namespace curvy {
         bool rulersVisible_ = true;
         std::optional<GuidePreview> guidePreview_;
         std::optional<BLPoint> originPreview_;
+        // The buttons of the "no render node" notice, in view pixels; empty while a renderer exists.
+        std::optional<BLRect> createRenderButton_;
+        std::optional<BLRect> createProxyButton_;
         std::uint32_t pasteboardColor_ = 0xFF2A2A2A;
     };
 

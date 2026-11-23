@@ -61,6 +61,19 @@ namespace curvy {
                 }
                 return SyncReturn::Handled;
             };
+            // A click only picks the row (it may be a slip) and takes the keyboard focus from the search field, so Enter runs the command from the
+            // list as well; a double-click runs it.
+            list_->onMouseDblClick += [this](View&, const Point&, std::uint32_t, std::uint32_t) {
+                accept();
+                return SyncReturn::Handled;
+            };
+            list_->onKeyDown += [this](View&, std::uint32_t, int, int, std::uint32_t vk) {
+                if (vk == vkReturn) {
+                    accept();
+                    return SyncReturn::Handled;
+                }
+                return SyncReturn::Ignored;
+            };
         }
         if (search_ != nullptr) {
             search_->onKeyUp += [this](View&, std::uint32_t, int, int, std::uint32_t) {

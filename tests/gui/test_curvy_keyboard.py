@@ -151,6 +151,79 @@ class Palette(KeyboardCase):
         self.app.wait_until(lambda: not self.palette_open(), "the palette to close")
 
 
+class FreehandTools(KeyboardCase):
+    """Freehand (B) and the Paintbrush (Shift+B, or the command palette) draw with the real mouse."""
+
+    def setUp(self):
+        super().setUp()
+        self.open_document()
+
+    def open_palette(self):
+        self.app.click("canvas")
+        self.app.key("ctrl+shift+p")
+        self.app.wait_until(lambda: self.present("paletteSearch"), "the command palette to open")
+        self.app.wait_idle()
+
+    def drag_on_canvas(self):
+        canvas = self.app.find("canvas")
+        start = (canvas.x + canvas.w // 4, canvas.y + canvas.h // 4)
+        end = (canvas.x + canvas.w // 2, canvas.y + canvas.h // 2)
+        self.app.drag(start, end, steps=24)
+
+    def layer_count(self):
+        return int(self.read("len(doc.layers)"))
+
+    def test_b_chooses_freehand_and_a_drag_draws_a_path(self):
+        self.focus_pasteboard()
+        self.app.key("b")
+        self.expect_hint("Freehand")
+        self.app.wait_until(lambda: self.hint_tool() == "Freehand", "the hint bar to name the tool")
+        self.drag_on_canvas()
+        self.expect_hint("Freehand path added")
+        self.assertEqual(1, self.layer_count())
+
+    def test_shift_b_chooses_the_paintbrush_and_a_drag_draws_a_stroke(self):
+        self.focus_pasteboard()
+        self.app.key("shift+b")
+        self.expect_hint("Paintbrush")
+        self.app.wait_until(lambda: self.hint_tool() == "Paintbrush", "the hint bar to name the tool")
+        self.drag_on_canvas()
+        self.expect_hint("Brush stroke added")
+        self.assertEqual(1, self.layer_count())
+
+    def test_the_palette_chooses_the_paintbrush_with_enter_and_a_drag_draws_a_stroke(self):
+        self.open_palette()
+        self.app.type("bru")
+        self.app.wait_until(lambda: "Paintbrush" in self.app.prop("paletteHint", "text"), "the hint to name the Paintbrush")
+        self.app.key("enter")
+        self.app.wait_until(lambda: not self.present("paletteSearch"), "the palette to close")
+        self.expect_hint("Paintbrush")
+        self.drag_on_canvas()
+        self.expect_hint("Brush stroke added")
+        self.assertEqual(1, self.layer_count())
+
+    def test_a_single_click_on_a_palette_row_only_picks_it_and_a_double_click_runs_it(self):
+        self.open_palette()
+        self.app.type("bru")
+        self.app.wait_until(lambda: "Paintbrush" in self.app.prop("paletteHint", "text"), "the filter to apply")
+        row = self.app.find("paletteList")
+        self.app.click_at((row.x + 40, row.y + 12))                 # the first row, Paintbrush
+        self.app.wait_idle()
+        self.assertTrue(self.present("paletteSearch"), "one click must not run the command")
+        self.app.key("enter")                                       # the list has the focus now: Enter runs the picked row
+        self.app.wait_until(lambda: not self.present("paletteSearch"), "the palette to close")
+        self.app.wait_until(lambda: self.hint_tool() == "Paintbrush", "the hint bar to name the tool")
+
+    def test_a_double_click_on_a_palette_row_runs_it(self):
+        self.open_palette()
+        self.app.type("bru")
+        self.app.wait_until(lambda: "Paintbrush" in self.app.prop("paletteHint", "text"), "the filter to apply")
+        row = self.app.find("paletteList")
+        self.app.double_click((row.x + 40, row.y + 12))
+        self.app.wait_until(lambda: not self.present("paletteSearch"), "the palette to close")
+        self.app.wait_until(lambda: self.hint_tool() == "Paintbrush", "the hint bar to name the tool")
+
+
 class KeyboardPage(KeyboardCase):
     def setUp(self):
         super().setUp()

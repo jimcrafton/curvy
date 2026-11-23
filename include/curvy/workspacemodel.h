@@ -18,6 +18,7 @@ namespace curvy {
         void setRing(const std::string& title);   // "" when no ring is open
         void setSpaceDown(bool down);
         void say(const std::string& text);
+        void setTool(const std::string& title);   // the current tool, named at the left of the hint bar while a document is open
         void setZoom(double percent);   // shown at the right of the hint bar while a document is open
 
         std::string hintTool() const;
@@ -29,6 +30,7 @@ namespace curvy {
 
         bool documentOpen_ = false;
         std::string documentName_;
+        std::string tool_ = "Select";
         std::string ring_;
         bool spaceDown_ = false;
         double zoomPercent_ = 100.0;

@@ -23,6 +23,7 @@
 #include "curvy/tracearctool.h"
 #include "curvy/tracedimensiontool.h"
 #include "curvy/traceimagetool.h"
+#include "curvy/freehandtool.h"
 #include "curvy/tracepolylinetool.h"
 #include "curvy/tracerecttool.h"
 #include "curvy/traceselecttool.h"

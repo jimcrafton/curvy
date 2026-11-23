@@ -3,6 +3,7 @@
 #include "curvy/appearancenode.h"
 #include "curvy/dimensions.h"
 #include "curvy/objectnode.h"
+#include "curvy/rendernode.h"
 #include "curvy/selectionmodel.h"
 #include "curvy/shapegeometry.h"
 
@@ -12,6 +13,7 @@
 #include <algorithm>
 #include <initializer_list>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -24,7 +26,7 @@ namespace curvy {
     NodeRef SketchDocument::addLayer(const std::string& name) {
         const jitnodes::GraphSnapshot before = snapshotGraph();
         Network& root = network();
-        const NodeRef ref(0, ObjectTree::addObject(root, ObjectTree::ensureRootMerge(root), layerTag, name));
+        const NodeRef ref(0, ObjectTree::addObject(root, ensureRootMergeWithPage(), layerTag, name));
         commitGraphEdit(before, "Add Layer");
         return ref;
     }
@@ -165,7 +167,7 @@ namespace curvy {
     void SketchDocument::buildSampleLayers() {
         const jitnodes::GraphSnapshot before = snapshotGraph();
         Network& root = network();
-        const NodeId rootMerge = ObjectTree::ensureRootMerge(root);
+        const NodeId rootMerge = ensureRootMergeWithPage();
         float shift = 0.0f;
         const auto layer = [&](const char* name, std::initializer_list<const char*> groups) {
             ObjectNode& object = *ObjectTree::objectAt(root, ObjectTree::addObject(root, rootMerge, layerTag, name));
@@ -525,6 +527,19 @@ namespace curvy {
             }
         }
 
+        // The point attribute `w` exists only when some point is not 1, so a path without pen pressure stays as light as before.
+        void writeWidths(jitnodes::Geometry& geometry, const std::vector<SketchDocument::PathPoint>& points) {
+            const bool any = std::any_of(points.begin(), points.end(), [](const SketchDocument::PathPoint& p) { return p.w != 1.0f; });
+            if (!any) {
+                geometry.removeAttrib(jitnodes::AttribClass::point, "w");
+                return;
+            }
+            float* w = geometry.pointAttrib("w").data();
+            for (std::size_t i = 0; i < points.size(); ++i) {
+                w[i] = points[i].w;
+            }
+        }
+
         jitnodes::GeometryHandle makePathGeometry(const std::vector<SketchDocument::PathPoint>& points, std::vector<jitnodes::Primitive> prims, const std::string& key) {
             auto geometry = std::make_shared<jitnodes::Geometry>();
             geometry->resizePoints(points.size());
@@ -534,6 +549,7 @@ namespace curvy {
                 x[i] = points[i].x;
                 y[i] = points[i].y;
             }
+            writeWidths(*geometry, points);
             for (const jitnodes::Primitive& prim : prims) {
                 geometry->addShapePrimitive(prim, key);
             }
@@ -577,6 +593,14 @@ namespace curvy {
         net.node(pathId).setGeometryParam(pathGeometryParam, makePathGeometry(points, {prim}, net.keyPrefix() + net.node(pathId).uidText()));
 
         NodeId last = pathId;
+        if (look.calligraphy) {
+            const NodeId nib = net.addNode("calligraphy", net.uniqueName("calligraphy"));
+            net.node(nib).setFloat("width", look.nibWidth);
+            net.node(nib).setFloat("angle", look.nibAngle);
+            net.node(nib).setFloat("roundness", look.nibRoundness);
+            net.connect(last, nib);
+            last = nib;
+        }
         const auto appearance = [&](const char* type, const newui::Color& color) {
             const NodeId id = net.addNode(type, net.uniqueName(type == std::string(fillNodeType) ? "fill" : "stroke"));
             jitnodes::Node& appearanceNode = net.node(id);
@@ -630,6 +654,11 @@ namespace curvy {
                 points[i].x = x[i];
                 points[i].y = y[i];
             }
+            if (const jitnodes::AlignedArray<float>* w = geometry.findPointAttrib("w")) {
+                for (std::size_t i = 0; i < points.size(); ++i) {
+                    points[i].w = (*w)[i];
+                }
+            }
         }
         return points;
     }
@@ -644,6 +673,7 @@ namespace curvy {
                 x[i] = points[i].x;
                 y[i] = points[i].y;
             }
+            writeWidths(*moved, points);
             setGraphGeometry(pathNode, pathGeometryParam, moved);
             return;
         }
@@ -682,19 +712,78 @@ namespace curvy {
         return onlyPrimitive(pathGeometryOf(node(pathNode))).kind == jitnodes::PrimKind::cubic;
     }
 
+    NodeId SketchDocument::rendererNode() const {
+        const NodeId display = network().displayNode();
+        if (display != jitnodes::invalidNodeId && network().hasNode(display) && network().node(display).outputType() == jitnodes::PortType::image) {
+            return display;
+        }
+        return ObjectTree::rootRenderOf(network());
+    }
+
+    NodeId SketchDocument::createRenderNode(bool proxy) {
+        requireUnlocked();
+        if (const NodeId existing = rendererNode(); existing != jitnodes::invalidNodeId) {
+            return existing;
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        ensureRootMergeWithPage();
+        NodeId render = ObjectTree::rootRenderOf(network());
+        if (proxy && render != jitnodes::invalidNodeId) {
+            auto replacement = std::make_unique<ProxyRenderNode>();
+            replacement->addTag(rootRenderTag);
+            network().replaceNode(render, std::move(replacement));
+            pushPageToRenderer();
+        }
+        if (render != jitnodes::invalidNodeId) {
+            network().setDisplayNode(render);
+        }
+        commitGraphEdit(before, "Add Render Node");
+        return render;
+    }
+
+    bool SketchDocument::rendererIsProxy() const {
+        const NodeId render = ObjectTree::rootRenderOf(network());
+        return render != jitnodes::invalidNodeId && network().node(render).typeName() == proxyRenderNodeType;
+    }
+
+    void SketchDocument::setRendererProxy(bool proxy) {
+        requireUnlocked();
+        const NodeId render = ObjectTree::rootRenderOf(network());
+        if (render == jitnodes::invalidNodeId) {
+            throw std::runtime_error("the document has no render node");
+        }
+        if (rendererIsProxy() == proxy) {
+            return;
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        const jitnodes::Node& old = network().node(render);
+        std::unique_ptr<jitnodes::Node> replacement;
+        if (proxy) {
+            replacement = std::make_unique<ProxyRenderNode>();
+        } else {
+            replacement = std::make_unique<RenderNode>();
+        }
+        for (const char* name : {"pageWidth", "pageHeight", "bgR", "bgG", "bgB", "bgAlpha"}) {
+            replacement->setFloat(name, old.baseFloat(name));
+        }
+        replacement->setTags(old.tags());
+        network().replaceNode(render, std::move(replacement));
+        commitGraphEdit(before, proxy ? "Use Proxy Renderer" : "Use Render Node");
+    }
+
     jitnodes::GeometryHandle SketchDocument::artwork() {
-        NodeId end = network().displayNode();
-        if (end == jitnodes::invalidNodeId || !network().hasNode(end)) {
-            end = ObjectTree::rootRenderOf(network());
+        // A node that outputs geometry and is shown on purpose (Display Node on a layer) is looked at as it is; otherwise what is drawn is what
+        // is wired into the renderer.
+        NodeId source = network().displayNode();
+        if (source == jitnodes::invalidNodeId || !network().hasNode(source) || network().node(source).outputType() != jitnodes::PortType::geometry) {
+            const NodeId render = rendererNode();
+            source = render != jitnodes::invalidNodeId ? network().inputOf(render, 0) : jitnodes::invalidNodeId;
         }
-        if (end == jitnodes::invalidNodeId) {
-            end = ObjectTree::rootMergeOf(network());
-        }
-        if (end == jitnodes::invalidNodeId) {
+        if (source == jitnodes::invalidNodeId) {
             return nullptr;
         }
         try {
-            return network().cook(end);
+            return network().cook(source);
         } catch (const std::exception&) {
             return nullptr;
         }

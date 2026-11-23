@@ -43,6 +43,7 @@ target_compile_features(lex PUBLIC cxx_std_17)
 
 add_library(curvy_core STATIC
     src/canvasview.cpp
+    src/artworkpainter.cpp
     src/commandregistry.cpp
     src/keyboardpage.cpp
     src/commandpalette.cpp
@@ -125,6 +126,8 @@ add_library(curvy_core STATIC
     src/traceperspectivetool.cpp
     src/tracelinetool.cpp
     src/tracepolylinetool.cpp
+    src/curvefit.cpp
+    src/freehandtool.cpp
     src/tracearctool.cpp
     src/sizetext.cpp
     src/traceimage.cpp

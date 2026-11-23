@@ -86,7 +86,8 @@ TEST_F(Appearance, theLookSurvivesTheTransformAndTheMergesAboveIt) {
     inner.connect(second.stroke, object.mergeId(), 1);
     inner.node(object.xformId()).setFloat("tx", 100.0f);
 
-    const auto geometry = document.cook(document.network().displayNode());
+    const auto geometry = document.artwork();
+    ASSERT_NE(geometry, nullptr);
     ASSERT_EQ(geometry->primitiveCount(), 2u);
     EXPECT_FLOAT_EQ(primValue(*geometry, "fill.r", 0), 1.0f);
     EXPECT_FLOAT_EQ(primValue(*geometry, "fill.r", 1), 0.5f);

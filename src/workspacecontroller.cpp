@@ -1633,7 +1633,10 @@ namespace curvy {
         };
         canvas_->onKeyFilter = [this](std::uint32_t mask, std::uint32_t vk) { return filterKey(mask, vk); };
         canvas_->onPaintTop = [this](BLContext& ctx) { paintTop(ctx); };
-        canvas_->shapeDimmed = [this](const std::string& key) { return graphView_->selectionModel().isShapeKeyDimmed(key); };
+        canvas_->isolatedUid = [this]() -> std::uint32_t {
+            const NodeRef& isolated = graphView_->selectionModel().isolation();
+            return isolated.valid() && document_.hasNode(isolated) ? document_.node(isolated).uid() : 0u;
+        };
         graphView_->selectionModel().onChanged += [this](SelectionModel&) {
             canvas_->style().markDirty();   // the outline of the selected shapes
             return SyncReturn::Ignored;
@@ -2098,6 +2101,16 @@ namespace curvy {
             saveSettings();
             model_->say(settings_.rulersVisible ? "Rulers shown" : "Rulers hidden");
         });
+        CommandRegistry::Entry& renderer = commands_.add("view.renderer", "Switch between the Render node and the Proxy Renderer", "View", [this] {
+            try {
+                const bool proxy = !document_.rendererIsProxy();
+                document_.setRendererProxy(proxy);
+                model_->say(proxy ? "Proxy Renderer: outlines only" : "Render node");
+            } catch (const std::exception& problem) {
+                model_->say(problem.what());
+            }
+        });
+        renderer.enabled = [this] { return model_->documentOpen() && document_.rendererNode() != jitnodes::invalidNodeId; };
         guide("view.toggleGuides", "Show / hide guides");
         guide("view.lockGuides", "Lock / unlock guides");
         guide("view.clearGuides", "Delete all guides");
@@ -2112,6 +2125,10 @@ namespace curvy {
 
         tool("tool.select", "Select tool", "select", "Select").bindings = {{"canvas", vkLetterV, kmUndefined}};
         commands_.add("options.select", "Select tool options", "Tools", [this] { showToolOptions("select", menu_->optionAnchor()); });
+        tool("tool.pencil", "Freehand", "pencil", "Freehand: drag to draw a line, it is fitted with curves when you let go").bindings = {{"canvas", vkLetterB, kmUndefined}};
+        options("options.pencil", "Freehand options", "pencil");
+        tool("tool.paintbrush", "Paintbrush", "paintbrush", "Paintbrush: drag to draw a calligraphic stroke (nib size, angle and roundness are in its options)").bindings = {{"canvas", vkLetterB, kmShift}};
+        options("options.paintbrush", "Paintbrush options", "paintbrush");
         tool("tool.traceRect", "Trace rectangle", "traceRect", "Trace rectangle: drag on the canvas (Shift square, Alt from the centre)").bindings = {{"trace", vkLetterR, kmUndefined}};
         tool("tool.traceEllipse", "Trace ellipse", "traceEllipse", "Trace ellipse: drag on the canvas (Shift circle, Alt from the centre)").bindings = {{"trace", vkLetterE, kmUndefined}};
         tool("tool.tracePolyline", "Trace polyline", "tracePolyline",
@@ -2376,6 +2393,9 @@ namespace curvy {
         event.secondary = secondary;
         const RootView* root = canvas_->rootView();
         event.pen = root != nullptr && root->penState().inRange;
+        if (root != nullptr && root->penState().inContact && root->penState().hasPressure) {
+            event.pressure = std::min(1.0f, std::max(0.0f, root->penState().pressure));
+        }
         return event;
     }
 
@@ -2397,6 +2417,8 @@ namespace curvy {
             perspectivePicker_->show(std::move(onPick));
         };
         selectTool_ = static_cast<SelectTool*>(&tools_.add(std::make_unique<SelectTool>(context)));
+        tools_.add(std::make_unique<FreehandTool>(context));
+        tools_.add(std::make_unique<FreehandTool>(context, true));
         tools_.add(std::make_unique<TraceRectTool>(context));
         tools_.add(std::make_unique<TraceEllipseTool>(context));
         tools_.add(std::make_unique<TracePolyLineTool>(context));
@@ -2408,6 +2430,7 @@ namespace curvy {
         tools_.add(std::make_unique<TracePerspectiveTool>(context));
         tools_.add(std::make_unique<TraceImageTool>(context));
         tools_.add(std::make_unique<SnapTool>(context));
+        tools_.onCurrentChanged = [this](const Tool& tool) { model_->setTool(tool.title()); };
         perspectivePicker_ = std::make_unique<PerspectivePicker>(*canvas_);
         perspectivePicker_->onDismissed = [this]() { focusCanvas(); };
         optionsCard_ = std::make_unique<ToolOptionsCard>(*canvas_);

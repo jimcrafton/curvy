@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy input generator preview</title>
+<!-- The test-stroke strip under the Library graph while a generator is open (docs/input-generator-plan.md, phase C item 4): pick a recorded stroke (Last stroke,
+     a stored sample such as "Slow curve" or "Quick flick", or a synthetic one), see the attributes before and after the generator as plots, and the stroke drawn with
+     the resulting width. Every edit of the generator recooks it on the test stroke through InputGenerator::process, so the effect of a change shows at once.
+     strokePlots and strokeSample are drawn in code (SubView); the checkboxes choose which attributes are plotted (pressure, speed, accel, w, tilt, any attribute
+     the generator adds). The plot lines below are an illustration (data-newui-skip).
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/inputGeneratorPreview.html -o tmp/generatorPreview.newui --name generatorPreview --fragment -->
+<link rel="stylesheet" href="preview.css">
+<style>
+  body { width: 1090px; height: 170px; margin: 0; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
+  #previewStrip { display: flex; flex-direction: row; height: 170px; background: #1E1E1E; border-top: 1px solid #4A4A4A; }
+  #previewSide { display: flex; flex-direction: column; gap: 4px; width: 200px; padding: 6px 8px; border-right: 1px solid #4A4A4A; }
+  .row { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 22px; }
+  .sectionLabel { height: 14px; font-size: 10px; letter-spacing: 0.05em; color: #A0A0A0; }
+  .pick { flex-grow: 1; min-width: 0; height: 22px; }
+  #strokePlots { position: relative; flex-grow: 1; background: #121212; border-right: 1px solid #4A4A4A; }
+  #strokeSample { width: 250px; background: #121212; }
+  #plotDemo { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .legend { color: #A0A0A0; font-size: 10px; }
+</style>
+</head>
+<body>
+  <div id="previewStrip">
+    <div id="previewSide">
+      <span class="sectionLabel">TEST STROKE</span>
+      <select id="previewStrokeChoice" class="pick"><option>Last stroke</option><option>Slow curve</option><option>Quick flick</option><option>Circle, mouse</option><option>Synthetic ramp</option></select>
+      <div class="row"><input id="previewShowPressure" type="checkbox" checked><span>pressure</span></div>
+      <div class="row"><input id="previewShowSpeed" type="checkbox" checked><span>speed</span></div>
+      <div class="row"><input id="previewShowW" type="checkbox" checked><span>w (result)</span></div>
+      <div class="row"><input id="previewBefore" type="checkbox" checked><span>show before</span></div>
+    </div>
+    <div id="strokePlots">
+      <div id="plotDemo" data-newui-skip>
+        <svg width="640" height="148" viewBox="0 0 640 148">
+          <g fill="none" stroke-width="1.5">
+            <path d="M10 110 C 80 40, 140 130, 220 60 S 380 100, 440 50 S 560 90, 630 70" stroke="#5BA8FF"/>
+            <path d="M10 100 C 80 100, 140 90, 220 60 S 380 70, 440 50 S 560 40, 630 60" stroke="#8A8A8A" stroke-dasharray="4 3"/>
+            <path d="M10 120 C 80 90, 140 110, 220 85 S 380 95, 440 80 S 560 85, 630 90" stroke="#FFB454"/>
+          </g>
+          <text x="14" y="140" fill="#A0A0A0" font-size="10">0 s</text>
+          <text x="590" y="140" fill="#A0A0A0" font-size="10">1.84 s</text>
+        </svg>
+      </div>
+    </div>
+    <canvas id="strokeSample" data-newui-type="SubView"></canvas>
+  </div>
+</body>
+</html>

@@ -33,8 +33,15 @@ namespace curvy {
         touch();
     }
 
+    void WorkspaceModel::setTool(const std::string& title) {
+        if (title != tool_) {
+            tool_ = title;
+            touch();
+        }
+    }
+
     std::string WorkspaceModel::hintTool() const {
-        return documentOpen_ ? std::string("Select") : std::string("Nothing open");
+        return documentOpen_ ? tool_ : std::string("Nothing open");
     }
 
     std::string WorkspaceModel::hintKeys() const {

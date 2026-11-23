@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Renderer as a graph node</title>
+<style>
+  :root {
+    --bg: #1e1e1e; --panel: #262626; --line: #3c3c3c; --text: #e6e6e6; --muted: #a0a0a0;
+    --accent: #ffb454; --node: #2d2d2d; --nodeLine: #5a5a5a; --good: #7cc47c; --bad: #e06c6c; --blue: #6cb2eb; --image: #c792ea;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #fafafa; --panel: #ffffff; --line: #d4d4d4; --text: #1e1e1e; --muted: #5f5f5f; --accent: #b8650a; --node: #f0f0f0; --nodeLine: #9a9a9a; --good: #2f7d32; --bad: #b3261e; --blue: #1b6aa5; --image: #7b3fa0; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 28px; margin: 0 0 6px; }
+  h2 { font-size: 20px; margin: 44px 0 10px; padding-top: 18px; border-top: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 22px 0 6px; color: var(--accent); }
+  p, li { color: var(--text); }
+  .lead { color: var(--muted); margin: 0 0 24px; }
+  .note { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--accent); padding: 10px 14px; margin: 14px 0; border-radius: 4px; }
+  figure { margin: 16px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
+  figcaption { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  svg { width: 100%; height: auto; display: block; }
+  svg text { fill: var(--text); font: 13px "Segoe UI", system-ui, sans-serif; }
+  svg .muted { fill: var(--muted); font-size: 12px; }
+  svg .title { font-weight: 600; }
+  svg .box { fill: var(--node); stroke: var(--nodeLine); stroke-width: 1.5; }
+  svg .hot { fill: var(--node); stroke: var(--accent); stroke-width: 2; }
+  svg .new { fill: var(--node); stroke: var(--good); stroke-width: 2; stroke-dasharray: 7 4; }
+  svg .badge { fill: var(--good); font-size: 11px; font-weight: 700; }
+  svg .cold { fill: none; stroke: var(--bad); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  svg .gpu { fill: none; stroke: var(--blue); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  svg .wire { stroke: var(--muted); stroke-width: 1.8; fill: none; }
+  svg .wireImg { stroke: var(--image); stroke-width: 2.6; fill: none; }
+  svg .wireHot { stroke: var(--accent); stroke-width: 2; fill: none; }
+  svg .wireBad { stroke: var(--bad); stroke-width: 1.8; fill: none; stroke-dasharray: 6 4; }
+  svg .area { fill: var(--accent); fill-opacity: 0.12; stroke: var(--accent); stroke-width: 1.5; }
+  svg .view { fill: var(--blue); fill-opacity: 0.12; stroke: var(--blue); stroke-width: 2; }
+  svg .page { fill: #ffffff; stroke: var(--nodeLine); }
+  svg .portG { fill: var(--muted); } svg .portI { fill: var(--image); }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--panel); }
+  code, pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  code { background: var(--panel); padding: 1px 5px; border-radius: 3px; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow-x: auto; }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); }
+  .sw { display: inline-block; width: 22px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 6px; }
+  @media (max-width: 640px) { main { padding: 20px 16px 60px; } h1 { font-size: 23px; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>The renderer is a node</h1>
+<p class="lead">Design for moving the drawing of the document out of <code>CanvasView::renderArtworkAtScale</code> and into render nodes that are part of the graph,
+with images as a real wire type. Revised 2026-11-22 after the Houdini research pass. Nothing here is built or tested except the small jitnodes headers listed in section 4.
+Status: <span class="tag">proposal, for review</span></p>
+
+<div class="note"><strong>The rule.</strong> What the canvas shows is what a render node in the document's graph produces. If the user deletes that node, nothing is displayed.
+No code outside the graph decides how document content looks. A different kind of renderer can take its place by producing the same kind of wire value.</div>
+
+<div class="note"><strong>Reading the diagrams.</strong> A dashed green outline marked <strong>NEW</strong> is something that would be added; solid outlines exist today.
+Wire colours: <span class="sw" style="border-color:var(--muted)"></span>geometry wire (exists), <span class="sw" style="border-color:var(--image)"></span>image wire (new).</div>
+
+<h2>1. What is wrong today</h2>
+<p>The graph ends in <code>curvyRender</code>, but that node only returns its input. The canvas ignores it and paints the cooked geometry itself, so the render node is decoration.
+jitnodes' own <code>render</code> node has the same shape: it stamps <code>render.*</code> values on the geometry and a viewer (the editor viewport, <code>jitnodesCli --png</code>) calls
+<code>renderSplats</code>. In curvy the viewer never even reads those values. In both, the graph never produces pixels, and wires can only carry geometry, so a picture could not
+be wired into anything.</p>
+
+<figure>
+<svg viewBox="0 0 900 250" role="img" aria-label="Today: the canvas paints independently of the render node">
+  <defs>
+    <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--bad)"/></marker>
+  </defs>
+  <rect class="box" x="20" y="40" width="130" height="54" rx="6"/><text class="title" x="85" y="64" text-anchor="middle">geometry</text><text class="muted" x="85" y="82" text-anchor="middle">points, shapes</text>
+  <rect class="box" x="200" y="40" width="130" height="54" rx="6"/><text class="title" x="265" y="64" text-anchor="middle">fill / stroke</text><text class="muted" x="265" y="82" text-anchor="middle">attributes only</text>
+  <rect class="box" x="380" y="40" width="130" height="54" rx="6"/><text class="title" x="445" y="64" text-anchor="middle">layers (merge)</text>
+  <rect class="box" x="560" y="40" width="140" height="54" rx="6"/><text class="title" x="630" y="64" text-anchor="middle">curvyRender</text><text class="muted" x="630" y="82" text-anchor="middle">returns its input</text>
+  <path class="wire" d="M150 67H198" marker-end="url(#a1)"/><path class="wire" d="M330 67H378" marker-end="url(#a1)"/><path class="wire" d="M510 67H558" marker-end="url(#a1)"/>
+  <rect class="box" x="560" y="160" width="300" height="60" rx="6"/><text class="title" x="710" y="184" text-anchor="middle">CanvasView::renderArtworkAtScale</text><text class="muted" x="710" y="203" text-anchor="middle">walks the geometry, makes Blend2D calls</text>
+  <path class="wireBad" d="M445 94V190H558" marker-end="url(#a2)"/>
+  <text class="muted" x="300" y="170">reads the merge (the fallback when the render node is gone)</text>
+  <path class="wireBad" d="M630 94V150"/><text class="muted" x="640" y="132">ignored</text>
+</svg>
+<figcaption>Today. The dashed path is the real one: the canvas reads the merge directly. Delete <code>curvyRender</code> and the picture does not change.</figcaption>
+</figure>
+
+<h2>2. The target</h2>
+<p>A render node takes geometry in and produces an <strong>image</strong> out, on a wire of its own type. The canvas is one consumer of that image, and a file output node is another,
+exactly like Houdini's render node feeding MPlay (the preview window) or an image output node.</p>
+
+<figure>
+<svg viewBox="0 0 900 360" role="img" aria-label="Target: geometry wires into a render node, an image wire out to the canvas and a file output node">
+  <defs>
+    <marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker>
+    <marker id="b2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--image)"/></marker>
+  </defs>
+  <rect class="box" x="20" y="40" width="120" height="50" rx="6"/><text class="title" x="80" y="70" text-anchor="middle">shapes</text>
+  <rect class="box" x="170" y="40" width="130" height="50" rx="6"/><text class="title" x="235" y="62" text-anchor="middle">calligraphy,</text><text class="title" x="235" y="78" text-anchor="middle">fill, stroke ...</text>
+  <rect class="box" x="330" y="40" width="110" height="50" rx="6"/><text class="title" x="385" y="70" text-anchor="middle">layers (merge)</text>
+  <path class="wire" d="M140 65H168" marker-end="url(#b1)"/><path class="wire" d="M300 65H328" marker-end="url(#b1)"/><path class="wire" d="M440 65H478" marker-end="url(#b1)"/>
+  <circle class="portG" cx="480" cy="65" r="5"/>
+  <rect class="new" x="480" y="20" width="230" height="190" rx="8"/><text class="badge" x="672" y="38">NEW</text>
+  <text class="title" x="595" y="46" text-anchor="middle">Render node (curvyRender)</text><text class="muted" x="595" y="62" text-anchor="middle">settings = parameters; view = set by the viewer</text>
+  <rect class="box" x="500" y="80" width="190" height="34" rx="5"/><text x="595" y="102" text-anchor="middle">BLContext (private)</text>
+  <rect class="box" x="500" y="122" width="190" height="34" rx="5"/><text x="595" y="144" text-anchor="middle">BLImage = the planes</text>
+  <text class="muted" x="595" y="180" text-anchor="middle">cook(geometry) draws the region at the</text><text class="muted" x="595" y="195" text-anchor="middle">current view and outputs an Image value</text>
+  <circle class="portI" cx="710" cy="115" r="6"/>
+  <path class="wireImg" d="M716 115H770" marker-end="url(#b2)"/>
+  <rect class="new" x="772" y="80" width="110" height="70" rx="6"/><text class="badge" x="852" y="96">NEW</text><text class="title" x="827" y="120" text-anchor="middle">Image Out</text><text class="muted" x="827" y="136" text-anchor="middle">file: PNG ...</text>
+  <path class="wireImg" d="M660 212V268" marker-end="url(#b2)"/>
+  <rect class="box" x="560" y="270" width="200" height="60" rx="6"/><text class="title" x="660" y="296" text-anchor="middle">Canvas (viewer)</text><text class="muted" x="660" y="314" text-anchor="middle">shows the display node's image + overlays</text>
+  <path class="wire" d="M600 270V212" marker-start="url(#b1)" stroke-dasharray="4 4"/><text class="muted" x="440" y="248">setView(matrix, size)</text>
+  <rect class="box" x="20" y="270" width="250" height="60" rx="6"/><text class="title" x="145" y="296" text-anchor="middle">Picking, selection, dimensions</text><text class="muted" x="145" y="314" text-anchor="middle">read the geometry that feeds the render node</text>
+  <path class="wire" d="M385 90V240H272" marker-end="url(#b1)"/>
+</svg>
+<figcaption>Target. Geometry wires (grey) feed the render node; its output is an <em>image</em> wire (purple) that the canvas displays and an Image Out node can save. Picking still uses geometry, read from what feeds the render node.</figcaption>
+</figure>
+
+<h3>Deleting the node</h3>
+<figure>
+<svg viewBox="0 0 900 140" role="img" aria-label="Without a render node the canvas is empty">
+  <defs><marker id="c1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+  <rect class="box" x="20" y="40" width="150" height="50" rx="6"/><text class="title" x="95" y="70" text-anchor="middle">layers (merge)</text>
+  <rect class="cold" x="260" y="40" width="190" height="50" rx="6"/><text x="355" y="70" text-anchor="middle" class="muted">no render node</text>
+  <path class="wire" d="M170 65H258" marker-end="url(#c1)"/>
+  <rect class="page" x="560" y="20" width="150" height="100" rx="3"/><text class="muted" x="635" y="75" text-anchor="middle" style="fill:#888">nothing displayed</text>
+  <path class="wire" d="M450 65H558" stroke-dasharray="5 4"/>
+</svg>
+<figcaption>The merge still exists, but nothing turns it into pixels. The old fallback in <code>SketchDocument::artwork()</code> (use the merge when there is no render node) goes away for display.</figcaption>
+</figure>
+
+<h2>3. Typed wires (a jitnodes core change)</h2>
+<p>Today <code>Node::cook</code> returns a <code>GeometryHandle</code> and every wire carries geometry. Typed wires make the value on a wire either geometry or an image. This is the
+Copernicus model: image layers travel on wires, and an output node is simply wired after what it saves.</p>
+
+<figure>
+<svg viewBox="0 0 900 230" role="img" aria-label="Port types and connection rules">
+  <defs>
+    <marker id="t1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker>
+    <marker id="t2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--image)"/></marker>
+  </defs>
+  <rect class="box" x="20" y="30" width="150" height="56" rx="6"/><circle class="portG" cx="170" cy="58" r="5"/><text class="title" x="95" y="55" text-anchor="middle">any geometry</text><text class="muted" x="95" y="72" text-anchor="middle">node (all today's)</text>
+  <rect class="new" x="270" y="30" width="170" height="56" rx="6"/><circle class="portG" cx="270" cy="58" r="5"/><circle class="portI" cx="440" cy="58" r="6"/><text class="title" x="355" y="55" text-anchor="middle">Render node</text><text class="muted" x="355" y="72" text-anchor="middle">geometry in, image out</text>
+  <rect class="new" x="540" y="30" width="160" height="56" rx="6"/><circle class="portI" cx="540" cy="58" r="6"/><text class="title" x="620" y="55" text-anchor="middle">Image Out</text><text class="muted" x="620" y="72" text-anchor="middle">image in, writes a file</text>
+  <rect class="new" x="740" y="30" width="140" height="56" rx="6"/><circle class="portI" cx="740" cy="58" r="6"/><circle class="portI" cx="880" cy="58" r="6"/><text class="title" x="810" y="55" text-anchor="middle">image nodes</text><text class="muted" x="810" y="72" text-anchor="middle">later: blur, merge</text>
+  <path class="wire" d="M175 58H265" marker-end="url(#t1)"/><path class="wireImg" d="M446 58H534" marker-end="url(#t2)"/><path class="wireImg" d="M706 58H734" marker-end="url(#t2)"/>
+  <rect class="box" x="20" y="130" width="860" height="80" rx="6"/>
+  <text class="title" x="36" y="154">Rules</text>
+  <text x="36" y="174">An input only accepts a wire of its type; the editor refuses the mismatch and draws image wires in a different colour.</text>
+  <text x="36" y="192">Every existing node keeps geometry inputs and outputs, so no existing node, file or script changes.</text>
+</svg>
+<figcaption>Ports have a type. Existing nodes are all geometry-to-geometry.</figcaption>
+</figure>
+
+<table>
+<tr><th>Piece</th><th>Change</th></tr>
+<tr><td><code>Value</code></td><td>A small variant of <code>GeometryHandle</code> and <code>ImageHandle</code> (<code>shared_ptr&lt;const RenderResult&gt;</code>), held in the node's cooked slot.</td></tr>
+<tr><td><code>Node</code></td><td>Declares the type of each input and of its output (default: geometry). A new virtual <code>cookValue(ctx, std::vector&lt;Value&gt;)</code> defaults to calling <code>cook()</code> and wrapping the geometry, so every existing node is untouched.</td></tr>
+<tr><td><code>Network</code></td><td><code>connect()</code> checks the types and throws on a mismatch. A new <code>cookImage(id)</code> beside <code>cook(id)</code>. Caching, dirtying and the thread pool work on <code>Value</code>.</td></tr>
+<tr><td>Subnets and assets</td><td>Their input and output ports carry a type (default geometry); promoted parameters are unchanged.</td></tr>
+<tr><td>Files</td><td>The graph file records a port's type only when it is not geometry, so old files load and old readers keep working for geometry-only graphs.</td></tr>
+<tr><td>Editor and Python</td><td>The editor draws image wires and ports in their own colour. The Python binding exposes <code>cook_image</code> and the result's planes.</td></tr>
+</table>
+
+<h2>4. The interface (all in jitnodes)</h2>
+<div class="note"><strong>Written but not yet built or tested:</strong> <code>Matrix2D</code>, <code>RenderView</code>, <code>RenderResult</code> (without planes), <code>ImageResult</code>, <code>RendererNode</code> (geometry in, geometry out) and <code>Node::invalidateCook()</code>.
+<strong>Not written:</strong> planes, settings parameters, Image Out.</div>
+<div class="note"><strong>Step 1 built and tested (2026-11-23, jitnodes 276 tests, curvy 1074):</strong> <code>PortType</code>, <code>Value</code>, <code>ImageHandle</code>; <code>Node::inputType/outputType/cookValue</code>; <code>ValueNode</code> (base for nodes with an image port; <code>cook</code> is closed off so <code>Node</code> stays abstract); <code>Network::cookImage</code>; <code>connect</code> and <code>replaceNode</code> check port types; <code>RendererNode</code> is now geometry in, image out. Differences from the text above: the cooked slot is a second member (<code>cookedImage_</code>) next to the geometry one rather than a variant; no file change was needed, because a node type fixes its port types, so a loaded wire is checked by <code>connect</code>; subnet and asset ports are still geometry only (an image cannot cross a subnet boundary yet); <code>invalidateCook()</code> does not dirty the nodes downstream, so only the display node should be a render node whose view changes. The renderer's view accessor is <code>renderView()</code>.</div>
+<div class="note"><strong>Float plane and EXR (2026-11-23, jitnodes 283 tests):</strong> <code>FloatImage</code> (premultiplied float RGBA, <code>linear</code> flag, sRGB/linear conversion on straight colour); <code>RenderResult::readFloatPixels</code> (default widens the 8-bit pixels, so every result reads as float; a float renderer overrides it) and <code>FloatImageResult</code>; <code>ExrImage</code> (<code>exrFile.h</code>) reads and writes single-part scanline EXR through <strong>tinyexr v1.0.12</strong> (vendored in <code>3rdparty/jitnodes/3rdparty/tinyexr</code> with its miniz; one C++ fix in miniz.c, a tentative definition; miniz's zlib names are off so it cannot clash with the app's zlib). Verified by tests: float32 RGBA exact round trip with HDR, negative and tiny values; half channels; named channels of all three types in one file (float depth <code>Z</code>, half <code>mask</code>, uint32 <code>id</code> above 2^24 exact), compressed and not; single channel; non-EXR and missing files refused. Not supported on read: tiled, deep and multipart files. <strong>curvy Render node and Proxy Renderer (steps 4 and 5a, built 2026-11-23, curvyTests 1086):</strong> <code>ArtworkPainter</code> (<code>artworkpainter.h</code>) is the old painter moved out of <code>CanvasView</code> (the canvas's <code>renderArtworkAtScale</code> now calls it, same pixels); <code>RenderNode</code> (type <code>curvyRender</code>, a <code>RendererNode</code>: geometry in, <code>BlendRenderResult</code> image out holding the BLImage) with parameters <code>pageWidth</code>, <code>pageHeight</code>, <code>bgR/bgG/bgB/bgAlpha</code> (the page colour; alpha 0 is a transparent page) and the unsaved <code>setIsolated(uid)</code> view state (shapes outside the group are faded); effects are read from the object nodes by walking the root network by uid. <code>ProxyRenderNode</code> (<code>curvyProxyRender</code>) paints only hairline outlines in each shape's stroke or fill colour. <code>SketchDocument::pageWidth/pageHeight/pageColor</code> read the render node (members are used only before the node exists and are copied into it when it is made or a file loads; <code>setPageSize</code>/<code>setPageColor</code> are one undo step); <code>artwork()</code> is the cook of the node wired into the renderer (a geometry display node chosen on purpose is looked at as before); <code>rendererNode()</code>. Tests: <code>tests/test_rendernode.cpp</code> (pixels equal the canvas painter's). <strong>Canvas switch (step 5b, built 2026-11-23, curvyTests 1094, GUI suites not run yet):</strong> <code>CanvasView::paintRender</code> sets the render node's view (zoom and pan, the view's size), cooks it with <code>cookImage</code> and places the <code>BlendRenderResult</code> under the window with <code>drawnAt().fromWindow(window).inverse()</code>, so a pan inside the drawn region costs no new render; the render node draws the page and its colour, the canvas only keeps the shadow and the checkerboard under a transparent page. With no render node the page shows a notice with two buttons (Create Render node, Create Proxy Renderer: <code>SketchDocument::createRenderNode(proxy)</code>, one undo step) and picking/tools find no artwork. Isolation: <code>CanvasView::isolatedUid</code> (from the selection model) goes to <code>RenderNode::setIsolated</code> on every paint; a geometry node shown on purpose (Display Node on a layer) goes through the renderer with <code>RenderNode::setPreview</code>. <code>CanvasView::shapeDimmed</code> is gone. Tests: <code>tests/test_canvasrender.cpp</code> (paints a real CanvasView and checks pixels, caching on pan, zoom, edits, no-renderer, create, proxy, isolation). <code>renderArtworkAtScale</code> stays for page previews and tests (overview thumbnails), not for the canvas. <strong>Render/Proxy switch (built 2026-11-23, curvyTests 1098):</strong> <code>SketchDocument::setRendererProxy(bool)</code> / <code>rendererIsProxy()</code> swap the document's render node in place (same id, name, place, wiring, tags, page parameters; one undo step); command <code>view.renderer</code> (command palette, bindable on the Keyboard page; no ring slot, the View ring is full); Python <code>doc.proxy_renderer</code>. All 25 GUI suites were green after the canvas switch (one real bug found and fixed: the no-renderer notice must not appear on a document whose graph is empty). <strong>Still to do:</strong> the overview thumbnails through their own render node if you want them in nodes too, and a look at it live. <strong>Image Out (step 3, built, jitnodes 288 tests):</strong> node type <code>imageOut</code> (<code>imageOut.h</code>, in <code>fileNodes.cpp</code>): image in, image out (pass-through, cooking writes nothing); <code>ImageOutNode::render(Network&amp;)</code> cooks what feeds it on the calling thread and writes the file on a worker thread, returning a <code>std::future</code> of the path. Parameters: <code>path</code> (<code>$F</code>/<code>$F4</code> frame tokens), <code>format</code> (auto by extension, png, exr), <code>linear</code> (EXR: convert the sRGB of an 8-bit picture to linear light, default on), <code>half</code>, <code>compress</code>, <code>alpha</code> (PNG: RGBA with straight colour; <code>writePng</code> gained a <code>withAlpha</code> argument). Not done: the editor refusing a mismatched wire (it gets the exception from <code>connect</code> today) and a Render button in curvy. Blend2D itself is 8-bit, so the Render node's float plane is the 8-bit picture widened until a float renderer exists.</div>
+
+<figure>
+<svg viewBox="0 0 900 340" role="img" aria-label="Class diagram of the renderer interface">
+  <defs><marker id="d1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="none" stroke="var(--muted)"/></marker></defs>
+  <rect class="new" x="20" y="20" width="270" height="108" rx="6"/><text class="badge" x="258" y="38">NEW</text><text class="title" x="155" y="42" text-anchor="middle">RenderView  (the transient view)</text>
+  <text class="muted" x="34" y="64">Matrix2D transform   // document -> pixels</text><text class="muted" x="34" y="82">int width, height    // output size</text><text class="muted" x="34" y="100">bool transparentPage</text><text class="muted" x="34" y="118">covers(window), withMargin(window, f)</text>
+  <rect class="new" x="320" y="20" width="270" height="148" rx="6"/><text class="badge" x="558" y="38">NEW</text><text class="title" x="455" y="42" text-anchor="middle">RenderResult  (the image value)</text>
+  <text class="muted" x="334" y="64">const RenderView&amp; drawnAt()</text><text class="muted" x="334" y="82">vector&lt;string&gt; planes()   // "color", "id", ...</text><text class="muted" x="334" y="100">bool readPixels(plane, Image&amp;)</text><text class="muted" x="334" y="118">premultiplied ARGB; id plane: 32-bit ids</text><text class="muted" x="334" y="136">viewers may know a subclass</text><text class="muted" x="334" y="154">(Blend2D image now, GPU texture later)</text>
+  <rect class="new" x="620" y="20" width="260" height="148" rx="6"/><text class="badge" x="848" y="38">NEW</text><text class="title" x="750" y="42" text-anchor="middle">RendererNode : Node</text>
+  <text class="muted" x="634" y="64">geometry in, image out</text><text class="muted" x="634" y="82">void setView(const RenderView&amp;)</text><text class="muted" x="634" y="100">bool needsRender(const RenderView&amp;)</text><text class="muted" x="634" y="118">shared_ptr&lt;const RenderResult&gt; result()</text><text class="muted" x="634" y="136">parameters: page, background,</text><text class="muted" x="634" y="152">transparent, quality (the settings)</text>
+  <rect class="new" x="320" y="210" width="270" height="86" rx="6"/><text class="badge" x="558" y="228">NEW</text><text class="title" x="455" y="232" text-anchor="middle">ImageResult : RenderResult</text><text class="muted" x="334" y="254">holds a CPU Image per plane</text><text class="muted" x="334" y="272">(later: GpuTextureResult)</text>
+  <rect class="new" x="620" y="210" width="260" height="106" rx="6"/><text class="badge" x="848" y="228">NEW</text><text class="title" x="750" y="232" text-anchor="middle">VectorRenderNode (curvy)</text><text class="muted" x="634" y="254">replaces today's curvyRender; same type name</text><text class="muted" x="634" y="272">owns BLContext + BLImage</text><text class="muted" x="634" y="290">planes now: "color"; later: "id"</text>
+  <rect class="box" x="20" y="210" width="270" height="106" rx="6"/><text class="title" x="155" y="232" text-anchor="middle">jitnodes "render" (exists)</text><text class="muted" x="34" y="254">today: pass-through, no interface.</text><text class="muted" x="34" y="272">Later: becomes a RendererNode that</text><text class="muted" x="34" y="290">outputs renderSplats' Image as a plane.</text>
+  <path class="wire" d="M455 210V170" marker-end="url(#d1)"/><path class="wire" d="M750 210V170" marker-end="url(#d1)"/>
+</svg>
+<figcaption>Solid arrows: implements. The viewer and Image Out only know the image value and <code>RendererNode</code>, so a different renderer plugs in unchanged.</figcaption>
+</figure>
+
+<h3>The transform is a matrix</h3>
+<p><code>RenderView::transform</code> is a formal <code>Matrix2D</code> (<code>jitnodes/core/matrix2d.h</code>): six numbers <em>a b c d e f</em>, the same layout as SVG's
+<code>matrix()</code> and Blend2D's <code>BLMatrix2D</code>, so curvy hands it to <code>BLContext::set_transform</code> as it is.
+It maps document units to output pixels (y down). Pan, zoom and, later, canvas rotation are all just different matrices.</p>
+
+<figure>
+<svg viewBox="0 0 900 250" role="img" aria-label="How the window, drawn picture and document relate through matrices">
+  <defs><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker></defs>
+  <rect class="box" x="360" y="20" width="180" height="60" rx="6"/><text class="title" x="450" y="46" text-anchor="middle">document units</text><text class="muted" x="450" y="64" text-anchor="middle">page 0,0 ... w,h</text>
+  <rect class="view" x="40" y="150" width="240" height="80" rx="6"/><text class="title" x="160" y="180" text-anchor="middle">window pixels</text><text class="muted" x="160" y="198" text-anchor="middle">window.transform  W</text>
+  <rect class="area" x="620" y="140" width="250" height="100" rx="6"/><text class="title" x="745" y="172" text-anchor="middle">drawn picture pixels</text><text class="muted" x="745" y="190" text-anchor="middle">drawn.transform  D  (= W, then a shift by the margin)</text>
+  <path class="wireHot" d="M400 80L240 148" marker-end="url(#m1)"/><text class="muted" x="270" y="104">W</text>
+  <path class="wireHot" d="M500 80L680 138" marker-end="url(#m1)"/><text class="muted" x="620" y="104">D</text>
+  <path class="wireHot" d="M284 190H616" marker-end="url(#m1)"/><text x="450" y="182" text-anchor="middle">fromWindow = W.inverse().then(D)</text><text class="muted" x="450" y="208" text-anchor="middle">covers(): only a move and an equal scale, ratio within 15%, window inside the picture</text>
+</svg>
+<figcaption>The viewer draws the picture under the window with <code>fromWindow</code>'s inverse. When the relative matrix is anything but a translate and a near-1 uniform scale (a turn, a flip, a shear), the picture no longer serves the window and the node re-renders.</figcaption>
+</figure>
+
+<pre><code>struct Matrix2D {                      // x' = a*x + c*y + e;  y' = b*x + d*y + f
+    double a = 1, b = 0, c = 0, d = 1, e = 0, f = 0;
+    static Matrix2D identity(), translation(tx, ty), scaling(sx, sy), rotation(radians);
+    std::pair&lt;double,double&gt; apply(x, y) const;
+    Matrix2D then(const Matrix2D&amp; next) const;   // this, then next
+    Matrix2D inverse() const;
+    bool isTranslateScale(double tolerance) const;
+};
+
+struct RenderView {
+    Matrix2D transform;                // document units -> output pixels, y down
+    int width = 0, height = 0;         // output size in pixels
+    bool transparentPage = false;
+    static RenderView withMargin(const RenderView&amp; window, double margin);   // same transform, shifted, bigger
+    Matrix2D fromWindow(const RenderView&amp; window) const;                    // window pixels -> this picture's pixels
+    bool covers(const RenderView&amp; window, double tolerance = 0.15) const;
+};
+
+class RenderResult {                   // the value on an image wire
+public:
+    virtual ~RenderResult() = default;
+    virtual const RenderView&amp; drawnAt() const = 0;
+    virtual std::vector&lt;std::string&gt; planes() const = 0;                      // "color" always; "id" later
+    virtual bool readPixels(const std::string&amp; plane, Image&amp; out) const = 0;
+};
+
+class RendererNode : public Node {     // geometry in, image out
+public:
+    void setView(const RenderView&amp; wanted);                    // not a parameter: no undo, not saved
+    bool needsRender(const RenderView&amp; wanted) const;
+    std::shared_ptr&lt;const RenderResult&gt; result() const;
+};</code></pre>
+
+<h2>5. Settings, view and request</h2>
+<p>Houdini keeps what to render (render settings, products) apart from what runs it. Here there are three kinds of input, each with its own home:</p>
+<table>
+<tr><th>Kind</th><th>Examples</th><th>Where it lives</th><th>Saved / undo</th></tr>
+<tr><td><strong>Settings</strong></td><td>page colour, transparent page, anti-aliasing quality, which planes to make</td><td>Parameters of the render node</td><td>saved, undoable</td></tr>
+<tr><td><strong>View</strong></td><td>pan, zoom, window size, canvas turn</td><td>Set by the viewer with <code>setView</code> (a <code>RenderView</code>)</td><td>neither</td></tr>
+<tr><td><strong>Output choices</strong></td><td>file path, format, export scale or pixel size</td><td>Parameters of the Image Out node</td><td>saved, undoable</td></tr>
+</table>
+<p>A separate render node is used for each different transform (decision D below): the display render node follows the window, and an export render node has a fixed transform (an artboard at 300 dpi),
+so a file export never disturbs what is on screen.</p>
+
+<h2>6. Output nodes</h2>
+<p>Image Out is a sink on an image wire. As with Houdini's ROP Image Output, writing a file is an <em>action</em>, not something that happens on every cook: the node has a Render button (and a
+script call), runs it on a worker thread with progress and a cancel, and leaves the document responsive meanwhile. The canvas needs no such node: it takes the display node's image directly.</p>
+
+<figure>
+<svg viewBox="0 0 900 270" role="img" aria-label="Display and export chains">
+  <defs>
+    <marker id="o1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker>
+    <marker id="o2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--image)"/></marker>
+  </defs>
+  <rect class="box" x="20" y="95" width="130" height="50" rx="6"/><text class="title" x="85" y="125" text-anchor="middle">layers (merge)</text>
+  <path class="wire" d="M150 120H185V50H260" marker-end="url(#o1)"/><path class="wire" d="M185 120V210H260" marker-end="url(#o1)"/>
+  <rect class="new" x="262" y="25" width="220" height="50" rx="6"/><text class="badge" x="452" y="41">NEW</text><text class="title" x="372" y="52" text-anchor="middle">Render: display</text><text class="muted" x="372" y="67" text-anchor="middle">follows the window (setView)</text>
+  <rect class="new" x="262" y="185" width="220" height="50" rx="6"/><text class="badge" x="452" y="201">NEW</text><text class="title" x="372" y="212" text-anchor="middle">Render: export</text><text class="muted" x="372" y="227" text-anchor="middle">fixed transform, e.g. an artboard at 300 dpi</text>
+  <path class="wireImg" d="M482 50H620" marker-end="url(#o2)"/>
+  <rect class="box" x="622" y="25" width="150" height="50" rx="6"/><text class="title" x="697" y="55" text-anchor="middle">Canvas</text>
+  <path class="wireImg" d="M482 210H620" marker-end="url(#o2)"/>
+  <rect class="new" x="622" y="185" width="150" height="50" rx="6"/><text class="badge" x="742" y="201">NEW</text><text class="title" x="697" y="212" text-anchor="middle">Image Out</text><text class="muted" x="697" y="227" text-anchor="middle">Render button, background</text>
+  <path class="wire" d="M772 210H830" marker-end="url(#o1)"/><rect class="page" x="832" y="190" width="50" height="40" rx="3"/><text class="muted" x="857" y="214" text-anchor="middle" style="fill:#888">PNG</text>
+</svg>
+<figcaption>One document, two render nodes: one for the screen, one per export. Export per artboard is one render node and one Image Out each.</figcaption>
+</figure>
+
+<h2>7. The transform split (pan without re-rendering)</h2>
+<p>Rasterizing and presenting are separate steps with separate transforms. The renderer draws a <em>region</em> larger than the window, at one transform. The viewer then places that
+picture under the current window with a cheap shift and scale. A pan inside the drawn region costs a blit, not a render.</p>
+
+<figure>
+<svg viewBox="0 0 900 300" role="img" aria-label="The rendered region is larger than the viewport so small pans need no new render">
+  <rect class="area" x="40" y="30" width="520" height="240" rx="4"/><text class="muted" x="52" y="50">drawn region (view + margin), one transform D</text>
+  <rect class="view" x="150" y="80" width="300" height="140" rx="3"/><text class="muted" x="162" y="100" style="fill:var(--blue)">window (current view)</text>
+  <rect class="view" x="240" y="110" width="300" height="140" rx="3" style="stroke-dasharray:5 4"/><text class="muted" x="252" y="130" style="fill:var(--blue)">after a pan: still inside, only re-blit</text>
+  <text class="muted" x="600" y="70">Re-render only when:</text>
+  <text x="600" y="96">1. the window leaves the drawn region</text>
+  <text x="600" y="120">2. the transform changed by more than a move</text><text x="615" y="138">and a ~15% scale (a turn or flip counts)</text>
+  <text x="600" y="162">3. an upstream node changed the geometry</text>
+  <text x="600" y="186">4. the output size or page transparency changed</text>
+  <text class="muted" x="600" y="214">Between a zoom step and its re-render the viewer</text><text class="muted" x="600" y="230">scales the old image: blurry for a moment, never blank.</text>
+</svg>
+<figcaption>Pan and small zooms re-use the result. The margin (about half a window on each side) is a renderer policy, not part of the interface.</figcaption>
+</figure>
+
+<h3>Who computes what</h3>
+<table>
+<tr><th>Step</th><th>Owner</th><th>Cost</th></tr>
+<tr><td>Decide the wanted view (window size, pan, zoom)</td><td>Canvas</td><td>trivial</td></tr>
+<tr><td><code>needsRender(wanted)</code></td><td>Render node</td><td>trivial</td></tr>
+<tr><td>Draw the region at the drawn transform into the image</td><td>Render node (cook), off the UI thread with the old picture kept on screen meanwhile</td><td>the expensive step</td></tr>
+<tr><td>Map the image under the current window (<code>fromWindow</code>)</td><td>Canvas (viewer)</td><td>one blit, later a GPU transform</td></tr>
+<tr><td>Overlays: selection, guides, rulers, trace layer, live stroke preview</td><td>Canvas</td><td>drawn after the blit</td></tr>
+</table>
+
+<h2>8. Cook and dirty flow</h2>
+<figure>
+<svg viewBox="0 0 900 380" role="img" aria-label="Sequence of a pan and of an edit">
+  <defs><marker id="e1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+  <text class="title" x="120" y="22" text-anchor="middle">Canvas</text><text class="title" x="450" y="22" text-anchor="middle">Render node</text><text class="title" x="780" y="22" text-anchor="middle">Upstream graph</text>
+  <path class="wire" d="M120 32V360M450 32V360M780 32V360" stroke-dasharray="3 5"/>
+  <text class="muted" x="20" y="54">A. pan or zoom</text>
+  <path class="wire" d="M120 70H448" marker-end="url(#e1)"/><text x="130" y="64">needsRender(view)?</text>
+  <path class="wire" d="M448 92H122" marker-end="url(#e1)"/><text x="300" y="86" class="muted">no</text>
+  <path class="wire" d="M120 114H448" marker-end="url(#e1)"/><text x="130" y="108">result() -> blit shifted and scaled</text>
+  <text class="muted" x="20" y="150">B. the view left the drawn region</text>
+  <path class="wire" d="M120 170H448" marker-end="url(#e1)"/><text x="130" y="164">setView(view) -> Node::invalidateCook()</text>
+  <text x="470" y="188" class="muted">cook: input is cached, so only the drawing runs</text>
+  <path class="wire" d="M448 214H122" marker-end="url(#e1)"/><text x="300" y="208" class="muted">new image</text>
+  <text class="muted" x="20" y="250">C. the user edits a shape</text>
+  <path class="wire" d="M780 270H452" marker-end="url(#e1)"/><text x="470" y="264">dirty reaches the render node</text>
+  <text x="470" y="302" class="muted">cook: re-reads the geometry, re-draws the region</text>
+  <path class="wire" d="M448 324H122" marker-end="url(#e1)"/><text x="300" y="318" class="muted">changed -> repaint</text>
+</svg>
+<figcaption>The view is not a node parameter, so a pan never creates an undo step or marks the document modified. <code>setView</code> calls the new <code>Node::invalidateCook()</code>, which drops only that node's cached result: no revision change, no notification, nothing downstream, so a snapshot sees no edit. A normal parameter edit (<code>Network::markDirty</code>) would do all of those.</figcaption>
+</figure>
+
+<h2>9. What moves, what stays</h2>
+<table>
+<tr><th>Thing</th><th>Today</th><th>After</th></tr>
+<tr><td>Fill, stroke, even-odd drawing</td><td><code>renderArtworkAtScale</code></td><td>Render node</td></tr>
+<tr><td>Object opacity and blend groups</td><td><code>renderArtworkAtScale</code> asks the document for each object by uid</td>Render node, same setup as today (decided, question A): each shape's key holds the uids of the subnets around it; the node looks those ObjectNodes up in the root network and reads their <code>opacity</code>/<code>blend</code>; nothing is stamped on the geometry</td></tr>
+<tr><td>Page background / transparency checkerboard</td><td>Canvas</td><td>Render node draws the page: decided, page width and height are parameters of the node (the image matches the page) and the document's page colour is its "background color" parameter; the document reads and writes them there and an old file copies its values over once on load. The checkerboard stays an editor backdrop under a transparent page</td></tr>
+<tr><td>Pressure and brush widths</td><td>already nodes (<code>calligraphy</code>)</td><td>unchanged: the renderer only fills polygons</td></tr>
+<tr><td>Hit testing, marquee, dimensions</td><td>cooked merge geometry</td><td>geometry that feeds the render node</td></tr>
+<tr><td>Overlays</td><td>Canvas</td><td>Canvas (editor chrome, not document content)</td></tr>
+<tr><td>Graph overview thumbnails (<code>graphoverviews.cpp</code>)</td><td>call the static painter</td><td>read a small image from a render node at thumbnail scale</td></tr>
+<tr><td>Image export</td><td>not ported to v2</td><td>export render node + Image Out</td></tr>
+<tr><td>Bypassing the render node</td><td>no effect</td><td>nothing displayed, like deleting it; Image Out then reports "no image"</td></tr>
+</table>
+
+<h2>10. The GPU path</h2>
+<figure>
+<svg viewBox="0 0 900 190" role="img" aria-label="CPU result now, GPU texture later">
+  <defs><marker id="g1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+  <rect class="new" x="20" y="50" width="200" height="70" rx="6"/><text class="title" x="120" y="80" text-anchor="middle">Render node (new)</text><text class="muted" x="120" y="100" text-anchor="middle">Blend2D, CPU</text>
+  <rect class="new" x="290" y="50" width="200" height="70" rx="6"/><text class="title" x="390" y="80" text-anchor="middle">ImageResult (new)</text><text class="muted" x="390" y="100" text-anchor="middle">CPU pixels (now)</text>
+  <rect class="box" x="560" y="50" width="150" height="70" rx="6"/><text class="title" x="635" y="80" text-anchor="middle">Canvas</text><text class="muted" x="635" y="100" text-anchor="middle">blit</text>
+  <rect class="box" x="760" y="50" width="120" height="70" rx="6"/><text class="title" x="820" y="80" text-anchor="middle">D3D11 present</text><text class="muted" x="820" y="100" text-anchor="middle">already there</text>
+  <path class="wire" d="M220 85H288" marker-end="url(#g1)"/><path class="wire" d="M490 85H558" marker-end="url(#g1)"/><path class="wire" d="M710 85H758" marker-end="url(#g1)"/>
+  <rect class="gpu" x="290" y="140" width="200" height="40" rx="6"/><text x="390" y="165" text-anchor="middle" style="fill:var(--blue)">GpuTextureResult (later)</text>
+  <path class="gpu" d="M390 138V122"/>
+  <text class="muted" x="20" y="165">The GPU would first do the pan/zoom transform and compositing;</text><text class="muted" x="20" y="181">path rasterizing stays on the CPU (Blend2D).</text>
+</svg>
+<figcaption>newui already presents through D3D11 but uploads CPU pixels each frame. The image value is abstract so a texture-backed result can replace <code>ImageResult</code> without changing the render node or the canvas contract. Splat rendering is the best later GPU candidate.</figcaption>
+</figure>
+
+<h2>11. Houdini comparison</h2>
+<table>
+<tr><th>Houdini</th><th>Here</th></tr>
+<tr><td>Render Settings LOP: render vars (AOVs), products, resolution</td><td>Render node parameters (settings) and the planes of its image value</td></tr>
+<tr><td>USD Render ROP: the node that executes</td><td>Render node's cook, plus the Image Out node's Render action</td></tr>
+<tr><td>Render product: an output file or buffer</td><td>Image Out (a file); the canvas (a buffer shown on screen)</td></tr>
+<tr><td>Copernicus: image layers on wires, ROP Image Output wired after</td><td>Typed image wires; Image Out wired after a render node</td></tr>
+<tr><td>Render to MPlay (preview) vs Render to Disk (in the background)</td><td>The canvas display vs Image Out's Render button on a worker thread</td></tr>
+<tr><td>Bypass removes a ROP from the chain; Lock stops upstream from rendering</td><td>Bypass: nothing displayed. Freeze (existing) keeps a render node's last image</td></tr>
+<tr><td>Merge ROP: several dependencies as one</td><td>Later: an image Merge node (artboards in one sheet)</td></tr>
+<tr><td>Fetch ROP: a ROP in another network</td><td>Subnet image ports (section 3), no special node</td></tr>
+<tr><td>Frame Dependency node: frames relative to $F</td><td>Later: animation export, a frame range on Image Out</td></tr>
+<tr><td>"Could not determine source layer size" when an output has no input layer</td><td>Image Out and the canvas say "no image" with the reason (no render node, bypassed, cook error)</td></tr>
+</table>
+<p>Sources: the SideFX documentation for the
+<a href="https://www.sidefx.com/docs/houdini/nodes/out/index.html" style="color:var(--accent)">render (ROP) nodes</a>,
+<a href="https://www.sidefx.com/docs/houdini/nodes/cop/rop_image.html" style="color:var(--accent)">ROP Image Copernicus</a>,
+<a href="https://www.sidefx.com/docs/houdini/nodes/lop/karmarendersettings.html" style="color:var(--accent)">Karma Render Settings</a> and
+<a href="https://www.sidefx.com/docs/houdini/nodes/out/usdrender.html" style="color:var(--accent)">USD Render ROP</a>.</p>
+
+<h2>12. Decisions and open questions</h2>
+<table>
+<tr><th>#</th><th>Item</th><th>Status</th></tr>
+<tr><td>1</td><td>The view is an interface call (<code>setView</code>), not a node parameter</td><td>proposed; recommended (no undo steps, not saved)</td></tr>
+<tr><td>2</td><td>Premultiplied ARGB in the image value so a transparent page works</td><td>proposed</td></tr>
+<tr><td>3</td><td>Keep the node type name <code>curvyRender</code> so existing files load</td><td>proposed</td></tr>
+<tr><td>4</td><td>The result is an abstract type, view and rasterization are split</td><td>decided by the user</td></tr>
+<tr><td>5</td><td>The vector renderer is written in curvy, based on the jitnodes render-node design; the interface may change jitnodes</td><td>decided by the user</td></tr>
+<tr><td>6</td><td>The view's transform is a formal <code>Matrix2D</code>, not origin + scale</td><td>decided by the user</td></tr>
+<tr><td>7</td><td><code>Node::invalidateCook()</code> added to jitnodes' <code>Node</code> (small, public)</td><td>proposed</td></tr>
+<tr><td>8</td><td><strong>Typed wires</strong>: a wire carries geometry or an image; the render node outputs an image; Image Out is wired after it</td><td>decided by the user (2026-11-22)</td></tr>
+<tr><td>9</td><td>The render node no longer passes geometry on; picking reads the geometry that feeds it</td><td>follows from 8</td></tr>
+<tr><td>10</td><td>Settings are node parameters, the view is transient, output choices live on Image Out</td><td>proposed (from the Houdini pass)</td></tr>
+<tr><td><strong>A</strong></td><td><strong>How the node finds an object's opacity and blend.</strong> Today the canvas asks the document by uid. A node cannot reach <code>SketchDocument</code>. Options: (1) the object nodes stamp <code>object.opacity</code> / <code>object.blend</code> on their primitives (self-contained, a little more geometry data); (2) the node walks the root network by uid (the network knows its parent chain, no document needed).</td><td>open: I lean to (2), nothing stamped, but it needs a uid lookup in jitnodes' <code>Network</code></td></tr>
+<tr><td><strong>B</strong></td><td>A file with no render node: show nothing and offer a repair on load, or silently add the node?</td><td>decided: show a warning on the canvas that no render node is present and ask whether curvy should create one (no silent add)</td></tr>
+<tr><td><strong>C</strong></td><td>Picking when the render node is missing: no picking either (consistent), or picking from the merge?</td><td>decided: no picking and no interactive canvas tools until a render node exists (nothing is displayed, so nothing to interact with); the missing-node warning offers to create one</td></tr>
+<tr><td><strong>D</strong></td><td>Export at another transform: a separate render node per export (explicit, section 6), or a render request that Image Out sends upstream for one cook (fewer nodes, hidden state)?</td><td>decided: a separate render node per export transform</td></tr>
+<tr><td><strong>E</strong></td><td>Planes in the first version: only "color", with the plane list in the interface so "id" (object id per pixel, for render-based picking) and alpha can follow?</td><td>decided: "color" plane only, and it includes alpha (premultiplied ARGB); "id" later</td></tr>
+</table>
+
+<h2>13. Risks</h2>
+<ul>
+  <li><strong>Typed wires touch jitnodes core:</strong> the cooked slot becomes a <code>Value</code>, <code>connect()</code> validates types, serialization records non-geometry ports, subnets/assets/Python/editor all see a new port type. All of it must leave geometry-only graphs byte-for-byte working (the existing 270 jitnodes tests are the guard).</li>
+  <li><strong>Undo snapshots copy nodes.</strong> The pixels must not be copied or saved with the node: hold them behind a <code>shared_ptr</code> and keep them out of <code>save()</code>/<code>load()</code> (jitnodes' <code>markStateChanged</code> says a snapshot rewrites a node when its saved state changes; the view and pixels are not saved state).</li>
+  <li><strong>Performance.</strong> <code>tests/test_renderperf.cpp</code> measures cooking 10,000 shapes. The render step needs the same kind of measurement before and after, including a full-window repaint.</li>
+  <li><strong>Threads.</strong> A render that runs off the UI thread needs the result swap to be atomic (a <code>shared_ptr</code> swap under the existing mutex is enough) and the old picture to stay on screen until it lands.</li>
+  <li><strong>The painter has two callers besides the canvas</strong> (<code>graphoverviews.cpp</code>, and two tests that call <code>renderArtworkAtScale</code> directly); they are ported with it.</li>
+  <li><strong>jitnodes changes</strong> land on the dedicated <code>python</code> branch under <code>3rdparty/jitnodes</code> only.</li>
+</ul>
+
+<h2>14. Build order</h2>
+<ol>
+  <li><strong>DONE</strong> jitnodes: <code>Value</code>, typed ports and <code>cookImage</code>; the existing tests must still pass unchanged, plus new tests for type-checked <code>connect</code>, caching of an image value and file round trip.</li>
+  <li><strong>DONE</strong> (2026-11-23; margin/covers/Matrix2D tests added, jitnodes 291 tests; the float plane is <code>readFloatPixels</code>, see section 4): jitnodes: <code>Matrix2D</code>, <code>RenderView</code>, <code>RenderResult</code>/<code>ImageResult</code> (with planes), <code>RendererNode</code>, <code>Node::invalidateCook()</code>, with tests: <code>covers</code> and <code>withMargin</code>; a view change re-renders only when <code>needsRender</code>; the cook count shows a pan does not cook.</li>
+  <li><strong>DONE</strong> jitnodes: Image Out (PNG and EXR), Render action on a worker thread.</li>
+  <li>curvy: the Render node with the body of <code>renderArtworkAtScale</code>, and a pixel-comparison test against the current painter.</li>
+  <li>curvy: the Proxy Renderer node (in this phase): same interface as the Render node (geometry in, color+alpha image out), draws outlines only as hairlines, no fills, opacity or blend layers; tests: output has lines and no fill, a display node can be either renderer.</li>
+  <li>Canvas presents the display node's image with the transform split; with no render node it shows the "no render node, create one?" warning (offering Render or Proxy Renderer) and canvas tools/picking are off; tests: a pan inside the region does not re-render, delete the node and nothing is drawn, picking works with either renderer and not without one.</li>
+  <li>Delete <code>renderArtworkAtScale</code>, the <code>artwork()</code> display fallback and the old pass-through; port the overview thumbnails and the two tests.</li>
+  <li>GUI tests, <code>docs/</code> (including the jitnodes documentation of the interface), the tracker, and the jitnodes <code>render</code> (splat) node as a renderer, as a follow-up.</li>
+</ol>
+
+</main>
+</body>
+</html>

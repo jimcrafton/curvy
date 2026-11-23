@@ -3,9 +3,9 @@
 The master list of canvas tools. **Update this file whenever a tool is added, renamed, rebound or removed.** Design of the tool system
 itself is in `docs/tools.md`; the trace tools are described in `docs/trace-layer.md`; the rings in `docs/ring-menus.md`.
 
-Last updated 2026-11-22. The commands behind the ring slots are in `docs/command-index.md`.
+Last updated 2026-11-22 (Freehand added). The commands behind the ring slots are in `docs/command-index.md`.
 
-**Hotkeys.** Since 2026-11-22 a tool has a plain-letter default key, bound in the `canvas` context (Select: V) or the `trace` context (trace tools: L line, R rect,
+**Hotkeys.** Since 2026-11-22 a tool has a plain-letter default key, bound in the `canvas` context (Select: V, Freehand: B, Paintbrush: Shift+B) or the `trace` context (trace tools: L line, R rect,
 E ellipse, P polyline, C curve, A arc, M dimension, S trace select, I image, G perspective): it fires only while the canvas has the focus, never while typing. The
 keys can be changed on the Settings Keyboard page or with `curvy.commands.set_shortcut`. A tool is also chosen from a ring (Space, or a secondary press on the canvas), and the key is the
 letter on its ring slot, pressed while that ring is open. The "Ring key" column gives the ring and the letter. Keys a tool handles once it
@@ -13,9 +13,13 @@ is the current tool are in the "Keys in the tool" column.
 
 ## Built tools
 
+The current tool's title is shown at the left of the hint bar (`WorkspaceModel::hintTool`, set from `ToolRegistry::onCurrentChanged`); it reads "Nothing open" without a document.
+
 | Tool (id) | Description | Chosen from (ring key) | Keys in the tool |
 | --- | --- | --- | --- |
 | Select (`select`) | Click, marquee, group isolation, Tab cycling, drag-resize dimension scrub. Default tool. | Create ring V (option box: options card); Trace ring Done X returns to it | Esc cancel / leave group / clear; Enter close marquee; M cycle region; Ctrl+A all; Tab / Shift+Tab cycle |
+| Freehand (`pencil`) | Drag to draw; on release cubic Beziers are fitted to the samples (`CurveFit`) and added as one path with a stroke in the isolated group or the top layer (a layer is made when there is none), one undo step. Options: Smoothing (0-100, default 40), Stroke width. Pen pressure becomes the point attribute `w` (see `docs/pen-pressure.md`). | Create ring B (option box: options card); B (canvas) | Esc drop the stroke |
+| Paintbrush (`paintbrush`) | The Freehand stroke drawn with a calligraphic nib: geometry -> `calligraphy` node -> fill, so the result is editable in the graph (nib size, angle and roundness are node parameters). Pen pressure scales the nib. Options: Smoothing, Nib size, Nib angle, Nib roundness. Art, scatter and graph brushes are not ported yet. | Shift+B (canvas); command palette (no ring slot yet) | Esc drop the stroke |
 | Trace line (`traceLine`) | Draw a guide line on the trace layer; perpendicular lock, ray snaps, line-up. | Document ring T; Trace Draw ring L | Esc cancel |
 | Trace rectangle (`traceRect`) | Drag a rectangle on the trace layer (Shift square, Alt from centre). | Trace Draw ring R | Esc cancel |
 | Trace ellipse (`traceEllipse`) | Drag an ellipse (Shift circle, Alt from centre). | Trace Draw ring E | Esc cancel |
@@ -46,7 +50,6 @@ with Show / hide H, Lock K, Delete all X), Done X (back to Select).
 | Polygon | Create ring P (option box) | |
 | Star | Create ring S (option box) | |
 | Line | Create ring L | |
-| Freehand | Create ring B (option box) | |
 | Text | Create ring T | |
 | Pen | none | still in `WorkspaceController` and `sketchobjects.cpp`; to become a `PenTool` |
 

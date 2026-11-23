@@ -2,6 +2,7 @@
 
 #include "curvy/objectnode.h"
 #include "curvy/perspectivegizmo.h"
+#include "curvy/rendernode.h"
 
 #include <jitnodes/graph/serializeValue.h>
 #include <json5/json5.hpp>
@@ -282,15 +283,72 @@ namespace curvy {
         updateAllViews();
     }
 
+    const jitnodes::Node* SketchDocument::pageRenderNode() const {
+        const jitnodes::Network& net = network();
+        if (pageRenderId_ == jitnodes::invalidNodeId || !net.hasNode(pageRenderId_) || !net.node(pageRenderId_).hasTag(rootRenderTag)) {
+            pageRenderId_ = ObjectTree::rootRenderOf(net);
+        }
+        return pageRenderId_ != jitnodes::invalidNodeId ? &net.node(pageRenderId_) : nullptr;
+    }
+
+    float SketchDocument::pageWidth() const {
+        const jitnodes::Node* render = pageRenderNode();
+        return render != nullptr ? (std::max)(render->baseFloat("pageWidth"), 1.0f) : pageWidth_;
+    }
+
+    float SketchDocument::pageHeight() const {
+        const jitnodes::Node* render = pageRenderNode();
+        return render != nullptr ? (std::max)(render->baseFloat("pageHeight"), 1.0f) : pageHeight_;
+    }
+
+    newui::Color SketchDocument::pageColor() const {
+        const jitnodes::Node* render = pageRenderNode();
+        if (render == nullptr) {
+            return pageColor_;
+        }
+        return newui::Color(render->baseFloat("bgR"), render->baseFloat("bgG"), render->baseFloat("bgB"), render->baseFloat("bgAlpha"));
+    }
+
+    jitnodes::NodeId SketchDocument::ensureRootMergeWithPage() {
+        const bool hadRender = ObjectTree::rootRenderOf(network()) != jitnodes::invalidNodeId;
+        const jitnodes::NodeId merge = ObjectTree::ensureRootMerge(network());
+        if (!hadRender) {
+            pushPageToRenderer();
+        }
+        return merge;
+    }
+
+    void SketchDocument::pushPageToRenderer() {
+        const jitnodes::NodeId id = ObjectTree::rootRenderOf(network());
+        if (id == jitnodes::invalidNodeId) {
+            return;
+        }
+        jitnodes::Node& render = network().node(id);
+        render.setFloat("pageWidth", pageWidth_);
+        render.setFloat("pageHeight", pageHeight_);
+        render.setFloat("bgR", pageColor_.r);
+        render.setFloat("bgG", pageColor_.g);
+        render.setFloat("bgB", pageColor_.b);
+        render.setFloat("bgAlpha", pageColor_.a);
+    }
+
     void SketchDocument::setPageSize(float width, float height) {
         requireUnlocked();
         width = (std::max)(width, 1.0f);
         height = (std::max)(height, 1.0f);
-        if (width == pageWidth_ && height == pageHeight_) {
+        if (width == pageWidth() && height == pageHeight()) {
             return;
         }
         pageWidth_ = width;
         pageHeight_ = height;
+        if (pageRenderNode() != nullptr) {
+            const jitnodes::GraphSnapshot before = snapshotGraph();
+            jitnodes::Node& render = network().node(pageRenderId_);
+            render.setFloat("pageWidth", width);
+            render.setFloat("pageHeight", height);
+            commitGraphEdit(before, "Page Size");
+            return;
+        }
         changed();
     }
 
@@ -313,10 +371,21 @@ namespace curvy {
 
     void SketchDocument::setPageColor(const newui::Color& color) {
         requireUnlocked();
-        if (!(color == pageColor_)) {
-            pageColor_ = color;
-            changed();
+        if (color == pageColor()) {
+            return;
         }
+        pageColor_ = color;
+        if (pageRenderNode() != nullptr) {
+            const jitnodes::GraphSnapshot before = snapshotGraph();
+            jitnodes::Node& render = network().node(pageRenderId_);
+            render.setFloat("bgR", color.r);
+            render.setFloat("bgG", color.g);
+            render.setFloat("bgB", color.b);
+            render.setFloat("bgAlpha", color.a);
+            commitGraphEdit(before, "Page Color");
+            return;
+        }
+        changed();
     }
 
     void SketchDocument::setName(const std::string& name) {
@@ -1218,6 +1287,7 @@ namespace curvy {
     void SketchDocument::install(const std::string& name, float width, float height, float ppi, ColorSpace colorMode, const newui::Color& pageColor,
                                  const DocumentUnits& units) {
         ++replaceCount_;
+        pageRenderId_ = jitnodes::invalidNodeId;
         clearGraph();
         objectProblems_.clear();
         undoStack_.clear();
@@ -1269,15 +1339,16 @@ namespace curvy {
             b.push_object();
             b["name"] = b.new_string(name_);
             b.push_object();
-            b["width"] = real(pageWidth_);
-            b["height"] = real(pageHeight_);
+            const newui::Color page = pageColor();
+            b["width"] = real(pageWidth());
+            b["height"] = real(pageHeight());
             b["ppi"] = real(ppi_);
             b["colorMode"] = b.new_string(colorMode_ == ColorSpace::CMYK ? "cmyk" : "rgb");
             b.push_array();
-            b += real(pageColor_.r);
-            b += real(pageColor_.g);
-            b += real(pageColor_.b);
-            b += real(pageColor_.a);
+            b += real(page.r);
+            b += real(page.g);
+            b += real(page.b);
+            b += real(page.a);
             b["background"] = b.pop();
             b["page"] = b.pop();
 
@@ -1711,6 +1782,7 @@ namespace curvy {
             guidesVisible_ = guidesVisible;
             viewState_ = ViewFile::read(root);
             jitnodes::loadNetworkValue(network(), graph);
+            pushPageToRenderer();   // the file header holds the page; a file from before the render node held it has none in the node
             std::vector<jitnodes::NodeId> path;
             findObjectProblems(network(), path);
             graphReplaced();

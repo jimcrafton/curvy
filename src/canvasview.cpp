@@ -1,7 +1,7 @@
 #include "curvy/canvasview.h"
 
-#include "curvy/blendmodes.h"
-#include "curvy/objectnode.h"
+#include "curvy/artworkpainter.h"
+#include "curvy/rendernode.h"
 #include "curvy/shapegeometry.h"
 #include "curvy/theme.h"
 #include "curvy/units.h"
@@ -156,202 +156,144 @@ namespace curvy {
                 }
             }
             ctx.restore();
-        } else {
-            ctx.set_fill_style(document_->pageColor().toBLRgba32());
-            ctx.fill_rect(BLRect(x, y, w, h));
         }
+        // An opaque page is the render node's own colour, drawn into its picture; nothing is painted here.
     }
 
-    void CanvasView::renderArtwork(BLContext& ctx, const Rect& client) {
-        BLBox region;
-        if (hasVisibleRegion()) {
-            const Rect& seen = visibleRegion();
-            region = BLBox(double(seen.left()), double(seen.top()), double(seen.right()), double(seen.bottom()));
+    namespace {
+
+        void drawLabel(BLContext& ctx, const std::string& text, double x, double baseline, float size, BLRgba32 colour) {
+            Font font = FontManager::getSystemFont(SystemUIFont::Message);
+            font.setSize(size);
+            const BLFont* blFont = font.blFont();
+            if (blFont != nullptr && blFont->is_valid()) {
+                ctx.set_fill_style(colour);
+                ctx.fill_utf8_text(BLPoint(x, baseline), *blFont, text.c_str(), text.size());
+            }
         }
-        renderArtworkAtScale(ctx, *document_, double(client.left()) + double(panX_), double(client.top()) + double(panY_), double(zoom_), shapeDimmed,
-                             hasVisibleRegion() ? &region : nullptr);
+
+        BLRect drawButton(BLContext& ctx, const std::string& text, double x, double y, double width) {
+            const Theme& theme = Theme::current();
+            const BLRect box(x, y, width, 26.0);
+            ctx.set_fill_style(BLRgba32(Theme::argb(theme.accent)));
+            ctx.fill_round_rect(BLRoundRect(box.x, box.y, box.w, box.h, 4.0));
+            drawLabel(ctx, text, x + 12.0, y + 17.0, 12.0f, BLRgba32(Theme::argb(theme.onAccent)));
+            return box;
+        }
+
+    }
+
+    void CanvasView::paintNoRenderer(BLContext& ctx, const Rect& client) {
+        const double x = double(client.left()) + double(panX_), y = double(client.top()) + double(panY_);
+        const double w = double(document_->pageWidth()) * double(zoom_), h = double(document_->pageHeight()) * double(zoom_);
+        const Theme& theme = Theme::current();
+        ctx.save();
+        ctx.clip_to_rect(BLRect(double(client.left()), double(client.top()), double(client.width()), double(client.height())));
+        ctx.set_fill_style(BLRgba32(Theme::argb(theme.bgSurface)));
+        ctx.fill_rect(BLRect(x, y, w, h));
+        const double left = x + (std::max)(16.0, (std::min)(w * 0.5 - 150.0, 80.0));
+        const double top = y + (std::max)(24.0, (std::min)(h * 0.5 - 40.0, 80.0));
+        drawLabel(ctx, "There is no render node, so nothing is displayed.", left, top, 14.0f, BLRgba32(Theme::argb(theme.textPrimary)));
+        drawLabel(ctx, "The graph still works. Add one to see and edit the artwork here.", left, top + 20.0, 12.0f, BLRgba32(Theme::argb(theme.textMuted)));
+        createRenderButton_ = drawButton(ctx, "Create Render node", left, top + 36.0, 150.0);
+        createProxyButton_ = drawButton(ctx, "Create Proxy Renderer", left + 162.0, top + 36.0, 170.0);
+        ctx.restore();
+    }
+
+    void CanvasView::paintRenderError(BLContext& ctx, const Rect& client, const std::string& message) const {
+        const double x = double(client.left()) + double(panX_), y = double(client.top()) + double(panY_);
+        const Theme& theme = Theme::current();
+        ctx.save();
+        ctx.clip_to_rect(BLRect(double(client.left()), double(client.top()), double(client.width()), double(client.height())));
+        ctx.set_fill_style(BLRgba32(Theme::argb(theme.bgSurface)));
+        ctx.fill_rect(BLRect(x, y, double(document_->pageWidth()) * double(zoom_), double(document_->pageHeight()) * double(zoom_)));
+        drawLabel(ctx, "The render node could not draw:", x + 16.0, y + 28.0, 13.0f, BLRgba32(Theme::argb(theme.textPrimary)));
+        drawLabel(ctx, message.substr(0, message.find('\n')), x + 16.0, y + 48.0, 12.0f, BLRgba32(Theme::argb(theme.textMuted)));
+        ctx.restore();
+    }
+
+    void CanvasView::paintRender(BLContext& ctx, const Rect& client) {
+        createRenderButton_.reset();
+        createProxyButton_.reset();
+        const jitnodes::NodeId id = document_->rendererNode();
+        auto* renderer = id != jitnodes::invalidNodeId ? dynamic_cast<jitnodes::RendererNode*>(&document_->network().node(id)) : nullptr;
+        if (renderer == nullptr) {
+            if (document_->network().nodeCount() == 0) {
+                // A document with an empty graph has nothing to draw and no reason to complain: the blank page is the page colour. The render node
+                // is made with the first layer.
+                const double x = double(client.left()) + double(panX_), y = double(client.top()) + double(panY_);
+                ctx.set_fill_style(document_->pageColor().toBLRgba32());
+                ctx.fill_rect(BLRect(x, y, double(document_->pageWidth()) * double(zoom_), double(document_->pageHeight()) * double(zoom_)));
+                return;
+            }
+            paintNoRenderer(ctx, client);
+            return;
+        }
+
+        if (auto* full = dynamic_cast<RenderNode*>(renderer)) {
+            full->setIsolated(isolatedUid ? isolatedUid() : 0u);
+            // A node shown on purpose (Display Node on a layer) goes through the document's renderer as if it were wired in.
+            const jitnodes::NodeId shown = document_->network().displayNode();
+            const bool geometryShown = shown != jitnodes::invalidNodeId && document_->network().hasNode(shown) &&
+                                       document_->network().node(shown).outputType() == jitnodes::PortType::geometry;
+            full->setPreview(geometryShown ? document_->artwork() : nullptr);
+        }
+
+        jitnodes::RenderView window;
+        window.transform = jitnodes::Matrix2D::scaling(double(zoom_)).then(jitnodes::Matrix2D::translation(double(panX_), double(panY_)));
+        window.width = (std::max)(1, int(std::ceil(client.width())));
+        window.height = (std::max)(1, int(std::ceil(client.height())));
+        renderer->setView(window);
+
+        jitnodes::ImageHandle picture;
+        try {
+            picture = document_->network().cookImage(id);
+        } catch (const std::exception& problem) {
+            paintRenderError(ctx, client, problem.what());
+            return;
+        }
+        const auto* blend = dynamic_cast<const BlendRenderResult*>(picture.get());
+        if (blend == nullptr) {
+            return;
+        }
+        // The picture was drawn at its own transform; the window's differs by a move and a small zoom, so it is placed with the inverse of that.
+        const jitnodes::Matrix2D place = picture->drawnAt().fromWindow(window).inverse();
+        ctx.save();
+        ctx.clip_to_rect(BLRect(double(client.left()), double(client.top()), double(client.width()), double(client.height())));
+        ctx.translate(double(client.left()), double(client.top()));
+        ctx.apply_transform(BLMatrix2D(place.a, place.b, place.c, place.d, place.e, place.f));
+        ctx.set_pattern_quality(BL_PATTERN_QUALITY_BILINEAR);
+        ctx.blit_image(BLPointI(0, 0), blend->image());
+        ctx.restore();
     }
 
     void CanvasView::renderArtworkAtScale(BLContext& ctx, SketchDocument& document, double originX, double originY, double scale,
                                           const std::function<bool(const std::string&)>& dimmed, const BLBox* visible) {
         const jitnodes::GeometryHandle artwork = document.artwork();
-        if (artwork == nullptr || artwork->primitiveCount() == 0 || !artwork->hasPointAttrib("x")) {
+        if (artwork == nullptr) {
             return;
         }
-        const jitnodes::Geometry& geo = *artwork;
-        const auto column = [&](const char* name) -> const float* {
-            const jitnodes::AttribArray* a = geo.findAttrib(jitnodes::AttribClass::primitive, name);
-            return a != nullptr ? a->floats().data() : nullptr;
-        };
-        const float* fillR = column("fill.r");
-        const float* fillG = column("fill.g");
-        const float* fillB = column("fill.b");
-        const float* fillA = column("fill.a");
-        const float* strokeR = column("stroke.r");
-        const float* strokeG = column("stroke.g");
-        const float* strokeB = column("stroke.b");
-        const float* strokeA = column("stroke.a");
-        const float* strokeW = column("stroke.width");
-        const float* evenOdd = column("fill.evenOdd");
-
-        const double w = double(document.pageWidth()) * scale, h = double(document.pageHeight()) * scale;
-        const auto packed = [](float r, float g, float b, float a) {
-            const auto byte = [](float v) { return std::uint32_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
-            return BLRgba32((byte(a) << 24) | (byte(r) << 16) | (byte(g) << 8) | byte(b));
-        };
-
-        // One path per shape, so the primitives of a compound shape (a ring and its counter) fill together and leave the hole open; the shape
-        // takes the look of its first primitive.
-        const std::vector<jitnodes::ShapeRange> shapes = geo.shapes();
-        std::vector<BLPath> paths;
-        paths.reserve(shapes.size());
-        const ShapeGeometry shapeGeometry(geo);
-        for (const jitnodes::ShapeRange& shape : shapes) {
-            paths.push_back(shapeGeometry.path(shape, originX, originY, scale));
-        }
-
-        // The objects with an opacity below 1 or a blend other than Normal that each shape lies in, outermost first. The shape's key holds the
-        // uids of the subnets around it, so the cooked geometry needs nothing stamped.
-        struct Effect {
-            std::uint32_t uid = 0;
-            float opacity = 1.0f;
-            int blend = 0;
-        };
-        std::map<std::uint32_t, std::optional<Effect>> effectOfUid;
-        const auto effectFor = [&](std::uint32_t uid) -> const std::optional<Effect>& {
-            auto found = effectOfUid.find(uid);
-            if (found != effectOfUid.end()) {
-                return found->second;
-            }
-            std::optional<Effect> effect;
-            const NodeRef ref = document.nodeOfUid(uid);
-            if (ref.valid() && document.hasNode(ref) && document.node(ref).typeName() == objectNodeType) {
-                const jitnodes::Node& node = document.node(ref);
-                Effect candidate;
-                candidate.uid = uid;
-                candidate.opacity = std::clamp(node.getFloat("opacity"), 0.0f, 1.0f);
-                candidate.blend = int(node.getFloat("blend") + 0.5f);
-                if (candidate.opacity < 1.0f || candidate.blend != 0) {
-                    effect = candidate;
-                }
-            }
-            return effectOfUid.emplace(uid, effect).first->second;
-        };
-        std::vector<std::vector<Effect>> effects(shapes.size());
-        bool anyEffect = false;
-        for (std::size_t s = 0; s < shapes.size(); ++s) {
-            const std::vector<std::uint32_t> uids = SketchDocument::uidsOfShapeKey(std::string(shapes[s].key));
-            for (std::size_t k = 0; k + 1 < uids.size(); ++k) {   // the last uid is the generator itself
-                if (const std::optional<Effect>& effect = effectFor(uids[k])) {
-                    effects[s].push_back(*effect);
-                    anyEffect = true;
-                }
-            }
-        }
-
-        std::vector<char> faded;
-        if (dimmed) {
-            faded.reserve(shapes.size());
-            for (const jitnodes::ShapeRange& shape : shapes) {
-                faded.push_back(dimmed(std::string(shape.key)) ? 1 : 0);
-            }
-        }
-        constexpr double fadedAlpha = 0.3;
-
-        const auto paintShape = [&](BLContext& target, std::size_t s) {
-            const std::size_t i = shapes[s].first;
-            const BLPath& path = paths[s];
-            if (path.is_empty()) {
-                return;
-            }
-            if (visible != nullptr) {
-                BLBox bounds;
-                if (path.get_bounding_box(&bounds) == BL_SUCCESS) {
-                    const double grow = strokeW != nullptr && strokeA != nullptr && strokeA[i] > 0.0f ? double(strokeW[i]) * scale : 0.0;
-                    if (bounds.x1 + grow < visible->x0 || bounds.x0 - grow > visible->x1 || bounds.y1 + grow < visible->y0 || bounds.y0 - grow > visible->y1) {
-                        return;
-                    }
-                }
-            }
-            if (!faded.empty() && faded[s] != 0) {
-                target.set_global_alpha(fadedAlpha);
-            }
-            if (fillA != nullptr && fillA[i] > 0.0f) {
-                target.set_fill_rule(evenOdd != nullptr && evenOdd[i] != 0.0f ? BL_FILL_RULE_EVEN_ODD : BL_FILL_RULE_NON_ZERO);
-                target.fill_path(path, packed(fillR[i], fillG[i], fillB[i], fillA[i]));
-            }
-            if (strokeA != nullptr && strokeA[i] > 0.0f && strokeW[i] > 0.0f) {
-                target.set_stroke_width(double(strokeW[i]) * scale);
-                target.stroke_path(path, packed(strokeR[i], strokeG[i], strokeB[i], strokeA[i]));
-            }
-            target.set_global_alpha(1.0);
-        };
-
-        // Paints shapes [first, last) at `depth` into `target`, whose pixel (0, 0) is (offsetX, offsetY) of the page-space the paths are in.
-        // A run of consecutive shapes in one effect object is painted into a layer of its own (the run's bounds, inside `limit`) and
-        // composited with the object's opacity and blend, so the object fades and blends as one.
-        const std::function<void(BLContext&, std::size_t, std::size_t, std::size_t, const BLBox&)> paintRange =
-            [&](BLContext& target, std::size_t first, std::size_t last, std::size_t depth, const BLBox& limit) {
-                std::size_t s = first;
-                while (s < last) {
-                    if (effects[s].size() <= depth) {
-                        paintShape(target, s);
-                        ++s;
-                        continue;
-                    }
-                    const Effect& effect = effects[s][depth];
-                    std::size_t end = s + 1;
-                    while (end < last && effects[end].size() > depth && effects[end][depth].uid == effect.uid) {
-                        ++end;
-                    }
-                    BLBox box(1e30, 1e30, -1e30, -1e30);
-                    for (std::size_t k = s; k < end; ++k) {
-                        BLBox one;
-                        if (!paths[k].is_empty() && paths[k].get_bounding_box(&one) == BL_SUCCESS) {
-                            const double grow = strokeW != nullptr && strokeA != nullptr && strokeA[shapes[k].first] > 0.0f ? double(strokeW[shapes[k].first]) * scale : 0.0;
-                            box.x0 = (std::min)(box.x0, one.x0 - grow);
-                            box.y0 = (std::min)(box.y0, one.y0 - grow);
-                            box.x1 = (std::max)(box.x1, one.x1 + grow);
-                            box.y1 = (std::max)(box.y1, one.y1 + grow);
-                        }
-                    }
-                    box.x0 = (std::max)(std::floor(box.x0), limit.x0);
-                    box.y0 = (std::max)(std::floor(box.y0), limit.y0);
-                    box.x1 = (std::min)(std::ceil(box.x1), limit.x1);
-                    box.y1 = (std::min)(std::ceil(box.y1), limit.y1);
-                    if (box.x1 > box.x0 && box.y1 > box.y0) {
-                        BLImage layer(int(box.x1 - box.x0), int(box.y1 - box.y0), BL_FORMAT_PRGB32);
-                        BLContext inner(layer);
-                        inner.clear_all();
-                        inner.translate(-box.x0, -box.y0);
-                        paintRange(inner, s, end, depth + 1, box);
-                        inner.end();
-                        target.set_comp_op(BlendModes::compOp(effect.blend));
-                        target.set_global_alpha(double(effect.opacity));
-                        target.blit_image(BLPointI(int(box.x0), int(box.y0)), layer);
-                        target.set_global_alpha(1.0);
-                        target.set_comp_op(BL_COMP_OP_SRC_OVER);
-                    }
-                    s = end;
-                }
-            };
-
-        ctx.save();
-        ctx.clip_to_rect(BLRect(originX, originY, w, h));
-        if (!anyEffect) {
-            for (std::size_t s = 0; s < shapes.size(); ++s) {
-                paintShape(ctx, s);
-            }
-        } else {
-            // Layers are kept inside the page and the target's own pixels; the page is what the clip shows anyway.
-            paintRange(ctx, 0, shapes.size(), 0, BLBox(originX, originY, originX + w, originY + h));
-        }
-        ctx.restore();
+        ArtworkPainter::paint(ctx, *artwork, double(document.pageWidth()), double(document.pageHeight()), originX, originY, scale,
+                              ArtworkPainter::effectsOf(document.network()), dimmed, visible);
     }
 
     SyncReturn CanvasView::handleMouseDown(View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
         if (RootView* root = rootView()) {
             root->setFocusedSubView(this);
+        }
+        if (document_ != nullptr && (createRenderButton_ || createProxyButton_)) {
+            const auto inside = [&](const std::optional<BLRect>& box) {
+                return box && double(pt.x) >= box->x && double(pt.x) <= box->x + box->w && double(pt.y) >= box->y && double(pt.y) <= box->y + box->h;
+            };
+            const bool full = inside(createRenderButton_), proxy = inside(createProxyButton_);
+            if (full || proxy) {
+                try {
+                    document_->createRenderNode(proxy);
+                } catch (const std::exception&) {
+                }
+                style().markDirty();
+                return SyncReturn::Handled;
+            }
         }
         return onPressFilter && onPressFilter(pt, buttons, keys) ? SyncReturn::Handled : SyncReturn::Ignored;
     }
@@ -492,7 +434,7 @@ namespace curvy {
                 centre(client);
             }
             paintPage(ctx, client);
-            renderArtwork(ctx, client);
+            paintRender(ctx, client);
             const TraceLayer& trace = document_->trace();
             if (!trace.empty() || !trace.images().empty() || (traceSheetActive && traceSheetActive())) {
                 trace.paintSheet(ctx, BLRect(client.left(), client.top(), client.width(), client.height()));

@@ -27,6 +27,7 @@ namespace curvy {
         std::uint32_t keys = 0;     // newui key modifier mask (kmShift, kmCtrl, kmAlt)
         bool secondary = false;     // the right mouse button or the pen's barrel button
         bool pen = false;
+        float pressure = 1.0f;      // the pen's pressure 0..1 while it touches; 1 for a mouse or a pen that reports none
     };
 
     // @reflect ignore=true
@@ -138,6 +139,8 @@ namespace curvy {
         // Deactivates the old tool and activates the new one; false (nothing changes) for an unknown id.
         bool setCurrent(const std::string& id);
         const std::vector<std::string>& ids() const { return order_; }
+        // Called after the current tool changed (not when the same one is chosen again), so the hint bar can name it.
+        std::function<void(const Tool&)> onCurrentChanged;
 
     private:
         std::map<std::string, std::unique_ptr<Tool>> tools_;

@@ -98,8 +98,8 @@ the Create and Object rings.
 Only `tool.select` works from the Create ring (`tools_.setCurrent("select")`); the other tool slots say "The <name> tool is not built yet".
 A slot with options carries an **option box** at its outer end, drawn inside the pill as in `docs/mockups/tooloptions.html` (a key chip, the
 label, and a small dialog glyph with a heavier top edge; on the left side of the ring the box is on the left). A tap on the box, or Shift +
-the slot's key, runs the slot's `optionsCommand`. Slots with a box today: Select (`options.select`, opens the card), and v1's Polygon,
-Star and Freehand (`options.polygon`, `options.star`, `options.pencil`: nothing behind them until those tools exist). The press-and-hold
+the slot's key, runs the slot's `optionsCommand`. Slots with a box today: Select (`options.select`, opens the card), Freehand (`options.pencil`) and v1's Polygon
+and Star (`options.polygon`, `options.star`: nothing behind them until those tools exist). The press-and-hold
 and barrel routes of the mockup are not built.
 
 ## Adding a tool

@@ -1,0 +1,66 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy settings - Keyboard page</title>
+<!-- The "Keyboard" page of the Settings dialog (docs/actions-plan.md, phase 6), drawn in the style of settings.html and assetProperties.html (preview.css, small caps section
+     labels, dark fields, amber selection). A fragment: converted on its own and added to Resources/settings.newui as one more page card (pageKeyboard) with a nav button
+     (navKeyboard), because settings.html is older than the .newui (Units and the trace look rows exist only there). The page is 538 x 570 (the dialog's 720 x 616 minus
+     the 150 nav and the 46 footer).
+     keyboardList is a ListView filled in code, one row per command ("Redo   [Ctrl+Y, Ctrl+Shift+Z]"); it shows nothing in a browser.
+     keyboardCapture takes the next key combination typed into it instead of text. Conflicts show in keyboardConflict. Edits apply as they are made, like the rest of the dialog.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/settingsKeyboard.html -o tmp/keyboardPage.newui --name keyboardPage --fragment -->
+<link rel="stylesheet" href="preview.css">
+<style>
+  body { margin: 0; padding: 0; width: 538px; height: 570px; display: flex; flex-direction: column; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
+  #pageKeyboard { display: flex; flex-direction: column; flex-grow: 1; gap: 6px; padding: 12px 16px; background: #1E1E1E; }
+  .sectionTitle { font-size: 14px; font-weight: 700; height: 22px; border-bottom: 1px solid #4A4A4A; }
+  .sectionLabel { height: 16px; padding-top: 6px; font-size: 10px; letter-spacing: 0.05em; color: #A0A0A0; }
+  .row { display: flex; flex-direction: row; align-items: center; gap: 8px; height: 24px; }
+  .cap { width: 60px; color: #A0A0A0; }
+  .grow { flex-grow: 1; height: 22px; }
+  .wide { width: 150px; height: 24px; }
+  #keyboardScroll { flex-grow: 1; overflow: auto; background: #121212; border: 1px solid #4A4A4A; }
+  #keyboardDetail { display: flex; flex-direction: column; gap: 4px; padding: 8px; background: #181818; border: 1px solid #4A4A4A; }
+  #keyboardCommandTitle { font-weight: 700; height: 18px; }
+  .help { color: #A0A0A0; height: 16px; }
+  .warning { color: #FFB454; height: 16px; }
+  .pill { width: 88px; height: 28px; }
+  .pillOn { background: #FFB454; border-color: #FFB454; color: #1B1B1B; }
+</style>
+</head>
+<body>
+  <div id="pageKeyboard">
+    <span class="sectionTitle">Keyboard</span>
+    <div class="row">
+      <input id="keyboardSearch" class="grow" type="text" placeholder="Search commands">
+      <select id="keyboardContextFilter" class="wide"><option>All contexts</option><option>Global</option><option>Canvas</option><option>Trace</option><option>Graph</option><option>Text input</option><option>Ring</option></select>
+    </div>
+    <div id="keyboardScroll"><canvas id="keyboardList" data-newui-type="ListView"></canvas></div>
+    <span class="sectionLabel">SELECTED COMMAND</span>
+    <div id="keyboardDetail">
+      <span id="keyboardCommandTitle">Redo</span>
+      <span id="keyboardCommandInfo" class="help">edit.redo - Edit</span>
+      <div class="row">
+        <span class="cap">Context</span>
+        <select id="keyboardContext" class="wide"><option>Global</option><option>Canvas</option><option>Trace</option><option>Graph</option><option>Text input</option><option>Ring</option></select>
+        <span class="cap">Keys</span>
+        <span id="keyboardKeys" class="grow">Ctrl+Y, Ctrl+Shift+Z</span>
+      </div>
+      <div class="row">
+        <span class="cap">New key</span>
+        <input id="keyboardCapture" class="grow" type="text" placeholder="Click here, then press the keys">
+        <button id="keyboardChord" class="pill">Then key</button>
+        <button id="keyboardAdd" class="pill pillOn">Add</button>
+        <button id="keyboardRemove" class="pill">Unbind</button>
+      </div>
+      <span id="keyboardConflict" class="warning">Ctrl+Y is already used by Redo in the same context.</span>
+      <div class="row">
+        <span id="keyboardNote" class="help grow">Esc, Space and bare modifier keys cannot be assigned.</span>
+        <button id="keyboardResetCommand" class="pill">Reset command</button>
+        <button id="keyboardResetAll" class="pill">Reset all keys</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

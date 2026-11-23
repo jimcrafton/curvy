@@ -84,7 +84,11 @@ itself in `HistoryChange`: it ends the transaction (what the script did so far b
 transaction. So `add B, add C, undo, add D` undoes the B+C step and leaves D as the script's step. Any new wrapper method that clears or
 rewinds the history needs the same `HistoryChange` line.
 
-Setters that the C++ side documents as not undoable stay that way (`set_page_size`, `ppi`, `unit`, `angle_unit`, `new_blank`); they are not part of the step.
+Setters that the C++ side documents as not undoable stay that way (`ppi`, `unit`, `angle_unit`, `new_blank`); they are not part of the step.
+`set_page_size` and `page_color` are different since the page became parameters of the document's render node (2026-11-23): while the document
+has a render node they are one graph edit and one undo step like any other, and before the first layer exists (no node yet) they just keep the
+value. `doc.proxy_renderer` (bool; `SketchDocument::rendererIsProxy` / `setRendererProxy`) swaps the render node between the full Render node and
+the outline-only Proxy Renderer as one undo step, and raises `RuntimeError` when the document has no render node.
 
 ### Sub-transactions: `with doc.transaction(name):`
 

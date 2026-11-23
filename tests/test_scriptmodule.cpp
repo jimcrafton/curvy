@@ -85,6 +85,19 @@ TEST(ScriptModule, pageSettings) {
     EXPECT_FALSE(runOn(document, "doc.color_mode = 'lab'").ok);
 }
 
+TEST(ScriptModule, theRendererCanBeSwitchedToTheProxyAndBack) {
+    curvy::SketchDocument document;
+    document.newBlank("Proxy", 200.0f, 100.0f);
+    EXPECT_FALSE(runOn(document, "doc.proxy_renderer = True").ok) << "no render node until there is a layer";
+    auto result = runOn(document, "doc.add_layer('A')\nprint(doc.proxy_renderer)\ndoc.proxy_renderer = True\nprint(doc.proxy_renderer)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "False\nTrue\n");
+    EXPECT_TRUE(document.rendererIsProxy());
+    result = runOn(document, "doc.proxy_renderer = False\nprint(doc.proxy_renderer, doc.page_width)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "False 200.0\n");
+}
+
 TEST(ScriptModule, documentUnits) {
     curvy::SketchDocument document;
     document.newBlank("Units", 612.0f, 792.0f);

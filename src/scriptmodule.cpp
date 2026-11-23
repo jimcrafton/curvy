@@ -929,6 +929,10 @@ namespace curvy {
                               "(r, g, b, a) in 0..1; alpha 0 is a transparent page.")
                 .def_property("color_mode", [](const ScriptDocument& d) { return colorModeName(d.get().colorMode()); },
                               [](const ScriptDocument& d, const std::string& mode) { d.get().setColorMode(colorModeFrom(mode)); })
+                .def_property("proxy_renderer", [](const ScriptDocument& d) { return d.get().rendererIsProxy(); },
+                              [](const ScriptDocument& d, bool proxy) { d.get().setRendererProxy(proxy); },
+                              "True while the document's render node is the outline-only Proxy Renderer, False for the full Render node (also when there is no "
+                              "render node). Setting it swaps the node (one undo step) and raises RuntimeError when the document has no render node.")
                 .def("set_page_size", [](const ScriptDocument& d, float width, float height) { d.get().setPageSize(width, height); })
                 .def("new_blank", [](const ScriptDocument& d, const std::string& name, float width, float height, float ppi) {
                          HistoryChange change(*d.guard());

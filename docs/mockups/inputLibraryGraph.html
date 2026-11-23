@@ -1,0 +1,110 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy library graph</title>
+<!-- The Library graph (docs/input-generator-plan.md, section 3.3): the same graph view as graphView.html, pointed at the LibraryDocument, a second graph that lives in the
+     user's library folder (seeded from shipped defaults) and is not part of any user document. A coloured banner says so, the crumb row has a "Back to document" link, and a folder list on
+     the left chooses which subnet is open (Input Generators, later Brushes, Rigs). The properties column shows the selected subnet's asset facts and the
+     Publish / Revert buttons (AssetDefinition::fromNode then AssetLibrary::save; revert is applyTo). Every entry is the user's own copy (Restore default re-copies a shipped one).
+     The node area, preview strip and minimap are drawn in code by GraphView (the nodes below are an illustration, data-newui-skip).
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/inputLibraryGraph.html -o tmp/libraryGraph.newui --name libraryGraph --fragment -->
+<link rel="stylesheet" href="preview.css">
+<style>
+  body { width: 1360px; height: 790px; margin: 0; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
+  #libraryBox { display: flex; flex-direction: column; background: #2A2A2A; }
+  #libraryBanner { display: flex; flex-direction: row; align-items: center; gap: 10px; height: 26px; padding: 0 10px; background: #5A3F12; color: #FFD9A0; border-bottom: 1px solid #FFB454; }
+  #libraryBannerText { flex-grow: 1; }
+  #libraryBackLink { width: 130px; height: 20px; }
+  #libraryRow { display: flex; flex-direction: row; flex-grow: 1; }
+  #libraryTree { display: flex; flex-direction: column; width: 210px; background: #1E1E1E; border-right: 1px solid #4A4A4A; }
+  #libraryMain { display: flex; flex-direction: column; flex-grow: 1; }
+  #libraryToolbar { display: flex; flex-direction: row; align-items: center; gap: 8px; height: 30px; padding: 0 8px; background: #2E2E2E; }
+  #libraryCrumbs { color: #A0A0A0; font-weight: 700; width: 420px; }
+  #libraryToolbarSpace { flex-grow: 1; }
+  #libraryFitButton { width: 50px; height: 22px; }
+  #libraryNodes { position: relative; flex-grow: 1; height: 540px; background: #2A2A2A; }
+  #libraryProps { display: flex; flex-direction: column; width: 260px; background: #1E1E1E; border-left: 1px solid #4A4A4A; }
+  .head { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 28px; padding: 0 8px; background: #2E2E2E; }
+  .head .title { font-weight: 700; flex-grow: 1; }
+  .section { color: #A0A0A0; height: 22px; padding: 4px 8px 0 8px; font-size: 10px; letter-spacing: 0.05em; }
+  .prow { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 24px; padding: 0 8px; }
+  .prow .cap { width: 80px; color: #A0A0A0; }
+  .prow input { flex-grow: 1; height: 20px; background: #121212; color: #F0F0F0; }
+  .prow select { flex-grow: 1; height: 22px; }
+  .btnRow { display: flex; flex-direction: row; gap: 6px; height: 30px; padding: 4px 8px; }
+  .btnRow button { flex-grow: 1; height: 22px; }
+  .primary { background: #FFB454; border-color: #FFB454; color: #1B1B1B; }
+  .note { color: #A0A0A0; height: 62px; padding: 4px 8px; }
+  .warn { color: #FFB454; height: 18px; padding: 0 8px; }
+  #libraryList { flex-grow: 1; background: #121212; border: 1px solid #4A4A4A; margin: 0 8px 8px 8px; }
+  #libraryNewButton { height: 22px; margin: 0 8px 8px 8px; }
+  #libraryPreviewStrip { height: 170px; background: #1E1E1E; border-top: 1px solid #4A4A4A; }
+  /* Illustration only. */
+  #nodeDemo { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .node { position: absolute; width: 130px; height: 40px; border-radius: 5px; background: #1E1E1E; border: 1px solid #4A4A4A; padding: 4px 10px; box-sizing: border-box; }
+  .node small { display: block; color: #A0A0A0; font-size: 10px; }
+  .node.sel { border: 2px solid #FFB454; }
+  .node.osc { border-color: #5BA8FF; }
+</style>
+</head>
+<body>
+  <div id="libraryBox">
+    <div id="libraryBanner">
+      <span id="libraryBannerText">MY LIBRARY - your input assets, kept in your user folder, not saved with the document. Publish to make an asset available to brushes.</span>
+      <button id="libraryBackLink">Back to document</button>
+    </div>
+    <div id="libraryRow">
+      <div id="libraryTree">
+        <div class="head"><span class="title">Library</span></div>
+        <span class="section">INPUT ASSETS</span>
+        <canvas id="libraryList" data-newui-type="ListView"></canvas>
+        <button id="libraryNewButton">New input asset</button>
+      </div>
+      <div id="libraryMain">
+        <div id="libraryToolbar">
+          <span id="libraryCrumbs">My Library / Input assets / speedToWidth</span>
+          <span id="libraryToolbarSpace"></span>
+          <button id="libraryFitButton">Fit</button>
+        </div>
+        <div id="libraryNodes">
+          <div id="nodeDemo" data-newui-skip>
+            <svg width="1090" height="560" style="position:absolute;left:0;top:0">
+              <g fill="none" stroke="#8A8A8A" stroke-width="1.5">
+                <path d="M190 120 C 240 120, 240 120, 290 120"/>
+                <path d="M420 120 C 470 120, 470 180, 520 180"/>
+                <path d="M190 120 C 240 120, 240 260, 290 260"/>
+                <path d="M420 260 C 470 260, 470 200, 520 200"/>
+                <path d="M650 190 L 710 190"/>
+              </g>
+            </svg>
+            <div class="node" style="left:60px;top:100px">subnetInput<small>Stroke</small></div>
+            <div class="node" style="left:290px;top:100px">wrangle<small>w = pressure</small></div>
+            <div class="node osc" style="left:290px;top:240px">oscillator<small>driver t, 4 Hz</small></div>
+            <div class="node sel" style="left:520px;top:160px">wrangle<small>w *= 1 - speed * k</small></div>
+            <div class="node" style="left:710px;top:170px">output<small>display</small></div>
+          </div>
+        </div>
+        <div id="libraryPreviewStrip" data-newui-skip><!-- test stroke strip: see inputGeneratorPreview.html --></div>
+      </div>
+      <div id="libraryProps">
+        <div class="head"><span class="title">speedToWidth</span></div>
+        <span class="section">ASSET</span>
+        <div class="prow"><span class="cap">Name</span><input id="libraryAssetName" type="text" value="speedToWidth"></div>
+        <div class="prow"><span class="cap">Label</span><input id="libraryAssetLabel" type="text" value="Speed to width"></div>
+        <div class="prow"><span class="cap">Category</span><input id="libraryAssetCategory" type="text" value="Input"></div>
+        <div class="prow"><span class="cap">Version</span><span id="libraryAssetVersion">3 (registered 3)</span></div>
+        <span class="section">PARAMETERS</span>
+        <div class="prow"><span class="cap">smoothing</span><input id="libraryParam1" type="text" value="0.30"></div>
+        <div class="prow"><span class="cap">k</span><input id="libraryParam2" type="text" value="0.60"></div>
+        <div class="prow"><span class="cap">minSpeed</span><input id="libraryParam3" type="text" value="0.10"></div>
+        <span class="section">ORIGIN</span>
+        <span id="libraryOrigin" class="note">Your copy of a shipped default, in your library folder. Restore default brings back the original.</span>
+        <span id="libraryDirty" class="warn">Edited since it was published</span>
+        <div class="btnRow"><button id="libraryPublish" class="primary">Publish</button><button id="libraryRevert">Revert</button></div>
+        <div class="btnRow"><button id="libraryDuplicate">Duplicate</button><button id="libraryRestore">Restore default</button></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy tool options card - generator row</title>
+<!-- The input asset row the Brush tool adds to its options card (docs/input-generator-plan.md, 1.1 and 4.3): the brush's optional input asset (None, or an asset of the user library by name) and an Edit button that opens it in the Library graph. Built from ToolOption (Choice and Action kinds), so a tool
+     only returns options, as for the other cards; this file shows the Brush tool's card for layout. Same card style as toolOptionsCard.html.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/toolOptionsGenerator.html -o tmp/toolOptionsGenerator.newui --name toolOptionsGenerator --fragment -->
+<style>
+  body { width: 236px; height: 160px; margin: 0; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
+  #optionsCard { display: flex; flex-direction: column; background: #1E1E1EF2; border: 1px solid #4A4A4A; }
+  #optionsHead { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 24px; padding: 0 8px; background: #2E2E2EF2; }
+  #optionsTitle { font-weight: 700; flex-grow: 1; }
+  #optionsInfo { color: #A0A0A0; width: 74px; text-align: right; }
+  #optionsClose { width: 22px; height: 20px; }
+  #optionsBody { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; }
+  .row { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 24px; }
+  .cap { width: 70px; color: #A0A0A0; }
+  .slider { height: 24px; flex-grow: 1; }
+  .num { width: 44px; height: 20px; background: #121212; color: #F0F0F0; }
+  .pick { width: 170px; min-width: 0; height: 22px; }
+  .small { width: 44px; height: 22px; }
+  .sectionLabel { height: 14px; font-size: 10px; letter-spacing: 0.05em; color: #A0A0A0; }
+  #optionsReset { width: 60px; height: 24px; }
+  #optionsNote { color: #FFB454; flex-grow: 1; }
+</style>
+</head>
+<body>
+  <div id="optionsCard">
+    <div id="optionsHead">
+      <span id="optionsTitle">Brush</span>
+      <span id="optionsInfo">next stroke</span>
+      <canvas id="optionsClose" data-newui-type="ToolbarButton"></canvas>
+    </div>
+    <div id="optionsBody">
+      <div id="optionRow1" class="row"><span id="optionLabel1" class="cap">Smoothing</span><input id="optionSlider1" class="slider" type="range"><input id="optionValue1" class="num" type="text" value="30"></div>
+      <span class="sectionLabel">INPUT ASSET</span>
+      <div id="generatorRow" class="row">
+        <select id="generatorChoice" class="pick"><option>None</option><option>pressureCurve</option><option selected>speedToWidth</option><option>tiltWobble</option></select>
+        <button id="generatorEdit" class="small">Edit</button>
+      </div>
+      <div id="optionsFoot" class="row"><button id="optionsReset">Reset</button><span id="optionsNote">Applies to new strokes</span></div>
+    </div>
+  </div>
+</body>
+</html>
