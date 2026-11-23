@@ -1,12 +1,13 @@
 #include "curvy/graphoverviews.h"
 
-#include "curvy/canvasview.h"
 #include "curvy/graphview.h"
+#include "curvy/rendernode.h"
 #include "curvy/theme.h"
 
 #include <newui/mouse_constants.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace curvy {
 
@@ -47,7 +48,7 @@ namespace curvy {
 
     void GraphPreview::paint(BLContext& ctx) {
         GraphView* graph = this->graph();
-        SketchDocument* document = graph != nullptr ? graph->document() : nullptr;
+        SketchDocument* document = graph != nullptr ? graph->sketchDocument() : nullptr;
         const Rect client = getClientBounds();
         if (document != nullptr && document->pageWidth() > 0.0f && document->pageHeight() > 0.0f) {
             const double pageW = double(document->pageWidth()), pageH = double(document->pageHeight());
@@ -57,9 +58,42 @@ namespace curvy {
                 const double y = double(client.top()) + (double(client.height()) - pageH * scale) * 0.5;
                 ctx.set_fill_style(BLRgba32(0x55000000u));   // the page lifts off the box a little
                 ctx.fill_rect(BLRect(x + 2.0, y + 3.0, pageW * scale, pageH * scale));
-                ctx.set_fill_style(document->pageTransparent() ? BLRgba32(0xFFFFFFFFu) : document->pageColor().toBLRgba32());
-                ctx.fill_rect(BLRect(x, y, pageW * scale, pageH * scale));
-                CanvasView::renderArtworkAtScale(ctx, *document, x, y, scale);
+                const jitnodes::NodeId id = document->rendererNode();
+                auto* renderer = id != jitnodes::invalidNodeId ? dynamic_cast<RenderNode*>(&document->network().node(id)) : nullptr;
+                if (renderer == nullptr) {
+                    // No renderer to ask (an empty graph, or the node was deleted): just the page.
+                    ctx.set_fill_style(document->pageTransparent() ? BLRgba32(0xFFFFFFFFu) : document->pageColor().toBLRgba32());
+                    ctx.fill_rect(BLRect(x, y, pageW * scale, pageH * scale));
+                    picture_.reset();
+                    pictureGeometry_.reset();
+                } else {
+                    if (document->pageTransparent()) {
+                        ctx.set_fill_style(BLRgba32(0xFFFFFFFFu));   // the renderer leaves a transparent page transparent
+                        ctx.fill_rect(BLRect(x, y, pageW * scale, pageH * scale));
+                    }
+                    const jitnodes::GeometryHandle artwork = document->artwork();
+                    if (picture_.is_empty() || pictureGeometry_ != std::shared_ptr<const void>(artwork) || pictureScale_ != scale ||
+                        pictureRevision_ != renderer->revision()) {
+                        jitnodes::RenderView view;
+                        view.transform = jitnodes::Matrix2D::scaling(scale);
+                        view.width = int(std::ceil(pageW * scale)) + 1;
+                        view.height = int(std::ceil(pageH * scale)) + 1;
+                        try {
+                            picture_ = renderer->renderAt(artwork, view, &document->network())->image();
+                        } catch (const std::exception&) {
+                            picture_.reset();
+                        }
+                        pictureGeometry_ = artwork;
+                        pictureScale_ = scale;
+                        pictureRevision_ = renderer->revision();
+                    }
+                    if (!picture_.is_empty()) {
+                        ctx.save();
+                        ctx.translate(x, y);
+                        ctx.blit_image(BLPointI(0, 0), picture_);
+                        ctx.restore();
+                    }
+                }
             }
         }
         GraphOverlayChrome::paintOutline(ctx, client);

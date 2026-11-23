@@ -1,0 +1,52 @@
+# Input assets (pen and mouse input processing)
+
+User documentation and a map of the code. The design and the decisions are in `docs/input-generator-plan.md`; this file says what exists.
+
+## What it is
+
+An **input asset** is a jitnodes asset of category `Input` whose first input receives a stroke (a polyline with the attributes below) and whose
+output is the stroke a shape is made from. A tool can name one: **Freehand, Paintbrush and Scatter Brush have an "Input asset" option** (None, then
+the installed ones). With one chosen, a drag is recorded with time, pressure and tilt, processed while the pen moves (the processed stroke is shown
+live), and added at pen up as `geometry -> <asset instance> -> nib or scatter -> fill`, one undo step. The `geometry` node keeps the raw samples.
+
+## Attributes of a recorded stroke
+
+`t` (seconds from the start), `s` (arc length), `dt`, `pressure` (1 for a mouse), `w` (width profile, starts as the pressure, never below 0.05),
+`tiltX`, `tiltY`, `twist`, `vx`, `vy`, `speed`, `ax`, `ay`, `accel`, `heading`; detail values `strokeLength`, `strokeDuration`, `pen`, `eraser`.
+`curvy.input.attributes()` lists them.
+
+## Shipped assets (`Resources/inputassets/`)
+
+`inputPressureCurve` (pressure through an editable ramp into `w`), `inputSpeedToWidth` (faster is thinner), `inputCleanStroke` (drops tilt, twist
+and acceleration columns and redundant points), `inputWobbleWidth` (width waves along the arc length). They are copied into the user's library
+folder `<folder of the settings file>/library/assets` the first time (a file that is already there is never overwritten) and installed at startup.
+
+## The library graph
+
+Command palette: **Show the input asset library graph** (`library.show`) swaps the graph view to the library's own graph (never part of a document,
+kept in `library/library.curvy`); **Back to the document graph** (`library.back`) returns. In it, `library.newAsset` adds a subnet whose first node is
+`subnetInput` "stroke", `library.publish` writes the subnet as `<name>.asset.json` into the library folder and registers it (the subnet gets the tag
+`inputAsset:<type>`), `library.revert` puts the registered contents back into the subnet, `library.duplicate` copies it. Edit the contents the usual
+way (enter the subnet, wire nodes). Publishing again bumps the asset's version; instances in documents then show as outdated until updated.
+
+## Code map
+
+| Piece | Where |
+|---|---|
+| time stamp, pen state | newui `PenState::timeSeconds`, `performanceNowSeconds()`; `ToolEvent` time, tilt, twist, flags |
+| `InputSample`, `StrokeData` | `include/curvy/inputstroke.h` |
+| calculators and pipeline | `inputattributes.h`: `TimeCalculator`, `PressureCalculator`, `TiltCalculator`, `MotionCalculator` (jitnodes `PathMotion`), `InputAttributePipeline::standard().build(stroke)`. The whole stroke is recomputed each time; there is no incremental `append` (strokes are short, motion needs the neighbours) |
+| `StrokeRecorder` | `strokerecorder.h`: no document access |
+| `CookThrottle`, `StrokeSession` | `cookthrottle.h` (time-gated, stretches when cooks are slow), `strokesession.h`: records, cooks a private copy of the chain on the UI thread (throttled) for the preview, and adds the stroke at the end |
+| `SketchDocument::appendLook`, `addStroke`, `PathLook::inputAsset` | `sketchdocument.h`, `sketchobjects.cpp` |
+| `InputAssetLibrary` | `inputassetlibrary.h` (user folder, seed, load, list, restore default) |
+| `LibraryDocument` | `librarydocument.h` (a `GraphDocument`); `GraphView` now holds a `GraphDocument*` (`sketchDocument()` is null while the library shows) |
+| Python | `curvy.input`, see `docs/py-curvy-module.md` |
+
+## Known limits
+
+- The plan's `BrushDef::inputAsset` does not exist: brushes are still in `tmp/`, so the tool holds the asset choice (it is not saved with the settings).
+- The preview cooks on the UI thread, throttled; a very slow asset makes the preview lag, not the recording.
+- Python cannot publish or edit library assets yet (the library belongs to the window).
+- The Library has no test-stroke strip or ramp editor widget (mockups only), and no `Restore default` command (`InputAssetLibrary::restoreDefault` and `LibraryDocument::restoreDefault` exist).
+- The stroke options are not saved between runs.

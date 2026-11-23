@@ -1,0 +1,26 @@
+// Input asset: keeps the stroke slim. Drops the tilt, twist and acceleration columns and the points that lie on a straight line within half a
+// document unit, so a long stroke is stored with far fewer points.
+{
+  format: "jitnodes-asset",
+  version: 1,
+  type: "inputCleanStroke",
+  assetVersion: 1,
+  label: "Clean stroke",
+  category: "Input",
+  description: "Removes unused attributes and redundant points.",
+  inputs: 1,
+  inputLabels: ["Stroke"],
+  graph: {
+    fps: 24,
+    display: 2,
+    nodes: [
+      { id: 1, type: "subnetInput", name: "stroke", floats: { index: 0 }, inputs: [] },
+      {
+        id: 2, type: "strokeClean", name: "clean",
+        strings: { remove: "tilt* twist ax ay accel" },
+        floats: { simplify: 0.5, keepEnds: 1 },
+        inputs: [1],
+      },
+    ],
+  },
+}

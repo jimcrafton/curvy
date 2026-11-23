@@ -1,0 +1,31 @@
+// Input asset: the width wavers along the stroke like a hand-inked line. The wave runs along the arc length `s`, so it looks the same however
+// fast the stroke was drawn.
+{
+  format: "jitnodes-asset",
+  version: 1,
+  type: "inputWobbleWidth",
+  assetVersion: 1,
+  label: "Wobble width",
+  category: "Input",
+  description: "Adds a wave to the width along the stroke.",
+  inputs: 1,
+  inputLabels: ["Stroke"],
+  graph: {
+    fps: 24,
+    display: 3,
+    nodes: [
+      { id: 1, type: "subnetInput", name: "stroke", floats: { index: 0 }, inputs: [] },
+      {
+        id: 2, type: "oscillator", name: "wave",
+        strings: { name: "wob", class: "point", waveform: "sine", driver: "s" },
+        floats: { frequency: 0.04, amplitude: 0.25, offset: 1 },
+        inputs: [1],
+      },
+      {
+        id: 3, type: "wrangle", name: "apply",
+        strings: { code: "w = w * wob;" },
+        inputs: [2],
+      },
+    ],
+  },
+}

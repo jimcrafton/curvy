@@ -1,0 +1,26 @@
+// Input asset: the faster the hand moves the thinner the stroke gets, like a brush skimming the paper. `inMax` is the speed (document units per
+// second) at which the stroke is at its thinnest.
+{
+  format: "jitnodes-asset",
+  version: 1,
+  type: "inputSpeedToWidth",
+  assetVersion: 1,
+  label: "Speed to width",
+  category: "Input",
+  description: "Width falls as the pen moves faster.",
+  inputs: 1,
+  inputLabels: ["Stroke"],
+  graph: {
+    fps: 24,
+    display: 2,
+    nodes: [
+      { id: 1, type: "subnetInput", name: "stroke", floats: { index: 0 }, inputs: [] },
+      {
+        id: 2, type: "remap", name: "speed",
+        strings: { attribute: "speed", output: "w", ramp: "0 1 smooth, 1 0.25 smooth" },
+        floats: { inMin: 0, inMax: 1500 },
+        inputs: [1],
+      },
+    ],
+  },
+}

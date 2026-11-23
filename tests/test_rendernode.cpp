@@ -1,4 +1,4 @@
-#include "curvy/canvasview.h"
+#include "curvy/artworkpainter.h"
 #include "curvy/objectnode.h"
 #include "curvy/rendernode.h"
 #include "curvy/sketchdocument.h"
@@ -40,7 +40,8 @@ namespace {
             BLContext ctx(image);
             ctx.clear_all();
             ctx.fill_rect(BLRect(0.0, 0.0, double(document_.pageWidth()), double(document_.pageHeight())), document_.pageColor().toBLRgba32());
-            curvy::CanvasView::renderArtworkAtScale(ctx, document_, 0.0, 0.0, 1.0);
+            curvy::ArtworkPainter::paint(ctx, *document_.artwork(), double(document_.pageWidth()), double(document_.pageHeight()), 0.0, 0.0, 1.0,
+                                         curvy::ArtworkPainter::effectsOf(document_.network()));
             ctx.end();
             jitnodes::Image out;
             EXPECT_TRUE(curvy::BlendRenderResult(jitnodes::RenderView(), image).readPixels(out));
@@ -236,6 +237,34 @@ TEST_F(RenderNodeTest, switchingWithNoRenderNodeIsRefused) {
     document_.network().removeNode(renderId());
     EXPECT_FALSE(document_.rendererIsProxy());
     EXPECT_THROW(document_.setRendererProxy(true), std::runtime_error);
+}
+
+TEST_F(RenderNodeTest, renderAtGivesAPictureAtAnotherScaleWithoutTouchingTheNodesOwnResult) {
+    const jitnodes::ImageHandle shown = document_.network().cookImage(renderId());
+    const std::size_t cooks = document_.network().node(renderId()).cookCount();
+
+    jitnodes::RenderView thumb;
+    thumb.transform = jitnodes::Matrix2D::scaling(0.5);
+    thumb.width = 61;
+    thumb.height = 41;
+    const auto picture = renderNode().renderAt(document_.artwork(), thumb, &document_.network());
+    ASSERT_NE(picture, nullptr);
+    jitnodes::Image pixels;
+    ASSERT_TRUE(picture->readPixels(pixels));
+    EXPECT_EQ(at(pixels, 20, 20) & 0xFFFFFFu, 0xFF0000u) << "the red circle at (40, 40) is at (20, 20) at half scale";
+    EXPECT_EQ(at(pixels, 2, 2), 0xFFFFFFFFu) << "the page colour";
+
+    EXPECT_EQ(document_.network().cookImage(renderId()), shown) << "the node's own picture is untouched";
+    EXPECT_EQ(document_.network().node(renderId()).cookCount(), cooks);
+
+    document_.setRendererProxy(true);
+    const auto outline = renderNode().renderAt(document_.artwork(), thumb, &document_.network());
+    jitnodes::Image outlinePixels;
+    ASSERT_TRUE(outline->readPixels(outlinePixels));
+    EXPECT_EQ(at(outlinePixels, 20, 20), 0xFFFFFFFFu) << "the preview follows the Proxy Renderer too: outlines only";
+
+    thumb.width = 0;
+    EXPECT_THROW(renderNode().renderAt(document_.artwork(), thumb, &document_.network()), std::runtime_error);
 }
 
 TEST_F(RenderNodeTest, withNoRenderNodeNothingIsDrawnAndThereIsNoArtwork) {

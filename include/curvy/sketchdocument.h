@@ -292,7 +292,27 @@ namespace curvy {
             float nibWidth = 8.0f;
             float nibAngle = 45.0f;
             float nibRoundness = 25.0f;
+            // A scatter brush: an `artwork` node holding shape `scatterShape` of ScatterShapes and a `strokeScatter` node after the points stand
+            // copies along the path; the copies take the fill (`hasFill`, `fill`). The other values are the node's parameters of the same names.
+            bool scatter = false;
+            std::size_t scatterShape = 0;
+            float scatterSize = 1.0f;
+            float scatterSpacing = 100.0f;
+            float scatterStray = 0.0f;
+            float scatterSizeVariation = 0.0f;
+            float scatterRotation = 0.0f;
+            bool scatterFollowPath = true;
+            // An input asset (the node type of an asset whose first input is the stroke): an instance of it goes between the points and the
+            // rest of the look and turns the raw stroke into the points the shape is made from. Empty: none.
+            std::string inputAsset;
         };
+        // Adds the nodes of `look` after `from` (the input asset instance, a nib or scatter, a fill, a stroke) in `net` and returns the last one.
+        // Used by addPath and addStroke, and by the stroke session to build its preview chain.
+        static jitnodes::NodeId appendLook(jitnodes::Network& net, jitnodes::NodeId from, const PathLook& look);
+        // Adds a `geometry` node holding `raw` (one polyline of at least two points, with whatever point attributes the stroke recorded) and the
+        // look after it, wired on top of the object's merge, as one undo step. Returns the last node. Throws when `object` is not a layer or group,
+        // `raw` is not one polyline, or the input asset is not installed.
+        NodeRef addStroke(const NodeRef& object, const jitnodes::GeometryHandle& raw, const PathLook& look, const std::string& name = "");
         // Adds a `geometry` node holding one primitive through `points` (a polyline, or with `cubic` Bezier control points in SVG order: anchor,
         // out handle, in handle, anchor ...; 3n+1 points open, 3n closed), a fill and/or stroke after it, wired on top of the object's merge, as
         // one undo step. Returns the last node of the chain (the one in the merge). Throws when `object` is not a layer or group or the points do

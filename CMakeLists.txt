@@ -128,6 +128,12 @@ add_library(curvy_core STATIC
     src/tracepolylinetool.cpp
     src/curvefit.cpp
     src/freehandtool.cpp
+    src/scattershapes.cpp
+    src/inputattributes.cpp
+    src/strokerecorder.cpp
+    src/strokesession.cpp
+    src/librarydocument.cpp
+    src/inputassetlibrary.cpp
     src/tracearctool.cpp
     src/sizetext.cpp
     src/traceimage.cpp

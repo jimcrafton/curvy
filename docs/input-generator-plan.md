@@ -1,6 +1,6 @@
 # Input assets (pen and mouse input processing): plan
 
-Status: **plan and mockups only, nothing implemented.** Source: `docs/pen-mouse input attributes.docx` and the "Input Generator" note. Rewritten 2026-11-22
+Status: **phases A, B, D, E and F built 2026-11-23 (see docs/input-assets.md for what exists and the deviations); phase C (the newui conversion of the mockups) is not done.** Source: `docs/pen-mouse input attributes.docx` and the "Input Generator" note. Rewritten 2026-11-22
 after the design was settled with the user (earlier drafts baked the result at stroke end and used a Settings page of generators; both are gone).
 
 ## 1. The idea

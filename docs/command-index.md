@@ -85,6 +85,14 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `options.pencil` | Freehand options | Create ring Shift+B | wired |
 | `tool.paintbrush` | Paintbrush (calligraphic nib) | Shift+B (canvas) | wired |
 | `options.paintbrush` | Paintbrush options | - | wired |
+| `tool.scatter` | Scatter Brush (copies of a shape along the stroke) | - | wired |
+| `options.scatter` | Scatter Brush options | - | wired |
+| `library.show` | Show the input asset library graph | - | wired |
+| `library.back` | Back to the document graph | - | wired |
+| `library.newAsset` | New input asset (in the library graph) | - | wired |
+| `library.publish` | Publish the selected input asset | - | wired |
+| `library.revert` | Revert the selected input asset to its published version | - | wired |
+| `library.duplicate` | Duplicate the selected input asset | - | wired |
 | `tool.text` | Text | Create ring T | dimmed |
 | `dialog.shape` | Shape options (hub of the Create ring) | Create ring hub | dimmed |
 

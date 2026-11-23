@@ -4,6 +4,7 @@
 #include "curvy/dimensions.h"
 #include "curvy/objectnode.h"
 #include "curvy/rendernode.h"
+#include "curvy/scattershapes.h"
 #include "curvy/selectionmodel.h"
 #include "curvy/shapegeometry.h"
 
@@ -577,22 +578,13 @@ namespace curvy {
 
     }
 
-    NodeRef SketchDocument::addPath(const NodeRef& object, const std::vector<PathPoint>& points, bool closed, bool cubic, const PathLook& look, const std::string& name) {
-        ObjectNode* owner = hasNode(object) ? dynamic_cast<ObjectNode*>(&node(object)) : nullptr;
-        if (owner == nullptr) {
-            throw std::runtime_error("a path goes into a layer or a group");
+    NodeId SketchDocument::appendLook(Network& net, NodeId from, const PathLook& look) {
+        NodeId last = from;
+        if (!look.inputAsset.empty()) {
+            const NodeId instance = net.addNode(look.inputAsset, net.uniqueName("input"));
+            net.connect(last, instance);
+            last = instance;
         }
-        checkPathPrimitive(points.size(), closed, cubic);
-        const jitnodes::GraphSnapshot before = snapshotGraph();
-        Network& net = owner->network();
-        const NodeId pathId = net.addNode(pathGeometryType, net.uniqueName(name.empty() ? "path" : name));
-        jitnodes::Primitive prim;
-        prim.count = std::uint32_t(points.size());
-        prim.closed = closed;
-        prim.kind = cubic ? jitnodes::PrimKind::cubic : jitnodes::PrimKind::polyline;
-        net.node(pathId).setGeometryParam(pathGeometryParam, makePathGeometry(points, {prim}, net.keyPrefix() + net.node(pathId).uidText()));
-
-        NodeId last = pathId;
         if (look.calligraphy) {
             const NodeId nib = net.addNode("calligraphy", net.uniqueName("calligraphy"));
             net.node(nib).setFloat("width", look.nibWidth);
@@ -600,6 +592,21 @@ namespace curvy {
             net.node(nib).setFloat("roundness", look.nibRoundness);
             net.connect(last, nib);
             last = nib;
+        }
+        if (look.scatter) {
+            const NodeId art = net.addNode(pathGeometryType, net.uniqueName("artwork"));
+            net.node(art).setGeometryParam(pathGeometryParam, ScatterShapes::geometry(look.scatterShape));
+            const NodeId scatter = net.addNode("strokeScatter", net.uniqueName("scatter"));
+            jitnodes::Node& scatterNode = net.node(scatter);
+            scatterNode.setFloat("size", look.scatterSize);
+            scatterNode.setFloat("spacing", look.scatterSpacing);
+            scatterNode.setFloat("scatter", look.scatterStray);
+            scatterNode.setFloat("sizeVariation", look.scatterSizeVariation);
+            scatterNode.setFloat("rotation", look.scatterRotation);
+            scatterNode.setFloat("followPath", look.scatterFollowPath ? 1.0f : 0.0f);
+            net.connect(last, scatter, 0);
+            net.connect(art, scatter, 1);
+            last = scatter;
         }
         const auto appearance = [&](const char* type, const newui::Color& color) {
             const NodeId id = net.addNode(type, net.uniqueName(type == std::string(fillNodeType) ? "fill" : "stroke"));
@@ -619,6 +626,50 @@ namespace curvy {
             const NodeId stroke = appearance(strokeNodeType, look.stroke);
             net.node(stroke).setFloat("width", look.strokeWidth);
         }
+        return last;
+    }
+
+    NodeRef SketchDocument::addStroke(const NodeRef& object, const jitnodes::GeometryHandle& raw, const PathLook& look, const std::string& name) {
+        ObjectNode* owner = hasNode(object) ? dynamic_cast<ObjectNode*>(&node(object)) : nullptr;
+        if (owner == nullptr) {
+            throw std::runtime_error("a stroke goes into a layer or a group");
+        }
+        if (!raw || raw->pointCount() < 2 || raw->primitiveCount() != 1) {
+            throw std::runtime_error("a stroke needs one polyline of at least two points");
+        }
+        if (!look.inputAsset.empty() && !jitnodes::NodeRegistry::instance().has(look.inputAsset)) {
+            throw std::runtime_error("the input asset '" + look.inputAsset + "' is not installed");
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        Network& net = owner->network();
+        const NodeId pathId = net.addNode(pathGeometryType, net.uniqueName(name.empty() ? "stroke" : name));
+        auto keyed = std::make_shared<jitnodes::Geometry>(*raw);
+        keyed->setShapeKey(0, net.keyPrefix() + net.node(pathId).uidText());
+        net.node(pathId).setGeometryParam(pathGeometryParam, keyed);
+        const NodeId last = appendLook(net, pathId, look);
+        std::vector<NodeId> order = ObjectTree::mergeInputs(net, owner->mergeId());
+        order.push_back(last);
+        ObjectTree::setMergeInputs(net, owner->mergeId(), order);
+        commitGraphEdit(before, "Add Stroke");
+        return NodeRef(scopeOfSubnet(object), last);
+    }
+
+    NodeRef SketchDocument::addPath(const NodeRef& object, const std::vector<PathPoint>& points, bool closed, bool cubic, const PathLook& look, const std::string& name) {
+        ObjectNode* owner = hasNode(object) ? dynamic_cast<ObjectNode*>(&node(object)) : nullptr;
+        if (owner == nullptr) {
+            throw std::runtime_error("a path goes into a layer or a group");
+        }
+        checkPathPrimitive(points.size(), closed, cubic);
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        Network& net = owner->network();
+        const NodeId pathId = net.addNode(pathGeometryType, net.uniqueName(name.empty() ? "path" : name));
+        jitnodes::Primitive prim;
+        prim.count = std::uint32_t(points.size());
+        prim.closed = closed;
+        prim.kind = cubic ? jitnodes::PrimKind::cubic : jitnodes::PrimKind::polyline;
+        net.node(pathId).setGeometryParam(pathGeometryParam, makePathGeometry(points, {prim}, net.keyPrefix() + net.node(pathId).uidText()));
+
+        const NodeId last = appendLook(net, pathId, look);
         std::vector<NodeId> order = ObjectTree::mergeInputs(net, owner->mergeId());
         order.push_back(last);
         ObjectTree::setMergeInputs(net, owner->mergeId(), order);

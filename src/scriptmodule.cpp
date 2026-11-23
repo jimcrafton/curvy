@@ -3,6 +3,8 @@
 #include "curvy/blendmodes.h"
 #include "curvy/commandregistry.h"
 #include "curvy/dimensions.h"
+#include "curvy/inputassetlibrary.h"
+#include "curvy/inputattributes.h"
 #include "curvy/keyboardpage.h"
 #include "curvy/keymap.h"
 #include "curvy/objectnode.h"
@@ -17,6 +19,7 @@
 #include <pyGuard.h>
 #include <pyHandles.h>
 
+#include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -623,6 +626,28 @@ namespace curvy {
             return result;
         }
 
+        // curvy.input.Stroke: the samples of one pen or mouse stroke, a plain copy that touches no document. `processed` is the geometry an
+        // input asset made from it (null before curvy.input.process): its attributes may differ from the samples' (an asset adds, drops
+        // and reshapes them).
+        struct ScriptStroke {
+            StrokeData data;
+            jitnodes::GeometryHandle processed;
+
+            jitnodes::GeometryHandle geometry() const {
+                return processed ? processed : InputAttributePipeline::standard().build(data);
+            }
+        };
+
+        // What add_stroke draws: the raw samples with the standard attributes (an asset then processes them in the graph), or, with no asset, the
+        // processed geometry when there is one.
+        jitnodes::GeometryHandle strokeForDocument(const ScriptStroke& stroke, bool withAsset) {
+            jitnodes::GeometryHandle geometry = !withAsset && stroke.processed ? stroke.processed : InputAttributePipeline::standard().build(stroke.data);
+            if (!geometry || geometry->pointCount() < 2) {
+                throw std::invalid_argument("a stroke needs at least two samples");
+            }
+            return geometry;
+        }
+
         SketchDocument::PathLook lookOf(const OptionalRgba& fill, const OptionalRgba& stroke, float strokeWidth) {
             SketchDocument::PathLook look;
             look.hasFill = fill.has_value();
@@ -760,6 +785,24 @@ namespace curvy {
                      "Adds a path through (x, y) points on top and returns the last node of its chain (stroke, else fill, else the points node). "
                      "With curve=True the points are Bezier control points in SVG order: anchor, out handle, in handle, anchor ... "
                      "(3n+1 points open, 3n closed). fill and stroke are (r, g, b, a) or None.")
+                .def("add_stroke", [](const ScriptObject& o, const ScriptStroke& stroke, const std::string& asset, float width, const Rgba& fill, const std::string& name) {
+                         if (!asset.empty() && !jitnodes::NodeRegistry::instance().has(asset)) {
+                             throw std::invalid_argument("the input asset '" + asset + "' is not installed");
+                         }
+                         SketchDocument::PathLook look;
+                         look.hasFill = true;
+                         look.fill = colorOf(fill);
+                         look.hasStroke = false;
+                         look.calligraphy = true;
+                         look.nibWidth = width;
+                         look.nibAngle = 0.0f;
+                         look.nibRoundness = 100.0f;
+                         look.inputAsset = asset;
+                         return wrapNode(o.document(), o.document().addStroke(o.ref(), strokeForDocument(stroke, !asset.empty()), look, name));
+                     }, py::arg("stroke"), py::arg("asset") = "", py::arg("width") = 2.0f, py::arg("fill") = Rgba(0.0f, 0.0f, 0.0f, 1.0f), py::arg("name") = "",
+                     "Adds a curvy.input.Stroke as a path drawn by a round nib whose width follows the stroke's `w` attribute, and returns the last node of its chain. "
+                     "With `asset` (an input asset's node type, see curvy.input.assets()) the raw samples go through an instance of it in the graph; "
+                     "with none, a stroke that went through curvy.input.process is added as it came out. ValueError for fewer than two samples or an asset that is not installed.")
                 .def("add_line", [](const ScriptObject& o, float x1, float y1, float x2, float y2, const OptionalRgba& stroke, float strokeWidth) {
                          return wrapNode(o.document(), o.document().addPath(o.ref(), pathPointsOf({{x1, y1}, {x2, y2}}), false, false, lookOf(std::nullopt, stroke, strokeWidth)));
                      }, py::arg("x1"), py::arg("y1"), py::arg("x2"), py::arg("y2"), py::arg("stroke") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)),
@@ -1656,6 +1699,140 @@ namespace curvy {
             }
         }
 
+        // One entry of curvy.input.assets().
+        struct ScriptInputAsset {
+            std::string name;
+            std::string label;
+            int version = 0;
+            std::string source;
+        };
+
+        py::dict strokeAttributes(const ScriptStroke& stroke) {
+            const jitnodes::GeometryHandle geometry = stroke.geometry();
+            py::dict result;
+            for (const auto& entry : geometry->attribs(jitnodes::AttribClass::point)) {
+                if (entry.second.type() != jitnodes::AttribType::float32) {
+                    continue;
+                }
+                py::array_t<float> column(static_cast<py::ssize_t>(geometry->pointCount()));
+                float* out = column.mutable_data();
+                for (std::size_t i = 0; i < geometry->pointCount(); ++i) {
+                    out[i] = entry.second.floats()[i];
+                }
+                result[py::str(entry.first)] = column;
+            }
+            return result;
+        }
+
+        void bindInput(py::module_& curvy) {
+            py::module_ input = py::module_::import("types").attr("ModuleType")("curvy.input");
+            input.attr("__doc__") = "Pen and mouse strokes with their input attributes, and the input assets that turn them into the points a shape is made from.";
+            py::module_::import("sys").attr("modules")["curvy.input"] = input;
+            curvy.attr("input") = input;
+
+            py::class_<ScriptInputAsset>(input, "InputAsset", "One installed input asset (a copy). `name` is its node type; pass it to process() or Object.add_stroke().")
+                .def_readonly("name", &ScriptInputAsset::name)
+                .def_readonly("label", &ScriptInputAsset::label)
+                .def_readonly("version", &ScriptInputAsset::version)
+                .def_readonly("source", &ScriptInputAsset::source)
+                .def("__repr__", [](const ScriptInputAsset& a) { return "InputAsset('" + a.name + "')"; });
+
+            py::class_<ScriptStroke>(input, "Stroke",
+                                     "The samples of one stroke (a copy that touches no document), and, after process(), what an input asset made of it. "
+                                     "attributes() gives every point attribute as a NumPy float32 array: x, y, t (seconds from the start), s (arc length), "
+                                     "pressure, w (width profile), tiltX, tiltY, twist, vx, vy, speed, ax, ay, accel, heading, and whatever an asset added.")
+                .def(py::init([]() { return ScriptStroke(); }))
+                .def_static("from_arrays", [](const std::vector<double>& x, const std::vector<double>& y, const std::optional<std::vector<double>>& t,
+                                              const std::optional<std::vector<double>>& pressure, const std::optional<std::vector<double>>& tiltX,
+                                              const std::optional<std::vector<double>>& tiltY, const std::optional<std::vector<double>>& twist) {
+                                if (x.size() != y.size()) {
+                                    throw std::invalid_argument("x and y must be the same length");
+                                }
+                                for (const auto* column : {&t, &pressure, &tiltX, &tiltY, &twist}) {
+                                    if (column->has_value() && (*column)->size() != x.size()) {
+                                        throw std::invalid_argument("every array must be as long as x");
+                                    }
+                                }
+                                ScriptStroke stroke;
+                                for (std::size_t i = 0; i < x.size(); ++i) {
+                                    InputSample s;
+                                    s.x = x[i];
+                                    s.y = y[i];
+                                    s.time = t ? (*t)[i] : double(i) / 120.0;
+                                    if (pressure) {
+                                        s.pressure = float((*pressure)[i]);
+                                        s.hasPressure = true;
+                                        s.pen = true;
+                                    }
+                                    if (tiltX || tiltY) {
+                                        s.tiltX = tiltX ? float((*tiltX)[i]) : 0.0f;
+                                        s.tiltY = tiltY ? float((*tiltY)[i]) : 0.0f;
+                                        s.hasTilt = true;
+                                        s.pen = true;
+                                    }
+                                    if (twist) {
+                                        s.twist = float((*twist)[i]);
+                                        s.pen = true;
+                                    }
+                                    stroke.data.samples.push_back(s);
+                                }
+                                return stroke;
+                            }, py::arg("x"), py::arg("y"), py::arg("t") = py::none(), py::arg("pressure") = py::none(), py::arg("tilt_x") = py::none(),
+                            py::arg("tilt_y") = py::none(), py::arg("twist") = py::none(),
+                            "A stroke from arrays of document coordinates (lists or NumPy arrays). `t` is seconds (default 120 samples a second); giving pressure, "
+                            "tilt or twist makes it a pen stroke. ValueError when the arrays differ in length.")
+                .def("__len__", [](const ScriptStroke& s) { return s.data.size(); })
+                .def_property_readonly("duration", [](const ScriptStroke& s) { return s.data.duration(); }, "Seconds from the first sample to the last.")
+                .def_property_readonly("length", [](const ScriptStroke& s) { return s.data.length(); }, "Length of the polyline through the samples, in points.")
+                .def_property_readonly("pen", [](const ScriptStroke& s) { return s.data.pen(); }, "True when any sample came from a pen.")
+                .def_property_readonly("processed", [](const ScriptStroke& s) { return bool(s.processed); },
+                                       "True after process(): attributes() then describes the asset's output instead of the raw samples.")
+                .def("attributes", [](const ScriptStroke& s) { return strokeAttributes(s); },
+                     "Every point attribute as {name: float32 array}. Needs NumPy.")
+                .def("__repr__", [](const ScriptStroke& s) {
+                    return "Stroke(" + std::to_string(s.data.size()) + " samples" + (s.processed ? ", processed" : "") + ")";
+                });
+
+            input.def("attributes", []() {
+                std::vector<std::tuple<std::string, std::string, std::string>> all;
+                for (const AttributeSpec& spec : InputAttributePipeline::standard().outputs()) {
+                    all.emplace_back(spec.name, spec.unit, spec.description);
+                }
+                return all;
+            }, "The attributes a recorded stroke carries, as (name, unit, description).");
+            input.def("assets", []() {
+                std::vector<ScriptInputAsset> found;
+                for (const jitnodes::AssetEntry& entry : InputAssetLibrary::list()) {
+                    found.push_back({entry.name, entry.label, entry.version, entry.source});
+                }
+                return found;
+            }, "The installed input assets (category Input, first input is the stroke) as InputAsset objects.");
+            input.def("process", [](const ScriptStroke& stroke, const std::string& asset) {
+                if (stroke.data.size() < 2) {
+                    throw std::invalid_argument("a stroke needs at least two samples");
+                }
+                ScriptStroke result;
+                result.data = stroke.data;
+                jitnodes::GeometryHandle raw = InputAttributePipeline::standard().build(stroke.data);
+                if (asset.empty()) {
+                    result.processed = raw;
+                    return result;
+                }
+                if (!jitnodes::NodeRegistry::instance().has(asset)) {
+                    throw std::invalid_argument("the input asset '" + asset + "' is not installed");
+                }
+                jitnodes::Network net(1);
+                const jitnodes::NodeId source = net.addNode("geometry", "stroke");
+                net.node(source).setGeometryParam("geometry", raw);
+                const jitnodes::NodeId instance = net.addNode(asset, "input");
+                net.connect(source, instance);
+                result.processed = net.cook(instance);
+                return result;
+            }, py::arg("stroke"), py::arg("asset") = "",
+               "Runs the stroke through an input asset (by node type) on a scratch graph and returns a new Stroke whose attributes() are the asset's output; "
+               "the document is not touched. With no asset it just computes the standard attributes. ValueError for an asset that is not installed.");
+        }
+
         void bindCommands(py::module_& curvy) {
             py::module_ commands = py::module_::import("types").attr("ModuleType")("curvy.commands");
             commands.attr("__doc__") = "The editor's commands (the things its rings, menus and keys run) and their keyboard shortcuts.";
@@ -1820,6 +1997,7 @@ namespace curvy {
         bindObject(module);
         bindDocument(module);
         bindCommands(module);
+        bindInput(module);
         module.def("progress", [](float fraction, const std::string& message) {
             Dispatch& state = dispatch();
             std::lock_guard<std::mutex> lock(state.mutex);
@@ -1851,6 +2029,11 @@ namespace curvy {
 
         for (const char* name : {"Selection", "Object", "Transaction", "Document", "Assets"}) {
             guardClass(module.attr(name));
+        }
+        // Input assets come from the process-global asset library, so these run on the main thread as the jitnodes.assets calls do.
+        py::module_ input = module.attr("input");
+        for (const char* name : {"assets", "process"}) {
+            input.attr(name) = guarded(input.attr(name));
         }
         py::module_ jitnodes = py::module_::import("jitnodes");
         for (const char* name : {"Network", "Node", "History"}) {

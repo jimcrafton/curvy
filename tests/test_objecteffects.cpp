@@ -1,4 +1,4 @@
-#include "curvy/canvasview.h"
+#include "curvy/artworkpainter.h"
 #include "curvy/sketchdocument.h"
 
 #include <blend2d/blend2d.h>
@@ -19,7 +19,8 @@ namespace {
             BLImage image(100, 100, BL_FORMAT_PRGB32);
             BLContext ctx(image);
             ctx.fill_all(BLRgba32(0xFFFFFFFFu));
-            curvy::CanvasView::renderArtworkAtScale(ctx, document_, 0.0, 0.0, 1.0);
+            curvy::ArtworkPainter::paint(ctx, *document_.artwork(), double(document_.pageWidth()), double(document_.pageHeight()), 0.0, 0.0, 1.0,
+                                         curvy::ArtworkPainter::effectsOf(document_.network()));
             ctx.end();
             BLImageData data;
             image.get_data(&data);

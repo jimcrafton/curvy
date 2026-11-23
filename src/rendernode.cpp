@@ -105,6 +105,20 @@ namespace curvy {
             view.width = int(std::ceil(pageWidth));
             view.height = int(std::ceil(pageHeight));
         }
+        const jitnodes::Network* root = context.network;
+        while (root != nullptr && root->parent() != nullptr) {
+            root = root->parent();
+        }
+        jitnodes::Value value;
+        value.image = renderAt(geometry, view, root, isolated());
+        setResult(value.image);
+        return value;
+    }
+
+    std::shared_ptr<const BlendRenderResult> RenderNode::renderAt(const jitnodes::GeometryHandle& geometry, const jitnodes::RenderView& view,
+                                                                  const jitnodes::Network* root, std::uint32_t isolated) const {
+        const double pageWidth = std::max(1.0, double(getFloat("pageWidth")));
+        const double pageHeight = std::max(1.0, double(getFloat("pageHeight")));
         if (view.width <= 0 || view.height <= 0 || view.width > maxRenderSide || view.height > maxRenderSide) {
             throw std::runtime_error(name() + ": cannot render a " + std::to_string(view.width) + " x " + std::to_string(view.height) + " picture");
         }
@@ -122,27 +136,18 @@ namespace curvy {
             ctx.fill_rect(BLRect(originX, originY, pageWidth * scale, pageHeight * scale),
                           BLRgba32(packedColour(getFloat("bgR"), getFloat("bgG"), getFloat("bgB"), alpha)));
         }
-
         if (geometry != nullptr) {
-            const jitnodes::Network* root = context.network;
-            while (root != nullptr && root->parent() != nullptr) {
-                root = root->parent();
-            }
-            paintArtwork(ctx, *geometry, pageWidth, pageHeight, originX, originY, scale, root);
+            paintArtwork(ctx, *geometry, pageWidth, pageHeight, originX, originY, scale, root, isolated);
         }
         ctx.end();
-
-        jitnodes::Value value;
-        value.image = std::make_shared<BlendRenderResult>(view, std::move(image));
-        setResult(value.image);
-        return value;
+        return std::make_shared<BlendRenderResult>(view, std::move(image));
     }
 
     void RenderNode::paintArtwork(BLContext& ctx, const jitnodes::Geometry& geometry, double pageWidth, double pageHeight, double originX,
-                                  double originY, double scale, const jitnodes::Network* root) const {
+                                  double originY, double scale, const jitnodes::Network* root, std::uint32_t isolated) const {
         const ArtworkPainter::EffectMap effects = root != nullptr ? ArtworkPainter::effectsOf(*root) : ArtworkPainter::EffectMap();
         std::function<bool(const std::string&)> dimmed;
-        if (const std::uint32_t uid = isolated(); uid != 0) {
+        if (const std::uint32_t uid = isolated; uid != 0) {
             dimmed = [uid](const std::string& key) {
                 const std::vector<std::uint32_t> uids = GraphDocument::uidsOfShapeKey(key);
                 return std::find(uids.begin(), uids.end(), uid) == uids.end();
@@ -154,7 +159,7 @@ namespace curvy {
     ProxyRenderNode::ProxyRenderNode() : RenderNode(proxyRenderNodeType) {}
 
     void ProxyRenderNode::paintArtwork(BLContext& ctx, const jitnodes::Geometry& geometry, double pageWidth, double pageHeight, double originX,
-                                       double originY, double scale, const jitnodes::Network*) const {
+                                       double originY, double scale, const jitnodes::Network*, std::uint32_t) const {
         if (geometry.primitiveCount() == 0 || !geometry.hasPointAttrib("x")) {
             return;
         }

@@ -53,12 +53,20 @@ namespace curvy {
         // document's renderer. View state like the above; null draws the wired-in geometry again. The picture is dropped when the handle changes.
         void setPreview(const jitnodes::GeometryHandle& geometry);
 
+        // Draws `geometry` (null draws the empty page) as this node would at `view`, with the node's page settings and kind (full or proxy), and
+        // returns the picture without touching the node's cooked result or cache: how something with a transform of its own (the graph view's
+        // page preview) asks the renderer for a picture, the second render view of decision D. `root` is the root network the object nodes (for
+        // opacity and blend) are looked up in; `isolated` is the uid of the group shown on its own, or 0. Throws std::runtime_error for a view
+        // that is empty, too big or turned.
+        std::shared_ptr<const BlendRenderResult> renderAt(const jitnodes::GeometryHandle& geometry, const jitnodes::RenderView& view,
+                                                          const jitnodes::Network* root, std::uint32_t isolated = 0) const;
+
     protected:
         RenderNode(const char* typeName);
 
         // Draws the geometry into the page. The full renderer fills and strokes each shape with the effects of the objects it lies in.
         virtual void paintArtwork(BLContext& ctx, const jitnodes::Geometry& geometry, double pageWidth, double pageHeight, double originX,
-                                  double originY, double scale, const jitnodes::Network* root) const;
+                                  double originY, double scale, const jitnodes::Network* root, std::uint32_t isolated) const;
 
     private:
         std::atomic<std::uint32_t> isolated_{0};
@@ -77,7 +85,7 @@ namespace curvy {
 
     protected:
         void paintArtwork(BLContext& ctx, const jitnodes::Geometry& geometry, double pageWidth, double pageHeight, double originX, double originY,
-                          double scale, const jitnodes::Network* root) const override;
+                          double scale, const jitnodes::Network* root, std::uint32_t isolated) const override;
     };
 
     void registerRenderNode();

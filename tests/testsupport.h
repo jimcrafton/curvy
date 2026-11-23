@@ -46,7 +46,7 @@ namespace curvytest {
             app.setFrame(&frame_);
             frame_.setName("workspace");
             ASSERT_TRUE(newui::Bundle::instance().loadFrame(frame_));
-            window_ = std::make_unique<curvy::WorkspaceController>(frame_, settings_, std::string());
+            window_ = std::make_unique<curvy::WorkspaceController>(frame_, settings_, settingsPath());
             ASSERT_TRUE(frame_.initialize());
             ::ShowWindow(frame_.frameHandle(), SW_HIDE);   // Frame::initialize shows it; the controller loaded during creation
             ASSERT_TRUE(window_->isLoaded());
@@ -64,6 +64,9 @@ namespace curvytest {
             }
             newui::Application::instance().setFrame(nullptr);
         }
+
+        // Where the controller thinks its settings file is (it keeps its library beside it); empty: the real default.
+        virtual std::string settingsPath() const { return std::string(); }
 
         curvy::WorkspaceController& window() { return *window_; }
 

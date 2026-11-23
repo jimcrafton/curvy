@@ -1,0 +1,25 @@
+// Input asset: shapes the pen pressure into the width profile `w` through a curve. Open the ramp to change the curve; the default softens light
+// pressure so a thin stroke is not too thin.
+{
+  format: "jitnodes-asset",
+  version: 1,
+  type: "inputPressureCurve",
+  assetVersion: 1,
+  label: "Pressure curve",
+  category: "Input",
+  description: "Width follows the pen pressure through an editable curve.",
+  inputs: 1,
+  inputLabels: ["Stroke"],
+  graph: {
+    fps: 24,
+    display: 2,
+    nodes: [
+      { id: 1, type: "subnetInput", name: "stroke", floats: { index: 0 }, inputs: [] },
+      {
+        id: 2, type: "remap", name: "curve",
+        strings: { attribute: "pressure", output: "w", ramp: "0 0.15 smooth, 0.5 0.6 smooth, 1 1 smooth" },
+        inputs: [1],
+      },
+    ],
+  },
+}

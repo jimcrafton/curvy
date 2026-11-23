@@ -24,6 +24,7 @@
 #include "curvy/tracedimensiontool.h"
 #include "curvy/traceimagetool.h"
 #include "curvy/freehandtool.h"
+#include "curvy/librarydocument.h"
 #include "curvy/tracepolylinetool.h"
 #include "curvy/tracerecttool.h"
 #include "curvy/traceselecttool.h"
@@ -138,6 +139,13 @@ namespace curvy {
         // The node graph view over the canvas (the Graph button, Tab and the View ring's Graph slot toggle it).
         void showGraph(bool show);
         void toggleGraph();
+        // The graph view shows the input asset library's own graph (LibraryDocument) instead of the document's, and back. The library
+        // commands (new, publish, revert, duplicate) work on the selected subnet of that graph.
+        void showLibraryGraph();
+        void closeLibraryGraph();
+        bool libraryGraphShown() const { return libraryShown_; }
+        LibraryDocument* libraryDocument() { return library_.get(); }
+        void libraryCommand(const std::string& what);
         bool graphShown() const { return graphOverlay_->isVisible(); }
         // The data popup for the node selected in the graph view (what the property panel's button does).
         // @reflect ignore=true
@@ -155,6 +163,7 @@ namespace curvy {
         void flushInstalledEvents();
         // `assets` folder next to the settings file: where a new asset is saved by default and where the editor looks for the user's own.
         std::filesystem::path userAssetsFolder() const;
+        std::filesystem::path userInputAssetsFolder() const;
         // The `+` of the Assets panel: opens the Asset Properties dialog on the selected subnet, or on a blank asset when none is selected.
         void newAsset();
         // The Edit... button: opens it on the selected asset.
@@ -344,6 +353,8 @@ namespace curvy {
         NodePanel* nodePanel_ = nullptr;   // in the right dock, which owns it
         TransformPanel* transformPanel_ = nullptr;   // likewise
         SelectPanel* selectPanel_ = nullptr;         // likewise
+        std::unique_ptr<LibraryDocument> library_;
+        bool libraryShown_ = false;
         std::shared_ptr<AssetManagerModel> assetModel_;   // shared with the panel, which can outlive this
         AssetManagerPanel* assetPanel_ = nullptr;   // likewise
         ScriptConsole* scriptConsole_ = nullptr;   // the application's, outlives the window

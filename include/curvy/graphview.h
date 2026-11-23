@@ -32,7 +32,7 @@ namespace curvy {
 
         // Not owned; null shows nothing. The owner registers the view with the document (Model::addView) so edits repaint it.
         // @reflect ignore=true
-        void setDocument(SketchDocument* document);
+        void setDocument(GraphDocument* document);
 
         // The network shown: scope 0 is the root.
         std::uint32_t scope() const { return scope_; }
@@ -104,7 +104,9 @@ namespace curvy {
         // What the minimap needs, all in graph units: the document, the shown boxes (x, y, w, h), the part of the graph in view, and a way to
         // recentre on a graph point.
         // @reflect ignore=true
-        SketchDocument* document() const { return document_; }
+        GraphDocument* document() const { return document_; }
+        // The document as a SketchDocument; null while the view shows another kind of graph (the input asset library).
+        SketchDocument* sketchDocument() const { return dynamic_cast<SketchDocument*>(document_); }
         // @reflect ignore=true
         std::vector<BLRect> nodeRects() const;
         // @reflect ignore=true
@@ -150,7 +152,7 @@ namespace curvy {
         newui::SyncReturn handleKeyDown(newui::View& sender, std::uint32_t keyMask, int keyChar, int repeatCount, std::uint32_t vkCode);
         void paintNode(BLContext& ctx, const jitnodes::Network& network, const Box& box) const;
 
-        SketchDocument* document_ = nullptr;
+        GraphDocument* document_ = nullptr;
         std::uint32_t scope_ = 0;
         SelectionModel ownModel_;
         SelectionModel* model_ = &ownModel_;

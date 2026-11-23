@@ -1,6 +1,5 @@
 #include "curvy/canvasview.h"
 
-#include "curvy/artworkpainter.h"
 #include "curvy/rendernode.h"
 #include "curvy/shapegeometry.h"
 #include "curvy/theme.h"
@@ -265,16 +264,6 @@ namespace curvy {
         ctx.set_pattern_quality(BL_PATTERN_QUALITY_BILINEAR);
         ctx.blit_image(BLPointI(0, 0), blend->image());
         ctx.restore();
-    }
-
-    void CanvasView::renderArtworkAtScale(BLContext& ctx, SketchDocument& document, double originX, double originY, double scale,
-                                          const std::function<bool(const std::string&)>& dimmed, const BLBox* visible) {
-        const jitnodes::GeometryHandle artwork = document.artwork();
-        if (artwork == nullptr) {
-            return;
-        }
-        ArtworkPainter::paint(ctx, *artwork, double(document.pageWidth()), double(document.pageHeight()), originX, originY, scale,
-                              ArtworkPainter::effectsOf(document.network()), dimmed, visible);
     }
 
     SyncReturn CanvasView::handleMouseDown(View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {

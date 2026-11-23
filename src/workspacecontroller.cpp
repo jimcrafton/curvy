@@ -1,6 +1,7 @@
 #include "curvy/workspacecontroller.h"
 #include <pyPythonNode.h>
 #include "curvy/assetpropertiesdialog.h"
+#include "curvy/inputassetlibrary.h"
 #include "curvy/assetpropertiesdialogsession.h"
 #include "curvy/commandpalette.h"
 #include "curvy/selectionmodel.h"
@@ -474,6 +475,7 @@ namespace curvy {
             wirePythonNodeTrust();
             assetEvents_->addTrustedFolder(executableDirectory() / "Resources" / "assets");
             assetEvents_->addTrustedFolder(userAssetsFolder());
+            assetEvents_->addTrustedFolder(userInputAssetsFolder());
             assetEvents_->setTrustFile(userAssetsFolder().parent_path() / "trustedAssets.txt");
             assetEvents_->setTrustPrompt([this](const std::string& asset, const std::vector<std::string>& scripts) {
                 std::string list;
@@ -1313,6 +1315,67 @@ namespace curvy {
         }
     }
 
+    void WorkspaceController::showLibraryGraph() {
+        if (!model_->documentOpen()) {
+            model_->say("Open or start a document first");
+            return;
+        }
+        if (!library_) {
+            library_ = std::make_unique<LibraryDocument>(userInputAssetsFolder(), userInputAssetsFolder().parent_path() / "library.curvy");
+            if (!library_->loadGraph()) {
+                model_->say("The library graph did not load");
+            }
+        }
+        libraryShown_ = true;
+        graphView_->setDocument(library_.get());
+        showGraph(true);
+        model_->say("Input asset library graph: Back to document (command palette) returns");
+    }
+
+    void WorkspaceController::closeLibraryGraph() {
+        if (!libraryShown_) {
+            return;
+        }
+        if (library_ && !library_->saveGraph()) {
+            model_->say("The library graph did not save");
+        }
+        libraryShown_ = false;
+        graphView_->setDocument(&document_);
+        graphView_->style().markDirty();
+    }
+
+    void WorkspaceController::libraryCommand(const std::string& what) {
+        if (!libraryShown_ || !library_) {
+            model_->say("Show the library graph first");
+            return;
+        }
+        const NodeRef selected = graphView_->selectionModel().primary();
+        std::string problem;
+        std::string done;
+        if (what == "new") {
+            library_->newAsset("newInput");
+            done = "New input asset added";
+        } else if (what == "publish") {
+            problem = library_->publish(selected);
+            done = "Published " + library_->assetOf(selected);
+        } else if (what == "revert") {
+            problem = library_->revert(selected);
+            done = "Reverted to the published asset";
+        } else if (what == "duplicate") {
+            const NodeRef copy = library_->duplicate(selected);
+            problem = copy.valid() ? std::string() : library_->lastMessage();
+            done = "Duplicated";
+        }
+        if (problem.empty()) {
+            library_->saveGraph();
+        }
+        if (assetModel_) {
+            assetModel_->refresh();
+        }
+        graphView_->style().markDirty();
+        model_->say(problem.empty() ? done : problem);
+    }
+
     void WorkspaceController::showGraph(bool show) {
         if (show && !model_->documentOpen()) {
             model_->say("Open or start a document first");
@@ -1464,6 +1527,7 @@ namespace curvy {
     }
 
     void WorkspaceController::showDocument() {
+        libraryShown_ = false;
         canvas_->setDocument(&document_);
         graphView_->setDocument(&document_);
         model_->setDocument(true, document_.name());
@@ -2052,6 +2116,12 @@ namespace curvy {
         });
         commands_.add("view.toolbar", "Show / hide the left dock", "View", [this] { toggleDock(DockSide::Left); });
         commands_.add("view.properties", "Show / hide the right dock", "View", [this] { toggleDock(DockSide::Right); });
+        commands_.add("library.show", "Show the input asset library graph", "Library", [this] { showLibraryGraph(); });
+        commands_.add("library.back", "Back to the document graph", "Library", [this] { closeLibraryGraph(); });
+        commands_.add("library.newAsset", "New input asset", "Library", [this] { libraryCommand("new"); });
+        commands_.add("library.publish", "Publish the selected input asset", "Library", [this] { libraryCommand("publish"); });
+        commands_.add("library.revert", "Revert the selected input asset to its published version", "Library", [this] { libraryCommand("revert"); });
+        commands_.add("library.duplicate", "Duplicate the selected input asset", "Library", [this] { libraryCommand("duplicate"); });
         CommandRegistry::Entry& graphToggle = commands_.add("view.graph", "Show / hide the node graph", "View", [this] { toggleGraph(); });
         graphToggle.bindings = {{"graph", vkTab, kmUndefined}};
         graphToggle.allowedWhileBusy = true;   // Tab in the graph worked during a task before it was a command
@@ -2129,6 +2199,8 @@ namespace curvy {
         options("options.pencil", "Freehand options", "pencil");
         tool("tool.paintbrush", "Paintbrush", "paintbrush", "Paintbrush: drag to draw a calligraphic stroke (nib size, angle and roundness are in its options)").bindings = {{"canvas", vkLetterB, kmShift}};
         options("options.paintbrush", "Paintbrush options", "paintbrush");
+        tool("tool.scatter", "Scatter Brush", "scatter", "Scatter brush: drag to stand copies of a small shape along a stroke (shape, size, spacing and scatter are in its options)");
+        options("options.scatter", "Scatter Brush options", "scatter");
         tool("tool.traceRect", "Trace rectangle", "traceRect", "Trace rectangle: drag on the canvas (Shift square, Alt from the centre)").bindings = {{"trace", vkLetterR, kmUndefined}};
         tool("tool.traceEllipse", "Trace ellipse", "traceEllipse", "Trace ellipse: drag on the canvas (Shift circle, Alt from the centre)").bindings = {{"trace", vkLetterE, kmUndefined}};
         tool("tool.tracePolyline", "Trace polyline", "tracePolyline",
@@ -2393,6 +2465,20 @@ namespace curvy {
         event.secondary = secondary;
         const RootView* root = canvas_->rootView();
         event.pen = root != nullptr && root->penState().inRange;
+        event.time = newui::performanceNowSeconds();
+        if (root != nullptr && root->penState().inRange) {
+            const PenState& state = root->penState();
+            event.hasPressure = state.hasPressure;
+            event.hasTilt = state.hasTilt;
+            event.eraser = state.eraser;
+            event.barrel = state.barrel;
+            event.tiltX = float(state.tiltX);
+            event.tiltY = float(state.tiltY);
+            event.twist = float(state.twist);
+            if (state.timeSeconds > 0.0) {
+                event.time = state.timeSeconds;
+            }
+        }
         if (root != nullptr && root->penState().inContact && root->penState().hasPressure) {
             event.pressure = std::min(1.0f, std::max(0.0f, root->penState().pressure));
         }
@@ -2418,7 +2504,8 @@ namespace curvy {
         };
         selectTool_ = static_cast<SelectTool*>(&tools_.add(std::make_unique<SelectTool>(context)));
         tools_.add(std::make_unique<FreehandTool>(context));
-        tools_.add(std::make_unique<FreehandTool>(context, true));
+        tools_.add(std::make_unique<FreehandTool>(context, FreehandTool::Mode::Paintbrush));
+        tools_.add(std::make_unique<FreehandTool>(context, FreehandTool::Mode::Scatter));
         tools_.add(std::make_unique<TraceRectTool>(context));
         tools_.add(std::make_unique<TraceEllipseTool>(context));
         tools_.add(std::make_unique<TracePolyLineTool>(context));
@@ -2875,6 +2962,10 @@ namespace curvy {
 
     // ---- Assets ----
 
+    std::filesystem::path WorkspaceController::userInputAssetsFolder() const {
+        return InputAssetLibrary::userFolder(settingsPath_.empty() ? Settings::defaultPath() : settingsPath_);
+    }
+
     std::filesystem::path WorkspaceController::userAssetsFolder() const {
         const std::string settingsFile = settingsPath_.empty() ? Settings::defaultPath() : settingsPath_;
         return std::filesystem::u8path(settingsFile).parent_path() / "assets";
@@ -2889,7 +2980,8 @@ namespace curvy {
         assetModel_ = std::make_shared<AssetManagerModel>(hooks);
 
         std::string firstError;
-        for (const std::filesystem::path& folder : {executableDirectory() / "Resources" / "assets", userAssetsFolder()}) {
+        InputAssetLibrary::seedDefaults(executableDirectory() / "Resources" / "inputassets", userInputAssetsFolder());
+        for (const std::filesystem::path& folder : {executableDirectory() / "Resources" / "assets", userAssetsFolder(), userInputAssetsFolder()}) {
             const std::string error = assetModel_->installFolder(folder.u8string());
             if (firstError.empty()) {
                 firstError = error;

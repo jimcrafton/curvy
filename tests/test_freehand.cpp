@@ -1,5 +1,6 @@
 #include "curvy/curvefit.h"
 #include "curvy/freehandtool.h"
+#include "curvy/scattershapes.h"
 #include "curvy/selectionmodel.h"
 #include "curvy/sketchdocument.h"
 
@@ -154,7 +155,7 @@ TEST_F(FreehandToolTest, theOptionsHoldSmoothingAndWidthWithinTheirLimits) {
     EXPECT_EQ(100, tool->smoothing());
     tool->setStrokeWidth(-1.0);
     EXPECT_GT(tool->strokeWidth(), 0.0);
-    EXPECT_EQ(2u, tool->options().size());
+    EXPECT_EQ(3u, tool->options().size());
 }
 
 TEST_F(FreehandToolTest, penPressureWidensTheLineInTheGraphAndAMouseKeepsAPlainStroke) {
@@ -228,7 +229,7 @@ TEST_F(FreehandToolTest, thePaintbrushNibOptionsStayInRange) {
     EXPECT_EQ(100.0, tool->nibRoundness());
     EXPECT_EQ(180.0, tool->nibAngle());
     EXPECT_GT(tool->nibWidth(), 0.0);
-    EXPECT_EQ(4u, tool->options().size());
+    EXPECT_EQ(5u, tool->options().size());
 }
 
 TEST_F(FreehandToolTest, theHintBarNamesTheCurrentTool) {
@@ -239,4 +240,46 @@ TEST_F(FreehandToolTest, theHintBarNamesTheCurrentTool) {
     EXPECT_EQ("Select", window().workspace().hintTool());
     window().runCommand("tool.traceLine");
     EXPECT_EQ("Trace line", window().workspace().hintTool());
+}
+
+TEST_F(FreehandToolTest, theScatterBrushStandsFilledCopiesAlongTheStrokeAsOneShape) {
+    window().runCommand("tool.scatter");
+    ASSERT_EQ("scatter", window().tools().current()->id());
+    curvy::SketchDocument& document = window().document();
+    stroke(line(100.0, 100.0, 400.0, 300.0, 40));
+    ASSERT_EQ(1u, document.childrenOf().size());
+    jitnodes::GeometryHandle art = document.artwork();
+    ASSERT_TRUE(art);
+    EXPECT_GT(art->primitiveCount(), 5u) << "many copies of the shape";
+    EXPECT_EQ(1u, art->shapes().size()) << "the stroke is one shape";
+    const jitnodes::AttribArray* fill = art->findAttrib(jitnodes::AttribClass::primitive, "fill.a");
+    ASSERT_NE(nullptr, fill);
+    EXPECT_GT(fill->floats()[0], 0.0f);
+
+    document.undoStack().undo();
+    EXPECT_TRUE(document.childrenOf().empty() || document.artwork() == nullptr || document.artwork()->primitiveCount() == 0u);
+}
+
+TEST_F(FreehandToolTest, theScatterOptionsChangeTheCopiesAndStayInRange) {
+    window().runCommand("tool.scatter");
+    auto* tool = static_cast<curvy::FreehandTool*>(window().tools().current());
+    tool->setScatterSpacing(1.0);
+    tool->setScatterSize(-3.0);
+    tool->setScatterRotation(900.0);
+    tool->setScatterShape(99);
+    EXPECT_EQ(10.0, tool->scatterSpacing());
+    EXPECT_GT(tool->scatterSize(), 0.0);
+    EXPECT_EQ(180.0, tool->scatterRotation());
+    EXPECT_EQ(curvy::ScatterShapes::count() - 1, tool->scatterShape());
+    EXPECT_EQ(9u, tool->options().size());
+
+    tool->setScatterShape(0);
+    tool->setScatterSpacing(170.0);
+    tool->setScatterSize(1.0);
+    stroke(line(100.0, 100.0, 400.0, 100.0, 40));
+    const std::size_t sparse = window().document().artwork()->primitiveCount();
+    window().document().undoStack().undo();
+    tool->setScatterSpacing(60.0);
+    stroke(line(100.0, 100.0, 400.0, 100.0, 40));
+    EXPECT_GT(window().document().artwork()->primitiveCount(), sparse);
 }

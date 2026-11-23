@@ -2,6 +2,9 @@
 
 #include <newui/subview.h>
 
+#include <cstdint>
+#include <memory>
+
 namespace curvy {
 
     class GraphView;
@@ -29,6 +32,13 @@ namespace curvy {
 
     private:
         GraphView* graph() const;
+
+        // The picture the document's renderer made for this box (RenderNode::renderAt at the box's own scale), kept until the artwork, the box's
+        // scale or the render node changes.
+        BLImage picture_;
+        std::shared_ptr<const void> pictureGeometry_;
+        double pictureScale_ = 0.0;
+        std::uint64_t pictureRevision_ = 0;
     };
 
     // A press or drag recentres the graph view on that spot.

@@ -80,7 +80,7 @@ namespace curvy {
         return SyncReturn::Handled;
     }
 
-    void GraphView::setDocument(SketchDocument* document) {
+    void GraphView::setDocument(GraphDocument* document) {
         document_ = document;
         scope_ = 0;
         if (model_ == &ownModel_) {

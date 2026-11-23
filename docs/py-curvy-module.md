@@ -764,3 +764,20 @@ Tests: `ScriptModule.aScriptRegistersItsOwnCommandAndTheEditorRunsItsCallbackWit
 `MarqueeTest.aScriptCanRegisterACommandWithAKeyAndRegisteringAgainReplacesIt` (the real window). Chords and unregister: `commandsTakeChordShortcuts`,
 `aScriptUnregistersItsOwnCommandButNotABuiltInOne`. The startup runner and `removeScriptCommand` are controller code with no unit test (private members); a GUI
 check is still to do.
+
+## Input strokes: `curvy.input`
+
+`bindInput` in `src/scriptmodule.cpp` builds the submodule `curvy.input` (registered in `sys.modules` like `curvy.commands`). Everything in it is a
+plain copy that touches no document, so none of it needs the lifetime guard; only `assets` and `process` are wrapped with `guarded()` because they
+read the process-global asset library and create nodes.
+
+| Name | What it is |
+|---|---|
+| `Stroke` | `ScriptStroke { StrokeData data; GeometryHandle processed; }`. `Stroke.from_arrays(x, y, t=None, pressure=None, tilt_x=None, tilt_y=None, twist=None)`, `len`, `duration`, `length`, `pen`, `processed`, `attributes()` (every point attribute as a float32 NumPy array). Before `process()` the attributes are the recorder's (`InputAttributePipeline::standard()`); after it, the asset's output (which can have other points and extra attributes). |
+| `attributes()` | The attributes a recorded stroke carries, as `(name, unit, description)`. |
+| `assets()` | The installed input assets (category `Input`, first input is the stroke) as `InputAsset(name, label, version, source)`. |
+| `process(stroke, asset="")` | Runs the raw samples through an instance of the asset on a scratch `Network` and returns a new `Stroke`; no asset: just the standard attributes. `ValueError` for an asset that is not installed or fewer than two samples. |
+| `Object.add_stroke(stroke, asset="", width=2, fill, name)` | Adds the stroke through `SketchDocument::addStroke` (one undo step, like every script call): a round nib scaled by `w`. With an asset the **raw** samples go in with an instance of it in the graph; with none, a processed stroke goes in as it came out. |
+
+Not reachable from Python yet: the library graph (`LibraryDocument`: new, publish, revert, duplicate) is owned by the workspace window, not by a
+script. Use the `library.*` commands from the palette (see `docs/input-assets.md`).

@@ -2,6 +2,8 @@
 #include "testsupport.h"
 
 #include "curvy/commandregistry.h"
+#include "curvy/inputassetlibrary.h"
+#include "curvy/scriptconsole.h"
 #include "curvy/keymap.h"
 #include "curvy/perspectiverig.h"
 #include "curvy/scriptmodule.h"
@@ -1643,4 +1645,79 @@ TEST(ScriptModule, registeringRefusesBadIdsCallbacksKeysAndBuiltInCommands) {
     EXPECT_TRUE(fixture.added.empty());
     EXPECT_TRUE(runOn(document, "curvy.commands.register('my.ok', 'x', lambda d: None, shortcut='Ctrl+Q', context='global')").ok);
     EXPECT_TRUE(runOn(document, "curvy.commands.register('my.ok', 'again', lambda d: None)").ok) << "registering the same id again is allowed (the host replaces it)";
+}
+
+namespace {
+
+    void installShippedInputAssets() {
+        static const bool done = [] {
+            curvy::InputAssetLibrary::load(curvy::executableDirectory() / "Resources" / "inputassets");
+            return true;
+        }();
+        (void)done;
+    }
+
+}
+
+TEST(ScriptModule, inputStrokesCarryTheirAttributesAsNumpyArrays) {
+    installShippedInputAssets();
+    curvy::SketchDocument document;
+    document.newBlank("Input", 612.0f, 792.0f);
+    const auto result = runOn(document,
+                              "s = curvy.input.Stroke.from_arrays([0, 10, 20, 30], [0, 0, 0, 0], t=[0, 0.1, 0.2, 0.3], pressure=[0.2, 0.4, 0.6, 0.8])\n"
+                              "a = s.attributes()\n"
+                              "print(len(s), s.pen, round(s.duration, 3), s.length, s.processed)\n"
+                              "print(a['x'].dtype, a['x'].shape, round(float(a['s'][3]), 2), round(float(a['speed'][3])), round(float(a['w'][0]), 2))\n"
+                              "print(any(name == 'heading' for name, unit, text in curvy.input.attributes()))");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "4 True 0.3 30.0 False\nfloat32 (4,) 30.0 100 0.2\nTrue\n");
+    EXPECT_FALSE(runOn(document, "curvy.input.Stroke.from_arrays([0, 1], [0])").ok) << "arrays of different lengths";
+}
+
+TEST(ScriptModule, processRunsAStrokeThroughAnInputAssetOnAScratchGraph) {
+    installShippedInputAssets();
+    curvy::SketchDocument document;
+    document.newBlank("Input", 612.0f, 792.0f);
+    const auto result = runOn(document,
+                              "names = [a.name for a in curvy.input.assets()]\n"
+                              "print('inputPressureCurve' in names)\n"
+                              "s = curvy.input.Stroke.from_arrays([0, 10, 20, 30], [0, 5, 0, 5], t=[0, 0.1, 0.2, 0.3], pressure=[0.1, 0.1, 0.1, 0.1])\n"
+                              "raw = s.attributes()['w']\n"
+                              "p = curvy.input.process(s, 'inputPressureCurve')\n"
+                              "print(p.processed, len(p), float(p.attributes()['w'][0]) > float(raw[0]))\n"
+                              "print(curvy.input.process(s).processed)\n"
+                              "try:\n"
+                              "    curvy.input.process(s, 'noSuchAsset')\n"
+                              "except ValueError as e:\n"
+                              "    print('refused')\n");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "True\nTrue 4 True\nTrue\nrefused\n");
+}
+
+TEST(ScriptModule, addStrokePutsAnInputStrokeIntoTheDocumentInOneUndoStep) {
+    installShippedInputAssets();
+    curvy::SketchDocument document;
+    document.newBlank("Input", 612.0f, 792.0f);
+    const auto result = runOn(document,
+                              "layer = doc.add_layer()\n"
+                              "xs = [10 * i for i in range(20)]\n"
+                              "ys = [5 * (i % 3) for i in range(20)]\n"
+                              "s = curvy.input.Stroke.from_arrays(xs, ys, pressure=[0.2 + 0.04 * i for i in range(20)])\n"
+                              "layer.add_stroke(s, asset='inputPressureCurve', width=6, name='ink')\n"
+                              "layer.add_stroke(curvy.input.process(s, 'inputCleanStroke'), width=3)\n"
+                              "print('ok')\n"
+                              "try:\n"
+                              "    layer.add_stroke(s, asset='noSuchAsset')\n"
+                              "except ValueError:\n"
+                              "    print('refused')\n"
+                              "try:\n"
+                              "    layer.add_stroke(curvy.input.Stroke())\n"
+                              "except ValueError:\n"
+                              "    print('too short')\n");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "ok\nrefused\ntoo short\n");
+    ASSERT_TRUE(document.artwork());
+    EXPECT_GT(document.artwork()->primitiveCount(), 10u);
+    document.undoStack().undo();
+    EXPECT_TRUE(document.artwork() == nullptr || document.artwork()->primitiveCount() == 0u) << "the whole script run is one undo step";
 }

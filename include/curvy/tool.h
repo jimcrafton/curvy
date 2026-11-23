@@ -28,6 +28,14 @@ namespace curvy {
         bool secondary = false;     // the right mouse button or the pen's barrel button
         bool pen = false;
         float pressure = 1.0f;      // the pen's pressure 0..1 while it touches; 1 for a mouse or a pen that reports none
+        bool hasPressure = false;   // the pen really reported pressure
+        bool hasTilt = false;
+        bool eraser = false;        // the pen's eraser end
+        bool barrel = false;        // the barrel button is held
+        float tiltX = 0.0f;         // degrees, -90..90
+        float tiltY = 0.0f;
+        float twist = 0.0f;         // degrees, 0..359
+        double time = 0.0;          // seconds on the QueryPerformanceCounter clock when the sample was taken
     };
 
     // @reflect ignore=true

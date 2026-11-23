@@ -1,7 +1,10 @@
 #include "curvy/freehandtool.h"
 
+#include "curvy/artworkpainter.h"
 #include "curvy/canvasview.h"
 #include "curvy/curvefit.h"
+#include "curvy/inputassetlibrary.h"
+#include "curvy/scattershapes.h"
 #include "curvy/selectionmodel.h"
 #include "curvy/sketchdocument.h"
 
@@ -36,8 +39,36 @@ namespace curvy {
         nibRoundness_ = std::max(1.0, std::min(100.0, percent));
     }
 
+    void FreehandTool::setScatterShape(std::size_t index) {
+        scatterShape_ = std::min(index, ScatterShapes::count() - 1);
+    }
+
+    void FreehandTool::setScatterSize(double value) {
+        scatterSize_ = std::max(0.1, std::min(20.0, value));
+    }
+
+    void FreehandTool::setScatterSpacing(double percent) {
+        scatterSpacing_ = std::max(10.0, std::min(1000.0, percent));
+    }
+
+    void FreehandTool::setScatterStray(double percent) {
+        scatterStray_ = std::max(0.0, std::min(500.0, percent));
+    }
+
+    void FreehandTool::setScatterSizeVariation(double percent) {
+        scatterSizeVariation_ = std::max(0.0, std::min(100.0, percent));
+    }
+
+    void FreehandTool::setScatterRotation(double degrees) {
+        scatterRotation_ = std::max(0.0, std::min(180.0, degrees));
+    }
+
     void FreehandTool::cancel() {
         if (drawing_ || !samples_.empty()) {
+            if (session_) {
+                session_->cancel();
+                session_.reset();
+            }
             drawing_ = false;
             samples_.clear();
             pressures_.clear();
@@ -51,6 +82,11 @@ namespace curvy {
         }
         samples_.assign(1, event.document);
         pressures_.assign(1, std::max(0.05f, event.pressure));
+        if (!inputAsset_.empty() && jitnodes::NodeRegistry::instance().has(inputAsset_)) {
+            session_ = std::make_unique<StrokeSession>(context_.document, currentLook(true));
+            session_->setMinDistance(1.0 / double(context_.canvas.zoom()));
+            session_->begin(event);
+        }
         drawing_ = true;
         context_.canvas.style().markDirty();
         return true;
@@ -67,6 +103,10 @@ namespace curvy {
             pressures_.push_back(std::max(0.05f, event.pressure));
             context_.canvas.style().markDirty();
         }
+        if (session_) {
+            session_->update(event, event.time);
+            context_.canvas.style().markDirty();
+        }
     }
 
     void FreehandTool::inputUp(const ToolEvent& event) {
@@ -74,6 +114,10 @@ namespace curvy {
             return;
         }
         inputMove(event);
+        if (session_) {
+            finishSession(event);
+            return;
+        }
         finish();
     }
 
@@ -130,6 +174,65 @@ namespace curvy {
         return widths;
     }
 
+    SketchDocument::PathLook FreehandTool::currentLook(bool pressureWidths) const {
+        SketchDocument::PathLook look;
+        if (mode_ == Mode::Scatter) {
+            const ScatterShapes::Entry& shape = ScatterShapes::entry(scatterShape_);
+            look.hasFill = true;
+            look.hasStroke = false;
+            look.fill = newui::Color(shape.r, shape.g, shape.b, 1.0f);
+            look.scatter = true;
+            look.scatterShape = scatterShape_;
+            look.scatterSize = float(scatterSize_);
+            look.scatterSpacing = float(scatterSpacing_);
+            look.scatterStray = float(scatterStray_);
+            look.scatterSizeVariation = float(scatterSizeVariation_);
+            look.scatterRotation = float(scatterRotation_);
+            look.scatterFollowPath = scatterFollowPath_;
+        } else if (mode_ == Mode::Paintbrush) {
+            look.hasFill = true;
+            look.hasStroke = false;
+            look.calligraphy = true;
+            look.nibWidth = float(nibWidth_);
+            look.nibAngle = float(nibAngle_);
+            look.nibRoundness = float(nibRoundness_);
+        } else if (pressureWidths || !inputAsset_.empty()) {
+            // A round nib scaled by `w` along the path, in the graph, rather than a stroke the canvas would have to widen: pen pressure, or an
+            // input asset that shapes `w`.
+            look.hasFill = true;
+            look.hasStroke = false;
+            look.calligraphy = true;
+            look.nibWidth = float(strokeWidth_);
+            look.nibAngle = 0.0f;
+            look.nibRoundness = 100.0f;
+        } else {
+            look.hasFill = false;
+            look.hasStroke = true;
+            look.strokeWidth = float(strokeWidth_);
+        }
+        look.inputAsset = inputAsset_;
+        return look;
+    }
+
+    bool FreehandTool::finishSession(const ToolEvent& event) {
+        std::unique_ptr<StrokeSession> session = std::move(session_);
+        samples_.clear();
+        pressures_.clear();
+        drawing_ = false;
+        context_.canvas.style().markDirty();
+        try {
+            lastPath_ = session->finish(event, targetObject(), "Stroke");
+        } catch (const std::runtime_error& problem) {
+            context_.say(problem.what());
+            return false;
+        }
+        if (!lastPath_.valid()) {
+            return false;
+        }
+        context_.say("Stroke added with " + inputAsset_);
+        return true;
+    }
+
     bool FreehandTool::finish() {
         std::vector<BLPoint> points = std::move(samples_);
         std::vector<float> pressure = std::move(pressures_);
@@ -163,30 +266,12 @@ namespace curvy {
             const std::size_t anchor = (k + 1) / 3;
             controls.push_back({float(controlPoints[k].x), float(controlPoints[k].y), widths.empty() ? 1.0f : widths[std::min(anchor, widths.size() - 1)]});
         }
-        SketchDocument::PathLook look;
-        if (brush_) {
-            look.hasFill = true;
-            look.hasStroke = false;
-            look.calligraphy = true;
-            look.nibWidth = float(nibWidth_);
-            look.nibAngle = float(nibAngle_);
-            look.nibRoundness = float(nibRoundness_);
-        } else if (!widths.empty()) {
-            // Pen pressure: a round nib scaled by `w` along the path, in the graph, rather than a stroke the canvas would have to widen.
-            look.hasFill = true;
-            look.hasStroke = false;
-            look.calligraphy = true;
-            look.nibWidth = float(strokeWidth_);
-            look.nibAngle = 0.0f;
-            look.nibRoundness = 100.0f;
-        } else {
-            look.hasFill = false;
-            look.hasStroke = true;
-            look.strokeWidth = float(strokeWidth_);
-        }
+        SketchDocument::PathLook look = currentLook(!widths.empty());
+        look.inputAsset.clear();
         try {
-            lastPath_ = context_.document.addPath(targetObject(), controls, false, true, look, brush_ ? "Brush Path" : "Freehand Path");
-            context_.say(brush_ ? "Brush stroke added" : "Freehand path added");
+            const bool brushed = mode_ != Mode::Pencil;
+            lastPath_ = context_.document.addPath(targetObject(), controls, false, true, look, brushed ? "Brush Path" : "Freehand Path");
+            context_.say(brushed ? "Brush stroke added" : "Freehand path added");
         } catch (const std::runtime_error& problem) {
             context_.say(problem.what());
             return false;
@@ -194,7 +279,7 @@ namespace curvy {
         return true;
     }
 
-    std::vector<ToolOption> FreehandTool::options() {
+    std::vector<ToolOption> FreehandTool::modeOptions() {
         ToolOption smoothing;
         smoothing.id = "smoothing";
         smoothing.label = "Smoothing";
@@ -217,7 +302,31 @@ namespace curvy {
             option.set = std::move(set);
             return option;
         };
-        if (brush_) {
+        if (mode_ == Mode::Scatter) {
+            ToolOption shape;
+            shape.id = "scatterShape";
+            shape.label = "Shape";
+            shape.kind = ToolOption::Kind::Choice;
+            for (std::size_t i = 0; i < ScatterShapes::count(); ++i) {
+                shape.choices.push_back(ScatterShapes::entry(i).name);
+            }
+            shape.reset = 0.0;
+            shape.get = [this]() { return double(scatterShape_); };
+            shape.set = [this](double value) { setScatterShape(std::size_t(std::max(0.0, value))); };
+            ToolOption follow;
+            follow.id = "scatterFollowPath";
+            follow.label = "Follow path";
+            follow.kind = ToolOption::Kind::Toggle;
+            follow.reset = 1.0;
+            follow.get = [this]() { return scatterFollowPath_ ? 1.0 : 0.0; };
+            follow.set = [this](double value) { setScatterFollowPath(value >= 0.5); };
+            return {smoothing, shape, number("scatterSize", "Size", 0.1, 20.0, 1.0, [this]() { return scatterSize_; }, [this](double v) { setScatterSize(v); }),
+                    number("scatterSpacing", "Spacing", 10.0, 1000.0, 170.0, [this]() { return scatterSpacing_; }, [this](double v) { setScatterSpacing(v); }),
+                    number("scatterStray", "Scatter", 0.0, 500.0, 25.0, [this]() { return scatterStray_; }, [this](double v) { setScatterStray(v); }),
+                    number("scatterSizeVariation", "Size variation", 0.0, 100.0, 40.0, [this]() { return scatterSizeVariation_; }, [this](double v) { setScatterSizeVariation(v); }),
+                    number("scatterRotation", "Rotation", 0.0, 180.0, 0.0, [this]() { return scatterRotation_; }, [this](double v) { setScatterRotation(v); }), follow};
+        }
+        if (mode_ == Mode::Paintbrush) {
             return {smoothing, number("nibWidth", "Nib size", 0.5, 100.0, 8.0, [this]() { return nibWidth_; }, [this](double v) { setNibWidth(v); }),
                     number("nibAngle", "Nib angle", -180.0, 180.0, 45.0, [this]() { return nibAngle_; }, [this](double v) { setNibAngle(v); }),
                     number("nibRoundness", "Nib roundness", 1.0, 100.0, 25.0, [this]() { return nibRoundness_; }, [this](double v) { setNibRoundness(v); })};
@@ -234,7 +343,42 @@ namespace curvy {
         return {smoothing, width};
     }
 
+    std::vector<ToolOption> FreehandTool::options() {
+        std::vector<ToolOption> list = modeOptions();
+        ToolOption asset;
+        asset.id = "inputAsset";
+        asset.label = "Input asset";
+        asset.kind = ToolOption::Kind::Choice;
+        asset.choices.push_back("None");
+        for (const jitnodes::AssetEntry& entry : InputAssetLibrary::list()) {
+            asset.choices.push_back(entry.label.empty() ? entry.name : entry.label);
+        }
+        asset.reset = 0.0;
+        asset.get = [this]() {
+            const std::vector<jitnodes::AssetEntry> entries = InputAssetLibrary::list();
+            for (std::size_t i = 0; i < entries.size(); ++i) {
+                if (entries[i].name == inputAsset_) {
+                    return double(i + 1);
+                }
+            }
+            return 0.0;
+        };
+        asset.set = [this](double value) {
+            const std::vector<jitnodes::AssetEntry> entries = InputAssetLibrary::list();
+            const std::size_t index = std::size_t(std::max(0.0, value));
+            inputAsset_ = index >= 1 && index <= entries.size() ? entries[index - 1].name : std::string();
+        };
+        list.push_back(std::move(asset));
+        return list;
+    }
+
     void FreehandTool::paintOverlay(BLContext& ctx) const {
+        if (session_ && session_->preview() && session_->preview()->primitiveCount() > 0) {
+            const BLPoint origin = context_.canvas.toView(BLPoint(0.0, 0.0));
+            ArtworkPainter::paint(ctx, *session_->preview(), double(context_.document.pageWidth()), double(context_.document.pageHeight()), origin.x, origin.y,
+                                  double(context_.canvas.zoom()), {});
+            return;
+        }
         if (samples_.size() < 2) {
             return;
         }
@@ -248,7 +392,7 @@ namespace curvy {
         ctx.set_stroke_style(BLRgba32(0xFF202020u));
         ctx.set_stroke_join(BL_STROKE_JOIN_ROUND);
         ctx.set_stroke_caps(BL_STROKE_CAP_ROUND);
-        const double full = std::max(1.0, (brush_ ? nibWidth_ * 0.5 : strokeWidth_) * double(context_.canvas.zoom()));
+        const double full = std::max(1.0, (mode_ == Mode::Paintbrush ? nibWidth_ * 0.5 : (mode_ == Mode::Scatter ? 1.5 : strokeWidth_)) * double(context_.canvas.zoom()));
         const auto range = std::minmax_element(pressures_.begin(), pressures_.end());
         if (pressures_.size() == samples_.size() && *range.second - *range.first >= 0.05f) {
             // The line swells with the pen as it will once drawn: each piece as wide as the mean pressure at its two ends says.
