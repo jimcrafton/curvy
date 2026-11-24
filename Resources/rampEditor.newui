@@ -1,0 +1,506 @@
+{
+  meta: {
+    author: "",
+    date: "2026-11-23",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 360, height: 440 }
+  },
+  visible: true,
+  name: "rampEditor",
+  style: {
+    type: "ViewStyle",
+    backgroundRole: "ContentBackground"
+  },
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 360, height: 440 }
+      },
+      visible: true,
+      name: "rampCard",
+      layout: { type: "FlexLayout", orientation: "Vertical" },
+      style: {
+        type: "ViewStyle",
+        backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1ef2" },
+        borderWidth: 1,
+        borderRole: "ControlBorder"
+      },
+      desiredSize: { type: "Size", width: 360, height: 440 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 0 },
+            size: { type: "Size", width: 360, height: 24 }
+          },
+          visible: true,
+          name: "rampHead",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6,
+            padding: 4
+          },
+          style: {
+            type: "ViewStyle",
+            backgroundFill: { type: "Fill", kind: "Color", color: "#2e2e2ef2" }
+          },
+          desiredSize: { type: "Size", width: 360, height: 24 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "Ramp",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 4, y: 3 },
+                size: { type: "Size", width: 229, height: 17 }
+              },
+              name: "rampTitle",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              style: {
+                type: "LabelStyle",
+                text: "Ramp",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+                textRole: "ControlText",
+                textAlignment: "Left"
+              }
+            },
+            {
+              type: "Label",
+              text: "remap1 / ramp",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 239, y: 3 },
+                size: { type: "Size", width: 89, height: 17 }
+              },
+              name: "rampTarget",
+              style: {
+                type: "LabelStyle",
+                text: "remap1 / ramp",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textRole: "MutedText",
+                textAlignment: "Left"
+              }
+            },
+            {
+              type: "ToolbarButton",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 334, y: 2 },
+                size: { type: "Size", width: 22, height: 20 }
+              },
+              name: "rampClose",
+              desiredSize: { type: "Size", width: 22, height: 20 },
+              desiredSizeOverride: true
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 24 },
+            size: { type: "Size", width: 360, height: 416 }
+          },
+          visible: true,
+          name: "rampBody",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Vertical",
+            spacing: 6,
+            padding: 8
+          },
+          childViews: [
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 8, y: 8 },
+                size: { type: "Size", width: 342, height: 210 }
+              },
+              visible: true,
+              name: "rampCurve",
+              style: {
+                type: "ViewStyle",
+                backgroundRole: "WindowBackground",
+                borderWidth: 1,
+                borderRole: "ControlBorder"
+              },
+              desiredSize: { type: "Size", width: 342, height: 210 },
+              desiredSizeOverride: true,
+              childViews: []
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 8, y: 224 },
+                size: { type: "Size", width: 344, height: 24 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 6
+              },
+              desiredSize: { type: "Size", width: 344, height: 24 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Label",
+                  text: "Point 3 of 4",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 3 },
+                    size: { type: "Size", width: 172, height: 17 }
+                  },
+                  name: "rampPointLabel",
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  style: {
+                    type: "LabelStyle",
+                    text: "Point 3 of 4",
+                    wordWrap: true,
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+                    textRole: "HighlightBackground",
+                    textAlignment: "Left"
+                  }
+                },
+                {
+                  type: "Button",
+                  text: "Add",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 178, y: 0 },
+                    size: { type: "Size", width: 80, height: 24 }
+                  },
+                  name: "rampAdd",
+                  style: {
+                    type: "ThemedButtonStyle",
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                  },
+                  desiredSize: { type: "Size", width: 80, height: 24 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Button",
+                  text: "Delete",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 264, y: 0 },
+                    size: { type: "Size", width: 80, height: 24 }
+                  },
+                  name: "rampDelete",
+                  style: {
+                    type: "ThemedButtonStyle",
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                  },
+                  desiredSize: { type: "Size", width: 80, height: 24 },
+                  desiredSizeOverride: true
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 8, y: 254 },
+                size: { type: "Size", width: 344, height: 24 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 6
+              },
+              desiredSize: { type: "Size", width: 344, height: 24 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Label",
+                  text: "Position",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 3 },
+                    size: { type: "Size", width: 70, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "Position",
+                    wordWrap: true,
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    textRole: "MutedText",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 70, height: 17 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "TextField",
+                  text: "0.68",
+                  font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                  textRole: "ControlText",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 76, y: 1 },
+                    size: { type: "Size", width: 70, height: 22 }
+                  },
+                  name: "rampPos",
+                  desiredSize: { type: "Size", width: 70, height: 22 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Label",
+                  text: "Value",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 152, y: 3 },
+                    size: { type: "Size", width: 70, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "Value",
+                    wordWrap: true,
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    textRole: "MutedText",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 70, height: 17 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "TextField",
+                  text: "0.92",
+                  font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                  textRole: "ControlText",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 228, y: 1 },
+                    size: { type: "Size", width: 70, height: 22 }
+                  },
+                  name: "rampValue",
+                  desiredSize: { type: "Size", width: 70, height: 22 },
+                  desiredSizeOverride: true
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 8, y: 284 },
+                size: { type: "Size", width: 344, height: 24 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 6
+              },
+              desiredSize: { type: "Size", width: 344, height: 24 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Label",
+                  text: "To next",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 3 },
+                    size: { type: "Size", width: 70, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "To next",
+                    wordWrap: true,
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    textRole: "MutedText",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 70, height: 17 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "DropDownList",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 76, y: 1 },
+                    size: { type: "Size", width: 120, height: 22 }
+                  },
+                  name: "rampInterp",
+                  desiredSize: { type: "Size", width: 120, height: 22 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Label",
+                  text: "Preset",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 202, y: 3 },
+                    size: { type: "Size", width: 70, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "Preset",
+                    wordWrap: true,
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    textRole: "MutedText",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 70, height: 17 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "DropDownList",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 278, y: 1 },
+                    size: { type: "Size", width: 120, height: 22 }
+                  },
+                  name: "rampPreset",
+                  desiredSize: { type: "Size", width: 120, height: 22 },
+                  desiredSizeOverride: true
+                }
+              ]
+            },
+            {
+              type: "Label",
+              text: "TEXT",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 8, y: 314 },
+                size: { type: "Size", width: 344, height: 14 }
+              },
+              style: {
+                type: "LabelStyle",
+                text: "TEXT",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textRole: "MutedText",
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 344, height: 14 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "TextField",
+              text: "0 0 monotone, 0.4 0.55 monotone, 0.68 0.92 monotone, 1 0.95",
+              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              textRole: "ControlText",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 8, y: 334 },
+                size: { type: "Size", width: 344, height: 22 }
+              },
+              name: "rampText",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              desiredSize: { type: "Size", width: 344, height: 22 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "Label",
+              text: "",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 8, y: 362 },
+                size: { type: "Size", width: 344, height: 16 }
+              },
+              name: "rampError",
+              style: {
+                type: "LabelStyle",
+                text: "",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textRole: "HighlightBackground",
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 344, height: 16 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 8, y: 384 },
+                size: { type: "Size", width: 344, height: 24 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 6
+              },
+              desiredSize: { type: "Size", width: 344, height: 24 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Button",
+                  text: "Reset",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 0 },
+                    size: { type: "Size", width: 80, height: 24 }
+                  },
+                  name: "rampReset",
+                  style: {
+                    type: "ThemedButtonStyle",
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                  },
+                  desiredSize: { type: "Size", width: 80, height: 24 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Label",
+                  text: "Drag points. Click the curve to add one. Shift lets two points share a position (a step).",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 86, y: -3 },
+                    size: { type: "Size", width: 258, height: 30 }
+                  },
+                  name: "rampNote",
+                  style: {
+                    type: "LabelStyle",
+                    text: "Drag points. Click the curve to add one. Shift lets two points share a position (a step).",
+                    wordWrap: true,
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    textRole: "MutedText",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 258, height: 30 },
+                  desiredSizeOverride: true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

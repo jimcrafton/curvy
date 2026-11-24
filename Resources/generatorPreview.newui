@@ -1,0 +1,310 @@
+{
+  meta: {
+    author: "",
+    date: "2026-11-23",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 1090, height: 170 }
+  },
+  visible: true,
+  name: "generatorPreview",
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 1090, height: 170 }
+      },
+      visible: true,
+      name: "previewStrip",
+      layout: { type: "FlexLayout", orientation: "Horizontal" },
+      style: {
+        type: "ViewStyle",
+        backgroundRole: "ControlBackground"
+      },
+      desiredSize: { type: "Size", width: 1090, height: 170 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 0 },
+            size: { type: "Size", width: 200, height: 170 }
+          },
+          visible: true,
+          name: "previewSide",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Vertical",
+            spacing: 4,
+            padding: 7
+          },
+          desiredSize: { type: "Size", width: 200, height: 170 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "TEST STROKE",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 7, y: 7 },
+                size: { type: "Size", width: 186, height: 14 }
+              },
+              style: {
+                type: "LabelStyle",
+                text: "TEST STROKE",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textRole: "MutedText",
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 186, height: 14 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "DropDownList",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 7, y: 25 },
+                size: { type: "Size", width: 0, height: 34 }
+              },
+              name: "previewStrokeChoice",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              desiredSize: { type: "Size", width: 0, height: 34 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 7, y: 63 },
+                size: { type: "Size", width: 186, height: 22 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 6
+              },
+              desiredSize: { type: "Size", width: 186, height: 22 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Toggle",
+                  checked: true,
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 2 },
+                    size: { type: "Size", width: 18, height: 18 }
+                  },
+                  name: "previewShowPressure"
+                },
+                {
+                  type: "Label",
+                  text: "pressure",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 24, y: 2 },
+                    size: { type: "Size", width: 56, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "pressure",
+                    wordWrap: true,
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    textRole: "ControlText",
+                    textAlignment: "Left"
+                  }
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 7, y: 89 },
+                size: { type: "Size", width: 186, height: 22 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 6
+              },
+              desiredSize: { type: "Size", width: 186, height: 22 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Toggle",
+                  checked: true,
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 2 },
+                    size: { type: "Size", width: 18, height: 18 }
+                  },
+                  name: "previewShowSpeed"
+                },
+                {
+                  type: "Label",
+                  text: "speed",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 24, y: 2 },
+                    size: { type: "Size", width: 36, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "speed",
+                    wordWrap: true,
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    textRole: "ControlText",
+                    textAlignment: "Left"
+                  }
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 7, y: 115 },
+                size: { type: "Size", width: 186, height: 22 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 6
+              },
+              desiredSize: { type: "Size", width: 186, height: 22 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Toggle",
+                  checked: true,
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 2 },
+                    size: { type: "Size", width: 18, height: 18 }
+                  },
+                  name: "previewShowW"
+                },
+                {
+                  type: "Label",
+                  text: "w (result)",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 24, y: 2 },
+                    size: { type: "Size", width: 69, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "w (result)",
+                    wordWrap: true,
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    textRole: "ControlText",
+                    textAlignment: "Left"
+                  }
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 7, y: 141 },
+                size: { type: "Size", width: 186, height: 22 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 6
+              },
+              desiredSize: { type: "Size", width: 186, height: 22 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Toggle",
+                  checked: true,
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 2 },
+                    size: { type: "Size", width: 18, height: 18 }
+                  },
+                  name: "previewBefore"
+                },
+                {
+                  type: "Label",
+                  text: "show before",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 24, y: 2 },
+                    size: { type: "Size", width: 76, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "show before",
+                    wordWrap: true,
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    textRole: "ControlText",
+                    textAlignment: "Left"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 200, y: 0 },
+            size: { type: "Size", width: 640, height: 170 }
+          },
+          visible: true,
+          name: "strokePlots",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          style: {
+            type: "ViewStyle",
+            backgroundRole: "WindowBackground"
+          },
+          childViews: []
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 840, y: 0 },
+            size: { type: "Size", width: 250, height: 170 }
+          },
+          visible: true,
+          name: "strokeSample",
+          style: {
+            type: "ViewStyle",
+            backgroundRole: "WindowBackground"
+          },
+          desiredSize: { type: "Size", width: 250, height: 170 },
+          desiredSizeOverride: true,
+          childViews: []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy ramp editor card</title>
+<!-- The card of docs/mockups/rampEditor.html on its own (the right half), the part that is converted to Resources/rampEditor.newui; the Node panel's ramp
+     row is built in code like the other rows. The curve is a SubView named rampCurve (RampCurveView, drawn in code); the drop downs are filled in code
+     (interpolation names, presets).
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/rampEditorCard.html -o Resources/rampEditor.newui --name rampEditor --fragment -->
+<link rel="stylesheet" href="preview.css">
+<style>
+  body { width: 360px; height: 440px; margin: 0; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; background: #2A2A2A; }
+  #rampCard { display: flex; flex-direction: column; width: 360px; background: #1E1E1EF2; border: 1px solid #4A4A4A; }
+  #rampHead { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 24px; padding: 0 8px; background: #2E2E2EF2; }
+  #rampTitle { font-weight: 700; flex-grow: 1; }
+  #rampTarget { color: #A0A0A0; }
+  #rampClose { width: 22px; height: 20px; }
+  #rampBody { display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+  #rampCurve { width: 342px; height: 210px; background: #121212; border: 1px solid #4A4A4A; }
+  .row { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 24px; }
+  .cap { width: 70px; color: #A0A0A0; }
+  .num { width: 70px; height: 22px; background: #121212; color: #F0F0F0; }
+  .pick { width: 120px; height: 22px; }
+  .pill { width: 80px; height: 24px; }
+  .grow { flex-grow: 1; height: 22px; background: #121212; color: #F0F0F0; }
+  .sectionLabel { height: 14px; font-size: 10px; letter-spacing: 0.05em; color: #A0A0A0; }
+  #rampPointLabel { color: #FFB454; font-weight: 700; flex-grow: 1; }
+  #rampError { color: #FFB454; height: 16px; }
+  #rampNote { color: #A0A0A0; height: 30px; }
+</style>
+</head>
+<body>
+    <div id="rampCard">
+      <div id="rampHead">
+        <span id="rampTitle">Ramp</span>
+        <span id="rampTarget">remap1 / ramp</span>
+        <canvas id="rampClose" data-newui-type="ToolbarButton"></canvas>
+      </div>
+      <div id="rampBody">
+        <canvas id="rampCurve" data-newui-type="SubView"></canvas>
+        <div class="row"><span id="rampPointLabel">Point 3 of 4</span><button id="rampAdd" class="pill">Add</button><button id="rampDelete" class="pill">Delete</button></div>
+        <div class="row">
+          <span class="cap">Position</span><input id="rampPos" class="num" type="text" value="0.68">
+          <span class="cap">Value</span><input id="rampValue" class="num" type="text" value="0.92">
+        </div>
+        <div class="row">
+          <span class="cap">To next</span>
+          <select id="rampInterp" class="pick"><option>constant</option><option>linear</option><option>smooth</option><option>catmullRom</option><option selected>monotone</option></select>
+          <span class="cap">Preset</span>
+          <select id="rampPreset" class="pick"><option>Choose...</option></select>
+        </div>
+        <span class="sectionLabel">TEXT</span>
+        <input id="rampText" class="grow" type="text" value="0 0 monotone, 0.4 0.55 monotone, 0.68 0.92 monotone, 1 0.95">
+        <span id="rampError" class="help">&nbsp;</span>
+        <div class="row"><button id="rampReset" class="pill">Reset</button><span id="rampNote">Drag points. Click the curve to add one. Shift lets two points share a position (a step).</span></div>
+      </div>
+    </div>
+</body>
+</html>
