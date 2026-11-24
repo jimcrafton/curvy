@@ -238,8 +238,7 @@ namespace curvy {
         const Label label = labels_[*hit];
         if (field_ == nullptr) {
             field_ = new TextField();
-            field_->setTextColor(BLRgba32(0xFFF0F0F0u));
-            field_->caret().setColor(Theme::current().textColor());
+            field_->setTextRole("ControlText");
             field_->setName("dimensionField");
             field_->setVisible(false);
             context_.canvas.addChild(field_);

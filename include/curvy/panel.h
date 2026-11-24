@@ -43,6 +43,9 @@ namespace curvy {
         bool collapsible() const { return collapsible_; }
         void setCollapsible(bool collapsible);
 
+        // The theme changed (newui calls this on every view): the chrome's colours come from Theme::current() again.
+        void themeChanged() override;
+
         // The active panel (the one the user last pressed in) draws a subtle accent outline; the owner decides which one is active.
         bool active() const { return active_; }
         void setActive(bool active);

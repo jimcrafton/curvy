@@ -26,9 +26,9 @@
       layout: { type: "FlexLayout", orientation: "Vertical" },
       style: {
         type: "ViewStyle",
-        backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" },
+        backgroundRole: "ControlBackground",
         borderWidth: 1,
-        borderFill: "#4a4a4a"
+        borderRole: "ControlBorder"
       },
       childViews: [
         {
@@ -49,7 +49,7 @@
           },
           style: {
             type: "ViewStyle",
-            backgroundFill: { type: "Fill", kind: "Color", color: "#2e2e2e" }
+            backgroundRole: "TitleBackground"
           },
           desiredSize: { type: "Size", width: 640, height: 28 },
           desiredSizeOverride: true,
@@ -70,7 +70,7 @@
                 text: "Data",
                 wordWrap: true,
                 font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
-                textColor: "#f0f0f0",
+                textRole: "ControlText",
                 textAlignment: "Left"
               }
             },
@@ -89,7 +89,7 @@
                 text: "circle1 · 96 points, 1 primitive",
                 wordWrap: true,
                 font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                textColor: "#a0a0a0",
+                textRole: "MutedText",
                 textAlignment: "Right"
               },
               desiredSize: { type: "Size", width: 220, height: 17 },
@@ -142,7 +142,7 @@
               type: "TextField",
               placeholder: "Show attributes matching...",
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-              textColor: "#f0f0f0",
+              textRole: "ControlText",
               bounds: {
                 type: "Rect",
                 pos: { type: "Point", x: 370, y: 6 },
@@ -166,7 +166,7 @@
           layoutParams: { type: "FlexLayoutParams", weight: 1 },
           style: {
             type: "ViewStyle",
-            backgroundFill: { type: "Fill", kind: "Color", color: "#121212" }
+            backgroundRole: "WindowBackground"
           },
           childViews: [
             {
@@ -214,7 +214,7 @@
           },
           style: {
             type: "ViewStyle",
-            backgroundFill: { type: "Fill", kind: "Color", color: "#2e2e2e" }
+            backgroundRole: "TitleBackground"
           },
           desiredSize: { type: "Size", width: 640, height: 32 },
           desiredSizeOverride: true,
@@ -235,7 +235,7 @@
                 text: "Row 2, width = 2.000",
                 wordWrap: true,
                 font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                textColor: "#a0a0a0",
+                textRole: "MutedText",
                 textAlignment: "Left"
               }
             },

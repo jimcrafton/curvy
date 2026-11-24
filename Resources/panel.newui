@@ -13,10 +13,6 @@
   },
   visible: true,
   name: "panel",
-  style: {
-    type: "ViewStyle",
-    backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" }
-  },
   childViews: [
     {
       type: "SubView",
@@ -30,9 +26,7 @@
       layout: { type: "FlexLayout", orientation: "Vertical" },
       style: {
         type: "ViewStyle",
-        backgroundFill: { type: "Fill", kind: "Color", color: "#252525" },
-        borderWidth: 1,
-        borderFill: "#3a3a3a"
+        borderWidth: 1
       },
       desiredSize: { type: "Size", width: 268, height: 200 },
       desiredSizeOverride: true,
@@ -52,10 +46,6 @@
             crossAxisAlignment: "Center",
             spacing: 5,
             padding: 2
-          },
-          style: {
-            type: "ViewStyle",
-            backgroundFill: { type: "Fill", kind: "Color", color: "#2e2e2e" }
           },
           desiredSize: { type: "Size", width: 268, height: 20 },
           desiredSizeOverride: true,
@@ -98,7 +88,6 @@
                 text: "Panel",
                 wordWrap: true,
                 font: { type: "Font", name: "Segoe UI", size: 11, bold: false, italic: false, strikeThrough: false, underlined: false },
-                textColor: "#d0d0d0",
                 textAlignment: "Left"
               },
               desiredSize: { type: "Size", width: 168, height: 20 },
@@ -137,10 +126,6 @@
           },
           name: "panelBody",
           layoutParams: { type: "FlexLayoutParams", weight: 1 },
-          style: {
-            type: "ViewStyle",
-            backgroundFill: { type: "Fill", kind: "Color", color: "#252525" }
-          },
           contentSize: { type: "Size", width: 268, height: 180 },
           childViews: []
         }

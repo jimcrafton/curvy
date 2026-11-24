@@ -38,6 +38,9 @@ namespace {
         changed.cornerRadius = 30;
         changed.starInner = 35;
         changed.pencilSmoothing = 80;
+        changed.pencilInputAsset = "inputPressureCurve";
+        changed.paintbrushInputAsset = "inputSpeedToWidth";
+        changed.scatterInputAsset = "inputWobbleWidth";
         changed.autosave = false;
         changed.autosaveMinutes = 15;
         changed.exportFolder = "D:/exports";
@@ -107,6 +110,9 @@ TEST(SettingsFile, EverySettingRoundTrips) {
     EXPECT_EQ(30, back.cornerRadius);
     EXPECT_EQ(35, back.starInner);
     EXPECT_EQ(80, back.pencilSmoothing);
+    EXPECT_EQ("inputPressureCurve", back.pencilInputAsset);
+    EXPECT_EQ("inputSpeedToWidth", back.paintbrushInputAsset);
+    EXPECT_EQ("inputWobbleWidth", back.scatterInputAsset);
     EXPECT_FALSE(back.autosave);
     EXPECT_EQ(15, back.autosaveMinutes);
     EXPECT_EQ("D:/exports", back.exportFolder);

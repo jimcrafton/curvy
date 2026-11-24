@@ -10,10 +10,6 @@
 namespace curvy {
 
     namespace {
-        const BLRgba32 kMuted(0xFFA0A0A0u);
-        const BLRgba32 kAmber(0xFFFFB454u);
-        const BLRgba32 kChipFill(0xFF2E2E2Eu);
-        const BLRgba32 kChipBorder(0xFF4A4A4Au);
         constexpr float kBadgeFontSize = 10.0f;
         constexpr double kChipPadding = 7.0;
         constexpr double kChipHeight = 16.0;
@@ -76,6 +72,11 @@ namespace curvy {
         ctx.save();
         const newui::UIColorRole role = isSelected() ? newui::UIColorRole::HighlightText : newui::UIColorRole::ControlText;
         const BLRgba32 textColor = newui::UIColorManager::colorFor(role).toBLRgba32();
+        const auto roleColor = [](newui::UIColorRole which) { return newui::UIColorManager::colorFor(which).toBLRgba32(); };
+        const BLRgba32 kMuted = roleColor(newui::UIColorRole::MutedText);
+        const BLRgba32 kAmber = roleColor(newui::UIColorRole::HighlightBackground);
+        const BLRgba32 kChipFill = roleColor(newui::UIColorRole::TitleBackground);
+        const BLRgba32 kChipBorder = roleColor(newui::UIColorRole::ControlBorder);
         const std::string version = "v" + std::to_string(row->version);
         right -= textWidth(*base, version);
         drawText(ctx, *base, right, centerY, version, isSelected() ? textColor : kMuted);   // grey would not read on the selection colour

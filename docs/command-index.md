@@ -88,11 +88,13 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `tool.scatter` | Scatter Brush (copies of a shape along the stroke) | - | wired |
 | `options.scatter` | Scatter Brush options | - | wired |
 | `library.show` | Show the input asset library graph | - | wired |
-| `library.back` | Back to the document graph | - | wired |
+| `library.back` | Back to the document graph (also the "Back to document" button of the library banner) | Alt+Left (graph context) | wired |
 | `library.newAsset` | New input asset (in the library graph) | - | wired |
 | `library.publish` | Publish the selected input asset | - | wired |
 | `library.revert` | Revert the selected input asset to its published version | - | wired |
 | `library.duplicate` | Duplicate the selected input asset | - | wired |
+| `library.restoreDefault` | Restore the shipped version of the selected input asset (library graph only) | - | wired |
+| `library.updateStrokes` | Update strokes made with the selected input asset (a published subnet in the library graph, or a stroke in the document graph) | - | wired |
 | `tool.text` | Text | Create ring T | dimmed |
 | `dialog.shape` | Shape options (hub of the Create ring) | Create ring hub | dimmed |
 

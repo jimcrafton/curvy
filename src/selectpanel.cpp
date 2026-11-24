@@ -107,7 +107,7 @@ namespace curvy {
         const BLRgba32 textColor = newui::UIColorManager::colorFor(isSelected() ? newui::UIColorRole::HighlightText : newui::UIColorRole::ControlText).toBLRgba32();
         const std::string count = std::to_string(row->count);
         const double countLeft = bounds.left() + bounds.size().width - 8.0 - textWidth(*base, count);
-        ctx.set_fill_style(isSelected() ? textColor : BLRgba32(0xFFA0A0A0u));
+        ctx.set_fill_style(isSelected() ? textColor : newui::UIColorManager::colorFor(newui::UIColorRole::MutedText).toBLRgba32());
         ctx.fill_utf8_text(BLPoint(countLeft, baselineFor(*base, centerY)), *base, count.c_str(), count.size());
         ctx.clip_to_rect(BLRect(textLeft, bounds.top(), (std::max)(countLeft - 6.0 - textLeft, 0.0), bounds.size().height));
         ctx.set_fill_style(textColor);

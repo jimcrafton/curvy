@@ -1,6 +1,7 @@
 #include "curvy/cookthrottle.h"
 #include "curvy/freehandtool.h"
 #include "curvy/inputassetlibrary.h"
+#include "curvy/inputattributes.h"
 #include "curvy/scriptconsole.h"
 #include "curvy/strokesession.h"
 
@@ -8,6 +9,8 @@
 
 #include <newui/mouse_constants.h>
 #include <newui/pen.h>
+
+#include <jitnodes/graph/assetDefinition.h>
 
 #include <gtest/gtest.h>
 
@@ -231,6 +234,14 @@ TEST_F(StrokeSessionTest, theFreehandToolDrawsThroughTheChosenInputAsset) {
     }
     ASSERT_TRUE(listed);
     EXPECT_FALSE(tool->inputAsset().empty());
+    EXPECT_EQ(tool->inputAsset(), window().settings().pencilInputAsset) << "the choice is kept in the settings";
+    EXPECT_TRUE(window().settings().paintbrushInputAsset.empty()) << "each tool has its own";
+
+    curvy::ToolContext context{window().document(), window().graph().selectionModel(), window().canvas(), window().settings()};
+    curvy::FreehandTool again(context);
+    EXPECT_EQ(tool->inputAsset(), again.inputAsset()) << "a new tool starts with the saved choice";
+    window().settings().pencilInputAsset = "noSuchInputAsset";
+    EXPECT_TRUE(curvy::FreehandTool(context).inputAsset().empty()) << "an asset that is no longer installed is dropped";
     tool->setInputAsset("inputSpeedToWidth");
 
     curvy::CanvasView& canvas = window().canvas();
@@ -250,4 +261,36 @@ TEST_F(StrokeSessionTest, theFreehandToolDrawsThroughTheChosenInputAsset) {
     EXPECT_GT(window().document().artwork()->primitiveCount(), 3u);
     window().document().undoStack().undo();
     EXPECT_TRUE(emptyArtwork(window().document()));
+}
+
+TEST_F(StrokeSessionTest, strokeAssetOfNamesTheAssetAndReprocessStrokesRebuildsOutdatedInstances) {
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "curvyReprocessAssets";
+    std::filesystem::remove_all(folder);
+    ASSERT_EQ("", curvy::InputAssetLibrary::duplicate("inputPressureCurve", "reprocessTestAsset", folder));
+
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef layer = document.addLayer();
+    curvy::StrokeData stroke;
+    stroke.samples.resize(6);
+    for (std::size_t i = 0; i < stroke.samples.size(); ++i) {
+        stroke.samples[i].x = 10.0 * double(i);
+        stroke.samples[i].y = 4.0 * double(i % 2);
+        stroke.samples[i].time = 0.1 * double(i);
+    }
+    curvy::SketchDocument::PathLook look;
+    look.inputAsset = "reprocessTestAsset";
+    const curvy::NodeRef last = document.addStroke(layer, curvy::InputAttributePipeline::standard().build(stroke), look);
+    EXPECT_EQ("reprocessTestAsset", document.strokeAssetOf(last));
+    EXPECT_EQ("", document.strokeAssetOf(layer));
+
+    EXPECT_EQ(0u, document.reprocessStrokes("reprocessTestAsset")) << "nothing is outdated yet";
+    jitnodes::AssetDefinition definition = jitnodes::AssetLibrary::instance().definition("reprocessTestAsset");
+    jitnodes::AssetLibrary::instance().save(definition, (folder / "reprocessTestAsset.asset.json").u8string());
+    const std::size_t depth = document.undoStack().depth();
+    EXPECT_EQ(1u, document.reprocessStrokes("reprocessTestAsset"));
+    EXPECT_EQ(depth + 1, document.undoStack().depth()) << "one undo step";
+    EXPECT_EQ(0u, document.reprocessStrokes("reprocessTestAsset"));
+
+    jitnodes::AssetLibrary::instance().uninstall("reprocessTestAsset");
+    std::filesystem::remove_all(folder);
 }

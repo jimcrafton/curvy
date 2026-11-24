@@ -21,7 +21,7 @@ namespace curvy {
         // stroked. Scatter: copies of a small shape (ScatterShapes) stand along the stroke (a `strokeScatter` node), filled.
         enum class Mode { Pencil, Paintbrush, Scatter };
 
-        explicit FreehandTool(ToolContext context, Mode mode = Mode::Pencil) : context_(std::move(context)), mode_(mode) {}
+        explicit FreehandTool(ToolContext context, Mode mode = Mode::Pencil);
 
         std::string id() const override { return mode_ == Mode::Paintbrush ? "paintbrush" : (mode_ == Mode::Scatter ? "scatter" : "pencil"); }
         std::string title() const override { return mode_ == Mode::Paintbrush ? "Paintbrush" : (mode_ == Mode::Scatter ? "Scatter Brush" : "Freehand"); }
@@ -88,6 +88,7 @@ namespace curvy {
         NodeRef targetObject();
         SketchDocument::PathLook currentLook(bool pressureWidths) const;
         std::vector<ToolOption> modeOptions();
+        std::string& savedInputAsset() const;   // the setting of this tool's mode
         bool finishSession(const ToolEvent& event);
 
         ToolContext context_;

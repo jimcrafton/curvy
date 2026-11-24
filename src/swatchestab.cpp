@@ -72,7 +72,7 @@ namespace curvy {
         Label* makeLabel(SubView& parent, bool muted) {
             auto* label = new Label();
             label->setTextAlignment(TextAlignment::Left);
-            label->setTextColor(BLRgba32(muted ? 0xFFA0A0A0u : 0xFFF0F0F0u));
+            label->setTextRole(muted ? "MutedText" : "ControlText");
             if (muted) {
                 setFontSize(label, kDescriptionSize);
             }
@@ -128,7 +128,7 @@ namespace curvy {
             container->setLayout(nullptr);
         }
         renameField_ = new TextField();
-        renameField_->setTextColor(BLRgba32(0xFFF0F0F0u));
+        renameField_->setTextRole("ControlText");
         renameField_->setVisible(false);
         root_->addChild(renameField_);
 
@@ -275,7 +275,7 @@ namespace curvy {
             const std::size_t at = paletteViews_.size();
             PaletteRow row;
             row.view = new SubView();
-            row.view->style().setBackgroundColor(BLRgba32(0xFF2E2E2Eu));
+            row.view->style().setBackgroundRole("TitleBackground");
             row.view->style().setBorderWidth(1.0f);
             row.view->setCursor(Cursor(CursorKind::Hand));
             paletteRows_->addChild(row.view);

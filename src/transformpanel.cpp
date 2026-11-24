@@ -108,11 +108,9 @@ namespace curvy {
             row.caption = new Label();
             row.caption->setText(param.caption);
             row.caption->setTextAlignment(TextAlignment::Left);
-            row.caption->setTextColor(BLRgba32(0xFFA0A0A0u));
             page.scroll->addChild(row.caption);
             row.field = new TextField();
             row.field->setName(std::string(part == Part::Object ? "objectXform_" : "localXform_") + param.name);
-            row.field->setTextColor(BLRgba32(0xFFF0F0F0u));
             row.field->caret().setColor(theme.textColor());
             page.scroll->addChild(row.field);
 

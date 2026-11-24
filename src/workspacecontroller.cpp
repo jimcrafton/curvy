@@ -17,6 +17,7 @@
 #include <newui/bundle.h>
 #include <newui/dialogs.h>
 #include <newui/font.h>
+#include <newui/runloop.h>
 #include <newui/fontmanager.h>
 #include <newui/keyboard_constants.h>
 #include <newui/mouse_constants.h>
@@ -166,17 +167,39 @@ namespace curvy {
         const Theme& theme = dark ? Theme::dark() : Theme::light();
         Theme::setCurrent(theme);
         UIColorManager::setDarkModeOverride(dark);
-        UIColorManager::setColorOverride(UIColorRole::HighlightBackground, Color(theme.accent, false));
-        UIColorManager::setColorOverride(UIColorRole::HighlightText, Color(theme.onAccent, false));
-        UIColorManager::setColorOverride(UIColorRole::LinkHoverText, Color(theme.accentHover, false));
+        const std::pair<UIColorRole, std::uint32_t> roles[] = {
+            {UIColorRole::WindowBackground, theme.bgApp},
+            {UIColorRole::ControlBackground, theme.bgSurface},
+            {UIColorRole::TitleBackground, theme.slot},
+            {UIColorRole::ContentBackground, theme.bgCanvas},
+            {UIColorRole::ControlBorder, theme.border},
+            {UIColorRole::WindowText, theme.textPrimary},
+            {UIColorRole::ControlText, theme.textPrimary},
+            {UIColorRole::MutedText, theme.textMuted},
+            {UIColorRole::IconColor, theme.iconNeutral},
+            {UIColorRole::DimensionColor, theme.dimension},
+            {UIColorRole::HighlightBackground, theme.accent},
+            {UIColorRole::HighlightText, theme.onAccent},
+            {UIColorRole::LinkHoverText, theme.accentHover},
+        };
+        for (const auto& [role, rgb] : roles) {
+            UIColorManager::setColorOverride(role, Color(rgb, false));
+        }
         ThemeData::instance().reloadForCurrentMode();
+        UIColorManager::instance().notifyThemeChanged();   // every window's views take the new roles
+    }
+
+    void WorkspaceController::applyContentBackground() {
+        const Theme& theme = Theme::current();
+        UIColorManager::setColorOverride(UIColorRole::ContentBackground, Color(settings_.canvasFollowsTheme ? theme.bgCanvas : settings_.canvasBackground, false));
+        UIColorManager::instance().notifyThemeChanged();
     }
 
     void WorkspaceController::setDarkTheme(bool dark) {
         applyTheme(dark);
         settings_.theme = dark ? Settings::ThemeChoice::Dark : Settings::ThemeChoice::Light;
         saveSettings();
-        restyle();
+        applyContentBackground();
     }
 
     void WorkspaceController::applySettings(const Settings& settings) {
@@ -194,7 +217,10 @@ namespace curvy {
         if (themeChanged) {
             applyTheme(dark);
         }
-        restyle();
+        applyContentBackground();
+        if (scriptEditorPanel_ != nullptr) {
+            scriptEditorPanel_->applySettings(settings_);   // font, tab width and colours
+        }
         docks_->refresh();
     }
 
@@ -284,42 +310,6 @@ namespace curvy {
             settings_.window = placed;
             saveSettings();
         }
-    }
-
-    void WorkspaceController::restyle() {
-        if (scriptEditorPanel_ != nullptr) {
-            scriptEditorPanel_->applySettings(settings_);   // font, tab width and colours (the dark or light set follows the theme)
-        }
-        const Theme& theme = Theme::current();
-        auto fill = [](View* view, std::uint32_t rgbValue) {
-            if (view != nullptr) {
-                view->style().setBackgroundColor(Color(Theme::argb(rgbValue), true));
-            }
-        };
-        auto text = [](Label* label, std::uint32_t rgbValue) {
-            if (label != nullptr) {
-                label->setTextColor(BLRgba32(Theme::argb(rgbValue)));
-            }
-        };
-        fill(&frame_.rootView(), theme.bgApp);
-        fill(frame_.rootView().findView("topBar"), theme.bgSurface);
-        fill(frame_.rootView().findView("hintBar"), theme.bgSurface);
-        for (const char* side : {"top", "left", "right", "bottom"}) {
-            const std::string area = std::string(side) + "Area";
-            fill(frame_.rootView().findView(area), theme.bgSurface);
-            fill(frame_.rootView().findView(area + "HeaderBar"), theme.slot);
-            text(find<Label>(frame_, (area + "Header").c_str()), theme.textPrimary);
-        }
-        text(find<Label>(frame_, "appLogo"), theme.accent);
-        text(find<Label>(frame_, "appName"), theme.textPrimary);
-        text(documentName_, theme.textMuted);
-        text(hintTool_, theme.highlight);
-        text(hintKeys_, theme.textMuted);
-        text(hintInfo_, theme.textMuted);
-        canvas_->setPasteboardColor(Theme::argb(settings_.canvasFollowsTheme ? theme.bgCanvas : settings_.canvasBackground));
-        frame_.rootView().refreshThemes();
-        frame_.rootView().style().markDirty();
-        canvas_->style().markDirty();
     }
 
     WorkspaceController::WorkspaceController(Frame& frame, Settings& settings, const std::string& settingsPath) : FrameController(frame), frame_(frame), settings_(settings), settingsPath_(settingsPath), document_(*new SketchDocument()) {
@@ -548,7 +538,7 @@ namespace curvy {
         model_ = static_cast<WorkspaceModel*>(model());
         model_->addView(canvas_);
         document_.addView(canvas_);   // the canvas shows no page until a document is started (newDocument)
-        restyle();
+        applyContentBackground();
 
         document_.onModifiedChanged += [this](newui::Document&) {
             if (!busy_) {   // a save or load flips the flag on its worker thread; its completion callback sets the title
@@ -1129,6 +1119,24 @@ namespace curvy {
                 return SyncReturn::Handled;
             };
         }
+        libraryBanner_ = dynamic_cast<SubView*>(graphOverlay_->findView("libraryBanner"));
+        if (auto* back = dynamic_cast<Button*>(graphOverlay_->findView("libraryBackLink"))) {
+            back->onClick += [this](Control&) {
+                closeLibraryGraph();
+                focusGraph();
+                return SyncReturn::Handled;
+            };
+        }
+    }
+
+    void WorkspaceController::showLibraryBanner(bool shown) {
+        if (libraryBanner_ != nullptr && libraryBanner_->isVisible() != shown) {
+            libraryBanner_->setVisible(shown);
+            if (View* main = libraryBanner_->parent()) {
+                main->updateLayout();
+                main->style().markDirty();
+            }
+        }
     }
 
     SyncReturn WorkspaceController::handleCanvasSized(View&, const Size&) {
@@ -1328,8 +1336,27 @@ namespace curvy {
         }
         libraryShown_ = true;
         graphView_->setDocument(library_.get());
+        if (previewStrip_ == nullptr) {
+            if (auto* main = dynamic_cast<SubView*>(graphOverlay_->findView("graphMain"))) {
+                previewStrip_ = std::make_unique<GeneratorPreviewStrip>(*main);
+            }
+        }
+        libraryChangedConnection_ = library_->onGraphChanged.add([this](GraphDocument&) {
+            refreshPreviewStrip();
+            return SyncReturn::Handled;
+        });
+        librarySelectionConnection_ = graphView_->selectionModel().onChanged.add([this](SelectionModel&) {
+            refreshPreviewStrip();
+            return SyncReturn::Handled;
+        });
+        if (previewStrip_ != nullptr) {
+            previewStrip_->setLastStroke(lastStroke_);
+            previewStrip_->setVisible(true);
+        }
+        refreshPreviewStrip();
         showGraph(true);
-        model_->say("Input asset library graph: Back to document (command palette) returns");
+        showLibraryBanner(true);
+        model_->say("Input asset library graph: Back to document (Alt+Left) returns");
     }
 
     void WorkspaceController::closeLibraryGraph() {
@@ -1340,8 +1367,23 @@ namespace curvy {
             model_->say("The library graph did not save");
         }
         libraryShown_ = false;
+        showLibraryBanner(false);
+        library_->onGraphChanged.remove(libraryChangedConnection_);
+        graphView_->selectionModel().onChanged.remove(librarySelectionConnection_);
+        if (previewStrip_ != nullptr) {
+            previewStrip_->setVisible(false);
+        }
         graphView_->setDocument(&document_);
         graphView_->style().markDirty();
+    }
+
+    void WorkspaceController::refreshPreviewStrip() {
+        if (previewStrip_ == nullptr || !libraryShown_ || !library_) {
+            return;
+        }
+        const NodeRef selected = graphView_->selectionModel().primary();
+        const bool subnet = selected.valid() && library_->hasNode(selected) && selected.scope == 0 && library_->node(selected).childNetwork() != nullptr;
+        previewStrip_->setSubject(&library_->network(), subnet ? selected.id : jitnodes::invalidNodeId);
     }
 
     void WorkspaceController::libraryCommand(const std::string& what) {
@@ -1358,9 +1400,17 @@ namespace curvy {
         } else if (what == "publish") {
             problem = library_->publish(selected);
             done = "Published " + library_->assetOf(selected);
+            const std::size_t outdated = problem.empty() ? jitnodes::outdatedAssetInstances(document_.network(), library_->assetOf(selected)) : 0;
+            if (outdated > 0) {
+                done += "; " + std::to_string(outdated) + " in the document use an older version (command: Update strokes made with the selected input asset)";
+            }
         } else if (what == "revert") {
             problem = library_->revert(selected);
             done = "Reverted to the published asset";
+        } else if (what == "restore") {
+            const std::string type = library_->assetOf(selected);
+            problem = type.empty() ? std::string("Select a published input asset first") : library_->restoreDefault(executableDirectory() / "Resources" / "inputassets", type);
+            done = "Restored the shipped " + type;
         } else if (what == "duplicate") {
             const NodeRef copy = library_->duplicate(selected);
             problem = copy.valid() ? std::string() : library_->lastMessage();
@@ -1374,6 +1424,51 @@ namespace curvy {
         }
         graphView_->style().markDirty();
         model_->say(problem.empty() ? done : problem);
+    }
+
+    void WorkspaceController::editInputAsset(const std::string& type) {
+        // The Edit button of the options card calls this from its own click handler, and closing the card deletes that button, so while the
+        // run loop is pumping the work waits until the handler has returned.
+        RunLoop& loop = RunLoop::current();
+        if (loop.isRunning()) {
+            loop.post([this, type]() { showInputAssetInLibrary(type); });
+        } else {
+            showInputAssetInLibrary(type);
+        }
+    }
+
+    void WorkspaceController::showInputAssetInLibrary(const std::string& type) {
+        if (optionsCard_ != nullptr) {
+            optionsCard_->close();
+        }
+        showLibraryGraph();
+        if (!libraryShown_ || !library_) {
+            return;
+        }
+        const NodeRef subnet = library_->openAsset(type);
+        if (!subnet.valid()) {
+            model_->say(library_->lastMessage());
+            return;
+        }
+        graphView_->selectionModel().set(subnet);
+        graphView_->style().markDirty();
+    }
+
+    void WorkspaceController::updateStrokesOfSelectedAsset() {
+        const NodeRef selected = graphView_->selectionModel().primary();
+        std::string type;
+        if (libraryShown_ && library_) {
+            type = library_->assetOf(selected);
+        } else if (model_->documentOpen()) {
+            type = document_.strokeAssetOf(selected);
+        }
+        if (type.empty()) {
+            model_->say(libraryShown_ ? "Select a published input asset first" : "Select a stroke made with an input asset first");
+            return;
+        }
+        std::size_t count = 0;
+        const std::string problem = updateAssetInstances(type, count);
+        model_->say(!problem.empty() ? problem : std::to_string(count) + " strokes updated to the current " + type);
     }
 
     void WorkspaceController::showGraph(bool show) {
@@ -1527,7 +1622,9 @@ namespace curvy {
     }
 
     void WorkspaceController::showDocument() {
-        libraryShown_ = false;
+        if (libraryShown_) {
+            closeLibraryGraph();
+        }
         canvas_->setDocument(&document_);
         graphView_->setDocument(&document_);
         model_->setDocument(true, document_.name());
@@ -2117,11 +2214,13 @@ namespace curvy {
         commands_.add("view.toolbar", "Show / hide the left dock", "View", [this] { toggleDock(DockSide::Left); });
         commands_.add("view.properties", "Show / hide the right dock", "View", [this] { toggleDock(DockSide::Right); });
         commands_.add("library.show", "Show the input asset library graph", "Library", [this] { showLibraryGraph(); });
-        commands_.add("library.back", "Back to the document graph", "Library", [this] { closeLibraryGraph(); });
+        commands_.add("library.back", "Back to the document graph", "Library", [this] { closeLibraryGraph(); }).bindings = {{"graph", vkLeftArrow, kmAlt}};
         commands_.add("library.newAsset", "New input asset", "Library", [this] { libraryCommand("new"); });
         commands_.add("library.publish", "Publish the selected input asset", "Library", [this] { libraryCommand("publish"); });
         commands_.add("library.revert", "Revert the selected input asset to its published version", "Library", [this] { libraryCommand("revert"); });
         commands_.add("library.duplicate", "Duplicate the selected input asset", "Library", [this] { libraryCommand("duplicate"); });
+        commands_.add("library.restoreDefault", "Restore the shipped version of the selected input asset", "Library", [this] { libraryCommand("restore"); });
+        commands_.add("library.updateStrokes", "Update strokes made with the selected input asset", "Library", [this] { updateStrokesOfSelectedAsset(); });
         CommandRegistry::Entry& graphToggle = commands_.add("view.graph", "Show / hide the node graph", "View", [this] { toggleGraph(); });
         graphToggle.bindings = {{"graph", vkTab, kmUndefined}};
         graphToggle.allowedWhileBusy = true;   // Tab in the graph worked during a task before it was a command
@@ -2496,11 +2595,22 @@ namespace curvy {
         context.menuOpen = [this]() { return menu_->isOpen(); };
         context.showSelectBy = [this]() { runCommand("select.by"); };
         context.selectSimilar = [this]() { runCommand("select.similar"); };
+        context.editInputAsset = [this](const std::string& type) { editInputAsset(type); };
+        context.strokeRecorded = [this](const StrokeData& stroke) { lastStroke_ = stroke; };
         context.pickPerspective = [this](std::function<void(int, int)> onPick) {
-            if (optionsCard_ != nullptr) {
-                optionsCard_->close();
+            // Called from the Setup button of the options card, whose close deletes that button: see editInputAsset.
+            const auto open = [this](std::function<void(int, int)> onPicked) {
+                if (optionsCard_ != nullptr) {
+                    optionsCard_->close();
+                }
+                perspectivePicker_->show(std::move(onPicked));
+            };
+            RunLoop& loop = RunLoop::current();
+            if (loop.isRunning()) {
+                loop.post([open, onPick = std::move(onPick)]() { open(onPick); });
+            } else {
+                open(std::move(onPick));
             }
-            perspectivePicker_->show(std::move(onPick));
         };
         selectTool_ = static_cast<SelectTool*>(&tools_.add(std::make_unique<SelectTool>(context)));
         tools_.add(std::make_unique<FreehandTool>(context));
@@ -2980,6 +3090,7 @@ namespace curvy {
         assetModel_ = std::make_shared<AssetManagerModel>(hooks);
 
         std::string firstError;
+        InputAssetLibrary::setFolders(userInputAssetsFolder(), executableDirectory() / "Resources" / "inputassets");
         InputAssetLibrary::seedDefaults(executableDirectory() / "Resources" / "inputassets", userInputAssetsFolder());
         for (const std::filesystem::path& folder : {executableDirectory() / "Resources" / "assets", userAssetsFolder(), userInputAssetsFolder()}) {
             const std::string error = assetModel_->installFolder(folder.u8string());

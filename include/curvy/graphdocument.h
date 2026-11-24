@@ -129,6 +129,8 @@ namespace curvy {
         void commitGraphEdit(const jitnodes::GraphSnapshot& before, const std::string& description);
         // One step of such a drag: sets the parameter and lets everything that depends on the graph follow, without an undo step.
         void setGraphFloatLive(const NodeRef& ref, const std::string& name, float value);
+        // The same for a string parameter (a ramp being dragged in the ramp editor).
+        void setGraphStringLive(const NodeRef& ref, const std::string& name, const std::string& value);
 
         // One step of a node drag in the graph view: places these nodes of `scope` (editor positions only, nothing is cooked) without an undo
         // step. The view records the finished drag with commitGraphEdit("Move Node") from the snapshot it took before the first step.

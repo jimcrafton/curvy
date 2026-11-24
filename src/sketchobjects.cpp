@@ -654,6 +654,37 @@ namespace curvy {
         return NodeRef(scopeOfSubnet(object), last);
     }
 
+    std::string SketchDocument::strokeAssetOf(const NodeRef& start) const {
+        if (!hasNode(start)) {
+            return std::string();
+        }
+        const Network& net = networkOf(start.scope);
+        NodeId current = start.id;
+        while (current != jitnodes::invalidNodeId) {
+            const jitnodes::Node& found = net.node(current);
+            if (found.isAssetInstance()) {
+                return found.typeName();
+            }
+            if (found.typeName() == pathGeometryType) {
+                break;
+            }
+            if (found.inputCount() < 1) {
+                break;
+            }
+            current = net.inputOf(current, 0);
+        }
+        return std::string();
+    }
+
+    std::size_t SketchDocument::reprocessStrokes(const std::string& assetType) {
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        const std::size_t count = jitnodes::updateAssetInstances(network(), assetType);
+        if (count > 0) {
+            commitGraphEdit(before, "Update input asset");
+        }
+        return count;
+    }
+
     NodeRef SketchDocument::addPath(const NodeRef& object, const std::vector<PathPoint>& points, bool closed, bool cubic, const PathLook& look, const std::string& name) {
         ObjectNode* owner = hasNode(object) ? dynamic_cast<ObjectNode*>(&node(object)) : nullptr;
         if (owner == nullptr) {

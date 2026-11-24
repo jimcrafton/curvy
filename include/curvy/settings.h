@@ -90,6 +90,9 @@ namespace curvy {
         int cornerRadius = 12;      // the other tool-option card values (Rounded Rectangle, Star inner radius %, Pencil smoothing); always per user
         int starInner = 50;
         int pencilSmoothing = 40;
+        std::string pencilInputAsset;       // the input asset (node type) each freehand-family tool draws through; empty: none
+        std::string paintbrushInputAsset;
+        std::string scatterInputAsset;
 
         // Files
         bool autosave = true;

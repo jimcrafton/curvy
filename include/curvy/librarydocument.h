@@ -47,6 +47,10 @@ namespace curvy {
         NodeRef duplicate(const NodeRef& subnet);
         const std::string& lastMessage() const { return message_; }
 
+        // The subnet that edits the installed asset `type`: the one already published as it, or a new one filled from the registered
+        // definition and tagged (one undo step). Invalid, with the reason in lastMessage(), when the asset is not installed.
+        NodeRef openAsset(const std::string& type);
+
         // Copies the shipped file of the asset over the user's copy and registers it; the subnet, when there is one, follows (revert).
         std::string restoreDefault(const std::filesystem::path& shippedFolder, const std::string& type);
 

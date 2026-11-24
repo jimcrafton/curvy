@@ -12,7 +12,10 @@
       "name": "x64-debug",
       "inherits": "base",
       "architecture": { "value": "x64", "strategy": "external" },
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_FLAGS_DEBUG": "/Zi /Ob0 /Od /RTC1 /bigobj"
+      }
     },
     {
       "name": "x64-release",

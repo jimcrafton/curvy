@@ -1,3 +1,4 @@
+#include "curvy/freehandtool.h"
 #include "curvy/graphview.h"
 #include "curvy/inputassetlibrary.h"
 #include "curvy/librarydocument.h"
@@ -133,4 +134,87 @@ TEST_F(LibraryWorkspaceTest, theLibraryGraphReplacesTheDocumentGraphInTheViewAnd
     EXPECT_EQ(&window().document(), window().graph().sketchDocument());
     window().runCommand("library.publish");
     EXPECT_FALSE(window().libraryGraphShown()) << "the library commands need the library graph";
+}
+
+TEST_F(LibraryWorkspaceTest, theToolsEditActionOpensTheChosenAssetInTheLibrary) {
+    window().runCommand("tool.pencil");
+    auto* tool = static_cast<curvy::FreehandTool*>(window().tools().current());
+    const auto editOption = [&]() {
+        for (curvy::ToolOption& option : tool->options()) {
+            if (option.id == "editInputAsset") {
+                return option;
+            }
+        }
+        return curvy::ToolOption();
+    };
+    curvy::ToolOption edit = editOption();
+    ASSERT_EQ("editInputAsset", edit.id);
+    EXPECT_FALSE(edit.enabled()) << "nothing to edit while the input asset is None";
+
+    tool->setInputAsset("inputSpeedToWidth");
+    edit = editOption();
+    EXPECT_TRUE(edit.enabled());
+    edit.set(0.0);
+    ASSERT_TRUE(window().libraryGraphShown());
+    const curvy::NodeRef subnet = window().libraryDocument()->subnetOf("inputSpeedToWidth");
+    ASSERT_TRUE(subnet.valid());
+    EXPECT_EQ(subnet, window().graph().selectionModel().primary());
+
+    edit.set(0.0);
+    EXPECT_EQ(1u, window().libraryDocument()->subnets().size()) << "a second Edit finds the subnet it made";
+}
+
+TEST_F(LibraryWorkspaceTest, theTestStrokeStripShowsTheSelectedAssetOnATestStrokeAndFollowsItsEdits) {
+    EXPECT_EQ(nullptr, window().previewStrip());
+    window().runCommand("library.show");
+    curvy::GeneratorPreviewStrip* strip = window().previewStrip();
+    ASSERT_NE(nullptr, strip);
+    EXPECT_TRUE(strip->isVisible());
+    EXPECT_FALSE(strip->preview().after() == nullptr) << "with nothing selected the stroke shows as recorded";
+
+    const curvy::NodeRef subnet = window().libraryDocument()->openAsset("inputPressureCurve");
+    window().graph().selectionModel().set(subnet);
+    ASSERT_EQ("", strip->message());
+    ASSERT_NE(nullptr, strip->plots());
+    EXPECT_FALSE(strip->plots()->series().empty());
+    const std::vector<float> first = curvy::StrokePreview::column(strip->preview().after(), "w");
+
+    jitnodes::Network* inner = window().libraryDocument()->node(subnet).childNetwork();
+    for (const jitnodes::NodeId id : inner->nodeIds()) {
+        if (inner->node(id).typeName() == "remap") {
+            window().libraryDocument()->setGraphString(curvy::NodeRef(window().libraryDocument()->scopeOfSubnet(subnet), id), "ramp", "0 1 linear, 1 0 linear");
+        }
+    }
+    EXPECT_NE(first, curvy::StrokePreview::column(strip->preview().after(), "w")) << "an edit in the library graph recooks the test stroke";
+
+    EXPECT_TRUE(strip->chooseStroke("Quick flick"));
+    EXPECT_LT(strip->preview().stroke().duration(), 0.5);
+    EXPECT_FALSE(strip->chooseStroke("nope"));
+    strip->showAttribute("speed", false);
+    strip->showAttribute("pressure", false);
+    strip->showBefore(false);
+    EXPECT_EQ(1u, strip->plots()->series().size()) << "only w is left, and no before line";
+
+    window().runCommand("library.back");
+    EXPECT_FALSE(strip->isVisible());
+}
+
+TEST_F(LibraryWorkspaceTest, restoreDefaultPutsTheShippedAssetBackAndUpdateStrokesFollowsAPublish) {
+    window().runCommand("library.show");
+    const curvy::NodeRef subnet = window().libraryDocument()->openAsset("inputSpeedToWidth");
+    ASSERT_TRUE(subnet.valid());
+    window().graph().selectionModel().set(subnet);
+    const std::size_t shipped = window().libraryDocument()->node(subnet).childNetwork()->nodeCount();
+
+    window().libraryDocument()->node(subnet).childNetwork()->addNode("wrangle", "extra");
+    window().runCommand("library.publish");
+    EXPECT_EQ(shipped + 1, window().libraryDocument()->node(subnet).childNetwork()->nodeCount());
+
+    window().runCommand("library.restoreDefault");
+    EXPECT_EQ(shipped, window().libraryDocument()->node(subnet).childNetwork()->nodeCount());
+
+    window().runCommand("library.updateStrokes");
+    window().runCommand("library.back");
+    window().runCommand("library.restoreDefault");
+    EXPECT_FALSE(window().libraryGraphShown()) << "restoring needs the library graph";
 }

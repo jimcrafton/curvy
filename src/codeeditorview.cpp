@@ -425,7 +425,13 @@ namespace curvy {
         history_->markClean();
     }
 
+    void CodeEditorView::themeChanged() {
+        SubView::themeChanged();
+        applySettings(settings_);
+    }
+
     void CodeEditorView::applySettings(const Settings& settings) {
+        settings_ = settings;
         text_->setFont(scriptEditorFont(settings.editorFont, settings.editorFontSize));
         if (auto sheet = language_->styleSheet(settings.darkTheme(), settings.editorColors)) {
             text_->setStyleSheet(std::move(sheet));
@@ -433,9 +439,8 @@ namespace curvy {
 
         // The plain-text and background colours are overrides on top of the app theme's look; when one is cleared the look that was there is
         // put back (kept when the override first replaced it).
-        const Theme& theme = Theme::current();
         const auto textColor = settings.editorColors.find("text");
-        const BLRgba32 text = textColor != settings.editorColors.end() ? BLRgba32(0xFF000000u | textColor->second) : theme.textColor();
+        const BLRgba32 text = textColor != settings.editorColors.end() ? BLRgba32(0xFF000000u | textColor->second) : UIColorManager::colorFor(UIColorRole::ControlText).toBLRgba32();
         text_->setTextColor(text);
         text_->caret().setColor(text);
         const auto background = settings.editorColors.find("background");

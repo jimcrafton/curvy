@@ -13,6 +13,7 @@
 #include "curvy/keymap.h"
 #include "curvy/guidedrag.h"
 #include "curvy/nodepanel.h"
+#include "curvy/generatorpreview.h"
 #include "curvy/graphview.h"
 #include "curvy/marquee.h"
 #include "curvy/scriptmodule.h"
@@ -145,7 +146,11 @@ namespace curvy {
         void closeLibraryGraph();
         bool libraryGraphShown() const { return libraryShown_; }
         LibraryDocument* libraryDocument() { return library_.get(); }
+        GeneratorPreviewStrip* previewStrip() { return previewStrip_.get(); }
         void libraryCommand(const std::string& what);
+        void updateStrokesOfSelectedAsset();
+        void editInputAsset(const std::string& type);
+        void showInputAssetInLibrary(const std::string& type);
         bool graphShown() const { return graphOverlay_->isVisible(); }
         // The data popup for the node selected in the graph view (what the property panel's button does).
         // @reflect ignore=true
@@ -303,7 +308,7 @@ namespace curvy {
 
         void startDocument(const NewDocumentModel& settings);
         void bindViews();
-        void restyle();
+        void applyContentBackground();
         void focusCanvas();
         void toggleDock(DockSide side);
         void showPanelsMenu(const newui::Point& screen);
@@ -355,6 +360,13 @@ namespace curvy {
         SelectPanel* selectPanel_ = nullptr;         // likewise
         std::unique_ptr<LibraryDocument> library_;
         bool libraryShown_ = false;
+        newui::SubView* libraryBanner_ = nullptr;   // in the graph overlay, which owns it
+        std::unique_ptr<GeneratorPreviewStrip> previewStrip_;   // the test-stroke strip under the library graph
+        StrokeData lastStroke_;                                 // the last stroke a tool recorded, for the strip's "Last stroke"
+        newui::Connection libraryChangedConnection_;
+        newui::Connection librarySelectionConnection_;
+        void refreshPreviewStrip();
+        void showLibraryBanner(bool shown);
         std::shared_ptr<AssetManagerModel> assetModel_;   // shared with the panel, which can outlive this
         AssetManagerPanel* assetPanel_ = nullptr;   // likewise
         ScriptConsole* scriptConsole_ = nullptr;   // the application's, outlives the window

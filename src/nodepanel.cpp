@@ -430,6 +430,7 @@ namespace curvy {
         if (nodeChanged) {
             finishSlide();
             closeColorPicker();
+            closeRampEditor();
         }
         node_ = node;
         const bool have = node.valid() && document_.hasNode(node);
@@ -470,6 +471,12 @@ namespace curvy {
         if (shown != nullptr) {
             std::vector<std::string> names = shown->floatNames();
             std::sort(names.begin(), names.end());
+            for (const std::string& n : shown->rampNames()) {
+                Entry ramp;
+                ramp.name = n;
+                ramp.ramp = true;
+                entries_.push_back(ramp);
+            }
             std::vector<Entry> colors, plain;
             const auto addPlain = [&](const std::string& n) {
                 Entry entry;
@@ -546,6 +553,7 @@ namespace curvy {
         }
         layoutRows();
         syncPicker();
+        syncRampEditor();
         updateCode(shown, nodeChanged);
 
         const jitnodes::Network* net = have ? document_.findNetwork(node.scope) : nullptr;
@@ -658,10 +666,8 @@ namespace curvy {
         Row row;
         row.caption = new Label();
         row.caption->setTextAlignment(TextAlignment::Left);
-        row.caption->setTextColor(BLRgba32(0xFFA0A0A0u));
         viewport_->addChild(row.caption);
         row.field = new TextField();
-        row.field->setTextColor(BLRgba32(0xFFF0F0F0u));
         row.field->caret().setColor(Theme::current().textColor());
         viewport_->addChild(row.field);
         row.swatch = new SubView();
@@ -676,6 +682,16 @@ namespace curvy {
             return SyncReturn(SyncReturn::Handled);
         };
         viewport_->addChild(row.swatch);
+        row.thumbModel = std::make_shared<RampModel>();
+        row.thumb = new RampThumbView();
+        row.thumb->setName("nodeRampThumb" + std::to_string(index));
+        row.thumb->setVisible(false);
+        row.thumb->setModel(row.thumbModel.get());
+        row.thumb->onClicked += [this, index](RampThumbView&) {
+            toggleRampEditor(index);
+            return SyncReturn::Handled;
+        };
+        viewport_->addChild(row.thumb);
         row.slider = new Slider();
         row.slider->setName("nodeSlider" + std::to_string(index));
         row.slider->setVisible(false);
@@ -805,6 +821,19 @@ namespace curvy {
         row.caption->setVisible(used);
         row.field->setVisible(used);
         row.swatch->setVisible(used && entries_[index].color);
+        const bool rampRow = used && entries_[index].ramp;
+        row.thumb->setVisible(rampRow);
+        if (rampRow) {
+            const std::string text = document_.node(node_).getString(entries_[index].name);
+            *row.thumbModel = RampModel::fromText(text);
+            row.thumb->setModel(row.thumbModel.get());
+            row.caption->setText(entries_[index].name);
+            row.caption->setCursor(Cursor(CursorKind::Arrow));
+            row.field->setText(widen(text));
+            row.choice->setVisible(false);
+            row.slider->setVisible(false);
+            return;
+        }
         const bool choiceRow = used && !entries_[index].color && !entries_[index].choices.empty();
         row.choice->setVisible(choiceRow);
         if (choiceRow) {
@@ -869,6 +898,10 @@ namespace curvy {
             if (i < entries_.size() && entries_[i].color) {
                 row.swatch->setBounds(Rect(fieldLeft, y + 4.0f, swatchWidth, 16.0f));
                 fieldLeft += swatchWidth + 6.0f;
+            }
+            if (i < entries_.size() && entries_[i].ramp) {
+                row.thumb->setBounds(Rect(fieldLeft, y + 2.0f, 56.0f, 20.0f));
+                fieldLeft += 56.0f + 6.0f;
             }
             if (row.choice->isVisible()) {
                 row.choice->setBounds(Rect(fieldLeft, y + 2.0f, (std::max)(40.0f, width - fieldLeft - margin), 20.0f));
@@ -1007,6 +1040,85 @@ namespace curvy {
         swatches_->setCurrent(Swatch{float(picker_->red()), float(picker_->green()), float(picker_->blue()), float(picker_->alpha()), ""});
     }
 
+    void NodePanel::makeRampEditor() {
+        rampCard_ = std::make_unique<RampEditorCard>(pickerHost_);
+        rampCard_->onGestureStarted = [this]() {
+            rampBefore_ = document_.snapshotGraph();
+        };
+        rampCard_->onChanged = [this](const std::string& text) {
+            if (rampRow_ < entries_.size() && entries_[rampRow_].ramp && node_.valid() && document_.hasNode(node_)) {
+                document_.setGraphStringLive(node_, entries_[rampRow_].name, text);
+                fillRow(rampRow_);
+                if (onEdited) {
+                    onEdited();
+                }
+            }
+        };
+        rampCard_->onGestureFinished = [this]() {
+            if (rampBefore_ && rampRow_ < entries_.size()) {
+                document_.commitGraphEdit(*rampBefore_, "Change " + entries_[rampRow_].name);
+            }
+            rampBefore_.reset();
+        };
+    }
+
+    void NodePanel::closeRampEditor() {
+        if (rampCard_ != nullptr) {
+            rampCard_->close();
+        }
+        rampBefore_.reset();
+    }
+
+    void NodePanel::toggleRampEditor(std::size_t row) {
+        if (row >= entries_.size() || !entries_[row].ramp || !node_.valid() || !document_.hasNode(node_)) {
+            return;
+        }
+        if (rampEditorOpen() && rampRow_ == row) {
+            closeRampEditor();
+            return;
+        }
+        if (rampCard_ == nullptr) {
+            makeRampEditor();
+        }
+        if (rampCard_->view() == nullptr) {
+            return;
+        }
+        rampRow_ = row;
+        rampCard_->open(document_.node(node_).name() + " / " + entries_[row].name, document_.node(node_).getString(entries_[row].name));
+        const Rect size = rampCard_->view()->bounds();
+        const float hostWidth = pickerHost_.bounds().width();
+        rampCard_->moveTo((std::max)(10.0f, hostWidth - size.width() - 10.0f), 10.0f);
+    }
+
+    void NodePanel::syncRampEditor() {
+        if (!rampEditorOpen()) {
+            return;
+        }
+        if (rampRow_ >= entries_.size() || !entries_[rampRow_].ramp || !node_.valid() || !document_.hasNode(node_)) {
+            closeRampEditor();
+            return;
+        }
+        rampCard_->showText(document_.node(node_).getString(entries_[rampRow_].name));
+    }
+
+    void NodePanel::commitRamp(std::size_t row, const std::string& text) {
+        const std::string problem = jitnodes::Ramp::check(text);
+        if (!problem.empty()) {
+            if (onRefused) {
+                onRefused(problem);
+            }
+            show(node_);
+            return;
+        }
+        if (text != document_.node(node_).getString(entries_[row].name)) {
+            document_.setGraphString(node_, entries_[row].name, text);
+        }
+        if (onEdited) {
+            onEdited();
+        }
+        show(node_);
+    }
+
     void NodePanel::dropLinkTags(const std::string& group) {
         jitnodes::Node& node = document_.node(node_);
         const std::vector<std::string> tags = node.tags();
@@ -1084,6 +1196,10 @@ namespace curvy {
             return;
         }
         const std::string text = narrow(rows_[row].field->text());
+        if (entries_[row].ramp) {
+            commitRamp(row, text);
+            return;
+        }
         if (entries_[row].color) {
             const Entry& entry = entries_[row];
             float r = 0.0f, g = 0.0f, b = 0.0f, a = 1.0f;

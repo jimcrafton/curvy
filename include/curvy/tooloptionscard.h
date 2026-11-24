@@ -52,9 +52,6 @@ namespace curvy {
         // The control of a row, for automation and tests.
         newui::View* controlOf(std::size_t row) const;
 
-        // Colours from Theme::current().
-        void restyle();
-
         // The card's x was pressed: the host puts focus back on the canvas so Space still opens the ring.
         std::function<void()> onDismissed;
         std::function<void()> onToggled;

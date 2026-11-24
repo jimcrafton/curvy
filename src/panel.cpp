@@ -150,16 +150,26 @@ namespace curvy {
         }
     }
 
+    void Panel::themeChanged() {
+        SubView::themeChanged();
+        updateLook();
+    }
+
     void Panel::updateLook() {
+        const Theme& theme = Theme::current();
+        for (View* surface : {static_cast<View*>(content_), static_cast<View*>(box_), static_cast<View*>(body_)}) {
+            surface->style().setBackgroundColor(Color(Theme::argb(theme.bgSurface), true));
+        }
+        titleBar_->style().setBackgroundColor(Color(Theme::argb(theme.slot), true));
         // A third of the way from the normal border to the accent: noticeable, not loud.
-        const std::uint32_t accent = Theme::current().accent;
+        const std::uint32_t accent = theme.accent;
         const auto mix = [&](int shift) {
-            const std::uint32_t base = (0x3au), a = (accent >> shift) & 0xFFu;
-            return base + (a - base) / 3;
+            const int base = int((theme.border >> shift) & 0xFFu), a = int((accent >> shift) & 0xFFu);
+            return std::uint32_t(base + (a - base) / 3);
         };
         const std::uint32_t outline = 0xff000000u | (mix(16) << 16) | (mix(8) << 8) | mix(0);
-        box_->style().setBorderFill(Color(active_ ? outline : 0xff3a3a3au));
-        resizer_->style().setBackgroundColor(BLRgba32(resizing_ ? Theme::argb(accent, 90) : 0xff2e2e2eu));
+        box_->style().setBorderFill(Color(active_ ? outline : Theme::argb(theme.border)));
+        resizer_->style().setBackgroundColor(BLRgba32(resizing_ ? Theme::argb(accent, 90) : Theme::argb(theme.slot)));
         style().markDirty();
     }
 

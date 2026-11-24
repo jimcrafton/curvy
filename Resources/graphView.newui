@@ -26,7 +26,7 @@
       layout: { type: "FlexLayout", orientation: "Horizontal" },
       style: {
         type: "ViewStyle",
-        backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" }
+        backgroundRole: "ContentBackground"
       },
       childViews: [
         {
@@ -46,6 +46,67 @@
               bounds: {
                 type: "Rect",
                 pos: { type: "Point", x: 0, y: 0 },
+                size: { type: "Size", width: 1360, height: 26 }
+              },
+              visible: false,
+              name: "libraryBanner",
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 10,
+                padding: 2
+              },
+              style: {
+                type: "ViewStyle",
+                backgroundFill: { type: "Fill", kind: "Color", color: "#5a3f12" }
+              },
+              desiredSize: { type: "Size", width: 1360, height: 26 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Label",
+                  text: "MY LIBRARY - your input assets, kept in your user folder, not saved with the document. Publish to make an asset available to brushes.",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 10, y: 4 },
+                    size: { type: "Size", width: 1100, height: 17 }
+                  },
+                  name: "libraryBannerText",
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  style: {
+                    type: "LabelStyle",
+                    text: "MY LIBRARY - your input assets, kept in your user folder, not saved with the document. Publish to make an asset available to brushes.",
+                    wordWrap: false,
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    textColor: "#ffd9a0",
+                    textAlignment: "Left"
+                  }
+                },
+                {
+                  type: "Button",
+                  text: "Back to document (Alt+Left)",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 1150, y: 2 },
+                    size: { type: "Size", width: 190, height: 22 }
+                  },
+                  name: "libraryBackLink",
+                  style: {
+                    type: "ThemedButtonStyle",
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                  },
+                  desiredSize: { type: "Size", width: 190, height: 22 },
+                  desiredSizeOverride: true
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 0 },
                 size: { type: "Size", width: 1360, height: 30 }
               },
               visible: true,
@@ -59,7 +120,7 @@
               },
               style: {
                 type: "ViewStyle",
-                backgroundFill: { type: "Fill", kind: "Color", color: "#2e2e2e" }
+                backgroundRole: "TitleBackground"
               },
               desiredSize: { type: "Size", width: 1360, height: 30 },
               desiredSizeOverride: true,
@@ -97,7 +158,7 @@
                         text: "Layer1",
                         wordWrap: false,
                         font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
-                        textColor: "#f0f0f0",
+                        textRole: "ControlText",
                         textAlignment: "Left"
                       },
                       desiredSize: { type: "Size", width: 60, height: 17 },
@@ -121,7 +182,7 @@
                     text: "",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#f0f0f0",
+                    textRole: "ControlText",
                     textAlignment: "Left"
                   }
                 },
@@ -129,7 +190,7 @@
                   type: "TextField",
                   placeholder: "Filter by name, type or tag",
                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                  textColor: "#f0f0f0",
+                  textRole: "ControlText",
                   bounds: {
                     type: "Rect",
                     pos: { type: "Point", x: 780, y: 4 },
@@ -170,7 +231,7 @@
                     text: "100%",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#a0a0a0",
+                    textRole: "MutedText",
                     textAlignment: "Right"
                   },
                   desiredSize: { type: "Size", width: 50, height: 17 },

@@ -93,9 +93,6 @@ namespace curvy {
         typedef newui::Delegate<CanvasView> ViewChangedDelegate;
         ViewChangedDelegate onZoomChanged;
 
-        std::uint32_t pasteboardColor() const { return pasteboardColor_; }
-        void setPasteboardColor(std::uint32_t argb);
-
         // Return true when the press / key was used.
         std::function<bool(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys)> onPressFilter;
         std::function<bool(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys)> onDoubleClickFilter;
@@ -140,7 +137,6 @@ namespace curvy {
         // The buttons of the "no render node" notice, in view pixels; empty while a renderer exists.
         std::optional<BLRect> createRenderButton_;
         std::optional<BLRect> createProxyButton_;
-        std::uint32_t pasteboardColor_ = 0xFF2A2A2A;
     };
 
 }

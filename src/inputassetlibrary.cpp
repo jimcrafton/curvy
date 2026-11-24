@@ -1,6 +1,9 @@
 #include "curvy/inputassetlibrary.h"
 
+#include <jitnodes/graph/assetDefinition.h>
+
 #include <algorithm>
+#include <cctype>
 #include <system_error>
 
 namespace curvy {
@@ -58,6 +61,101 @@ namespace curvy {
             }
         }
         return found;
+    }
+
+    bool InputAssetLibrary::validType(const std::string& type) {
+        if (type.empty() || std::isdigit(static_cast<unsigned char>(type[0]))) {
+            return false;
+        }
+        return std::all_of(type.begin(), type.end(), [](unsigned char c) { return std::isalnum(c) || c == '_'; });
+    }
+
+    std::string InputAssetLibrary::publish(const jitnodes::Network& net, jitnodes::NodeId id, const std::string& type, const fs::path& folder) {
+        if (!validType(type)) {
+            return "'" + type + "' is not a valid asset name (letters, digits and underscore)";
+        }
+        try {
+            jitnodes::AssetDefinition definition = jitnodes::AssetDefinition::fromNode(net, id, type);
+            definition.category = kCategory;
+            if (definition.label.empty()) {
+                definition.label = net.node(id).name();
+            }
+            if (definition.inputs < 1) {
+                return "An input asset needs at least one input, the stroke";
+            }
+            if (jitnodes::AssetLibrary::instance().has(type)) {
+                definition.version = std::max(definition.version, jitnodes::AssetLibrary::instance().definition(type).version);
+            }
+            std::error_code ignored;
+            fs::create_directories(folder, ignored);
+            jitnodes::AssetLibrary::instance().save(definition, (folder / (type + ".asset.json")).u8string());
+        } catch (const std::exception& problem) {
+            return problem.what();
+        }
+        return {};
+    }
+
+    std::string InputAssetLibrary::revert(jitnodes::Network& net, jitnodes::NodeId id, const std::string& type) {
+        try {
+            if (!jitnodes::AssetLibrary::instance().has(type)) {
+                return "The input asset " + type + " is not installed";
+            }
+            jitnodes::AssetLibrary::instance().definition(type).applyTo(net, id);
+        } catch (const std::exception& problem) {
+            return problem.what();
+        }
+        return {};
+    }
+
+    std::string InputAssetLibrary::duplicate(const std::string& type, const std::string& newType, const fs::path& folder) {
+        if (!validType(newType)) {
+            return "'" + newType + "' is not a valid asset name (letters, digits and underscore)";
+        }
+        if (jitnodes::AssetLibrary::instance().has(newType) || jitnodes::NodeRegistry::instance().has(newType)) {
+            return "There is already a node or asset called " + newType;
+        }
+        try {
+            if (!jitnodes::AssetLibrary::instance().has(type)) {
+                return "The input asset " + type + " is not installed";
+            }
+            jitnodes::AssetDefinition definition = jitnodes::AssetLibrary::instance().definition(type);
+            definition.name = newType;
+            definition.version = 1;
+            definition.source.clear();
+            std::error_code ignored;
+            fs::create_directories(folder, ignored);
+            jitnodes::AssetLibrary::instance().save(definition, (folder / (newType + ".asset.json")).u8string());
+        } catch (const std::exception& problem) {
+            return problem.what();
+        }
+        return {};
+    }
+
+    namespace {
+
+        fs::path& userFolderStore() {
+            static fs::path folder;
+            return folder;
+        }
+
+        fs::path& shippedFolderStore() {
+            static fs::path folder;
+            return folder;
+        }
+
+    }
+
+    void InputAssetLibrary::setFolders(const fs::path& user, const fs::path& shipped) {
+        userFolderStore() = user;
+        shippedFolderStore() = shipped;
+    }
+
+    const fs::path& InputAssetLibrary::activeUserFolder() {
+        return userFolderStore();
+    }
+
+    const fs::path& InputAssetLibrary::activeShippedFolder() {
+        return shippedFolderStore();
     }
 
     bool InputAssetLibrary::restoreDefault(const fs::path& shipped, const fs::path& user, const std::string& name) {

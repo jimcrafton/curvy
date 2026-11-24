@@ -16,7 +16,7 @@
   layout: { type: "FlexLayout", orientation: "Vertical" },
   style: {
     type: "ViewStyle",
-    backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" }
+    backgroundRole: "ControlBackground"
   },
   childViews: [
     {
@@ -37,7 +37,7 @@
       },
       style: {
         type: "ViewStyle",
-        backgroundFill: { type: "Fill", kind: "Color", color: "#2e2e2e" }
+        backgroundRole: "TitleBackground"
       },
       desiredSize: { type: "Size", width: 260, height: 28 },
       desiredSizeOverride: true,
@@ -57,14 +57,12 @@
             type: "LabelStyle",
             text: "Group1",
             wordWrap: true,
-            font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
-            textColor: "#f0f0f0",
-            textAlignment: "Left"
+            font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },            textAlignment: "Left"
           }
         },
         {
           type: "Label",
-          text: "curvyObject",
+          textRole: "MutedText", text: "curvyObject",
           textAlignment: "Right",
           bounds: {
             type: "Rect",
@@ -74,11 +72,9 @@
           name: "graphPropsKind",
           style: {
             type: "LabelStyle",
-            text: "curvyObject",
+            textRole: "MutedText", text: "curvyObject",
             wordWrap: true,
-            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-            textColor: "#a0a0a0",
-            textAlignment: "Right"
+            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },            textAlignment: "Right"
           },
           desiredSize: { type: "Size", width: 110, height: 17 },
           desiredSizeOverride: true
@@ -98,7 +94,7 @@
       childViews: [
         {
           type: "Label",
-          text: "Node",
+          textRole: "MutedText", text: "Node",
           textAlignment: "Left",
           bounds: {
             type: "Rect",
@@ -107,11 +103,9 @@
           },
           style: {
             type: "LabelStyle",
-            text: "Node",
+            textRole: "MutedText", text: "Node",
             wordWrap: true,
-            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-            textColor: "#a0a0a0",
-            textAlignment: "Left"
+            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },            textAlignment: "Left"
           }
         }
       ]
@@ -136,7 +130,7 @@
       childViews: [
         {
           type: "Label",
-          text: "Name",
+          textRole: "MutedText", text: "Name",
           textAlignment: "Left",
           bounds: {
             type: "Rect",
@@ -145,11 +139,9 @@
           },
           style: {
             type: "LabelStyle",
-            text: "Name",
+            textRole: "MutedText", text: "Name",
             wordWrap: true,
-            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-            textColor: "#a0a0a0",
-            textAlignment: "Left"
+            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },            textAlignment: "Left"
           },
           desiredSize: { type: "Size", width: 90, height: 17 },
           desiredSizeOverride: true
@@ -157,9 +149,7 @@
         {
           type: "TextField",
           text: "Group1",
-          font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-          textColor: "#f0f0f0",
-          bounds: {
+          font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },          bounds: {
             type: "Rect",
             pos: { type: "Point", x: 100, y: 2 },
             size: { type: "Size", width: 156, height: 20 }
@@ -191,7 +181,7 @@
       childViews: [
         {
           type: "Label",
-          text: "Tags",
+          textRole: "MutedText", text: "Tags",
           textAlignment: "Left",
           bounds: {
             type: "Rect",
@@ -200,11 +190,9 @@
           },
           style: {
             type: "LabelStyle",
-            text: "Tags",
+            textRole: "MutedText", text: "Tags",
             wordWrap: true,
-            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-            textColor: "#a0a0a0",
-            textAlignment: "Left"
+            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },            textAlignment: "Left"
           },
           desiredSize: { type: "Size", width: 90, height: 17 },
           desiredSizeOverride: true
@@ -212,9 +200,7 @@
         {
           type: "TextField",
           text: "group",
-          font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-          textColor: "#f0f0f0",
-          bounds: {
+          font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },          bounds: {
             type: "Rect",
             pos: { type: "Point", x: 100, y: 2 },
             size: { type: "Size", width: 156, height: 20 }
@@ -348,7 +334,7 @@
       childViews: [
         {
           type: "Label",
-          text: "Parameters",
+          textRole: "MutedText", text: "Parameters",
           textAlignment: "Left",
           bounds: {
             type: "Rect",
@@ -357,11 +343,9 @@
           },
           style: {
             type: "LabelStyle",
-            text: "Parameters",
+            textRole: "MutedText", text: "Parameters",
             wordWrap: true,
-            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-            textColor: "#a0a0a0",
-            textAlignment: "Left"
+            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },            textAlignment: "Left"
           }
         }
       ]
@@ -377,7 +361,7 @@
       layoutParams: { type: "FlexLayoutParams", weight: 1 },
       style: {
         type: "ViewStyle",
-        backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" }
+        backgroundRole: "ControlBackground"
       },
       contentSize: { type: "Size", width: 260, height: 24 },
       childViews: [
@@ -409,7 +393,7 @@
       childViews: [
         {
           type: "Label",
-          text: "Inputs",
+          textRole: "MutedText", text: "Inputs",
           textAlignment: "Left",
           bounds: {
             type: "Rect",
@@ -418,18 +402,16 @@
           },
           style: {
             type: "LabelStyle",
-            text: "Inputs",
+            textRole: "MutedText", text: "Inputs",
             wordWrap: true,
-            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-            textColor: "#a0a0a0",
-            textAlignment: "Left"
+            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },            textAlignment: "Left"
           }
         }
       ]
     },
     {
       type: "Label",
-      text: "0 circle1",
+      textRole: "MutedText", text: "0 circle1",
       textAlignment: "Left",
       bounds: {
         type: "Rect",
@@ -439,18 +421,16 @@
       name: "graphInput0",
       style: {
         type: "LabelStyle",
-        text: "0 circle1",
+        textRole: "MutedText", text: "0 circle1",
         wordWrap: true,
-        font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-        textColor: "#a0a0a0",
-        textAlignment: "Left"
+        font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },        textAlignment: "Left"
       },
       desiredSize: { type: "Size", width: 260, height: 20 },
       desiredSizeOverride: true
     },
     {
       type: "Label",
-      text: "1 circle2",
+      textRole: "MutedText", text: "1 circle2",
       textAlignment: "Left",
       bounds: {
         type: "Rect",
@@ -460,11 +440,9 @@
       name: "graphInput1",
       style: {
         type: "LabelStyle",
-        text: "1 circle2",
+        textRole: "MutedText", text: "1 circle2",
         wordWrap: true,
-        font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-        textColor: "#a0a0a0",
-        textAlignment: "Left"
+        font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },        textAlignment: "Left"
       },
       desiredSize: { type: "Size", width: 260, height: 20 },
       desiredSizeOverride: true
@@ -482,7 +460,7 @@
       childViews: [
         {
           type: "Label",
-          text: "Used by",
+          textRole: "MutedText", text: "Used by",
           textAlignment: "Left",
           bounds: {
             type: "Rect",
@@ -491,18 +469,16 @@
           },
           style: {
             type: "LabelStyle",
-            text: "Used by",
+            textRole: "MutedText", text: "Used by",
             wordWrap: true,
-            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-            textColor: "#a0a0a0",
-            textAlignment: "Left"
+            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },            textAlignment: "Left"
           }
         }
       ]
     },
     {
       type: "Label",
-      text: "0 xform",
+      textRole: "MutedText", text: "0 xform",
       textAlignment: "Left",
       bounds: {
         type: "Rect",
@@ -512,11 +488,9 @@
       name: "graphUsed0",
       style: {
         type: "LabelStyle",
-        text: "0 xform",
+        textRole: "MutedText", text: "0 xform",
         wordWrap: true,
-        font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-        textColor: "#a0a0a0",
-        textAlignment: "Left"
+        font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },        textAlignment: "Left"
       },
       desiredSize: { type: "Size", width: 260, height: 20 },
       desiredSizeOverride: true

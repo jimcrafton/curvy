@@ -242,6 +242,12 @@ namespace curvy {
         graphChanged();
     }
 
+    void GraphDocument::setGraphStringLive(const NodeRef& ref, const std::string& name, const std::string& value) {
+        node(ref).setString(name, value);
+        networkOf(ref.scope).markDirty(ref.id);
+        graphChanged();
+    }
+
     void GraphDocument::setGraphPositionsLive(std::uint32_t scope, const std::map<jitnodes::NodeId, std::pair<float, float>>& positions) {
         jitnodes::Network& net = networkOf(scope);
         for (const auto& [id, at] : positions) {

@@ -37,8 +37,8 @@ namespace curvy {
     ColorPickerCard::ColorPickerCard() {
         setName("graphColorPicker");
         setVisible(true);
-        style().setBackgroundColor(BLRgba32(Theme::argb(Theme::current().bgSurface, 245)));
-        style().setBorderFill(Color(0.29f, 0.29f, 0.29f));
+        style().setBackgroundRole("ControlBackground");
+        style().setBorderRole("ControlBorder");
         style().setBorderWidth(1.0f);
 
         wheel_ = new ColorWheel();
@@ -78,8 +78,7 @@ namespace curvy {
         alphaRow_ = makeRow();
 
         hex_ = new TextField();
-        hex_->setTextColor(BLRgba32(Theme::argb(Theme::current().textPrimary)));
-        hex_->caret().setColor(Theme::current().textColor());
+        hex_->setTextRole("ControlText");
         addChild(hex_);
         hex_->onReturnPressed += [this](TextField&) {
             const std::wstring text = hex_->text();
@@ -126,14 +125,14 @@ namespace curvy {
         Row row;
         row.caption = new Label();
         row.caption->setTextAlignment(TextAlignment::Left);
-        row.caption->setTextColor(BLRgba32(Theme::argb(Theme::current().textMuted)));
+        row.caption->setTextRole("MutedText");
         addChild(row.caption);
         row.slider = new Slider();
         row.slider->setHorizontal(true);
         addChild(row.slider);
         row.value = new Label();
         row.value->setTextAlignment(TextAlignment::Right);
-        row.value->setTextColor(BLRgba32(Theme::argb(Theme::current().textPrimary)));
+        row.value->setTextRole("ControlText");
         addChild(row.value);
 
         Slider* slider = row.slider;

@@ -92,7 +92,7 @@ namespace curvy {
                 return SyncReturn::Handled;
             };
         }
-        restyle();
+        card_->themeChanged();
     }
 
     void ToolOptionsCard::clearRows() {
@@ -291,7 +291,7 @@ namespace curvy {
         foot_->setDesiredSize(Size(inside, footHeight));
 
         open_ = true;
-        restyle();
+        card_->themeChanged();   // the rows are new: they take the theme's colours
         refresh();
 
         const float bodyHeight = 2.0f * kPadding + rowsHeight + footHeight;
@@ -403,10 +403,13 @@ namespace curvy {
     void ToolOptionsCard::refresh() {
         updating_ = true;
         for (Row& row : rows_) {
+            const bool enabled = !row.option.enabled || row.option.enabled();
             if (row.option.kind == ToolOption::Kind::Action) {
+                for (Button* button : row.buttons) {
+                    button->setEnabled(enabled);
+                }
                 continue;
             }
-            const bool enabled = !row.option.enabled || row.option.enabled();
             if (row.option.kind == ToolOption::Kind::Text) {
                 if (row.field != nullptr) {
                     if (!row.field->isFocused()) {   // never rewrite what is being typed
@@ -444,31 +447,6 @@ namespace curvy {
             }
         }
         updating_ = false;
-    }
-
-    void ToolOptionsCard::restyle() {
-        if (card_ == nullptr) {
-            return;
-        }
-        const Theme& theme = Theme::current();
-        auto fill = [](View* view, std::uint32_t rgb, std::uint32_t alpha) {
-            if (view != nullptr) {
-                view->style().setBackgroundColor(Color(Theme::argb(rgb, alpha), true));
-            }
-        };
-        auto text = [](View* view, std::uint32_t rgb) {
-            if (auto* label = dynamic_cast<Label*>(view)) {
-                label->setTextColor(BLRgba32(Theme::argb(rgb)));
-            }
-        };
-        fill(inner_, theme.bgSurface, 0xF2);
-        fill(card_->findView("optionsHead"), theme.slot, 0xF2);
-        text(title_, theme.textPrimary);
-        text(note_, theme.accent);
-        for (Row& row : rows_) {
-            text(row.label, theme.textMuted);
-            fill(row.field, theme.bgApp, 0xFF);
-        }
     }
 
 }

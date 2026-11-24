@@ -25,7 +25,7 @@
     layout: { type: "FlexLayout", orientation: "Vertical" },
     style: {
       type: "ViewStyle",
-      backgroundFill: { type: "Fill", kind: "Color", color: "#121212" }
+      backgroundRole: "WindowBackground"
     },
     childViews: [
       {
@@ -46,7 +46,7 @@
         },
         style: {
           type: "ViewStyle",
-          backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" }
+          backgroundRole: "ControlBackground"
         },
         desiredSize: { type: "Size", width: 1360, height: 32 },
         desiredSizeOverride: true,
@@ -61,12 +61,12 @@
               size: { type: "Size", width: 12, height: 23 }
             },
             name: "appLogo",
+            textRole: "HighlightBackground",
             style: {
               type: "LabelStyle",
               text: "~",
               wordWrap: false,
               font: { type: "Font", name: "Segoe UI", size: 16, bold: true, italic: false, strikeThrough: false, underlined: false },
-              textColor: "#3a86ff",
               textAlignment: "Left"
             }
           },
@@ -85,7 +85,6 @@
               text: "curvy",
               wordWrap: false,
               font: { type: "Font", name: "Segoe UI", size: 13, bold: true, italic: false, strikeThrough: false, underlined: false },
-              textColor: "#f0f0f0",
               textAlignment: "Left"
             }
           },
@@ -99,12 +98,12 @@
               size: { type: "Size", width: 2, height: 17 }
             },
             name: "documentName",
+            textRole: "MutedText",
             style: {
               type: "LabelStyle",
               text: "",
               wordWrap: false,
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-              textColor: "#a0a0a0",
               textAlignment: "Left"
             }
           },
@@ -124,7 +123,6 @@
               text: "",
               wordWrap: false,
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-              textColor: "#f0f0f0",
               textAlignment: "Left"
             }
           },
@@ -216,7 +214,7 @@
             visible: true,
             name: "topArea",
             layout: { type: "FlexLayout", orientation: "Vertical" },
-            style: { type: "ViewStyle", backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" } },
+            style: { type: "ViewStyle", backgroundRole: "ControlBackground" },
             childViews: [
               {
                 type: "SubView",
@@ -256,7 +254,7 @@
                     visible: true,
                     name: "leftArea",
                     layout: { type: "FlexLayout", orientation: "Vertical" },
-                    style: { type: "ViewStyle", backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" } },
+                    style: { type: "ViewStyle", backgroundRole: "ControlBackground" },
                     childViews: [
                       {
                         type: "SubView",
@@ -290,7 +288,7 @@
                         visible: true,
                         name: "rightArea",
                         layout: { type: "FlexLayout", orientation: "Vertical" },
-                        style: { type: "ViewStyle", backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" } },
+                        style: { type: "ViewStyle", backgroundRole: "ControlBackground" },
                         childViews: [
                           {
                             type: "SubView",
@@ -312,7 +310,7 @@
                 visible: true,
                 name: "bottomArea",
                 layout: { type: "FlexLayout", orientation: "Vertical" },
-                style: { type: "ViewStyle", backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" } },
+                style: { type: "ViewStyle", backgroundRole: "ControlBackground" },
                 childViews: [
                   {
                     type: "SubView",
@@ -346,7 +344,7 @@
         },
         style: {
           type: "ViewStyle",
-          backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" }
+          backgroundRole: "ControlBackground"
         },
         desiredSize: { type: "Size", width: 1360, height: 28 },
         desiredSizeOverride: true,
@@ -361,12 +359,12 @@
               size: { type: "Size", width: 89, height: 17 }
             },
             name: "hintTool",
+            textRole: "HighlightBackground",
             style: {
               type: "LabelStyle",
               text: "Nothing open",
               wordWrap: false,
               font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
-              textColor: "#ffb454",
               textAlignment: "Left"
             }
           },
@@ -381,12 +379,12 @@
             },
             name: "hintKeys",
             layoutParams: { type: "FlexLayoutParams", weight: 1 },
+            textRole: "MutedText",
             style: {
               type: "LabelStyle",
               text: "Tap Space to start",
               wordWrap: false,
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-              textColor: "#a0a0a0",
               textAlignment: "Left"
             }
           },
@@ -400,12 +398,12 @@
               size: { type: "Size", width: 170, height: 17 }
             },
             name: "hintInfo",
+            textRole: "MutedText",
             style: {
               type: "LabelStyle",
               text: "",
               wordWrap: false,
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-              textColor: "#a0a0a0",
               textAlignment: "Right"
             },
             desiredSize: { type: "Size", width: 170, height: 17 },

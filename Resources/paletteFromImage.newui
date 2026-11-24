@@ -30,7 +30,7 @@
     },
     style: {
       type: "ViewStyle",
-      backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" }
+      backgroundRole: "ControlBackground"
     },
     childViews: [
       {
@@ -48,7 +48,7 @@
           text: "New palette from image",
           wordWrap: true,
           font: { type: "Font", name: "Segoe UI", size: 13, bold: false, italic: false, strikeThrough: false, underlined: false },
-          textColor: "#f0f0f0",
+          textRole: "ControlText",
           textAlignment: "Left"
         }
       },
@@ -63,9 +63,9 @@
         name: "picture",
         style: {
           type: "ViewStyle",
-          backgroundFill: { type: "Fill", kind: "Color", color: "#121212" },
+          backgroundRole: "WindowBackground",
           borderWidth: 1,
-          borderFill: "#4a4a4a"
+          borderRole: "ControlBorder"
         },
         desiredSize: { type: "Size", width: 266, height: 150 },
         desiredSizeOverride: true,
@@ -115,7 +115,7 @@
               text: "sunsetReference.png",
               wordWrap: true,
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-              textColor: "#a0a0a0",
+              textRole: "MutedText",
               textAlignment: "Left"
             }
           }
@@ -150,7 +150,7 @@
               text: "Colours",
               wordWrap: true,
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-              textColor: "#a0a0a0",
+              textRole: "MutedText",
               textAlignment: "Left"
             },
             desiredSize: { type: "Size", width: 62, height: 17 },
@@ -182,7 +182,7 @@
               text: "8",
               wordWrap: true,
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-              textColor: "#f0f0f0",
+              textRole: "ControlText",
               textAlignment: "Left"
             },
             desiredSize: { type: "Size", width: 22, height: 17 },
@@ -219,7 +219,7 @@
               text: "Order by",
               wordWrap: true,
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-              textColor: "#a0a0a0",
+              textRole: "MutedText",
               textAlignment: "Left"
             },
             desiredSize: { type: "Size", width: 62, height: 17 },
@@ -276,7 +276,7 @@
               text: "Merge near-duplicates",
               wordWrap: true,
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-              textColor: "#f0f0f0",
+              textRole: "ControlText",
               textAlignment: "Left"
             }
           }
@@ -321,7 +321,7 @@
               text: "Ignore near-white and near-black",
               wordWrap: true,
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-              textColor: "#f0f0f0",
+              textRole: "ControlText",
               textAlignment: "Left"
             }
           }
@@ -508,7 +508,7 @@
           text: "8 colours found",
           wordWrap: true,
           font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-          textColor: "#a0a0a0",
+          textRole: "MutedText",
           textAlignment: "Left"
         }
       },
@@ -541,7 +541,7 @@
               text: "Name",
               wordWrap: true,
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-              textColor: "#a0a0a0",
+              textRole: "MutedText",
               textAlignment: "Left"
             },
             desiredSize: { type: "Size", width: 62, height: 17 },
@@ -551,7 +551,7 @@
             type: "TextField",
             text: "sunsetReference",
             font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-            textColor: "#f0f0f0",
+            textRole: "ControlText",
             bounds: {
               type: "Rect",
               pos: { type: "Point", x: 70, y: 0 },

@@ -21,7 +21,6 @@ namespace curvy {
         constexpr float kActionsHeight = 62.0f;
         constexpr float kActionHeight = 22.0f;
         constexpr float kMinList = 80.0f;
-        constexpr std::uint32_t kMuted = 0xFFA0A0A0u;
 
         const char* const kActionButtons[] = {"addInstanceButton", "editButton", "unlockButton", "reloadButton", "saveToLibraryButton", "uninstallButton"};
 
@@ -95,7 +94,7 @@ namespace curvy {
         wireList();
         actions_->setLayout(nullptr);
         setFontSize(status_, 11.0f);
-        status_->setTextColor(BLRgba32(kMuted));
+        status_->setTextRole("MutedText");
 
         wire();
         model_.onChanged = [this]() { refresh(); };

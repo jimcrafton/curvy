@@ -27,6 +27,7 @@ namespace curvy {
         setVisible(true);
         setAcceptsFocus(true);
         setWantsTabKey(true);   // newui keeps Tab for focus navigation otherwise; the canvas uses it for the graph and for stepping through shapes
+        style().setFocusRing(false);   // the canvas always has the keys; its ring would show as a line in the dock splitter
         onMouseDown.add(this, &CanvasView::handleMouseDown);
         onMouseDblClick.add(this, &CanvasView::handleMouseDoubleClick);
         onKeyDown.add(this, &CanvasView::handleKeyDown);
@@ -39,11 +40,6 @@ namespace curvy {
             updateRulers();
             return SyncReturn::Ignored;
         };
-    }
-
-    void CanvasView::setPasteboardColor(std::uint32_t argb) {
-        pasteboardColor_ = argb;
-        style().markDirty();
     }
 
     void CanvasView::setPan(float x, float y) {
@@ -416,7 +412,7 @@ namespace curvy {
 
     void CanvasView::paint(BLContext& ctx) {
         const Rect client = getClientBounds();
-        ctx.set_fill_style(BLRgba32(pasteboardColor_));
+        ctx.set_fill_style(newui::UIColorManager::colorFor(newui::UIColorRole::ContentBackground).toBLRgba32());
         ctx.fill_rect(BLRect(client.left(), client.top(), client.width(), client.height()));
         if (document_ != nullptr) {
             if (centered_) {

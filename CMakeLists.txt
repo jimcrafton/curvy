@@ -50,6 +50,12 @@ add_library(curvy_core STATIC
     src/keymap.cpp
     src/geometrytable.cpp
     src/colorpickercard.cpp
+    src/rampmodel.cpp
+    src/teststrokes.cpp
+    src/strokepreview.cpp
+    src/generatorpreview.cpp
+    src/rampcurveview.cpp
+    src/rampeditorcard.cpp
     src/colorwheel.cpp
     src/graphcrumbs.cpp
     src/docklayout.cpp
@@ -148,6 +154,7 @@ add_library(curvy_core STATIC
     src/tooloptionscard.cpp
     src/shapetable.cpp
     src/selectpanel.cpp
+    src/tooloptionsview.cpp
 )
 
 target_include_directories(curvy_core PUBLIC include)

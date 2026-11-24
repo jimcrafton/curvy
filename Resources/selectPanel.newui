@@ -21,12 +21,12 @@
   },
   style: {
     type: "ViewStyle",
-    backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" }
+    backgroundRole: "ControlBackground"
   },
   childViews: [
     {
       type: "Label",
-      text: "SELECT BY",
+      textRole: "MutedText", text: "SELECT BY",
       textAlignment: "Left",
       bounds: {
         type: "Rect",
@@ -36,11 +36,9 @@
       name: "selectTitle",
       style: {
         type: "LabelStyle",
-        text: "SELECT BY",
+        textRole: "MutedText", text: "SELECT BY",
         wordWrap: true,
-        font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
-        textColor: "#a0a0a0",
-        textAlignment: "Left"
+        font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },        textAlignment: "Left"
       }
     },
     {
@@ -81,9 +79,9 @@
       },
       style: {
         type: "ViewStyle",
-        backgroundFill: { type: "Fill", kind: "Color", color: "#121212" },
-        borderWidth: 1,
-        borderFill: "#4a4a4a"
+        backgroundRole: "WindowBackground",
+        borderRole: "ControlBorder",
+        borderWidth: 1
       },
       desiredSize: { type: "Size", width: 248, height: 168 },
       desiredSizeOverride: true,
@@ -118,7 +116,7 @@
       childViews: [
         {
           type: "Label",
-          text: "Within",
+          textRole: "MutedText", text: "Within",
           textAlignment: "Left",
           bounds: {
             type: "Rect",
@@ -128,11 +126,9 @@
           name: "withinLabel",
           style: {
             type: "LabelStyle",
-            text: "Within",
+            textRole: "MutedText", text: "Within",
             wordWrap: true,
-            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-            textColor: "#a0a0a0",
-            textAlignment: "Left"
+            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },            textAlignment: "Left"
           },
           desiredSize: { type: "Size", width: 52, height: 17 },
           desiredSizeOverride: true
@@ -227,7 +223,7 @@
     },
     {
       type: "Label",
-      text: "1 shape selected. Click a value to select every shape that has it.",
+      textRole: "MutedText", text: "1 shape selected. Click a value to select every shape that has it.",
       textAlignment: "Left",
       bounds: {
         type: "Rect",
@@ -237,11 +233,9 @@
       name: "selectStatus",
       style: {
         type: "LabelStyle",
-        text: "1 shape selected. Click a value to select every shape that has it.",
+        textRole: "MutedText", text: "1 shape selected. Click a value to select every shape that has it.",
         wordWrap: true,
-        font: { type: "Font", name: "Segoe UI", size: 11, bold: false, italic: false, strikeThrough: false, underlined: false },
-        textColor: "#a0a0a0",
-        textAlignment: "Left"
+        font: { type: "Font", name: "Segoe UI", size: 11, bold: false, italic: false, strikeThrough: false, underlined: false },        textAlignment: "Left"
       }
     }
   ]

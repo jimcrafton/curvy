@@ -93,7 +93,7 @@ attribute error text, serialisation.
 embedding and Python need no change; an editor that sees `isRampParam` shows a curve. **`RemapNode`** (`"remap"`) maps a float attribute through a ramp
 (`remap pressure -> w` is a pressure curve, `remap speed -> w` speed to width); the oscillator's `waveform = ramp` draws its own wave. Limits: a ramp
 inside an asset is edited in the asset (promoting one to the instance needs a non-float promoted parameter type, later), and a wrangle cannot read a
-ramp. The curve editor widget is a curvy task (phase C mockup, then phase E/F): until it exists the ramp shows as its text.
+ramp. The curve editor widget is built (2026-11-23, `docs/ramp-editor.md`): a ramp row in the Node panel with a thumbnail and an editor card.
 
 **`StrokeCleanNode`** (`"strokeClean"`, new `strokeNodes.cpp`): trims a stroke's data, for when the user wants smaller or tidier strokes later. 1 geometry
 input, point and primitive attributes pass through unless trimmed. Params: `remove` (string: space separated attribute names, `*` wildcard, e.g.

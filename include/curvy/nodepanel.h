@@ -5,6 +5,7 @@
 #include "curvy/noderef.h"
 #include "curvy/numberscrubber.h"
 #include "curvy/panel.h"
+#include "curvy/rampeditorcard.h"
 #include "curvy/sketchdocument.h"
 #include "curvy/swatchpalettecontroller.h"
 #include "curvy/units.h"
@@ -131,6 +132,16 @@ namespace curvy {
         // The card's palettes: the document's, plus the automatic Recent (the colours the card applied this session).
         SwatchPaletteController* swatches() const { return swatches_.get(); }
 
+        // A ramp parameter (a remap node's `ramp`) is a row of its own: the text of the ramp in the field (Enter stores it as one undo step; text that
+        // is not a ramp is refused with the parser's message), a thumbnail of the curve, and the ramp editor card the thumbnail opens (a floating box at
+        // the top right of the canvas, like the colour card; clicking the thumbnail again closes it). The card edits the parameter live and makes each
+        // gesture one undo step. Closed when another node is shown.
+        bool paramIsRamp(std::size_t row) const { return row < entries_.size() && entries_[row].ramp; }
+        void toggleRampEditor(std::size_t row);
+        void closeRampEditor();
+        bool rampEditorOpen() const { return rampCard_ != nullptr && rampCard_->isOpen(); }
+        RampEditorCard* rampEditor() const { return rampCard_.get(); }
+
         // "#RRGGBB" (or "#RRGGBBAA" with an alpha) for channels in 0..1, and back; false when the text is not a colour. parseColor sets hasAlpha
         // for the 8 digit form and leaves `a` alone otherwise.
         static std::string colorText(float r, float g, float b);
@@ -149,9 +160,12 @@ namespace curvy {
             std::optional<double> minimum, maximum;
             std::vector<std::string> choices;   // from the "choices:A,B,C" tag: the value is the index, shown as a dropdown of names
             std::string r, g, b, a;
+            bool ramp = false;   // a ramp parameter (Node::isRampParam): a string, shown as its text, a thumbnail of the curve and the ramp editor card
         };
         struct Row {
             newui::Label* caption = nullptr;
+            RampThumbView* thumb = nullptr;
+            std::shared_ptr<RampModel> thumbModel;
             newui::TextField* field = nullptr;
             newui::SubView* swatch = nullptr;
             newui::Slider* slider = nullptr;
@@ -199,6 +213,9 @@ namespace curvy {
         std::string displayText(const Entry& entry, double stored) const;
         static std::string limitText(const Entry& entry);
         void syncPicker();
+        void syncRampEditor();
+        void makeRampEditor();
+        void commitRamp(std::size_t row, const std::string& text);
         void makePicker();
         void applyPicker();
         // Removes the swatch ties (SwatchLinks::tag) of the colour row `group` from the shown node.
@@ -215,6 +232,9 @@ namespace curvy {
         std::unique_ptr<SwatchPaletteController> swatches_;
         std::size_t pickerRow_ = 0;
         std::optional<jitnodes::GraphSnapshot> pickerBefore_;
+        std::unique_ptr<RampEditorCard> rampCard_;
+        std::size_t rampRow_ = 0;
+        std::optional<jitnodes::GraphSnapshot> rampBefore_;
         SketchDocument& document_;
         NodeRef node_;
         std::vector<Entry> entries_;

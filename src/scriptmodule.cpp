@@ -5,6 +5,7 @@
 #include "curvy/dimensions.h"
 #include "curvy/inputassetlibrary.h"
 #include "curvy/inputattributes.h"
+#include "curvy/teststrokes.h"
 #include "curvy/keyboardpage.h"
 #include "curvy/keymap.h"
 #include "curvy/objectnode.h"
@@ -149,6 +150,47 @@ namespace curvy {
                 jitnodes::unlockAssetInstance(network, ref.id);
                 doc.commitGraphEdit(before, "Unlock asset");
                 return wrapNode(doc, ref);
+            }
+
+            // Publishes a subnet of the document as an input asset (a file in the user's library folder, installed), so it can be named by
+            // curvy.input.process() and Object.add_stroke(). Not undoable: the document is not changed.
+            std::string publishInput(const py::object& node, const std::string& name) const {
+                jitnodes::python::EventRestriction::checkLibrary("publish_input");
+                SketchDocument& doc = guard_->get();
+                const NodeRef ref = refOf(doc, node);
+                if (!doc.hasNode(ref) || doc.node(ref).childNetwork() == nullptr) {
+                    throw std::invalid_argument("the node is not a subnet");
+                }
+                const std::filesystem::path& folder = InputAssetLibrary::activeUserFolder();
+                if (folder.empty()) {
+                    throw std::runtime_error("the input asset library folder is not known (no editor window)");
+                }
+                const std::string type = name.empty() ? doc.node(ref).name() : name;
+                const std::string problem = InputAssetLibrary::publish(doc.networkOf(ref.scope), ref.id, type, folder);
+                if (!problem.empty()) {
+                    throw std::invalid_argument(problem);
+                }
+                return type;
+            }
+
+            // Puts the registered definition of the input asset back into the subnet. One undo step.
+            void revertInput(const py::object& node, const std::string& name) const {
+                SketchDocument& doc = guard_->get();
+                const NodeRef ref = refOf(doc, node);
+                if (!doc.hasNode(ref) || doc.node(ref).childNetwork() == nullptr) {
+                    throw std::invalid_argument("the node is not a subnet");
+                }
+                const jitnodes::GraphSnapshot before = doc.snapshotGraph();
+                const std::string problem = InputAssetLibrary::revert(doc.networkOf(ref.scope), ref.id, name);
+                if (!problem.empty()) {
+                    throw std::invalid_argument(problem);
+                }
+                doc.commitGraphEdit(before, "Revert input asset");
+            }
+
+            std::string strokeAsset(const py::object& node) const {
+                SketchDocument& doc = guard_->get();
+                return doc.strokeAssetOf(refOf(doc, node));
             }
 
         private:
@@ -945,7 +987,16 @@ namespace curvy {
                 .def("update_instances", &ScriptAssets::updateInstances, py::arg("name") = py::none(),
                      "Rebuilds the instances built from an older version of their asset (all assets, or one); returns how many. One undo step.")
                 .def("unlock", &ScriptAssets::unlock, py::arg("node"),
-                     "Turns an asset instance back into an ordinary subnet with a copy of the contents; returns the node. One undo step.");
+                     "Turns an asset instance back into an ordinary subnet with a copy of the contents; returns the node. One undo step.")
+                .def("publish_input", &ScriptAssets::publishInput, py::arg("node"), py::arg("name") = "",
+                     "Publishes a subnet as an input asset (the node's name when `name` is empty): writes it into the library folder and installs it, "
+                     "so curvy.input.process() and Object.add_stroke() can name it. Returns the asset's name; the version goes up when it was published before. "
+                     "ValueError for a node that is not a subnet, an invalid name or an asset without an input. Does not change the document.")
+                .def("revert_input", &ScriptAssets::revertInput, py::arg("node"), py::arg("name"),
+                     "Puts the installed input asset `name` back into the subnet, dropping what was changed. One undo step.")
+                .def("stroke_asset", &ScriptAssets::strokeAsset, py::arg("node"),
+                     "The input asset a stroke's chain uses (give it the last node add_stroke returned), or '' when it has none. "
+                     "update_instances(name) then rebuilds the strokes made with an older version of it.");
 
             py::class_<ScriptDocument>(module, "Document","The open document. A whole script run is one undo step.")
                 .def("transaction", [](const ScriptDocument& d, const std::string& name) { return ScriptBlock(d.guard(), name); },
@@ -1807,6 +1858,41 @@ namespace curvy {
                 }
                 return found;
             }, "The installed input assets (category Input, first input is the stroke) as InputAsset objects.");
+            py::module_ library = py::module_::import("types").attr("ModuleType")("curvy.input.library");
+            library.attr("__doc__") = "The user's input asset library folder: copy and restore assets. Publishing a subnet and reverting one are doc.assets.publish_input and revert_input.";
+            py::module_::import("sys").attr("modules")["curvy.input.library"] = library;
+            input.attr("library") = library;
+            library.def("folder", []() { return InputAssetLibrary::activeUserFolder().u8string(); },
+                        "The folder the input assets are kept in ('' when there is no editor window).");
+            library.def("duplicate", [](const std::string& asset, const std::string& newName) {
+                const std::filesystem::path& folder = InputAssetLibrary::activeUserFolder();
+                if (folder.empty()) {
+                    throw std::runtime_error("the input asset library folder is not known (no editor window)");
+                }
+                const std::string problem = InputAssetLibrary::duplicate(asset, newName, folder);
+                if (!problem.empty()) {
+                    throw std::invalid_argument(problem);
+                }
+            }, py::arg("asset"), py::arg("new_name"),
+               "Copies the installed input asset as a new one (its own file in the library folder, version 1) and installs it. ValueError when the asset is not installed or the new name is taken or invalid.");
+            library.def("restore_default", [](const std::string& asset) {
+                if (InputAssetLibrary::activeUserFolder().empty() ||
+                    !InputAssetLibrary::restoreDefault(InputAssetLibrary::activeShippedFolder(), InputAssetLibrary::activeUserFolder(), asset)) {
+                    throw std::invalid_argument("there is no shipped input asset called '" + asset + "'");
+                }
+            }, py::arg("asset"), "Puts the shipped version of a built-in input asset back over the user's copy and installs it. ValueError when no shipped one has that name.");
+
+            input.def("test_strokes", []() { return TestStrokes::names(); },
+                      "The names of the made-up strokes the library's test strip uses ('Slow curve', 'Quick flick', 'Circle, mouse', 'Synthetic ramp').");
+            input.def("test_stroke", [](const std::string& name) {
+                ScriptStroke result;
+                result.data = TestStrokes::make(name);
+                if (result.data.empty()) {
+                    throw std::invalid_argument("there is no test stroke called '" + name + "'");
+                }
+                return result;
+            }, py::arg("name"), "One of the made-up test strokes as a Stroke (with time, and pressure except the mouse one). ValueError for an unknown name.");
+
             input.def("process", [](const ScriptStroke& stroke, const std::string& asset) {
                 if (stroke.data.size() < 2) {
                     throw std::invalid_argument("a stroke needs at least two samples");
@@ -2032,8 +2118,12 @@ namespace curvy {
         }
         // Input assets come from the process-global asset library, so these run on the main thread as the jitnodes.assets calls do.
         py::module_ input = module.attr("input");
-        for (const char* name : {"assets", "process"}) {
+        for (const char* name : {"assets", "process", "test_strokes", "test_stroke"}) {
             input.attr(name) = guarded(input.attr(name));
+        }
+        py::module_ inputLibrary = input.attr("library");
+        for (const char* name : {"folder", "duplicate", "restore_default"}) {
+            inputLibrary.attr(name) = guarded(inputLibrary.attr(name));
         }
         py::module_ jitnodes = py::module_::import("jitnodes");
         for (const char* name : {"Network", "Node", "History"}) {

@@ -37,7 +37,7 @@
         layoutParams: { type: "FlexLayoutParams", weight: 1 },
         style: {
           type: "ViewStyle",
-          backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" }
+          backgroundRole: "ControlBackground"
         },
         childViews: [
           {
@@ -58,7 +58,7 @@
             },
             style: {
               type: "ViewStyle",
-              backgroundFill: { type: "Fill", kind: "Color", color: "#2e2e2e" }
+              backgroundRole: "TitleBackground"
             },
             desiredSize: { type: "Size", width: 560, height: 28 },
             desiredSizeOverride: true,
@@ -79,7 +79,7 @@
                   text: "wobble",
                   wordWrap: true,
                   font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
-                  textColor: "#f0f0f0",
+                  textRole: "ControlText",
                   textAlignment: "Left"
                 }
               },
@@ -98,7 +98,7 @@
                   text: "asset, version 2",
                   wordWrap: true,
                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                  textColor: "#a0a0a0",
+                  textRole: "MutedText",
                   textAlignment: "Left"
                 }
               }
@@ -262,7 +262,7 @@
                       text: "IDENTITY",
                       wordWrap: true,
                       font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
-                      textColor: "#a0a0a0",
+                      textRole: "MutedText",
                       textAlignment: "Left"
                     },
                     desiredSize: { type: "Size", width: 544, height: 16 },
@@ -299,7 +299,7 @@
                           text: "Type name",
                           wordWrap: true,
                           font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                          textColor: "#a0a0a0",
+                          textRole: "MutedText",
                           textAlignment: "Left"
                         },
                         desiredSize: { type: "Size", width: 90, height: 17 },
@@ -309,7 +309,7 @@
                         type: "TextField",
                         text: "wobble",
                         font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                        textColor: "#f0f0f0",
+                        textRole: "ControlText",
                         bounds: {
                           type: "Rect",
                           pos: { type: "Point", x: 98, y: 1 },
@@ -336,7 +336,7 @@
                       text: "Letters, digits and underscores. Cannot match a built-in node.",
                       wordWrap: true,
                       font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                      textColor: "#a0a0a0",
+                      textRole: "MutedText",
                       textAlignment: "Left"
                     },
                     desiredSize: { type: "Size", width: 544, height: 16 },
@@ -373,7 +373,7 @@
                           text: "Label",
                           wordWrap: true,
                           font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                          textColor: "#a0a0a0",
+                          textRole: "MutedText",
                           textAlignment: "Left"
                         },
                         desiredSize: { type: "Size", width: 90, height: 17 },
@@ -383,7 +383,7 @@
                         type: "TextField",
                         text: "Wobble",
                         font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                        textColor: "#f0f0f0",
+                        textRole: "ControlText",
                         bounds: {
                           type: "Rect",
                           pos: { type: "Point", x: 98, y: 1 },
@@ -427,7 +427,7 @@
                           text: "Category",
                           wordWrap: true,
                           font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                          textColor: "#a0a0a0",
+                          textRole: "MutedText",
                           textAlignment: "Left"
                         },
                         desiredSize: { type: "Size", width: 90, height: 17 },
@@ -438,7 +438,7 @@
                         text: "Deform",
                         placeholder: "Category",
                         font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                        textColor: "#f0f0f0",
+                        textRole: "ControlText",
                         bounds: {
                           type: "Rect",
                           pos: { type: "Point", x: 98, y: 1 },
@@ -482,7 +482,7 @@
                           text: "Author",
                           wordWrap: true,
                           font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                          textColor: "#a0a0a0",
+                          textRole: "MutedText",
                           textAlignment: "Left"
                         },
                         desiredSize: { type: "Size", width: 90, height: 17 },
@@ -491,7 +491,7 @@
                       {
                         type: "TextField",
                         font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                        textColor: "#f0f0f0",
+                        textRole: "ControlText",
                         bounds: {
                           type: "Rect",
                           pos: { type: "Point", x: 98, y: 1 },
@@ -518,7 +518,7 @@
                       text: "NODE",
                       wordWrap: true,
                       font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
-                      textColor: "#a0a0a0",
+                      textRole: "MutedText",
                       textAlignment: "Left"
                     },
                     desiredSize: { type: "Size", width: 544, height: 16 },
@@ -555,7 +555,7 @@
                           text: "Inputs",
                           wordWrap: true,
                           font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                          textColor: "#a0a0a0",
+                          textRole: "MutedText",
                           textAlignment: "Left"
                         },
                         desiredSize: { type: "Size", width: 90, height: 17 },
@@ -565,7 +565,7 @@
                         type: "TextField",
                         text: "1",
                         font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                        textColor: "#f0f0f0",
+                        textRole: "ControlText",
                         bounds: {
                           type: "Rect",
                           pos: { type: "Point", x: 98, y: 1 },
@@ -589,7 +589,7 @@
                           text: "0 to 16",
                           wordWrap: true,
                           font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                          textColor: "#a0a0a0",
+                          textRole: "MutedText",
                           textAlignment: "Left"
                         }
                       }
@@ -626,7 +626,7 @@
                           text: "Version",
                           wordWrap: true,
                           font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                          textColor: "#a0a0a0",
+                          textRole: "MutedText",
                           textAlignment: "Left"
                         },
                         desiredSize: { type: "Size", width: 90, height: 17 },
@@ -647,7 +647,7 @@
                           text: "2 (Save writes 3)",
                           wordWrap: true,
                           font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                          textColor: "#f0f0f0",
+                          textRole: "ControlText",
                           textAlignment: "Left"
                         }
                       }
@@ -680,7 +680,7 @@
                       text: "PROMOTED PARAMETERS",
                       wordWrap: true,
                       font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
-                      textColor: "#a0a0a0",
+                      textRole: "MutedText",
                       textAlignment: "Left"
                     },
                     desiredSize: { type: "Size", width: 544, height: 16 },
@@ -709,9 +709,9 @@
                         name: "paramScroll",
                         style: {
                           type: "ViewStyle",
-                          backgroundFill: { type: "Fill", kind: "Color", color: "#121212" },
+                          backgroundRole: "WindowBackground",
                           borderWidth: 1,
-                          borderFill: "#4a4a4a"
+                          borderRole: "ControlBorder"
                         },
                         desiredSize: { type: "Size", width: 190, height: 170 },
                         desiredSizeOverride: true,
@@ -770,7 +770,7 @@
                                   text: "Name",
                                   wordWrap: true,
                                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                                  textColor: "#a0a0a0",
+                                  textRole: "MutedText",
                                   textAlignment: "Left"
                                 },
                                 desiredSize: { type: "Size", width: 52, height: 17 },
@@ -780,7 +780,7 @@
                                 type: "TextField",
                                 text: "amount",
                                 font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                                textColor: "#f0f0f0",
+                                textRole: "ControlText",
                                 bounds: {
                                   type: "Rect",
                                   pos: { type: "Point", x: 60, y: 1 },
@@ -824,7 +824,7 @@
                                   text: "Label",
                                   wordWrap: true,
                                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                                  textColor: "#a0a0a0",
+                                  textRole: "MutedText",
                                   textAlignment: "Left"
                                 },
                                 desiredSize: { type: "Size", width: 52, height: 17 },
@@ -834,7 +834,7 @@
                                 type: "TextField",
                                 text: "Amount",
                                 font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                                textColor: "#f0f0f0",
+                                textRole: "ControlText",
                                 bounds: {
                                   type: "Rect",
                                   pos: { type: "Point", x: 60, y: 1 },
@@ -878,7 +878,7 @@
                                   text: "Default",
                                   wordWrap: true,
                                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                                  textColor: "#a0a0a0",
+                                  textRole: "MutedText",
                                   textAlignment: "Left"
                                 },
                                 desiredSize: { type: "Size", width: 52, height: 17 },
@@ -888,7 +888,7 @@
                                 type: "TextField",
                                 text: "0.3",
                                 font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                                textColor: "#f0f0f0",
+                                textRole: "ControlText",
                                 bounds: {
                                   type: "Rect",
                                   pos: { type: "Point", x: 60, y: 1 },
@@ -931,7 +931,7 @@
                                   text: "Min",
                                   wordWrap: true,
                                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                                  textColor: "#a0a0a0",
+                                  textRole: "MutedText",
                                   textAlignment: "Left"
                                 },
                                 desiredSize: { type: "Size", width: 52, height: 17 },
@@ -941,7 +941,7 @@
                                 type: "TextField",
                                 text: "0",
                                 font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                                textColor: "#f0f0f0",
+                                textRole: "ControlText",
                                 bounds: {
                                   type: "Rect",
                                   pos: { type: "Point", x: 60, y: 1 },
@@ -965,7 +965,7 @@
                                   text: "Max",
                                   wordWrap: true,
                                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                                  textColor: "#a0a0a0",
+                                  textRole: "MutedText",
                                   textAlignment: "Left"
                                 }
                               },
@@ -973,7 +973,7 @@
                                 type: "TextField",
                                 text: "1",
                                 font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                                textColor: "#f0f0f0",
+                                textRole: "ControlText",
                                 bounds: {
                                   type: "Rect",
                                   pos: { type: "Point", x: 154, y: 1 },
@@ -1016,7 +1016,7 @@
                                   text: "Group",
                                   wordWrap: true,
                                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                                  textColor: "#a0a0a0",
+                                  textRole: "MutedText",
                                   textAlignment: "Left"
                                 },
                                 desiredSize: { type: "Size", width: 52, height: 17 },
@@ -1025,7 +1025,7 @@
                               {
                                 type: "TextField",
                                 font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                                textColor: "#f0f0f0",
+                                textRole: "ControlText",
                                 bounds: {
                                   type: "Rect",
                                   pos: { type: "Point", x: 60, y: 1 },
@@ -1069,7 +1069,7 @@
                                   text: "Tooltip",
                                   wordWrap: true,
                                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                                  textColor: "#a0a0a0",
+                                  textRole: "MutedText",
                                   textAlignment: "Left"
                                 },
                                 desiredSize: { type: "Size", width: 52, height: 17 },
@@ -1079,7 +1079,7 @@
                                 type: "TextField",
                                 text: "How far points move",
                                 font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                                textColor: "#f0f0f0",
+                                textRole: "ControlText",
                                 bounds: {
                                   type: "Rect",
                                   pos: { type: "Point", x: 60, y: 1 },
@@ -1162,7 +1162,7 @@
                       text: "referenceWidth and guideLength together make an asset a brush.",
                       wordWrap: true,
                       font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                      textColor: "#ffb454",
+                      textRole: "HighlightBackground",
                       textAlignment: "Left"
                     },
                     desiredSize: { type: "Size", width: 544, height: 16 },
@@ -1195,7 +1195,7 @@
                       text: "CONTENTS",
                       wordWrap: true,
                       font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
-                      textColor: "#a0a0a0",
+                      textRole: "MutedText",
                       textAlignment: "Left"
                     },
                     desiredSize: { type: "Size", width: 544, height: 16 },
@@ -1212,9 +1212,9 @@
                     name: "contentsPreview",
                     style: {
                       type: "ViewStyle",
-                      backgroundFill: { type: "Fill", kind: "Color", color: "#121212" },
+                      backgroundRole: "WindowBackground",
                       borderWidth: 1,
-                      borderFill: "#4a4a4a"
+                      borderRole: "ControlBorder"
                     },
                     desiredSize: { type: "Size", width: 544, height: 170 },
                     desiredSizeOverride: true,
@@ -1235,7 +1235,7 @@
                       text: "5 nodes. Instances cannot be entered.",
                       wordWrap: true,
                       font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                      textColor: "#a0a0a0",
+                      textRole: "MutedText",
                       textAlignment: "Left"
                     },
                     desiredSize: { type: "Size", width: 544, height: 16 },
@@ -1307,7 +1307,7 @@
                       text: "Edit unlocks a copy as a subnet; Save then re-creates the asset from it.",
                       wordWrap: true,
                       font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                      textColor: "#a0a0a0",
+                      textRole: "MutedText",
                       textAlignment: "Left"
                     },
                     desiredSize: { type: "Size", width: 544, height: 16 },
@@ -1340,7 +1340,7 @@
                       text: "PYTHON: WHEN IT RUNS",
                       wordWrap: true,
                       font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
-                      textColor: "#a0a0a0",
+                      textRole: "MutedText",
                       textAlignment: "Left"
                     },
                     desiredSize: { type: "Size", width: 544, height: 16 },
@@ -1369,9 +1369,9 @@
                         name: "eventScroll",
                         style: {
                           type: "ViewStyle",
-                          backgroundFill: { type: "Fill", kind: "Color", color: "#121212" },
+                          backgroundRole: "WindowBackground",
                           borderWidth: 1,
-                          borderFill: "#4a4a4a"
+                          borderRole: "ControlBorder"
                         },
                         desiredSize: { type: "Size", width: 170, height: 360 },
                         desiredSizeOverride: true,
@@ -1414,7 +1414,7 @@
                               text: "module",
                               wordWrap: true,
                               font: { type: "Font", name: "Segoe UI", size: 13, bold: true, italic: false, strikeThrough: false, underlined: false },
-                              textColor: "#f0f0f0",
+                              textRole: "ControlText",
                               textAlignment: "Left"
                             },
                             desiredSize: { type: "Size", width: 362, height: 20 },
@@ -1435,7 +1435,7 @@
                               text: "Once per session, the first time the asset is used (an instance is made, a file with one opens, or another script imports it). Defines helper functions; it is not tied to any node.",
                               wordWrap: true,
                               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                              textColor: "#a0a0a0",
+                              textRole: "MutedText",
                               textAlignment: "Left"
                             },
                             desiredSize: { type: "Size", width: 362, height: 92 },
@@ -1472,7 +1472,7 @@
                                   text: "Arguments",
                                   wordWrap: true,
                                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                                  textColor: "#a0a0a0",
+                                  textRole: "MutedText",
                                   textAlignment: "Left"
                                 },
                                 desiredSize: { type: "Size", width: 90, height: 17 },
@@ -1494,7 +1494,7 @@
                                   text: "none",
                                   wordWrap: true,
                                   font: { type: "Font", name: "Consolas", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                                  textColor: "#f0f0f0",
+                                  textRole: "ControlText",
                                   textAlignment: "Left"
                                 }
                               }
@@ -1513,7 +1513,7 @@
                               type: "ViewStyle",
                               backgroundFill: { type: "Fill", kind: "Color", color: "#181818" },
                               borderWidth: 1,
-                              borderFill: "#4a4a4a"
+                              borderRole: "ControlBorder"
                             },
                             desiredSize: { type: "Size", width: 362, height: 150 },
                             desiredSizeOverride: true,
@@ -1554,7 +1554,7 @@
                               text: "Runs on the main thread, never during a cook. Edits made here are part of the one undo step that caused the event.",
                               wordWrap: true,
                               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                              textColor: "#a0a0a0",
+                              textRole: "MutedText",
                               textAlignment: "Left"
                             }
                           }
@@ -1589,7 +1589,7 @@
                       text: "SUMMARY",
                       wordWrap: true,
                       font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
-                      textColor: "#a0a0a0",
+                      textRole: "MutedText",
                       textAlignment: "Left"
                     },
                     desiredSize: { type: "Size", width: 544, height: 16 },
@@ -1616,7 +1616,7 @@
                         type: "TextField",
                         text: "Moves points along a sine wave.",
                         font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                        textColor: "#f0f0f0",
+                        textRole: "ControlText",
                         bounds: {
                           type: "Rect",
                           pos: { type: "Point", x: 0, y: 1 },
@@ -1643,7 +1643,7 @@
                       text: "HELP TEXT",
                       wordWrap: true,
                       font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
-                      textColor: "#a0a0a0",
+                      textRole: "MutedText",
                       textAlignment: "Left"
                     },
                     desiredSize: { type: "Size", width: 544, height: 16 },
@@ -1654,7 +1654,7 @@
                     text: "Wobble moves every point by a sine of its position. amount: how far; speed: how fast it animates.",
                     font: { type: "Font", name: "Consolas", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                     wordWrap: true,
-                    textColor: "#f0f0f0",
+                    textRole: "ControlText",
                     bounds: {
                       type: "Rect",
                       pos: { type: "Point", x: 0, y: 68 },
@@ -1691,7 +1691,7 @@
                       text: "EXTRA FILES",
                       wordWrap: true,
                       font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
-                      textColor: "#a0a0a0",
+                      textRole: "MutedText",
                       textAlignment: "Left"
                     },
                     desiredSize: { type: "Size", width: 544, height: 16 },
@@ -1707,9 +1707,9 @@
                     name: "filesScroll",
                     style: {
                       type: "ViewStyle",
-                      backgroundFill: { type: "Fill", kind: "Color", color: "#121212" },
+                      backgroundRole: "WindowBackground",
                       borderWidth: 1,
-                      borderFill: "#4a4a4a"
+                      borderRole: "ControlBorder"
                     },
                     desiredSize: { type: "Size", width: 544, height: 150 },
                     desiredSizeOverride: true,
@@ -1798,7 +1798,7 @@
             },
             style: {
               type: "ViewStyle",
-              backgroundFill: { type: "Fill", kind: "Color", color: "#2e2e2e" }
+              backgroundRole: "TitleBackground"
             },
             desiredSize: { type: "Size", width: 560, height: 52 },
             desiredSizeOverride: true,
@@ -1819,7 +1819,7 @@
                   text: "Unsaved changes: 1 instance will be outdated",
                   wordWrap: true,
                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                  textColor: "#ffb454",
+                  textRole: "HighlightBackground",
                   textAlignment: "Left"
                 },
                 desiredSize: { type: "Size", width: 172, height: 36 },

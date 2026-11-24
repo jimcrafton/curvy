@@ -18,8 +18,7 @@ namespace curvy {
         Label* makeLabel(SubView& parent, bool muted) {
             auto* label = new Label();
             label->setTextAlignment(TextAlignment::Left);
-            const Theme& theme = Theme::current();
-            label->setTextColor(BLRgba32(Theme::argb(muted ? theme.textMuted : theme.textPrimary)));
+            label->setTextRole(muted ? "MutedText" : "ControlText");
             parent.addChild(label);
             return label;
         }

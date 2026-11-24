@@ -19,6 +19,18 @@ namespace curvy {
 
     using namespace newui;
 
+    std::string& FreehandTool::savedInputAsset() const {
+        Settings& settings = context_.settings;
+        return mode_ == Mode::Scatter ? settings.scatterInputAsset : mode_ == Mode::Paintbrush ? settings.paintbrushInputAsset : settings.pencilInputAsset;
+    }
+
+    FreehandTool::FreehandTool(ToolContext context, Mode mode) : context_(std::move(context)), mode_(mode) {
+        inputAsset_ = savedInputAsset();
+        if (!inputAsset_.empty() && !jitnodes::NodeRegistry::instance().has(inputAsset_)) {
+            inputAsset_.clear();
+        }
+    }
+
     void FreehandTool::setSmoothing(int value) {
         smoothing_ = std::max(0, std::min(100, value));
     }
@@ -229,6 +241,9 @@ namespace curvy {
         if (!lastPath_.valid()) {
             return false;
         }
+        if (context_.strokeRecorded) {
+            context_.strokeRecorded(session->data());
+        }
         context_.say("Stroke added with " + inputAsset_);
         return true;
     }
@@ -367,8 +382,25 @@ namespace curvy {
             const std::vector<jitnodes::AssetEntry> entries = InputAssetLibrary::list();
             const std::size_t index = std::size_t(std::max(0.0, value));
             inputAsset_ = index >= 1 && index <= entries.size() ? entries[index - 1].name : std::string();
+            savedInputAsset() = inputAsset_;
+            if (context_.saveSettings) {
+                context_.saveSettings();
+            }
         };
         list.push_back(std::move(asset));
+
+        ToolOption edit;
+        edit.id = "editInputAsset";
+        edit.label = "Asset";
+        edit.kind = ToolOption::Kind::Action;
+        edit.choices = {"Edit in library..."};
+        edit.enabled = [this]() { return !inputAsset_.empty(); };
+        edit.set = [this](double) {
+            if (!inputAsset_.empty() && context_.editInputAsset) {
+                context_.editInputAsset(inputAsset_);
+            }
+        };
+        list.push_back(std::move(edit));
         return list;
     }
 

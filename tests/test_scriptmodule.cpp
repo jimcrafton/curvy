@@ -1694,6 +1694,25 @@ TEST(ScriptModule, processRunsAStrokeThroughAnInputAssetOnAScratchGraph) {
     EXPECT_EQ(result.output, "True\nTrue 4 True\nTrue\nrefused\n");
 }
 
+TEST(ScriptModule, theTestStrokesAreStrokesAScriptCanProcess) {
+    installShippedInputAssets();
+    curvy::SketchDocument document;
+    document.newBlank("Input", 612.0f, 792.0f);
+    const auto result = runOn(document,
+                              "names = curvy.input.test_strokes()\n"
+                              "print(names[0], len(names))\n"
+                              "s = curvy.input.test_stroke('Slow curve')\n"
+                              "p = curvy.input.process(s, 'inputSpeedToWidth')\n"
+                              "print(len(s) > 20, s.pen, len(p.attributes()['w']) == len(p))\n"
+                              "print(curvy.input.test_stroke('Circle, mouse').pen)\n"
+                              "try:\n"
+                              "    curvy.input.test_stroke('nope')\n"
+                              "except ValueError:\n"
+                              "    print('refused')\n");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "Slow curve 4\nTrue True True\nFalse\nrefused\n");
+}
+
 TEST(ScriptModule, addStrokePutsAnInputStrokeIntoTheDocumentInOneUndoStep) {
     installShippedInputAssets();
     curvy::SketchDocument document;
@@ -1720,4 +1739,47 @@ TEST(ScriptModule, addStrokePutsAnInputStrokeIntoTheDocumentInOneUndoStep) {
     EXPECT_GT(document.artwork()->primitiveCount(), 10u);
     document.undoStack().undo();
     EXPECT_TRUE(document.artwork() == nullptr || document.artwork()->primitiveCount() == 0u) << "the whole script run is one undo step";
+}
+
+TEST(ScriptModule, inputAssetsCanBePublishedRevertedDuplicatedAndRestoredFromAScript) {
+    installShippedInputAssets();
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "curvyScriptLibrary";
+    std::filesystem::remove_all(folder);
+    curvy::InputAssetLibrary::setFolders(folder, curvy::executableDirectory() / "Resources" / "inputassets");
+    curvy::SketchDocument document;
+    document.newBlank("Input", 612.0f, 792.0f);
+    const auto result = runOn(document,
+                              "sn = doc.add_node('subnet', 'mine')\n"
+                              "try:\n"
+                              "    doc.assets.publish_input(sn, '9 bad name')\n"
+                              "except ValueError:\n"
+                              "    print('bad name')\n"
+                              "doc.assets.revert_input(sn, 'inputSpeedToWidth')\n"
+                              "print(doc.assets.publish_input(sn, 'scriptPublished'))\n"
+                              "print('scriptPublished' in [a.name for a in curvy.input.assets()])\n"
+                              "curvy.input.library.duplicate('scriptPublished', 'scriptCopy')\n"
+                              "print('scriptCopy' in [a.name for a in curvy.input.assets()])\n"
+                              "for bad in (lambda: curvy.input.library.duplicate('scriptPublished', 'scriptCopy'),\n"
+                              "            lambda: curvy.input.library.duplicate('noSuchAsset', 'x'),\n"
+                              "            lambda: curvy.input.library.restore_default('scriptPublished'),\n"
+                              "            lambda: doc.assets.revert_input(sn, 'noSuchAsset')):\n"
+                              "    try:\n"
+                              "        bad()\n"
+                              "    except ValueError:\n"
+                              "        print('refused')\n"
+                              "curvy.input.library.restore_default('inputSpeedToWidth')\n"
+                              "layer = doc.add_layer()\n"
+                              "s = curvy.input.Stroke.from_arrays([0, 10, 20, 30], [0, 5, 0, 5], t=[0, 0.1, 0.2, 0.3])\n"
+                              "last = layer.add_stroke(s, asset='scriptPublished')\n"
+                              "print(doc.assets.stroke_asset(last), repr(doc.assets.stroke_asset(layer)))\n"
+                              "print(curvy.input.library.folder().endswith('curvyScriptLibrary'))\n");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "bad name\nscriptPublished\nTrue\nTrue\nrefused\nrefused\nrefused\nrefused\nscriptPublished ''\nTrue\n");
+    EXPECT_TRUE(std::filesystem::exists(folder / "scriptPublished.asset.json"));
+    EXPECT_TRUE(std::filesystem::exists(folder / "scriptCopy.asset.json"));
+    jitnodes::AssetLibrary::instance().uninstall("scriptCopy");
+    document.newBlank("Done", 612.0f, 792.0f);
+    jitnodes::AssetLibrary::instance().uninstall("scriptPublished");
+    curvy::InputAssetLibrary::setFolders({}, {});
+    std::filesystem::remove_all(folder);
 }

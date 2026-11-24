@@ -1,5 +1,6 @@
 #pragma once
 
+#include "curvy/inputstroke.h"
 #include "curvy/settings.h"
 
 #include <blend2d/blend2d.h>
@@ -91,6 +92,8 @@ namespace curvy {
         std::function<bool()> menuOpen;
         std::function<void()> showSelectBy;            // expands the Select by panel
         std::function<void()> selectSimilar;           // selects what has the selected shape's value of the panel's property
+        std::function<void(const StrokeData&)> strokeRecorded;   // a stroke that went through an input asset ended: the library's "Last stroke"
+        std::function<void(const std::string&)> editInputAsset;   // shows the library graph with the subnet of this input asset type selected
         // Opens the perspective setup picker; the host calls back with the kind (1..3 points) and variant (1..3) the user chose.
         std::function<void(std::function<void(int, int)>)> pickPerspective;
     };

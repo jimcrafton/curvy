@@ -24,10 +24,26 @@ folder `<folder of the settings file>/library/assets` the first time (a file tha
 ## The library graph
 
 Command palette: **Show the input asset library graph** (`library.show`) swaps the graph view to the library's own graph (never part of a document,
-kept in `library/library.curvy`); **Back to the document graph** (`library.back`) returns. In it, `library.newAsset` adds a subnet whose first node is
+kept in `library/library.curvy`); **Back to the document graph** (`library.back`, Alt+Left in the graph, or the "Back to document" button) returns. While the library graph is shown a
+coloured "MY LIBRARY" banner (`libraryBanner` in `Resources/graphView.newui`, from the mockup `docs/mockups/inputLibraryGraph.html`) sits above the graph toolbar. In it, `library.newAsset` adds a subnet whose first node is
 `subnetInput` "stroke", `library.publish` writes the subnet as `<name>.asset.json` into the library folder and registers it (the subnet gets the tag
 `inputAsset:<type>`), `library.revert` puts the registered contents back into the subnet, `library.duplicate` copies it. Edit the contents the usual
 way (enter the subnet, wire nodes). Publishing again bumps the asset's version; instances in documents then show as outdated until updated.
+
+Also in the palette: `library.restoreDefault` (puts the shipped version of the selected asset back) and `library.updateStrokes` (rebuilds the strokes
+made with the selected asset after a publish; it also works in the document graph on a selected stroke). Publishing says how many strokes in the
+document use an older version. The tool card's **Edit in library...** button (Freehand, Paintbrush, Scatter, enabled once an asset is chosen) shows the
+library graph with the asset's subnet selected, making the subnet from the installed definition when the library has none (`LibraryDocument::openAsset`).
+
+## The test-stroke strip
+
+While the library graph shows, a strip under it (`Resources/generatorPreview.newui`, from `docs/mockups/inputGeneratorPreview.html`) runs a test stroke
+through the selected subnet, **including edits that are not published yet**, and shows the result: line plots of pressure, speed and `w` over the
+stroke's time (each scaled to its own range; a dashed grey line is the attribute before the asset, a coloured one after it) and the resulting stroke
+drawn with its width. Choose the test stroke in the drop down: *Last stroke* (the last stroke a tool drew through an input asset), or a made-up one
+(*Slow curve*, *Quick flick*, *Circle, mouse*, *Synthetic ramp*; `TestStrokes`, also `curvy.input.test_strokes()` / `test_stroke(name)` in Python). The
+check boxes choose what is plotted. Any change of the library graph or of the selection recooks it. With nothing selected the stroke shows as
+recorded; a cook that fails shows no result (`GeneratorPreviewStrip::message()` holds the reason).
 
 ## Code map
 
@@ -41,12 +57,13 @@ way (enter the subnet, wire nodes). Publishing again bumps the asset's version; 
 | `SketchDocument::appendLook`, `addStroke`, `PathLook::inputAsset` | `sketchdocument.h`, `sketchobjects.cpp` |
 | `InputAssetLibrary` | `inputassetlibrary.h` (user folder, seed, load, list, restore default) |
 | `LibraryDocument` | `librarydocument.h` (a `GraphDocument`); `GraphView` now holds a `GraphDocument*` (`sketchDocument()` is null while the library shows) |
+| `TestStrokes`, `StrokePreview`, the strip | `teststrokes.h`, `strokepreview.h` (cooks a stroke through an installed asset or an unpublished subnet), `generatorpreview.h` (`StrokePlotView`, `StrokeSampleView`, `GeneratorPreviewStrip`); the workspace shows it in `showLibraryGraph` and refreshes it from the library's `onGraphChanged` and the selection |
 | Python | `curvy.input`, see `docs/py-curvy-module.md` |
 
 ## Known limits
 
-- The plan's `BrushDef::inputAsset` does not exist: brushes are still in `tmp/`, so the tool holds the asset choice (it is not saved with the settings).
+- The plan's `BrushDef::inputAsset` does not exist: brushes are still in `tmp/`, so the tool holds the asset choice. It is saved in the settings (`Settings::pencilInputAsset`, `paintbrushInputAsset`, `scatterInputAsset`, one per tool, group `drawing`) and a tool starts with it again; an asset that is no longer installed is dropped.
 - The preview cooks on the UI thread, throttled; a very slow asset makes the preview lag, not the recording.
-- Python cannot publish or edit library assets yet (the library belongs to the window).
-- The Library has no test-stroke strip or ramp editor widget (mockups only), and no `Restore default` command (`InputAssetLibrary::restoreDefault` and `LibraryDocument::restoreDefault` exist).
-- The stroke options are not saved between runs.
+- Python publishes, reverts, duplicates and restores assets (`doc.assets.publish_input`, `revert_input`, `curvy.input.library`), but cannot edit the library graph itself (it belongs to the window).
+- Ramp parameters have an editor in the Node panel (`docs/ramp-editor.md`).
+- The other stroke options (smoothing, widths, scatter settings) are not saved between runs; only the Input asset choice is.

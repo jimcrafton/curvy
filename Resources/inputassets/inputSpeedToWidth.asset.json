@@ -18,7 +18,7 @@
       {
         id: 2, type: "remap", name: "speed",
         strings: { attribute: "speed", output: "w", ramp: "0 1 smooth, 1 0.25 smooth" },
-        floats: { inMin: 0, inMax: 1500 },
+        floats: { inMin: 0, inMax: 3000 },
         inputs: [1],
       },
     ],

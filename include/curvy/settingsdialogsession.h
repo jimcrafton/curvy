@@ -7,12 +7,14 @@
 #include "curvy/keyboardpage.h"
 #include "curvy/pythonhighlight.h"
 #include "curvy/settings.h"
+#include "curvy/theme.h"
 
 #include <newui/controls.h>
 #include <newui/dialogs.h>
 #include <newui/layout.h>
 #include <newui/models.h>
 #include <newui/rootview.h>
+#include <newui/uicolormanager.h>
 
 #include <algorithm>
 #include <cmath>
@@ -81,6 +83,8 @@ namespace curvy::settingsdialog {
     public:
         Session(newui::RootView& root, Settings& working, std::function<void(const Settings&)> changed)
             : root_(root), working_(working), changed_(std::move(changed)) {}
+        Session(const Session&) = delete;
+        Session& operator=(const Session&) = delete;
 
         newui::RootView& root() { return root_; }
 
@@ -240,6 +244,22 @@ namespace curvy::settingsdialog {
             root_.updateLayout();
         }
 
+        // What the canvas shows: the theme's pasteboard while it follows the theme, otherwise the chosen colour.
+        void showCanvasColour() {
+            using namespace newui;
+            const std::uint32_t rgb = working_.canvasFollowsTheme ? Theme::current().bgCanvas : working_.canvasBackground;
+            const bool wasUpdating = updating_;
+            updating_ = true;
+            if (auto* hexField = find<TextField>("canvasBackgroundHex")) {
+                hexField->setText(widen(hex(rgb)));
+            }
+            updating_ = wasUpdating;
+            if (auto* well = root_.findView("canvasBackgroundWell")) {
+                well->style().setBackgroundColor(Color(std::uint32_t(0xFF000000u | rgb), true));
+                well->redraw();
+            }
+        }
+
         // Working settings -> controls.
         void refresh() {
             using namespace newui;
@@ -247,13 +267,7 @@ namespace curvy::settingsdialog {
             for (const auto& sync : syncs_) {
                 sync();
             }
-            if (auto* hexField = find<TextField>("canvasBackgroundHex")) {
-                hexField->setText(widen(hex(working_.canvasBackground)));
-            }
-            if (auto* well = root_.findView("canvasBackgroundWell")) {
-                well->style().setBackgroundColor(Color(std::uint32_t(0xFF000000u | working_.canvasBackground), true));
-                well->redraw();
-            }
+            showCanvasColour();
             if (auto* folder = find<TextField>("exportFolder")) {
                 folder->setText(widen(working_.exportFolder));
             }
@@ -405,6 +419,7 @@ namespace curvy::settingsdialog {
             if (!updating_) {
                 updatePreview();
                 changed_(working_);
+                showCanvasColour();   // the app has applied the theme by now
             }
         }
 

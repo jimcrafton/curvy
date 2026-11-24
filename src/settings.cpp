@@ -164,6 +164,9 @@ namespace curvy {
                 cornerRadius = defaults.cornerRadius;
                 starInner = defaults.starInner;
                 pencilSmoothing = defaults.pencilSmoothing;
+                pencilInputAsset = defaults.pencilInputAsset;
+                paintbrushInputAsset = defaults.paintbrushInputAsset;
+                scatterInputAsset = defaults.scatterInputAsset;
                 break;
             case SettingsPage::Files:
                 autosave = defaults.autosave;
@@ -255,6 +258,9 @@ namespace curvy {
         number("cornerRadius", cornerRadius);
         number("starInner", starInner);
         number("pencilSmoothing", pencilSmoothing);
+        text("pencilInputAsset", pencilInputAsset);
+        text("paintbrushInputAsset", paintbrushInputAsset);
+        text("scatterInputAsset", scatterInputAsset);
         b["drawing"] = b.pop();
 
         b.push_object();
@@ -394,6 +400,13 @@ namespace curvy {
             readInt(g, "cornerRadius", cornerRadius, 0, 200);
             readInt(g, "starInner", starInner, 10, 90);
             readInt(g, "pencilSmoothing", pencilSmoothing, 0, 100);
+            for (auto field : {std::make_pair("pencilInputAsset", &pencilInputAsset), std::make_pair("paintbrushInputAsset", &paintbrushInputAsset),
+                               std::make_pair("scatterInputAsset", &scatterInputAsset)}) {
+                json5::value asset;
+                if (find(g, field.first, asset) && asset.is_string()) {
+                    *field.second = asset.get_c_str();
+                }
+            }
         }
         if (group(root, "files", g)) {
             readBool(g, "autosave", autosave);

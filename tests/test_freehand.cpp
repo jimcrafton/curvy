@@ -155,7 +155,7 @@ TEST_F(FreehandToolTest, theOptionsHoldSmoothingAndWidthWithinTheirLimits) {
     EXPECT_EQ(100, tool->smoothing());
     tool->setStrokeWidth(-1.0);
     EXPECT_GT(tool->strokeWidth(), 0.0);
-    EXPECT_EQ(3u, tool->options().size());
+    EXPECT_EQ(4u, tool->options().size());
 }
 
 TEST_F(FreehandToolTest, penPressureWidensTheLineInTheGraphAndAMouseKeepsAPlainStroke) {
@@ -229,7 +229,7 @@ TEST_F(FreehandToolTest, thePaintbrushNibOptionsStayInRange) {
     EXPECT_EQ(100.0, tool->nibRoundness());
     EXPECT_EQ(180.0, tool->nibAngle());
     EXPECT_GT(tool->nibWidth(), 0.0);
-    EXPECT_EQ(5u, tool->options().size());
+    EXPECT_EQ(6u, tool->options().size());
 }
 
 TEST_F(FreehandToolTest, theHintBarNamesTheCurrentTool) {
@@ -271,7 +271,7 @@ TEST_F(FreehandToolTest, theScatterOptionsChangeTheCopiesAndStayInRange) {
     EXPECT_GT(tool->scatterSize(), 0.0);
     EXPECT_EQ(180.0, tool->scatterRotation());
     EXPECT_EQ(curvy::ScatterShapes::count() - 1, tool->scatterShape());
-    EXPECT_EQ(9u, tool->options().size());
+    EXPECT_EQ(10u, tool->options().size());
 
     tool->setScatterShape(0);
     tool->setScatterSpacing(170.0);

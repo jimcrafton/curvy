@@ -26,7 +26,7 @@
       layout: { type: "FlexLayout", orientation: "Vertical" },
       style: {
         type: "ViewStyle",
-        backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" }
+        backgroundRole: "ControlBackground"
       },
       desiredSize: { type: "Size", width: 300, height: 560 },
       desiredSizeOverride: true,
@@ -70,7 +70,7 @@
                 text: "Library",
                 wordWrap: true,
                 font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
-                textColor: "#f0f0f0",
+                textRole: "ControlText",
                 textAlignment: "Left"
               }
             },
@@ -130,7 +130,7 @@
               type: "TextField",
               placeholder: "Search assets",
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-              textColor: "#f0f0f0",
+              textRole: "ControlText",
               bounds: {
                 type: "Rect",
                 pos: { type: "Point", x: 7, y: 7 },
@@ -167,9 +167,9 @@
           layoutParams: { type: "FlexLayoutParams", weight: 1 },
           style: {
             type: "ViewStyle",
-            backgroundFill: { type: "Fill", kind: "Color", color: "#121212" },
+            backgroundRole: "WindowBackground",
             borderWidth: 1,
-            borderFill: "#4a4a4a"
+            borderRole: "ControlBorder"
           },
           childViews: [
             {
@@ -186,7 +186,7 @@
                 text: "BRUSHES",
                 wordWrap: true,
                 font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
-                textColor: "#a0a0a0",
+                textRole: "MutedText",
                 textAlignment: "Left"
               },
               desiredSize: { type: "Size", width: 300, height: 18 },
@@ -225,7 +225,7 @@
                     text: "inkPen",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#f0f0f0",
+                    textRole: "ControlText",
                     textAlignment: "Left"
                   }
                 },
@@ -240,14 +240,14 @@
                   },
                   style: {
                     type: "LabelStyle",
-                    backgroundFill: { type: "Fill", kind: "Color", color: "#2e2e2e" },
+                    backgroundRole: "TitleBackground",
                     borderWidth: 1,
-                    borderFill: "#4a4a4a",
+                    borderRole: "ControlBorder",
                     rectRadius: 8,
                     text: "Brush",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#a0a0a0",
+                    textRole: "MutedText",
                     textAlignment: "Left"
                   },
                   desiredSize: { type: "Size", width: 30, height: 16 },
@@ -267,7 +267,7 @@
                     text: "v3",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#a0a0a0",
+                    textRole: "MutedText",
                     textAlignment: "Right"
                   },
                   desiredSize: { type: "Size", width: 26, height: 17 },
@@ -308,7 +308,7 @@
                     text: "oilBristle",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#f0f0f0",
+                    textRole: "ControlText",
                     textAlignment: "Left"
                   }
                 },
@@ -323,14 +323,14 @@
                   },
                   style: {
                     type: "LabelStyle",
-                    backgroundFill: { type: "Fill", kind: "Color", color: "#2e2e2e" },
+                    backgroundRole: "TitleBackground",
                     borderWidth: 1,
-                    borderFill: "#4a4a4a",
+                    borderRole: "ControlBorder",
                     rectRadius: 8,
                     text: "Brush",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#a0a0a0",
+                    textRole: "MutedText",
                     textAlignment: "Left"
                   },
                   desiredSize: { type: "Size", width: 30, height: 16 },
@@ -347,14 +347,14 @@
                   },
                   style: {
                     type: "LabelStyle",
-                    backgroundFill: { type: "Fill", kind: "Color", color: "#2e2e2e" },
+                    backgroundRole: "TitleBackground",
                     borderWidth: 1,
                     borderFill: "#ffb454",
                     rectRadius: 8,
                     text: "Outdated 2",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#ffb454",
+                    textRole: "HighlightBackground",
                     textAlignment: "Left"
                   },
                   desiredSize: { type: "Size", width: 58, height: 16 },
@@ -374,7 +374,7 @@
                     text: "v5",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#a0a0a0",
+                    textRole: "MutedText",
                     textAlignment: "Right"
                   },
                   desiredSize: { type: "Size", width: 26, height: 17 },
@@ -396,7 +396,7 @@
                 text: "DEFORM",
                 wordWrap: true,
                 font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
-                textColor: "#a0a0a0",
+                textRole: "MutedText",
                 textAlignment: "Left"
               },
               desiredSize: { type: "Size", width: 300, height: 18 },
@@ -439,7 +439,7 @@
                     text: "wobble",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#f0f0f0",
+                    textRole: "ControlText",
                     textAlignment: "Left"
                   }
                 },
@@ -454,14 +454,14 @@
                   },
                   style: {
                     type: "LabelStyle",
-                    backgroundFill: { type: "Fill", kind: "Color", color: "#2e2e2e" },
+                    backgroundRole: "TitleBackground",
                     borderWidth: 1,
                     borderFill: "#ffb454",
                     rectRadius: 8,
                     text: "Outdated 1",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#ffb454",
+                    textRole: "HighlightBackground",
                     textAlignment: "Left"
                   },
                   desiredSize: { type: "Size", width: 58, height: 16 },
@@ -481,7 +481,7 @@
                     text: "v2",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#a0a0a0",
+                    textRole: "MutedText",
                     textAlignment: "Right"
                   },
                   desiredSize: { type: "Size", width: 26, height: 17 },
@@ -522,7 +522,7 @@
                     text: "scaler",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#f0f0f0",
+                    textRole: "ControlText",
                     textAlignment: "Left"
                   }
                 },
@@ -540,7 +540,7 @@
                     text: "v1",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#a0a0a0",
+                    textRole: "MutedText",
                     textAlignment: "Right"
                   },
                   desiredSize: { type: "Size", width: 26, height: 17 },
@@ -562,7 +562,7 @@
                 text: "EMBEDDED IN THIS DOCUMENT",
                 wordWrap: true,
                 font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
-                textColor: "#a0a0a0",
+                textRole: "MutedText",
                 textAlignment: "Left"
               },
               desiredSize: { type: "Size", width: 300, height: 18 },
@@ -601,7 +601,7 @@
                     text: "myRipple",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#f0f0f0",
+                    textRole: "ControlText",
                     textAlignment: "Left"
                   }
                 },
@@ -616,14 +616,14 @@
                   },
                   style: {
                     type: "LabelStyle",
-                    backgroundFill: { type: "Fill", kind: "Color", color: "#2e2e2e" },
+                    backgroundRole: "TitleBackground",
                     borderWidth: 1,
-                    borderFill: "#4a4a4a",
+                    borderRole: "ControlBorder",
                     rectRadius: 8,
                     text: "Embedded",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#a0a0a0",
+                    textRole: "MutedText",
                     textAlignment: "Left"
                   },
                   desiredSize: { type: "Size", width: 47, height: 16 },
@@ -643,7 +643,7 @@
                     text: "v1",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#a0a0a0",
+                    textRole: "MutedText",
                     textAlignment: "Right"
                   },
                   desiredSize: { type: "Size", width: 26, height: 17 },
@@ -694,7 +694,7 @@
                 text: "1 instance is older than v2",
                 wordWrap: true,
                 font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                textColor: "#ffb454",
+                textRole: "HighlightBackground",
                 textAlignment: "Left"
               }
             },
@@ -735,9 +735,9 @@
           },
           style: {
             type: "ViewStyle",
-            backgroundFill: { type: "Fill", kind: "Color", color: "#2e2e2e" },
+            backgroundRole: "TitleBackground",
             borderWidth: 1,
-            borderFill: "#4a4a4a"
+            borderRole: "ControlBorder"
           },
           childViews: [
             {
@@ -755,7 +755,7 @@
                 text: "wobble",
                 wordWrap: true,
                 font: { type: "Font", name: "Segoe UI", size: 13, bold: true, italic: false, strikeThrough: false, underlined: false },
-                textColor: "#f0f0f0",
+                textRole: "ControlText",
                 textAlignment: "Left"
               },
               desiredSize: { type: "Size", width: 284, height: 20 },
@@ -787,7 +787,7 @@
                     text: "Label",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#a0a0a0",
+                    textRole: "MutedText",
                     textAlignment: "Left"
                   },
                   desiredSize: { type: "Size", width: 70, height: 18 },
@@ -809,7 +809,7 @@
                     text: "Wobble",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#f0f0f0",
+                    textRole: "ControlText",
                     textAlignment: "Left"
                   }
                 }
@@ -841,7 +841,7 @@
                     text: "Inputs",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#a0a0a0",
+                    textRole: "MutedText",
                     textAlignment: "Left"
                   },
                   desiredSize: { type: "Size", width: 70, height: 18 },
@@ -863,7 +863,7 @@
                     text: "1",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#f0f0f0",
+                    textRole: "ControlText",
                     textAlignment: "Left"
                   }
                 }
@@ -895,7 +895,7 @@
                     text: "Parameters",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#a0a0a0",
+                    textRole: "MutedText",
                     textAlignment: "Left"
                   },
                   desiredSize: { type: "Size", width: 70, height: 18 },
@@ -917,7 +917,7 @@
                     text: "amount, speed",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#f0f0f0",
+                    textRole: "ControlText",
                     textAlignment: "Left"
                   }
                 }
@@ -949,7 +949,7 @@
                     text: "Instances",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#a0a0a0",
+                    textRole: "MutedText",
                     textAlignment: "Left"
                   },
                   desiredSize: { type: "Size", width: 70, height: 18 },
@@ -971,7 +971,7 @@
                     text: "3 in this document",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#f0f0f0",
+                    textRole: "ControlText",
                     textAlignment: "Left"
                   }
                 }
@@ -1003,7 +1003,7 @@
                     text: "File",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#a0a0a0",
+                    textRole: "MutedText",
                     textAlignment: "Left"
                   },
                   desiredSize: { type: "Size", width: 70, height: 18 },
@@ -1025,7 +1025,7 @@
                     text: "Assets/wobble.asset.json",
                     wordWrap: true,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-                    textColor: "#f0f0f0",
+                    textRole: "ControlText",
                     textAlignment: "Left"
                   }
                 }
@@ -1171,7 +1171,7 @@
             text: "12 assets, 1 outdated",
             wordWrap: true,
             font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-            textColor: "#a0a0a0",
+            textRole: "MutedText",
             textAlignment: "Left"
           },
           desiredSize: { type: "Size", width: 300, height: 20 },

@@ -12,17 +12,6 @@
 
 namespace curvy {
 
-    namespace {
-
-        bool validType(const std::string& type) {
-            if (type.empty() || std::isdigit(static_cast<unsigned char>(type[0]))) {
-                return false;
-            }
-            return std::all_of(type.begin(), type.end(), [](unsigned char c) { return std::isalnum(c) || c == '_'; });
-        }
-
-    }
-
     LibraryDocument::LibraryDocument(std::filesystem::path assetFolder, std::filesystem::path graphFile)
         : assetFolder_(std::move(assetFolder)), graphFile_(std::move(graphFile)) {}
 
@@ -105,26 +94,9 @@ namespace curvy {
             return message_ = "Select a subnet first";
         }
         const std::string type = typeName.empty() ? (assetOf(subnet).empty() ? sanitize(node(subnet).name()) : assetOf(subnet)) : typeName;
-        if (!validType(type)) {
-            return message_ = "'" + type + "' is not a valid asset name (letters, digits and underscore)";
-        }
-        try {
-            jitnodes::AssetDefinition definition = jitnodes::AssetDefinition::fromNode(network(), subnet.id, type);
-            definition.category = InputAssetLibrary::kCategory;
-            if (definition.label.empty()) {
-                definition.label = node(subnet).name();
-            }
-            if (definition.inputs < 1) {
-                return message_ = "An input asset needs at least one input, the stroke";
-            }
-            if (jitnodes::AssetLibrary::instance().has(type)) {
-                definition.version = std::max(definition.version, jitnodes::AssetLibrary::instance().definition(type).version);
-            }
-            std::error_code ignored;
-            std::filesystem::create_directories(assetFolder_, ignored);
-            jitnodes::AssetLibrary::instance().save(definition, (assetFolder_ / (type + ".asset.json")).u8string());
-        } catch (const std::exception& problem) {
-            return message_ = problem.what();
+        const std::string problem = InputAssetLibrary::publish(networkOf(subnet.scope), subnet.id, type, assetFolder_);
+        if (!problem.empty()) {
+            return message_ = problem;
         }
         const std::string tag = std::string(kTagPrefix) + type;
         if (assetOf(subnet) != tag.substr(std::string(kTagPrefix).size())) {
@@ -172,6 +144,31 @@ namespace curvy {
             const jitnodes::NodeId id = net.addNode("subnet", net.uniqueName(node(subnet).name()));
             definition.applyTo(net, id);
             commitGraphEdit(before, "Duplicate input asset");
+            return NodeRef(id);
+        } catch (const std::exception& problem) {
+            message_ = problem.what();
+            return NodeRef();
+        }
+    }
+
+    NodeRef LibraryDocument::openAsset(const std::string& type) {
+        message_.clear();
+        const NodeRef existing = subnetOf(type);
+        if (existing.valid()) {
+            return existing;
+        }
+        if (!jitnodes::AssetLibrary::instance().has(type)) {
+            message_ = "The input asset " + type + " is not installed";
+            return NodeRef();
+        }
+        try {
+            const jitnodes::AssetDefinition definition = jitnodes::AssetLibrary::instance().definition(type);
+            const jitnodes::GraphSnapshot before = snapshotGraph();
+            jitnodes::Network& net = network();
+            const jitnodes::NodeId id = net.addNode("subnet", net.uniqueName(definition.label.empty() ? type : definition.label));
+            definition.applyTo(net, id);
+            net.node(id).setTags({std::string(kTagPrefix) + type});
+            commitGraphEdit(before, "Open input asset");
             return NodeRef(id);
         } catch (const std::exception& problem) {
             message_ = problem.what();

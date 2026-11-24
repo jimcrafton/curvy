@@ -124,6 +124,9 @@ namespace curvy {
             newui::Color color;
         };
 
+        // The theme's colour sets and plain-text colour follow the theme; the user's settings are applied again.
+        void themeChanged() override;
+
         void scheduleHighlight();
         void scheduleSyntaxCheck();
         // Sets the text's marks: the find marks given plus the syntax problem's squiggle.
@@ -139,6 +142,7 @@ namespace curvy {
         void findOptionsChanged();
 
         std::shared_ptr<const CodeLanguage> language_;
+        Settings settings_;
         std::optional<std::pair<SavedFill, SavedFill>> themeBackground_;
         std::optional<SyntaxProblem> problem_;
         newui::Label* problemLabel_ = nullptr;
