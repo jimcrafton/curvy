@@ -2,6 +2,7 @@
 
 #include <newui/keyboard_constants.h>
 #include <newui/mouse_constants.h>
+#include <newui/rootview.h>
 #include <newui/uicolormanager.h>
 
 #include <algorithm>
@@ -122,6 +123,18 @@ namespace curvy {
         onMouseDown.add(this, &RampCurveView::handleMouseDown);
         onMouseMove.add(this, &RampCurveView::handleMouseMove);
         onMouseUp.add(this, &RampCurveView::handleMouseUp);
+        onKeyDown += [this](View&, std::uint32_t, int, int, std::uint32_t vk) {
+            if ((vk != vkDelete && vk != vkBackSpace) || model_ == nullptr || model_->size() <= 2) {
+                return SyncReturn(SyncReturn::Ignored);
+            }
+            onDragStarted(*this);
+            model_->removePoint(model_->selected());
+            style().markDirty();
+            onChanged(*this);
+            onSelectionChanged(*this);
+            onDragFinished(*this);
+            return SyncReturn(SyncReturn::Handled);
+        };
     }
 
     void RampCurveView::setModel(RampModel* model) {
@@ -175,6 +188,9 @@ namespace curvy {
     SyncReturn RampCurveView::handleMouseDown(View&, const Point& pt, std::uint32_t buttons, std::uint32_t) {
         if (model_ == nullptr) {
             return SyncReturn::Ignored;
+        }
+        if (RootView* root = rootView()) {
+            root->setFocusedSubView(this);
         }
         const std::optional<std::size_t> grabbed = pointAt(pt);
         if ((buttons & mbmRightButton) != 0) {

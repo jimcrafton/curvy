@@ -77,7 +77,6 @@ namespace curvy {
         if (list_ == nullptr) {
             return;
         }
-        list_->setRowHeight(24.0f);
         list_->onSelectionChanged += [this](ListView& changed) {
             const std::optional<std::size_t> index = changed.selectedIndex();
             if (!updating_ && index.has_value() && *index < listed_.size()) {

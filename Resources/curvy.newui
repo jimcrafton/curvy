@@ -1371,8 +1371,6 @@
                                   {
                                     type: "DropDownList",
                                     name: "spreadCombo",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     model: {
                                       type: "StringListModel",
@@ -1401,8 +1399,6 @@
                                   {
                                     type: "DropDownList",
                                     name: "gradientApplyCombo",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     model: {
                                       type: "StringListModel",
@@ -1415,8 +1411,6 @@
                               {
                                 type: "SegmentedControl",
                                 name: "colorModeControl",
-                                desiredSize: { type: "Size", width: 0, height: 24 },
-                                desiredSizeOverride: true,
                                 segments: ["Gray", "RGB", "CMYK", "HSB"],
                                 selectedIndex: 1
                               },
@@ -1440,8 +1434,6 @@
                                   {
                                     type: "Slider",
                                     name: "comp0Slider",
-                                    desiredSize: { type: "Size", width: 0, height: 24 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     value: 232,
                                     integer: true,
@@ -1476,8 +1468,6 @@
                                   {
                                     type: "Slider",
                                     name: "comp1Slider",
-                                    desiredSize: { type: "Size", width: 0, height: 24 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     value: 69,
                                     integer: true,
@@ -1512,8 +1502,6 @@
                                   {
                                     type: "Slider",
                                     name: "comp2Slider",
-                                    desiredSize: { type: "Size", width: 0, height: 24 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     value: 44,
                                     integer: true,
@@ -1548,8 +1536,6 @@
                                   {
                                     type: "Slider",
                                     name: "comp3Slider",
-                                    desiredSize: { type: "Size", width: 0, height: 24 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     value: 0,
                                     integer: true,
@@ -1584,8 +1570,6 @@
                                   {
                                     type: "Slider",
                                     name: "alphaSlider",
-                                    desiredSize: { type: "Size", width: 0, height: 24 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     value: 100,
                                     integer: true,
@@ -2216,8 +2200,6 @@
                                   {
                                     type: "DropDownList",
                                     name: "textFontCombo",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     model: {
                                       type: "StringListModel",
@@ -2495,7 +2477,6 @@
                                 name: "appearanceStack",
                                 desiredSize: { type: "Size", width: 0, height: 136 },
                                 desiredSizeOverride: true,
-                                rowHeight: 22,
                                 model: {
                                   type: "StringListModel",
                                   items: ["Stroke - 4 pt  100%", "Fill - Gradient  100%", "Fill - Solid  30% Multiply", "Drop Shadow - Multiply 75%  x4 y4 blur 6", "Round Corners - 14 pt", "Opacity - 75% Multiply"]
@@ -2619,8 +2600,6 @@
                                   {
                                     type: "Slider",
                                     name: "opacitySlider",
-                                    desiredSize: { type: "Size", width: 0, height: 24 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     value: 75,
                                     integer: true,
@@ -2654,8 +2633,6 @@
                                   {
                                     type: "DropDownList",
                                     name: "blendModeCombo",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     model: {
                                       type: "StringListModel",
@@ -2968,8 +2945,6 @@
                                   {
                                     type: "DropDownList",
                                     name: "symbolCombo",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     model: {
                                       type: "StringListModel",
@@ -3048,8 +3023,6 @@
                                   {
                                     type: "TextField",
                                     name: "symbolNameField",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     text: ""
                                   }
@@ -3147,8 +3120,6 @@
                                   {
                                     type: "DropDownList",
                                     name: "patternCombo",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     model: {
                                       type: "StringListModel",
@@ -3219,8 +3190,6 @@
                                   {
                                     type: "TextField",
                                     name: "patternNameField",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     text: ""
                                   }
@@ -3245,8 +3214,6 @@
                                   {
                                     type: "TextField",
                                     name: "patternScaleField",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     text: ""
                                   },
@@ -3269,8 +3236,6 @@
                                   {
                                     type: "TextField",
                                     name: "patternAngleField",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     text: ""
                                   }
@@ -3375,8 +3340,6 @@
                                   {
                                     type: "DropDownList",
                                     name: "brushCombo",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     model: {
                                       type: "StringListModel",
@@ -3471,8 +3434,6 @@
                                   {
                                     type: "TextField",
                                     name: "brushNameField",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     text: ""
                                   }
@@ -3497,8 +3458,6 @@
                                   {
                                     type: "TextField",
                                     name: "brushAngleField",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     text: ""
                                   },
@@ -3513,8 +3472,6 @@
                                   {
                                     type: "TextField",
                                     name: "brushRoundnessField",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     text: ""
                                   }
@@ -3539,8 +3496,6 @@
                                   {
                                     type: "TextField",
                                     name: "brushSpacingField",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     text: ""
                                   },
@@ -3555,8 +3510,6 @@
                                   {
                                     type: "TextField",
                                     name: "brushScatterField",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     text: ""
                                   }
@@ -3581,8 +3534,6 @@
                                   {
                                     type: "TextField",
                                     name: "brushSizeVariationField",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     text: ""
                                   },
@@ -3597,8 +3548,6 @@
                                   {
                                     type: "TextField",
                                     name: "brushRotationField",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     text: ""
                                   }
@@ -3650,8 +3599,6 @@
                                 {
                                   type: "DropDownList",
                                   name: "brushFitCombo",
-                                  desiredSize: { type: "Size", width: 0, height: 20 },
-                                  desiredSizeOverride: true,
                                   layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                   model: { type: "StringListModel", items: ["Stretch", "Guided", "Repeat"] },
                                   selectedIndex: 0
@@ -3667,8 +3614,6 @@
                                 {
                                   type: "DropDownList",
                                   name: "brushDirectionCombo",
-                                  desiredSize: { type: "Size", width: 0, height: 20 },
-                                  desiredSizeOverride: true,
                                   layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                   model: { type: "StringListModel", items: ["Left to right", "Top to bottom"] },
                                   selectedIndex: 0
@@ -3694,8 +3639,6 @@
                                 {
                                   type: "TextField",
                                   name: "brushHeadGuideField",
-                                  desiredSize: { type: "Size", width: 0, height: 20 },
-                                  desiredSizeOverride: true,
                                   layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                   text: ""
                                 },
@@ -3710,8 +3653,6 @@
                                 {
                                   type: "TextField",
                                   name: "brushTailGuideField",
-                                  desiredSize: { type: "Size", width: 0, height: 20 },
-                                  desiredSizeOverride: true,
                                   layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                   text: ""
                                 }
@@ -3736,8 +3677,6 @@
                                 {
                                   type: "DropDownList",
                                   name: "brushCornerCombo",
-                                  desiredSize: { type: "Size", width: 0, height: 20 },
-                                  desiredSizeOverride: true,
                                   layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                   model: { type: "StringListModel", items: ["Bend", "Smooth", "Miter", "Break"] },
                                   selectedIndex: 0
@@ -3753,8 +3692,6 @@
                                 {
                                   type: "TextField",
                                   name: "brushCornerRadiusField",
-                                  desiredSize: { type: "Size", width: 0, height: 20 },
-                                  desiredSizeOverride: true,
                                   layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                   text: ""
                                 }
@@ -3779,8 +3716,6 @@
                                 {
                                   type: "TextField",
                                   name: "brushMiterLimitField",
-                                  desiredSize: { type: "Size", width: 0, height: 20 },
-                                  desiredSizeOverride: true,
                                   layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                   text: ""
                                 },
@@ -3795,8 +3730,6 @@
                                 {
                                   type: "TextField",
                                   name: "brushBreakAngleField",
-                                  desiredSize: { type: "Size", width: 0, height: 20 },
-                                  desiredSizeOverride: true,
                                   layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                   text: ""
                                 }
@@ -3857,8 +3790,6 @@
                                 {
                                   type: "DropDownList",
                                   name: "brushLinkCombo",
-                                  desiredSize: { type: "Size", width: 0, height: 20 },
-                                  desiredSizeOverride: true,
                                   layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                   model: { type: "StringListModel", items: ["(none)"] },
                                   selectedIndex: 0
@@ -4005,8 +3936,6 @@
                                   {
                                     type: "TextField",
                                     name: "layerNameField",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     text: "Layer 1"
                                   }
@@ -4031,8 +3960,6 @@
                                   {
                                     type: "DropDownList",
                                     name: "layerColorCombo",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     model: {
                                       type: "StringListModel",
@@ -4150,8 +4077,6 @@
                                   {
                                     type: "DropDownList",
                                     name: "artboardCombo",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     model: {
                                       type: "StringListModel",
@@ -4180,8 +4105,6 @@
                                   {
                                     type: "TextField",
                                     name: "artboardNameField",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     text: "Artboard 1"
                                   }
@@ -4206,8 +4129,6 @@
                                   {
                                     type: "TextField",
                                     name: "artboardXField",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     text: "0"
                                   },
@@ -4222,8 +4143,6 @@
                                   {
                                     type: "TextField",
                                     name: "artboardYField",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     text: "0"
                                   }
@@ -4248,8 +4167,6 @@
                                   {
                                     type: "TextField",
                                     name: "artboardWidthField",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     text: "612"
                                   },
@@ -4264,8 +4181,6 @@
                                   {
                                     type: "TextField",
                                     name: "artboardHeightField",
-                                    desiredSize: { type: "Size", width: 0, height: 20 },
-                                    desiredSizeOverride: true,
                                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                                     text: "792"
                                   }

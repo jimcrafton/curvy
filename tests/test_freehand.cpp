@@ -10,6 +10,7 @@
 #include <newui/mouse_constants.h>
 #include <newui/pen.h>
 
+#include <chrono>
 #include <cmath>
 
 namespace {
@@ -218,6 +219,48 @@ TEST_F(FreehandToolTest, thePaintbrushMakesAFilledCalligraphicOutlineInsteadOfAS
 
     document.undoStack().undo();
     EXPECT_TRUE(document.childrenOf().empty() || document.artwork() == nullptr || document.artwork()->primitiveCount() == 0u);
+}
+
+TEST_F(FreehandToolTest, manyPaintbrushStrokesCanAllBeSelectedWithAMarquee) {
+    window().runCommand("tool.paintbrush");
+    for (int n = 0; n < 25; ++n) {
+        const double left = 40.0 + 90.0 * double(n % 6);
+        const double top = 200.0 + 80.0 * double(n / 6);
+        std::vector<BLPoint> points;
+        for (int i = 0; i <= 150; ++i) {
+            points.push_back(BLPoint(left + 0.5 * double(i), top + 12.0 * std::sin(double(i) * 0.1 + double(n)) + 2.0 * std::sin(double(i) * 1.3)));
+        }
+        stroke(points);
+    }
+    curvy::SketchDocument& document = window().document();
+    ASSERT_TRUE(document.artwork());
+    EXPECT_EQ(25u, document.artwork()->shapes().size());
+
+    window().runCommand("tool.select");
+    ASSERT_EQ("select", window().tools().current()->id());
+    window().pressed(pen_, at(30.0, 180.0), newui::mbmLeftButton, 0);
+    for (int i = 1; i <= 40; ++i) {
+        canvas().onMouseMove(canvas(), at(30.0 + 560.0 * double(i) / 40.0, 180.0 + 420.0 * double(i) / 40.0), newui::mbmLeftButton, 0);
+    }
+    canvas().onMouseUp(canvas(), at(590.0, 600.0), newui::mbmLeftButton, 0);
+    EXPECT_EQ(25u, window().graph().selectionModel().items().size()) << "the marquee takes every stroke it contains";
+
+    window().graph().selectionModel().clear();
+    window().settings().selectRegion = curvy::Settings::SelectRegion::Freehand;
+    std::vector<std::pair<double, double>> loop;
+    for (int i = 0; i <= 600; ++i) {
+        const double angle = 6.283185307 * double(i) / 600.0;
+        loop.push_back({310.0 + 450.0 * std::cos(angle), 400.0 + 330.0 * std::sin(angle)});
+    }
+    const auto started = std::chrono::steady_clock::now();
+    window().pressed(pen_, at(loop.front().first, loop.front().second), newui::mbmLeftButton, 0);
+    for (std::size_t i = 1; i < loop.size(); ++i) {
+        canvas().onMouseMove(canvas(), at(loop[i].first, loop[i].second), newui::mbmLeftButton, 0);
+    }
+    canvas().onMouseUp(canvas(), at(loop.back().first, loop.back().second), newui::mbmLeftButton, 0);
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    EXPECT_EQ(25u, window().graph().selectionModel().items().size()) << "a freehand loop takes every stroke it encloses";
+    EXPECT_LT(seconds, 3.0) << "a loop of 600 moves took " << seconds << " s";
 }
 
 TEST_F(FreehandToolTest, thePaintbrushNibOptionsStayInRange) {

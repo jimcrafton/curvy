@@ -1,5 +1,5 @@
-// Input asset: shapes the pen pressure into the width profile `w` through a curve. Open the ramp to change the curve; the default softens light
-// pressure so a thin stroke is not too thin.
+// Input asset: shapes the pen pressure into the width profile `w` through a curve. Open the ramp to change the curve; the default lets light
+// pressure draw a hairline and full pressure the full width.
 {
   format: "jitnodes-asset",
   version: 1,
@@ -17,7 +17,7 @@
       { id: 1, type: "subnetInput", name: "stroke", floats: { index: 0 }, inputs: [] },
       {
         id: 2, type: "remap", name: "curve",
-        strings: { attribute: "pressure", output: "w", ramp: "0 0.15 smooth, 0.5 0.6 smooth, 1 1 smooth" },
+        strings: { attribute: "pressure", output: "w", ramp: "0 0.04 smooth, 0.5 0.4 smooth, 1 1 smooth" },
         inputs: [1],
       },
     ],

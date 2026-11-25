@@ -590,8 +590,6 @@
               type: "ThemedButtonStyle",
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
             },
-            desiredSize: { type: "Size", width: 110, height: 24 },
-            desiredSizeOverride: true
           },
           {
             type: "Button",
@@ -606,8 +604,6 @@
               type: "ThemedButtonStyle",
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
             },
-            desiredSize: { type: "Size", width: 110, height: 24 },
-            desiredSizeOverride: true
           }
         ]
       }

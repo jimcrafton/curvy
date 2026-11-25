@@ -15,12 +15,10 @@ namespace curvy {
     namespace {
         constexpr float kPad = 8.0f;
         constexpr float kTitleRow = 22.0f;
-        constexpr float kAssetRow = 26.0f;
         constexpr float kMinHeight = 420.0f;
         constexpr float kPreferredHeight = 520.0f;
-        constexpr float kActionsHeight = 62.0f;
-        constexpr float kActionHeight = 22.0f;
         constexpr float kMinList = 80.0f;
+        constexpr float kActionGap = 6.0f;
 
         const char* const kActionButtons[] = {"addInstanceButton", "editButton", "unlockButton", "reloadButton", "saveToLibraryButton", "uninstallButton"};
 
@@ -157,6 +155,21 @@ namespace curvy {
                     onLoadFolderRequested();
                 }
             }});
+            if (!model_.selected().empty()) {
+                entries.push_back({"", false, true, nullptr});
+                const std::pair<const char*, const char*> actions[] = {{"Open in library graph", "edit"},
+                                                                       {"Publish to library", "publish"},
+                                                                       {"Revert to published version", "revert"},
+                                                                       {"Duplicate", "duplicate"},
+                                                                       {"Restore shipped version", "restore"}};
+                for (const auto& [title, what] : actions) {
+                    entries.push_back({title, false, false, [this, what = std::string(what)]() {
+                        if (onAssetActionRequested) {
+                            onAssetActionRequested(what, model_.selected());
+                        }
+                    }});
+                }
+            }
             presentMenu(entries, more->localToScreen(Point(0.0f, more->bounds().height())));
         });
         click("addInstanceButton", [this]() {
@@ -208,7 +221,6 @@ namespace curvy {
         auto rows = std::make_unique<AssetListModel>();
         listModel_ = rows.get();
         assets_->setModel(std::move(rows));
-        assets_->setRowHeight(kAssetRow);
         assets_->onSelectionChanged += [this](ListView& changed) {
             if (syncingList_) {
                 return SyncReturn(SyncReturn::Handled);
@@ -343,6 +355,11 @@ namespace curvy {
         enable("uninstallButton", has);
     }
 
+    float AssetManagerPanel::actionButtonHeight() const {
+        const auto* button = find<Button>(kActionButtons[0]);
+        return button != nullptr ? button->desiredSize().height : 0.0f;
+    }
+
     void AssetManagerPanel::layoutAll() {
         const Rect own = body().bounds();
         const float width = own.width();
@@ -354,7 +371,9 @@ namespace curvy {
         body().setContentSize(Size(width, height));
 
         const bool bannerShown = banner_->isVisible();
-        const float fixed = headerHeight_ + filterHeight_ + (bannerShown ? bannerHeight_ + kPad : 0.0f) + detailsHeight_ + kActionsHeight + statusHeight_;
+        const float actionHeight = actionButtonHeight();
+        const float actionsHeight = kActionGap * 3.0f + actionHeight * 2.0f;
+        const float fixed = headerHeight_ + filterHeight_ + (bannerShown ? bannerHeight_ + kPad : 0.0f) + detailsHeight_ + actionsHeight + statusHeight_;
         const float listHeight = (std::max)(height - fixed, kMinList);
         float y = 0.0f;
         header_->setBounds(Rect(0.0f, y, width, headerHeight_));
@@ -370,15 +389,15 @@ namespace curvy {
         }
         details_->setBounds(Rect(kPad, y, width - 2.0f * kPad, detailsHeight_));
         y += detailsHeight_;
-        actions_->setBounds(Rect(0.0f, y, width, kActionsHeight));
-        y += kActionsHeight;
+        actions_->setBounds(Rect(0.0f, y, width, actionsHeight));
+        y += actionsHeight;
         status_->setBounds(Rect(kPad, y, width - 2.0f * kPad, statusHeight_));
 
         // Six buttons in two rows of three.
-        const float cell = (width - 2.0f * kPad - 2.0f * 6.0f) / 3.0f;
+        const float cell = (width - 2.0f * kPad - 2.0f * kActionGap) / 3.0f;
         for (std::size_t i = 0; i < std::size(kActionButtons); ++i) {
             if (auto* button = find<Button>(kActionButtons[i])) {
-                button->setBounds(Rect(kPad + float(i % 3) * (cell + 6.0f), 6.0f + float(i / 3) * (kActionHeight + 6.0f), cell, kActionHeight));
+                button->setBounds(Rect(kPad + float(i % 3) * (cell + kActionGap), kActionGap + float(i / 3) * (actionHeight + kActionGap), cell, actionHeight));
             }
         }
         listScroll_->setBounds(Rect(0.0f, 0.0f, width - 2.0f * kPad, listHeight));

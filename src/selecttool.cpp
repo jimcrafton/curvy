@@ -215,6 +215,12 @@ namespace curvy {
         if (!marquee_.active()) {
             return;
         }
+        if (context_.document.artwork() == nullptr && !context_.document.childrenOf().empty()) {
+            // The artwork did not cook (artwork() answers null for an error): that is not "the marquee took nothing", so the selection stays.
+            cancel();
+            context_.say("The artwork could not be read, so the selection was not changed");
+            return;
+        }
         updateMarqueeHits();
         const std::size_t count = marqueeHits_.size();
         context_.selection.selectNodes(picked(marqueeHits_), marquee_.how());

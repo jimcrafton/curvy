@@ -9,7 +9,7 @@
   bounds: {
     type: "Rect",
     pos: { type: "Point", x: 0, y: 0 },
-    size: { type: "Size", width: 1090, height: 170 }
+    size: { type: "Size", width: 1090, height: 210 }
   },
   visible: true,
   name: "generatorPreview",
@@ -19,7 +19,7 @@
       bounds: {
         type: "Rect",
         pos: { type: "Point", x: 0, y: 0 },
-        size: { type: "Size", width: 1090, height: 170 }
+        size: { type: "Size", width: 1090, height: 210 }
       },
       visible: true,
       name: "previewStrip",
@@ -28,7 +28,7 @@
         type: "ViewStyle",
         backgroundRole: "ControlBackground"
       },
-      desiredSize: { type: "Size", width: 1090, height: 170 },
+      desiredSize: { type: "Size", width: 1090, height: 210 },
       desiredSizeOverride: true,
       childViews: [
         {
@@ -36,7 +36,7 @@
           bounds: {
             type: "Rect",
             pos: { type: "Point", x: 0, y: 0 },
-            size: { type: "Size", width: 200, height: 170 }
+            size: { type: "Size", width: 200, height: 210 }
           },
           visible: true,
           name: "previewSide",
@@ -46,7 +46,7 @@
             spacing: 4,
             padding: 7
           },
-          desiredSize: { type: "Size", width: 200, height: 170 },
+          desiredSize: { type: "Size", width: 200, height: 210 },
           desiredSizeOverride: true,
           childViews: [
             {
@@ -70,6 +70,27 @@
               desiredSizeOverride: true
             },
             {
+              type: "Label",
+              text: "A made-up pen stroke run through this asset. The plots show the input (pressure, speed) and the width w that comes out.",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 7, y: 25 },
+                size: { type: "Size", width: 186, height: 52 }
+              },
+              name: "previewCaption",
+              style: {
+                type: "LabelStyle",
+                text: "A made-up pen stroke run through this asset. The plots show the input (pressure, speed) and the width w that comes out.",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textRole: "MutedText",
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 186, height: 52 },
+              desiredSizeOverride: true
+            },
+            {
               type: "DropDownList",
               bounds: {
                 type: "Rect",
@@ -78,8 +99,6 @@
               },
               name: "previewStrokeChoice",
               layoutParams: { type: "FlexLayoutParams", weight: 1 },
-              desiredSize: { type: "Size", width: 0, height: 34 },
-              desiredSizeOverride: true
             },
             {
               type: "SubView",
@@ -276,7 +295,7 @@
           bounds: {
             type: "Rect",
             pos: { type: "Point", x: 200, y: 0 },
-            size: { type: "Size", width: 640, height: 170 }
+            size: { type: "Size", width: 640, height: 210 }
           },
           visible: true,
           name: "strokePlots",
@@ -292,7 +311,7 @@
           bounds: {
             type: "Rect",
             pos: { type: "Point", x: 840, y: 0 },
-            size: { type: "Size", width: 250, height: 170 }
+            size: { type: "Size", width: 250, height: 210 }
           },
           visible: true,
           name: "strokeSample",
@@ -300,7 +319,7 @@
             type: "ViewStyle",
             backgroundRole: "WindowBackground"
           },
-          desiredSize: { type: "Size", width: 250, height: 170 },
+          desiredSize: { type: "Size", width: 250, height: 210 },
           desiredSizeOverride: true,
           childViews: []
         }

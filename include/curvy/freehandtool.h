@@ -67,7 +67,7 @@ namespace curvy {
         double nibRoundness() const { return nibRoundness_; }
         void setNibRoundness(double percent);
 
-        // The input asset (a node type of InputAssetLibrary) every stroke goes through; empty: none, and the stroke is fitted with curves as
+        // The input asset (a node type of UserAssetLibrary) every stroke goes through; empty: none, and the stroke is fitted with curves as
         // before. With one, the raw samples (with time, pressure, tilt and motion attributes) are processed by the asset and the result is shown
         // while the pen moves.
         const std::string& inputAsset() const { return inputAsset_; }

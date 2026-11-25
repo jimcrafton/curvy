@@ -1,4 +1,5 @@
 #include "curvy/documentpanel.h"
+#include "curvy/documentstats.h"
 
 #include "testsupport.h"
 
@@ -42,6 +43,44 @@ TEST_F(DocumentPanelTest, thePanelAsksForTheHeightOfTheTabThatShows) {
     }
     window().document().addSwatches(0, many);
     EXPECT_GT(panel().bodyHeight(), before) << "more tiles, more rows, a taller panel";
+}
+
+TEST_F(DocumentPanelTest, theMemorySectionFollowsEditsToTheDocument) {
+    window().newDocument("Poster", 400.0f, 300.0f);
+    window().docks().setCollapsed(DockSide::Right, false);
+    panel().tabs().selectTab(0);
+    panel().refresh();
+    curvy::SketchDocument& document = window().document();
+    const curvy::DocumentStats before = curvy::DocumentStats::of(document);
+    EXPECT_EQ(std::to_string(before.shapes), panel().memoryText(0));
+    EXPECT_EQ(curvy::DocumentStats::bytesText(before.artworkBytes), panel().memoryText(3));
+
+    const curvy::NodeRef layer = document.childrenOf().empty() ? document.addLayer() : document.childrenOf().front();
+    document.addCircle(layer, 100.0f, 100.0f, 30.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+    const curvy::DocumentStats after = curvy::DocumentStats::of(document);
+    EXPECT_EQ(before.shapes + 1, after.shapes);
+    EXPECT_GT(after.points, before.points);
+    EXPECT_EQ(std::to_string(after.shapes), panel().memoryText(0)) << "the panel listens to the graph, no refresh call";
+    EXPECT_EQ(std::to_string(after.primitives), panel().memoryText(1));
+    EXPECT_EQ(std::to_string(after.points), panel().memoryText(2));
+    EXPECT_GT(after.artworkBytes, 0u);
+    EXPECT_GT(after.processBytes, 0u);
+    EXPECT_GT(after.totalCookMs, 0.0) << "the nodes have cooked";
+    EXPECT_GE(after.totalCookMs, after.lastCookMs);
+    EXPECT_EQ(curvy::DocumentStats::millisText(after.lastCookMs), panel().memoryText(5));
+    EXPECT_EQ(curvy::DocumentStats::millisText(after.totalCookMs), panel().memoryText(6));
+}
+
+TEST(DocumentStatsTest, millisecondsAreWrittenInTheUnitThatFits) {
+    EXPECT_EQ("0.4 ms", curvy::DocumentStats::millisText(0.43));
+    EXPECT_EQ("35 ms", curvy::DocumentStats::millisText(35.2));
+    EXPECT_EQ("2.31 s", curvy::DocumentStats::millisText(2310.0));
+}
+
+TEST(DocumentStatsTest, bytesAreWrittenInTheLargestUnitThatFits) {
+    EXPECT_EQ("96 B", curvy::DocumentStats::bytesText(96));
+    EXPECT_EQ("2 KB", curvy::DocumentStats::bytesText(2048));
+    EXPECT_EQ("1.5 MB", curvy::DocumentStats::bytesText(std::size_t(1536) * 1024));
 }
 
 TEST_F(DocumentPanelTest, aHeightTheUserDraggedIsNotChangedByTheContent) {

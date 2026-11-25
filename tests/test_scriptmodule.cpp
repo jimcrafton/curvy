@@ -2,7 +2,7 @@
 #include "testsupport.h"
 
 #include "curvy/commandregistry.h"
-#include "curvy/inputassetlibrary.h"
+#include "curvy/userassetlibrary.h"
 #include "curvy/scriptconsole.h"
 #include "curvy/keymap.h"
 #include "curvy/perspectiverig.h"
@@ -1651,7 +1651,7 @@ namespace {
 
     void installShippedInputAssets() {
         static const bool done = [] {
-            curvy::InputAssetLibrary::load(curvy::executableDirectory() / "Resources" / "inputassets");
+            curvy::UserAssetLibrary::load(curvy::executableDirectory() / "Resources" / "inputassets");
             return true;
         }();
         (void)done;
@@ -1684,7 +1684,7 @@ TEST(ScriptModule, processRunsAStrokeThroughAnInputAssetOnAScratchGraph) {
                               "s = curvy.input.Stroke.from_arrays([0, 10, 20, 30], [0, 5, 0, 5], t=[0, 0.1, 0.2, 0.3], pressure=[0.1, 0.1, 0.1, 0.1])\n"
                               "raw = s.attributes()['w']\n"
                               "p = curvy.input.process(s, 'inputPressureCurve')\n"
-                              "print(p.processed, len(p), float(p.attributes()['w'][0]) > float(raw[0]))\n"
+                              "print(p.processed, len(p), float(p.attributes()['w'][0]) < float(raw[0]))\n"
                               "print(curvy.input.process(s).processed)\n"
                               "try:\n"
                               "    curvy.input.process(s, 'noSuchAsset')\n"
@@ -1745,7 +1745,7 @@ TEST(ScriptModule, inputAssetsCanBePublishedRevertedDuplicatedAndRestoredFromASc
     installShippedInputAssets();
     const std::filesystem::path folder = std::filesystem::temp_directory_path() / "curvyScriptLibrary";
     std::filesystem::remove_all(folder);
-    curvy::InputAssetLibrary::setFolders(folder, curvy::executableDirectory() / "Resources" / "inputassets");
+    curvy::UserAssetLibrary::setFolders(folder, curvy::executableDirectory() / "Resources" / "inputassets");
     curvy::SketchDocument document;
     document.newBlank("Input", 612.0f, 792.0f);
     const auto result = runOn(document,
@@ -1780,6 +1780,6 @@ TEST(ScriptModule, inputAssetsCanBePublishedRevertedDuplicatedAndRestoredFromASc
     jitnodes::AssetLibrary::instance().uninstall("scriptCopy");
     document.newBlank("Done", 612.0f, 792.0f);
     jitnodes::AssetLibrary::instance().uninstall("scriptPublished");
-    curvy::InputAssetLibrary::setFolders({}, {});
+    curvy::UserAssetLibrary::setFolders({}, {});
     std::filesystem::remove_all(folder);
 }

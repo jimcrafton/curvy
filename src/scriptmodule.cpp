@@ -3,7 +3,7 @@
 #include "curvy/blendmodes.h"
 #include "curvy/commandregistry.h"
 #include "curvy/dimensions.h"
-#include "curvy/inputassetlibrary.h"
+#include "curvy/userassetlibrary.h"
 #include "curvy/inputattributes.h"
 #include "curvy/teststrokes.h"
 #include "curvy/keyboardpage.h"
@@ -161,12 +161,12 @@ namespace curvy {
                 if (!doc.hasNode(ref) || doc.node(ref).childNetwork() == nullptr) {
                     throw std::invalid_argument("the node is not a subnet");
                 }
-                const std::filesystem::path& folder = InputAssetLibrary::activeUserFolder();
+                const std::filesystem::path& folder = UserAssetLibrary::activeUserFolder();
                 if (folder.empty()) {
                     throw std::runtime_error("the input asset library folder is not known (no editor window)");
                 }
                 const std::string type = name.empty() ? doc.node(ref).name() : name;
-                const std::string problem = InputAssetLibrary::publish(doc.networkOf(ref.scope), ref.id, type, folder);
+                const std::string problem = UserAssetLibrary::publish(doc.networkOf(ref.scope), ref.id, type, folder);
                 if (!problem.empty()) {
                     throw std::invalid_argument(problem);
                 }
@@ -181,7 +181,7 @@ namespace curvy {
                     throw std::invalid_argument("the node is not a subnet");
                 }
                 const jitnodes::GraphSnapshot before = doc.snapshotGraph();
-                const std::string problem = InputAssetLibrary::revert(doc.networkOf(ref.scope), ref.id, name);
+                const std::string problem = UserAssetLibrary::revert(doc.networkOf(ref.scope), ref.id, name);
                 if (!problem.empty()) {
                     throw std::invalid_argument(problem);
                 }
@@ -1853,7 +1853,7 @@ namespace curvy {
             }, "The attributes a recorded stroke carries, as (name, unit, description).");
             input.def("assets", []() {
                 std::vector<ScriptInputAsset> found;
-                for (const jitnodes::AssetEntry& entry : InputAssetLibrary::list()) {
+                for (const jitnodes::AssetEntry& entry : UserAssetLibrary::list()) {
                     found.push_back({entry.name, entry.label, entry.version, entry.source});
                 }
                 return found;
@@ -1862,22 +1862,22 @@ namespace curvy {
             library.attr("__doc__") = "The user's input asset library folder: copy and restore assets. Publishing a subnet and reverting one are doc.assets.publish_input and revert_input.";
             py::module_::import("sys").attr("modules")["curvy.input.library"] = library;
             input.attr("library") = library;
-            library.def("folder", []() { return InputAssetLibrary::activeUserFolder().u8string(); },
+            library.def("folder", []() { return UserAssetLibrary::activeUserFolder().u8string(); },
                         "The folder the input assets are kept in ('' when there is no editor window).");
             library.def("duplicate", [](const std::string& asset, const std::string& newName) {
-                const std::filesystem::path& folder = InputAssetLibrary::activeUserFolder();
+                const std::filesystem::path& folder = UserAssetLibrary::activeUserFolder();
                 if (folder.empty()) {
                     throw std::runtime_error("the input asset library folder is not known (no editor window)");
                 }
-                const std::string problem = InputAssetLibrary::duplicate(asset, newName, folder);
+                const std::string problem = UserAssetLibrary::duplicate(asset, newName, folder);
                 if (!problem.empty()) {
                     throw std::invalid_argument(problem);
                 }
             }, py::arg("asset"), py::arg("new_name"),
                "Copies the installed input asset as a new one (its own file in the library folder, version 1) and installs it. ValueError when the asset is not installed or the new name is taken or invalid.");
             library.def("restore_default", [](const std::string& asset) {
-                if (InputAssetLibrary::activeUserFolder().empty() ||
-                    !InputAssetLibrary::restoreDefault(InputAssetLibrary::activeShippedFolder(), InputAssetLibrary::activeUserFolder(), asset)) {
+                if (UserAssetLibrary::activeUserFolder().empty() ||
+                    !UserAssetLibrary::restoreDefault(UserAssetLibrary::activeShippedFolder(), UserAssetLibrary::activeUserFolder(), asset)) {
                     throw std::invalid_argument("there is no shipped input asset called '" + asset + "'");
                 }
             }, py::arg("asset"), "Puts the shipped version of a built-in input asset back over the user's copy and installs it. ValueError when no shipped one has that name.");

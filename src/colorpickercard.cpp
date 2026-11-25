@@ -14,7 +14,7 @@ namespace curvy {
     using namespace newui;
 
     namespace {
-        constexpr float kWidth = 230.0f, kMargin = 8.0f, kRow = 22.0f, kWheel = 190.0f;
+        constexpr float kWidth = 230.0f, kMargin = 8.0f, kWheel = 190.0f;
 
         struct ColorMath {
             static double grayOf(double r, double g, double b) { return 0.299 * r + 0.587 * g + 0.114 * b; }
@@ -189,10 +189,11 @@ namespace curvy {
     void ColorPickerCard::layoutCard() {
         static const char* const captions[4][4] = {{"R", "G", "B", ""}, {"H", "S", "B", ""}, {"C", "M", "Y", "K"}, {"Gray", "", "", ""}};
         const std::size_t mode = static_cast<std::size_t>(mode_);
+        const float row = FontManager::getSystemFont(SystemUIFont::Message).controlHeight();
         wheel_->setBounds(Rect((kWidth - kWheel) * 0.5f, kMargin, kWheel, kWheel));
         float y = kMargin + kWheel + 6.0f;
-        modes_->setBounds(Rect(kMargin, y, kWidth - 2.0f * kMargin, kRow));
-        y += kRow + 8.0f;
+        modes_->setBounds(Rect(kMargin, y, kWidth - 2.0f * kMargin, row));
+        y += row + 8.0f;
         for (std::size_t i = 0; i < rows_.size(); ++i) {
             const bool shown = i < sliderCount();
             float high = 100.0f;
@@ -203,18 +204,18 @@ namespace curvy {
             }
             showRow(rows_[i], shown, y, captions[mode][i], 0.0f, high);
             if (shown) {
-                y += kRow;
+                y += row;
             }
         }
         showRow(alphaRow_, hasAlpha_, y, "A", 0.0f, 100.0f);
         if (hasAlpha_) {
-            y += kRow;
+            y += row;
         }
         hex_->setVisible(hexVisible_);
         if (hexVisible_) {
             y += 4.0f;
-            hex_->setBounds(Rect(kMargin, y, kWidth - 2.0f * kMargin, 22.0f));
-            y += 22.0f;
+            hex_->setBounds(Rect(kMargin, y, kWidth - 2.0f * kMargin, row));
+            y += row;
         }
         strip_->setVisible(swatchesVisible_);
         if (swatchesVisible_) {

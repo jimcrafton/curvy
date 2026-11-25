@@ -17,7 +17,7 @@ live), and added at pen up as `geometry -> <asset instance> -> nib or scatter ->
 
 ## Shipped assets (`Resources/inputassets/`)
 
-`inputPressureCurve` (pressure through an editable ramp into `w`), `inputSpeedToWidth` (faster is thinner), `inputCleanStroke` (drops tilt, twist
+`inputPressureCurve` (pressure through an editable ramp into `w`; light pressure draws a hairline), `inputSpeedToWidth` (faster is thinner; it re-smooths the speed with a `pathMotion` node first), `inputCleanStroke` (drops tilt, twist
 and acceleration columns and redundant points), `inputWobbleWidth` (width waves along the arc length). They are copied into the user's library
 folder `<folder of the settings file>/library/assets` the first time (a file that is already there is never overwritten) and installed at startup.
 
@@ -29,6 +29,14 @@ coloured "MY LIBRARY" banner (`libraryBanner` in `Resources/graphView.newui`, fr
 `subnetInput` "stroke", `library.publish` writes the subnet as `<name>.asset.json` into the library folder and registers it (the subnet gets the tag
 `inputAsset:<type>`), `library.revert` puts the registered contents back into the subnet, `library.duplicate` copies it. Edit the contents the usual
 way (enter the subnet, wire nodes). Publishing again bumps the asset's version; instances in documents then show as outdated until updated.
+
+These operations have no input-asset special handling: `UserAssetLibrary::publish/revert/duplicate` work on any asset subnet (publish keeps a registered
+asset's category, a new one gets `Input`; there is no "needs an input" check). The only difference between assets is where their nodes end up: instances
+in the document, the editable source subnet in the library graph. The Assets panel's "..." menu (with an asset selected) has **Open in library graph** (shows the library graph with the asset's subnet selected, and so the test-stroke strip),
+**Publish to library**,
+**Revert to published version**, **Duplicate** and **Restore shipped version**; they call `WorkspaceController::libraryCommand(what, assetName)`, which
+opens the asset's subnet in the library graph (made from the installed definition when there is none, `LibraryDocument::openAsset`) without showing the
+graph. The panel's "Update instances" banner button and `library.updateStrokes` are the same operation (`updateAssetInstances`); only the way the asset is picked differs.
 
 Also in the palette: `library.restoreDefault` (puts the shipped version of the selected asset back) and `library.updateStrokes` (rebuilds the strokes
 made with the selected asset after a publish; it also works in the document graph on a selected stroke). Publishing says how many strokes in the
@@ -55,7 +63,7 @@ recorded; a cook that fails shows no result (`GeneratorPreviewStrip::message()` 
 | `StrokeRecorder` | `strokerecorder.h`: no document access |
 | `CookThrottle`, `StrokeSession` | `cookthrottle.h` (time-gated, stretches when cooks are slow), `strokesession.h`: records, cooks a private copy of the chain on the UI thread (throttled) for the preview, and adds the stroke at the end |
 | `SketchDocument::appendLook`, `addStroke`, `PathLook::inputAsset` | `sketchdocument.h`, `sketchobjects.cpp` |
-| `InputAssetLibrary` | `inputassetlibrary.h` (user folder, seed, load, list, restore default) |
+| `UserAssetLibrary` | `userassetlibrary.h` (user folder, seed, load, list, restore default) |
 | `LibraryDocument` | `librarydocument.h` (a `GraphDocument`); `GraphView` now holds a `GraphDocument*` (`sketchDocument()` is null while the library shows) |
 | `TestStrokes`, `StrokePreview`, the strip | `teststrokes.h`, `strokepreview.h` (cooks a stroke through an installed asset or an unpublished subnet), `generatorpreview.h` (`StrokePlotView`, `StrokeSampleView`, `GeneratorPreviewStrip`); the workspace shows it in `showLibraryGraph` and refreshes it from the library's `onGraphChanged` and the selection |
 | Python | `curvy.input`, see `docs/py-curvy-module.md` |

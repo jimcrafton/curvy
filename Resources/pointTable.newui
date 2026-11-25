@@ -124,8 +124,6 @@
                 size: { type: "Size", width: 230, height: 24 }
               },
               name: "pointTableTabs",
-              desiredSize: { type: "Size", width: 230, height: 24 },
-              desiredSizeOverride: true
             },
             {
               type: "DropDownList",
@@ -135,8 +133,6 @@
                 size: { type: "Size", width: 120, height: 24 }
               },
               name: "pointTableSource",
-              desiredSize: { type: "Size", width: 120, height: 24 },
-              desiredSizeOverride: true
             },
             {
               type: "TextField",
@@ -150,8 +146,6 @@
               },
               name: "pointTableFilter",
               layoutParams: { type: "FlexLayoutParams", weight: 1 },
-              desiredSize: { type: "Size", width: 266, height: 22 },
-              desiredSizeOverride: true
             }
           ]
         },
@@ -252,8 +246,6 @@
                 type: "ThemedButtonStyle",
                 font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
               },
-              desiredSize: { type: "Size", width: 90, height: 22 },
-              desiredSizeOverride: true
             }
           ]
         }

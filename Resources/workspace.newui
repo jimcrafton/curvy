@@ -139,8 +139,6 @@
               type: "ThemedButtonStyle",
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
             },
-            desiredSize: { type: "Size", width: 75, height: 22 },
-            desiredSizeOverride: true
           },
           {
             type: "Button",
@@ -155,8 +153,6 @@
               type: "ThemedButtonStyle",
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
             },
-            desiredSize: { type: "Size", width: 75, height: 22 },
-            desiredSizeOverride: true
           },
           {
             type: "Button",
@@ -171,8 +167,6 @@
               type: "ThemedButtonStyle",
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
             },
-            desiredSize: { type: "Size", width: 75, height: 22 },
-            desiredSizeOverride: true
           },
           {
             type: "Button",
@@ -187,8 +181,6 @@
               type: "ThemedButtonStyle",
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
             },
-            desiredSize: { type: "Size", width: 75, height: 22 },
-            desiredSizeOverride: true
           }
         ]
       },

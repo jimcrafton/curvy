@@ -1,4 +1,4 @@
-#include "curvy/inputassetlibrary.h"
+#include "curvy/userassetlibrary.h"
 #include "curvy/librarydocument.h"
 #include "curvy/strokepreview.h"
 #include "curvy/teststrokes.h"
@@ -13,7 +13,7 @@ namespace {
 
     void installShipped() {
         static const bool done = [] {
-            curvy::InputAssetLibrary::load(curvy::executableDirectory() / "Resources" / "inputassets");
+            curvy::UserAssetLibrary::load(curvy::executableDirectory() / "Resources" / "inputassets");
             return true;
         }();
         (void)done;

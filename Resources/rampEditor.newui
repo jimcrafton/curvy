@@ -197,8 +197,6 @@
                     type: "ThemedButtonStyle",
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                   },
-                  desiredSize: { type: "Size", width: 80, height: 24 },
-                  desiredSizeOverride: true
                 },
                 {
                   type: "Button",
@@ -213,8 +211,6 @@
                     type: "ThemedButtonStyle",
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                   },
-                  desiredSize: { type: "Size", width: 80, height: 24 },
-                  desiredSizeOverride: true
                 }
               ]
             },
@@ -266,8 +262,6 @@
                     size: { type: "Size", width: 70, height: 22 }
                   },
                   name: "rampPos",
-                  desiredSize: { type: "Size", width: 70, height: 22 },
-                  desiredSizeOverride: true
                 },
                 {
                   type: "Label",
@@ -300,8 +294,6 @@
                     size: { type: "Size", width: 70, height: 22 }
                   },
                   name: "rampValue",
-                  desiredSize: { type: "Size", width: 70, height: 22 },
-                  desiredSizeOverride: true
                 }
               ]
             },
@@ -350,8 +342,6 @@
                     size: { type: "Size", width: 120, height: 22 }
                   },
                   name: "rampInterp",
-                  desiredSize: { type: "Size", width: 120, height: 22 },
-                  desiredSizeOverride: true
                 },
                 {
                   type: "Label",
@@ -381,8 +371,6 @@
                     size: { type: "Size", width: 120, height: 22 }
                   },
                   name: "rampPreset",
-                  desiredSize: { type: "Size", width: 120, height: 22 },
-                  desiredSizeOverride: true
                 }
               ]
             },
@@ -418,8 +406,6 @@
               },
               name: "rampText",
               layoutParams: { type: "FlexLayoutParams", weight: 1 },
-              desiredSize: { type: "Size", width: 344, height: 22 },
-              desiredSizeOverride: true
             },
             {
               type: "Label",
@@ -472,8 +458,6 @@
                     type: "ThemedButtonStyle",
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                   },
-                  desiredSize: { type: "Size", width: 80, height: 24 },
-                  desiredSizeOverride: true
                 },
                 {
                   type: "Label",

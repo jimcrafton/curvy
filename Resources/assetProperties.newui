@@ -135,8 +135,6 @@
                   rectRadius: 13,
                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                 },
-                desiredSize: { type: "Size", width: 75, height: 26 },
-                desiredSizeOverride: true
               },
               {
                 type: "Button",
@@ -152,8 +150,6 @@
                   rectRadius: 13,
                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                 },
-                desiredSize: { type: "Size", width: 97, height: 26 },
-                desiredSizeOverride: true
               },
               {
                 type: "Button",
@@ -169,8 +165,6 @@
                   rectRadius: 13,
                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                 },
-                desiredSize: { type: "Size", width: 84, height: 26 },
-                desiredSizeOverride: true
               },
               {
                 type: "Button",
@@ -186,8 +180,6 @@
                   rectRadius: 13,
                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                 },
-                desiredSize: { type: "Size", width: 75, height: 26 },
-                desiredSizeOverride: true
               },
               {
                 type: "Button",
@@ -203,8 +195,6 @@
                   rectRadius: 13,
                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                 },
-                desiredSize: { type: "Size", width: 75, height: 26 },
-                desiredSizeOverride: true
               },
               {
                 type: "Button",
@@ -220,8 +210,6 @@
                   rectRadius: 13,
                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                 },
-                desiredSize: { type: "Size", width: 75, height: 26 },
-                desiredSizeOverride: true
               }
             ]
           },
@@ -317,8 +305,6 @@
                         },
                         name: "typeName",
                         layoutParams: { type: "FlexLayoutParams", weight: 1 },
-                        desiredSize: { type: "Size", width: 446, height: 22 },
-                        desiredSizeOverride: true
                       }
                     ]
                   },
@@ -391,8 +377,6 @@
                         },
                         name: "typeLabel",
                         layoutParams: { type: "FlexLayoutParams", weight: 1 },
-                        desiredSize: { type: "Size", width: 446, height: 22 },
-                        desiredSizeOverride: true
                       }
                     ]
                   },
@@ -446,8 +430,6 @@
                         },
                         name: "typeCategory",
                         layoutParams: { type: "FlexLayoutParams", weight: 1 },
-                        desiredSize: { type: "Size", width: 446, height: 22 },
-                        desiredSizeOverride: true
                       }
                     ]
                   },
@@ -499,8 +481,6 @@
                         },
                         name: "typeAuthor",
                         layoutParams: { type: "FlexLayoutParams", weight: 1 },
-                        desiredSize: { type: "Size", width: 446, height: 22 },
-                        desiredSizeOverride: true
                       }
                     ]
                   },
@@ -572,8 +552,6 @@
                           size: { type: "Size", width: 56, height: 22 }
                         },
                         name: "inputCount",
-                        desiredSize: { type: "Size", width: 56, height: 22 },
-                        desiredSizeOverride: true
                       },
                       {
                         type: "Label",
@@ -788,8 +766,6 @@
                                 },
                                 name: "paramName",
                                 layoutParams: { type: "FlexLayoutParams", weight: 1 },
-                                desiredSize: { type: "Size", width: 282, height: 22 },
-                                desiredSizeOverride: true
                               }
                             ]
                           },
@@ -842,8 +818,6 @@
                                 },
                                 name: "paramLabel",
                                 layoutParams: { type: "FlexLayoutParams", weight: 1 },
-                                desiredSize: { type: "Size", width: 282, height: 22 },
-                                desiredSizeOverride: true
                               }
                             ]
                           },
@@ -895,8 +869,6 @@
                                   size: { type: "Size", width: 56, height: 22 }
                                 },
                                 name: "paramDefault",
-                                desiredSize: { type: "Size", width: 56, height: 22 },
-                                desiredSizeOverride: true
                               }
                             ]
                           },
@@ -948,8 +920,6 @@
                                   size: { type: "Size", width: 56, height: 22 }
                                 },
                                 name: "paramMin",
-                                desiredSize: { type: "Size", width: 56, height: 22 },
-                                desiredSizeOverride: true
                               },
                               {
                                 type: "Label",
@@ -980,8 +950,6 @@
                                   size: { type: "Size", width: 56, height: 22 }
                                 },
                                 name: "paramMax",
-                                desiredSize: { type: "Size", width: 56, height: 22 },
-                                desiredSizeOverride: true
                               }
                             ]
                           },
@@ -1033,8 +1001,6 @@
                                 },
                                 name: "paramGroup",
                                 layoutParams: { type: "FlexLayoutParams", weight: 1 },
-                                desiredSize: { type: "Size", width: 282, height: 22 },
-                                desiredSizeOverride: true
                               }
                             ]
                           },
@@ -1087,8 +1053,6 @@
                                 },
                                 name: "paramTooltip",
                                 layoutParams: { type: "FlexLayoutParams", weight: 1 },
-                                desiredSize: { type: "Size", width: 282, height: 22 },
-                                desiredSizeOverride: true
                               }
                             ]
                           }
@@ -1126,8 +1090,6 @@
                           type: "ThemedButtonStyle",
                           font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                         },
-                        desiredSize: { type: "Size", width: 88, height: 28 },
-                        desiredSizeOverride: true
                       },
                       {
                         type: "Button",
@@ -1142,8 +1104,6 @@
                           type: "ThemedButtonStyle",
                           font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                         },
-                        desiredSize: { type: "Size", width: 88, height: 28 },
-                        desiredSizeOverride: true
                       }
                     ]
                   },
@@ -1271,8 +1231,6 @@
                           type: "ThemedButtonStyle",
                           font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                         },
-                        desiredSize: { type: "Size", width: 88, height: 28 },
-                        desiredSizeOverride: true
                       },
                       {
                         type: "Button",
@@ -1288,8 +1246,6 @@
                           backgroundFill: { type: "Fill", kind: "Color", color: "#ffb454" },
                           font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                         },
-                        desiredSize: { type: "Size", width: 88, height: 28 },
-                        desiredSizeOverride: true
                       }
                     ]
                   },
@@ -1624,8 +1580,6 @@
                         },
                         name: "helpSummary",
                         layoutParams: { type: "FlexLayoutParams", weight: 1 },
-                        desiredSize: { type: "Size", width: 544, height: 22 },
-                        desiredSizeOverride: true
                       }
                     ]
                   },
@@ -1755,8 +1709,6 @@
                           type: "ThemedButtonStyle",
                           font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                         },
-                        desiredSize: { type: "Size", width: 88, height: 28 },
-                        desiredSizeOverride: true
                       },
                       {
                         type: "Button",
@@ -1771,8 +1723,6 @@
                           type: "ThemedButtonStyle",
                           font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                         },
-                        desiredSize: { type: "Size", width: 88, height: 28 },
-                        desiredSizeOverride: true
                       }
                     ]
                   }
@@ -1838,8 +1788,6 @@
                   type: "ThemedButtonStyle",
                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                 },
-                desiredSize: { type: "Size", width: 88, height: 28 },
-                desiredSizeOverride: true
               },
               {
                 type: "Button",
@@ -1854,8 +1802,6 @@
                   type: "ThemedButtonStyle",
                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                 },
-                desiredSize: { type: "Size", width: 88, height: 28 },
-                desiredSizeOverride: true
               },
               {
                 type: "Button",
@@ -1870,8 +1816,6 @@
                   type: "ThemedButtonStyle",
                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                 },
-                desiredSize: { type: "Size", width: 88, height: 28 },
-                desiredSizeOverride: true
               },
               {
                 type: "Button",
@@ -1887,8 +1831,6 @@
                   backgroundFill: { type: "Fill", kind: "Color", color: "#ffb454" },
                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                 },
-                desiredSize: { type: "Size", width: 88, height: 28 },
-                desiredSizeOverride: true
               }
             ]
           }

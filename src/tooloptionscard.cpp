@@ -14,14 +14,15 @@ namespace curvy {
 
     namespace {
         constexpr float kMinWidth = 236.0f;
-        constexpr float kHeadHeight = 24.0f;
-        constexpr float kFootHeight = 24.0f;
         constexpr float kPadding = 7.0f;
         constexpr float kSpacing = 4.0f;
         constexpr float kLineHeight = 17.0f;
-        constexpr float kControlHeight = 24.0f;
-        constexpr float kToggleHeight = 24.0f;   // a row is one standard control height
         constexpr float kToggleSize = 18.0f;     // the check box size the Settings and palette dialogs use
+
+        // The head, the foot, a control and a toggle row are each one control height of the UI font.
+        float controlHeight() {
+            return FontManager::getSystemFont(SystemUIFont::Message).controlHeight();
+        }
 
         template <typename T>
         T* find(View& root, const char* name) {
@@ -142,14 +143,14 @@ namespace curvy {
         for (std::size_t index = 0; index < rows_.size(); ++index) {
             Row& row = rows_[index];
             auto* holder = new SubView();
-            float height = kControlHeight;
+            float height = controlHeight();
             row.label = makeLabel(row.option.label);
             switch (row.option.kind) {
                 case ToolOption::Kind::Choice: {
-                    height = kLineHeight + 3.0f + kControlHeight;
+                    height = kLineHeight + 3.0f + controlHeight();
                     row.label->setBounds(Rect(0.0f, 0.0f, inside, kLineHeight));
                     const Size natural = row.segments->naturalSize();
-                    row.segments->setBounds(Rect(0.0f, kLineHeight + 3.0f, natural.width, kControlHeight));
+                    row.segments->setBounds(Rect(0.0f, kLineHeight + 3.0f, natural.width, controlHeight()));
                     holder->addChild(row.label);
                     holder->addChild(row.segments);
                     row.segments->onSelectionChanged += [this, index](SegmentedControl& changed) {
@@ -161,10 +162,10 @@ namespace curvy {
                     break;
                 }
                 case ToolOption::Kind::Toggle: {
-                    height = kToggleHeight;
+                    height = controlHeight();
                     row.toggle = new Toggle();
-                    row.toggle->setBounds(Rect(0.0f, (kToggleHeight - kToggleSize) * 0.5f, kToggleSize, kToggleSize));
-                    row.label->setBounds(Rect(kToggleSize + 6.0f, 0.0f, inside - kToggleSize - 6.0f, kToggleHeight));
+                    row.toggle->setBounds(Rect(0.0f, (controlHeight() - kToggleSize) * 0.5f, kToggleSize, kToggleSize));
+                    row.label->setBounds(Rect(kToggleSize + 6.0f, 0.0f, inside - kToggleSize - 6.0f, controlHeight()));
                     holder->addChild(row.toggle);
                     holder->addChild(row.label);
                     row.toggle->onCheckedChanged += [this, index](Toggle& changed) {
@@ -179,7 +180,7 @@ namespace curvy {
                     break;
                 }
                 case ToolOption::Kind::Action: {
-                    height = kLineHeight + 3.0f + kControlHeight;
+                    height = kLineHeight + 3.0f + controlHeight();
                     row.label->setBounds(Rect(0.0f, 0.0f, inside, kLineHeight));
                     holder->addChild(row.label);
                     const std::size_t count = std::max<std::size_t>(1, row.option.choices.size());
@@ -189,7 +190,7 @@ namespace curvy {
                         auto* button = new Button();
                         button->setText(row.option.choices[i]);
                         button->setName("option_" + row.option.id + "_" + std::to_string(i));
-                        button->setBounds(Rect(float(i) * (each + gap), kLineHeight + 3.0f, each, kControlHeight));
+                        button->setBounds(Rect(float(i) * (each + gap), kLineHeight + 3.0f, each, controlHeight()));
                         button->setVisible(true);
                         button->onClick += [this, index, i](Control&) {
                             const ToolOption& option = rows_[index].option;
@@ -245,7 +246,7 @@ namespace curvy {
                     row.label->setBounds(Rect(0.0f, 3.0f, 90.0f, kLineHeight));
                     row.slider = new Slider();
                     row.slider->setRange(float(row.option.min), float(row.option.max));
-                    row.slider->setBounds(Rect(96.0f, 0.0f, std::max(40.0f, inside - 96.0f - 50.0f), kControlHeight));
+                    row.slider->setBounds(Rect(96.0f, 0.0f, std::max(40.0f, inside - 96.0f - 50.0f), controlHeight()));
                     row.field = new TextField();
                     row.field->setBounds(Rect(inside - 44.0f, 2.0f, 44.0f, 20.0f));
                     holder->addChild(row.label);
@@ -287,7 +288,7 @@ namespace curvy {
         // A long note wraps beside the Reset button, so the foot grows by a line for each extra line instead of clipping it.
         const float noteWidth = std::max(40.0f, inside - 60.0f - 20.0f);
         const std::size_t noteLines = std::max<std::size_t>(1, std::size_t(std::ceil(double(tool.optionsNote().size()) * 6.4 / double(noteWidth))));
-        const float footHeight = std::max(kFootHeight, float(noteLines) * kLineHeight + 6.0f);
+        const float footHeight = std::max(controlHeight(), float(noteLines) * kLineHeight + 6.0f);
         foot_->setDesiredSize(Size(inside, footHeight));
 
         open_ = true;
@@ -295,7 +296,7 @@ namespace curvy {
         refresh();
 
         const float bodyHeight = 2.0f * kPadding + rowsHeight + footHeight;
-        const float height = kHeadHeight + bodyHeight;
+        const float height = controlHeight() + bodyHeight;
         const Rect client = parent_.getClientBounds();
         // Beside the anchor, never over it: to its right and a little above, or to its left when there is no room on the right; then pulled
         // back inside the parent (a tall card near the bottom slides up).
@@ -313,10 +314,10 @@ namespace curvy {
             inner_->setLayout(nullptr);
         }
         if (View* head = card_->findView("optionsHead")) {
-            head->setBounds(Rect(0.0f, 0.0f, width, kHeadHeight));
-            head->setDesiredSize(Size(width, kHeadHeight));
+            head->setBounds(Rect(0.0f, 0.0f, width, controlHeight()));
+            head->setDesiredSize(Size(width, controlHeight()));
         }
-        body_->setBounds(Rect(0.0f, kHeadHeight, width, bodyHeight));
+        body_->setBounds(Rect(0.0f, controlHeight(), width, bodyHeight));
         body_->setDesiredSize(Size(width, bodyHeight));
         card_->setVisible(true);
         card_->updateLayout();

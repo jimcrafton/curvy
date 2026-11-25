@@ -147,7 +147,10 @@ namespace curvy {
         bool libraryGraphShown() const { return libraryShown_; }
         LibraryDocument* libraryDocument() { return library_.get(); }
         GeneratorPreviewStrip* previewStrip() { return previewStrip_.get(); }
-        void libraryCommand(const std::string& what);
+        // `what` is new, publish, revert, duplicate or restore. With an asset name (the Assets panel) it acts on that asset's subnet in the library
+        // graph, made from the installed definition when there is none; without one it acts on the subnet selected in the library graph.
+        void libraryCommand(const std::string& what, const std::string& assetName = std::string());
+        void ensureLibrary();
         void updateStrokesOfSelectedAsset();
         void editInputAsset(const std::string& type);
         void showInputAssetInLibrary(const std::string& type);

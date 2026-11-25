@@ -55,6 +55,19 @@ Literals are only for colours that are data and not theme: swatch and syntax-col
   colour set depends on the mode).
 - Never add a function that walks the views and pushes colours in.
 
+## Control sizes follow the font
+
+Buttons, list rows and the rows of the panels and cards are one height: the line of their font plus 4 px above and below
+(`newui::Font::controlHeight()`, `Font::kControlPadding`; about 24 px for the 12 px UI font, more for a larger one).
+
+- `Button`, `TextField`, `DropDownList`, a horizontal `Slider` and `SegmentedControl` all report that height from `desiredSize()`; `setDesiredSize()` or a `desiredSize` in a `.newui` file only sets the width, so an old
+  hard-coded height in a document cannot bring the mismatch back.
+- `ListController` and the tree controller default their row height to the UI font's `controlHeight()`. Do not call `setRowHeight` or write
+  `rowHeight` with a number; a list whose rows use another font calls `setRowHeight(thatFont.controlHeight())`.
+- Code that lays controls out by hand (Assets panel actions, Select panel, Node panel rows, tool options card, colour picker card) takes
+  the height from `FontManager::getSystemFont(SystemUIFont::Message).controlHeight()`; no 22/24/26/28 constants.
+- Not derived: swatch tiles and other rows that hold more than one line of content.
+
 ## The pasteboard
 
 `WorkspaceController::applyContentBackground()` overrides `ContentBackground` with the theme's `bgCanvas` or, when `canvasFollowsTheme` is off,

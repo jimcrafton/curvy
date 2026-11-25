@@ -3,7 +3,7 @@
 #include "curvy/artworkpainter.h"
 #include "curvy/canvasview.h"
 #include "curvy/curvefit.h"
-#include "curvy/inputassetlibrary.h"
+#include "curvy/userassetlibrary.h"
 #include "curvy/scattershapes.h"
 #include "curvy/selectionmodel.h"
 #include "curvy/sketchdocument.h"
@@ -365,12 +365,12 @@ namespace curvy {
         asset.label = "Input asset";
         asset.kind = ToolOption::Kind::Choice;
         asset.choices.push_back("None");
-        for (const jitnodes::AssetEntry& entry : InputAssetLibrary::list()) {
+        for (const jitnodes::AssetEntry& entry : UserAssetLibrary::list()) {
             asset.choices.push_back(entry.label.empty() ? entry.name : entry.label);
         }
         asset.reset = 0.0;
         asset.get = [this]() {
-            const std::vector<jitnodes::AssetEntry> entries = InputAssetLibrary::list();
+            const std::vector<jitnodes::AssetEntry> entries = UserAssetLibrary::list();
             for (std::size_t i = 0; i < entries.size(); ++i) {
                 if (entries[i].name == inputAsset_) {
                     return double(i + 1);
@@ -379,7 +379,7 @@ namespace curvy {
             return 0.0;
         };
         asset.set = [this](double value) {
-            const std::vector<jitnodes::AssetEntry> entries = InputAssetLibrary::list();
+            const std::vector<jitnodes::AssetEntry> entries = UserAssetLibrary::list();
             const std::size_t index = std::size_t(std::max(0.0, value));
             inputAsset_ = index >= 1 && index <= entries.size() ? entries[index - 1].name : std::string();
             savedInputAsset() = inputAsset_;

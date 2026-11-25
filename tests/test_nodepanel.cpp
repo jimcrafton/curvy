@@ -338,7 +338,7 @@ TEST_F(NodePanelTest, theParameterListIsAsTallAsItsRowsSoInputsFollowItWithoutAG
     ASSERT_NE(inputs, nullptr);
     ASSERT_GT(panel.paramCount(), 0u);
     ASSERT_LT(panel.paramCount(), curvy::NodePanel::kPreferredParamRows);
-    EXPECT_NEAR(list->bounds().height(), float(panel.paramCount()) * curvy::NodePanel::kParamRowHeight, 0.5f);
+    EXPECT_NEAR(list->bounds().height(), float(panel.paramCount()) * curvy::NodePanel::paramRowHeight(), 0.5f);
     EXPECT_LT(inputs->bounds().top(), list->bounds().top() + list->bounds().height() + 40.0f);
 }
 

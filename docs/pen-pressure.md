@@ -12,4 +12,15 @@ Done 2026-11-22 (tracker PI-08), step 1 of the brush port: pressure first, brush
 - `FreehandTool` records the pressure per sample (floor 0.05), averages it over +-2 samples at each fitted anchor and stores it as `w`; a stroke whose pressure
   range is under 0.05 (a mouse) keeps `w` at 1 and is an ordinary stroked path. The preview swells with the pen as the stroke will.
 - Not done: the Python wrapper does not expose `w` yet, time stamps / tilt (phase B), art, scatter and graph brushes (step 2, calligraphic is done: see `calligraphy` in jitnodes `docs/strokes.md`).
+- **The Paintbrush / calligraphy design is unacceptable as it stands and must be completely redesigned (user, 2026-11-24).** Measured on `Resources/samples/perf1.curvy`
+  and `perf2.curvy` (about 23 strokes): 3,774 primitives and 67,886 points, 661 KB. The `calligraphy` node emits one closed hull of about 18 points per
+  pair of samples (a 400-sample stroke is 399 primitives and 7,182 points), and the fill takes their non-zero union, so nothing is ever merged into one outline. A
+  stroke of 400 samples carries 20 times the points its visible edge needs, and every one is copied by the merge and the object transform, painted
+  every frame, and walked by hit testing and the marquee. What was done about it: the node skips samples on straight runs (`tolerance`, default
+  0.25 px; 0.25 gives 2,562 primitives and 46,070 points on `perf2`, 0.5 gives 1,839 and 33,056, 1.0 gives 1,281 and 23,012). That is a patch, not a design.
+  Decided by the user 2026-11-24: (1) the brush outline is **fitted to cubics** (a handful of anchors per stroke, as the Freehand tool's path already is), not
+  a polygon with a point per sample; (2) **the input asset keeps the number of points**: it only creates or modifies attributes on the input points (pressure,
+  speed, smoothing of values and so on), and the **brush node does the reduction**. Still to settle: one outline per stroke (left and right edges plus caps; a
+  polygon of about 2 points per sample would already be about 9 times fewer than now, cubics far fewer still) and how the fit treats sharp turns, pressure
+  changes and the stroke's ends. What other projects do (Pudet's border walk and fitter, perfect-freehand, Skia, offsets and fitting) is in `docs/brush-research.md`; the plan is `docs/brush-redesign-plan.md`. Also look at `addStroke`, which takes 7 to 8 ms per stroke on `perf2` besides the cook.
 - The Paintbrush tool is `FreehandTool(context, true)`: `SketchDocument::addPath` with `PathLook::calligraphy` adds a `calligraphy` node between the points and the fill; `w` scales its nib.

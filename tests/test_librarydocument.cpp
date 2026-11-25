@@ -1,6 +1,6 @@
 #include "curvy/freehandtool.h"
 #include "curvy/graphview.h"
-#include "curvy/inputassetlibrary.h"
+#include "curvy/userassetlibrary.h"
 #include "curvy/librarydocument.h"
 #include "curvy/scriptconsole.h"
 
@@ -19,7 +19,7 @@ namespace {
     }
 
     bool installed(const std::string& type) {
-        for (const auto& entry : curvy::InputAssetLibrary::list()) {
+        for (const auto& entry : curvy::UserAssetLibrary::list()) {
             if (entry.name == type) {
                 return true;
             }
@@ -197,6 +197,60 @@ TEST_F(LibraryWorkspaceTest, theTestStrokeStripShowsTheSelectedAssetOnATestStrok
 
     window().runCommand("library.back");
     EXPECT_FALSE(strip->isVisible());
+}
+
+TEST_F(LibraryWorkspaceTest, theStripFollowsEditsWhileANodeInsideTheSubnetIsSelected) {
+    window().runCommand("library.show");
+    curvy::GeneratorPreviewStrip* strip = window().previewStrip();
+    ASSERT_NE(nullptr, strip);
+    const curvy::NodeRef subnet = window().libraryDocument()->openAsset("inputPressureCurve");
+    const std::uint32_t scope = window().libraryDocument()->scopeOfSubnet(subnet);
+    jitnodes::Network* inner = window().libraryDocument()->node(subnet).childNetwork();
+    curvy::NodeRef remap;
+    for (const jitnodes::NodeId id : inner->nodeIds()) {
+        if (inner->node(id).typeName() == "remap") {
+            remap = curvy::NodeRef(scope, id);
+        }
+    }
+    ASSERT_TRUE(remap.valid());
+    window().graph().selectionModel().set(remap);
+    ASSERT_EQ("", strip->message());
+    const std::vector<float> first = curvy::StrokePreview::column(strip->preview().after(), "w");
+    ASSERT_FALSE(first.empty()) << "the strip shows the asset the selected node belongs to";
+
+    window().libraryDocument()->setGraphStringLive(remap, "ramp", "0 1 linear, 1 0 linear");
+    EXPECT_NE(first, curvy::StrokePreview::column(strip->preview().after(), "w"));
+}
+
+TEST_F(LibraryWorkspaceTest, theNodePanelShowsAndEditsTheNodesOfTheLibraryGraph) {
+    window().runCommand("library.show");
+    const curvy::NodeRef subnet = window().libraryDocument()->openAsset("inputSpeedToWidth");
+    ASSERT_TRUE(subnet.valid());
+    window().graph().selectionModel().set(subnet);
+    EXPECT_EQ(window().libraryDocument()->node(subnet).name(), window().nodePanel().title());
+
+    window().nodePanel().rename("renamedInLibrary");
+    EXPECT_EQ("renamedInLibrary", window().libraryDocument()->node(subnet).name());
+
+    window().runCommand("library.back");
+    EXPECT_NE("renamedInLibrary", window().nodePanel().title());
+}
+
+TEST_F(LibraryWorkspaceTest, theAssetsPanelActsOnTheSelectedAssetWithoutShowingTheLibraryGraph) {
+    window().libraryCommand("revert", "inputSpeedToWidth");
+    EXPECT_FALSE(window().libraryGraphShown());
+    ASSERT_NE(nullptr, window().libraryDocument());
+    const curvy::NodeRef subnet = window().libraryDocument()->subnetOf("inputSpeedToWidth");
+    ASSERT_TRUE(subnet.valid()) << "the subnet is made from the installed definition";
+    const std::size_t shipped = window().libraryDocument()->node(subnet).childNetwork()->nodeCount();
+
+    window().libraryDocument()->node(subnet).childNetwork()->addNode("wrangle", "extra");
+    window().libraryCommand("publish", "inputSpeedToWidth");
+    EXPECT_EQ("Input", jitnodes::AssetLibrary::instance().definition("inputSpeedToWidth").category) << "a published asset keeps its category";
+    EXPECT_EQ(shipped + 1, window().libraryDocument()->node(subnet).childNetwork()->nodeCount());
+
+    window().libraryCommand("restore", "inputSpeedToWidth");
+    EXPECT_EQ(shipped, window().libraryDocument()->node(subnet).childNetwork()->nodeCount());
 }
 
 TEST_F(LibraryWorkspaceTest, restoreDefaultPutsTheShippedAssetBackAndUpdateStrokesFollowsAPublish) {

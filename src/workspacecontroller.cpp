@@ -1,7 +1,7 @@
 #include "curvy/workspacecontroller.h"
 #include <pyPythonNode.h>
 #include "curvy/assetpropertiesdialog.h"
-#include "curvy/inputassetlibrary.h"
+#include "curvy/userassetlibrary.h"
 #include "curvy/assetpropertiesdialogsession.h"
 #include "curvy/commandpalette.h"
 #include "curvy/selectionmodel.h"
@@ -1323,19 +1323,24 @@ namespace curvy {
         }
     }
 
-    void WorkspaceController::showLibraryGraph() {
-        if (!model_->documentOpen()) {
-            model_->say("Open or start a document first");
-            return;
-        }
+    void WorkspaceController::ensureLibrary() {
         if (!library_) {
             library_ = std::make_unique<LibraryDocument>(userInputAssetsFolder(), userInputAssetsFolder().parent_path() / "library.curvy");
             if (!library_->loadGraph()) {
                 model_->say("The library graph did not load");
             }
         }
+    }
+
+    void WorkspaceController::showLibraryGraph() {
+        if (!model_->documentOpen()) {
+            model_->say("Open or start a document first");
+            return;
+        }
+        ensureLibrary();
         libraryShown_ = true;
         graphView_->setDocument(library_.get());
+        nodePanel_->setGraphDocument(library_.get());
         if (previewStrip_ == nullptr) {
             if (auto* main = dynamic_cast<SubView*>(graphOverlay_->findView("graphMain"))) {
                 previewStrip_ = std::make_unique<GeneratorPreviewStrip>(*main);
@@ -1374,6 +1379,7 @@ namespace curvy {
             previewStrip_->setVisible(false);
         }
         graphView_->setDocument(&document_);
+        nodePanel_->setGraphDocument(nullptr);
         graphView_->style().markDirty();
     }
 
@@ -1382,16 +1388,35 @@ namespace curvy {
             return;
         }
         const NodeRef selected = graphView_->selectionModel().primary();
-        const bool subnet = selected.valid() && library_->hasNode(selected) && selected.scope == 0 && library_->node(selected).childNetwork() != nullptr;
-        previewStrip_->setSubject(&library_->network(), subnet ? selected.id : jitnodes::invalidNodeId);
+        jitnodes::NodeId subject = jitnodes::invalidNodeId;
+        if (selected.valid() && library_->hasNode(selected)) {
+            // A node inside an asset's subnet stands for that asset: the strip shows the top-level subnet that holds the selection.
+            const std::vector<jitnodes::NodeId>& path = library_->scopePath(selected.scope);
+            if (!path.empty()) {
+                subject = path.front();
+            } else if (library_->node(selected).childNetwork() != nullptr) {
+                subject = selected.id;
+            }
+        }
+        previewStrip_->setSubject(&library_->network(), subject);
     }
 
-    void WorkspaceController::libraryCommand(const std::string& what) {
-        if (!libraryShown_ || !library_) {
+    void WorkspaceController::libraryCommand(const std::string& what, const std::string& assetName) {
+        if (assetName.empty() && (!libraryShown_ || !library_)) {
             model_->say("Show the library graph first");
             return;
         }
-        const NodeRef selected = graphView_->selectionModel().primary();
+        ensureLibrary();
+        NodeRef selected;
+        if (assetName.empty()) {
+            selected = graphView_->selectionModel().primary();
+        } else if (what != "restore") {
+            selected = library_->openAsset(assetName);
+            if (!selected.valid()) {
+                model_->say(library_->lastMessage());
+                return;
+            }
+        }
         std::string problem;
         std::string done;
         if (what == "new") {
@@ -1408,7 +1433,7 @@ namespace curvy {
             problem = library_->revert(selected);
             done = "Reverted to the published asset";
         } else if (what == "restore") {
-            const std::string type = library_->assetOf(selected);
+            const std::string type = assetName.empty() ? library_->assetOf(selected) : assetName;
             problem = type.empty() ? std::string("Select a published input asset first") : library_->restoreDefault(executableDirectory() / "Resources" / "inputassets", type);
             done = "Restored the shipped " + type;
         } else if (what == "duplicate") {
@@ -3073,7 +3098,7 @@ namespace curvy {
     // ---- Assets ----
 
     std::filesystem::path WorkspaceController::userInputAssetsFolder() const {
-        return InputAssetLibrary::userFolder(settingsPath_.empty() ? Settings::defaultPath() : settingsPath_);
+        return UserAssetLibrary::userFolder(settingsPath_.empty() ? Settings::defaultPath() : settingsPath_);
     }
 
     std::filesystem::path WorkspaceController::userAssetsFolder() const {
@@ -3090,8 +3115,8 @@ namespace curvy {
         assetModel_ = std::make_shared<AssetManagerModel>(hooks);
 
         std::string firstError;
-        InputAssetLibrary::setFolders(userInputAssetsFolder(), executableDirectory() / "Resources" / "inputassets");
-        InputAssetLibrary::seedDefaults(executableDirectory() / "Resources" / "inputassets", userInputAssetsFolder());
+        UserAssetLibrary::setFolders(userInputAssetsFolder(), executableDirectory() / "Resources" / "inputassets");
+        UserAssetLibrary::seedDefaults(executableDirectory() / "Resources" / "inputassets", userInputAssetsFolder());
         for (const std::filesystem::path& folder : {executableDirectory() / "Resources" / "assets", userAssetsFolder(), userInputAssetsFolder()}) {
             const std::string error = assetModel_->installFolder(folder.u8string());
             if (firstError.empty()) {
@@ -3106,6 +3131,13 @@ namespace curvy {
         assetPanel_->onDestroyed = [this]() { assetPanel_ = nullptr; };
         assetPanel_->onNewRequested = [this]() { newAsset(); };
         assetPanel_->onEditRequested = [this]() { editAsset(); };
+        assetPanel_->onAssetActionRequested = [this](const std::string& what, const std::string& name) {
+            if (what == "edit") {
+                editInputAsset(name);
+            } else {
+                libraryCommand(what, name);
+            }
+        };
         assetPanel_->presentMenu = [this](const std::vector<PanelMenuEntry>& entries, const Point& screen) {
             PanelsMenu::popup(frame_.frameHandle(), entries, screen);
         };

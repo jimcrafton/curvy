@@ -156,8 +156,6 @@
           },
           name: "graphNameField",
           layoutParams: { type: "FlexLayoutParams", weight: 1 },
-          desiredSize: { type: "Size", width: 156, height: 20 },
-          desiredSizeOverride: true
         }
       ]
     },
@@ -207,8 +205,6 @@
           },
           name: "graphTagsField",
           layoutParams: { type: "FlexLayoutParams", weight: 1 },
-          desiredSize: { type: "Size", width: 156, height: 20 },
-          desiredSizeOverride: true
         }
       ]
     },
@@ -244,8 +240,6 @@
             type: "ThemedButtonStyle",
             font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
           },
-          desiredSize: { type: "Size", width: 80, height: 22 },
-          desiredSizeOverride: true
         },
         {
           type: "Button",
@@ -261,8 +255,6 @@
             type: "ThemedButtonStyle",
             font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
           },
-          desiredSize: { type: "Size", width: 78, height: 22 },
-          desiredSizeOverride: true
         },
         {
           type: "Button",
@@ -278,8 +270,6 @@
             type: "ThemedButtonStyle",
             font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
           },
-          desiredSize: { type: "Size", width: 78, height: 22 },
-          desiredSizeOverride: true
         }
       ]
     },
@@ -316,8 +306,6 @@
             type: "ThemedButtonStyle",
             font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
           },
-          desiredSize: { type: "Size", width: 252, height: 22 },
-          desiredSizeOverride: true
         }
       ]
     },

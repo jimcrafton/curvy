@@ -53,7 +53,6 @@ namespace curvy {
         list_ = dynamic_cast<ListView*>(root_.findView("paletteList"));
         search_ = dynamic_cast<TextField*>(root_.findView("paletteSearch"));
         if (list_ != nullptr) {
-            list_->setRowHeight(24.0f);
             list_->onSelectionChanged += [this](ListView& changed) {
                 const std::optional<std::size_t> index = changed.selectedIndex();
                 if (!updating_ && index.has_value() && *index < listed_.size()) {

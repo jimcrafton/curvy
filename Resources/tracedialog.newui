@@ -157,8 +157,6 @@
           {
             type: "DropDownList",
             name: "traceSmoothnessCombo",
-            desiredSize: { type: "Size", width: 0, height: 20 },
-            desiredSizeOverride: true,
             layoutParams: { type: "FlexLayoutParams", weight: 1 },
             model: {
               type: "StringListModel",
@@ -188,8 +186,6 @@
           {
             type: "DropDownList",
             name: "traceWhiteCombo",
-            desiredSize: { type: "Size", width: 0, height: 20 },
-            desiredSizeOverride: true,
             layoutParams: { type: "FlexLayoutParams", weight: 1 },
             model: {
               type: "StringListModel",

@@ -117,8 +117,6 @@
               },
               name: "graphModeControl",
               layoutParams: { type: "FlexLayoutParams", weight: 1 },
-              desiredSize: { type: "Size", width: 309, height: 24 },
-              desiredSizeOverride: true
             }
           ]
         },
@@ -147,8 +145,6 @@
               },
               name: "graphFilterField",
               layoutParams: { type: "FlexLayoutParams", weight: 1 },
-              desiredSize: { type: "Size", width: 306, height: 22 },
-              desiredSizeOverride: true
             }
           ]
         },

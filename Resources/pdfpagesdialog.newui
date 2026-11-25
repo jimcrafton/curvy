@@ -274,8 +274,6 @@
               size: { type: "Size", width: 200, height: 20 }
             },
             name: "pagesValueField",
-            desiredSize: { type: "Size", width: 200, height: 20 },
-            desiredSizeOverride: true
           }
         ]
       },
@@ -347,8 +345,6 @@
               type: "ThemedButtonStyle",
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
             },
-            desiredSize: { type: "Size", width: 96, height: 28 },
-            desiredSizeOverride: true
           },
           {
             type: "Button",
@@ -364,8 +360,6 @@
               type: "ThemedButtonStyle",
               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
             },
-            desiredSize: { type: "Size", width: 96, height: 28 },
-            desiredSizeOverride: true
           }
         ]
       }

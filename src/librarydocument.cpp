@@ -1,6 +1,6 @@
 #include "curvy/librarydocument.h"
 
-#include "curvy/inputassetlibrary.h"
+#include "curvy/userassetlibrary.h"
 
 #include <jitnodes/graph/assetDefinition.h>
 #include <jitnodes/graph/assetLibrary.h>
@@ -94,7 +94,7 @@ namespace curvy {
             return message_ = "Select a subnet first";
         }
         const std::string type = typeName.empty() ? (assetOf(subnet).empty() ? sanitize(node(subnet).name()) : assetOf(subnet)) : typeName;
-        const std::string problem = InputAssetLibrary::publish(networkOf(subnet.scope), subnet.id, type, assetFolder_);
+        const std::string problem = UserAssetLibrary::publish(networkOf(subnet.scope), subnet.id, type, assetFolder_);
         if (!problem.empty()) {
             return message_ = problem;
         }
@@ -158,7 +158,7 @@ namespace curvy {
             return existing;
         }
         if (!jitnodes::AssetLibrary::instance().has(type)) {
-            message_ = "The input asset " + type + " is not installed";
+            message_ = "The asset " + type + " is not installed";
             return NodeRef();
         }
         try {
@@ -177,7 +177,7 @@ namespace curvy {
     }
 
     std::string LibraryDocument::restoreDefault(const std::filesystem::path& shippedFolder, const std::string& type) {
-        if (!InputAssetLibrary::restoreDefault(shippedFolder, assetFolder_, type)) {
+        if (!UserAssetLibrary::restoreDefault(shippedFolder, assetFolder_, type)) {
             return message_ = "There is no shipped asset called " + type;
         }
         const NodeRef subnet = subnetOf(type);

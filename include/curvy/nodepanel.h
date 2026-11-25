@@ -34,7 +34,8 @@ namespace curvy {
         // a fixed number, so the panel does not change height as the selection changes. A shorter body lays the content out at kLeastParamRows and scrolls.
         static constexpr std::size_t kPreferredParamRows = 8;
         static constexpr std::size_t kLeastParamRows = 3;
-        static constexpr float kParamRowHeight = 24.0f;
+        // One control height of the UI font.
+        static float paramRowHeight();
         // The height of the content with `paramRows` parameter rows (what layoutContent and the preferred height are worked out from).
         float contentHeightFor(std::size_t paramRows) const;
         // The bottom of the lowest visible section of the content, for tests: the body must be at least this tall or the last line is cut off.
@@ -50,6 +51,9 @@ namespace curvy {
         // Lets go of what listens to the document (the colour card's palettes). The owner calls it before the document dies, because the dock
         // destroys the panel later; the panel shows nothing useful afterwards.
         void releaseDocument();
+        // The graph the shown node belongs to: the library graph while that is on show, null for the document's own. Units, recent colours and the
+        // colour card's palettes always come from the document.
+        void setGraphDocument(GraphDocument* graph);
 
         // Called when the panel is destroyed. Closing the window destroys the view tree before the owner, so the owner must not touch the panel
         // afterwards; the owner clears this in its own destructor when it goes first.
@@ -166,6 +170,8 @@ namespace curvy {
             newui::Label* caption = nullptr;
             RampThumbView* thumb = nullptr;
             std::shared_ptr<RampModel> thumbModel;
+            newui::Label* rampCount = nullptr;
+            newui::Button* rampEdit = nullptr;
             newui::TextField* field = nullptr;
             newui::SubView* swatch = nullptr;
             newui::Slider* slider = nullptr;
@@ -235,7 +241,11 @@ namespace curvy {
         std::unique_ptr<RampEditorCard> rampCard_;
         std::size_t rampRow_ = 0;
         std::optional<jitnodes::GraphSnapshot> rampBefore_;
+        GraphDocument& graph() { return graph_ != nullptr ? *graph_ : static_cast<GraphDocument&>(document_); }
+        const GraphDocument& graph() const { return graph_ != nullptr ? *graph_ : static_cast<const GraphDocument&>(document_); }
+
         SketchDocument& document_;
+        GraphDocument* graph_ = nullptr;
         NodeRef node_;
         std::vector<Entry> entries_;
         std::vector<Row> rows_;   // grows to the most parameters any node has shown; the unused ones are hidden

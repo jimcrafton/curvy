@@ -7,17 +7,64 @@ namespace curvy {
 
     namespace {
 
-        bool insidePolygon(const BLPoint& p, const std::vector<BLPoint>& polygon) {
-            bool in = false;
-            for (std::size_t i = 0, j = polygon.size() - 1; i < polygon.size(); j = i++) {
-                const BLPoint& a = polygon[i];
-                const BLPoint& b = polygon[j];
-                if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) {
-                    in = !in;
+        // Point in polygon by even-odd crossing. The edges are sorted into horizontal bands, so a point only looks at the edges of its own band:
+        // a freehand loop has thousands of vertices and a brush stroke tens of thousands of outline points.
+        class PolygonIndex {
+        public:
+            explicit PolygonIndex(const std::vector<BLPoint>& polygon) : polygon_(polygon) {
+                minY_ = maxY_ = polygon.front().y;
+                minX_ = maxX_ = polygon.front().x;
+                for (const BLPoint& p : polygon) {
+                    minX_ = std::min(minX_, p.x);
+                    maxX_ = std::max(maxX_, p.x);
+                    minY_ = std::min(minY_, p.y);
+                    maxY_ = std::max(maxY_, p.y);
+                }
+                bands_ = std::clamp<std::size_t>(polygon.size() / 4, 1, 256);
+                height_ = std::max(maxY_ - minY_, 1e-9);
+                edges_.resize(bands_);
+                for (std::size_t i = 0, j = polygon.size() - 1; i < polygon.size(); j = i++) {
+                    const double lo = std::min(polygon[i].y, polygon[j].y);
+                    const double hi = std::max(polygon[i].y, polygon[j].y);
+                    if (lo == hi) {
+                        continue;
+                    }
+                    for (std::size_t b = band(lo); b <= band(hi); ++b) {
+                        edges_[b].push_back({polygon[i], polygon[j]});
+                    }
                 }
             }
-            return in;
-        }
+
+            bool inBounds(const BLPoint& p) const { return p.x >= minX_ && p.x <= maxX_ && p.y >= minY_ && p.y <= maxY_; }
+
+            bool contains(const BLPoint& p) const {
+                if (!inBounds(p)) {
+                    return false;
+                }
+                bool in = false;
+                for (const Edge& e : edges_[band(p.y)]) {
+                    if ((e.a.y > p.y) != (e.b.y > p.y) && p.x < (e.b.x - e.a.x) * (p.y - e.a.y) / (e.b.y - e.a.y) + e.a.x) {
+                        in = !in;
+                    }
+                }
+                return in;
+            }
+
+        private:
+            struct Edge {
+                BLPoint a;
+                BLPoint b;
+            };
+
+            std::size_t band(double y) const {
+                return std::min(bands_ - 1, std::size_t(std::max(0.0, (y - minY_) / height_ * double(bands_))));
+            }
+
+            const std::vector<BLPoint>& polygon_;
+            std::vector<std::vector<Edge>> edges_;
+            std::size_t bands_ = 1;
+            double minX_ = 0.0, maxX_ = 0.0, minY_ = 0.0, maxY_ = 0.0, height_ = 1.0;
+        };
 
         // Points along the shape's outline: polylines are cut every few units (a concave region can leave between two vertices), cubic
         // segments are sampled.
@@ -179,6 +226,8 @@ namespace curvy {
         const float* strokeW = column("stroke.width");
         const float* evenOdd = column("fill.evenOdd");
         const std::vector<BLPoint> edge = mode == RegionMode::Touches ? edgePoints(polygon, 600) : std::vector<BLPoint>();
+        const PolygonIndex index(polygon);
+        const auto insidePolygon = [&index](const BLPoint& p, const std::vector<BLPoint>&) { return index.contains(p); };
 
         for (const jitnodes::ShapeRange& shape : geo.shapes()) {
             if (shape.key.empty()) {

@@ -56,8 +56,6 @@
               size: { type: "Size", width: 456, height: 28 }
             },
             name: "paletteSearch",
-            desiredSize: { type: "Size", width: 456, height: 28 },
-            desiredSizeOverride: true
           },
           {
             type: "ScrollView",

@@ -36,6 +36,8 @@ namespace curvy {
         std::function<void()> onSaveToLibraryRequested;
         std::function<void()> onLoadFileRequested;
         std::function<void()> onLoadFolderRequested;
+        // Publish, Revert, Duplicate and Restore of the "..." menu; `what` is the library command word and `name` the selected asset.
+        std::function<void(const std::string& what, const std::string& name)> onAssetActionRequested;
         // A command failed or finished: the text for the status line of the window.
         std::function<void(const std::string& message)> onMessage;
         // Shows a menu at a screen point (the "..." button); without it the menu is not shown.
@@ -70,6 +72,7 @@ namespace curvy {
         void refreshRows();
         void refreshDetails();
         void layoutAll();
+        float actionButtonHeight() const;
         void report(const std::string& error, const std::string& done = {});
 
         std::shared_ptr<AssetManagerModel> modelHolder_;   // the model may be gone before the window's views are

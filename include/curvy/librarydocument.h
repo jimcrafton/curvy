@@ -18,7 +18,7 @@ namespace curvy {
     public:
         static constexpr const char* kTagPrefix = "inputAsset:";
 
-        // `assetFolder`: where published .asset.json files go (InputAssetLibrary::userFolder). `graphFile`: where the library graph is kept.
+        // `assetFolder`: where published .asset.json files go (UserAssetLibrary::userFolder). `graphFile`: where the library graph is kept.
         LibraryDocument(std::filesystem::path assetFolder, std::filesystem::path graphFile);
 
         const std::filesystem::path& assetFolder() const { return assetFolder_; }

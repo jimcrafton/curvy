@@ -49,8 +49,12 @@ namespace curvy {
         return height;
     }
 
+    float NodePanel::paramRowHeight() {
+        return FontManager::getSystemFont(SystemUIFont::Message).controlHeight();
+    }
+
     float NodePanel::contentHeightFor(std::size_t paramRows) const {
-        return fixedContentHeight() + float(paramRows) * kParamRowHeight;
+        return fixedContentHeight() + float(paramRows) * paramRowHeight();
     }
 
     float NodePanel::contentBottom() const {
@@ -72,8 +76,8 @@ namespace curvy {
         body().setContentSize(Size(width, height));
         if (scroll_ != nullptr) {
             // The list is as tall as its rows (up to the room there is), so Inputs and Used by follow it instead of sitting at the bottom of a gap.
-            const float room = (std::max)(kParamRowHeight, height - fixedContentHeight());
-            const float wanted = (std::max)(kParamRowHeight, kParamRowHeight * float(entries_.size()));
+            const float room = (std::max)(paramRowHeight(), height - fixedContentHeight());
+            const float wanted = (std::max)(paramRowHeight(), paramRowHeight() * float(entries_.size()));
             scroll_->setLayoutParams(std::make_unique<FlexLayoutParams>(0.0f));
             scroll_->setDesiredSize(Size(width, (std::min)(room, wanted)));
         }
@@ -272,8 +276,8 @@ namespace curvy {
     }
 
     std::string NodePanel::committedCode() const {
-        if (node_.valid() && document_.hasNode(node_) && hasCode(&document_.node(node_))) {
-            return document_.node(node_).getString("code");
+        if (node_.valid() && graph().hasNode(node_) && hasCode(&graph().node(node_))) {
+            return graph().node(node_).getString("code");
         }
         return "";
     }
@@ -294,7 +298,7 @@ namespace curvy {
     }
 
     void NodePanel::commitCode() {
-        if (!codeShown() || !node_.valid() || !document_.hasNode(node_)) {
+        if (!codeShown() || !node_.valid() || !graph().hasNode(node_)) {
             return;
         }
         const std::string text = editor_->text();
@@ -303,7 +307,7 @@ namespace curvy {
                 onPythonCodeCommitted(text);   // before the edit, whose cook would otherwise ask whether this code may run
             }
             try {
-                document_.setGraphString(node_, "code", text);
+                graph().setGraphString(node_, "code", text);
             } catch (const std::exception& error) {
                 if (onRefused) {
                     onRefused(error.what());
@@ -332,7 +336,7 @@ namespace curvy {
     }
 
     void NodePanel::allowCode() {
-        if (!allowShown() || !node_.valid() || !document_.hasNode(node_)) {
+        if (!allowShown() || !node_.valid() || !graph().hasNode(node_)) {
             return;
         }
         if (onPythonCodeAllowed) {
@@ -345,10 +349,10 @@ namespace curvy {
     }
 
     void NodePanel::setCodeClass(const std::string& value) {
-        if (!codeShown() || !node_.valid() || !document_.hasNode(node_) || value == codeClass()) {
+        if (!codeShown() || !node_.valid() || !graph().hasNode(node_) || value == codeClass()) {
             return;
         }
-        document_.setGraphString(node_, "class", value);
+        graph().setGraphString(node_, "class", value);
         if (onEdited) {
             onEdited();
         }
@@ -356,8 +360,8 @@ namespace curvy {
     }
 
     std::string NodePanel::codeClass() const {
-        if (node_.valid() && document_.hasNode(node_) && document_.node(node_).typeName() == "wrangle") {
-            return document_.node(node_).getString("class");
+        if (node_.valid() && graph().hasNode(node_) && graph().node(node_).typeName() == "wrangle") {
+            return graph().node(node_).getString("class");
         }
         return "";
     }
@@ -390,7 +394,7 @@ namespace curvy {
             }
             std::string error;
             try {
-                document_.cook(node_);
+                graph().cook(node_);
             } catch (const std::exception& caught) {
                 error = caught.what();
             }
@@ -433,8 +437,8 @@ namespace curvy {
             closeRampEditor();
         }
         node_ = node;
-        const bool have = node.valid() && document_.hasNode(node);
-        const jitnodes::Node* shown = have ? &document_.node(node) : nullptr;
+        const bool have = node.valid() && graph().hasNode(node);
+        const jitnodes::Node* shown = have ? &graph().node(node) : nullptr;
         const auto set = [&](const char* labelName, const std::string& text) {
             if (Label* l = label(labelName)) {
                 l->setText(text);
@@ -462,7 +466,7 @@ namespace curvy {
                 button->setEnabled(shown != nullptr);
             }
         };
-        const bool displayed = have && node.scope == 0 && document_.network().displayNode() == node.id;
+        const bool displayed = have && node.scope == 0 && graph().network().displayNode() == node.id;
         flag("graphDisplayButton", displayed ? "Displayed" : "Display");
         flag("graphBypassButton", shown != nullptr && shown->bypassed() ? "Enable" : "Bypass");
         flag("graphFreezeButton", shown != nullptr && shown->frozen() ? "Unfreeze" : "Freeze");
@@ -556,7 +560,7 @@ namespace curvy {
         syncRampEditor();
         updateCode(shown, nodeChanged);
 
-        const jitnodes::Network* net = have ? document_.findNetwork(node.scope) : nullptr;
+        const jitnodes::Network* net = have ? graph().findNetwork(node.scope) : nullptr;
         const auto link = [&](const char* id, const std::string& text) {
             if (Label* l = label(id)) {
                 l->setText(text);
@@ -601,6 +605,12 @@ namespace curvy {
         swatches_.reset();
     }
 
+    void NodePanel::setGraphDocument(GraphDocument* graph) {
+        closeColorPicker();
+        graph_ = graph;
+        show(NodeRef());
+    }
+
     void NodePanel::commitName() {
         if (TextField* name = field("graphNameField")) {
             rename(narrow(name->text()));
@@ -614,7 +624,7 @@ namespace curvy {
     }
 
     void NodePanel::retag(const std::string& text) {
-        if (!node_.valid() || !document_.hasNode(node_)) {
+        if (!node_.valid() || !graph().hasNode(node_)) {
             show(node_);
             return;
         }
@@ -628,7 +638,7 @@ namespace curvy {
             }
         }
         try {
-            document_.setGraphTags(node_, words);
+            graph().setGraphTags(node_, words);
             if (onEdited) {
                 onEdited();
             }
@@ -641,12 +651,12 @@ namespace curvy {
     }
 
     void NodePanel::rename(const std::string& text) {
-        if (!node_.valid() || !document_.hasNode(node_) || text.empty() || text == document_.node(node_).name()) {
+        if (!node_.valid() || !graph().hasNode(node_) || text.empty() || text == graph().node(node_).name()) {
             show(node_);
             return;
         }
         try {
-            document_.renameGraphNode(node_, text);
+            graph().renameGraphNode(node_, text);
             if (onEdited) {
                 onEdited();
             }
@@ -692,6 +702,20 @@ namespace curvy {
             return SyncReturn::Handled;
         };
         viewport_->addChild(row.thumb);
+        row.rampCount = new Label();
+        row.rampCount->setName("nodeRampCount" + std::to_string(index));
+        row.rampCount->setTextAlignment(TextAlignment::Left);
+        row.rampCount->setVisible(false);
+        viewport_->addChild(row.rampCount);
+        row.rampEdit = new Button();
+        row.rampEdit->setName("nodeRampEdit" + std::to_string(index));
+        row.rampEdit->setText("Edit");
+        row.rampEdit->setVisible(false);
+        row.rampEdit->onClick += [this, index](Control&) {
+            toggleRampEditor(index);
+            return SyncReturn::Handled;
+        };
+        viewport_->addChild(row.rampEdit);
         row.slider = new Slider();
         row.slider->setName("nodeSlider" + std::to_string(index));
         row.slider->setVisible(false);
@@ -726,17 +750,17 @@ namespace curvy {
         };
         row.scrubber = NumberScrubber::attach(*row.caption, 1.0, -1e9, 1e9);
         row.scrubber->onBegin += [this, index](NumberScrubber&, double& value) {
-            if (index >= entries_.size() || entries_[index].color || !entries_[index].choices.empty() || !node_.valid() || !document_.hasNode(node_)) {
+            if (index >= entries_.size() || entries_[index].color || !entries_[index].choices.empty() || !node_.valid() || !graph().hasNode(node_)) {
                 return SyncReturn(SyncReturn::Ignored);
             }
-            scrubBefore_ = document_.snapshotGraph();
-            value = Units::toDisplay(double(document_.node(node_).getFloat(entries_[index].name)), entries_[index].quantity, document_.units(), double(document_.ppi()));
+            scrubBefore_ = graph().snapshotGraph();
+            value = Units::toDisplay(double(graph().node(node_).getFloat(entries_[index].name)), entries_[index].quantity, document_.units(), double(document_.ppi()));
             return SyncReturn(SyncReturn::Handled);
         };
         row.scrubber->onChange += [this, index](NumberScrubber&, double value) {
-            if (index < entries_.size() && node_.valid() && document_.hasNode(node_)) {
+            if (index < entries_.size() && node_.valid() && graph().hasNode(node_)) {
                 const double stored = value / Units::displayScale(entries_[index].quantity, document_.units(), double(document_.ppi()));
-                document_.setGraphFloatLive(node_, entries_[index].name, float(clampTo(entries_[index], stored)));
+                graph().setGraphFloatLive(node_, entries_[index].name, float(clampTo(entries_[index], stored)));
                 fillRow(index);
                 if (onEdited) {
                     onEdited();
@@ -746,7 +770,7 @@ namespace curvy {
         };
         row.scrubber->onEnd += [this, index](NumberScrubber&, bool changed) {
             if (changed && scrubBefore_ && index < entries_.size()) {
-                document_.commitGraphEdit(*scrubBefore_, "Change " + entries_[index].name);
+                graph().commitGraphEdit(*scrubBefore_, "Change " + entries_[index].name);
             }
             scrubBefore_.reset();
             return SyncReturn::Handled;
@@ -773,10 +797,10 @@ namespace curvy {
     }
 
     void NodePanel::chooseParam(std::size_t row, std::size_t index) {
-        if (row >= entries_.size() || index >= entries_[row].choices.size() || !node_.valid() || !document_.hasNode(node_)) {
+        if (row >= entries_.size() || index >= entries_[row].choices.size() || !node_.valid() || !graph().hasNode(node_)) {
             return;
         }
-        document_.setGraphParam(node_, entries_[row].name, float(index));
+        graph().setGraphParam(node_, entries_[row].name, float(index));
         if (onEdited) {
             onEdited();
         }
@@ -789,14 +813,14 @@ namespace curvy {
 
     void NodePanel::finishSlide() {
         if (sliding_ && sliderBefore_) {
-            document_.commitGraphEdit(*sliderBefore_, "Change " + sliderName_);
+            graph().commitGraphEdit(*sliderBefore_, "Change " + sliderName_);
         }
         sliding_ = false;
         sliderBefore_.reset();
     }
 
     void NodePanel::sliderChanged(std::size_t row) {
-        if (updatingSlider_ || row >= entries_.size() || row >= rows_.size() || entries_[row].color || !node_.valid() || !document_.hasNode(node_)) {
+        if (updatingSlider_ || row >= entries_.size() || row >= rows_.size() || entries_[row].color || !node_.valid() || !graph().hasNode(node_)) {
             return;
         }
         const Entry& entry = entries_[row];
@@ -805,10 +829,10 @@ namespace curvy {
         // mouse release records the whole gesture as one undo step.
         if (!sliding_) {
             sliding_ = true;
-            sliderBefore_ = document_.snapshotGraph();
+            sliderBefore_ = graph().snapshotGraph();
         }
         sliderName_ = entry.name;
-        document_.setGraphFloatLive(node_, entry.name, value);
+        graph().setGraphFloatLive(node_, entry.name, value);
         rows_[row].field->setText(widen(displayText(entry, double(value))));
         if (onEdited) {
             onEdited();
@@ -817,15 +841,18 @@ namespace curvy {
 
     void NodePanel::fillRow(std::size_t index) {
         Row& row = rows_[index];
-        const bool used = index < entries_.size() && node_.valid() && document_.hasNode(node_);
+        const bool used = index < entries_.size() && node_.valid() && graph().hasNode(node_);
         row.caption->setVisible(used);
         row.field->setVisible(used);
         row.swatch->setVisible(used && entries_[index].color);
         const bool rampRow = used && entries_[index].ramp;
         row.thumb->setVisible(rampRow);
+        row.rampCount->setVisible(rampRow);
+        row.rampEdit->setVisible(rampRow);
         if (rampRow) {
-            const std::string text = document_.node(node_).getString(entries_[index].name);
+            const std::string text = graph().node(node_).getString(entries_[index].name);
             *row.thumbModel = RampModel::fromText(text);
+            row.rampCount->setText(std::to_string(row.thumbModel->size()) + " pts");
             row.thumb->setModel(row.thumbModel.get());
             row.caption->setText(entries_[index].name);
             row.caption->setCursor(Cursor(CursorKind::Arrow));
@@ -851,18 +878,18 @@ namespace curvy {
                 model->addItem(name);
             }
             row.choice->setModel(std::move(model));
-            const long chosen = std::lround(document_.node(node_).getFloat(entries_[index].name));
+            const long chosen = std::lround(graph().node(node_).getFloat(entries_[index].name));
             row.choice->setSelectedIndex(std::size_t(std::clamp<long>(chosen, 0, long(entries_[index].choices.size()) - 1)));
             updatingChoice_ = false;
         }
         if (sliderRow) {
             updatingSlider_ = true;
             row.slider->setRange(float(*entries_[index].minimum), float(*entries_[index].maximum));
-            row.slider->setValue(document_.node(node_).getFloat(entries_[index].name));
+            row.slider->setValue(graph().node(node_).getFloat(entries_[index].name));
             updatingSlider_ = false;
         }
         const Entry& entry = entries_[index];
-        const jitnodes::Node& shown = document_.node(node_);
+        const jitnodes::Node& shown = graph().node(node_);
         row.caption->setText(entry.name);
         row.caption->setCursor(Cursor(entry.color || !entry.choices.empty() ? CursorKind::Arrow : CursorKind::SizeWE));
         if (entry.color) {
@@ -885,7 +912,8 @@ namespace curvy {
         if (viewport_ == nullptr || scroll_ == nullptr) {
             return;
         }
-        constexpr float rowHeight = 24.0f, margin = 8.0f, captionWidth = 90.0f, swatchWidth = 22.0f, scrollBar = 16.0f;
+        constexpr float margin = 8.0f, captionWidth = 90.0f, swatchWidth = 22.0f, scrollBar = 16.0f;
+        const float rowHeight = paramRowHeight();
         const float width = (std::max)(120.0f, scroll_->getClientBounds().width() - scrollBar);
         const float height = (std::max)(rowHeight, rowHeight * float(entries_.size()));
         viewport_->setBounds(Rect(0.0f, 0.0f, width, height));
@@ -901,7 +929,11 @@ namespace curvy {
             }
             if (i < entries_.size() && entries_[i].ramp) {
                 row.thumb->setBounds(Rect(fieldLeft, y + 2.0f, 56.0f, 20.0f));
-                fieldLeft += 56.0f + 6.0f;
+                fieldLeft += 56.0f + 4.0f;
+                row.rampCount->setBounds(Rect(fieldLeft, y + 3.0f, 40.0f, 18.0f));
+                fieldLeft += 40.0f + 2.0f;
+                row.rampEdit->setBounds(Rect(fieldLeft, y + 2.0f, 36.0f, 20.0f));
+                fieldLeft += 36.0f + 6.0f;
             }
             if (row.choice->isVisible()) {
                 row.choice->setBounds(Rect(fieldLeft, y + 2.0f, (std::max)(40.0f, width - fieldLeft - margin), 20.0f));
@@ -948,7 +980,7 @@ namespace curvy {
         picker_->setVisible(false);
         nodes->addChild(picker_);
         picker_->onDragStarted += [this](ColorPickerCard&) {
-            pickerBefore_ = document_.snapshotGraph();
+            pickerBefore_ = graph().snapshotGraph();
             return SyncReturn::Handled;
         };
         picker_->onChanged += [this](ColorPickerCard&) {
@@ -958,10 +990,10 @@ namespace curvy {
         };
         picker_->onDragFinished += [this](ColorPickerCard&) {
             if (pickerBefore_ && pickerRow_ < entries_.size()) {
-                if (pendingLink_ != 0 && node_.valid() && document_.hasNode(node_)) {
-                    document_.node(node_).addTag(SwatchLinks::tag(pendingLink_, entries_[pickerRow_].name));
+                if (pendingLink_ != 0 && node_.valid() && graph().hasNode(node_)) {
+                    graph().node(node_).addTag(SwatchLinks::tag(pendingLink_, entries_[pickerRow_].name));
                 }
-                document_.commitGraphEdit(*pickerBefore_, "Change " + entries_[pickerRow_].name);
+                graph().commitGraphEdit(*pickerBefore_, "Change " + entries_[pickerRow_].name);
             }
             pickerBefore_.reset();
             document_.noteRecentColor(Swatch{float(picker_->red()), float(picker_->green()), float(picker_->blue()), float(picker_->alpha()), ""});
@@ -1007,7 +1039,7 @@ namespace curvy {
     }
 
     void NodePanel::toggleColorPicker(std::size_t row) {
-        if (picker_ == nullptr || row >= entries_.size() || !entries_[row].color || !node_.valid() || !document_.hasNode(node_)) {
+        if (picker_ == nullptr || row >= entries_.size() || !entries_[row].color || !node_.valid() || !graph().hasNode(node_)) {
             return;
         }
         if (colorPickerOpen() && pickerRow_ == row) {
@@ -1029,12 +1061,12 @@ namespace curvy {
         if (!colorPickerOpen()) {
             return;
         }
-        if (pickerRow_ >= entries_.size() || !entries_[pickerRow_].color || !node_.valid() || !document_.hasNode(node_)) {
+        if (pickerRow_ >= entries_.size() || !entries_[pickerRow_].color || !node_.valid() || !graph().hasNode(node_)) {
             closeColorPicker();
             return;
         }
         const Entry& entry = entries_[pickerRow_];
-        const jitnodes::Node& shown = document_.node(node_);
+        const jitnodes::Node& shown = graph().node(node_);
         const bool hasAlpha = !entry.a.empty();
         picker_->setColor(shown.getFloat(entry.r), shown.getFloat(entry.g), shown.getFloat(entry.b), hasAlpha ? shown.getFloat(entry.a) : 1.0, hasAlpha);
         swatches_->setCurrent(Swatch{float(picker_->red()), float(picker_->green()), float(picker_->blue()), float(picker_->alpha()), ""});
@@ -1043,11 +1075,11 @@ namespace curvy {
     void NodePanel::makeRampEditor() {
         rampCard_ = std::make_unique<RampEditorCard>(pickerHost_);
         rampCard_->onGestureStarted = [this]() {
-            rampBefore_ = document_.snapshotGraph();
+            rampBefore_ = graph().snapshotGraph();
         };
         rampCard_->onChanged = [this](const std::string& text) {
-            if (rampRow_ < entries_.size() && entries_[rampRow_].ramp && node_.valid() && document_.hasNode(node_)) {
-                document_.setGraphStringLive(node_, entries_[rampRow_].name, text);
+            if (rampRow_ < entries_.size() && entries_[rampRow_].ramp && node_.valid() && graph().hasNode(node_)) {
+                graph().setGraphStringLive(node_, entries_[rampRow_].name, text);
                 fillRow(rampRow_);
                 if (onEdited) {
                     onEdited();
@@ -1056,7 +1088,7 @@ namespace curvy {
         };
         rampCard_->onGestureFinished = [this]() {
             if (rampBefore_ && rampRow_ < entries_.size()) {
-                document_.commitGraphEdit(*rampBefore_, "Change " + entries_[rampRow_].name);
+                graph().commitGraphEdit(*rampBefore_, "Change " + entries_[rampRow_].name);
             }
             rampBefore_.reset();
         };
@@ -1070,7 +1102,7 @@ namespace curvy {
     }
 
     void NodePanel::toggleRampEditor(std::size_t row) {
-        if (row >= entries_.size() || !entries_[row].ramp || !node_.valid() || !document_.hasNode(node_)) {
+        if (row >= entries_.size() || !entries_[row].ramp || !node_.valid() || !graph().hasNode(node_)) {
             return;
         }
         if (rampEditorOpen() && rampRow_ == row) {
@@ -1084,7 +1116,7 @@ namespace curvy {
             return;
         }
         rampRow_ = row;
-        rampCard_->open(document_.node(node_).name() + " / " + entries_[row].name, document_.node(node_).getString(entries_[row].name));
+        rampCard_->open(graph().node(node_).name() + " / " + entries_[row].name, graph().node(node_).getString(entries_[row].name));
         const Rect size = rampCard_->view()->bounds();
         const float hostWidth = pickerHost_.bounds().width();
         rampCard_->moveTo((std::max)(10.0f, hostWidth - size.width() - 10.0f), 10.0f);
@@ -1094,11 +1126,11 @@ namespace curvy {
         if (!rampEditorOpen()) {
             return;
         }
-        if (rampRow_ >= entries_.size() || !entries_[rampRow_].ramp || !node_.valid() || !document_.hasNode(node_)) {
+        if (rampRow_ >= entries_.size() || !entries_[rampRow_].ramp || !node_.valid() || !graph().hasNode(node_)) {
             closeRampEditor();
             return;
         }
-        rampCard_->showText(document_.node(node_).getString(entries_[rampRow_].name));
+        rampCard_->showText(graph().node(node_).getString(entries_[rampRow_].name));
     }
 
     void NodePanel::commitRamp(std::size_t row, const std::string& text) {
@@ -1110,8 +1142,8 @@ namespace curvy {
             show(node_);
             return;
         }
-        if (text != document_.node(node_).getString(entries_[row].name)) {
-            document_.setGraphString(node_, entries_[row].name, text);
+        if (text != graph().node(node_).getString(entries_[row].name)) {
+            graph().setGraphString(node_, entries_[row].name, text);
         }
         if (onEdited) {
             onEdited();
@@ -1120,7 +1152,7 @@ namespace curvy {
     }
 
     void NodePanel::dropLinkTags(const std::string& group) {
-        jitnodes::Node& node = document_.node(node_);
+        jitnodes::Node& node = graph().node(node_);
         const std::vector<std::string> tags = node.tags();
         for (const std::string& tag : tags) {
             std::uint32_t link = 0;
@@ -1132,16 +1164,16 @@ namespace curvy {
     }
 
     void NodePanel::applyPicker() {
-        if (pickerRow_ >= entries_.size() || !entries_[pickerRow_].color || !node_.valid() || !document_.hasNode(node_)) {
+        if (pickerRow_ >= entries_.size() || !entries_[pickerRow_].color || !node_.valid() || !graph().hasNode(node_)) {
             return;
         }
         const Entry& entry = entries_[pickerRow_];
         dropLinkTags(entry.name);   // a linked swatch's use ties the colour again when the gesture ends
-        document_.setGraphFloatLive(node_, entry.r, float(picker_->red()));
-        document_.setGraphFloatLive(node_, entry.g, float(picker_->green()));
-        document_.setGraphFloatLive(node_, entry.b, float(picker_->blue()));
+        graph().setGraphFloatLive(node_, entry.r, float(picker_->red()));
+        graph().setGraphFloatLive(node_, entry.g, float(picker_->green()));
+        graph().setGraphFloatLive(node_, entry.b, float(picker_->blue()));
         if (!entry.a.empty()) {
-            document_.setGraphFloatLive(node_, entry.a, float(picker_->alpha()));
+            graph().setGraphFloatLive(node_, entry.a, float(picker_->alpha()));
         }
         fillRow(pickerRow_);
         if (onEdited) {
@@ -1192,7 +1224,7 @@ namespace curvy {
     }
 
     void NodePanel::commitParam(std::size_t row) {
-        if (row >= rows_.size() || row >= entries_.size() || !node_.valid() || !document_.hasNode(node_)) {
+        if (row >= rows_.size() || row >= entries_.size() || !node_.valid() || !graph().hasNode(node_)) {
             return;
         }
         const std::string text = narrow(rows_[row].field->text());
@@ -1215,14 +1247,14 @@ namespace curvy {
             if (hasAlpha && !entry.a.empty()) {
                 values[entry.a] = a;
             }
-            const jitnodes::GraphSnapshot before = document_.snapshotGraph();
+            const jitnodes::GraphSnapshot before = graph().snapshotGraph();
             for (const auto& [name, value] : values) {
-                document_.setGraphFloatLive(node_, name, value);
+                graph().setGraphFloatLive(node_, name, value);
             }
             dropLinkTags(entry.name);   // a colour typed by hand is no longer the swatch's
-            document_.commitGraphEdit(before, "Change " + entry.name);
+            graph().commitGraphEdit(before, "Change " + entry.name);
         } else {
-            if (text == displayText(entries_[row], double(document_.node(node_).getFloat(entries_[row].name)))) {
+            if (text == displayText(entries_[row], double(graph().node(node_).getFloat(entries_[row].name)))) {
                 show(node_);   // the text is what the row already shows; parsing it back would round the stored value
                 return;
             }
@@ -1238,7 +1270,7 @@ namespace curvy {
             if (limited != number && onRefused) {
                 onRefused(entries_[row].name + " is limited to " + limitText(entries_[row]));
             }
-            document_.setGraphParam(node_, entries_[row].name, float(limited));
+            graph().setGraphParam(node_, entries_[row].name, float(limited));
         }
         if (onEdited) {
             onEdited();

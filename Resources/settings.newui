@@ -83,8 +83,6 @@
                       size: { type: "Size", width: 132, height: 24 }
                     },
                     name: "settingsSearch",
-                    desiredSize: { type: "Size", width: 132, height: 24 },
-                    desiredSizeOverride: true
                   },
                   {
                     type: "Button",
@@ -99,8 +97,6 @@
                       type: "ThemedButtonStyle",
                       font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                     },
-                    desiredSize: { type: "Size", width: 132, height: 28 },
-                    desiredSizeOverride: true
                   },
                   {
                     type: "Button",
@@ -115,8 +111,6 @@
                       type: "ThemedButtonStyle",
                       font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                     },
-                    desiredSize: { type: "Size", width: 132, height: 28 },
-                    desiredSizeOverride: true
                   },
                   {
                     type: "Button",
@@ -131,8 +125,6 @@
                       type: "ThemedButtonStyle",
                       font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                     },
-                    desiredSize: { type: "Size", width: 132, height: 28 },
-                    desiredSizeOverride: true
                   },
                   {
                     type: "Button",
@@ -147,8 +139,6 @@
                       type: "ThemedButtonStyle",
                       font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                     },
-                    desiredSize: { type: "Size", width: 132, height: 28 },
-                    desiredSizeOverride: true
                   },
                   {
                     type: "Button",
@@ -163,8 +153,6 @@
                       type: "ThemedButtonStyle",
                       font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                     },
-                    desiredSize: { type: "Size", width: 132, height: 28 },
-                    desiredSizeOverride: true
                   },
                   {
                     type: "Button",
@@ -179,8 +167,6 @@
                       type: "ThemedButtonStyle",
                       font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                     },
-                    desiredSize: { type: "Size", width: 132, height: 28 },
-                    desiredSizeOverride: true
                   },
                   {
                     type: "Button",
@@ -195,8 +181,6 @@
                       type: "ThemedButtonStyle",
                       font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                     },
-                    desiredSize: { type: "Size", width: 132, height: 28 },
-                    desiredSizeOverride: true
                   },
                   {
                     type: "Button",
@@ -211,8 +195,6 @@
                       type: "ThemedButtonStyle",
                       font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                     },
-                    desiredSize: { type: "Size", width: 132, height: 28 },
-                    desiredSizeOverride: true
                   }
                 ]
               },
@@ -305,8 +287,6 @@
                               size: { type: "Size", width: 200, height: 24 }
                             },
                             name: "themeChoice",
-                            desiredSize: { type: "Size", width: 200, height: 24 },
-                            desiredSizeOverride: true
                           }
                         ]
                       },
@@ -373,8 +353,6 @@
                               size: { type: "Size", width: 70, height: 22 }
                             },
                             name: "canvasBackgroundHex",
-                            desiredSize: { type: "Size", width: 70, height: 22 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "Toggle",
@@ -448,8 +426,6 @@
                               size: { type: "Size", width: 160, height: 24 }
                             },
                             name: "propertyTextSize",
-                            desiredSize: { type: "Size", width: 160, height: 24 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "TextField",
@@ -460,8 +436,6 @@
                               size: { type: "Size", width: 70, height: 22 }
                             },
                             name: "propertyTextSizeValue",
-                            desiredSize: { type: "Size", width: 70, height: 22 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "Label",
@@ -880,8 +854,6 @@
                               type: "ThemedButtonStyle",
                               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                             },
-                            desiredSize: { type: "Size", width: 120, height: 26 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "Label",
@@ -945,8 +917,6 @@
                               size: { type: "Size", width: 70, height: 22 }
                             },
                             name: "recentLength",
-                            desiredSize: { type: "Size", width: 70, height: 22 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "Label",
@@ -1047,8 +1017,6 @@
                               size: { type: "Size", width: 200, height: 24 }
                             },
                             name: "defaultLength",
-                            desiredSize: { type: "Size", width: 200, height: 24 },
-                            desiredSizeOverride: true
                           }
                         ]
                       },
@@ -1095,8 +1063,6 @@
                               size: { type: "Size", width: 200, height: 24 }
                             },
                             name: "defaultAngle",
-                            desiredSize: { type: "Size", width: 200, height: 24 },
-                            desiredSizeOverride: true
                           }
                         ]
                       }
@@ -1179,8 +1145,6 @@
                               size: { type: "Size", width: 200, height: 24 }
                             },
                             name: "scrubAxis",
-                            desiredSize: { type: "Size", width: 200, height: 24 },
-                            desiredSizeOverride: true
                           }
                         ]
                       },
@@ -1228,8 +1192,6 @@
                               size: { type: "Size", width: 160, height: 24 }
                             },
                             name: "scrubSensitivity",
-                            desiredSize: { type: "Size", width: 160, height: 24 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "TextField",
@@ -1240,8 +1202,6 @@
                               size: { type: "Size", width: 70, height: 22 }
                             },
                             name: "scrubSensitivityValue",
-                            desiredSize: { type: "Size", width: 70, height: 22 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "Label",
@@ -1307,8 +1267,6 @@
                               size: { type: "Size", width: 70, height: 22 }
                             },
                             name: "spaceTap",
-                            desiredSize: { type: "Size", width: 70, height: 22 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "Label",
@@ -1391,8 +1349,6 @@
                               size: { type: "Size", width: 200, height: 24 }
                             },
                             name: "barrelButton",
-                            desiredSize: { type: "Size", width: 200, height: 24 },
-                            desiredSizeOverride: true
                           }
                         ]
                       },
@@ -1439,8 +1395,6 @@
                               size: { type: "Size", width: 200, height: 24 }
                             },
                             name: "eraserEnd",
-                            desiredSize: { type: "Size", width: 200, height: 24 },
-                            desiredSizeOverride: true
                           }
                         ]
                       }
@@ -1533,8 +1487,6 @@
                               size: { type: "Size", width: 70, height: 22 }
                             },
                             name: "gridSize",
-                            desiredSize: { type: "Size", width: 70, height: 22 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "Label",
@@ -1682,8 +1634,6 @@
                               size: { type: "Size", width: 200, height: 24 }
                             },
                             name: "toolDefaultsScope",
-                            desiredSize: { type: "Size", width: 200, height: 24 },
-                            desiredSizeOverride: true
                           }
                         ]
                       },
@@ -1841,8 +1791,6 @@
                               size: { type: "Size", width: 70, height: 22 }
                             },
                             name: "traceLineHex",
-                            desiredSize: { type: "Size", width: 70, height: 22 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "TextField",
@@ -1853,8 +1801,6 @@
                               size: { type: "Size", width: 44, height: 22 }
                             },
                             name: "traceLineOpacity",
-                            desiredSize: { type: "Size", width: 44, height: 22 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "Label",
@@ -1939,8 +1885,6 @@
                               size: { type: "Size", width: 70, height: 22 }
                             },
                             name: "traceGuideHex",
-                            desiredSize: { type: "Size", width: 70, height: 22 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "TextField",
@@ -1951,8 +1895,6 @@
                               size: { type: "Size", width: 44, height: 22 }
                             },
                             name: "traceGuideOpacity",
-                            desiredSize: { type: "Size", width: 44, height: 22 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "Label",
@@ -2037,8 +1979,6 @@
                               size: { type: "Size", width: 70, height: 22 }
                             },
                             name: "snapMarkerHex",
-                            desiredSize: { type: "Size", width: 70, height: 22 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "TextField",
@@ -2049,8 +1989,6 @@
                               size: { type: "Size", width: 44, height: 22 }
                             },
                             name: "snapMarkerSize",
-                            desiredSize: { type: "Size", width: 44, height: 22 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "Label",
@@ -2162,8 +2100,6 @@
                               size: { type: "Size", width: 70, height: 22 }
                             },
                             name: "autosaveMinutes",
-                            desiredSize: { type: "Size", width: 70, height: 22 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "Label",
@@ -2228,8 +2164,6 @@
                               size: { type: "Size", width: 200, height: 24 }
                             },
                             name: "exportFolder",
-                            desiredSize: { type: "Size", width: 200, height: 24 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "Button",
@@ -2244,8 +2178,6 @@
                               type: "ThemedButtonStyle",
                               font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                             },
-                            desiredSize: { type: "Size", width: 88, height: 28 },
-                            desiredSizeOverride: true
                           }
                         ]
                       }
@@ -2328,8 +2260,6 @@
                               size: { type: "Size", width: 200, height: 24 }
                             },
                             name: "editorFont",
-                            desiredSize: { type: "Size", width: 200, height: 24 },
-                            desiredSizeOverride: true
                           }
                         ]
                       },
@@ -2377,8 +2307,6 @@
                               size: { type: "Size", width: 70, height: 22 }
                             },
                             name: "editorFontSize",
-                            desiredSize: { type: "Size", width: 70, height: 22 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "Label",
@@ -2425,8 +2353,6 @@
                               size: { type: "Size", width: 70, height: 22 }
                             },
                             name: "editorTabWidth",
-                            desiredSize: { type: "Size", width: 70, height: 22 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "Label",
@@ -2501,8 +2427,6 @@
                               size: { type: "Size", width: 70, height: 22 }
                             },
                             name: "scriptTimeoutSeconds",
-                            desiredSize: { type: "Size", width: 70, height: 22 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "Label",
@@ -2568,8 +2492,6 @@
                               size: { type: "Size", width: 70, height: 22 }
                             },
                             name: "pythonNodeSeconds",
-                            desiredSize: { type: "Size", width: 70, height: 22 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "Label",
@@ -2675,8 +2597,6 @@
                                       size: { type: "Size", width: 70, height: 22 }
                                     },
                                     name: "syntaxHex_keyword",
-                                    desiredSize: { type: "Size", width: 70, height: 22 },
-                                    desiredSizeOverride: true
                                   },
                                   {
                                     type: "Label",
@@ -2743,8 +2663,6 @@
                                       size: { type: "Size", width: 70, height: 22 }
                                     },
                                     name: "syntaxHex_constant",
-                                    desiredSize: { type: "Size", width: 70, height: 22 },
-                                    desiredSizeOverride: true
                                   },
                                   {
                                     type: "Label",
@@ -2811,8 +2729,6 @@
                                       size: { type: "Size", width: 70, height: 22 }
                                     },
                                     name: "syntaxHex_string",
-                                    desiredSize: { type: "Size", width: 70, height: 22 },
-                                    desiredSizeOverride: true
                                   },
                                   {
                                     type: "Label",
@@ -2879,8 +2795,6 @@
                                       size: { type: "Size", width: 70, height: 22 }
                                     },
                                     name: "syntaxHex_number",
-                                    desiredSize: { type: "Size", width: 70, height: 22 },
-                                    desiredSizeOverride: true
                                   },
                                   {
                                     type: "Label",
@@ -2947,8 +2861,6 @@
                                       size: { type: "Size", width: 70, height: 22 }
                                     },
                                     name: "syntaxHex_comment",
-                                    desiredSize: { type: "Size", width: 70, height: 22 },
-                                    desiredSizeOverride: true
                                   },
                                   {
                                     type: "Label",
@@ -3028,8 +2940,6 @@
                                       size: { type: "Size", width: 70, height: 22 }
                                     },
                                     name: "syntaxHex_identifier",
-                                    desiredSize: { type: "Size", width: 70, height: 22 },
-                                    desiredSizeOverride: true
                                   },
                                   {
                                     type: "Label",
@@ -3096,8 +3006,6 @@
                                       size: { type: "Size", width: 70, height: 22 }
                                     },
                                     name: "syntaxHex_definition",
-                                    desiredSize: { type: "Size", width: 70, height: 22 },
-                                    desiredSizeOverride: true
                                   },
                                   {
                                     type: "Label",
@@ -3164,8 +3072,6 @@
                                       size: { type: "Size", width: 70, height: 22 }
                                     },
                                     name: "syntaxHex_decorator",
-                                    desiredSize: { type: "Size", width: 70, height: 22 },
-                                    desiredSizeOverride: true
                                   },
                                   {
                                     type: "Label",
@@ -3232,8 +3138,6 @@
                                       size: { type: "Size", width: 70, height: 22 }
                                     },
                                     name: "syntaxHex_operator",
-                                    desiredSize: { type: "Size", width: 70, height: 22 },
-                                    desiredSizeOverride: true
                                   },
                                   {
                                     type: "Label",
@@ -3300,8 +3204,6 @@
                                       size: { type: "Size", width: 70, height: 22 }
                                     },
                                     name: "syntaxHex_punctuation",
-                                    desiredSize: { type: "Size", width: 70, height: 22 },
-                                    desiredSizeOverride: true
                                   },
                                   {
                                     type: "Label",
@@ -3411,8 +3313,6 @@
                                       size: { type: "Size", width: 70, height: 22 }
                                     },
                                     name: "syntaxHex_text",
-                                    desiredSize: { type: "Size", width: 70, height: 22 },
-                                    desiredSizeOverride: true
                                   },
                                   {
                                     type: "Label",
@@ -3492,8 +3392,6 @@
                                       size: { type: "Size", width: 70, height: 22 }
                                     },
                                     name: "syntaxHex_background",
-                                    desiredSize: { type: "Size", width: 70, height: 22 },
-                                    desiredSizeOverride: true
                                   },
                                   {
                                     type: "Label",
@@ -3601,8 +3499,6 @@
                             },
                             name: "keyboardSearch",
                             layoutParams: { type: "FlexLayoutParams", weight: 1 },
-                            desiredSize: { type: "Size", width: 352, height: 22 },
-                            desiredSizeOverride: true
                           },
                           {
                             type: "DropDownList",
@@ -3612,8 +3508,6 @@
                               size: { type: "Size", width: 150, height: 24 }
                             },
                             name: "keyboardContextFilter",
-                            desiredSize: { type: "Size", width: 150, height: 24 },
-                            desiredSizeOverride: true
                           }
                         ]
                       },
@@ -3765,8 +3659,6 @@
                                   size: { type: "Size", width: 150, height: 24 }
                                 },
                                 name: "keyboardContext",
-                                desiredSize: { type: "Size", width: 150, height: 24 },
-                                desiredSizeOverride: true
                               },
                               {
                                 type: "Label",
@@ -3853,8 +3745,6 @@
                                 },
                                 name: "keyboardCapture",
                                 layoutParams: { type: "FlexLayoutParams", weight: 1 },
-                                desiredSize: { type: "Size", width: 234, height: 22 },
-                                desiredSizeOverride: true
                               },
                               {
                                 type: "Button",
@@ -3869,8 +3759,6 @@
                                   type: "ThemedButtonStyle",
                                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                                 },
-                                desiredSize: { type: "Size", width: 88, height: 28 },
-                                desiredSizeOverride: true
                               },
                               {
                                 type: "Button",
@@ -3886,8 +3774,6 @@
                                   backgroundFill: { type: "Fill", kind: "Color", color: "#ffb454" },
                                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                                 },
-                                desiredSize: { type: "Size", width: 88, height: 28 },
-                                desiredSizeOverride: true
                               },
                               {
                                 type: "Button",
@@ -3902,8 +3788,6 @@
                                   type: "ThemedButtonStyle",
                                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                                 },
-                                desiredSize: { type: "Size", width: 88, height: 28 },
-                                desiredSizeOverride: true
                               }
                             ]
                           },
@@ -3977,8 +3861,6 @@
                                   type: "ThemedButtonStyle",
                                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                                 },
-                                desiredSize: { type: "Size", width: 88, height: 28 },
-                                desiredSizeOverride: true
                               },
                               {
                                 type: "Button",
@@ -3993,8 +3875,6 @@
                                   type: "ThemedButtonStyle",
                                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                                 },
-                                desiredSize: { type: "Size", width: 88, height: 28 },
-                                desiredSizeOverride: true
                               }
                             ]
                           }
@@ -4061,8 +3941,6 @@
                   type: "ThemedButtonStyle",
                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                 },
-                desiredSize: { type: "Size", width: 88, height: 28 },
-                desiredSizeOverride: true
               },
               {
                 type: "Button",
@@ -4078,8 +3956,6 @@
                   type: "ThemedButtonStyle",
                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                 },
-                desiredSize: { type: "Size", width: 88, height: 28 },
-                desiredSizeOverride: true
               },
               {
                 type: "Button",
@@ -4095,8 +3971,6 @@
                   type: "ThemedButtonStyle",
                   font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                 },
-                desiredSize: { type: "Size", width: 88, height: 28 },
-                desiredSizeOverride: true
               }
             ]
           }

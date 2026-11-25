@@ -3,6 +3,8 @@
 #include "curvy/nodepanel.h"
 #include "curvy/rampeditorcard.h"
 
+#include <newui/controls.h>
+#include <newui/keyboard_constants.h>
 #include <newui/mouse_constants.h>
 #include <newui/undostack.h>
 
@@ -165,4 +167,32 @@ TEST_F(RampEditorTest, theThumbnailOpensTheCardAndAnotherNodeClosesIt) {
     EXPECT_TRUE(panel().rampEditorOpen());
     panel().show(curvy::NodeRef());
     EXPECT_FALSE(panel().rampEditorOpen());
+}
+
+TEST_F(RampEditorTest, theDeleteKeyRemovesTheSelectedPointButNeverTheLastTwo) {
+    panel().toggleRampEditor(row_);
+    curvy::RampEditorCard& card = *panel().rampEditor();
+    curvy::RampCurveView& curve = *card.curve();
+    const newui::Point a = curve.pointPosition(0), b = curve.pointPosition(1);
+    const newui::Point middle((a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f);
+    ASSERT_TRUE(drag(curve, middle, middle));
+    ASSERT_EQ(3u, card.model().size());
+
+    curve.onKeyDown(curve, 0, 0, 0, newui::vkDelete);
+    EXPECT_EQ(2u, card.model().size());
+    EXPECT_EQ(card.text(), stored());
+
+    curve.onKeyDown(curve, 0, 0, 0, newui::vkDelete);
+    EXPECT_EQ(2u, card.model().size());
+}
+
+TEST_F(RampEditorTest, theRampRowShowsItsPointCountAndAnEditButtonOpensTheCard) {
+    auto* count = dynamic_cast<newui::Label*>(panel().findView("nodeRampCount" + std::to_string(row_)));
+    auto* edit = dynamic_cast<newui::Button*>(panel().findView("nodeRampEdit" + std::to_string(row_)));
+    ASSERT_NE(nullptr, count);
+    ASSERT_NE(nullptr, edit);
+    EXPECT_TRUE(edit->isVisible());
+    EXPECT_EQ(std::to_string(curvy::RampModel::fromText(stored()).size()) + " pts", count->text());
+    edit->onClick(*edit);
+    EXPECT_TRUE(panel().rampEditorOpen());
 }

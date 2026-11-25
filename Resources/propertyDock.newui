@@ -364,8 +364,6 @@
                         size: { type: "Size", width: 70, height: 20 }
                       },
                       name: "transformXField",
-                      desiredSize: { type: "Size", width: 70, height: 20 },
-                      desiredSizeOverride: true
                     },
                     {
                       type: "Label",
@@ -399,8 +397,6 @@
                         size: { type: "Size", width: 70, height: 20 }
                       },
                       name: "transformYField",
-                      desiredSize: { type: "Size", width: 70, height: 20 },
-                      desiredSizeOverride: true
                     }
                   ]
                 },
@@ -454,8 +450,6 @@
                         size: { type: "Size", width: 70, height: 20 }
                       },
                       name: "transformWField",
-                      desiredSize: { type: "Size", width: 70, height: 20 },
-                      desiredSizeOverride: true
                     },
                     {
                       type: "Label",
@@ -489,8 +483,6 @@
                         size: { type: "Size", width: 70, height: 20 }
                       },
                       name: "transformHField",
-                      desiredSize: { type: "Size", width: 70, height: 20 },
-                      desiredSizeOverride: true
                     },
                     {
                       type: "ToolbarButton",
@@ -555,8 +547,6 @@
                         size: { type: "Size", width: 70, height: 20 }
                       },
                       name: "transformAngleField",
-                      desiredSize: { type: "Size", width: 70, height: 20 },
-                      desiredSizeOverride: true
                     },
                     {
                       type: "Label",
@@ -820,8 +810,6 @@
                         size: { type: "Size", width: 70, height: 20 }
                       },
                       name: "hexField",
-                      desiredSize: { type: "Size", width: 70, height: 20 },
-                      desiredSizeOverride: true
                     }
                   ]
                 },
@@ -921,8 +909,6 @@
                     size: { type: "Size", width: 254, height: 24 }
                   },
                   name: "pickerTabs",
-                  desiredSize: { type: "Size", width: 254, height: 24 },
-                  desiredSizeOverride: true
                 },
                 {
                   type: "SubView",
@@ -962,8 +948,6 @@
                         size: { type: "Size", width: 254, height: 24 }
                       },
                       name: "colorModeControl",
-                      desiredSize: { type: "Size", width: 254, height: 24 },
-                      desiredSizeOverride: true
                     },
                     {
                       type: "SubView",
@@ -1014,8 +998,6 @@
                           },
                           name: "comp0Slider",
                           layoutParams: { type: "FlexLayoutParams", weight: 1 },
-                          desiredSize: { type: "Size", width: 184, height: 24 },
-                          desiredSizeOverride: true
                         },
                         {
                           type: "TextField",
@@ -1028,8 +1010,6 @@
                             size: { type: "Size", width: 44, height: 20 }
                           },
                           name: "comp0SliderValue",
-                          desiredSize: { type: "Size", width: 44, height: 20 },
-                          desiredSizeOverride: true
                         }
                       ]
                     },
@@ -1082,8 +1062,6 @@
                           },
                           name: "comp1Slider",
                           layoutParams: { type: "FlexLayoutParams", weight: 1 },
-                          desiredSize: { type: "Size", width: 184, height: 24 },
-                          desiredSizeOverride: true
                         },
                         {
                           type: "TextField",
@@ -1096,8 +1074,6 @@
                             size: { type: "Size", width: 44, height: 20 }
                           },
                           name: "comp1SliderValue",
-                          desiredSize: { type: "Size", width: 44, height: 20 },
-                          desiredSizeOverride: true
                         }
                       ]
                     },
@@ -1150,8 +1126,6 @@
                           },
                           name: "comp2Slider",
                           layoutParams: { type: "FlexLayoutParams", weight: 1 },
-                          desiredSize: { type: "Size", width: 184, height: 24 },
-                          desiredSizeOverride: true
                         },
                         {
                           type: "TextField",
@@ -1164,8 +1138,6 @@
                             size: { type: "Size", width: 44, height: 20 }
                           },
                           name: "comp2SliderValue",
-                          desiredSize: { type: "Size", width: 44, height: 20 },
-                          desiredSizeOverride: true
                         }
                       ]
                     },
@@ -1218,8 +1190,6 @@
                           },
                           name: "comp3Slider",
                           layoutParams: { type: "FlexLayoutParams", weight: 1 },
-                          desiredSize: { type: "Size", width: 184, height: 24 },
-                          desiredSizeOverride: true
                         },
                         {
                           type: "TextField",
@@ -1232,8 +1202,6 @@
                             size: { type: "Size", width: 44, height: 20 }
                           },
                           name: "comp3SliderValue",
-                          desiredSize: { type: "Size", width: 44, height: 20 },
-                          desiredSizeOverride: true
                         }
                       ]
                     }
@@ -1288,8 +1256,6 @@
                       },
                       name: "alphaSlider",
                       layoutParams: { type: "FlexLayoutParams", weight: 1 },
-                      desiredSize: { type: "Size", width: 184, height: 24 },
-                      desiredSizeOverride: true
                     },
                     {
                       type: "TextField",
@@ -1302,8 +1268,6 @@
                         size: { type: "Size", width: 44, height: 20 }
                       },
                       name: "alphaSliderValue",
-                      desiredSize: { type: "Size", width: 44, height: 20 },
-                      desiredSizeOverride: true
                     }
                   ]
                 }
@@ -1432,8 +1396,6 @@
                       },
                       name: "textFontCombo",
                       layoutParams: { type: "FlexLayoutParams", weight: 1 },
-                      desiredSize: { type: "Size", width: 204, height: 20 },
-                      desiredSizeOverride: true
                     }
                   ]
                 },
@@ -1487,8 +1449,6 @@
                         size: { type: "Size", width: 44, height: 20 }
                       },
                       name: "textSizeField",
-                      desiredSize: { type: "Size", width: 44, height: 20 },
-                      desiredSizeOverride: true
                     },
                     {
                       type: "ToolbarButton",
@@ -1617,8 +1577,6 @@
                         size: { type: "Size", width: 50, height: 20 }
                       },
                       name: "textPathStartField",
-                      desiredSize: { type: "Size", width: 50, height: 20 },
-                      desiredSizeOverride: true
                     },
                     {
                       type: "Label",
@@ -1703,8 +1661,6 @@
                         size: { type: "Size", width: 50, height: 20 }
                       },
                       name: "textTrackingField",
-                      desiredSize: { type: "Size", width: 50, height: 20 },
-                      desiredSizeOverride: true
                     },
                     {
                       type: "Label",
@@ -1738,8 +1694,6 @@
                         size: { type: "Size", width: 50, height: 20 }
                       },
                       name: "textLeadingField",
-                      desiredSize: { type: "Size", width: 50, height: 20 },
-                      desiredSizeOverride: true
                     },
                     {
                       type: "Label",
@@ -1912,8 +1866,6 @@
                         size: { type: "Size", width: 70, height: 20 }
                       },
                       name: "shapeCountField",
-                      desiredSize: { type: "Size", width: 70, height: 20 },
-                      desiredSizeOverride: true
                     }
                   ]
                 },
@@ -1967,8 +1919,6 @@
                         size: { type: "Size", width: 70, height: 20 }
                       },
                       name: "shapeInnerField",
-                      desiredSize: { type: "Size", width: 70, height: 20 },
-                      desiredSizeOverride: true
                     }
                   ]
                 },
@@ -2022,8 +1972,6 @@
                         size: { type: "Size", width: 70, height: 20 }
                       },
                       name: "shapeRadiusField",
-                      desiredSize: { type: "Size", width: 70, height: 20 },
-                      desiredSizeOverride: true
                     }
                   ]
                 },
@@ -2077,8 +2025,6 @@
                         size: { type: "Size", width: 70, height: 20 }
                       },
                       name: "shapeStartField",
-                      desiredSize: { type: "Size", width: 70, height: 20 },
-                      desiredSizeOverride: true
                     },
                     {
                       type: "Label",
@@ -2152,8 +2098,6 @@
                         size: { type: "Size", width: 70, height: 20 }
                       },
                       name: "shapeSweepField",
-                      desiredSize: { type: "Size", width: 70, height: 20 },
-                      desiredSizeOverride: true
                     },
                     {
                       type: "Label",
@@ -2304,8 +2248,6 @@
                         size: { type: "Size", width: 70, height: 20 }
                       },
                       name: "strokeWeightField",
-                      desiredSize: { type: "Size", width: 70, height: 20 },
-                      desiredSizeOverride: true
                     }
                   ]
                 },
@@ -2579,8 +2521,6 @@
                       },
                       name: "opacitySlider",
                       layoutParams: { type: "FlexLayoutParams", weight: 1 },
-                      desiredSize: { type: "Size", width: 168, height: 24 },
-                      desiredSizeOverride: true
                     },
                     {
                       type: "TextField",
@@ -2593,8 +2533,6 @@
                         size: { type: "Size", width: 44, height: 20 }
                       },
                       name: "opacitySliderValue",
-                      desiredSize: { type: "Size", width: 44, height: 20 },
-                      desiredSizeOverride: true
                     }
                   ]
                 }

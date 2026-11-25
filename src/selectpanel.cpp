@@ -19,8 +19,6 @@ namespace curvy {
 
     namespace {
         constexpr float kPad = 10.0f;
-        constexpr float kRow = 24.0f;
-        constexpr float kListRow = 24.0f;
         constexpr float kMinList = 80.0f;
         constexpr float kPreferredHeight = 340.0f;
         constexpr float kStatusHeight = 34.0f;
@@ -181,7 +179,6 @@ namespace curvy {
         auto rows = std::make_unique<SelectValueModel>();
         model_ = rows.get();
         list_->setModel(std::move(rows));
-        list_->setRowHeight(kListRow);
         list_->onSelectionChanged += [this](ListView& changed) {
             if (updating_) {
                 return SyncReturn(SyncReturn::Handled);
@@ -235,38 +232,39 @@ namespace curvy {
         const float width = own.width();
         const float height = (std::max)(own.height(), kPreferredHeight * 0.75f);
         const float inner = width - 2.0f * kPad;
+        const float row = FontManager::getSystemFont(SystemUIFont::Message).controlHeight();
         root_->setBounds(Rect(0.0f, 0.0f, width, height));
         body().setContentSize(Size(width, height));
 
         float y = 8.0f;
         title_->setBounds(Rect(kPad, y, inner, 16.0f));
         y += 20.0f;
-        tabsRow_->setBounds(Rect(kPad, y, inner, kRow));
-        tabs_->setBounds(Rect(0.0f, 0.0f, inner, kRow));
-        y += kRow + 6.0f;
-        const float fixedBelow = kRow + 6.0f + kRow + 6.0f + kStatusHeight + 6.0f;
+        tabsRow_->setBounds(Rect(kPad, y, inner, row));
+        tabs_->setBounds(Rect(0.0f, 0.0f, inner, row));
+        y += row + 6.0f;
+        const float fixedBelow = row + 6.0f + row + 6.0f + kStatusHeight + 6.0f;
         const float listHeight = (std::max)(height - y - fixedBelow, kMinList);
         valuesBox_->setBounds(Rect(kPad, y, inner, listHeight));
         if (!valuesBox_->childViews().empty()) {
             valuesBox_->childViews().front()->setBounds(Rect(1.0f, 1.0f, inner - 2.0f, listHeight - 2.0f));
         }
         y += listHeight + 6.0f;
-        withinRow_->setBounds(Rect(kPad, y, inner, kRow));
+        withinRow_->setBounds(Rect(kPad, y, inner, row));
         if (auto* label = root_->findView("withinLabel")) {
-            label->setBounds(Rect(0.0f, 0.0f, 52.0f, kRow));
+            label->setBounds(Rect(0.0f, 0.0f, 52.0f, row));
         }
-        withinBox_->setBounds(Rect(56.0f, 0.0f, inner - 56.0f, kRow));
-        withinTabs_->setBounds(Rect(0.0f, 0.0f, inner - 56.0f, kRow));
-        y += kRow + 6.0f;
-        buttons_->setBounds(Rect(kPad, y, inner, kRow));
+        withinBox_->setBounds(Rect(56.0f, 0.0f, inner - 56.0f, row));
+        withinTabs_->setBounds(Rect(0.0f, 0.0f, inner - 56.0f, row));
+        y += row + 6.0f;
+        buttons_->setBounds(Rect(kPad, y, inner, row));
         const char* names[] = {"selectAddButton", "selectSubtractButton", "selectSimilarButton"};
         const float cell = (inner - 2.0f * 5.0f) / 3.0f;
         for (std::size_t i = 0; i < 3; ++i) {
             if (auto* button = root_->findView(names[i])) {
-                button->setBounds(Rect(float(i) * (cell + 5.0f), 0.0f, cell, kRow));
+                button->setBounds(Rect(float(i) * (cell + 5.0f), 0.0f, cell, row));
             }
         }
-        y += kRow + 6.0f;
+        y += row + 6.0f;
         status_->setBounds(Rect(kPad, y, inner, kStatusHeight));
         root_->updateLayout();
     }

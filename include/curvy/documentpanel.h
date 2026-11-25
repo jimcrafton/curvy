@@ -29,6 +29,11 @@ namespace curvy {
         newui::SubView& swatchPage() { return *swatchPage_; }
         std::string nameText() const;
         std::string pageText() const;
+        // The Memory section (debugging): counts over the cooked artwork and the memory in use. Recomputed on every graph change while the
+        // Document tab shows, and by refresh().
+        void refreshMemory();
+        static constexpr std::size_t kMemoryRows = 7;   // shapes, primitives, points, artwork memory, app memory, cook time last and total
+        std::string memoryText(std::size_t row) const;
 
         // Called with the size of the Swatches page whenever the panel is laid out, and when that tab is chosen.
         std::function<void(float width, float height)> layoutSwatches;
@@ -53,6 +58,10 @@ namespace curvy {
         newui::Label* mode_ = nullptr;
         newui::DropDownList* lengthUnit_ = nullptr;   // the document's units, edited here
         newui::DropDownList* angleUnit_ = nullptr;
+        newui::Label* memoryTitle_ = nullptr;
+        std::vector<newui::Label*> memoryCaptions_;
+        std::vector<newui::Label*> memoryValues_;
+        newui::Connection graphChanged_;
         bool refreshing_ = false;
     };
 

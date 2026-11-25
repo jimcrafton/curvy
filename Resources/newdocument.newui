@@ -39,8 +39,6 @@
               {
                 type: "SegmentedControl",
                 name: "categoryControl",
-                desiredSize: { type: "Size", width: 0, height: 28 },
-                desiredSizeOverride: true,
                 segments: ["Print", "Web", "Mobile", "Art"],
                 selectedIndex: 0
               },
@@ -50,7 +48,6 @@
                 desiredSize: { type: "Size", width: 0, height: 0 },
                 desiredSizeOverride: true,
                 layoutParams: { type: "FlexLayoutParams", weight: 1 },
-                rowHeight: 36,
                 model: {
                   type: "StringListModel",
                   items: ["Letter   8.5 x 11 in   CMYK, 300 ppi", "Legal   8.5 x 14 in   CMYK, 300 ppi", "Tabloid   11 x 17 in   CMYK, 300 ppi", "A3   297 x 420 mm   CMYK, 300 ppi", "A4   210 x 297 mm   CMYK, 300 ppi", "A5   148 x 210 mm   CMYK, 300 ppi", "B5   176 x 250 mm   CMYK, 300 ppi", "Business card   3.5 x 2 in   CMYK, 300 ppi", "Poster 18 x 24   18 x 24 in   CMYK, 150 ppi", "Postcard   6 x 4 in   CMYK, 300 ppi"]
@@ -107,8 +104,6 @@
                   {
                     type: "TextField",
                     name: "newDocumentName",
-                    desiredSize: { type: "Size", width: 0, height: 20 },
-                    desiredSizeOverride: true,
                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                     text: "Untitled-1"
                   }
@@ -141,8 +136,6 @@
                   {
                     type: "DropDownList",
                     name: "unitCombo",
-                    desiredSize: { type: "Size", width: 0, height: 20 },
-                    desiredSizeOverride: true,
                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                     model: {
                       type: "StringListModel",
@@ -290,8 +283,6 @@
                   {
                     type: "DropDownList",
                     name: "ppiPresetCombo",
-                    desiredSize: { type: "Size", width: 0, height: 20 },
-                    desiredSizeOverride: true,
                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                     model: {
                       type: "StringListModel",
@@ -321,8 +312,6 @@
                   {
                     type: "DropDownList",
                     name: "backgroundCombo",
-                    desiredSize: { type: "Size", width: 0, height: 20 },
-                    desiredSizeOverride: true,
                     layoutParams: { type: "FlexLayoutParams", weight: 1 },
                     model: {
                       type: "StringListModel",

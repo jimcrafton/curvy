@@ -50,8 +50,6 @@
             type: "ThemedButtonStyle",
             font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
           },
-          desiredSize: { type: "Size", width: 30, height: 24 },
-          desiredSizeOverride: true
         },
         {
           type: "Button",
@@ -66,8 +64,6 @@
             type: "ThemedButtonStyle",
             font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
           },
-          desiredSize: { type: "Size", width: 30, height: 24 },
-          desiredSizeOverride: true
         },
         {
           type: "Button",
@@ -82,8 +78,6 @@
             type: "ThemedButtonStyle",
             font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
           },
-          desiredSize: { type: "Size", width: 64, height: 24 },
-          desiredSizeOverride: true
         },
         {
           type: "Button",
@@ -98,8 +92,6 @@
             type: "ThemedButtonStyle",
             font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
           },
-          desiredSize: { type: "Size", width: 30, height: 24 },
-          desiredSizeOverride: true
         },
         {
           type: "Button",
@@ -114,8 +106,6 @@
             type: "ThemedButtonStyle",
             font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
           },
-          desiredSize: { type: "Size", width: 30, height: 24 },
-          desiredSizeOverride: true
         },
         {
           type: "Label",
@@ -147,8 +137,6 @@
             size: { type: "Size", width: 52, height: 22 }
           },
           name: "timelineFrame",
-          desiredSize: { type: "Size", width: 52, height: 22 },
-          desiredSizeOverride: true
         },
         {
           type: "Slider",
@@ -160,8 +148,6 @@
           },
           name: "timelineScrub",
           layoutParams: { type: "FlexLayoutParams", weight: 1 },
-          desiredSize: { type: "Size", width: 476, height: 20 },
-          desiredSizeOverride: true
         },
         {
           type: "Label",

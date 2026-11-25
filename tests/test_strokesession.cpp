@@ -1,6 +1,6 @@
 #include "curvy/cookthrottle.h"
 #include "curvy/freehandtool.h"
-#include "curvy/inputassetlibrary.h"
+#include "curvy/userassetlibrary.h"
 #include "curvy/inputattributes.h"
 #include "curvy/scriptconsole.h"
 #include "curvy/strokesession.h"
@@ -28,7 +28,7 @@ namespace {
     void installShipped() {
         static const bool done = [] {
             std::size_t installed = 0;
-            const std::string problem = curvy::InputAssetLibrary::load(shippedFolder(), &installed);
+            const std::string problem = curvy::UserAssetLibrary::load(shippedFolder(), &installed);
             EXPECT_EQ("", problem);
             EXPECT_EQ(4u, installed);
             return true;
@@ -68,9 +68,9 @@ TEST(CookThrottle, spacesCooksByTheMinimumIntervalAndStretchesWhenSlow) {
     EXPECT_TRUE(throttle.ready(1.0));
 }
 
-TEST(InputAssetLibrary, theShippedAssetsInstallAsInputAssets) {
+TEST(UserAssetLibrary, theShippedAssetsInstallAsInputAssets) {
     installShipped();
-    const auto assets = curvy::InputAssetLibrary::list();
+    const auto assets = curvy::UserAssetLibrary::list();
     ASSERT_GE(assets.size(), 4u);
     for (const char* name : {"inputPressureCurve", "inputSpeedToWidth", "inputCleanStroke", "inputWobbleWidth"}) {
         bool found = false;
@@ -81,30 +81,30 @@ TEST(InputAssetLibrary, theShippedAssetsInstallAsInputAssets) {
     }
 }
 
-TEST(InputAssetLibrary, seedingCopiesMissingFilesAndNeverOverwritesAndRestoreDoes) {
+TEST(UserAssetLibrary, seedingCopiesMissingFilesAndNeverOverwritesAndRestoreDoes) {
     installShipped();
     const std::filesystem::path user = std::filesystem::temp_directory_path() / "curvyInputAssetSeed";
     std::filesystem::remove_all(user);
-    EXPECT_EQ(4u, curvy::InputAssetLibrary::seedDefaults(shippedFolder(), user));
+    EXPECT_EQ(4u, curvy::UserAssetLibrary::seedDefaults(shippedFolder(), user));
     const std::filesystem::path file = user / "inputPressureCurve.asset.json";
     ASSERT_TRUE(std::filesystem::exists(file));
     {
         std::ofstream edited(file);
         edited << "edited by the user";
     }
-    EXPECT_EQ(0u, curvy::InputAssetLibrary::seedDefaults(shippedFolder(), user));
+    EXPECT_EQ(0u, curvy::UserAssetLibrary::seedDefaults(shippedFolder(), user));
     {
         std::ifstream kept(file);
         const std::string text((std::istreambuf_iterator<char>(kept)), std::istreambuf_iterator<char>());
         EXPECT_EQ("edited by the user", text);
     }
-    EXPECT_TRUE(curvy::InputAssetLibrary::restoreDefault(shippedFolder(), user, "inputPressureCurve"));
+    EXPECT_TRUE(curvy::UserAssetLibrary::restoreDefault(shippedFolder(), user, "inputPressureCurve"));
     {
         std::ifstream restored(file);
         const std::string back((std::istreambuf_iterator<char>(restored)), std::istreambuf_iterator<char>());
         EXPECT_NE("edited by the user", back);
     }
-    EXPECT_FALSE(curvy::InputAssetLibrary::restoreDefault(shippedFolder(), user, "noSuchAsset"));
+    EXPECT_FALSE(curvy::UserAssetLibrary::restoreDefault(shippedFolder(), user, "noSuchAsset"));
     std::filesystem::remove_all(user);
 }
 
@@ -133,7 +133,7 @@ TEST(InputAssets, eachShippedAssetCooksARecordedStroke) {
     const jitnodes::NodeId curve = net.addNode("inputPressureCurve");
     net.connect(source, curve);
     const auto shaped = net.cook(curve);
-    EXPECT_GT((*shaped->findPointAttrib("w"))[0], (*raw->findPointAttrib("w"))[0]) << "the default curve lifts light pressure";
+    EXPECT_LT((*shaped->findPointAttrib("w"))[0], (*raw->findPointAttrib("w"))[0]) << "the default curve lets light pressure draw a thinner line";
 
     const jitnodes::NodeId clean = net.addNode("inputCleanStroke");
     net.connect(source, clean);
@@ -266,7 +266,7 @@ TEST_F(StrokeSessionTest, theFreehandToolDrawsThroughTheChosenInputAsset) {
 TEST_F(StrokeSessionTest, strokeAssetOfNamesTheAssetAndReprocessStrokesRebuildsOutdatedInstances) {
     const std::filesystem::path folder = std::filesystem::temp_directory_path() / "curvyReprocessAssets";
     std::filesystem::remove_all(folder);
-    ASSERT_EQ("", curvy::InputAssetLibrary::duplicate("inputPressureCurve", "reprocessTestAsset", folder));
+    ASSERT_EQ("", curvy::UserAssetLibrary::duplicate("inputPressureCurve", "reprocessTestAsset", folder));
 
     curvy::SketchDocument& document = window().document();
     const curvy::NodeRef layer = document.addLayer();

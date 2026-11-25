@@ -90,10 +90,10 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `library.show` | Show the input asset library graph | - | wired |
 | `library.back` | Back to the document graph (also the "Back to document" button of the library banner) | Alt+Left (graph context) | wired |
 | `library.newAsset` | New input asset (in the library graph) | - | wired |
-| `library.publish` | Publish the selected input asset | - | wired |
-| `library.revert` | Revert the selected input asset to its published version | - | wired |
-| `library.duplicate` | Duplicate the selected input asset | - | wired |
-| `library.restoreDefault` | Restore the shipped version of the selected input asset (library graph only) | - | wired |
+| `library.publish` | Publish the selected asset subnet (any asset; a new one gets category Input, a registered one keeps its category). Also the Assets panel "..." menu line "Publish to library", which acts on the selected asset | - | wired |
+| `library.revert` | Revert the selected asset subnet to its published version (also the panel menu line "Revert to published version") | - | wired |
+| `library.duplicate` | Duplicate the selected asset subnet (also the panel menu line "Duplicate") | - | wired |
+| `library.restoreDefault` | Restore the shipped version of the selected asset (also the panel menu line "Restore shipped version") | - | wired |
 | `library.updateStrokes` | Update strokes made with the selected input asset (a published subnet in the library graph, or a stroke in the document graph) | - | wired |
 | `tool.text` | Text | Create ring T | dimmed |
 | `dialog.shape` | Shape options (hub of the Create ring) | Create ring hub | dimmed |

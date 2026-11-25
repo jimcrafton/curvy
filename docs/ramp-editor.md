@@ -12,7 +12,7 @@ card; click the thumbnail again, the close button or another node to close it).
 
 In the card: drag a point to move it (it stays between its neighbours; hold Shift to let it sit on one, which makes a step), press on the curve to add a
 point there, right-click a point to remove it (the last two stay). The selected point is amber; its position, value and the interpolation to the next
-point are fields below the curve. Add puts a point halfway to the next one, Delete removes the selected one, Preset replaces the curve, Reset goes
+point are fields below the curve. Add puts a point halfway to the next one, Delete (or the Delete / Backspace key with the curve focused) removes the selected one, Preset replaces the curve, Reset goes
 back to the ramp the card opened with, and the TEXT field edits the whole ramp as text. Every change applies to the node as it is made; a drag, a
 typed value or a button is one undo step.
 
@@ -28,8 +28,8 @@ typed value or a button is one undo step.
 
 ## Differences from the mockup
 
-- The row is one line tall (the Node panel's rows are fixed at 24 px): thumbnail and text, no point count or Edit button (the thumbnail opens the card).
-- The card has no Delete key binding and no live-data ghost line (the mockup marks it optional).
+- The row is one line tall (the Node panel's rows are fixed at 24 px): thumbnail, "N pts", an Edit button (opens the card like the thumbnail) and the text.
+- The card has no live-data ghost line (the mockup marks it optional).
 - The card writes the ramp in the ramp's own text form (`0 0 linear, 1 1 linear`); a text typed in the row is kept as typed.
 
 ## Not done

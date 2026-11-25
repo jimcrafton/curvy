@@ -139,7 +139,8 @@ add_library(curvy_core STATIC
     src/strokerecorder.cpp
     src/strokesession.cpp
     src/librarydocument.cpp
-    src/inputassetlibrary.cpp
+    src/userassetlibrary.cpp
+    src/documentstats.cpp
     src/tracearctool.cpp
     src/sizetext.cpp
     src/traceimage.cpp

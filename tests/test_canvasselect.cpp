@@ -1,3 +1,4 @@
+#include "curvy/inputattributes.h"
 #include "pythonconsole.h"
 #include "testsupport.h"
 
@@ -5,6 +6,10 @@
 #include <newui/mouse_constants.h>
 #include <newui/pen.h>
 
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
 #include <set>
 
 namespace {
@@ -248,6 +253,131 @@ TEST_F(MarqueeTest, aRectangleFromThePrimaryButtonTakesWhatItFullyContains) {
     drag({{60.0, 60.0}, {200.0, 100.0}, {340.0, 140.0}});
     EXPECT_EQ(selection().items().size(), 2u);
     EXPECT_FALSE(window().marquee().active());
+}
+
+TEST_F(MarqueeTest, aLongFreehandLoopAroundDenseStrokesIsAnsweredQuickly) {
+    curvy::SketchDocument& document = window().document();
+    curvy::SketchDocument::PathLook look;
+    look.hasFill = true;
+    look.hasStroke = false;
+    look.calligraphy = true;
+    look.nibWidth = 6.0f;
+    for (int n = 0; n < 30; ++n) {
+        curvy::StrokeData stroke;
+        stroke.samples.resize(1500);   // a scribble: very many samples, each a jag in the outline
+        const double left = 40.0 + 90.0 * double(n % 6);
+        const double top = 200.0 + 80.0 * double(n / 6);
+        for (std::size_t i = 0; i < stroke.samples.size(); ++i) {
+            stroke.samples[i].x = left + 0.05 * double(i) + 5.0 * std::sin(double(i) * 0.7);
+            stroke.samples[i].y = top + 12.0 * std::sin(double(i) * 0.02 + double(n)) + 5.0 * std::cos(double(i) * 0.9);
+            stroke.samples[i].time = 0.008 * double(i);
+            stroke.samples[i].pressure = 0.3f + 0.6f * float(i) / 1500.0f;
+        }
+        document.addStroke(layer_, curvy::InputAttributePipeline::standard().build(stroke), look);
+    }
+    std::vector<BLPoint> loop;
+    for (int i = 0; i < 4000; ++i) {
+        const double t = 4.0 * double(i) / 4000.0;   // once round the rectangle 10..610 x 170..700
+        const double side = std::fmod(t, 1.0);
+        const double wobble = 3.0 * std::sin(double(i) * 0.9);
+        const int edge = int(t);
+        const double x = edge == 0 ? 10.0 + 600.0 * side : edge == 1 ? 610.0 : edge == 2 ? 610.0 - 600.0 * side : 10.0;
+        const double y = edge == 0 ? 170.0 : edge == 1 ? 170.0 + 530.0 * side : edge == 2 ? 700.0 : 700.0 - 530.0 * side;
+        loop.push_back(BLPoint(x + wobble, y - wobble));
+    }
+    const auto started = std::chrono::steady_clock::now();
+    const std::vector<std::string> keys = curvy::ShapeGeometry(*document.artwork()).keysInRegion(loop, curvy::RegionMode::Inside);
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    EXPECT_EQ(keys.size(), 30u) << "the loop takes the strokes it encloses";
+    EXPECT_LT(seconds, 0.25) << "one marquee update took " << seconds << " s";
+}
+
+TEST(PaintbrushSample, aScribbleOf23StrokesIsNotTensOfThousandsOfPoints) {
+    curvy::SketchDocument document;
+    const std::string sample = (std::filesystem::path(__FILE__).parent_path().parent_path() / "Resources" / "samples" / "perf2.curvy").u8string();
+    ASSERT_TRUE(document.load(sample)) << document.lastError();
+    const jitnodes::GeometryHandle artwork = document.artwork();
+    ASSERT_NE(artwork, nullptr);
+    EXPECT_EQ(artwork->shapes().size(), 23u);
+    EXPECT_LT(artwork->primitiveCount(), 3000u) << "was 3774 before the calligraphy node skipped samples on straight runs";
+    EXPECT_LT(artwork->pointCount(), 50000u) << "was 67886";
+}
+
+TEST(MarqueeSample, aMarqueeOverTheLotsOfShapesSampleIsAnsweredQuickly) {
+    curvy::SketchDocument document;
+    const std::string sample = (std::filesystem::path(__FILE__).parent_path().parent_path() / "Resources" / "samples" / "lots-o-shapes.curvy").u8string();
+    ASSERT_TRUE(document.load(sample)) << document.lastError();
+    const jitnodes::GeometryHandle artwork = document.artwork();
+    ASSERT_NE(artwork, nullptr);
+    const double w = double(document.pageWidth());
+    const double h = double(document.pageHeight());
+    std::size_t points = 0;
+    for (const jitnodes::ShapeRange& shape : artwork->shapes()) {
+        points += shape.count;
+    }
+    std::printf("lots-o-shapes: %zu shapes, %zu primitives, page %.0f x %.0f\n", artwork->shapes().size(), points, w, h);
+
+    std::vector<BLPoint> loop;   // a loop round most of the page with 4000 vertices, as a slow freehand drag leaves
+    for (int i = 0; i < 4000; ++i) {
+        const double a = 6.2831853 * double(i) / 4000.0;
+        loop.push_back(BLPoint(w * 0.5 + w * 0.48 * std::cos(a) + 2.0 * std::sin(a * 300.0), h * 0.5 + h * 0.48 * std::sin(a) + 2.0 * std::cos(a * 300.0)));
+    }
+    const auto started = std::chrono::steady_clock::now();
+    const std::vector<std::string> keys = curvy::ShapeGeometry(*artwork).keysInRegion(loop, curvy::RegionMode::Inside);
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    std::printf("lots-o-shapes: loop took %zu shapes in %.3f s\n", keys.size(), seconds);
+    EXPECT_LT(seconds, 0.25) << "one marquee update took " << seconds << " s";
+}
+
+TEST_F(MarqueeTest, aRectangleTakesEveryOneOfManyPenStrokesAndStaysQuick) {
+    curvy::SketchDocument& document = window().document();
+    curvy::SketchDocument::PathLook look;
+    look.hasFill = true;
+    look.hasStroke = false;
+    look.calligraphy = true;
+    look.nibWidth = 6.0f;
+    look.inputAsset = "inputPressureCurve";
+    for (int n = 0; n < 30; ++n) {
+        curvy::StrokeData stroke;
+        stroke.samples.resize(300);   // a hand drawn stroke has hundreds of samples
+        const double left = 40.0 + 90.0 * double(n % 6);
+        const double top = 200.0 + 80.0 * double(n / 6);
+        for (std::size_t i = 0; i < stroke.samples.size(); ++i) {
+            stroke.samples[i].x = left + 0.25 * double(i);
+            stroke.samples[i].y = top + 12.0 * std::sin(double(i) * 0.09 + double(n)) + 3.0 * std::sin(double(i) * 0.9);
+            stroke.samples[i].time = 0.008 * double(i);
+            stroke.samples[i].pressure = 0.3f + 0.6f * float(i) / 300.0f;
+        }
+        document.addStroke(layer_, curvy::InputAttributePipeline::standard().build(stroke), look);
+    }
+    window().runCommand("tool.select");
+    {
+        std::size_t keyed = 0;
+        for (const jitnodes::ShapeRange& shape : document.artwork()->shapes()) {
+            keyed += shape.key.empty() ? 0u : 1u;
+        }
+        EXPECT_EQ(document.artwork()->shapes().size(), 32u) << "30 strokes and the two circles";
+        EXPECT_EQ(keyed, 32u) << "every shape has a key";
+        std::size_t named = 0;
+        for (const jitnodes::ShapeRange& shape : document.artwork()->shapes()) {
+            named += selection().pickShapeKey(std::string(shape.key)).valid() ? 1u : 0u;
+        }
+        EXPECT_EQ(named, 32u) << "every key names a node";
+        const std::vector<BLPoint> everything = {BLPoint(0, 0), BLPoint(612, 0), BLPoint(612, 792), BLPoint(0, 792)};
+        EXPECT_EQ(curvy::ShapeGeometry(*document.artwork()).keysInRegion(everything, curvy::RegionMode::Inside).size(), 32u) << "the whole page contains every shape";
+        const std::vector<BLPoint> mine = {BLPoint(10, 170), BLPoint(620, 170), BLPoint(620, 700), BLPoint(10, 700)};
+        EXPECT_EQ(curvy::ShapeGeometry(*document.artwork()).keysInRegion(mine, curvy::RegionMode::Inside).size(), 30u) << "the rectangle of the drag, in document units";
+    }
+
+    std::vector<std::pair<double, double>> path;
+    for (int i = 0; i <= 40; ++i) {
+        path.push_back({30.0 + 560.0 * double(i) / 40.0, 180.0 + 420.0 * double(i) / 40.0});
+    }
+    const auto started = std::chrono::steady_clock::now();
+    drag(path);
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    EXPECT_EQ(selection().items().size(), 30u) << "every stroke inside the rectangle is selected when the button is released";
+    EXPECT_LT(seconds, 2.0) << "a drag of 40 moves took " << seconds << " s";
 }
 
 TEST_F(MarqueeTest, aRectangleThatOnlyCutsACircleTakesItOnlyWithTheSecondaryButton) {

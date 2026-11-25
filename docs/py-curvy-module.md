@@ -784,17 +784,17 @@ read the process-global asset library and create nodes.
 ### Library operations
 
 The library graph (`LibraryDocument`) is owned by the workspace window, so a script does not edit it. What scripts can do reaches the same
-files and the same registry through `InputAssetLibrary` (static functions that take the network and node, or the asset name, so no window is
-needed). They find the folders through `InputAssetLibrary::setFolders`, which the workspace calls at startup (a headless run has none and gets a
+files and the same registry through `UserAssetLibrary` (static functions that take the network and node, or the asset name, so no window is
+needed). They find the folders through `UserAssetLibrary::setFolders`, which the workspace calls at startup (a headless run has none and gets a
 `RuntimeError`); tests set it themselves.
 
 | Name | What it is |
 |---|---|
-| `doc.assets.publish_input(node, name="")` | Publishes a subnet of the document as an input asset (`InputAssetLibrary::publish`: writes `<name>.asset.json` into the library folder, registers it, version one above the registered one). Returns the name. Not undoable (the document is not changed). `ValueError` for a node that is not a subnet, a bad name or an asset without an input. |
-| `doc.assets.revert_input(node, name)` | `InputAssetLibrary::revert`: puts the registered definition back into the subnet. One undo step. |
+| `doc.assets.publish_input(node, name="")` | Publishes a subnet of the document as an input asset (`UserAssetLibrary::publish`: writes `<name>.asset.json` into the library folder, registers it, version one above the registered one). Returns the name. Not undoable (the document is not changed). `ValueError` for a node that is not a subnet, a bad name or an asset without an input. |
+| `doc.assets.revert_input(node, name)` | `UserAssetLibrary::revert`: puts the registered definition back into the subnet. One undo step. |
 | `doc.assets.stroke_asset(node)` | `SketchDocument::strokeAssetOf`: the asset a stroke's chain uses (give it the node `add_stroke` returned), or `''`. `doc.assets.update_instances(name)` is `reprocessStrokes`: it rebuilds the strokes made with an older version, one undo step. |
 | `curvy.input.library.folder()` | The user library folder. |
-| `curvy.input.library.duplicate(asset, new_name)` | `InputAssetLibrary::duplicate`: a new asset file with version 1. `ValueError` when the asset is not installed or the new name is taken or invalid. |
+| `curvy.input.library.duplicate(asset, new_name)` | `UserAssetLibrary::duplicate`: a new asset file with version 1. `ValueError` when the asset is not installed or the new name is taken or invalid. |
 | `curvy.input.library.restore_default(asset)` | Copies the shipped file over the user's copy and installs it. `ValueError` when no shipped asset has that name. |
 
 `library.folder`, `duplicate` and `restore_default` are wrapped with `guarded()` like `assets` and `process`; `publish_input` and `revert_input` live
