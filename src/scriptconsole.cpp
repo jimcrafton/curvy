@@ -405,7 +405,14 @@ namespace curvy {
 import types
 import jitnodes
 _modules = {}
-_kinds = {"index": int, "frame": int, "version": int, "value": float, "playing": lambda text: text == "1"}
+
+def _value(text):
+    try:
+        return float(text)
+    except ValueError:
+        return text    # a ramp parameter's text
+
+_kinds = {"index": int, "frame": int, "version": int, "value": _value, "playing": lambda text: text == "1"}
 
 def module_of(asset, definition):
     key = (asset, definition.version)

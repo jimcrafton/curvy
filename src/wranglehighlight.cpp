@@ -61,6 +61,8 @@ namespace curvy {
             ranges.push_back({start, length, style, ""});
         };
         std::set<std::wstring> declared;
+        std::set<std::wstring> ramps;    // declared as name = ramp(...): called like a function
+        std::wstring lastDeclared;
         bool atStatementStart = true;
         bool assigned = false;           // an assignment was seen: a '|' after it is not a declaration
         bool inDeclaration = false;      // between the bars of | name = value(min, max), ... |
@@ -182,10 +184,14 @@ namespace curvy {
                 if (inDeclaration && expectDeclaredName && parenDepth == 0) {
                     expectDeclaredName = false;
                     declared.insert(word);
+                    lastDeclared = word;
                     add(i, end - i, "constant");
+                } else if (inDeclaration && parenDepth == 0 && word == L"ramp" && after == L'(') {
+                    ramps.insert(lastDeclared);
+                    add(i, end - i, "definition");
                 } else if (after == L'(') {
                     add(i, end - i, "definition");
-                    if (!isFunction(word)) {
+                    if (!isFunction(word) && ramps.count(word) == 0) {
                         add(i, end - i, "problem");   // unknown function
                     }
                 } else if (word == L"a" || word == L"b" || word == L"c" || word == L"d" || word == L"sampleIndex" || declared.count(word) != 0) {

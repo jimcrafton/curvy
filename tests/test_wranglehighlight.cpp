@@ -94,6 +94,14 @@ TEST(WrangleHighlight, aCallOfAnUnknownFunctionIsMarked) {
     EXPECT_EQ(styleOf(L"y = foo(1);", L"foo"), "definition");
 }
 
+TEST(WrangleHighlight, aRampDeclarationAndItsCallAreNotMarked) {
+    const std::wstring text = L"| gain = 1, profile = ramp(\"0 0, 1 1\") |\nw = profile(x) * gain; v = gain(1);";
+    EXPECT_FALSE(hasProblem(text, L"ramp"));
+    EXPECT_EQ(styleOf(text, L"ramp"), "definition");
+    EXPECT_FALSE(hasProblem(text, L"profile(x)"));
+    EXPECT_TRUE(hasProblem(text, L"gain(1)")) << "a number is not callable";
+}
+
 TEST(WrangleHighlight, dottedNamesAreOneNameAndParametersAreConstants) {
     const std::wstring text = L"N.x = Cd.y + group.top + sampleIndex + b;";
     const auto ranges = curvy::wrangleStyleRanges(text);

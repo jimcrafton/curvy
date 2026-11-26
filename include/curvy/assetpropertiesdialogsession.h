@@ -219,15 +219,26 @@ namespace curvy::assetpropsdialog {
                       [](const jitnodes::AssetParam& p) { return p.tooltip; });
             paramText("paramDefault", false,
                       [](const std::string& v, jitnodes::AssetParam& p) {
+                          // A number makes a number parameter, a ramp's text ("0 0, 1 1") a ramp parameter.
                           char* end = nullptr;
                           const float value = std::strtof(v.c_str(), &end);
-                          if (end == v.c_str() || *end != '\0') {
+                          if (end != v.c_str() && *end == '\0') {
+                              p.ramp = false;
+                              p.defaultRamp.clear();
+                              p.defaultValue = value;
+                              return true;
+                          }
+                          if (!jitnodes::Ramp::check(v).empty()) {
                               return false;
                           }
-                          p.defaultValue = value;
+                          p.ramp = true;
+                          p.defaultRamp = v;
+                          p.defaultValue = 0.0f;
+                          p.minimum.reset();
+                          p.maximum.reset();
                           return true;
                       },
-                      [](const jitnodes::AssetParam& p) { return number(p.defaultValue); });
+                      [](const jitnodes::AssetParam& p) { return p.ramp ? p.defaultRamp : number(p.defaultValue); });
             paramText("paramMin", false, [](const std::string& v, jitnodes::AssetParam& p) { return optionalNumber(v, p.minimum); },
                       [](const jitnodes::AssetParam& p) { return p.minimum ? number(*p.minimum) : std::string(); });
             paramText("paramMax", false, [](const std::string& v, jitnodes::AssetParam& p) { return optionalNumber(v, p.maximum); },
@@ -552,7 +563,7 @@ namespace curvy::assetpropsdialog {
             std::vector<std::string> rows;
             for (std::size_t i = 0; i < state_.paramCount(); ++i) {
                 const jitnodes::AssetParam& p = state_.param(i);
-                rows.push_back(p.name + "    " + number(p.defaultValue));
+                rows.push_back(p.name + "    " + (p.ramp ? std::string("ramp") : number(p.defaultValue)));
             }
             setListRows(*paramList_, rows, param_ < 0 ? std::optional<std::size_t>() : std::optional<std::size_t>(std::size_t(param_)));
         }

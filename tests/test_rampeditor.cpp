@@ -55,6 +55,45 @@ TEST_F(RampEditorTest, aRampParameterIsARowWithItsTextAndANumberRowsStayNumbers)
     EXPECT_NE(std::string::npos, panel().paramValue(row_).find("linear"));
 }
 
+TEST_F(RampEditorTest, aRowCanFollowAParentRampAndThenItsCardDoesNotOpen) {
+    std::string refused;
+    panel().onRefused = [&](const std::string& message) { refused = message; };
+    panel().setParam(row_, "parent.profile");
+    EXPECT_EQ("parent.profile", stored());
+    EXPECT_EQ("", refused);
+    panel().toggleRampEditor(row_);
+    EXPECT_FALSE(panel().rampEditorOpen());
+    EXPECT_NE(std::string::npos, refused.find("follows parent.profile"));
+}
+
+TEST_F(RampEditorTest, promoteMovesTheCurveToTheSubnetAsOneUndoStep) {
+    curvy::SketchDocument& document = window().document();
+    EXPECT_FALSE(panel().promoteShown(row_)) << "the node is not in a subnet";
+    const curvy::NodeRef box = document.addGraphNode("subnet", "box");
+    const curvy::NodeRef inner = document.addGraphNode("remap", "r", document.scopeOfSubnet(box));
+    panel().show(inner);
+    const std::size_t row = rowOf("ramp");
+    ASSERT_TRUE(panel().promoteShown(row));
+    const std::string curve = document.node(inner).getString("ramp");
+    const std::size_t depth = document.undoStack().depth();
+
+    panel().promoteRamp(row);
+    EXPECT_EQ(depth + 1, document.undoStack().depth());
+    EXPECT_EQ("parent.ramp", document.node(inner).getString("ramp"));
+    ASSERT_TRUE(document.node(box).isSpareRamp("ramp"));
+    EXPECT_EQ(curve, document.node(box).getString("ramp"));
+    EXPECT_FALSE(panel().promoteShown(rowOf("ramp")));
+
+    document.undoStack().undo();
+    EXPECT_EQ(curve, document.node(inner).getString("ramp"));
+    EXPECT_FALSE(document.node(box).hasString("ramp"));
+    document.undoStack().redo();
+    EXPECT_EQ("parent.ramp", document.node(inner).getString("ramp"));
+
+    const curvy::NodeRef second = document.addGraphNode("remap", "s", document.scopeOfSubnet(box));
+    EXPECT_EQ("ramp2", document.promoteRamp(second, "ramp"));
+}
+
 TEST_F(RampEditorTest, aTypedRampIsOneUndoStepAndABadOneIsRefusedWithTheParsersMessage) {
     std::string refused;
     panel().onRefused = [&](const std::string& message) { refused = message; };
@@ -195,4 +234,49 @@ TEST_F(RampEditorTest, theRampRowShowsItsPointCountAndAnEditButtonOpensTheCard) 
     EXPECT_EQ(std::to_string(curvy::RampModel::fromText(stored()).size()) + " pts", count->text());
     edit->onClick(*edit);
     EXPECT_TRUE(panel().rampEditorOpen());
+}
+
+TEST_F(RampEditorTest, pressingAndDraggingTheRampRowsCaptionDoesNothingAndDoesNotThrow) {
+    auto* caption = dynamic_cast<newui::Label*>(panel().findView("nodeCaption" + std::to_string(row_)));
+    ASSERT_NE(nullptr, caption);
+    const std::string before = stored();
+    EXPECT_NO_THROW({
+        caption->onMouseDown(*caption, newui::Point(5.0f, 5.0f), newui::mbmLeftButton, 0);
+        caption->onMouseMove(*caption, newui::Point(60.0f, 5.0f), newui::mbmLeftButton, 0);
+        caption->onMouseUp(*caption, newui::Point(60.0f, 5.0f), newui::mbmLeftButton, 0);
+    });
+    EXPECT_EQ(before, stored());
+}
+
+TEST_F(RampEditorTest, theCardShowsTheInputValuesOfTheLastStrokeAsGhostMarks) {
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef source = document.addGraphNode("geometry", "stroke");
+    jitnodes::Geometry stroke;
+    stroke.resizePoints(3);
+    const float pressures[] = {0.2f, 0.6f, 1.0f};
+    for (std::uint32_t i = 0; i < 3; ++i) {
+        stroke.x()[i] = float(i) * 10.0f;
+        stroke.y()[i] = 0.0f;
+        stroke.pointAttrib("pressure")[i] = pressures[i];
+    }
+    jitnodes::Primitive prim;
+    prim.start = 0;
+    prim.count = 3;
+    stroke.addPrimitive(prim);
+    document.setGraphGeometry(source, "geometry", std::make_shared<jitnodes::Geometry>(stroke));
+    document.connectGraphNodes(source, remap_);
+    panel().show(remap_);
+
+    panel().toggleRampEditor(row_);
+    ASSERT_TRUE(panel().rampEditorOpen());
+    const std::vector<double>& ghost = panel().rampEditor()->curve()->ghost();
+    ASSERT_EQ(3u, ghost.size());
+    EXPECT_NEAR(0.2, ghost[0], 1e-6);
+    EXPECT_NEAR(1.0, ghost[2], 1e-6);
+}
+
+TEST_F(RampEditorTest, withoutInputDataTheCardHasNoGhostMarks) {
+    panel().toggleRampEditor(row_);
+    ASSERT_TRUE(panel().rampEditorOpen());
+    EXPECT_TRUE(panel().rampEditor()->curve()->ghost().empty());
 }

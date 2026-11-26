@@ -65,10 +65,7 @@ TEST_F(DocumentPanelTest, theMemorySectionFollowsEditsToTheDocument) {
     EXPECT_EQ(std::to_string(after.points), panel().memoryText(2));
     EXPECT_GT(after.artworkBytes, 0u);
     EXPECT_GT(after.processBytes, 0u);
-    EXPECT_GT(after.totalCookMs, 0.0) << "the nodes have cooked";
-    EXPECT_GE(after.totalCookMs, after.lastCookMs);
     EXPECT_EQ(curvy::DocumentStats::millisText(after.lastCookMs), panel().memoryText(5));
-    EXPECT_EQ(curvy::DocumentStats::millisText(after.totalCookMs), panel().memoryText(6));
 }
 
 TEST(DocumentStatsTest, millisecondsAreWrittenInTheUnitThatFits) {

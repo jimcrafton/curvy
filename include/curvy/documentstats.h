@@ -17,7 +17,6 @@ namespace curvy {
         std::size_t artworkBytes = 0;   // the artwork geometry's attribute columns, primitives and string tables
         std::size_t processBytes = 0;   // the app's working set; 0 where the system cannot say
         double lastCookMs = 0.0;        // wall time of the latest cook pass that had work to do (Network::lastCookMillis)
-        double totalCookMs = 0.0;       // all such passes since the document was made
 
         // Cooks the artwork if needed; all zero for a document with none (or one that does not cook).
         static DocumentStats of(SketchDocument& document);

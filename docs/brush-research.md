@@ -175,6 +175,18 @@ spline, multiply the width by the normal for the edge points, add the line ends 
    already resembles. Decide whether the tool's live preview stays the old per-segment hulls.
 7. **Speed.** Fit time grows with samples; cut very long trajectories into pieces and fit each (the paper's trick), and keep `addStroke` (7 to 8 ms per stroke on `perf2`) out of the budget.
 
+## What the build taught (2026-11-25)
+
+Answers to the open questions above, from `docs/brush-redesign-plan.md` steps 0 to 6:
+
+1. The brush node owns the fit; input assets keep the point count. Cubics worked: `perf2` went from 67,518 to 2,232 points in 23 primitives.
+2. Mouse strokes are coarse polylines (9 units between samples, 8 degrees per sample), so the trajectory tolerance must scale with the nib (width/4), not be a fixed small number.
+3. Fit error must also be checked at segment middles, and long straight border edges densified before fitting, or a cubic bows between far samples.
+4. A global fit re-splits the whole run on every new sample, so the start of the stroke wobbles while drawing. Growing each cubic forward from the previous join and freezing it (trajectory and each border) fixes it; the seam of the outline belongs in the start cap.
+5. Self-overlap and figure-of-eight outlines work with non-zero fill; `ShapeGeometry` hit test and marquee cope.
+6. Live echo: fitting while drawing is not needed. The old `tmp/` code painted a proxy band straight on the overlay and added the real stroke on release; `StrokeProxy` does the same, not through the node renderer.
+7. Speed: the cost of `addStroke` was the JSON undo snapshot, not the cook; `Node::clone` removed it (0.1 ms).
+
 ## Sources
 
 - Pudet, *Real Time Fitting of Pressure Brushstrokes*, DEC PRL Research Report 29, 1993: https://ftp.mirrorservice.org/sites/www.bitsavers.org/pdf/dec/tech_reports/PRL-RR-29.pdf (also https://diglib.eg.org/handle/10.2312/6902)

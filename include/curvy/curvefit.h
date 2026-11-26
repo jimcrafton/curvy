@@ -6,7 +6,7 @@
 
 namespace curvy {
 
-    // Turns a hand drawn polyline into a few cubic Beziers. Plain geometry, no document or view, so the freehand tool, tests and scripts share it.
+    // BLPoint face of jitnodes::CurveFit (the fitter lives in jitnodes so graph nodes can use it): a hand drawn polyline into a few cubic Beziers.
     // @reflect ignore=true
     class CurveFit {
     public:

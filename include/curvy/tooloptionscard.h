@@ -1,7 +1,7 @@
 #pragma once
 
-#include "curvy/numberscrubber.h"
 #include "curvy/tool.h"
+#include "curvy/tooloptionsform.h"
 
 #include <newui/controls.h>
 #include <newui/geometry.h>
@@ -40,37 +40,24 @@ namespace curvy {
         bool contains(const newui::Point& pt) const;
         const std::string& toolId() const { return toolId_; }
         // What row `row` holds now, for the checks.
-        double value(std::size_t row) const;
+        double value(std::size_t row) const { return form_.value(row); }
         // What a Text row's field shows now.
-        std::string textOf(std::size_t row) const;
-        std::size_t rowCount() const { return rows_.size(); }
+        std::string textOf(std::size_t row) const { return form_.textOf(row); }
+        std::size_t rowCount() const { return form_.rowCount(); }
         // Reads every row's value from the tool again (a Text row being typed in keeps its text). The host calls it after the tool or the
         // document changed something the open card shows.
-        void refresh();
+        void refresh() { form_.refresh(); }
         // Sets row `row` as the user would (a click on the segment, the check box, a typed number); the tool's setter runs.
-        void apply(std::size_t row, double value);
+        void apply(std::size_t row, double value) { form_.apply(row, value); }
         // The control of a row, for automation and tests.
-        newui::View* controlOf(std::size_t row) const;
+        newui::View* controlOf(std::size_t row) const { return form_.controlOf(row); }
 
         // The card's x was pressed: the host puts focus back on the canvas so Space still opens the ring.
         std::function<void()> onDismissed;
+        // A check box was toggled or a typed value committed with Enter (set after construction, so it is handed on).
         std::function<void()> onToggled;
 
     private:
-        struct Row {
-            ToolOption option;
-            newui::Label* label = nullptr;
-            newui::SegmentedControl* segments = nullptr;
-            newui::Toggle* toggle = nullptr;
-            newui::Slider* slider = nullptr;
-            newui::TextField* field = nullptr;
-            std::vector<newui::Button*> buttons;   // an Action row
-            std::shared_ptr<NumberScrubber> scrubber;   // a Text row whose option scrubs
-        };
-
-        void clearRows();
-        void commitText(std::size_t row, bool refocus);
-
         newui::SubView& parent_;
         newui::SubView* card_ = nullptr;
         newui::SubView* inner_ = nullptr;
@@ -80,11 +67,9 @@ namespace curvy {
         newui::Label* note_ = nullptr;
         newui::Button* reset_ = nullptr;
         newui::ToolbarButton* close_ = nullptr;
-        std::vector<Row> rows_;
+        ToolOptionsForm form_;
         std::string toolId_;
         bool open_ = false;
-        bool updating_ = false;
-        bool committing_ = false;
     };
 
 }

@@ -6,6 +6,7 @@
 #include <newui/subview.h>
 
 #include <optional>
+#include <vector>
 
 namespace curvy {
 
@@ -27,6 +28,8 @@ namespace curvy {
         // The extents that show the whole ramp: 0..1 on both axes, widened to hold every point.
         static Frame frameFor(const RampModel& model, double left, double top, double width, double height);
         static void paint(BLContext& ctx, const RampModel& model, const Frame& frame, bool showPoints, bool showGrid, double pointRadius);
+        // Faint marks for live data: a dot on the curve for each input position and a vertical line at the last one.
+        static void paintGhost(BLContext& ctx, const RampModel& model, const Frame& frame, const std::vector<double>& positions);
     };
 
     // The small picture of a ramp the Node panel's ramp row shows; a click on it asks for the editor.
@@ -59,6 +62,10 @@ namespace curvy {
         RampModel* model() const { return model_; }
         bool isDragging() const { return drag_.has_value(); }
 
+        // The positions (in the ramp's own 0..1 domain) of the data the ramp is working on; empty draws nothing.
+        void setGhost(std::vector<double> positions);
+        const std::vector<double>& ghost() const { return ghost_; }
+
         // The view position of a point, and the point under a view position (what a press would grab), for tests.
         newui::Point pointPosition(std::size_t index) const;
         std::optional<std::size_t> pointAt(const newui::Point& pt) const;
@@ -79,6 +86,7 @@ namespace curvy {
 
         RampModel* model_ = nullptr;
         std::optional<RampPainter::Frame> drag_;   // the extents the drag started with
+        std::vector<double> ghost_;
     };
 
 }

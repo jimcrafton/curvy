@@ -44,6 +44,38 @@ namespace curvy {
         return scope;
     }
 
+    bool GraphDocument::findPath(const jitnodes::Network& from, const jitnodes::Network* target, std::vector<jitnodes::NodeId>& path) {
+        if (&from == target) {
+            return true;
+        }
+        for (const jitnodes::NodeId id : from.nodeIds()) {
+            if (const jitnodes::Network* child = from.node(id).childNetwork()) {
+                path.push_back(id);
+                if (findPath(*child, target, path)) {
+                    return true;
+                }
+                path.pop_back();
+            }
+        }
+        return false;
+    }
+
+    std::optional<std::uint32_t> GraphDocument::scopeOfNetwork(const jitnodes::Network* network) {
+        if (network == nullptr) {
+            return std::nullopt;
+        }
+        for (std::uint32_t scope = 0; scope < scopeCount(); ++scope) {
+            if (findNetwork(scope) == network) {
+                return scope;
+            }
+        }
+        std::vector<jitnodes::NodeId> path;
+        if (!findPath(*network_, network, path)) {
+            return std::nullopt;
+        }
+        return scopeOf(path);
+    }
+
     const jitnodes::Network* GraphDocument::findNetwork(std::uint32_t scope) const {
         if (scope >= scopePaths_.size()) {
             return nullptr;
@@ -495,6 +527,31 @@ namespace curvy {
         node(ref).setString(name, value);
         networkOf(ref.scope).markDirty(ref.id);
         commitGraphEdit(before, "Change " + name);
+    }
+
+    bool GraphDocument::canPromoteRamp(const NodeRef& ref, const std::string& name) const {
+        if (!hasNode(ref) || ref.scope == 0 || !node(ref).isRampParam(name) || !jitnodes::Ramp::parentReference(node(ref).getString(name)).empty()) {
+            return false;
+        }
+        const NodeRef owner = parentOfScope(ref.scope);
+        return hasNode(owner) && !node(owner).isAssetInstance();
+    }
+
+    std::string GraphDocument::promoteRamp(const NodeRef& ref, const std::string& name) {
+        if (!canPromoteRamp(ref, name)) {
+            throw std::runtime_error("'" + name + "' cannot be promoted: it must be a ramp of its own on a node inside a subnet");
+        }
+        const NodeRef owner = parentOfScope(ref.scope);
+        std::string promoted = name;
+        for (int number = 2; node(owner).hasFloat(promoted) || node(owner).hasString(promoted); ++number) {
+            promoted = name + std::to_string(number);
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        node(owner).addSpareRamp(promoted, node(ref).getString(name));
+        node(ref).setString(name, "parent." + promoted);
+        networkOf(ref.scope).markDirty(ref.id);
+        commitGraphEdit(before, "Promote " + name);
+        return promoted;
     }
 
     void GraphDocument::setGraphGeometry(const NodeRef& ref, const std::string& name, jitnodes::GeometryHandle geometry) {

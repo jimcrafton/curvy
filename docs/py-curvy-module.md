@@ -53,9 +53,10 @@ Every new wrapper type that reaches into the document must hold a `DocumentGuard
 The C++ document names a node by `NodeRef{scope, id}`: `scope` is an interned number for the network the node lives in (0 is the root graph;
 each layer/group subnet has its own). Python names a node by a `PyNode` (a pointer to a network plus an id), or by a `curvy.Object`.
 
-- `refOf(document, value)` accepts either. For a `ScriptObject` it returns the stored `NodeRef`. For a `PyNode` it searches the scopes for
-  the network the handle points at (`findNetwork(scope) == handle.network().raw()`) and builds `NodeRef(scope, id)`; no match means the node
-  is not in this document and it throws `invalid_argument`. That is why a node from another document is refused.
+- `refOf(document, value)` accepts either. For a `ScriptObject` it returns the stored `NodeRef`. For a `PyNode` it asks
+  `GraphDocument::scopeOfNetwork(handle.network().raw())` for the scope and builds `NodeRef(scope, id)`. That looks at the known scopes first,
+  then walks the subnets and interns a scope for one not seen yet (a network reached with `child_network()`); no match means the node is not
+  in this document and it throws `invalid_argument`. That is why a node from another document is refused.
 - `wrapNode(document, ref)` goes the other way: a borrowed `NetworkRef` to `networkOf(ref.scope)` plus the id.
 - `scopeFor(document, parent)` turns the `parent=` argument of `add_node` into a scope (`scopeOfSubnet`); `None` is the root.
 - `Object.network` wraps the object's inner network, so a script can read what is inside a layer with the `jitnodes` API.
@@ -564,6 +565,8 @@ is the design and `3rdparty/jitnodes/docs/python.md` ("Assets") the API. What cu
   | `has_float(name)`, `float_names()`, `spare_names()`, `is_spare(name)` | what the node has; a promoted asset parameter is a spare float |
   | `add_spare_float(name, default)`, `remove_spare_float(name)`, `rename_spare_float(from, to)` | change the spare parameters |
   | `get_string(name)`, `set_string(name, v)`, `string_names()` | string parameters |
+  | `add_spare_ramp(name, text)`, `remove_spare_ramp(name)`, `rename_spare_ramp(from, to)`, `spare_ramp_names()`, `ramp_text(name)` | a subnet's or asset's own ramps; an inner ramp whose text is `parent.<name>` follows one (`ramp_text` gives the followed curve). `doc.promote_ramp(node, name)` does both as one undo step |
+  | `AssetDef.add_param(name, ramp="0 0, 1 1")` | a ramp parameter of an asset definition (`param.ramp`, `param.default_ramp`). A returned parameter stays valid across later `add_param` calls; after `remove_param` of it, using it raises `StaleHandleError` |
   | `set_expression(name, text)`, `expression(name)`, `is_animated(name)` | expression, also keyframes (`set_keyframes`, `clear_animation`) |
   | `float_minimum(name)` / `float_maximum(name)` | `(ok, value)`, the limit a node type declares |
 

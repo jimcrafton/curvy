@@ -108,6 +108,8 @@ namespace curvy {
 
         void paint(BLContext& ctx) override;
 
+        // @reflect ignore=true
+
     private:
         void paintPage(BLContext& ctx, const newui::Rect& client) const;
         void paintGuides(BLContext& ctx, const newui::Rect& client) const;

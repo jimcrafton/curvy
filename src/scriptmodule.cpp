@@ -257,11 +257,8 @@ namespace curvy {
                 return value.cast<const ScriptObject&>().liveRef();
             }
             const auto& node = value.cast<const jitnodes::python::PyNode&>();
-            const jitnodes::Network* network = node.network().raw();
-            for (std::uint32_t scope = 0; scope < document.scopeCount(); ++scope) {
-                if (document.findNetwork(scope) == network) {
-                    return NodeRef(scope, node.id());
-                }
+            if (const std::optional<std::uint32_t> scope = document.scopeOfNetwork(node.network().raw())) {
+                return NodeRef(*scope, node.id());
             }
             throw std::invalid_argument("the node is not in this document's graph");
         }
@@ -1092,6 +1089,11 @@ namespace curvy {
                 .def("set_string", [](const ScriptDocument& d, const py::object& node, const std::string& name, const std::string& value) {
                     d.get().setGraphString(refOf(d.get(), node), name, value);
                 })
+                .def("promote_ramp", [](const ScriptDocument& d, const py::object& node, const std::string& name) {
+                    return d.get().promoteRamp(refOf(d.get(), node), name);
+                }, py::arg("node"), py::arg("name"),
+                     "Gives the subnet around the node a ramp with this ramp's curve and makes this one follow it (one undo step). Returns the new "
+                     "ramp's name.")
                 .def("rename_node", [](const ScriptDocument& d, const py::object& node, const std::string& name) {
                     d.get().renameGraphNode(refOf(d.get(), node), name);
                 })

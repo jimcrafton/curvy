@@ -7,6 +7,7 @@
 #include "curvy/scattershapes.h"
 #include "curvy/selectionmodel.h"
 #include "curvy/sketchdocument.h"
+#include "curvy/strokeproxy.h"
 
 #include <newui/keyboard_constants.h>
 
@@ -97,6 +98,7 @@ namespace curvy {
         if (!inputAsset_.empty() && jitnodes::NodeRegistry::instance().has(inputAsset_)) {
             session_ = std::make_unique<StrokeSession>(context_.document, currentLook(true));
             session_->setMinDistance(1.0 / double(context_.canvas.zoom()));
+            session_->setBrushInPreview(mode_ != Mode::Paintbrush);
             session_->begin(event);
         }
         drawing_ = true;
@@ -304,6 +306,7 @@ namespace curvy {
         smoothing.reset = 40.0;
         smoothing.get = [this]() { return double(smoothing_); };
         smoothing.set = [this](double value) { setSmoothing(int(std::lround(value))); };
+        smoothing.enabled = [this]() { return inputAsset_.empty(); };   // an input asset does its own processing
 
         const auto number = [](const char* id, const char* label, double low, double high, double reset, std::function<double()> get, std::function<void(double)> set) {
             ToolOption option;
@@ -405,6 +408,28 @@ namespace curvy {
     }
 
     void FreehandTool::paintOverlay(BLContext& ctx) const {
+        if (mode_ == Mode::Paintbrush && drawing_) {
+            // The proxy of the brush stroke: the path as the input asset left it (its pressure as the nib scale), else the raw samples with the
+            // pen's pressure. The real stroke is added on release.
+            std::vector<BLPoint> view;
+            std::vector<float> scales;
+            const jitnodes::GeometryHandle processed = session_ ? session_->preview() : jitnodes::GeometryHandle();
+            if (processed && processed->primitiveCount() > 0) {
+                const jitnodes::Primitive& path = processed->primitives()[0];
+                const jitnodes::AlignedArray<float>* w = processed->findPointAttrib("w");
+                for (std::uint32_t i = path.start; i < path.start + path.count; ++i) {
+                    view.push_back(context_.canvas.toView(BLPoint(processed->x()[i], processed->y()[i])));
+                    scales.push_back(w != nullptr && (*w)[i] > 0.0f ? (*w)[i] : 1.0f);
+                }
+            } else {
+                for (std::size_t i = 0; i < samples_.size(); ++i) {
+                    view.push_back(context_.canvas.toView(samples_[i]));
+                }
+                scales = pressures_;
+            }
+            StrokeProxy::paint(ctx, view, scales, StrokeProxy::nibBandWidth(nibWidth_, nibRoundness_) * double(context_.canvas.zoom()));
+            return;
+        }
         if (session_ && session_->preview() && session_->preview()->primitiveCount() > 0) {
             const BLPoint origin = context_.canvas.toView(BLPoint(0.0, 0.0));
             ArtworkPainter::paint(ctx, *session_->preview(), double(context_.document.pageWidth()), double(context_.document.pageHeight()), origin.x, origin.y,

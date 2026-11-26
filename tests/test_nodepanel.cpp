@@ -453,6 +453,21 @@ TEST_F(NodePanelTest, aLayerShowsOpacityAndABlendDropdownThatSetsTheBlendIndex) 
     EXPECT_FLOAT_EQ(window().document().node(layer_).getFloat("opacity"), 0.25f);
 }
 
+TEST_F(NodePanelTest, onlyAScalarRowCanBeDragged) {
+    curvy::NodePanel& panel = window().nodePanel();
+    panel.show(layer_);
+    EXPECT_TRUE(panel.paramDraggable(rowOf("opacity")));
+    EXPECT_FALSE(panel.paramDraggable(rowOf("blend")));
+    EXPECT_FALSE(panel.paramDraggable(panel.paramCount()));
+
+    window().document().node(layer_).addParamTag("opacity", "kind:number");
+    panel.show(layer_);
+    EXPECT_FALSE(panel.paramDraggable(rowOf("opacity")));
+    EXPECT_FALSE(panel.paramHasSlider(rowOf("opacity")));
+    panel.setParam(rowOf("opacity"), "0.5");
+    EXPECT_FLOAT_EQ(window().document().node(layer_).getFloat("opacity"), 0.5f) << "typing still works";
+}
+
 TEST_F(NodePanelTest, aLayerOfTheOpenedSampleShowsOpacityAndBlend) {
     const std::string sample = (std::filesystem::path(__FILE__).parent_path().parent_path() / "Resources" / "samples" / "layersAndGroups.curvy").u8string();
     ASSERT_TRUE(window().document().load(sample)) << window().document().lastError();

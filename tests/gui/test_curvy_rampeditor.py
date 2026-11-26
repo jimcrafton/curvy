@@ -17,7 +17,7 @@ import newui_guitest
 class RampEditorGui(CurvyCase):
     def setUp(self):
         self.make_settings_file("{ panels: { pyconsole: { userBodyHeight: 120 }, node: {}, pyeditor: { collapsed: true }, document: { collapsed: true }, "
-                                "transform: { collapsed: true }, select: { hidden: true }, assets: { collapsed: true } } }")
+                                "transform: { collapsed: true }, toolOptions: { hidden: true }, select: { hidden: true }, assets: { collapsed: true } } }")
         super().setUp()
         self.scene()
 
@@ -75,6 +75,16 @@ class RampEditorGui(CurvyCase):
         self.app.wait_idle()
         self.assertEqual(before, self.read("r.ramp"))
 
+    def test_pressing_and_dragging_the_ramp_rows_caption_does_not_crash(self):
+        # A ramp is text, so dragging its caption must not scrub it as a number (that threw and ended the app).
+        caption = self.app.find("nodeCaption0")
+        start = (caption.x + caption.w // 2, caption.y + caption.h // 2)
+        self.app.click_at(start)
+        self.app.wait_idle()
+        self.app.drag(start, (start[0] + 80, start[1]), steps=8)
+        self.app.wait_idle()
+        self.assertIn("linear", self.read("r.ramp"))
+
     def test_the_text_field_and_a_preset_change_the_ramp(self):
         self.open_card()
         self.app.click("rampText")
@@ -83,6 +93,49 @@ class RampEditorGui(CurvyCase):
         self.app.key("enter")
         self.app.wait_idle()
         self.assertEqual("0 0 smooth, 0.5 1 linear, 1 0 linear", self.read("r.ramp"))   # the card writes the ramp's own text form
+
+    def wire_input(self, attribute, in_max):
+        """Feeds the remap from a circle node (its points have x and y) so the card has live data for its ghost marks."""
+        self.run_line("c = doc.add_node('circle', 'ring'); doc.connect(c, r); doc.set_string(r, 'attribute', '" + attribute + "'); "
+                      "doc.set_param(r, 'inMax', " + str(in_max) + "); doc.selection.set(r)")
+        self.app.wait_until(lambda: self.app.find("nodeRampThumb0").w > 0, "the ramp row")
+        self.app.wait_idle()
+
+    def test_a_wired_remap_opens_its_card_with_ghost_marks_and_keeps_editing(self):
+        self.wire_input("x", 1000)
+        self.open_card()
+        self.assertTrue(self.app.find("rampEditor").visible)
+        before = self.read("r.ramp")
+        start = self.curve_point(0.5, 0.5)
+        self.app.drag(start, (start[0], start[1] - 40), steps=8)
+        self.app.wait_idle()
+        self.assertNotEqual(before, self.read("r.ramp"))
+        self.app.click("rampClose")
+        self.app.wait_until(lambda: not self.app.find("rampEditor").visible, "the card to close")
+
+    def test_the_input_values_far_outside_the_ramp_do_not_hurt(self):
+        self.wire_input("x", 0.001)                                # every sample lies far beyond the ramp's 0..1
+        self.open_card()
+        self.app.wait_idle()
+        self.assertIn("linear", self.read("r.ramp"))
+
+    def test_an_attribute_the_input_lacks_leaves_the_card_without_marks(self):
+        self.wire_input("noSuchAttribute", 1)
+        self.open_card()
+        self.app.wait_idle()
+        self.assertIn("linear", self.read("r.ramp"))
+
+    def test_the_card_stays_open_while_the_node_is_rewired_and_deleted(self):
+        self.wire_input("x", 1000)
+        self.open_card()
+        self.run_line("doc.disconnect(r, 0)")
+        self.app.wait_idle()
+        self.run_line("doc.connect(c, r); doc.remove_node(c)")
+        self.app.wait_idle()
+        self.assertIn("linear", self.read("r.ramp"))
+        self.run_line("doc.remove_node(r)")
+        self.app.wait_idle()
+        self.assertTrue(self.app.find("pyConsoleInput").w > 0, "the app is still running")
 
 
 if __name__ == "__main__":

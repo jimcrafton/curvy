@@ -90,6 +90,26 @@ namespace curvy {
         }
     }
 
+    void RampPainter::paintGhost(BLContext& ctx, const RampModel& model, const Frame& frame, const std::vector<double>& positions) {
+        if (positions.empty()) {
+            return;
+        }
+        const BLRgba32 base = roleColor(UIColorRole::ControlText);
+        const auto faint = [&](std::uint32_t alpha) { return BLRgba32((base.value & 0x00FFFFFFu) | (alpha << 24)); };
+        const jitnodes::Ramp ramp = model.ramp();
+        ctx.save();
+        ctx.clip_to_rect(BLRect(frame.left - 1.0, frame.top - 1.0, frame.width + 2.0, frame.height + 2.0));
+        ctx.set_fill_style(faint(70));
+        for (const double position : positions) {
+            ctx.fill_circle(BLCircle(frame.x(position), frame.y(double(ramp.eval(float(position)))), 1.5));
+        }
+        const double last = positions.back();
+        ctx.set_stroke_style(faint(110));
+        ctx.set_stroke_width(1.0);
+        ctx.stroke_line(BLPoint(frame.x(last), frame.top), BLPoint(frame.x(last), frame.top + frame.height));
+        ctx.restore();
+    }
+
     RampThumbView::RampThumbView() {
         setVisible(true);
         setCursor(Cursor(CursorKind::Hand));
@@ -257,7 +277,17 @@ namespace curvy {
         if (model_ == nullptr) {
             return;
         }
-        RampPainter::paint(ctx, *model_, frame(), true, true, kPointRadius);
+        const RampPainter::Frame f = frame();
+        RampPainter::paint(ctx, *model_, f, true, true, kPointRadius);
+        RampPainter::paintGhost(ctx, *model_, f, ghost_);
+    }
+
+    void RampCurveView::setGhost(std::vector<double> positions) {
+        if (positions == ghost_) {
+            return;
+        }
+        ghost_ = std::move(positions);
+        style().markDirty();
     }
 
 }

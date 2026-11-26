@@ -59,6 +59,26 @@ Clicking the selected thing again changes nothing (the old click-again-goes-up r
   whole groups. The select panel and `shapes_where` / `select_where` still select the nodes that made the shapes (not the pick).
 - Python: `selection.isolation`, `selection.enter_group(group)`, `selection.exit_group()`.
 
+## The Tool Options panel (`tooloptionspanel.h`, `tooloptionsform.h`; 2026-11-26)
+
+The rows of an options card are built by `ToolOptionsForm` (`tooloptionsform.h/.cpp`), which the floating card and the **Tool Options panel**
+of the right dock both use, so the two show the same controls. `WorkspaceController::optionsInPanel()` is true while the right dock is open and
+the panel is not hidden (Panels menu / the panel's Hide). Then:
+
+- `showToolOptions(toolId, at)` fills the panel with that tool's options (and expands it) instead of opening the card; false, as before, for an
+  unknown tool or one without options. The card is closed.
+- The panel follows the current tool: `ToolRegistry::onCurrentChanged` calls `syncToolOptionsPanel()`, which shows the new tool's options, or
+  leaves the panel **empty** (no rows, no note, no Reset) for a tool without options.
+- Opening the dock (the View ring, the Panels menu, a drag of the divider) or showing the panel again shows the current tool's options in it.
+- `syncOptionsCard()` (after every press, key and command) also reads the panel's values again.
+- With the dock closed (or the panel hidden) nothing changes: the options open in the floating card.
+
+The panel has the rows, the tool's note and a Reset button (`toolOptionsReset`), built at the card's width (236 px, wider for a wide choice such as
+Select's four-way Region, which then scrolls sideways in a narrow dock; rebuilding on every width change lost clicks). GUI suites that use the floating card
+hide the panel in their settings (`toolOptions: { hidden: true }`); `tests/gui/test_curvy_tooloptionspanel.py` covers the panel. Its panel id is
+`toolOptions`, title "Tool Options", second in the dock after Transform. Tests: `tests/test_tooloptionspanel.cpp`. Python: not wrapped (the panel
+only shows what `Tool::options()` already exposes).
+
 ## The options card (`tooloptionscard.h`, `tooloptionscard.cpp`)
 
 A floating card in the canvas. **Placement:** `show(tool, anchor)` opens it beside the anchor, to its right and 18 px above it, or to its

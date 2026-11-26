@@ -189,7 +189,7 @@ namespace curvy {
             for (const jitnodes::AssetParam& incoming : fromNode.params) {
                 const auto kept = std::find_if(working_.params.begin(), working_.params.end(),
                                                [&](const jitnodes::AssetParam& p) { return p.name == incoming.name; });
-                merged.push_back(kept != working_.params.end() ? *kept : incoming);
+                merged.push_back(kept != working_.params.end() && kept->ramp == incoming.ramp ? *kept : incoming);
             }
             working_.params = std::move(merged);
             working_.graphText = fromNode.graphText;

@@ -1,5 +1,7 @@
 #include "curvy/cookthrottle.h"
 #include "curvy/freehandtool.h"
+#include "curvy/nodepanel.h"
+#include "curvy/rampeditorcard.h"
 #include "curvy/userassetlibrary.h"
 #include "curvy/inputattributes.h"
 #include "curvy/scriptconsole.h"
@@ -174,16 +176,45 @@ TEST_F(StrokeSessionTest, aSessionPreviewsWhileDrawingAndAddsOneUndoableStroke) 
     }
     EXPECT_EQ("", session.previewError());
     ASSERT_TRUE(session.preview());
-    EXPECT_GT(session.preview()->primitiveCount(), 3u);
+    EXPECT_EQ(1u, session.preview()->primitiveCount()) << "one closed outline for the stroke";
     EXPECT_TRUE(emptyArtwork(document)) << "the document is untouched until the stroke ends";
 
     const curvy::NodeRef layer = document.addLayer();
     const curvy::NodeRef added = session.finish(eventAt(270.0, 160.0, 5.5, 1.0f), layer);
     EXPECT_TRUE(added.valid());
     ASSERT_TRUE(document.artwork());
-    EXPECT_GT(document.artwork()->primitiveCount(), 3u);
+    EXPECT_EQ(1u, document.artwork()->primitiveCount()) ;
     document.undoStack().undo();
     EXPECT_TRUE(emptyArtwork(document)) << "one undo removes the whole stroke";
+}
+
+TEST_F(StrokeSessionTest, withoutTheBrushInThePreviewItIsThePathAsTheAssetLeftItAndTheStrokeIsTheSame) {
+    curvy::SketchDocument& document = window().document();
+    curvy::SketchDocument::PathLook look;
+    look.hasFill = true;
+    look.hasStroke = false;
+    look.calligraphy = true;
+    look.nibWidth = 6.0f;
+    look.inputAsset = "inputPressureCurve";
+    curvy::StrokeSession session(document, look);
+    session.throttle().setMinInterval(0.0);
+    session.setBrushInPreview(false);
+    session.begin(eventAt(100.0, 100.0, 5.0, 0.2f));
+    for (int i = 1; i <= 20; ++i) {
+        session.update(eventAt(100.0 + i * 8.0, 100.0 + i * 3.0, 5.0 + i * 0.02, 0.2f + 0.04f * float(i)), 5.0 + i * 0.02);
+    }
+    EXPECT_EQ("", session.previewError());
+    ASSERT_TRUE(session.preview());
+    ASSERT_EQ(1u, session.preview()->primitiveCount());
+    EXPECT_FALSE(session.preview()->primitives()[0].closed) << "the path, not a brushed outline";
+    EXPECT_GE(session.preview()->primitives()[0].count, 15u);
+    ASSERT_NE(nullptr, session.preview()->findPointAttrib("w")) << "the pressure the proxy draws its band width from";
+
+    const curvy::NodeRef layer = document.addLayer();
+    EXPECT_TRUE(session.finish(eventAt(270.0, 160.0, 5.5, 1.0f), layer).valid());
+    ASSERT_TRUE(document.artwork());
+    ASSERT_EQ(1u, document.artwork()->primitiveCount());
+    EXPECT_TRUE(document.artwork()->primitives()[0].closed) << "the stroke added to the document has the brush";
 }
 
 TEST_F(StrokeSessionTest, cancelLeavesTheDocumentAlone) {
@@ -258,7 +289,7 @@ TEST_F(StrokeSessionTest, theFreehandToolDrawsThroughTheChosenInputAsset) {
     canvas.onMouseUp(canvas, at(400.0, 100.0), newui::mbmLeftButton, 0);
     EXPECT_EQ(nullptr, tool->session());
     ASSERT_TRUE(window().document().artwork());
-    EXPECT_GT(window().document().artwork()->primitiveCount(), 3u);
+    EXPECT_EQ(1u, window().document().artwork()->primitiveCount());
     window().document().undoStack().undo();
     EXPECT_TRUE(emptyArtwork(window().document()));
 }
@@ -293,4 +324,32 @@ TEST_F(StrokeSessionTest, strokeAssetOfNamesTheAssetAndReprocessStrokesRebuildsO
 
     jitnodes::AssetLibrary::instance().uninstall("reprocessTestAsset");
     std::filesystem::remove_all(folder);
+}
+
+TEST_F(StrokeSessionTest, theRampOfTheRemapInsideAnInputAssetOpensWithItsGhostMarks) {
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef instance = document.addGraphNode("inputPressureCurve", "pressure");
+    ASSERT_TRUE(document.hasNode(instance));
+    const std::uint32_t scope = document.scopeOfSubnet(instance);
+    jitnodes::Network* inner = document.findNetwork(scope);
+    ASSERT_NE(nullptr, inner);
+    curvy::NodeRef remap;
+    for (const jitnodes::NodeId id : inner->nodeIds()) {
+        if (inner->node(id).typeName() == "remap") {
+            remap = curvy::NodeRef{scope, id};
+        }
+    }
+    ASSERT_TRUE(remap.valid());
+    window().nodePanel().show(remap);
+    std::size_t row = ~std::size_t(0);
+    for (std::size_t i = 0; i < window().nodePanel().paramCount(); ++i) {
+        if (window().nodePanel().paramCaption(i) == "ramp") {
+            row = i;
+        }
+    }
+    ASSERT_NE(~std::size_t(0), row);
+    ASSERT_NO_THROW(window().nodePanel().toggleRampEditor(row));
+    EXPECT_TRUE(window().nodePanel().rampEditorOpen());
+    window().nodePanel().show(remap);
+    window().nodePanel().toggleRampEditor(row);
 }

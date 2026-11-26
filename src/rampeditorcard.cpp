@@ -217,6 +217,12 @@ namespace curvy {
         return pt.x >= r.left() && pt.x <= r.left() + r.width() && pt.y >= r.top() && pt.y <= r.top() + r.height();
     }
 
+    void RampEditorCard::setGhost(std::vector<double> positions) {
+        if (curve_ != nullptr) {
+            curve_->setGhost(std::move(positions));
+        }
+    }
+
     void RampEditorCard::moveTo(float x, float y) {
         if (card_ == nullptr) {
             return;

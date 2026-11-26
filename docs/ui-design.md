@@ -159,7 +159,7 @@ The card the graph panel's colour swatch opens (`ColorPickerCard`) shows the act
     a Colours slider 4 to 16, Order by, Merge near-duplicates, Ignore near-white and near-black, the colours found as chips (they update as the controls move), a name
     (the file's, unless typed) and Create palette (disabled without colours or a name). Choose image swaps the picture and the colours. One undo step makes the active palette.
   - **Memory section** (Document tab of the Document panel, `DocumentStats` in `documentstats.h`): for debugging. Shapes, primitives and points of the cooked artwork, the
-    artwork's memory (`Geometry::memoryBytes`, shared columns counted in full), the app's working set, and the cook time (the nodes' latest cooks added up, and all their cooks since the document was opened; `Network::lastCookMillis` / `totalCookMillis`). It recomputes on `GraphDocument::onGraphChanged` while the Document
+    artwork's memory (`Geometry::memoryBytes`, shared columns counted in full), the app's working set, and the cook pass (the time of the nodes' latest cooks added up; `Network::lastCookMillis`). It recomputes on `GraphDocument::onGraphChanged` while the Document
     tab shows and the panel is expanded, and when the tab is chosen again.
   - **Swatches tab** (`SwatchesTab`, in the Document panel): the palettes as rows with their colours as a strip (click opens one; Recent is last), the open palette's tiles
     (click selects, right-click: Use, Select shapes using this, Link/Unlink, Rename, Delete; Recent's has Save to palette), the details of the selected swatch (name and hex

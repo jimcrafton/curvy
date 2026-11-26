@@ -11,7 +11,11 @@ namespace curvy {
         recorder_.begin(event);
         network_ = std::make_unique<jitnodes::Network>(1);
         geometryId_ = network_->addNode("geometry", "stroke");
-        lastId_ = SketchDocument::appendLook(*network_, geometryId_, look_);
+        SketchDocument::PathLook previewLook = look_;
+        if (!brushInPreview_) {
+            previewLook.calligraphy = false;
+        }
+        lastId_ = SketchDocument::appendLook(*network_, geometryId_, previewLook);
         preview_.reset();
         previewError_.clear();
         throttle_.reset();

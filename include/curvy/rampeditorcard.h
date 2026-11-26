@@ -8,6 +8,7 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 namespace curvy {
 
@@ -30,6 +31,8 @@ namespace curvy {
         bool isOpen() const { return open_; }
         newui::SubView* view() const { return card_; }
         bool contains(const newui::Point& pt) const;
+        // Live data the ramp works on, as positions in the ramp's 0..1 domain (faint marks on the curve); empty clears them.
+        void setGhost(std::vector<double> positions);
         // Moves the card (a point in the parent's coordinates).
         void moveTo(float x, float y);
 

@@ -22,7 +22,6 @@ namespace curvy {
             stats.artworkBytes = artwork->memoryBytes();
         }
         stats.lastCookMs = document.network().lastCookMillis();
-        stats.totalCookMs = document.network().totalCookMillis();
 #ifdef _WIN32
         PROCESS_MEMORY_COUNTERS counters = {};
         counters.cb = sizeof(counters);

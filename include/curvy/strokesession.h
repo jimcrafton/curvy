@@ -25,6 +25,10 @@ namespace curvy {
         // The least distance between recorded samples, in document units.
         void setMinDistance(double distance) { recorder_.setMinDistance(distance); }
         CookThrottle& throttle() { return throttle_; }
+        // Whether the preview chain includes the brush (the `calligraphy` node). A tool that paints its own stand-in while the pen is down turns it
+        // off: the preview is then the path as the input asset left it (its points and `w`), cheap to cook and with nothing fitted. The stroke that
+        // finish() adds is the same either way. Set before begin().
+        void setBrushInPreview(bool on) { brushInPreview_ = on; }
 
         void begin(const ToolEvent& event);
         // Records the sample and cooks the preview when the throttle allows (`now` is in seconds, the clock of ToolEvent::time).
@@ -48,6 +52,7 @@ namespace curvy {
         StrokeRecorder recorder_;
         InputAttributePipeline pipeline_ = InputAttributePipeline::standard();
         CookThrottle throttle_;
+        bool brushInPreview_ = true;
         std::unique_ptr<jitnodes::Network> network_;
         jitnodes::NodeId geometryId_ = jitnodes::invalidNodeId;
         jitnodes::NodeId lastId_ = jitnodes::invalidNodeId;

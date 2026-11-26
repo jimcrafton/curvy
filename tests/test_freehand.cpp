@@ -3,13 +3,16 @@
 #include "curvy/scattershapes.h"
 #include "curvy/selectionmodel.h"
 #include "curvy/sketchdocument.h"
+#include "curvy/tooloptionspanel.h"
 
 #include "testsupport.h"
 
+#include <newui/controls.h>
 #include <newui/keyboard_constants.h>
 #include <newui/mouse_constants.h>
 #include <newui/pen.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 
@@ -159,6 +162,71 @@ TEST_F(FreehandToolTest, theOptionsHoldSmoothingAndWidthWithinTheirLimits) {
     EXPECT_EQ(4u, tool->options().size());
 }
 
+TEST_F(FreehandToolTest, smoothingIsGreyedWhileAnInputAssetIsChosen) {
+    window().docks().setCollapsed(curvy::DockSide::Right, false);
+    frame_.rootView().updateLayout();
+    window().runCommand("tool.paintbrush");
+    ASSERT_TRUE(window().showToolOptions("paintbrush", at(10.0, 10.0)));
+    curvy::ToolOptionsPanel& panel = window().toolOptionsPanel();
+    const std::vector<curvy::ToolOption> options = window().tools().find("paintbrush")->options();
+    ASSERT_EQ("smoothing", options[0].id);
+    ASSERT_EQ("inputAsset", options[4].id);
+    const auto choice = std::find(options[4].choices.begin(), options[4].choices.end(), "Pressure curve");
+    ASSERT_NE(options[4].choices.end(), choice);
+    const auto smoothingEnabled = [&panel]() {
+        const auto* control = dynamic_cast<newui::Control*>(panel.controlOf(0));
+        return control != nullptr && control->isEnabled();
+    };
+
+    panel.apply(4, 0.0);
+    EXPECT_TRUE(smoothingEnabled());
+    panel.apply(4, double(choice - options[4].choices.begin()));
+    EXPECT_FALSE(smoothingEnabled());
+    const double kept = panel.value(0);
+    panel.apply(0, kept + 10.0);
+    EXPECT_EQ(kept, panel.value(0));
+    panel.apply(4, 0.0);
+    EXPECT_TRUE(smoothingEnabled());
+}
+
+TEST_F(FreehandToolTest, aPenStrokeIsTakenStraightFromThePointerMessages) {
+    newui::RootView& root = frame_.rootView();
+    const auto pen = [&](double x, double y, bool touching) {
+        newui::PenState state;
+        state.inRange = true;
+        state.inContact = touching;
+        const newui::Point onScreen = canvas().localToScreen(at(x, y));
+        const newui::Point origin = root.localToScreen(newui::Point(0.0f, 0.0f));
+        state.position = newui::Point(onScreen.x - origin.x, onScreen.y - origin.y);
+        return state;
+    };
+
+    window().runCommand("tool.pencil");
+    newui::PenState barrel = pen(100.0, 100.0, true);
+    barrel.barrel = true;
+    EXPECT_FALSE(root.penMessage(WM_POINTERDOWN, barrel));
+    EXPECT_FALSE(root.penMessage(WM_POINTERUPDATE, pen(110.0, 110.0, false))) << "a hovering pen stays with Windows";
+
+    ASSERT_TRUE(root.penMessage(WM_POINTERDOWN, pen(100.0, 100.0, true)));
+    EXPECT_TRUE(window().tools().current()->busy());
+    // Windows can still send mouse moves during the contact, at a place the pen is not.
+    const newui::Point stray = pen(560.0, 700.0, true).position;
+    for (const BLPoint& p : line(102.0, 101.0, 400.0, 300.0, 40)) {
+        EXPECT_TRUE(root.penMessage(WM_POINTERUPDATE, pen(p.x, p.y, true)));
+        ::SendMessageW(root.windowHandle(), WM_MOUSEMOVE, 0, MAKELPARAM(int(stray.x), int(stray.y)));
+    }
+    EXPECT_TRUE(root.penMessage(WM_POINTERUP, pen(400.0, 300.0, false)));
+    EXPECT_FALSE(window().tools().current()->busy());
+    EXPECT_EQ(1u, window().document().childrenOf().size());
+    auto* tool = static_cast<curvy::FreehandTool*>(window().tools().current());
+    ASSERT_TRUE(tool->lastPath().valid());
+    curvy::SketchDocument& document = window().document();
+    for (const curvy::SketchDocument::PathPoint& point : document.pathPoints(document.pathNodeOf(tool->lastPath()))) {
+        EXPECT_LT(point.y, 330.0f);
+    }
+    EXPECT_FALSE(root.penMessage(WM_POINTERUPDATE, pen(410.0, 310.0, false)));
+}
+
 TEST_F(FreehandToolTest, penPressureWidensTheLineInTheGraphAndAMouseKeepsAPlainStroke) {
     curvy::SketchDocument& document = window().document();
     auto* tool = static_cast<curvy::FreehandTool*>(window().tools().current());
@@ -184,7 +252,7 @@ TEST_F(FreehandToolTest, penPressureWidensTheLineInTheGraphAndAMouseKeepsAPlainS
 
     jitnodes::GeometryHandle art = document.artwork();
     ASSERT_TRUE(art);
-    EXPECT_GT(art->primitiveCount(), 4u) << "the nib's outlines, made by the calligraphy node";
+    EXPECT_EQ(1u, art->primitiveCount()) << "one closed cubic outline, made by the calligraphy node";
     EXPECT_FALSE(art->hasPointAttrib("w")) << "the cooked result is plain polygons: nothing for the canvas to widen";
     const jitnodes::AttribArray* fill = art->findAttrib(jitnodes::AttribClass::primitive, "fill.a");
     ASSERT_NE(nullptr, fill);
@@ -209,7 +277,7 @@ TEST_F(FreehandToolTest, thePaintbrushMakesAFilledCalligraphicOutlineInsteadOfAS
     ASSERT_EQ(1u, document.childrenOf().size());
     jitnodes::GeometryHandle art = document.artwork();
     ASSERT_TRUE(art);
-    EXPECT_GT(art->primitiveCount(), 4u) << "one convex piece per step of the path";
+    EXPECT_GE(art->primitiveCount(), 1u) << "the nib swept along the path";
     const jitnodes::AttribArray* fill = art->findAttrib(jitnodes::AttribClass::primitive, "fill.a");
     ASSERT_NE(nullptr, fill);
     EXPECT_GT(fill->floats()[0], 0.0f);

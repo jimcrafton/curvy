@@ -23,16 +23,23 @@ typed value or a button is one undo step.
 | `RampModel`: the points kept sorted, the selection, move / add / remove / presets, text in and out. No UI, no document; the rules live here | `include/curvy/rampmodel.h`, `src/rampmodel.cpp` |
 | `RampPainter` (grid, curve, points), `RampThumbView` (the picture in the row), `RampCurveView` (the editable curve; announces a gesture as started / changed / finished) | `include/curvy/rampcurveview.h`, `src/rampcurveview.cpp` |
 | `RampEditorCard`: loads `Resources/rampEditor.newui`, wires the controls to one `RampModel`, announces the ramp text | `include/curvy/rampeditorcard.h`, `src/rampeditorcard.cpp` |
-| `NodePanel`: ramp entries (`Entry::ramp`, first in the list), the thumbnail, `toggleRampEditor`, `commitRamp`; `GraphDocument::setGraphStringLive` for the live edits | `nodepanel.h/.cpp`, `graphdocument.h/.cpp` |
+| `NodePanel`: ramp entries (`Entry::kind` from `Node::paramKind`, first in the list; only a `scalar` row drags by its caption or has a slider), the thumbnail, `toggleRampEditor`, `commitRamp`; `GraphDocument::setGraphStringLive` for the live edits | `nodepanel.h/.cpp`, `graphdocument.h/.cpp` |
 | Tests | `tests/test_rampmodel.cpp`, `tests/test_rampeditor.cpp`, GUI `tests/gui/test_curvy_rampeditor.py` |
 
 ## Differences from the mockup
 
 - The row is one line tall (the Node panel's rows are fixed at 24 px): thumbnail, "N pts", an Edit button (opens the card like the thumbnail) and the text.
-- The card has no live-data ghost line (the mockup marks it optional).
+- Live-data ghost (built 2026-11-26): for a `remap` node the card draws faint dots on the curve for the input attribute of the last stroke wired into it (at most about 200 samples) and a vertical line at the stroke's last value, positions as `(value - inMin) / (inMax - inMin)`. `NodePanel::rampGhost` reads the data (the cooked input), `RampEditorCard::setGhost` / `RampCurveView::setGhost` hold it, `RampPainter::paintGhost` paints it. It refreshes when the card opens and whenever the panel re-shows the node; other nodes (an `oscillator` ramp waveform) have none.
 - The card writes the ramp in the ramp's own text form (`0 0 linear, 1 1 linear`); a text typed in the row is kept as typed.
 
 ## Not done
 
-- A ramp parameter of an asset's inner node is edited by entering the asset; promoted asset parameters are floats only (jitnodes limit).
+- Nothing else outstanding for promotion (see "Promoting a ramp").
+
+## Promoting a ramp
+
+A ramp row of a node inside a subnet has a **Promote** button: the subnet gets a ramp with the same curve (same name, numbered when taken) and
+the row's text becomes `parent.<name>`, as one undo step (`GraphDocument::promoteRamp`; Python `doc.promote_ramp(node, name)`). A following
+row shows the followed curve and its editor is disabled; edit the curve on the subnet or asset node. An asset's properties can also declare
+one: a ramp's text typed as a parameter's Default makes it a ramp parameter.
 - Python: ramps are plain strings (`node.ramp = "..."`, `jitnodes.Ramp`), so there is no separate wrapper for `RampModel`.

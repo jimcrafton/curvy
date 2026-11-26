@@ -55,6 +55,21 @@ namespace {
 
 }
 
+TEST_F(AssetEventsTest, aChangedRampParameterFiresOnParamChangedWithItsText) {
+    AssetLibrary::instance().apply(AssetDefinition::fromText(
+        "{ format: 'jitnodes-asset', version: 1, type: 'evtRamp', inputs: 1, params: [ { name: 'profile', kind: 'ramp', default: '0 0, 1 1' } ],\n"
+        "  scripts: { onParamChanged: \"doc.add_node('null', 'changed_' + kwargs['name']) if kwargs['value'] == '0 1, 1 0' else None\" },\n"
+        "  graph: { display: 1, nodes: [ { id: 1, type: 'subnetInput', name: 'in', floats: { index: 0 }, inputs: [] } ] } }"));
+    names_.push_back("evtRamp");
+    curvy::AssetEvents events(&curvytest::sharedConsole());
+    events.setTrustPrompt([](const std::string&, const std::vector<std::string>&) { return true; });
+    const curvy::NodeRef added = document_.addGraphNode("evtRamp");
+    events.remember(document_);
+    document_.setGraphString(added, "profile", "0 1, 1 0");
+    EXPECT_EQ(events.fireChanges(document_, nullptr), "");
+    EXPECT_NE(document_.network().findNode("changed_profile"), jitnodes::invalidNodeId);
+}
+
 TEST_F(AssetEventsTest, onCreatedRunsForAnInstanceWithItsReasonAndTheNodeHandle) {
     install("evtMarks", "onCreated: \"kwargs['node'].network.add_node('null', 'made_' + kwargs['reason'])\"");
     curvy::AssetEvents events(&curvytest::sharedConsole());

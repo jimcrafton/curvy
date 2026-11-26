@@ -76,7 +76,7 @@ namespace curvy {
 
         memoryTitle_ = makeLabel(*documentPage, true);
         memoryTitle_->setText("Memory");
-        for (const char* caption : {"Shapes", "Primitives", "Points", "Artwork memory", "App memory", "Cook pass (last)", "Cook passes (total)"}) {
+        for (const char* caption : {"Shapes", "Primitives", "Points", "Artwork memory", "App memory", "Cook pass"}) {
             Label* title = makeLabel(*documentPage, true);
             title->setText(caption);
             memoryCaptions_.push_back(title);
@@ -156,7 +156,7 @@ namespace curvy {
         };
         const std::string values[kMemoryRows] = {count(stats.shapes), count(stats.primitives), count(stats.points),
                                                  DocumentStats::bytesText(stats.artworkBytes), DocumentStats::bytesText(stats.processBytes),
-                                                 DocumentStats::millisText(stats.lastCookMs), DocumentStats::millisText(stats.totalCookMs)};
+                                                 DocumentStats::millisText(stats.lastCookMs)};
         for (std::size_t i = 0; i < kMemoryRows; ++i) {
             memoryValues_[i]->setText(values[i]);
         }

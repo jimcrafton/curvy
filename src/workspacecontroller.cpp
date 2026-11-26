@@ -570,7 +570,10 @@ namespace curvy {
         registerActions();
         menu_->isEnabled = [this](const std::string& command) { return commands_.enabled(command); };
         canvas_->addChild(menu_);
-        docks_ = std::make_unique<DockController>(frame_, settings_, [this]() { saveSettings(); });
+        docks_ = std::make_unique<DockController>(frame_, settings_, [this]() {
+            saveSettings();
+            syncToolOptionsPanel();   // the dock opened or closed (a menu, the View ring or a drag of its divider)
+        });
         buildRightDock();
         bindViews();
         makeTools();
@@ -600,6 +603,11 @@ namespace curvy {
         transformInfo.title = "Transform";
         transformInfo.side = DockSide::Right;
         panelLayout_.add(transformInfo);
+        PanelInfo optionsInfo;
+        optionsInfo.id = "toolOptions";
+        optionsInfo.title = "Tool Options";
+        optionsInfo.side = DockSide::Right;
+        panelLayout_.add(optionsInfo);
         PanelInfo selectInfo;
         selectInfo.id = "select";
         selectInfo.title = "Select by";
@@ -686,6 +694,10 @@ namespace curvy {
             graphView_->style().markDirty();
             canvas_->style().markDirty();
         };
+        toolOptionsPanel_ = new ToolOptionsPanel();
+        rightDock_->addPanel(toolOptionsPanel_);
+        toolOptionsPanel_->onToggled = [this]() { focusCanvas(); };
+        toolOptionsPanel_->onDestroyed = [this]() { toolOptionsPanel_ = nullptr; };
         selectPanel_ = new SelectPanel(document_, graphView_->selectionModel());
         rightDock_->addPanel(selectPanel_);
         selectPanel_->onMessage = [this](const std::string& message) { model_->say(message); };
@@ -810,10 +822,12 @@ namespace curvy {
             return SyncReturn::Handled;
         };
         applyPanelSettings();
+        syncToolOptionsPanel();
         // Saving starts after the saved state is applied, so applying it does not write the half-built state back.
         panelLayout_.onChanged = [this]() {
             floatingPanels_->sync();
             rightDock_->sync();
+            syncToolOptionsPanel();
             capturePanelSettings();
             saveSettings();
         };
@@ -1983,11 +1997,13 @@ namespace curvy {
     void WorkspaceController::ensureDockShown(DockSide side) {
         if (docks_ != nullptr && docks_->collapsed(side)) {
             docks_->setCollapsed(side, false);
+            syncToolOptionsPanel();
         }
     }
 
     void WorkspaceController::toggleDock(DockSide side) {
         docks_->toggle(side);
+        syncToolOptionsPanel();
         std::string label = DockController::name(side);
         label[0] = char(std::toupper(static_cast<unsigned char>(label[0])));
         model_->say(label + " area " + (docks_->collapsed(side) ? "hidden" : "shown"));
@@ -2487,6 +2503,9 @@ namespace curvy {
     }
 
     void WorkspaceController::syncOptionsCard() {
+        if (optionsInPanel()) {
+            toolOptionsPanel_->refresh();   // a key, a command or the document may have changed what a row shows
+        }
         if (optionsCard_ == nullptr || !optionsCard_->isOpen()) {
             return;
         }
@@ -2652,7 +2671,10 @@ namespace curvy {
         tools_.add(std::make_unique<TracePerspectiveTool>(context));
         tools_.add(std::make_unique<TraceImageTool>(context));
         tools_.add(std::make_unique<SnapTool>(context));
-        tools_.onCurrentChanged = [this](const Tool& tool) { model_->setTool(tool.title()); };
+        tools_.onCurrentChanged = [this](const Tool& tool) {
+            model_->setTool(tool.title());
+            syncToolOptionsPanel();
+        };
         perspectivePicker_ = std::make_unique<PerspectivePicker>(*canvas_);
         perspectivePicker_->onDismissed = [this]() { focusCanvas(); };
         optionsCard_ = std::make_unique<ToolOptionsCard>(*canvas_);
@@ -2665,7 +2687,39 @@ namespace curvy {
         if (tool == nullptr || optionsCard_ == nullptr) {
             return false;
         }
+        if (optionsInPanel()) {
+            if (tool->options().empty()) {
+                return false;
+            }
+            optionsCard_->close();
+            toolOptionsPanel_->showTool(tool);
+            toolOptionsPanel_->setCollapsed(false);
+            return true;
+        }
         return optionsCard_->show(*tool, at);
+    }
+
+    bool WorkspaceController::optionsInPanel() const {
+        if (toolOptionsPanel_ == nullptr || docks_ == nullptr || docks_->collapsed(DockSide::Right)) {
+            return false;
+        }
+        const PanelInfo* info = panelLayout_.find("toolOptions");
+        return info != nullptr && !info->userHidden && info->contextVisible;
+    }
+
+    void WorkspaceController::syncToolOptionsPanel() {
+        if (!optionsInPanel()) {
+            return;
+        }
+        if (optionsCard_ != nullptr) {
+            optionsCard_->close();
+        }
+        Tool* current = tools_.current();
+        if (current != nullptr && toolOptionsPanel_->toolId() == current->id()) {
+            toolOptionsPanel_->refresh();   // a layout change (a press that activates the panel) must not rebuild the control under the pointer
+            return;
+        }
+        toolOptionsPanel_->showTool(current);
     }
 
     void WorkspaceController::runGuideCommand(const std::string& command) {

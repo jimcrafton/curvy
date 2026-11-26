@@ -74,6 +74,8 @@ namespace curvy {
         std::string paramCaption(std::size_t row) const;
         std::string paramValue(std::size_t row) const;
         bool paramShown(std::size_t row) const;
+        // True only for a row whose parameter is a scalar (jitnodes::Node::paramKind): dragging its caption or its slider changes it.
+        bool paramDraggable(std::size_t row) const;
         // Types into a row's field and commits it, as Enter does.
         void setParam(std::size_t row, const std::string& text);
         void rename(const std::string& text);
@@ -140,8 +142,12 @@ namespace curvy {
         // is not a ramp is refused with the parser's message), a thumbnail of the curve, and the ramp editor card the thumbnail opens (a floating box at
         // the top right of the canvas, like the colour card; clicking the thumbnail again closes it). The card edits the parameter live and makes each
         // gesture one undo step. Closed when another node is shown.
-        bool paramIsRamp(std::size_t row) const { return row < entries_.size() && entries_[row].ramp; }
+        bool paramIsRamp(std::size_t row) const { return row < entries_.size() && entries_[row].isRamp(); }
         void toggleRampEditor(std::size_t row);
+        // A ramp row of a node inside a subnet has a Promote button (GraphDocument::promoteRamp): the curve moves to a ramp of the subnet and
+        // the row follows it.
+        void promoteRamp(std::size_t row);
+        bool promoteShown(std::size_t row) const;
         void closeRampEditor();
         bool rampEditorOpen() const { return rampCard_ != nullptr && rampCard_->isOpen(); }
         RampEditorCard* rampEditor() const { return rampCard_.get(); }
@@ -158,13 +164,14 @@ namespace curvy {
         // optional limits from "min:" and "max:" (a typed or scrubbed number is kept within them).
         struct Entry {
             std::string name;
-            bool color = false;
+            jitnodes::ParamKind kind = jitnodes::ParamKind::scalar;   // decides the row's controls
+            bool isColor() const { return kind == jitnodes::ParamKind::color; }
+            bool isRamp() const { return kind == jitnodes::ParamKind::ramp; }
             double unit = 1.0;
             Quantity quantity = Quantity::None;   // from the "quantity:" tag: the row shows and reads the document's unit; the node keeps points / degrees
             std::optional<double> minimum, maximum;
             std::vector<std::string> choices;   // from the "choices:A,B,C" tag: the value is the index, shown as a dropdown of names
             std::string r, g, b, a;
-            bool ramp = false;   // a ramp parameter (Node::isRampParam): a string, shown as its text, a thumbnail of the curve and the ramp editor card
         };
         struct Row {
             newui::Label* caption = nullptr;
@@ -172,6 +179,7 @@ namespace curvy {
             std::shared_ptr<RampModel> thumbModel;
             newui::Label* rampCount = nullptr;
             newui::Button* rampEdit = nullptr;
+            newui::Button* rampPromote = nullptr;
             newui::TextField* field = nullptr;
             newui::SubView* swatch = nullptr;
             newui::Slider* slider = nullptr;
@@ -220,6 +228,9 @@ namespace curvy {
         static std::string limitText(const Entry& entry);
         void syncPicker();
         void syncRampEditor();
+        // The input values the shown node's ramp works on (a `remap` reads one attribute of its input; the last stroke's points), as positions in
+        // the ramp's 0..1 domain, for the ghost marks of the card.
+        std::vector<double> rampGhost() const;
         void makeRampEditor();
         void commitRamp(std::size_t row, const std::string& text);
         void makePicker();

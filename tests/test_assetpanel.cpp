@@ -604,6 +604,20 @@ TEST_F(AssetDialogTest, parametersAreAddedSelectedEditedAndRenamed) {
     EXPECT_EQ(ui_->selectedParam(), 1);
 }
 
+TEST_F(AssetDialogTest, aRampTypedAsTheDefaultMakesARampParameterAndANumberMakesItANumberAgain) {
+    open(curvy::AssetPropertiesSession::forAsset("wobbleAsset"));
+    ui_->showPage(1);
+    click("paramAdd");
+    const std::size_t added = std::size_t(ui_->selectedParam());
+    type("paramDefault", "0 0, 1 1");
+    EXPECT_TRUE(state_->param(added).ramp);
+    EXPECT_EQ(state_->param(added).defaultRamp, "0 0, 1 1");
+    EXPECT_EQ(state_->working().validate(), "");
+    type("paramDefault", "2");
+    EXPECT_FALSE(state_->param(added).ramp);
+    EXPECT_EQ(state_->param(added).defaultValue, 2.0f);
+}
+
 TEST_F(AssetDialogTest, thePythonPageShowsWhenAnEventRunsAndBlocksAScriptThatBreaksTheRules) {
     open(curvy::AssetPropertiesSession::forAsset("wobbleAsset"));
     ui_->showPage(3);

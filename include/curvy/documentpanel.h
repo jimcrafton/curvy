@@ -32,7 +32,7 @@ namespace curvy {
         // The Memory section (debugging): counts over the cooked artwork and the memory in use. Recomputed on every graph change while the
         // Document tab shows, and by refresh().
         void refreshMemory();
-        static constexpr std::size_t kMemoryRows = 7;   // shapes, primitives, points, artwork memory, app memory, cook time last and total
+        static constexpr std::size_t kMemoryRows = 6;   // shapes, primitives, points, artwork memory, app memory, cook pass
         std::string memoryText(std::size_t row) const;
 
         // Called with the size of the Swatches page whenever the panel is laid out, and when that tab is chosen.

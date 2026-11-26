@@ -18,7 +18,7 @@ class AssetsCase(CurvyCase):
         # The Assets panel on top and open; the others collapsed so it has room.
         self.make_settings_file("{ " + CurvyCase.TALL_WINDOW + "panels: { assets: { collapsed: false, userBodyHeight: 460 }, document: { collapsed: true }, "
                                 "node: { collapsed: true }, transform: { collapsed: true }, pyeditor: { collapsed: true }, "
-                                "pyconsole: { collapsed: true } } }")
+                                "pyconsole: { collapsed: true }, toolOptions: { hidden: true } } }")
         super().setUp()
         self.new_a4()
         if self.app.find("rightArea").w <= 0:

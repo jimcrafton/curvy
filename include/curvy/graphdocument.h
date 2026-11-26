@@ -9,6 +9,7 @@
 #include <functional>
 #include <memory>
 #include <map>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -41,6 +42,8 @@ namespace curvy {
         // A scope number is never reused, so a NodeRef survives an undo that recreates its subnet under the same id.
         std::uint32_t scopeOf(const std::vector<jitnodes::NodeId>& path);
         std::uint32_t scopeOfSubnet(const NodeRef& subnet) { return scopeOf(childPath(subnet)); }
+        // The scope of a network of this document, interned when it has none yet; nothing for any other network.
+        std::optional<std::uint32_t> scopeOfNetwork(const jitnodes::Network* network);
         std::uint32_t scopeCount() const { return std::uint32_t(scopePaths_.size()); }
         const std::vector<jitnodes::NodeId>& scopePath(std::uint32_t scope) const { return scopePaths_.at(scope); }
         // Null when a subnet on the path is gone.
@@ -94,6 +97,11 @@ namespace curvy {
         // Replaces the node's tags as one undo step (nothing happens, and no step is made, when they are the same). Throws std::runtime_error
         // when the document refuses (see refuseTagEdit).
         void setGraphTags(const NodeRef& ref, const std::vector<std::string>& tags);
+        // Whether promoteRamp can work on this ramp: the node is inside a subnet (not a locked asset) and the ramp does not follow one yet.
+        bool canPromoteRamp(const NodeRef& ref, const std::string& name) const;
+        // Gives the subnet around the node a ramp with this ramp's curve and makes this one follow it (`parent.<new name>`), as one undo
+        // step. The new name is `name`, numbered when the subnet already has it, and is returned. Throws std::runtime_error when it cannot.
+        std::string promoteRamp(const NodeRef& ref, const std::string& name);
         // Gives a float parameter an expression (empty text clears it, back to its stored value) as one undo step. Returns the parser's message
         // when the expression is not valid, and changes nothing then.
         std::string setGraphExpression(const NodeRef& ref, const std::string& name, const std::string& expression);
@@ -183,6 +191,7 @@ namespace curvy {
     private:
         std::shared_ptr<void> alive_ = std::make_shared<int>(0);
         void indexUids(jitnodes::Network& net, std::vector<jitnodes::NodeId>& path);
+        static bool findPath(const jitnodes::Network& from, const jitnodes::Network* target, std::vector<jitnodes::NodeId>& path);
         std::unordered_map<std::uint32_t, NodeRef> uidIndex_;
         std::vector<jitnodes::NodeId> childPath(const NodeRef& subnet) const;
         std::vector<std::vector<jitnodes::NodeId>> scopePaths_{std::vector<jitnodes::NodeId>{}};

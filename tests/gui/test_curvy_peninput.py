@@ -60,19 +60,20 @@ class PenInputGui(base.KeyboardCase):
         self.choose(PRESSURE)
         before = self.points_now()
         self.draw(lambda i, n: 0.05 + 0.95 * i / n, 0.8)
-        start, end = self.thickness(before)
-        print("pressure curve, pressure 0.05 -> 1: thickness at the start %.2f, at the end %.2f" % (start, end))
+        start, middle, end = self.thickness(before)
+        print("pressure curve, pressure 0.05 -> 1: thickness at 10%% %.2f, 50%% %.2f, 90%% %.2f" % (start, middle, end))
         self.assertGreater(end, start * 3, "full pressure draws at least three times the width of the lightest")
 
     def test_pen_speed_to_width_makes_a_fast_stroke_thinner_than_a_slow_one(self):
         self.choose(SPEED)
         before = self.points_now()
         self.draw(lambda i, n: 0.7, 2.4)
-        slow = max(self.thickness(before))
+        slow_all = self.thickness(before)
         before = self.points_now()
         self.draw(lambda i, n: 0.7, 0.08)
-        fast = max(self.thickness(before))
-        print("speed to width: slow stroke %.2f, fast stroke %.2f" % (slow, fast))
+        fast_all = self.thickness(before)
+        print("speed to width at 10/50/90%%: slow stroke %s, fast stroke %s" % (slow_all, fast_all))
+        slow, fast = slow_all[1], fast_all[1]
         self.assertLess(fast, slow * 0.7, "the fast stroke is clearly thinner")
 
 

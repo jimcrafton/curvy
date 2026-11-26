@@ -137,6 +137,7 @@ add_library(curvy_core STATIC
     src/scattershapes.cpp
     src/inputattributes.cpp
     src/strokerecorder.cpp
+    src/strokeproxy.cpp
     src/strokesession.cpp
     src/librarydocument.cpp
     src/userassetlibrary.cpp
@@ -153,6 +154,8 @@ add_library(curvy_core STATIC
     src/dimensions.cpp
     src/dimensionoverlay.cpp
     src/tooloptionscard.cpp
+    src/tooloptionsform.cpp
+    src/tooloptionspanel.cpp
     src/shapetable.cpp
     src/selectpanel.cpp
     src/tooloptionsview.cpp

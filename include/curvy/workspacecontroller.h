@@ -32,6 +32,7 @@
 #include "curvy/tool.h"
 #include "curvy/perspectivepicker.h"
 #include "curvy/tooloptionscard.h"
+#include "curvy/tooloptionspanel.h"
 #include "curvy/newdocumentdialog.h"
 #include "curvy/pointtable.h"
 #include "curvy/radialmenu.h"
@@ -162,6 +163,10 @@ namespace curvy {
         NodePanel& nodePanel() { return *nodePanel_; }
         TransformPanel& transformPanel() { return *transformPanel_; }
         SelectPanel& selectPanel() { return *selectPanel_; }
+        ToolOptionsPanel& toolOptionsPanel() { return *toolOptionsPanel_; }
+        // True while the Tool Options panel is on show (the right dock open and the panel not hidden): then a tool's options go there and
+        // the floating card stays closed.
+        bool optionsInPanel() const;
         AssetManagerPanel& assetPanel() { return *assetPanel_; }
         AssetManagerModel& assetModel() { return *assetModel_; }
         AssetEvents* assetEvents() { return assetEvents_.get(); }   // null until there is a script console
@@ -361,6 +366,7 @@ namespace curvy {
         NodePanel* nodePanel_ = nullptr;   // in the right dock, which owns it
         TransformPanel* transformPanel_ = nullptr;   // likewise
         SelectPanel* selectPanel_ = nullptr;         // likewise
+        ToolOptionsPanel* toolOptionsPanel_ = nullptr;   // likewise
         std::unique_ptr<LibraryDocument> library_;
         bool libraryShown_ = false;
         newui::SubView* libraryBanner_ = nullptr;   // in the graph overlay, which owns it
@@ -434,6 +440,8 @@ namespace curvy {
 
         // Shows the right dock and the Select by panel (the ring's "By..." slot).
         void showSelectPanel();
+        // Shows the current tool's options in the Tool Options panel when it is on show (an empty panel for a tool without options).
+        void syncToolOptionsPanel();
         void makeTools();
         void registerCommands();
         // The commands the rings and docs list that are not built yet, as disabled entries (so the palette and the Keyboard page show them).

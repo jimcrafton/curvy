@@ -229,6 +229,7 @@ namespace curvy {
         struct InstanceWatch {
             std::vector<jitnodes::NodeId> inputs;
             std::map<std::string, float> params;
+            std::map<std::string, std::string> ramps;
         };
 
         bool hasScript(const jitnodes::AssetDefinition& definition, const char* event) {
@@ -255,6 +256,8 @@ namespace curvy {
             for (const jitnodes::AssetParam& param : definition.params) {
                 if (node.hasFloat(param.name)) {
                     watch.params[param.name] = node.baseFloat(param.name);
+                } else if (node.isRampParam(param.name)) {
+                    watch.ramps[param.name] = node.getString(param.name);
                 }
             }
             into[ref] = std::move(watch);
@@ -366,6 +369,12 @@ namespace curvy {
                 const auto old = before->second.params.find(name);
                 if (old != before->second.params.end() && old->second != value) {
                     changes.push_back({ref, "onParamChanged", {{"name", name}, {"value", std::to_string(value)}}});
+                }
+            }
+            for (const auto& [name, text] : current.ramps) {
+                const auto old = before->second.ramps.find(name);
+                if (old != before->second.ramps.end() && old->second != text) {
+                    changes.push_back({ref, "onParamChanged", {{"name", name}, {"value", text}}});
                 }
             }
         }

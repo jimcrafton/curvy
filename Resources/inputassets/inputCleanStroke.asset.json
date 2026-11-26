@@ -1,5 +1,5 @@
 // Input asset: keeps the stroke slim. Drops the tilt, twist and acceleration columns and the points that lie on a straight line within half a
-// document unit, so a long stroke is stored with far fewer points.
+// document unit and do not change the width, so a long stroke is stored with far fewer points.
 {
   format: "jitnodes-asset",
   version: 1,
