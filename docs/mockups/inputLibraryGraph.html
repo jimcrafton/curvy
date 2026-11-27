@@ -15,6 +15,8 @@
   #libraryBox { display: flex; flex-direction: column; background: #2A2A2A; }
   #libraryBanner { display: flex; flex-direction: row; align-items: center; gap: 10px; height: 26px; padding: 0 10px; background: #5A3F12; color: #FFD9A0; border-bottom: 1px solid #FFB454; }
   #libraryBannerText { flex-grow: 1; }
+  #libraryUnpublished { width: 380px; text-align: right; font-weight: 700; }
+  #libraryPublishButton { width: 80px; height: 22px; }
   #libraryBackLink { width: 130px; height: 20px; }
   #libraryRow { display: flex; flex-direction: row; flex-grow: 1; }
   #libraryTree { display: flex; flex-direction: column; width: 210px; background: #1E1E1E; border-right: 1px solid #4A4A4A; }
@@ -51,7 +53,9 @@
 <body>
   <div id="libraryBox">
     <div id="libraryBanner">
-      <span id="libraryBannerText">MY LIBRARY - your input assets, kept in your user folder, not saved with the document. Publish to make an asset available to brushes.</span>
+      <span id="libraryBannerText">MY LIBRARY - your input assets. Brushes use the published version.</span>
+      <span id="libraryUnpublished">&#9679; Pressure curve has unpublished changes</span>
+      <button id="libraryPublishButton">Publish</button>
       <button id="libraryBackLink">Back to document</button>
     </div>
     <div id="libraryRow">

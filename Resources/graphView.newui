@@ -66,23 +66,60 @@
               childViews: [
                 {
                   type: "Label",
-                  text: "MY LIBRARY - your input assets, kept in your user folder, not saved with the document. Publish to make an asset available to brushes.",
+                  text: "MY LIBRARY - your input assets. Brushes use the published version.",
                   textAlignment: "Left",
                   bounds: {
                     type: "Rect",
                     pos: { type: "Point", x: 10, y: 4 },
-                    size: { type: "Size", width: 1100, height: 17 }
+                    size: { type: "Size", width: 660, height: 17 }
                   },
                   name: "libraryBannerText",
                   layoutParams: { type: "FlexLayoutParams", weight: 1 },
                   style: {
                     type: "LabelStyle",
-                    text: "MY LIBRARY - your input assets, kept in your user folder, not saved with the document. Publish to make an asset available to brushes.",
+                    text: "MY LIBRARY - your input assets. Brushes use the published version.",
                     wordWrap: false,
                     font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                     textColor: "#ffd9a0",
                     textAlignment: "Left"
                   }
+                },
+                {
+                  type: "Label",
+                  text: "",
+                  textAlignment: "Right",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 680, y: 4 },
+                    size: { type: "Size", width: 380, height: 17 }
+                  },
+                  name: "libraryUnpublished",
+                  style: {
+                    type: "LabelStyle",
+                    text: "",
+                    wordWrap: false,
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+                    textColor: "#ffd9a0",
+                    textAlignment: "Right"
+                  },
+                  desiredSize: { type: "Size", width: 380, height: 17 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Button",
+                  text: "Publish",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 1070, y: 2 },
+                    size: { type: "Size", width: 80, height: 22 }
+                  },
+                  name: "libraryPublishButton",
+                  style: {
+                    type: "ThemedButtonStyle",
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                  },
+                  desiredSize: { type: "Size", width: 80, height: 22 },
+                  desiredSizeOverride: true
                 },
                 {
                   type: "Button",

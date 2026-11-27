@@ -370,11 +370,15 @@ namespace curvy {
         std::unique_ptr<LibraryDocument> library_;
         bool libraryShown_ = false;
         newui::SubView* libraryBanner_ = nullptr;   // in the graph overlay, which owns it
+        newui::Label* libraryUnpublished_ = nullptr;   // the banner's marker and button
+        newui::Button* libraryPublish_ = nullptr;
         std::unique_ptr<GeneratorPreviewStrip> previewStrip_;   // the test-stroke strip under the library graph
         StrokeData lastStroke_;                                 // the last stroke a tool recorded, for the strip's "Last stroke"
         newui::Connection libraryChangedConnection_;
         newui::Connection librarySelectionConnection_;
         void refreshPreviewStrip();
+        // The banner's marker says what is not published; its button publishes the asset LibraryDocument::publishTarget names.
+        void refreshLibraryPublishState();
         void showLibraryBanner(bool shown);
         std::shared_ptr<AssetManagerModel> assetModel_;   // shared with the panel, which can outlive this
         AssetManagerPanel* assetPanel_ = nullptr;   // likewise

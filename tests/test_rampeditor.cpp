@@ -198,6 +198,24 @@ TEST_F(RampEditorTest, aPressOnEmptyCurveAddsAPointAndARightClickRemovesOne) {
     EXPECT_EQ(card.text(), stored());
 }
 
+TEST_F(RampEditorTest, everyControlOfTheOpenCardIsInsideIt) {
+    panel().toggleRampEditor(row_);
+    ASSERT_TRUE(panel().rampEditorOpen());
+    frame_.rootView().updateLayout();
+    const newui::View* card = frame_.rootView().findView("rampCard");
+    ASSERT_NE(nullptr, card);
+    const float left = card->localToScreen(newui::Point(0.0f, 0.0f)).x;
+    const float right = left + card->bounds().width();
+    for (const char* name : {"rampAdd", "rampDelete", "rampPos", "rampValue", "rampInterp", "rampPreset", "rampText", "rampReset"}) {
+        const newui::View* control = frame_.rootView().findView(name);
+        ASSERT_NE(nullptr, control) << name;
+        const float from = control->localToScreen(newui::Point(0.0f, 0.0f)).x;
+        EXPECT_GE(from, left) << name;
+        EXPECT_LE(from + control->bounds().width(), right) << name;
+        EXPECT_GE(control->bounds().width(), 60.0f) << name << " is wide enough to use";
+    }
+}
+
 TEST_F(RampEditorTest, theThumbnailOpensTheCardAndAnotherNodeClosesIt) {
     ASSERT_NE(nullptr, panel().findView("nodeRampThumb" + std::to_string(row_)));
     auto* thumb = dynamic_cast<curvy::RampThumbView*>(panel().findView("nodeRampThumb" + std::to_string(row_)));

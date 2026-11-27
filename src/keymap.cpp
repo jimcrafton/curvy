@@ -3,6 +3,7 @@
 #endif
 
 #include "curvy/keymap.h"
+#include "curvy/settings.h"
 
 #include <newui/keyboard_constants.h>
 #include <newui/utils.h>
@@ -238,8 +239,8 @@ namespace curvy {
     }
 
     std::string KeyMap::defaultPath() {
-        const std::string base = newui::SpecialFolders::localAppData();
-        return base.empty() ? std::string() : base + "/curvy/keymap.json5";
+        const std::string folder = Settings::dataFolder();
+        return folder.empty() ? std::string() : folder + "/keymap.json5";
     }
 
     void KeyMap::setDefaults(const CommandRegistry& registry) {

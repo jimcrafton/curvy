@@ -134,6 +134,10 @@ namespace curvy {
         void fromText(const std::string& text);
 
         static std::string defaultPath();
+        // The folder defaultPath() and everything kept beside the settings file lives in: <local app data>/curvy, unless setDataFolder()
+        // named another ("" goes back to that).
+        static std::string dataFolder();
+        static void setDataFolder(const std::string& folder);
         static Settings load(const std::string& path);
         bool save(const std::string& path) const;
     };

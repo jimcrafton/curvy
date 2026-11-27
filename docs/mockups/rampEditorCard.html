@@ -20,7 +20,8 @@
   .row { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 24px; }
   .cap { width: 70px; color: #A0A0A0; }
   .num { width: 70px; height: 22px; background: #121212; color: #F0F0F0; }
-  .pick { width: 120px; height: 22px; }
+  .pick { width: 115px; height: 22px; }
+  .cap.short { width: 48px; }
   .pill { width: 80px; height: 24px; }
   .grow { flex-grow: 1; height: 22px; background: #121212; color: #F0F0F0; }
   .sectionLabel { height: 14px; font-size: 10px; letter-spacing: 0.05em; color: #A0A0A0; }
@@ -44,9 +45,9 @@
           <span class="cap">Value</span><input id="rampValue" class="num" type="text" value="0.92">
         </div>
         <div class="row">
-          <span class="cap">To next</span>
+          <span class="cap short">To next</span>
           <select id="rampInterp" class="pick"><option>constant</option><option>linear</option><option>smooth</option><option>catmullRom</option><option selected>monotone</option></select>
-          <span class="cap">Preset</span>
+          <span class="cap short">Preset</span>
           <select id="rampPreset" class="pick"><option>Choose...</option></select>
         </div>
         <span class="sectionLabel">TEXT</span>

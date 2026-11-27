@@ -88,6 +88,75 @@ namespace curvy {
         return NodeRef(id);
     }
 
+    void LibraryDocument::evenOut(jitnodes::Network& network, std::uint32_t& nextUid) {
+        for (jitnodes::NodeId id : network.nodeIds()) {
+            jitnodes::Node& node = network.node(id);
+            node.clearPosition();
+            node.setUid(nextUid++);
+            if (jitnodes::Network* inner = node.childNetwork()) {
+                evenOut(*inner, nextUid);
+            }
+        }
+    }
+
+    std::string LibraryDocument::contentsOf(const jitnodes::AssetDefinition& definition) {
+        jitnodes::Network scratch(1);
+        const jitnodes::NodeId id = scratch.addNode("subnet", "compare");
+        definition.applyTo(scratch, id);
+        std::uint32_t nextUid = 1;
+        evenOut(*scratch.node(id).childNetwork(), nextUid);
+        const jitnodes::AssetDefinition same = jitnodes::AssetDefinition::fromNode(scratch, id, "compare");
+        std::string text = same.graphText;
+        for (const jitnodes::AssetParam& param : same.params) {
+            text += "\n" + param.name + "=" + (param.ramp ? param.defaultRamp : std::to_string(param.defaultValue));
+        }
+        return text;
+    }
+
+    bool LibraryDocument::hasUnpublishedChanges(const NodeRef& subnet) const {
+        if (!hasNode(subnet) || node(subnet).childNetwork() == nullptr) {
+            return false;
+        }
+        const std::string type = assetOf(subnet);
+        if (type.empty() || !jitnodes::AssetLibrary::instance().has(type)) {
+            return true;
+        }
+        try {
+            const jitnodes::AssetDefinition here = jitnodes::AssetDefinition::fromNode(network(), subnet.id, "compare");
+            return contentsOf(here) != contentsOf(jitnodes::AssetLibrary::instance().definition(type));
+        } catch (const std::exception&) {
+            return true;
+        }
+    }
+
+    std::vector<NodeRef> LibraryDocument::unpublished() const {
+        std::vector<NodeRef> found;
+        for (const NodeRef& subnet : subnets()) {
+            if (hasUnpublishedChanges(subnet)) {
+                found.push_back(subnet);
+            }
+        }
+        return found;
+    }
+
+    NodeRef LibraryDocument::publishTarget(const NodeRef& selected, std::uint32_t viewScope) const {
+        if (selected.valid() && hasNode(selected)) {
+            const std::vector<jitnodes::NodeId>& path = scopePath(selected.scope);
+            if (!path.empty()) {
+                return NodeRef(path.front());
+            }
+            if (node(selected).childNetwork() != nullptr) {
+                return selected;
+            }
+        }
+        if (viewScope != 0 && viewScope < scopeCount() && !scopePath(viewScope).empty()) {
+            const NodeRef around(scopePath(viewScope).front());
+            return hasNode(around) ? around : NodeRef();
+        }
+        const std::vector<NodeRef> changed = unpublished();
+        return changed.size() == 1 ? changed.front() : NodeRef();
+    }
+
     std::string LibraryDocument::publish(const NodeRef& subnet, const std::string& typeName) {
         message_.clear();
         if (!hasNode(subnet) || node(subnet).childNetwork() == nullptr) {

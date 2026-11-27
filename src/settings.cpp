@@ -495,9 +495,25 @@ namespace curvy {
         }
     }
 
-    std::string Settings::defaultPath() {
+    namespace {
+        std::string chosenDataFolder;
+    }
+
+    std::string Settings::dataFolder() {
+        if (!chosenDataFolder.empty()) {
+            return chosenDataFolder;
+        }
         const std::string base = newui::SpecialFolders::localAppData();
-        return base.empty() ? std::string() : base + "/curvy/settings.json5";
+        return base.empty() ? std::string() : base + "/curvy";
+    }
+
+    void Settings::setDataFolder(const std::string& folder) {
+        chosenDataFolder = folder;
+    }
+
+    std::string Settings::defaultPath() {
+        const std::string folder = dataFolder();
+        return folder.empty() ? std::string() : folder + "/settings.json5";
     }
 
     Settings Settings::load(const std::string& path) {

@@ -1,5 +1,7 @@
 #include "curvy/freehandtool.h"
 #include "curvy/graphview.h"
+#include "curvy/inputstroke.h"
+#include "curvy/sketchdocument.h"
 #include "curvy/userassetlibrary.h"
 #include "curvy/librarydocument.h"
 #include "curvy/scriptconsole.h"
@@ -57,6 +59,49 @@ TEST(LibraryDocument, publishingWritesTheFileRegistersTheAssetAndTagsTheSubnet) 
     EXPECT_NE("", library.publish(subnet, "9bad name"));
     EXPECT_NE("", library.publish(curvy::NodeRef(), "x"));
     jitnodes::AssetLibrary::instance().uninstall("libTestPublish");
+    std::filesystem::remove_all(folder);
+}
+
+TEST(LibraryDocument, aRampEditedInTheLibraryReachesTheNextStrokeOnlyOncePublished) {
+    curvytest::registerReflection();
+    const auto folder = scratchFolder("curvyLibraryRampPublish");
+    curvy::LibraryDocument library(folder / "assets", folder / "library.curvy");
+    const curvy::NodeRef subnet = library.newAsset("libTestRamp");
+    jitnodes::Network* inner = library.node(subnet).childNetwork();
+    const jitnodes::NodeId remap = inner->addNode("remap", "curve");
+    inner->connect(inner->displayNode(), remap);
+    inner->setDisplayNode(remap);
+    inner->node(remap).setString("attribute", "pressure");
+    inner->node(remap).setString("output", "w");
+    inner->node(remap).setString("ramp", "0 0.5 linear, 1 0.5 linear");
+    ASSERT_EQ("", library.publish(subnet));
+
+    curvy::SketchDocument document;
+    const curvy::NodeRef layer = document.addLayer();
+    curvy::SketchDocument::PathLook look;
+    look.inputAsset = "libTestRamp";
+    const auto drawnWidth = [&](double y) {
+        curvy::StrokeData stroke;
+        stroke.samples.resize(20);
+        for (std::size_t i = 0; i < stroke.samples.size(); ++i) {
+            stroke.samples[i].x = 10.0 + 5.0 * double(i);
+            stroke.samples[i].y = y;
+            stroke.samples[i].time = 0.008 * double(i);
+            stroke.samples[i].pressure = 0.5f;
+        }
+        document.addStroke(layer, curvy::InputAttributePipeline::standard().build(stroke), look);
+        const jitnodes::GeometryHandle artwork = document.artwork();
+        const jitnodes::AlignedArray<float>* w = artwork->findPointAttrib("w");
+        return w != nullptr ? (*w)[artwork->pointCount() - 1] : -1.0f;
+    };
+    EXPECT_FLOAT_EQ(0.5f, drawnWidth(10.0));
+
+    inner->node(remap).setString("ramp", "0 0.9 linear, 1 0.9 linear");
+    EXPECT_FLOAT_EQ(0.5f, drawnWidth(20.0)) << "not published yet";
+    ASSERT_EQ("", library.publish(subnet));
+    EXPECT_FLOAT_EQ(0.9f, drawnWidth(30.0));
+
+    jitnodes::AssetLibrary::instance().uninstall("libTestRamp");
     std::filesystem::remove_all(folder);
 }
 
@@ -134,6 +179,48 @@ TEST_F(LibraryWorkspaceTest, theLibraryGraphReplacesTheDocumentGraphInTheViewAnd
     EXPECT_EQ(&window().document(), window().graph().sketchDocument());
     window().runCommand("library.publish");
     EXPECT_FALSE(window().libraryGraphShown()) << "the library commands need the library graph";
+}
+
+TEST_F(LibraryWorkspaceTest, theBannerMarksUnpublishedChangesAndItsButtonPublishesFromInsideTheAsset) {
+    window().runCommand("tool.pencil");
+    static_cast<curvy::FreehandTool*>(window().tools().current())->setInputAsset("inputPressureCurve");
+    window().editInputAsset("inputPressureCurve");
+    ASSERT_TRUE(window().libraryGraphShown());
+    curvy::LibraryDocument& library = *window().libraryDocument();
+    const curvy::NodeRef asset = library.subnetOf("inputPressureCurve");
+    ASSERT_TRUE(asset.valid());
+    auto* marker = dynamic_cast<newui::Label*>(frame_.rootView().findView("libraryUnpublished"));
+    auto* publish = dynamic_cast<newui::Button*>(frame_.rootView().findView("libraryPublishButton"));
+    ASSERT_NE(nullptr, marker);
+    ASSERT_NE(nullptr, publish);
+    EXPECT_FALSE(publish->isEnabled()) << "just opened: the same as published";
+    EXPECT_NE(std::string::npos, marker->text().find("is published"));
+
+    jitnodes::Network* inner = library.node(asset).childNetwork();
+    const jitnodes::NodeId first = inner->nodeIds().front();
+    library.setGraphPositionsLive(library.scopeOfSubnet(asset), {{first, {300.0f, 200.0f}}});
+    EXPECT_FALSE(publish->isEnabled()) << "moving a node is not a change to publish";
+
+    ASSERT_TRUE(window().graph().enter(asset));
+    curvy::NodeRef remap;
+    for (const jitnodes::NodeId id : inner->nodeIds()) {
+        if (inner->node(id).typeName() == "remap") {
+            remap = curvy::NodeRef(library.scopeOfSubnet(asset), id);
+        }
+    }
+    ASSERT_TRUE(remap.valid());
+    window().graph().selectionModel().set(remap);
+    library.setGraphString(remap, "ramp", "0 0.9 linear, 1 0.9 linear");
+    EXPECT_TRUE(publish->isEnabled());
+    EXPECT_NE(std::string::npos, marker->text().find("unpublished changes"));
+
+    publish->onClick(*publish);
+    EXPECT_FALSE(publish->isEnabled());
+    EXPECT_NE(std::string::npos, marker->text().find("is published"));
+    EXPECT_NE(std::string::npos, jitnodes::AssetLibrary::instance().definition("inputPressureCurve").graphText.find("0 0.9 linear"));
+
+    library.undoStack().undo();
+    EXPECT_TRUE(publish->isEnabled()) << "the graph differs from what was published again";
 }
 
 TEST_F(LibraryWorkspaceTest, theToolsEditActionOpensTheChosenAssetInTheLibrary) {

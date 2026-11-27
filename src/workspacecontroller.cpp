@@ -1050,6 +1050,7 @@ namespace curvy {
         graphView_->onSelectionChanged = [this]() {
             model_->say(graphView_->hint());
             graphCrumbs_->show(graphView_->levelNames());
+            refreshLibraryPublishState();   // also how entering or leaving a subnet is told
         };
         graphView_->onViewChanged = [this]() {
             if (auto* zoom = find<Label>(frame_, "graphZoom")) {
@@ -1134,6 +1135,15 @@ namespace curvy {
             };
         }
         libraryBanner_ = dynamic_cast<SubView*>(graphOverlay_->findView("libraryBanner"));
+        libraryUnpublished_ = dynamic_cast<Label*>(graphOverlay_->findView("libraryUnpublished"));
+        libraryPublish_ = dynamic_cast<Button*>(graphOverlay_->findView("libraryPublishButton"));
+        if (libraryPublish_ != nullptr) {
+            libraryPublish_->onClick += [this](Control&) {
+                libraryCommand("publish");
+                focusGraph();
+                return SyncReturn::Handled;
+            };
+        }
         if (auto* back = dynamic_cast<Button*>(graphOverlay_->findView("libraryBackLink"))) {
             back->onClick += [this](Control&) {
                 closeLibraryGraph();
@@ -1362,10 +1372,12 @@ namespace curvy {
         }
         libraryChangedConnection_ = library_->onGraphChanged.add([this](GraphDocument&) {
             refreshPreviewStrip();
+            refreshLibraryPublishState();
             return SyncReturn::Handled;
         });
         librarySelectionConnection_ = graphView_->selectionModel().onChanged.add([this](SelectionModel&) {
             refreshPreviewStrip();
+            refreshLibraryPublishState();
             return SyncReturn::Handled;
         });
         if (previewStrip_ != nullptr) {
@@ -1375,6 +1387,7 @@ namespace curvy {
         refreshPreviewStrip();
         showGraph(true);
         showLibraryBanner(true);
+        refreshLibraryPublishState();
         model_->say("Input asset library graph: Back to document (Alt+Left) returns");
     }
 
@@ -1395,6 +1408,32 @@ namespace curvy {
         graphView_->setDocument(&document_);
         nodePanel_->setGraphDocument(nullptr);
         graphView_->style().markDirty();
+    }
+
+    void WorkspaceController::refreshLibraryPublishState() {
+        if (!libraryShown_ || !library_ || libraryUnpublished_ == nullptr || libraryPublish_ == nullptr) {
+            return;
+        }
+        const NodeRef target = library_->publishTarget(graphView_->selectionModel().primary(), graphView_->scope());
+        const bool publishable = target.valid() && library_->hasUnpublishedChanges(target);
+        std::string others;
+        for (const NodeRef& changed : library_->unpublished()) {
+            if (!(changed == target)) {
+                others += (others.empty() ? "" : ", ") + library_->node(changed).name();
+            }
+        }
+        std::string text;
+        if (publishable) {
+            text = "\xE2\x97\x8F " + library_->node(target).name() + " has unpublished changes";
+        } else if (!others.empty()) {
+            text = "\xE2\x97\x8F Unpublished: " + others + (target.valid() ? "" : " (select one)");
+        } else if (target.valid()) {
+            text = library_->node(target).name() + " is published";
+        }
+        libraryUnpublished_->setText(text);
+        libraryPublish_->setEnabled(publishable);
+        libraryUnpublished_->style().markDirty();
+        libraryPublish_->style().markDirty();
     }
 
     void WorkspaceController::refreshPreviewStrip() {
@@ -1424,6 +1463,9 @@ namespace curvy {
         NodeRef selected;
         if (assetName.empty()) {
             selected = graphView_->selectionModel().primary();
+            if (what == "publish") {
+                selected = library_->publishTarget(selected, graphView_->scope());
+            }
         } else if (what != "restore") {
             selected = library_->openAsset(assetName);
             if (!selected.valid()) {
@@ -1462,6 +1504,7 @@ namespace curvy {
             assetModel_->refresh();
         }
         graphView_->style().markDirty();
+        refreshLibraryPublishState();
         model_->say(problem.empty() ? done : problem);
     }
 

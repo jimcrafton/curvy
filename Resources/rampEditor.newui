@@ -321,7 +321,7 @@
                   bounds: {
                     type: "Rect",
                     pos: { type: "Point", x: 0, y: 3 },
-                    size: { type: "Size", width: 70, height: 17 }
+                    size: { type: "Size", width: 48, height: 17 }
                   },
                   style: {
                     type: "LabelStyle",
@@ -331,17 +331,19 @@
                     textRole: "MutedText",
                     textAlignment: "Left"
                   },
-                  desiredSize: { type: "Size", width: 70, height: 17 },
+                  desiredSize: { type: "Size", width: 48, height: 17 },
                   desiredSizeOverride: true
                 },
                 {
                   type: "DropDownList",
                   bounds: {
                     type: "Rect",
-                    pos: { type: "Point", x: 76, y: 1 },
-                    size: { type: "Size", width: 120, height: 22 }
+                    pos: { type: "Point", x: 54, y: 1 },
+                    size: { type: "Size", width: 115, height: 22 }
                   },
                   name: "rampInterp",
+                  desiredSize: { type: "Size", width: 115, height: 22 },
+                  desiredSizeOverride: true
                 },
                 {
                   type: "Label",
@@ -349,8 +351,8 @@
                   textAlignment: "Left",
                   bounds: {
                     type: "Rect",
-                    pos: { type: "Point", x: 202, y: 3 },
-                    size: { type: "Size", width: 70, height: 17 }
+                    pos: { type: "Point", x: 175, y: 3 },
+                    size: { type: "Size", width: 48, height: 17 }
                   },
                   style: {
                     type: "LabelStyle",
@@ -360,17 +362,19 @@
                     textRole: "MutedText",
                     textAlignment: "Left"
                   },
-                  desiredSize: { type: "Size", width: 70, height: 17 },
+                  desiredSize: { type: "Size", width: 48, height: 17 },
                   desiredSizeOverride: true
                 },
                 {
                   type: "DropDownList",
                   bounds: {
                     type: "Rect",
-                    pos: { type: "Point", x: 278, y: 1 },
-                    size: { type: "Size", width: 120, height: 22 }
+                    pos: { type: "Point", x: 229, y: 1 },
+                    size: { type: "Size", width: 115, height: 22 }
                   },
                   name: "rampPreset",
+                  desiredSize: { type: "Size", width: 115, height: 22 },
+                  desiredSizeOverride: true
                 }
               ]
             },

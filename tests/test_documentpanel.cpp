@@ -80,6 +80,21 @@ TEST(DocumentStatsTest, bytesAreWrittenInTheLargestUnitThatFits) {
     EXPECT_EQ("1.5 MB", curvy::DocumentStats::bytesText(std::size_t(1536) * 1024));
 }
 
+TEST_F(DocumentPanelTest, expandingThePanelCountsWhatWasDrawnWhileItWasCollapsed) {
+    window().newDocument("Poster", 400.0f, 300.0f);
+    window().docks().setCollapsed(DockSide::Right, false);
+    panel().tabs().selectTab(0);
+    panel().setCollapsed(true);
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef layer = document.childrenOf().empty() ? document.addLayer() : document.childrenOf().front();
+    document.addCircle(layer, 100.0f, 100.0f, 30.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+    panel().setCollapsed(false);
+    const curvy::DocumentStats stats = curvy::DocumentStats::of(document);
+    ASSERT_GT(stats.shapes, 0u);
+    EXPECT_EQ(std::to_string(stats.shapes), panel().memoryText(0));
+    EXPECT_EQ(std::to_string(stats.points), panel().memoryText(2));
+}
+
 TEST_F(DocumentPanelTest, aReleasedPanelNoLongerListensToTheDocument) {
     window().newDocument("Poster", 400.0f, 300.0f);
     window().docks().setCollapsed(DockSide::Right, false);

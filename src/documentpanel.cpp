@@ -106,6 +106,13 @@ namespace curvy {
             return SyncReturn::Handled;
         };
 
+        onCollapsedChanged += [this](Panel&) {
+            if (!collapsed() && tabs_->selectedIndex() == 0) {   // edits made while it was collapsed were not counted
+                refreshMemory();
+            }
+            return SyncReturn::Handled;
+        };
+
         body().onSizeChanged += [this](View&, const Size&) {
             layoutParts();
             return SyncReturn::Ignored;

@@ -3,6 +3,9 @@
 #include "curvy/graphdocument.h"
 #include "curvy/noderef.h"
 
+#include <jitnodes/graph/assetDefinition.h>
+
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -47,6 +50,15 @@ namespace curvy {
         NodeRef duplicate(const NodeRef& subnet);
         const std::string& lastMessage() const { return message_; }
 
+        // True when strokes would not see what the subnet holds now: it was never published, or its nodes or parameters differ from the
+        // registered asset. Where the nodes sit in the graph does not count.
+        bool hasUnpublishedChanges(const NodeRef& subnet) const;
+        // The root subnets with unpublished changes.
+        std::vector<NodeRef> unpublished() const;
+        // The root subnet "Publish" means: the one holding the selected node (or being it), else the one the view is inside, else the only
+        // one with unpublished changes. Invalid when none of these says.
+        NodeRef publishTarget(const NodeRef& selected, std::uint32_t viewScope) const;
+
         // The subnet that edits the installed asset `type`: the one already published as it, or a new one filled from the registered
         // definition and tagged (one undo step). Invalid, with the reason in lastMessage(), when the asset is not installed.
         NodeRef openAsset(const std::string& type);
@@ -56,6 +68,9 @@ namespace curvy {
 
     private:
         static std::string sanitize(const std::string& name);
+        // What publishing would change about an asset, as text: its graph and parameters, with node places and ids evened out.
+        static std::string contentsOf(const jitnodes::AssetDefinition& definition);
+        static void evenOut(jitnodes::Network& network, std::uint32_t& nextUid);
 
         std::filesystem::path assetFolder_;
         std::filesystem::path graphFile_;
