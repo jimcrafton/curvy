@@ -1555,6 +1555,10 @@ namespace curvy {
         if (transformPanel_ != nullptr) {
             transformPanel_->onDestroyed = nullptr;
         }
+        if (toolOptionsPanel_ != nullptr) {
+            toolOptionsPanel_->onDestroyed = nullptr;
+            toolOptionsPanel_->onToggled = nullptr;
+        }
         if (selectPanel_ != nullptr) {
             selectPanel_->onDestroyed = nullptr;
             selectPanel_->onMessage = nullptr;
@@ -1580,6 +1584,7 @@ namespace curvy {
             documentPanel_->layoutSwatches = nullptr;
             documentPanel_->swatchesShown = nullptr;
             documentPanel_->swatchesContentHeight = nullptr;
+            documentPanel_->releaseDocument();
         }
         if (nodePanel_ != nullptr) {   // null when the window's teardown already destroyed the panel
             nodePanel_->onDestroyed = nullptr;

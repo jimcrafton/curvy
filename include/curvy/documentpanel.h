@@ -23,6 +23,9 @@ namespace curvy {
 
         // Reads the document again (after New or Open, which change it without telling the panel).
         void refresh();
+        // Stops listening to the document. The owner calls it before the document dies, because the dock may destroy the panel later; the
+        // panel shows nothing new afterwards.
+        void releaseDocument();
 
         newui::TabControl& tabs() { return *tabs_; }
         // The page of the Swatches tab, for the owner's SwatchesTab.

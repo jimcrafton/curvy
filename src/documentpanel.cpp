@@ -124,9 +124,16 @@ namespace curvy {
     }
 
     DocumentPanel::~DocumentPanel() {
-        document_.onGraphChanged.remove(graphChanged_);
+        releaseDocument();
         if (onDestroyed) {
             onDestroyed();
+        }
+    }
+
+    void DocumentPanel::releaseDocument() {
+        if (graphChanged_) {
+            document_.onGraphChanged.remove(graphChanged_);
+            graphChanged_ = newui::Connection();
         }
     }
 

@@ -6,6 +6,7 @@
 
 #include <jitnodes/geo/nibBrush.h>
 #include <jitnodes/geo/trajectoryFit.h>
+#include <jitnodes/graph/assetLibrary.h>
 #include <jitnodes/graph/network.h>
 
 #include <gtest/gtest.h>
@@ -15,7 +16,9 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <functional>
+#include <sstream>
 
 namespace {
 
@@ -106,6 +109,21 @@ namespace {
 
     class BrushCompare : public ::testing::Test {
     protected:
+        // Picture pixels per unit when one stroke is compared. A light stroke running along the nib is about an eighth of a unit thick: at 2
+        // pixels per unit such a sliver is drawn in one picture and not the other, which reads as a distance of tens of units.
+        static constexpr double kStrokeScale = 4.0;
+
+        // A definition an earlier test left installed would replace the input asset embedded in perf2.curvy.
+        void SetUp() override { forgetInstalledAsset(); }
+        void TearDown() override { forgetInstalledAsset(); }
+
+        static void forgetInstalledAsset() {
+            jitnodes::AssetLibrary& library = jitnodes::AssetLibrary::instance();
+            if (library.has("inputPressureCurve")) {
+                library.uninstall("inputPressureCurve");
+            }
+        }
+
         static std::string sample(const char* name) {
             return (std::filesystem::path(__FILE__).parent_path().parent_path() / "Resources" / "samples" / name).u8string();
         }
@@ -117,6 +135,24 @@ namespace {
 
         static curvytest::CoverageMask mask(curvy::SketchDocument& document) { return mask(*document.artwork(), document); }
     };
+
+    // The parameter: true measures with the Pressure curve that ships in Resources/inputassets, false with the one embedded in the sample.
+    class BrushCompareCurve : public BrushCompare, public ::testing::WithParamInterface<bool> {
+    protected:
+        void SetUp() override {
+            BrushCompare::SetUp();
+            if (GetParam()) {
+                std::ifstream in(std::filesystem::path(__FILE__).parent_path().parent_path() / "Resources" / "inputassets" / "inputPressureCurve.asset.json");
+                ASSERT_TRUE(in) << "the shipped asset is there";
+                std::stringstream text;
+                text << in.rdbuf();
+                jitnodes::AssetLibrary::instance().apply(jitnodes::AssetDefinition::fromText(text.str()));
+            }
+        }
+    };
+
+    INSTANTIATE_TEST_SUITE_P(Curves, BrushCompareCurve, ::testing::Bool(),
+                             [](const ::testing::TestParamInfo<bool>& info) { return std::string(info.param ? "shipped" : "embedded"); });
 
 }
 
@@ -149,7 +185,7 @@ TEST_F(BrushCompare, aMovedPictureIsReportedWithItsDistance) {
     EXPECT_LT(diff.maxDistance, 4.0) << "a move of 3 units shows as at most about that distance between the boundaries";
 }
 
-TEST_F(BrushCompare, everyStrokeOfPerf2StaysCloseToItsOldHullUnionInOneOutline) {
+TEST_P(BrushCompareCurve, everyStrokeOfPerf2StaysCloseToItsOldHullUnionInOneOutline) {
     curvy::SketchDocument document;
     ASSERT_TRUE(document.load(sample("perf2.curvy"))) << document.lastError();
 
@@ -189,9 +225,9 @@ TEST_F(BrushCompare, everyStrokeOfPerf2StaysCloseToItsOldHullUnionInOneOutline) 
                     }
                     x0 -= 5.0;
                     y0 -= 5.0;
-                    const int w = int((x1 - x0 + 5.0) * 2.0) + 1, h = int((y1 - y0 + 5.0) * 2.0) + 1;
-                    const curvytest::CoverageDifference diff = curvytest::CoverageMask::compare(curvytest::CoverageMask(reference, w, h, 2.0, x0, y0),
-                                                                                                curvytest::CoverageMask(*made, w, h, 2.0, x0, y0));
+                    const int w = int((x1 - x0 + 5.0) * kStrokeScale) + 1, h = int((y1 - y0 + 5.0) * kStrokeScale) + 1;
+                    const curvytest::CoverageDifference diff = curvytest::CoverageMask::compare(curvytest::CoverageMask(reference, w, h, kStrokeScale, x0, y0),
+                                                                                                curvytest::CoverageMask(*made, w, h, kStrokeScale, x0, y0));
                     worst = std::max(worst, diff.maxDistance);
                     oldArea += diff.areaA;
                     newArea += diff.areaB;
@@ -253,9 +289,9 @@ TEST_F(BrushCompare, perf2PointsAndErrorForTheTwoTolerances) {
                         }
                         x0 -= 5.0;
                         y0 -= 5.0;
-                        const int w = int((x1 - x0 + 5.0) * 2.0) + 1, h = int((y1 - y0 + 5.0) * 2.0) + 1;
+                        const int w = int((x1 - x0 + 5.0) * kStrokeScale) + 1, h = int((y1 - y0 + 5.0) * kStrokeScale) + 1;
                         const curvytest::CoverageDifference diff = curvytest::CoverageMask::compare(
-                            curvytest::CoverageMask(reference, w, h, 2.0, x0, y0), curvytest::CoverageMask(*made, w, h, 2.0, x0, y0));
+                            curvytest::CoverageMask(reference, w, h, kStrokeScale, x0, y0), curvytest::CoverageMask(*made, w, h, kStrokeScale, x0, y0));
                         worst = std::max(worst, diff.maxDistance);
                         if (diff.maxDistance > 3.5) {
                             std::printf("  stroke %zu (%u old hulls, %u points out): distance %.2f at %.1f,%.1f\n", strokeIndex, reference.primitiveCount(),
@@ -356,7 +392,7 @@ TEST_F(BrushCompare, perf2StartOfTheTrajectoryHoldsStillWhileTheStrokeGrows) {
 
 // The same movement measured on what the node draws: the outline of the prefix within 30 units of the stroke's first sample, against the final
 // outline.
-TEST_F(BrushCompare, perf2StartOfTheOutlineHoldsStillWhileTheStrokeGrows) {
+TEST_P(BrushCompareCurve, perf2StartOfTheOutlineHoldsStillWhileTheStrokeGrows) {
     curvy::SketchDocument document;
     ASSERT_TRUE(document.load(sample("perf2.curvy"))) << document.lastError();
     double worstOverall = 0.0;
@@ -420,7 +456,12 @@ TEST_F(BrushCompare, perf2StartOfTheOutlineHoldsStillWhileTheStrokeGrows) {
                     auto distanceToFinal = [&](const BLPoint& p) {
                         double best = 1e18;
                         for (std::size_t i = 0; i < finalOutline.size(); ++i) {
-                            best = std::min(best, std::hypot(p.x - finalOutline[i].x, p.y - finalOutline[i].y));
+                            // To the segment, not just the flattened point: long cubics leave gaps between those.
+                            const BLPoint& a = finalOutline[i];
+                            const BLPoint& b = finalOutline[(i + 1) % finalOutline.size()];
+                            const double bx = b.x - a.x, by = b.y - a.y, len2 = bx * bx + by * by;
+                            const double t = len2 > 0.0 ? std::clamp(((p.x - a.x) * bx + (p.y - a.y) * by) / len2, 0.0, 1.0) : 0.0;
+                            best = std::min(best, std::hypot(p.x - (a.x + bx * t), p.y - (a.y + by * t)));
                         }
                         return best;
                     };
@@ -451,11 +492,10 @@ TEST_F(BrushCompare, perf2StartOfTheOutlineHoldsStillWhileTheStrokeGrows) {
     std::printf("perf2: worst movement of the outline within 30 units of a stroke's start %.2f units; %zu of %zu strokes under 0.5\n", worstOverall, still,
                 strokes);
     EXPECT_EQ(strokes, 19u);
-    // Since the Paintbrush draws a proxy while the pen is down the node only runs on release, so this stability is no longer needed. The
-    // automatic outline tolerance follows the stroke's thinnest pressure (so a light stretch does not drop out), which moves it as the stroke grows:
-    // 4 of 19 under 0.5, worst 3.08 (14 and 2.43 with a fixed tolerance). Kept to notice a gross change.
-    EXPECT_GE(still, 3u);
-    EXPECT_LT(worstOverall, 4.0);
+    // Since the Paintbrush draws a proxy while the pen is down the node only runs on release, so this stability is no longer needed. Measured
+    // 19 of 19 under 0.5 with either curve (worst 0.43 embedded, 0.23 shipped). Kept to notice a gross change.
+    EXPECT_GE(still, 18u);
+    EXPECT_LT(worstOverall, 1.0);
 }
 
 TEST_F(BrushCompare, snapshotOfTheWorstSpotsAtTwoOutlineTolerances) {
