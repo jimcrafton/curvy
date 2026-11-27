@@ -66,6 +66,16 @@ TEST_F(PanelDockTest, CollapsingAPanelPullsTheNextOneUp) {
     EXPECT_LT(sample.bounds().top(), before);
 }
 
+// A panel's content may ask for more room while it is docked (a node panel opening its code editor): the dock gives it at once.
+TEST_F(PanelDockTest, ANewPreferredHeightResizesThePanelAndMovesTheNextOne) {
+    curvy::Panel& sample = addSample();
+    curvy::Panel& document = window().documentPanel();
+    document.setPreferredBodyHeight(150.0f);
+    document.setPreferredBodyHeight(300.0f);
+    EXPECT_FLOAT_EQ(document.desiredHeight(), document.bounds().height());
+    EXPECT_FLOAT_EQ(document.bounds().top() + document.desiredHeight() + curvy::PanelDock::kSpacing, sample.bounds().top());
+}
+
 TEST_F(PanelDockTest, CloseHidesTheDockedPanel) {
     curvy::Panel& sample = addSample();
     curvy::Panel& document = window().documentPanel();

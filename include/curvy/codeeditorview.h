@@ -22,6 +22,20 @@
 
 namespace curvy {
 
+    // The editor's text: a folding text control that can paint a background of the user's choosing in place of the system edit frame, which
+    // takes its colour from the system theme and ignores the style's.
+    class EditorTextControl : public newui::TextFoldingControl {
+    public:
+        // 0xRRGGBB, or nothing for the theme's own look.
+        // @reflect ignore=true
+        void setPlainBackground(std::optional<std::uint32_t> rgb);
+
+        void paintStyle(BLContext& ctx) override;
+
+    private:
+        std::optional<std::uint32_t> background_;
+    };
+
     // A code editor view: a text control in a scroll view (line numbers, colours and folds from a CodeLanguage, undo, the editing keys of a
     // code editor), a line under it that names the first problem the language's checker finds, and a find / replace bar (Ctrl+F, Ctrl+H).
     // The Python Script Editor panel and the wrangle code section of the Node panel are made of it. It only edits text; what the text is
@@ -167,7 +181,7 @@ namespace curvy {
         newui::Button* findCloseButton_ = nullptr;
         bool findShown_ = false;
         newui::ScrollView* scroll_ = nullptr;
-        newui::TextFoldingControl* text_ = nullptr;
+        EditorTextControl* text_ = nullptr;
         newui::text::HistoryTextModel* history_ = nullptr;   // the text control's model
         newui::RunLoop* loop_ = nullptr;
     };

@@ -65,6 +65,7 @@ namespace curvy {
 
     private:
         void layoutPanels();
+        void placePanels();
         void showDropLine(const Panel& dragged, const newui::Point& screen);
         bool wouldTearOff(const Panel& dragged, const newui::Point& screen) const;
 
@@ -76,6 +77,8 @@ namespace curvy {
         newui::SubView* hint_ = nullptr;
         float scroll_ = 0.0f;
         float contentHeight_ = 0.0f;
+        bool placing_ = false;
+        bool placeAgain_ = false;
         newui::RunLoop::TimerHandle hintTimer_ = newui::RunLoop::kInvalidTimerHandle;
         void updateHint();
     };

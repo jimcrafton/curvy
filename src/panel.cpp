@@ -243,6 +243,7 @@ namespace curvy {
     void Panel::setPreferredBodyHeight(float height) {
         if (!userResized_ && height != bodyHeight_) {
             setBodyHeight(height);
+            onBodyHeightChanged(*this);   // a dock places its panels only when told
         }
     }
 

@@ -487,6 +487,10 @@ namespace curvy {
         typed_ = std::move(onOk);
         yes_ = nullptr;
         changedHeight();
+        if (RootView* root = rootView()) {
+            root->setFocusedSubView(barField_);
+            barField_->selectAll();
+        }
     }
 
     const std::string& SwatchStrip::question() const {

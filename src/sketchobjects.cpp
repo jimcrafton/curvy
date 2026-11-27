@@ -673,6 +673,23 @@ namespace curvy {
             }
             current = net.inputOf(current, 0);
         }
+        // Nothing upstream: the node may sit before the asset (the samples a canvas selection picks). Follow the chain it feeds, as far as
+        // the merge that puts it in its layer.
+        std::vector<NodeId> open{start.id};
+        while (!open.empty()) {
+            const NodeId from = open.back();
+            open.pop_back();
+            for (const NodeId next : net.consumersOf(from)) {
+                const jitnodes::Node& found = net.node(next);
+                if (found.typeName() == "merge" || net.inputOf(next, 0) != from) {
+                    continue;
+                }
+                if (found.isAssetInstance()) {
+                    return found.typeName();
+                }
+                open.push_back(next);
+            }
+        }
         return std::string();
     }
 

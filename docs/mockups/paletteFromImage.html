@@ -8,7 +8,7 @@
      controls move; Create palette makes plain swatches in a new active palette named after the file (one undo step), Cancel changes nothing.
      Convert with: html2newui.py paletteFromImage.html --name paletteFromImage -->
 <style>
-  body { margin: 0; padding: 12px; width: 290px; background: #1E1E1E; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; display: flex; flex-direction: column; gap: 8px; }
+  body { margin: 0; padding: 12px; width: 290px; height: 496px; box-sizing: border-box; background: #1E1E1E; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; display: flex; flex-direction: column; gap: 8px; }
   .row { display: flex; flex-direction: row; align-items: center; gap: 8px; }
   .label { width: 62px; color: #A0A0A0; }
   .muted { color: #A0A0A0; }
@@ -20,7 +20,8 @@
 </head>
 <body>
   <span id="dialogTitle" style="font-size:13px">New palette from image</span>
-  <div id="picture" style="width:266px;height:150px;background:#121212;border:1px solid #4A4A4A"></div>
+  <!-- The picture takes the height that is left, so the buttons stay in view: the window is the body's size less its title bar. -->
+  <div id="picture" style="width:266px;height:60px;flex-grow:1;background:#121212;border:1px solid #4A4A4A"></div>
   <div class="row"><button id="chooseImage">Choose image...</button><span id="imageName" class="muted">sunsetReference.png</span></div>
   <div class="row"><span class="label">Colours</span><input id="count" type="range" value="50" style="flex-grow:1"><span id="countText" style="width:22px">8</span></div>
   <div class="row"><span class="label">Order by</span><select id="order" style="flex-grow:1"><option>Most used</option><option>Hue</option><option>Lightness</option></select></div>

@@ -61,13 +61,14 @@
         },
         visible: true,
         name: "picture",
+        layoutParams: { type: "FlexLayoutParams", weight: 1 },
         style: {
           type: "ViewStyle",
           backgroundRole: "WindowBackground",
           borderWidth: 1,
           borderRole: "ControlBorder"
         },
-        desiredSize: { type: "Size", width: 266, height: 150 },
+        desiredSize: { type: "Size", width: 266, height: 60 },
         desiredSizeOverride: true,
         childViews: []
       },

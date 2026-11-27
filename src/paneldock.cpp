@@ -225,7 +225,25 @@ namespace curvy {
         layoutPanels();
     }
 
+    // A panel may change its own height while it is being placed (its content measures itself against the width): the stack is then placed
+    // again from the start, a few times at most.
     void PanelDock::layoutPanels() {
+        if (placing_) {
+            placeAgain_ = true;
+            return;
+        }
+        placing_ = true;
+        for (int pass = 0; pass < 4; ++pass) {
+            placeAgain_ = false;
+            placePanels();
+            if (!placeAgain_) {
+                break;
+            }
+        }
+        placing_ = false;
+    }
+
+    void PanelDock::placePanels() {
         for (auto& entry : panels_) {
             entry.second->setActive(entry.first == layout_.activeId());
         }

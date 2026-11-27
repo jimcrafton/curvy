@@ -313,6 +313,15 @@ TEST_F(StrokeSessionTest, strokeAssetOfNamesTheAssetAndReprocessStrokesRebuildsO
     const curvy::NodeRef last = document.addStroke(layer, curvy::InputAttributePipeline::standard().build(stroke), look);
     EXPECT_EQ("reprocessTestAsset", document.strokeAssetOf(last));
     EXPECT_EQ("", document.strokeAssetOf(layer));
+    // Selecting the stroke on the canvas selects the node holding its samples, at the start of the chain.
+    curvy::NodeRef samples = last;
+    const jitnodes::Network& chain = *document.findNetwork(last.scope);
+    while (chain.node(samples.id).typeName() != "geometry") {
+        samples = curvy::NodeRef{last.scope, chain.inputOf(samples.id, 0)};
+    }
+    EXPECT_EQ("reprocessTestAsset", document.strokeAssetOf(samples));
+    const curvy::NodeRef plain = document.addPath(layer, {curvy::SketchDocument::PathPoint{0.0f, 0.0f}, curvy::SketchDocument::PathPoint{5.0f, 5.0f}}, false, false, {});
+    EXPECT_EQ("", document.strokeAssetOf(plain)) << "a path with no input asset, from either end of its chain";
 
     EXPECT_EQ(0u, document.reprocessStrokes("reprocessTestAsset")) << "nothing is outdated yet";
     jitnodes::AssetDefinition definition = jitnodes::AssetLibrary::instance().definition("reprocessTestAsset");

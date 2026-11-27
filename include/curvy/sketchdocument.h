@@ -313,8 +313,8 @@ namespace curvy {
         // look after it, wired on top of the object's merge, as one undo step. Returns the last node. Throws when `object` is not a layer or group,
         // `raw` is not one polyline, or the input asset is not installed.
         NodeRef addStroke(const NodeRef& object, const jitnodes::GeometryHandle& raw, const PathLook& look, const std::string& name = "");
-        // The node type of the input asset instance upstream of `node` in its object's chain (a stroke added with an input asset); empty when
-        // the node's chain has none.
+        // The node type of the input asset instance in `node`'s stroke chain (a stroke added with an input asset), looking upstream and then,
+        // for a node before the instance, downstream as far as the object's merge; empty when the chain has none.
         std::string strokeAssetOf(const NodeRef& node) const;
         // Rebuilds every asset instance made from an older registration of `assetType` (the ones in strokes, anywhere in the document) as one
         // undo step; returns how many. 0 leaves the undo stack alone.

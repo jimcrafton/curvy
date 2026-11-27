@@ -536,6 +536,24 @@ TEST_F(ScriptEditorPanelTest, theTextAndBackgroundColoursOfTheSettingsAreApplied
     EXPECT_NEAR(themeText.r, panel_->textControl()->textColor().r, 0.001f);
 }
 
+// The stored colour is not enough: the edit control's own frame is painted from the system theme, which ignores it.
+TEST_F(ScriptEditorPanelTest, theBackgroundColourOfTheSettingsIsWhatGetsPainted) {
+    curvy::Settings settings;
+    settings.editorColors["background"] = 0x206040;
+    panel_->applySettings(settings);
+    newui::View& text = *panel_->textControl();
+    text.setBounds(newui::Rect(0.0f, 0.0f, 120.0f, 60.0f));
+    BLImage image(120, 60, BL_FORMAT_PRGB32);
+    BLContext context(image);
+    context.clear_all();
+    text.paintStyle(context);
+    context.end();
+    BLImageData data;
+    ASSERT_EQ(BL_SUCCESS, image.get_data(&data));
+    const std::uint32_t middle = static_cast<const std::uint32_t*>(data.pixel_data)[30 * (data.stride / 4) + 60];
+    EXPECT_EQ(0xFF206040u, middle);
+}
+
 TEST_F(ScriptEditorPanelTest, enterAfterAColonIndentsOneLevel) {
     press(*panel_, "def f():", 8, newui::vkReturn);
     EXPECT_EQ(panel_->script(), "def f():\n    ");

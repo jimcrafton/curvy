@@ -232,6 +232,22 @@ namespace curvy {
 
     }
 
+    void EditorTextControl::setPlainBackground(std::optional<std::uint32_t> rgb) {
+        background_ = rgb;
+        style().markDirty();
+    }
+
+    void EditorTextControl::paintStyle(BLContext& ctx) {
+        if (!background_) {
+            newui::TextFoldingControl::paintStyle(ctx);
+            return;
+        }
+        const double width = bounds().width(), height = bounds().height();
+        ctx.fill_rect(BLRect(0.0, 0.0, width, height), BLRgba32(0xFF000000u | *background_));
+        ctx.set_stroke_width(1.0);
+        ctx.stroke_rect(BLRect(0.5, 0.5, width - 1.0, height - 1.0), BLRgba32(Theme::argb(Theme::current().border)));
+    }
+
     CodeEditorView::CodeEditorView(std::shared_ptr<const CodeLanguage> language, const std::string& namePrefix) :
         language_(language ? std::move(language) : std::make_shared<const CodeLanguage>()) {
         const Theme& theme = Theme::current();
@@ -242,7 +258,7 @@ namespace curvy {
 
         // Line numbers, folding and colours come with the control, which starts in the monospace font. The controller is swapped in
         // first and the model after it, so the control subscribes to the model it keeps.
-        text_ = new TextFoldingControl();
+        text_ = new EditorTextControl();
         text_->setName(named("Text"));
         text_->setVisible(true);
         auto controller = std::make_unique<EditorController>(*text_, [this]() {
@@ -465,6 +481,7 @@ namespace curvy {
             restore(*scroll_, themeBackground_->second);
             themeBackground_.reset();
         }
+        text_->setPlainBackground(background != settings.editorColors.end() ? std::optional<std::uint32_t>(background->second) : std::nullopt);
         text_->style().markDirty();
         scroll_->style().markDirty();
         if (auto* controller = dynamic_cast<EditorController*>(&text_->controller())) {

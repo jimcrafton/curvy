@@ -950,10 +950,18 @@ namespace curvy {
                 fieldLeft += swatchWidth + 6.0f;
             }
             if (i < entries_.size() && entries_[i].isRamp()) {
-                row.thumb->setBounds(Rect(fieldLeft, y + 2.0f, 56.0f, 20.0f));
-                fieldLeft += 56.0f + 4.0f;
-                row.rampCount->setBounds(Rect(fieldLeft, y + 3.0f, 40.0f, 18.0f));
-                fieldLeft += 40.0f + 2.0f;
+                // The buttons stay in view: a narrow panel drops the point count first, then narrows the thumbnail.
+                const float buttons = 36.0f + 6.0f + (row.rampPromote->isVisible() ? 52.0f : 0.0f);
+                const float room = width - fieldLeft - buttons;
+                const bool counted = room >= 56.0f + 4.0f + 40.0f + 2.0f;
+                const float thumbWidth = counted ? 56.0f : (std::clamp)(room - margin - 4.0f, 24.0f, 56.0f);
+                row.thumb->setBounds(Rect(fieldLeft, y + 2.0f, thumbWidth, 20.0f));
+                fieldLeft += thumbWidth + 4.0f;
+                row.rampCount->setVisible(counted);
+                if (counted) {
+                    row.rampCount->setBounds(Rect(fieldLeft, y + 3.0f, 40.0f, 18.0f));
+                    fieldLeft += 40.0f + 2.0f;
+                }
                 row.rampEdit->setBounds(Rect(fieldLeft, y + 2.0f, 36.0f, 20.0f));
                 fieldLeft += 36.0f + 6.0f;
                 if (row.rampPromote->isVisible()) {
