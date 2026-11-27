@@ -173,6 +173,17 @@ width-extreme rule. Then the input asset strength and widths the user asked for 
 
 **Step 7 docs DONE (2026-11-25):** jitnodes `docs/strokes.md`, `docs/pen-pressure.md`, `docs/brush-research.md` ("What the build taught") and `docs/tool-index.md` updated. Open: the synthetic-pen tuning and input-asset strength measurements of step 6, the tracker row.
 
+**Settled by the user 2026-11-26:** the `perf1` comparison is dropped; speed to width works; the point count (about 3,700 on `perf2`) is good. The long-stroke cut is
+dropped. **Closed paths DONE 2026-11-26:** hit and marquee tests for a brushed circle and square pass; the join turned the circle's outline 11.4
+degrees, fixed in `TrajectoryFit` and `OutlineFit` (jitnodes `docs/strokes.md`). **Outer corners DONE 2026-11-26:** the
+kink in the middle of the arc round a sharp corner (76 degrees on a square) is gone (arcs marked for `CurveFit`); a point sharper than about 22
+degrees was cut off flat (the nib walked the wrong way), fixed; the automatic outline tolerance is capped at 0.6, because a wide nib bulged.
+Demo: `Resources/samples/scripts/brushCorners.py`. **Shapes given by
+corners DONE 2026-11-26:** brushing a four-point rectangle or a polygon rounded it (28 units off on a rectangle); a polyline without `t` now keeps its
+corners. **Uneven corner arcs DONE 2026-11-26** (seen live in `brushCorners`): sides swelled and dipped next to each
+round corner. Adjacent arcs are now kept apart, arcs are fitted apart from straight sides, wide nibs have more sides, and `ShapeGeometry::hitAt`
+no longer misses a point level with an outline joint.
+
 **7. Docs and tracker.** Update jitnodes `docs/strokes.md` (the new `calligraphy` parameters and algorithm), `docs/pen-pressure.md`, `docs/brush-research.md` (what was learned in the build), `docs/tool-index.md` if
 the Paintbrush description changes, `docs/py-curvy-module.md` if bindings are added, the tracker (SE-09 to Done, notes with measured numbers), and this plan (mark steps done).
 

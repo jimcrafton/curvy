@@ -178,7 +178,8 @@ namespace curvy {
         const float* strokeW = column("stroke.width");
         const float* evenOdd = column("fill.evenOdd");
 
-        const BLPoint at = BLPoint(double(x), double(y));
+        // Blend2D miscounts a point exactly level with a joint between two segments, which a corner on a whole coordinate produces.
+        const BLPoint at = BLPoint(double(x), double(y) + 1.0 / 8192.0);
         const std::vector<jitnodes::ShapeRange> shapes = geo.shapes();
         for (std::size_t s = shapes.size(); s-- > 0;) {
             const jitnodes::ShapeRange& shape = shapes[s];

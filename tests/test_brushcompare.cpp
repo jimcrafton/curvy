@@ -595,6 +595,440 @@ namespace {
         return out;
     }
 
+    // A closed path (a circle of radius 60, or a square of side 120, both about 100,100) brushed with a round nib 8 wide: the ring is 96..104
+    // from the path. `along` gets points all round the path, between its samples too.
+    jitnodes::Geometry brushedRing(bool square, std::vector<BLPoint>& along) {
+        std::vector<BLPoint> corners;
+        if (square) {
+            corners = {BLPoint(40, 40), BLPoint(160, 40), BLPoint(160, 160), BLPoint(40, 160)};
+        } else {
+            for (int i = 0; i < 90; ++i) {
+                const double a = 6.283185307179586 * i / 90;
+                corners.push_back(BLPoint(100.0 + 60.0 * std::cos(a), 100.0 + 60.0 * std::sin(a)));
+            }
+        }
+        auto source = std::make_shared<jitnodes::Geometry>();
+        std::vector<BLPoint> samples;
+        for (std::size_t i = 0; i < corners.size(); ++i) {
+            const BLPoint& a = corners[i];
+            const BLPoint& b = corners[(i + 1) % corners.size()];
+            const int steps = square ? 30 : 1;
+            for (int k = 0; k < steps; ++k) {
+                samples.push_back(BLPoint(a.x + (b.x - a.x) * k / steps, a.y + (b.y - a.y) * k / steps));
+            }
+            for (int k = 0; k < 40; ++k) {
+                along.push_back(BLPoint(a.x + (b.x - a.x) * k / 40.0, a.y + (b.y - a.y) * k / 40.0));
+            }
+        }
+        source->resizePoints(samples.size());
+        for (std::size_t i = 0; i < samples.size(); ++i) {
+            source->x()[i] = float(samples[i].x);
+            source->y()[i] = float(samples[i].y);
+        }
+        jitnodes::Primitive prim;
+        prim.start = 0;
+        prim.count = std::uint32_t(samples.size());
+        prim.closed = true;
+        source->addShapePrimitive(prim, "ring");
+
+        jitnodes::Network net(1);
+        const jitnodes::NodeId src = net.addNode("geometry");
+        net.node(src).setGeometryParam("geometry", source);
+        const jitnodes::NodeId pen = net.addNode("calligraphy");
+        net.connect(src, pen);
+        net.node(pen).setFloat("width", 8.0f);
+        net.node(pen).setFloat("roundness", 100.0f);
+        jitnodes::Geometry out = *net.cook(pen);
+        for (std::size_t i = 0; i < out.primitiveCount(); ++i) {
+            out.attrib(jitnodes::AttribClass::primitive, "fill.a", jitnodes::AttribType::float32).floats()[i] = 1.0f;
+        }
+        return out;
+    }
+
+    class BrushedRing : public ::testing::TestWithParam<bool> {};
+
+    INSTANTIATE_TEST_SUITE_P(Shapes, BrushedRing, ::testing::Bool(),
+                             [](const ::testing::TestParamInfo<bool>& info) { return std::string(info.param ? "square" : "circle"); });
+
+}
+
+TEST_P(BrushedRing, isTwoOutlinesOfOneShape) {
+    std::vector<BLPoint> along;
+    const jitnodes::Geometry g = brushedRing(GetParam(), along);
+    EXPECT_EQ(g.primitiveCount(), 2u);
+    EXPECT_EQ(g.shapes().size(), 1u);
+}
+
+TEST_P(BrushedRing, isHitAllRoundItsPathAndNotInTheHoleOrOutside) {
+    std::vector<BLPoint> along;
+    const jitnodes::Geometry g = brushedRing(GetParam(), along);
+    const curvy::ShapeGeometry shapes(g);
+    for (const BLPoint& p : along) {
+        EXPECT_TRUE(shapes.hitAt(float(p.x), float(p.y), 1.0f).has_value()) << p.x << "," << p.y;
+    }
+    for (const BLPoint& p : {BLPoint(100, 100), BLPoint(120, 90), BLPoint(10, 10), BLPoint(190, 100), BLPoint(100, 10)}) {
+        EXPECT_FALSE(shapes.hitAt(float(p.x), float(p.y), 1.0f).has_value()) << p.x << "," << p.y;
+    }
+}
+
+TEST_P(BrushedRing, isTakenByAMarqueeByItsOutlineAndNotByOneInsideTheHole) {
+    std::vector<BLPoint> along;
+    const jitnodes::Geometry g = brushedRing(GetParam(), along);
+    const curvy::ShapeGeometry shapes(g);
+    const auto taken = [&](double x0, double y0, double x1, double y1, curvy::RegionMode mode) {
+        return shapes.keysInRegion(curvy::ShapeGeometry::rectRegion(x0, y0, x1, y1), mode).size();
+    };
+    EXPECT_EQ(taken(0, 0, 200, 200, curvy::RegionMode::Inside), 1u);
+    EXPECT_EQ(taken(0, 0, 100, 200, curvy::RegionMode::Inside), 0u) << "half of it is outside";
+    EXPECT_EQ(taken(0, 0, 100, 200, curvy::RegionMode::Touches), 1u);
+    EXPECT_EQ(taken(80, 80, 120, 120, curvy::RegionMode::Touches), 0u) << "wholly inside the hole";
+    EXPECT_EQ(taken(0, 0, 20, 20, curvy::RegionMode::Touches), 0u);
+}
+
+// Where the path ends meet there is no join to see: the outlines run smoothly except at the path's own corners, and stay near where a round
+// nib puts them (within the trajectory's and the outline's tolerance together, 1.6).
+TEST_P(BrushedRing, turnsOnlyAtThePathsOwnCornersAndStaysOnTheNib) {
+    std::vector<BLPoint> along;
+    const bool square = GetParam();
+    const jitnodes::Geometry g = brushedRing(square, along);
+    for (std::size_t i = 0; i < g.primitiveCount(); ++i) {
+        const jitnodes::Primitive& p = g.primitives()[i];
+        const auto at = [&](std::uint32_t k) { return BLPoint(g.x()[p.start + k % p.count], g.y()[p.start + k % p.count]); };
+        double worst = 0.0;
+        for (std::uint32_t k = 0; k < p.count; k += 3) {
+            for (int s = 0; s < 40; ++s) {
+                const double t = s / 40.0, u = 1.0 - t;
+                const BLPoint a = at(k), b = at(k + 1), c = at(k + 2), d = at(k + 3);
+                const BLPoint q(u * u * u * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t * t * t * d.x,
+                                u * u * u * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t * t * t * d.y);
+                double toPath = 1e9;
+                if (square) {
+                    for (const BLPoint& on : along) {
+                        toPath = std::min(toPath, std::hypot(q.x - on.x, q.y - on.y));
+                    }
+                } else {
+                    toPath = std::abs(std::hypot(q.x - 100.0, q.y - 100.0) - 60.0);
+                }
+                worst = std::max(worst, std::abs(toPath - 4.0));
+            }
+            const BLPoint here = at(k), before = at(k + p.count - 1), after = at(k + 1);
+            const double in = std::atan2(here.y - before.y, here.x - before.x), out = std::atan2(after.y - here.y, after.x - here.x);
+            double turn = std::abs(out - in) * 180.0 / 3.14159265358979;
+            turn = std::min(turn, 360.0 - turn);
+            // Only the inside of a corner is sharp: outside, a round nib goes round it.
+            const bool insideCorner = square && std::abs(std::abs(here.x - 100.0) - 56.0) < 1.5 && std::abs(std::abs(here.y - 100.0) - 56.0) < 1.5;
+            if (!insideCorner) {
+                EXPECT_LT(turn, 3.0) << "outline " << i << " turns at " << here.x << "," << here.y << (k == 0 ? ", where it joins itself" : "");
+            }
+        }
+        EXPECT_LT(worst, 1.6) << "outline " << i;
+    }
+}
+
+// An open V brushed with a round nib: smooth round both ends and round the outside of the point; sharp only inside it.
+TEST(BrushedOutline, anOpenStrokeGoesRoundTheOutsideOfASharpCornerWithoutAKink) {
+    for (const double rise : {120.0, 40.0, 400.0}) {   // a 53, a 113 and a 17 degree point
+        auto source = std::make_shared<jitnodes::Geometry>();
+        const int n = 60;
+        source->resizePoints(2 * n + 1);
+        for (int i = 0; i <= 2 * n; ++i) {
+            source->x()[i] = float(40.0 + 60.0 * i / n);
+            source->y()[i] = float(40.0 + rise * (i <= n ? i : 2 * n - i) / n);
+        }
+        jitnodes::Primitive prim;
+        prim.start = 0;
+        prim.count = std::uint32_t(2 * n + 1);
+        source->addShapePrimitive(prim, "v");
+        jitnodes::Network net(1);
+        const jitnodes::NodeId src = net.addNode("geometry");
+        net.node(src).setGeometryParam("geometry", source);
+        const jitnodes::NodeId pen = net.addNode("calligraphy");
+        net.connect(src, pen);
+        net.node(pen).setFloat("width", 8.0f);
+        net.node(pen).setFloat("roundness", 100.0f);
+        const jitnodes::GeometryHandle g = net.cook(pen);
+        ASSERT_EQ(g->primitiveCount(), 1u);
+        const double half = std::atan2(60.0, rise);
+        const BLPoint inside(100.0, 40.0 + rise - 4.0 / std::sin(half));
+        const jitnodes::Primitive& p = g->primitives()[0];
+        for (std::uint32_t k = 0; k < p.count; k += 3) {
+            const auto at = [&](std::uint32_t i) { return BLPoint(g->x()[p.start + i % p.count], g->y()[p.start + i % p.count]); };
+            const BLPoint here = at(k), before = at(k + p.count - 1), after = at(k + 1);
+            double turn = std::abs(std::atan2(after.y - here.y, after.x - here.x) - std::atan2(here.y - before.y, here.x - before.x)) * 180.0 / 3.14159265358979;
+            turn = std::min(turn, 360.0 - turn);
+            if (std::hypot(here.x - inside.x, here.y - inside.y) > 2.0) {
+                EXPECT_LT(turn, 3.0) << "rise " << rise << ": turns at " << here.x << "," << here.y;
+            }
+        }
+        jitnodes::Geometry filled = *g;
+        filled.attrib(jitnodes::AttribClass::primitive, "fill.a", jitnodes::AttribType::float32).floats()[0] = 1.0f;
+        const curvy::ShapeGeometry painted(filled);
+        EXPECT_TRUE(painted.hitAt(100.0f, float(40.0 + rise + 3.0), 0.1f).has_value()) << "rise " << rise << ": the tip is round, 4 beyond the point";
+        EXPECT_FALSE(painted.hitAt(100.0f, float(40.0 + rise + 5.5), 0.1f).has_value()) << "rise " << rise;
+    }
+}
+
+// A wide round nib shows any looseness: every point of the outline of a brushed square or triangle is the nib's radius from the path.
+TEST(BrushedOutline, aWideRoundNibStaysItsRadiusFromThePathAllRoundTheCorners) {
+    const double radius = 20.0;
+    const std::vector<std::vector<BLPoint>> shapesToBrush = {{BLPoint(100, 100), BLPoint(260, 100), BLPoint(260, 260), BLPoint(100, 260)},
+                                                             {BLPoint(180, 80), BLPoint(300, 288), BLPoint(60, 288)}};
+    for (const std::vector<BLPoint>& corners : shapesToBrush) {
+        auto source = std::make_shared<jitnodes::Geometry>();
+        std::vector<BLPoint> samples;
+        for (std::size_t i = 0; i < corners.size(); ++i) {
+            const BLPoint& a = corners[i];
+            const BLPoint& b = corners[(i + 1) % corners.size()];
+            for (int k = 0; k < 40; ++k) {
+                samples.push_back(BLPoint(a.x + (b.x - a.x) * k / 40.0, a.y + (b.y - a.y) * k / 40.0));
+            }
+        }
+        source->resizePoints(samples.size());
+        for (std::size_t i = 0; i < samples.size(); ++i) {
+            source->x()[i] = float(samples[i].x);
+            source->y()[i] = float(samples[i].y);
+        }
+        jitnodes::Primitive prim;
+        prim.start = 0;
+        prim.count = std::uint32_t(samples.size());
+        prim.closed = true;
+        source->addShapePrimitive(prim, "wide");
+        jitnodes::Network net(1);
+        const jitnodes::NodeId src = net.addNode("geometry");
+        net.node(src).setGeometryParam("geometry", source);
+        const jitnodes::NodeId pen = net.addNode("calligraphy");
+        net.connect(src, pen);
+        net.node(pen).setFloat("width", float(2.0 * radius));
+        net.node(pen).setFloat("roundness", 100.0f);
+        const jitnodes::GeometryHandle g = net.cook(pen);
+        ASSERT_EQ(g->primitiveCount(), 2u);
+        double worst = 0.0;
+        BLPoint worstAt;
+        for (const jitnodes::Primitive& p : g->primitives()) {
+            const auto at = [&](std::uint32_t i) { return BLPoint(g->x()[p.start + i % p.count], g->y()[p.start + i % p.count]); };
+            for (std::uint32_t k = 0; k < p.count; k += 3) {
+                for (int s = 0; s < 60; ++s) {
+                    const double t = s / 60.0, u = 1.0 - t;
+                    const BLPoint a = at(k), b = at(k + 1), c = at(k + 2), d = at(k + 3);
+                    const BLPoint q(u * u * u * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t * t * t * d.x,
+                                    u * u * u * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t * t * t * d.y);
+                    double nearest = 1e9;
+                    for (std::size_t i = 0; i < corners.size(); ++i) {
+                        const BLPoint& from = corners[i];
+                        const BLPoint& to = corners[(i + 1) % corners.size()];
+                        const double ex = to.x - from.x, ey = to.y - from.y;
+                        const double along = std::clamp(((q.x - from.x) * ex + (q.y - from.y) * ey) / (ex * ex + ey * ey), 0.0, 1.0);
+                        nearest = std::min(nearest, std::hypot(q.x - from.x - ex * along, q.y - from.y - ey * along));
+                    }
+                    if (std::abs(nearest - radius) > worst) {
+                        worst = std::abs(nearest - radius);
+                        worstAt = q;
+                    }
+                }
+            }
+        }
+        std::printf("wide nib, %zu corners: %u + %u curve points, furthest from the radius %.3f\n", corners.size(), g->primitives()[0].count, g->primitives()[1].count,
+                    worst);
+        EXPECT_LT(worst, 1.6) << corners.size() << " corners, at " << worstAt.x << "," << worstAt.y;
+    }
+}
+
+// Shapes are given by their corners only (no samples between them, no pen attributes), as a rectangle or polygon is. The brush must follow
+// the edges and corners: every point of the outline is the round nib's radius from the path.
+TEST(BrushedOutline, aShapeGivenByItsCornersAloneKeepsThemWhenBrushed) {
+    const auto regular = [](int sides, double outer, double inner) {
+        std::vector<BLPoint> points;
+        const int n = inner > 0.0 ? 2 * sides : sides;
+        for (int i = 0; i < n; ++i) {
+            const double a = 6.283185307179586 * i / n - 1.5707963267948966;
+            const double r = inner > 0.0 && i % 2 != 0 ? inner : outer;
+            points.push_back(BLPoint(200.0 + r * std::cos(a), 200.0 + r * std::sin(a)));
+        }
+        return points;
+    };
+    struct Shape {
+        const char* name;
+        std::vector<BLPoint> corners;
+        bool closed;
+        bool cubic;   // each edge as a straight cubic, as a path drawn with curves has it
+    };
+    const std::vector<BLPoint> rect = {BLPoint(100, 100), BLPoint(300, 100), BLPoint(300, 220), BLPoint(100, 220)};
+    const std::vector<Shape> shapesToBrush = {{"rectangle", rect, true, false},
+                                              {"small square", {BLPoint(100, 100), BLPoint(130, 100), BLPoint(130, 130), BLPoint(100, 130)}, true, false},
+                                              {"triangle", regular(3, 90.0, 0.0), true, false},
+                                              {"pentagon", regular(5, 90.0, 0.0), true, false},
+                                              {"hexagon", regular(6, 90.0, 0.0), true, false},
+                                              {"octagon", regular(8, 90.0, 0.0), true, false},
+                                              {"star", regular(5, 100.0, 45.0), true, false},
+                                              {"open L", {BLPoint(100, 100), BLPoint(100, 220), BLPoint(260, 220)}, false, false},
+                                              {"rectangle of cubics", rect, true, true},
+                                              {"hexagon of cubics", regular(6, 90.0, 0.0), true, true}};
+    for (const Shape& shape : shapesToBrush) {
+        const std::size_t edges = shape.closed ? shape.corners.size() : shape.corners.size() - 1;
+        std::vector<BLPoint> points = shape.corners;
+        if (shape.cubic) {
+            points.clear();
+            for (std::size_t i = 0; i < edges; ++i) {
+                const BLPoint& a = shape.corners[i];
+                const BLPoint& b = shape.corners[(i + 1) % shape.corners.size()];
+                for (int k = 0; k < 3; ++k) {
+                    points.push_back(BLPoint(a.x + (b.x - a.x) * k / 3.0, a.y + (b.y - a.y) * k / 3.0));
+                }
+            }
+        }
+        auto source = std::make_shared<jitnodes::Geometry>();
+        source->resizePoints(points.size());
+        for (std::size_t i = 0; i < points.size(); ++i) {
+            source->x()[i] = float(points[i].x);
+            source->y()[i] = float(points[i].y);
+        }
+        jitnodes::Primitive prim;
+        prim.start = 0;
+        prim.count = std::uint32_t(points.size());
+        prim.closed = shape.closed;
+        prim.kind = shape.cubic ? jitnodes::PrimKind::cubic : jitnodes::PrimKind::polyline;
+        source->addShapePrimitive(prim, "s");
+        jitnodes::Network net(1);
+        const jitnodes::NodeId src = net.addNode("geometry");
+        net.node(src).setGeometryParam("geometry", source);
+        const jitnodes::NodeId pen = net.addNode("calligraphy");
+        net.connect(src, pen);
+        net.node(pen).setFloat("width", 8.0f);
+        net.node(pen).setFloat("roundness", 100.0f);
+        const jitnodes::GeometryHandle g = net.cook(pen);
+        double worst = 0.0;
+        BLPoint worstAt;
+        for (const jitnodes::Primitive& p : g->primitives()) {
+            const auto at = [&](std::uint32_t i) { return BLPoint(g->x()[p.start + i % p.count], g->y()[p.start + i % p.count]); };
+            for (std::uint32_t k = 0; k < p.count; k += 3) {
+                for (int s = 0; s < 80; ++s) {
+                    const double t = s / 80.0, u = 1.0 - t;
+                    const BLPoint a = at(k), b = at(k + 1), c = at(k + 2), d = at(k + 3);
+                    const BLPoint q(u * u * u * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t * t * t * d.x,
+                                    u * u * u * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t * t * t * d.y);
+                    double nearest = 1e9;
+                    for (std::size_t i = 0; i < edges; ++i) {
+                        const BLPoint& from = shape.corners[i];
+                        const BLPoint& to = shape.corners[(i + 1) % shape.corners.size()];
+                        const double ex = to.x - from.x, ey = to.y - from.y;
+                        const double along = std::clamp(((q.x - from.x) * ex + (q.y - from.y) * ey) / (ex * ex + ey * ey), 0.0, 1.0);
+                        nearest = std::min(nearest, std::hypot(q.x - from.x - ex * along, q.y - from.y - ey * along));
+                    }
+                    if (std::abs(nearest - 4.0) > worst) {
+                        worst = std::abs(nearest - 4.0);
+                        worstAt = q;
+                    }
+                }
+            }
+        }
+        EXPECT_EQ(g->primitiveCount(), shape.closed ? 2u : 1u) << shape.name;
+        std::printf("%s: furthest from the radius %.3f\n", shape.name, worst);
+        EXPECT_LT(worst, 0.8) << shape.name << " at " << worstAt.x << "," << worstAt.y;
+    }
+}
+
+// A round nib goes round a corner in an arc that leaves the straight sides where they are: the sides must not swell or dip next to the arc.
+TEST(BrushedOutline, theSidesStayStraightRightUpToTheArcRoundACorner) {
+    const double radius = 26.5;
+    const auto regular = [](int sides, double outer, double inner) {
+        std::vector<BLPoint> points;
+        const int n = inner > 0.0 ? 2 * sides : sides;
+        for (int i = 0; i < n; ++i) {
+            const double a = 6.283185307179586 * i / n - 1.5707963267948966;
+            const double r = inner > 0.0 && i % 2 != 0 ? inner : outer;
+            points.push_back(BLPoint(400.0 + r * std::cos(a), 400.0 + r * std::sin(a)));
+        }
+        return points;
+    };
+    struct Shape {
+        const char* name;
+        std::vector<BLPoint> corners;
+        bool closed;
+        bool recorded = false;   // as a pen records it: a sample every few units, each with its time
+    };
+    const std::vector<Shape> shapesToBrush = {{"recorded V", {BLPoint(100, 100), BLPoint(293, 262), BLPoint(486, 100)}, false, true},
+                                              {"recorded zigzag", {BLPoint(100, 197), BLPoint(208, 100), BLPoint(316, 197), BLPoint(424, 100), BLPoint(532, 197)}, false, true},
+                                              {"square", {BLPoint(100, 100), BLPoint(272, 100), BLPoint(272, 272), BLPoint(100, 272)}, true},
+                                              {"triangle", regular(3, 108.0, 0.0), true},
+                                              {"octagon", regular(8, 87.0, 0.0), true},
+                                              {"star", regular(5, 117.0, 52.0), true},
+                                              {"open V", {BLPoint(100, 100), BLPoint(293, 262), BLPoint(486, 100)}, false},
+                                              {"zigzag", {BLPoint(100, 197), BLPoint(208, 100), BLPoint(316, 197), BLPoint(424, 100), BLPoint(532, 197)}, false}};
+    for (const Shape& shape : shapesToBrush) {
+        const std::size_t edges = shape.closed ? shape.corners.size() : shape.corners.size() - 1;
+        auto source = std::make_shared<jitnodes::Geometry>();
+        std::vector<BLPoint> samples = shape.corners;
+        if (shape.recorded) {
+            samples.clear();
+            for (std::size_t i = 0; i < edges; ++i) {
+                const BLPoint& a = shape.corners[i];
+                const BLPoint& b = shape.corners[i + 1];
+                for (int k = 0; k < 24; ++k) {
+                    samples.push_back(BLPoint(a.x + (b.x - a.x) * k / 24.0, a.y + (b.y - a.y) * k / 24.0));
+                }
+            }
+            samples.push_back(shape.corners.back());
+        }
+        source->resizePoints(samples.size());
+        for (std::size_t i = 0; i < samples.size(); ++i) {
+            source->x()[i] = float(samples[i].x);
+            source->y()[i] = float(samples[i].y);
+        }
+        if (shape.recorded) {
+            float* times = source->attrib(jitnodes::AttribClass::point, "t", jitnodes::AttribType::float32).floats().data();
+            for (std::size_t i = 0; i < samples.size(); ++i) {
+                times[i] = float(i) * 0.01f;
+            }
+        }
+        jitnodes::Primitive prim;
+        prim.start = 0;
+        prim.count = std::uint32_t(samples.size());
+        prim.closed = shape.closed;
+        source->addShapePrimitive(prim, "s");
+        jitnodes::Network net(1);
+        const jitnodes::NodeId src = net.addNode("geometry");
+        net.node(src).setGeometryParam("geometry", source);
+        const jitnodes::NodeId pen = net.addNode("calligraphy");
+        net.connect(src, pen);
+        net.node(pen).setFloat("width", float(2.0 * radius));
+        net.node(pen).setFloat("roundness", 100.0f);
+        const jitnodes::GeometryHandle g = net.cook(pen);
+        double worstSide = 0.0, worstArc = 0.0;
+        BLPoint sideAt, arcAt;
+        for (const jitnodes::Primitive& p : g->primitives()) {
+            const auto at = [&](std::uint32_t i) { return BLPoint(g->x()[p.start + i % p.count], g->y()[p.start + i % p.count]); };
+            for (std::uint32_t k = 0; k < p.count; k += 3) {
+                for (int s = 0; s < 80; ++s) {
+                    const double t = s / 80.0, u = 1.0 - t;
+                    const BLPoint a = at(k), b = at(k + 1), c = at(k + 2), d = at(k + 3);
+                    const BLPoint q(u * u * u * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t * t * t * d.x,
+                                    u * u * u * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t * t * t * d.y);
+                    double nearest = 1e9;
+                    bool side = false;
+                    for (std::size_t i = 0; i < edges; ++i) {
+                        const BLPoint& from = shape.corners[i];
+                        const BLPoint& to = shape.corners[(i + 1) % shape.corners.size()];
+                        const double ex = to.x - from.x, ey = to.y - from.y;
+                        const double raw = ((q.x - from.x) * ex + (q.y - from.y) * ey) / (ex * ex + ey * ey);
+                        const double along = std::clamp(raw, 0.0, 1.0);
+                        const double distance = std::hypot(q.x - from.x - ex * along, q.y - from.y - ey * along);
+                        if (distance < nearest) {
+                            nearest = distance;
+                            side = raw > 0.0 && raw < 1.0;
+                        }
+                    }
+                    const double off = std::abs(nearest - radius);
+                    if (off > (side ? worstSide : worstArc)) {
+                        (side ? worstSide : worstArc) = off;
+                        (side ? sideAt : arcAt) = q;
+                    }
+                }
+            }
+        }
+        std::printf("%s: off the sides %.3f, off the arcs %.3f\n", shape.name, worstSide, worstArc);
+        EXPECT_LT(worstSide, 0.15) << shape.name << " at " << sideAt.x << "," << sideAt.y;
+        EXPECT_LT(worstArc, 0.3) << shape.name << " at " << arcAt.x << "," << arcAt.y;
+    }
 }
 
 TEST(BrushedOutline, aFigureOfEightIsHitAlongItsWholePathAndNotOutsideIt) {
