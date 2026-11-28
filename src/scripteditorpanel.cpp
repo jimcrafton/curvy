@@ -61,10 +61,7 @@ namespace curvy {
         body().addChild(editor_);
         editor_->onExecuteKey = [this]() { run(); };
         editor_->onCheckSyntax = [this](const std::string& code) -> std::optional<SyntaxProblem> {
-            if (onCheckSyntax) {
-                return onCheckSyntax(code);
-            }
-            return std::nullopt;
+            return onCheckSyntax.call(std::nullopt, code);
         };
         editor_->onHistoryChanged = [this]() { historyChanged(); };
         editor_->onSelectionChanged = [this]() { updateRunLabel(); };
@@ -93,9 +90,7 @@ namespace curvy {
         };
         runButton_->onClick += [this](Control&) {
             if (running_) {
-                if (onStop) {
-                    onStop();
-                }
+                onStop(*this);
                 return SyncReturn::Handled;
             }
             run();
@@ -116,9 +111,6 @@ namespace curvy {
         }
         if (scratchDirty_) {
             writeScratch();   // a pause was still running: do not lose what was typed in it
-        }
-        if (onDestroyed) {
-            onDestroyed();
         }
     }
 
@@ -262,9 +254,7 @@ namespace curvy {
         file_ = path;
         setScript(normalized(bytes));
         scheduleScratch();   // removes a stale scratch copy
-        if (onFileChanged) {
-            onFileChanged(file_);
-        }
+        onFileChanged(*this, file_);
         return true;
     }
 
@@ -286,9 +276,7 @@ namespace curvy {
         modified_ = false;
         updateTitle();
         scheduleScratch();
-        if (onFileChanged) {
-            onFileChanged(file_);
-        }
+        onFileChanged(*this, file_);
         return true;
     }
 
@@ -322,7 +310,7 @@ namespace curvy {
     }
 
     void ScriptEditorPanel::run() {
-        if (!onRun || running_) {
+        if (onRun.empty() || running_) {
             return;
         }
         std::string code;
@@ -331,14 +319,12 @@ namespace curvy {
         // Python would only print the error in the console; saying it here, before anything runs, keeps the console's history for real runs.
         if (onCheckSyntax) {
             if (const std::optional<SyntaxProblem> problem = onCheckSyntax(code)) {
-                if (onMessage) {
-                    onMessage("Not run - " + std::string(hasSelection() ? "selection " : "") + "line " + std::to_string(problem->line) + ", col " +
-                              std::to_string(problem->column) + ": " + problem->message);
-                }
+                onMessage(*this, "Not run - " + std::string(hasSelection() ? "selection " : "") + "line " + std::to_string(problem->line) + ", col " +
+                                     std::to_string(problem->column) + ": " + problem->message);
                 return;
             }
         }
-        onRun(code, name);
+        onRun(*this, code, name);
     }
 
     void ScriptEditorPanel::open() {
@@ -350,8 +336,8 @@ namespace curvy {
             return;
         }
         std::string error;
-        if (!load(path, error) && onMessage) {
-            onMessage(error);
+        if (!load(path, error)) {
+            onMessage(*this, error);
         }
     }
 
@@ -364,8 +350,8 @@ namespace curvy {
             return;
         }
         std::string error;
-        if (!save(path, error) && onMessage) {
-            onMessage(error);
+        if (!save(path, error)) {
+            onMessage(*this, error);
         }
     }
 

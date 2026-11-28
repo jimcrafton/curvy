@@ -99,7 +99,10 @@ TEST_F(TransformPanelTest, aTypedValueMovesTheObjectAsOneUndoStep) {
 TEST_F(TransformPanelTest, textThatIsNotANumberIsRefusedAndChangesNothing) {
     ASSERT_TRUE(click(100.0, 100.0));
     std::string refused;
-    panel().onRefused = [&](const std::string& message) { refused = message; };
+    panel().onRefused += [&](curvy::TransformPanel&, const std::string& message) {
+        refused = message;
+        return newui::SyncReturn::Handled;
+    };
     panel().setValue(Part::Object, "tx", "abc");
     EXPECT_EQ(refused, "'abc' is not a number");
     EXPECT_EQ(panel().value(Part::Object, "tx"), "0");

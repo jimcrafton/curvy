@@ -5,7 +5,9 @@
 #include "curvy/panel.h"
 #include "curvy/panelsmenu.h"
 
+#include <newui/callback.h>
 #include <newui/controls.h>
+#include <newui/delegate.h>
 #include <newui/groupedlist.h>
 
 #include <functional>
@@ -29,20 +31,19 @@ namespace curvy {
         void refresh();
 
         // `+`: make a new asset (the owner opens the properties dialog on a blank definition or on the selected subnet).
-        std::function<void()> onNewRequested;
+        newui::Delegate<AssetManagerPanel> onNewRequested;
         // Edit...: open the properties dialog on the selected asset.
-        std::function<void()> onEditRequested;
+        newui::Delegate<AssetManagerPanel> onEditRequested;
         // Save to library, and the two lines of the "..." menu: the owner asks for the file or folder and calls the model.
-        std::function<void()> onSaveToLibraryRequested;
-        std::function<void()> onLoadFileRequested;
-        std::function<void()> onLoadFolderRequested;
+        newui::Delegate<AssetManagerPanel> onSaveToLibraryRequested;
+        newui::Delegate<AssetManagerPanel> onLoadFileRequested;
+        newui::Delegate<AssetManagerPanel> onLoadFolderRequested;
         // Publish, Revert, Duplicate and Restore of the "..." menu; `what` is the library command word and `name` the selected asset.
-        std::function<void(const std::string& what, const std::string& name)> onAssetActionRequested;
+        newui::Delegate<AssetManagerPanel, const std::string& /*what*/, const std::string& /*name*/> onAssetActionRequested;
         // A command failed or finished: the text for the status line of the window.
-        std::function<void(const std::string& message)> onMessage;
+        newui::Delegate<AssetManagerPanel, const std::string&> onMessage;
         // Shows a menu at a screen point (the "..." button); without it the menu is not shown.
-        std::function<void(const std::vector<PanelMenuEntry>&, const newui::Point&)> presentMenu;
-        std::function<void()> onDestroyed;
+        newui::Callback<void(const std::vector<PanelMenuEntry>&, const newui::Point&)> presentMenu;
 
         // What is on show, for tests. Rows are the assets in list order, titles the group headings.
         std::vector<std::string> shownNames() const;

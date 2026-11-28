@@ -218,7 +218,7 @@ namespace curvy {
             applyTheme(dark);
         }
         applyContentBackground();
-        if (scriptEditorPanel_ != nullptr) {
+        if (scriptEditorPanel_) {
             scriptEditorPanel_->applySettings(settings_);   // font, tab width and colours
         }
         docks_->refresh();
@@ -392,7 +392,7 @@ namespace curvy {
 
     void WorkspaceController::runScriptFile(const std::string& path, std::vector<std::string> arguments, bool exitWhenDone) {
         exitWhenScriptDone_ = exitWhenDone;
-        if (scriptConsole_ == nullptr || pyConsolePanel_ == nullptr) {
+        if (scriptConsole_ == nullptr || !pyConsolePanel_) {
             std::fprintf(stderr, "curvy: Python is not available, so %s was not run\n", path.c_str());
             finishCommandLineRun(4);
             return;
@@ -644,19 +644,16 @@ namespace curvy {
             rightDock_->sync();
         };
 
-        documentPanel_ = new DocumentPanel(document_);
-        rightDock_->addPanel(documentPanel_);
-        nodePanel_ = new NodePanel(document_, *canvas_);
-        rightDock_->addPanel(nodePanel_);
-        nodePanel_->onCommand = [this](const std::string& command) {
+        documentPanel_ = addDockPanel<DocumentPanel>(document_);
+        nodePanel_ = addDockPanel<NodePanel>(document_, *canvas_);
+        listen(nodePanel_->onCommand, [this](const std::string& command) {
             runGraphCommand(command);
             if (graphOverlay_->isVisible()) {
                 focusGraph();
             }
-        };
-        nodePanel_->onRefused = [this](const std::string& message) { model_->say(message); };
-        nodePanel_->onDestroyed = [this]() { nodePanel_ = nullptr; };
-        nodePanel_->onCodeToggled = [this](bool open) {
+        });
+        listen(nodePanel_->onRefused, [this](const std::string& message) { model_->say(message); });
+        listen(nodePanel_->onCodeToggled, [this](bool open) {
             if (open) {
                 dockWidthBeforeCode_ = docks_->size(DockSide::Right);
                 if (dockWidthBeforeCode_ < NodePanel::kCodeWidth) {
@@ -666,53 +663,46 @@ namespace curvy {
                 docks_->setSize(DockSide::Right, dockWidthBeforeCode_);
                 dockWidthBeforeCode_ = 0.0f;
             }
-        };
-        nodePanel_->onEdited = [this]() {
+        });
+        listen(nodePanel_->onEdited, [this]() {
             graphView_->style().markDirty();
             canvas_->style().markDirty();
-        };
-        nodePanel_->onCheckPython = [this](const std::string& code) -> std::optional<SyntaxProblem> {
+        });
+        nodePanel_->onCheckPython.set(*this, [this](const std::string& code) -> std::optional<SyntaxProblem> {
             return scriptConsole_ != nullptr ? scriptConsole_->checkSyntax(code) : std::nullopt;
-        };
-        nodePanel_->onPythonCodeCommitted = [this](const std::string& code) {
+        });
+        const auto trustCode = [this](const std::string& code) {
             if (pythonNodeTrust_) {
                 pythonNodeTrust_->trust(code);
             }
         };
-        nodePanel_->onPythonCodeAllowed = nodePanel_->onPythonCodeCommitted;
+        listen(nodePanel_->onPythonCodeCommitted, trustCode);
+        listen(nodePanel_->onPythonCodeAllowed, trustCode);
         if (auto* data = dynamic_cast<Button*>(nodePanel_->findView("graphDataButton"))) {
             data->onClick += [this](Control&) {
                 showPointTable();
                 return SyncReturn::Handled;
             };
         }
-        transformPanel_ = new TransformPanel(document_, graphView_->selectionModel());
-        rightDock_->addPanel(transformPanel_);
-        transformPanel_->onRefused = [this](const std::string& message) { model_->say(message); };
-        transformPanel_->onDestroyed = [this]() { transformPanel_ = nullptr; };
-        transformPanel_->onEdited = [this]() {
+        transformPanel_ = addDockPanel<TransformPanel>(document_, graphView_->selectionModel());
+        listen(transformPanel_->onRefused, [this](const std::string& message) { model_->say(message); });
+        listen(transformPanel_->onEdited, [this]() {
             graphView_->style().markDirty();
             canvas_->style().markDirty();
-        };
-        toolOptionsPanel_ = new ToolOptionsPanel();
-        rightDock_->addPanel(toolOptionsPanel_);
-        toolOptionsPanel_->onToggled = [this]() { focusCanvas(); };
-        toolOptionsPanel_->onDestroyed = [this]() { toolOptionsPanel_ = nullptr; };
-        selectPanel_ = new SelectPanel(document_, graphView_->selectionModel());
-        rightDock_->addPanel(selectPanel_);
-        selectPanel_->onMessage = [this](const std::string& message) { model_->say(message); };
-        selectPanel_->onDestroyed = [this]() { selectPanel_ = nullptr; };
+        });
+        toolOptionsPanel_ = addDockPanel<ToolOptionsPanel>();
+        listen(toolOptionsPanel_->onToggled, [this]() { focusCanvas(); });
+        selectPanel_ = addDockPanel<SelectPanel>(document_, graphView_->selectionModel());
+        listen(selectPanel_->onMessage, [this](const std::string& message) { model_->say(message); });
         createAssetPanel();
         if (scriptConsole_ != nullptr) {
-            pyConsolePanel_ = new PyConsolePanel(*scriptConsole_, &document_);
+            pyConsolePanel_ = addDockPanel<PyConsolePanel>(*scriptConsole_, &document_);
             pyConsolePanel_->setSelection(&graphView_->selectionModel());
-            rightDock_->addPanel(pyConsolePanel_);
-            pyConsolePanel_->onDestroyed = [this]() { pyConsolePanel_ = nullptr; };
-            pyConsolePanel_->onBeforeRun = [this]() {
+            listen(pyConsolePanel_->onBeforeRun, [this]() {
                 frame_.rootView().repaintNow();
                 ::UpdateWindow(frame_.rootView().windowHandle());
-            };
-            pyConsolePanel_->onFinished = [this](const ScriptResult& result) {
+            });
+            listen(pyConsolePanel_->onFinished, [this](const ScriptResult& result) {
                 if (startupRunning_) {
                     startupRunning_ = false;
                     if (!result.ok) {
@@ -731,11 +721,11 @@ namespace curvy {
                 std::fflush(stdout);
                 std::fflush(stderr);
                 finishCommandLineRun(result.ok ? 0 : (result.cancelled ? 2 : 1));
-            };
-            pyConsolePanel_->onRunningChanged = [this](bool running) {
+            });
+            listen(pyConsolePanel_->onRunningChanged, [this](bool running) {
                 busy_ = running;
                 taskLabel_ = "A script is running";
-                if (scriptEditorPanel_ != nullptr) {
+                if (scriptEditorPanel_) {
                     scriptEditorPanel_->setRunning(running);
                 }
                 if (running) {
@@ -746,44 +736,42 @@ namespace curvy {
                         model_->say(scriptStatusText(true));
                     }
                 }
-            };
-            pyConsolePanel_->onExecuted = [this]() {
+            });
+            listen(pyConsolePanel_->onExecuted, [this]() {
                 showTitle();   // the modified marker is not refreshed while a script runs
                 graphView_->style().markDirty();
                 canvas_->style().markDirty();
-                if (nodePanel_ != nullptr) {
+                if (nodePanel_) {
                     nodePanel_->show(graphView_->selectionModel().primary());
                 }
-                if (transformPanel_ != nullptr) {
+                if (transformPanel_) {
                     transformPanel_->refresh();
                 }
-                if (selectPanel_ != nullptr) {
+                if (selectPanel_) {
                     selectPanel_->refresh();
                 }
-            };
-            scriptEditorPanel_ = new ScriptEditorPanel();
-            rightDock_->addPanel(scriptEditorPanel_);
-            scriptEditorPanel_->onDestroyed = [this]() { scriptEditorPanel_ = nullptr; };
+            });
+            scriptEditorPanel_ = addDockPanel<ScriptEditorPanel>();
             scriptEditorPanel_->applySettings(settings_);
-            scriptEditorPanel_->onRun = [this](const std::string& code, const std::string& name) {
-                if (pyConsolePanel_ != nullptr) {
+            listen(scriptEditorPanel_->onRun, [this](const std::string& code, const std::string& name) {
+                if (pyConsolePanel_) {
                     pyConsolePanel_->runScript(code, name);
                 }
-            };
-            scriptEditorPanel_->onStop = [this]() {
-                if (pyConsolePanel_ != nullptr) {
+            });
+            listen(scriptEditorPanel_->onStop, [this]() {
+                if (pyConsolePanel_) {
                     pyConsolePanel_->cancelRun();
                 }
-            };
-            scriptEditorPanel_->onChooseOpen = [this]() {
+            });
+            scriptEditorPanel_->onChooseOpen.set(*this, [this]() {
                 FileDialogOptions options;
                 options.title = "Open script";
                 options.filters.push_back({"Python scripts", "*.py"});
                 options.filters.push_back({"All Files", "*.*"});
                 std::string file;
                 return Dialog::showOpenFile(frame_.frameHandle(), options, file) ? std::filesystem::path(file) : std::filesystem::path();
-            };
-            scriptEditorPanel_->onChooseSave = [this](const std::filesystem::path& current) {
+            });
+            scriptEditorPanel_->onChooseSave.set(*this, [this](const std::filesystem::path& current) {
                 FileDialogOptions options;
                 options.title = "Save script";
                 options.filters.push_back({"Python scripts", "*.py"});
@@ -791,28 +779,28 @@ namespace curvy {
                 options.defaultFileName = current.empty() ? std::string("script.py") : current.filename().string();
                 std::string file;
                 return Dialog::showSaveFile(frame_.frameHandle(), options, file) ? std::filesystem::path(file) : std::filesystem::path();
-            };
-            scriptEditorPanel_->onMessage = [this](const std::string& message) { model_->say(message); };
+            });
+            listen(scriptEditorPanel_->onMessage, [this](const std::string& message) { model_->say(message); });
             if (!settingsPath_.empty()) {
                 // Next to the settings file, so a run with another --settings file keeps its own script.
                 scriptEditorPanel_->setScratchFile(std::filesystem::path(settingsPath_).parent_path() / "scratch.py");
             }
-            scriptEditorPanel_->onCheckSyntax = [this](const std::string& code) { return scriptConsole_->checkSyntax(code); };
+            scriptEditorPanel_->onCheckSyntax.set(*this, [this](const std::string& code) { return scriptConsole_->checkSyntax(code); });
             scriptEditorPanel_->restoreFile(std::filesystem::u8path(settings_.editorFile));
-            scriptEditorPanel_->onFileChanged = [this](const std::filesystem::path& file) {
+            listen(scriptEditorPanel_->onFileChanged, [this](const std::filesystem::path& file) {
                 settings_.editorFile = file.u8string();
                 saveSettings();
-            };
+            });
         }
         // Whatever the selection is, picked in the graph view or on the canvas, is what the panel shows.
         graphView_->selectionModel().onChanged += [this](SelectionModel& selection) {
-            if (nodePanel_ != nullptr) {
+            if (nodePanel_) {
                 nodePanel_->show(selection.primary());
             }
-            if (transformPanel_ != nullptr) {
+            if (transformPanel_) {
                 transformPanel_->refresh();
             }
-            if (selectPanel_ != nullptr) {
+            if (selectPanel_) {
                 selectPanel_->refresh();
             }
             return SyncReturn::Ignored;
@@ -844,23 +832,22 @@ namespace curvy {
             }
         };
         wireSwatchActions(*swatchesTab_);
-        documentPanel_->layoutSwatches = [this](float width, float height) {
+        documentPanel_->layoutSwatches.set(*this, [this](float width, float height) {
             if (swatchesTab_ != nullptr) {
                 swatchesTab_->layoutFor(width, height);
             }
-        };
-        documentPanel_->swatchesShown = [this]() {
+        });
+        documentPanel_->swatchesShown.set(*this, [this]() {
             if (swatchesTab_ != nullptr) {
                 swatchesTab_->refresh();   // what is in use changes while shapes are drawn: it is read again when the tab is shown
             }
-        };
-        documentPanel_->swatchesContentHeight = [this]() { return swatchesTab_ != nullptr ? swatchesTab_->contentHeight() : 0.0f; };
+        });
+        documentPanel_->swatchesContentHeight.set(*this, [this]() { return swatchesTab_ != nullptr ? swatchesTab_->contentHeight() : 0.0f; });
         swatchesTab_->onContentHeightChanged = [this]() {
-            if (documentPanel_ != nullptr) {
+            if (documentPanel_) {
                 documentPanel_->fitHeight();
             }
         };
-        documentPanel_->onDestroyed = [this]() { documentPanel_ = nullptr; };
         if (SwatchPaletteController* cardSwatches = nodePanel_->swatches()) {
             wireSwatchActions(*cardSwatches);
         }
@@ -1187,7 +1174,7 @@ namespace curvy {
     // While the Node panel's colour card is open the number keys 1 to 8 apply the recent colours. The card lies over the canvas, so a click in it
     // leaves the keyboard with the canvas as often as with the graph view; both filters ask.
     bool WorkspaceController::recentColorKey(std::uint32_t vk, bool shift) {
-        if (shift || vk < vkNumber1 || vk > vkNumber8 || nodePanel_ == nullptr || !nodePanel_->colorPickerOpen()) {
+        if (shift || vk < vkNumber1 || vk > vkNumber8 || !nodePanel_ || !nodePanel_->colorPickerOpen()) {
             return false;
         }
         const std::size_t index = vk - vkNumber1;
@@ -1587,51 +1574,16 @@ namespace curvy {
         if (libraryListener_ != 0) {
             jitnodes::AssetLibrary::instance().removeListener(libraryListener_);
         }
-        document_.afterEdit = nullptr;
-        document_.beforeRemove = nullptr;
-        document_.afterRemove = nullptr;
-        document_.onTimeMoved = nullptr;
         clearScriptCommandHost(&scriptCommands_);
         for (Action& action : commandActions_) {
             loop_->unregisterAction(&action);
         }
-        if (transformPanel_ != nullptr) {
-            transformPanel_->onDestroyed = nullptr;
-        }
-        if (toolOptionsPanel_ != nullptr) {
-            toolOptionsPanel_->onDestroyed = nullptr;
-            toolOptionsPanel_->onToggled = nullptr;
-        }
-        if (selectPanel_ != nullptr) {
-            selectPanel_->onDestroyed = nullptr;
-            selectPanel_->onMessage = nullptr;
-        }
-        if (assetPanel_ != nullptr) {   // its callbacks name this window
-            assetPanel_->onDestroyed = nullptr;
-            assetPanel_->onNewRequested = nullptr;
-            assetPanel_->onEditRequested = nullptr;
-            assetPanel_->onSaveToLibraryRequested = nullptr;
-            assetPanel_->onLoadFileRequested = nullptr;
-            assetPanel_->onLoadFolderRequested = nullptr;
-            assetPanel_->onMessage = nullptr;
-            assetPanel_->presentMenu = nullptr;
-        }
-        if (pyConsolePanel_ != nullptr) {
-            pyConsolePanel_->onDestroyed = nullptr;
-        }
-        if (scriptEditorPanel_ != nullptr) {
-            scriptEditorPanel_->onDestroyed = nullptr;
-        }
-        if (documentPanel_ != nullptr) {
-            documentPanel_->onDestroyed = nullptr;
-            documentPanel_->layoutSwatches = nullptr;
-            documentPanel_->swatchesShown = nullptr;
-            documentPanel_->swatchesContentHeight = nullptr;
+        // Null when the window's teardown already freed the panels; otherwise the root view frees them after the document has gone.
+        if (documentPanel_) {
             documentPanel_->releaseDocument();
         }
-        if (nodePanel_ != nullptr) {   // null when the window's teardown already destroyed the panel
-            nodePanel_->onDestroyed = nullptr;
-            nodePanel_->releaseDocument();   // the dock destroys the panel after the document is gone
+        if (nodePanel_) {
+            nodePanel_->releaseDocument();
         }
         if (scriptConsole_ != nullptr) {
             scriptConsole_->abort();   // a background script edits the document that is about to go
@@ -1718,7 +1670,7 @@ namespace curvy {
         if (assetEvents_) {
             assetEvents_->remember(document_);
         }
-        if (documentPanel_ != nullptr) {
+        if (documentPanel_) {
             documentPanel_->refresh();
             swatchesTab_->setDocumentOpen(true);   // New and Open change the palettes without telling the tab
         }
@@ -1952,7 +1904,7 @@ namespace curvy {
     }
 
     void WorkspaceController::showScriptsMenu(const Point& screen) {
-        if (scriptConsole_ == nullptr || pyConsolePanel_ == nullptr) {
+        if (scriptConsole_ == nullptr || !pyConsolePanel_) {
             model_->say("Python is not available, so scripts cannot run");
             return;
         }
@@ -1982,7 +1934,7 @@ namespace curvy {
     }
 
     void WorkspaceController::runStartupScripts() {
-        if (scriptConsole_ == nullptr || pyConsolePanel_ == nullptr || settingsPath_.empty()) {   // a window without a settings file (the tests) never reads the user's folder
+        if (scriptConsole_ == nullptr || !pyConsolePanel_ || settingsPath_.empty()) {   // a window without a settings file (the tests) never reads the user's folder
             return;
         }
         startupQueue_.clear();
@@ -2169,7 +2121,7 @@ namespace curvy {
         graphView_->setDocument(&document_);
         canvas_->zoomToFit(1.0f);
         model_->setDocument(true, settings.name());
-        if (documentPanel_ != nullptr) {
+        if (documentPanel_) {
             documentPanel_->refresh();
             swatchesTab_->setDocumentOpen(true);   // New changes the palettes without telling the tab
         }
@@ -2228,7 +2180,7 @@ namespace curvy {
                 break;
         }
         model_->setDocument(true, document_.name());
-        if (documentPanel_ != nullptr) {
+        if (documentPanel_) {
             documentPanel_->refresh();
             swatchesTab_->setDocumentOpen(true);   // New and Open change the palettes without telling the tab
         }
@@ -2376,7 +2328,7 @@ namespace curvy {
 
         commands_.add("select.by", "Select by...", "Select", [this] { showSelectPanel(); });
         commands_.add("select.similar", "Select similar", "Select", [this] {
-            if (selectPanel_ != nullptr && !selectPanel_->selectSimilar()) {
+            if (selectPanel_ && !selectPanel_->selectSimilar()) {
                 model_->say(selectPanel_->status());
             }
         });
@@ -2517,7 +2469,7 @@ namespace curvy {
     }
 
     void WorkspaceController::showSelectPanel() {
-        if (selectPanel_ == nullptr) {
+        if (!selectPanel_) {
             return;
         }
         ensureDockShown(DockSide::Right);
@@ -2748,7 +2700,7 @@ namespace curvy {
     }
 
     bool WorkspaceController::optionsInPanel() const {
-        if (toolOptionsPanel_ == nullptr || docks_ == nullptr || docks_->collapsed(DockSide::Right)) {
+        if (!toolOptionsPanel_ || docks_ == nullptr || docks_->collapsed(DockSide::Right)) {
             return false;
         }
         const PanelInfo* info = panelLayout_.find("toolOptions");
@@ -2951,7 +2903,7 @@ namespace curvy {
         }
         // The handler runs the callback as a script run, so it gets the document, one undo step, the console's output and its time limit.
         const auto handler = [this, id, title] {
-            if (pyConsolePanel_ == nullptr) {
+            if (!pyConsolePanel_) {
                 model_->say("Python is not available, so " + title + " cannot run");
                 return;
             }
@@ -3227,23 +3179,21 @@ namespace curvy {
         }
         assetModel_->refresh();
 
-        assetPanel_ = new AssetManagerPanel(assetModel_);
-        rightDock_->addPanel(assetPanel_);
-        assetPanel_->onMessage = [this](const std::string& message) { model_->say(message); };
-        assetPanel_->onDestroyed = [this]() { assetPanel_ = nullptr; };
-        assetPanel_->onNewRequested = [this]() { newAsset(); };
-        assetPanel_->onEditRequested = [this]() { editAsset(); };
-        assetPanel_->onAssetActionRequested = [this](const std::string& what, const std::string& name) {
+        assetPanel_ = addDockPanel<AssetManagerPanel>(assetModel_);
+        listen(assetPanel_->onMessage, [this](const std::string& message) { model_->say(message); });
+        listen(assetPanel_->onNewRequested, [this]() { newAsset(); });
+        listen(assetPanel_->onEditRequested, [this]() { editAsset(); });
+        listen(assetPanel_->onAssetActionRequested, [this](const std::string& what, const std::string& name) {
             if (what == "edit") {
                 editInputAsset(name);
             } else {
                 libraryCommand(what, name);
             }
-        };
-        assetPanel_->presentMenu = [this](const std::vector<PanelMenuEntry>& entries, const Point& screen) {
+        });
+        assetPanel_->presentMenu.set(*this, [this](const std::vector<PanelMenuEntry>& entries, const Point& screen) {
             PanelsMenu::popup(frame_.frameHandle(), entries, screen);
-        };
-        assetPanel_->onSaveToLibraryRequested = [this]() {
+        });
+        listen(assetPanel_->onSaveToLibraryRequested, [this]() {
             const std::string name = assetModel_->selected();
             if (name.empty()) {
                 return;
@@ -3260,8 +3210,8 @@ namespace curvy {
                 const std::string error = assetModel_->saveToLibrary(file);
                 model_->say(error.empty() ? "Saved " + name + " to " + file : error);
             }
-        };
-        assetPanel_->onLoadFileRequested = [this]() {
+        });
+        listen(assetPanel_->onLoadFileRequested, [this]() {
             FileDialogOptions options;
             options.title = "Load asset";
             options.filters.push_back({"Asset files", "*.asset.json"});
@@ -3271,8 +3221,8 @@ namespace curvy {
                 const std::string error = assetModel_->installFile(file);
                 model_->say(error.empty() ? "Loaded " + file : error);
             }
-        };
-        assetPanel_->onLoadFolderRequested = [this]() {
+        });
+        listen(assetPanel_->onLoadFolderRequested, [this]() {
             FileDialogOptions options;
             options.title = "Load assets from a folder";
             std::string folder;
@@ -3281,7 +3231,7 @@ namespace curvy {
                 const std::string error = assetModel_->installFolder(folder, &loaded);
                 model_->say(error.empty() ? "Loaded " + std::to_string(loaded) + " asset(s) from " + folder : error);
             }
-        };
+        });
         assetPanel_->onCollapsedChanged += [this](Panel&) {
             if (assetModel_ != nullptr) {
                 assetModel_->refresh();   // what was skipped while it was collapsed
@@ -3290,7 +3240,7 @@ namespace curvy {
         };
         // The instance counts follow the graph.
         document_.onGraphChanged += [this](GraphDocument&) {
-            if (assetModel_ != nullptr && assetPanel_ != nullptr && !assetPanel_->collapsed()) {
+            if (assetModel_ != nullptr && assetPanel_ && !assetPanel_->collapsed()) {
                 assetModel_->refresh();
             }
             return SyncReturn::Handled;
@@ -3389,7 +3339,7 @@ namespace curvy {
 
     void WorkspaceController::wireAssetEvents() {
         const auto idle = [this]() { return assetEvents_ && scriptConsole_ != nullptr && !scriptConsole_->running(); };
-        document_.afterEdit = [this, idle](const std::string& description) {
+        listen(document_.afterEdit, [this, idle](const std::string& description) {
             if (!idle()) {
                 return;
             }
@@ -3402,8 +3352,8 @@ namespace curvy {
             if (!errors.empty()) {
                 model_->say(errors);
             }
-        };
-        document_.beforeRemove = [this, idle](const std::vector<NodeRef>& nodes) {
+        });
+        listen(document_.beforeRemove, [this, idle](const std::vector<NodeRef>& nodes) {
             deleteMark_.reset();
             deleteErrors_.clear();
             if (!idle()) {
@@ -3411,8 +3361,8 @@ namespace curvy {
             }
             deleteMark_ = document_.undoStack().depth();
             deleteErrors_ = assetEvents_->fireDeletedFor(document_, &graphView_->selectionModel(), nodes);
-        };
-        document_.afterRemove = [this]() {
+        });
+        listen(document_.afterRemove, [this]() {
             if (deleteMark_ && document_.undoStack().depth() > *deleteMark_ + 1) {
                 document_.undoStack().mergeSince(*deleteMark_, "Delete");   // the scripts' steps and the delete are one
             }
@@ -3421,8 +3371,8 @@ namespace curvy {
                 model_->say(deleteErrors_);
                 deleteErrors_.clear();
             }
-        };
-        document_.onTimeMoved = [this, idle]() {
+        });
+        listen(document_.onTimeMoved, [this, idle]() {
             if (!idle()) {
                 return;   // the previous call is still running
             }
@@ -3433,7 +3383,7 @@ namespace curvy {
             if (!errors.empty()) {
                 model_->say(errors);
             }
-        };
+        });
     }
 
     void WorkspaceController::flushInstalledEvents() {

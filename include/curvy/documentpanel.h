@@ -3,10 +3,10 @@
 #include "curvy/panel.h"
 #include "curvy/sketchdocument.h"
 
+#include <newui/callback.h>
 #include <newui/controls.h>
 #include <newui/subview.h>
 
-#include <functional>
 #include <string>
 #include <vector>
 
@@ -39,15 +39,13 @@ namespace curvy {
         std::string memoryText(std::size_t row) const;
 
         // Called with the size of the Swatches page whenever the panel is laid out, and when that tab is chosen.
-        std::function<void(float width, float height)> layoutSwatches;
+        newui::Callback<void(float width, float height)> layoutSwatches;
         // How tall the Swatches content wants to be (the owner's SwatchesTab knows it). The panel asks for that much height while that tab shows, up to a
         // limit, and the page scrolls beyond it.
-        std::function<float()> swatchesContentHeight;
+        newui::Callback<float()> swatchesContentHeight;
         // Sets the panel's preferred height for the tab that shows (a no-op once the user has resized the panel). Call it when the content's height changed.
         void fitHeight();
-        std::function<void()> swatchesShown;
-        // Called when the panel is destroyed (closing the window destroys the view tree before its owner).
-        std::function<void()> onDestroyed;
+        newui::Callback<void()> swatchesShown;
 
     private:
         void layoutParts();

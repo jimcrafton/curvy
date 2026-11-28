@@ -6,9 +6,9 @@
 #include "curvy/sketchdocument.h"
 
 #include <newui/controls.h>
+#include <newui/delegate.h>
 #include <newui/runloop.h>
 
-#include <functional>
 #include <string>
 #include <vector>
 
@@ -40,19 +40,17 @@ namespace curvy {
         // Stops the script that runs in the background (the Cancel button does the same).
         void cancelRun();
 
-        // Called with the result of every run, once it is shown (the owner of a command-line `--run` reports it and sets the exit code).
-        std::function<void(const ScriptResult&)> onFinished;
+        // Fired with the result of every run, once it is shown (the owner of a command-line `--run` reports it and sets the exit code).
+        newui::Delegate<PyConsolePanel, const ScriptResult&> onFinished;
 
-        // Called with true when a background script starts and false when its result is shown.
-        std::function<void(bool)> onRunningChanged;
+        // Fired with true when a background script starts and false when its result is shown.
+        newui::Delegate<PyConsolePanel, bool> onRunningChanged;
 
-        // Called right before a script starts, after the transcript shows that it is running: the owner paints the window now, because
+        // Fired right before a script starts, after the transcript shows that it is running: the owner paints the window now, because
         // nothing is painted until the script returns.
-        std::function<void()> onBeforeRun;
-        // Called after a script ran, so the owner can repaint what it may have changed.
-        std::function<void()> onExecuted;
-        // Called when the panel is destroyed (closing the window destroys the view tree before its owner).
-        std::function<void()> onDestroyed;
+        newui::Delegate<PyConsolePanel> onBeforeRun;
+        // Fired after a script ran, so the owner can repaint what it may have changed.
+        newui::Delegate<PyConsolePanel> onExecuted;
 
         // What the panel shows, for tests.
         const std::wstring& transcript() const { return output_->text(); }

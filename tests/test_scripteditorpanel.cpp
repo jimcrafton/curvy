@@ -72,9 +72,10 @@ TEST_F(ScriptEditorPanelTest, aMissingFileIsReportedAndLeavesTheTextAlone) {
 TEST_F(ScriptEditorPanelTest, runHandsTheTextAndTheFileNameToTheOwner) {
     std::string code;
     std::string name;
-    panel_->onRun = [&](const std::string& text, const std::string& label) {
+    panel_->onRun += [&](curvy::ScriptEditorPanel&, const std::string& text, const std::string& label) {
         code = text;
         name = label;
+        return newui::SyncReturn::Handled;
     };
     panel_->setScript("print(1)");
     panel_->run();
@@ -138,9 +139,10 @@ TEST_F(ScriptEditorPanelTest, theTitleShowsTheFileAndWhetherItHasUnsavedChanges)
 TEST_F(ScriptEditorPanelTest, runSendsTheSelectedLinesDedented) {
     std::string code;
     std::string name;
-    panel_->onRun = [&](const std::string& text, const std::string& label) {
+    panel_->onRun += [&](curvy::ScriptEditorPanel&, const std::string& text, const std::string& label) {
         code = text;
         name = label;
+        return newui::SyncReturn::Handled;
     };
     panel_->setScript("a = 1\n    b = 2\nc = 3\n");
     EXPECT_EQ(panel_->runButtonText(), "Run");
@@ -160,7 +162,10 @@ TEST_F(ScriptEditorPanelTest, runSendsTheSelectedLinesDedented) {
 
 TEST_F(ScriptEditorPanelTest, controlEnterAndF5RunTheScript) {
     int runs = 0;
-    panel_->onRun = [&runs](const std::string&, const std::string&) { ++runs; };
+    panel_->onRun += [&runs](curvy::ScriptEditorPanel&, const std::string&, const std::string&) {
+        ++runs;
+        return newui::SyncReturn::Handled;
+    };
     auto& controller = panel_->textControl()->controller();
     EXPECT_EQ(controller.handleKeyDown(newui::kmCtrl, 0, 1, newui::vkReturn), newui::SyncReturn::Handled);
     EXPECT_EQ(runs, 1);
@@ -171,8 +176,14 @@ TEST_F(ScriptEditorPanelTest, controlEnterAndF5RunTheScript) {
 TEST_F(ScriptEditorPanelTest, whileAScriptRunsTheRunButtonReadsStopAndRunDoesNothing) {
     int runs = 0;
     int stops = 0;
-    panel_->onRun = [&runs](const std::string&, const std::string&) { ++runs; };
-    panel_->onStop = [&stops]() { ++stops; };
+    panel_->onRun += [&runs](curvy::ScriptEditorPanel&, const std::string&, const std::string&) {
+        ++runs;
+        return newui::SyncReturn::Handled;
+    };
+    panel_->onStop += [&stops](curvy::ScriptEditorPanel&) {
+        ++stops;
+        return newui::SyncReturn::Handled;
+    };
     panel_->setScript("print(1)");
     EXPECT_EQ(panel_->runButtonText(), "Run");
 
@@ -384,7 +395,10 @@ TEST_F(ScriptEditorPanelTest, theFindSwitchesAreButtonsThatChangeTheSearch) {
 
 TEST_F(ScriptEditorPanelTest, theOpenFileIsRememberedForTheNextSession) {
     std::filesystem::path told;
-    panel_->onFileChanged = [&told](const std::filesystem::path& path) { told = path; };
+    panel_->onFileChanged += [&told](curvy::ScriptEditorPanel&, const std::filesystem::path& path) {
+        told = path;
+        return newui::SyncReturn::Handled;
+    };
     panel_->setScript("print(1)");
     std::string error;
     ASSERT_TRUE(panel_->save(file_, error)) << error;
@@ -423,7 +437,7 @@ TEST_F(ScriptEditorPanelTest, unsavedTextOfARememberedFileComesBackAsThatFileSti
 }
 
 TEST_F(ScriptEditorPanelTest, aSyntaxErrorIsNamedUnderTheEditorAndMarkedInTheText) {
-    panel_->onCheckSyntax = [](const std::string& code) -> std::optional<curvy::SyntaxProblem> {
+    panel_->onCheckSyntax.set(*panel_, [](const std::string& code) -> std::optional<curvy::SyntaxProblem> {
         if (code.find("oops") == std::string::npos) {
             return std::nullopt;
         }
@@ -434,7 +448,7 @@ TEST_F(ScriptEditorPanelTest, aSyntaxErrorIsNamedUnderTheEditorAndMarkedInTheTex
         problem.endColumn = 7;
         problem.message = "invalid syntax";
         return problem;
-    };
+    });
     panel_->setScript("a = 1\nb oops\n");
     ASSERT_TRUE(panel_->syntaxProblem().has_value());
     EXPECT_EQ(panel_->problemText(), "Line 2, col 3: invalid syntax");
@@ -462,7 +476,7 @@ TEST_F(ScriptEditorPanelTest, aSyntaxErrorIsNamedUnderTheEditorAndMarkedInTheTex
 }
 
 TEST_F(ScriptEditorPanelTest, theRealConsoleChecksTheScriptWithPythonItself) {
-    panel_->onCheckSyntax = [](const std::string& code) { return curvytest::sharedConsole().checkSyntax(code); };
+    panel_->onCheckSyntax.set(*panel_, [](const std::string& code) { return curvytest::sharedConsole().checkSyntax(code); });
     panel_->setScript("x = 1\nprint(x)\n");
     EXPECT_FALSE(panel_->syntaxProblem().has_value());
     panel_->setScript("def f(:\n    pass\n");
@@ -476,11 +490,17 @@ TEST_F(ScriptEditorPanelTest, theRealConsoleChecksTheScriptWithPythonItself) {
 }
 
 TEST_F(ScriptEditorPanelTest, runRefusesCodeThatDoesNotCompileAndSaysWhere) {
-    panel_->onCheckSyntax = [](const std::string& code) { return curvytest::sharedConsole().checkSyntax(code); };
+    panel_->onCheckSyntax.set(*panel_, [](const std::string& code) { return curvytest::sharedConsole().checkSyntax(code); });
     std::vector<std::string> ran;
     std::vector<std::string> said;
-    panel_->onRun = [&ran](const std::string& code, const std::string&) { ran.push_back(code); };
-    panel_->onMessage = [&said](const std::string& message) { said.push_back(message); };
+    panel_->onRun += [&ran](curvy::ScriptEditorPanel&, const std::string& code, const std::string&) {
+        ran.push_back(code);
+        return newui::SyncReturn::Handled;
+    };
+    panel_->onMessage += [&said](curvy::ScriptEditorPanel&, const std::string& message) {
+        said.push_back(message);
+        return newui::SyncReturn::Handled;
+    };
 
     panel_->setScript("x = 1\ny = (2 +\n");
     EXPECT_EQ(panel_->runButtonText(), "\xE2\x9A\xA0 Run") << "a warning sign while the script does not compile";
@@ -684,16 +704,16 @@ TEST_F(ScriptEditorPanelTest, unsavedTextComesBackInTheNextSessionFromTheScratch
 
 TEST_F(ScriptEditorPanelTest, openAndSaveUseTheChosenPaths) {
     panel_->setScript("saved text");
-    panel_->onChooseSave = [this](const std::filesystem::path&) { return file_; };
+    panel_->onChooseSave.set(*panel_, [this](const std::filesystem::path&) { return file_; });
     panel_->saveToFile();
     EXPECT_TRUE(std::filesystem::exists(file_));
 
     panel_->setScript("");
-    panel_->onChooseOpen = [this]() { return file_; };
+    panel_->onChooseOpen.set(*panel_, [this]() { return file_; });
     panel_->open();
     EXPECT_EQ(panel_->script(), "saved text");
 
-    panel_->onChooseOpen = []() { return std::filesystem::path(); };
+    panel_->onChooseOpen.set(*panel_, []() { return std::filesystem::path(); });
     panel_->setScript("untouched");
     panel_->open();
     EXPECT_EQ(panel_->script(), "untouched");

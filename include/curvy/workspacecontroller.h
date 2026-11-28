@@ -53,10 +53,12 @@
 #include "curvy/workspacemodel.h"
 
 #include <newui/action.h>
+#include <newui/componentref.h>
 #include <newui/controllers.h>
 #include <newui/controls.h>
 #include <newui/frame.h>
 #include <newui/pen.h>
+#include <newui/rootview.h>
 #include <newui/runloop.h>
 #include <newui/toolframe.h>
 
@@ -294,6 +296,21 @@ namespace curvy {
         static std::string fileNameOf(const std::string& path);
         // What a swatch strip's menus ask the workspace for (see SwatchPaletteController): the file dialogs, and the selection.
         void createAssetPanel();
+        // new T(args...) owned by the root view, added to the right dock.
+        template <typename T, typename... A>
+        T* addDockPanel(A&&... args) {
+            T* panel = frame_.rootView().createOwned<T>(std::forward<A>(args)...);
+            rightDock_->addPanel(panel);
+            return panel;
+        }
+        // Subscribes to a delegate for as long as this controller lives; the handler returns nothing.
+        template <typename DelegateT, typename Handler>
+        void listen(DelegateT& delegate, Handler handler) {
+            connect(delegate, [handler = std::move(handler)](auto&&, auto&&... args) mutable {
+                handler(std::forward<decltype(args)>(args)...);
+                return newui::SyncReturn::Handled;
+            });
+        }
         void openAssetProperties(AssetPropertiesSession& session, bool replaceSubnet);
         // The graph edits behind the Assets panel's buttons; each is one undo step and returns an error message or "".
         std::string addAssetInstance(const std::string& type);
@@ -363,10 +380,11 @@ namespace curvy {
         newui::SubView* graphOverlay_ = nullptr;
         std::unique_ptr<newui::ToolFrame> pointFrame_;
         std::unique_ptr<PointTable> pointTable_;
-        NodePanel* nodePanel_ = nullptr;   // in the right dock, which owns it
-        TransformPanel* transformPanel_ = nullptr;   // likewise
-        SelectPanel* selectPanel_ = nullptr;         // likewise
-        ToolOptionsPanel* toolOptionsPanel_ = nullptr;   // likewise
+        // The panels are owned by the root view (it frees them before its views go) and parented in the right dock or a floating frame.
+        newui::ComponentRef<NodePanel> nodePanel_;
+        newui::ComponentRef<TransformPanel> transformPanel_;
+        newui::ComponentRef<SelectPanel> selectPanel_;
+        newui::ComponentRef<ToolOptionsPanel> toolOptionsPanel_;
         std::unique_ptr<LibraryDocument> library_;
         bool libraryShown_ = false;
         newui::SubView* libraryBanner_ = nullptr;   // in the graph overlay, which owns it
@@ -381,7 +399,7 @@ namespace curvy {
         void refreshLibraryPublishState();
         void showLibraryBanner(bool shown);
         std::shared_ptr<AssetManagerModel> assetModel_;   // shared with the panel, which can outlive this
-        AssetManagerPanel* assetPanel_ = nullptr;   // likewise
+        newui::ComponentRef<AssetManagerPanel> assetPanel_;
         ScriptConsole* scriptConsole_ = nullptr;   // the application's, outlives the window
         std::unique_ptr<AssetEvents> assetEvents_;   // made with the console
         std::unique_ptr<PythonNodeTrust> pythonNodeTrust_;   // likewise
@@ -390,8 +408,8 @@ namespace curvy {
         std::map<std::string, int> installedSeen_;   // asset name -> version already announced with onInstalled
         int libraryListener_ = 0;
         bool installFlushQueued_ = false;
-        PyConsolePanel* pyConsolePanel_ = nullptr;   // likewise
-        ScriptEditorPanel* scriptEditorPanel_ = nullptr;   // likewise
+        newui::ComponentRef<PyConsolePanel> pyConsolePanel_;
+        newui::ComponentRef<ScriptEditorPanel> scriptEditorPanel_;
         std::list<newui::Action> commandActions_;   // one per registry entry (a list: removing one leaves the others where the run loop points)
         std::unique_ptr<GraphCrumbs> graphCrumbs_;
         RadialMenu* menu_ = nullptr;
@@ -399,7 +417,7 @@ namespace curvy {
         float dockWidthBeforeCode_ = 0.0f;   // the right dock's width before the node panel's code section widened it
         DockLayout panelLayout_;   // where every panel is; the dock views read it
         PanelDock* rightDock_ = nullptr;   // owned by the right area's view tree
-        DocumentPanel* documentPanel_ = nullptr;   // owned by rightDock_ (or by its floating frame)
+        newui::ComponentRef<DocumentPanel> documentPanel_;
         std::unique_ptr<FloatingPanels> floatingPanels_;   // declared before swatchesTab_: that is gone first, then the frames and their panels
         std::unique_ptr<SwatchesTab> swatchesTab_;   // declared after the document: gone before it (its views belong to the Document panel)
         newui::Label* hintTool_ = nullptr;

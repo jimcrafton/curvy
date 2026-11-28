@@ -26,13 +26,13 @@ namespace curvy {
         // Fired after every change of the graph (an edit, undo or redo, a load that replaced it, a clear); what holds NodeRefs prunes them here.
         newui::Delegate<GraphDocument> onGraphChanged;
         // Fired after the time moved and the views were told (not an undo step).
-        std::function<void()> onTimeMoved;
-        // removeGraphNode(s) calls these around a delete that was accepted: beforeRemove with the nodes still in place (before the edit is
+        newui::Delegate<GraphDocument> onTimeMoved;
+        // removeGraphNode(s) fires these around a delete that was accepted: beforeRemove with the nodes still in place (before the edit is
         // recorded), afterRemove once the step is recorded. Used to run the onDeleted events inside the delete's undo step.
-        std::function<void(const std::vector<NodeRef>&)> beforeRemove;
-        std::function<void()> afterRemove;
-        // Called by commitGraphEdit once the step is on the undo stack (not for undo or redo), with the step's description.
-        std::function<void(const std::string&)> afterEdit;
+        newui::Delegate<GraphDocument, const std::vector<NodeRef>&> beforeRemove;
+        newui::Delegate<GraphDocument> afterRemove;
+        // Fired by commitGraphEdit once the step is on the undo stack (not for undo or redo), with the step's description.
+        newui::Delegate<GraphDocument, const std::string&> afterEdit;
         jitnodes::Network& network() { return *network_; }
         const jitnodes::Network& network() const { return *network_; }
 

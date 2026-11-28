@@ -106,15 +106,10 @@ namespace curvy {
 
     AssetManagerPanel::~AssetManagerPanel() {
         model_.onChanged = nullptr;
-        if (onDestroyed) {
-            onDestroyed();
-        }
     }
 
     void AssetManagerPanel::say(const std::string& message) {
-        if (onMessage) {
-            onMessage(message);
-        }
+        onMessage(*this, message);
     }
 
     void AssetManagerPanel::report(const std::string& error, const std::string& done) {
@@ -134,27 +129,15 @@ namespace curvy {
                 };
             }
         };
-        click("assetNewButton", [this]() {
-            if (onNewRequested) {
-                onNewRequested();
-            }
-        });
+        click("assetNewButton", [this]() { onNewRequested(*this); });
         click("assetFolderButton", [this]() {
             auto* more = find<Button>("assetFolderButton");
             if (!presentMenu || more == nullptr) {
                 return;
             }
             std::vector<PanelMenuEntry> entries;
-            entries.push_back({"Load asset file...", false, false, [this]() {
-                if (onLoadFileRequested) {
-                    onLoadFileRequested();
-                }
-            }});
-            entries.push_back({"Load assets from folder...", false, false, [this]() {
-                if (onLoadFolderRequested) {
-                    onLoadFolderRequested();
-                }
-            }});
+            entries.push_back({"Load asset file...", false, false, [this]() { onLoadFileRequested(*this); }});
+            entries.push_back({"Load assets from folder...", false, false, [this]() { onLoadFolderRequested(*this); }});
             if (!model_.selected().empty()) {
                 entries.push_back({"", false, true, nullptr});
                 const std::pair<const char*, const char*> actions[] = {{"Open in library graph", "edit"},
@@ -163,11 +146,7 @@ namespace curvy {
                                                                        {"Duplicate", "duplicate"},
                                                                        {"Restore shipped version", "restore"}};
                 for (const auto& [title, what] : actions) {
-                    entries.push_back({title, false, false, [this, what = std::string(what)]() {
-                        if (onAssetActionRequested) {
-                            onAssetActionRequested(what, model_.selected());
-                        }
-                    }});
+                    entries.push_back({title, false, false, [this, what = std::string(what)]() { onAssetActionRequested(*this, what, model_.selected()); }});
                 }
             }
             presentMenu(entries, more->localToScreen(Point(0.0f, more->bounds().height())));
@@ -176,18 +155,10 @@ namespace curvy {
             const std::string name = model_.selected();
             report(model_.addInstance(), "Added " + name + " to the graph");
         });
-        click("editButton", [this]() {
-            if (onEditRequested) {
-                onEditRequested();
-            }
-        });
+        click("editButton", [this]() { onEditRequested(*this); });
         click("unlockButton", [this]() { report(model_.unlock(), "Unlocked the instance"); });
         click("reloadButton", [this]() { report(model_.reload(), "Reloaded " + model_.selected()); });
-        click("saveToLibraryButton", [this]() {
-            if (onSaveToLibraryRequested) {
-                onSaveToLibraryRequested();
-            }
-        });
+        click("saveToLibraryButton", [this]() { onSaveToLibraryRequested(*this); });
         click("uninstallButton", [this]() {
             const std::string name = model_.selected();
             report(model_.uninstall(), "Uninstalled " + name + " (its file is kept)");

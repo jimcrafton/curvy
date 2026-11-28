@@ -171,6 +171,65 @@ TEST_P(WorkspaceTeardownTest, whileAScriptIsRunning) {
     expectNothingLeftListening();
 }
 
+TEST_P(WorkspaceTeardownTest, afterPanelsWereFreedOnTheirOwn) {
+    startDocument();
+    window().docks().setCollapsed(curvy::DockSide::Right, false);
+    curvy::DockLayout& layout = window().panelLayout();
+    layout.tearOff("node", 300.0f, 250.0f);
+    layout.tearOff("transform", 340.0f, 270.0f);
+
+    window().nodePanel().free();   // floating
+    window().transformPanel().free();
+    window().selectPanel().free();   // docked
+    window().toolOptionsPanel().free();
+    window().assetPanel().free();
+    for (const char* id : {"node", "transform", "select", "toolOptions", "assets"}) {
+        EXPECT_EQ(nullptr, window().rightDock().panel(id)) << id;
+    }
+
+    // What the window and the docks still do must pass the gaps by.
+    layout.dock("node");
+    layout.tearOff("transform", 200.0f, 200.0f);
+    layout.setCollapsed("select", false);
+    window().floatingPanels().hover("node", newui::Point(10.0f, 10.0f));
+    window().floatingPanels().drop("transform", newui::Point(10.0f, 10.0f));
+    window().runCommand("tool.pencil");
+    window().document().addLayer();
+    window().graph().selectionModel().set(window().document().addGraphNode("circle"));
+    frame_.rootView().updateLayout();
+    close();
+}
+
+TEST_P(WorkspaceTeardownTest, thePanelsStopCallingAControllerThatIsGone) {
+    startDocument();
+    curvy::NodePanel& node = window().nodePanel();
+    curvy::DocumentPanel& documentPanel = window().documentPanel();
+    for (newui::Component* panel : {static_cast<newui::Component*>(&node), static_cast<newui::Component*>(&documentPanel),
+                                    static_cast<newui::Component*>(&window().assetPanel())}) {
+        EXPECT_EQ(panel->owner(), &frame_.rootView());
+    }
+    curvy::AssetManagerPanel& assets = window().assetPanel();
+    ASSERT_FALSE(node.onEdited.empty());
+    ASSERT_TRUE(static_cast<bool>(node.onCheckPython));
+    ASSERT_TRUE(static_cast<bool>(documentPanel.swatchesContentHeight));
+    ASSERT_TRUE(static_cast<bool>(assets.presentMenu));
+
+    window_->free();   // alone: the window and its panels stay
+    window_ = nullptr;
+
+    EXPECT_TRUE(node.onEdited.empty());
+    EXPECT_TRUE(node.onRefused.empty());
+    EXPECT_TRUE(node.onCommand.empty());
+    EXPECT_FALSE(static_cast<bool>(node.onCheckPython));
+    EXPECT_FALSE(static_cast<bool>(documentPanel.swatchesContentHeight));
+    EXPECT_TRUE(assets.onNewRequested.empty());
+    EXPECT_FALSE(static_cast<bool>(assets.presentMenu));
+    if (order() == CloseOrder::WindowFirst) {
+        destroyWindow();
+    }
+    freeFrame();
+}
+
 INSTANTIATE_TEST_SUITE_P(CloseOrders, WorkspaceTeardownTest, ::testing::Bool(), [](const ::testing::TestParamInfo<bool>& info) {
     return std::string(info.param ? "windowFirst" : "controllerFirst");
 });

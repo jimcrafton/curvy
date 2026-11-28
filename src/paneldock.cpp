@@ -79,13 +79,17 @@ namespace curvy {
 
     Panel* PanelDock::panel(const std::string& id) const {
         const auto found = panels_.find(id);
-        return found == panels_.end() ? nullptr : found->second;
+        return found == panels_.end() ? nullptr : found->second.get();
     }
 
     void PanelDock::addPanel(Panel* panel) {
         if (layout_.find(panel->id()) == nullptr) {
             const std::string id = panel->id();
-            delete panel;
+            if (panel->owner() != nullptr) {
+                panel->free();
+            } else {
+                delete panel;
+            }
             throw std::runtime_error("PanelDock: the layout has no panel \"" + id + "\"");
         }
         panels_[panel->id()] = panel;
@@ -245,11 +249,13 @@ namespace curvy {
 
     void PanelDock::placePanels() {
         for (auto& entry : panels_) {
-            entry.second->setActive(entry.first == layout_.activeId());
+            if (entry.second) {
+                entry.second->setActive(entry.first == layout_.activeId());
+            }
         }
         const std::vector<std::string> order = layout_.docked(side_);
         for (auto& entry : panels_) {
-            if (entry.second->parent() == this) {   // a floating panel is in its frame, not ours
+            if (entry.second && entry.second->parent() == this) {   // a floating panel is in its frame, not ours
                 entry.second->setVisible(std::find(order.begin(), order.end(), entry.first) != order.end());
             }
         }

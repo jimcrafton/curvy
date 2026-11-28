@@ -49,8 +49,10 @@ namespace curvy {
             entries_.erase(info.id);
             throw std::runtime_error("FloatingPanels: the window for \"" + info.id + "\" could not be created");
         }
-        frame.rootView().onSizeChanged += [panel](View&, const Size& size) {
-            panel->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
+        frame.rootView().onSizeChanged += [panel = entry.panel](View&, const Size& size) {
+            if (panel) {
+                panel->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
+            }
             return SyncReturn::Handled;
         };
         const std::string id = info.id;
@@ -73,7 +75,7 @@ namespace curvy {
         const PanelInfo* info = layout_.find(id);
         const auto entry = entries_.find(id);
         PanelDock* dock = info == nullptr ? nullptr : dockFor_(info->side);
-        if (dock != nullptr && entry != entries_.end()) {
+        if (dock != nullptr && entry != entries_.end() && entry->second.panel) {
             dock->showDropTarget(*entry->second.panel, screen);
         }
     }
@@ -82,7 +84,7 @@ namespace curvy {
         const PanelInfo* info = layout_.find(id);
         const auto entry = entries_.find(id);
         PanelDock* dock = info == nullptr ? nullptr : dockFor_(info->side);
-        if (dock == nullptr || entry == entries_.end()) {
+        if (dock == nullptr || entry == entries_.end() || !entry->second.panel) {
             return;
         }
         dock->hideDropTarget();
@@ -104,7 +106,7 @@ namespace curvy {
                     continue;
                 }
                 Entry& entry = existing->second;
-                if (entry.panel->parent() != dock) {
+                if (entry.panel && entry.panel->parent() != dock) {
                     if (info.floating) {   // floating but put away: the panel waits in its frame, hidden
                         entry.frame->hide();
                         continue;
@@ -116,6 +118,9 @@ namespace curvy {
                 }
                 entry.frame->hide();
                 continue;
+            }
+            if (existing != entries_.end() && !existing->second.panel) {
+                continue;   // the panel has been freed
             }
             Entry& entry = ensure(info, *dock);
             if (entry.panel->parent() != &entry.frame->rootView()) {

@@ -4,6 +4,7 @@
 #include "curvy/panelframe.h"
 #include "curvy/paneldock.h"
 
+#include <newui/componentref.h>
 #include <newui/toolframe.h>
 
 #include <functional>
@@ -42,7 +43,7 @@ namespace curvy {
     private:
         struct Entry {
             std::unique_ptr<PanelFrame> frame;
-            Panel* panel = nullptr;
+            newui::ComponentRef<Panel> panel;
         };
 
         Entry& ensure(const PanelInfo& info, PanelDock& dock);

@@ -91,9 +91,6 @@ namespace curvy {
         if (running_) {
             console_.abort();   // the script's thread would otherwise outlive the document it edits
         }
-        if (onDestroyed) {
-            onDestroyed();
-        }
     }
 
     void PyConsolePanel::layoutParts() {
@@ -152,17 +149,11 @@ namespace curvy {
         if (!console_.canRunInBackground()) {
             // The window cannot repaint while the script blocks the thread, so the "running" line is painted first and replaced afterwards.
             setTranscript(before + widen(echo + "running... (Esc cancels)\n"));
-            if (onBeforeRun) {
-                onBeforeRun();
-            }
+            onBeforeRun(*this);
             const ScriptResult result = console_.run(code, document_, selection_);
             setTranscript(before + widen(echo + result.output + errorText(result)));
-            if (onExecuted) {
-                onExecuted();
-            }
-            if (onFinished) {
-                onFinished(result);
-            }
+            onExecuted(*this);
+            onFinished(*this, result);
             return;
         }
         before_ = before;
@@ -181,9 +172,7 @@ namespace curvy {
                 return false;
             });
         }
-        if (onRunningChanged) {
-            onRunningChanged(true);
-        }
+        onRunningChanged(*this, true);
     }
 
     void PyConsolePanel::showRunning() {
@@ -206,15 +195,9 @@ namespace curvy {
         running_ = false;
         cancel_->setVisible(false);
         setTranscript(before_ + widen(echo_ + result.output + errorText(result)));
-        if (onRunningChanged) {
-            onRunningChanged(false);
-        }
-        if (onExecuted) {
-            onExecuted();
-        }
-        if (onFinished) {
-            onFinished(result);
-        }
+        onRunningChanged(*this, false);
+        onExecuted(*this);
+        onFinished(*this, result);
     }
 
     void PyConsolePanel::cancelRun() {

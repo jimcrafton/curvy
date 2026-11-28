@@ -45,7 +45,10 @@ TEST_F(PyConsolePanelTest, blankInputDoesNothing) {
 
 TEST_F(PyConsolePanelTest, scriptsEditTheDocumentAndTheOwnerIsTold) {
     int executed = 0;
-    panel_->onExecuted = [&executed]() { ++executed; };
+    panel_->onExecuted += [&executed](curvy::PyConsolePanel&) {
+        ++executed;
+        return newui::SyncReturn::Handled;
+    };
     panel_->execute("doc.set_page_size(50, 60)");
     EXPECT_FLOAT_EQ(document_.pageWidth(), 50.0f);
     EXPECT_EQ(executed, 1);
@@ -53,7 +56,10 @@ TEST_F(PyConsolePanelTest, scriptsEditTheDocumentAndTheOwnerIsTold) {
 
 TEST_F(PyConsolePanelTest, theTranscriptSaysTheScriptIsRunningUntilItReturns) {
     std::wstring seen;
-    panel_->onBeforeRun = [this, &seen]() { seen = panel_->transcript(); };
+    panel_->onBeforeRun += [this, &seen](curvy::PyConsolePanel&) {
+        seen = panel_->transcript();
+        return newui::SyncReturn::Handled;
+    };
     panel_->execute("x = 1");
     EXPECT_EQ(seen, L">>> x = 1\nrunning... (Esc cancels)\n");
     EXPECT_EQ(panel_->transcript(), L">>> x = 1\n");
@@ -68,8 +74,14 @@ TEST_F(PyConsolePanelTest, aBackgroundScriptShowsRunningThenItsResultAndTellsThe
     });
     std::vector<bool> changes;
     int executed = 0;
-    panel_->onRunningChanged = [&changes](bool running) { changes.push_back(running); };
-    panel_->onExecuted = [&executed]() { ++executed; };
+    panel_->onRunningChanged += [&changes](curvy::PyConsolePanel&, bool running) {
+        changes.push_back(running);
+        return newui::SyncReturn::Handled;
+    };
+    panel_->onExecuted += [&executed](curvy::PyConsolePanel&) {
+        ++executed;
+        return newui::SyncReturn::Handled;
+    };
 
     panel_->execute("print('later')");
     EXPECT_TRUE(panel_->running());

@@ -71,12 +71,6 @@ namespace curvy {
         refresh();
     }
 
-    TransformPanel::~TransformPanel() {
-        if (onDestroyed) {
-            onDestroyed();
-        }
-    }
-
     void TransformPanel::buildPage(Part part, const char* title) {
         Page& page = pages_[index(part)];
         page.tab = new TabPage();
@@ -135,9 +129,7 @@ namespace curvy {
                     const double stored = value / Units::displayScale(quantityOf(p.rows[at].param), document_.units(), double(document_.ppi()));
                     document_.setGraphFloatLive(p.node, p.rows[at].param, float(stored));
                     p.rows[at].field->setText(widen(numberText(p.rows[at].param, stored)));
-                    if (onEdited) {
-                        onEdited();
-                    }
+                    onEdited(*this);
                 }
                 return SyncReturn::Handled;
             };
@@ -231,21 +223,15 @@ namespace curvy {
         }
         double number = 0.0;
         if (!Units::parseQuantity(text, quantityOf(page.rows[row].param), document_.units(), double(document_.ppi()), number)) {
-            if (onRefused) {
-                onRefused("'" + text + "' is not a number");
-            }
+            onRefused(*this, "'" + text + "' is not a number");
             refresh();
             return;
         }
         try {
             document_.setGraphParam(page.node, page.rows[row].param, float(number));
-            if (onEdited) {
-                onEdited();
-            }
+            onEdited(*this);
         } catch (const std::exception& error) {
-            if (onRefused) {
-                onRefused(error.what());
-            }
+            onRefused(*this, error.what());
         }
         refresh();
     }
@@ -285,9 +271,7 @@ namespace curvy {
             return false;
         }
         document_.addLocalTransform(shape);
-        if (onEdited) {
-            onEdited();
-        }
+        onEdited(*this);
         refresh();
         return true;
     }

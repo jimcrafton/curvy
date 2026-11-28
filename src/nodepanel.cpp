@@ -85,12 +85,6 @@ namespace curvy {
         style().markDirty();
     }
 
-    NodePanel::~NodePanel() {
-        if (onDestroyed) {
-            onDestroyed();
-        }
-    }
-
     NodePanel::NodePanel(SketchDocument& document, SubView& pickerHost) : Panel("node", "Node"), root_(loadContent()), pickerHost_(pickerHost), document_(document) {
         scroll_ = dynamic_cast<ScrollView*>(root_.findView("graphParamScroll"));   // needed now: the preferred height leaves its rows out
         setPreferredBodyHeight(contentHeightFor(kPreferredParamRows));
@@ -130,9 +124,7 @@ namespace curvy {
         for (const auto& [id, command] : buttons) {
             if (auto* button = dynamic_cast<Button*>(root_.findView(id))) {
                 button->onClick += [this, command = std::string(command)](Control&) {
-                    if (onCommand) {
-                        onCommand(command);
-                    }
+                    onCommand(*this, command);
                     return SyncReturn::Handled;
                 };
             }
@@ -192,7 +184,7 @@ namespace curvy {
         wrangleEditor_->onCheckSyntax = [](const std::string& code) { return checkWrangle(code); };
         pythonEditor_ = makeEditor(PythonLanguage::instance(), "pythonNodeEditor");
         pythonEditor_->onCheckSyntax = [this](const std::string& code) -> std::optional<SyntaxProblem> {
-            return onCheckPython ? onCheckPython(code) : std::nullopt;
+            return onCheckPython.call(std::nullopt, code);
         };
         editor_ = wrangleEditor_;
         useEditor(wrangleEditor_);
@@ -258,9 +250,7 @@ namespace curvy {
         layoutCode();
         setPreferredBodyHeight(contentHeightFor(kPreferredParamRows));
         layoutContent();
-        if (onCodeToggled) {
-            onCodeToggled(open);
-        }
+        onCodeToggled(*this, open);
     }
 
     void NodePanel::useEditor(CodeEditorView* editor) {
@@ -303,20 +293,16 @@ namespace curvy {
         }
         const std::string text = editor_->text();
         if (text != committedCode()) {
-            if (pythonShown_ && onPythonCodeCommitted) {
-                onPythonCodeCommitted(text);   // before the edit, whose cook would otherwise ask whether this code may run
+            if (pythonShown_) {
+                onPythonCodeCommitted(*this, text);   // before the edit, whose cook would otherwise ask whether this code may run
             }
             try {
                 graph().setGraphString(node_, "code", text);
             } catch (const std::exception& error) {
-                if (onRefused) {
-                    onRefused(error.what());
-                }
+                onRefused(*this, error.what());
                 return;
             }
-            if (onEdited) {
-                onEdited();
-            }
+            onEdited(*this);
         }
         editor_->markClean();
         loadedCode_ = text;
@@ -339,12 +325,8 @@ namespace curvy {
         if (!allowShown() || !node_.valid() || !graph().hasNode(node_)) {
             return;
         }
-        if (onPythonCodeAllowed) {
-            onPythonCodeAllowed(committedCode());
-        }
-        if (onEdited) {
-            onEdited();   // the views cook again
-        }
+        onPythonCodeAllowed(*this, committedCode());
+        onEdited(*this);   // the views cook again
         show(node_);
     }
 
@@ -353,9 +335,7 @@ namespace curvy {
             return;
         }
         graph().setGraphString(node_, "class", value);
-        if (onEdited) {
-            onEdited();
-        }
+        onEdited(*this);
         show(node_);
     }
 
@@ -643,13 +623,9 @@ namespace curvy {
         }
         try {
             graph().setGraphTags(node_, words);
-            if (onEdited) {
-                onEdited();
-            }
+            onEdited(*this);
         } catch (const std::exception& error) {
-            if (onRefused) {
-                onRefused(error.what());
-            }
+            onRefused(*this, error.what());
         }
         show(node_);
     }
@@ -661,13 +637,9 @@ namespace curvy {
         }
         try {
             graph().renameGraphNode(node_, text);
-            if (onEdited) {
-                onEdited();
-            }
+            onEdited(*this);
         } catch (const std::exception& error) {
-            if (onRefused) {
-                onRefused(error.what());
-            }
+            onRefused(*this, error.what());
         }
         show(node_);
     }
@@ -776,9 +748,7 @@ namespace curvy {
                 const double stored = value / Units::displayScale(entries_[index].quantity, document_.units(), double(document_.ppi()));
                 graph().setGraphFloatLive(node_, entries_[index].name, float(clampTo(entries_[index], stored)));
                 fillRow(index);
-                if (onEdited) {
-                    onEdited();
-                }
+                onEdited(*this);
             }
             return SyncReturn::Handled;
         };
@@ -815,9 +785,7 @@ namespace curvy {
             return;
         }
         graph().setGraphParam(node_, entries_[row].name, float(index));
-        if (onEdited) {
-            onEdited();
-        }
+        onEdited(*this);
         show(node_);
     }
 
@@ -848,9 +816,7 @@ namespace curvy {
         sliderName_ = entry.name;
         graph().setGraphFloatLive(node_, entry.name, value);
         rows_[row].field->setText(widen(displayText(entry, double(value))));
-        if (onEdited) {
-            onEdited();
-        }
+        onEdited(*this);
     }
 
     void NodePanel::fillRow(std::size_t index) {
@@ -1042,9 +1008,7 @@ namespace curvy {
             pendingLink_ = 0;
         };
         swatches_->onMessage = [this](const std::string& message) {
-            if (onRefused) {
-                onRefused(message);
-            }
+            onRefused(*this, message);
         };
     }
 
@@ -1115,9 +1079,7 @@ namespace curvy {
             if (rampRow_ < entries_.size() && entries_[rampRow_].isRamp() &&node_.valid() && graph().hasNode(node_)) {
                 graph().setGraphStringLive(node_, entries_[rampRow_].name, text);
                 fillRow(rampRow_);
-                if (onEdited) {
-                    onEdited();
-                }
+                onEdited(*this);
             }
         };
         rampCard_->onGestureFinished = [this]() {
@@ -1146,9 +1108,7 @@ namespace curvy {
         const std::string& stored = graph().node(node_).getString(entries_[row].name);
         if (!jitnodes::Ramp::parentReference(stored).empty()) {
             closeRampEditor();
-            if (onRefused) {
-                onRefused(entries_[row].name + " follows " + stored + "; edit that ramp on the node around this one");
-            }
+            onRefused(*this, entries_[row].name + " follows " + stored + "; edit that ramp on the node around this one");
             return;
         }
         if (rampCard_ == nullptr) {
@@ -1189,13 +1149,9 @@ namespace curvy {
         closeRampEditor();
         try {
             graph().promoteRamp(node_, entries_[row].name);
-            if (onEdited) {
-                onEdited();
-            }
+            onEdited(*this);
         } catch (const std::exception& error) {
-            if (onRefused) {
-                onRefused(error.what());
-            }
+            onRefused(*this, error.what());
         }
         show(node_);
     }
@@ -1241,18 +1197,14 @@ namespace curvy {
     void NodePanel::commitRamp(std::size_t row, const std::string& text) {
         const std::string problem = jitnodes::Ramp::parentReference(text).empty() ? jitnodes::Ramp::check(text) : std::string();
         if (!problem.empty()) {
-            if (onRefused) {
-                onRefused(problem);
-            }
+            onRefused(*this, problem);
             show(node_);
             return;
         }
         if (text != graph().node(node_).getString(entries_[row].name)) {
             graph().setGraphString(node_, entries_[row].name, text);
         }
-        if (onEdited) {
-            onEdited();
-        }
+        onEdited(*this);
         show(node_);
     }
 
@@ -1281,9 +1233,7 @@ namespace curvy {
             graph().setGraphFloatLive(node_, entry.a, float(picker_->alpha()));
         }
         fillRow(pickerRow_);
-        if (onEdited) {
-            onEdited();
-        }
+        onEdited(*this);
     }
 
     std::string NodePanel::colorText(float r, float g, float b) {
@@ -1342,9 +1292,7 @@ namespace curvy {
             float r = 0.0f, g = 0.0f, b = 0.0f, a = 1.0f;
             bool hasAlpha = false;
             if (!parseColor(text, r, g, b, a, hasAlpha)) {
-                if (onRefused) {
-                    onRefused("'" + text + "' is not a colour (use #RRGGBB or #RRGGBBAA)");
-                }
+                onRefused(*this, "'" + text + "' is not a colour (use #RRGGBB or #RRGGBBAA)");
                 show(node_);
                 return;
             }
@@ -1365,21 +1313,17 @@ namespace curvy {
             }
             double number = 0.0;
             if (!Units::parseQuantity(text, entries_[row].quantity, document_.units(), double(document_.ppi()), number)) {
-                if (onRefused) {
-                    onRefused("'" + text + "' is not a number");
-                }
+                onRefused(*this, "'" + text + "' is not a number");
                 show(node_);
                 return;
             }
             const double limited = clampTo(entries_[row], number);
-            if (limited != number && onRefused) {
-                onRefused(entries_[row].name + " is limited to " + limitText(entries_[row]));
+            if (limited != number) {
+                onRefused(*this, entries_[row].name + " is limited to " + limitText(entries_[row]));
             }
             graph().setGraphParam(node_, entries_[row].name, float(limited));
         }
-        if (onEdited) {
-            onEdited();
-        }
+        onEdited(*this);
         show(node_);
     }
 

@@ -38,17 +38,9 @@ namespace curvy {
             return SyncReturn::Handled;
         };
         form_.onToggled = [this]() {
-            if (onToggled) {
-                onToggled();
-            }
+            onToggled(*this);
         };
         setPreferredBodyHeight(kMinBodyHeight);
-    }
-
-    ToolOptionsPanel::~ToolOptionsPanel() {
-        if (onDestroyed) {
-            onDestroyed();
-        }
     }
 
     void ToolOptionsPanel::showTool(Tool* tool) {

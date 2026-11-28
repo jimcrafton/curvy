@@ -469,7 +469,10 @@ TEST_F(GraphOverlayTest, minAndMaxTagsKeepATypedNumberInRange) {
     window().graph().select(fill);
     curvy::NodePanel& panel = window().nodePanel();
     std::string refused;
-    panel.onRefused = [&refused](const std::string& message) { refused = message; };
+    panel.onRefused += [&refused](curvy::NodePanel&, const std::string& message) {
+        refused = message;
+        return newui::SyncReturn::Handled;
+    };
     std::size_t opacity = panel.paramCount();
     for (std::size_t row = 0; row < panel.paramCount(); ++row) {
         if (panel.paramCaption(row) == "opacity") {

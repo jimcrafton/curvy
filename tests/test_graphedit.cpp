@@ -254,7 +254,10 @@ TEST_F(GraphEditTest, theTagsThatMarkTheDocumentsOwnNodesCannotBeEditedFromThePa
     graph_->select(layer);
     curvy::NodePanel& panel = window().nodePanel();
     std::vector<std::string> refusals;
-    panel.onRefused = [&](const std::string& message) { refusals.push_back(message); };
+    panel.onRefused += [&](curvy::NodePanel&, const std::string& message) {
+        refusals.push_back(message);
+        return newui::SyncReturn::Handled;
+    };
     const std::vector<std::string> before = document_->node(layer).tags();
     ASSERT_NE(std::find(before.begin(), before.end(), "layer"), before.end());
 

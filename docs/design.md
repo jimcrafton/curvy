@@ -207,3 +207,15 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
   `SelectionModel::document()` is now null (it dangled) once the document is destroyed, and its graph subscription is a
   `newui::ScopedConnection`. A document destroyed by plain `delete` (as `newui::DocumentController` does) expires such references only at
   the end of its destruction, so nothing may reach back into a document from its own members' destructors.
+- **Stage 1, the rest (2026-11-28): panel delegates and ownership.** `src/workspacecontroller.cpp` is now 3,609 lines.
+  - The callback fields of the eight dock panels and the document hooks `afterEdit`, `beforeRemove`, `afterRemove` and `onTimeMoved` are
+    `newui::Delegate`s; those that return a value (and `presentMenu`, `layoutSwatches`, `swatchesShown`) are `newui::Callback`s. The
+    panels' `onDestroyed` fields are gone.
+  - The root view owns the panels (`addDockPanel`), so moving one between the dock and a floating frame never deletes it, and closing
+    the window frees them before any view. The controller, `PanelDock` and `FloatingPanels` hold `newui::ComponentRef`s.
+  - The controller subscribes with `listen` (its component connections) or as the owner of a `Callback`, so the destructor no longer
+    resets anything by hand; it still releases the document from the Document and Node panels.
+  - `include/curvy/workspacecontext.h` is added; nothing uses it until the first feature controller.
+  - Still plain `std::function`: `SwatchesTab`, `SwatchPaletteController`, `CodeEditorView`, `ToolOptionsForm`, `AssetManagerModel` and
+    `WorkspaceController::presentMenu`.
+  - GUI suite (release): 283 tests, 281 pass, 1 skipped (needs two screens), 1 fails on the known missing `brushCorners.py` sample.

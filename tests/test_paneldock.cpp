@@ -105,6 +105,13 @@ TEST_F(PanelDockTest, DroppingOnItsOwnPlaceChangesNothing) {
     (void)sample;
 }
 
+TEST_F(PanelDockTest, anOwnedPanelTheLayoutDoesNotKnowIsFreed) {
+    auto* panel = frame_.rootView().createOwned<curvy::Panel>("unlisted", "Unlisted");
+    newui::ComponentRef<curvy::Panel> watch(panel);
+    EXPECT_THROW(dock().addPanel(panel), std::runtime_error);
+    EXPECT_FALSE(watch);
+}
+
 TEST_F(PanelDockTest, TheMenuButtonIsPassedOn) {
     curvy::Panel& document = window().documentPanel();
     int menus = 0;

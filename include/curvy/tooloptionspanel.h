@@ -5,9 +5,9 @@
 #include "curvy/tooloptionsform.h"
 
 #include <newui/controls.h>
+#include <newui/delegate.h>
 #include <newui/subview.h>
 
-#include <functional>
 #include <string>
 
 namespace curvy {
@@ -20,7 +20,6 @@ namespace curvy {
     class ToolOptionsPanel : public Panel {
     public:
         ToolOptionsPanel();
-        ~ToolOptionsPanel() override;
 
         // Shows `tool`'s options (the tool must outlive the panel's use of it); null, or a tool without options, empties the panel.
         void showTool(Tool* tool);
@@ -36,8 +35,7 @@ namespace curvy {
         const std::string& note() const { return noteText_; }
 
         // A check box was toggled or a typed value committed with Enter: the host puts the key focus back on the canvas.
-        std::function<void()> onToggled;
-        std::function<void()> onDestroyed;
+        newui::Delegate<ToolOptionsPanel> onToggled;
 
     private:
         void rebuild();

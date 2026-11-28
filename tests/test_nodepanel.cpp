@@ -245,7 +245,10 @@ TEST_F(WrangleCodeTest, theCodeRowIsOnlyForAWrangleNode) {
 TEST_F(WrangleCodeTest, openingTheSectionAsksForAWiderPanelAndClosingGivesItBack) {
     curvy::NodePanel& panel = window().nodePanel();
     std::vector<bool> calls;
-    panel.onCodeToggled = [&](bool open) { calls.push_back(open); };
+    panel.onCodeToggled += [&](curvy::NodePanel&, bool open) {
+        calls.push_back(open);
+        return newui::SyncReturn::Handled;
+    };
     const float before = panel.contentHeightFor(3);
     panel.setCodeOpen(true);
     EXPECT_TRUE(panel.codeOpen());

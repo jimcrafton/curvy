@@ -236,9 +236,7 @@ namespace curvy {
                 graphChanged();
             },
             [this, a, b]() { jitnodes::restoreSnapshot(*network_, *b, a.get()); graphChanged(); }});
-        if (afterEdit) {
-            afterEdit(description);
-        }
+        afterEdit(*this, description);
     }
 
     namespace {
@@ -391,17 +389,13 @@ namespace curvy {
         if (const std::string why = refuseGraphEdit(ref, true); !why.empty()) {
             throw std::runtime_error(why);
         }
-        if (beforeRemove) {
-            beforeRemove({ref});
-        }
+        beforeRemove(*this, {ref});
         const jitnodes::GraphSnapshot before = snapshotGraph();
         if (networkOf(ref.scope).hasNode(ref.id)) {   // an event may have removed it
             networkOf(ref.scope).removeNode(ref.id);
         }
         commitGraphEdit(before, "Delete Node");
-        if (afterRemove) {
-            afterRemove();
-        }
+        afterRemove(*this);
     }
 
     void GraphDocument::removeGraphNodes(const std::vector<NodeRef>& refs) {
@@ -416,9 +410,7 @@ namespace curvy {
         if (refs.empty()) {
             return;
         }
-        if (beforeRemove) {
-            beforeRemove(refs);
-        }
+        beforeRemove(*this, refs);
         const jitnodes::GraphSnapshot before = snapshotGraph();
         for (const NodeRef& ref : refs) {
             if (hasNode(ref)) {   // removing a subnet takes its contents with it
@@ -426,9 +418,7 @@ namespace curvy {
             }
         }
         commitGraphEdit(before, refs.size() == 1 ? "Delete Node" : "Delete Nodes");
-        if (afterRemove) {
-            afterRemove();
-        }
+        afterRemove(*this);
     }
 
     void GraphDocument::moveGraphWire(const NodeRef& oldTo, int oldIndex, const NodeRef& newTo, int newIndex) {
@@ -517,9 +507,7 @@ namespace curvy {
             return;
         }
         timeChanged(network_->setTime(seconds));
-        if (onTimeMoved) {
-            onTimeMoved();
-        }
+        onTimeMoved(*this);
     }
 
     void GraphDocument::setGraphString(const NodeRef& ref, const std::string& name, const std::string& value) {

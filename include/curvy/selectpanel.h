@@ -7,6 +7,7 @@
 
 #include <newui/controllers.h>
 #include <newui/controls.h>
+#include <newui/delegate.h>
 #include <newui/items.h>
 #include <newui/models.h>
 #include <newui/segmentedcontrol.h>
@@ -64,7 +65,6 @@ namespace curvy {
         enum class Within { Document, Selection };
 
         SelectPanel(SketchDocument& document, SelectionModel& selection);
-        ~SelectPanel() override;
 
         void refresh();
 
@@ -86,8 +86,8 @@ namespace curvy {
         // Selects every shape that has the selected shape's own value of the chosen property; false when the selection is not one shape.
         bool selectSimilar();
 
-        std::function<void(const std::string& message)> onMessage;
-        std::function<void()> onDestroyed;
+        // The status line after a choice, for the window's own status bar.
+        newui::Delegate<SelectPanel, const std::string&> onMessage;
 
     private:
         void layoutAll();

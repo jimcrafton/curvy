@@ -8,8 +8,8 @@
 #include "curvy/units.h"
 
 #include <newui/controls.h>
+#include <newui/delegate.h>
 
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -28,17 +28,14 @@ namespace curvy {
         enum class Part { Object, Local };
 
         TransformPanel(SketchDocument& document, SelectionModel& selection);
-        ~TransformPanel() override;
 
         // Reads the selection again and shows the nodes it maps to.
         void refresh();
 
-        // Called after the panel changed the document, so the owner can repaint the other views.
-        std::function<void()> onEdited;
-        // Called after an edit was refused (the text says why).
-        std::function<void(const std::string& message)> onRefused;
-        // Called when the panel is destroyed (closing the window destroys the view tree before its owner).
-        std::function<void()> onDestroyed;
+        // Fired after the panel changed the document, so the owner can repaint the other views.
+        newui::Delegate<TransformPanel> onEdited;
+        // Fired after an edit was refused (the text says why).
+        newui::Delegate<TransformPanel, const std::string&> onRefused;
 
         // What the panel shows, for tests. `param` is the node's parameter name: tx ty rot sx sy skew px py.
         bool hasNode(Part part) const { return pages_[index(part)].shown; }

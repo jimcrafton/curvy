@@ -3,6 +3,7 @@
 #include "curvy/docklayout.h"
 #include "curvy/panel.h"
 
+#include <newui/componentref.h>
 #include <newui/delegate.h>
 #include <newui/runloop.h>
 #include <newui/subview.h>
@@ -16,7 +17,7 @@ namespace curvy {
     // The view of one dock (docs/mockups/dockPanels.html): stacks the shown panels the DockLayout puts in its side, top to bottom, and turns what the
     // user does to a panel into DockLayout changes: the caret collapses it, Close hides it, dragging its title re-orders it (an amber line shows where
     // it would land). It never decides anything itself; every change goes through the layout and comes back through DockLayout::onChanged -> sync().
-    // The dock owns the panel views (they are its children); the layout owns the state.
+    // The panel views are its children; one nothing owns is deleted with the dock, an owned one only leaves it. The layout owns the state.
     // @reflect ignore=true
     class PanelDock : public newui::SubView {
     public:
@@ -29,8 +30,9 @@ namespace curvy {
         PanelDock(DockLayout& layout, DockSide side);
         ~PanelDock() override;
 
-        // Takes ownership of the view (through addChild). The panel must already be in the layout, under its id.
+        // Shows the view in this dock (addChild). The panel must already be in the layout under its id, or it is freed and this throws.
         void addPanel(Panel* panel);
+        // Null for an unknown id, and once that panel has been freed.
         Panel* panel(const std::string& id) const;
 
         // Stacks the panels again from the layout (collapsed, hidden, order).
@@ -71,7 +73,7 @@ namespace curvy {
 
         DockLayout& layout_;
         DockSide side_;
-        std::unordered_map<std::string, Panel*> panels_;
+        std::unordered_map<std::string, newui::ComponentRef<Panel>> panels_;
         newui::SubView* dropLine_ = nullptr;
         newui::SubView* outline_ = nullptr;
         newui::SubView* hint_ = nullptr;

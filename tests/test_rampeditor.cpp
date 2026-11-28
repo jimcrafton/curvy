@@ -57,7 +57,10 @@ TEST_F(RampEditorTest, aRampParameterIsARowWithItsTextAndANumberRowsStayNumbers)
 
 TEST_F(RampEditorTest, aRowCanFollowAParentRampAndThenItsCardDoesNotOpen) {
     std::string refused;
-    panel().onRefused = [&](const std::string& message) { refused = message; };
+    panel().onRefused += [&](curvy::NodePanel&, const std::string& message) {
+        refused = message;
+        return newui::SyncReturn::Handled;
+    };
     panel().setParam(row_, "parent.profile");
     EXPECT_EQ("parent.profile", stored());
     EXPECT_EQ("", refused);
@@ -96,7 +99,10 @@ TEST_F(RampEditorTest, promoteMovesTheCurveToTheSubnetAsOneUndoStep) {
 
 TEST_F(RampEditorTest, aTypedRampIsOneUndoStepAndABadOneIsRefusedWithTheParsersMessage) {
     std::string refused;
-    panel().onRefused = [&](const std::string& message) { refused = message; };
+    panel().onRefused += [&](curvy::NodePanel&, const std::string& message) {
+        refused = message;
+        return newui::SyncReturn::Handled;
+    };
     const std::size_t depth = window().document().undoStack().depth();
     panel().setParam(row_, "0 0 smooth, 0.5 0.9 monotone, 1 1");
     EXPECT_EQ("0 0 smooth, 0.5 0.9 monotone, 1 1", stored()) << "kept as typed";

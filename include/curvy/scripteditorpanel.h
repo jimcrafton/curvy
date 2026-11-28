@@ -5,12 +5,13 @@
 #include "curvy/scriptconsole.h"
 #include "curvy/settings.h"
 
+#include <newui/callback.h>
 #include <newui/controls.h>
+#include <newui/delegate.h>
 #include <newui/runloop.h>
 #include <newui/textfolding.h>
 
 #include <filesystem>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -32,7 +33,7 @@ namespace curvy {
     class ScriptEditorPanel : public Panel {
     public:
         ScriptEditorPanel();
-        ~ScriptEditorPanel() override;
+        ~ScriptEditorPanel() override;   // writes a pending scratch copy
 
         std::string script() const;
         // Replaces the text and forgets the undo history; the script counts as unmodified.
@@ -84,19 +85,19 @@ namespace curvy {
         bool regex() const { return editor_->regex(); }
 
         // Gets the code and the name to show for it (the file name or "script", with " (selection)" for selected lines).
-        std::function<void(const std::string&, const std::string&)> onRun;
-        // While the owner says a script runs (setRunning(true)) the Run button reads "Stop" and calls onStop; Run does nothing.
+        newui::Delegate<ScriptEditorPanel, const std::string&, const std::string&> onRun;
+        // While the owner says a script runs (setRunning(true)) the Run button reads "Stop" and fires onStop; Run does nothing.
         void setRunning(bool running);
         bool running() const { return running_; }
-        std::function<void()> onStop;
+        newui::Delegate<ScriptEditorPanel> onStop;
         // Return an empty path when the user cancels.
-        std::function<std::filesystem::path()> onChooseOpen;
-        std::function<std::filesystem::path(const std::filesystem::path& current)> onChooseSave;
+        newui::Callback<std::filesystem::path()> onChooseOpen;
+        newui::Callback<std::filesystem::path(const std::filesystem::path& current)> onChooseSave;
         // Asks the owner for the script's first syntax error (the console compiles it without running it). With it set, a moment after
         // typing stops the problem is marked in the text with a squiggle and named in a line under the editor ("Line 4: invalid syntax");
         // without it only lexical problems (an unterminated string, a bad number) show. The squiggle of the find marks and the problem do
         // not hide each other.
-        std::function<std::optional<SyntaxProblem>(const std::string&)> onCheckSyntax;
+        newui::Callback<std::optional<SyntaxProblem>(const std::string&)> onCheckSyntax;
         // Checks now instead of after the pause (what the timer calls); clears the problem when onCheckSyntax is not set.
         void checkSyntax() { editor_->checkSyntax(); }
         const std::optional<SyntaxProblem>& syntaxProblem() const { return editor_->syntaxProblem(); }
@@ -106,11 +107,10 @@ namespace curvy {
         // warning sign.
         std::string problemText() const { return editor_->problemText(); }
 
-        // Called with the file's path after a successful Open or Save, so the owner can remember it for the next session.
-        std::function<void(const std::filesystem::path&)> onFileChanged;
+        // Fired with the file's path after a successful Open or Save, so the owner can remember it for the next session.
+        newui::Delegate<ScriptEditorPanel, const std::filesystem::path&> onFileChanged;
         // A message for the user (a file that could not be read or written).
-        std::function<void(const std::string&)> onMessage;
-        std::function<void()> onDestroyed;
+        newui::Delegate<ScriptEditorPanel, const std::string&> onMessage;
 
         // What is on show, for tests.
         newui::TextFoldingControl* textControl() const { return editor_->textControl(); }

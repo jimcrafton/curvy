@@ -132,9 +132,6 @@ namespace curvy {
 
     DocumentPanel::~DocumentPanel() {
         releaseDocument();
-        if (onDestroyed) {
-            onDestroyed();
-        }
     }
 
     void DocumentPanel::releaseDocument() {

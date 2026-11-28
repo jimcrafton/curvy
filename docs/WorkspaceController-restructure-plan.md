@@ -190,6 +190,8 @@ Prerequisite: newui's ownership plan stages 1 to 5 are merged and curvy's `3rdpa
 
 Acceptance: teardown tests pass; the destructor has lost its callback resets for the converted panels; floating/docking panels still works (`test_curvy_dock.py`, `test_curvy_panels.py`, `test_paneldock.cpp`); no behaviour change.
 
+**Done 2026-11-28 (awaiting the owner's commit).** GUI suite (release): 283 tests, 281 pass, 1 skipped (needs two screens), 1 fails on the known missing `brushCorners.py` sample, as before the change. Notes: `design.md`, "WorkspaceController restructure". Also: `GraphDocument::lifetime()` removed first (committed separately); `PanelDock` and `FloatingPanels` hold `ComponentRef`s, so freeing a single panel is now a supported state with a teardown test; all converted panel callbacks are subscribed with `WorkspaceController::listen`. All unit tests pass in release, debug and AddressSanitizer.
+
 ### Stage 2: `TimelineController` (new code, the template)
 
 Build the timeline the new way before moving any old code, so the pattern is proven on code with no history. Coordinate with `animation-plan.md` phase 0/1.
@@ -319,7 +321,7 @@ Where a controller can be built without the whole window (with a fake or minimal
 
 - [x] Stage 0: baseline recorded, teardown tests added (2026-11-28)
 - [x] Prerequisite: newui ownership plan stages 1 to 5 merged, submodule updated (all eight stages, newui `704931c`)
-- [ ] Stage 1: panel callbacks to `Delegate` / `Callback`, panels owned, `ComponentRef`s, `WorkspaceContext`
+- [x] Stage 1: panel callbacks to `Delegate` / `Callback`, panels owned, `ComponentRef`s, `WorkspaceContext` (2026-11-28)
 - [ ] Stage 2: `TimelineController`; `onTimeMoved` (and edit hooks) multicast
 - [ ] Stage 3: `CommandsController`
 - [ ] Stage 4: `PanelsController`, panel table, panel owners moved to controllers

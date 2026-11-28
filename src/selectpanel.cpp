@@ -221,12 +221,6 @@ namespace curvy {
         refresh();
     }
 
-    SelectPanel::~SelectPanel() {
-        if (onDestroyed) {
-            onDestroyed();
-        }
-    }
-
     void SelectPanel::layoutAll() {
         const Rect own = body().bounds();
         const float width = own.width();
@@ -353,9 +347,7 @@ namespace curvy {
         selection_.selectShapeKeys(keys, how);
         const std::string verb = how == SelectionModel::Combine::Add ? "Added " : (how == SelectionModel::Combine::Subtract ? "Removed " : "Selected ");
         showStatus(verb + std::to_string(keys.size()) + (keys.size() == 1 ? " shape" : " shapes"));
-        if (onMessage) {
-            onMessage(statusText_);
-        }
+        onMessage(*this, statusText_);
     }
 
     bool SelectPanel::choose(const std::string& value, SelectionModel::Combine how) {

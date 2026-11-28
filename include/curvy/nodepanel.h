@@ -10,7 +10,9 @@
 #include "curvy/swatchpalettecontroller.h"
 #include "curvy/units.h"
 
+#include <newui/callback.h>
 #include <newui/controls.h>
+#include <newui/delegate.h>
 #include <newui/view.h>
 
 #include <functional>
@@ -42,7 +44,6 @@ namespace curvy {
         float contentBottom() const;
 
         NodePanel(SketchDocument& document, newui::SubView& pickerHost);
-        ~NodePanel() override;
 
         // Shows this node; an invalid ref shows an empty panel.
         void show(const NodeRef& node);
@@ -55,16 +56,12 @@ namespace curvy {
         // colour card's palettes always come from the document.
         void setGraphDocument(GraphDocument* graph);
 
-        // Called when the panel is destroyed. Closing the window destroys the view tree before the owner, so the owner must not touch the panel
-        // afterwards; the owner clears this in its own destructor when it goes first.
-        std::function<void()> onDestroyed;
-
         // "graph.display", "graph.bypass" or "graph.freeze" from the buttons.
-        std::function<void(const std::string& command)> onCommand;
-        // Called after the panel changed the document (a rename or a number), so the owner can refresh the other views.
-        std::function<void()> onEdited;
-        // Called after an edit was refused (the text says why).
-        std::function<void(const std::string& message)> onRefused;
+        newui::Delegate<NodePanel, const std::string&> onCommand;
+        // Fired after the panel changed the document (a rename or a number), so the owner can refresh the other views.
+        newui::Delegate<NodePanel> onEdited;
+        // Fired after an edit was refused (the text says why).
+        newui::Delegate<NodePanel, const std::string&> onRefused;
 
         // What the panel shows, for tests.
         std::string title() const;
@@ -111,15 +108,15 @@ namespace curvy {
         void chooseParam(std::size_t row, std::size_t index);
         // The width the code section wants the panel to have, and called with true when it opens and false when it closes.
         static constexpr float kCodeWidth = 380.0f;
-        std::function<void(bool open)> onCodeToggled;
+        newui::Delegate<NodePanel, bool> onCodeToggled;
         // The same section edits the code of a `python` node (the editor then colours Python and class button is hidden). The owner supplies
         // Python's syntax check, and is told the text the user commits before the node gets it: code the user typed is trusted, so the
         // node's first cook does not ask whether it may run (PythonNodeTrust::trust).
-        std::function<std::optional<SyntaxProblem>(const std::string& code)> onCheckPython;
-        std::function<void(const std::string& code)> onPythonCodeCommitted;
+        newui::Callback<std::optional<SyntaxProblem>(const std::string& code)> onCheckPython;
+        newui::Delegate<NodePanel, const std::string&> onPythonCodeCommitted;
         // The Allow button on the error line, shown when the cook of a python node was refused because its code is not allowed: the owner allows
         // this text (the node's own, not what the editor holds); the panel then shows the node again.
-        std::function<void(const std::string& code)> onPythonCodeAllowed;
+        newui::Delegate<NodePanel, const std::string&> onPythonCodeAllowed;
         bool allowShown() const;
         void allowCode();
         // True when the section is showing a python node.
