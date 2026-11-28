@@ -31,6 +31,9 @@ namespace curvy {
 
         // Reads the selection again and shows the nodes it maps to.
         void refresh();
+        // The time moved: the fields of animated parameters show their values at it. A field with the keyboard keeps its text, and nothing
+        // changes during a drag.
+        void followTime();
 
         // Fired after the panel changed the document, so the owner can repaint the other views.
         newui::Delegate<TransformPanel> onEdited;

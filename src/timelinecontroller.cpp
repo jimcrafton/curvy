@@ -18,7 +18,7 @@ namespace curvy {
         connect(bar_->onAction, [this](TimelineBar&, TimelineBar::Action action) {
             switch (action) {
                 case TimelineBar::Action::First:
-                    setFrame(0);
+                    goToStart();
                     break;
                 case TimelineBar::Action::Previous:
                     step(-1);
@@ -30,7 +30,7 @@ namespace curvy {
                     step(1);
                     break;
                 case TimelineBar::Action::Last:
-                    setFrame(lastFrame_);
+                    goToEnd();
                     break;
             }
             return SyncReturn::Handled;
@@ -44,10 +44,76 @@ namespace curvy {
             return SyncReturn::Handled;
         });
         connect(context_.document.onTimeMoved, [this](GraphDocument&) {
-            refreshBar();   // a script moves the time too
+            refresh();   // a script moves the time too
             return SyncReturn::Handled;
         });
-        refreshBar();
+        connect(context_.document.onTimelineChanged, [this](SketchDocument&) {
+            refresh();
+            return SyncReturn::Handled;
+        });
+        connect(context_.document.onGraphChanged, [this](GraphDocument&) {
+            // The frame rate is the graph's, so an undo of it arrives here. A load does too, on its worker thread: documentShown follows it.
+            if (!context_.document.isLocked() && canMoveTime.call(true)) {
+                refresh();
+            }
+            return SyncReturn::Handled;
+        });
+        refresh();
+    }
+
+    void TimelineController::setPanel(TimelinePanel& panel) {
+        panel_ = &panel;
+        connect(panel.onSettingChosen, [this](TimelinePanel&, TimelinePanel::Setting setting, std::optional<double> value) {
+            choose(setting, value);
+            return SyncReturn::Handled;
+        });
+        connect(panel.onUsed, [this](TimelinePanel&) {
+            onControlUsed(*this);
+            return SyncReturn::Handled;
+        });
+        refresh();
+    }
+
+    void TimelineController::choose(TimelinePanel::Setting setting, std::optional<double> value) {
+        using Setting = TimelinePanel::Setting;
+        if (!canMove()) {
+            refresh();
+            return;
+        }
+        SketchDocument& document = context_.document;
+        const FrameRange range = document.frameRange();
+        const int frame = value ? int(std::lround(*value)) : 0;
+        try {
+            switch (setting) {
+                case Setting::Start:
+                    document.setFrameRange(FrameRange{frame, range.last});
+                    break;
+                case Setting::End:
+                    document.setFrameRange(FrameRange{range.first, frame});
+                    break;
+                case Setting::Rate:
+                    document.setFrameRate(value.value_or(0.0));
+                    break;
+                case Setting::WorkStart:
+                case Setting::WorkEnd: {
+                    if (!value) {
+                        document.setWorkRange(std::nullopt);
+                        break;
+                    }
+                    if (!range.contains(frame)) {
+                        context_.model.say("The work range must lie inside the animation's frames");
+                        break;
+                    }
+                    FrameRange work = document.workRange().value_or(range);
+                    (setting == Setting::WorkStart ? work.first : work.last) = frame;
+                    document.setWorkRange(work);
+                    break;
+                }
+            }
+        } catch (const std::runtime_error& problem) {
+            context_.model.say(problem.what());
+        }
+        refresh();
     }
 
     void TimelineController::registerCommands(CommandRegistry& commands) {
@@ -72,8 +138,37 @@ namespace curvy {
         });
         transport("timeline.previousFrame", "Previous frame", [](TimelineController& timeline) { timeline.step(-1); });
         transport("timeline.nextFrame", "Next frame", [](TimelineController& timeline) { timeline.step(1); });
-        transport("timeline.firstFrame", "First frame", [](TimelineController& timeline) { timeline.setFrame(0); });
-        transport("timeline.lastFrame", "Last frame", [](TimelineController& timeline) { timeline.setFrame(timeline.lastFrame()); });
+        transport("timeline.firstFrame", "First frame", [](TimelineController& timeline) { timeline.goToStart(); });
+        transport("timeline.lastFrame", "Last frame", [](TimelineController& timeline) { timeline.goToEnd(); });
+        transport("timeline.setWorkStart", "Start the work range at this frame", [](TimelineController& timeline) { timeline.setWorkStart(); });
+        transport("timeline.setWorkEnd", "End the work range at this frame", [](TimelineController& timeline) { timeline.setWorkEnd(); });
+        transport("timeline.clearWorkRange", "Clear the work range", [](TimelineController& timeline) { timeline.clearWorkRange(); });
+    }
+
+    void TimelineController::setWorkStart() {
+        if (!canMove()) {
+            return;
+        }
+        const int at = std::max(frame(), 0);
+        const std::optional<FrameRange> work = context_.document.workRange();
+        const int end = work && work->last >= at ? work->last : std::max(context_.document.frameRange().last, at);
+        context_.document.setWorkRange(FrameRange{at, end});
+    }
+
+    void TimelineController::setWorkEnd() {
+        if (!canMove()) {
+            return;
+        }
+        const int at = std::max(frame(), 0);
+        const std::optional<FrameRange> work = context_.document.workRange();
+        const int start = work && work->first <= at ? work->first : std::min(context_.document.frameRange().first, at);
+        context_.document.setWorkRange(FrameRange{start, at});
+    }
+
+    void TimelineController::clearWorkRange() {
+        if (canMove()) {
+            context_.document.setWorkRange(std::nullopt);
+        }
     }
 
     void TimelineController::setShown(bool shown) {
@@ -91,25 +186,19 @@ namespace curvy {
         return context_.document.network().fps();
     }
 
-    void TimelineController::setLastFrame(int frame) {
-        lastFrame_ = std::max(1, frame);
-        refreshBar();
-    }
-
     void TimelineController::setFrame(int frame) {
         if (canMove()) {
-            context_.document.setTime(double(std::clamp(frame, 0, lastFrame_)) / fps());
+            const FrameRange& range = context_.document.frameRange();
+            context_.document.setTime(double(std::clamp(frame, range.first, range.last)) / fps());
         }
-        refreshBar();
+        refresh();
     }
 
     void TimelineController::play() {
         if (isPlaying() || !canMove()) {
             return;
         }
-        if (frame() >= lastFrame_) {
-            setFrame(0);
-        }
+        position_ = -1.0;
         lastTick_ = std::chrono::steady_clock::now();
         const std::uint64_t run = ++run_;
         timer_ = context_.loop.postDelayed(std::chrono::milliseconds(16), [this, alive = lifetime(), run] {
@@ -125,7 +214,12 @@ namespace curvy {
             }
             return false;
         });
-        refreshBar();
+        // After the timer is set, so what hears of this move hears that it is playing.
+        const FrameRange range = context_.document.playRange();
+        if (!range.contains(frame()) || frame() == range.last) {
+            setFrame(range.first);
+        }
+        refresh();
     }
 
     void TimelineController::stop() {
@@ -133,7 +227,7 @@ namespace curvy {
             return;
         }
         cancelTimer();
-        refreshBar();
+        refresh();
     }
 
     void TimelineController::togglePlay() {
@@ -148,19 +242,28 @@ namespace curvy {
         if (!canMove()) {
             return false;
         }
-        const double length = double(lastFrame_) / fps();
-        double time = context_.document.time() + seconds;
-        if (time > length) {
-            time = std::fmod(time, length);
+        const int shown = frame();
+        if (position_ < 0.0 || shown != int(std::floor(position_))) {
+            position_ = shown;   // moved by someone else since the last step
         }
-        context_.document.setTime(time);
-        refreshBar();
+        position_ += seconds * fps();
+        const FrameRange range = context_.document.playRange();
+        if (position_ < range.first) {
+            position_ = range.first;
+        } else if (position_ >= range.last + 1.0) {
+            position_ = range.first + std::fmod(position_ - range.first, double(range.count()));
+        }
+        const int next = int(std::floor(position_));
+        if (next != shown) {
+            context_.document.setTime(double(next) / fps());
+        }
+        refresh();
         return true;
     }
 
     void TimelineController::documentShown() {
         stop();
-        refreshBar();
+        refresh();
     }
 
     void TimelineController::beforeDestruction() {
@@ -180,9 +283,13 @@ namespace curvy {
         ++run_;
     }
 
-    void TimelineController::refreshBar() {
+    void TimelineController::refresh() {
+        const TimelineState state{frame(), context_.document.frameRange(), context_.document.workRange(), fps(), isPlaying()};
         if (bar_) {
-            bar_->show(TimelineState{frame(), lastFrame_, fps(), isPlaying()});
+            bar_->show(state);
+        }
+        if (panel_) {
+            panel_->show(state);
         }
     }
 

@@ -325,6 +325,7 @@ namespace curvy {
         void reportMigrationProblems();   // what onVersionUpdated scripts did wrong while a document loaded or instances were updated
         void wirePythonNodeTrust();   // the gate in front of the code of `python` nodes (pythonnodetrust.h)
         void wireAssetEvents();    // the document hooks behind onDeleted, onFrameChanged, onInputChanged and onParamChanged
+        void followTime();         // the side panels show the values at the document's new time
         void replaceSubnetWithInstance(const NodeRef& subnet, const std::string& type);
         void wireSwatchActions(SwatchPaletteController& swatches);
         void wireSwatchActions(SwatchesTab& swatches);

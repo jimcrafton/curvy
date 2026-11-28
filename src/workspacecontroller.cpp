@@ -572,6 +572,7 @@ namespace curvy {
         context_.emplace(WorkspaceContext{frame_, settings_, document_, documents_, *model_, *canvas_, commands_, panelLayout_, *loop_, lifetime()});
         timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, *docks_);
         timeline_->canMoveTime.set(*this, [this]() { return !busy_; });
+        listen(document_.onTimeMoved, [this]() { followTime(); });
         listen(timeline_->onControlUsed, [this]() {
             if (graphShown()) {
                 focusGraph();
@@ -642,6 +643,12 @@ namespace curvy {
             editorInfo.side = DockSide::Right;
             panelLayout_.add(editorInfo);
         }
+        PanelInfo timelineInfo;
+        timelineInfo.id = "timeline";
+        timelineInfo.title = "Timeline";
+        timelineInfo.side = DockSide::Right;
+        timelineInfo.collapsed = true;   // set now and then; last, so it moves no other panel
+        panelLayout_.add(timelineInfo);
 
         rightDock_ = new PanelDock(panelLayout_, DockSide::Right);
         rightDock_->setLayoutParams(std::make_unique<FlexLayoutParams>(1.0f));
@@ -704,6 +711,11 @@ namespace curvy {
         listen(toolOptionsPanel_->onToggled, [this]() { focusCanvas(); });
         selectPanel_ = addDockPanel<SelectPanel>(document_, graphView_->selectionModel());
         listen(selectPanel_->onMessage, [this](const std::string& message) { model_->say(message); });
+        listen(selectPanel_->onCollapsedChanged, [this]() {
+            if (!selectPanel_->collapsed()) {
+                selectPanel_->refresh();   // the time may have moved while it was collapsed
+            }
+        });
         createAssetPanel();
         if (scriptConsole_ != nullptr) {
             pyConsolePanel_ = addDockPanel<PyConsolePanel>(*scriptConsole_, &document_);
@@ -802,6 +814,7 @@ namespace curvy {
                 saveSettings();
             });
         }
+        timeline_->setPanel(*addDockPanel<TimelinePanel>());
         // Whatever the selection is, picked in the graph view or on the canvas, is what the panel shows.
         graphView_->selectionModel().onChanged += [this](SelectionModel& selection) {
             if (nodePanel_) {
@@ -1892,6 +1905,17 @@ namespace curvy {
         if (auto* button = dynamic_cast<Button*>(frame_.rootView().findView("graphToggle"))) {
             button->onClick += [this](Control&) {
                 toggleGraph();
+                return SyncReturn::Handled;
+            };
+        }
+        if (auto* button = dynamic_cast<Button*>(frame_.rootView().findView("timelineToggle"))) {
+            button->onClick += [this](Control&) {
+                runCommand("view.timeline");
+                if (graphShown()) {
+                    focusGraph();
+                } else {
+                    focusCanvas();
+                }
                 return SyncReturn::Handled;
             };
         }
@@ -3354,6 +3378,21 @@ namespace curvy {
         });
     }
 
+    void WorkspaceController::followTime() {
+        if (!model_->documentOpen()) {
+            return;
+        }
+        if (nodePanel_) {
+            nodePanel_->followTime();
+        }
+        if (transformPanel_) {
+            transformPanel_->followTime();
+        }
+        if (selectPanel_ && !selectPanel_->collapsed()) {
+            selectPanel_->refresh();   // the values it counts may be animated
+        }
+    }
+
     void WorkspaceController::wireAssetEvents() {
         const auto idle = [this]() { return assetEvents_ && scriptConsole_ != nullptr && !scriptConsole_->running(); };
         listen(document_.afterEdit, [this, idle](const std::string& description) {
@@ -3395,7 +3434,7 @@ namespace curvy {
             }
             const std::size_t mark = document_.undoStack().depth();
             const int frame = int(std::lround(document_.time() * document_.network().fps()));
-            const std::string errors = assetEvents_->fireFrameChanged(document_, &graphView_->selectionModel(), frame, false);
+            const std::string errors = assetEvents_->fireFrameChanged(document_, &graphView_->selectionModel(), frame, timeline_ && timeline_->isPlaying());
             document_.undoStack().mergeSince(mark, "Asset events");
             if (!errors.empty()) {
                 model_->say(errors);

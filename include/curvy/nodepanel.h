@@ -47,6 +47,9 @@ namespace curvy {
 
         // Shows this node; an invalid ref shows an empty panel.
         void show(const NodeRef& node);
+        // The time moved: the rows of animated parameters show their values at it. A field with the keyboard keeps its text, and nothing
+        // changes during a drag.
+        void followTime();
         // Puts the keyboard in the name field (what the ring's Rename does).
         void focusName();
         // Lets go of what listens to the document (the colour card's palettes). The owner calls it before the document dies, because the dock

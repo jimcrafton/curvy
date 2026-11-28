@@ -98,7 +98,7 @@ class SwatchesTab(DockCase):
 class TransformPanel(DockCase):
     def setUp(self):
         self.make_settings_file("{ panels: { pyconsole: {}, pyeditor: { collapsed: true }, document: { collapsed: true }, node: { collapsed: true }, "
-                                "toolOptions: { hidden: true }, select: { hidden: true }, assets: { collapsed: true } } }")
+                                "toolOptions: { hidden: true }, select: { hidden: true }, assets: { collapsed: true }, timeline: { hidden: true } } }")
         super().setUp()
 
     def scene(self):

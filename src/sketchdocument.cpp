@@ -404,6 +404,73 @@ namespace curvy {
         }
     }
 
+    // ---- Animation ----
+
+    void SketchDocument::setFrameRange(const FrameRange& range) {
+        requireUnlocked();
+        if (range.first < 0 || range.last <= range.first || range.last > FrameRange::kMostFrames) {
+            throw std::runtime_error("the animation needs a first frame of 0 or more and a later last frame, at most " +
+                                     std::to_string(FrameRange::kMostFrames));
+        }
+        if (range == frameRange_) {
+            return;
+        }
+        const FrameRange before = frameRange_;
+        const auto apply = [this](const FrameRange& value) {
+            frameRange_ = value;
+            changed();
+            onTimelineChanged(*this);
+        };
+        auto applied = std::make_shared<bool>(false);   // push() runs doIt at once, which makes the edit
+        undoStack_.push({"Change Frame Range",
+            [apply, range, applied]() {
+                *applied = true;
+                apply(range);
+            },
+            [apply, before]() { apply(before); }});
+    }
+
+    void SketchDocument::setFrameRate(double rate) {
+        requireUnlocked();
+        if (!std::isfinite(rate) || rate <= 0.0 || rate > kMostFrameRate) {
+            throw std::runtime_error("the frame rate must be more than 0 and at most " + std::to_string(int(kMostFrameRate)));
+        }
+        if (rate == network().fps()) {
+            return;
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        network().setFps(rate);
+        for (const jitnodes::NodeId id : network().nodeIds()) {
+            network().markDirty(id);   // expressions that read `frame` give other values now
+        }
+        commitGraphEdit(before, "Change Frame Rate");
+        onTimelineChanged(*this);
+    }
+
+    std::optional<FrameRange> SketchDocument::workRange() const {
+        if (!workRange_) {
+            return std::nullopt;
+        }
+        const FrameRange inside{(std::max)(workRange_->first, frameRange_.first), (std::min)(workRange_->last, frameRange_.last)};
+        if (inside.first > inside.last) {
+            return std::nullopt;
+        }
+        return inside;
+    }
+
+    void SketchDocument::setWorkRange(const std::optional<FrameRange>& range) {
+        requireUnlocked();
+        if (range && (range->first < 0 || range->last < range->first || range->last > FrameRange::kMostFrames)) {
+            throw std::runtime_error("the work range needs a first frame of 0 or more and a last frame that is not before it");
+        }
+        if (range == workRange_) {
+            return;
+        }
+        workRange_ = range;
+        changed();
+        onTimelineChanged(*this);
+    }
+
     // ---- Guides ----
 
     void SketchDocument::requireGuidesUnlocked() const {
@@ -1289,7 +1356,10 @@ namespace curvy {
         ++replaceCount_;
         pageRenderId_ = jitnodes::invalidNodeId;
         clearGraph();
-        network().setTime(0.0);   // clearing the graph keeps its time
+        network().setTime(0.0);   // clearing the graph keeps its time and frame rate
+        network().setFps(kDefaultFrameRate);
+        frameRange_ = FrameRange();
+        workRange_.reset();
         objectProblems_.clear();
         undoStack_.clear();
         reset();
@@ -1475,6 +1545,18 @@ namespace curvy {
                 b += json5::value(rulerOrigin_.x);
                 b += json5::value(rulerOrigin_.y);
                 b["rulerOrigin"] = b.pop();
+            }
+            if (frameRange_ != FrameRange() || workRange_) {
+                b.push_object();
+                b["first"] = json5::value(double(frameRange_.first));
+                b["last"] = json5::value(double(frameRange_.last));
+                if (workRange_) {
+                    b.push_array();
+                    b += json5::value(double(workRange_->first));
+                    b += json5::value(double(workRange_->last));
+                    b["work"] = b.pop();
+                }
+                b["timeline"] = b.pop();
             }
             b["document"] = b.pop();
             if (viewState_.canvas || viewState_.graph) {
@@ -1719,6 +1801,38 @@ namespace curvy {
                     rulerOrigin = RulerOrigin{pair[0].get<double>(), pair[1].get<double>()};
                 }
             }
+            // The frame ranges are optional and lenient: numbers that do not make a range are ignored.
+            FrameRange frameRange;
+            std::optional<FrameRange> workRange;
+            json5::value timelinePart;
+            if (find(info, "timeline", timelinePart) && timelinePart.is_object()) {
+                const auto frameOf = [](const json5::value& value) -> std::optional<int> {
+                    if (!value.is_number()) {
+                        return std::nullopt;
+                    }
+                    const double frame = value.get<double>();
+                    if (!(frame >= 0.0 && frame <= double(FrameRange::kMostFrames))) {
+                        return std::nullopt;
+                    }
+                    return int(frame);
+                };
+                json5::value firstPart, lastPart, workPart;
+                if (find(timelinePart, "first", firstPart) && find(timelinePart, "last", lastPart)) {
+                    const std::optional<int> first = frameOf(firstPart), last = frameOf(lastPart);
+                    if (first && last && *first < *last) {
+                        frameRange = FrameRange{*first, *last};
+                    }
+                }
+                if (find(timelinePart, "work", workPart)) {
+                    const json5::array_view pair(workPart);
+                    if (pair.is_valid() && pair.size() == 2) {
+                        const std::optional<int> first = frameOf(pair[0]), last = frameOf(pair[1]);
+                        if (first && last && *first <= *last) {
+                            workRange = FrameRange{*first, *last};
+                        }
+                    }
+                }
+            }
             // The palettes are optional (files from before swatches have none and get the default palette).
             std::vector<Palette> palettes = {DefaultPalette::make()};
             std::size_t active = 0;
@@ -1779,6 +1893,8 @@ namespace curvy {
             guides_ = std::move(guides);
             trace_ = std::move(trace);
             rulerOrigin_ = rulerOrigin;
+            frameRange_ = frameRange;
+            workRange_ = workRange;
             guidesLocked_ = guidesLocked;
             guidesVisible_ = guidesVisible;
             viewState_ = ViewFile::read(root);

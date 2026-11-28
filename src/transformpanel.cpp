@@ -172,6 +172,27 @@ namespace curvy {
         layoutParts();
     }
 
+    void TransformPanel::followTime() {
+        if (scrubBefore_) {
+            return;
+        }
+        for (Page& page : pages_) {
+            if (!page.shown || !document_.hasNode(page.node)) {
+                continue;
+            }
+            jitnodes::Network& net = document_.networkOf(page.node.scope);
+            for (Row& row : page.rows) {
+                if (!net.node(page.node.id).isAnimated(row.param) || row.field->isFocused()) {
+                    continue;
+                }
+                try {
+                    row.field->setText(widen(numberText(row.param, double(net.paramValue(page.node.id, row.param)))));
+                } catch (const std::exception&) {   // a bad expression: the cook reports it
+                }
+            }
+        }
+    }
+
     void TransformPanel::layoutParts() {
         const Rect own = body().bounds();
         body().setContentSize(Size(own.width(), own.height()));

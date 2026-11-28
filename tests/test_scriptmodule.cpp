@@ -1497,6 +1497,26 @@ TEST(ScriptModule, rulerOrigin) {
     EXPECT_FALSE(runOn(document, "doc.ruler_origin = (float('nan'), 0)").ok);
 }
 
+TEST(ScriptModule, theAnimationsFrameRangeWorkRangeAndFrameRate) {
+    curvy::SketchDocument document;
+    document.newBlank("Frames", 100.0f, 100.0f);
+    auto result = runOn(document,
+                        "print(doc.frame_range, doc.work_range, doc.fps)\n"
+                        "doc.frame_range = (1, 120)\n"
+                        "doc.work_range = (40, 60)\n"
+                        "doc.fps = 30\n"
+                        "print(doc.frame_range, doc.work_range, doc.fps)\n"
+                        "doc.work_range = None\n"
+                        "print(doc.work_range)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "(0, 48) None 24.0\n(1, 120) (40, 60) 30.0\nNone\n");
+    EXPECT_EQ(document.frameRange(), (curvy::FrameRange{1, 120}));
+    EXPECT_FALSE(runOn(document, "doc.frame_range = (10, 10)").ok);
+    EXPECT_FALSE(runOn(document, "doc.work_range = (5, 4)").ok);
+    EXPECT_FALSE(runOn(document, "doc.fps = 0").ok);
+    EXPECT_EQ(document.frameRate(), 30.0);
+}
+
 namespace {
 
     // A registry and key map like the editor's, wired into curvy.commands for one test.

@@ -1,5 +1,8 @@
 #include "testsupport.h"
 
+#include "curvy/nodepanel.h"
+#include "curvy/sketchdocument.h"
+
 #include <newui/controls.h>
 #include <newui/runloop.h>
 
@@ -36,6 +39,19 @@ namespace {
             T* found = dynamic_cast<T*>(timeline().bar().view().findView(name));
             EXPECT_NE(nullptr, found) << name;
             return *found;
+        }
+
+        newui::TextField& setting(const char* name) {
+            auto* found = dynamic_cast<newui::TextField*>(timeline().panel().findView(name));
+            EXPECT_NE(nullptr, found) << name;
+            return *found;
+        }
+
+        // Types into a field of the Timeline panel and presses Return.
+        void type(const char* name, const wchar_t* text) {
+            newui::TextField& field = setting(name);
+            field.setText(text);
+            field.onReturnPressed(field);
         }
 
         void click(const char* name) {
@@ -98,11 +114,135 @@ TEST_F(TimelineTest, aFrameIsATimeAndStaysInTheRange) {
     timeline().step(-1);
     EXPECT_EQ(timeline().frame(), 23);
     timeline().setFrame(999);
-    EXPECT_EQ(timeline().frame(), timeline().lastFrame());
+    EXPECT_EQ(timeline().frame(), 48);
     timeline().setFrame(-5);
     EXPECT_EQ(timeline().frame(), 0);
-    timeline().setLastFrame(0);
-    EXPECT_EQ(timeline().lastFrame(), 1);
+    window().document().setFrameRange({10, 20});
+    timeline().setFrame(999);
+    EXPECT_EQ(timeline().frame(), 20);
+    timeline().setFrame(0);
+    EXPECT_EQ(timeline().frame(), 10);
+}
+
+TEST_F(TimelineTest, theWorkRangeIsSetAtThePlayheadAndBoundsFirstLastAndPlayback) {
+    timeline().setFrame(10);
+    window().runCommand("timeline.setWorkStart");
+    EXPECT_EQ(window().document().workRange(), (curvy::FrameRange{10, 48}));
+    timeline().setFrame(20);
+    window().runCommand("timeline.setWorkEnd");
+    EXPECT_EQ(window().document().workRange(), (curvy::FrameRange{10, 20}));
+
+    timeline().setFrame(30);
+    EXPECT_EQ(timeline().frame(), 30) << "the playhead may leave the work range";
+    window().runCommand("timeline.firstFrame");
+    EXPECT_EQ(timeline().frame(), 10);
+    window().runCommand("timeline.lastFrame");
+    EXPECT_EQ(timeline().frame(), 20);
+    EXPECT_TRUE(timeline().advance(1.5 / 24.0));
+    EXPECT_EQ(timeline().frame(), 10) << "past the end of the work range playback starts it over";
+
+    timeline().setFrame(40);
+    window().runCommand("timeline.setWorkStart");
+    EXPECT_EQ(window().document().workRange(), (curvy::FrameRange{40, 48})) << "a start past the end takes the end with it";
+    window().runCommand("timeline.clearWorkRange");
+    EXPECT_FALSE(window().document().workRange());
+}
+
+TEST_F(TimelineTest, playbackMovesTheTimeOnlyFromOneWholeFrameToTheNext) {
+    int moves = 0;
+    window().document().onTimeMoved += [&moves](curvy::GraphDocument&) {
+        ++moves;
+        return newui::SyncReturn::Handled;
+    };
+    for (int tick = 0; tick < 24; ++tick) {
+        EXPECT_TRUE(timeline().advance(1.0 / 96.0));   // four ticks to a frame
+        EXPECT_NEAR(time() * 24.0, std::round(time() * 24.0), 1e-9);
+    }
+    EXPECT_EQ(timeline().frame(), 6);
+    EXPECT_EQ(moves, 6);
+}
+
+TEST_F(TimelineTest, thePanelIsLastInTheRightDockCollapsedAndShowsTheDocumentsRanges) {
+    EXPECT_EQ(window().rightDock().panel("timeline"), &timeline().panel());
+    ASSERT_NE(window().panelLayout().find("timeline"), nullptr);
+    EXPECT_TRUE(window().panelLayout().find("timeline")->collapsed);
+
+    window().document().setFrameRange({5, 60});
+    EXPECT_EQ(setting("timelineStart").text(), L"5");
+    EXPECT_EQ(setting("timelineEnd").text(), L"60");
+    EXPECT_EQ(setting("timelineWorkStart").text(), L"");
+    EXPECT_FLOAT_EQ(part<newui::Slider>("timelineScrub").minValue(), 5.0f);
+    EXPECT_FLOAT_EQ(part<newui::Slider>("timelineScrub").maxValue(), 60.0f);
+    window().document().setFrameRate(30.0);
+    EXPECT_EQ(setting("timelineFps").text(), L"30");
+    window().undo();
+    EXPECT_EQ(setting("timelineFps").text(), L"24");
+}
+
+TEST_F(TimelineTest, whatIsTypedInThePanelSetsTheDocument) {
+    type("timelineStart", L"1");
+    type("timelineEnd", L"120");
+    type("timelineFps", L"12.5");
+    EXPECT_EQ(window().document().frameRange(), (curvy::FrameRange{1, 120}));
+    EXPECT_DOUBLE_EQ(window().document().frameRate(), 12.5);
+
+    type("timelineWorkStart", L"40");
+    EXPECT_EQ(window().document().workRange(), (curvy::FrameRange{40, 120})) << "the other end is the animation's";
+    type("timelineWorkEnd", L"60");
+    EXPECT_EQ(window().document().workRange(), (curvy::FrameRange{40, 60}));
+    type("timelineWorkEnd", L"");
+    EXPECT_FALSE(window().document().workRange());
+    EXPECT_EQ(setting("timelineWorkStart").text(), L"");
+}
+
+TEST_F(TimelineTest, thePanelSaysWhyAValueIsRefusedAndShowsWhatTheDocumentHas) {
+    type("timelineEnd", L"0");
+    EXPECT_EQ(window().document().frameRange(), (curvy::FrameRange{0, 48}));
+    EXPECT_NE(window().workspace().hintKeys().find("last frame"), std::string::npos);
+    EXPECT_EQ(setting("timelineEnd").text(), L"48");
+    type("timelineFps", L"fast");
+    EXPECT_EQ(setting("timelineFps").text(), L"24");
+    type("timelineWorkStart", L"200");
+    EXPECT_FALSE(window().document().workRange());
+    EXPECT_EQ(window().workspace().hintKeys(), "The work range must lie inside the animation's frames");
+    type("timelineWorkStart", L"30");
+    type("timelineWorkEnd", L"10");
+    EXPECT_EQ(window().document().workRange(), (curvy::FrameRange{30, 48}));
+}
+
+TEST_F(TimelineTest, leavingAPanelFieldUntouchedChangesNothing) {
+    const std::size_t depth = window().document().undoStack().depth();
+    newui::TextField& field = setting("timelineEnd");
+    field.onLostFocus(field);
+    EXPECT_EQ(window().document().undoStack().depth(), depth);
+    field.setText(L"50");
+    field.onLostFocus(field);
+    EXPECT_EQ(window().document().frameRange(), (curvy::FrameRange{0, 50}));
+}
+
+TEST_F(TimelineTest, theSidePanelsShowAnimatedValuesAtTheNewTime) {
+    const curvy::NodeRef node = window().document().addGraphNode("transform");
+    ASSERT_EQ(window().document().setGraphExpression(node, "tx", "frame * 2"), "");
+    window().graph().selectionModel().set(node);
+    curvy::NodePanel& panel = window().nodePanel();
+    std::size_t row = 0;
+    while (row < panel.paramCount() && panel.paramCaption(row) != "tx") {
+        ++row;
+    }
+    ASSERT_LT(row, panel.paramCount());
+    timeline().setFrame(7);
+    EXPECT_EQ(panel.paramValue(row), "14");
+    timeline().setFrame(12);
+    EXPECT_EQ(panel.paramValue(row), "24");
+}
+
+TEST_F(TimelineTest, theTopBarButtonShowsAndHidesTheTimeline) {
+    auto* button = dynamic_cast<newui::Button*>(frame_.rootView().findView("timelineToggle"));
+    ASSERT_NE(nullptr, button);
+    button->onClick(*button);
+    EXPECT_TRUE(timeline().isShown());
+    button->onClick(*button);
+    EXPECT_FALSE(timeline().isShown());
 }
 
 TEST_F(TimelineTest, theTransportCommandsMoveThePlayhead) {

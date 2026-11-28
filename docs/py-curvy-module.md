@@ -658,6 +658,11 @@ live drag). C++: `DimensionModel` (`include/curvy/dimensions.h`; `begin` /
 builds one). `doc.add_guide(vertical, position)` (returns the index), `doc.move_guide(i, position)`, `doc.remove_guide(i)` and `doc.clear_guides()`
 (False when empty) are one undo step each and raise on a bad index or a non-finite position. `doc.guides_locked = True` makes move, remove and
 clear raise (adding stays allowed); `doc.guides_visible` shows them (False in a new document, and `add_guide` does not turn it on). Lock and visibility are view choices: not undoable, not a modification.
+`doc.frame_range` and `doc.work_range` are `(first, last)` frame pairs, both ends included, and `doc.fps` is the frame rate. Setting
+`frame_range` or `fps` is one undo step; changing `fps` keeps keys at their times, so their frame numbers change. `work_range` is the run
+playback repeats: `None` when there is none (set `None` to clear it), clipped to `frame_range`, and not undoable. Bad values raise. On the C++
+side: `SketchDocument::frameRange()` and friends (`include/curvy/framerange.h`).
+
 `doc.ruler_origin` is an `(x, y)` pair, the point the rulers read zero at (points from the page's top left, default `(0, 0)`; set it from a tuple; raises
 for a non-finite number; not undoable, saved as `document.rulerOrigin`). The C++ side is `SketchDocument::guides()` and friends (`include/curvy/guides.h`); the file keeps them in `document.guides`
 (`{ list: [["v", 120.5], ["h", 40]], locked, visible }`, lenient reader: bad entries are dropped). Tests: `ScriptModule.guides`, `tests/test_guides.cpp`.

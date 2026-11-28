@@ -280,8 +280,8 @@ The cost test of section 8 is not written yet.
     `GraphDocument::afterEdit` (after `commitGraphEdit` pushed the step; the script's steps are merged into it) and after an undo or redo (`stepHistory`), so
     an undo that unwires an input fires the event. `remember` also runs when a document is shown or its `loaded` events are done. What an event script itself
     changes is not reported back to it. Edits made while a user script runs are reported by the next edit, not at once.
-  - `onFrameChanged(node, frame, playing)`: `GraphDocument::onTimeMoved` (after the views were told), skipped while a script runs. There is no timeline UI or
-    playback yet, so `playing` is always false and nothing sets the time but `GraphDocument::setTime`.
+  - `onFrameChanged(node, frame, playing)`: `GraphDocument::onTimeMoved` (after the views were told), skipped while a script runs. Timeline playback
+    moves the time one whole frame at a time, so it runs once for each frame shown; `playing` is true while the timeline plays.
   - `onInstalled(name, version)` (`node` is None): a library listener queues `flushInstalledEvents` on the run loop; it announces every asset whose name or
     version was not seen yet (what was installed before the console existed is not announced). An asset authored in the dialog asks the trust prompt once
     when it has scripts, like any other asset outside the trusted folders.

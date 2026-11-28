@@ -1448,7 +1448,20 @@ namespace curvy {
                 .def_property("trace_locked", [](const ScriptDocument& d) { return d.get().trace().locked(); },
                               [](const ScriptDocument& d, bool locked) { d.get().setTraceLocked(locked); }, "A locked layer refuses every edit. Not undoable.")
 
-                .def_property("ruler_origin", [](const ScriptDocument& d) { return std::make_pair(d.get().rulerOrigin().x, d.get().rulerOrigin().y); },
+                .def_property("frame_range", [](const ScriptDocument& d) { return std::make_pair(d.get().frameRange().first, d.get().frameRange().last); },
+                              [](const ScriptDocument& d, const std::pair<int, int>& range) { d.get().setFrameRange(FrameRange{range.first, range.second}); },
+                              "The animation's (first, last) frames, both included ((0, 48) in a new document). One undo step; raises unless 0 <= first < last.")
+                .def_property("work_range", [](const ScriptDocument& d) -> py::object {
+                    const std::optional<FrameRange> work = d.get().workRange();
+                    return work ? py::cast(std::make_pair(work->first, work->last)) : py::none();
+                }, [](const ScriptDocument& d, const std::optional<std::pair<int, int>>& range) {
+                    d.get().setWorkRange(range ? std::optional<FrameRange>(FrameRange{range->first, range->second}) : std::nullopt);
+                }, "(first, last) of the frames playback repeats, as far as they lie inside frame_range, or None. Set None to clear it. Not undoable.")
+                .def_property("fps", [](const ScriptDocument& d) { return d.get().frameRate(); },
+                              [](const ScriptDocument& d, double rate) { d.get().setFrameRate(rate); },
+                              "Frames per second. One undo step; keys keep their times, so their frame numbers change. Raises unless 0 < fps <= 240.")
+
+                .def_property("ruler_origin",[](const ScriptDocument& d) { return std::make_pair(d.get().rulerOrigin().x, d.get().rulerOrigin().y); },
                               [](const ScriptDocument& d, const std::pair<double, double>& origin) { d.get().setRulerOrigin(RulerOrigin{origin.first, origin.second}); },
                               "Where the rulers read zero, an (x, y) pair in points from the page's top left (0, 0 by default). Not undoable; raises for a non-finite number.")
 

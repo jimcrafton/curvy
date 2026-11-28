@@ -2,6 +2,7 @@
 
 #include "curvy/backgroundtask.h"
 #include "curvy/colorspace.h"
+#include "curvy/framerange.h"
 #include "curvy/graphdocument.h"
 #include "curvy/guides.h"
 #include "curvy/swatchpalettes.h"
@@ -80,6 +81,27 @@ namespace curvy {
         // Called after the guides, their lock or visibility, or the ruler origin changed by an edit, undo, redo or the setters (on the caller's thread). Not called
         // by New or a load: whoever shows the guides reads them again then.
         newui::Delegate<SketchDocument> onGuidesChanged;
+
+        // ---- Animation ----
+        static constexpr double kDefaultFrameRate = 24.0;
+        static constexpr double kMostFrameRate = 240.0;
+        // The animation's frames, 0 to 48 in a new document. Setting it is one undo step; std::runtime_error unless
+        // 0 <= first < last <= FrameRange::kMostFrames.
+        const FrameRange& frameRange() const { return frameRange_; }
+        void setFrameRange(const FrameRange& range);
+        // Frames per second (the graph's, which `frame` in expressions uses). Setting it is one undo step; keys keep their times, so their
+        // frame numbers change. std::runtime_error unless 0 < rate <= kMostFrameRate.
+        double frameRate() const { return network().fps(); }
+        void setFrameRate(double rate);
+        // A shorter run that playback repeats, as far as it lies inside the frame range; empty when there is none. A choice of what to work
+        // on: not undoable, but it marks the document modified and is saved. std::runtime_error unless 0 <= first <= last.
+        std::optional<FrameRange> workRange() const;
+        void setWorkRange(const std::optional<FrameRange>& range);
+        // What playback runs over: the work range, or the whole frame range without one.
+        FrameRange playRange() const { return workRange().value_or(frameRange_); }
+        // Called after the frame range, work range or frame rate changed by an edit, undo, redo or the setters (undo and redo of the frame
+        // rate are graph changes: onGraphChanged). Not called by New or a load.
+        newui::Delegate<SketchDocument> onTimelineChanged;
 
         // ---- Trace layer ----
         // Guide shapes drawn over the artwork (saved as document.trace, never a node and never rendered by the graph). Each edit below is one
@@ -459,6 +481,8 @@ namespace curvy {
         bool guidesVisible_ = false;
         TraceLayer trace_;
         ViewState viewState_;
+        FrameRange frameRange_;
+        std::optional<FrameRange> workRange_;   // as set; workRange() clips it
     };
 
 }

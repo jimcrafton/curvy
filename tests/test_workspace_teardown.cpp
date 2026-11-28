@@ -100,7 +100,7 @@ TEST_P(WorkspaceTeardownTest, withEveryPanelShownAndTwoFloating) {
     startDocument();
     window().docks().setCollapsed(curvy::DockSide::Right, false);
     curvy::DockLayout& layout = window().panelLayout();
-    for (const char* id : {"document", "node", "transform", "toolOptions", "select", "assets", "pyconsole", "pyeditor"}) {
+    for (const char* id : {"document", "node", "transform", "toolOptions", "select", "assets", "pyconsole", "pyeditor", "timeline"}) {
         ASSERT_NE(nullptr, layout.find(id)) << id;
         layout.setCollapsed(id, false);
     }
@@ -218,7 +218,8 @@ TEST_P(WorkspaceTeardownTest, afterPanelsWereFreedOnTheirOwn) {
     window().selectPanel().free();   // docked
     window().toolOptionsPanel().free();
     window().assetPanel().free();
-    for (const char* id : {"node", "transform", "select", "toolOptions", "assets"}) {
+    window().timeline().panel().free();
+    for (const char* id : {"node", "transform", "select", "toolOptions", "assets", "timeline"}) {
         EXPECT_EQ(nullptr, window().rightDock().panel(id)) << id;
     }
 

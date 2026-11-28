@@ -31,7 +31,7 @@ Surveyed 2026-11-27 from `jimcrafton/curvy` branch `v2` and `jimcrafton/jitnodes
 - [x] `ParamGrid` parameter box with key diamond (hollow/filled), Ctrl+K to key, `=expr` shown in accent colour
 - [x] Driven objects: objects whose chain has expressions/keys/move-points show the cooked result at the current time and snap back on outline edits
 - [x] Placement and move-points cooks read **resolved** (time-evaluated) values
-- [x] Asset events: `onFrameChanged(node, frame, playing)` fired from `onTimeMoved` (the `playing` flag is always false until playback exists)
+- [x] Asset events: `onFrameChanged(node, frame, playing)` fired from `onTimeMoved` (`playing` is true during timeline playback)
 - [x] Python console / `PythonNode` access to `set_keyframes`, `set_expression`, `is_animated`
 - [x] Documents save `time` and `fps` inside `graph` (`.curvy`)
 - [x] Design done on paper: `docs/ui-design.md` (timeline, dopesheet/xsheet, onion skin, rigs, gestures), mockups `docs/mockups/animation.html`, `timelineBar.html`, `rig.html`, `flow.html`
@@ -61,10 +61,10 @@ Questions to settle: does the playhead stay a wall-clock timer in curvy (recomme
 Ordered roughly by dependency. Items marked (jit) are changes in jitnodes.
 
 ### A. Finish the basic timeline (foundation)
-- [~] Port `TimelineBar` from `main` onto `GraphDocument::setTime`; wire `view.timeline` (M), add a menu item, enable the dimmed command (done 2026-11-28 except the menu item)
-- [~] Play/Stop on a wall-clock timer, loop, and a key for Play (Enter/Space per ui-design); set `playing=true` in `fireFrameChanged` (done 2026-11-28: timer, loop and the `timeline.play` command; no key yet, `playing` still false)
-- [ ] Document settings, saved: frame range (start/end), work range `[ ]`, fps (UI to change it). Replace the hardcoded 0..48
-- [ ] Frame-drop behaviour on slow cooks (skip frames, never queue); cancel in-flight cook when the playhead moves (`Network::cancel`)
+- [x] Port `TimelineBar` from `main` onto `GraphDocument::setTime`; wire `view.timeline` (M), enable the dimmed command (2026-11-28; a top-bar Timeline button instead of a menu item)
+- [x] Play/Stop on a wall-clock timer, loop; set `playing=true` in `fireFrameChanged` (2026-11-28; no default key, by the owner's choice)
+- [x] Document settings, saved: frame range (start/end), work range, fps, edited in the Timeline panel (2026-11-28)
+- [~] Frame-drop behaviour on slow cooks (skip frames, never queue: done 2026-11-28); cancel in-flight cook when the playhead moves (`Network::cancel`)
 - [ ] Per-frame result cache so replay of a cooked range is instant (invalidate on graph edit)
 - [ ] Ruler/time axis with ticks, current-frame marker, snapping
 

@@ -576,6 +576,40 @@ namespace curvy {
         root_.style().markDirty();
     }
 
+    void NodePanel::followTime() {
+        if (!node_.valid() || !graph().hasNode(node_) || sliding_ || scrubBefore_ || pickerBefore_) {
+            return;
+        }
+        jitnodes::Network& net = graph().networkOf(node_.scope);
+        const jitnodes::Node& shown = net.node(node_.id);
+        bool followed = false;
+        for (std::size_t row = 0; row < rows_.size() && row < entries_.size(); ++row) {
+            const Entry& entry = entries_[row];
+            if (entry.isRamp()) {
+                continue;
+            }
+            bool animated = false;
+            for (const std::string& name : entry.isColor() ? std::vector<std::string>{entry.r, entry.g, entry.b, entry.a} : std::vector<std::string>{entry.name}) {
+                if (name.empty() || !shown.isAnimated(name)) {
+                    continue;
+                }
+                animated = true;
+                try {
+                    net.paramValue(node_.id, name);   // getFloat holds the value of the last evaluation
+                } catch (const std::exception&) {   // a bad expression: the cook reports it
+                }
+            }
+            if (animated && !rows_[row].field->isFocused()) {
+                fillRow(row);
+                followed = true;
+            }
+        }
+        if (followed) {
+            syncPicker();
+            root_.style().markDirty();
+        }
+    }
+
     void NodePanel::focusName() {
         if (TextField* name = field("graphNameField")) {
             if (RootView* rootView = name->rootView()) {

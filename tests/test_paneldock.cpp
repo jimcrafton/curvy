@@ -18,6 +18,7 @@ namespace {
             layout().setUserHidden("toolOptions", true);
             layout().setUserHidden("select", true);
             layout().setUserHidden("assets", true);
+            layout().setUserHidden("timeline", true);
             window().docks().setCollapsed(DockSide::Right, false);   // the dock must have a size for "outside it" to mean something
             frame_.rootView().updateLayout();
         }

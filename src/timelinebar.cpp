@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <cstdlib>
 #include <stdexcept>
 #include <string>
@@ -28,12 +27,6 @@ namespace curvy {
         }
 
         Color tint(std::uint32_t rgb, std::uint32_t alpha = 255) { return Color(Theme::argb(rgb, alpha), true); }
-
-        std::string rateText(double fps) {
-            char buffer[32];
-            std::snprintf(buffer, sizeof(buffer), "%g fps", fps);
-            return buffer;
-        }
     }
 
     TimelineBar::TimelineBar(SubView& parent) {
@@ -53,8 +46,6 @@ namespace curvy {
         play_ = find<Button>(*view_, "timelinePlay");
         field_ = find<TextField>(*view_, "timelineFrame");
         scrub_ = find<Slider>(*view_, "timelineScrub");
-        end_ = find<Label>(*view_, "timelineEnd");
-        rate_ = find<Label>(*view_, "timelineFps");
 
         struct Binding {
             const char* button;
@@ -83,12 +74,12 @@ namespace curvy {
             });
         }
         connect(field_->onReturnPressed, [this](TextField&) {
-            readField();
+            readFrame();
             onUsed(*this);
             return SyncReturn::Handled;
         });
         connect(field_->onLostFocus, [this](View&) {
-            readField();
+            readFrame();
             return SyncReturn::Handled;
         });
         connect(UIColorManager::instance().onThemeChanged, [this](UIColorManager&) {
@@ -106,14 +97,12 @@ namespace curvy {
         if (field_->text() != text) {
             field_->setText(text);
         }
-        scrub_->setRange(0.0f, float(state.lastFrame));
+        scrub_->setRange(float(state.range.first), float(state.range.last));
         scrub_->setValue(float(state.frame));
-        end_->setText("/ " + std::to_string(state.lastFrame));
-        rate_->setText(rateText(state.fps));
         updating_ = false;
     }
 
-    void TimelineBar::readField() {
+    void TimelineBar::readFrame() {
         if (updating_) {
             return;
         }
@@ -136,10 +125,8 @@ namespace curvy {
         if (View* box = view_->findView("timelineBarBox")) {
             box->style().setBackgroundColor(tint(theme.bgSurface, 0x99));
         }
-        for (const char* name : {"timelineFrameCaption", "timelineEnd", "timelineFps"}) {
-            if (auto* label = dynamic_cast<Label*>(view_->findView(name))) {
-                label->setTextColor(BLRgba32(Theme::argb(theme.textMuted)));
-            }
+        if (auto* label = dynamic_cast<Label*>(view_->findView("timelineFrameCaption"))) {
+            label->setTextColor(BLRgba32(Theme::argb(theme.textMuted)));
         }
         field_->style().setBackgroundColor(tint(theme.bgApp));
         field_->setTextColor(BLRgba32(Theme::argb(theme.textPrimary)));

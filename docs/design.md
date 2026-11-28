@@ -239,3 +239,20 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
   - `src/workspacecontroller.cpp`: 3,626 lines (17 more: construction, wiring and the new-document calls).
   - `curvyTests` 1274 pass, 1 skipped (release, debug, AddressSanitizer with no reports). GUI suite (release): 287 tests, 285 pass, 1
     skipped (two screens), 1 fails on the missing `brushCorners.py` sample.
+- **Timeline follow-ups (2026-11-28), after stage 2.** These replace what stage 2 listed as not done.
+  - **Document.** `SketchDocument` has a frame range (0 to 48), a work range and the frame rate (`framerange.h`). The range and rate are
+    undo steps; the work range, a choice of what to work on, is not. The file keeps them in `document.timeline` (`{ first, last, work }`,
+    written only when not the default; the rate stays in `graph`). A new document resets all of them, and the rate and time, which
+    clearing the graph kept. Changing the rate keeps keys at their times, so their frame numbers change.
+  - **Editing them.** The right dock's Timeline panel (`TimelinePanel`, id `timeline`, last in the dock and collapsed at first); the
+    strip keeps the transport, the frame and the scrubber. `TimelineController::choose` applies what is typed. A work range is a frame
+    run inside the animation that playback repeats, as in Blender's preview range and After Effects' work area; the commands
+    `timeline.setWorkStart` / `setWorkEnd` / `clearWorkRange` set it at the playhead.
+  - **Playback** shows whole frames, so the time moves at most once per frame: `onFrameChanged` runs once for each frame shown, with
+    `playing` true. First, Last and playback follow the work range; scrubbing and stepping cover the whole animation.
+  - **Side panels** follow the playhead: `NodePanel::followTime` and `TransformPanel::followTime` rewrite only animated values and leave a
+    focused field alone; the Select panel reads again while it is open.
+  - A **Timeline** button next to Graph runs `view.timeline`. No key plays by default (owner's choice; the Keyboard page can bind one).
+  - `curvyTests` 1288 pass, 1 skipped (release, debug, AddressSanitizer). GUI suite (release): 289 tests, 287 pass, 1 skipped (two
+    screens), 1 fails on the missing `brushCorners.py` sample. The Transform and Select panel GUI tests failed in the first run until
+    their settings hid the new `timeline` panel; the final figures include the rerun of those two files only.

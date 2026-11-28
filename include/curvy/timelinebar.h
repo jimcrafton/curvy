@@ -1,5 +1,7 @@
 #pragma once
 
+#include "curvy/timelinestate.h"
+
 #include <newui/component.h>
 #include <newui/controls.h>
 #include <newui/delegate.h>
@@ -7,18 +9,9 @@
 
 namespace curvy {
 
-    // What the timeline strip shows.
-    // @reflect ignore=true
-    struct TimelineState {
-        int frame = 0;
-        int lastFrame = 1;
-        double fps = 24.0;
-        bool playing = false;
-    };
-
     // The transport strip in the bottom dock (mockup docs/mockups/timelineBar.html, Resources/timelineBar.newui): First, Previous, Play/Stop,
-    // Next, Last, the frame being shown, a scrubber over 0..the last frame and the frame rate. It only shows a TimelineState and says what
-    // the user did; TimelineController owns the playhead.
+    // Next, Last, the frame being shown and a scrubber over the frame range. It only shows a TimelineState and says what the user did;
+    // TimelineController owns the playhead.
     // @reflect ignore=true
     class TimelineBar : public newui::Component {
     public:
@@ -42,14 +35,12 @@ namespace curvy {
         newui::Delegate<TimelineBar> onUsed;
 
     private:
-        void readField();
+        void readFrame();
 
         newui::SubView* view_ = nullptr;
         newui::Button* play_ = nullptr;
         newui::TextField* field_ = nullptr;
         newui::Slider* scrub_ = nullptr;
-        newui::Label* end_ = nullptr;
-        newui::Label* rate_ = nullptr;
         TimelineState state_;
         bool updating_ = false;
     };

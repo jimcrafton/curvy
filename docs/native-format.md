@@ -100,6 +100,10 @@ and `OBJS` chunks, plus the object-to-shape-node ids in `GRPH`.
 finds, nothing more. The aim is that the table shrinks over time as the migration in `graph-migration-roadmap.md` moves more into nodes; the roadmap's note that
 `syncPathNodes` / `bindLoadedNode` stay "until a file format that stores only the graph" becomes actionable once `.curvy` carries the object-to-node mapping.
 
+**Added 2026-11-28 (file version 3):** `document.timeline: { first: 1, last: 120, work: [40, 60] }`, optional and lenient. It is written
+only when the frame range is not 0 to 48 or a work range is set; numbers that do not make a range are ignored. The frame rate and the
+time stay in `graph`.
+
 ### F1 result (2026-11-06, read from the headers, `sketchbin.cpp` chunk list and `dg03-node-truth.md`; not yet proven by a test)
 
 `.skb` v4 writes these chunks: `PAGE GUID LAYR SWCH STRS STYL GRPS CLIP SYMB PATN BRSH IMGS ABRD GSTY GRPH OBJS`.

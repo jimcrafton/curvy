@@ -1,7 +1,7 @@
 {
   meta: {
     author: "",
-    date: "2026-10-25",
+    date: "2026-11-28",
     copyright: "",
     version: "0.1.0.900"
   },
@@ -50,6 +50,8 @@
             type: "ThemedButtonStyle",
             font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
           },
+          desiredSize: { type: "Size", width: 30, height: 24 },
+          desiredSizeOverride: true
         },
         {
           type: "Button",
@@ -64,6 +66,8 @@
             type: "ThemedButtonStyle",
             font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
           },
+          desiredSize: { type: "Size", width: 30, height: 24 },
+          desiredSizeOverride: true
         },
         {
           type: "Button",
@@ -78,6 +82,8 @@
             type: "ThemedButtonStyle",
             font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
           },
+          desiredSize: { type: "Size", width: 64, height: 24 },
+          desiredSizeOverride: true
         },
         {
           type: "Button",
@@ -92,6 +98,8 @@
             type: "ThemedButtonStyle",
             font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
           },
+          desiredSize: { type: "Size", width: 30, height: 24 },
+          desiredSizeOverride: true
         },
         {
           type: "Button",
@@ -106,6 +114,8 @@
             type: "ThemedButtonStyle",
             font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
           },
+          desiredSize: { type: "Size", width: 30, height: 24 },
+          desiredSizeOverride: true
         },
         {
           type: "Label",
@@ -134,62 +144,22 @@
           bounds: {
             type: "Rect",
             pos: { type: "Point", x: 260, y: 7 },
-            size: { type: "Size", width: 52, height: 22 }
+            size: { type: "Size", width: 48, height: 22 }
           },
           name: "timelineFrame",
+          desiredSize: { type: "Size", width: 48, height: 22 },
+          desiredSizeOverride: true
         },
         {
           type: "Slider",
           value: 0,
           bounds: {
             type: "Rect",
-            pos: { type: "Point", x: 318, y: 8 },
-            size: { type: "Size", width: 476, height: 20 }
+            pos: { type: "Point", x: 314, y: 8 },
+            size: { type: "Size", width: 582, height: 20 }
           },
           name: "timelineScrub",
-          layoutParams: { type: "FlexLayoutParams", weight: 1 },
-        },
-        {
-          type: "Label",
-          text: "/ 48",
-          textAlignment: "Left",
-          bounds: {
-            type: "Rect",
-            pos: { type: "Point", x: 800, y: 9 },
-            size: { type: "Size", width: 36, height: 17 }
-          },
-          name: "timelineEnd",
-          style: {
-            type: "LabelStyle",
-            text: "/ 48",
-            wordWrap: true,
-            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-            textColor: "#a0a0a0",
-            textAlignment: "Left"
-          },
-          desiredSize: { type: "Size", width: 36, height: 17 },
-          desiredSizeOverride: true
-        },
-        {
-          type: "Label",
-          text: "24 fps",
-          textAlignment: "Left",
-          bounds: {
-            type: "Rect",
-            pos: { type: "Point", x: 842, y: 9 },
-            size: { type: "Size", width: 54, height: 17 }
-          },
-          name: "timelineFps",
-          style: {
-            type: "LabelStyle",
-            text: "24 fps",
-            wordWrap: true,
-            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-            textColor: "#a0a0a0",
-            textAlignment: "Left"
-          },
-          desiredSize: { type: "Size", width: 54, height: 17 },
-          desiredSizeOverride: true
+          layoutParams: { type: "FlexLayoutParams", weight: 1 }
         }
       ]
     }

@@ -302,6 +302,29 @@ TEST_F(AssetPanelTest, movingTheTimeRunsOnFrameChangedWithTheFrameNumber) {
     EXPECT_TRUE(hasNamed("frame_" + std::to_string(frame) + "_False"));
 }
 
+TEST_F(AssetPanelTest, onFrameChangedRunsOnceForEachFramePlaybackShowsAndIsToldItIsPlaying) {
+    addScripted("evtPlay", "onFrameChanged: \"doc.add_node('null', 'frame_%d_%s' % (kwargs['frame'], kwargs['playing']))\"");
+    document().addGraphNode("evtPlay");
+    const std::size_t before = countOf("null");
+    curvytest::settleRunLoop();
+    newui::RunLoop& loop = newui::RunLoop::current();
+    int reached = 0;
+    loop.post([this, &loop, &reached]() {
+        window().runCommand("timeline.play");
+        loop.postDelayed(std::chrono::milliseconds(300), [this, &loop, &reached]() {
+            window().runCommand("timeline.play");
+            reached = window().timeline().frame();
+            loop.quit();
+            return true;
+        });
+    });
+    loop.run();
+    ASSERT_GT(reached, 1);
+    EXPECT_TRUE(hasNamed("frame_1_True"));
+    EXPECT_FALSE(hasNamed("frame_1_False"));
+    EXPECT_LE(countOf("null") - before, std::size_t(reached)) << "no frame was announced twice";
+}
+
 TEST_F(AssetPanelTest, registeringAnAssetRunsItsOnInstalledOnceWithoutAnInstance) {
     addScripted("evtInstalled", "onInstalled: \"doc.add_node('null', 'installed_%s_%d' % (kwargs['name'], kwargs['version']))\"");
     window().flushInstalledEvents();
