@@ -7,6 +7,15 @@ set(JITNODES_PYTHON_DIR ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/python)
 set(JITNODES_PYBIND11_DIR ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/pybind11)
 set(JITNODES_BUILD_TESTS OFF)
 
+# Without this check FindPython silently falls back to a system Python and the build only fails after linking.
+foreach(requiredFile python.exe python313.dll python3.dll include/Python.h libs/python313.lib)
+    if(NOT EXISTS ${JITNODES_PYTHON_DIR}/${requiredFile})
+        message(FATAL_ERROR
+            "Bundled Python is incomplete: '${JITNODES_PYTHON_DIR}/${requiredFile}' is missing. "
+            "3rdparty/python is not in git; see \"Bundled Python\" in docs/py-curvy-module.md.")
+    endif()
+endforeach()
+
 # EXCLUDE_FROM_ALL: only jitnodesPython (linked by curvy_core) is built, not the standalone jitnodes.pyd.
 add_subdirectory(${JITNODES_DIR}/python ${CMAKE_CURRENT_BINARY_DIR}/jitnodesPython EXCLUDE_FROM_ALL)
 
