@@ -3,6 +3,7 @@
 #include "curvy/graphdocument.h"
 #include "curvy/noderef.h"
 
+#include <newui/componentref.h>
 #include <newui/delegate.h>
 
 #include <vector>
@@ -13,19 +14,18 @@ namespace curvy {
     // primary, and what the primary means in the graph (the object it belongs to, its fill, its stroke ...). A view only turns its own input into
     // NodeRefs and calls set/add/toggle; it repaints from onChanged, so a pick in one view shows in the others. The model reads the graph and never
     // edits it. Nodes that are deleted (or whose edit is undone away) leave the selection when the document fires onGraphChanged.
-    // The document must outlive the model, or setDocument(nullptr) is called first.
+    // A model may outlive its document: document() is then null and nothing more can be selected.
     // @reflect ignore=true
     class SelectionModel {
     public:
         SelectionModel() = default;
         explicit SelectionModel(GraphDocument* document) { setDocument(document); }
-        ~SelectionModel();
         SelectionModel(const SelectionModel&) = delete;
         SelectionModel& operator=(const SelectionModel&) = delete;
 
         // Clears the selection (silently when it was empty, onChanged otherwise).
         void setDocument(GraphDocument* document);
-        GraphDocument* document() const { return document_; }
+        GraphDocument* document() const { return document_.get(); }
 
         const std::vector<NodeRef>& items() const { return items_; }
         // The one the panels show; kNoNode when nothing is selected.
@@ -104,12 +104,8 @@ namespace curvy {
         // The nodes around `from` in flow order, from the source to the node before the merge.
         std::vector<NodeRef> chainOf(const NodeRef& from) const;
 
-        bool documentAlive() const { return document_ != nullptr && !documentLife_.expired(); }
-        void disconnect();
-
-        GraphDocument* document_ = nullptr;
-        std::weak_ptr<void> documentLife_;
-        newui::Connection connection_;
+        newui::ComponentRef<GraphDocument> document_;
+        newui::ScopedConnection connection_;   // to document_->onGraphChanged
         std::vector<NodeRef> items_;
         NodeRef primary_;
         NodeRef isolation_;

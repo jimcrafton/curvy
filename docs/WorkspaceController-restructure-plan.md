@@ -54,7 +54,8 @@ Turn `WorkspaceController` from one class that does everything into a thin **com
 - **Teardown order is encoded in member declaration order with comments** ("declared before `swatchesTab_`: that is gone first, then the frames and their panels"; "declared after the document: gone before it").
 - **Mechanisms that already exist and are the right building blocks:**
   - newui `Delegate` + `Connection` + `Connections` (`newui/include/newui/delegate.h`). `Connections` removes everything it added when destroyed, newest first, **provided the delegates still exist**: an observer must die before the subjects it observes.
-  - Lifetime tokens: `GraphDocument::lifetime()` and `jitnodes::Network::lifetime()` return a `std::weak_ptr<void>`; `WorkspaceController::alive_` is a `shared_ptr<bool>` checked by posts from worker threads.
+  - Lifetime tokens: documents are `newui::Component`s, so use `newui::ComponentRef` or the inherited `lifetime()` (curvy's own
+    `GraphDocument::lifetime()` was removed on 2026-11-28); `jitnodes::Network::lifetime()` returns a `std::weak_ptr<void>`; `WorkspaceController::alive_` is a `shared_ptr<bool>` checked by posts from worker threads.
 
 ### 3.4 Tests depend on the controller's public API
 
@@ -176,6 +177,8 @@ Do them in order. Each stage is one change, ends with all tests green (section 7
 3. Add a test helper that counts lines of `workspacecontroller.cpp` or just record the number in `design.md`; it is the progress measure.
 
 Acceptance: baseline recorded; teardown tests exist and pass.
+
+**Done 2026-11-28 (awaiting the owner's commit).** Baseline and notes: `design.md`, "WorkspaceController restructure". `tests/test_workspace_teardown.cpp` covers cases 1 to 5 and, for case 6, closed panels and both close orders (`PanelDock` keeps raw pointers, so destroying a single panel under it is not a supported state). Case 7 comes with stage 2. All pass in release, debug and AddressSanitizer; no teardown bug was found.
 
 ### Stage 1: adopt newui ownership (after newui plan stages 1 to 5)
 
@@ -314,8 +317,8 @@ Where a controller can be built without the whole window (with a fake or minimal
 
 ## 9. Checklist
 
-- [ ] Stage 0: baseline recorded, teardown tests added
-- [ ] Prerequisite: newui ownership plan stages 1 to 5 merged, submodule updated
+- [x] Stage 0: baseline recorded, teardown tests added (2026-11-28)
+- [x] Prerequisite: newui ownership plan stages 1 to 5 merged, submodule updated (all eight stages, newui `704931c`)
 - [ ] Stage 1: panel callbacks to `Delegate` / `Callback`, panels owned, `ComponentRef`s, `WorkspaceContext`
 - [ ] Stage 2: `TimelineController`; `onTimeMoved` (and edit hooks) multicast
 - [ ] Stage 3: `CommandsController`
@@ -333,5 +336,5 @@ Where a controller can be built without the whole window (with a fake or minimal
 - `newui-component-ownership-plan.md` (prerequisite).
 - `code-review-pass2.md` seam 1; `code-review-pass1.md` hotspot 1 (not in `docs/` yet).
 - `animation-plan.md` (stage 2 here is its timeline task).
-- Code: `include/curvy/workspacecontroller.h`, `src/workspacecontroller.cpp` (`frameDidLoad` about line 527, `buildRightDock` about 583, destructor about 1583, `registerCommands` about 2255, `onTimeMoved` about 3425), `tests/testsupport.h`, newui `include/newui/delegate.h` (`Delegate`, `Connection`, `Connections`), `include/curvy/graphdocument.h` (`onTimeMoved`, `lifetime()`).
+- Code: `include/curvy/workspacecontroller.h`, `src/workspacecontroller.cpp` (`frameDidLoad` about line 527, `buildRightDock` about 583, destructor about 1583, `registerCommands` about 2255, `onTimeMoved` about 3425), `tests/testsupport.h`, newui `include/newui/delegate.h` (`Delegate`, `Connection`, `Connections`), `include/curvy/graphdocument.h` (`onTimeMoved`).
 - `main` branch: `src/timelinebar.cpp`, `include/curvy/timelinebar.h`.

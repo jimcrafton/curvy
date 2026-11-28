@@ -34,8 +34,9 @@ there is one scope for the process.
 
 Python objects can outlive the document (`kept = doc`, then File > New). Raw pointers would then dangle, so:
 
-- `DocumentGuard` holds a `SketchDocument*` plus the document's `lifetime()` weak token. `get()` throws `std::runtime_error("the document is
-  closed")` when the token has expired. Pybind11 turns that into a Python `RuntimeError`.
+- `DocumentGuard` holds a `newui::ComponentRef<SketchDocument>`, which reads as null once the document starts being freed (`free()`) or has
+  been destroyed. `get()` then throws `std::runtime_error("the document is closed")`. Pybind11 turns that into a Python `RuntimeError`.
+  `ScriptTransaction` holds the same kind of reference, so ending a run whose document has gone does nothing.
 - `ScriptDocument` and `ScriptObject` both hold a `shared_ptr<DocumentGuard>` and call `get()` on **every** member call, never caching the
   reference.
 - A `ScriptObject` also checks `hasNode(ref)` (`node()`): undo or `move_to` can remove or replace the node, and a stale object

@@ -48,6 +48,9 @@ namespace curvytest {
             ASSERT_TRUE(newui::Bundle::instance().loadFrame(frame_));
             window_ = new curvy::WorkspaceController(frame_, settings_, settingsPath());
             frame_.addComponent(window_);
+            if (curvy::ScriptConsole* console = startupConsole()) {
+                window_->setScriptConsole(console);
+            }
             ASSERT_TRUE(frame_.initialize());
             ::ShowWindow(frame_.frameHandle(), SW_HIDE);   // Frame::initialize shows it; the controller loaded during creation
             ASSERT_TRUE(window_->isLoaded());
@@ -55,8 +58,31 @@ namespace curvytest {
             frame_.rootView().updateLayout();
         }
 
+        // ControllerFirst frees the frame while the window and its views exist. WindowFirst is what closing the app does: the window and
+        // its views are destroyed, and the controller is freed afterwards.
+        enum class CloseOrder { ControllerFirst, WindowFirst };
+
+        void destroyWindow() {
+            ::DestroyWindow(frame_.frameHandle());
+        }
+
+        void freeFrame() {
+            frame_.free();
+            window_ = nullptr;
+            closed_ = true;
+        }
+
+        void closeWindow(CloseOrder order) {
+            if (order == CloseOrder::WindowFirst) {
+                destroyWindow();
+            }
+            freeFrame();
+        }
+
         void TearDown() override {
-            frame_.free();   // the controller first, while the window and its views exist, then the window
+            if (!closed_) {
+                freeFrame();
+            }
             MSG quit;
             while (::PeekMessage(&quit, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE)) {   // destroying the main Frame posts WM_QUIT; later tests must not see it
             }
@@ -65,12 +91,15 @@ namespace curvytest {
 
         // Where the controller thinks its settings file is (it keeps its library beside it); empty: the real default.
         virtual std::string settingsPath() const { return std::string(); }
+        // A console given here is there while the window is built, so it has the Python panels; null: no Python panels.
+        virtual curvy::ScriptConsole* startupConsole() { return nullptr; }
 
         curvy::WorkspaceController& window() { return *window_; }
 
         newui::Frame& frame_ = *new newui::Frame();   // freed in TearDown: a frame that owns its controller is never on the stack
         curvy::Settings settings_;
         curvy::WorkspaceController* window_ = nullptr;   // owned by frame_
+        bool closed_ = false;   // frame_ is gone
     };
 
 }

@@ -283,7 +283,7 @@ Each stage is one change, with tests, keeping newui's existing unit tests (`unit
 - `onComponentRemoved` and `notification(Removing)` also fire when an owned component is freed while its owner is not.
 - **Not done:** the 4.7 assertion for `free()` inside the component's own delegate call (it needs call-depth tracking in `Delegate`). Use `release()` there.
 - Views came with stage 3.
-- Name clashes to settle before relying on these through a subclass: `TextController::owner()` (protected, returns the `Control`) and curvy's `GraphDocument::lifetime()` hide the new `Component` members. newui's own code calls them through the base class.
+- Name clashes to settle before relying on these through a subclass: `TextController::owner()` (protected, returns the `Control`) and curvy's `GraphDocument::lifetime()` hide the new `Component` members. newui's own code calls them through the base class. (curvy's was removed on 2026-11-28 in favour of the inherited one.)
 
 ### Stage 3: views with owners
 

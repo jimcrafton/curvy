@@ -59,10 +59,10 @@ namespace curvy {
         class DocumentGuard {
         public:
             DocumentGuard(SketchDocument& document, ScriptTransaction& transaction)
-                : document_(&document), alive_(document.lifetime()), transaction_(&transaction) {}
+                : document_(&document), transaction_(&transaction) {}
 
             SketchDocument& get() const {
-                if (alive_.expired()) {
+                if (!document_) {
                     throw std::runtime_error("the document is closed");
                 }
                 return *document_;
@@ -71,8 +71,7 @@ namespace curvy {
             ScriptTransaction& transaction() const { return *transaction_; }
 
         private:
-            SketchDocument* document_;
-            std::weak_ptr<void> alive_;
+            newui::ComponentRef<SketchDocument> document_;
             ScriptTransaction* transaction_;
         };
 
@@ -2143,19 +2142,18 @@ namespace curvy {
 
     void ScriptTransaction::begin(SketchDocument& document) {
         document_ = &document;
-        alive_ = document.lifetime();
         mark_ = document.undoStack().depth();
     }
 
     void ScriptTransaction::end() {
-        if (document_ != nullptr && !alive_.expired()) {
+        if (document_) {
             document_->undoStack().mergeSince(mark_, "Script");
         }
-        document_ = nullptr;
+        document_.reset();
     }
 
     bool ScriptTransaction::covers(const SketchDocument& document) const {
-        return document_ == &document && !alive_.expired();
+        return document_.get() == &document;
     }
 
     py::object makeScriptDocument(SketchDocument& document, ScriptTransaction& transaction, SelectionModel* selection, SnapOptions* snap) {

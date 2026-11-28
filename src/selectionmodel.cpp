@@ -14,24 +14,11 @@ namespace curvy {
         constexpr const char* const transformType = "transform";
     }
 
-    SelectionModel::~SelectionModel() {
-        disconnect();
-    }
-
-    // The view that owns a model can outlive the document, so the delegate is only touched while the document is still there.
-    void SelectionModel::disconnect() {
-        if (documentAlive()) {
-            document_->onGraphChanged.remove(connection_);
-        }
-        connection_ = newui::Connection();
-    }
-
     void SelectionModel::setDocument(GraphDocument* document) {
-        disconnect();
+        connection_.disconnect();
         isolation_ = NodeRef();
         document_ = document;
-        documentLife_ = document != nullptr ? document->lifetime() : std::weak_ptr<void>();
-        if (document_ != nullptr) {
+        if (document_) {
             connection_ = document_->onGraphChanged.add([this](GraphDocument&) {
                 prune();
                 return SyncReturn(SyncReturn::Ignored);
@@ -45,7 +32,7 @@ namespace curvy {
     }
 
     bool SelectionModel::known(const NodeRef& node) const {
-        return documentAlive() && node.valid() && document_->hasNode(node);
+        return document_ && node.valid() && document_->hasNode(node);
     }
 
     void SelectionModel::changed() {
@@ -66,7 +53,7 @@ namespace curvy {
     }
 
     bool SelectionModel::selectShapeKey(const std::string& key, bool additive) {
-        if (!documentAlive()) {
+        if (!document_) {
             return false;
         }
         const NodeRef node = document_->nodeForShapeKey(key);
@@ -77,7 +64,7 @@ namespace curvy {
     }
 
     bool SelectionModel::selectShapeKeys(const std::vector<std::string>& keys, Combine how) {
-        if (!documentAlive()) {
+        if (!document_) {
             return false;
         }
         std::vector<NodeRef> nodes;
@@ -113,7 +100,7 @@ namespace curvy {
     }
 
     bool SelectionModel::stepUp() {
-        if (!documentAlive() || !primary_.valid()) {
+        if (!document_ || !primary_.valid()) {
             return false;
         }
         const NodeRef up = enclosing(primary_);
@@ -121,7 +108,7 @@ namespace curvy {
     }
 
     NodeRef SelectionModel::pickShapeKey(const std::string& key) const {
-        const std::vector<std::uint32_t> uids = documentAlive() ? GraphDocument::uidsOfShapeKey(key) : std::vector<std::uint32_t>();
+        const std::vector<std::uint32_t> uids = document_ ? GraphDocument::uidsOfShapeKey(key) : std::vector<std::uint32_t>();
         if (uids.empty()) {
             return kNoNode;
         }
@@ -186,7 +173,7 @@ namespace curvy {
     }
 
     bool SelectionModel::isShapeKeySelected(const std::string& key) const {
-        if (!documentAlive() || items_.empty()) {
+        if (!document_ || items_.empty()) {
             return false;
         }
         const std::vector<std::uint32_t> uids = GraphDocument::uidsOfShapeKey(key);
@@ -299,7 +286,7 @@ namespace curvy {
 
     NodeRef SelectionModel::enclosing(const NodeRef& node) const {
         NodeRef current = node;
-        while (current.scope != 0) {
+        while (document_ && current.scope != 0) {
             const NodeRef owner = document_->parentOfScope(current.scope);
             if (!known(owner)) {
                 return kNoNode;

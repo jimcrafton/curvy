@@ -1,5 +1,6 @@
 #include "pythonconsole.h"
 
+#include "curvy/scriptmodule.h"
 #include "curvy/sketchdocument.h"
 
 #include <gtest/gtest.h>
@@ -9,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <thread>
 
@@ -110,6 +112,31 @@ TEST(ScriptConsole, aClosedDocumentRaisesInsteadOfCrashing) {
     auto result = console().run("kept.name", nullptr);
     EXPECT_FALSE(result.ok);
     EXPECT_NE(result.error.find("closed"), std::string::npos) << result.error;
+}
+
+TEST(ScriptConsole, aFreedDocumentRaisesAndItsKeptObjectsToo) {
+    auto* document = new curvy::SketchDocument();
+    document->newBlank("Freed", 10.0f, 10.0f);
+    EXPECT_TRUE(console().run("kept = doc\nlayer = doc.add_layer('A')", document).ok);
+    document->free();
+    for (const char* code : {"kept.name", "layer.name"}) {
+        auto result = console().run(code, nullptr);
+        EXPECT_FALSE(result.ok) << code;
+        EXPECT_NE(result.error.find("closed"), std::string::npos) << result.error;
+    }
+}
+
+TEST(ScriptConsole, aDocumentDestroyedWhileTheTransactionIsOpenIsLeftAlone) {
+    auto document = std::make_unique<curvy::SketchDocument>();
+    document->newBlank("Mid", 10.0f, 10.0f);
+    curvy::ScriptTransaction transaction;
+    transaction.begin(*document);
+    EXPECT_TRUE(transaction.covers(*document));
+    curvy::SketchDocument other;
+    EXPECT_FALSE(transaction.covers(other));
+    document.reset();
+    transaction.end();
+    EXPECT_FALSE(transaction.covers(other));
 }
 
 namespace {

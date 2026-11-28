@@ -186,3 +186,24 @@ nothing of sketch types (paths, layers, artboards), so it can be unit tested alo
   (`networkOf`, `node(ref)`, `hasNode`, `parentOfScope`), and its edit/cook methods take a `NodeRef` (root-scope `NodeId` shortcuts remain). `SketchObject` carries `graphScope()`.
   jitnodes got `Network::hasNode` (uncommitted in the submodule with the snapshot change). The sync code in `documentlive.cpp` is still root-only; it becomes per-scope in S2/S3.
   Idea logged for later: a packed-paths node (many paths in one node, Houdini packed-geometry style), see `docs/dg04-layers-subnets.md`.
+
+## WorkspaceController restructure
+Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
+
+- **Stage 0 (2026-11-28): safety net and measurements.** Progress measure: `src/workspacecontroller.cpp` is 3,659 lines. No production code
+  changed. `tests/test_workspace_teardown.cpp` closes the window in six states (after startup; every panel shown and two floating; panels
+  closed; library graph and point table open; while saving; while a script runs), each in both orders: the frame freed with the window
+  up, and the window destroyed first as a real close does. `WorkspaceTest` gained `startupConsole()`, `destroyWindow()`, `freeFrame()`
+  and `closeWindow()`. Notes for the later stages:
+  - On a real close the controller is freed **after** its views, so its destructor must not read them. Controllers owned by the root view
+    (plan 4.4) are freed before the views.
+  - A test that saves or runs a script must do it with the run loop running: `RunLoop::postDelayed` throws otherwise.
+  - Destroying one panel while its dock lives is not a supported state (`PanelDock` and `FloatingPanels` keep raw panel pointers), so no
+    test does it.
+  - Baseline: `curvyTests` 1246 pass, 1 skipped (release, debug, AddressSanitizer with no reports); `jitnodesTests` 331 pass; GUI 281 of
+    283 pass, 1 skipped (two screens), `test_curvy_scriptsmenu.py` fails on the missing `Resources/samples/scripts/brushCorners.py`.
+- **Stage 1, step 1 (2026-11-28): document lifetime.** `GraphDocument::lifetime()` is gone; a document is a `newui::Component`, whose
+  `lifetime()` it hid. `SelectionModel`, `ScriptTransaction` and the Python wrapper's `DocumentGuard` hold a `newui::ComponentRef`.
+  `SelectionModel::document()` is now null (it dangled) once the document is destroyed, and its graph subscription is a
+  `newui::ScopedConnection`. A document destroyed by plain `delete` (as `newui::DocumentController` does) expires such references only at
+  the end of its destruction, so nothing may reach back into a document from its own members' destructors.

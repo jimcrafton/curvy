@@ -33,8 +33,6 @@ namespace curvy {
         std::function<void()> afterRemove;
         // Called by commitGraphEdit once the step is on the undo stack (not for undo or redo), with the step's description.
         std::function<void(const std::string&)> afterEdit;
-        // Expires when the document is destroyed, so something that observes it from a longer-lived view can tell not to touch it.
-        std::weak_ptr<void> lifetime() const { return alive_; }
         jitnodes::Network& network() { return *network_; }
         const jitnodes::Network& network() const { return *network_; }
 
@@ -189,7 +187,6 @@ namespace curvy {
         newui::UndoStack undoStack_;
 
     private:
-        std::shared_ptr<void> alive_ = std::make_shared<int>(0);
         void indexUids(jitnodes::Network& net, std::vector<jitnodes::NodeId>& path);
         static bool findPath(const jitnodes::Network& from, const jitnodes::Network* target, std::vector<jitnodes::NodeId>& path);
         std::unordered_map<std::uint32_t, NodeRef> uidIndex_;

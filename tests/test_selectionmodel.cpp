@@ -6,6 +6,8 @@
 
 #include <gtest/gtest.h>
 
+#include <memory>
+
 namespace {
 
     using curvy::NodeRef;
@@ -50,6 +52,42 @@ TEST(SelectionModelTest, setAddToggleAndRemoveKeepThePrimary) {
     EXPECT_TRUE(sel.toggle(s.fill));
     EXPECT_TRUE(sel.empty());
     EXPECT_EQ(fired, 5);
+}
+
+TEST(SelectionModelTest, aModelWhoseDocumentIsGoneReadsAsHavingNone) {
+    auto scoped = std::make_unique<OneShape>();
+    auto* freed = new curvy::SketchDocument();
+    const NodeRef inFreed = freed->addLayer();
+    curvy::SelectionModel fromScoped(&scoped->document);
+    curvy::SelectionModel fromFreed(freed);
+    EXPECT_TRUE(fromScoped.set(scoped->fill));
+    EXPECT_TRUE(fromFreed.set(inFreed));
+    const NodeRef gone = scoped->fill;
+
+    scoped.reset();
+    freed->free();
+
+    for (curvy::SelectionModel* sel : {&fromScoped, &fromFreed}) {
+        EXPECT_EQ(sel->document(), nullptr);
+        EXPECT_FALSE(sel->add(gone));
+        EXPECT_FALSE(sel->selectShapeKey("1"));
+        EXPECT_FALSE(sel->isShapeKeySelected("1"));
+        EXPECT_FALSE(sel->enclosing(gone).valid());
+        EXPECT_FALSE(sel->fill().valid());
+    }
+    OneShape next;
+    fromScoped.setDocument(&next.document);
+    EXPECT_TRUE(fromScoped.set(next.layer));
+}
+
+TEST(SelectionModelTest, aModelDestroyedFirstStopsListening) {
+    OneShape s;
+    {
+        curvy::SelectionModel sel(&s.document);
+        EXPECT_TRUE(sel.set(s.fill));
+    }
+    s.document.removeGraphNode(s.fill);
+    EXPECT_FALSE(s.document.hasNode(s.fill));
 }
 
 TEST(SelectionModelTest, anUnknownNodeIsNeverSelected) {
