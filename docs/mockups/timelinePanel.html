@@ -1,0 +1,42 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy timeline panel</title>
+<!-- The body of the right dock's Timeline panel: the animation's first and last frame, its frame rate, and the work range playback repeats (both fields empty:
+     none). TimelinePanel (src/timelinepanel.cpp) shows it and TimelineController applies what is typed. Colours come from the theme at run time.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/timelinePanel.html -o Resources/timelinePanel.newui --name timelinePanel --fragment -->
+<link rel="stylesheet" href="preview.css">
+<style>
+  body { width: 266px; height: 150px; margin: 0; font-family: "Segoe UI", sans-serif; font-size: 12px; }
+  #timelinePanelBox { display: flex; flex-direction: column; gap: 4px; padding: 8px; height: 150px; }
+  .row { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 22px; }
+  .caption { width: 90px; }
+  .field { width: 80px; }
+</style>
+</head>
+<body>
+  <div id="timelinePanelBox">
+    <div class="row">
+      <span id="timelineStartCaption" class="caption">Start frame</span>
+      <input id="timelineStart" class="field" type="text" value="0">
+    </div>
+    <div class="row">
+      <span id="timelineEndCaption" class="caption">End frame</span>
+      <input id="timelineEnd" class="field" type="text" value="48">
+    </div>
+    <div class="row">
+      <span id="timelineFpsCaption" class="caption">Frame rate (fps)</span>
+      <input id="timelineFps" class="field" type="text" value="24">
+    </div>
+    <div class="row">
+      <span id="timelineWorkStartCaption" class="caption">Work start</span>
+      <input id="timelineWorkStart" class="field" type="text" value="">
+    </div>
+    <div class="row">
+      <span id="timelineWorkEndCaption" class="caption">Work end</span>
+      <input id="timelineWorkEnd" class="field" type="text" value="">
+    </div>
+  </div>
+</body>
+</html>

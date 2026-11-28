@@ -1,0 +1,296 @@
+{
+  meta: {
+    author: "",
+    date: "2026-11-28",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 266, height: 150 }
+  },
+  visible: true,
+  name: "timelinePanel",
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 266, height: 150 }
+      },
+      visible: true,
+      name: "timelinePanelBox",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Vertical",
+        spacing: 4,
+        padding: 8
+      },
+      desiredSize: { type: "Size", width: 266, height: 150 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 8, y: 8 },
+            size: { type: "Size", width: 250, height: 22 }
+          },
+          visible: true,
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6
+          },
+          desiredSize: { type: "Size", width: 250, height: 22 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "Start frame",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 2 },
+                size: { type: "Size", width: 90, height: 17 }
+              },
+              name: "timelineStartCaption",
+              style: {
+                type: "LabelStyle",
+                text: "Start frame",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 90, height: 17 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "TextField",
+              text: "0",
+              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 96, y: -1 },
+                size: { type: "Size", width: 80, height: 24 }
+              },
+              name: "timelineStart",
+              desiredSize: { type: "Size", width: 80, height: 24 },
+              desiredSizeOverride: true
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 8, y: 34 },
+            size: { type: "Size", width: 250, height: 22 }
+          },
+          visible: true,
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6
+          },
+          desiredSize: { type: "Size", width: 250, height: 22 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "End frame",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 2 },
+                size: { type: "Size", width: 90, height: 17 }
+              },
+              name: "timelineEndCaption",
+              style: {
+                type: "LabelStyle",
+                text: "End frame",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 90, height: 17 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "TextField",
+              text: "48",
+              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 96, y: -1 },
+                size: { type: "Size", width: 80, height: 24 }
+              },
+              name: "timelineEnd",
+              desiredSize: { type: "Size", width: 80, height: 24 },
+              desiredSizeOverride: true
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 8, y: 60 },
+            size: { type: "Size", width: 250, height: 22 }
+          },
+          visible: true,
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6
+          },
+          desiredSize: { type: "Size", width: 250, height: 22 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "Frame rate (fps)",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: -6 },
+                size: { type: "Size", width: 90, height: 35 }
+              },
+              name: "timelineFpsCaption",
+              style: {
+                type: "LabelStyle",
+                text: "Frame rate (fps)",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 90, height: 35 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "TextField",
+              text: "24",
+              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 96, y: -1 },
+                size: { type: "Size", width: 80, height: 24 }
+              },
+              name: "timelineFps",
+              desiredSize: { type: "Size", width: 80, height: 24 },
+              desiredSizeOverride: true
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 8, y: 86 },
+            size: { type: "Size", width: 250, height: 22 }
+          },
+          visible: true,
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6
+          },
+          desiredSize: { type: "Size", width: 250, height: 22 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "Work start",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 2 },
+                size: { type: "Size", width: 90, height: 17 }
+              },
+              name: "timelineWorkStartCaption",
+              style: {
+                type: "LabelStyle",
+                text: "Work start",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 90, height: 17 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "TextField",
+              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 96, y: -1 },
+                size: { type: "Size", width: 80, height: 24 }
+              },
+              name: "timelineWorkStart",
+              desiredSize: { type: "Size", width: 80, height: 24 },
+              desiredSizeOverride: true
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 8, y: 112 },
+            size: { type: "Size", width: 250, height: 22 }
+          },
+          visible: true,
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6
+          },
+          desiredSize: { type: "Size", width: 250, height: 22 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "Work end",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 2 },
+                size: { type: "Size", width: 90, height: 17 }
+              },
+              name: "timelineWorkEndCaption",
+              style: {
+                type: "LabelStyle",
+                text: "Work end",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 90, height: 17 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "TextField",
+              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 96, y: -1 },
+                size: { type: "Size", width: 80, height: 24 }
+              },
+              name: "timelineWorkEnd",
+              desiredSize: { type: "Size", width: 80, height: 24 },
+              desiredSizeOverride: true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
