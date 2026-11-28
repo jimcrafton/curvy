@@ -332,6 +332,10 @@ The script itself runs untraced, at full speed. `run` then returns `cancelled = 
 
 ## Bundled Python
 
+**On a new machine:** `3rdparty/python` is not in git. Copy it from another checkout, or extract the python-build-standalone 3.13 x64
+download there and add NumPy (see `py-binding-plan.md`). Configure fails with "Bundled Python is incomplete" while it is missing. A build
+folder that was configured without it has the system Python cached, so configure it again with `cmake --fresh --preset <preset>`.
+
 Where the interpreter comes from (`findPythonHome`, `executableDirectory` in `scriptconsole.h`): the `python` folder next to the executable
 when it contains `Lib/os.py`, otherwise `CURVY_PYTHON_HOME` (the `3rdparty/python` the build was configured with, baked in by CMake). Nothing
 else is consulted: no PATH, registry, `PYTHONHOME` or user site folder, because `PythonRuntime` builds an isolated `PyConfig`. `main.cpp` and
@@ -652,7 +656,7 @@ live drag). C++: `DimensionModel` (`include/curvy/dimensions.h`; `begin` /
 `doc.guides` is a list of `curvy.Guide` copies (`vertical`, `position` in points from the page's top left, read-only; `curvy.Guide(vertical, position)`
 builds one). `doc.add_guide(vertical, position)` (returns the index), `doc.move_guide(i, position)`, `doc.remove_guide(i)` and `doc.clear_guides()`
 (False when empty) are one undo step each and raise on a bad index or a non-finite position. `doc.guides_locked = True` makes move, remove and
-clear raise (adding stays allowed); `doc.guides_visible` hides them. Lock and visibility are view choices: not undoable, not a modification.
+clear raise (adding stays allowed); `doc.guides_visible` shows them (False in a new document, and `add_guide` does not turn it on). Lock and visibility are view choices: not undoable, not a modification.
 `doc.ruler_origin` is an `(x, y)` pair, the point the rulers read zero at (points from the page's top left, default `(0, 0)`; set it from a tuple; raises
 for a non-finite number; not undoable, saved as `document.rulerOrigin`). The C++ side is `SketchDocument::guides()` and friends (`include/curvy/guides.h`); the file keeps them in `document.guides`
 (`{ list: [["v", 120.5], ["h", 40]], locked, visible }`, lenient reader: bad entries are dropped). Tests: `ScriptModule.guides`, `tests/test_guides.cpp`.

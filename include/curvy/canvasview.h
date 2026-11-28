@@ -133,7 +133,7 @@ namespace curvy {
         bool centered_ = true;
         RulerView* topRuler_ = nullptr;    // children, owned by the view tree
         RulerView* leftRuler_ = nullptr;
-        bool rulersVisible_ = true;
+        bool rulersVisible_ = false;
         std::optional<GuidePreview> guidePreview_;
         std::optional<BLPoint> originPreview_;
         // The buttons of the "no render node" notice, in view pixels; empty while a renderer exists.

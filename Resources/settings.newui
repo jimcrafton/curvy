@@ -654,7 +654,6 @@
                           },
                           {
                             type: "Toggle",
-                            checked: true,
                             bounds: {
                               type: "Rect",
                               pos: { type: "Point", x: 198, y: 4 },
@@ -780,7 +779,6 @@
                           },
                           {
                             type: "Toggle",
-                            checked: true,
                             bounds: {
                               type: "Rect",
                               pos: { type: "Point", x: 198, y: 4 },

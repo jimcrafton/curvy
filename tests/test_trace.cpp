@@ -1022,6 +1022,7 @@ TEST_F(TraceLineToolTest, aSquareLockedEndAlsoSnapsToWhereTheRayMeetsAnotherShap
     EXPECT_NEAR(0.0, trace().items()[2].width, 1e-6) << "square to the first line";
     EXPECT_NEAR(100.0, trace().items()[2].endY(), 0.01) << "and ended exactly on the second line";
 
+    window().document().setGuidesVisible(true);
     window().document().addGuide(false, 60.0);
     drag(220.0, 200.0, 222.0, 64.0);
     ASSERT_EQ(4u, trace().items().size());

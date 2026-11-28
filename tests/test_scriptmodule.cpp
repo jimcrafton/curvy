@@ -130,7 +130,9 @@ TEST(ScriptModule, guides) {
     EXPECT_EQ(document.guides()[0].position, 20.0);
     result = runOn(document, "doc.guides_locked = False\nprint(doc.clear_guides(), doc.clear_guides(), doc.guides_visible)");
     EXPECT_TRUE(result.ok) << result.error;
-    EXPECT_EQ(result.output, "True False True\n");
+    EXPECT_EQ(result.output, "True False False\n");
+    EXPECT_TRUE(runOn(document, "doc.guides_visible = True").ok);
+    EXPECT_TRUE(document.guidesVisible());
     EXPECT_FALSE(runOn(document, "doc.remove_guide(3)").ok);
 }
 

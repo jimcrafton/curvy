@@ -85,6 +85,8 @@ namespace {
         void SetUp() override {
             WorkspaceTest::SetUp();
             window().newDocument("Guides", 612.0f, 792.0f);
+            window().runCommand("view.toggleRulers");
+            doc().setGuidesVisible(true);
             frame_.rootView().updateLayout();
             canvas().zoomToFit(1.0f);
         }

@@ -456,7 +456,7 @@ namespace curvy {
         std::vector<Guide> guides_;
         RulerOrigin rulerOrigin_;
         bool guidesLocked_ = false;
-        bool guidesVisible_ = true;
+        bool guidesVisible_ = false;
         TraceLayer trace_;
         ViewState viewState_;
     };

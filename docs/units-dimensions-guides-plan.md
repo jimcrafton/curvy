@@ -208,6 +208,10 @@ bool removeGuide(std::size_t);   bool clearGuides();   bool guidesLocked() const
   `Settings::showDimensions` (Settings > Workspace > Dimensions). Python: `selection.dimensions()`, `doc.set_dimension(kind, value)`. Not done: the
   proportional-resize lock, Shift = about the centre, edge length (direct select), a GUI test (ask first).
 
+- **Off by default (2026-11-27):** `Settings::rulersVisible`, `Settings::showDimensions` and `SketchDocument::guidesVisible` all start false. Rulers
+  turn on with `view.toggleRulers`, guides with `view.toggleGuides` (or by pulling one out of a ruler), dimension labels in Settings > Workspace. A
+  settings file or document that stored them as on keeps them on.
+
 ## Order of work (each one finishes with tests, tracker rows, docs, Python wrapper)
 
 1. **U1** `Units` + tests; `UnitContext` in the document + file key; New Document dialog switched over. (small, no UI risk)

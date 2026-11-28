@@ -290,6 +290,7 @@ namespace {
     protected:
         void SetUp() override {
             WorkspaceTest::SetUp();
+            window().settings().showDimensions = true;
             window().newDocument("Dimensions", 612.0f, 792.0f);
             frame_.rootView().updateLayout();
             canvas().zoomToFit(1.0f);

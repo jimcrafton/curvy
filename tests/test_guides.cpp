@@ -103,8 +103,8 @@ TEST(Guides, lockAndVisibilityAreNotEditsButTheDocumentTellsListeners) {
     };
     const std::string last = document.undoStack().canUndo() ? document.undoStack().undoDescription() : "";
     document.setGuidesLocked(true);
-    document.setGuidesVisible(false);
-    document.setGuidesVisible(false);   // unchanged: silent
+    document.setGuidesVisible(true);
+    document.setGuidesVisible(true);   // unchanged: silent
     EXPECT_EQ(2, calls);
     EXPECT_EQ(last, document.undoStack().canUndo() ? document.undoStack().undoDescription() : "");
     document.addGuide(true, 1.0);
@@ -118,11 +118,11 @@ TEST(Guides, aNewDocumentStartsWithoutGuides) {
     document.newBlank("Guides", 612.0f, 792.0f);
     document.addGuide(true, 10.0);
     document.setGuidesLocked(true);
-    document.setGuidesVisible(false);
+    document.setGuidesVisible(true);
     document.newBlank("Fresh", 100.0f, 100.0f);
     EXPECT_TRUE(document.guides().empty());
     EXPECT_FALSE(document.guidesLocked());
-    EXPECT_TRUE(document.guidesVisible());
+    EXPECT_FALSE(document.guidesVisible());
 }
 
 TEST(GuidesFile, areSavedWithTheDocumentAndReadBack) {
@@ -133,7 +133,7 @@ TEST(GuidesFile, areSavedWithTheDocumentAndReadBack) {
     saved.addGuide(true, 120.5);
     saved.addGuide(false, 40.0);
     saved.setGuidesLocked(true);
-    saved.setGuidesVisible(false);
+    saved.setGuidesVisible(true);
     ASSERT_TRUE(saved.save(path.u8string()));
 
     curvy::SketchDocument loaded;
@@ -142,7 +142,7 @@ TEST(GuidesFile, areSavedWithTheDocumentAndReadBack) {
     EXPECT_EQ((Guide{true, 120.5}), loaded.guides()[0]);
     EXPECT_EQ((Guide{false, 40.0}), loaded.guides()[1]);
     EXPECT_TRUE(loaded.guidesLocked());
-    EXPECT_FALSE(loaded.guidesVisible());
+    EXPECT_TRUE(loaded.guidesVisible());
     EXPECT_FALSE(loaded.isModified());
     EXPECT_FALSE(loaded.undoStack().canUndo());
     std::filesystem::remove(path);

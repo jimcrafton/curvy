@@ -1304,7 +1304,7 @@ namespace curvy {
         recent_.clear();
         guides_.clear();
         guidesLocked_ = false;
-        guidesVisible_ = true;
+        guidesVisible_ = false;
         trace_ = TraceLayer();
         rulerOrigin_ = RulerOrigin();
         viewState_ = ViewState();
@@ -1386,7 +1386,7 @@ namespace curvy {
             b["list"] = b.pop();
             b["palettes"] = b.pop();
 
-            if (!guides_.empty() || guidesLocked_ || !guidesVisible_) {
+            if (!guides_.empty() || guidesLocked_ || guidesVisible_) {
                 b.push_object();
                 b.push_array();
                 for (const Guide& guide : guides_) {
@@ -1568,7 +1568,7 @@ namespace curvy {
             }
             // The guides are optional and lenient like the view: an entry that is not ["v"|"h", number] is dropped.
             std::vector<Guide> guides;
-            bool guidesLocked = false, guidesVisible = true;
+            bool guidesLocked = false, guidesVisible = false;
             json5::value guidesPart;
             if (find(info, "guides", guidesPart) && guidesPart.is_object()) {
                 json5::value listPart;

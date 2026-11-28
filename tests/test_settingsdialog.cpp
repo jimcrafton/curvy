@@ -49,7 +49,8 @@ TEST_F(SettingsDialogTest, OpensOnAppearanceShowingTheSettings) {
     EXPECT_EQ(std::optional<std::size_t>(0), find<newui::DropDownList>("themeChoice")->selectedIndex()) << "theme shows Dark";
     EXPECT_EQ("11", narrow(find<newui::TextField>("propertyTextSizeValue")->text()));
     EXPECT_EQ(11.0f, find<newui::Slider>("propertyTextSize")->value());
-    EXPECT_TRUE(find<newui::Toggle>("rulersVisible")->isChecked());
+    EXPECT_FALSE(find<newui::Toggle>("rulersVisible")->isChecked());
+    EXPECT_FALSE(find<newui::Toggle>("showDimensions")->isChecked());
     EXPECT_FALSE(find<newui::Toggle>("toolbarVisible")->isChecked());
     EXPECT_FALSE(find<newui::Toggle>("propertiesVisible")->isChecked());
 }
@@ -69,8 +70,8 @@ TEST_F(SettingsDialogTest, ChangesApplyLive) {
     EXPECT_EQ(14, working_.propertyTextSize);
     EXPECT_EQ("14", narrow(find<newui::TextField>("propertyTextSizeValue")->text()));
 
-    find<newui::Toggle>("rulersVisible")->setChecked(false);
-    EXPECT_FALSE(working_.rulersVisible);
+    find<newui::Toggle>("rulersVisible")->setChecked(true);
+    EXPECT_TRUE(working_.rulersVisible);
 }
 
 TEST_F(SettingsDialogTest, TheToolbarAndRightHandBoxesTogglesAreTheLeftAndRightAreas) {

@@ -14,6 +14,7 @@ namespace {
     protected:
         void SetUp() override {
             document_.newBlank("Snap", 612.0f, 792.0f);
+            document_.setGuidesVisible(true);
             document_.addTraceItem(TraceItem::rect(100.0, 100.0, 200.0, 180.0));
         }
 

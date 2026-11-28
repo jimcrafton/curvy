@@ -14,8 +14,8 @@ namespace {
         changed.canvasBackground = 0x123456;
         changed.canvasFollowsTheme = false;
         changed.propertyTextSize = 14;
-        changed.rulersVisible = false;
-        changed.showDimensions = false;
+        changed.rulersVisible = true;
+        changed.showDimensions = true;
         changed.hintsFade = false;
         changed.recentLength = 25;
         changed.scrubAxis = Settings::ScrubAxis::Horizontal;
@@ -65,6 +65,8 @@ TEST(SettingsFile, AMissingFileGivesTheDefaults) {
     const Settings loaded = Settings::load(file.u8string());
     EXPECT_EQ(Settings::ThemeChoice::Dark, loaded.theme);
     EXPECT_FALSE(loaded.window.known());
+    EXPECT_FALSE(loaded.rulersVisible);
+    EXPECT_FALSE(loaded.showDimensions);
     EXPECT_TRUE(loaded.docks[1].collapsed);
 }
 
@@ -80,8 +82,8 @@ TEST(SettingsFile, EverySettingRoundTrips) {
     EXPECT_EQ(0x123456u, back.canvasBackground);
     EXPECT_FALSE(back.canvasFollowsTheme);
     EXPECT_EQ(14, back.propertyTextSize);
-    EXPECT_FALSE(back.rulersVisible);
-    EXPECT_FALSE(back.showDimensions);
+    EXPECT_TRUE(back.rulersVisible);
+    EXPECT_TRUE(back.showDimensions);
     EXPECT_FALSE(back.hintsFade);
     EXPECT_EQ(25, back.recentLength);
     EXPECT_EQ(Settings::ScrubAxis::Horizontal, back.scrubAxis);
@@ -248,8 +250,8 @@ TEST(SettingsFile, PanelStatesRoundTripInOrder) {
 TEST(Settings, theUnitsPageResetsOnlyTheDefaultUnits) {
     curvy::Settings changed;
     changed.defaultUnits = curvy::DocumentUnits{curvy::LengthUnit::Millimeters, curvy::AngleUnit::Radians};
-    changed.rulersVisible = false;
+    changed.rulersVisible = true;
     changed.resetPage(curvy::SettingsPage::Units);
     EXPECT_EQ(curvy::DocumentUnits(), changed.defaultUnits);
-    EXPECT_FALSE(changed.rulersVisible) << "the rulers toggle belongs to the Workspace page";
+    EXPECT_TRUE(changed.rulersVisible) << "the rulers toggle belongs to the Workspace page";
 }
