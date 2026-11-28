@@ -1,16 +1,16 @@
 r"""GUI check of Tab and the selection drags while a group has been entered (TC-06), with the real mouse and keyboard: only the group's shapes
 can be reached.
 
-    python D:\code\curvy\tests\gui\test_curvy_groupselect.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_groupselect.py --exe out\build\x64-release\curvy.exe
 
 The scene is the one of test_curvy_canvasselect.py with a second circle in the group.
 """
 import os
 import sys
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 import test_curvy_canvasselect as canvasselect
 

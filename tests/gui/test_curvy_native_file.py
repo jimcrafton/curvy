@@ -1,6 +1,6 @@
 r"""GUI tests for the native .curvy file through the real file dialogs: Save asks for a path, Save then writes in place, Open reads it back.
 
-    python D:\code\curvy\tests\gui\test_curvy_native_file.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_native_file.py --exe out\build\x64-release\curvy.exe
 
 Edits made in the graph and saved are covered by test_curvy_graphview.py; the sample files by test_curvy_samples.py.
 """

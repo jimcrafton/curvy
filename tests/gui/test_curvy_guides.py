@@ -1,6 +1,6 @@
 r"""GUI check of the guide drag gesture (GuideDrag) next to the trace tools, with real mouse and keyboard.
 
-    python D:\code\curvy\tests\gui\test_curvy_guides.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_guides.py --exe out\build\x64-release\curvy.exe
 
 Guides and trace shapes are added and read back through the console panel. Click points come from the drawn document coordinates and the
 canvas rectangle (the page is centred at the fit zoom), never hard-coded pixels.
@@ -10,9 +10,9 @@ import re
 import sys
 import unittest
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from curvyCase import CurvyCase
 
@@ -20,7 +20,8 @@ from curvyCase import CurvyCase
 class GuideDragGui(CurvyCase):
     def setUp(self):
         # A window that fits this screen (the shared TALL_WINDOW reaches under the taskbar here, so the pasteboard click is covered).
-        self.make_settings_file(self.SCRIPT_PANELS_SETTINGS.replace("height: 1200", "height: 980"))
+        settings = self.SCRIPT_PANELS_SETTINGS.replace("height: 1200", "height: 980")
+        self.make_settings_file(settings.replace("{ ", "{ workspace: { rulersVisible: true }, ", 1))
         super().setUp()
         self.new_a4()
         if self.app.find("rightArea").w <= 0:
@@ -30,6 +31,7 @@ class GuideDragGui(CurvyCase):
         self.run_line("print('PAGE', doc.page_width, doc.page_height)")
         page = [l for l in self.transcript().splitlines() if l.startswith("PAGE ")][-1].split()
         self.page = (float(page[1]), float(page[2]))
+        self.run_line("doc.guides_visible = True")
 
     def run_line(self, text):
         self.app.click("pyConsoleInput")

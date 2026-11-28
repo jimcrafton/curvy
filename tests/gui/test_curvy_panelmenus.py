@@ -1,7 +1,7 @@
 r"""GUI check of the Panels menu and of tearing panels off the dock, with the real mouse and keyboard: showing and hiding panels, a panel's own
 "..." menu, floating by menu and by dragging its title bar out, and the layout coming back after a restart.
 
-    python D:\code\curvy\tests\gui\test_curvy_panelmenus.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_panelmenus.py --exe out\build\x64-release\curvy.exe
 
 A floating panel lives in its own tool window, which the automation pipe does not look into, so it is found among the app's windows by its size
 and place. Docking one again uses the Panels menu.
@@ -12,9 +12,9 @@ import sys
 import time
 from ctypes import wintypes
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from curvyCase import CurvyCase
 

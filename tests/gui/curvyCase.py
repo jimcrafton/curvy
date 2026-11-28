@@ -3,8 +3,9 @@ import os
 import sys
 import tempfile
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from newui_guitest import AppTestCase
 

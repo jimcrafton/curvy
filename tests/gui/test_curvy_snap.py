@@ -1,6 +1,6 @@
 r"""GUI check of the snap toggles of the Trace ring, with real mouse and keyboard.
 
-    python D:\code\curvy\tests\gui\test_curvy_snap.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_snap.py --exe out\build\x64-release\curvy.exe
 
 The Snap slot (key N) switches snapping on or off; its option box (Shift + N) opens the Snap card with the individual snaps. The flags are
 read back through the console's `doc.snap_options`, which is the editor's own settings, so the check sees what the card changed.
@@ -8,9 +8,9 @@ read back through the console's `doc.snap_options`, which is the editor's own se
 import os
 import sys
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from curvyCase import CurvyCase
 

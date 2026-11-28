@@ -1,14 +1,14 @@
 r"""GUI check of the Tool Options panel (real mouse and keyboard through the automation pipe): with the right dock open a tool's options show in the
 panel and follow the current tool (a tool without options leaves it empty); with the dock closed they open in the floating card as before.
 
-    python D:\code\curvy\tests\gui\test_curvy_tooloptionspanel.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_tooloptionspanel.py --exe out\build\x64-release\curvy.exe
 """
 import os
 import sys
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from test_curvy_keyboard import KeyboardCase
 

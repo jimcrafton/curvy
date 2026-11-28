@@ -1,6 +1,6 @@
 r"""GUI checks of the Swatches tab of the Document panel and of the Transform panel (real mouse and keyboard through the automation pipe).
 
-    python D:\code\curvy\tests\gui\test_curvy_panels.py --exe D:\code\curvy\out\build\x64-debug\curvy.exe      (add -k Name, --list, --help)
+    python tests\gui\test_curvy_panels.py --exe out\build\x64-debug\curvy.exe      (add -k Name, --list, --help)
 
 The image-palette dialog starts from a native file dialog, which the pipe cannot drive; it is covered by the unit tests only.
 """

@@ -1,7 +1,7 @@
 r"""GUI check of the Python node's trust question with the real mouse and keyboard: code that arrives from a script or a file does not run until
 the user allows it, in the question or later with the Node panel's Allow button.
 
-    python D:\code\curvy\tests\gui\test_curvy_pythonnode.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_pythonnode.py --exe out\build\x64-release\curvy.exe
 
 The question is a native message box: Y answers Yes, N answers No.
 """
@@ -11,9 +11,9 @@ import re
 import sys
 import time
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from curvyCase import CurvyCase
 from test_curvy_keyboard import KeyboardCase

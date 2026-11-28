@@ -1,6 +1,6 @@
 r"""GUI tests for curvy's workspace as it is now: the start screen, the rings, the tool buttons, drawing and selecting a shape, closing.
 
-    python D:\code\curvy\tests\gui\test_curvy_workspace.py --exe D:\code\curvy\out\build\x64-release\curvy.exe      (add -k Name, --list, --help)
+    python tests\gui\test_curvy_workspace.py --exe out\build\x64-release\curvy.exe      (add -k Name, --list, --help)
 """
 import ctypes
 import os

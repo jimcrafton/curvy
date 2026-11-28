@@ -1,16 +1,16 @@
 r"""GUI check of scripts that run in the background: the status bar line, the Cancel and Stop buttons, Esc and the time limit, with real
 mouse and keyboard.
 
-    python D:\code\curvy\tests\gui\test_curvy_pybackground.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_pybackground.py --exe out\build\x64-release\curvy.exe
 
 The scripts sleep in short steps (a Python-level loop), so a cancel is honoured within a tenth of a second.
 """
 import os
 import sys
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from curvyCase import CurvyCase
 

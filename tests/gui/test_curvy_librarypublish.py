@@ -2,7 +2,7 @@ r"""GUI check of publishing an input asset from the library graph's banner and o
 keyboard and synthetic pen: a ramp edited inside the Speed to width asset marks it unpublished, new strokes keep the published curve until the
 banner's Publish button is pressed, and "update strokes" brings the older strokes along.
 
-    python D:\code\curvy\tests\gui\test_curvy_librarypublish.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_librarypublish.py --exe out\build\x64-release\curvy.exe
 
 The library graph draws its own boxes, so they are found relative to the middle of the graph view: it opens fitted on the asset's subnet, and
 inside the subnet the "speed" remap is the right-hand box of the three.
@@ -10,9 +10,9 @@ inside the subnet the "speed" remap is the right-hand box of the three.
 import os
 import sys
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 import test_curvy_inputassets as inputassets
 import test_curvy_peninput as peninput

@@ -1,16 +1,16 @@
 r"""GUI check of the Select tool's options card: the Create ring (over the page) has an option box on its Select slot; Shift + V (the keyed
 route to the same box) opens the card, built from the tool's options, and Esc closes it.
 
-    python D:\code\curvy\tests\gui\test_curvy_selectoptions.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_selectoptions.py --exe out\build\x64-release\curvy.exe
 
 The scene is the one of test_curvy_canvasselect.py, drawn from the console.
 """
 import os
 import sys
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from test_curvy_canvasselect import CanvasSelectBase
 

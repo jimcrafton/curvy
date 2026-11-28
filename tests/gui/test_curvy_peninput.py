@@ -2,14 +2,14 @@ r"""GUI check of the shipped input assets with the synthetic pen (real WM_POINTE
 rises from light to full is drawn with the Freehand tool through an input asset, and the thickness of the finished outline is read back from the
 console, near the start and near the end. The numbers are printed so the tuning can be judged.
 
-    python D:\code\curvy\tests\gui\test_curvy_peninput.py --exe D:\code\curvy\out\build\x64-release\curvy.exe      (add -k Name, --list, --help)
+    python tests\gui\test_curvy_peninput.py --exe out\build\x64-release\curvy.exe      (add -k Name, --list, --help)
 """
 import os
 import sys
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 import test_curvy_inputassets as base
 from curvyPen import SyntheticPen

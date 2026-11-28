@@ -1,16 +1,16 @@
 r"""GUI check of the top bar's Scripts menu with the real mouse and keyboard: it lists the scripts of the user's scripts folder and the samples,
 and picking one runs it. The menu is a native popup; the app reports its entries while it is open.
 
-    python D:\code\curvy\tests\gui\test_curvy_scriptsmenu.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_scriptsmenu.py --exe out\build\x64-release\curvy.exe
 
 "Open scripts folder" is only looked for: picking it would open an Explorer window.
 """
 import os
 import sys
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from test_curvy_keyboard import KeyboardCase
 

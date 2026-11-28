@@ -1,6 +1,6 @@
 r"""GUI check that Shift (the 45 degree or square lock) in the trace tools still snaps where the locked ray meets another trace shape.
 
-    python D:\code\curvy\tests\gui\test_curvy_traceshift.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_traceshift.py --exe out\build\x64-release\curvy.exe
 
 The line tool was fixed first (its Shift lock dropped every snap); the polyline and rectangle tools are checked here the same way. Trace
 shapes are added and read back through the console panel. Click points come from the document coordinates and the canvas rectangle (the
@@ -9,9 +9,9 @@ page is centred at the fit zoom), never hard-coded pixels.
 import os
 import sys
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from curvyCase import CurvyCase
 

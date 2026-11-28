@@ -1,6 +1,6 @@
 r"""GUI check of the layer and group sample files: a sound one opens quietly, a damaged one asks before it is repaired.
 
-    python D:\code\curvy\tests\gui\test_curvy_samples.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_samples.py --exe out\build\x64-release\curvy.exe
 
 The app opens copies in a temporary folder through the real Open dialog, with --settings on a temporary file, so neither the samples nor
 the user's settings are touched. The repair question is a native message box: Y answers Yes, N answers No.
@@ -12,9 +12,9 @@ import sys
 import tempfile
 import time
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from curvyCase import CurvyCase
 
@@ -75,14 +75,25 @@ class Samples(CurvyCase):
         with open(self.path, encoding="utf-8") as f:
             return f.read().count(OBJECT_XFORM)
 
+    def wait_until_saved(self):
+        # The file is written on a worker thread, which wait_idle does not wait for.
+        self.app.wait_until(lambda: self.hint_keys() == "Saved " + self.sample, "the save to finish")
+        self.app.wait_idle()
+
     def save(self):
         self.app.wait_idle()
         self.key_on_canvas("s")
-        self.app.wait_idle()
+        self.wait_until_saved()
 
 
 class SoundSample(Samples):
     sample = "layersAndGroups.curvy"
+
+    def save(self):
+        self.app.wait_idle()
+        self.app.click("graphToggle")    # this sample opens with the graph over the canvas, where the node ring ignores S
+        self.app.wait_idle()
+        super().save()
 
     def test_it_opens_without_a_question(self):
         self.open_sample()

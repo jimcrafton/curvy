@@ -1,6 +1,6 @@
 r"""GUI check of the dock areas: real mouse drags on the splitters through the automation pipe.
 
-    python D:\code\curvy\tests\gui\test_curvy_dock.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_dock.py --exe out\build\x64-release\curvy.exe
 
 The app is started with --settings on a temporary file, so the user's own settings are never touched.
 """
@@ -8,9 +8,9 @@ import os
 import sys
 import tempfile
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from curvyCase import CurvyCase
 

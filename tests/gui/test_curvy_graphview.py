@@ -1,6 +1,6 @@
 r"""GUI check of the node graph view: a real double-click on a node box enters it (the breadcrumb changes).
 
-    python D:\code\curvy\tests\gui\test_curvy_graphview.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_graphview.py --exe out\build\x64-release\curvy.exe
 """
 import ctypes
 import os
@@ -9,9 +9,9 @@ import sys
 import tempfile
 import time
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from test_curvy_samples import Samples
 
@@ -46,7 +46,7 @@ class GraphViewCase(Samples):
         self.app._move_to((canvas.x + 40, canvas.y + canvas.h - 40))   # only a move: a press on empty canvas would clear the selection the save keeps; on the pasteboard Space opens the Document ring
         self.tap_space()
         self.app.key("s")
-        self.app.wait_idle()
+        self.wait_until_saved()
         self.app.click("graphToggle")
         self.app.wait_idle()
 

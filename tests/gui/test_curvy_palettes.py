@@ -1,7 +1,7 @@
 r"""GUI check of the palettes with the real mouse and keyboard: the menus, rename field and drag of the Swatches tab, importing a palette file
 and making a palette from a picture through the native file dialogs, and the swatch strip of the colour card.
 
-    python D:\code\curvy\tests\gui\test_curvy_palettes.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_palettes.py --exe out\build\x64-release\curvy.exe
 
 The Swatches tab is read back through the console; the colour card's strip is read from the saved file.
 """
@@ -14,9 +14,9 @@ import time
 import zlib
 from ctypes import wintypes
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 import test_curvy_graphview as graphview
 from test_curvy_keyboard import KeyboardCase

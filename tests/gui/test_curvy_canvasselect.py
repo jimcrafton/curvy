@@ -1,6 +1,6 @@
 r"""GUI check of selecting shapes by clicking them on the canvas (TC-06, step S1), with real mouse and keyboard.
 
-    python D:\code\curvy\tests\gui\test_curvy_canvasselect.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_canvasselect.py --exe out\build\x64-release\curvy.exe
 
 The scene is drawn from the console panel; click points are derived from the drawn document coordinates and the canvas rectangle
 (the page is centred at the fit zoom until the first pan), never hard-coded pixels. What is selected is read back with a helper
@@ -10,9 +10,9 @@ import os
 import sys
 import unittest
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from newui_guitest import _win32 as w
 from curvyCase import CurvyCase

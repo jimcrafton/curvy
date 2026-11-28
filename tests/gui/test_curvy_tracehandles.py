@@ -1,16 +1,16 @@
 r"""GUI check of the Trace select tool's on-canvas handles (the eight scale handles and the rotate knob) and of the card labels that scrub
 (drag a label sideways to change its value), driven with the real mouse from a new document.
 
-    python D:\code\curvy\tests\gui\test_curvy_tracehandles.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_tracehandles.py --exe out\build\x64-release\curvy.exe
 
 The rectangle is added from the console. Click points come from the document coordinates and the canvas rectangle, never hard-coded pixels.
 """
 import os
 import sys
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from curvyCase import CurvyCase
 

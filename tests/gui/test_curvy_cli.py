@@ -1,6 +1,6 @@
 r"""Check of `curvy.exe --run`: scripts started from the command line, their output, exit codes, arguments and the open/save they do.
 
-    python D:\code\curvy\tests\gui\test_curvy_cli.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_cli.py --exe out\build\x64-release\curvy.exe
 
 Each test starts the real exe (its window shows briefly) but sends no input. A run ends by itself (--exit-after-run); the timeout only
 guards against a hang.
@@ -13,8 +13,12 @@ import tempfile
 import threading
 import unittest
 
-EXE = r"D:\code\curvy\out\build\x64-release\curvy.exe"
-SAMPLE = r"D:\code\curvy\Resources\samples\layersAndGroups.curvy"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import curvyPaths
+
+EXE = os.path.join(curvyPaths.REPO_DIR, "out", "build", "x64-release", "curvy.exe")
+SAMPLE = os.path.join(curvyPaths.SAMPLES_DIR, "layersAndGroups.curvy")
 
 
 class CommandLineRun(unittest.TestCase):

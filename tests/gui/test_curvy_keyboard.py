@@ -1,16 +1,16 @@
 r"""GUI check of the actions and hotkeys work (docs/actions-plan.md), with the real keyboard and mouse: the default tool letters, the command palette
 (Ctrl+Shift+P), the Keyboard page of the Settings dialog, and `curvy.commands` changing and registering shortcuts that then work from the keyboard.
 
-    python D:\code\curvy\tests\gui\test_curvy_keyboard.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_keyboard.py --exe out\build\x64-release\curvy.exe
 
 What a tool or command did is read from the hint line (`hintKeys` shows the message each command says), and the console reads back the key map.
 """
 import os
 import sys
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from curvyCase import CurvyCase
 

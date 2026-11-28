@@ -2,14 +2,14 @@ r"""GUI check of the Perspective tool: the setup picker (nine cells, close butto
 empty canvas no longer touches the guides, and the tool's options (Spacing, Guide style, Choose type...), driven with the real mouse and
 keyboard from a new document.
 
-    python D:\code\curvy\tests\gui\test_curvy_perspective.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_perspective.py --exe out\build\x64-release\curvy.exe
 """
 import os
 import sys
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from curvyCase import CurvyCase
 

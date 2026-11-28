@@ -1,7 +1,7 @@
 r"""GUI check of the input asset library's commands run from the command palette (show, back, new, duplicate, revert, update strokes) and of
 the input asset a tool remembers, with the real mouse, keyboard and synthetic pen.
 
-    python D:\code\curvy\tests\gui\test_curvy_librarycommands.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_librarycommands.py --exe out\build\x64-release\curvy.exe
 
 The library graph is read from library.curvy, which sits beside the temporary settings file.
 """
@@ -9,9 +9,9 @@ import os
 import re
 import sys
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 import test_curvy_librarypublish as publish
 import test_curvy_peninput as peninput

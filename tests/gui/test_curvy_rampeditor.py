@@ -1,7 +1,7 @@
 r"""GUI check of the ramp editor (real mouse and keyboard through the automation pipe): a remap node's ramp parameter shows in the Node panel as a
 row with a thumbnail; the thumbnail opens the ramp editor card, a drag on the curve changes the node's ramp, and Delete / Add / presets work.
 
-    python D:\code\curvy\tests\gui\test_curvy_rampeditor.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_rampeditor.py --exe out\build\x64-release\curvy.exe
 
 A remap node is made in the Python console first (there is no Add node menu for it yet).
 """

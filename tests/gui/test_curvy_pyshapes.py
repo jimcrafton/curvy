@@ -1,15 +1,15 @@
 r"""GUI check of the shape, point-editing, transform, fill/stroke and selection calls of the curvy Python module, typed into the console panel.
 
-    python D:\code\curvy\tests\gui\test_curvy_pyshapes.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_pyshapes.py --exe out\build\x64-release\curvy.exe
 
 Every line is a console run, so each is one undo step of the document (the console is one scope: names persist between lines).
 """
 import os
 import sys
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from curvyCase import CurvyCase
 

@@ -1,7 +1,7 @@
 r"""GUI check of unsaved changes: the title star, the Save/Don't Save/Cancel question when the window is closed, and a close that is
 refused while a long save is still running.
 
-    python D:\code\curvy\tests\gui\test_curvy_unsaved.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_unsaved.py --exe out\build\x64-release\curvy.exe
 
 The document is large (15,000 circles; a save takes about 0.3 s on release, seconds on debug). curvyTests.exe, next to curvy.exe, writes it once per run
 (LargeDocument.DISABLED_WriteTheLargeFile); the file opens with the graph view up and the first layer selected, so the edit is a rename
@@ -15,9 +15,9 @@ import sys
 import tempfile
 import time
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from curvyCase import CurvyCase
 from test_curvy_samples import Samples

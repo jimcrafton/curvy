@@ -1,7 +1,7 @@
 r"""GUI check of the trace layer's reference images: the Image tool (place, choose, move, resize, the size card with its typed width and height and
 proportions lock, Delete) and the Trace select card, driven with the real mouse and keyboard from a new document.
 
-    python D:\code\curvy\tests\gui\test_curvy_traceimage.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_traceimage.py --exe out\build\x64-release\curvy.exe
 
 The picture is placed from the console (the Place image command opens a native file dialog). Click points come from the document
 coordinates and the canvas rectangle, never hard-coded pixels.
@@ -13,14 +13,14 @@ import tempfile
 import time
 import zlib
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from curvyCase import CurvyCase
 
 
-DIALOG_PICTURE = r"C:\Users\jim\Documents\city-rough-model.jpg"   # the photo the Place image dialog is given
+DIALOG_PICTURE = os.path.join(curvyPaths.SAMPLES_DIR, "trace", "city-rough-model.jpg")   # the photo the Place image dialog is given
 
 
 def write_png(path, width, height):

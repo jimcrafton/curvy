@@ -1,15 +1,15 @@
 r"""GUI check of the Select by panel (TC-06, step S3b): shown in the dock, a click on a value selects the shapes that have it.
 
-    python D:\code\curvy\tests\gui\test_curvy_selectpanel.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_selectpanel.py --exe out\build\x64-release\curvy.exe
 
 The scene is the one of test_curvy_canvasselect.py (two circles, a rectangle, a line, a group with one circle), drawn from the console.
 """
 import os
 import sys
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from test_curvy_canvasselect import CanvasSelectBase
 

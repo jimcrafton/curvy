@@ -1,15 +1,15 @@
 r"""GUI check of the script editor's saved settings (PY-03), with the real mouse and keyboard: the editor's text and background colours from
 Settings > Script editor, and the open file coming back after a restart.
 
-    python D:\code\curvy\tests\gui\test_curvy_scripteditorsettings.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_scripteditorsettings.py --exe out\build\x64-release\curvy.exe
 """
 import os
 import sys
 import time
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from curvyCase import CurvyCase
 

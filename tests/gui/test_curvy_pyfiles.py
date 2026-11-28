@@ -1,18 +1,18 @@
 r"""GUI check of doc.save() and doc.open() from the Python console: the window shows what a script opened and the files really land on disk.
 
-    python D:\code\curvy\tests\gui\test_curvy_pyfiles.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_pyfiles.py --exe out\build\x64-release\curvy.exe
 """
 import os
 import sys
 import tempfile
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from curvyCase import CurvyCase
 
-SAMPLE = r"D:\code\curvy\Resources\samples\layersAndGroups.curvy"
+SAMPLE = os.path.join(curvyPaths.SAMPLES_DIR, "layersAndGroups.curvy")
 
 
 class PyFiles(CurvyCase):

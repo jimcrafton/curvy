@@ -1,6 +1,6 @@
 r"""GUI checks of the Assets panel and the Asset Properties dialog (real mouse and keyboard through the automation pipe).
 
-    python D:\code\curvy\tests\gui\test_curvy_assets.py --exe D:\code\curvy\out\build\x64-release\curvy.exe      (add -k Name, --list, --help)
+    python tests\gui\test_curvy_assets.py --exe out\build\x64-release\curvy.exe      (add -k Name, --list, --help)
 
 The file dialogs of Save and Load are native windows the pipe cannot drive; they are not covered here.
 """

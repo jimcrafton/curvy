@@ -1,16 +1,16 @@
 r"""GUI check of the Trace ring's drawing tools (ellipse, polyline, curve, arc, dimension) and of the trace look in Settings > Drawing, with
 the real mouse and keyboard.
 
-    python D:\code\curvy\tests\gui\test_curvy_tracedraw.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_tracedraw.py --exe out\build\x64-release\curvy.exe
 
 Click points come from document coordinates; the shapes are read back through the console. Snapping stays on, so the points are far apart.
 """
 import os
 import sys
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 import test_curvy_traceshift as traceshift
 

@@ -1,16 +1,16 @@
 r"""GUI check that a marquee takes many Paintbrush strokes, with the real mouse: 25 strokes drawn with the Paintbrush, then a freehand loop (and
 afterwards a rectangle) dragged round all of them. It reports how long each mouse move took to be answered, so a slow marquee shows up as numbers.
 
-    python D:\code\curvy\tests\gui\test_curvy_marqueemany.py --exe D:\code\curvy\out\build\x64-release\curvy.exe      (add -k Name, --list, --help)
+    python tests\gui\test_curvy_marqueemany.py --exe out\build\x64-release\curvy.exe      (add -k Name, --list, --help)
 """
 import math
 import os
 import sys
 import time
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from newui_guitest import _win32 as win32
 from curvyCase import CurvyCase

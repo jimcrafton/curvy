@@ -1,6 +1,6 @@
 r"""GUI checks of the wrangle Code section of the Node panel (real mouse and keyboard through the automation pipe).
 
-    python D:\code\curvy\tests\gui\test_curvy_wrangle.py --exe D:\code\curvy\out\build\x64-debug\curvy.exe      (add -k Name, --list, --help)
+    python tests\gui\test_curvy_wrangle.py --exe out\build\x64-debug\curvy.exe      (add -k Name, --list, --help)
 
 A wrangle node can only be made from Python so far, so every test makes one in the Python console first.
 """

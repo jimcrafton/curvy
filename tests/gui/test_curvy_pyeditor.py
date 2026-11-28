@@ -1,13 +1,13 @@
 r"""GUI check of the Python script editor panel (right dock): typing, running, find and replace with real keys and clicks.
 
-    python D:\code\curvy\tests\gui\test_curvy_pyeditor.py --exe D:\code\curvy\out\build\x64-release\curvy.exe
+    python tests\gui\test_curvy_pyeditor.py --exe out\build\x64-release\curvy.exe
 """
 import os
 import sys
 
-sys.path.insert(0, r"D:\code\newui\tools\guitest")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths
 import newui_guitest
 from curvyCase import CurvyCase
 
