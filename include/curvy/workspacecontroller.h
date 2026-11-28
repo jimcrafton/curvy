@@ -50,6 +50,8 @@
 #include "curvy/scripteditorpanel.h"
 #include "curvy/scriptsmenu.h"
 #include "curvy/transformpanel.h"
+#include "curvy/timelinecontroller.h"
+#include "curvy/workspacecontext.h"
 #include "curvy/workspacemodel.h"
 
 #include <newui/action.h>
@@ -189,6 +191,8 @@ namespace curvy {
         bool runGraphCommandFor(const std::string& command) { return runGraphCommand(command); }
         void openPointTable() { showPointTable(); }
         GraphView& graph() { return *graphView_; }
+        // The playhead and its strip in the bottom dock (view.timeline; hidden until shown).
+        TimelineController& timeline() { return *timeline_; }
 
         SketchDocument& document() { return document_; }
         WorkspaceModel& workspace() { return *model_; }
@@ -385,6 +389,9 @@ namespace curvy {
         newui::ComponentRef<TransformPanel> transformPanel_;
         newui::ComponentRef<SelectPanel> selectPanel_;
         newui::ComponentRef<ToolOptionsPanel> toolOptionsPanel_;
+        // What the feature controllers refer to; they are owned by the root view, and the destructor frees the ones still there.
+        std::optional<WorkspaceContext> context_;
+        newui::ComponentRef<TimelineController> timeline_;
         std::unique_ptr<LibraryDocument> library_;
         bool libraryShown_ = false;
         newui::SubView* libraryBanner_ = nullptr;   // in the graph overlay, which owns it

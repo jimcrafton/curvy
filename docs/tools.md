@@ -112,7 +112,7 @@ command it refuses is drawn dimmed (faded pill, chip, label, option box and hub 
 and the ring stays open. `WorkspaceController::commandWired(command)` is true for a command in the `CommandRegistry`
 (`WorkspaceController::registerCommands`), the one list of what `runCommand` really does: when a command is built, register it there and its
 slot comes alive. At the time of writing the dimmed ones are the Create ring's tools other than Select, their
-option boxes, the Object and Arrange rings' actions, Export, Import (Picture, Trace, PDF), New artboard, Rulers, Timeline and the hubs of
+option boxes, the Object and Arrange rings' actions, Export, Import (Picture, Trace, PDF), New artboard, Rulers and the hubs of
 the Create and Object rings.
 
 Only `tool.select` works from the Create ring (`tools_.setCurrent("select")`); the other tool slots say "The <name> tool is not built yet".

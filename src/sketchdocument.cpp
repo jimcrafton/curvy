@@ -1289,6 +1289,7 @@ namespace curvy {
         ++replaceCount_;
         pageRenderId_ = jitnodes::invalidNodeId;
         clearGraph();
+        network().setTime(0.0);   // clearing the graph keeps its time
         objectProblems_.clear();
         undoStack_.clear();
         reset();

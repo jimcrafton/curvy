@@ -35,7 +35,7 @@ Surveyed 2026-11-27 from `jimcrafton/curvy` branch `v2` and `jimcrafton/jitnodes
 - [x] Python console / `PythonNode` access to `set_keyframes`, `set_expression`, `is_animated`
 - [x] Documents save `time` and `fps` inside `graph` (`.curvy`)
 - [x] Design done on paper: `docs/ui-design.md` (timeline, dopesheet/xsheet, onion skin, rigs, gestures), mockups `docs/mockups/animation.html`, `timelineBar.html`, `rig.html`, `flow.html`
-- [~] Timeline bar: `Resources/timelineBar.newui` exists in v2; the `TimelineBar` class lives on `main` and is not yet ported
+- [x] Timeline bar: `TimelineBar` (view) and `TimelineController` in v2, shown with `view.timeline` (M); see `design.md`, "WorkspaceController restructure", stage 2
 
 ## 2b. newui animation: can it be leveraged?
 
@@ -61,8 +61,8 @@ Questions to settle: does the playhead stay a wall-clock timer in curvy (recomme
 Ordered roughly by dependency. Items marked (jit) are changes in jitnodes.
 
 ### A. Finish the basic timeline (foundation)
-- [ ] Port `TimelineBar` from `main` onto `GraphDocument::setTime`; wire `view.timeline` (M), add a menu item, enable the dimmed command
-- [ ] Play/Stop on a wall-clock timer, loop, and a key for Play (Enter/Space per ui-design); set `playing=true` in `fireFrameChanged`
+- [~] Port `TimelineBar` from `main` onto `GraphDocument::setTime`; wire `view.timeline` (M), add a menu item, enable the dimmed command (done 2026-11-28 except the menu item)
+- [~] Play/Stop on a wall-clock timer, loop, and a key for Play (Enter/Space per ui-design); set `playing=true` in `fireFrameChanged` (done 2026-11-28: timer, loop and the `timeline.play` command; no key yet, `playing` still false)
 - [ ] Document settings, saved: frame range (start/end), work range `[ ]`, fps (UI to change it). Replace the hardcoded 0..48
 - [ ] Frame-drop behaviour on slow cooks (skip frames, never queue); cancel in-flight cook when the playhead moves (`Network::cancel`)
 - [ ] Per-frame result cache so replay of a cooked range is instant (invalidate on graph edit)

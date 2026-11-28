@@ -110,7 +110,7 @@ tests in `tests/test_scriptmodule.cpp` and `docs/py-curvy-module.md` in the same
   commands not registered yet are kept), `KeyMap::allowedIn` (a bare key in `global` / `textInput` is refused, here and on the Keyboard page),
   `WorkspaceController::addScriptCommand` / `makeCommandAction`.
 - **Planned commands**: the commands the rings list that are not built (Rectangle, Ellipse, Polygon, Star, Line, Freehand, Text, the exports, imports, New
-  artboard, Timeline, the Object and Arrange ring actions, ...) are registered as disabled entries with `Entry::planned` (`registerPlannedCommands`). The
+  artboard, the Object and Arrange ring actions, ...) are registered as disabled entries with `Entry::planned` (`registerPlannedCommands`). The
   palette and the Keyboard page list them (palette: `(not built yet)`), a key bound to one only says "X is not built yet", `commandWired` is false for them, and
   `curvy.commands.list()` shows them with `enabled` False. When one is built, replace its entry in `registerCommands` (a real `commands_.add` before
   `registerPlannedCommands`, which skips ids that exist) and delete it from the `planned` list.

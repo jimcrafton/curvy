@@ -155,6 +155,7 @@ TEST_P(WorkspaceTeardownTest, whileAScriptIsRunning) {
     const std::filesystem::path script = folder() / "forever.py";
     std::ofstream(script) << "while True:\n    doc.add_layer('x')\n";
     std::size_t layersAtClose = 0;
+    curvytest::settleRunLoop();
     newui::RunLoop& loop = newui::RunLoop::current();
     loop.post([this, &loop, &script, &layersAtClose]() {
         window().runScriptFile(script.u8string(), {}, false);
@@ -169,6 +170,40 @@ TEST_P(WorkspaceTeardownTest, whileAScriptIsRunning) {
     loop.run();
     EXPECT_GT(layersAtClose, 1u) << "the script was editing the document when the window closed";
     expectNothingLeftListening();
+}
+
+TEST_P(WorkspaceTeardownTest, whileTheTimelineIsPlaying) {
+    startDocument();
+    curvytest::settleRunLoop();
+    newui::RunLoop& loop = newui::RunLoop::current();
+    bool closedWhilePlaying = false;
+    loop.post([this, &loop, &closedWhilePlaying]() {
+        window().runCommand("timeline.play");
+        loop.postDelayed(std::chrono::milliseconds(100), [this, &loop, &closedWhilePlaying]() {
+            closedWhilePlaying = window().timeline().isPlaying();
+            closeWindow(order());
+            loop.postDelayed(std::chrono::milliseconds(60), [&loop]() {   // a tick left behind would run now
+                loop.quit();
+                return true;
+            });
+            return true;
+        });
+    });
+    loop.run();
+    EXPECT_TRUE(closedWhilePlaying);
+    expectNothingLeftListening();
+}
+
+TEST_P(WorkspaceTeardownTest, afterTheRunLoopEndedWithTheTimelinePlaying) {
+    startDocument();
+    curvytest::settleRunLoop();
+    bool played = false;
+    inRunLoop([this, &played]() {
+        window().runCommand("timeline.play");
+        played = window().timeline().isPlaying();
+    });
+    EXPECT_TRUE(played);
+    close();
 }
 
 TEST_P(WorkspaceTeardownTest, afterPanelsWereFreedOnTheirOwn) {

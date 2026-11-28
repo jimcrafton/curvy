@@ -219,3 +219,23 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
   - Still plain `std::function`: `SwatchesTab`, `SwatchPaletteController`, `CodeEditorView`, `ToolOptionsForm`, `AssetManagerModel` and
     `WorkspaceController::presentMenu`.
   - GUI suite (release): 283 tests, 281 pass, 1 skipped (needs two screens), 1 fails on the known missing `brushCorners.py` sample.
+- **Stage 2 (2026-11-28): the timeline.** The first feature controller, and the pattern for the others.
+  - `TimelineController` (`include/curvy/timelinecontroller.h`) is owned by the root view and takes the `WorkspaceContext`. It owns the
+    strip, `TimelineBar` (ported from `main`; it only shows a `TimelineState` and says what the user did), the play timer, the frame range
+    (0..48, not saved) and the commands `view.timeline` and `timeline.*`. The workspace asks it for nothing it can be told through the
+    context, except the `DockController` it is given; it hears back through `canMoveTime` (not while a file task runs) and
+    `onControlUsed` (the keyboard goes back to the canvas or graph).
+  - The strip sits in the bottom dock (`bottomAreaBody`), as `ui-design.md` has it, not over the canvas as on `main`. Showing the timeline
+    is showing that dock, so it is saved in `Settings::docks` and its splitter works like the others'; hiding it by any route stops
+    playback. `DockController` is now built before the controller in `frameDidLoad`, right after the graph overlay.
+  - The context refers to what `WorkspaceController` owns, so its destructor `free()`s the feature controllers still there (they are
+    already gone when the window's teardown came first). Later feature controllers follow the same rule.
+  - **A time change did not redraw** (the missing `design-review.md` finding 1, re-established from the code): `setTime` called the empty
+    `timeChanged` and `onTimeMoved`, and nothing updated the views. `GraphDocument::timeChanged` now calls `updateAllViews()` when a node
+    depends on the time.
+  - `SketchDocument` starts a new document at time 0; clearing the graph kept the old one.
+  - Not yet: the side panels do not follow the playhead (their numbers change at the next selection or edit), `onFrameChanged` still says
+    `playing` false, there is no key for Play, and the frame range is not a document setting (`animation-plan.md`, phase 1).
+  - `src/workspacecontroller.cpp`: 3,626 lines (17 more: construction, wiring and the new-document calls).
+  - `curvyTests` 1274 pass, 1 skipped (release, debug, AddressSanitizer with no reports). GUI suite (release): 287 tests, 285 pass, 1
+    skipped (two screens), 1 fails on the missing `brushCorners.py` sample.

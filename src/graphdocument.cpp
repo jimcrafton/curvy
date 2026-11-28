@@ -24,6 +24,12 @@ namespace curvy {
         onGraphChanged(*this);
     }
 
+    void GraphDocument::timeChanged(bool graphAffected) {
+        if (graphAffected) {
+            updateAllViews();
+        }
+    }
+
     std::vector<jitnodes::NodeId> GraphDocument::childPath(const NodeRef& subnet) const {
         std::vector<jitnodes::NodeId> path = scopePaths_.at(subnet.scope);
         path.push_back(subnet.id);

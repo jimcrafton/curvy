@@ -114,7 +114,12 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `view.properties` | Show / hide the right dock | View ring P | wired |
 | `view.theme` | Toggle dark / light theme (allowed while busy) | View ring L | wired |
 | `view.graph` | Show / hide the node graph (allowed while busy) | View ring N; Tab (graph context; in the canvas the key filter still handles it) | wired |
-| `view.timeline` | Timeline | View ring M | dimmed |
+| `view.timeline` | Show / hide the timeline, in the bottom dock (hidden by default, saved with the docks; hiding it stops playback) | View ring M | wired |
+| `timeline.play` | Play / stop the animation by the wall clock, looping over frames 0 to 48; shows the timeline (needs a document, like the other `timeline.*` commands) | none (command palette; bindable on the Keyboard page) | wired |
+| `timeline.previousFrame` | Previous frame | none (command palette; bindable on the Keyboard page) | wired |
+| `timeline.nextFrame` | Next frame | none (command palette; bindable on the Keyboard page) | wired |
+| `timeline.firstFrame` | First frame | none (command palette; bindable on the Keyboard page) | wired |
+| `timeline.lastFrame` | Last frame | none (command palette; bindable on the Keyboard page) | wired |
 | `view.renderer` | Switch the document's renderer between the full Render node and the outline-only Proxy Renderer (one undo step; disabled while there is no render node) | none (command palette; bindable on the Keyboard page) | wired |
 | `view.toggleRulers` | Show / hide rulers | Rulers ring R | wired |
 | `view.toggleGuides` | Show / hide guides | Rulers ring G | wired |

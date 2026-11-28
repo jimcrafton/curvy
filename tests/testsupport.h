@@ -7,9 +7,11 @@
 #include <newui/bundle.h>
 #include <newui/frame.h>
 #include <newui/rootview.h>
+#include <newui/runloop.h>
 
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -31,6 +33,23 @@ namespace curvytest {
 
     inline std::filesystem::path tempFile(const char* name) {
         return std::filesystem::temp_directory_path() / name;
+    }
+
+    // An earlier test (an asset test, for one) can leave a quit pending that only shows once a later run loop waits, and ends it. Call this
+    // before a test that needs the loop to keep running.
+    inline void settleRunLoop() {
+        newui::RunLoop& loop = newui::RunLoop::current();
+        bool waited = false;
+        while (!waited) {
+            loop.post([&loop, &waited]() {
+                loop.postDelayed(std::chrono::milliseconds(20), [&loop, &waited]() {
+                    waited = true;
+                    loop.quit();
+                    return true;
+                });
+            });
+            loop.run();
+        }
     }
 
     // The workspace as the app builds it from Resources/workspace.newui, with default settings that are never written to disk, in a real

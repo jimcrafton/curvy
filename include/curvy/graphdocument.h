@@ -177,8 +177,9 @@ namespace curvy {
         }
         // The graph changed (an edit, undo or redo); derived documents refresh what depends on it.
         virtual void graphChanged();
-        // The time moved; derived documents refresh what shows time-dependent values. `graphAffected`: some node depends on time.
-        virtual void timeChanged(bool graphAffected) { (void)graphAffected; }
+        // The time moved. `graphAffected`: some node depends on time, so the views are updated; derived documents refresh what else shows
+        // time-dependent values.
+        virtual void timeChanged(bool graphAffected);
 
         // A document of only a graph is saved as the graph text; derived documents with another format override these.
         bool readFromFile(const std::string& path) override;

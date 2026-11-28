@@ -203,6 +203,8 @@ Build the timeline the new way before moving any old code, so the pattern is pro
 
 Acceptance: timeline shows with M, plays, steps, loops; asset `onFrameChanged` still fires (existing test in `tests/test_assetpanel.cpp`); teardown tests pass; `workspacecontroller.cpp` grew only by construction and accessor lines.
 
+**Done 2026-11-28 (awaiting the owner's commit).** GUI suite (release): 287 tests, 285 pass, 1 skipped (needs two screens), 1 fails on the known missing `brushCorners.py` sample. Notes: `design.md`, "WorkspaceController restructure". The strip is in the bottom dock (owner's decision, per `ui-design.md`), so `DockController` is passed to the controller and is now built before it. `workspacecontroller.cpp` also grew by the controller's wiring and the destructor's `free()` of the controller (the context refers to what the workspace owns, so section 4.4 item 8 is not the whole ordering rule). `design-review.md` finding 1 was re-established from the code. Teardown case 7 is covered. `curvyTests` 1274 pass, 1 skipped in release, debug and AddressSanitizer; `tests/gui/test_curvy_timeline.py` is new.
+
 ### Stage 3: `CommandsController`
 
 Move first because everything else registers commands into it.
@@ -322,7 +324,7 @@ Where a controller can be built without the whole window (with a fake or minimal
 - [x] Stage 0: baseline recorded, teardown tests added (2026-11-28)
 - [x] Prerequisite: newui ownership plan stages 1 to 5 merged, submodule updated (all eight stages, newui `704931c`)
 - [x] Stage 1: panel callbacks to `Delegate` / `Callback`, panels owned, `ComponentRef`s, `WorkspaceContext` (2026-11-28)
-- [ ] Stage 2: `TimelineController`; `onTimeMoved` (and edit hooks) multicast
+- [x] Stage 2: `TimelineController`; `onTimeMoved` (and edit hooks) multicast (2026-11-28)
 - [ ] Stage 3: `CommandsController`
 - [ ] Stage 4: `PanelsController`, panel table, panel owners moved to controllers
 - [ ] Stage 5: `DocumentsController`, `SettingsController`

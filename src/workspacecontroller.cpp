@@ -565,15 +565,25 @@ namespace curvy {
         });
 
         buildGraphOverlay();
+        docks_ = std::make_unique<DockController>(frame_, settings_, [this]() {
+            saveSettings();
+            syncToolOptionsPanel();   // the dock opened or closed (a menu, the View ring or a drag of its divider)
+        });
+        context_.emplace(WorkspaceContext{frame_, settings_, document_, documents_, *model_, *canvas_, commands_, panelLayout_, *loop_, lifetime()});
+        timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, *docks_);
+        timeline_->canMoveTime.set(*this, [this]() { return !busy_; });
+        listen(timeline_->onControlUsed, [this]() {
+            if (graphShown()) {
+                focusGraph();
+            } else {
+                focusCanvas();
+            }
+        });
         menu_ = new RadialMenu();
         registerCommands();
         registerActions();
         menu_->isEnabled = [this](const std::string& command) { return commands_.enabled(command); };
         canvas_->addChild(menu_);
-        docks_ = std::make_unique<DockController>(frame_, settings_, [this]() {
-            saveSettings();
-            syncToolOptionsPanel();   // the dock opened or closed (a menu, the View ring or a drag of its divider)
-        });
         buildRightDock();
         bindViews();
         makeTools();
@@ -1585,6 +1595,10 @@ namespace curvy {
         if (nodePanel_) {
             nodePanel_->releaseDocument();
         }
+        // The feature controllers refer to the document and model, which go with this one.
+        if (timeline_) {
+            timeline_->free();
+        }
         if (scriptConsole_ != nullptr) {
             scriptConsole_->abort();   // a background script edits the document that is about to go
             scriptConsole_->setDocumentFileHook(nullptr);
@@ -1675,6 +1689,7 @@ namespace curvy {
             swatchesTab_->setDocumentOpen(true);   // New and Open change the palettes without telling the tab
         }
         showTitle();
+        timeline_->documentShown();
         applyView(document_.viewState());
         canvas_->style().markDirty();
     }
@@ -2126,6 +2141,7 @@ namespace curvy {
             swatchesTab_->setDocumentOpen(true);   // New changes the palettes without telling the tab
         }
         showTitle();
+        timeline_->documentShown();
         canvas_->style().markDirty();
         model_->say("New " + settings.name());
     }
@@ -2415,6 +2431,7 @@ namespace curvy {
         graph("graph.exit", "Leave the current network");
         graph("graph.data", "Point table of the node");
 
+        timeline_->registerCommands(commands_);
         registerPlannedCommands();
     }
 
@@ -2430,7 +2447,7 @@ namespace curvy {
             {"options.pencil", "Freehand options", "Tools"}, {"tool.text", "Text", "Tools"}, {"dialog.shape", "Shape options...", "Tools"},
             {"file.importPdf", "Import PDF / AI", "File"}, {"file.placeImage", "Place a picture", "File"}, {"file.traceImage", "Trace a picture", "File"},
             {"file.exportImage", "Export image", "File"}, {"file.exportPdf", "Export PDF", "File"}, {"file.exportEps", "Export EPS", "File"},
-            {"file.exportArtboards", "Export artboards", "File"}, {"doc.newArtboard", "New artboard", "File"}, {"view.timeline", "Timeline", "View"},
+            {"file.exportArtboards", "Export artboards", "File"}, {"doc.newArtboard", "New artboard", "File"},
             {"dialog.object", "Object properties...", "Object"}, {"object.group", "Group the selected shapes", "Object"},
             {"object.flipHorizontal", "Flip horizontally", "Object"}, {"object.lock", "Lock the selection", "Object"}, {"card.color", "Colour card", "Object"},
             {"card.stroke", "Stroke card", "Object"}, {"edit.duplicate", "Duplicate", "Edit"}, {"edit.delete", "Delete", "Edit"},
