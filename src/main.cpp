@@ -97,20 +97,22 @@ int main(int argc, char** argv) {
     const std::string settingsPath = options.dumpViews ? std::string() : (options.settingsPath.empty() ? curvy::Settings::defaultPath() : options.settingsPath);
     curvy::Settings settings = curvy::Settings::load(settingsPath);
     curvy::WorkspaceController::applyTheme(settings.darkTheme());
-    newui::Frame frame;
     newui::Application& app = newui::Application::instance();
     app.setName("curvy");
-    app.setFrame(&frame);
+    newui::Frame* frame = app.createFrame<newui::Frame>();
+    app.setFrame(frame);
 
     // Bundle::loadFrame() resolves "Resources/<frame name>.newui" next to the exe; CMake copies Resources there after each build.
-    frame.setName("workspace");
-    if (!newui::Bundle::instance().loadFrame(frame)) {
+    frame->setName("workspace");
+    if (!newui::Bundle::instance().loadFrame(*frame)) {
         std::printf("curvy: could not load Resources/workspace.newui\n");
+        app.freeFrames();
         return 1;
     }
     if (options.dumpViews) {
-        frame.rootView().updateLayout();
-        dumpTree(frame.rootView(), 0, options.dumpDepth);
+        frame->rootView().updateLayout();
+        dumpTree(frame->rootView(), 0, options.dumpDepth);
+        app.freeFrames();
         return 0;
     }
 
@@ -120,19 +122,26 @@ int main(int argc, char** argv) {
     } catch (const std::exception& e) {
         std::printf("curvy: Python is not available (%s)\n", e.what());
     }
-    curvy::WorkspaceController window(frame, settings, settingsPath);   // builds its views when the window is created, inside app.run()
-    window.setScriptConsole(scriptConsole.get());
-    window.restoreWindow();
+    auto* window = new curvy::WorkspaceController(*frame, settings, settingsPath);   // builds its views when the window is created, inside app.run()
+    frame->addComponent(window);
+    // The frame frees the controller before app.run() returns, so the exit code is read as it goes.
+    int scriptExitCode = 0;
+    window->onFreeing().add([&scriptExitCode, window](newui::Component&) {
+        scriptExitCode = window->exitCode();
+        return newui::SyncReturn::Handled;
+    });
+    window->setScriptConsole(scriptConsole.get());
+    window->restoreWindow();
     if (!options.openPath.empty()) {
-        app.runLoop().post([&window, path = options.openPath]() { window.openFile(path); });   // the worker and its timer need the loop running
+        app.runLoop().post([window, path = options.openPath]() { window->openFile(path); });   // the worker and its timer need the loop running
     }
-    app.runLoop().post([&window]() { window.runStartupScripts(); });   // before --run: a script given there may use what they register
+    app.runLoop().post([window]() { window->runStartupScripts(); });   // before --run: a script given there may use what they register
     if (!options.runPath.empty()) {
-        app.runLoop().post([&window, &options]() { window.runScriptFile(options.runPath, options.runArguments, options.exitAfterRun); });
+        app.runLoop().post([window, &options]() { window->runScriptFile(options.runPath, options.runArguments, options.exitAfterRun); });
     }
 #ifdef CURVY_GUI_AUTOMATION
     if (!options.automationPipe.empty()) {
-        newui::Automation::expose(frame.rootView());
+        newui::Automation::expose(frame->rootView());
         newui::Automation::start(options.automationPipe, app.runLoop());
     }
 #endif
@@ -140,5 +149,5 @@ int main(int argc, char** argv) {
 #ifdef CURVY_GUI_AUTOMATION
     newui::Automation::stop();
 #endif
-    return options.exitAfterRun ? window.exitCode() : 0;
+    return options.exitAfterRun ? scriptExitCode : 0;
 }

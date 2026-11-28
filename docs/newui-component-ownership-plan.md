@@ -256,6 +256,12 @@ Each stage is one change, with tests, keeping newui's existing unit tests (`unit
   - Thread test: `add` / `remove` from two threads while a third `syncCall`s (existing lock-free guarantee kept).
   - Benchmark `syncCall` before/after; the `active` flag check must not add measurable cost on the hot paths (layout and paint delegates). If it does, keep a fast path when no slot was ever removed.
 
+**Done 2026-11-27 (awaiting the owner's commit).** As listed above, in `include/newui/delegate.h` with tests in `unittests/test_delegate.cpp` and `test_runloop.cpp`. Notes:
+
+- **Moved to stage 2:** `postCall` skipping a sender that is `Destroying` or freed. It needs the component lifetime token. A queued call already does nothing once the delegate itself is destroyed.
+- A `Delegate` now declares its copy and move operations: a move takes the listeners and their `Connection`s and leaves a usable empty delegate; copy assignment deactivates the listeners it replaces.
+- Benchmark (release, before to after): `syncCall` 17.5 to 17.3 ns with 1 listener, 19.2 to 19.6 with 4, 29.9 to 32.4 with 16; construct and destroy 43 to 50 ns; add and remove 183 to 236 ns, 296 to 492 ns with 8 other listeners. No fast path was added: the cost on calls is about 0.15 ns per listener.
+
 ### Stage 2: ownership on `Component`
 
 - `owner()`, `components()`, `componentCount()`, `findComponent()`, `addComponent`, `removeComponent`, `setOwner`, `onComponentAdded` / `onComponentRemoved`, `createOwned`, `free()`, `release()`, `beforeDestruction()`, lifetime token, `ComponentRef<T>`, component-owned `connections()`.
@@ -270,6 +276,15 @@ Each stage is one change, with tests, keeping newui's existing unit tests (`unit
   - The 4.1a contract: add, add again (no-op), move between owners, `removeComponent` hands ownership back without freeing, `setOwner(nullptr)`, `findComponent`, ordering after a move, add/remove during the owner's free asserts.
   - Debug assertions: `delete` of an owned component, owning yourself or an ancestor.
 
+**Done 2026-11-27 (awaiting the owner's commit).** `component.h`, new `componentref.h` and `src/component.cpp`, tests in `unittests/test_component.cpp`; includes the `postCall` sender check moved from stage 1. Differences from section 4:
+
+- `onComponentAdded()` / `onComponentRemoved()` are accessor functions, not public members, and all ownership data is allocated on first use, so a component that uses none of it grows by one pointer.
+- The thread rule is "the thread that first used this component's ownership", not the thread that created the application's run loop; `release()` posts to the calling thread's run loop.
+- `onComponentRemoved` and `notification(Removing)` also fire when an owned component is freed while its owner is not.
+- **Not done:** the 4.7 assertion for `free()` inside the component's own delegate call (it needs call-depth tracking in `Delegate`). Use `release()` there.
+- Views came with stage 3.
+- Name clashes to settle before relying on these through a subclass: `TextController::owner()` (protected, returns the `Control`) and curvy's `GraphDocument::lifetime()` hide the new `Component` members. newui's own code calls them through the base class.
+
 ### Stage 3: views with owners
 
 - `View::destroy()`: children with an owner are detached, not deleted. `SubView::destroy()` / `RootView::destroy()` follow the order in 4.2: mark destroying, free owned components, tear down the visual tree, `onDestroyed`, release window.
@@ -282,10 +297,25 @@ Each stage is one change, with tests, keeping newui's existing unit tests (`unit
   - `release()` a displayed view: hidden at once, still attached until the loop runs, then detached and freed.
   - The `Frame` "root view not destroyed" check still fires when it should.
 
+**Done 2026-11-27 (awaiting the owner's commit).** Tests for each item above, and more, in `unittests/test_viewownership.cpp`. Notes:
+
+- `View::destroy()` is now a teardown in the 4.2 sense for every view, owned or not: it expires `lifetime()`, disconnects the view's `connections()`, calls `beforeDestruction()` once, frees what the view owns, then handles its children. A `ComponentRef` is null from that point.
+- An owned child that outlives its parent is not marked `Destroying` and stays fully usable. `notifySubViewRemoved` no longer recovers focus to a view that is `Destroying`.
+- Other places that deleted views now leave owned ones alone: `ViewController` (which also no longer deletes a view already destroyed elsewhere), the `.newui` reader's collection replacement (no test of its own), and `PopupTool`'s self-dismissal (now `free()`). A `Frame` whose root view fails to initialize destroys it before deleting it.
+- A `Dialog` destroys its view tree in `~Frame`, after the subclass is gone: a component owned by a dialog's root view must not reach back into the dialog subclass while being freed.
+
 ### Stage 4: free notification and `Callback<R(Args...)>`
 
 - `freeNotification`, `notification(other, Removing)`, `onFreeing`, `Callback<Sig>`.
 - Tests: mutual notification in both orders; a `Callback` whose owner is freed reports unset and returns the fallback; setting a `Callback` again replaces the owner.
+
+**Done 2026-11-27 (awaiting the owner's commit).** `component.h` / `component.cpp` and new `include/newui/callback.h`, tests in `unittests/test_freenotification.cpp`. Notes:
+
+- `a.freeNotification(b)` means `a` is told when `b` goes. There is no call to withdraw a registration (section 4.3 lists none); it ends when either goes.
+- A component about to be freed in the same sweep, but not yet being torn down, is still told: it is whole and may hold a pointer. One already being torn down is not.
+- An owner that also asked with `freeNotification` gets one `notification(Removing)`, at the free notification step rather than when the child leaves its list.
+- `Callback` releases what its function captured only when set again, cleared or destroyed.
+- Also fixed, from stage 3: `release()` on a view already `destroy()`ed never freed it.
 
 ### Stage 5: controllers and window close
 
@@ -293,6 +323,12 @@ Each stage is one change, with tests, keeping newui's existing unit tests (`unit
 - Decide the `onClosed` vs `WM_DESTROY` point (4.2) from that test.
 - Optional `ViewController` child ownership (4.6), behind an explicit argument.
 - Update the comments in `component.h` ("Not a Delphi TComponent ...") and `controllers.h` to describe the new model and the recommended pattern.
+
+**Done 2026-11-27 (awaiting the owner's commit).** `controllers.h` / `controllers.cpp` and the class comment in `component.h`, tests in new `unittests/test_windowclose.cpp`. Notes:
+
+- **Close point decided: `WM_DESTROY`**, as stage 3 left it; `Frame` does not free anything on `onClosed`. The test shows a root-owned controller's `beforeDestruction()` still has the frame window, the root view's window and the whole view tree, so nothing needs an earlier point. It also covers a `DestroyWindow` that bypasses `WM_CLOSE`, and a vetoed close frees nothing.
+- Child ownership is `addChildController(child, ChildOwnership::Parent)`; the default `ChildOwnership::Caller` is today's behaviour. The child goes when the parent is **freed**; dismissing either frees nothing (4.6 said "dismissing a parent"). A parent that owns children must be ended with `free()` / `release()`, not `delete`.
+- Also fixed, in `ViewController`: a parent destroyed before a caller-owned child left the child's `parentController()` dangling; `dismiss()` after the view or its container was destroyed elsewhere touched freed memory; a controller freed while waiting for an appear / disappear animation was still called back.
 
 ### Stage 6: frames as components
 
@@ -313,15 +349,64 @@ Prerequisite: stages 1 to 5. Design in 4.8.
   - A floating panel (owned by a controller, parented in a tool frame's root view) whose tool frame is freed: the panel is detached, not deleted, and can be re-parented into the main frame.
   - Backward compatibility: a stack `Frame` with `setFrame` and no owners behaves exactly as before (existing demos).
 
+**Done 2026-11-27 (awaiting the owner's commit).** `frame.h/.cpp`, `application.h/.cpp`, `toolframe.cpp`, `popupframe.cpp`, `dialogs.h/.cpp`, `rootview.cpp`, `component.h/.cpp`, `controllers.h/.cpp`, tests in new `unittests/test_frameownership.cpp`. Notes and differences from 4.8:
+
+- `Frame`'s own `name_` and `setName()` are gone; `Component`'s are used. `getName()` stays; the reflected `name` property now comes from `Component`.
+- **Quit:** destroying a window quits when the frame is the main one **or no main frame is set** (so an app that never calls `setFrame` behaves as before). A frame that goes stops being the main frame.
+- `Application::createFrame<T>()`, `frames()`, `freeFrames()`. `run()` frees the frames it owns once the loop ends. Any still owned at static destruction are left alone (leaked).
+- **Dialog is the exception to release-on-destroyed-window:** closing a dialog destroys its window and callers still read its views, so an owned `Dialog` stays until freed.
+- **`free()` inside a handler asserts** (debug only) while the frame is dispatching a message to its own window or its root view's. It does not see run-loop tasks or other frames' handlers that happen to hold a pointer to it.
+- `frameHandle()` is null from `WM_NCDESTROY` on. `initialize()` does nothing on a live window and fails once the window has been destroyed.
+- A frame takes the thread that creates its window as its ownership thread, whichever thread constructed it.
+- A **stack** frame that itself owns more than its root view (`frame.createOwned<...>()`) breaks the component rule and asserts in debug when it goes; make such a frame with `createFrame` or `new` and `free()` it. Owning through `rootView()` is fine either way.
+- `Component` gained two protected members: virtual `freeOwnedComponent()` (the frame destroys its window before its root view is freed) and `moveOwnershipToCurrentThread()`.
+- **Decision (owner):** a `FrameController` belongs to its frame, which frees it. The caller attaches it explicitly, `frame->addComponent(new T(*frame));` (the constructor does not attach itself). This replaces what 4.6 and 4.8 say about a stack controller still being a supported pattern.
+
 ### Stage 7: adopt inside newui where it removes manual cleanup
 
 - Search newui for places that null pointers in `onDestroyed` handlers or keep raw back-pointers to views (`RootView`'s hovered/captured/focused pointers already have `notifySubViewRemoved`; leave those unless simpler with `ComponentRef`).
 - Convert only where it clearly simplifies; record what was converted. No behaviour change.
 
+**Done 2026-11-27 (awaiting the owner's commit).** Tests in new `unittests/test_backpointers.cpp`.
+
+Converted to `ComponentRef`:
+
+| Where | Before | Gain |
+|---|---|---|
+| `Model::views_` | parallel connection list, `onDestroyed` handler, unsubscribing destructor | all three gone; a view deleted without `destroy()` no longer dangles |
+| automation's exposed roots | `onDestroyed` handler (subscribed again on each re-expose) | handler gone |
+| `FocusGuide::redirectTarget_` | raw pointer | dangled once the target was destroyed |
+| `COMDropTarget::hoverView_` | raw pointer | dangled if the hovered view was destroyed mid-drag |
+| `DropDownList` popup views | raw pointers | dangled once Windows destroyed the popup with its owner window; reopening crashed. The popup is now rebuilt |
+
+Fixed without converting: `RootView::notifySubViewRemoved` did not clear `activeDragView_`, so a view removed between press and drag was still asked for drag data.
+
+The one observable change: a `Model` and automation drop a view when its teardown **starts** (as `ComponentRef` defines), not when `onDestroyed` fires.
+
+Left as they are:
+
+- `ViewController`'s `view_`, `container_`, `parentController_`, `childControllers_`: a reference would not be simpler (the view needs a separate "loaded" state), `dismiss()` would stop calling its hooks once the container had gone, and a parent reads as gone while it is still freeing its children.
+- `RootController::view_`: a component's lifetime expires before what it owns is freed, so a root-owned controller would read `view()` as null in its own `beforeDestruction()`. **The same applies to any `ComponentRef` an owned component holds to its owner.**
+- `Control` / `MenuItem` `action_`: `Action` is not a `Component`. Making it one is a design change.
+- `RootView`'s hover, capture, focus and tap pointers (covered by `notifySubViewRemoved`), parent / root / layout / style back-pointers (their holder dies with the target), and `Application::frame_` (a reference would read null while the main frame is still being freed, which decides quitting).
+
 ### Stage 8: docs and demos
 
 - Short "Lifetime and ownership" section in newui's `README.md`: the rule (heap + owner, never `delete`), `free` vs `release`, `ComponentRef`, `Connections` / `ScopedConnection`, `Callback`, the close order, frames owned by the application and tool frames by their opener.
 - Convert one demo (for example `demos/sketch`) to the pattern as the reference example.
+
+**Done 2026-11-28 (awaiting the owner's commit).** "Lifetime and ownership" section in newui's `README.md`; `demos/sketch` converted. Notes:
+
+- `demos/sketch`: the frame comes from `Application::createFrame` and owns `SketchWindowController`, now a `FrameController` that wires the views in `frameDidLoad()` and answers the close question in `frameShouldClose()`. The command-line file is opened by a run-loop task. The panel controllers are not components and stay `unique_ptr` members.
+- **Correction to 4.2 / 4.8:** "the frame frees its controller while the window exists" holds only for `frame->free()`. When the user closes the window, a frame-owned controller is freed after the window and views are gone (`frameWillClose()` still has them). The `controllers.h` comment said otherwise; fixed, and pinned by a new test in `unittests/test_frameownership.cpp`.
+
+### Between stages 7 and 8: enforce `FrameController` ownership (owner's decision)
+
+**Done 2026-11-27 (awaiting the owner's commit).** Not opt-in, unlike the rest of section 6: a `FrameController` its frame does not own no longer loads.
+
+- Checked in `FrameController::load()`, which `Frame::onCreated` calls: unless `owner()` is the frame it asserts in debug builds, leaves `frameDidLoad()` unrun and sets `loadError()` (which quits the application when the window was being created). A later `load()` after attaching it succeeds.
+- The constructor does not attach the controller, and no new method was added: the caller writes `frame->addComponent(new T(*frame));`.
+- curvy converted with it: `src/main.cpp` makes the frame with `Application::createFrame` and the frame owns `WorkspaceController` (read the script exit code from `onFreeing()`, as the frame is freed before `run()` returns); `tests/testsupport.h` uses a heap frame ended with `free()`.
 
 ## 6. Compatibility
 

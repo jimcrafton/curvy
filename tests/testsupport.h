@@ -46,7 +46,8 @@ namespace curvytest {
             app.setFrame(&frame_);
             frame_.setName("workspace");
             ASSERT_TRUE(newui::Bundle::instance().loadFrame(frame_));
-            window_ = std::make_unique<curvy::WorkspaceController>(frame_, settings_, settingsPath());
+            window_ = new curvy::WorkspaceController(frame_, settings_, settingsPath());
+            frame_.addComponent(window_);
             ASSERT_TRUE(frame_.initialize());
             ::ShowWindow(frame_.frameHandle(), SW_HIDE);   // Frame::initialize shows it; the controller loaded during creation
             ASSERT_TRUE(window_->isLoaded());
@@ -55,10 +56,7 @@ namespace curvytest {
         }
 
         void TearDown() override {
-            window_.reset();
-            if (frame_.frameHandle() != nullptr) {
-                ::DestroyWindow(frame_.frameHandle());
-            }
+            frame_.free();   // the controller first, while the window and its views exist, then the window
             MSG quit;
             while (::PeekMessage(&quit, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE)) {   // destroying the main Frame posts WM_QUIT; later tests must not see it
             }
@@ -70,9 +68,9 @@ namespace curvytest {
 
         curvy::WorkspaceController& window() { return *window_; }
 
-        newui::Frame frame_;
+        newui::Frame& frame_ = *new newui::Frame();   // freed in TearDown: a frame that owns its controller is never on the stack
         curvy::Settings settings_;
-        std::unique_ptr<curvy::WorkspaceController> window_;
+        curvy::WorkspaceController* window_ = nullptr;   // owned by frame_
     };
 
 }

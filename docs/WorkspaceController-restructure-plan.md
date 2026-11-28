@@ -325,7 +325,7 @@ Where a controller can be built without the whole window (with a fake or minimal
 - [ ] Stage 7: `GraphController`, `LibraryController`
 - [ ] Stage 8: `AssetsController`, `ScriptingController`, `SwatchesController`
 - [ ] Stage 9: `registerCommands` and callback resets gone, header trimmed, docs updated
-- [ ] Stage 10 (after newui stage 6, frames as components): `main.cpp` creates the frame with `Application::createFrame` and the frame owns `WorkspaceController`; `pointFrame_` and `FloatingPanels`' `std::unique_ptr<PanelFrame>`s become owned tool frames; window placement may move to `Frame` settings
+- [ ] Stage 10 (after newui stage 6, frames as components): `main.cpp` creates the frame with `Application::createFrame` and the frame owns `WorkspaceController` (this part done 2026-11-27, with newui's ownership check); `pointFrame_` and `FloatingPanels`' `std::unique_ptr<PanelFrame>`s become owned tool frames; window placement may move to `Frame` settings
 - [ ] `workspacecontroller.cpp` under about 800 lines
 
 ## 10. References
