@@ -75,7 +75,7 @@ namespace curvy {
     void LibraryController::ensureDocument() {
         if (!library_) {
             const std::filesystem::path folder = inputAssetsFolder.call(std::filesystem::path());
-            library_ = std::make_unique<LibraryDocument>(folder, folder.parent_path() / "library.curvy");
+            library_ = createOwned<LibraryDocument>(folder, folder.parent_path() / "library.curvy");
             if (!library_->loadGraph()) {
                 context_.model.say("The library graph did not load");
             }
@@ -89,8 +89,8 @@ namespace curvy {
         }
         ensureDocument();
         shown_ = true;
-        graph_.view().setDocument(library_.get());
-        graph_.nodePanel().setGraphDocument(library_.get());
+        graph_.view().setDocument(library_);
+        graph_.nodePanel().setGraphDocument(library_);
         if (previewStrip_ == nullptr) {
             if (auto* main = dynamic_cast<SubView*>(graph_.overlay().findView("graphMain"))) {
                 previewStrip_ = std::make_unique<GeneratorPreviewStrip>(*main);
@@ -235,15 +235,21 @@ namespace curvy {
     void LibraryController::editInputAsset(const std::string& type) {
         // The Edit button of the options card calls this from its own click handler, and closing the card deletes that button, so while the
         // run loop is pumping the work waits until the handler has returned.
-        RunLoop& loop = RunLoop::current();
-        if (loop.isRunning()) {
-            loop.post([this, alive = lifetime(), type]() {
-                if (!alive.expired()) {
-                    showInputAsset(type);
-                }
+        if (context_.loop.isRunning()) {
+            context_.loop.post(this, [this, type]() {
+                showInputAsset(type);
             });
         } else {
             showInputAsset(type);
+        }
+    }
+
+    void LibraryController::beforeDestruction() {
+        context_.loop.cancelPosts(this);
+        libraryChanged_.disconnect();
+        if (shown_) {
+            graph_.view().setDocument(&context_.document);
+            graph_.nodePanel().setGraphDocument(nullptr);
         }
     }
 

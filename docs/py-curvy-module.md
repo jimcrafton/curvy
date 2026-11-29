@@ -34,9 +34,11 @@ there is one scope for the process.
 
 Python objects can outlive the document (`kept = doc`, then File > New). Raw pointers would then dangle, so:
 
-- `DocumentGuard` holds a `newui::ComponentRef<SketchDocument>`, which reads as null once the document starts being freed (`free()`) or has
-  been destroyed. `get()` then throws `std::runtime_error("the document is closed")`. Pybind11 turns that into a Python `RuntimeError`.
-  `ScriptTransaction` holds the same kind of reference, so ending a run whose document has gone does nothing.
+- `DocumentGuard` holds a `ScriptDocumentRef` (`include/curvy/scriptmodule.h`): a pointer plus a listener on the document's `onFreeing()`.
+  The document tells it as it starts being freed (`free()`) or destroyed, and the pointer is cleared; a holder that goes first removes its
+  listener. `get()` then throws `std::runtime_error("the document is closed")`. Pybind11 turns that into a Python `RuntimeError`.
+  `ScriptTransaction` holds one too, so ending a run whose document has gone does nothing. This is the one guard kept on purpose: scripts
+  are user code and may keep objects after the document is gone.
 - `ScriptDocument` and `ScriptObject` both hold a `shared_ptr<DocumentGuard>` and call `get()` on **every** member call, never caching the
   reference.
 - A `ScriptObject` also checks `hasNode(ref)` (`node()`): undo or `move_to` can remove or replace the node, and a stale object

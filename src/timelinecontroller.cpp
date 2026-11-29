@@ -108,20 +108,15 @@ namespace curvy {
     }
 
     void TimelineController::registerCommands(CommandRegistry& commands) {
-        const ComponentRef<TimelineController> self(this);
-        commands.add("view.timeline", "Show / hide the timeline", "View", [self] {
-            if (self) {
-                self->setShown(!self->isShown());
-                self->context_.model.say(self->isShown() ? "Timeline on" : "Timeline off");
-            }
+        commands.add("view.timeline", "Show / hide the timeline", "View", [this] {
+            setShown(!isShown());
+            context_.model.say(isShown() ? "Timeline on" : "Timeline off");
         });
-        const auto transport = [&commands, self](const char* id, const char* title, std::function<void(TimelineController&)> run) {
-            CommandRegistry::Entry& entry = commands.add(id, title, "Timeline", [self, run = std::move(run)] {
-                if (self) {
-                    run(*self);
-                }
+        const auto transport = [this, &commands](const char* id, const char* title, std::function<void(TimelineController&)> run) {
+            CommandRegistry::Entry& entry = commands.add(id, title, "Timeline", [this, run = std::move(run)] {
+                run(*this);
             });
-            entry.enabled = [self] { return self && self->context_.model.documentOpen(); };
+            entry.enabled = [this] { return context_.model.documentOpen(); };
         };
         transport("timeline.play", "Play / stop the animation", [](TimelineController& timeline) {
             timeline.setShown(true);
@@ -192,8 +187,8 @@ namespace curvy {
         position_ = -1.0;
         lastTick_ = std::chrono::steady_clock::now();
         const std::uint64_t run = ++run_;
-        timer_ = context_.loop.postDelayed(std::chrono::milliseconds(16), [this, alive = lifetime(), run] {
-            if (alive.expired() || run != run_) {
+        timer_ = context_.loop.postDelayed(std::chrono::milliseconds(16), [this, run] {
+            if (run != run_) {
                 return true;   // true ends the timer
             }
             const auto now = std::chrono::steady_clock::now();

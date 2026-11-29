@@ -82,20 +82,6 @@ namespace curvy {
         return found == panels_.end() ? nullptr : found->second;
     }
 
-    // Only the address is compared: the panel may be no more than its Component part by now.
-    void PanelDock::notification(Component& component, Operation operation) {
-        SubView::notification(component, operation);
-        if (operation != Operation::Removing) {
-            return;
-        }
-        for (auto entry = panels_.begin(); entry != panels_.end(); ++entry) {
-            if (static_cast<Component*>(entry->second) == &component) {
-                panels_.erase(entry);
-                return;
-            }
-        }
-    }
-
     void PanelDock::addPanel(Panel* panel) {
         if (layout_.find(panel->id()) == nullptr) {
             const std::string id = panel->id();
@@ -107,7 +93,16 @@ namespace curvy {
             throw std::runtime_error("PanelDock: the layout has no panel \"" + id + "\"");
         }
         panels_[panel->id()] = panel;
-        freeNotification(*panel);
+        // Only the address is compared: the panel may be no more than its Component part by now.
+        connect(panel->onFreeing(), [this, panel](Component&) {
+            for (auto entry = panels_.begin(); entry != panels_.end(); ++entry) {
+                if (entry->second == panel) {
+                    panels_.erase(entry);
+                    break;
+                }
+            }
+            return SyncReturn::Handled;
+        });
         panel->setCollapsed(layout_.find(panel->id())->collapsed);
         addChild(panel);
         reorderChild(outline_, ~std::size_t(0));   // clamped to the end: the outline and the line draw over the panels

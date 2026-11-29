@@ -103,11 +103,11 @@ namespace curvy {
         }
 
         if (interpolation_ != nullptr) {
-            auto model = std::make_unique<StringListModel>();
+            auto* model = new StringListModel();
             for (const jitnodes::RampInterp interp : kInterps) {
                 model->addItem(jitnodes::Ramp::interpName(interp));
             }
-            interpolation_->setModel(std::move(model));
+            interpolation_->setModel(model);
             interpolation_->onSelectionChanged += [this](DropDownList& list) {
                 if (!updating_ && list.selectedIndex().has_value()) {
                     chooseInterpolation(*list.selectedIndex());
@@ -116,12 +116,12 @@ namespace curvy {
             };
         }
         if (preset_ != nullptr) {
-            auto model = std::make_unique<StringListModel>();
+            auto* model = new StringListModel();
             model->addItem("Choose...");
             for (const std::string& name : RampModel::presetNames()) {
                 model->addItem(name);
             }
-            preset_->setModel(std::move(model));
+            preset_->setModel(model);
             preset_->setSelectedIndex(0);
             preset_->onSelectionChanged += [this](DropDownList& list) {
                 if (updating_ || !list.selectedIndex().has_value() || *list.selectedIndex() == 0) {

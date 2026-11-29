@@ -354,6 +354,8 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
     may still call the migration hook from its thread. The destructor frees the rest users first.
   - Posts and timers that could outlive their controller (loaded events, a waiting `--run`, the library listener) check its `lifetime()`,
     and the command-line output timer is now cancelled at close. The `alive_` flag of `WorkspaceController` is gone.
+    (Replaced 2026-11-29: `lifetime()` no longer exists. Each post is queued under its controller and `beforeDestruction()` cancels it
+    with `RunLoop::cancelPosts(this)` once the source has stopped; see stage 9c in `WorkspaceController-restructure-plan.md`.)
   - `tests/test_assetscontroller.cpp`, `tests/test_scriptingcontroller.cpp` and `tests/test_swatchescontroller.cpp` are new.
     `curvyTests` 1347 pass, 1 skipped (release and debug). `curvy --run ... --exit-after-run` checked by hand: exit codes 0, 1 and 3.
     AddressSanitizer and the GUI suite not run for this stage.

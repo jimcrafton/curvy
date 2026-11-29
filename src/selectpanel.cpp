@@ -173,12 +173,11 @@ namespace curvy {
         list_ = new ListView();
         list_->setName("selectValues");   // a GUI test finds the list by it
         scroll->addChild(list_);
-        auto controller = std::make_shared<ListController>();
+        auto* controller = new ListController();
+        list_->setController(controller);   // the list owns it
         controller->setDefaultItemClassName("SelectValueItem");
-        list_->setController(controller);
-        auto rows = std::make_unique<SelectValueModel>();
-        model_ = rows.get();
-        list_->setModel(std::move(rows));
+        model_ = new SelectValueModel();
+        list_->setModel(model_);
         list_->onSelectionChanged += [this](ListView& changed) {
             if (updating_) {
                 return SyncReturn(SyncReturn::Handled);

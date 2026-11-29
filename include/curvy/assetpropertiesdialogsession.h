@@ -573,11 +573,11 @@ namespace curvy::assetpropsdialog {
             using namespace newui;
             syncingLists_ = true;
             if (list.model() == nullptr || list.model()->size() != rows.size()) {
-                auto items = std::make_unique<StringListModel>();
+                auto* items = new StringListModel();
                 for (const std::string& row : rows) {
                     items->addItem(row);
                 }
-                list.setModel(std::move(items));
+                list.setModel(items);
             } else {
                 for (std::size_t i = 0; i < rows.size(); ++i) {
                     list.model()->setValueAt(i, rows[i]);
@@ -633,7 +633,7 @@ namespace curvy::assetpropsdialog {
             }
             // A row per event with a heading row before each group; rowEvents_ maps a row to its kEvents index (-1 for a heading).
             std::vector<bool> headings;
-            auto items = std::make_unique<StringListModel>();
+            auto* items = new StringListModel();
             std::string group;
             for (std::size_t i = 0; i < std::size(kEvents); ++i) {
                 if (group != kEvents[i].group) {
@@ -646,10 +646,10 @@ namespace curvy::assetpropsdialog {
                 headings.push_back(false);
                 rowEvents_.push_back(int(i));
             }
-            eventController_ = std::make_shared<GroupedListController>();
+            eventController_ = new GroupedListController();
+            eventList_->setController(eventController_);   // the list owns it
             eventController_->setHeadings(std::move(headings));
-            eventList_->setController(eventController_);
-            eventList_->setModel(std::move(items));
+            eventList_->setModel(items);
             eventList_->setRowHeight(24.0f);
             eventList_->onSelectionChanged += [this](ListView& changed) {
                 if (syncingEventList_) {
@@ -802,7 +802,7 @@ namespace curvy::assetpropsdialog {
         std::vector<std::string> fileNames_;   // list row -> file name
         bool syncingLists_ = false;
         newui::ListView* eventList_ = nullptr;
-        std::shared_ptr<newui::GroupedListController> eventController_;
+        newui::GroupedListController* eventController_ = nullptr;   // owned by eventList_
         std::vector<int> rowEvents_;
         bool syncingEventList_ = false;
         CodeEditorView* editor_ = nullptr;

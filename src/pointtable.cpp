@@ -78,14 +78,14 @@ namespace curvy {
         filter_.clear();
         updating_ = true;
         filterField_->setText(L"");
-        auto sources = std::make_unique<StringListModel>();
+        auto* sources = new StringListModel();
         sources->addItem("Output");
         if (node_.valid() && document_.hasNode(node_)) {
             for (int i = 0; i < document_.node(node_).inputCount(); ++i) {
                 sources->addItem("Input " + std::to_string(i));
             }
         }
-        sourceList_->setModel(std::move(sources));
+        sourceList_->setModel(sources);
         sourceList_->setSelectedIndex(0);
         updating_ = false;
         root_.setVisible(true);
@@ -136,9 +136,8 @@ namespace curvy {
             }
         }
         const auto kind = GeometryTableModel::Kind(tabs_->selectedIndex());
-        auto model = std::make_unique<GeometryTableModel>(geometry, kind, filter_);
-        model_ = model.get();
-        grid_->setModel(std::move(model));
+        model_ = new GeometryTableModel(geometry, kind, filter_);
+        grid_->setModel(model_);
         grid_->clearSelection();
         // The loader adds the grid straight into the scroll view's internal viewport, so the scroll view never hears the grid's content size
         // change; it is asked to re-measure here so its bars follow the new row count.

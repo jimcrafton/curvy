@@ -3,6 +3,7 @@
 #include "curvy/inputstroke.h"
 #include "curvy/sketchdocument.h"
 #include "curvy/userassetlibrary.h"
+#include "curvy/librarycontroller.h"
 #include "curvy/librarydocument.h"
 #include "curvy/scriptconsole.h"
 
@@ -179,6 +180,13 @@ TEST_F(LibraryWorkspaceTest, theLibraryGraphReplacesTheDocumentGraphInTheViewAnd
     EXPECT_EQ(&window().document(), window().graph().sketchDocument());
     window().runCommand("library.publish");
     EXPECT_FALSE(window().libraryGraphShown()) << "the library commands need the library graph";
+}
+
+TEST_F(LibraryWorkspaceTest, theLibraryControllerOwnsTheLibraryDocument) {
+    EXPECT_EQ(nullptr, window().libraryDocument()) << "made the first time the library is used";
+    window().runCommand("library.show");
+    ASSERT_NE(nullptr, window().libraryDocument());
+    EXPECT_NE(nullptr, dynamic_cast<curvy::LibraryController*>(window().libraryDocument()->owner()));
 }
 
 TEST_F(LibraryWorkspaceTest, theBannerMarksUnpublishedChangesAndItsButtonPublishesFromInsideTheAsset) {

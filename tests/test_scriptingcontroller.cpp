@@ -38,6 +38,29 @@ namespace {
         const std::filesystem::path folder_ = curvytest::tempFile("curvyScriptingController");
     };
 
+    // A window opened with a console and the script editor's file from the last session, as the app starts.
+    class ScriptingControllerRestoreTest : public ScriptingControllerTest {
+    protected:
+        void SetUp() override {
+            std::filesystem::remove_all(folder_);
+            std::filesystem::create_directories(folder_);
+            std::ofstream(folder_ / "kept.py") << "print('kept')\n";
+            settings_.editorFile = (folder_ / "kept.py").u8string();
+            WorkspaceTest::SetUp();
+        }
+
+        curvy::ScriptConsole* startupConsole() override {
+            return &curvytest::sharedConsole();
+        }
+    };
+
+}
+
+TEST_F(ScriptingControllerRestoreTest, theEditorsFileComesBackWhenTheWindowOpens) {
+    EXPECT_NE(window().rightDock().panel("pyeditor"), nullptr);
+    auto* editor = dynamic_cast<curvy::ScriptEditorPanel*>(window().rightDock().panel("pyeditor"));
+    ASSERT_NE(editor, nullptr);
+    EXPECT_EQ(editor->script(), "print('kept')\n");
 }
 
 TEST_F(ScriptingControllerTest, theScriptFoldersAreBesideTheSettingsFile) {

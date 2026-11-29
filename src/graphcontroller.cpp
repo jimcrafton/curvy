@@ -102,7 +102,7 @@ namespace curvy {
             delete popup;
             throw std::runtime_error("GraphController: Resources/pointTable.newui did not load");
         }
-        pointFrame_ = std::make_unique<ToolFrame>();
+        pointFrame_ = createOwned<ToolFrame>();
         pointFrame_->setTitle("Data");
         pointFrame_->setBounds(Rect(0.0f, 0.0f, 660.0f, 500.0f));
         pointFrame_->setMinimumSize(Size(380.0f, 260.0f));
@@ -133,6 +133,14 @@ namespace curvy {
             pointFrame_->hide();
             focus();
         };
+    }
+
+    void GraphController::notification(Component& component, Operation operation) {
+        if (operation == Operation::Removing && &component == pointFrame_) {
+            pointTable_.reset();
+            pointFrame_ = nullptr;
+        }
+        Controller::notification(component, operation);
     }
 
     // The panel's Python hooks are not the graph's: whoever runs the scripts connects those.

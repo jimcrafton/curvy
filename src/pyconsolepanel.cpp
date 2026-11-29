@@ -53,7 +53,7 @@ namespace curvy {
 
         input_ = new TextField();
         input_->setName("pyConsoleInput");
-        input_->setController(std::make_unique<HistoryController>(*input_, [this](int direction) { recall(direction); }));
+        input_->setController(new HistoryController(*input_,[this](int direction) { recall(direction); }));
         input_->caret().setColor(theme.textColor());
         body().addChild(input_);
 

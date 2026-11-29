@@ -62,16 +62,16 @@ namespace curvy {
                 : document_(&document), transaction_(&transaction) {}
 
             SketchDocument& get() const {
-                if (!document_) {
+                if (document_.get() == nullptr) {
                     throw std::runtime_error("the document is closed");
                 }
-                return *document_;
+                return *document_.get();
             }
 
             ScriptTransaction& transaction() const { return *transaction_; }
 
         private:
-            newui::ComponentRef<SketchDocument> document_;
+            ScriptDocumentRef document_;
             ScriptTransaction* transaction_;
         };
 
@@ -2153,16 +2153,34 @@ namespace curvy {
         }
     }
 
+    void ScriptDocumentRef::reset(SketchDocument* document) {
+        if (document == document_) {
+            return;
+        }
+        if (document_ != nullptr) {
+            document_->onFreeing().remove(going_);
+            going_ = newui::Connection();
+        }
+        document_ = document;
+        if (document_ != nullptr) {
+            going_ = document_->onFreeing().add([this](newui::Component&) {
+                document_ = nullptr;
+                going_ = newui::Connection();
+                return newui::SyncReturn(newui::SyncReturn::Ignored);
+            });
+        }
+    }
+
     void ScriptTransaction::begin(SketchDocument& document) {
-        document_ = &document;
+        document_.reset(&document);
         mark_ = document.undoStack().depth();
     }
 
     void ScriptTransaction::end() {
-        if (document_) {
-            document_->undoStack().mergeSince(mark_, "Script");
+        if (SketchDocument* document = document_.get()) {
+            document->undoStack().mergeSince(mark_, "Script");
         }
-        document_.reset();
+        document_.reset(nullptr);
     }
 
     bool ScriptTransaction::covers(const SketchDocument& document) const {

@@ -185,13 +185,12 @@ namespace curvy {
     }
 
     void AssetManagerPanel::wireList() {
-        controller_ = std::make_shared<GroupedListController>();
+        controller_ = new GroupedListController();
+        assets_->setController(controller_);   // the list owns it
         controller_->setHeadingHeight(kTitleRow);
         controller_->setDefaultItemClassName("AssetRowItem");
-        assets_->setController(controller_);
-        auto rows = std::make_unique<AssetListModel>();
-        listModel_ = rows.get();
-        assets_->setModel(std::move(rows));
+        listModel_ = new AssetListModel();
+        assets_->setModel(listModel_);
         assets_->onSelectionChanged += [this](ListView& changed) {
             if (syncingList_) {
                 return SyncReturn(SyncReturn::Handled);
@@ -234,11 +233,11 @@ namespace curvy {
         const std::vector<std::string> next = model_.categories();
         if (next != categories_) {
             categories_ = next;
-            auto items = std::make_unique<StringListModel>();
+            auto* items = new StringListModel();
             for (const std::string& title : categories_) {
                 items->addItem(title);
             }
-            category_->setModel(std::move(items));
+            category_->setModel(items);
         }
         const auto at = std::find(categories_.begin(), categories_.end(), model_.category());
         category_->setSelectedIndex(at == categories_.end() ? std::size_t(0) : std::size_t(at - categories_.begin()));

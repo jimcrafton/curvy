@@ -65,9 +65,6 @@ namespace curvy {
         // The user finished dragging a panel's resize strip.
         newui::Delegate<PanelDock, Panel&> onPanelResized;
 
-    protected:
-        void notification(newui::Component& component, Operation operation) override;
-
     private:
         void layoutPanels();
         void placePanels();

@@ -19,9 +19,10 @@ namespace curvy {
 
     ScriptingController::ScriptingController(WorkspaceContext& context, GraphView& graph, CommandsController& commands, CanvasInputController& input,
                                              DocumentsController& documents, AssetsController& assets, const SettingsController& settings,
-                                             PyConsolePanel* consolePanel, ScriptEditorPanel* editorPanel)
+                                             ScriptConsole* console, PyConsolePanel* consolePanel, ScriptEditorPanel* editorPanel)
         : context_(context), graph_(graph), commands_(commands), input_(input), documents_(documents), assets_(assets), settings_(settings),
           consolePanel_(consolePanel), editorPanel_(editorPanel) {
+        setConsole(console);   // before the panels: the editor checks the file it restores with the console
         if (consolePanel_ != nullptr && editorPanel_ != nullptr) {
             connectPythonPanels();
         }
@@ -35,6 +36,7 @@ namespace curvy {
         }
         stopStatus();
         cancelCommandLineTimer();
+        context_.loop.cancelPosts(this);
     }
 
     void ScriptingController::releaseConsole() {
@@ -173,10 +175,8 @@ namespace curvy {
         }
         if (documents_.busy()) {
             // A file given with --open is still loading.
-            context_.loop.postDelayed(std::chrono::milliseconds(50), [this, alive = lifetime(), path, arguments, exitWhenDone]() {
-                if (!alive.expired()) {
-                    runFile(path, arguments, exitWhenDone);
-                }
+            context_.loop.postDelayed(this, std::chrono::milliseconds(50), [this, path, arguments, exitWhenDone]() {
+                runFile(path, arguments, exitWhenDone);
                 return true;
             });
             return;
@@ -382,10 +382,8 @@ namespace curvy {
 
     void ScriptingController::runNextStartupScript() {
         if (documents_.busy()) {   // a file given with --open is still loading
-            context_.loop.postDelayed(std::chrono::milliseconds(50), [this, alive = lifetime()]() {
-                if (!alive.expired()) {
-                    runNextStartupScript();
-                }
+            context_.loop.postDelayed(this, std::chrono::milliseconds(50), [this]() {
+                runNextStartupScript();
                 return true;
             });
             return;

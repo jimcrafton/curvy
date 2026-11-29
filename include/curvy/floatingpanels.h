@@ -4,11 +4,11 @@
 #include "curvy/panelframe.h"
 #include "curvy/paneldock.h"
 
+#include <newui/component.h>
 #include <newui/toolframe.h>
 
 #include <functional>
 #include <map>
-#include <memory>
 #include <string>
 
 namespace curvy {
@@ -16,9 +16,9 @@ namespace curvy {
     // The floating side of DockLayout: one ToolFrame (a real tool window) for every panel the layout says is floating. The panel view itself moves into
     // the frame and back into its dock, so it keeps its state and its controllers. Closing the frame, or the panel's own Close while it floats, docks
     // the panel back at the bottom of its dock (the layout does that; sync() follows). A frame is hidden, never destroyed, when its panel goes back: the
-    // close arrives from inside the frame's own message handler, and the next tear-off reuses it.
+    // close arrives from inside the frame's own message handler, and the next tear-off reuses it. Owns the frames; owned by the PanelsController.
     // @reflect ignore=true
-    class FloatingPanels {
+    class FloatingPanels : public newui::Component {
     public:
         static constexpr float kWidth = 320.0f;
         static constexpr float kFrameChrome = 36.0f;   // the caption and borders around the panel, added to its height for the window
@@ -39,16 +39,20 @@ namespace curvy {
         // Where the window is on screen now; false when it is not showing.
         bool screenPosition(const std::string& id, float& x, float& y) const;
 
+    protected:
+        // A frame frees itself once its window is gone (the main window took it down).
+        void notification(newui::Component& component, Operation operation) override;
+
     private:
         // The panel is found in its dock, which knows when one is destroyed.
         struct Entry {
-            std::unique_ptr<PanelFrame> frame;
+            PanelFrame* frame = nullptr;   // owned by this
         };
 
         Entry& ensure(const PanelInfo& info, Panel& panel);
         Panel* panelOf(const std::string& id) const;
 
-        HWND owner_;
+        HWND ownerWindow_;
         DockLayout& layout_;
         std::function<PanelDock*(DockSide)> dockFor_;
         std::map<std::string, Entry> entries_;

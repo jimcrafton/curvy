@@ -175,7 +175,7 @@ namespace curvy {
                 documentsController_->showTitle();
             }
         }
-        newui::DocumentController& documents() { return documents_; }
+        newui::DocumentController& documents() { return *documents_; }
         void offerObjectRepair() {
             if (documentsController_) {
                 documentsController_->offerObjectRepair();
@@ -341,8 +341,6 @@ namespace curvy {
     protected:
         void frameDidLoad() override;
         void frameShouldClose(bool& canClose) override;
-        // The root view is about to free what it owns: the pointers to it are dropped first.
-        void notification(newui::Component& component, Operation operation) override;
 
     private:
         // The blank state: no document, the canvas focused.
@@ -399,7 +397,7 @@ namespace curvy {
         // starts freeing it (forgetRootOwned). The order they are made in is in frameDidLoad().
         SettingsController* settingsController_ = nullptr;   // made by the constructor, as it is needed before the window exists
         const std::string& settingsPath() const { return settingsController_->path(); }
-        newui::DocumentController documents_;
+        newui::DocumentController* documents_ = nullptr;   // owned by this controller
         SketchDocument& document_;   // owned by documents_
         CanvasView* canvas_ = nullptr;
         GraphView* graphView_ = nullptr;   // in the graph overlay, kept for the selection it holds

@@ -50,11 +50,11 @@ namespace curvy {
         const auto makeCombo = [&](const char* name, std::vector<std::string> items) {
             auto* combo = new DropDownList();
             combo->setName(name);
-            auto model = std::make_unique<StringListModel>();
+            auto* model = new StringListModel();
             for (const std::string& item : items) {
                 model->addItem(item);
             }
-            combo->setModel(std::move(model));
+            combo->setModel(model);
             documentPage->addChild(combo);
             return combo;
         };

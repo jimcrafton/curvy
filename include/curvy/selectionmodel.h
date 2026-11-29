@@ -3,7 +3,7 @@
 #include "curvy/graphdocument.h"
 #include "curvy/noderef.h"
 
-#include <newui/componentref.h>
+#include <newui/component.h>
 #include <newui/delegate.h>
 
 #include <vector>
@@ -25,7 +25,7 @@ namespace curvy {
 
         // Clears the selection (silently when it was empty, onChanged otherwise).
         void setDocument(GraphDocument* document);
-        GraphDocument* document() const { return document_.get(); }
+        GraphDocument* document() const { return document_; }
 
         const std::vector<NodeRef>& items() const { return items_; }
         // The one the panels show; kNoNode when nothing is selected.
@@ -104,8 +104,9 @@ namespace curvy {
         // The nodes around `from` in flow order, from the source to the node before the merge.
         std::vector<NodeRef> chainOf(const NodeRef& from) const;
 
-        newui::ComponentRef<GraphDocument> document_;
-        newui::ScopedConnection connection_;   // to document_->onGraphChanged
+        GraphDocument* document_ = nullptr;
+        newui::ScopedConnection connection_;      // to document_->onGraphChanged
+        newui::ScopedConnection documentGoing_;   // to document_->onFreeing(): clears document_
         std::vector<NodeRef> items_;
         NodeRef primary_;
         NodeRef isolation_;

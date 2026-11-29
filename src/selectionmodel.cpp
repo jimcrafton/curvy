@@ -16,11 +16,16 @@ namespace curvy {
 
     void SelectionModel::setDocument(GraphDocument* document) {
         connection_.disconnect();
+        documentGoing_.disconnect();
         isolation_ = NodeRef();
         document_ = document;
         if (document_) {
             connection_ = document_->onGraphChanged.add([this](GraphDocument&) {
                 prune();
+                return SyncReturn(SyncReturn::Ignored);
+            });
+            documentGoing_ = document_->onFreeing().add([this](newui::Component&) {
+                document_ = nullptr;
                 return SyncReturn(SyncReturn::Ignored);
             });
         }

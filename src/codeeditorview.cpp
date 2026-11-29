@@ -261,7 +261,7 @@ namespace curvy {
         text_ = new EditorTextControl();
         text_->setName(named("Text"));
         text_->setVisible(true);
-        auto controller = std::make_unique<EditorController>(*text_, [this]() {
+        auto* controller = new EditorController(*text_, [this]() {
             if (onExecuteKey) {
                 onExecuteKey();
             }
@@ -274,10 +274,9 @@ namespace curvy {
             hideFind();
             return wasShown;
         };
-        text_->setController(std::move(controller));
-        auto history = std::make_unique<text::HistoryTextModel>();
-        history_ = history.get();
-        text_->setModel(std::move(history));
+        text_->setController(controller);
+        history_ = new text::HistoryTextModel();
+        text_->setModel(history_);
         text_->setHighlightsCurrentLine(true);
         text_->setTextColor(theme.textColor());
         text_->caret().setColor(theme.textColor());
@@ -286,7 +285,7 @@ namespace curvy {
 
         findField_ = new TextField();
         findField_->setName(named("Find"));
-        findField_->setController(std::make_unique<FindFieldController>(*findField_, [this](bool backward) { findNext(backward); }, [this]() { hideFind(); }));
+        findField_->setController(new FindFieldController(*findField_,[this](bool backward) { findNext(backward); }, [this]() { hideFind(); }));
         findField_->setTextColor(theme.textColor());
         findField_->caret().setColor(theme.textColor());
         findField_->setPlaceholder("Find");
@@ -329,7 +328,7 @@ namespace curvy {
         regexButton_ = makeSwitch(named("Regex"), ".*");
         replaceField_ = new TextField();
         replaceField_->setName(named("Replace"));
-        replaceField_->setController(std::make_unique<FindFieldController>(*replaceField_, [this](bool backward) { findNext(backward); }, [this]() { hideFind(); }));
+        replaceField_->setController(new FindFieldController(*replaceField_,[this](bool backward) { findNext(backward); }, [this]() { hideFind(); }));
         replaceField_->setTextColor(theme.textColor());
         replaceField_->caret().setColor(theme.textColor());
         replaceField_->setPlaceholder("Replace with");

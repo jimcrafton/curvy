@@ -99,11 +99,11 @@ namespace curvy::paletteimagedialog {
                 };
             }
             if (order_ != nullptr) {
-                auto items = std::make_unique<StringListModel>();
+                auto* items = new StringListModel();
                 for (const char* item : {"Most used", "Hue", "Lightness"}) {
                     items->addItem(item);
                 }
-                order_->setModel(std::move(items));
+                order_->setModel(items);
                 order_->onSelectionChanged += [this](DropDownList& changed) {
                     const std::optional<std::size_t> index = changed.selectedIndex();
                     if (!updating_ && index.has_value()) {

@@ -98,14 +98,14 @@ namespace curvy {
             if (box == nullptr) {
                 return static_cast<DropDownList*>(nullptr);
             }
-            auto model = std::make_unique<StringListModel>();
+            auto* model = new StringListModel();
             if (withAll) {
                 model->addItem("All contexts");
             }
             for (const std::string& context : contexts()) {
                 model->addItem(contextTitle(context));
             }
-            box->setModel(std::move(model));
+            box->setModel(model);
             box->setSelectedIndex(0);
             return box;
         };
@@ -334,7 +334,7 @@ namespace curvy {
             return;
         }
         updating_ = true;
-        auto rows = std::make_unique<newui::StringListModel>();
+        auto* rows = new newui::StringListModel();
         std::optional<std::size_t> index;
         for (std::size_t i = 0; i < listed_.size(); ++i) {
             rows->addItem(rowText(listed_[i]));
@@ -342,7 +342,7 @@ namespace curvy {
                 index = i;
             }
         }
-        list_->setModel(std::move(rows));
+        list_->setModel(rows);
         list_->setSelectedIndex(index);
         updating_ = false;
     }

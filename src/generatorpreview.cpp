@@ -203,11 +203,11 @@ namespace curvy {
         }
         choice_ = find<DropDownList>(*strip_, "previewStrokeChoice");
         if (choice_ != nullptr) {
-            auto model = std::make_unique<StringListModel>();
+            auto* model = new StringListModel();
             for (const std::string& name : strokeChoices()) {
                 model->addItem(name);
             }
-            choice_->setModel(std::move(model));
+            choice_->setModel(model);
             choice_->setSelectedIndex(1);
             choice_->onSelectionChanged += [this](DropDownList& list) {
                 if (!updating_ && list.selectedIndex().has_value()) {

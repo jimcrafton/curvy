@@ -40,7 +40,8 @@ namespace curvy {
     }
 
     WorkspaceController::WorkspaceController(Frame& frame, Settings& settings, const std::string& settingsPath) : FrameController(frame), frame_(frame), settings_(settings), document_(*new SketchDocument()) {
-        documents_.addDocument(&document_);
+        documents_ = createOwned<DocumentController>();
+        documents_->addDocument(&document_);
         loop_ = &RunLoop::current();
         settingsController_ = frame_.rootView().createOwned<SettingsController>(frame_, settings_, *loop_, settingsPath);
         TraceLook::setCurrent(settings_.traceLook);
@@ -84,13 +85,6 @@ namespace curvy {
             throw std::runtime_error("WorkspaceController: the window has no view named \"bottomAreaBody\"");
         }
         timelineBar_ = frame_.rootView().createOwned<TimelineBar>(*bottom);
-    }
-
-    void WorkspaceController::notification(Component& component, Operation operation) {
-        FrameController::notification(component, operation);
-        if (operation == Operation::Removing && &component == &frame_.rootView()) {
-            forgetRootOwned();
-        }
     }
 
     void WorkspaceController::forgetRootOwned() {
@@ -160,7 +154,7 @@ namespace curvy {
 
     void WorkspaceController::createScriptingController() {
         scripting_ = frame_.rootView().createOwned<ScriptingController>(*context_, *graphView_, *commands_, *input_, *documentsController_, *assets_,
-                                                                       *settingsController_, consolePanel_, editorPanel_);
+                                                                       *settingsController_, scriptConsole_, consolePanel_, editorPanel_);
         listen(scripting_->onExitCode, [this](int code) { exitCode_ = code; });
         listen(scripting_->onFocusReleased, [this]() { focusCanvas(); });
         listen(scripting_->onScriptExecuted, [this]() {
@@ -168,7 +162,6 @@ namespace curvy {
             transformPanel_->refresh();
             selectPanel_->refresh();
         });
-        scripting_->setConsole(scriptConsole_);
     }
 
     void WorkspaceController::createInputControllers() {
@@ -243,12 +236,16 @@ namespace curvy {
         hintInfo_ = find<Label>(frame_, "hintInfo");
         documentName_ = find<Label>(frame_, "documentName");
 
-        setModel(std::make_unique<WorkspaceModel>());
-        model_ = static_cast<WorkspaceModel*>(model());
+        model_ = new WorkspaceModel();
+        setModel(model_);
         model_->addView(canvas_);
         document_.addView(canvas_);   // the canvas shows no page until a document is started (newDocument)
         settingsController_->applyContentBackground();
-        freeNotification(frame_.rootView());
+        // The root view is about to free what it owns: the pointers to it are dropped first.
+        connect(frame_.rootView().onFreeing(), [this](Component&) {
+            forgetRootOwned();
+            return SyncReturn::Handled;
+        });
 
         // What the root view owns is made in this order, and it frees it in the reverse one, so each refers only to what was made before
         // it: the settings controller (constructor), the panels controller, the panels, the graph, commands, assets, canvas input and
@@ -276,7 +273,7 @@ namespace curvy {
             return busy() ? std::optional<std::string>(documentsController_->busyLabel()) : std::nullopt;
         });
         listen(commands_->onCommandRun, [this]() { syncOptionsCard(); });
-        context_.emplace(WorkspaceContext{frame_, settings_, document_, documents_, *model_, *canvas_, commands_->registry(), panels_->layout(), *loop_, lifetime()});
+        context_.emplace(WorkspaceContext{frame_, settings_, document_, *documents_, *model_, *canvas_, commands_->registry(), panels_->layout(), *loop_});
         createAssetsController();
         createInputControllers();
         timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, panels_->docks(), *timelineBar_, *timelinePanel_);

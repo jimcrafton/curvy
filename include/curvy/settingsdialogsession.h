@@ -429,11 +429,11 @@ namespace curvy::settingsdialog {
             if (combo == nullptr) {
                 return;
             }
-            auto model = std::make_unique<StringListModel>();
+            auto* model = new StringListModel();
             for (const std::string& item : items) {
                 model->addItem(item);
             }
-            combo->setModel(std::move(model));
+            combo->setModel(model);
             combo->onSelectionChanged += [this, set](DropDownList& changed) {
                 std::optional<std::size_t> index = changed.selectedIndex();
                 if (!updating_ && index.has_value()) {

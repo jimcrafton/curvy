@@ -78,6 +78,10 @@ namespace curvy {
         // The graph was hidden: the keyboard goes back to the canvas.
         newui::Delegate<GraphController> onFocusReleased;
 
+    protected:
+        // The data window frees itself once its window is gone (the main window took it down); its table goes with it.
+        void notification(newui::Component& component, Operation operation) override;
+
     private:
         void buildOverlay();
         void buildPointTable();
@@ -93,8 +97,8 @@ namespace curvy {
         GraphView* view_ = nullptr;            // in the overlay
         newui::SubView* overlay_ = nullptr;    // owned by the canvas
         std::unique_ptr<GraphCrumbs> crumbs_;
-        std::unique_ptr<newui::ToolFrame> pointFrame_;
-        std::unique_ptr<PointTable> pointTable_;   // after its frame, so it goes first
+        newui::ToolFrame* pointFrame_ = nullptr;   // owned by this
+        std::unique_ptr<PointTable> pointTable_;   // in the data window's views: dropped with it
         NodePanel& nodePanel_;   // owned by the root view, made before this
     };
 

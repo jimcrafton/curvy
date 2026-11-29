@@ -6,7 +6,7 @@
 #include "curvy/workspacecontext.h"
 
 #include <newui/callback.h>
-#include <newui/componentref.h>
+
 
 #include <chrono>
 #include <cstdint>

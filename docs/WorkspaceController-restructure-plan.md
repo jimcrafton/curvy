@@ -330,9 +330,9 @@ The newui results are in its plan under N1. Not run: the GUI suite (last run bef
 8. **Containers.** `PanelDock` outlives its panels: it drops its entry when a panel being destroyed is removed from it (not when a panel is only moved to a floating frame).
 9. **A single panel freed on its own** stops being a supported state (nothing in the app does it; only the error path in `PanelDock::addPanel`, before the panel is added). Delete the teardown test `afterPanelsWereFreedOnTheirOwn`. **Confirmed by the owner 2026-11-29.**
 10. **The workspace controller freed on its own** stops being supported. Delete `thePanelsStopCallingAControllerThatIsGone`; reduce `CloseOrder` to the two real triggers (window destroyed, frame freed).
-11. **Tool frames** (`pointFrame_`, `FloatingPanels`) stay `unique_ptr` for now (stage 10), but verify when Windows destroys them relative to their controller.
+11. **Tool frames** (`pointFrame_`, `FloatingPanels`) stay `unique_ptr` for now (stage 10), but verify when Windows destroys them relative to their controller. **Done 2026-11-29:** both are owned tool frames now (see stage 10). Windows destroys them just before the main window. When the window goes first (`WindowDestroyed`), each frame frees itself on the next turn of the run loop, before its owner does, and the owner forgets it in `notification()`. When the frame is freed first (`FrameFreed`), they go with their owner.
 
-**In progress 2026-11-29.** Done: items 1 to 5, 8, 9 and 10. One change from the diagram above: the `PanelsController` is made before the panels (its dock and floating windows must outlive them). The graph overlay is loaded by `GraphController::loadOverlay()` before the panels; `PanelSpec` holds the made panel; the dock is told (`freeNotification`) when a panel goes; `FloatingPanels` asks the dock. The workspace controller asks to be told when the root view goes and drops every pointer to what it owns then (`forgetRootOwned`); its destructor is empty and `listen()` uses `add()`. `DocumentPanel` and `NodePanel` let go of the document in their destructors. `CloseOrder` is now `FrameFreed` / `WindowDestroyed`. Tests removed as unsupported states (a single panel or feature controller freed while the window stays): `afterPanelsWereFreedOnTheirOwn`, `thePanelsStopCallingAControllerThatIsGone`, `aReleasedPanelNoLongerListensToTheDocument`, `aFreedControllerLeavesTheDocumentAndTheLibraryAlone`, `freeingItLetsGoOfTheDocument`, `theCardsMenusStopCallingAControllerThatIsGone`. New: `theRootViewFreesWhatItOwnsLastMadeFirstThenTheViewsThenTheController`. Release `curvyTests` 1341 pass, 1 skipped. Still to do: item 6 (the subscription audit table), item 7, item 11, the debug run, AddressSanitizer and the GUI suite (ask first). Noted for 9e: the timeline's commands hold a `ComponentRef` to it because the command registry outlives it.
+**In progress 2026-11-29.** Done: items 1 to 5, 8, 9 and 10. One change from the diagram above: the `PanelsController` is made before the panels (its dock and floating windows must outlive them). The graph overlay is loaded by `GraphController::loadOverlay()` before the panels; `PanelSpec` holds the made panel; the dock is told (`freeNotification`) when a panel goes; `FloatingPanels` asks the dock. The workspace controller asks to be told when the root view goes and drops every pointer to what it owns then (`forgetRootOwned`); its destructor is empty and `listen()` uses `add()`. `DocumentPanel` and `NodePanel` let go of the document in their destructors. `CloseOrder` is now `FrameFreed` / `WindowDestroyed`. Tests removed as unsupported states (a single panel or feature controller freed while the window stays): `afterPanelsWereFreedOnTheirOwn`, `thePanelsStopCallingAControllerThatIsGone`, `aReleasedPanelNoLongerListensToTheDocument`, `aFreedControllerLeavesTheDocumentAndTheLibraryAlone`, `freeingItLetsGoOfTheDocument`, `theCardsMenusStopCallingAControllerThatIsGone`. New: `theRootViewFreesWhatItOwnsLastMadeFirstThenTheViewsThenTheController`, and `theEditorsFileComesBackWhenTheWindowOpens` (the GUI suite found that wiring the Python panels before the console was set crashed a start with a restored editor file; `ScriptingController` now takes the console in its constructor). Release `curvyTests` 1342 pass, 1 skipped; the same under AddressSanitizer with no reports. GUI suite: all files pass but `test_curvy_scriptsmenu.py` (the missing `brushCorners.py`, as before); `test_curvy_unsaved.py` timed out once on the native Open dialog and passed on a rerun. Still to do: item 6 (the subscription audit table), item 7, item 11 and the debug run. Noted for 9e: the timeline's commands hold a `ComponentRef` to it because the command registry outlives it.
 
 Tests: new teardown tests that record the free order (a test component created at each point, or `onFreeing` on each controller) and assert it; teardown cases under AddressSanitizer (**ask the owner before the run**; this change is the reason it is worth it); GUI suite (ask first).
 
@@ -346,12 +346,25 @@ Acceptance: destructor empty or a few lines; no `releaseDocument()` call; no cur
 
 Acceptance: `Grep` finds no `lifetime()` or `weak_ptr` guard in curvy outside uses of jitnodes' own `Network::lifetime()`.
 
+**Item 1 done 2026-11-29 (awaiting the owner's commit), with `Component::Ownership` and `lifetime()` removed from newui (owner's
+decision; see section 11 of `newui-component-ownership-plan.md`).** Each post is queued under its controller (`loop.post(this, ...)`,
+`postDelayed(this, ...)`), and `beforeDestruction()` stops the source first, then calls `context_.loop.cancelPosts(this)`: assets (library
+listener removed, refused notice cleared), documents (waits for the job to end, no 30 s limit: the task's destructor joined anyway),
+library (new `beforeDestruction()`), scripting. The timeline's play timer was already cancelled; its commands use `[this]` like the other
+controllers (the command registry is freed after it, and no command runs during the teardown). `WorkspaceContext::alive` is gone. Not
+done: items 2 and 3, and the picker / console-poster / status-timer cases, which never used `lifetime()`.
+
 #### 9d: remaining weak references
 
 1. The remaining `ComponentRef`s: `SelectionModel::document_`, the script module's `document_`, any left from 9b. Each becomes a raw pointer or is told (rule 3). **The script module's lifetime guard protects Python handles that scripts keep after a document is gone; that is user code, not a design bug.** Keep a guard there, owned by the document, and update the scripting docs and `tests/test_scriptmodule.cpp`. **Confirmed by the owner 2026-11-29.**
 2. Every `newui::Callback` set by a controller: confirm it is on something that dies first (then a plain `std::function` is correct) or cleared as the owner goes (newui N4).
 
 Acceptance: curvy compiles with `componentref.h` removed from the include path (a local check, not committed).
+
+**Done 2026-11-29 (awaiting the owner's commit); `componentref.h` is deleted.** `SelectionModel` listens to its document's `onFreeing()`.
+The script module's guard is `ScriptDocumentRef` (`scriptmodule.h`), used by `DocumentGuard` and `ScriptTransaction`; documented in
+`py-curvy-module.md`. `newui::Callback` now clears itself from its owner's `onFreeing()`, so item 2 holds for every controller. The
+panel-dock test watches `onFreeing()`.
 
 #### 9e: trim (the earlier stage 9)
 
@@ -431,10 +444,10 @@ Where a controller can be built without the whole window (with a fake or minimal
 - [x] Stage 8: `AssetsController`, `ScriptingController`, `SwatchesController` (2026-11-28)
 - [x] Stage 9a: newui N1, one teardown order (2026-11-29)
 - [ ] Stage 9b: panels first, creation order is free order, destructor emptied
-- [ ] Stage 9c: queued work cancelled by its owner (after newui N2)
-- [ ] Stage 9d: remaining weak references (then newui N3, N4)
+- [ ] Stage 9c: queued work cancelled by its owner (after newui N2) — item 1 done 2026-11-29, items 2 and 3 open
+- [x] Stage 9d: remaining weak references (then newui N3, N4) (2026-11-29, with N2-N4)
 - [ ] Stage 9e: `registerCommands` gone, header trimmed, docs updated
-- [ ] Stage 10 (after newui stage 6, frames as components): `main.cpp` creates the frame with `Application::createFrame` and the frame owns `WorkspaceController` (this part done 2026-11-27, with newui's ownership check); `pointFrame_` and `FloatingPanels`' `std::unique_ptr<PanelFrame>`s become owned tool frames; window placement may move to `Frame` settings
+- [ ] Stage 10 (after newui stage 6, frames as components): `main.cpp` creates the frame with `Application::createFrame` and the frame owns `WorkspaceController` (this part done 2026-11-27, with newui's ownership check); `pointFrame_` and `FloatingPanels`' `std::unique_ptr<PanelFrame>`s become owned tool frames (done 2026-11-29: `GraphController` owns the data window, `FloatingPanels` is a component of the `PanelsController` and owns the panel frames; `LibraryController` owns its `LibraryDocument` too); window placement may move to `Frame` settings
 - [x] `workspacecontroller.cpp` under about 800 lines (727 after stage 8)
 
 ## 10. References

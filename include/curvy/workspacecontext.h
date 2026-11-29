@@ -28,7 +28,6 @@ namespace curvy {
         CommandRegistry& commands;
         DockLayout& panelLayout;
         newui::RunLoop& loop;
-        std::weak_ptr<const void> alive;   // the window controller's lifetime(), for posts from other threads
     };
 
 }

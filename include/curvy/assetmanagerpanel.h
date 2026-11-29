@@ -84,7 +84,7 @@ namespace curvy {
         newui::SubView* list_ = nullptr;
         newui::ScrollView* listScroll_ = nullptr;
         newui::ListView* assets_ = nullptr;
-        std::shared_ptr<newui::GroupedListController> controller_;
+        newui::GroupedListController* controller_ = nullptr;   // owned by assets_
         AssetListModel* listModel_ = nullptr;   // owned by assets_
         newui::SubView* banner_ = nullptr;
         newui::SubView* details_ = nullptr;

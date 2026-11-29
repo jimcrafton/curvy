@@ -58,12 +58,13 @@ namespace curvy {
     }
 
     void DocumentsController::beforeDestruction() {
+        // The job's last act is a post to this controller: it must have ended before the queued posts are cancelled.
         task_.cancel();
-        const bool ended = task_.waitFor(std::chrono::seconds(30));   // the task's own destructor joins; this only bounds how long a stuck job is waited on first
-        cancelTimer();
-        if (ended) {
-            context_.document.setTaskProgress(nullptr);   // the progress goes with this controller, the document stays
+        while (!task_.waitFor(std::chrono::seconds(30))) {
         }
+        context_.loop.cancelPosts(this);
+        cancelTimer();
+        context_.document.setTaskProgress(nullptr);   // the progress goes with this controller, the document stays
         // These are plain functions that outlive this controller's connections.
         context_.documents.setUnsavedChangesHandler({});
         context_.documents.setSavePathProvider({});
@@ -123,16 +124,14 @@ namespace curvy {
         taskFinish_ = std::move(finish);
         context_.document.setTaskProgress(&task_.progress());
         context_.model.say(label + " - Esc cancels");
-        const bool started = task_.start([this, alive = lifetime(), work = std::move(work)](TaskProgress&) {
+        const bool started = task_.start([this, work = std::move(work)](TaskProgress&) {
             bool ok = false;
             try {
                 ok = work();
             } catch (...) {
             }
-            context_.loop.post([this, alive, ok]() {
-                if (!alive.expired()) {
-                    finishTask(ok);
-                }
+            context_.loop.post(this, [this, ok]() {
+                finishTask(ok);
             });
         });
         if (!started) {

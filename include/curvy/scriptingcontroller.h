@@ -34,10 +34,10 @@ namespace curvy {
     // @reflect ignore=true
     class ScriptingController : public newui::Controller {
     public:
-        // The two Python panels are made before this, both or neither (there are none without a script console).
+        // `console` as setConsole takes it. The two Python panels are made before this, both or neither (none without a console).
         ScriptingController(WorkspaceContext& context, GraphView& graph, CommandsController& commands, CanvasInputController& input,
                             DocumentsController& documents, AssetsController& assets, const SettingsController& settings,
-                            PyConsolePanel* consolePanel, ScriptEditorPanel* editorPanel);
+                            ScriptConsole* console, PyConsolePanel* consolePanel, ScriptEditorPanel* editorPanel);
 
         // Null for none. The console is the application's and outlives the window; the assets are given it too.
         void setConsole(ScriptConsole* console);

@@ -174,11 +174,11 @@ namespace curvy {
         index_ = std::min(index_, listed_.empty() ? std::size_t(0) : listed_.size() - 1);
         if (list_ != nullptr) {
             updating_ = true;
-            auto rows = std::make_unique<newui::StringListModel>();
+            auto* rows = new newui::StringListModel();
             for (const std::string& id : listed_) {
                 rows->addItem(rowText(id));
             }
-            list_->setModel(std::move(rows));
+            list_->setModel(rows);
             list_->setSelectedIndex(listed_.empty() ? std::optional<std::size_t>() : std::optional<std::size_t>(index_));
             updating_ = false;
         }

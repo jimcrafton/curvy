@@ -59,6 +59,10 @@ namespace curvy {
             jitnodes::AssetLibrary::instance().removeListener(libraryListener_);
             libraryListener_ = 0;
         }
+        if (pythonNodeTrust_) {
+            pythonNodeTrust_->setRefusedNotice({});
+        }
+        context_.loop.cancelPosts(this);
     }
 
     void AssetsController::releaseScripting() {
@@ -86,15 +90,13 @@ namespace curvy {
             installedSeen_[entry.name] = entry.version;   // what is registered now was installed before anything could listen
         }
         // The library may change on another thread (a document load): only a task on the main thread looks at what changed.
-        libraryListener_ = jitnodes::AssetLibrary::instance().addListener([this, alive = lifetime(), loop = &context_.loop]() {
+        libraryListener_ = jitnodes::AssetLibrary::instance().addListener([this, loop = &context_.loop]() {
             if (installFlushQueued_) {
                 return;
             }
             installFlushQueued_ = true;
-            loop->post([this, alive]() {
-                if (!alive.expired()) {
-                    flushInstalledEvents();
-                }
+            loop->post(this, [this]() {
+                flushInstalledEvents();
             });
         });
         wirePythonNodeTrust();
@@ -290,9 +292,9 @@ namespace curvy {
             return answer == DialogResult::Yes;
         });
         // A cook refuses on a worker thread; the question is asked from the run loop, and the views recook once it is allowed.
-        trust->setRefusedNotice([this, alive = lifetime(), loop = &context_.loop]() {
-            loop->post([this, alive]() {
-                if (alive.expired() || !pythonNodeTrust_) {
+        trust->setRefusedNotice([this, loop = &context_.loop]() {
+            loop->post(this, [this]() {
+                if (!pythonNodeTrust_) {
                     return;
                 }
                 if (pythonNodeTrust_->askPending()) {
@@ -409,10 +411,8 @@ namespace curvy {
         }
         if (console_->running()) {
             // A script opened the document and is still running: the events wait for it to end (the interpreter is busy until then).
-            context_.loop.postDelayed(std::chrono::milliseconds(100), [this, alive = lifetime()]() {
-                if (!alive.expired()) {
-                    fireLoadedEvents();
-                }
+            context_.loop.postDelayed(this, std::chrono::milliseconds(100), [this]() {
+                fireLoadedEvents();
                 return true;   // true ends the timer
             });
             return;

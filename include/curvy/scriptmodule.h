@@ -1,6 +1,6 @@
 #pragma once
 
-#include <newui/componentref.h>
+#include <newui/delegate.h>
 
 #include <cstddef>
 #include <functional>
@@ -67,6 +67,28 @@ namespace curvy {
     ScriptProgress scriptProgress();
     void resetScriptProgress();
 
+    // A script object's pointer to its document. A script may keep its objects after the document closed: the document tells each holder
+    // as it goes (onFreeing), and get() is then null. Main thread only.
+    // @reflect ignore=true
+    class ScriptDocumentRef {
+    public:
+        ScriptDocumentRef() = default;
+        explicit ScriptDocumentRef(SketchDocument* document) { reset(document); }
+        ScriptDocumentRef(const ScriptDocumentRef& other) { reset(other.document_); }
+        ScriptDocumentRef& operator=(const ScriptDocumentRef& other) {
+            reset(other.document_);
+            return *this;
+        }
+        ~ScriptDocumentRef() { reset(nullptr); }
+
+        void reset(SketchDocument* document);
+        SketchDocument* get() const { return document_; }
+
+    private:
+        SketchDocument* document_ = nullptr;
+        newui::Connection going_;
+    };
+
     // Makes everything one script run changes in a document a single undo step: begin() notes the depth of the document's undo stack, end()
     // merges the steps pushed since. The script's own undo, redo and new_blank end the step first and start a new one after (they move or
     // clear the history, so a depth taken before would mean nothing). One per console; used on the main thread only.
@@ -79,11 +101,11 @@ namespace curvy {
         bool covers(const SketchDocument& document) const;
 
     private:
-        newui::ComponentRef<SketchDocument> document_;
+        ScriptDocumentRef document_;
         std::size_t mark_ = 0;
     };
 
-    // The `curvy.Document` a script sees as `doc`. It reaches the document through a ComponentRef, so a script that keeps it after the
+    // The `curvy.Document` a script sees as `doc`. It reaches the document through a ScriptDocumentRef, so a script that keeps it after the
     // document closed gets an error instead of a crash. `transaction` must outlive every script object (the console owns both).
     // `selection` (the editor's, may be null) becomes `doc.selection`; it must outlive the script objects too.
     // `snap` (the editor's snap flags, may be null) is what `doc.snap_options` reads and writes and `doc.snap_point` follows; it must outlive them too.

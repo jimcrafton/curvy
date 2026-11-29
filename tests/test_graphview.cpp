@@ -1,6 +1,7 @@
 #include "curvy/graphview.h"
 
 #include "curvy/geometrytable.h"
+#include "curvy/graphcontroller.h"
 #include "curvy/graphcrumbs.h"
 #include "curvy/nodepanel.h"
 #include "curvy/objectnode.h"
@@ -8,6 +9,8 @@
 #include "testsupport.h"
 
 #include <newui/mouse_constants.h>
+#include <newui/rootview.h>
+#include <newui/toolframe.h>
 
 #include <gtest/gtest.h>
 
@@ -214,6 +217,14 @@ TEST_F(GraphOverlayTest, theGraphViewReplacesTheCanvasUntilToggledBack) {
 
     window().toggleGraph();
     EXPECT_FALSE(window().graphShown());
+}
+
+TEST_F(GraphOverlayTest, theDataWindowIsOwnedByTheGraphController) {
+    newui::RootView* root = window().pointTable().root()->rootView();
+    ASSERT_NE(nullptr, root);
+    auto* frame = dynamic_cast<newui::ToolFrame*>(root->owner());
+    ASSERT_NE(nullptr, frame);
+    EXPECT_NE(nullptr, dynamic_cast<curvy::GraphController*>(frame->owner()));
 }
 
 TEST_F(GraphOverlayTest, theDataPopupShowsTheSelectedNodesPointsPrimitivesAndInputs) {

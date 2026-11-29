@@ -108,9 +108,13 @@ TEST_F(PanelDockTest, DroppingOnItsOwnPlaceChangesNothing) {
 
 TEST_F(PanelDockTest, anOwnedPanelTheLayoutDoesNotKnowIsFreed) {
     auto* panel = frame_.rootView().createOwned<curvy::Panel>("unlisted", "Unlisted");
-    newui::ComponentRef<curvy::Panel> watch(panel);
+    bool freed = false;
+    panel->onFreeing() += [&freed](newui::Component&) {
+        freed = true;
+        return newui::SyncReturn::Ignored;
+    };
     EXPECT_THROW(dock().addPanel(panel), std::runtime_error);
-    EXPECT_FALSE(watch);
+    EXPECT_TRUE(freed);
 }
 
 TEST_F(PanelDockTest, TheMenuButtonIsPassedOn) {
@@ -175,6 +179,28 @@ TEST_F(PanelDockTest, ATornOffPanelCanFloatAgain) {
     layout().tearOff("document", 200.0f, 200.0f);
     layout().dock("document");
     layout().tearOff("document", 300.0f, 250.0f);
+    EXPECT_TRUE(window().floatingPanels().showing("document"));
+    EXPECT_EQ(&window().floatingPanels().frame("document")->rootView(), document.parent());
+}
+
+TEST_F(PanelDockTest, TheFloatingFramesAreOwnedByTheFloatingPanelsWhichThePanelsControllerOwns) {
+    layout().tearOff("document", 200.0f, 200.0f);
+    ASSERT_NE(nullptr, window().floatingPanels().frame("document"));
+    EXPECT_EQ(&window().floatingPanels(), window().floatingPanels().frame("document")->owner());
+    EXPECT_EQ(&window().panels(), window().floatingPanels().owner());
+}
+
+TEST_F(PanelDockTest, AFrameWhoseWindowWentIsForgottenAndThePanelCanDockOrFloatAgain) {
+    curvy::Panel& document = window().documentPanel();
+    layout().tearOff("document", 200.0f, 200.0f);
+    ::DestroyWindow(window().floatingPanels().frame("document")->frameHandle());
+    curvytest::settleRunLoop();   // the frame frees itself on the next turn of the loop
+    EXPECT_EQ(nullptr, window().floatingPanels().frame("document"));
+    EXPECT_EQ(nullptr, document.parent()) << "the panel belongs to the window's root view and outlives the frame";
+    layout().dock("document");
+    EXPECT_EQ(&dock(), document.parent());
+    layout().tearOff("document", 300.0f, 250.0f);
+    ASSERT_NE(nullptr, window().floatingPanels().frame("document"));
     EXPECT_TRUE(window().floatingPanels().showing("document"));
     EXPECT_EQ(&window().floatingPanels().frame("document")->rootView(), document.parent());
 }

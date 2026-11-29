@@ -60,7 +60,7 @@ An application's `FrameController` (curvy's `WorkspaceController`) usually lives
 - `ToolFrame`: `initialize(HWND owner)` requires an owner window (stays above it, Windows destroys it with it). `WM_CLOSE` only **hides** it and fires `onClosed` (curvy re-docks the panel); the window is destroyed in `~ToolFrame` (`DestroyWindow` if the handle is alive), because `Frame`'s destructor throws on a live window.
 - `PopupFrame`: owner required, `WM_DESTROY` without quit.
 - The main frame's owner `HWND` is the application's dummy window. `Application::setFrame(Frame*)` stores one **non-owning** pointer; there is no list of frames.
-- Who owns frames today: curvy's main frame is a stack object in `main`; tool frames are `std::unique_ptr` members (`WorkspaceController::pointFrame_`, `FloatingPanels` entries `std::unique_ptr<PanelFrame>`).
+- Who owns frames today: curvy's main frame is a stack object in `main`; tool frames are `std::unique_ptr` members (`WorkspaceController::pointFrame_`, `FloatingPanels` entries `std::unique_ptr<PanelFrame>`). (Superseded 2026-11-29: the main frame comes from `Application::createFrame`, and the tool frames are owned by `GraphController` and `FloatingPanels`.)
 - I did not find where `frameHandle_` is reset to null after `WM_DESTROY` / `WM_NCDESTROY` (in `frame.cpp`, `toolframe.cpp` and `popupframe.cpp` the only assignment found is at creation, `frame.cpp:102`); check that before relying on `frameHandle() == nullptr` as "window gone".
 
 ### 3.4 Controllers (`include/newui/controllers.h`)
@@ -526,12 +526,91 @@ Only after curvy stage 9 has removed its last use, and `Grep` shows none in newu
 
 **Out of scope:** `onComponentAdded` / `onComponentRemoved` (unused outside tests; remove only if the owner asks).
 
+### N2-N4 done together (2026-11-29, awaiting the owner's commit)
+
+Owner's decision: `Component::Ownership` goes now, with `lifetime()`. "Each component has an owner, initially null, and an array of the
+components it owns; deleting it deletes them."
+
+- **`Component`**: the side record and its lazy atomic allocation are gone. `owner_`, `components_`, `connections_`, the watcher lists,
+  the three delegates and `releaseLoop_` are plain members. No thread tracking (`moveOwnershipToCurrentThread` removed). `refuse()` is
+  gone: each misuse is a visible `assert(condition && "why")` followed by the early return. Deleting an owned component is allowed: it
+  leaves its owner and deletes what it owns, last added first.
+- **`ComponentState` is a real bit mask** (`Destroying 1, Initializing 2, Initialized 4, Freeing 8, TornDown 16, OwnerTold 32`), with
+  `hasComponentState()` and protected `setComponentState()`. `freeing`, `teardownStarted_` and `ownerTold` are bits. This fixes
+  `initialize()` overwriting `Destroying` (test `InitializingAComponentThatIsDestroyingKeepsItDestroying`). `releasePending` is
+  `releaseLoop_ != nullptr`. `free()` marks the tree only if nothing has marked it yet (`release()` or an owner going did), so it is
+  marked once.
+- **N2, shape chosen:** `RunLoop::post(owner, fn)`, `postIdle(owner, fn)`, `postDelayed(owner, ms, fn)` and `cancelPosts(owner)`; the
+  owner-less overloads stay. `cancelPosts` takes the same mutex as `post`, so posts from other threads are safe; it runs on the loop's
+  thread once the other threads have stopped posting. `drainTasks()` runs one task at a time under the lock, so a task that frees an
+  object withdraws that object's later tasks in the same batch. An idle or timer task cancelled from inside itself is not run again.
+  **`Component::release()` is removed (owner's decision, 2026-11-29):** its only production use was a frame freeing itself after its
+  window's `WM_DESTROY`, which is now `Frame`'s private `freeAfterWindowGone()` (marks it Destroying, posts its `free()` under the
+  frame; `~Frame` withdraws it). `aboutToBeReleased()` (View and Frame) is gone, `releasesWithWindow()` is `freesWithWindow()`. To
+  close a window from one of its own handlers, post `WM_CLOSE` (as `Dialog` already did); to free a `ToolFrame` from its `onClosed`,
+  destroy its window. The `release()` tests are removed or rewritten that way. `Delegate::postCall` posts under the sender (its
+  `Component` part); a sender that goes first calls `cancelPosts(sender)`, and the `AsyncReturn` of a withdrawn call never completes.
+  `ViewController::waitForAnimationThen` posts under the controller, cancelled in its destructor. Not moved yet: the posts in
+  `controls.cpp` / `popuptool.cpp`, `RootView`'s `aliveFlag_`, `filewatcher.cpp` (none used `lifetime()`).
+- **N3:** `Model::views_` (freeNotification), `COMDropTarget::hoverView_` (`onFreeing`, removed in its destructor),
+  `FocusGuide::redirectTarget_` (freeNotification), automation's exposed roots (`onFreeing`), `DropDownList`'s popup views (`onFreeing`
+  of the list view, through `connect`), `ViewController::view_` (`onFreeing` of the view; not rebuilt once gone).
+- **N4:** `componentref.h` deleted. `Callback::set(owner, fn)` listens to the owner's `onFreeing()` and clears itself; a callback that
+  goes first removes the listener. Copies register their own. `postCall`'s sender check is the cancellation above.
+- Still open: `Connection`'s weak delegate state (the open question above; not touched).
+- Tests: unit tests use `unittests/watched.h` (a pointer cleared from `onFreeing`) where they used `ComponentRef`. New: state bits,
+  deleting an owned component, deleting a component deletes what it owns, `cancelPosts` for all three kinds, an idle task cancelling
+  itself, `postCall` withdrawn. Removed: the `lifetime()` tests and the other-thread misuse test.
+
+### Next: every component owned (2026-11-29, owner's order)
+
+"All of them need to be fixed": every component held in a `unique_ptr` / `shared_ptr`, by value, on the stack or
+deleted by hand moves into the ownership tree. The list and its progress are in `component-ownership-audit.md`.
+
+Controls' controllers (done 2026-11-29): `TextField`, `TextControl`, `ListView`, `TreeView`, `TableView` and
+`DropDownList` hold a plain pointer and own the controller they make. `setController(T*)` adopts a controller nobody
+owns and frees the replaced one if the control owned it; an owned controller is only used (that is how one controller
+backs several views). `sharedController()` is gone. The views' destructors disconnect `onDataChanged` through their
+`Connection` (weak), never through the controller, because an owned controller is freed at the start of the view's
+teardown. `DropDownList` owns its `PopupFrame` (it frees itself with its window; `notification()` clears the pointer).
+`TextController::owner()` / `owner_` (its `Control&`) became `control()` / `control_`, as they hid `Component::owner()`.
+
+Controllers' models (done 2026-11-29, not yet committed): `Controller::setModel(Model*)` and the narrowed `setModel`s of
+the list/tree/table/text controllers and their views follow the `setController` rule: a model nobody owns becomes the
+controller's (`addComponent`), one owned elsewhere is only used (one model can back several controllers), the replaced
+one is freed if the controller owned it. `model_` is a plain pointer, cleared in `notification(Removing)` and in
+`freeOwnedComponent` (a subclass destructor still reads `model()` after a `free()`). `TextController`, `TextControl` and
+`TextFoldingController` keep their model subscriptions as `Connection`s and drop them on a swap, so a shared model never
+calls a controller that left it. Reflection treats a `T&` getter with a `T*` setter like one with a `unique_ptr` setter.
+Callers write `setModel(new X)`; tests that keep a `unique_ptr` until the hand-off use `release()`.
+
+### One way to be told that a component goes (2026-11-29, owner's decision)
+
+The owner found `watchers_` / `watching_` / `freeingEvent_` / `added_` / `removed_` needlessly complicated. Now:
+
+- `freeNotification()`, the two watcher lists and the `OwnerTold` state bit are removed. A component that holds a
+  pointer to one it does not own subscribes with `connect(other.onFreeing(), fn)`; the subscription ends when either
+  goes (the holder's `connections()` at the start of its teardown, the weak `Connection` if the other goes first).
+  Moved: `Model::views_` (a `Connection` per view, so `removeView()` drops it), `FocusGuide::redirectTarget_`,
+  curvy's `PanelDock::panels_` and `WorkspaceController`'s root view (`forgetRootOwned()`); their `notification()`
+  overrides are gone. This supersedes section 11.1's "`freeNotification()` stays".
+- `onFreeing()` is a plain `Delegate` member, fired as teardown starts while the component is whole; listeners run in
+  the order they subscribed.
+- `onComponentAdded()` / `onComponentRemoved()` are removed (no users); an owner hears through `notification()`
+  (`Inserted`, and `Removing` as a component leaves its list, after what that one owns is gone: compare addresses only).
+- `Component` holds `owner_`, `components_`, `connections_` and `onFreeing_`. `ComponentState`: Destroying 1,
+  Initializing 2, Initialized 4, Freeing 8, TornDown 16.
+- Tests: `test_freenotification.cpp` is rewritten against `onFreeing` (ordering, either side first, a handler freeing a
+  watcher or itself, an owner being freed not told); `test_component.cpp` checks the owner's `notification()` instead of
+  the removed delegates. Release: newui_tests 1880 (no clipboard), sketch 253 / 4 skipped, manyrows 128 / 1 skipped,
+  curvyTests 1342 / 1 skipped.
+
 ### 11.2 Checklist
 
 - [x] N1: one teardown order (curvy stage 9a, 2026-11-29)
-- [ ] N2: cancellable queued work (before curvy stage 9c)
-- [ ] N3: holders are told
-- [ ] N4: weak mechanisms removed (after curvy stage 9d)
+- [x] N2: cancellable queued work (2026-11-29)
+- [x] N3: holders are told (2026-11-29)
+- [x] N4: weak mechanisms removed (2026-11-29; `Connection`'s weak state still open)
 
 ## 10. References
 

@@ -895,11 +895,11 @@ namespace curvy {
         }
         if (choiceRow) {
             updatingChoice_ = true;
-            auto model = std::make_unique<StringListModel>();
+            auto* model = new StringListModel();
             for (const std::string& name : entries_[index].choices) {
                 model->addItem(name);
             }
-            row.choice->setModel(std::move(model));
+            row.choice->setModel(model);
             const long chosen = std::lround(graph().node(node_).getFloat(entries_[index].name));
             row.choice->setSelectedIndex(std::size_t(std::clamp<long>(chosen, 0, long(entries_[index].choices.size()) - 1)));
             updatingChoice_ = false;

@@ -36,7 +36,7 @@ namespace curvy {
         void closeGraph();
         bool graphShown() const { return shown_; }
         // Null until ensureDocument() or something that calls it.
-        LibraryDocument* document() { return library_.get(); }
+        LibraryDocument* document() { return library_; }
         GeneratorPreviewStrip* previewStrip() { return previewStrip_.get(); }
         void ensureDocument();
         // `what` is new, publish, revert, duplicate or restore. With an asset name (the Assets panel) it acts on that asset's subnet in the
@@ -54,6 +54,9 @@ namespace curvy {
         // A library command may have changed the installed assets.
         newui::Delegate<LibraryController> onAssetsChanged;
 
+    protected:
+        void beforeDestruction() override;
+
     private:
         void refreshPreviewStrip();
         // The banner's marker says what is not published; its button publishes the asset LibraryDocument::publishTarget names.
@@ -63,14 +66,14 @@ namespace curvy {
         WorkspaceContext& context_;
         GraphController& graph_;
         CanvasInputController& input_;
-        std::unique_ptr<LibraryDocument> library_;
+        LibraryDocument* library_ = nullptr;   // owned by this
         bool shown_ = false;
         newui::SubView* banner_ = nullptr;   // in the graph overlay, which owns it
         newui::Label* unpublished_ = nullptr;   // the banner's marker and button
         newui::Button* publish_ = nullptr;
         std::unique_ptr<GeneratorPreviewStrip> previewStrip_;   // the test-stroke strip under the library graph
         StrokeData lastStroke_;                                 // the last stroke a tool recorded, for the strip's "Last stroke"
-        newui::ScopedConnection libraryChanged_;     // after the library: gone before it
+        newui::ScopedConnection libraryChanged_;     // disconnected in beforeDestruction(), before the library is freed
         newui::ScopedConnection selectionChanged_;
     };
 

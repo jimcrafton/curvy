@@ -7,11 +7,22 @@ namespace curvy {
     using namespace newui;
 
     FloatingPanels::FloatingPanels(HWND owner, DockLayout& layout, std::function<PanelDock*(DockSide)> dockFor)
-        : owner_(owner), layout_(layout), dockFor_(std::move(dockFor)) {}
+        : ownerWindow_(owner), layout_(layout), dockFor_(std::move(dockFor)) {}
 
     ToolFrame* FloatingPanels::frame(const std::string& id) const {
         const auto found = entries_.find(id);
-        return found == entries_.end() ? nullptr : found->second.frame.get();
+        return found == entries_.end() ? nullptr : found->second.frame;
+    }
+
+    void FloatingPanels::notification(Component& component, Operation operation) {
+        if (operation == Operation::Removing) {
+            for (auto& [id, entry] : entries_) {
+                if (entry.frame == &component) {
+                    entry.frame = nullptr;
+                }
+            }
+        }
+        Component::notification(component, operation);
     }
 
     bool FloatingPanels::showing(const std::string& id) const {
@@ -41,12 +52,13 @@ namespace curvy {
         if (entry.frame != nullptr) {
             return entry;
         }
-        entry.frame = std::make_unique<PanelFrame>();
+        entry.frame = createOwned<PanelFrame>();
         PanelFrame& frame = *entry.frame;
         frame.setTitle(info.title);
         frame.setBounds(Rect(info.floatX, info.floatY, kWidth, panel.desiredHeight() + kFrameChrome));
         frame.setMinimumSize(Size(200.0f, 60.0f));
-        if (owner_ == nullptr || !frame.initialize(owner_)) {
+        if (ownerWindow_ == nullptr || !frame.initialize(ownerWindow_)) {
+            frame.free();
             entries_.erase(info.id);
             throw std::runtime_error("FloatingPanels: the window for \"" + info.id + "\" could not be created");
         }
@@ -104,21 +116,20 @@ namespace curvy {
             const auto existing = entries_.find(info.id);
             Panel* panel = dock->panel(info.id);
             if (!floats) {
-                if (existing == entries_.end() || existing->second.frame == nullptr) {
+                if (existing == entries_.end()) {
                     continue;
                 }
-                Entry& entry = existing->second;
-                if (panel != nullptr && panel->parent() != dock) {
-                    if (info.floating) {   // floating but put away: the panel waits in its frame, hidden
-                        entry.frame->hide();
-                        continue;
-                    }
+                // Null once the frame freed itself; the panel it held is left without a parent.
+                PanelFrame* frame = existing->second.frame;
+                if (panel != nullptr && panel->parent() != dock && !info.floating) {
                     panel->setParent(dock);
                     panel->setMovable(true);
                     panel->setCollapsible(true);
                     panel->setResizable(true);
                 }
-                entry.frame->hide();
+                if (frame != nullptr) {   // floating but put away, the panel waits in it
+                    frame->hide();
+                }
                 continue;
             }
             if (panel == nullptr) {

@@ -79,7 +79,7 @@ namespace curvy {
         DockLayout layout_;   // declared before the dock's users: the floating windows go first
         DockController docks_;
         PanelDock* rightDock_ = nullptr;   // owned by the right area's view tree
-        std::unique_ptr<FloatingPanels> floating_;
+        FloatingPanels* floating_ = nullptr;   // owned by this
         std::vector<PanelSpec> specs_;
         float widthBeforeWidening_ = 0.0f;
     };

@@ -39,7 +39,7 @@ namespace curvy {
         rightDock_ = new PanelDock(layout_, DockSide::Right);
         rightDock_->setLayoutParams(std::make_unique<FlexLayoutParams>(1.0f));
         body->addChild(rightDock_);
-        floating_ = std::make_unique<FloatingPanels>(frame_.frameHandle(), layout_, [this](DockSide side) {
+        floating_ = createOwned<FloatingPanels>(frame_.frameHandle(), layout_, [this](DockSide side) {
             return side == DockSide::Right ? rightDock_ : nullptr;
         });
         layout_.onChanged = [this]() {
