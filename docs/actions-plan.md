@@ -108,7 +108,7 @@ tests in `tests/test_scriptmodule.cpp` and `docs/py-curvy-module.md` in the same
   controller (`runCommand`) after the dialog closed. The palette does not list itself.
 - **Script commands**: `curvy.commands.register(...)` (see `docs/py-curvy-module.md`): `CommandRegistry::replace`, `KeyMap::addDefaults` and `pending_` (overrides of
   commands not registered yet are kept), `KeyMap::allowedIn` (a bare key in `global` / `textInput` is refused, here and on the Keyboard page),
-  `WorkspaceController::addScriptCommand` / `CommandsController::define`.
+  `ScriptingController::addScriptCommand` / `CommandsController::define`.
 - **Planned commands**: the commands the rings list that are not built (Rectangle, Ellipse, Polygon, Star, Line, Freehand, Text, the exports, imports, New
   artboard, the Object and Arrange ring actions, ...) are registered as disabled entries with `Entry::planned` (`CommandsController::registerPlannedCommands`). The
   palette and the Keyboard page list them (palette: `(not built yet)`), a key bound to one only says "X is not built yet", `commandWired` is false for them, and
@@ -128,8 +128,8 @@ tests in `tests/test_scriptmodule.cpp` and `docs/py-curvy-module.md` in the same
   and `register(shortcut="Ctrl+K, Q")` work, `keymap.json5` stores the text form. Keyboard page: a **Then key** button next to Add turns the captured key into a
   chord's first stroke and the capture field takes the second (`KeyboardPage::startChord`, `waitingForSecondKey`; the field shows `Ctrl+K, ...` meanwhile). Two strokes
   at most.
-- **Startup scripts**: `startup/*.py` next to `settings.json5`, run in name order at launch (`WorkspaceController::runStartupScripts`; see docs/py-curvy-module.md).
-- **`commands.unregister(id)`**: removes a script's command (`CommandRegistry::remove`, `KeyMap::removeDefaults`, `WorkspaceController::removeScriptCommand`; the
+- **Startup scripts**: `startup/*.py` next to `settings.json5`, run in name order at launch (`ScriptingController::runStartupScripts`; see docs/py-curvy-module.md).
+- **`commands.unregister(id)`**: removes a script's command (`CommandRegistry::remove`, `KeyMap::removeDefaults`, `ScriptingController::removeScriptCommand`; the
   Actions are a `std::list` now). Built-in commands are refused.
 - Tests: curvyTests 1062 (keymap 7, registry 1, Keyboard page 3, Python 2), newui_tests 1760 (3 chord matcher tests). The chord dispatch in `RunLoop::run` (the Win32
   message pump) and the startup runner have no unit test; a GUI check (a chord through the real keyboard, a startup folder) is still to do, ask first.

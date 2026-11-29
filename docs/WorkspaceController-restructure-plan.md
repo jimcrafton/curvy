@@ -269,6 +269,10 @@ with the graph controller; the Node panel's Python hooks stay in the workspace u
 
 Acceptance: asset, Python and swatch tests (`test_assetpanel.cpp`, `test_assetmanager.cpp`, `test_pythonnode.cpp`, `test_scriptconsole.cpp`, `test_scriptmodule.cpp`, `test_pyconsolepanel.cpp`, `test_scripteditorpanel.cpp`, `test_swatchestab.cpp`, `test_swatchactions.cpp`, the `test_curvy_py*.py` and `test_curvy_assets.py` GUI tests); `curvy --run <script> --exit-after-run` command-line runs exit with the same codes (`test_curvy_cli.py`).
 
+**Done 2026-11-28 (awaiting the owner's commit).** Notes: `design.md`, "WorkspaceController restructure". The assets own the events and
+the Python node trust. `ScriptingController` is built with the others, not before the window: a console set earlier is only stored.
+`placeTraceImage` stays in the workspace. The exit code stays in `WorkspaceController`.
+
 ### Stage 9: finish and trim
 
 1. `registerCommands` is gone from `WorkspaceController` (each controller registered its own). `frameDidLoad` reads as a list: build context, construct controllers in order, each `registerCommands`, `registerActions`, `createPanels`, `start`.
@@ -344,10 +348,10 @@ Where a controller can be built without the whole window (with a fake or minimal
 - [x] Stage 5: `DocumentsController`, `SettingsController` (2026-11-28)
 - [x] Stage 6: `CanvasInputController`, `RingsController`, key dispatch (2026-11-28)
 - [x] Stage 7: `GraphController`, `LibraryController` (2026-11-28)
-- [ ] Stage 8: `AssetsController`, `ScriptingController`, `SwatchesController`
+- [x] Stage 8: `AssetsController`, `ScriptingController`, `SwatchesController` (2026-11-28)
 - [ ] Stage 9: `registerCommands` and callback resets gone, header trimmed, docs updated
 - [ ] Stage 10 (after newui stage 6, frames as components): `main.cpp` creates the frame with `Application::createFrame` and the frame owns `WorkspaceController` (this part done 2026-11-27, with newui's ownership check); `pointFrame_` and `FloatingPanels`' `std::unique_ptr<PanelFrame>`s become owned tool frames; window placement may move to `Frame` settings
-- [ ] `workspacecontroller.cpp` under about 800 lines
+- [x] `workspacecontroller.cpp` under about 800 lines (727 after stage 8)
 
 ## 10. References
 

@@ -1,18 +1,10 @@
 #include "curvy/workspacecontroller.h"
-#include <pyPythonNode.h>
-#include "curvy/assetpropertiesdialog.h"
-#include "curvy/userassetlibrary.h"
-#include "curvy/assetpropertiesdialogsession.h"
 #include "curvy/commandpalette.h"
 #include "curvy/selectionmodel.h"
 #include "curvy/settingsdialog.h"
-#include "curvy/paletteimagedialog.h"
-#include "curvy/paletteimagemodel.h"
 #include "curvy/shapegeometry.h"
-#include "curvy/swatchimport.h"
 #include "curvy/theme.h"
 
-#include <jitnodes/graph/assetLibrary.h>
 #include <newui/dialogs.h>
 #include <newui/font.h>
 #include <newui/runloop.h>
@@ -25,15 +17,11 @@
 #include <newui/uiinputmanager.h>
 
 #include <windows.h>
-#include <shellapi.h>
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <filesystem>
-#include <fstream>
 #include <set>
-#include <sstream>
 #include <stdexcept>
 #include <vector>
 
@@ -60,12 +48,8 @@ namespace curvy {
 
     void WorkspaceController::followSettings() {
         canvas_->setRulersVisible(settings_.rulersVisible);
-        if (scriptConsole_ != nullptr) {
-            scriptConsole_->setTimeout(std::chrono::seconds(settings_.scriptTimeout ? settings_.scriptTimeoutSeconds : 0));
-            jitnodes::python::setPythonNodeTimeLimit(std::chrono::seconds(settings_.pythonNodeSeconds));
-        }
-        if (scriptEditorPanel_) {
-            scriptEditorPanel_->applySettings(settings_);   // font, tab width and colours
+        if (scripting_) {
+            scripting_->applySettings();
         }
         panels_->docks().refresh();
     }
@@ -82,32 +66,49 @@ namespace curvy {
                 selectPanel_->refresh();
             }
         });
-        graphView_->onPasted.set(*this, [this](std::uint32_t scope, const std::vector<NodeRef>& pasted) {
-            if (!assetEvents_) {
-                return;
-            }
-            std::vector<jitnodes::NodeId> ids;
-            for (const NodeRef& ref : pasted) {
-                ids.push_back(ref.id);
-            }
-            const std::string errors = assetEvents_->fireCreatedFor(document_, &graphView_->selectionModel(), scope, ids, "pasted");
-            if (!errors.empty()) {
-                model_->say(errors);
+        graphView_->onKeyUp.add(this, &WorkspaceController::handleKeyUp);
+    }
+
+    void WorkspaceController::createAssetsController() {
+        assets_ = frame_.rootView().createOwned<AssetsController>(*context_, *graphView_, *settingsController_);
+        assets_->timelinePlaying.set(*this, [this]() { return timeline_ && timeline_->isPlaying(); });
+        listen(assets_->onLibraryActionRequested, [this](const std::string& what, const std::string& name) {
+            if (what == "edit") {
+                editInputAsset(name);
+            } else {
+                libraryCommand(what, name);
             }
         });
-        wireAssetEvents();
-        graphView_->onKeyUp.add(this, &WorkspaceController::handleKeyUp);
     }
 
     void WorkspaceController::createLibraryController() {
         library_ = frame_.rootView().createOwned<LibraryController>(*context_, *graph_, *input_, *documentsController_);
         library_->inputAssetsFolder.set(*this, [this]() { return userInputAssetsFolder(); });
-        library_->updateInstances.set(*this, [this](const std::string& type, std::size_t& count) { return updateAssetInstances(type, count); });
+        library_->updateInstances.set(*this, [this](const std::string& type, std::size_t& count) { return assets_->updateInstances(type, count); });
         listen(library_->onAssetsChanged, [this]() {
-            if (assetModel_) {
-                assetModel_->refresh();
+            if (assets_) {
+                assets_->refreshModel();
             }
         });
+    }
+
+    void WorkspaceController::createScriptingController() {
+        scripting_ = frame_.rootView().createOwned<ScriptingController>(*context_, *graphView_, *commands_, *input_, *documentsController_, *assets_,
+                                                                       *settingsController_);
+        listen(scripting_->onExitCode, [this](int code) { exitCode_ = code; });
+        listen(scripting_->onFocusReleased, [this]() { focusCanvas(); });
+        listen(scripting_->onScriptExecuted, [this]() {
+            if (graph_ && graph_->nodePanel()) {
+                graph_->nodePanel()->show(graphView_->selectionModel().primary());
+            }
+            if (transformPanel_) {
+                transformPanel_->refresh();
+            }
+            if (selectPanel_) {
+                selectPanel_->refresh();
+            }
+        });
+        scripting_->setConsole(scriptConsole_);
     }
 
     void WorkspaceController::createInputControllers() {
@@ -152,203 +153,28 @@ namespace curvy {
         documentsController_->graphShown.set(*this, [this]() { return graphShown(); });
         documentsController_->showGraph.set(*this, [this](bool show) { showGraph(show); });
         listen(documentsController_->onShown, [this]() {
-            if (assetEvents_) {
-                assetEvents_->remember(document_);
+            if (assets_) {
+                assets_->rememberDocument();
             }
         });
         listen(documentsController_->onPageChanged, [this]() {
             if (documentPanel_) {
                 documentPanel_->refresh();
-                swatchesTab_->setDocumentOpen(true);   // New, Open and Setup change the palettes without telling the tab
+            }
+            if (swatches_) {
+                swatches_->tab().setDocumentOpen(true);   // New, Open and Setup change the palettes without telling the tab
             }
         });
         listen(documentsController_->onOpened, [this]() {
-            reportMigrationProblems();
-            fireLoadedEvents();
+            if (assets_) {
+                assets_->reportMigrationProblems();
+                assets_->fireLoadedEvents();
+            }
         });
-    }
-
-    std::string WorkspaceController::scriptStatusText(bool finished) const {
-        const long long seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - scriptStarted_).count();
-        const std::string elapsed = seconds >= 60 ? std::to_string(seconds / 60) + " min " + std::to_string(seconds % 60) + " s" : std::to_string(seconds) + " s";
-        if (finished) {
-            return "Script ended after " + elapsed;
-        }
-        std::string text = "A script is running";
-        if (seconds >= 1) {
-            text += " for " + elapsed;
-        }
-        if (scriptConsole_ != nullptr) {
-            const ScriptProgress progress = scriptConsole_->progress();
-            if (progress.fraction >= 0.0f) {
-                text += " (" + std::to_string(int(progress.fraction * 100.0f + 0.5f)) + "%)";
-            }
-            if (!progress.message.empty()) {
-                text += " - " + progress.message;
-            }
-        }
-        return text + " - Esc cancels";
-    }
-
-    void WorkspaceController::startScriptStatus() {
-        scriptStarted_ = std::chrono::steady_clock::now();
-        scriptStatusShown_ = false;
-        stopScriptStatus();
-        // A short script leaves the status bar alone (it would replace the hint a script's own selection change just set); only a
-        // script that is still going after a moment gets the line, then every few seconds.
-        scriptTimer_ = loop_->postDelayed(std::chrono::seconds(2), [this]() {
-            scriptStatusShown_ = true;
-            model_->say(scriptStatusText());
-            scriptTimer_ = loop_->postDelayed(std::chrono::seconds(5), [this]() {
-                model_->say(scriptStatusText());
-                return false;
-            });
-            return true;
-        });
-    }
-
-    void WorkspaceController::stopScriptStatus() {
-        if (scriptTimer_ != RunLoop::kInvalidTimerHandle) {
-            loop_->cancelDelayed(scriptTimer_);
-            scriptTimer_ = RunLoop::kInvalidTimerHandle;
-        }
-    }
-
-    void WorkspaceController::flushCommandLineOutput(const std::string& text) {
-        if (text.size() > commandLinePrinted_) {
-            std::fwrite(text.data() + commandLinePrinted_, 1, text.size() - commandLinePrinted_, stdout);
-            std::fflush(stdout);
-            commandLinePrinted_ = text.size();
-        }
-    }
-
-    void WorkspaceController::finishCommandLineRun(int code) {
-        if (commandLineTimer_ != RunLoop::kInvalidTimerHandle) {
-            loop_->cancelDelayed(commandLineTimer_);
-            commandLineTimer_ = RunLoop::kInvalidTimerHandle;
-        }
-        commandLineRun_ = false;
-        exitCode_ = code;
-        if (scriptConsole_ != nullptr) {
-            scriptConsole_->setArguments({});   // the editor's runs later see no arguments
-        }
-        if (exitWhenScriptDone_) {
-            // The window closes the way the X button closes it, so everything is torn down in the usual order, but without the prompts a
-            // batch run could never answer (and without saving the window placement: a batch run is not the user rearranging the window).
-            forcedClose_ = true;
-            ::PostMessageW(frame_.frameHandle(), WM_CLOSE, 0, 0);
-        }
-    }
-
-    void WorkspaceController::runScriptFile(const std::string& path, std::vector<std::string> arguments, bool exitWhenDone) {
-        exitWhenScriptDone_ = exitWhenDone;
-        if (scriptConsole_ == nullptr || !pyConsolePanel_) {
-            std::fprintf(stderr, "curvy: Python is not available, so %s was not run\n", path.c_str());
-            finishCommandLineRun(4);
-            return;
-        }
-        if (busy()) {
-            // A file given with --open is still loading.
-            loop_->postDelayed(std::chrono::milliseconds(50), [this, path, arguments, exitWhenDone]() {
-                runScriptFile(path, arguments, exitWhenDone);
-                return true;
-            });
-            return;
-        }
-        std::string code;
-        if (!ScriptsMenu::readScript(std::filesystem::u8path(path), code)) {
-            std::fprintf(stderr, "curvy: cannot read the script %s\n", path.c_str());
-            finishCommandLineRun(3);
-            return;
-        }
-        if (code.find_first_not_of(" \t\r\n") == std::string::npos) {
-            finishCommandLineRun(0);   // nothing to run
-            return;
-        }
-        commandLineRun_ = true;
-        commandLinePrinted_ = 0;
-        scriptConsole_->setArguments(std::move(arguments));
-        pyConsolePanel_->runScript(code, DocumentsController::fileNameOf(path));
-        // What the script prints reaches stdout as it goes, not only when it ends: a long batch job can be watched or piped.
-        if (commandLineRun_ && scriptConsole_->running()) {
-            commandLineTimer_ = loop_->postDelayed(std::chrono::milliseconds(100), [this]() {
-                flushCommandLineOutput(scriptConsole_->outputSoFar());
-                return false;
-            });
-        }
-    }
-
-    void WorkspaceController::setScriptConsole(ScriptConsole* console) {
-        if (scriptConsole_ != nullptr && scriptConsole_ != console) {
-            scriptConsole_->setDocumentFileHook(nullptr);   // the old console must not call into this window any more
-            scriptConsole_->setSnapOptions(nullptr);
-        }
-        scriptConsole_ = console;
-        assetEvents_.reset();
-        jitnodes::python::setPythonNodePolicy(nullptr);
-        jitnodes::python::setPythonNodeInterruptCheck(nullptr);
-        pythonNodeTrust_.reset();
-        if (libraryListener_ != 0) {
-            jitnodes::AssetLibrary::instance().removeListener(libraryListener_);
-            libraryListener_ = 0;
-        }
-        if (console != nullptr) {
-            assetEvents_ = std::make_unique<AssetEvents>(console);
-            assetEvents_->installMigrationHook();
-            assetEvents_->remember(document_);
-            installedSeen_.clear();
-            for (const jitnodes::AssetEntry& entry : jitnodes::AssetLibrary::instance().list()) {
-                installedSeen_[entry.name] = entry.version;   // what is registered now was installed before anything could listen
-            }
-            // The library may change on another thread (a document load): only a task on the main thread looks at what changed.
-            libraryListener_ = jitnodes::AssetLibrary::instance().addListener([this, alive = alive_, loop = loop_]() {
-                if (installFlushQueued_) {
-                    return;
-                }
-                installFlushQueued_ = true;
-                loop->post([this, alive]() {
-                    if (*alive) {
-                        flushInstalledEvents();
-                    }
-                });
-            });
-            wirePythonNodeTrust();
-            assetEvents_->addTrustedFolder(executableDirectory() / "Resources" / "assets");
-            assetEvents_->addTrustedFolder(userAssetsFolder());
-            assetEvents_->addTrustedFolder(userInputAssetsFolder());
-            assetEvents_->setTrustFile(userAssetsFolder().parent_path() / "trustedAssets.txt");
-            assetEvents_->setTrustPrompt([this](const std::string& asset, const std::vector<std::string>& scripts) {
-                std::string list;
-                for (const std::string& name : scripts) {
-                    list += (list.empty() ? "" : ", ") + name;
-                }
-                const DialogResult answer = Dialog::showMessageBox(frame_.frameHandle(),
-                    "The asset \"" + asset + "\" comes with Python code (" + list + ") that would run on your document. Only allow it when you trust where it came from.\n\nAllow it to run?",
-                    "Run asset scripts?", MessageBoxButtons::YesNo, MessageBoxIcon::Warning);
-                return answer == DialogResult::Yes;
-            });
-            RunLoop* loop = loop_;
-            console->setMainThreadPoster([loop](std::function<void()> task) { loop->post(std::move(task)); });
-            console->setTimeout(std::chrono::seconds(settings_.scriptTimeout ? settings_.scriptTimeoutSeconds : 0));
-            console->setSnapOptions(&settings_.snap);
-            console->setDocumentFileHook([this](bool contentReplaced) {
-                if (contentReplaced) {
-                    if (documentsController_) {
-                        documentsController_->showDocument();   // the canvas, graph view and panels show the new file; its saved view is applied
-                    }
-                    const std::size_t damaged = document_.objectProblems().size();
-                    model_->say("A script opened " + DocumentsController::fileNameOf(document_.filePath()) +
-                                (damaged > 0 ? " (" + std::to_string(damaged) + " damaged object(s), not repaired)" : std::string()));
-                    fireLoadedEvents();
-                } else {
-                    showTitle();
-                }
-            });
-        }
     }
 
     void WorkspaceController::frameShouldClose(bool& canClose) {
-        if (forcedClose_) {
+        if (scripting_ && scripting_->closingAfterRun()) {
             return;
         }
         if (documentsController_ && !documentsController_->canClose()) {
@@ -395,16 +221,18 @@ namespace curvy {
         });
         listen(commands_->onCommandRun, [this]() { syncOptionsCard(); });
         context_.emplace(WorkspaceContext{frame_, settings_, document_, documents_, *model_, *canvas_, commands_->registry(), panels_->layout(), *loop_, lifetime()});
+        createAssetsController();
         createInputControllers();
         timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, panels_->docks());
         timeline_->canMoveTime.set(*this, [this]() { return !busy(); });
         createDocumentsController();
         createLibraryController();
+        createScriptingController();
         listen(document_.onTimeMoved, [this]() { followTime(); });
         listen(timeline_->onControlUsed, [this]() { focusSurface(); });
         registerCommands();
         commands_->registerActions();
-        wireScriptCommands();
+        scripting_->wireCommands();
         rings_->attachMenu();
         createPanels();
         bindViews();
@@ -447,22 +275,8 @@ namespace curvy {
                               }
                           });
                       }});
-        // A long panel: the title shows until it is opened.
-        panels_->add({"assets", "Assets", DockSide::Right, true, [this]() { return createAssetPanel(); }, [this]() { connectAssetPanel(); }});
-        if (scriptConsole_ != nullptr) {
-            panels_->add({"pyconsole", "Python Console", DockSide::Right, false,
-                          [this]() -> Panel* {
-                              pyConsolePanel_ = makePanel<PyConsolePanel>(*scriptConsole_, &document_);
-                              return pyConsolePanel_.get();
-                          },
-                          {}});
-            panels_->add({"pyeditor", "Python Script Editor", DockSide::Right, false,
-                          [this]() -> Panel* {
-                              scriptEditorPanel_ = makePanel<ScriptEditorPanel>();
-                              return scriptEditorPanel_.get();
-                          },
-                          [this]() { connectPythonPanels(); }});
-        }
+        assets_->addPanelSpec(*panels_);
+        scripting_->addPanelSpecs(*panels_);
         // Set now and then; last, so it moves no other panel.
         panels_->add({"timeline", "Timeline", DockSide::Right, true,
                       [this]() -> Panel* { return makePanel<TimelinePanel>(); },
@@ -474,7 +288,7 @@ namespace curvy {
         if (!panels_->build()) {
             return;
         }
-        connectNodePanelPython();
+        scripting_->attachNodePanel(*graph_->nodePanel());
         // Whatever the selection is, picked in the graph view or on the canvas, is what the panel shows.
         graphView_->selectionModel().onChanged += [this](SelectionModel& selection) {
             if (graph_ && graph_->nodePanel()) {
@@ -489,206 +303,7 @@ namespace curvy {
             return SyncReturn::Ignored;
         };
         panels_->restore();
-        connectSwatches();
-    }
-
-    void WorkspaceController::connectNodePanelPython() {
-        NodePanel& panel = *graph_->nodePanel();
-        panel.onCheckPython.set(*this, [this](const std::string& code) -> std::optional<SyntaxProblem> {
-            return scriptConsole_ != nullptr ? scriptConsole_->checkSyntax(code) : std::nullopt;
-        });
-        const auto trustCode = [this](const std::string& code) {
-            if (pythonNodeTrust_) {
-                pythonNodeTrust_->trust(code);
-            }
-        };
-        listen(panel.onPythonCodeCommitted, trustCode);
-        listen(panel.onPythonCodeAllowed, trustCode);
-    }
-
-    // After both Python panels are in the dock: each one's events reach the other.
-    void WorkspaceController::connectPythonPanels() {
-        pyConsolePanel_->setSelection(&graphView_->selectionModel());
-        listen(pyConsolePanel_->onBeforeRun, [this]() {
-            frame_.rootView().repaintNow();
-            ::UpdateWindow(frame_.rootView().windowHandle());
-        });
-        listen(pyConsolePanel_->onFinished, [this](const ScriptResult& result) {
-            if (startupRunning_) {
-                startupRunning_ = false;
-                if (!result.ok) {
-                    model_->say("A startup script failed; see the console");
-                }
-                runNextStartupScript();
-                return;
-            }
-            if (!commandLineRun_) {
-                return;
-            }
-            flushCommandLineOutput(result.output);   // the rest: what was printed since the last poll
-            if (!result.ok) {
-                std::fputs(result.error.c_str(), stderr);
-            }
-            std::fflush(stdout);
-            std::fflush(stderr);
-            finishCommandLineRun(result.ok ? 0 : (result.cancelled ? 2 : 1));
-        });
-        listen(pyConsolePanel_->onRunningChanged, [this](bool running) {
-            if (documentsController_) {
-                documentsController_->setBusy(running, "A script is running");
-            }
-            if (scriptEditorPanel_) {
-                scriptEditorPanel_->setRunning(running);
-            }
-            if (running) {
-                startScriptStatus();
-            } else {
-                stopScriptStatus();
-                if (scriptStatusShown_) {
-                    model_->say(scriptStatusText(true));
-                }
-            }
-        });
-        listen(pyConsolePanel_->onExecuted, [this]() {
-            showTitle();   // the modified marker is not refreshed while a script runs
-            graphView_->style().markDirty();
-            canvas_->style().markDirty();
-            if (graph_ && graph_->nodePanel()) {
-                graph_->nodePanel()->show(graphView_->selectionModel().primary());
-            }
-            if (transformPanel_) {
-                transformPanel_->refresh();
-            }
-            if (selectPanel_) {
-                selectPanel_->refresh();
-            }
-        });
-        scriptEditorPanel_->applySettings(settings_);
-        listen(scriptEditorPanel_->onRun, [this](const std::string& code, const std::string& name) {
-            if (pyConsolePanel_) {
-                pyConsolePanel_->runScript(code, name);
-            }
-        });
-        listen(scriptEditorPanel_->onStop, [this]() {
-            if (pyConsolePanel_) {
-                pyConsolePanel_->cancelRun();
-            }
-        });
-        scriptEditorPanel_->onChooseOpen.set(*this, [this]() {
-            FileDialogOptions options;
-            options.title = "Open script";
-            options.filters.push_back({"Python scripts", "*.py"});
-            options.filters.push_back({"All Files", "*.*"});
-            std::string file;
-            return Dialog::showOpenFile(frame_.frameHandle(), options, file) ? std::filesystem::path(file) : std::filesystem::path();
-        });
-        scriptEditorPanel_->onChooseSave.set(*this, [this](const std::filesystem::path& current) {
-            FileDialogOptions options;
-            options.title = "Save script";
-            options.filters.push_back({"Python scripts", "*.py"});
-            options.defaultExtension = "py";
-            options.defaultFileName = current.empty() ? std::string("script.py") : current.filename().string();
-            std::string file;
-            return Dialog::showSaveFile(frame_.frameHandle(), options, file) ? std::filesystem::path(file) : std::filesystem::path();
-        });
-        listen(scriptEditorPanel_->onMessage, [this](const std::string& message) { model_->say(message); });
-        if (!settingsPath().empty()) {
-            // Next to the settings file, so a run with another --settings file keeps its own script.
-            scriptEditorPanel_->setScratchFile(std::filesystem::path(settingsPath()).parent_path() / "scratch.py");
-        }
-        scriptEditorPanel_->onCheckSyntax.set(*this, [this](const std::string& code) { return scriptConsole_->checkSyntax(code); });
-        scriptEditorPanel_->restoreFile(std::filesystem::u8path(settings_.editorFile));
-        listen(scriptEditorPanel_->onFileChanged, [this](const std::filesystem::path& file) {
-            settings_.editorFile = file.u8string();
-            saveSettings();
-        });
-    }
-
-    void WorkspaceController::connectSwatches() {
-        swatchesTab_ = std::make_unique<SwatchesTab>(document_, documentPanel_->swatchPage());
-        swatchesTab_->onMessage = [this](const std::string& message) { model_->say(message); };
-        swatchesTab_->presentMenu = [this](const std::vector<PanelMenuEntry>& entries, const Point& screen) {
-            if (panels_ && panels_->presentMenu) {
-                panels_->presentMenu(entries, screen);
-            }
-        };
-        wireSwatchActions(*swatchesTab_);
-        documentPanel_->layoutSwatches.set(*this, [this](float width, float height) {
-            if (swatchesTab_ != nullptr) {
-                swatchesTab_->layoutFor(width, height);
-            }
-        });
-        documentPanel_->swatchesShown.set(*this, [this]() {
-            if (swatchesTab_ != nullptr) {
-                swatchesTab_->refresh();   // what is in use changes while shapes are drawn: it is read again when the tab is shown
-            }
-        });
-        documentPanel_->swatchesContentHeight.set(*this, [this]() { return swatchesTab_ != nullptr ? swatchesTab_->contentHeight() : 0.0f; });
-        swatchesTab_->onContentHeightChanged = [this]() {
-            if (documentPanel_) {
-                documentPanel_->fitHeight();
-            }
-        };
-        if (SwatchPaletteController* cardSwatches = graph_->nodePanel()->swatches()) {
-            wireSwatchActions(*cardSwatches);
-        }
-    }
-
-    void WorkspaceController::wireSwatchActions(SwatchesTab& swatches) {
-        swatches.onImportPalette = [this]() { importPalette(); };
-        swatches.onPaletteFromImage = [this]() { paletteFromImage(); };
-        swatches.onSelectUsers = [this](const std::vector<NodeRef>& users) { selectColorUsers(users); };
-        swatches.onUse = [this](const Swatch& swatch) { applySwatchToSelection(swatch); };
-    }
-
-    void WorkspaceController::applySwatchToSelection(const Swatch& swatch) {
-        const NodeRef fill = graphView_->selectionModel().fill();
-        if (!fill.valid() || !document_.hasNode(fill)) {
-            model_->say("Select a shape first, then use the swatch on its fill");
-            return;
-        }
-        try {
-            document_.setGraphFloats(fill, {{"r", swatch.r}, {"g", swatch.g}, {"b", swatch.b}, {"alpha", swatch.a}}, "Use Swatch");
-            graphView_->style().markDirty();
-            canvas_->style().markDirty();
-            graph_->nodePanel()->show(graphView_->selected());
-            model_->say(swatch.name.empty() ?"Fill set from the swatch" : "Fill set to " + swatch.name);
-        } catch (const std::exception& problem) {
-            model_->say(problem.what());
-        }
-    }
-
-    void WorkspaceController::wireSwatchActions(SwatchPaletteController& swatches) {
-        swatches.onImportPalette = [this]() { importPalette(); };
-        swatches.onPaletteFromImage = [this]() { paletteFromImage(); };
-        swatches.onSelectUsers = [this](const std::vector<NodeRef>& users) { selectColorUsers(users); };
-    }
-
-    void WorkspaceController::importPalette() {
-        if (!model_->documentOpen()) {
-            model_->say("Nothing is open to import into");
-            return;
-        }
-        FileDialogOptions options;
-        options.title = "Import palette";
-        options.filters.push_back({"Swatch files", "*.ase;*.aco"});
-        options.filters.push_back({"All Files", "*.*"});
-        std::string file;
-        if (!Dialog::showOpenFile(frame_.frameHandle(), options, file) || file.empty()) {
-            return;
-        }
-        const SwatchImportResult result = SwatchImport::fromFile(file);
-        if (!result.error.empty()) {
-            model_->say("Could not import " + DocumentsController::fileNameOf(file) + ": " + result.error);
-            return;
-        }
-        try {
-            document_.importPalettes(result.palettes);
-            const std::size_t count = result.colorCount();
-            model_->say("Imported " + std::to_string(count) + (count == 1 ? " colour" : " colours") + " from " + DocumentsController::fileNameOf(file));
-        } catch (const std::runtime_error& problem) {
-            model_->say(problem.what());
-        }
+        swatches_ = frame_.rootView().createOwned<SwatchesController>(*context_, *graph_, *panels_, *documentPanel_);
     }
 
     void WorkspaceController::placeTraceImage() {
@@ -716,54 +331,7 @@ namespace curvy {
         }
     }
 
-    void WorkspaceController::paletteFromImage() {
-        if (!model_->documentOpen()) {
-            model_->say("Nothing is open to add a palette to");
-            return;
-        }
-        FileDialogOptions options;
-        options.title = "New palette from image";
-        options.filters.push_back({"Images", "*.png;*.jpg;*.jpeg;*.bmp"});
-        options.filters.push_back({"All Files", "*.*"});
-        std::string file;
-        if (!Dialog::showOpenFile(frame_.frameHandle(), options, file) || file.empty()) {
-            return;
-        }
-        PaletteImageModel choices;
-        if (!choices.load(file)) {
-            model_->say("Could not make a palette from " + DocumentsController::fileNameOf(file) + ": " + choices.error());
-            return;
-        }
-        if (!PaletteImageDialog::run(frame_, choices)) {
-            return;
-        }
-        try {
-            document_.addPaletteFrom(choices.name(), choices.found());
-            model_->say("Made a palette of " + std::to_string(choices.found().size()) + " colours from " + choices.fileName());
-        } catch (const std::runtime_error& problem) {
-            model_->say(problem.what());
-        }
-    }
-
-    void WorkspaceController::selectColorUsers(const std::vector<NodeRef>& users) {
-        SelectionModel& selection = graphView_->selectionModel();
-        std::vector<NodeRef> shapes;
-        for (const NodeRef& user : users) {
-            const NodeRef shape = selection.find(SelectionModel::Role::Shape, user);
-            shapes.push_back(shape.valid() ? shape : user);
-        }
-        selection.replace(shapes);
-        ensureDockShown(DockSide::Right);
-    }
-
     WorkspaceController::~WorkspaceController() {
-        *alive_ = false;
-        jitnodes::python::setPythonNodePolicy(nullptr);
-        jitnodes::python::setPythonNodeInterruptCheck(nullptr);
-        if (libraryListener_ != 0) {
-            jitnodes::AssetLibrary::instance().removeListener(libraryListener_);
-        }
-        clearScriptCommandHost(&scriptCommands_);
         // Null when the window's teardown already freed the panels; otherwise the root view frees them after the document has gone.
         if (documentPanel_) {
             documentPanel_->releaseDocument();
@@ -771,7 +339,14 @@ namespace curvy {
         if (graph_ && graph_->nodePanel()) {
             graph_->nodePanel()->releaseDocument();
         }
-        // The feature controllers refer to the document and model, which go with this one. One that uses another goes before it.
+        // The feature controllers refer to the document and model, which go with this one. One that uses another goes before it, but for
+        // the assets: they go after the documents controller, whose cancelled load may still call them.
+        if (swatches_) {
+            swatches_->free();
+        }
+        if (scripting_) {
+            scripting_->free();   // aborts a running script
+        }
         if (rings_) {
             rings_->free();
         }
@@ -784,11 +359,6 @@ namespace curvy {
         if (commands_) {
             commands_->free();
         }
-        if (scriptConsole_ != nullptr) {
-            scriptConsole_->abort();   // a background script edits the document that is about to go
-            scriptConsole_->setDocumentFileHook(nullptr);
-            scriptConsole_->setSnapOptions(nullptr);   // it points into settings_, which goes with this window
-        }
         if (library_) {
             library_->free();
         }
@@ -798,9 +368,11 @@ namespace curvy {
         if (panels_) {
             panels_->free();
         }
-        stopScriptStatus();
         if (documentsController_) {
             documentsController_->free();   // cancels a load or save and waits for it
+        }
+        if (assets_) {
+            assets_->free();
         }
         if (settingsController_) {
             settingsController_->free();
@@ -856,13 +428,7 @@ namespace curvy {
                 return SyncReturn::Handled;
             };
         }
-        if (auto* button = dynamic_cast<Button*>(frame_.rootView().findView("scriptsToggle"))) {
-            button->onClick += [this, button](Control&) {
-                showScriptsMenu(button->localToScreen(Point(0.0f, button->bounds().height())));
-                focusCanvas();
-                return SyncReturn::Handled;
-            };
-        }
+        scripting_->bindViews(*panels_);
         graph_->bindViews();
         if (auto* button = dynamic_cast<Button*>(frame_.rootView().findView("timelineToggle"))) {
             button->onClick += [this](Control&) {
@@ -870,91 +436,6 @@ namespace curvy {
                 focusSurface();
                 return SyncReturn::Handled;
             };
-        }
-    }
-
-    std::filesystem::path WorkspaceController::userScriptsFolder() const {
-        const std::string settingsFile = settingsPath().empty() ? Settings::defaultPath() : settingsPath();
-        return std::filesystem::u8path(settingsFile).parent_path() / "scripts";
-    }
-
-    std::vector<PanelMenuEntry> WorkspaceController::scriptsMenuEntries() {
-        return ScriptsMenu::entries(
-            userScriptsFolder(), executableDirectory() / "Resources" / "samples" / "scripts",
-            [this](const ScriptFile& file) { runMenuScript(file); },
-            [this]() {
-                const std::filesystem::path folder = userScriptsFolder();
-                std::error_code ignored;
-                std::filesystem::create_directories(folder, ignored);
-                ::ShellExecuteW(nullptr, L"open", folder.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-            });
-    }
-
-    void WorkspaceController::showScriptsMenu(const Point& screen) {
-        if (scriptConsole_ == nullptr || !pyConsolePanel_) {
-            model_->say("Python is not available, so scripts cannot run");
-            return;
-        }
-        panels_->presentMenu(scriptsMenuEntries(), screen);
-    }
-
-    void WorkspaceController::runMenuScript(const ScriptFile& file) {
-        if (documentsController_ && documentsController_->refuseWhileBusy()) {
-            return;
-        }
-        std::string code;
-        if (!ScriptsMenu::readScript(file.path, code)) {
-            model_->say("Could not read " + file.name + ".py");
-            return;
-        }
-        if (code.find_first_not_of(" \t\r\n") == std::string::npos) {
-            model_->say(file.name + ".py is empty");
-            return;
-        }
-        pyConsolePanel_->runScript(code, file.name + ".py");
-    }
-
-    std::filesystem::path WorkspaceController::startupScriptsFolder() const {
-        const std::string settingsFile = settingsPath().empty() ? Settings::defaultPath() : settingsPath();
-        return std::filesystem::u8path(settingsFile).parent_path() / "startup";
-    }
-
-    void WorkspaceController::runStartupScripts() {
-        if (scriptConsole_ == nullptr || !pyConsolePanel_ || !settingsController_ || settingsPath().empty()) {   // a window without a settings file (the tests) never reads the user's folder
-            return;
-        }
-        startupQueue_.clear();
-        for (const ScriptFile& file : ScriptsMenu::scriptsIn(startupScriptsFolder(), false)) {
-            startupQueue_.push_back(file);
-        }
-        runNextStartupScript();
-    }
-
-    void WorkspaceController::runNextStartupScript() {
-        if (busy()) {   // a file given with --open is still loading
-            loop_->postDelayed(std::chrono::milliseconds(50), [this, alive = alive_]() {
-                if (*alive) {
-                    runNextStartupScript();
-                }
-                return true;
-            });
-            return;
-        }
-        while (!startupQueue_.empty()) {
-            const ScriptFile file = startupQueue_.front();
-            startupQueue_.pop_front();
-            std::string code;
-            if (!ScriptsMenu::readScript(file.path, code)) {
-                model_->say("Could not read the startup script " + file.name + ".py");
-                continue;
-            }
-            if (code.find_first_not_of(" \t\r\n") == std::string::npos) {
-                continue;
-            }
-            // The next one starts from the console's onFinished, when this one is done.
-            startupRunning_ = true;
-            pyConsolePanel_->runScript(code, "startup/" + file.name + ".py");
-            return;
         }
     }
 
@@ -1125,64 +606,22 @@ namespace curvy {
         model_->say("Select by: choose a property, then a value");
     }
 
+    void WorkspaceController::followTime() {
+        if (!model_->documentOpen()) {
+            return;
+        }
+        if (graph_ && graph_->nodePanel()) {
+            graph_->nodePanel()->followTime();
+        }
+        if (transformPanel_) {
+            transformPanel_->followTime();
+        }
+        if (selectPanel_ && !selectPanel_->collapsed()) {
+            selectPanel_->refresh();   // the values it counts may be animated
+        }
+    }
+
     // ---- Keys ----
-
-    void WorkspaceController::wireScriptCommands() {
-        // A script's commands.run skips the busy gate: the script is the task that is busy.
-        scriptCommands_.commands = &commands_->registry();
-        scriptCommands_.keys = &commands_->keyMap();
-        scriptCommands_.run = [this](const std::string& id) {
-            const bool ran = commands().run(id);
-            syncOptionsCard();
-            return ran;
-        };
-        scriptCommands_.addCommand = [this](const std::string& id, const std::string& title, const std::string& category, const std::string& context,
-                                            const std::string& key) { return addScriptCommand(id, title, category, context, key); };
-        scriptCommands_.removeCommand = [this](const std::string& id) { return removeScriptCommand(id); };
-        scriptCommands_.keysChanged = [this] {
-            commands_->applyKeyMap(commands_->keyMap());
-            commands_->saveKeyMap();
-        };
-        setScriptCommandHost(&scriptCommands_);
-    }
-
-    std::string WorkspaceController::addScriptCommand(const std::string& id, const std::string& title, const std::string& category, const std::string& context,
-                                                      const std::string& key) {
-        if (commands().has(id) && scriptCommandIds_.count(id) == 0) {
-            return "'" + id + "' is a built-in command; pick another id";
-        }
-        std::vector<CommandRegistry::Binding> bindings;
-        if (!key.empty()) {
-            KeyMap::Key parsed;
-            if (!KeyMap::parseKey(key, parsed) || !KeyMap::allowedIn(context, parsed)) {
-                return "'" + key + "' cannot be used in the '" + context + "' context";
-            }
-            bindings.push_back({context, parsed.key, parsed.mask, parsed.key2, parsed.mask2});
-        }
-        // The handler runs the callback as a script run, so it gets the document, one undo step, the console's output and its time limit.
-        const auto handler = [this, id, title] {
-            if (!pyConsolePanel_) {
-                model_->say("Python is not available, so " + title + " cannot run");
-                return;
-            }
-            pyConsolePanel_->runScript("import curvy.commands\ncurvy.commands._invoke('" + id + "', doc)", title);
-        };
-        commands_->define(id, title, category, handler, std::move(bindings));
-        scriptCommandIds_.insert(id);
-        return std::string();
-    }
-
-    std::string WorkspaceController::removeScriptCommand(const std::string& id) {
-        if (!commands().has(id)) {
-            return "no command '" + id + "'";
-        }
-        if (scriptCommandIds_.count(id) == 0) {
-            return "'" + id + "' is a built-in command and cannot be unregistered";
-        }
-        commands_->undefine(id);
-        scriptCommandIds_.erase(id);
-        return std::string();
-    }
 
     bool WorkspaceController::stepHistory(bool forward) {
         newui::UndoStack& stack = document_.undoStack();
@@ -1191,25 +630,13 @@ namespace curvy {
             return false;
         }
         const std::string what = forward ? stack.redoDescription() : stack.undoDescription();
-        std::set<NodeRef> instancesBefore;
-        if (assetEvents_) {
-            instancesBefore = AssetEvents::instancesOf(document_);
-        }
+        const std::set<NodeRef> instancesBefore = assets_ ? assets_->instancesBeforeStep() : std::set<NodeRef>();
         if (forward) {
             stack.redo();
         } else {
             stack.undo();
         }
-        std::string eventErrors;
-        if (assetEvents_) {
-            // Instances this step brought back (the undo of a delete, or a redo of an add). A script that edits the document makes a new step,
-            // which ends the redo history, so this runs inside one merged step only when something was asked of the document.
-            const std::size_t mark = stack.depth();
-            eventErrors = assetEvents_->fireChanges(document_, &graphView_->selectionModel());   // wiring and parameters the step put back
-            const std::string created = assetEvents_->fireCreatedForNew(document_, &graphView_->selectionModel(), instancesBefore, "undo");
-            eventErrors += (eventErrors.empty() || created.empty() ? "" : "\n") + created;
-            stack.mergeSince(mark, "Asset events");
-        }
+        const std::string eventErrors = assets_ ? assets_->fireAfterStep(instancesBefore) : std::string();
         // The panel is not a view of the document: it shows the selected node again (a node an undo removed shows as an empty panel).
         graph_->nodePanel()->show(graphView_->selected());
         transformPanel_->refresh();
@@ -1229,9 +656,7 @@ namespace curvy {
         }
         const bool shift = (mask & kmShift) != 0;
         if (busy() && vk == vkEscape && !menu().isOpen()) {
-            if (scriptConsole_ != nullptr && scriptConsole_->running()) {
-                scriptConsole_->cancel();
-            } else {
+            if (!scripting_ || !scripting_->cancelRunning()) {
                 documentsController_->cancelTask();
             }
             return true;
@@ -1297,482 +722,6 @@ namespace curvy {
         const std::string text = "Tap Space to start";
         ctx.set_fill_style(rgb(Theme::current().textMuted));
         ctx.fill_utf8_text(BLPoint(double(client.width() - font.measureText(text).width) * 0.5, double(client.height()) * 0.5), *blFont, text.c_str(), text.size());
-    }
-
-    // ---- Assets ----
-
-    std::filesystem::path WorkspaceController::userInputAssetsFolder() const {
-        return UserAssetLibrary::userFolder(settingsPath().empty() ? Settings::defaultPath() : settingsPath());
-    }
-
-    std::filesystem::path WorkspaceController::userAssetsFolder() const {
-        const std::string settingsFile = settingsPath().empty() ? Settings::defaultPath() : settingsPath();
-        return std::filesystem::u8path(settingsFile).parent_path() / "assets";
-    }
-
-    Panel* WorkspaceController::createAssetPanel() {
-        AssetManagerHooks hooks;
-        hooks.network = [this]() { return &document_.network(); };
-        hooks.addInstance = [this](const std::string& type) { return addAssetInstance(type); };
-        hooks.updateInstances = [this](const std::string& type, std::size_t& count) { return updateAssetInstances(type, count); };
-        hooks.unlockSelected = [this]() { return unlockSelectedInstance(); };
-        assetModel_ = std::make_shared<AssetManagerModel>(hooks);
-
-        assetLoadError_.clear();
-        UserAssetLibrary::setFolders(userInputAssetsFolder(), executableDirectory() / "Resources" / "inputassets");
-        UserAssetLibrary::seedDefaults(executableDirectory() / "Resources" / "inputassets", userInputAssetsFolder());
-        for (const std::filesystem::path& folder : {executableDirectory() / "Resources" / "assets", userAssetsFolder(), userInputAssetsFolder()}) {
-            const std::string error = assetModel_->installFolder(folder.u8string());
-            if (assetLoadError_.empty()) {
-                assetLoadError_ = error;
-            }
-        }
-        assetModel_->refresh();
-
-        assetPanel_ = makePanel<AssetManagerPanel>(assetModel_);
-        return assetPanel_.get();
-    }
-
-    void WorkspaceController::connectAssetPanel() {
-        listen(assetPanel_->onMessage, [this](const std::string& message) { model_->say(message); });
-        listen(assetPanel_->onNewRequested, [this]() { newAsset(); });
-        listen(assetPanel_->onEditRequested, [this]() { editAsset(); });
-        listen(assetPanel_->onAssetActionRequested, [this](const std::string& what, const std::string& name) {
-            if (what == "edit") {
-                editInputAsset(name);
-            } else {
-                libraryCommand(what, name);
-            }
-        });
-        assetPanel_->presentMenu.set(*this, [this](const std::vector<PanelMenuEntry>& entries, const Point& screen) {
-            PanelsMenu::popup(frame_.frameHandle(), entries, screen);
-        });
-        listen(assetPanel_->onSaveToLibraryRequested, [this]() {
-            const std::string name = assetModel_->selected();
-            if (name.empty()) {
-                return;
-            }
-            std::error_code ignored;
-            std::filesystem::create_directories(userAssetsFolder(), ignored);
-            FileDialogOptions options;
-            options.title = "Save asset to the library";
-            options.filters.push_back({"Asset files", "*.asset.json"});
-            options.defaultFileName = name + ".asset.json";
-            options.initialDirectory = userAssetsFolder().u8string();
-            std::string file;
-            if (Dialog::showSaveFile(frame_.frameHandle(), options, file) && !file.empty()) {
-                const std::string error = assetModel_->saveToLibrary(file);
-                model_->say(error.empty() ? "Saved " + name + " to " + file : error);
-            }
-        });
-        listen(assetPanel_->onLoadFileRequested, [this]() {
-            FileDialogOptions options;
-            options.title = "Load asset";
-            options.filters.push_back({"Asset files", "*.asset.json"});
-            options.filters.push_back({"All Files", "*.*"});
-            std::string file;
-            if (Dialog::showOpenFile(frame_.frameHandle(), options, file) && !file.empty()) {
-                const std::string error = assetModel_->installFile(file);
-                model_->say(error.empty() ? "Loaded " + file : error);
-            }
-        });
-        listen(assetPanel_->onLoadFolderRequested, [this]() {
-            FileDialogOptions options;
-            options.title = "Load assets from a folder";
-            std::string folder;
-            if (Dialog::showBrowseForFolder(frame_.frameHandle(), options, folder) && !folder.empty()) {
-                std::size_t loaded = 0;
-                const std::string error = assetModel_->installFolder(folder, &loaded);
-                model_->say(error.empty() ? "Loaded " + std::to_string(loaded) + " asset(s) from " + folder : error);
-            }
-        });
-        assetPanel_->onCollapsedChanged += [this](Panel&) {
-            if (assetModel_ != nullptr) {
-                assetModel_->refresh();   // what was skipped while it was collapsed
-            }
-            return SyncReturn::Handled;
-        };
-        // The instance counts follow the graph.
-        document_.onGraphChanged += [this](GraphDocument&) {
-            if (assetModel_ != nullptr && assetPanel_ && !assetPanel_->collapsed()) {
-                assetModel_->refresh();
-            }
-            return SyncReturn::Handled;
-        };
-        if (!assetLoadError_.empty()) {
-            model_->say(assetLoadError_);
-        }
-    }
-
-    std::string WorkspaceController::addAssetInstance(const std::string& type) {
-        try {
-            const std::size_t mark = document_.undoStack().depth();
-            const NodeRef selected = graphView_->selectionModel().primary();
-            const bool wire = selected.valid() && document_.hasNode(selected);
-            const NodeRef added = document_.addGraphNode(type, std::string(), wire ? selected.scope : 0u);
-            if (wire && document_.node(added).inputCount() > 0) {
-                document_.connectGraphNodes(selected, added, 0);
-            }
-            std::string eventError;
-            if (assetEvents_) {
-                eventError = assetEvents_->fireCreated(document_, &graphView_->selectionModel(), added, "added");
-            }
-            document_.undoStack().mergeSince(mark, "Add " + type);
-            if (!eventError.empty()) {
-                model_->say(eventError);
-            }
-            graphView_->selectionModel().set(added);
-            graphView_->style().markDirty();
-            canvas_->style().markDirty();
-        } catch (const std::exception& e) {
-            return e.what();
-        }
-        return {};
-    }
-
-    void WorkspaceController::reportMigrationProblems() {
-        const std::string text = migrationNotes();
-        if (!text.empty()) {
-            model_->say(text);
-        }
-    }
-
-    std::string WorkspaceController::migrationNotes() {
-        if (!assetEvents_) {
-            return {};
-        }
-        std::string text = assetEvents_->takeMigrationProblems();
-        // The load could not ask, so ask now: an allowed asset runs its script the next time an instance is brought up to date.
-        bool allowedNow = false;
-        for (const std::string& asset : assetEvents_->takeUntrustedAssets()) {
-            allowedNow = assetEvents_->askTrust(asset) || allowedNow;
-        }
-        if (allowedNow) {
-            text += (text.empty() ? "" : "\n") + std::string("Allowed: its migration script runs the next time instances are brought up to date.");
-        }
-        return text;
-    }
-
-    void WorkspaceController::wirePythonNodeTrust() {
-        pythonNodeTrust_ = std::make_unique<PythonNodeTrust>();
-        PythonNodeTrust* trust = pythonNodeTrust_.get();
-        trust->setTrustFile(userAssetsFolder().parent_path() / "trustedPythonNodes.txt");
-        trust->setPrompt([this](std::size_t count) {
-            const DialogResult answer = Dialog::showMessageBox(frame_.frameHandle(),
-                std::to_string(count) + (count == 1 ? " Python node in this document has" : " Python nodes in this document have") +
-                    " code that has not been allowed yet. The code can do anything a program can do. Only allow it when you trust where it came from.\n\nAllow it to run?",
-                "Run Python node code?", MessageBoxButtons::YesNo, MessageBoxIcon::Warning);
-            return answer == DialogResult::Yes;
-        });
-        // A cook refuses on a worker thread; the question is asked from the run loop, and the views recook once it is allowed.
-        trust->setRefusedNotice([this, alive = alive_, loop = loop_]() {
-            loop->post([this, alive]() {
-                if (!*alive || !pythonNodeTrust_) {
-                    return;
-                }
-                if (pythonNodeTrust_->askPending()) {
-                    graphView_->style().markDirty();
-                    canvas_->style().markDirty();
-                } else {
-                    model_->say("Python nodes with code that is not allowed stay disabled");
-                }
-            });
-        });
-        jitnodes::python::setPythonNodePolicy([trust](const jitnodes::Node& node) { return trust->allows(node.getString("code")); });
-        // A node runs while the canvas draws, on the main thread: Esc (in this application) stops a runaway one, as it stops a script.
-        jitnodes::python::setPythonNodeTimeLimit(std::chrono::seconds(settings_.pythonNodeSeconds));
-        jitnodes::python::setPythonNodeInterruptCheck([]() {
-            if ((GetAsyncKeyState(VK_ESCAPE) & 0x8000) == 0) {
-                return false;
-            }
-            DWORD owner = 0;
-            GetWindowThreadProcessId(GetForegroundWindow(), &owner);
-            return owner == GetCurrentProcessId();
-        });
-    }
-
-    void WorkspaceController::followTime() {
-        if (!model_->documentOpen()) {
-            return;
-        }
-        if (graph_ && graph_->nodePanel()) {
-            graph_->nodePanel()->followTime();
-        }
-        if (transformPanel_) {
-            transformPanel_->followTime();
-        }
-        if (selectPanel_ && !selectPanel_->collapsed()) {
-            selectPanel_->refresh();   // the values it counts may be animated
-        }
-    }
-
-    void WorkspaceController::wireAssetEvents() {
-        const auto idle = [this]() { return assetEvents_ && scriptConsole_ != nullptr && !scriptConsole_->running(); };
-        listen(document_.afterEdit, [this, idle](const std::string& description) {
-            if (!idle()) {
-                return;
-            }
-            newui::UndoStack& stack = document_.undoStack();
-            const std::size_t mark = stack.depth() - 1;   // the edit's own step: what the scripts change joins it
-            const std::string errors = assetEvents_->fireChanges(document_, &graphView_->selectionModel());
-            if (stack.depth() > mark + 1) {
-                stack.mergeSince(mark, description);
-            }
-            if (!errors.empty()) {
-                model_->say(errors);
-            }
-        });
-        listen(document_.beforeRemove, [this, idle](const std::vector<NodeRef>& nodes) {
-            deleteMark_.reset();
-            deleteErrors_.clear();
-            if (!idle()) {
-                return;
-            }
-            deleteMark_ = document_.undoStack().depth();
-            deleteErrors_ = assetEvents_->fireDeletedFor(document_, &graphView_->selectionModel(), nodes);
-        });
-        listen(document_.afterRemove, [this]() {
-            if (deleteMark_ && document_.undoStack().depth() > *deleteMark_ + 1) {
-                document_.undoStack().mergeSince(*deleteMark_, "Delete");   // the scripts' steps and the delete are one
-            }
-            deleteMark_.reset();
-            if (!deleteErrors_.empty()) {
-                model_->say(deleteErrors_);
-                deleteErrors_.clear();
-            }
-        });
-        listen(document_.onTimeMoved, [this, idle]() {
-            if (!idle()) {
-                return;   // the previous call is still running
-            }
-            const std::size_t mark = document_.undoStack().depth();
-            const int frame = int(std::lround(document_.time() * document_.network().fps()));
-            const std::string errors = assetEvents_->fireFrameChanged(document_, &graphView_->selectionModel(), frame, timeline_ && timeline_->isPlaying());
-            document_.undoStack().mergeSince(mark, "Asset events");
-            if (!errors.empty()) {
-                model_->say(errors);
-            }
-        });
-    }
-
-    void WorkspaceController::flushInstalledEvents() {
-        installFlushQueued_ = false;
-        if (!assetEvents_ || scriptConsole_ == nullptr) {
-            return;
-        }
-        if (scriptConsole_->running()) {
-            return;   // asset changes made by a script are not announced to the assets' own scripts
-        }
-        std::vector<std::string> fresh;
-        for (const jitnodes::AssetEntry& entry : jitnodes::AssetLibrary::instance().list()) {
-            const auto seen = installedSeen_.find(entry.name);
-            if (seen == installedSeen_.end() || seen->second != entry.version) {
-                installedSeen_[entry.name] = entry.version;
-                fresh.push_back(entry.name);
-            }
-        }
-        if (!model_->documentOpen()) {
-            return;
-        }
-        std::string errors;
-        const std::size_t mark = document_.undoStack().depth();
-        for (const std::string& name : fresh) {
-            const std::string error = assetEvents_->fireInstalled(document_, &graphView_->selectionModel(), name);
-            if (!error.empty()) {
-                errors += (errors.empty() ? "" : "\n") + error;
-            }
-        }
-        document_.undoStack().mergeSince(mark, "Asset events");
-        if (!errors.empty()) {
-            model_->say(errors);
-        }
-    }
-
-    void WorkspaceController::fireLoadedEvents() {
-        if (!assetEvents_ || scriptConsole_ == nullptr) {
-            return;
-        }
-        if (scriptConsole_->running()) {
-            // A script opened the document and is still running: the events wait for it to end (the interpreter is busy until then).
-            loop_->postDelayed(std::chrono::milliseconds(100), [this]() {
-                fireLoadedEvents();
-                return true;   // true ends the timer (see tickTask)
-            });
-            return;
-        }
-        const std::size_t mark = document_.undoStack().depth();
-        const std::string errors = assetEvents_->fireCreatedInDocument(document_, &graphView_->selectionModel(), "loaded");
-        document_.undoStack().mergeSince(mark, "Asset events");
-        assetEvents_->remember(document_);
-        if (!errors.empty()) {
-            model_->say(errors);
-        }
-    }
-
-    std::string WorkspaceController::updateAssetInstances(const std::string& type, std::size_t& count) {
-        count = 0;
-        try {
-            const jitnodes::GraphSnapshot before = document_.snapshotGraph();
-            count = jitnodes::updateAssetInstances(document_.network(), type);
-            if (count > 0) {
-                document_.commitGraphEdit(before, "Update assets");
-                graphView_->style().markDirty();
-                canvas_->style().markDirty();
-            }
-        } catch (const std::exception& e) {
-            return e.what();
-        }
-        const std::string notes = migrationNotes();
-        return notes.empty() ? std::string() : "Updated the instances, but:\n" + notes;
-    }
-
-    std::string WorkspaceController::unlockSelectedInstance() {
-        const NodeRef selected = graphView_->selectionModel().primary();
-        if (!selected.valid() || !document_.hasNode(selected)) {
-            return "Select an asset instance in the graph first";
-        }
-        try {
-            jitnodes::Network& network = document_.networkOf(selected.scope);
-            if (!network.node(selected.id).isAssetInstance()) {
-                return "The selected node is not an asset instance";
-            }
-            const jitnodes::GraphSnapshot before = document_.snapshotGraph();
-            jitnodes::unlockAssetInstance(network, selected.id);
-            document_.commitGraphEdit(before, "Unlock asset");
-            graphView_->style().markDirty();
-            canvas_->style().markDirty();
-        } catch (const std::exception& e) {
-            return e.what();
-        }
-        return {};
-    }
-
-    void WorkspaceController::replaceSubnetWithInstance(const NodeRef& subnet, const std::string& type) {
-        jitnodes::Network& network = document_.networkOf(subnet.scope);
-        const jitnodes::GraphSnapshot before = document_.snapshotGraph();
-        const jitnodes::Node& old = network.node(subnet.id);
-        std::unique_ptr<jitnodes::Node> fresh = jitnodes::NodeRegistry::instance().create(type);
-        for (const std::string& name : old.floatNames()) {
-            if (!fresh->hasFloat(name)) {
-                continue;
-            }
-            fresh->setFloat(name, old.baseFloat(name));
-            if (!old.expression(name).empty()) {
-                fresh->setExpression(name, old.expression(name));
-            } else if (!old.keyframes(name).empty()) {
-                fresh->setKeyframes(name, old.keyframes(name));
-            }
-        }
-        std::vector<jitnodes::NodeId> inputs;
-        for (int i = 0; i < old.inputCount(); ++i) {
-            inputs.push_back(network.inputOf(subnet.id, i));
-        }
-        inputs.resize(std::size_t(fresh->inputCount()), jitnodes::invalidNodeId);
-        const bool placed = old.hasPosition();
-        const float x = old.posX();
-        const float y = old.posY();
-        network.replaceNode(subnet.id, std::move(fresh), &inputs);
-        if (placed) {
-            network.node(subnet.id).setPosition(x, y);
-        }
-        document_.commitGraphEdit(before, "Create asset " + type);
-        graphView_->style().markDirty();
-        canvas_->style().markDirty();
-    }
-
-    void WorkspaceController::newAsset() {
-        const AssetPropertiesSession::NetworkProvider network = [this]() { return &document_.network(); };
-        const NodeRef selected = graphView_->selectionModel().primary();
-        if (selected.valid() && document_.hasNode(selected)) {
-            jitnodes::Node& node = document_.node(selected);
-            if (node.childNetwork() != nullptr && !node.isAssetInstance()) {
-                std::string name = node.name();
-                for (char& c : name) {
-                    if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_') {
-                        c = '_';
-                    }
-                }
-                if (name.empty() || std::isdigit(static_cast<unsigned char>(name[0]))) {
-                    name = "asset" + name;
-                }
-                try {
-                    AssetPropertiesSession session = AssetPropertiesSession::fromSubnet(document_.networkOf(selected.scope), selected.id, name, network);
-                    openAssetProperties(session, true);
-                } catch (const std::exception& e) {
-                    model_->say(e.what());
-                }
-                return;
-            }
-        }
-        AssetPropertiesSession session = AssetPropertiesSession::blank(network);
-        openAssetProperties(session, false);
-    }
-
-    void WorkspaceController::editAsset() {
-        const std::string name = assetModel_ != nullptr ? assetModel_->selected() : std::string();
-        if (name.empty()) {
-            model_->say("Select an asset first");
-            return;
-        }
-        try {
-            AssetPropertiesSession session = AssetPropertiesSession::forAsset(name, [this]() { return &document_.network(); });
-            openAssetProperties(session, false);
-        } catch (const std::exception& e) {
-            model_->say(e.what());
-        }
-    }
-
-    void WorkspaceController::openAssetProperties(AssetPropertiesSession& session, bool replaceSubnet) {
-        const NodeRef subnet = replaceSubnet ? graphView_->selectionModel().primary() : NodeRef();
-        assetpropsdialog::Callbacks callbacks;
-        callbacks.chooseSavePath = [this](const std::string& suggestedName) {
-            std::error_code ignored;
-            std::filesystem::create_directories(userAssetsFolder(), ignored);
-            FileDialogOptions options;
-            options.title = "Save asset";
-            options.filters.push_back({"Asset files", "*.asset.json"});
-            options.defaultFileName = suggestedName;
-            options.initialDirectory = userAssetsFolder().u8string();
-            std::string file;
-            return Dialog::showSaveFile(frame_.frameHandle(), options, file) ? file : std::string();
-        };
-        callbacks.matchSubnet = [this](AssetPropertiesSession& state) -> std::string {
-            const NodeRef selected = graphView_->selectionModel().primary();
-            if (!selected.valid() || !document_.hasNode(selected)) {
-                return "Select a subnet in the graph first";
-            }
-            return state.matchSubnet(document_.networkOf(selected.scope), selected.id);
-        };
-        callbacks.editContents = [this](const std::string& name) {
-            const std::string error = addAssetInstance(name);
-            return error.empty() ? unlockSelectedInstance() : error;
-        };
-        callbacks.chooseFile = [this](std::string& name, std::string& text) {
-            FileDialogOptions options;
-            options.title = "Add a file to the asset";
-            std::string file;
-            if (!Dialog::showOpenFile(frame_.frameHandle(), options, file) || file.empty()) {
-                return false;
-            }
-            std::ifstream in(std::filesystem::u8path(file), std::ios::binary);
-            text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-            name = std::filesystem::u8path(file).filename().string();
-            return true;
-        };
-        callbacks.changed = [this]() {
-            assetModel_->refresh();
-            model_->say("Asset library updated");
-        };
-        const bool saved = AssetPropertiesDialog::run(frame_, session, callbacks);
-        assetModel_->refresh();
-        if (saved && replaceSubnet && subnet.valid() && document_.hasNode(subnet) && session.kind() == AssetPropertiesSession::Kind::asset) {
-            try {
-                replaceSubnetWithInstance(subnet, session.working().name);
-                assetModel_->refresh();
-            } catch (const std::exception& e) {
-                model_->say(e.what());
-            }
-        }
     }
 
 }

@@ -338,3 +338,22 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
     in debug only the document, library, graph controller and workspace tests were run again.
   - `tests/test_graphcontroller.cpp` and `tests/test_librarycontroller.cpp` are new. `curvyTests` 1332 pass, 1 skipped (release and
     debug). AddressSanitizer and the GUI suite not run for this stage.
+- **Stage 8 (2026-11-28): `AssetsController`, `ScriptingController`, `SwatchesController`.** `src/workspacecontroller.cpp` is now 727 lines.
+  - `AssetsController` (`include/curvy/assetscontroller.h`) has the Assets panel and model, the asset folders, the graph edits on instances,
+    the Asset Properties dialog, the asset events and the Python node trust gate. The workspace asks it for the asset part of an undo or redo
+    (`instancesBeforeStep`, `fireAfterStep`); it asks back whether the timeline plays (`timelinePlaying`) and passes what only the library
+    does through `onLibraryActionRequested`.
+  - `ScriptingController` (`include/curvy/scriptingcontroller.h`) has the console and editor panels, the console's hooks, the running
+    script's status line, the Scripts button and menu, startup and command-line scripts, the script commands and the Node panel's Python
+    hooks. It gives the console to the assets controller. `setScriptConsole` before the window exists only stores the console; the
+    controller is given it when it is built. The exit code stays in `WorkspaceController`, which is read after the controllers are gone.
+  - `SwatchesController` (`include/curvy/swatchescontroller.h`) has the Swatches tab and the swatch and palette actions. It is built once
+    the panels are, so it is freed before them. `onImportPalette`, `onPaletteFromImage` and `onSelectUsers` of `SwatchesTab` and
+    `SwatchPaletteController` are `newui::Callback`s.
+  - **Order.** The assets controller is built before the documents controller, so it is freed after it: a load that is cancelled at close
+    may still call the migration hook from its thread. The destructor frees the rest users first.
+  - Posts and timers that could outlive their controller (loaded events, a waiting `--run`, the library listener) check its `lifetime()`,
+    and the command-line output timer is now cancelled at close. The `alive_` flag of `WorkspaceController` is gone.
+  - `tests/test_assetscontroller.cpp`, `tests/test_scriptingcontroller.cpp` and `tests/test_swatchescontroller.cpp` are new.
+    `curvyTests` 1347 pass, 1 skipped (release and debug). `curvy --run ... --exit-after-run` checked by hand: exit codes 0, 1 and 3.
+    AddressSanitizer and the GUI suite not run for this stage.

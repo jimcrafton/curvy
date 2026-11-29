@@ -236,7 +236,7 @@ The cost test of section 8 is not written yet.
   modal. Pages are the cards of a `CardLayout` (tab buttons), the parameter list and event list are rows built in code, the Python page puts a
   `CodeEditorView` inside the mockup's placeholder and feeds its problem line from the commit check, Apply and Save are disabled while the
   working copy does not validate. The "runs when" sentences are in the header (`kEvents`), copied from the mockup.
-- **Wiring** (`WorkspaceController`): `createAssetPanel`, `newAsset` (`+`: from the selected subnet, else blank), `editAsset`, and the graph edits
+- **Wiring** (`AssetsController`): `createPanel`, `newAsset` (`+`: from the selected subnet, else blank), `editAsset`, and the graph edits
   behind the buttons: Add (one undo step, wired from the selected node, selected afterwards), Update (snapshot and `commitGraphEdit`, one step),
   Unlock (same), and replacing the subnet by an instance after Create (same). Library folders at start-up: `Resources/assets` next to the
   executable (ships `wobble.asset.json`) and `assets` next to the settings file (`userAssetsFolder()`, the default save location).
@@ -259,18 +259,18 @@ The cost test of section 8 is not written yet.
 - **Fired so far:** `onCreated` with reason `added`, from the panel's Add, before the step is merged, so a script's `doc` edits are part of "Add". An error shows
   in the status line.
 - **`loaded` and `pasted`:** `AssetEvents::fireCreatedFor` (nodes of one scope, plus the contents of the subnets among them, inner first) and
-  `fireCreatedInDocument`. `loaded` fires from `WorkspaceController::fireLoadedEvents` after File > Open succeeds and after a script's `doc.open` (waits
+  `fireCreatedInDocument`. `loaded` fires from `AssetsController::fireLoadedEvents` after File > Open succeeds and after a script's `doc.open` (waits
   for the script to end, since the interpreter is busy), as one undo step "Asset events" with errors in the status line. `pasted` fires from the graph
-  editor's Ctrl+V (`GraphView::onPasted`, set by `WorkspaceController`), inside the paste's one undo step.
+  editor's Ctrl+V (`GraphView::onPasted`, set by `AssetsController`), inside the paste's one undo step.
 - **Graph copy/paste (added with it):** `GraphDocument::copyGraphNodes` / `pasteGraphNodes` (clipboard text is jitnodes' `jitnodes-nodes` JSON, so a copy
   also pastes into another document; wires between the copied nodes are kept, wires to other nodes are not; layout positions move by 30 so the
   copy does not sit on the original), `GraphView::copySelected` / `cutSelected` / `pasteClipboard` on Ctrl+C / X / V. Layers, groups and the document's own
   nodes are not copied (`SketchDocument::refuseGraphCopy`). Pasting an asset the document has not registered fails with a status-line message.
   Instances inside an asset instance are not visited (instances cannot be entered).
-- **`undo` reason:** `WorkspaceController::stepHistory` lists the document's asset instances before an undo or redo and, afterwards, fires `onCreated('undo')`
+- **`undo` reason:** `WorkspaceController::stepHistory` has `AssetsController` list the document's asset instances before an undo or redo and, afterwards, fire `onCreated('undo')`
   for each one that is new (`AssetEvents::instancesOf` / `fireCreatedForNew`); a redo of an Add counts too. A script that edits the document makes a new
   undo step (merged as "Asset events"), which ends the redo history; a script that edits nothing leaves redo alone.
-- **The other events** (all in `WorkspaceController::wireAssetEvents` / `AssetEvents`; values reach the script typed: `index`, `frame`, `version` int, `value`
+- **The other events** (all in `AssetsController::wireAssetEvents` / `AssetEvents`; values reach the script typed: `index`, `frame`, `version` int, `value`
   float, `playing` bool):
   - `onDeleted(node)`: `GraphDocument::beforeRemove` / `afterRemove` wrap `removeGraphNode(s)`; the event runs with the nodes still in place (also for
     instances inside subnets that go with the delete), and the script's steps are merged with the delete into one step. Deleting from inside a running script
@@ -297,7 +297,7 @@ The cost test of section 8 is not written yet.
   - Threads: Open loads on a worker, so off the main thread the run is handed to the main thread through the console's poster and waited for (10 seconds
     to be taken up); it has 5 seconds of its own, stopped as a cancelled script is.
   - Trust: the script runs only for an asset that is trusted without asking (the load thread cannot show a prompt). Otherwise the core's default stays, the
-    status line says so, and `WorkspaceController::migrationNotes` asks the prompt afterwards so the next update runs it.
+    status line says so, and `AssetsController::migrationNotes` asks the prompt afterwards so the next update runs it.
   - Any failure (an exception, the time limit, a bad `inputs`, a running script) keeps the core's default result and is shown on the status line after the
     load, or as the Update button's message (`takeMigrationProblems`).
 - `doc.assets` (update_instances, unlock) routed through the document undo stack: done (`docs/py-curvy-module.md`).

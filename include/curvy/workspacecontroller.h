@@ -50,6 +50,9 @@
 #include "curvy/scriptsmenu.h"
 #include "curvy/transformpanel.h"
 #include "curvy/timelinecontroller.h"
+#include "curvy/assetscontroller.h"
+#include "curvy/scriptingcontroller.h"
+#include "curvy/swatchescontroller.h"
 #include "curvy/workspacecontext.h"
 #include "curvy/workspacemodel.h"
 
@@ -108,17 +111,27 @@ namespace curvy {
         }
         // The Python console the right dock's Python panel runs scripts in; call before the window is created. Without one there is no Python panel.
         // Gives the console the run loop to reach the main thread through, so scripts run in the background.
-        void setScriptConsole(ScriptConsole* console);
+        void setScriptConsole(ScriptConsole* console) {
+            scriptConsole_ = console;   // what the ScriptingController is given once it is built
+            if (scripting_) {
+                scripting_->setConsole(console);
+            }
+        }
 
-        // The command line's `--run`: runs a Python file once nothing else is loading, as if Run was pressed in the editor (the console panel
-        // shows it, `args` is `arguments`), then prints what it printed to stdout and its error to stderr. With `exitWhenDone` the run loop
-        // ends when the script does, so `curvy --run fix.py --exit-after-run -- a.curvy` is a batch command. exitCode(): 0 the script ended
-        // normally, 1 it raised, 2 it was cancelled or timed out, 3 the file could not be read, 4 Python is not available.
-        void runScriptFile(const std::string& path, std::vector<std::string> arguments, bool exitWhenDone);
-        // Runs every .py in the startup folder (next to settings.json5), in name order, one after the other; called once when the window is up.
-        // A script that fails is reported in the console and the status bar and the rest still run. Does nothing without Python.
-        void runStartupScripts();
-        std::filesystem::path startupScriptsFolder() const;
+        // What follows up to exitCode() forwards to the ScriptingController, which says what each one does. `curvy --run fix.py
+        // --exit-after-run -- a.curvy` is a batch command; exitCode() is its result (see ScriptingController::runFile).
+        void runScriptFile(const std::string& path, std::vector<std::string> arguments, bool exitWhenDone) {
+            if (scripting_) {
+                scripting_->runFile(path, std::move(arguments), exitWhenDone);
+            }
+        }
+        void runStartupScripts() {
+            if (scripting_) {
+                scripting_->runStartupScripts();
+            }
+        }
+        std::filesystem::path startupScriptsFolder() const { return scripting_ ? scripting_->startupScriptsFolder() : std::filesystem::path(); }
+        // Kept here: it is read when the window is gone.
         int exitCode() const { return exitCode_; }
         // What follows forwards to the SettingsController and the DocumentsController, which say what each one does. All of it does nothing
         // once they are gone with the window, and the document calls also before the window is loaded.
@@ -231,21 +244,29 @@ namespace curvy {
         SelectPanel& selectPanel() { return *selectPanel_; }
         ToolOptionsPanel& toolOptionsPanel() { return input_->toolOptionsPanel(); }
         bool optionsInPanel() const { return input_ && input_->optionsInPanel(); }
-        AssetManagerPanel& assetPanel() { return *assetPanel_; }
-        AssetManagerModel& assetModel() { return *assetModel_; }
-        AssetEvents* assetEvents() { return assetEvents_.get(); }   // null until there is a script console
-        PythonNodeTrust* pythonNodeTrust() { return pythonNodeTrust_.get(); }   // likewise: decides whether a python node's code may run
-        // onInstalled for the assets registered or re-registered since the last call. The library's change notice queues it on the run loop;
-        // this is the part that runs there.
-        void flushInstalledEvents();
-        // `assets` folder next to the settings file: where a new asset is saved by default and where the editor looks for the user's own.
-        std::filesystem::path userAssetsFolder() const;
-        std::filesystem::path userInputAssetsFolder() const;
-        // The `+` of the Assets panel: opens the Asset Properties dialog on the selected subnet, or on a blank asset when none is selected.
-        void newAsset();
-        // The Edit... button: opens it on the selected asset.
-        void editAsset();
-        SwatchesTab& swatchesTab() { return *swatchesTab_; }
+        // What follows up to editAsset() forwards to the AssetsController, which says what each one does.
+        AssetManagerPanel& assetPanel() { return *assets_->panel(); }
+        AssetManagerModel& assetModel() { return *assets_->assetModel(); }
+        AssetEvents* assetEvents() { return assets_ ? assets_->events() : nullptr; }   // null until there is a script console
+        PythonNodeTrust* pythonNodeTrust() { return assets_ ? assets_->pythonNodeTrust() : nullptr; }   // likewise
+        void flushInstalledEvents() {
+            if (assets_) {
+                assets_->flushInstalledEvents();
+            }
+        }
+        std::filesystem::path userAssetsFolder() const { return assets_ ? assets_->userAssetsFolder() : std::filesystem::path(); }
+        std::filesystem::path userInputAssetsFolder() const { return assets_ ? assets_->userInputAssetsFolder() : std::filesystem::path(); }
+        void newAsset() {
+            if (assets_) {
+                assets_->newAsset();
+            }
+        }
+        void editAsset() {
+            if (assets_) {
+                assets_->editAsset();
+            }
+        }
+        SwatchesTab& swatchesTab() { return swatches_->tab(); }
         GraphCrumbs& graphCrumbs() { return graph_->crumbs(); }
         bool runGraphCommandFor(const std::string& command) { return graph_ && graph_->run(command); }
         void openPointTable() {
@@ -267,11 +288,9 @@ namespace curvy {
         DockLayout& panelLayout() { return panels_->layout(); }
         // The lines of the Panels button's menu as they are now (the popup itself blocks, so tests read the lines instead).
         std::vector<PanelMenuEntry> panelsMenuEntries(bool dockShown) { return panels_->panelsMenuEntries(dockShown); }
-        // The lines of the Scripts button's menu as they are now: the user's scripts folder (next to the settings file), the samples, and
-        // "Open scripts folder". A picked script runs like Run in the editor, shown in the console panel.
-        std::vector<PanelMenuEntry> scriptsMenuEntries();
+        std::vector<PanelMenuEntry> scriptsMenuEntries() { return scripting_ ? scripting_->menuEntries() : std::vector<PanelMenuEntry>(); }
         std::vector<PanelMenuEntry> rulerMenuEntries() { return rings_ ? rings_->rulerMenuEntries() : std::vector<PanelMenuEntry>(); }
-        std::filesystem::path userScriptsFolder() const;
+        std::filesystem::path userScriptsFolder() const { return scripting_ ? scripting_->userScriptsFolder() : std::filesystem::path(); }
         PanelDock& rightDock() { return panels_->rightDock(); }
         FloatingPanels& floatingPanels() { return panels_->floatingPanels(); }
         DocumentPanel& documentPanel() { return *documentPanel_; }
@@ -329,17 +348,14 @@ namespace curvy {
         void start();
         bool filterKey(std::uint32_t keyMask, std::uint32_t vkCode);
         bool stepHistory(bool forward);
-        // What curvy.commands reaches; after the commands have their Actions.
-        void wireScriptCommands();
-        // curvy.commands.register: adds (or refreshes) a script's command and its Action. "" when done, else why not.
-        std::string addScriptCommand(const std::string& id, const std::string& title, const std::string& category, const std::string& context,
-                                     const std::string& key);
-        // curvy.commands.unregister: removes a command a script registered, with its Action and default keys. "" when done, else why not.
-        std::string removeScriptCommand(const std::string& id);
         newui::SyncReturn handleKeyUp(newui::View& sender, std::uint32_t keyMask, int keyChar, int repeatCount, std::uint32_t vkCode);
 
-        // Builds the GraphController, which has the graph view the later ones need, and connects what the assets do in it.
+        // Builds the GraphController, which has the graph view the later ones need.
         void createGraphController();
+        // Before the documents controller, so it is freed after it.
+        void createAssetsController();
+        // After the documents and assets controllers; gives the console to what runs scripts.
+        void createScriptingController();
         // Builds the CanvasInputController and the RingsController and connects what other features do with what they say.
         void createInputControllers();
         // After the documents controller, which the library controller listens to.
@@ -350,15 +366,9 @@ namespace curvy {
         void createDocumentsController();
         // What the other features do when the settings change.
         void followSettings();
-        // What a swatch strip's menus ask the workspace for (see SwatchPaletteController): the file dialogs, and the selection.
         // The rows of the panel table, then the dock and panels, and what needs the panels to exist.
         void createPanels();
         void addPanelSpecs();
-        Panel* createAssetPanel();
-        void connectAssetPanel();
-        void connectNodePanelPython();   // the Node panel's code fields reach the console and the trust gate
-        void connectPythonPanels();
-        void connectSwatches();
         // A panel owned by the root view, which frees it before its views go.
         template <typename T, typename... A>
         T* makePanel(A&&... args) {
@@ -372,34 +382,11 @@ namespace curvy {
                 return newui::SyncReturn::Handled;
             });
         }
-        void openAssetProperties(AssetPropertiesSession& session, bool replaceSubnet);
-        // The graph edits behind the Assets panel's buttons; each is one undo step and returns an error message or "".
-        std::string addAssetInstance(const std::string& type);
-        std::string updateAssetInstances(const std::string& type, std::size_t& count);
-        std::string unlockSelectedInstance();
-        void fireLoadedEvents();   // onCreated('loaded') for the instances of a document that was just opened
-        std::string migrationNotes();     // the same as text ("" when there is nothing); asks to allow assets whose script was not trusted
-        void reportMigrationProblems();   // what onVersionUpdated scripts did wrong while a document loaded or instances were updated
-        void wirePythonNodeTrust();   // the gate in front of the code of `python` nodes (pythonnodetrust.h)
-        void wireAssetEvents();    // the document hooks behind onDeleted, onFrameChanged, onInputChanged and onParamChanged
-        void followTime();         // the side panels show the values at the document's new time
-        void replaceSubnetWithInstance(const NodeRef& subnet, const std::string& type);
-        void wireSwatchActions(SwatchPaletteController& swatches);
-        void wireSwatchActions(SwatchesTab& swatches);
-        // "Use as fill" in the Swatches tab: the selected shape's fill takes the swatch's colour (one undo step).
-        void applySwatchToSelection(const Swatch& swatch);
-        void importPalette();
-        void paletteFromImage();
+        void followTime();   // the side panels show the values at the document's new time
         void placeTraceImage();
-        void selectColorUsers(const std::vector<NodeRef>& users);
 
         void bindViews();
         void focusCanvas();
-        void showScriptsMenu(const newui::Point& screen);
-        void runMenuScript(const ScriptFile& file);
-        void runNextStartupScript();
-        std::deque<ScriptFile> startupQueue_;
-        bool startupRunning_ = false;   // the script that is running now came from the startup folder
         void paintTop(BLContext& ctx) const;
 
         newui::Frame& frame_;
@@ -419,24 +406,14 @@ namespace curvy {
         std::optional<WorkspaceContext> context_;
         newui::ComponentRef<TimelineController> timeline_;
         newui::ComponentRef<LibraryController> library_;
-        std::shared_ptr<AssetManagerModel> assetModel_;   // shared with the panel, which can outlive this
-        newui::ComponentRef<AssetManagerPanel> assetPanel_;
+        newui::ComponentRef<AssetsController> assets_;
         ScriptConsole* scriptConsole_ = nullptr;   // the application's, outlives the window
-        std::unique_ptr<AssetEvents> assetEvents_;   // made with the console
-        std::unique_ptr<PythonNodeTrust> pythonNodeTrust_;   // likewise
-        std::optional<std::size_t> deleteMark_;      // the undo depth when onDeleted started, until the delete's step is recorded
-        std::string deleteErrors_;
-        std::string assetLoadError_;   // the first folder that failed to load, said once the Assets panel is wired
-        std::map<std::string, int> installedSeen_;   // asset name -> version already announced with onInstalled
-        int libraryListener_ = 0;
-        bool installFlushQueued_ = false;
-        newui::ComponentRef<PyConsolePanel> pyConsolePanel_;
-        newui::ComponentRef<ScriptEditorPanel> scriptEditorPanel_;
+        newui::ComponentRef<ScriptingController> scripting_;
+        newui::ComponentRef<SwatchesController> swatches_;
         newui::ComponentRef<CanvasInputController> input_;
         newui::ComponentRef<RingsController> rings_;
         newui::ComponentRef<PanelsController> panels_;   // built before context_, which refers to its layout
         newui::ComponentRef<DocumentPanel> documentPanel_;
-        std::unique_ptr<SwatchesTab> swatchesTab_;   // declared after the document: gone before it (its views belong to the Document panel)
         newui::Label* hintTool_ = nullptr;
         newui::Label* hintKeys_ = nullptr;
         newui::Label* hintInfo_ = nullptr;
@@ -445,30 +422,13 @@ namespace curvy {
         newui::Connections connections_;
 
         newui::ComponentRef<DocumentsController> documentsController_;
-        std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);   // posts from other threads that arrive after this is gone find false
         newui::RunLoop* loop_ = nullptr;
-        // The status bar line of a running script: how long it has run (and its progress), refreshed every few seconds.
-        void startScriptStatus();
-        void stopScriptStatus();
-        std::string scriptStatusText(bool finished = false) const;
-        newui::RunLoop::TimerHandle scriptTimer_ = newui::RunLoop::kInvalidTimerHandle;
-        bool scriptStatusShown_ = false;
-        bool commandLineRun_ = false;
-        bool exitWhenScriptDone_ = false;
-        bool forcedClose_ = false;
         int exitCode_ = 0;
-        void finishCommandLineRun(int code);
-        void flushCommandLineOutput(const std::string& text);
-        newui::RunLoop::TimerHandle commandLineTimer_ = newui::RunLoop::kInvalidTimerHandle;
-        std::size_t commandLinePrinted_ = 0;
-        std::chrono::steady_clock::time_point scriptStarted_;
 
         // Shows the right dock and the Select by panel (the ring's "By..." slot).
         void showSelectPanel();
         void registerCommands();
         newui::ComponentRef<CommandsController> commands_;   // built before context_, which refers to its registry
-        std::set<std::string> scriptCommandIds_;   // the commands scripts registered (the only ones a script may replace)
-        ScriptCommandHost scriptCommands_;   // what curvy.commands uses; set in wireScriptCommands
     };
 
 }

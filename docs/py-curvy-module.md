@@ -182,7 +182,7 @@ export to scripts therefore means porting the exporters to read the v2 graph doc
   before is gone (see "Lifetime guard"), and the undo history starts again, so later edits in the same script are one step of the new
   document (`HistoryChange`, like `new_blank`). Damaged objects are left alone (the window cannot prompt in the middle of a script); the status bar says how many.
 - Both run on the main thread (every `Document` call does), so a big file freezes the window for its duration, like a `cook()`.
-- The window is told through `ScriptConsole::setDocumentFileHook` (`setScriptDocumentFileHook`): after a save `WorkspaceController` refreshes the title,
+- The window is told through `ScriptConsole::setDocumentFileHook` (`setScriptDocumentFileHook`): after a save `ScriptingController` refreshes the title,
   after an open it calls `showDocument()` (canvas, graph view, panels, saved view) and says "A script opened <file>". `onExecuted` refreshes the
   title as well, because the modified marker is not updated while a script runs.
 - Sample: `Resources/samples/scripts/fileRoundTrip.py`. Tests: `ScriptModule.*` (save, Save As, open, refusals, failures, stale objects, the hook) and
@@ -190,7 +190,8 @@ export to scripts therefore means porting the exporters to read the v2 graph doc
 
 ## Running a script from the command line
 
-`curvy.exe --run script.py [--exit-after-run] [-- arg ...]` (main.cpp, `WorkspaceController::runScriptFile`):
+`curvy.exe --run script.py [--exit-after-run] [-- arg ...]` (main.cpp, `ScriptingController::runFile` through
+`WorkspaceController::runScriptFile`):
 
 - The script runs once the window is up, through the same path as Run in the editor: in the background, shown in the console panel, with
   the status bar, Cancel, Esc and the time limit. `--open file` loads first (the run waits while the open is busy).
@@ -200,7 +201,7 @@ export to scripts therefore means porting the exporters to read the v2 graph doc
 - `--exit-after-run` closes the window when the script ends and sets the exit code: 0 ok, 1 the script raised, 2 cancelled or timed out,
   3 the script file cannot be read, 4 Python is not available. Without it the window stays open and the exit code is 0.
 - The window is closed by posting `WM_CLOSE`, so teardown happens in the normal order (an earlier version ended the run loop directly and
-  crashed in the destructors). `forcedClose_` skips the "discard changes?" prompt and the busy refusal, which a batch run could not answer, and
+  crashed in the destructors). `closingAfterRun()` skips the "discard changes?" prompt and the busy refusal, which a batch run could not answer, and
   does not save the window placement, so a batch run never rewrites the user's settings. A script that wants its changes kept must `doc.save()`.
 - A UTF-8 byte order mark at the start of the file is dropped.
 - Example: `curvy --open in.curvy --run fix.py --exit-after-run -- out.curvy` with `fix.py` doing the edits and `doc.save(args[0])`.
@@ -212,7 +213,7 @@ export to scripts therefore means porting the exporters to read the v2 graph doc
 The top bar's **Scripts** button (`scriptsToggle`, next to Panels) runs a script without opening the editor. It lists, as `PanelMenuEntry` lines
 built by `ScriptsMenu::entries` (the same data-then-popup pattern as the Panels menu, shown through `PanelsController::presentMenu`):
 
-1. Your scripts: the `.py` files directly in the `scripts` folder next to the settings file (`WorkspaceController::userScriptsFolder`, so a
+1. Your scripts: the `.py` files directly in the `scripts` folder next to the settings file (`ScriptingController::userScriptsFolder`, so a
    `--settings` file brings its own folder), ordered by name without regard to case. An empty or missing folder shows a line that says so.
 2. The samples that come with the app (`Resources/samples/scripts` next to the exe), each marked "(sample)".
 3. **Open scripts folder**: creates the folder if needed and opens it in Explorer.
@@ -228,7 +229,7 @@ it is checked by hand, not by a GUI test.
 `doc.selection` (also the global `selection`) is a `curvy.Selection` over the editor's `SelectionModel`, so a script reads what the user
 picked and a script's pick shows in the canvas, graph view and panels. `ScriptConsole::run(code, document, selection)` takes the model
 (null in tests and for a run without an editor: `selection` is then `None`); `PyConsolePanel::setSelection` is wired to
-`graphView_->selectionModel()` in `WorkspaceController`. `ScriptSelection` holds the `DocumentGuard` and re-checks
+the graph view's `selectionModel()` in `ScriptingController`. `ScriptSelection` holds the `DocumentGuard` and re-checks
 `model.document() == &guard.get()` on every call, because the model outlives a closed document. Items come back as `Object` (layer/group)
 or `jitnodes` `Node` (`wrapAny`). Members: `items`, `primary`, `len`, iteration, `in`, `set`, `add`, `remove`, `toggle`, `replace`,
 `clear`, `step_up`, `isolation`, `enter_group(group)`, `exit_group()` (the group being edited on the canvas, see `docs/tools.md`), and the role queries `object`, `layer`, `fill`, `stroke`, `shape` (the nodes around the primary, or `None`).
@@ -295,10 +296,10 @@ The script runs on a worker thread; the window stays alive, so the console panel
   on the main thread. A run id guards against a stale completion that arrives after `abort()`.
 - **`abort()`** (window closing, the panel's destructor, `~ScriptConsole`) cancels, makes waiting scripts give up with `curvy.Cancelled`
   (`setScriptDispatchAborting`) because nobody will run their calls, joins the worker and drops `done`.
-- **While it runs**, `WorkspaceController` sets `busy_` (menu commands, open, save and closing are refused, as during a file task), the editor's
+- **While it runs**, `ScriptingController` makes the `DocumentsController` busy (menu commands, open, save and closing are refused, as during a file task), the editor's
   Run button reads "Stop", and the console shows the output so far, `running... 40% message` and a Cancel button.
 - **Status bar.** A script still running after 2 seconds gets the line "A script is running for 35 s (40%) - message - Esc cancels",
-  refreshed every 5 seconds by run-loop timers (`startScriptStatus`), and "Script ended after 1 min 5 s" when it ends. A shorter script
+  refreshed every 5 seconds by run-loop timers (`ScriptingController::startStatus`), and "Script ended after 1 min 5 s" when it ends. A shorter script
   leaves the status bar alone: the line would replace the hint a script's own selection change just set (the `pyshapes` GUI test caught
   that). The percent and message are what `curvy.progress()` last reported.
 - **`curvy.progress(fraction, message="")`** reports progress (0..1, negative for unknown); it needs no main-thread call.
@@ -316,7 +317,7 @@ Triggers (they work the same for both kinds of run):
   the error says "Script stopped: it ran longer than N seconds". An explicit cancel that came first is reported as a plain cancel.
   The limit is the **Stop scripts after** row of Settings, Script editor (`Settings::scriptTimeout`, off by default, and
   `scriptTimeoutSeconds`, default 60, range 1 to 86400; file keys `scriptEditor.scriptTimeout` and `scriptTimeoutSeconds`).
-  `WorkspaceController` applies it at start-up and whenever settings are applied, so it takes effect for the next run. It counts time
+  `ScriptingController` applies it at start-up and whenever settings are applied, so it takes effect for the next run. It counts time
   waiting for the main thread too, and has Cancel's limits: a long call into C++ or a `time.sleep` is only interrupted when it returns.
 
 How: every `run` starts a watcher thread (25 ms poll). When a cancel is wanted it takes the GIL and calls `PyThreadState_SetAsyncExc(
@@ -405,7 +406,7 @@ If a new C++ class needs to appear in Python, give its wrapper a `DocumentGuard`
 ## The script editor panel
 
 `ScriptEditorPanel` (`include/curvy/scripteditorpanel.h`, id `pyeditor`, title "Python Script Editor", right dock, created next to the
-console panel in `WorkspaceController`): a `newui::TextFoldingControl` in a `ScrollView` above Open, Save and Run buttons. It is built the
+console panel by `ScriptingController`): a `newui::TextFoldingControl` in a `ScrollView` above Open, Save and Run buttons. It is built the
 way cpp_codetools' `CppEditor` is (`TextFoldingControl` + `HistoryTextModel` for undo, in a `ScrollView`).
 
 - **Run:** it knows no console. Run calls `onRun(code, name)`, and the owner passes it to `PyConsolePanel::runScript`, which echoes
@@ -482,7 +483,7 @@ way cpp_codetools' `CppEditor` is (`TextFoldingControl` + `HistoryTextModel` for
   checked, so `(id)` still matches inside `f(id)`). Empty regex matches are skipped. A pattern that does not parse gives the status
   "Bad pattern" and no matches. The replacement of a regex may use `$1`.. and `$&` (`match_results::format`, computed per match so
   lookahead context is right); All replaces from the end inside one undo group as before.
-- **Syntax check:** `ScriptEditorPanel::onCheckSyntax` (wired to `ScriptConsole::checkSyntax` in `WorkspaceController`) is asked for the
+- **Syntax check:** `ScriptEditorPanel::onCheckSyntax` (wired to `ScriptConsole::checkSyntax` in `ScriptingController`) is asked for the
   script's first error 400 ms after typing stops (at once without a run loop, and after `setScript`). `checkSyntax` calls Python's
   `compile(code, "<script>", "exec")` and never runs anything; it reads `msg`, `lineno`, `offset`, `end_lineno`, `end_offset` from the
   `SyntaxError` (IndentationError and TabError are subclasses). The panel shows `Line N, col M: message` in a red line under the editor
@@ -586,7 +587,7 @@ is the design and `3rdparty/jitnodes/docs/python.md` ("Assets") the API. What cu
 ## Python nodes: the trust gate
 
 jitnodes' `python` node (see `3rdparty/jitnodes/docs/python.md`) runs the code in its `code` parameter, and refuses to until the application
-allows it. curvy's answer is `PythonNodeTrust` (`include/curvy/pythonnodetrust.h`), made by `WorkspaceController::wirePythonNodeTrust` whenever a
+allows it. curvy's answer is `PythonNodeTrust` (`include/curvy/pythonnodetrust.h`), made by `AssetsController::wirePythonNodeTrust` whenever a
 script console is set (without a console there is no Python and no policy, so the nodes fail):
 
 - The policy is `jitnodes::python::setPythonNodePolicy`, asking `PythonNodeTrust::allows(code)` on every cook, from any thread. It is allowed by
@@ -735,7 +736,7 @@ The editor's commands (`CommandRegistry`, docs/actions-plan.md, docs/command-ind
   is swallowed. A one-stroke key that equals a chord's first stroke wins, so the chord could never start (the Keyboard page and `KeyMap::conflicts` report it).
 
 How it reaches the window: `ScriptCommandHost` (in `scriptmodule.h`: the registry, the key map, a `run` function and a `keysChanged` function) is
-set by `WorkspaceController::wireScriptCommands` (registry and key map are the `CommandsController`'s) with `setScriptCommandHost` and cleared by its destructor with `clearScriptCommandHost(&host)` (which only
+set by `ScriptingController::wireCommands` (registry and key map are the `CommandsController`'s) with `setScriptCommandHost` and cleared when that controller is freed, with `clearScriptCommandHost(&host)` (which only
 clears when the host is still that one, like the snap pointer). Without a host (a plain console) every call raises RuntimeError "not available". Each
 function is wrapped with `guarded(...)`, so a script on a worker thread reaches the registry and key map on the main thread. `keysChanged` makes the
 window re-bind its Actions (`CommandsController::applyKeyMap`) and save `keymap.json5`, so a script's shortcut survives a restart exactly like one set on the Keyboard page.
@@ -751,7 +752,7 @@ on the Keyboard page like any other). `callback(doc)` runs as an ordinary script
 `doc`, is one undo step, prints to the console and has the script time limit. Rules:
 
 - `id` is letters, digits, `.`, `_`, `-`. Registering the same id again replaces title, callback, category and default key (the entry and its Action stay); an id
-  that belongs to a built-in command raises ValueError (`WorkspaceController::scriptCommandIds_` is the set of ids a script may replace).
+  that belongs to a built-in command raises ValueError (`ScriptingController::commandIds_` is the set of ids a script may replace).
 - A `shortcut` in `global` or `textInput` needs Ctrl or Alt (or is an F key): `KeyMap::allowedIn`, because a bare key there would fire while the user types in a field.
   The Keyboard page and `set_shortcut` apply the same rule. Esc, Space and bare modifiers are refused everywhere.
 - The command lasts until the editor closes: put the registering script in the **startup folder** (below) to have it back every time, or run it again.
@@ -759,7 +760,7 @@ on the Keyboard page like any other). `callback(doc)` runs as an ordinary script
   the callback in `_callbacks`. ValueError for an unknown id or a built-in command. Keys the user set for it stay in `keymap.json5` (they move to `pending_`) and
   apply again if the command is registered again. `CommandRegistry::remove` erases the entry (so `Entry` pointers die with it), `KeyMap::removeDefaults`
   forgets it, and the controller's Actions live in a `std::list` so removing one leaves the others where the run loop points. Hook:
-  `ScriptCommandHost::removeCommand` (`WorkspaceController::removeScriptCommand`).
+  `ScriptCommandHost::removeCommand` (`ScriptingController::removeScriptCommand`).
 - A key the user set for a script command is kept in `keymap.json5` even while the script has not run: `KeyMap` keeps overrides of commands it does not know
   (`pending_`) and applies them when `addDefaults` sees the command.
 - The callbacks live in `curvy.commands._callbacks` (a dict in the module, released with the interpreter); the module is looked up by name when needed, never
@@ -768,11 +769,11 @@ on the Keyboard page like any other). `callback(doc)` runs as an ordinary script
 **Startup folder (2026-11-22).** Every `.py` in `startup/` next to `settings.json5` (`%LOCALAPPDATA%\curvy\startup`, a sibling of `scripts/`) runs once at launch, in name
 order (case-insensitive, so `01_commands.py` before `02_more.py`), after the window is up and before a `--run` script. They run one after the other as ordinary
 script runs (`doc`, console output, time limit, one undo step) named `startup/<file>.py` in the console; the next starts from the console's `onFinished`
-(`WorkspaceController::runStartupScripts` / `runNextStartupScript`, `startupQueue_`). A script that raises is shown in the console and the status bar and the
+(`ScriptingController::runStartupScripts` / `runNextStartupScript`, `startupQueue_`). A script that raises is shown in the console and the status bar and the
 rest still run; an empty or unreadable file is skipped. If a `--open` file is still loading the run waits for it. The folder is not created for the user, and a
 window without a settings path (the unit tests) never reads it. Trust: the folder is the user's own, like `scripts/`, so there is no allow prompt.
 
-`ScriptCommandHost::addCommand` is the hook (`WorkspaceController::addScriptCommand`: `CommandRegistry::add` or `replace`, `KeyMap::addDefaults`, one Action).
+`ScriptCommandHost::addCommand` is the hook (`ScriptingController::addScriptCommand`: `CommandRegistry::add` or `replace`, `KeyMap::addDefaults`, one Action).
 Tests: `ScriptModule.aScriptRegistersItsOwnCommandAndTheEditorRunsItsCallbackWithTheDocument`, `registeringRefusesBadIdsCallbacksKeysAndBuiltInCommands`, and
 `MarqueeTest.aScriptCanRegisterACommandWithAKeyAndRegisteringAgainReplacesIt` (the real window). Chords and unregister: `commandsTakeChordShortcuts`,
 `aScriptUnregistersItsOwnCommandButNotABuiltInOne`. The startup runner and `removeScriptCommand` are controller code with no unit test (private members); a GUI
