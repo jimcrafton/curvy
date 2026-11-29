@@ -1,0 +1,68 @@
+#include "pythonconsole.h"
+#include "testsupport.h"
+
+#include <filesystem>
+#include <fstream>
+#include <stdexcept>
+#include <string>
+
+namespace {
+
+    class ScriptingControllerTest : public curvytest::WorkspaceTest {
+    protected:
+        void SetUp() override {
+            std::filesystem::remove_all(folder_);
+            std::filesystem::create_directories(folder_);
+            WorkspaceTest::SetUp();
+        }
+
+        void TearDown() override {
+            WorkspaceTest::TearDown();
+            curvytest::sharedConsole().setMainThreadPoster(nullptr);
+            std::filesystem::remove_all(folder_);
+        }
+
+        std::string settingsPath() const override {
+            return (folder_ / "settings.json5").u8string();
+        }
+
+        curvy::ScriptingController& controller() {
+            for (newui::Component* component : frame_.rootView().components()) {
+                if (auto* found = dynamic_cast<curvy::ScriptingController*>(component)) {
+                    return *found;
+                }
+            }
+            throw std::runtime_error("the window has no ScriptingController");
+        }
+
+        const std::filesystem::path folder_ = curvytest::tempFile("curvyScriptingController");
+    };
+
+}
+
+TEST_F(ScriptingControllerTest, theScriptFoldersAreBesideTheSettingsFile) {
+    EXPECT_EQ(controller().userScriptsFolder(), folder_ / "scripts");
+    EXPECT_EQ(controller().startupScriptsFolder(), folder_ / "startup");
+}
+
+TEST_F(ScriptingControllerTest, aWindowBuiltWithoutAConsoleHasNoPythonPanels) {
+    EXPECT_EQ(window().rightDock().panel("pyconsole"), nullptr);
+    EXPECT_EQ(window().rightDock().panel("pyeditor"), nullptr);
+    EXPECT_FALSE(controller().cancelRunning());
+}
+
+TEST_F(ScriptingControllerTest, aRunWithoutPythonEndsWithItsExitCode) {
+    int code = -1;
+    controller().onExitCode += [&code](curvy::ScriptingController&, int result) {
+        code = result;
+        return newui::SyncReturn::Handled;
+    };
+    window().runScriptFile((folder_ / "missing.py").u8string(), {}, false);
+    EXPECT_EQ(code, 4);
+    EXPECT_EQ(window().exitCode(), 4);
+    EXPECT_FALSE(controller().closingAfterRun());
+}
+
+TEST_F(ScriptingControllerTest, theScriptsMenuAlwaysOffersTheUsersFolder) {
+    EXPECT_FALSE(controller().menuEntries().empty());
+}
