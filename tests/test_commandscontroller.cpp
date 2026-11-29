@@ -1,0 +1,108 @@
+#include "testsupport.h"
+
+#include "curvy/commandscontroller.h"
+
+#include <newui/keyboard_constants.h>
+
+#include <optional>
+#include <string>
+
+namespace {
+
+    // A second CommandsController beside the window's own, over the window's views. It never registers actions with the loop's
+    // contexts, so the window's stay as they are.
+    class CommandsControllerTest : public curvytest::WorkspaceTest {
+    protected:
+        void SetUp() override {
+            WorkspaceTest::SetUp();
+            commands_ = frame_.rootView().createOwned<curvy::CommandsController>(frame_, window().workspace(), newui::RunLoop::current(),
+                                                                                 window().canvas(), window().graph(), window().menu(),
+                                                                                 window().tools(), noSettings_);
+        }
+
+        void TearDown() override {
+            commands_->free();
+            WorkspaceTest::TearDown();
+        }
+
+        std::string said() {
+            return window().workspace().hintKeys();
+        }
+
+        std::string noSettings_;
+        curvy::CommandsController* commands_ = nullptr;
+    };
+
+}
+
+TEST_F(CommandsControllerTest, runsACommandAndSaysSoAfterwards) {
+    int ran = 0;
+    int after = 0;
+    commands_->add("test.one", "One", "Test", [&ran] { ++ran; });
+    commands_->onCommandRun += [&after](curvy::CommandsController&) {
+        ++after;
+        return newui::SyncReturn::Handled;
+    };
+    commands_->run("test.one");
+    EXPECT_EQ(ran, 1);
+    EXPECT_EQ(after, 1);
+}
+
+TEST_F(CommandsControllerTest, saysWhatCannotRunAndStillSaysItRan) {
+    int after = 0;
+    commands_->onCommandRun += [&after](curvy::CommandsController&) {
+        ++after;
+        return newui::SyncReturn::Handled;
+    };
+    commands_->registerPlannedCommands();
+    commands_->run("test.missing");
+    EXPECT_EQ(said(), "(test.missing is not wired yet)");
+    commands_->run("tool.rect");
+    EXPECT_EQ(said(), "The rect tool is not built yet");
+    commands_->run("edit.delete");
+    EXPECT_EQ(said(), "Delete is not built yet");
+    EXPECT_EQ(after, 3);
+}
+
+TEST_F(CommandsControllerTest, aRunningTaskRefusesAllButTheAllowedCommands) {
+    int refused = 0;
+    int allowed = 0;
+    commands_->add("test.refused", "Refused", "Test", [&refused] { ++refused; });
+    commands_->add("test.allowed", "Allowed", "Test", [&allowed] { ++allowed; }).allowedWhileBusy = true;
+    commands_->busyTask.set(*commands_, [] { return std::optional<std::string>("Saving"); });
+    commands_->run("test.refused");
+    EXPECT_EQ(said(), "Saving - wait for it to finish, or press Esc to cancel");
+    commands_->run("test.allowed");
+    EXPECT_EQ(refused, 0);
+    EXPECT_EQ(allowed, 1);
+}
+
+TEST_F(CommandsControllerTest, plannedCommandsLeaveTheOnesAlreadyAdded) {
+    commands_->add("tool.rect", "A real rectangle", "Tools", [] {});
+    commands_->registerPlannedCommands();
+    ASSERT_NE(nullptr, commands_->registry().find("tool.rect"));
+    EXPECT_FALSE(commands_->registry().find("tool.rect")->planned);
+    EXPECT_TRUE(commands_->registry().find("tool.ellipse")->planned);
+}
+
+TEST_F(CommandsControllerTest, definesRedefinesAndRemovesACommandWithItsKeys) {
+    commands_->define("test.late", "Late", "Test", [] {}, {{"global", newui::vkLetterJ, newui::kmCtrl}});
+    EXPECT_EQ(commands_->shortcutFor("test.late"), "Ctrl+J");
+    int ran = 0;
+    commands_->define("test.late", "Later", "Test", [&ran] { ++ran; }, {{"global", newui::vkLetterK, newui::kmCtrl}});
+    EXPECT_EQ(commands_->registry().find("test.late")->title, "Later");
+    EXPECT_EQ(commands_->shortcutFor("test.late"), "Ctrl+K");
+    commands_->run("test.late");
+    EXPECT_EQ(ran, 1);
+
+    commands_->undefine("test.late");
+    EXPECT_FALSE(commands_->registry().has("test.late"));
+    EXPECT_EQ(commands_->shortcutFor("test.late"), "");
+    commands_->undefine("test.late");
+}
+
+TEST_F(CommandsControllerTest, theRingHintSkipsTheRingAndTextFieldKeys) {
+    commands_->define("test.keys", "Keys", "Test", [] {},
+                      {{"ring", newui::vkLetterJ, newui::kmUndefined}, {"textInput", newui::vkLetterK, newui::kmCtrl}});
+    EXPECT_EQ(commands_->shortcutFor("test.keys"), "");
+}
