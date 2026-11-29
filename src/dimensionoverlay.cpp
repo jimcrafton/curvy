@@ -242,26 +242,25 @@ namespace curvy {
             field_->setName("dimensionField");
             field_->setVisible(false);
             context_.canvas.addChild(field_);
-            const std::weak_ptr<bool> alive = alive_;
-            field_->onReturnPressed += [this, alive](TextField&) {
-                if (!alive.expired() && editing_) {
+            fieldConnections_.add(field_->onReturnPressed, [this](TextField&) {
+                if (editing_) {
                     commitEdit(narrowText(field_->text()));
                 }
                 return SyncReturn::Handled;
-            };
-            field_->onLostFocus += [this, alive](View&) {
-                if (!alive.expired() && editing_) {
+            });
+            fieldConnections_.add(field_->onLostFocus, [this](View&) {
+                if (editing_) {
                     closeField();
                 }
                 return SyncReturn::Handled;
-            };
-            field_->onKeyDown += [this, alive](View&, std::uint32_t, int, int, std::uint32_t vk) {
-                if (!alive.expired() && editing_ && vk == vkEscape) {
+            });
+            fieldConnections_.add(field_->onKeyDown, [this](View&, std::uint32_t, int, int, std::uint32_t vk) {
+                if (editing_ && vk == vkEscape) {
                     closeField();
                     return SyncReturn::Handled;
                 }
                 return SyncReturn::Ignored;
-            };
+            });
         }
         const DocumentUnits& units = context_.document.units();
         const double shown = Units::toDisplay(label.item.value, Quantity::Length, units, double(context_.document.ppi()));

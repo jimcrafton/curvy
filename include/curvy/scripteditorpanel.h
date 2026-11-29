@@ -33,7 +33,6 @@ namespace curvy {
     class ScriptEditorPanel : public Panel {
     public:
         ScriptEditorPanel();
-        ~ScriptEditorPanel() override;   // writes a pending scratch copy
 
         std::string script() const;
         // Replaces the text and forgets the undo history; the script counts as unmodified.
@@ -122,6 +121,9 @@ namespace curvy {
         static constexpr float kPad = CodeEditorView::kPad;
         static constexpr float kButtonHeight = CodeEditorView::kButtonHeight;
         static constexpr float kProblemHeight = CodeEditorView::kProblemHeight;   // the line under the editor that names a syntax problem
+
+    protected:
+        void beforeDestruction() override;   // writes a pending scratch copy while the editor is still there
 
     private:
         void layoutParts();

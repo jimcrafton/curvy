@@ -23,7 +23,6 @@ namespace curvy {
     class PyConsolePanel : public Panel {
     public:
         PyConsolePanel(ScriptConsole& console, SketchDocument* document);
-        ~PyConsolePanel() override;
 
         void setDocument(SketchDocument* document) { document_ = document; }
         // The editor's selection, which scripts see as `selection`; null (the default) leaves it None.
@@ -59,6 +58,9 @@ namespace curvy {
         // As the Up (-1) and Down (+1) keys do.
         void recall(int direction);
 
+    protected:
+        void beforeDestruction() override;
+
     private:
         static std::wstring widen(const std::string& text);
         void runAndShow(const std::string& code, const std::string& echo);
@@ -73,6 +75,7 @@ namespace curvy {
         std::string echo_;
         newui::Button* cancel_ = nullptr;
         newui::RunLoop::TimerHandle timer_ = newui::RunLoop::kInvalidTimerHandle;
+        newui::RunLoop* loop_ = nullptr;   // the one the progress timer was queued on
         ScriptConsole& console_;
         SketchDocument* document_;
         SelectionModel* selection_ = nullptr;

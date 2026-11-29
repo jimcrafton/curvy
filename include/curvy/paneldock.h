@@ -27,7 +27,6 @@ namespace curvy {
         static constexpr float kTearOffGrabY = 30.0f;
 
         PanelDock(DockLayout& layout, DockSide side);
-        ~PanelDock() override;
 
         // Shows the view in this dock (addChild). The panel must already be in the layout under its id, or it is freed and this throws.
         // The dock outlives its panels: one that is destroyed, docked or floating, is dropped from it as it goes.
@@ -65,6 +64,9 @@ namespace curvy {
         // The user finished dragging a panel's resize strip.
         newui::Delegate<PanelDock, Panel&> onPanelResized;
 
+    protected:
+        void beforeDestruction() override;
+
     private:
         void layoutPanels();
         void placePanels();
@@ -82,6 +84,7 @@ namespace curvy {
         bool placing_ = false;
         bool placeAgain_ = false;
         newui::RunLoop::TimerHandle hintTimer_ = newui::RunLoop::kInvalidTimerHandle;
+        newui::RunLoop* loop_ = nullptr;   // the one the hint's timer was queued on
         void updateHint();
     };
 

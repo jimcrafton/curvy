@@ -33,10 +33,11 @@ namespace curvy {
         };
     }
 
-    PanelDock::~PanelDock() {
-        if (hintTimer_ != RunLoop::kInvalidTimerHandle) {
-            RunLoop::current().cancelDelayed(hintTimer_);
+    void PanelDock::beforeDestruction() {
+        if (loop_ != nullptr) {
+            loop_->cancelPosts(this);
         }
+        SubView::beforeDestruction();
     }
 
     bool PanelDock::scrollBy(float notches) {
@@ -66,12 +67,13 @@ namespace curvy {
             loop.cancelDelayed(hintTimer_);
         }
         try {
-            hintTimer_ = loop.postDelayed(std::chrono::milliseconds(kHintMs), [this]() {
+            hintTimer_ = loop.postDelayed(this, std::chrono::milliseconds(kHintMs), [this]() {
                 hintTimer_ = RunLoop::kInvalidTimerHandle;
                 hint_->setVisible(false);
                 style().markDirty();
                 return true;
             });
+            loop_ = &loop;
         } catch (const std::exception&) {
             // postDelayed throws before the loop runs (a window under test): the hint then simply stays until the next scroll
         }

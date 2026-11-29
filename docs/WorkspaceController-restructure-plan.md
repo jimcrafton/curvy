@@ -354,6 +354,18 @@ library (new `beforeDestruction()`), scripting. The timeline's play timer was al
 controllers (the command registry is freed after it, and no command runs during the teardown). `WorkspaceContext::alive` is gone. Not
 done: items 2 and 3, and the picker / console-poster / status-timer cases, which never used `lifetime()`.
 
+**Items 2 and 3 done 2026-11-29 (awaiting the owner's commit).** Item 2: `DimensionOverlay` and `TraceDimensionTool` (not components) keep
+their text field's handlers in a `newui::Connections` (`fieldConnections_`), so they are removed as the owner goes. The field is a child of
+the canvas and outlives both, because the tools go before the views. The `alive_` tokens are gone. Item 3: `CodeEditorView`, `PanelDock`,
+`PyConsolePanel` and `ScriptEditorPanel` queue their timers under themselves (`postDelayed(this, ...)`) and withdraw them in
+`beforeDestruction()` with `cancelPosts(this)` on the loop they used. Their destructors are gone. `PyConsolePanel` aborts a running script
+there first. `ScriptEditorPanel` writes a pending scratch copy there, while its editor is still whole: from the destructor it read the editor
+after `View::destroy()` had already deleted it. All four are always child views, so `beforeDestruction()` runs for each, whether it is freed
+or its parent is destroyed. New tests: `DimensionOverlayTest.theFieldOutlivesAnOverlayThatGoesWhileEditingAndNoLongerCallsIt`,
+`TraceDimensionToolTest.theFieldOutlivesAToolThatGoesWhileEditingAndNoLongerCallsIt`,
+`ScriptEditorPanelTest.aPanelFreedWhileItsScratchCopyWaitsForAPauseWritesItAsItGoes`. Acceptance holds: no `lifetime()`, `weak_ptr` or
+`alive` guard in `src/` or `include/curvy/`.
+
 #### 9d: remaining weak references
 
 1. The remaining `ComponentRef`s: `SelectionModel::document_`, the script module's `document_`, any left from 9b. Each becomes a raw pointer or is told (rule 3). **The script module's lifetime guard protects Python handles that scripts keep after a document is gone; that is user code, not a design bug.** Keep a guard there, owned by the document, and update the scripting docs and `tests/test_scriptmodule.cpp`. **Confirmed by the owner 2026-11-29.**
@@ -444,7 +456,7 @@ Where a controller can be built without the whole window (with a fake or minimal
 - [x] Stage 8: `AssetsController`, `ScriptingController`, `SwatchesController` (2026-11-28)
 - [x] Stage 9a: newui N1, one teardown order (2026-11-29)
 - [ ] Stage 9b: panels first, creation order is free order, destructor emptied
-- [ ] Stage 9c: queued work cancelled by its owner (after newui N2) — item 1 done 2026-11-29, items 2 and 3 open
+- [x] Stage 9c: queued work cancelled by its owner (after newui N2) (2026-11-29)
 - [x] Stage 9d: remaining weak references (then newui N3, N4) (2026-11-29, with N2-N4)
 - [ ] Stage 9e: `registerCommands` gone, header trimmed, docs updated
 - [ ] Stage 10 (after newui stage 6, frames as components): `main.cpp` creates the frame with `Application::createFrame` and the frame owns `WorkspaceController` (this part done 2026-11-27, with newui's ownership check); `pointFrame_` and `FloatingPanels`' `std::unique_ptr<PanelFrame>`s become owned tool frames (done 2026-11-29: `GraphController` owns the data window, `FloatingPanels` is a component of the `PanelsController` and owns the panel frames; `LibraryController` owns its `LibraryDocument` too); window placement may move to `Frame` settings

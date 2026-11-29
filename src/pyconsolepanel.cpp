@@ -84,13 +84,14 @@ namespace curvy {
         layoutParts();
     }
 
-    PyConsolePanel::~PyConsolePanel() {
-        if (timer_ != RunLoop::kInvalidTimerHandle) {
-            RunLoop::current().cancelDelayed(timer_);
-        }
+    void PyConsolePanel::beforeDestruction() {
         if (running_) {
             console_.abort();   // the script's thread would otherwise outlive the document it edits
         }
+        if (loop_ != nullptr) {
+            loop_->cancelPosts(this);
+        }
+        Panel::beforeDestruction();
     }
 
     void PyConsolePanel::layoutParts() {
@@ -167,10 +168,11 @@ namespace curvy {
         showRunning();
         RunLoop& loop = RunLoop::current();
         if (loop) {   // no loop in a test: the transcript is refreshed when the result arrives
-            timer_ = loop.postDelayed(std::chrono::milliseconds(100), [this]() {
+            timer_ = loop.postDelayed(this, std::chrono::milliseconds(100), [this]() {
                 showRunning();
                 return false;
             });
+            loop_ = &loop;
         }
         onRunningChanged(*this, true);
     }
@@ -189,7 +191,7 @@ namespace curvy {
 
     void PyConsolePanel::finishRun(const ScriptResult& result) {
         if (timer_ != RunLoop::kInvalidTimerHandle) {
-            RunLoop::current().cancelDelayed(timer_);
+            loop_->cancelDelayed(timer_);
             timer_ = RunLoop::kInvalidTimerHandle;
         }
         running_ = false;

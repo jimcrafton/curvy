@@ -60,7 +60,6 @@ namespace curvy {
         // `language` gives the colours, folds and indentation (null: plain text). `namePrefix` names the parts ("pyEditor" gives
         // pyEditorText, pyEditorFind, ...), so each editor's parts can be told apart.
         CodeEditorView(std::shared_ptr<const CodeLanguage> language, const std::string& namePrefix);
-        ~CodeEditorView() override;
 
         std::string text() const;
         // Replaces the text, forgets the undo history and counts it as unmodified.
@@ -125,6 +124,9 @@ namespace curvy {
         // What is on show, for tests.
         newui::TextFoldingControl* textControl() const { return text_; }
         std::string fontName() const { return text_->font().name(); }
+
+    protected:
+        void beforeDestruction() override;
 
     private:
         struct FindMatch {

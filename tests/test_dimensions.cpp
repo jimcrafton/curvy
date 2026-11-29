@@ -9,6 +9,7 @@
 #include <newui/pen.h>
 
 #include <cmath>
+#include <memory>
 
 namespace {
 
@@ -411,6 +412,25 @@ TEST_F(DimensionOverlayTest, cancellingTheEditorKeepsTheSize) {
     window().doubleClicked(pen_, centreOf(label(Kind::Width)->rect), newui::mbmLeftButton, 0);
     overlay().cancelEdit();
     EXPECT_FALSE(overlay().editing());
+    EXPECT_NEAR(width(), 120.0, 1e-3);
+}
+
+TEST_F(DimensionOverlayTest, theFieldOutlivesAnOverlayThatGoesWhileEditingAndNoLongerCallsIt) {
+    curvy::ToolContext context{window().document(), selection(), canvas(), window().settings()};
+    context.say = [](const std::string&) {};
+    context.documentOpen = []() { return true; };
+    context.graphShown = []() { return false; };
+    auto other = std::make_unique<curvy::DimensionOverlay>(context);
+    ASSERT_FALSE(other->labels().empty());
+    ASSERT_TRUE(other->beginEdit(centreOf(other->labels().front().rect)));
+    auto* field = dynamic_cast<newui::TextField*>(canvas().findView("dimensionField"));
+    ASSERT_NE(nullptr, field);
+    EXPECT_FALSE(field->onReturnPressed.empty());
+    other.reset();
+    EXPECT_TRUE(field->onReturnPressed.empty());
+    field->setText(L"1 in");
+    field->onReturnPressed(*field);
+    field->onLostFocus(*field);
     EXPECT_NEAR(width(), 120.0, 1e-3);
 }
 

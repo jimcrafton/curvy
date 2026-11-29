@@ -8,6 +8,7 @@
 #include <newui/pen.h>
 
 #include <filesystem>
+#include <memory>
 
 using curvy::TraceItem;
 
@@ -884,6 +885,28 @@ TEST_F(TraceDimensionToolTest, aClickOnAShapeLabelsItsFiguresAndAClickElsewhereD
     click(500.0, 600.0);
     EXPECT_FALSE(dimensionTool().chosen().has_value());
     EXPECT_TRUE(dimensionTool().labels().empty());
+}
+
+TEST_F(TraceDimensionToolTest, theFieldOutlivesAToolThatGoesWhileEditingAndNoLongerCallsIt) {
+    curvy::ToolContext context{window().document(), window().graph().selectionModel(), canvas(), window().settings()};
+    context.say = [](const std::string&) {};
+    context.documentOpen = []() { return true; };
+    context.graphShown = []() { return false; };
+    context.menuOpen = []() { return false; };
+    auto other = std::make_unique<curvy::TraceDimensionTool>(context);
+    other->choose(0);
+    ASSERT_FALSE(other->labels().empty());
+    const newui::Rect& r = other->labels().front().rect;
+    ASSERT_TRUE(other->beginEdit(newui::Point(r.left() + r.width() * 0.5f, r.top() + r.height() * 0.5f)));
+    auto* field = dynamic_cast<newui::TextField*>(canvas().findView("traceDimensionField"));
+    ASSERT_NE(nullptr, field);
+    EXPECT_FALSE(field->onReturnPressed.empty());
+    other.reset();
+    EXPECT_TRUE(field->onReturnPressed.empty());
+    field->setText(L"150pt");
+    field->onReturnPressed(*field);
+    field->onLostFocus(*field);
+    EXPECT_EQ(200.0, trace().items()[0].width);
 }
 
 TEST_F(TraceDimensionToolTest, doubleClickingAFigureAndTypingAValueResizesTheShapeInOneUndoStep) {

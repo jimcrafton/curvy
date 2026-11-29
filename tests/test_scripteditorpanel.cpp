@@ -7,9 +7,11 @@
 
 #include <newui/fontmanager.h>
 #include <newui/keyboard_constants.h>
+#include <newui/runloop.h>
 
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 
 namespace {
 
@@ -699,6 +701,33 @@ TEST_F(ScriptEditorPanelTest, unsavedTextComesBackInTheNextSessionFromTheScratch
     std::string error;
     ASSERT_TRUE(next->save(file_, error)) << error;
     EXPECT_FALSE(std::filesystem::exists(scratch));   // saved: nothing left to restore
+    std::filesystem::remove(scratch);
+}
+
+TEST_F(ScriptEditorPanelTest, aPanelFreedWhileItsScratchCopyWaitsForAPauseWritesItAsItGoes) {
+    const std::filesystem::path scratch = std::filesystem::temp_directory_path() / "curvyScriptEditorScratch3.py";
+    std::filesystem::remove(scratch);
+    auto* going = new curvy::ScriptEditorPanel();
+    frame_.rootView().addChild(going);
+    going->setScratchFile(scratch);
+    curvytest::settleRunLoop();
+    newui::RunLoop& loop = newui::RunLoop::current();
+    bool waitedBeforeFree = false;
+    loop.post([&]() {
+        going->textControl()->model().insert(0, L"pending = 1\n");   // with the loop running the copy waits for a pause in typing
+        waitedBeforeFree = !std::filesystem::exists(scratch);
+        going->free();
+        loop.postDelayed(std::chrono::milliseconds(1200), [&loop]() {   // past the pause: the withdrawn timer would have run by now
+            loop.quit();
+            return true;
+        });
+    });
+    loop.run();
+    EXPECT_TRUE(waitedBeforeFree);
+    std::ifstream in(scratch, std::ios::binary);
+    const std::string written((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    EXPECT_EQ("pending = 1\n", written);
+    in.close();
     std::filesystem::remove(scratch);
 }
 

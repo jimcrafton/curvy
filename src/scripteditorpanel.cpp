@@ -105,13 +105,14 @@ namespace curvy {
         layoutParts();
     }
 
-    ScriptEditorPanel::~ScriptEditorPanel() {
-        if (loop_ != nullptr && scratchTimer_ != RunLoop::kInvalidTimerHandle) {
-            loop_->cancelDelayed(scratchTimer_);
+    void ScriptEditorPanel::beforeDestruction() {
+        if (loop_ != nullptr) {
+            loop_->cancelPosts(this);
         }
         if (scratchDirty_) {
             writeScratch();   // a pause was still running: do not lose what was typed in it
         }
+        Panel::beforeDestruction();
     }
 
     void ScriptEditorPanel::applySettings(const Settings& settings) {
@@ -188,7 +189,7 @@ namespace curvy {
         if (scratchTimer_ != RunLoop::kInvalidTimerHandle) {
             loop.cancelDelayed(scratchTimer_);
         }
-        scratchTimer_ = loop.postDelayed(kScratchDelay, [this]() {
+        scratchTimer_ = loop.postDelayed(this, kScratchDelay, [this]() {
             scratchTimer_ = RunLoop::kInvalidTimerHandle;
             writeScratch();
             return true;

@@ -82,7 +82,7 @@ namespace curvy {
         newui::TextField* field_ = nullptr;   // a child of the canvas, made on first use and kept (hidden) for as long as the canvas lives
         std::optional<DimensionItem::Kind> editKind_;
         bool editing_ = false;
-        std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
+        newui::Connections fieldConnections_;   // the field outlives this, so its handlers are removed as this goes
     };
 
 }

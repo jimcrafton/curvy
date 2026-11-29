@@ -409,15 +409,11 @@ namespace curvy {
         layoutParts();
     }
 
-    CodeEditorView::~CodeEditorView() {
+    void CodeEditorView::beforeDestruction() {
         if (loop_ != nullptr) {
-            if (highlightTimer_ != RunLoop::kInvalidTimerHandle) {
-                loop_->cancelDelayed(highlightTimer_);
-            }
-            if (syntaxTimer_ != RunLoop::kInvalidTimerHandle) {
-                loop_->cancelDelayed(syntaxTimer_);
-            }
+            loop_->cancelPosts(this);
         }
+        SubView::beforeDestruction();
     }
 
     std::string CodeEditorView::text() const {
@@ -579,7 +575,7 @@ namespace curvy {
         if (highlightTimer_ != RunLoop::kInvalidTimerHandle) {
             loop.cancelDelayed(highlightTimer_);
         }
-        highlightTimer_ = loop.postDelayed(kHighlightDelay, [this]() {
+        highlightTimer_ = loop.postDelayed(this, kHighlightDelay, [this]() {
             highlightTimer_ = RunLoop::kInvalidTimerHandle;
             refreshHighlight();
             return true;   // once
@@ -599,7 +595,7 @@ namespace curvy {
         if (syntaxTimer_ != RunLoop::kInvalidTimerHandle) {
             loop.cancelDelayed(syntaxTimer_);
         }
-        syntaxTimer_ = loop.postDelayed(kSyntaxDelay, [this]() {
+        syntaxTimer_ = loop.postDelayed(this, kSyntaxDelay, [this]() {
             syntaxTimer_ = RunLoop::kInvalidTimerHandle;
             checkSyntax();
             return true;   // once
