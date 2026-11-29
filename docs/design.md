@@ -280,5 +280,6 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
     freeing a controller must not take them off the window. The workspace destructor frees the controller last. The floating panel
     windows stay with the controller. The timeline's `TimelineBar` is now owned by the root view too, not by `TimelineController`.
   - `curvyTests` 1297 pass, 1 skipped (release and debug). AddressSanitizer and the GUI suite not run for this stage.
-  - Found while pinning the old behaviour, not changed: a row's `collapsed` default reaches the layout but never the panel view, so with
-    no saved state Select by, Assets and Timeline start open.
+  - Found while pinning the old behaviour, fixed afterwards as its own change: a row's `collapsed` default reached the layout but never
+    the panel view, so with no saved state Select by, Assets and Timeline started open. `PanelDock::addPanel` now gives the view the
+    layout's state; a saved state still wins. Panels an earlier session saved as open stay open.

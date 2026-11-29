@@ -93,6 +93,7 @@ namespace curvy {
             throw std::runtime_error("PanelDock: the layout has no panel \"" + id + "\"");
         }
         panels_[panel->id()] = panel;
+        panel->setCollapsed(layout_.find(panel->id())->collapsed);
         addChild(panel);
         reorderChild(outline_, ~std::size_t(0));   // clamped to the end: the outline and the line draw over the panels
         reorderChild(dropLine_, ~std::size_t(0));

@@ -43,6 +43,27 @@ namespace {
         }
     };
 
+
+    // As the settings of an earlier session would have it: one panel left open that starts collapsed, one the other way round.
+    class PanelStartupStateTest : public PanelTableTest {
+    protected:
+        void SetUp() override {
+            curvy::Settings::PanelState assets;
+            assets.id = "assets";
+            curvy::Settings::PanelState document;
+            document.id = "document";
+            document.collapsed = true;
+            settings_.panels = {assets, document};
+            PanelTableTest::SetUp();
+        }
+    };
+
+}
+
+TEST_F(PanelStartupStateTest, theSavedStateWinsOverTheDefault) {
+    EXPECT_FALSE(window().rightDock().panel("assets")->collapsed());
+    EXPECT_TRUE(window().rightDock().panel("document")->collapsed());
+    EXPECT_TRUE(window().rightDock().panel("timeline")->collapsed()) << "not saved, so the default";
 }
 
 TEST_F(PanelTableTest, hasThePanelsInOrderWithTheirDefaults) {
@@ -61,7 +82,15 @@ TEST_F(PanelTableTest, hasThePanelsInOrderWithTheirDefaults) {
         EXPECT_EQ(info.side, curvy::DockSide::Right) << info.id;
         ASSERT_NE(nullptr, window().rightDock().panel(info.id)) << info.id;
         EXPECT_EQ(window().rightDock().panel(info.id)->parent(), &window().rightDock()) << info.id;
+        EXPECT_EQ(window().rightDock().panel(info.id)->collapsed(), info.collapsed) << info.id;
     }
+}
+
+TEST_F(PanelTableTest, aPanelThatStartsCollapsedOpensWhenAsked) {
+    curvy::Panel& assets = *window().rightDock().panel("assets");
+    ASSERT_TRUE(assets.collapsed());
+    assets.setCollapsed(false);
+    EXPECT_FALSE(window().panelLayout().find("assets")->collapsed);
 }
 
 TEST_F(PanelTableTest, savesNothingUntilAPanelChanges) {
@@ -74,15 +103,14 @@ TEST_F(PanelTableTest, savesEveryPanelAsTheUserLeftIt) {
     layout.tearOff("node", 300.0f, 250.0f);
     layout.move("timeline", 0);
     window().rightDock().panel("document")->setCollapsed(true);
-    // The table's `collapsed` default never reaches the panel views, so Select by and Timeline are saved as open.
     const std::vector<std::string> expected = {
-        "timeline",
+        "timeline collapsed",
         "document collapsed",
         "node floating",
         "transform hidden",
         "toolOptions",
-        "select",
-        "assets",
+        "select collapsed",
+        "assets collapsed",
         "pyconsole",
         "pyeditor"};
     EXPECT_EQ(saved(), expected);

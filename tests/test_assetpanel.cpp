@@ -155,6 +155,7 @@ TEST_F(AssetPanelTest, searchAndCategoryNarrowTheList) {
 TEST_F(AssetPanelTest, addPutsAnInstanceInTheGraphWiredFromTheSelectedNodeAsOneUndoStep) {
     const curvy::NodeRef line = document().addGraphNode("line");
     selection().set(line);
+    panel().setCollapsed(false);   // a collapsed panel does not follow the graph until it is opened
     panel().clickRow("wobbleAsset");
     const std::size_t depth = document().undoStack().depth();
     panel().clickButton("addInstanceButton");
