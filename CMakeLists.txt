@@ -97,6 +97,8 @@ add_library(curvy_core STATIC
     src/timelinecontroller.cpp
     src/commandscontroller.cpp
     src/panelscontroller.cpp
+    src/documentscontroller.cpp
+    src/settingscontroller.cpp
     src/dockcontroller.cpp
     src/documentpanel.cpp
     src/floatingpanels.cpp

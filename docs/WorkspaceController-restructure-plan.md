@@ -234,6 +234,8 @@ Acceptance: panel order, titles, collapsed defaults, floating state and saved pa
 
 Acceptance: new/open/save/close/discard flows, autosave and recovery (if wired here), theme switching, window placement restore; `test_unsaved.cpp`, `test_curvy_native_file.py`, `test_workspace.cpp`.
 
+**Done 2026-11-28 (awaiting the owner's commit).** Notes: `design.md`, "WorkspaceController restructure". `documents_` and the document stay in `WorkspaceController` (against step 1: the root view frees the controller while the workspace still uses the document). `SettingsController` is built in the `WorkspaceController` constructor, for `restoreWindow`. `view.toggleRulers` and `snap.toggle` stay for stage 6. Autosave and recovery are not wired here. The GUI suite has not been run.
+
 ### Stage 6: `CanvasInputController` and `RingsController`
 
 1. Canvas input: `pointer_`, `pointerKnown_`, `panning_`, `zooming_`, `zoomFrom_`, `zoomStart_`, `spaceDown_`, `spaceUsed_`, `spaceStart_`, `tools_`, `selectTool_`, `optionsCard_`, `perspectivePicker_`, `guideDrag_`, and `pressedOnCanvas`, `pressed`, `filterPress`, `doubleClicked`, `toolEvent`, `makeTools`, `showToolOptions`, `optionsInPanel`, `syncOptionsCard`, `syncToolOptionsPanel`, `showChosenSizeCard`, `handleMouseMove`, `handleMouseUp`, `runGuideCommand`, `keyName`. Tool commands (the `tool` and `options` helpers) move with it.
@@ -330,7 +332,7 @@ Where a controller can be built without the whole window (with a fake or minimal
 - [x] Stage 2: `TimelineController`; `onTimeMoved` (and edit hooks) multicast (2026-11-28)
 - [x] Stage 3: `CommandsController` (2026-11-28)
 - [x] Stage 4: `PanelsController`, panel table (2026-11-28)
-- [ ] Stage 5: `DocumentsController`, `SettingsController`
+- [x] Stage 5: `DocumentsController`, `SettingsController` (2026-11-28)
 - [ ] Stage 6: `CanvasInputController`, `RingsController`, key dispatch
 - [ ] Stage 7: `GraphController`, `LibraryController`
 - [ ] Stage 8: `AssetsController`, `ScriptingController`, `SwatchesController`

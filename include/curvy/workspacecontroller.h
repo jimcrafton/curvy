@@ -1,8 +1,9 @@
 #pragma once
 
-#include "curvy/backgroundtask.h"
 #include "curvy/canvasview.h"
 #include "curvy/commandscontroller.h"
+#include "curvy/documentscontroller.h"
+#include "curvy/settingscontroller.h"
 #include "curvy/documentpanel.h"
 #include "curvy/panelscontroller.h"
 #include "curvy/graphcrumbs.h"
@@ -80,19 +81,28 @@ namespace curvy {
     class WorkspaceController : public newui::FrameController {
     public:
         // `settings` is what the session keeps (theme, window, docks, ...); it is written to `settingsPath` after each change, and not at all
-        // when the path is empty. The constructor only stores what it is given: the Frame has no native window yet, so the views are found, the
-        // overlays and the tool window built and the blank state shown in frameDidLoad(), when the window is created (Frame::onCreated).
+        // when the path is empty. The Frame has no native window yet, so the constructor builds only the SettingsController (restoreWindow
+        // comes before the window); the views are found, the overlays and the tool window built and the blank state shown in
+        // frameDidLoad(), when the window is created (Frame::onCreated).
         WorkspaceController(newui::Frame& frame, Settings& settings, const std::string& settingsPath = std::string());
         ~WorkspaceController() override;
         WorkspaceController(const WorkspaceController&) = delete;
         WorkspaceController& operator=(const WorkspaceController&) = delete;
 
         // Chooses the colour set from the tokens in theme.h; call it before the window is built. setDarkTheme switches a window that is up.
-        static void applyTheme(bool dark);
-        void setDarkTheme(bool dark);
+        static void applyTheme(bool dark) { SettingsController::applyTheme(dark); }
+        void setDarkTheme(bool dark) {
+            if (settingsController_) {
+                settingsController_->setDarkTheme(dark);
+            }
+        }
 
         Settings& settings() { return settings_; }
-        void setSettingsPath(const std::string& path) { settingsPath_ = path; }
+        void setSettingsPath(const std::string& path) {
+            if (settingsController_) {
+                settingsController_->setPath(path);
+            }
+        }
         // The Python console the right dock's Python panel runs scripts in; call before the window is created. Without one there is no Python panel.
         // Gives the console the run loop to reach the main thread through, so scripts run in the background.
         void setScriptConsole(ScriptConsole* console);
@@ -107,33 +117,56 @@ namespace curvy {
         void runStartupScripts();
         std::filesystem::path startupScriptsFolder() const;
         int exitCode() const { return exitCode_; }
-        void saveSettings() const;
-        // Puts the window where the last session left it (when that is still on a screen), maximized if it was; call before the window is
-        // created (it sets the Frame's bounds). The window is saved when it closes.
-        void restoreWindow();
-        void saveWindow();
+        // What follows forwards to the SettingsController and the DocumentsController, which say what each one does. All of it does nothing
+        // once they are gone with the window, and the document calls also before the window is loaded.
+        void saveSettings() const {
+            if (settingsController_) {
+                settingsController_->save();
+            }
+        }
+        // Call before the window is created. The window is saved when it closes.
+        void restoreWindow() {
+            if (settingsController_) {
+                settingsController_->restoreWindow();
+            }
+        }
+        void saveWindow() {
+            if (settingsController_) {
+                settingsController_->saveWindow();
+            }
+        }
+        bool settingsDialog() { return settingsController_ && commands_ && settingsController_->runDialog(*commands_, *model_); }
 
-        // Starts a blank document with an empty page of this size (points) and shows it; whatever was open is replaced.
-        void newDocument(const std::string& name, float width, float height);
-        // The New Document dialog, then a blank document with the choices made there; false when cancelled.
-        bool newDocumentDialog();
-        // The Document Setup dialog on the open document (its name, page size, resolution, color mode and background); false when
-        // cancelled or nothing is open.
-        bool documentSetup();
-        // The Settings dialog: every change shows in the workspace at once; OK keeps and saves them, Cancel puts the old ones back.
-        bool settingsDialog();
-
-        // Opens / saves a .curvy file on a background thread: the hint bar shows the progress and Esc cancels. With an empty path the file
-        // dialog is asked; save with no path writes to the document's own file, asking only when it has none. Nothing else runs meanwhile.
-        void openFile(const std::string& path = std::string());
-        void saveFile(const std::string& path = std::string());
-        // True when the open document has no unsaved edits, or the user saved or discarded them; false when they cancelled.
-        bool confirmDiscard();
-        void showTitle();
+        void newDocument(const std::string& name, float width, float height) {
+            if (documentsController_) {
+                documentsController_->newDocument(name, width, height);
+            }
+        }
+        bool newDocumentDialog() { return documentsController_ && documentsController_->newDocumentDialog(); }
+        bool documentSetup() { return documentsController_ && documentsController_->documentSetup(); }
+        void openFile(const std::string& path = std::string()) {
+            if (documentsController_) {
+                documentsController_->openFile(path);
+            }
+        }
+        void saveFile(const std::string& path = std::string()) {
+            if (documentsController_) {
+                documentsController_->saveFile(path);
+            }
+        }
+        bool confirmDiscard() { return !documentsController_ || documentsController_->confirmDiscard(); }
+        void showTitle() {
+            if (documentsController_) {
+                documentsController_->showTitle();
+            }
+        }
         newui::DocumentController& documents() { return documents_; }
-        // After an open: when the file had damaged layers or groups, asks whether to repair them.
-        void offerObjectRepair();
-        bool busy() const { return busy_; }
+        void offerObjectRepair() {
+            if (documentsController_) {
+                documentsController_->offerObjectRepair();
+            }
+        }
+        bool busy() const { return documentsController_ && documentsController_->busy(); }
 
         // The node graph view over the canvas (the Graph button, Tab and the View ring's Graph slot toggle it).
         void showGraph(bool show);
@@ -271,17 +304,10 @@ namespace curvy {
         newui::SyncReturn handleMouseUp(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         newui::SyncReturn handleRingCommand(RadialMenu& sender, const std::string& command);
 
-        // Runs `work` (a load or save of document_) on the worker, ticking the progress into the hint bar; `finish` runs on the UI thread
-        // with whether it succeeded.
-        void runTask(const std::string& label, std::function<bool()> work, std::function<void(bool)> finish);
-        bool tickTask();
-        void finishTask(bool ok);
-        void showDocument();
-        // The canvas and graph view as they are now, for the file's "view" section; applyView puts a saved one back (no canvas part: fitted;
-        // no graph part: the canvas shows). Both need a document to be open.
-        ViewState captureView() const;
-        void applyView(const ViewState& view);
-        static std::string fileNameOf(const std::string& path);
+        // Builds the DocumentsController and connects what other features do when the document changes.
+        void createDocumentsController();
+        // What the other features do when the settings change.
+        void followSettings();
         // What a swatch strip's menus ask the workspace for (see SwatchPaletteController): the file dialogs, and the selection.
         // The rows of the panel table, then the dock and panels, and what needs the panels to exist.
         void createPanels();
@@ -325,9 +351,7 @@ namespace curvy {
         void placeTraceImage();
         void selectColorUsers(const std::vector<NodeRef>& users);
 
-        void startDocument(const NewDocumentModel& settings);
         void bindViews();
-        void applyContentBackground();
         void focusCanvas();
         void showScriptsMenu(const newui::Point& screen);
         void showRulerMenu(const newui::Point& at);
@@ -351,7 +375,6 @@ namespace curvy {
         newui::SyncReturn handleGraphMouseDown(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         newui::SyncReturn handleGraphMouseMove(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         newui::SyncReturn handleGraphMouseUp(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
-        void applySettings(const Settings& settings);
         void showRing(const RadialRing& ring, const newui::Point& at, bool byPress);
         newui::Point ringPoint() const;
         void paintTop(BLContext& ctx) const;
@@ -359,7 +382,9 @@ namespace curvy {
 
         newui::Frame& frame_;
         Settings& settings_;
-        std::string settingsPath_;
+        // Owned by the root view like the other feature controllers; this one first, as it is needed before the window exists.
+        newui::ComponentRef<SettingsController> settingsController_;
+        const std::string& settingsPath() const { return settingsController_->path(); }
         newui::DocumentController documents_;
         SketchDocument& document_;   // owned by documents_
         CanvasView* canvas_ = nullptr;
@@ -413,11 +438,9 @@ namespace curvy {
         WorkspaceModel* model_ = nullptr;   // owned by the Controller base (setModel)
         newui::Connections connections_;
 
-        BackgroundTask task_;
-        std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);   // posts from the worker that arrive after this is gone find false
+        newui::ComponentRef<DocumentsController> documentsController_;
+        std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);   // posts from other threads that arrive after this is gone find false
         newui::RunLoop* loop_ = nullptr;
-        newui::RunLoop::TimerHandle timer_ = newui::RunLoop::kInvalidTimerHandle;
-        bool busy_ = false;
         // The status bar line of a running script: how long it has run (and its progress), refreshed every few seconds.
         void startScriptStatus();
         void stopScriptStatus();
@@ -433,9 +456,6 @@ namespace curvy {
         newui::RunLoop::TimerHandle commandLineTimer_ = newui::RunLoop::kInvalidTimerHandle;
         std::size_t commandLinePrinted_ = 0;
         std::chrono::steady_clock::time_point scriptStarted_;
-        std::string taskLabel_;
-        int taskPercent_ = -1;
-        std::function<void(bool)> taskFinish_;
 
         newui::Point pointer_;
         bool pointerKnown_ = false;

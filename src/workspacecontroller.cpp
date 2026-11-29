@@ -47,38 +47,6 @@ namespace curvy {
 
         BLRgba32 rgb(std::uint32_t value) { return BLRgba32(Theme::argb(value)); }
 
-        struct MonitorSearch {
-            const std::string* name;
-            MONITORINFOEXW* found;
-            bool hit;
-        };
-
-        BOOL CALLBACK checkMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM data) {
-            auto* search = reinterpret_cast<MonitorSearch*>(data);
-            MONITORINFOEXW info = {};
-            info.cbSize = sizeof(info);
-            if (!::GetMonitorInfoW(monitor, &info)) {
-                return TRUE;
-            }
-            std::string device;
-            for (const wchar_t* c = info.szDevice; *c != 0; ++c) {
-                device.push_back(char(*c));
-            }
-            if (device == *search->name) {
-                *search->found = info;
-                search->hit = true;
-                return FALSE;
-            }
-            return TRUE;
-        }
-
-        // The screen with this device name, when it is still attached.
-        bool monitorNamed(const std::string& name, MONITORINFOEXW& out) {
-            MonitorSearch search{&name, &out, false};
-            ::EnumDisplayMonitors(nullptr, nullptr, checkMonitor, reinterpret_cast<LPARAM>(&search));
-            return search.hit;
-        }
-
         template <typename T>
         T* find(Frame& frame, const char* name) {
             return dynamic_cast<T*>(frame.rootView().findView(name));
@@ -143,14 +111,6 @@ namespace curvy {
                 {"To front", "F", "arrange.bringToFront"}, {"Forward", "W", "arrange.bringForward"}, {"Backward", "B", "arrange.sendBackward"}, {"To back", "K", "arrange.sendToBack"}}};
         }
 
-        struct PageSize {
-            const char* command;
-            const char* name;
-            float width, height;
-        };
-        const PageSize kPages[] = {
-            {"new.letter", "Letter", 612, 792}, {"new.a4", "A4", 595, 842}, {"new.fullhd", "Full HD", 1920, 1080}, {"new.square", "Square 1080", 1080, 1080}};
-
         struct RingEntry {
             const char* command;
             RadialRing (*make)();
@@ -162,163 +122,49 @@ namespace curvy {
             {"ring.traceLayer", traceLayerRing}};
     }
 
-    void WorkspaceController::applyTheme(bool dark) {
-        // The mode first, then the roles the .theme file does not carry; the rest comes from Resources/Themes/{dark,light}.theme.
-        const Theme& theme = dark ? Theme::dark() : Theme::light();
-        Theme::setCurrent(theme);
-        UIColorManager::setDarkModeOverride(dark);
-        const std::pair<UIColorRole, std::uint32_t> roles[] = {
-            {UIColorRole::WindowBackground, theme.bgApp},
-            {UIColorRole::ControlBackground, theme.bgSurface},
-            {UIColorRole::TitleBackground, theme.slot},
-            {UIColorRole::ContentBackground, theme.bgCanvas},
-            {UIColorRole::ControlBorder, theme.border},
-            {UIColorRole::WindowText, theme.textPrimary},
-            {UIColorRole::ControlText, theme.textPrimary},
-            {UIColorRole::MutedText, theme.textMuted},
-            {UIColorRole::IconColor, theme.iconNeutral},
-            {UIColorRole::DimensionColor, theme.dimension},
-            {UIColorRole::HighlightBackground, theme.accent},
-            {UIColorRole::HighlightText, theme.onAccent},
-            {UIColorRole::LinkHoverText, theme.accentHover},
-        };
-        for (const auto& [role, rgb] : roles) {
-            UIColorManager::setColorOverride(role, Color(rgb, false));
-        }
-        ThemeData::instance().reloadForCurrentMode();
-        UIColorManager::instance().notifyThemeChanged();   // every window's views take the new roles
-    }
-
-    void WorkspaceController::applyContentBackground() {
-        const Theme& theme = Theme::current();
-        UIColorManager::setColorOverride(UIColorRole::ContentBackground, Color(settings_.canvasFollowsTheme ? theme.bgCanvas : settings_.canvasBackground, false));
-        UIColorManager::instance().notifyThemeChanged();
-    }
-
-    void WorkspaceController::setDarkTheme(bool dark) {
-        applyTheme(dark);
-        settings_.theme = dark ? Settings::ThemeChoice::Dark : Settings::ThemeChoice::Light;
-        saveSettings();
-        applyContentBackground();
-    }
-
-    void WorkspaceController::applySettings(const Settings& settings) {
-        const bool dark = settings.darkTheme();
-        const bool themeChanged = dark != Theme::current().isDark;
-        settings_ = settings;
+    WorkspaceController::WorkspaceController(Frame& frame, Settings& settings, const std::string& settingsPath) : FrameController(frame), frame_(frame), settings_(settings), document_(*new SketchDocument()) {
+        documents_.addDocument(&document_);
+        loop_ = &RunLoop::current();
+        settingsController_ = frame_.rootView().createOwned<SettingsController>(frame_, settings_, *loop_, settingsPath);
         TraceLook::setCurrent(settings_.traceLook);
-        if (canvas_ != nullptr) {
-            canvas_->setRulersVisible(settings_.rulersVisible);
-        }
+    }
+
+    void WorkspaceController::followSettings() {
+        canvas_->setRulersVisible(settings_.rulersVisible);
         if (scriptConsole_ != nullptr) {
             scriptConsole_->setTimeout(std::chrono::seconds(settings_.scriptTimeout ? settings_.scriptTimeoutSeconds : 0));
             jitnodes::python::setPythonNodeTimeLimit(std::chrono::seconds(settings_.pythonNodeSeconds));
         }
-        if (themeChanged) {
-            applyTheme(dark);
-        }
-        applyContentBackground();
         if (scriptEditorPanel_) {
             scriptEditorPanel_->applySettings(settings_);   // font, tab width and colours
         }
         panels_->docks().refresh();
     }
 
-    bool WorkspaceController::settingsDialog() {
-        const SettingsDialog::Keyboard keyboard{commands(), commands_->keyMap(), loop_->contexts(),
-                                                [this](const KeyMap& keys) { commands_->applyKeyMap(keys); }};
-        if (!SettingsDialog::run(frame_, settings_, [this](const Settings& settings) { applySettings(settings); }, &keyboard)) {
-            return false;
-        }
-        applySettings(settings_);
-        saveSettings();
-        commands_->saveKeyMap();
-        model_->say("Settings saved");
-        return true;
-    }
-
-    void WorkspaceController::saveSettings() const {
-        if (!settingsPath_.empty()) {
-            settings_.save(settingsPath_);
-        }
-    }
-
-    void WorkspaceController::restoreWindow() {
-        const Settings::WindowPlacement& placed = settings_.window;
-        if (!placed.known()) {
-            return;
-        }
-        int x = placed.x, y = placed.y, width = placed.width, height = placed.height;
-        const RECT where = {x, y, x + width, y + height};
-        MONITORINFOEXW screen = {};
-        if (!placed.monitor.empty() && monitorNamed(placed.monitor, screen)) {
-            // The screen it was on is still there: the window stays on it, moved in (and shrunk to fit) when that screen has changed since.
-            RECT overlap = {};
-            if (!::IntersectRect(&overlap, &where, &screen.rcWork)) {
-                const int workWidth = screen.rcWork.right - screen.rcWork.left, workHeight = screen.rcWork.bottom - screen.rcWork.top;
-                width = width < workWidth ? width : workWidth;
-                height = height < workHeight ? height : workHeight;
-                x = screen.rcWork.left + (workWidth - width) / 2;
-                y = screen.rcWork.top + (workHeight - height) / 2;
+    void WorkspaceController::createDocumentsController() {
+        documentsController_ = frame_.rootView().createOwned<DocumentsController>(*context_, *graphView_, *timeline_);
+        documentsController_->graphShown.set(*this, [this]() { return graphShown(); });
+        documentsController_->showGraph.set(*this, [this](bool show) { showGraph(show); });
+        listen(documentsController_->onShowing, [this]() {
+            if (libraryShown_) {
+                closeLibraryGraph();
             }
-        } else if (MonitorFromRect(&where, MONITOR_DEFAULTTONULL) == nullptr) {
-            return;   // that screen is gone and nothing else holds the window
-        }
-        frame_.setBounds(Rect(float(x), float(y), float(width), float(height)));
-        if (placed.maximized) {
-            loop_->post([this]() {
-                if (HWND handle = frame_.frameHandle()) {
-                    ::ShowWindow(handle, SW_MAXIMIZE);   // the window exists once the loop runs
-                }
-            });
-        }
-    }
-
-    void WorkspaceController::saveWindow() {
-        HWND handle = frame_.frameHandle();
-        WINDOWPLACEMENT placement = {};
-        placement.length = sizeof(placement);
-        if (handle == nullptr || !::GetWindowPlacement(handle, &placement)) {
-            return;
-        }
-        Settings::WindowPlacement placed;
-        RECT rect = {};
-        if (placement.showCmd == SW_SHOWNORMAL && ::GetWindowRect(handle, &rect)) {
-            placed.x = rect.left;
-            placed.y = rect.top;
-            placed.width = rect.right - rect.left;
-            placed.height = rect.bottom - rect.top;
-        } else {
-            // Maximized or minimized: the normal rectangle is in workspace coordinates, relative to the primary work area.
-            RECT work = {};
-            ::SystemParametersInfo(SPI_GETWORKAREA, 0, &work, 0);
-            rect = placement.rcNormalPosition;
-            placed.x = rect.left + work.left;
-            placed.y = rect.top + work.top;
-            placed.width = rect.right - rect.left;
-            placed.height = rect.bottom - rect.top;
-        }
-        placed.maximized = placement.showCmd == SW_SHOWMAXIMIZED || (placement.showCmd == SW_SHOWMINIMIZED && (placement.flags & WPF_RESTORETOMAXIMIZED) != 0);
-        MONITORINFOEXW screen = {};
-        screen.cbSize = sizeof(screen);
-        if (::GetMonitorInfoW(::MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST), &screen)) {
-            for (const wchar_t* c = screen.szDevice; *c != 0; ++c) {
-                placed.monitor.push_back(char(*c));   // device names are plain ASCII ("\\.\DISPLAY1")
+        });
+        listen(documentsController_->onShown, [this]() {
+            if (assetEvents_) {
+                assetEvents_->remember(document_);
             }
-        }
-        if (panels_) {
-            panels_->capture();   // the floating windows move without telling anyone
-        }
-        if (placed.known()) {
-            settings_.window = placed;
-            saveSettings();
-        }
-    }
-
-    WorkspaceController::WorkspaceController(Frame& frame, Settings& settings, const std::string& settingsPath) : FrameController(frame), frame_(frame), settings_(settings), settingsPath_(settingsPath), document_(*new SketchDocument()) {
-        documents_.addDocument(&document_);
-        loop_ = &RunLoop::current();
-        TraceLook::setCurrent(settings_.traceLook);
+        });
+        listen(documentsController_->onPageChanged, [this]() {
+            if (documentPanel_) {
+                documentPanel_->refresh();
+                swatchesTab_->setDocumentOpen(true);   // New, Open and Setup change the palettes without telling the tab
+            }
+        });
+        listen(documentsController_->onOpened, [this]() {
+            reportMigrationProblems();
+            fireLoadedEvents();
+        });
     }
 
     std::string WorkspaceController::scriptStatusText(bool finished) const {
@@ -400,7 +246,7 @@ namespace curvy {
             finishCommandLineRun(4);
             return;
         }
-        if (busy_) {
+        if (busy()) {
             // A file given with --open is still loading.
             loop_->postDelayed(std::chrono::milliseconds(50), [this, path, arguments, exitWhenDone]() {
                 runScriptFile(path, arguments, exitWhenDone);
@@ -421,7 +267,7 @@ namespace curvy {
         commandLineRun_ = true;
         commandLinePrinted_ = 0;
         scriptConsole_->setArguments(std::move(arguments));
-        pyConsolePanel_->runScript(code, fileNameOf(path));
+        pyConsolePanel_->runScript(code, DocumentsController::fileNameOf(path));
         // What the script prints reaches stdout as it goes, not only when it ends: a long batch job can be watched or piped.
         if (commandLineRun_ && scriptConsole_->running()) {
             commandLineTimer_ = loop_->postDelayed(std::chrono::milliseconds(100), [this]() {
@@ -486,9 +332,11 @@ namespace curvy {
             console->setSnapOptions(&settings_.snap);
             console->setDocumentFileHook([this](bool contentReplaced) {
                 if (contentReplaced) {
-                    showDocument();   // the canvas, graph view and panels show the new file; its saved view is applied
+                    if (documentsController_) {
+                        documentsController_->showDocument();   // the canvas, graph view and panels show the new file; its saved view is applied
+                    }
                     const std::size_t damaged = document_.objectProblems().size();
-                    model_->say("A script opened " + fileNameOf(document_.filePath()) +
+                    model_->say("A script opened " + DocumentsController::fileNameOf(document_.filePath()) +
                                 (damaged > 0 ? " (" + std::to_string(damaged) + " damaged object(s), not repaired)" : std::string()));
                     fireLoadedEvents();
                 } else {
@@ -502,28 +350,11 @@ namespace curvy {
         if (forcedClose_) {
             return;
         }
-        if (busy_) {
-            model_->say(taskLabel_ + " - wait for it to finish, or press Esc to cancel");
-            canClose = false;
-            return;
-        }
-        if (!confirmDiscard()) {
+        if (documentsController_ && !documentsController_->canClose()) {
             canClose = false;
             return;
         }
         saveWindow();
-    }
-
-    void WorkspaceController::showTitle() {
-        const bool open = model_ != nullptr && model_->documentOpen();
-        frame_.setTitle(open ? "curvy - " + document_.name() + (document_.isModified() ? " *" : "") : "curvy");
-    }
-
-    bool WorkspaceController::confirmDiscard() {
-        if (model_ == nullptr || !model_->documentOpen() || !document_.isModified()) {
-            return true;
-        }
-        return documents_.confirmDiscardChanges(document_);
     }
 
     // The window exists now, so a window that must be owned by it (the data window) can be made.
@@ -541,43 +372,28 @@ namespace curvy {
         model_ = static_cast<WorkspaceModel*>(model());
         model_->addView(canvas_);
         document_.addView(canvas_);   // the canvas shows no page until a document is started (newDocument)
-        applyContentBackground();
-
-        document_.onModifiedChanged += [this](newui::Document&) {
-            if (!busy_) {   // a save or load flips the flag on its worker thread; its completion callback sets the title
-                showTitle();
-            }
-            return SyncReturn::Handled;
-        };
-        documents_.setUnsavedChangesHandler([this](newui::Document& document) {
-            const DialogResult result = Dialog::showMessageBox(frame_.frameHandle(), "Save changes to " + document_.name() + "?", "Unsaved changes", MessageBoxButtons::YesNoCancel, MessageBoxIcon::Warning);
-            if (result == DialogResult::Yes) {
-                document_.setViewState(captureView());
-                return newui::UnsavedChangesChoice::Save;
-            }
-            return result == DialogResult::No ? newui::UnsavedChangesChoice::Discard : newui::UnsavedChangesChoice::Cancel;
-        });
-        documents_.setSavePathProvider([this](newui::Document&) {
-            FileDialogOptions options;
-            options.title = "Save As";
-            options.filters.push_back({"curvy documents", "*.curvy"});
-            options.defaultExtension = "curvy";
-            options.defaultFileName = document_.name() + ".curvy";
-            std::string file;
-            return Dialog::showSaveFile(frame_.frameHandle(), options, file) ? file : std::string();
-        });
+        settingsController_->applyContentBackground();
 
         buildGraphOverlay();
         panels_ = frame_.rootView().createOwned<PanelsController>(frame_, settings_, *model_);
         listen(panels_->onSettingsChanged, [this]() { saveSettings(); });
         listen(panels_->onVisibilityChanged, [this]() { syncToolOptionsPanel(); });
         menu_ = new RadialMenu();
-        commands_ = frame_.rootView().createOwned<CommandsController>(frame_, *model_, *loop_, *canvas_, *graphView_, *menu_, tools_, settingsPath_);
-        commands_->busyTask.set(*this, [this]() { return busy_ ? std::optional<std::string>(taskLabel_) : std::nullopt; });
+        listen(settingsController_->onApplied, [this]() { followSettings(); });
+        listen(settingsController_->onSavingWindow, [this]() {
+            if (panels_) {
+                panels_->capture();   // the floating windows move without telling anyone
+            }
+        });
+        commands_ = frame_.rootView().createOwned<CommandsController>(frame_, *model_, *loop_, *canvas_, *graphView_, *menu_, tools_, settingsPath());
+        commands_->busyTask.set(*this, [this]() {
+            return busy() ? std::optional<std::string>(documentsController_->busyLabel()) : std::nullopt;
+        });
         listen(commands_->onCommandRun, [this]() { syncOptionsCard(); });
         context_.emplace(WorkspaceContext{frame_, settings_, document_, documents_, *model_, *canvas_, commands_->registry(), panels_->layout(), *loop_, lifetime()});
         timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, panels_->docks());
-        timeline_->canMoveTime.set(*this, [this]() { return !busy_; });
+        timeline_->canMoveTime.set(*this, [this]() { return !busy(); });
+        createDocumentsController();
         listen(document_.onTimeMoved, [this]() { followTime(); });
         listen(timeline_->onControlUsed, [this]() {
             if (graphShown()) {
@@ -745,8 +561,9 @@ namespace curvy {
             finishCommandLineRun(result.ok ? 0 : (result.cancelled ? 2 : 1));
         });
         listen(pyConsolePanel_->onRunningChanged, [this](bool running) {
-            busy_ = running;
-            taskLabel_ = "A script is running";
+            if (documentsController_) {
+                documentsController_->setBusy(running, "A script is running");
+            }
             if (scriptEditorPanel_) {
                 scriptEditorPanel_->setRunning(running);
             }
@@ -802,9 +619,9 @@ namespace curvy {
             return Dialog::showSaveFile(frame_.frameHandle(), options, file) ? std::filesystem::path(file) : std::filesystem::path();
         });
         listen(scriptEditorPanel_->onMessage, [this](const std::string& message) { model_->say(message); });
-        if (!settingsPath_.empty()) {
+        if (!settingsPath().empty()) {
             // Next to the settings file, so a run with another --settings file keeps its own script.
-            scriptEditorPanel_->setScratchFile(std::filesystem::path(settingsPath_).parent_path() / "scratch.py");
+            scriptEditorPanel_->setScratchFile(std::filesystem::path(settingsPath()).parent_path() / "scratch.py");
         }
         scriptEditorPanel_->onCheckSyntax.set(*this, [this](const std::string& code) { return scriptConsole_->checkSyntax(code); });
         scriptEditorPanel_->restoreFile(std::filesystem::u8path(settings_.editorFile));
@@ -889,13 +706,13 @@ namespace curvy {
         }
         const SwatchImportResult result = SwatchImport::fromFile(file);
         if (!result.error.empty()) {
-            model_->say("Could not import " + fileNameOf(file) + ": " + result.error);
+            model_->say("Could not import " + DocumentsController::fileNameOf(file) + ": " + result.error);
             return;
         }
         try {
             document_.importPalettes(result.palettes);
             const std::size_t count = result.colorCount();
-            model_->say("Imported " + std::to_string(count) + (count == 1 ? " colour" : " colours") + " from " + fileNameOf(file));
+            model_->say("Imported " + std::to_string(count) + (count == 1 ? " colour" : " colours") + " from " + DocumentsController::fileNameOf(file));
         } catch (const std::runtime_error& problem) {
             model_->say(problem.what());
         }
@@ -920,9 +737,9 @@ namespace curvy {
             static_cast<TraceImageTool*>(tools_.current())->choose(document_.trace().images().size() - 1);
             canvas_->style().markDirty();
             showChosenSizeCard("traceImage");
-            model_->say("Placed " + fileNameOf(file) + " on the trace layer: drag to move, drag a corner to resize");
+            model_->say("Placed " + DocumentsController::fileNameOf(file) + " on the trace layer: drag to move, drag a corner to resize");
         } catch (const std::runtime_error& problem) {
-            model_->say("Could not place " + fileNameOf(file) + ": " + problem.what());
+            model_->say("Could not place " + DocumentsController::fileNameOf(file) + ": " + problem.what());
         }
     }
 
@@ -941,7 +758,7 @@ namespace curvy {
         }
         PaletteImageModel choices;
         if (!choices.load(file)) {
-            model_->say("Could not make a palette from " + fileNameOf(file) + ": " + choices.error());
+            model_->say("Could not make a palette from " + DocumentsController::fileNameOf(file) + ": " + choices.error());
             return;
         }
         if (!PaletteImageDialog::run(frame_, choices)) {
@@ -1547,215 +1364,12 @@ namespace curvy {
             panels_->free();
         }
         stopScriptStatus();
-        task_.cancel();
-        task_.waitFor(std::chrono::seconds(30));   // the task's own destructor joins; this only bounds how long a stuck job is waited on first
-        if (timer_ != RunLoop::kInvalidTimerHandle) {
-            loop_->cancelDelayed(timer_);
+        if (documentsController_) {
+            documentsController_->free();   // cancels a load or save and waits for it
         }
-    }
-
-    // ---- Open and save, on a worker ----
-
-    std::string WorkspaceController::fileNameOf(const std::string& path) {
-        return std::filesystem::u8path(path).filename().u8string();
-    }
-
-    void WorkspaceController::runTask(const std::string& label, std::function<bool()> work, std::function<void(bool)> finish) {
-        busy_ = true;
-        taskLabel_ = label;
-        taskPercent_ = -1;
-        taskFinish_ = std::move(finish);
-        document_.setTaskProgress(&task_.progress());
-        model_->say(label + " - Esc cancels");
-        const bool started = task_.start([this, alive = alive_, work = std::move(work)](TaskProgress&) {
-            bool ok = false;
-            try {
-                ok = work();
-            } catch (...) {
-            }
-            loop_->post([this, alive, ok]() {
-                if (*alive) {
-                    finishTask(ok);
-                }
-            });
-        });
-        if (!started) {
-            busy_ = false;
-            document_.setTaskProgress(nullptr);
-            return;
+        if (settingsController_) {
+            settingsController_->free();
         }
-        timer_ = loop_->postDelayed(std::chrono::milliseconds(33), [this]() { return tickTask(); });
-    }
-
-    bool WorkspaceController::tickTask() {
-        if (!busy_) {
-            timer_ = RunLoop::kInvalidTimerHandle;
-            return true;
-        }
-        const float fraction = task_.progress().fraction();
-        const int percent = fraction < 0.0f ? -1 : int(fraction * 100.0f);
-        if (percent != taskPercent_) {
-            taskPercent_ = percent;
-            model_->say(taskLabel_ + (percent < 0 ? std::string() : " " + std::to_string(percent) + "%") + " - Esc cancels");
-        }
-        return false;
-    }
-
-    void WorkspaceController::finishTask(bool ok) {
-        task_.waitFor(std::chrono::seconds(10));   // the worker posted this as its last act: it is ending
-        if (timer_ != RunLoop::kInvalidTimerHandle) {
-            loop_->cancelDelayed(timer_);
-            timer_ = RunLoop::kInvalidTimerHandle;
-        }
-        busy_ = false;
-        document_.setTaskProgress(nullptr);
-        std::function<void(bool)> finish = std::move(taskFinish_);
-        taskFinish_ = nullptr;
-        if (finish) {
-            finish(ok);
-        }
-    }
-
-    void WorkspaceController::showDocument() {
-        if (libraryShown_) {
-            closeLibraryGraph();
-        }
-        canvas_->setDocument(&document_);
-        graphView_->setDocument(&document_);
-        model_->setDocument(true, document_.name());
-        if (assetEvents_) {
-            assetEvents_->remember(document_);
-        }
-        if (documentPanel_) {
-            documentPanel_->refresh();
-            swatchesTab_->setDocumentOpen(true);   // New and Open change the palettes without telling the tab
-        }
-        showTitle();
-        timeline_->documentShown();
-        applyView(document_.viewState());
-        canvas_->style().markDirty();
-    }
-
-    ViewState WorkspaceController::captureView() const {
-        ViewState view;
-        if (!model_->documentOpen()) {
-            return view;
-        }
-        if (!canvas_->centered()) {
-            view.canvas = CanvasViewState{canvas_->zoom(), canvas_->panX(), canvas_->panY()};
-        }
-        view.graph = graphView_->state();
-        view.graph->open = graphShown();
-        return view;
-    }
-
-    void WorkspaceController::applyView(const ViewState& view) {
-        if (view.canvas) {
-            canvas_->setZoom(view.canvas->zoom);
-            canvas_->setPan(view.canvas->panX, view.canvas->panY);
-        } else {
-            canvas_->zoomToFit(1.0f);
-        }
-        if (view.graph) {
-            graphView_->restore(*view.graph);
-        }
-        showGraph(view.graph && view.graph->open);
-    }
-
-    void WorkspaceController::openFile(const std::string& path) {
-        if (busy_) {
-            model_->say(taskLabel_ + " - wait for it to finish, or press Esc to cancel");
-            return;
-        }
-        std::string file = path;
-        if (file.empty()) {
-            FileDialogOptions options;
-            options.title = "Open";
-            options.filters.push_back({"curvy documents", "*.curvy"});
-            options.filters.push_back({"All Files", "*.*"});
-            if (!Dialog::showOpenFile(frame_.frameHandle(), options, file) || file.empty()) {
-                return;
-            }
-        }
-        if (!confirmDiscard()) {
-            return;
-        }
-        // The worker rewrites the document, so the canvas lets go of it until the load is over.
-        const bool wasOpen = model_->documentOpen();
-        const ViewState previousView = captureView();
-        document_.removeView(canvas_);
-        document_.removeView(graphView_);
-        canvas_->setDocument(nullptr);
-        graphView_->setDocument(nullptr);
-        runTask("Opening " + fileNameOf(file), [this, file]() { return document_.load(file); }, [this, file, wasOpen, previousView](bool ok) {
-            document_.addView(canvas_);
-            document_.addView(graphView_);
-            if (ok) {
-                showDocument();
-                model_->say("Opened " + fileNameOf(file));
-                reportMigrationProblems();
-                fireLoadedEvents();
-                offerObjectRepair();
-            } else {
-                if (wasOpen) {
-                    document_.setViewState(previousView);
-                    showDocument();   // a refused or cancelled load leaves the document as it was
-                }
-                model_->say(task_.progress().cancelled() ? std::string("Open cancelled") : "Could not open " + fileNameOf(file) + ": " + document_.lastError());
-            }
-        });
-    }
-
-    void WorkspaceController::offerObjectRepair() {
-        const auto& problems = document_.objectProblems();
-        if (problems.empty()) {
-            return;
-        }
-        std::string text = std::to_string(problems.size()) + (problems.size() == 1 ? " layer or group in this file is damaged:\n\n" : " layers and groups in this file are damaged:\n\n");
-        for (std::size_t i = 0; i < problems.size() && i < 5; ++i) {
-            text += problems[i].text + "\n";
-        }
-        if (problems.size() > 5) {
-            text += "and " + std::to_string(problems.size() - 5) + " more\n";
-        }
-        text += "\nRepair them? Repairing changes their structure, which may undo something that was done on purpose. You can undo it afterwards.";
-        if (Dialog::showMessageBox(frame_.frameHandle(), text, "Damaged objects", MessageBoxButtons::YesNo, MessageBoxIcon::Warning) == DialogResult::Yes) {
-            document_.repairObjectProblems();
-            model_->say("Repaired the damaged objects");
-        } else {
-            model_->say("Opened " + std::to_string(problems.size()) + " damaged object(s) without repairing them");
-        }
-    }
-
-    void WorkspaceController::saveFile(const std::string& path) {
-        if (busy_) {
-            model_->say(taskLabel_ + " - wait for it to finish, or press Esc to cancel");
-            return;
-        }
-        if (!model_->documentOpen()) {
-            model_->say("Nothing is open to save");
-            return;
-        }
-        std::string file = path;
-        if (file.empty() && document_.hasFilePath()) {
-            file = document_.filePath();
-        }
-        if (file.empty()) {
-            FileDialogOptions options;
-            options.title = "Save As";
-            options.filters.push_back({"curvy documents", "*.curvy"});
-            options.defaultExtension = "curvy";
-            options.defaultFileName = document_.name() + ".curvy";
-            if (!Dialog::showSaveFile(frame_.frameHandle(), options, file) || file.empty()) {
-                return;
-            }
-        }
-        document_.setViewState(captureView());
-        runTask("Saving " + fileNameOf(file), [this, file]() { return document_.save(file); }, [this, file](bool ok) {
-            showTitle();
-            model_->say(ok ? "Saved " + fileNameOf(file)
-                           : task_.progress().cancelled() ? std::string("Save cancelled") : "Could not save " + fileNameOf(file) + ": " + document_.lastError());
-        });
     }
 
     void WorkspaceController::bindViews() {
@@ -1855,7 +1469,7 @@ namespace curvy {
     }
 
     std::filesystem::path WorkspaceController::userScriptsFolder() const {
-        const std::string settingsFile = settingsPath_.empty() ? Settings::defaultPath() : settingsPath_;
+        const std::string settingsFile = settingsPath().empty() ? Settings::defaultPath() : settingsPath();
         return std::filesystem::u8path(settingsFile).parent_path() / "scripts";
     }
 
@@ -1880,8 +1494,7 @@ namespace curvy {
     }
 
     void WorkspaceController::runMenuScript(const ScriptFile& file) {
-        if (busy_) {
-            model_->say(taskLabel_ + " - wait for it to finish, or press Esc to cancel");
+        if (documentsController_ && documentsController_->refuseWhileBusy()) {
             return;
         }
         std::string code;
@@ -1897,12 +1510,12 @@ namespace curvy {
     }
 
     std::filesystem::path WorkspaceController::startupScriptsFolder() const {
-        const std::string settingsFile = settingsPath_.empty() ? Settings::defaultPath() : settingsPath_;
+        const std::string settingsFile = settingsPath().empty() ? Settings::defaultPath() : settingsPath();
         return std::filesystem::u8path(settingsFile).parent_path() / "startup";
     }
 
     void WorkspaceController::runStartupScripts() {
-        if (scriptConsole_ == nullptr || !pyConsolePanel_ || settingsPath_.empty()) {   // a window without a settings file (the tests) never reads the user's folder
+        if (scriptConsole_ == nullptr || !pyConsolePanel_ || !settingsController_ || settingsPath().empty()) {   // a window without a settings file (the tests) never reads the user's folder
             return;
         }
         startupQueue_.clear();
@@ -1913,7 +1526,7 @@ namespace curvy {
     }
 
     void WorkspaceController::runNextStartupScript() {
-        if (busy_) {   // a file given with --open is still loading
+        if (busy()) {   // a file given with --open is still loading
             loop_->postDelayed(std::chrono::milliseconds(50), [this, alive = alive_]() {
                 if (*alive) {
                     runNextStartupScript();
@@ -2041,94 +1654,6 @@ namespace curvy {
         showRing(onPage ? createRing() : documentRing(), at, byPress);
     }
 
-    void WorkspaceController::newDocument(const std::string& name, float width, float height) {
-        NewDocumentModel settings;
-        settings.loadSetup(double(width), double(height), 72.0, ColorSpace::RGB, PageBackground::White, settings_.defaultUnits.length);
-        settings.setName(name);
-        startDocument(settings);
-    }
-
-    void WorkspaceController::startDocument(const NewDocumentModel& settings) {
-        if (!confirmDiscard()) {
-            return;
-        }
-        const newui::Color page = settings.background() == PageBackground::Transparent ? newui::Color(1.0f, 1.0f, 1.0f, 0.0f) : newui::Color(1.0f, 1.0f, 1.0f, 1.0f);
-        document_.newBlank(settings.name(), float(settings.widthPoints()), float(settings.heightPoints()), float(settings.ppi()), settings.colorMode(), page,
-                            DocumentUnits{settings.unit(), settings_.defaultUnits.angle});
-        canvas_->setDocument(&document_);
-        graphView_->setDocument(&document_);
-        canvas_->zoomToFit(1.0f);
-        model_->setDocument(true, settings.name());
-        if (documentPanel_) {
-            documentPanel_->refresh();
-            swatchesTab_->setDocumentOpen(true);   // New changes the palettes without telling the tab
-        }
-        showTitle();
-        timeline_->documentShown();
-        canvas_->style().markDirty();
-        model_->say("New " + settings.name());
-    }
-
-    bool WorkspaceController::newDocumentDialog() {
-        NewDocumentModel settings;
-        if (!NewDocumentDialog::run(frame_, settings)) {
-            return false;
-        }
-        startDocument(settings);
-        return true;
-    }
-
-    bool WorkspaceController::documentSetup() {
-        if (!model_->documentOpen()) {
-            model_->say("Nothing is open to set up");
-            return false;
-        }
-        const newui::Color white(1.0f, 1.0f, 1.0f, 1.0f);
-        PageBackground background = PageBackground::White;
-        if (document_.pageTransparent()) {
-            background = PageBackground::Transparent;
-        } else if (!(document_.pageColor() == white)) {
-            background = PageBackground::CurrentFill;
-        }
-        NewDocumentModel settings;
-        settings.loadSetup(double(document_.pageWidth()), double(document_.pageHeight()), double(document_.ppi()), document_.colorMode(), background,
-                           document_.units().length);
-        settings.setName(document_.name());
-        if (!NewDocumentDialog::runSetup(frame_, settings, true)) {
-            return false;
-        }
-        if (!settings.name().empty()) {
-            document_.setName(settings.name());
-        }
-        document_.setPageSize(float(settings.widthPoints()), float(settings.heightPoints()));
-        canvas_->zoomToFit(1.0f);
-        document_.setPpi(float(settings.ppi()));
-        document_.setUnits(DocumentUnits{settings.unit(), document_.units().angle});
-        document_.setColorMode(settings.colorMode());
-        switch (settings.background()) {
-            case PageBackground::Transparent:
-                document_.setPageColor(newui::Color(1.0f, 1.0f, 1.0f, 0.0f));
-                break;
-            case PageBackground::CurrentFill:
-                if (background != PageBackground::CurrentFill) {   // an existing custom color stays when it is unchanged
-                    document_.setPageColor(white);
-                }
-                break;
-            default:
-                document_.setPageColor(white);
-                break;
-        }
-        model_->setDocument(true, document_.name());
-        if (documentPanel_) {
-            documentPanel_->refresh();
-            swatchesTab_->setDocumentOpen(true);   // New and Open change the palettes without telling the tab
-        }
-        showTitle();
-        canvas_->style().markDirty();
-        model_->say("Document setup changed");
-        return true;
-    }
-
     SyncReturn WorkspaceController::handleRingCommand(RadialMenu&, const std::string& command) {
         model_->setRing(std::string());
         runCommand(command);
@@ -2170,14 +1695,9 @@ namespace curvy {
             commands_->add(id, title, "View", [this, command] { runGuideCommand(command); });
         };
 
-        commands_->add("file.open", "Open", "File", [this] { openFile(); });
-        commands_->add("file.save", "Save", "File", [this] { saveFile(); });
-        commands_->add("dialog.new", "New document...", "File", [this] { newDocumentDialog(); });
-        commands_->add("dialog.setup", "Document setup...", "File", [this] { documentSetup(); });
-        commands_->add("dialog.settings", "Settings...", "File", [this] { settingsDialog(); });
-        for (const PageSize& page : kPages) {
-            commands_->add(page.command, std::string("New ") + page.name, "File", [this, &page] { newDocument(page.name, page.width, page.height); });
-        }
+        documentsController_->registerFileCommands(commands_->registry());
+        settingsController_->registerDialogCommand(*commands_, *model_);
+        documentsController_->registerPageCommands(commands_->registry());
         for (const RingEntry& ring : kRings) {
             commands_->add(ring.command, std::string("Ring: ") + (ring.command + 5), "Rings", [this, &ring] {
                 const RadialRing made = ring.make();
@@ -2240,10 +1760,7 @@ namespace curvy {
         });
         palette.allowedWhileBusy = true;
         palette.bindings = {{"global", vkLetterP, kmCtrl | kmShift}};
-        commands_->add("view.theme", "Toggle dark / light theme", "View", [this] {
-            setDarkTheme(!Theme::current().isDark);
-            model_->say(Theme::current().isDark ? "Dark theme" : "Light theme");
-        }).allowedWhileBusy = true;
+        settingsController_->registerThemeCommand(*commands_, *model_);
         commands_->add("view.toggleRulers", "Show / hide rulers", "View", [this] {
             settings_.rulersVisible = !settings_.rulersVisible;
             canvas_->setRulersVisible(settings_.rulersVisible);
@@ -2827,11 +2344,11 @@ namespace curvy {
             return false;
         }
         const bool shift = (mask & kmShift) != 0;
-        if (busy_ && vk == vkEscape && !menu_->isOpen()) {
+        if (busy() && vk == vkEscape && !menu_->isOpen()) {
             if (scriptConsole_ != nullptr && scriptConsole_->running()) {
                 scriptConsole_->cancel();
             } else {
-                task_.cancel();
+                documentsController_->cancelTask();
             }
             return true;
         }
@@ -2936,11 +2453,11 @@ namespace curvy {
     // ---- Assets ----
 
     std::filesystem::path WorkspaceController::userInputAssetsFolder() const {
-        return UserAssetLibrary::userFolder(settingsPath_.empty() ? Settings::defaultPath() : settingsPath_);
+        return UserAssetLibrary::userFolder(settingsPath().empty() ? Settings::defaultPath() : settingsPath());
     }
 
     std::filesystem::path WorkspaceController::userAssetsFolder() const {
-        const std::string settingsFile = settingsPath_.empty() ? Settings::defaultPath() : settingsPath_;
+        const std::string settingsFile = settingsPath().empty() ? Settings::defaultPath() : settingsPath();
         return std::filesystem::u8path(settingsFile).parent_path() / "assets";
     }
 

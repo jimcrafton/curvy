@@ -283,3 +283,19 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
   - Found while pinning the old behaviour, fixed afterwards as its own change: a row's `collapsed` default reached the layout but never
     the panel view, so with no saved state Select by, Assets and Timeline started open. `PanelDock::addPanel` now gives the view the
     layout's state; a saved state still wins. Panels an earlier session saved as open stay open.
+- **Stage 5 (2026-11-28): `DocumentsController` and `SettingsController`.** `src/workspacecontroller.cpp` is now 2,929 lines.
+  - `DocumentsController` (`include/curvy/documentscontroller.h`) has new, open, save and Document Setup, the background task and its
+    status line, `busy`, the title, the unsaved-changes and save-path handlers, and the saved view. It registers `file.open`, `file.save`,
+    `dialog.new`, `dialog.setup` and the `new.*` page sizes. Other features hear of a document through `onShowing`, `onShown`,
+    `onPageChanged` and `onOpened`; the graph view's open state goes through `graphShown` and `showGraph`. Scripts hold `busy` with
+    `setBusy`. Freeing it cancels the task and waits for it.
+  - `SettingsController` (`include/curvy/settingscontroller.h`) has the settings path, the theme, the Settings dialog and the window
+    placement, and registers `dialog.settings` and `view.theme`. Rulers, script time limits, the script editor and the docks follow a
+    change through `onApplied`; the panels' state is captured on `onSavingWindow`. It is built in the `WorkspaceController`
+    constructor, because `restoreWindow` runs before the window exists.
+  - **Ownership.** The `newui::DocumentController` and the document stay members of `WorkspaceController` (against step 1 of the plan's
+    stage 5): the root view frees the feature controllers while the workspace and members such as the swatches tab still use the
+    document.
+  - `WorkspaceController` keeps its public calls as forwarding functions; they do nothing once their controller is gone.
+  - `tests/test_documentscontroller.cpp` and `tests/test_settingscontroller.cpp` are new. `curvyTests` 1308 pass, 1 skipped (release
+    and debug). AddressSanitizer and the GUI suite not run for this stage.
