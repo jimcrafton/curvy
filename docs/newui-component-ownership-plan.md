@@ -605,6 +605,17 @@ The owner found `watchers_` / `watching_` / `freeingEvent_` / `added_` / `remove
   the removed delegates. Release: newui_tests 1880 (no clipboard), sketch 253 / 4 skipped, manyrows 128 / 1 skipped,
   curvyTests 1342 / 1 skipped.
 
+### `Model::views_` is a plain list (2026-11-29, owner's decision)
+
+The `Connection` per registered view (`RegisteredView`) was a weak guard: it dropped a view freed while still
+registered. Now `views_` is a `std::vector<View*>` and whoever calls `addView()` calls `removeView()` before the view
+goes; a model freed first needs nothing. The registrations that relied on the guard now unregister:
+`TextController::beforeDestruction()` (its destructor ran after free() had freed the model it owns and read it),
+sketch's `CanvasView::beforeDestruction()`, curvy's `WorkspaceController::forgetRootOwned()` (canvas from the
+document and the workspace model, graph view from the document) and the timeline test's repaint counter. The three
+tests of the guard are gone; new ones: a model keeps a view until it is removed, a freed text field leaves its own
+model before the model goes, the workspace's views leave both models before they go.
+
 ### 11.2 Checklist
 
 - [x] N1: one teardown order (curvy stage 9a, 2026-11-29)

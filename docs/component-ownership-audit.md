@@ -34,6 +34,14 @@ derived from them) is a heap object with an owner, or a child view in a parent v
       frame is gone). `LibraryController::beforeDestruction()` disconnects from the library and points the graph view
       and Node panel back at the document before the library is freed.
 
+- [x] manyrows demo: `ManyRowsWindow` is a `Controller` owned by the root view and owns the `SpreadsheetController`,
+      `ManyRowsDocument` and `ManyRowsController` (were `unique_ptr`); every subscription is a `connect()` or a
+      `Connections` (`bindMenuItem` takes the binder's); `FilterStrip` / `ManyRowsToolbar` go in the window's
+      `beforeDestruction()`. `ManyRowsLoader` fills a staging table its caller owns (`ManyRowsController` owns it
+      while a load runs; was by value) and the controller cancels and joins the worker in `beforeDestruction()`.
+      Both `main()`s use `app.createFrame`; lite's `SpreadsheetController` is owned by the root view.
+      (The manyrows tests' stack `ManyRowsModel`s / `ManyRowsDocument`s belong to the Tests item below.)
+
 ## newui library
 
 - `MenuItem`: `children_` raw owning vector deleted by hand, `addChild(unique_ptr)`, `Separator()` returning
@@ -55,8 +63,6 @@ derived from them) is a heap object with an owner, or a child view in a parent v
 
 ## newui demos
 
-- manyrows: `ManyRowsWindow`'s `spreadsheet_`, `document_`, `files_` (`unique_ptr`); `lite/main.cpp` stack
-  `SpreadsheetController` and `Frame`; `main.cpp` stack `Frame`; `ManyRowsLoader::staging_` by value.
 - sketch: `main.cpp` stack `SketchDocument` and `Frame`; stack `Dialog`s (4); stack scratch `SketchDocument`s (3);
   `SymbolDef::content` / brush art `shared_ptr<SketchDocument>` (6 sites); `parkedMenuItems_`; menu items made with
   `new`.

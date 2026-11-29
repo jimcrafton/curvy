@@ -383,4 +383,5 @@ TEST_F(TimelineTest, aTimeChangeRedrawsTheViewsWhenSomethingDependsOnTheTime) {
     before = counter->count;
     window().document().setTime(2.0);
     EXPECT_GT(counter->count, before);
+    window().document().removeView(counter);   // the document outlives the view
 }

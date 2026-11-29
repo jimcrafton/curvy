@@ -246,6 +246,23 @@ TEST_P(WorkspaceTeardownTest, theRootViewFreesWhatItOwnsLastMadeFirstThenTheView
     EXPECT_EQ(controller, freed.back());
 }
 
+// The document and the workspace model outlive the canvas and the graph view, so the workspace takes them off both before they go.
+TEST_P(WorkspaceTeardownTest, theCanvasAndTheGraphViewLeaveTheModelsBeforeTheyGo) {
+    startDocument();
+    ASSERT_EQ(window().document().viewCount(), 2u);
+    ASSERT_EQ(window().workspace().viewCount(), 1u);
+    std::size_t documentViews = 99;
+    std::size_t workspaceViews = 99;
+    window().canvas().onFreeing().add([this, &documentViews, &workspaceViews](newui::Component&) {
+        documentViews = window().document().viewCount();
+        workspaceViews = window().workspace().viewCount();
+        return newui::SyncReturn::Handled;
+    });
+    close();
+    EXPECT_EQ(documentViews, 0u);
+    EXPECT_EQ(workspaceViews, 0u);
+}
+
 INSTANTIATE_TEST_SUITE_P(CloseOrders, WorkspaceTeardownTest, ::testing::Bool(), [](const ::testing::TestParamInfo<bool>& info) {
     return std::string(info.param ? "windowDestroyed" : "frameFreed");
 });

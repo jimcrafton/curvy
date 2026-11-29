@@ -88,6 +88,14 @@ namespace curvy {
     }
 
     void WorkspaceController::forgetRootOwned() {
+        // The document and the workspace model outlive the views registered with them.
+        if (canvas_ != nullptr) {
+            model_->removeView(canvas_);
+            document_.removeView(canvas_);
+        }
+        if (graphView_ != nullptr) {
+            document_.removeView(graphView_);
+        }
         settingsController_ = nullptr;
         graph_ = nullptr;
         graphView_ = nullptr;
