@@ -2,7 +2,7 @@
 
 namespace curvy {
 
-    std::shared_ptr<const newui::TextStyleSheet> CodeLanguage::styleSheet(bool, const std::map<std::string, std::uint32_t>&) const {
+    newui::TextStyleSheet* CodeLanguage::styleSheet(bool, const std::map<std::string, std::uint32_t>&) const {
         return nullptr;
     }
 

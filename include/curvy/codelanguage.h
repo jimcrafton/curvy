@@ -18,8 +18,9 @@ namespace curvy {
     public:
         virtual ~CodeLanguage() = default;
 
-        // The style sheet in the light or dark look, with the user's colours (0xRRGGBB by style name) on top; null keeps the control's own.
-        virtual std::shared_ptr<const newui::TextStyleSheet> styleSheet(bool dark, const std::map<std::string, std::uint32_t>& colors) const;
+        // A new, unowned style sheet in the light or dark look, with the user's colours (0xRRGGBB by style name) on top, for a control's
+        // setStyleSheet() (which adopts it); null keeps the control's own.
+        virtual newui::TextStyleSheet* styleSheet(bool dark, const std::map<std::string, std::uint32_t>& colors) const;
         // The coloured runs of a text, and the squiggles under malformed tokens.
         virtual std::vector<newui::text::TextStyleRange> styleRanges(const std::wstring& text) const;
         // What a new line starts with after Enter at the end of `lineBeforeCaret` (an indent level is `indentWidth` spaces).

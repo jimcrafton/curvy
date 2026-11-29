@@ -30,9 +30,9 @@ namespace curvy {
     // names from pythonSyntaxStyles(): any other gives 0, which is also black.
     std::uint32_t pythonDefaultColor(const std::string& style, bool dark);
 
-    // One style per syntax style, for the control's setStyleSheet(), in the light or the dark look. `colors` replaces the colour of the
-    // styles it names (0xRRGGBB); the others keep the look's.
-    std::shared_ptr<const newui::TextStyleSheet> pythonStyleSheet(bool dark, const std::map<std::string, std::uint32_t>& colors = {});
+    // A new, unowned sheet with one style per syntax style, for the control's setStyleSheet() (which adopts it), in the light or the dark
+    // look. `colors` replaces the colour of the styles it names (0xRRGGBB); the others keep the look's.
+    newui::TextStyleSheet* pythonStyleSheet(bool dark, const std::map<std::string, std::uint32_t>& colors = {});
 
     // The coloured runs of `text`, and a squiggle ("problem") under each malformed token (an unterminated string, a bad number, a stray
     // character), for setStyledRanges().
@@ -53,7 +53,7 @@ namespace curvy {
     public:
         static std::shared_ptr<const CodeLanguage> instance();
 
-        std::shared_ptr<const newui::TextStyleSheet> styleSheet(bool dark, const std::map<std::string, std::uint32_t>& colors) const override;
+        newui::TextStyleSheet* styleSheet(bool dark, const std::map<std::string, std::uint32_t>& colors) const override;
         std::vector<newui::text::TextStyleRange> styleRanges(const std::wstring& text) const override;
         std::wstring newLineIndent(const std::wstring& lineBeforeCaret, std::size_t indentWidth) const override;
         std::vector<newui::text::TextFold> folds(const std::wstring& text) const override;

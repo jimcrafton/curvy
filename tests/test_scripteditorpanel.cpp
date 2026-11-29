@@ -8,6 +8,7 @@
 #include <newui/fontmanager.h>
 #include <newui/keyboard_constants.h>
 #include <newui/runloop.h>
+#include <newui/textstyle.h>
 
 #include <filesystem>
 #include <fstream>
@@ -663,6 +664,28 @@ TEST_F(ScriptEditorPanelTest, theSettingsChangeTheFontSizeTabWidthAndColours) {
     EXPECT_EQ(panel_->script(), "def f():\n  ") << "Enter indents by the tab width";
     press(*panel_, "", 0, newui::vkTab);
     EXPECT_EQ(panel_->script(), "  ") << "so does Tab";
+}
+
+TEST_F(ScriptEditorPanelTest, theEditorOwnsItsStyleSheetAndFreesTheOldOneWhenTheSettingsChange) {
+    const auto ownedSheets = [this]() {
+        std::size_t count = 0;
+        for (const newui::Component* component : panel_->textControl()->components()) {
+            if (dynamic_cast<const newui::TextStyleSheet*>(component) != nullptr) {
+                ++count;
+            }
+        }
+        return count;
+    };
+    curvy::Settings settings;
+    panel_->applySettings(settings);
+    ASSERT_NE(nullptr, panel_->textControl()->styleSheet());
+    EXPECT_EQ(panel_->textControl()->styleSheet()->owner(), panel_->textControl());
+
+    settings.editorColors["keyword"] = 0xFF8800;
+    panel_->applySettings(settings);
+
+    EXPECT_EQ(panel_->textControl()->styleSheet()->owner(), panel_->textControl());
+    EXPECT_EQ(ownedSheets(), 1u) << "the replaced sheet is freed";
 }
 
 TEST_F(ScriptEditorPanelTest, aChosenInstalledFontIsUsedAndAMissingOneFallsBackToAutomatic) {

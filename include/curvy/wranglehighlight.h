@@ -26,7 +26,7 @@ namespace curvy {
     public:
         static std::shared_ptr<const CodeLanguage> instance();
 
-        std::shared_ptr<const newui::TextStyleSheet> styleSheet(bool dark, const std::map<std::string, std::uint32_t>& colors) const override;
+        newui::TextStyleSheet* styleSheet(bool dark, const std::map<std::string, std::uint32_t>& colors) const override;
         std::vector<newui::text::TextStyleRange> styleRanges(const std::wstring& text) const override;
     };
 

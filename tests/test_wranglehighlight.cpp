@@ -1,4 +1,7 @@
 #include "curvy/wranglehighlight.h"
+#include "testowner.h"
+
+#include <newui/textstyle.h>
 
 #include <gtest/gtest.h>
 
@@ -185,8 +188,10 @@ TEST(WrangleHighlight, emptyTextHasNothing) {
 
 TEST(WrangleHighlight, theLanguageUsesTheSharedStyleNamesAndKeepsIndentation) {
     const auto language = curvy::WrangleLanguage::instance();
-    const auto sheet = language->styleSheet(false, {});
+    TestOwner owner;
+    newui::TextStyleSheet* sheet = language->styleSheet(false, {});
     ASSERT_TRUE(sheet != nullptr);
+    owner.component().addComponent(sheet);
     EXPECT_TRUE(sheet->style("keyword") != nullptr);
     EXPECT_TRUE(sheet->style("problem") != nullptr);
     EXPECT_EQ(language->newLineIndent(L"    x = 1;", 4), L"    ");

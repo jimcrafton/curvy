@@ -244,7 +244,7 @@ namespace curvy {
         return language;
     }
 
-    std::shared_ptr<const newui::TextStyleSheet> WrangleLanguage::styleSheet(bool dark, const std::map<std::string, std::uint32_t>& colors) const {
+    newui::TextStyleSheet* WrangleLanguage::styleSheet(bool dark, const std::map<std::string, std::uint32_t>& colors) const {
         return pythonStyleSheet(dark, colors);   // the same style names, so the same colours and the user's overrides
     }
 

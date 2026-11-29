@@ -103,9 +103,9 @@ namespace curvy {
         return 0;
     }
 
-    std::shared_ptr<const newui::TextStyleSheet> pythonStyleSheet(bool dark, const std::map<std::string, std::uint32_t>& colors) {
+    newui::TextStyleSheet* pythonStyleSheet(bool dark, const std::map<std::string, std::uint32_t>& colors) {
         const lex::Theme theme = dark ? lex::Theme::dark() : lex::Theme::light();
-        auto sheet = std::make_shared<newui::TextStyleSheet>();
+        auto* sheet = new newui::TextStyleSheet();
         for (std::size_t i = 0; i < lex::kStyleCount; ++i) {
             const lex::StyleId id = static_cast<lex::StyleId>(i);
             const char* name = styleName(id);
@@ -285,7 +285,7 @@ namespace curvy {
         return language;
     }
 
-    std::shared_ptr<const newui::TextStyleSheet> PythonLanguage::styleSheet(bool dark, const std::map<std::string, std::uint32_t>& colors) const {
+    newui::TextStyleSheet* PythonLanguage::styleSheet(bool dark, const std::map<std::string, std::uint32_t>& colors) const {
         return pythonStyleSheet(dark, colors);
     }
 

@@ -1,4 +1,7 @@
 #include "curvy/pythonhighlight.h"
+#include "testowner.h"
+
+#include <newui/textstyle.h>
 
 #include <gtest/gtest.h>
 
@@ -133,8 +136,11 @@ TEST(PythonStyles, everyListedSyntaxStyleHasAColourInBothLooks) {
 }
 
 TEST(PythonStyles, theSheetHasTheLooksColoursExceptWhereTheUserChoseOne) {
-    const auto plain = curvy::pythonStyleSheet(true);
-    const auto custom = curvy::pythonStyleSheet(true, {{"keyword", 0xFF8800}});
+    TestOwner owner;
+    newui::TextStyleSheet* plain = curvy::pythonStyleSheet(true);
+    owner.component().addComponent(plain);
+    newui::TextStyleSheet* custom = curvy::pythonStyleSheet(true, {{"keyword", 0xFF8800}});
+    owner.component().addComponent(custom);
     ASSERT_NE(nullptr, plain->style("keyword"));
     ASSERT_NE(nullptr, custom->style("keyword"));
     EXPECT_NE(plain->style("keyword")->color(), custom->style("keyword")->color());

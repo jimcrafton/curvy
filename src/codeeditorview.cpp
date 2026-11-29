@@ -444,8 +444,8 @@ namespace curvy {
     void CodeEditorView::applySettings(const Settings& settings) {
         settings_ = settings;
         text_->setFont(scriptEditorFont(settings.editorFont, settings.editorFontSize));
-        if (auto sheet = language_->styleSheet(settings.darkTheme(), settings.editorColors)) {
-            text_->setStyleSheet(std::move(sheet));
+        if (newui::TextStyleSheet* sheet = language_->styleSheet(settings.darkTheme(), settings.editorColors)) {
+            text_->setStyleSheet(sheet);
         }
 
         // The plain-text and background colours are overrides on top of the app theme's look; when one is cleared the look that was there is
