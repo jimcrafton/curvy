@@ -105,5 +105,5 @@ TEST_F(LibraryControllerTest, aCommandThatMayChangeTheAssetsSaysSo) {
 TEST_F(LibraryControllerTest, closingTheWindowWithTheLibraryShownIsSafe) {
     window().newDocument("Close", 612.0f, 792.0f);
     controller().showGraph();
-    closeWindow(CloseOrder::WindowFirst);
+    closeWindow(CloseOrder::WindowDestroyed);
 }

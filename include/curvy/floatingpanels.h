@@ -4,7 +4,6 @@
 #include "curvy/panelframe.h"
 #include "curvy/paneldock.h"
 
-#include <newui/componentref.h>
 #include <newui/toolframe.h>
 
 #include <functional>
@@ -41,12 +40,13 @@ namespace curvy {
         bool screenPosition(const std::string& id, float& x, float& y) const;
 
     private:
+        // The panel is found in its dock, which knows when one is destroyed.
         struct Entry {
             std::unique_ptr<PanelFrame> frame;
-            newui::ComponentRef<Panel> panel;
         };
 
-        Entry& ensure(const PanelInfo& info, PanelDock& dock);
+        Entry& ensure(const PanelInfo& info, Panel& panel);
+        Panel* panelOf(const std::string& id) const;
 
         HWND owner_;
         DockLayout& layout_;

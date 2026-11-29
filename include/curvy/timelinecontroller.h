@@ -20,17 +20,16 @@ namespace curvy {
     // @reflect ignore=true
     class TimelineController : public newui::Controller {
     public:
-        // Puts the strip in the bottom dock. Throws std::runtime_error when the window has no view named "bottomAreaBody".
-        TimelineController(WorkspaceContext& context, DockController& docks);
+        // The strip in the bottom dock and the right dock's Timeline panel, both made before this. The panel shows the settings and has
+        // what is typed there applied to the document; a value the document refuses, or a work range outside the animation, is said in
+        // the status bar.
+        TimelineController(WorkspaceContext& context, DockController& docks, TimelineBar& bar, TimelinePanel& panel);
 
         // view.timeline and the timeline.* transport commands.
         void registerCommands(CommandRegistry& commands);
 
-        TimelineBar& bar() { return *bar_; }
-        // The right dock's Timeline panel, which shows the settings and has what is typed there applied to the document; a value the
-        // document refuses, or a work range outside the animation, is said in the status bar. The panel's owner is its caller.
-        void setPanel(TimelinePanel& panel);
-        TimelinePanel& panel() { return *panel_; }
+        TimelineBar& bar() { return bar_; }
+        TimelinePanel& panel() { return panel_; }
         void choose(TimelinePanel::Setting setting, std::optional<double> value);
         // The timeline is on show when the bottom dock is, which Settings::docks remembers.
         bool isShown() const { return !docks_.collapsed(DockSide::Bottom); }
@@ -79,8 +78,8 @@ namespace curvy {
 
         WorkspaceContext& context_;
         DockController& docks_;
-        newui::ComponentRef<TimelineBar> bar_;
-        newui::ComponentRef<TimelinePanel> panel_;
+        TimelineBar& bar_;       // owned by the root view, like the panel
+        TimelinePanel& panel_;
         double position_ = -1.0;   // where playback is, in frames and fractions; only whole frames are shown
         newui::RunLoop::TimerHandle timer_ = newui::RunLoop::kInvalidTimerHandle;
         std::uint64_t run_ = 0;   // a tick of an earlier play() finds another number and ends its timer

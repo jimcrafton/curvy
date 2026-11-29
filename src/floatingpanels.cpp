@@ -30,32 +30,33 @@ namespace curvy {
         return true;
     }
 
-    FloatingPanels::Entry& FloatingPanels::ensure(const PanelInfo& info, PanelDock& dock) {
+    Panel* FloatingPanels::panelOf(const std::string& id) const {
+        const PanelInfo* info = layout_.find(id);
+        PanelDock* dock = info == nullptr ? nullptr : dockFor_(info->side);
+        return dock == nullptr ? nullptr : dock->panel(id);
+    }
+
+    FloatingPanels::Entry& FloatingPanels::ensure(const PanelInfo& info, Panel& panel) {
         Entry& entry = entries_[info.id];
         if (entry.frame != nullptr) {
             return entry;
         }
-        Panel* panel = dock.panel(info.id);
-        if (panel == nullptr) {
-            throw std::runtime_error("FloatingPanels: the dock has no panel \"" + info.id + "\"");
-        }
-        entry.panel = panel;
         entry.frame = std::make_unique<PanelFrame>();
         PanelFrame& frame = *entry.frame;
         frame.setTitle(info.title);
-        frame.setBounds(Rect(info.floatX, info.floatY, kWidth, panel->desiredHeight() + kFrameChrome));
+        frame.setBounds(Rect(info.floatX, info.floatY, kWidth, panel.desiredHeight() + kFrameChrome));
         frame.setMinimumSize(Size(200.0f, 60.0f));
         if (owner_ == nullptr || !frame.initialize(owner_)) {
             entries_.erase(info.id);
             throw std::runtime_error("FloatingPanels: the window for \"" + info.id + "\" could not be created");
         }
-        frame.rootView().onSizeChanged += [panel = entry.panel](View&, const Size& size) {
-            if (panel) {
+        const std::string id = info.id;
+        frame.rootView().onSizeChanged += [this, id](View&, const Size& size) {
+            if (Panel* panel = panelOf(id)) {
                 panel->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
             }
             return SyncReturn::Handled;
         };
-        const std::string id = info.id;
         frame.onClosed += [this, id](ToolFrame&) {
             layout_.dock(id);
             return SyncReturn::Handled;
@@ -73,23 +74,23 @@ namespace curvy {
 
     void FloatingPanels::hover(const std::string& id, const Point& screen) {
         const PanelInfo* info = layout_.find(id);
-        const auto entry = entries_.find(id);
         PanelDock* dock = info == nullptr ? nullptr : dockFor_(info->side);
-        if (dock != nullptr && entry != entries_.end() && entry->second.panel) {
-            dock->showDropTarget(*entry->second.panel, screen);
+        Panel* panel = dock == nullptr ? nullptr : dock->panel(id);
+        if (panel != nullptr && entries_.count(id) != 0) {
+            dock->showDropTarget(*panel, screen);
         }
     }
 
     void FloatingPanels::drop(const std::string& id, const Point& screen) {
         const PanelInfo* info = layout_.find(id);
-        const auto entry = entries_.find(id);
         PanelDock* dock = info == nullptr ? nullptr : dockFor_(info->side);
-        if (dock == nullptr || entry == entries_.end() || !entry->second.panel) {
+        Panel* panel = dock == nullptr ? nullptr : dock->panel(id);
+        if (panel == nullptr || entries_.count(id) == 0) {
             return;
         }
         dock->hideDropTarget();
         if (info->floating && dock->containsScreen(screen)) {
-            layout_.dock(id, dock->dropIndexAt(*entry->second.panel, screen));
+            layout_.dock(id, dock->dropIndexAt(*panel, screen));
         }
     }
 
@@ -101,38 +102,42 @@ namespace curvy {
             }
             const bool floats = info.floating && layout_.shown(info.id);
             const auto existing = entries_.find(info.id);
+            Panel* panel = dock->panel(info.id);
             if (!floats) {
                 if (existing == entries_.end() || existing->second.frame == nullptr) {
                     continue;
                 }
                 Entry& entry = existing->second;
-                if (entry.panel && entry.panel->parent() != dock) {
+                if (panel != nullptr && panel->parent() != dock) {
                     if (info.floating) {   // floating but put away: the panel waits in its frame, hidden
                         entry.frame->hide();
                         continue;
                     }
-                    entry.panel->setParent(dock);
-                    entry.panel->setMovable(true);
-                    entry.panel->setCollapsible(true);
-                    entry.panel->setResizable(true);
+                    panel->setParent(dock);
+                    panel->setMovable(true);
+                    panel->setCollapsible(true);
+                    panel->setResizable(true);
                 }
                 entry.frame->hide();
                 continue;
             }
-            if (existing != entries_.end() && !existing->second.panel) {
-                continue;   // the panel has been freed
+            if (panel == nullptr) {
+                if (existing == entries_.end()) {
+                    throw std::runtime_error("FloatingPanels: the dock has no panel \"" + info.id + "\"");
+                }
+                continue;   // the panel has been destroyed
             }
-            Entry& entry = ensure(info, *dock);
-            if (entry.panel->parent() != &entry.frame->rootView()) {
-                entry.panel->setParent(&entry.frame->rootView());
-                entry.panel->setMovable(false);   // the window's caption moves it
-                entry.panel->setCollapsible(false);
-                entry.panel->setResizable(false);   // the window's edge sizes it
-                entry.frame->moveTo(Rect(info.floatX, info.floatY, kWidth, entry.panel->desiredHeight() + kFrameChrome));
+            Entry& entry = ensure(info, *panel);
+            if (panel->parent() != &entry.frame->rootView()) {
+                panel->setParent(&entry.frame->rootView());
+                panel->setMovable(false);   // the window's caption moves it
+                panel->setCollapsible(false);
+                panel->setResizable(false);   // the window's edge sizes it
+                entry.frame->moveTo(Rect(info.floatX, info.floatY, kWidth, panel->desiredHeight() + kFrameChrome));
                 const Size size = entry.frame->rootView().bounds().size();
-                entry.panel->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
+                panel->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
             }
-            entry.panel->setVisible(true);
+            panel->setVisible(true);
             if (!entry.frame->isVisible()) {
                 entry.frame->show();
             }

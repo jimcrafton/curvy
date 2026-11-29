@@ -47,10 +47,7 @@ namespace curvy {
             rightDock_->sync();
         };
         for (const PanelSpec& spec : specs_) {
-            rightDock_->addPanel(spec.create());
-            if (spec.connect) {
-                spec.connect();
-            }
+            rightDock_->addPanel(spec.panel);
         }
         connect(rightDock_->onPanelMenu, [this](PanelDock&, Panel& panel, const Point& at) {
             showPanelMenu(panel, at);

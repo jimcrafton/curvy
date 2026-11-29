@@ -25,8 +25,16 @@ namespace curvy {
 
     using namespace newui;
 
-    AssetsController::AssetsController(WorkspaceContext& context, GraphView& graph, const SettingsController& settings)
-        : context_(context), graph_(graph), settings_(settings) {
+    AssetsController::AssetsController(WorkspaceContext& context, GraphView& graph, const SettingsController& settings, AssetManagerPanel& panel,
+                                       AssetManagerModel& model)
+        : context_(context), graph_(graph), settings_(settings), model_(model), panel_(panel) {
+        AssetManagerHooks hooks;
+        hooks.network = [this]() { return &context_.document.network(); };
+        hooks.addInstance = [this](const std::string& type) { return addInstance(type); };
+        hooks.updateInstances = [this](const std::string& type, std::size_t& count) { return updateInstances(type, count); };
+        hooks.unlockSelected = [this]() { return unlockSelectedInstance(); };
+        model_.setHooks(std::move(hooks));
+        connectPanel();
         graph_.onPasted.set(*this, [this](std::uint32_t scope, const std::vector<NodeRef>& pasted) {
             if (!events_) {
                 return;
@@ -44,6 +52,7 @@ namespace curvy {
     }
 
     void AssetsController::beforeDestruction() {
+        model_.setHooks({});   // the model lives on with the panel
         jitnodes::python::setPythonNodePolicy(nullptr);
         jitnodes::python::setPythonNodeInterruptCheck(nullptr);
         if (libraryListener_ != 0) {
@@ -120,62 +129,48 @@ namespace curvy {
         return std::filesystem::u8path(settingsFile).parent_path() / "assets";
     }
 
-    void AssetsController::addPanelSpec(PanelsController& panels) {
-        // A long panel: the title shows until it is opened.
-        panels.add({"assets", "Assets", DockSide::Right, true, [this]() { return createPanel(); }, [this]() { connectPanel(); }});
-    }
-
     void AssetsController::refreshModel() {
-        if (model_) {
-            model_->refresh();
-        }
+        model_.refresh();
     }
 
-    Panel* AssetsController::createPanel() {
-        AssetManagerHooks hooks;
-        hooks.network = [this]() { return &context_.document.network(); };
-        hooks.addInstance = [this](const std::string& type) { return addInstance(type); };
-        hooks.updateInstances = [this](const std::string& type, std::size_t& count) { return updateInstances(type, count); };
-        hooks.unlockSelected = [this]() { return unlockSelectedInstance(); };
-        model_ = std::make_shared<AssetManagerModel>(hooks);
-
-        loadError_.clear();
+    void AssetsController::installFolders() {
+        std::string firstError;
         UserAssetLibrary::setFolders(userInputAssetsFolder(), executableDirectory() / "Resources" / "inputassets");
         UserAssetLibrary::seedDefaults(executableDirectory() / "Resources" / "inputassets", userInputAssetsFolder());
         for (const std::filesystem::path& folder : {executableDirectory() / "Resources" / "assets", userAssetsFolder(), userInputAssetsFolder()}) {
-            const std::string error = model_->installFolder(folder.u8string());
-            if (loadError_.empty()) {
-                loadError_ = error;
+            const std::string error = model_.installFolder(folder.u8string());
+            if (firstError.empty()) {
+                firstError = error;
             }
         }
-        model_->refresh();
-
-        panel_ = context_.frame.rootView().createOwned<AssetManagerPanel>(model_);
-        return panel_.get();
+        model_.refresh();
+        if (!firstError.empty()) {
+            context_.model.say(firstError);
+        }
     }
 
     void AssetsController::connectPanel() {
-        connect(panel_->onMessage, [this](AssetManagerPanel&, const std::string& message) {
+        connect(panel_.onMessage, [this](AssetManagerPanel&, const std::string& message) {
             context_.model.say(message);
             return SyncReturn::Handled;
         });
-        connect(panel_->onNewRequested, [this](AssetManagerPanel&) {
+        connect(panel_.onNewRequested, [this](AssetManagerPanel&) {
             newAsset();
             return SyncReturn::Handled;
         });
-        connect(panel_->onEditRequested, [this](AssetManagerPanel&) {
+        connect(panel_.onEditRequested, [this](AssetManagerPanel&) {
             editAsset();
             return SyncReturn::Handled;
         });
-        connect(panel_->onAssetActionRequested, [this](AssetManagerPanel&, const std::string& what, const std::string& name) {
+        connect(panel_.onAssetActionRequested, [this](AssetManagerPanel&, const std::string& what, const std::string& name) {
             onLibraryActionRequested(*this, what, name);
             return SyncReturn::Handled;
         });
-        panel_->presentMenu.set(*this, [this](const std::vector<PanelMenuEntry>& entries, const Point& screen) {
+        panel_.presentMenu.set(*this, [this](const std::vector<PanelMenuEntry>& entries, const Point& screen) {
             PanelsMenu::popup(context_.frame.frameHandle(), entries, screen);
         });
-        connect(panel_->onSaveToLibraryRequested, [this](AssetManagerPanel&) {
-            const std::string name = model_->selected();
+        connect(panel_.onSaveToLibraryRequested, [this](AssetManagerPanel&) {
+            const std::string name = model_.selected();
             if (name.empty()) {
                 return SyncReturn::Handled;
             }
@@ -188,48 +183,45 @@ namespace curvy {
             options.initialDirectory = userAssetsFolder().u8string();
             std::string file;
             if (Dialog::showSaveFile(context_.frame.frameHandle(), options, file) && !file.empty()) {
-                const std::string error = model_->saveToLibrary(file);
+                const std::string error = model_.saveToLibrary(file);
                 context_.model.say(error.empty() ? "Saved " + name + " to " + file : error);
             }
             return SyncReturn::Handled;
         });
-        connect(panel_->onLoadFileRequested, [this](AssetManagerPanel&) {
+        connect(panel_.onLoadFileRequested, [this](AssetManagerPanel&) {
             FileDialogOptions options;
             options.title = "Load asset";
             options.filters.push_back({"Asset files", "*.asset.json"});
             options.filters.push_back({"All Files", "*.*"});
             std::string file;
             if (Dialog::showOpenFile(context_.frame.frameHandle(), options, file) && !file.empty()) {
-                const std::string error = model_->installFile(file);
+                const std::string error = model_.installFile(file);
                 context_.model.say(error.empty() ? "Loaded " + file : error);
             }
             return SyncReturn::Handled;
         });
-        connect(panel_->onLoadFolderRequested, [this](AssetManagerPanel&) {
+        connect(panel_.onLoadFolderRequested, [this](AssetManagerPanel&) {
             FileDialogOptions options;
             options.title = "Load assets from a folder";
             std::string folder;
             if (Dialog::showBrowseForFolder(context_.frame.frameHandle(), options, folder) && !folder.empty()) {
                 std::size_t loaded = 0;
-                const std::string error = model_->installFolder(folder, &loaded);
+                const std::string error = model_.installFolder(folder, &loaded);
                 context_.model.say(error.empty() ? "Loaded " + std::to_string(loaded) + " asset(s) from " + folder : error);
             }
             return SyncReturn::Handled;
         });
-        connect(panel_->onCollapsedChanged, [this](Panel&) {
+        connect(panel_.onCollapsedChanged, [this](Panel&) {
             refreshModel();   // what was skipped while it was collapsed
             return SyncReturn::Handled;
         });
         // The instance counts follow the graph.
         connect(context_.document.onGraphChanged, [this](GraphDocument&) {
-            if (panel_ && !panel_->collapsed()) {
+            if (!panel_.collapsed()) {
                 refreshModel();
             }
             return SyncReturn::Handled;
         });
-        if (!loadError_.empty()) {
-            context_.model.say(loadError_);
-        }
     }
 
     void AssetsController::markViews() {
@@ -556,7 +548,7 @@ namespace curvy {
     }
 
     void AssetsController::editAsset() {
-        const std::string name = model_ ? model_->selected() : std::string();
+        const std::string name = model_.selected();
         if (name.empty()) {
             context_.model.say("Select an asset first");
             return;

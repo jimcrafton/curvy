@@ -56,7 +56,6 @@
 #include "curvy/workspacecontext.h"
 #include "curvy/workspacemodel.h"
 
-#include <newui/componentref.h>
 #include <newui/controllers.h>
 #include <newui/controls.h>
 #include <newui/frame.h>
@@ -239,14 +238,14 @@ namespace curvy {
         // @reflect ignore=true
         PointTable& pointTable() { return graph_->pointTable(); }
         // @reflect ignore=true
-        NodePanel& nodePanel() { return *graph_->nodePanel(); }
+        NodePanel& nodePanel() { return *nodePanel_; }
         TransformPanel& transformPanel() { return *transformPanel_; }
         SelectPanel& selectPanel() { return *selectPanel_; }
-        ToolOptionsPanel& toolOptionsPanel() { return input_->toolOptionsPanel(); }
+        ToolOptionsPanel& toolOptionsPanel() { return *toolOptionsPanel_; }
         bool optionsInPanel() const { return input_ && input_->optionsInPanel(); }
+        AssetManagerPanel& assetPanel() { return *assetPanel_; }
+        AssetManagerModel& assetModel() { return *assetModel_; }
         // What follows up to editAsset() forwards to the AssetsController, which says what each one does.
-        AssetManagerPanel& assetPanel() { return *assets_->panel(); }
-        AssetManagerModel& assetModel() { return *assets_->assetModel(); }
         AssetEvents* assetEvents() { return assets_ ? assets_->events() : nullptr; }   // null until there is a script console
         PythonNodeTrust* pythonNodeTrust() { return assets_ ? assets_->pythonNodeTrust() : nullptr; }   // likewise
         void flushInstalledEvents() {
@@ -342,6 +341,8 @@ namespace curvy {
     protected:
         void frameDidLoad() override;
         void frameShouldClose(bool& canClose) override;
+        // The root view is about to free what it owns: the pointers to it are dropped first.
+        void notification(newui::Component& component, Operation operation) override;
 
     private:
         // The blank state: no document, the canvas focused.
@@ -350,8 +351,10 @@ namespace curvy {
         bool stepHistory(bool forward);
         newui::SyncReturn handleKeyUp(newui::View& sender, std::uint32_t keyMask, int keyChar, int repeatCount, std::uint32_t vkCode);
 
-        // Builds the GraphController, which has the graph view the later ones need.
-        void createGraphController();
+        // Every panel and the timeline bar; after the graph view, whose selection two of them use, and before the feature controllers.
+        void makePanels();
+        void forgetRootOwned();
+        void createGraphController(newui::SubView& overlay);
         // Before the documents controller, so it is freed after it.
         void createAssetsController();
         // After the documents and assets controllers; gives the console to what runs scripts.
@@ -366,7 +369,7 @@ namespace curvy {
         void createDocumentsController();
         // What the other features do when the settings change.
         void followSettings();
-        // The rows of the panel table, then the dock and panels, and what needs the panels to exist.
+        // The rows of the panel table, then the dock with the panels in it, and what needs them docked.
         void createPanels();
         void addPanelSpecs();
         // A panel owned by the root view, which frees it before its views go.
@@ -374,10 +377,11 @@ namespace curvy {
         T* makePanel(A&&... args) {
             return frame_.rootView().createOwned<T>(std::forward<A>(args)...);
         }
-        // Subscribes to a delegate for as long as this controller lives; the handler returns nothing.
+        // Subscribes to a delegate of something the root view owns (or of the document); this controller outlives both, so nothing is
+        // removed. The handler returns nothing.
         template <typename DelegateT, typename Handler>
         void listen(DelegateT& delegate, Handler handler) {
-            connect(delegate, [handler = std::move(handler)](auto&&, auto&&... args) mutable {
+            delegate.add([handler = std::move(handler)](auto&&, auto&&... args) mutable {
                 handler(std::forward<decltype(args)>(args)...);
                 return newui::SyncReturn::Handled;
             });
@@ -391,29 +395,38 @@ namespace curvy {
 
         newui::Frame& frame_;
         Settings& settings_;
-        // Owned by the root view like the other feature controllers; this one first, as it is needed before the window exists.
-        newui::ComponentRef<SettingsController> settingsController_;
+        // What the root view owns, the feature controllers and the panels, is null before frameDidLoad() and again once the root view
+        // starts freeing it (forgetRootOwned). The order they are made in is in frameDidLoad().
+        SettingsController* settingsController_ = nullptr;   // made by the constructor, as it is needed before the window exists
         const std::string& settingsPath() const { return settingsController_->path(); }
         newui::DocumentController documents_;
         SketchDocument& document_;   // owned by documents_
         CanvasView* canvas_ = nullptr;
-        GraphView* graphView_ = nullptr;   // the graph controller's, kept for the selection it holds
-        newui::ComponentRef<GraphController> graph_;
-        // The panels are owned by the root view (it frees them before its views go) and parented in the right dock or a floating frame.
-        newui::ComponentRef<TransformPanel> transformPanel_;
-        newui::ComponentRef<SelectPanel> selectPanel_;
-        // What the feature controllers refer to; they are owned by the root view, and the destructor frees the ones still there.
+        GraphView* graphView_ = nullptr;   // in the graph overlay, kept for the selection it holds
+        GraphController* graph_ = nullptr;
+        // Owned by the root view and parented in the right dock or a floating frame (the timeline bar in the bottom dock).
+        DocumentPanel* documentPanel_ = nullptr;
+        NodePanel* nodePanel_ = nullptr;
+        TransformPanel* transformPanel_ = nullptr;
+        ToolOptionsPanel* toolOptionsPanel_ = nullptr;
+        SelectPanel* selectPanel_ = nullptr;
+        AssetManagerPanel* assetPanel_ = nullptr;
+        AssetManagerModel* assetModel_ = nullptr;   // the Assets panel's
+        PyConsolePanel* consolePanel_ = nullptr;    // the Python panels only with a script console
+        ScriptEditorPanel* editorPanel_ = nullptr;
+        TimelinePanel* timelinePanel_ = nullptr;
+        TimelineBar* timelineBar_ = nullptr;
+        // What the feature controllers refer to.
         std::optional<WorkspaceContext> context_;
-        newui::ComponentRef<TimelineController> timeline_;
-        newui::ComponentRef<LibraryController> library_;
-        newui::ComponentRef<AssetsController> assets_;
+        TimelineController* timeline_ = nullptr;
+        LibraryController* library_ = nullptr;
+        AssetsController* assets_ = nullptr;
         ScriptConsole* scriptConsole_ = nullptr;   // the application's, outlives the window
-        newui::ComponentRef<ScriptingController> scripting_;
-        newui::ComponentRef<SwatchesController> swatches_;
-        newui::ComponentRef<CanvasInputController> input_;
-        newui::ComponentRef<RingsController> rings_;
-        newui::ComponentRef<PanelsController> panels_;   // built before context_, which refers to its layout
-        newui::ComponentRef<DocumentPanel> documentPanel_;
+        ScriptingController* scripting_ = nullptr;
+        SwatchesController* swatches_ = nullptr;
+        CanvasInputController* input_ = nullptr;
+        RingsController* rings_ = nullptr;
+        PanelsController* panels_ = nullptr;   // built before context_, which refers to its layout
         newui::Label* hintTool_ = nullptr;
         newui::Label* hintKeys_ = nullptr;
         newui::Label* hintInfo_ = nullptr;
@@ -421,14 +434,14 @@ namespace curvy {
         WorkspaceModel* model_ = nullptr;   // owned by the Controller base (setModel)
         newui::Connections connections_;
 
-        newui::ComponentRef<DocumentsController> documentsController_;
+        DocumentsController* documentsController_ = nullptr;
         newui::RunLoop* loop_ = nullptr;
         int exitCode_ = 0;
 
         // Shows the right dock and the Select by panel (the ring's "By..." slot).
         void showSelectPanel();
         void registerCommands();
-        newui::ComponentRef<CommandsController> commands_;   // built before context_, which refers to its registry
+        CommandsController* commands_ = nullptr;   // built before context_, which refers to its registry
     };
 
 }

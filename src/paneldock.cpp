@@ -79,7 +79,21 @@ namespace curvy {
 
     Panel* PanelDock::panel(const std::string& id) const {
         const auto found = panels_.find(id);
-        return found == panels_.end() ? nullptr : found->second.get();
+        return found == panels_.end() ? nullptr : found->second;
+    }
+
+    // Only the address is compared: the panel may be no more than its Component part by now.
+    void PanelDock::notification(Component& component, Operation operation) {
+        SubView::notification(component, operation);
+        if (operation != Operation::Removing) {
+            return;
+        }
+        for (auto entry = panels_.begin(); entry != panels_.end(); ++entry) {
+            if (static_cast<Component*>(entry->second) == &component) {
+                panels_.erase(entry);
+                return;
+            }
+        }
     }
 
     void PanelDock::addPanel(Panel* panel) {
@@ -93,6 +107,7 @@ namespace curvy {
             throw std::runtime_error("PanelDock: the layout has no panel \"" + id + "\"");
         }
         panels_[panel->id()] = panel;
+        freeNotification(*panel);
         panel->setCollapsed(layout_.find(panel->id())->collapsed);
         addChild(panel);
         reorderChild(outline_, ~std::size_t(0));   // clamped to the end: the outline and the line draw over the panels
@@ -250,13 +265,11 @@ namespace curvy {
 
     void PanelDock::placePanels() {
         for (auto& entry : panels_) {
-            if (entry.second) {
-                entry.second->setActive(entry.first == layout_.activeId());
-            }
+            entry.second->setActive(entry.first == layout_.activeId());
         }
         const std::vector<std::string> order = layout_.docked(side_);
         for (auto& entry : panels_) {
-            if (entry.second && entry.second->parent() == this) {   // a floating panel is in its frame, not ours
+            if (entry.second->parent() == this) {   // a floating panel is in its frame, not ours
                 entry.second->setVisible(std::find(order.begin(), order.end(), entry.first) != order.end());
             }
         }

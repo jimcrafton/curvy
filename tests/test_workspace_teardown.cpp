@@ -7,13 +7,15 @@
 
 #include <newui/runloop.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <fstream>
 #include <functional>
 
 // Closing the workspace in the states that have something to unhook: nothing may crash, hang or call into what is gone. Every case runs
-// in both close orders. A use after free may pass unnoticed in a normal build, so these are also worth running with AddressSanitizer.
+// for both ways a window closes (destroyed by Windows, or its frame freed), which take the same order. A use after free may pass
+// unnoticed in a normal build, so these are also worth running with AddressSanitizer.
 namespace {
 
     class WorkspaceTeardownTest : public curvytest::WorkspaceTest, public ::testing::WithParamInterface<bool> {
@@ -43,7 +45,7 @@ namespace {
         }
 
         CloseOrder order() const {
-            return GetParam() ? CloseOrder::WindowFirst : CloseOrder::ControllerFirst;
+            return GetParam() ? CloseOrder::WindowDestroyed : CloseOrder::FrameFreed;
         }
 
         // Runs what has been posted to this thread's run loop, with the loop running (timers need it).
@@ -60,10 +62,10 @@ namespace {
             inRunLoop([]() {});
         }
 
-        // Closes the idle window as order() says. When the window goes first, what was already posted still reaches the controller
+        // Closes the idle window as order() says. When the window is destroyed, what was already posted still reaches the controller
         // before it is freed, as it does when the app closes.
         void close() {
-            if (order() == CloseOrder::WindowFirst) {
+            if (order() == CloseOrder::WindowDestroyed) {
                 destroyWindow();
                 runPosted();
             }
@@ -206,66 +208,44 @@ TEST_P(WorkspaceTeardownTest, afterTheRunLoopEndedWithTheTimelinePlaying) {
     close();
 }
 
-TEST_P(WorkspaceTeardownTest, afterPanelsWereFreedOnTheirOwn) {
+// The panels are made before the feature controllers that use them, and the root view frees what it owns last made first, so every
+// controller goes before its panels; then the views, then the workspace controller.
+TEST_P(WorkspaceTeardownTest, theRootViewFreesWhatItOwnsLastMadeFirstThenTheViewsThenTheController) {
     startDocument();
-    window().docks().setCollapsed(curvy::DockSide::Right, false);
-    curvy::DockLayout& layout = window().panelLayout();
-    layout.tearOff("node", 300.0f, 250.0f);
-    layout.tearOff("transform", 340.0f, 270.0f);
+    const std::vector<newui::Component*> owned = frame_.rootView().components();
+    ASSERT_GT(owned.size(), 20u);
+    const auto position = [&owned](newui::Component* component) {
+        return std::find(owned.begin(), owned.end(), component) - owned.begin();
+    };
+    EXPECT_LT(position(&window().panels()), position(&window().documentPanel()));
+    EXPECT_LT(position(&window().timeline().panel()), position(&window().timeline()));
+    EXPECT_LT(position(&window().nodePanel()), position(&window().timeline()));
+    EXPECT_LT(position(&window().timeline().bar()), position(&window().timeline()));
+    EXPECT_LT(position(&window().assetPanel()), position(&window().timeline()));
 
-    window().nodePanel().free();   // floating
-    window().transformPanel().free();
-    window().selectPanel().free();   // docked
-    window().toolOptionsPanel().free();
-    window().assetPanel().free();
-    window().timeline().panel().free();
-    for (const char* id : {"node", "transform", "select", "toolOptions", "assets", "timeline"}) {
-        EXPECT_EQ(nullptr, window().rightDock().panel(id)) << id;
+    std::vector<newui::Component*> freed;
+    const auto record = [&freed](newui::Component& component) {
+        component.onFreeing().add([&freed](newui::Component& going) {
+            freed.push_back(&going);
+            return newui::SyncReturn::Handled;
+        });
+    };
+    for (newui::Component* component : owned) {
+        record(*component);
     }
-
-    // What the window and the docks still do must pass the gaps by.
-    layout.dock("node");
-    layout.tearOff("transform", 200.0f, 200.0f);
-    layout.setCollapsed("select", false);
-    window().floatingPanels().hover("node", newui::Point(10.0f, 10.0f));
-    window().floatingPanels().drop("transform", newui::Point(10.0f, 10.0f));
-    window().runCommand("tool.pencil");
-    window().document().addLayer();
-    window().graph().selectionModel().set(window().document().addGraphNode("circle"));
-    frame_.rootView().updateLayout();
+    newui::Component* canvas = &window().canvas();
+    newui::Component* controller = window_;
+    record(*canvas);
+    record(*controller);
     close();
-}
 
-TEST_P(WorkspaceTeardownTest, thePanelsStopCallingAControllerThatIsGone) {
-    startDocument();
-    curvy::NodePanel& node = window().nodePanel();
-    curvy::DocumentPanel& documentPanel = window().documentPanel();
-    for (newui::Component* panel : {static_cast<newui::Component*>(&node), static_cast<newui::Component*>(&documentPanel),
-                                    static_cast<newui::Component*>(&window().assetPanel())}) {
-        EXPECT_EQ(panel->owner(), &frame_.rootView());
-    }
-    curvy::AssetManagerPanel& assets = window().assetPanel();
-    ASSERT_FALSE(node.onEdited.empty());
-    ASSERT_TRUE(static_cast<bool>(node.onCheckPython));
-    ASSERT_TRUE(static_cast<bool>(documentPanel.swatchesContentHeight));
-    ASSERT_TRUE(static_cast<bool>(assets.presentMenu));
-
-    window_->free();   // alone: the window and its panels stay
-    window_ = nullptr;
-
-    EXPECT_TRUE(node.onEdited.empty());
-    EXPECT_TRUE(node.onRefused.empty());
-    EXPECT_TRUE(node.onCommand.empty());
-    EXPECT_FALSE(static_cast<bool>(node.onCheckPython));
-    EXPECT_FALSE(static_cast<bool>(documentPanel.swatchesContentHeight));
-    EXPECT_TRUE(assets.onNewRequested.empty());
-    EXPECT_FALSE(static_cast<bool>(assets.presentMenu));
-    if (order() == CloseOrder::WindowFirst) {
-        destroyWindow();
-    }
-    freeFrame();
+    ASSERT_EQ(owned.size() + 2, freed.size());
+    const std::vector<newui::Component*> lastMadeFirst(owned.rbegin(), owned.rend());
+    EXPECT_TRUE(std::equal(lastMadeFirst.begin(), lastMadeFirst.end(), freed.begin()));
+    EXPECT_EQ(canvas, freed[owned.size()]);
+    EXPECT_EQ(controller, freed.back());
 }
 
 INSTANTIATE_TEST_SUITE_P(CloseOrders, WorkspaceTeardownTest, ::testing::Bool(), [](const ::testing::TestParamInfo<bool>& info) {
-    return std::string(info.param ? "windowFirst" : "controllerFirst");
+    return std::string(info.param ? "windowDestroyed" : "frameFreed");
 });

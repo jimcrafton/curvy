@@ -13,7 +13,6 @@
 #include "curvy/workspacecontext.h"
 
 #include <newui/callback.h>
-#include <newui/componentref.h>
 #include <newui/controllers.h>
 #include <newui/delegate.h>
 #include <newui/pen.h>
@@ -34,10 +33,8 @@ namespace curvy {
     class CanvasInputController : public newui::Controller {
     public:
         CanvasInputController(WorkspaceContext& context, GraphView& graph, PanelsController& panels, CommandsController& commands,
-                              SettingsController& settings);
+                              SettingsController& settings, ToolOptionsPanel& toolOptionsPanel);
 
-        // The Tool Options row of the panel table.
-        void addToolOptionsPanel();
         // The canvas's press filters, mouse events and trace hooks, and the guide drag; once the panels are there.
         void bindViews();
         // The tools, the options card and the perspective picker; after bindViews, as the card and picker lie over the canvas's other views.
@@ -81,7 +78,7 @@ namespace curvy {
         // Both exist once makeTools has run.
         ToolOptionsCard& optionsCard() { return *optionsCard_; }
         PerspectivePicker& perspectivePicker() { return *perspectivePicker_; }
-        ToolOptionsPanel& toolOptionsPanel() { return *toolOptionsPanel_; }
+        ToolOptionsPanel& toolOptionsPanel() { return toolOptionsPanel_; }
         // Opens the options card of a tool at a point of the canvas; false for an unknown tool or one with no options.
         bool showToolOptions(const std::string& toolId, const newui::Point& at);
         // Opens the card of a tool that edits what it has chosen (the picture tool, trace select) at the canvas's top left.
@@ -125,7 +122,7 @@ namespace curvy {
         PanelsController& panels_;
         CommandsController& commands_;
         SettingsController& settingsController_;
-        newui::ComponentRef<ToolOptionsPanel> toolOptionsPanel_;   // owned by the root view
+        ToolOptionsPanel& toolOptionsPanel_;   // owned by the root view, made before this
 
         newui::Point pointer_;
         bool pointerKnown_ = false;

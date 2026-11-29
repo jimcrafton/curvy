@@ -14,7 +14,6 @@
 #include "curvy/settingscontroller.h"
 #include "curvy/workspacecontext.h"
 
-#include <newui/componentref.h>
 #include <newui/controllers.h>
 #include <newui/delegate.h>
 #include <newui/runloop.h>
@@ -35,13 +34,13 @@ namespace curvy {
     // @reflect ignore=true
     class ScriptingController : public newui::Controller {
     public:
+        // The two Python panels are made before this, both or neither (there are none without a script console).
         ScriptingController(WorkspaceContext& context, GraphView& graph, CommandsController& commands, CanvasInputController& input,
-                            DocumentsController& documents, AssetsController& assets, const SettingsController& settings);
+                            DocumentsController& documents, AssetsController& assets, const SettingsController& settings,
+                            PyConsolePanel* consolePanel, ScriptEditorPanel* editorPanel);
 
         // Null for none. The console is the application's and outlives the window; the assets are given it too.
         void setConsole(ScriptConsole* console);
-        // The two Python rows of the panel table; none without a console.
-        void addPanelSpecs(PanelsController& panels);
         // The Node panel's code fields reach the console and the trust gate.
         void attachNodePanel(NodePanel& panel);
         // The top bar's Scripts button.
@@ -81,7 +80,7 @@ namespace curvy {
 
     private:
         void releaseConsole();
-        void connectPythonPanels();   // after both Python panels are in the dock: each one's events reach the other
+        void connectPythonPanels();   // each one's events reach the other
         void showMenu(PanelsController& panels, const newui::Point& screen);
         void runMenuScript(const ScriptFile& file);
         void runNextStartupScript();
@@ -106,8 +105,8 @@ namespace curvy {
         AssetsController& assets_;
         const SettingsController& settings_;
         ScriptConsole* console_ = nullptr;
-        newui::ComponentRef<PyConsolePanel> consolePanel_;
-        newui::ComponentRef<ScriptEditorPanel> editorPanel_;
+        PyConsolePanel* consolePanel_ = nullptr;   // owned by the root view, like the editor
+        ScriptEditorPanel* editorPanel_ = nullptr;
         std::deque<ScriptFile> startupQueue_;
         bool startupRunning_ = false;   // the script that is running now came from the startup folder
         newui::RunLoop::TimerHandle statusTimer_ = newui::RunLoop::kInvalidTimerHandle;

@@ -18,8 +18,14 @@ namespace curvy {
     using namespace newui;
 
     ScriptingController::ScriptingController(WorkspaceContext& context, GraphView& graph, CommandsController& commands, CanvasInputController& input,
-                                             DocumentsController& documents, AssetsController& assets, const SettingsController& settings)
-        : context_(context), graph_(graph), commands_(commands), input_(input), documents_(documents), assets_(assets), settings_(settings) {}
+                                             DocumentsController& documents, AssetsController& assets, const SettingsController& settings,
+                                             PyConsolePanel* consolePanel, ScriptEditorPanel* editorPanel)
+        : context_(context), graph_(graph), commands_(commands), input_(input), documents_(documents), assets_(assets), settings_(settings),
+          consolePanel_(consolePanel), editorPanel_(editorPanel) {
+        if (consolePanel_ != nullptr && editorPanel_ != nullptr) {
+            connectPythonPanels();
+        }
+    }
 
     void ScriptingController::beforeDestruction() {
         clearScriptCommandHost(&host_);
@@ -196,24 +202,6 @@ namespace curvy {
                 return false;
             });
         }
-    }
-
-    void ScriptingController::addPanelSpecs(PanelsController& panels) {
-        if (console_ == nullptr) {
-            return;
-        }
-        panels.add({"pyconsole", "Python Console", DockSide::Right, false,
-                    [this]() -> Panel* {
-                        consolePanel_ = context_.frame.rootView().createOwned<PyConsolePanel>(*console_, &context_.document);
-                        return consolePanel_.get();
-                    },
-                    {}});
-        panels.add({"pyeditor", "Python Script Editor", DockSide::Right, false,
-                    [this]() -> Panel* {
-                        editorPanel_ = context_.frame.rootView().createOwned<ScriptEditorPanel>();
-                        return editorPanel_.get();
-                    },
-                    [this]() { connectPythonPanels(); }});
     }
 
     void ScriptingController::attachNodePanel(NodePanel& panel) {

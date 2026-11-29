@@ -16,14 +16,14 @@ namespace curvy {
     using namespace newui;
 
     SwatchesController::SwatchesController(WorkspaceContext& context, GraphController& graph, PanelsController& panels, DocumentPanel& documentPanel)
-        : context_(context), graph_(graph), panels_(panels), documentPanel_(&documentPanel) {
+        : context_(context), graph_(graph), panels_(panels), documentPanel_(documentPanel) {
         tab_ = std::make_unique<SwatchesTab>(context_.document, documentPanel.swatchPage());
         wireTab();
         documentPanel.layoutSwatches.set(*this, [this](float width, float height) { tab_->layoutFor(width, height); });
         // What is in use changes while shapes are drawn: it is read again when the tab is shown.
         documentPanel.swatchesShown.set(*this, [this]() { tab_->refresh(); });
         documentPanel.swatchesContentHeight.set(*this, [this]() { return tab_->contentHeight(); });
-        if (SwatchPaletteController* cardSwatches = graph_.nodePanel()->swatches()) {
+        if (SwatchPaletteController* cardSwatches = graph_.nodePanel().swatches()) {
             wireActions(*cardSwatches);
         }
     }
@@ -39,11 +39,7 @@ namespace curvy {
         tab_->onPaletteFromImage.set(*this, [this]() { paletteFromImage(); });
         tab_->onSelectUsers.set(*this, [this](const std::vector<NodeRef>& users) { selectColorUsers(users); });
         tab_->onUse = [this](const Swatch& swatch) { applyToSelection(swatch); };
-        tab_->onContentHeightChanged = [this]() {
-            if (documentPanel_) {
-                documentPanel_->fitHeight();
-            }
-        };
+        tab_->onContentHeightChanged = [this]() { documentPanel_.fitHeight(); };
     }
 
     void SwatchesController::wireActions(SwatchPaletteController& swatches) {
@@ -62,9 +58,7 @@ namespace curvy {
             context_.document.setGraphFloats(fill, {{"r", swatch.r}, {"g", swatch.g}, {"b", swatch.b}, {"alpha", swatch.a}}, "Use Swatch");
             graph_.view().style().markDirty();
             context_.canvas.style().markDirty();
-            if (graph_.nodePanel() != nullptr) {
-                graph_.nodePanel()->show(graph_.view().selected());
-            }
+            graph_.nodePanel().show(graph_.view().selected());
             context_.model.say(swatch.name.empty() ? "Fill set from the swatch" : "Fill set to " + swatch.name);
         } catch (const std::exception& problem) {
             context_.model.say(problem.what());

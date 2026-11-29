@@ -104,19 +104,3 @@ TEST_F(DocumentsControllerTest, whileBusyNothingElseOpensOrSavesOrCloses) {
     EXPECT_TRUE(controller().canClose());
 }
 
-TEST_F(DocumentsControllerTest, freeingItLetsGoOfTheDocument) {
-    window().newDocument("Free", 612.0f, 792.0f);
-    bool asked = false;
-    window().documents().setUnsavedChangesHandler([&asked](newui::Document&) {
-        asked = true;
-        return newui::UnsavedChangesChoice::Cancel;
-    });
-    controller().free();
-    EXPECT_FALSE(window().busy());
-    EXPECT_TRUE(window().confirmDiscard());
-    window().document().addLayer("Edited");
-    window().newDocument("Other", 100.0f, 100.0f);
-    EXPECT_EQ(window().document().name(), "Free");
-    EXPECT_EQ(frame_.getTitle(), "curvy - Free");
-    EXPECT_FALSE(asked);
-}

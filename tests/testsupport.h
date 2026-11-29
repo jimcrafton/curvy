@@ -77,9 +77,9 @@ namespace curvytest {
             frame_.rootView().updateLayout();
         }
 
-        // ControllerFirst frees the frame while the window and its views exist. WindowFirst is what closing the app does: the window and
-        // its views are destroyed, and the controller is freed afterwards.
-        enum class CloseOrder { ControllerFirst, WindowFirst };
+        // The two ways the window goes: its frame is freed while the window exists, or Windows destroys the window (what closing the app
+        // does) and the frame is freed afterwards. Both free the root-owned components, then the views, then the controller.
+        enum class CloseOrder { FrameFreed, WindowDestroyed };
 
         void destroyWindow() {
             ::DestroyWindow(frame_.frameHandle());
@@ -92,7 +92,7 @@ namespace curvytest {
         }
 
         void closeWindow(CloseOrder order) {
-            if (order == CloseOrder::WindowFirst) {
+            if (order == CloseOrder::WindowDestroyed) {
                 destroyWindow();
             }
             freeFrame();

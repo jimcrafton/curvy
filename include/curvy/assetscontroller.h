@@ -11,7 +11,6 @@
 #include "curvy/workspacecontext.h"
 
 #include <newui/callback.h>
-#include <newui/componentref.h>
 #include <newui/controllers.h>
 #include <newui/delegate.h>
 
@@ -27,22 +26,24 @@ namespace curvy {
 
     class ScriptConsole;
 
-    // The assets: the Assets panel and its model, the asset folders, the graph edits on instances, the Asset Properties dialog, the Python
-    // events of asset instances and the trust gate of `python` node code. Both of those need a script console (setConsole). Owned by the
-    // root view; whoever owns what it is given frees it first. It is built before the DocumentsController, so that one is freed first: a
-    // load it cancels may still be calling the migration hook.
+    // The assets: what the Assets panel and its model ask for, the asset folders, the graph edits on instances, the Asset Properties
+    // dialog, the Python events of asset instances and the trust gate of `python` node code. Both of those need a script console
+    // (setConsole). Owned by the root view; whoever owns what it is given frees it first. It is built before the DocumentsController, so
+    // that one is freed first: a load it cancels may still be calling the migration hook.
     // @reflect ignore=true
     class AssetsController : public newui::Controller {
     public:
-        AssetsController(WorkspaceContext& context, GraphView& graph, const SettingsController& settings);
+        // The panel and its model are made before this; the model's hooks are this controller's until it goes.
+        AssetsController(WorkspaceContext& context, GraphView& graph, const SettingsController& settings, AssetManagerPanel& panel,
+                         AssetManagerModel& model);
 
         // The events and the trust gate are made new for each console; null removes them.
         void setConsole(ScriptConsole* console);
-        // The Assets row of the panel table.
-        void addPanelSpec(PanelsController& panels);
+        // Loads the shipped and the user's asset folders into the library (the first folder that failed is said).
+        void installFolders();
 
-        AssetManagerPanel* panel() const { return panel_.get(); }
-        AssetManagerModel* assetModel() const { return model_.get(); }
+        AssetManagerPanel& panel() const { return panel_; }
+        AssetManagerModel& assetModel() const { return model_; }
         void refreshModel();
         AssetEvents* events() const { return events_.get(); }                    // null without a console
         PythonNodeTrust* pythonNodeTrust() const { return pythonNodeTrust_.get(); }   // likewise
@@ -80,7 +81,6 @@ namespace curvy {
         void beforeDestruction() override;
 
     private:
-        Panel* createPanel();
         void connectPanel();
         void wirePythonNodeTrust();   // the gate in front of the code of `python` nodes (pythonnodetrust.h)
         void wireAssetEvents();       // the document hooks behind onDeleted, onFrameChanged, onInputChanged and onParamChanged
@@ -96,14 +96,13 @@ namespace curvy {
         WorkspaceContext& context_;
         GraphView& graph_;
         const SettingsController& settings_;
-        std::shared_ptr<AssetManagerModel> model_;   // shared with the panel, which can outlive this
-        newui::ComponentRef<AssetManagerPanel> panel_;
+        AssetManagerModel& model_;   // the panel's, which outlives this
+        AssetManagerPanel& panel_;
         ScriptConsole* console_ = nullptr;   // the application's, outlives the window
         std::unique_ptr<AssetEvents> events_;
         std::unique_ptr<PythonNodeTrust> pythonNodeTrust_;
         std::optional<std::size_t> deleteMark_;   // the undo depth when onDeleted started, until the delete's step is recorded
         std::string deleteErrors_;
-        std::string loadError_;   // the first folder that failed to load, said once the Assets panel is wired
         std::map<std::string, int> installedSeen_;   // asset name -> version already announced with onInstalled
         int libraryListener_ = 0;
         bool installFlushQueued_ = false;

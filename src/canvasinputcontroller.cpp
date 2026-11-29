@@ -26,23 +26,13 @@ namespace curvy {
     using namespace newui;
 
     CanvasInputController::CanvasInputController(WorkspaceContext& context, GraphView& graph, PanelsController& panels,
-                                                 CommandsController& commands, SettingsController& settings)
-        : context_(context), graph_(graph), panels_(panels), commands_(commands), settingsController_(settings) {
+                                                 CommandsController& commands, SettingsController& settings, ToolOptionsPanel& toolOptionsPanel)
+        : context_(context), graph_(graph), panels_(panels), commands_(commands), settingsController_(settings), toolOptionsPanel_(toolOptionsPanel) {
         commands_.traceActive.set(*this, [this]() { return traceToolCurrent(); });
-    }
-
-    void CanvasInputController::addToolOptionsPanel() {
-        panels_.add({"toolOptions", "Tool Options", DockSide::Right, false,
-                     [this]() -> Panel* {
-                         toolOptionsPanel_ = context_.frame.rootView().createOwned<ToolOptionsPanel>();
-                         return toolOptionsPanel_.get();
-                     },
-                     [this]() {
-                         connect(toolOptionsPanel_->onToggled, [this](auto&&...) {
-                             onFocusReleased(*this);
-                             return SyncReturn::Handled;
-                         });
-                     }});
+        connect(toolOptionsPanel_.onToggled, [this](auto&&...) {
+            onFocusReleased(*this);
+            return SyncReturn::Handled;
+        });
     }
 
     void CanvasInputController::bindViews() {
@@ -478,7 +468,7 @@ namespace curvy {
 
     void CanvasInputController::syncOptionsCard() {
         if (optionsInPanel()) {
-            toolOptionsPanel_->refresh();   // a key, a command or the document may have changed what a row shows
+            toolOptionsPanel_.refresh();   // a key, a command or the document may have changed what a row shows
         }
         if (optionsCard_ == nullptr || !optionsCard_->isOpen()) {
             return;
@@ -516,15 +506,15 @@ namespace curvy {
                 return false;
             }
             optionsCard_->close();
-            toolOptionsPanel_->showTool(tool);
-            toolOptionsPanel_->setCollapsed(false);
+            toolOptionsPanel_.showTool(tool);
+            toolOptionsPanel_.setCollapsed(false);
             return true;
         }
         return optionsCard_->show(*tool, at);
     }
 
     bool CanvasInputController::optionsInPanel() const {
-        if (!toolOptionsPanel_ || panels_.docks().collapsed(DockSide::Right)) {
+        if (panels_.docks().collapsed(DockSide::Right)) {
             return false;
         }
         const PanelInfo* info = panels_.layout().find("toolOptions");
@@ -537,11 +527,11 @@ namespace curvy {
         }
         closeOptionsCard();
         Tool* current = tools_.current();
-        if (current != nullptr && toolOptionsPanel_->toolId() == current->id()) {
-            toolOptionsPanel_->refresh();   // a layout change (a press that activates the panel) must not rebuild the control under the pointer
+        if (current != nullptr && toolOptionsPanel_.toolId() == current->id()) {
+            toolOptionsPanel_.refresh();   // a layout change (a press that activates the panel) must not rebuild the control under the pointer
             return;
         }
-        toolOptionsPanel_->showTool(current);
+        toolOptionsPanel_.showTool(current);
     }
 
 }

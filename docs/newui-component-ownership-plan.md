@@ -445,6 +445,94 @@ Left as they are:
 - `.newui` files naming an owner for a view (Delphi forms own everything on them). Possible once runtime ownership is proven.
 - Designer support for owned non-visual components (Delphi's non-visual components on a form).
 
+## 11. Revision (2026-11-29): one teardown order, no weak references
+
+Owner's rule, which replaces the tolerant parts of sections 4.2 to 4.6:
+
+> **An object may refer only to something that outlives it. Where the target can legitimately go first, the dying target tells the holder.** A reference or callback that outlives its target is a design bug, and newui must not hide it by turning null or doing nothing.
+
+Pairs with stage 9 of `WorkspaceController-restructure-plan.md`, which gives the order between the two repositories. Everything below was read from the code on 2026-11-29; re-check before editing.
+
+### 11.1 Rules
+
+1. **Owners free last-added first**, so a dependency is created before what depends on it.
+2. **Subscribing:** a subscriber that dies before its publisher uses `connect()` (removed as the subscriber goes). A subscriber that outlives its publisher uses plain `add()`; there is nothing to remove.
+3. **Holding a pointer:** if the target outlives the holder, a raw pointer. If it can go first, `freeNotification()` / `notification(Removing)`, or the container's own removal call, clears it.
+4. **Queued work** is cancelled by its owner as the owner goes. A queued task never checks whether its object still exists.
+
+`freeNotification()` therefore **stays** (an earlier discussion suggested removing it as unused): it is how a dying target tells a holder.
+
+### N1: one teardown order for a frame
+
+**Problem.** Closing the window destroys the view tree first (`WM_DESTROY` → `Frame::destroy()` → root view freed) and frees the frame's other components later (`release()`). `frame->free()` does the reverse for them: components added after the root view (a `FrameController`) are freed first, while the window exists. An application has to be correct under both, which is what curvy's two close orders, `ComponentRef`s and hand-written destructor are for.
+
+**Change.** `frame->free()` takes the same order as closing the window:
+
+1. owned **frames** (tool, popup), last added first, while this frame's window still exists (unchanged);
+2. the window and the root view: root-owned components, then the views;
+3. the frame's other owned components, last added first;
+4. the frame.
+
+- `src/frame.cpp`, `Frame::freeOwnedComponent()`: when asked to free a component that is neither the root view nor a `Frame` while the root view still exists, free the root view first (through the same function, so a live window is destroyed), then the component. It must still leave the list before returning.
+- A frame with no window, and a `Dialog` (whose `WM_DESTROY` keeps its tree), reach the same order through the same path: `DestroyWindow` if there is a window, then `free()` on the root view if it is still there.
+- Check: an owned frame added **before** a non-frame component is freed after the root view has gone, when Windows has already destroyed its window. Owned frames must come out first whatever the order they were added in; test that case.
+- Behaviour change: a `FrameController`'s `beforeDestruction()` no longer has the window or the views under `free()`. It never had them when the user closed the window. Work that needs the window belongs in `frameShouldClose()` / `frameWillClose()`.
+
+**Tests** (`unittests/test_frameownership.cpp`):
+- `FreeingAFrameTakesOwnedFramesThenTheWindowThenTheViews`: new order is tool and popup frames, root-owned, views, controller, frame; the controller's `windowAlive` check becomes "window and views gone".
+- New: `free()` and `WM_CLOSE` give the same relative order for a root-owned component, a view and a frame-owned component.
+- New: a tool frame added before the controller is freed while the main window exists.
+- New: a never-shown frame, and a shown and closed `Dialog`, with a frame-owned component.
+- Re-read `test_windowclose.cpp`, `test_viewownership.cpp`, `test_component.cpp` for assumptions about the old order.
+
+**Docs:** `README.md` "Lifetime and ownership", the comment in `controllers.h`, section 4.8 here. Check `demos/sketch`'s controller for anything that used the window while being freed. Run `newui_tests` in release and debug, and run the demos and examples.
+
+**Done 2026-11-29 (awaiting the owner's commit).** This replaces step 3 and 4 of "Freeing a frame" in section 4.8. `src/frame.cpp`, comments in `frame.h` and `controllers.h`, `README.md`, tests in `unittests/test_frameownership.cpp` (the new and changed ones failed before the fix). `newui_tests`: release 1904 pass; debug 1870 pass with the clipboard tests excluded (a full debug run stopped in a clipboard test, the known issue). `sketch_tests` 253 pass 4 skipped, `manyrows_tests` 128 pass 1 skipped, `sketch.exe` starts and closes with exit code 0; the other examples were not run.
+
+### N2: cancellable queued work
+
+**Needed because** `RunLoop` can cancel only `postDelayed()` timers. `post()` and `postIdle()` cannot be withdrawn, so queued code checks a token.
+
+- Add a way for a component to queue work that is dropped when the component starts being freed, covering `post`, `postIdle` and `postDelayed`. Cancelling must be safe against a post from another thread. **New public API: agree the shape with the owner first.**
+- Move to it: `Component::release()` (drop `Ownership::exists`), `ViewController::waitForAnimationThen`, the two posts in `controls.cpp` and the two in `popuptool.cpp`, `RootView`'s repaint task (`aliveFlag_`), and `Delegate::postCall` (a component sender cancels its own queued calls).
+- `filewatcher.cpp` posts from its watcher thread: its owner cancels as it stops watching.
+- Tests: freed with work queued, nothing runs; released and then freed by its owner before the loop runs; post from a second thread while the owner is freed.
+
+### N3: holders are told
+
+Replace each `ComponentRef` in newui by rule 3. For each, a test that destroys the target first.
+
+| Holder | Target can go first? | Replacement |
+|---|---|---|
+| `Model::views_` | yes (a model outlives its views) | a view removes itself from its models as it is destroyed |
+| `COMDropTarget::hoverView_` | yes (during a drag) | cleared from `notifySubViewRemoved` |
+| `FocusGuide::redirectTarget_` | yes | `freeNotification` |
+| automation's exposed roots | yes | `onFreeing` |
+| `DropDownList::popupScroll_`, `popupListView_` | yes (Windows destroys the popup with its owner window) | `onFreeing` of the popup |
+| `ViewController` `view_` / `viewLife_` | decide: either the container outlives the controller (raw) or the controller is told | `onFreeing` of the view |
+
+### N4: remove the weak mechanisms
+
+Only after curvy stage 9 has removed its last use, and `Grep` shows none in newui, demos or examples:
+
+- `componentref.h`; `Component::lifetime()` and `Ownership::life`.
+- The owner token in `Callback`. A `Callback` still has to be cleared when an owner that dies before the publisher goes: `set(owner, fn)` records the removal with the owner, as `connect()` does.
+- The sender check in `postCall` (covered by N2).
+- `std::atomic<Ownership*>` becomes a plain pointer (it exists for `lifetime()` on any thread).
+- One state field: `teardownStarted_`, `Ownership::freeing` and `releasePending` become bits beside `Destroying`. While doing it, fix `initialize()` overwriting the state after `internal_init()` (a component released during its own initialization loses `Destroying`; found by reading, not reproduced: write the failing test first).
+- `ownerTold` stays while an owner may also ask for `freeNotification`.
+
+**Open question: `Connection`'s weak delegate state.** It lets `disconnect()` run after the publisher has gone. Under rule 2 that should never happen. Before removing it, make the debug build assert there and run both test suites and both applications; every hit is either fixed or shows a case that needs it. Report to the owner before deciding.
+
+**Out of scope:** `onComponentAdded` / `onComponentRemoved` (unused outside tests; remove only if the owner asks).
+
+### 11.2 Checklist
+
+- [x] N1: one teardown order (curvy stage 9a, 2026-11-29)
+- [ ] N2: cancellable queued work (before curvy stage 9c)
+- [ ] N3: holders are told
+- [ ] N4: weak mechanisms removed (after curvy stage 9d)
+
 ## 10. References
 
 - `include/newui/component.h`, `view.h`, `subview.h`, `rootview.h`, `controllers.h`, `delegate.h`, `frame.h`, `toolframe.h`, `popupframe.h`, `application.h`; `src/view.cpp` (`View::destroy`), `src/subview.cpp`, `src/rootview.cpp` (`RootView::destroy`, `removeChild`), `src/frame.cpp` (`WM_CLOSE`, `WM_DESTROY`, `Frame::destroy`, `~Frame`), `src/toolframe.cpp`, `src/popupframe.cpp`, `src/application.cpp`.

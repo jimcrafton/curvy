@@ -618,8 +618,8 @@ namespace curvy {
         }
     }
 
-    void NodePanel::releaseDocument() {
-        closeColorPicker();
+    NodePanel::~NodePanel() {
+        closeColorPicker();   // the card lies in the picker host, which outlives the panel
         swatches_.reset();
     }
 

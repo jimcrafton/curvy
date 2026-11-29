@@ -26,13 +26,12 @@ namespace curvy {
         std::string title;
         DockSide side = DockSide::Right;
         bool collapsed = false;
-        std::function<Panel*()> create;   // a panel with this id, owned by the root view
-        std::function<void()> connect;    // optional: runs once the panel is in the dock
+        Panel* panel = nullptr;   // with this id, owned by the root view and made after this controller, so it goes first
     };
 
     // The workspace's dock areas and panels: the panel table, the right dock, the floating windows, the panel menus and the saved panel state.
     // It does not own the panels: the root view does, and the dock and floating frames parent them. Owned by the root view; whoever owns
-    // what it is given frees it first. Built before the WorkspaceContext, which refers to its layout.
+    // what it is given frees it first. Built before the panels and the WorkspaceContext, which refers to its layout.
     // @reflect ignore=true
     class PanelsController : public newui::Controller {
     public:

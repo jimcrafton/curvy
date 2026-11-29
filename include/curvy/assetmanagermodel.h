@@ -104,6 +104,8 @@ namespace curvy {
         std::function<void()> onChanged;
 
         const AssetManagerHooks& hooks() const { return hooks_; }
+        // The workspace makes the model before the controller that answers the hooks, and that controller clears them as it goes.
+        void setHooks(AssetManagerHooks hooks) { hooks_ = std::move(hooks); }
 
     private:
         void rebuild();

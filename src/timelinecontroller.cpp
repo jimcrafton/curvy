@@ -9,13 +9,9 @@ namespace curvy {
 
     using namespace newui;
 
-    TimelineController::TimelineController(WorkspaceContext& context, DockController& docks) : context_(context), docks_(docks) {
-        auto* body = dynamic_cast<SubView*>(context_.frame.rootView().findView("bottomAreaBody"));
-        if (body == nullptr) {
-            throw std::runtime_error("TimelineController: the window has no view named \"bottomAreaBody\"");
-        }
-        bar_ = context_.frame.rootView().createOwned<TimelineBar>(*body);
-        connect(bar_->onAction, [this](TimelineBar&, TimelineBar::Action action) {
+    TimelineController::TimelineController(WorkspaceContext& context, DockController& docks, TimelineBar& bar, TimelinePanel& panel)
+        : context_(context), docks_(docks), bar_(bar), panel_(panel) {
+        connect(bar_.onAction, [this](TimelineBar&, TimelineBar::Action action) {
             switch (action) {
                 case TimelineBar::Action::First:
                     goToStart();
@@ -35,11 +31,11 @@ namespace curvy {
             }
             return SyncReturn::Handled;
         });
-        connect(bar_->onFrameChosen, [this](TimelineBar&, int frame) {
+        connect(bar_.onFrameChosen, [this](TimelineBar&, int frame) {
             setFrame(frame);
             return SyncReturn::Handled;
         });
-        connect(bar_->onUsed, [this](TimelineBar&) {
+        connect(bar_.onUsed, [this](TimelineBar&) {
             onControlUsed(*this);
             return SyncReturn::Handled;
         });
@@ -58,16 +54,11 @@ namespace curvy {
             }
             return SyncReturn::Handled;
         });
-        refresh();
-    }
-
-    void TimelineController::setPanel(TimelinePanel& panel) {
-        panel_ = &panel;
-        connect(panel.onSettingChosen, [this](TimelinePanel&, TimelinePanel::Setting setting, std::optional<double> value) {
+        connect(panel_.onSettingChosen, [this](TimelinePanel&, TimelinePanel::Setting setting, std::optional<double> value) {
             choose(setting, value);
             return SyncReturn::Handled;
         });
-        connect(panel.onUsed, [this](TimelinePanel&) {
+        connect(panel_.onUsed, [this](TimelinePanel&) {
             onControlUsed(*this);
             return SyncReturn::Handled;
         });
@@ -285,12 +276,8 @@ namespace curvy {
 
     void TimelineController::refresh() {
         const TimelineState state{frame(), context_.document.frameRange(), context_.document.workRange(), fps(), isPlaying()};
-        if (bar_) {
-            bar_->show(state);
-        }
-        if (panel_) {
-            panel_->show(state);
-        }
+        bar_.show(state);
+        panel_.show(state);
     }
 
 }

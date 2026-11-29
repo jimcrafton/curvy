@@ -357,3 +357,7 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
   - `tests/test_assetscontroller.cpp`, `tests/test_scriptingcontroller.cpp` and `tests/test_swatchescontroller.cpp` are new.
     `curvyTests` 1347 pass, 1 skipped (release and debug). `curvy --run ... --exit-after-run` checked by hand: exit codes 0, 1 and 3.
     AddressSanitizer and the GUI suite not run for this stage.
+- **Stage 9a (2026-11-29): one teardown order.** Stage 9 was revised: ownership follows dependencies, and a reference that outlives its
+  target is a bug rather than something to guard against. newui change only (its plan, section 11, N1): `frame->free()` now takes the
+  window and views apart before the frame's other components, as closing the window does, so `WorkspaceController` and its document
+  always outlive the views. No curvy source changed.

@@ -86,11 +86,3 @@ TEST_F(AssetsControllerTest, aRequestOnlyTheLibraryCanServeIsPassedOn) {
     EXPECT_EQ(asked, "revert brush");
 }
 
-TEST_F(AssetsControllerTest, aFreedControllerLeavesTheDocumentAndTheLibraryAlone) {
-    controller().setConsole(&curvytest::sharedConsole());
-    window().newDocument("Free", 612.0f, 792.0f);
-    controller().free();
-    EXPECT_EQ(window().assetEvents(), nullptr);
-    window().document().addGraphNode("circle");
-    EXPECT_TRUE(window().undo());
-}

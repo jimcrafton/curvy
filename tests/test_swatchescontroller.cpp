@@ -43,13 +43,3 @@ TEST_F(SwatchesControllerTest, usingASwatchNeedsASelectedShape) {
     EXPECT_EQ(said(), "Select a shape first, then use the swatch on its fill");
 }
 
-TEST_F(SwatchesControllerTest, theCardsMenusStopCallingAControllerThatIsGone) {
-    curvy::SwatchPaletteController* card = window().nodePanel().swatches();
-    ASSERT_NE(card, nullptr);
-    ASSERT_TRUE(static_cast<bool>(card->onImportPalette));
-    ASSERT_TRUE(static_cast<bool>(card->onSelectUsers));
-    controller().free();
-    EXPECT_FALSE(static_cast<bool>(card->onImportPalette));
-    EXPECT_FALSE(static_cast<bool>(card->onPaletteFromImage));
-    EXPECT_FALSE(static_cast<bool>(card->onSelectUsers));
-}

@@ -90,9 +90,7 @@ namespace curvy {
         ensureDocument();
         shown_ = true;
         graph_.view().setDocument(library_.get());
-        if (NodePanel* panel = graph_.nodePanel()) {
-            panel->setGraphDocument(library_.get());
-        }
+        graph_.nodePanel().setGraphDocument(library_.get());
         if (previewStrip_ == nullptr) {
             if (auto* main = dynamic_cast<SubView*>(graph_.overlay().findView("graphMain"))) {
                 previewStrip_ = std::make_unique<GeneratorPreviewStrip>(*main);
@@ -134,9 +132,7 @@ namespace curvy {
             previewStrip_->setVisible(false);
         }
         graph_.view().setDocument(&context_.document);
-        if (NodePanel* panel = graph_.nodePanel()) {
-            panel->setGraphDocument(nullptr);
-        }
+        graph_.nodePanel().setGraphDocument(nullptr);
         graph_.view().style().markDirty();
     }
 

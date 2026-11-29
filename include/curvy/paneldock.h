@@ -3,7 +3,6 @@
 #include "curvy/docklayout.h"
 #include "curvy/panel.h"
 
-#include <newui/componentref.h>
 #include <newui/delegate.h>
 #include <newui/runloop.h>
 #include <newui/subview.h>
@@ -31,8 +30,9 @@ namespace curvy {
         ~PanelDock() override;
 
         // Shows the view in this dock (addChild). The panel must already be in the layout under its id, or it is freed and this throws.
+        // The dock outlives its panels: one that is destroyed, docked or floating, is dropped from it as it goes.
         void addPanel(Panel* panel);
-        // Null for an unknown id, and once that panel has been freed.
+        // Null for an unknown id, and once that panel has been destroyed.
         Panel* panel(const std::string& id) const;
 
         // Stacks the panels again from the layout (collapsed, hidden, order).
@@ -65,6 +65,9 @@ namespace curvy {
         // The user finished dragging a panel's resize strip.
         newui::Delegate<PanelDock, Panel&> onPanelResized;
 
+    protected:
+        void notification(newui::Component& component, Operation operation) override;
+
     private:
         void layoutPanels();
         void placePanels();
@@ -73,7 +76,7 @@ namespace curvy {
 
         DockLayout& layout_;
         DockSide side_;
-        std::unordered_map<std::string, newui::ComponentRef<Panel>> panels_;
+        std::unordered_map<std::string, Panel*> panels_;
         newui::SubView* dropLine_ = nullptr;
         newui::SubView* outline_ = nullptr;
         newui::SubView* hint_ = nullptr;

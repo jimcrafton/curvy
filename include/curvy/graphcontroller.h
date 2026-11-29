@@ -11,7 +11,6 @@
 #include "curvy/workspacemodel.h"
 
 #include <newui/callback.h>
-#include <newui/componentref.h>
 #include <newui/controllers.h>
 #include <newui/delegate.h>
 #include <newui/frame.h>
@@ -30,11 +29,13 @@ namespace curvy {
     // @reflect ignore=true
     class GraphController : public newui::Controller {
     public:
-        // Loads the overlay (Resources/graphView.newui, hidden) over the canvas and makes the data window, which needs the frame's window.
-        GraphController(newui::Frame& frame, CanvasView& canvas, SketchDocument& document, WorkspaceModel& model, PanelsController& panels);
+        // Loads Resources/graphView.newui (hidden) into the canvas, which owns it, and shows the document in its graph view. The workspace
+        // does this before it makes the panels, which use the view's selection, and they come before this controller.
+        static newui::SubView& loadOverlay(CanvasView& canvas, SketchDocument& document);
+        // Takes the overlay loadOverlay() made and makes the data window, which needs the frame's window.
+        GraphController(newui::Frame& frame, CanvasView& canvas, newui::SubView& overlay, SketchDocument& document, WorkspaceModel& model,
+                        PanelsController& panels, NodePanel& nodePanel);
 
-        // The Node row of the panel table.
-        void addNodePanel();
         // The top bar's Graph button.
         void bindViews();
         // The command list keeps its order, so each block is registered by itself.
@@ -60,8 +61,7 @@ namespace curvy {
         newui::SubView& overlay() { return *overlay_; }
         GraphCrumbs& crumbs() { return *crumbs_; }
         PointTable& pointTable() { return *pointTable_; }
-        // Null before the panels are built, and once the panel is freed.
-        NodePanel* nodePanel() const { return nodePanel_.get(); }
+        NodePanel& nodePanel() const { return nodePanel_; }
 
         // A key on the graph while a ring may be open; true when the ring took it. Unset: no ring.
         newui::Callback<bool(std::uint32_t vk, bool shift)> ringKey;
@@ -95,7 +95,7 @@ namespace curvy {
         std::unique_ptr<GraphCrumbs> crumbs_;
         std::unique_ptr<newui::ToolFrame> pointFrame_;
         std::unique_ptr<PointTable> pointTable_;   // after its frame, so it goes first
-        newui::ComponentRef<NodePanel> nodePanel_;   // owned by the root view
+        NodePanel& nodePanel_;   // owned by the root view, made before this
     };
 
 }

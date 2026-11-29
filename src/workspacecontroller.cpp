@@ -54,23 +54,89 @@ namespace curvy {
         panels_->docks().refresh();
     }
 
-    void WorkspaceController::createGraphController() {
-        graph_ = frame_.rootView().createOwned<GraphController>(frame_, *canvas_, document_, *model_, *panels_);
-        graphView_ = &graph_->view();
+    void WorkspaceController::makePanels() {
+        documentPanel_ = makePanel<DocumentPanel>(document_);
+        nodePanel_ = makePanel<NodePanel>(document_, *canvas_);
+        transformPanel_ = makePanel<TransformPanel>(document_, graphView_->selectionModel());
+        listen(transformPanel_->onRefused, [this](const std::string& message) { model_->say(message); });
+        listen(transformPanel_->onEdited, [this]() {
+            graphView_->style().markDirty();
+            canvas_->style().markDirty();
+        });
+        toolOptionsPanel_ = makePanel<ToolOptionsPanel>();
+        selectPanel_ = makePanel<SelectPanel>(document_, graphView_->selectionModel());
+        listen(selectPanel_->onMessage, [this](const std::string& message) { model_->say(message); });
+        listen(selectPanel_->onCollapsedChanged, [this]() {
+            if (!selectPanel_->collapsed()) {
+                selectPanel_->refresh();   // the time may have moved while it was collapsed
+            }
+        });
+        auto assetModel = std::make_shared<AssetManagerModel>(AssetManagerHooks());
+        assetModel_ = assetModel.get();
+        assetPanel_ = makePanel<AssetManagerPanel>(std::move(assetModel));
+        if (scriptConsole_ != nullptr) {
+            consolePanel_ = makePanel<PyConsolePanel>(*scriptConsole_, &document_);
+            editorPanel_ = makePanel<ScriptEditorPanel>();
+        }
+        timelinePanel_ = makePanel<TimelinePanel>();
+        auto* bottom = dynamic_cast<SubView*>(frame_.rootView().findView("bottomAreaBody"));
+        if (bottom == nullptr) {
+            throw std::runtime_error("WorkspaceController: the window has no view named \"bottomAreaBody\"");
+        }
+        timelineBar_ = frame_.rootView().createOwned<TimelineBar>(*bottom);
+    }
+
+    void WorkspaceController::notification(Component& component, Operation operation) {
+        FrameController::notification(component, operation);
+        if (operation == Operation::Removing && &component == &frame_.rootView()) {
+            forgetRootOwned();
+        }
+    }
+
+    void WorkspaceController::forgetRootOwned() {
+        settingsController_ = nullptr;
+        graph_ = nullptr;
+        graphView_ = nullptr;
+        documentPanel_ = nullptr;
+        nodePanel_ = nullptr;
+        transformPanel_ = nullptr;
+        toolOptionsPanel_ = nullptr;
+        selectPanel_ = nullptr;
+        assetPanel_ = nullptr;
+        assetModel_ = nullptr;
+        consolePanel_ = nullptr;
+        editorPanel_ = nullptr;
+        timelinePanel_ = nullptr;
+        timelineBar_ = nullptr;
+        timeline_ = nullptr;
+        library_ = nullptr;
+        assets_ = nullptr;
+        scripting_ = nullptr;
+        swatches_ = nullptr;
+        input_ = nullptr;
+        rings_ = nullptr;
+        panels_ = nullptr;
+        documentsController_ = nullptr;
+        commands_ = nullptr;
+        canvas_ = nullptr;
+        hintTool_ = nullptr;
+        hintKeys_ = nullptr;
+        hintInfo_ = nullptr;
+        documentName_ = nullptr;
+    }
+
+    void WorkspaceController::createGraphController(SubView& overlay) {
+        graph_ = frame_.rootView().createOwned<GraphController>(frame_, *canvas_, overlay, document_, *model_, *panels_, *nodePanel_);
         listen(graph_->onFocusReleased, [this]() { focusCanvas(); });
         listen(graph_->onGraphCommandDone, [this]() {
-            if (transformPanel_) {
-                transformPanel_->refresh();
-            }
-            if (selectPanel_) {
-                selectPanel_->refresh();
-            }
+            transformPanel_->refresh();
+            selectPanel_->refresh();
         });
         graphView_->onKeyUp.add(this, &WorkspaceController::handleKeyUp);
     }
 
     void WorkspaceController::createAssetsController() {
-        assets_ = frame_.rootView().createOwned<AssetsController>(*context_, *graphView_, *settingsController_);
+        assets_ = frame_.rootView().createOwned<AssetsController>(*context_, *graphView_, *settingsController_, *assetPanel_, *assetModel_);
         assets_->timelinePlaying.set(*this, [this]() { return timeline_ && timeline_->isPlaying(); });
         listen(assets_->onLibraryActionRequested, [this](const std::string& what, const std::string& name) {
             if (what == "edit") {
@@ -94,25 +160,19 @@ namespace curvy {
 
     void WorkspaceController::createScriptingController() {
         scripting_ = frame_.rootView().createOwned<ScriptingController>(*context_, *graphView_, *commands_, *input_, *documentsController_, *assets_,
-                                                                       *settingsController_);
+                                                                       *settingsController_, consolePanel_, editorPanel_);
         listen(scripting_->onExitCode, [this](int code) { exitCode_ = code; });
         listen(scripting_->onFocusReleased, [this]() { focusCanvas(); });
         listen(scripting_->onScriptExecuted, [this]() {
-            if (graph_ && graph_->nodePanel()) {
-                graph_->nodePanel()->show(graphView_->selectionModel().primary());
-            }
-            if (transformPanel_) {
-                transformPanel_->refresh();
-            }
-            if (selectPanel_) {
-                selectPanel_->refresh();
-            }
+            nodePanel_->show(graphView_->selectionModel().primary());
+            transformPanel_->refresh();
+            selectPanel_->refresh();
         });
         scripting_->setConsole(scriptConsole_);
     }
 
     void WorkspaceController::createInputControllers() {
-        input_ = frame_.rootView().createOwned<CanvasInputController>(*context_, *graphView_, *panels_, *commands_, *settingsController_);
+        input_ = frame_.rootView().createOwned<CanvasInputController>(*context_, *graphView_, *panels_, *commands_, *settingsController_, *toolOptionsPanel_);
         rings_ = frame_.rootView().createOwned<RingsController>(*context_, *graphView_, *panels_, *commands_, *input_);
         input_->graphShown.set(*this, [this]() { return graphShown(); });
         rings_->graphShown.set(*this, [this]() { return graphShown(); });
@@ -133,11 +193,7 @@ namespace curvy {
         listen(graph_->onPointerReleased, [this](const Point& pt, std::uint32_t buttons, std::uint32_t keys) { input_->mouseReleased(pt, buttons, keys); });
         listen(input_->onFocusReleased, [this]() { focusCanvas(); });
         listen(rings_->onCommandDone, [this]() { focusSurface(); });
-        listen(rings_->onUnitsChanged, [this]() {
-            if (documentPanel_) {
-                documentPanel_->refresh();
-            }
-        });
+        listen(rings_->onUnitsChanged, [this]() { documentPanel_->refresh(); });
     }
 
     void WorkspaceController::focusSurface() {
@@ -152,24 +208,16 @@ namespace curvy {
         documentsController_ = frame_.rootView().createOwned<DocumentsController>(*context_, *graphView_, *timeline_);
         documentsController_->graphShown.set(*this, [this]() { return graphShown(); });
         documentsController_->showGraph.set(*this, [this](bool show) { showGraph(show); });
-        listen(documentsController_->onShown, [this]() {
-            if (assets_) {
-                assets_->rememberDocument();
-            }
-        });
+        listen(documentsController_->onShown, [this]() { assets_->rememberDocument(); });
         listen(documentsController_->onPageChanged, [this]() {
-            if (documentPanel_) {
-                documentPanel_->refresh();
-            }
+            documentPanel_->refresh();
             if (swatches_) {
                 swatches_->tab().setDocumentOpen(true);   // New, Open and Setup change the palettes without telling the tab
             }
         });
         listen(documentsController_->onOpened, [this]() {
-            if (assets_) {
-                assets_->reportMigrationProblems();
-                assets_->fireLoadedEvents();
-            }
+            assets_->reportMigrationProblems();
+            assets_->fireLoadedEvents();
         });
     }
 
@@ -200,7 +248,12 @@ namespace curvy {
         model_->addView(canvas_);
         document_.addView(canvas_);   // the canvas shows no page until a document is started (newDocument)
         settingsController_->applyContentBackground();
+        freeNotification(frame_.rootView());
 
+        // What the root view owns is made in this order, and it frees it in the reverse one, so each refers only to what was made before
+        // it: the settings controller (constructor), the panels controller, the panels, the graph, commands, assets, canvas input and
+        // rings, timeline, documents, library, scripting and swatches controllers. The assets come before the documents, whose cancelled
+        // load may still call them. The views (with the graph overlay) go after all of it.
         panels_ = frame_.rootView().createOwned<PanelsController>(frame_, settings_, *model_);
         listen(panels_->onSettingsChanged, [this]() { saveSettings(); });
         listen(panels_->onVisibilityChanged, [this]() {
@@ -214,7 +267,10 @@ namespace curvy {
                 panels_->capture();   // the floating windows move without telling anyone
             }
         });
-        createGraphController();
+        SubView& graphOverlay = GraphController::loadOverlay(*canvas_, document_);
+        graphView_ = dynamic_cast<GraphView*>(graphOverlay.findView("graphNodes"));   // loadOverlay checked it is there
+        makePanels();
+        createGraphController(graphOverlay);
         commands_ = frame_.rootView().createOwned<CommandsController>(frame_, *model_, *loop_, *canvas_, *graphView_, settingsPath());
         commands_->busyTask.set(*this, [this]() {
             return busy() ? std::optional<std::string>(documentsController_->busyLabel()) : std::nullopt;
@@ -223,7 +279,7 @@ namespace curvy {
         context_.emplace(WorkspaceContext{frame_, settings_, document_, documents_, *model_, *canvas_, commands_->registry(), panels_->layout(), *loop_, lifetime()});
         createAssetsController();
         createInputControllers();
-        timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, panels_->docks());
+        timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, panels_->docks(), *timelineBar_, *timelinePanel_);
         timeline_->canMoveTime.set(*this, [this]() { return !busy(); });
         createDocumentsController();
         createLibraryController();
@@ -241,63 +297,35 @@ namespace curvy {
     }
 
     void WorkspaceController::addPanelSpecs() {
-        panels_->add({"document", "Document", DockSide::Right, false,
-                      [this]() -> Panel* {
-                          documentPanel_ = makePanel<DocumentPanel>(document_);
-                          return documentPanel_.get();
-                      },
-                      {}});
-        graph_->addNodePanel();
-        panels_->add({"transform", "Transform", DockSide::Right, false,
-                      [this]() -> Panel* {
-                          transformPanel_ = makePanel<TransformPanel>(document_, graphView_->selectionModel());
-                          return transformPanel_.get();
-                      },
-                      [this]() {
-                          listen(transformPanel_->onRefused, [this](const std::string& message) { model_->say(message); });
-                          listen(transformPanel_->onEdited, [this]() {
-                              graphView_->style().markDirty();
-                              canvas_->style().markDirty();
-                          });
-                      }});
-        input_->addToolOptionsPanel();
+        panels_->add({"document", "Document", DockSide::Right, false, documentPanel_});
+        panels_->add({"node", "Node", DockSide::Right, false, nodePanel_});
+        panels_->add({"transform", "Transform", DockSide::Right, false, transformPanel_});
+        panels_->add({"toolOptions", "Tool Options", DockSide::Right, false, toolOptionsPanel_});
         // Used now and then: the title shows until it is opened (the ring's "By..." opens it).
-        panels_->add({"select", "Select by", DockSide::Right, true,
-                      [this]() -> Panel* {
-                          selectPanel_ = makePanel<SelectPanel>(document_, graphView_->selectionModel());
-                          return selectPanel_.get();
-                      },
-                      [this]() {
-                          listen(selectPanel_->onMessage, [this](const std::string& message) { model_->say(message); });
-                          listen(selectPanel_->onCollapsedChanged, [this]() {
-                              if (!selectPanel_->collapsed()) {
-                                  selectPanel_->refresh();   // the time may have moved while it was collapsed
-                              }
-                          });
-                      }});
-        assets_->addPanelSpec(*panels_);
-        scripting_->addPanelSpecs(*panels_);
+        panels_->add({"select", "Select by", DockSide::Right, true, selectPanel_});
+        // A long panel: likewise.
+        panels_->add({"assets", "Assets", DockSide::Right, true, assetPanel_});
+        if (consolePanel_ != nullptr) {
+            panels_->add({"pyconsole", "Python Console", DockSide::Right, false, consolePanel_});
+            panels_->add({"pyeditor", "Python Script Editor", DockSide::Right, false, editorPanel_});
+        }
         // Set now and then; last, so it moves no other panel.
-        panels_->add({"timeline", "Timeline", DockSide::Right, true,
-                      [this]() -> Panel* { return makePanel<TimelinePanel>(); },
-                      [this]() { timeline_->setPanel(static_cast<TimelinePanel&>(*panels_->rightDock().panel("timeline"))); }});
+        panels_->add({"timeline", "Timeline", DockSide::Right, true, timelinePanel_});
     }
 
     void WorkspaceController::createPanels() {
         addPanelSpecs();
+        assets_->installFolders();
         if (!panels_->build()) {
             return;
         }
-        scripting_->attachNodePanel(*graph_->nodePanel());
-        // Whatever the selection is, picked in the graph view or on the canvas, is what the panel shows.
+        scripting_->attachNodePanel(*nodePanel_);
+        // Whatever the selection is, picked in the graph view or on the canvas, is what the panel shows. The selection is the graph view's,
+        // which outlives the panels.
         graphView_->selectionModel().onChanged += [this](SelectionModel& selection) {
-            if (graph_ && graph_->nodePanel()) {
-                graph_->nodePanel()->show(selection.primary());
-            }
-            if (transformPanel_) {
+            if (nodePanel_ != nullptr) {
+                nodePanel_->show(selection.primary());
                 transformPanel_->refresh();
-            }
-            if (selectPanel_) {
                 selectPanel_->refresh();
             }
             return SyncReturn::Ignored;
@@ -331,53 +359,8 @@ namespace curvy {
         }
     }
 
-    WorkspaceController::~WorkspaceController() {
-        // Null when the window's teardown already freed the panels; otherwise the root view frees them after the document has gone.
-        if (documentPanel_) {
-            documentPanel_->releaseDocument();
-        }
-        if (graph_ && graph_->nodePanel()) {
-            graph_->nodePanel()->releaseDocument();
-        }
-        // The feature controllers refer to the document and model, which go with this one. One that uses another goes before it, but for
-        // the assets: they go after the documents controller, whose cancelled load may still call them.
-        if (swatches_) {
-            swatches_->free();
-        }
-        if (scripting_) {
-            scripting_->free();   // aborts a running script
-        }
-        if (rings_) {
-            rings_->free();
-        }
-        if (input_) {
-            input_->free();
-        }
-        if (timeline_) {
-            timeline_->free();
-        }
-        if (commands_) {
-            commands_->free();
-        }
-        if (library_) {
-            library_->free();
-        }
-        if (graph_) {
-            graph_->free();
-        }
-        if (panels_) {
-            panels_->free();
-        }
-        if (documentsController_) {
-            documentsController_->free();   // cancels a load or save and waits for it
-        }
-        if (assets_) {
-            assets_->free();
-        }
-        if (settingsController_) {
-            settingsController_->free();
-        }
-    }
+    // The root view has freed the panels and feature controllers, and the views, before this: the frame frees it first.
+    WorkspaceController::~WorkspaceController() = default;
 
     void WorkspaceController::bindViews() {
         rings_->bindViews();
@@ -386,12 +369,17 @@ namespace curvy {
             return SyncReturn::Handled;
         };
         input_->bindViews();
+        // The document and the selection outlive the canvas.
         document_.onGuidesChanged += [this](SketchDocument&) {
-            canvas_->style().markDirty();
+            if (canvas_ != nullptr) {
+                canvas_->style().markDirty();
+            }
             return SyncReturn::Ignored;
         };
         document_.onTraceChanged += [this](SketchDocument&) {
-            canvas_->style().markDirty();
+            if (canvas_ != nullptr) {
+                canvas_->style().markDirty();
+            }
             return SyncReturn::Ignored;
         };
         canvas_->onKeyFilter = [this](std::uint32_t mask, std::uint32_t vk) { return filterKey(mask, vk); };
@@ -401,7 +389,9 @@ namespace curvy {
             return isolated.valid() && document_.hasNode(isolated) ? document_.node(isolated).uid() : 0u;
         };
         graphView_->selectionModel().onChanged += [this](SelectionModel&) {
-            canvas_->style().markDirty();   // the outline of the selected shapes
+            if (canvas_ != nullptr) {
+                canvas_->style().markDirty();   // the outline of the selected shapes
+            }
             return SyncReturn::Ignored;
         };
         canvas_->onKeyUp.add(this, &WorkspaceController::handleKeyUp);
@@ -597,26 +587,20 @@ namespace curvy {
     }
 
     void WorkspaceController::showSelectPanel() {
-        if (!selectPanel_) {
-            return;
-        }
         ensureDockShown(DockSide::Right);
         selectPanel_->setCollapsed(false);
         selectPanel_->refresh();
         model_->say("Select by: choose a property, then a value");
     }
 
+    // The document, which tells of the time, outlives the panels.
     void WorkspaceController::followTime() {
-        if (!model_->documentOpen()) {
+        if (nodePanel_ == nullptr || !model_->documentOpen()) {
             return;
         }
-        if (graph_ && graph_->nodePanel()) {
-            graph_->nodePanel()->followTime();
-        }
-        if (transformPanel_) {
-            transformPanel_->followTime();
-        }
-        if (selectPanel_ && !selectPanel_->collapsed()) {
+        nodePanel_->followTime();
+        transformPanel_->followTime();
+        if (!selectPanel_->collapsed()) {
             selectPanel_->refresh();   // the values it counts may be animated
         }
     }
@@ -638,7 +622,7 @@ namespace curvy {
         }
         const std::string eventErrors = assets_ ? assets_->fireAfterStep(instancesBefore) : std::string();
         // The panel is not a view of the document: it shows the selected node again (a node an undo removed shows as an empty panel).
-        graph_->nodePanel()->show(graphView_->selected());
+        nodePanel_->show(graphView_->selected());
         transformPanel_->refresh();
         selectPanel_->refresh();
         graphView_->style().markDirty();

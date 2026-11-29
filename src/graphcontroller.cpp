@@ -17,27 +17,31 @@ namespace curvy {
 
     using namespace newui;
 
-    GraphController::GraphController(Frame& frame, CanvasView& canvas, SketchDocument& document, WorkspaceModel& model, PanelsController& panels)
-        : frame_(frame), canvas_(canvas), document_(document), model_(model), panels_(panels) {
+    GraphController::GraphController(Frame& frame, CanvasView& canvas, SubView& overlay, SketchDocument& document, WorkspaceModel& model,
+                                     PanelsController& panels, NodePanel& nodePanel)
+        : frame_(frame), canvas_(canvas), document_(document), model_(model), panels_(panels),
+          view_(dynamic_cast<GraphView*>(overlay.findView("graphNodes"))), overlay_(&overlay), nodePanel_(nodePanel) {
         buildOverlay();
         buildPointTable();
+        connectNodePanel();
     }
 
     // Resources/graphView.newui (from docs/mockups/graphView.html) lies over the canvas, hidden until the Graph button or Tab shows it.
-    void GraphController::buildOverlay() {
+    SubView& GraphController::loadOverlay(CanvasView& canvas, SketchDocument& document) {
         View* loaded = Bundle::instance().loadView("graphView");
-        overlay_ = dynamic_cast<SubView*>(loaded);
-        if (overlay_ == nullptr) {
+        auto* overlay = dynamic_cast<SubView*>(loaded);
+        auto* view = overlay == nullptr ? nullptr : dynamic_cast<GraphView*>(overlay->findView("graphNodes"));
+        if (view == nullptr) {
             delete loaded;
-            throw std::runtime_error("GraphController: Resources/graphView.newui did not load");
+            throw std::runtime_error("GraphController: Resources/graphView.newui did not load, or has no GraphView named \"graphNodes\"");
         }
-        view_ = dynamic_cast<GraphView*>(overlay_->findView("graphNodes"));
-        if (view_ == nullptr) {
-            throw std::runtime_error("GraphController: graphView.newui has no GraphView named \"graphNodes\"");
-        }
-        overlay_->setVisible(false);
-        canvas_.addChild(overlay_);
-        document_.addView(view_);
+        overlay->setVisible(false);
+        canvas.addChild(overlay);
+        document.addView(view);
+        return *overlay;
+    }
+
+    void GraphController::buildOverlay() {
         connect(canvas_.onSizeChanged, [this](View&, const Size&) {
             layoutOverlay();
             return SyncReturn::Handled;
@@ -57,9 +61,7 @@ namespace curvy {
         view_->onMessage.set(*this, [this](const std::string& text) { model_.say(text); });
         view_->onKeyFilter.set(*this, [this](std::uint32_t mask, std::uint32_t vk) { return filterKey(mask, vk); });
         connect(view_->onMouseDown, [this](View&, const Point& pt, std::uint32_t buttons, std::uint32_t) {
-            if (nodePanel_) {
-                nodePanel_->closeColorPicker();
-            }
+            nodePanel_.closeColorPicker();
             if ((buttons & mbmRightButton) != 0) {
                 onRingRequested(*this, view_->mapTo(canvas_, pt));
             }
@@ -133,37 +135,28 @@ namespace curvy {
         };
     }
 
-    void GraphController::addNodePanel() {
-        panels_.add({"node", "Node", DockSide::Right, false,
-                     [this]() -> Panel* {
-                         nodePanel_ = frame_.rootView().createOwned<NodePanel>(document_, canvas_);
-                         return nodePanel_.get();
-                     },
-                     [this]() { connectNodePanel(); }});
-    }
-
     // The panel's Python hooks are not the graph's: whoever runs the scripts connects those.
     void GraphController::connectNodePanel() {
-        connect(nodePanel_->onCommand, [this](auto&&, const std::string& command) {
+        connect(nodePanel_.onCommand, [this](auto&&, const std::string& command) {
             run(command);
             if (shown()) {
                 focus();
             }
             return SyncReturn::Handled;
         });
-        connect(nodePanel_->onRefused, [this](auto&&, const std::string& message) {
+        connect(nodePanel_.onRefused, [this](auto&&, const std::string& message) {
             model_.say(message);
             return SyncReturn::Handled;
         });
-        connect(nodePanel_->onCodeToggled, [this](auto&&, bool open) {
+        connect(nodePanel_.onCodeToggled, [this](auto&&, bool open) {
             panels_.setRightDockWidened(NodePanel::kCodeWidth, open);
             return SyncReturn::Handled;
         });
-        connect(nodePanel_->onEdited, [this](auto&&...) {
+        connect(nodePanel_.onEdited, [this](auto&&...) {
             markViews();
             return SyncReturn::Handled;
         });
-        if (auto* data = dynamic_cast<Button*>(nodePanel_->findView("graphDataButton"))) {
+        if (auto* data = dynamic_cast<Button*>(nodePanel_.findView("graphDataButton"))) {
             connect(data->onClick, [this](Control&) {
                 showPointTable();
                 return SyncReturn::Handled;
@@ -279,9 +272,7 @@ namespace curvy {
                 document_.setNodeFrozen(selected, now);
                 model_.say(name + (now ? " frozen" : " unfrozen"));
             } else if (command == "graph.rename") {
-                if (nodePanel_) {
-                    nodePanel_->focusName();
-                }
+                nodePanel_.focusName();
                 model_.say("Type the new name and press Enter");
                 return true;
             } else if (command == "graph.group") {
@@ -311,9 +302,7 @@ namespace curvy {
         } catch (const std::exception& error) {
             model_.say(error.what());
         }
-        if (nodePanel_) {
-            nodePanel_->show(view_->selected());
-        }
+        nodePanel_.show(view_->selected());
         onGraphCommandDone(*this);
         markViews();
         return true;
@@ -335,11 +324,11 @@ namespace curvy {
     }
 
     bool GraphController::recentColorKey(std::uint32_t vk, bool shift) {
-        if (shift || vk < vkNumber1 || vk > vkNumber8 || !nodePanel_ || !nodePanel_->colorPickerOpen()) {
+        if (shift || vk < vkNumber1 || vk > vkNumber8 || !nodePanel_.colorPickerOpen()) {
             return false;
         }
         const std::size_t index = vk - vkNumber1;
-        if (nodePanel_->useRecentColor(index)) {
+        if (nodePanel_.useRecentColor(index)) {
             markViews();
             model_.say("Recent colour " + std::to_string(index + 1));
         } else {

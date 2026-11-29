@@ -44,6 +44,7 @@ namespace curvy {
         float contentBottom() const;
 
         NodePanel(SketchDocument& document, newui::SubView& pickerHost);
+        ~NodePanel() override;
 
         // Shows this node; an invalid ref shows an empty panel.
         void show(const NodeRef& node);
@@ -52,9 +53,6 @@ namespace curvy {
         void followTime();
         // Puts the keyboard in the name field (what the ring's Rename does).
         void focusName();
-        // Lets go of what listens to the document (the colour card's palettes). The owner calls it before the document dies, because the dock
-        // destroys the panel later; the panel shows nothing useful afterwards.
-        void releaseDocument();
         // The graph the shown node belongs to: the library graph while that is on show, null for the document's own. Units, recent colours and the
         // colour card's palettes always come from the document.
         void setGraphDocument(GraphDocument* graph);
