@@ -67,23 +67,29 @@ derived from them) is a heap object with an owner, or a child view in a parent v
       canvas. Left as they are: `ViewBuilder` (it hands its view to `addChild` / `addComponent`; comment corrected),
       the reflection reader's `unique_ptr` setters (they take `Layout`, `ViewStyle`, `LayoutParams`, `Overlay`, which
       are not Components), `View::destroy()` deleting its unowned child views (that is the child-view rule).
-
-## newui library
-
-- `TextStyleSheet` held by `shared_ptr` (`TextControl::styleSheet_`), deleting its `TextStyle`s by hand. (ask first)
-
-## curvy
-
-- Code languages' `shared_ptr<const TextStyleSheet>`; `pythonhighlight.cpp` `new TextStyle`. (with `TextStyleSheet`)
+- [x] Style sheets (owner's decision, 2026-11-29): `TextStyleSheet` owns its `TextStyle`s through the tree
+      (`addStyle` adopts and returns the style, `removeStyle` gives it up, a freed style leaves `styles()`; its
+      destructor is gone). `TextControl::setStyleSheet(TextStyleSheet*)` adopts an unowned sheet, only uses one owned
+      elsewhere, frees a replaced one it owns, and forgets a sheet taken from it. curvy's `CodeLanguage::styleSheet` and
+      `pythonStyleSheet` return a new unowned sheet that the editor's control adopts.
+- [x] sketch `main.cpp` (owner's decision, 2026-11-29): the frame was already made by `app.createFrame`; the
+      `SketchDocument` is now owned by the frame (added before the window controller, so it goes last).
 - [x] Stack `Dialog`s: allowed (owner's decision, 2026-11-29). curvy's assetproperties, newdocument, paletteimage and
       settings dialogs already keep the safe shape (plain `Dialog`, no owner, state in a plain `Session` declared after
       it); the dialog tests' stack dialogs too. See the plan's "Modal dialogs on the stack".
 
-## newui demos
+- [x] sketch stack scratch `SketchDocument`s (3: `sketchdocument.cpp` x2, `sketchsvg.cpp`) stay on the stack: owner's
+      decision (2026-11-29), it is a demo. Its 4 stack `Dialog`s are allowed under the dialog rule.
 
-- sketch: `main.cpp` stack `SketchDocument` and `Frame`; stack scratch `SketchDocument`s (3);
-  (its 4 stack `Dialog`s, in `newdocumentdialog.cpp` and `tracedialog.cpp`, are allowed and already have the safe shape);
-  `SymbolDef::content` / brush art `shared_ptr<SketchDocument>` (6 sites).
+## Known design debt
+
+- sketch `SymbolDef::content` (`shared_ptr<SketchDocument>`, also brush art): left as it is (owner, 2026-11-29). A
+  definition's artwork is a whole `SketchDocument` (a `Document` Component) used as shared, read-only value data, so it
+  cannot sit under a Component owner. A sole owner (`unique_ptr` with a `free()` deleter, tried and reverted) does not
+  fit either: renaming a symbol or pattern, importing one, and adding the brush presets copy the `SymbolDef` and share
+  the same artwork between the old and new definition (`documentsymbols.cpp`, `documentbrushes.cpp`). The proper fix
+  is artwork as plain data: a non-Component type holding the objects, group properties and the symbols / brushes it
+  uses, shared like any value, with painting and the SVG, binary and PDF readers and writers able to work on it.
 
 ## Tests
 

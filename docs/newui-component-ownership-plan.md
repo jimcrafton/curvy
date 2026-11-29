@@ -690,6 +690,31 @@ with an owner (as the popup menus are). curvy's four dialog functions and sketch
 already follow it: a plain `Dialog` and a plain `Session` class. Test: newui
 `Dialog.AStackDialogKeepsItselfAfterClosingAndFreesItsViewsAtTheEndOfItsScope`. The rule is also in `dialogs.h`.
 
+### Style sheets have one owner (2026-11-29, owner's decision)
+
+`TextStyleSheet` and `TextStyle` are Components; the sheet was held by `shared_ptr` and deleted its styles by hand.
+
+- `TextStyleSheet` owns its styles: `addStyle(TextStyle*)` makes the sheet the owner (moving it from another) and
+  returns it, null when refused; `removeStyle` takes it out and gives it up; `notification(Removing)` drops a style
+  freed while in the sheet. The destructor is gone (the `Component` teardown frees the styles).
+- `TextControl::setStyleSheet(TextStyleSheet*)`, the same shape as `Controller::setModel`: an unowned sheet is
+  adopted, one owned elsewhere is only used (its owner keeps it while the control uses it), a replaced sheet the
+  control owns is freed; a sheet taken from the control (`notification(Removing)`) or freed with it
+  (`freeOwnedComponent`) is forgotten. `styleSheet()` returns `const TextStyleSheet*`.
+- curvy: `CodeLanguage::styleSheet()` and `pythonStyleSheet()` return a new unowned sheet; `CodeEditorView` and the
+  Settings preview hand it to their control, which adopts it and frees the previous one on the next settings change.
+- sketch `main.cpp`: the `SketchDocument` is owned by the frame, made before the window controller.
+- Tests: newui `TextStyles.ASheetOwnsItsStyles`, `RemovingAStyleGivesItUp`, `AFreedStyleLeavesItsSheet`,
+  `FreeingASheetFreesItsStyles`, `ATextControlAdoptsAnUnownedSheetAndFreesItWhenReplaced`,
+  `ATextControlOnlyUsesASheetOwnedElsewhere`, `ATextControlForgetsItsSheetWhenItIsTakenAway`, and the save/load test
+  checks the loaded styles' owner; curvy `theEditorOwnsItsStyleSheetAndFreesTheOldOneWhenTheSettingsChange`.
+
+### Known design debt: sketch's definition artwork (2026-11-29)
+
+`SymbolDef::content` stays a `shared_ptr<SketchDocument>`; see "Known design debt" in
+`component-ownership-audit.md` for why (definitions copied on rename, import and brush presets share their artwork)
+and the proper fix (artwork as plain, non-Component data). sketch's three scratch documents stay on the stack (a demo).
+
 ### 11.2 Checklist
 
 - [x] N1: one teardown order (curvy stage 9a, 2026-11-29)
