@@ -3,6 +3,7 @@
 #include "curvy/rendernode.h"
 #include "curvy/sketchdocument.h"
 #include "curvy/theme.h"
+#include "testowner.h"
 
 #include <blend2d/blend2d.h>
 
@@ -42,9 +43,10 @@ namespace {
         }
         static std::uint32_t at(const std::vector<std::uint32_t>& pixels, int x, int y) { return pixels[std::size_t(y) * 300u + std::size_t(x)]; }
 
-        curvy::SketchDocument document_;
+        TestOwner owner_;
+        curvy::SketchDocument& document_ = *owner_.make<curvy::SketchDocument>();
         curvy::NodeRef layer_;
-        curvy::CanvasView canvas_;
+        curvy::CanvasView& canvas_ = *owner_.make<curvy::CanvasView>();
     };
 
 }
@@ -93,9 +95,10 @@ TEST_F(CanvasRenderTest, withNoRenderNodeNothingOfTheArtworkIsShownAndNothingCan
 }
 
 TEST_F(CanvasRenderTest, aDocumentWithAnEmptyGraphShowsAPlainPageAndNoNotice) {
-    curvy::SketchDocument blank;
+    TestOwner owner;
+    auto& blank = *owner.make<curvy::SketchDocument>();
     blank.newBlank("Blank", 120.0f, 80.0f);
-    curvy::CanvasView canvas;
+    auto& canvas = *owner.make<curvy::CanvasView>();
     canvas.setDocument(&blank);
     canvas.setBounds(newui::Rect(0.0f, 0.0f, 300.0f, 200.0f));
     canvas.setRulersVisible(false);

@@ -1,4 +1,5 @@
 #include "curvy/sketchdocument.h"
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <gtest/gtest.h>
@@ -8,7 +9,8 @@
 using curvy::FrameRange;
 
 TEST(AnimationSettings, aNewDocumentRunsFrames0To48At24WithNoWorkRange) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Fresh", 100.0f, 100.0f);
     EXPECT_EQ(document.frameRange(), (FrameRange{0, 48}));
     EXPECT_FALSE(document.workRange());
@@ -17,7 +19,8 @@ TEST(AnimationSettings, aNewDocumentRunsFrames0To48At24WithNoWorkRange) {
 }
 
 TEST(AnimationSettings, theFrameRangeAndTheRateAreUndoStepsAndBadOnesAreRefused) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Steps", 100.0f, 100.0f);
     int changes = 0;
     document.onTimelineChanged += [&changes](curvy::SketchDocument&) {
@@ -51,7 +54,8 @@ TEST(AnimationSettings, theFrameRangeAndTheRateAreUndoStepsAndBadOnesAreRefused)
 }
 
 TEST(AnimationSettings, theWorkRangeIsNotAStepAndCountsOnlyInsideTheFrameRange) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Work", 100.0f, 100.0f);
     const std::size_t depth = document.undoStack().depth();
     document.setWorkRange(FrameRange{20, 40});
@@ -73,7 +77,8 @@ TEST(AnimationSettings, theWorkRangeIsNotAStepAndCountsOnlyInsideTheFrameRange) 
 }
 
 TEST(AnimationSettings, theyAreSavedWithTheDocumentAndResetByNew) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Saved", 100.0f, 100.0f);
     document.setFrameRange({1, 120});
     document.setWorkRange(FrameRange{40, 60});
@@ -82,7 +87,7 @@ TEST(AnimationSettings, theyAreSavedWithTheDocumentAndResetByNew) {
     std::filesystem::remove(path);
     ASSERT_TRUE(document.save(path.u8string()));
 
-    curvy::SketchDocument loaded;
+    auto& loaded = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(loaded.load(path.u8string())) << loaded.lastError();
     EXPECT_EQ(loaded.frameRange(), (FrameRange{1, 120}));
     EXPECT_EQ(loaded.workRange(), (FrameRange{40, 60}));

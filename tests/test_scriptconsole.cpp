@@ -2,6 +2,7 @@
 
 #include "curvy/scriptmodule.h"
 #include "curvy/sketchdocument.h"
+#include "testowner.h"
 
 #include <gtest/gtest.h>
 
@@ -73,7 +74,8 @@ TEST(ScriptConsole, aScriptErrorIsReportedNotThrown) {
 }
 
 TEST(ScriptConsole, readsAndSetsThePage) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Script", 612.0f, 792.0f);
     auto result = console().run("doc.set_page_size(100, 200)\nprint(doc.page_width, doc.page_height, doc.name)", &document);
     EXPECT_TRUE(result.ok) << result.error;
@@ -82,7 +84,8 @@ TEST(ScriptConsole, readsAndSetsThePage) {
 }
 
 TEST(ScriptConsole, graphEditsGoThroughTheUndoStack) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Script", 612.0f, 792.0f);
     auto result = console().run("c = doc.add_node('circle', 'ring')\nprint(c.name())", &document);
     EXPECT_TRUE(result.ok) << result.error;
@@ -94,9 +97,10 @@ TEST(ScriptConsole, graphEditsGoThroughTheUndoStack) {
 }
 
 TEST(ScriptConsole, aNodeFromAnotherNetworkIsRefused) {
-    curvy::SketchDocument first;
+    TestOwner owner;
+    auto& first = *owner.make<curvy::SketchDocument>();
     first.newBlank("A", 10.0f, 10.0f);
-    curvy::SketchDocument second;
+    auto& second = *owner.make<curvy::SketchDocument>();
     second.newBlank("B", 10.0f, 10.0f);
     EXPECT_TRUE(console().run("other = doc.add_node('circle')", &first).ok);
     auto result = console().run("doc.set_param(other, 'radius', 3)", &second);
@@ -105,7 +109,8 @@ TEST(ScriptConsole, aNodeFromAnotherNetworkIsRefused) {
 
 TEST(ScriptConsole, aClosedDocumentRaisesInsteadOfCrashing) {
     {
-        curvy::SketchDocument document;
+        TestOwner owner;
+        auto& document = *owner.make<curvy::SketchDocument>();
         document.newBlank("Gone", 10.0f, 10.0f);
         EXPECT_TRUE(console().run("kept = doc", &document).ok);
     }
@@ -127,14 +132,15 @@ TEST(ScriptConsole, aFreedDocumentRaisesAndItsKeptObjectsToo) {
 }
 
 TEST(ScriptConsole, aDocumentDestroyedWhileTheTransactionIsOpenIsLeftAlone) {
-    auto document = std::make_unique<curvy::SketchDocument>();
+    TestOwner owner;
+    auto* document = owner.make<curvy::SketchDocument>();
     document->newBlank("Mid", 10.0f, 10.0f);
     curvy::ScriptTransaction transaction;
     transaction.begin(*document);
     EXPECT_TRUE(transaction.covers(*document));
-    curvy::SketchDocument other;
+    auto& other = *owner.make<curvy::SketchDocument>();
     EXPECT_FALSE(transaction.covers(other));
-    document.reset();
+    document->free();
     transaction.end();
     EXPECT_FALSE(transaction.covers(other));
 }
@@ -176,7 +182,8 @@ TEST(ScriptConsole, cancelWithNothingRunningDoesNotAffectTheNextRun) {
 }
 
 TEST(ScriptConsole, editsBeforeTheCancelStayAsOneUndoStep) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Cancel", 10.0f, 10.0f);
     auto result = runAndCancel("while True:\n    doc.add_layer()\n    if len(doc.layers) >= 3:\n        while True:\n            pass", &document);
     EXPECT_TRUE(result.cancelled);
@@ -308,7 +315,8 @@ TEST_F(BackgroundScript, anErrorIsReportedAndTheNextRunWorks) {
 }
 
 TEST_F(BackgroundScript, documentCallsRunOnTheMainThreadAndAreOneUndoStep) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Background", 100.0f, 100.0f);
     const auto result = runToEnd("for i in range(30):\n    doc.add_layer('l%d' % i)\nprint(len(doc.layers))", &document);
     EXPECT_TRUE(result.ok) << result.error;
@@ -318,7 +326,8 @@ TEST_F(BackgroundScript, documentCallsRunOnTheMainThreadAndAreOneUndoStep) {
 }
 
 TEST_F(BackgroundScript, anErrorInsideACallComesBackAsThatError) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Background", 100.0f, 100.0f);
     const auto result = runToEnd("try:\n    doc.set_page_size('x', 1)\nexcept TypeError:\n    print('type error')\ndoc.layers[0]", &document);
     EXPECT_FALSE(result.ok);
@@ -327,7 +336,8 @@ TEST_F(BackgroundScript, anErrorInsideACallComesBackAsThatError) {
 }
 
 TEST_F(BackgroundScript, jitnodesNetworkCallsAreHandedOverToo) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Background", 100.0f, 100.0f);
     const auto result = runToEnd("c = doc.add_node('circle', 'ring')\nprint(c.name(), len(list(network)) > 0)", &document);
     EXPECT_TRUE(result.ok) << result.error;
@@ -413,7 +423,8 @@ TEST_F(BackgroundScript, onlyOneScriptRunsAtATime) {
 }
 
 TEST_F(BackgroundScript, cancelStopsABackgroundScript) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Background", 100.0f, 100.0f);
     bool finished = false;
     curvy::ScriptResult result;
@@ -429,7 +440,8 @@ TEST_F(BackgroundScript, cancelStopsABackgroundScript) {
 }
 
 TEST_F(BackgroundScript, abortStopsTheScriptAndSkipsTheResult) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Background", 100.0f, 100.0f);
     bool finished = false;
     ASSERT_TRUE(console().runInBackground("while True:\n    doc.add_layer('x')", &document, nullptr, [&](const curvy::ScriptResult&) { finished = true; }));
@@ -442,7 +454,8 @@ TEST_F(BackgroundScript, abortStopsTheScriptAndSkipsTheResult) {
 }
 
 TEST_F(BackgroundScript, abortWhileTheMainThreadIsNotPumping) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Background", 100.0f, 100.0f);
     ASSERT_TRUE(console().runInBackground("while True:\n    doc.add_layer('x')", &document, nullptr, [](const curvy::ScriptResult&) {}));
     std::this_thread::sleep_for(std::chrono::milliseconds(50));

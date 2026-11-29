@@ -1,6 +1,7 @@
 #include "curvy/sketchdocument.h"
 
 #include "curvy/objectnode.h"
+#include "testowner.h"
 
 #include <gtest/gtest.h>
 
@@ -32,11 +33,12 @@ namespace {
 
 // Run with --gtest_also_run_disabled_tests --gtest_filter=*WriteTheSampleFiles to rewrite the two files in Resources/samples.
 TEST_F(SampleFiles, DISABLED_WriteTheSampleFiles) {
-    SketchDocument sound;
+    TestOwner owner;
+    auto& sound = *owner.make<SketchDocument>();
     build(sound);
     ASSERT_TRUE(sound.save(soundFile()));
 
-    SketchDocument damaged;
+    auto& damaged = *owner.make<SketchDocument>();
     build(damaged);
     const std::vector<NodeRef> layers = damaged.childrenOf();
     const NodeRef group2 = damaged.childrenOf(layers[0])[1];
@@ -48,7 +50,8 @@ TEST_F(SampleFiles, DISABLED_WriteTheSampleFiles) {
 }
 
 TEST_F(SampleFiles, theSoundFileLoadsWithNoProblems) {
-    SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
     ASSERT_TRUE(document.load(soundFile())) << document.lastError();
     EXPECT_TRUE(document.objectProblems().empty());
     const std::vector<NodeRef> layers = document.childrenOf();
@@ -60,7 +63,8 @@ TEST_F(SampleFiles, theSoundFileLoadsWithNoProblems) {
 }
 
 TEST_F(SampleFiles, theDamagedFileIsFlaggedAndRepairsOnRequest) {
-    SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
     ASSERT_TRUE(document.load(damagedFile())) << document.lastError();
     EXPECT_EQ(document.objectProblems().size(), 2u);
     document.repairObjectProblems();

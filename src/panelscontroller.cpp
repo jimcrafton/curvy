@@ -17,7 +17,7 @@ namespace curvy {
               onVisibilityChanged(*this);   // the dock opened or closed (a menu, the View ring or a drag of its divider)
           }) {
         presentMenu = [this](const std::vector<PanelMenuEntry>& entries, const Point& screen) {
-            PanelsMenu::popup(frame_.frameHandle(), entries, screen);
+            PanelsMenu::popup(frame_, entries, screen);
         };
     }
 

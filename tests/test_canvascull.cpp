@@ -1,5 +1,6 @@
 #include "curvy/artworkpainter.h"
 #include "curvy/sketchdocument.h"
+#include "testowner.h"
 
 #include <blend2d/blend2d.h>
 
@@ -29,7 +30,8 @@ namespace {
             return reinterpret_cast<const std::uint32_t*>(static_cast<const char*>(data.pixel_data) + std::ptrdiff_t(y) * data.stride)[x];
         }
 
-        curvy::SketchDocument document_;
+        TestOwner owner_;
+        curvy::SketchDocument& document_ = *owner_.make<curvy::SketchDocument>();
         curvy::NodeRef red_;
     };
 

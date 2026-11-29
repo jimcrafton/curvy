@@ -1,6 +1,7 @@
 #include "curvy/sketchdocument.h"
 #include "curvy/tracelayer.h"
 
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <newui/keyboard_constants.h>
@@ -32,7 +33,8 @@ TEST(TraceLayer, hitTestFindsTheOutlineAndNotTheInside) {
 }
 
 TEST(TraceDocument, everyEditIsOneUndoStepAndRedoRepeatsIt) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 612.0f, 792.0f);
     EXPECT_TRUE(document.trace().empty());
     EXPECT_EQ(0u, document.addTraceItem(TraceItem::rect(0.0, 0.0, 10.0, 10.0)));
@@ -57,7 +59,8 @@ TEST(TraceDocument, everyEditIsOneUndoStepAndRedoRepeatsIt) {
 }
 
 TEST(TraceDocument, badEditsAndALockedLayerAreRefused) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 612.0f, 792.0f);
     EXPECT_THROW(document.addTraceItem(TraceItem::rect(0.0, 0.0, 0.0, 10.0)), std::runtime_error);
     EXPECT_THROW(document.removeTraceItem(0), std::runtime_error);
@@ -73,7 +76,8 @@ TEST(TraceDocument, badEditsAndALockedLayerAreRefused) {
 }
 
 TEST(TraceDocument, severalShapesMoveOrGoInOneUndoStep) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 612.0f, 792.0f);
     document.addTraceItem(TraceItem::rect(0.0, 0.0, 10.0, 10.0));
     document.addTraceItem(TraceItem::rect(20.0, 20.0, 30.0, 30.0));
@@ -106,14 +110,16 @@ TEST(TraceDocument, severalShapesMoveOrGoInOneUndoStep) {
 TEST(TraceDocument, theLayerIsSavedInItsOwnSectionAndReadBack) {
     const std::filesystem::path path = curvytest::tempFile("curvyTraceRoundTrip.curvy");
     {
-        curvy::SketchDocument document;
+        TestOwner scratch;
+        auto& document = *scratch.make<curvy::SketchDocument>();
         document.newBlank("Trace", 612.0f, 792.0f);
         document.addTraceItem(TraceItem::rect(12.5, 20.0, 112.5, 70.0));
         document.addTraceItem(TraceItem::rect(0.0, 0.0, 30.0, 30.0));
         document.setTraceVisible(false);
         ASSERT_TRUE(document.save(path.u8string())) << document.lastError();
     }
-    curvy::SketchDocument loaded;
+    TestOwner owner;
+    auto& loaded = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(loaded.load(path.u8string())) << loaded.lastError();
     ASSERT_EQ(2u, loaded.trace().items().size());
     EXPECT_EQ(TraceItem::rect(12.5, 20.0, 112.5, 70.0), loaded.trace().items()[0]);
@@ -125,7 +131,8 @@ TEST(TraceDocument, theLayerIsSavedInItsOwnSectionAndReadBack) {
 
 TEST(TraceDocument, theLayerIsTranslucentByDefaultAndItsOpacityIsKept) {
     const std::filesystem::path path = curvytest::tempFile("curvyTraceOpacity.curvy");
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 612.0f, 792.0f);
     EXPECT_EQ(curvy::TraceLayer::kDefaultOpacity, document.trace().opacity());
     EXPECT_LT(document.trace().opacity(), 1.0);
@@ -138,7 +145,7 @@ TEST(TraceDocument, theLayerIsTranslucentByDefaultAndItsOpacityIsKept) {
     document.setTraceOpacity(0.25);
     ASSERT_TRUE(document.save(path.u8string())) << document.lastError();
 
-    curvy::SketchDocument loaded;
+    auto& loaded = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(loaded.load(path.u8string())) << loaded.lastError();
     EXPECT_EQ(0.25, loaded.trace().opacity());
     std::filesystem::remove(path);
@@ -178,7 +185,8 @@ TEST(TraceLayer, theSheetWashesTheCanvasWhiteAtTheLayersOpacityAndOutlinesStaySo
 }
 
 TEST(TraceDocument, aNewDocumentStartsWithAnEmptyLayer) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 612.0f, 792.0f);
     document.addTraceItem(TraceItem::rect(0.0, 0.0, 10.0, 10.0));
     document.setTraceVisible(false);
@@ -311,7 +319,8 @@ TEST(TraceLayer, aLineHasAnEndHitTestsOnItsLengthAndNeedsALength) {
 }
 
 TEST(TraceDocument, linesMoveAndSurviveSaveAndOpen) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 612.0f, 792.0f);
     document.addTraceItem(TraceItem::line(10.0, 20.0, 110.0, 5.0));
     document.addTraceItem(TraceItem::rect(0.0, 0.0, 10.0, 10.0));
@@ -321,7 +330,7 @@ TEST(TraceDocument, linesMoveAndSurviveSaveAndOpen) {
 
     const std::filesystem::path path = curvytest::tempFile("curvyTraceLine.curvy");
     ASSERT_TRUE(document.save(path.u8string())) << document.lastError();
-    curvy::SketchDocument reopened;
+    auto& reopened = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(reopened.load(path.u8string())) << reopened.lastError();
     ASSERT_EQ(2u, reopened.trace().items().size());
     EXPECT_EQ(document.trace().items()[0], reopened.trace().items()[0]);
@@ -347,13 +356,14 @@ TEST(TraceLayer, anEllipseIsHitOnItsCurveSnapsToItsQuadrantsAndIsSavedAsEllipse)
     ASSERT_EQ(5u, points.size());
     EXPECT_EQ(curvy::TraceSnapPoint::Kind::Center, points.back().kind);
 
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 612.0f, 792.0f);
     document.addTraceItem(ellipse);
     document.moveTraceItems({0}, 10.0, 0.0);
     const std::filesystem::path path = curvytest::tempFile("curvyTraceEllipse.curvy");
     ASSERT_TRUE(document.save(path.u8string())) << document.lastError();
-    curvy::SketchDocument reopened;
+    auto& reopened = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(reopened.load(path.u8string())) << reopened.lastError();
     ASSERT_EQ(1u, reopened.trace().items().size());
     EXPECT_EQ(TraceItem::Kind::Ellipse, reopened.trace().items()[0].kind);
@@ -415,13 +425,14 @@ TEST(TraceLayer, aPolyLineHasVerticesAClosingPieceAndAFileEntryThatReadsBack) {
     EXPECT_EQ(5.0, moved.points[0].y);
     EXPECT_EQ(15.0, moved.x);
 
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 612.0f, 792.0f);
     document.addTraceItem(open);
     document.addTraceItem(closed);
     const std::filesystem::path path = curvytest::tempFile("curvyTracePolyline.curvy");
     ASSERT_TRUE(document.save(path.u8string())) << document.lastError();
-    curvy::SketchDocument reopened;
+    auto& reopened = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(reopened.load(path.u8string())) << reopened.lastError();
     ASSERT_EQ(2u, reopened.trace().items().size());
     EXPECT_EQ(open, reopened.trace().items()[0]);
@@ -575,13 +586,14 @@ TEST(TraceLayer, aCurveNeedsOnlyTwoPointsAndPassesThroughEveryOneItGets) {
     EXPECT_FALSE(TraceItem::curve({BLPoint(0.0, 0.0), BLPoint(9.0, 9.0)}, true).valid());
     EXPECT_FALSE(TraceItem::curve({BLPoint(0.0, 0.0)}, false).valid());
 
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 612.0f, 792.0f);
     document.addTraceItem(two);
     document.addTraceItem(loop);
     const std::filesystem::path path = curvytest::tempFile("curvyTraceCurve.curvy");
     ASSERT_TRUE(document.save(path.u8string())) << document.lastError();
-    curvy::SketchDocument reopened;
+    auto& reopened = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(reopened.load(path.u8string())) << reopened.lastError();
     ASSERT_EQ(2u, reopened.trace().items().size());
     EXPECT_EQ(TraceItem::Kind::Curve, reopened.trace().items()[1].kind);
@@ -684,12 +696,13 @@ TEST(TraceArcItem, anArcMovesAndSurvivesSavingAndOpening) {
     EXPECT_EQ("arc", TraceItem::kindName(TraceItem::Kind::Arc));
     EXPECT_FALSE(TraceItem::arc(BLPoint(0.0, 0.0), BLPoint(1.0, 1.0), BLPoint(2.0, 0.0)).closed);
 
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 612.0f, 792.0f);
     document.addTraceItem(arc);
     const std::filesystem::path path = curvytest::tempFile("curvyTraceArc.curvy");
     ASSERT_TRUE(document.save(path.u8string())) << document.lastError();
-    curvy::SketchDocument reopened;
+    auto& reopened = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(reopened.load(path.u8string())) << reopened.lastError();
     ASSERT_EQ(1u, reopened.trace().items().size());
     EXPECT_EQ(arc, reopened.trace().items()[0]);
@@ -1158,7 +1171,8 @@ TEST(TraceItemScale, everyKindScalesAboutThePivotAndABadFactorChangesNothing) {
 }
 
 TEST(TraceDocument, severalShapesScaleInOneUndoStep) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 612.0f, 792.0f);
     document.addTraceItem(TraceItem::rect(100.0, 100.0, 200.0, 180.0));
     document.addTraceItem(TraceItem::rect(300.0, 300.0, 400.0, 360.0));
@@ -1240,7 +1254,8 @@ TEST(TraceItem, rotatingTurnsEveryKindAboutThePivot) {
 }
 
 TEST(TraceDocument, severalShapesRotateInOneUndoStep) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 612.0f, 792.0f);
     document.addTraceItem(TraceItem::line(10.0, 0.0, 20.0, 0.0));
     document.addTraceItem(TraceItem::line(0.0, 10.0, 0.0, 20.0));
@@ -1306,7 +1321,8 @@ TEST(TraceTransform, appliesScaleThenRotationThenMoveAndTheIdentityLeavesAShapeA
     curvy::TraceTransform bad;
     bad.sx = 0.0;
     EXPECT_FALSE(bad.valid());
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 612.0f, 792.0f);
     document.addTraceItem(rect);
     EXPECT_THROW(document.transformTraceItems({0}, bad), std::runtime_error);

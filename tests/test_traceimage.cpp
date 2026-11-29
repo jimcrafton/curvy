@@ -6,6 +6,7 @@
 #include "curvy/units.h"
 #include "curvy/tracelayer.h"
 
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <newui/keyboard_constants.h>
@@ -109,7 +110,8 @@ TEST(TraceImage, paintDrawsThePictureAtItsBoxAndAHiddenOneNothing) {
 
 TEST(TraceImageDocument, placingFitsCentresAndIsOneUndoStep) {
     const std::filesystem::path path = makeImage("curvyTraceImagePlace.png", 2000, 1000);
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 600.0f, 800.0f);
     EXPECT_EQ(0u, document.addTraceImage(path.u8string()));
     const TraceImage& placed = document.trace().images()[0];
@@ -129,7 +131,8 @@ TEST(TraceImageDocument, placingFitsCentresAndIsOneUndoStep) {
 
 TEST(TraceImageDocument, aSmallPictureIsNotEnlargedAndABadFileOrALockedLayerIsRefused) {
     const std::filesystem::path path = makeImage("curvyTraceImageSmall.png", 100, 50);
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 600.0f, 800.0f);
     document.addTraceImage(path.u8string());
     EXPECT_EQ(100.0, document.trace().images()[0].width);
@@ -146,7 +149,8 @@ TEST(TraceImageDocument, aSmallPictureIsNotEnlargedAndABadFileOrALockedLayerIsRe
 
 TEST(TraceImageDocument, settingABoxOrOpacityKeepsThePixelsAndUndoRestoresIt) {
     const std::filesystem::path path = makeImage("curvyTraceImageSet.png", 100, 50);
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 600.0f, 800.0f);
     document.addTraceImage(path.u8string());
     TraceImage image = document.trace().images()[0];
@@ -167,7 +171,8 @@ TEST(TraceImageDocument, theLinkIsSavedRelativeAndAMissingFileKeepsItsBox) {
     const std::filesystem::path picture = makeImage("curvyTraceImageLink.png", 100, 50);
     const std::filesystem::path file = curvytest::tempFile("curvyTraceImageLink.curvy");
     {
-        curvy::SketchDocument document;
+        TestOwner scratch;
+        auto& document = *scratch.make<curvy::SketchDocument>();
         document.newBlank("Trace", 600.0f, 800.0f);
         document.addTraceImage(picture.u8string());
         TraceImage image = document.trace().images()[0];
@@ -176,7 +181,8 @@ TEST(TraceImageDocument, theLinkIsSavedRelativeAndAMissingFileKeepsItsBox) {
         document.setTraceImage(0, image);
         ASSERT_TRUE(document.save(file.u8string())) << document.lastError();
     }
-    curvy::SketchDocument loaded;
+    TestOwner owner;
+    auto& loaded = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(loaded.load(file.u8string())) << loaded.lastError();
     ASSERT_EQ(1u, loaded.trace().images().size());
     const TraceImage& image = loaded.trace().images()[0];
@@ -186,7 +192,7 @@ TEST(TraceImageDocument, theLinkIsSavedRelativeAndAMissingFileKeepsItsBox) {
     EXPECT_EQ(std::filesystem::path(image.path).filename(), picture.filename());
 
     std::filesystem::remove(picture);
-    curvy::SketchDocument orphan;
+    auto& orphan = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(orphan.load(file.u8string())) << orphan.lastError();
     ASSERT_EQ(1u, orphan.trace().images().size());
     EXPECT_FALSE(orphan.trace().images()[0].loaded());

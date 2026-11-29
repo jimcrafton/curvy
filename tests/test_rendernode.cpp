@@ -2,6 +2,7 @@
 #include "curvy/objectnode.h"
 #include "curvy/rendernode.h"
 #include "curvy/sketchdocument.h"
+#include "testowner.h"
 
 #include <blend2d/blend2d.h>
 
@@ -48,7 +49,8 @@ namespace {
             return out;
         }
 
-        curvy::SketchDocument document_;
+        TestOwner owner_;
+        curvy::SketchDocument& document_ = *owner_.make<curvy::SketchDocument>();
         curvy::NodeRef layer_;
         curvy::NodeRef red_;
     };
@@ -279,7 +281,8 @@ TEST_F(RenderNodeTest, thePageSurvivesSavingAndOpeningAndAFileWithoutTheParamete
     const std::string path = (std::filesystem::temp_directory_path() / "curvyRenderNodePage.curvy").string();
     ASSERT_TRUE(document_.save(path));
 
-    curvy::SketchDocument loaded;
+    TestOwner owner;
+    auto& loaded = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(loaded.load(path)) << loaded.lastError();
     EXPECT_FLOAT_EQ(loaded.pageWidth(), 150.0f);
     EXPECT_FLOAT_EQ(loaded.pageHeight(), 90.0f);

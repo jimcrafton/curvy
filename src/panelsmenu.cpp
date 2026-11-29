@@ -1,5 +1,6 @@
 #include "curvy/panelsmenu.h"
 
+#include <newui/frame.h>
 #include <newui/menus.h>
 
 namespace curvy {
@@ -61,17 +62,18 @@ namespace curvy {
         return entries;
     }
 
-    void PanelsMenu::popup(HWND owner, const std::vector<PanelMenuEntry>& entries, const Point& screen) {
+    void PanelsMenu::popup(Frame& frame, const std::vector<PanelMenuEntry>& entries, const Point& screen) {
+        HWND owner = frame.frameHandle();
         if (owner == nullptr) {
             return;
         }
-        MenuItem menu;
+        MenuItem* menu = frame.createOwned<MenuItem>();
         for (const PanelMenuEntry& entry : entries) {
             if (entry.separator) {
-                menu.addChild(MenuItem::Separator());
+                menu->addChild(MenuItem::Separator());
                 continue;
             }
-            MenuItem* item = menu.addChild(std::make_unique<MenuItem>(entry.text));
+            MenuItem* item = menu->addChild(new MenuItem(entry.text));
             item->setChecked(entry.checked);
             item->onClick += [run = entry.run](MenuItem&) {
                 if (run) {
@@ -81,7 +83,8 @@ namespace curvy {
             };
         }
         ContextMenu context;
-        context.show(owner, menu, int(screen.x), int(screen.y));
+        context.show(owner, *menu, int(screen.x), int(screen.y));
+        menu->free();
     }
 
 }

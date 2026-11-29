@@ -1,6 +1,7 @@
 #include "curvy/canvasview.h"
 #include "curvy/objectnode.h"
 #include "curvy/sketchdocument.h"
+#include "testowner.h"
 
 #include <gtest/gtest.h>
 
@@ -47,7 +48,8 @@ namespace {
 
         double replaceMs_ = 0.0;
 
-        curvy::SketchDocument document_;
+        TestOwner owner_;
+        curvy::SketchDocument& document_ = *owner_.make<curvy::SketchDocument>();
         std::vector<curvy::NodeRef> layerXforms_;
         std::vector<Group> groups_;
     };
@@ -87,7 +89,8 @@ TEST_F(RenderPerf, tenThousandCirclesCookAndDrawQuickly) {
     document_.artwork();
     const double layerEdit = millisecondsSince(start);
 
-    curvy::CanvasView canvas;
+    TestOwner owner;
+    auto& canvas = *owner.make<curvy::CanvasView>();
     canvas.setBounds(newui::Rect(0.0f, 0.0f, 1200.0f, 900.0f));
     canvas.setDocument(&document_);
     BLImage image(1200, 900, BL_FORMAT_PRGB32);

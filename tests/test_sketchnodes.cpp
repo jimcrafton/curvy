@@ -1,5 +1,6 @@
 #include "curvy/objectnode.h"
 #include "curvy/sketchdocument.h"
+#include "testowner.h"
 
 #include <gtest/gtest.h>
 
@@ -25,7 +26,8 @@ namespace {
 
         std::size_t circles() { return document_.artwork() == nullptr ? 0 : document_.artwork()->primitiveCount(); }
 
-        curvy::SketchDocument document_;
+        TestOwner owner_;
+        curvy::SketchDocument& document_ = *owner_.make<curvy::SketchDocument>();
         curvy::NodeRef layer_, group_;
     };
 

@@ -689,13 +689,13 @@ namespace curvy {
         if (root == nullptr || root->windowHandle() == nullptr) {
             return;
         }
-        MenuItem menu;
+        MenuItem* menu = createOwned<MenuItem>();
         for (const StripMenuEntry& entry : entries) {
             if (entry.separator) {
-                menu.addChild(MenuItem::Separator());
+                menu->addChild(MenuItem::Separator());
                 continue;
             }
-            MenuItem* item = menu.addChild(std::make_unique<MenuItem>(entry.text));
+            MenuItem* item = menu->addChild(new MenuItem(entry.text));
             item->setChecked(entry.checked);
             item->state().setEnabled(entry.enabled);
             item->onClick += [run = entry.run](MenuItem&) {
@@ -708,7 +708,8 @@ namespace curvy {
         POINT at{};
         ::GetCursorPos(&at);
         ContextMenu popup;
-        popup.show(root->windowHandle(), menu, at.x, at.y);
+        popup.show(root->windowHandle(), *menu, at.x, at.y);
+        menu->free();
     }
 
 }

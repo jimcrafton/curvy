@@ -1,4 +1,5 @@
 #include "curvy/geometrytable.h"
+#include "testowner.h"
 
 #include <gtest/gtest.h>
 
@@ -22,7 +23,8 @@ namespace {
 }
 
 TEST(GeometryTableTest, pointsHaveXYAndEveryPointAttribute) {
-    curvy::GeometryTableModel model(twoShapes(), curvy::GeometryTableModel::Kind::Points);
+    TestOwner owner;
+    auto& model = *owner.make<curvy::GeometryTableModel>(twoShapes(), curvy::GeometryTableModel::Kind::Points);
     ASSERT_EQ(model.rowCount(), 4u);
     ASSERT_EQ(model.columnCount(), 3u);
     EXPECT_EQ(model.columnTitle(0), "x");
@@ -34,7 +36,8 @@ TEST(GeometryTableTest, pointsHaveXYAndEveryPointAttribute) {
 }
 
 TEST(GeometryTableTest, primitivesShowTheirShapeAndAttributes) {
-    curvy::GeometryTableModel model(twoShapes(), curvy::GeometryTableModel::Kind::Primitives);
+    TestOwner owner;
+    auto& model = *owner.make<curvy::GeometryTableModel>(twoShapes(), curvy::GeometryTableModel::Kind::Primitives);
     ASSERT_EQ(model.rowCount(), 2u);
     EXPECT_EQ(model.cellText(0, 2), "closed");
     EXPECT_EQ(model.cellText(1, 3), "cubic");
@@ -42,48 +45,54 @@ TEST(GeometryTableTest, primitivesShowTheirShapeAndAttributes) {
 }
 
 TEST(GeometryTableTest, detailValuesAreRows) {
-    curvy::GeometryTableModel model(twoShapes(), curvy::GeometryTableModel::Kind::Detail);
+    TestOwner owner;
+    auto& model = *owner.make<curvy::GeometryTableModel>(twoShapes(), curvy::GeometryTableModel::Kind::Detail);
     ASSERT_EQ(model.rowCount(), 1u);
     EXPECT_EQ(model.cellText(0, 0), "pages");
     EXPECT_EQ(model.cellText(0, 1), "3.000");
 }
 
 TEST(GeometryTableTest, theFilterKeepsOnlyTheColumnsWhoseNameMatches) {
-    curvy::GeometryTableModel none(twoShapes(), curvy::GeometryTableModel::Kind::Points, "ZZZ");
+    TestOwner owner;
+    auto& none = *owner.make<curvy::GeometryTableModel>(twoShapes(), curvy::GeometryTableModel::Kind::Points, "ZZZ");
     EXPECT_EQ(none.columnCount(), 0u);
-    curvy::GeometryTableModel wide(twoShapes(), curvy::GeometryTableModel::Kind::Points, "WID");
+    auto& wide = *owner.make<curvy::GeometryTableModel>(twoShapes(), curvy::GeometryTableModel::Kind::Points, "WID");
     ASSERT_EQ(wide.columnCount(), 1u);
     EXPECT_EQ(wide.columnTitle(0), "width");
     EXPECT_EQ(wide.cellText(1, 0), "2.500");
 }
 
 TEST(GeometryTableTest, theFilterAlsoNarrowsTheBuiltInColumns) {
-    curvy::GeometryTableModel model(twoShapes(), curvy::GeometryTableModel::Kind::Primitives, "COUNT");
+    TestOwner owner;
+    auto& model = *owner.make<curvy::GeometryTableModel>(twoShapes(), curvy::GeometryTableModel::Kind::Primitives, "COUNT");
     ASSERT_EQ(model.columnCount(), 1u);
     EXPECT_EQ(model.columnTitle(0), "count");
     EXPECT_EQ(model.cellText(0, 0), "3");
-    curvy::GeometryTableModel xy(twoShapes(), curvy::GeometryTableModel::Kind::Points, "y");
+    auto& xy = *owner.make<curvy::GeometryTableModel>(twoShapes(), curvy::GeometryTableModel::Kind::Points, "y");
     ASSERT_EQ(xy.columnCount(), 1u);
     EXPECT_EQ(xy.cellText(2, 0), "4.000");
 }
 
 TEST(GeometryTableTest, aNullGeometryIsEmptyAndTheTableIsReadOnly) {
-    curvy::GeometryTableModel empty(nullptr, curvy::GeometryTableModel::Kind::Points);
+    TestOwner owner;
+    auto& empty = *owner.make<curvy::GeometryTableModel>(nullptr, curvy::GeometryTableModel::Kind::Points);
     EXPECT_EQ(empty.rowCount(), 0u);
     EXPECT_EQ(empty.columnCount(), 0u);
-    curvy::GeometryTableModel model(twoShapes(), curvy::GeometryTableModel::Kind::Points);
+    auto& model = *owner.make<curvy::GeometryTableModel>(twoShapes(), curvy::GeometryTableModel::Kind::Points);
     EXPECT_THROW(model.setValueAt(0, 0, std::string("1")), std::runtime_error);
 }
 
 TEST(GeometryTableTest, copiedCellsAreTabSeparatedWithAHeader) {
-    curvy::GeometryTableModel model(twoShapes(), curvy::GeometryTableModel::Kind::Points);
+    TestOwner owner;
+    auto& model = *owner.make<curvy::GeometryTableModel>(twoShapes(), curvy::GeometryTableModel::Kind::Points);
     EXPECT_EQ(model.asText(0, 1, 0, 1), "x\ty\n0.000\t0.000\n1.000\t2.000\n");
 }
 
 TEST(GeometryTableTest, aTenThousandPointTableAnswersAtOnce) {
     auto geometry = std::make_shared<jitnodes::Geometry>();
     geometry->resizePoints(10000);
-    curvy::GeometryTableModel model(geometry, curvy::GeometryTableModel::Kind::Points);
+    TestOwner owner;
+    auto& model = *owner.make<curvy::GeometryTableModel>(geometry, curvy::GeometryTableModel::Kind::Points);
     EXPECT_EQ(model.rowCount(), 10000u);
     EXPECT_EQ(model.cellText(9999, 0), "0.000");
 }

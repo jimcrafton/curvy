@@ -9,6 +9,10 @@
 #include <string>
 #include <vector>
 
+namespace newui {
+    class Frame;
+}
+
 namespace curvy {
 
     // One line of a panel menu: built as data so the lines can be tested, then shown as a native popup.
@@ -32,8 +36,9 @@ namespace curvy {
         // floatAt: where a torn-off window opens (screen coordinates).
         static std::vector<PanelMenuEntry> forPanel(DockLayout& layout, Panel& panel, const newui::Point& floatAt);
 
-        // Shows the entries as a native popup at the screen point; blocks until a line ran or the menu was dismissed. Does nothing for a null window.
-        static void popup(HWND owner, const std::vector<PanelMenuEntry>& entries, const newui::Point& screen);
+        // Shows the entries as a native popup over the frame (which owns the menu while it is up) at the screen point; blocks until a line ran or
+        // the menu was dismissed. Does nothing for a frame without a window.
+        static void popup(newui::Frame& frame, const std::vector<PanelMenuEntry>& entries, const newui::Point& screen);
     };
 
 }

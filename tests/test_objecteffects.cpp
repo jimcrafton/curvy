@@ -1,5 +1,6 @@
 #include "curvy/artworkpainter.h"
 #include "curvy/sketchdocument.h"
+#include "testowner.h"
 
 #include <blend2d/blend2d.h>
 
@@ -37,7 +38,8 @@ namespace {
             return int((pixel >> shift) & 0xFFu);
         }
 
-        curvy::SketchDocument document_;
+        TestOwner owner_;
+        curvy::SketchDocument& document_ = *owner_.make<curvy::SketchDocument>();
         curvy::NodeRef layer_;
     };
 
@@ -84,7 +86,8 @@ TEST_F(ObjectEffectsTest, anObjectAtTheDefaultsPaintsExactlyAsBefore) {
 }
 
 TEST(ObjectEffectsFiles, aSampleSavedBeforeTheParametersExistedGetsThemWhenOpened) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(document.load("Resources/samples/layersAndGroups.curvy")) << document.lastError();
     const std::vector<curvy::NodeRef> layers = document.childrenOf();
     ASSERT_FALSE(layers.empty());

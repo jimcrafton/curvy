@@ -1,6 +1,7 @@
 #include "curvy/sketchdocument.h"
 
 #include "curvy/objectnode.h"
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <algorithm>
@@ -38,7 +39,8 @@ namespace {
             purpleA = document.addCircle(layer2, 0.0f, 20.0f, 5.0f, purple);
         }
 
-        SketchDocument document;
+        TestOwner owner;
+        SketchDocument& document = *owner.make<SketchDocument>();
         NodeRef layer1, layer2, group, tealA, tealB, tealC, purpleA;
     };
 
@@ -114,7 +116,8 @@ TEST(PaletteColors, aLinkedSwatchIsUsedByTheRowsTiedToIt) {
 }
 
 TEST(PaletteColors, aPaletteFromColoursIsOneUndoStepAndBecomesActive) {
-    SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
     const std::vector<Swatch> colours = {Swatch{0.9f, 0.3f, 0.2f, 1.0f, "", 7}, Swatch{0.1f, 0.2f, 0.4f, 1.0f, "Named"}};
     const std::size_t index = document.addPaletteFrom("Harbour", colours);
     EXPECT_EQ(index, 1u);
@@ -138,7 +141,8 @@ TEST(PaletteColors, aPaletteFromColoursIsOneUndoStepAndBecomesActive) {
 }
 
 TEST(PaletteColors, aPaletteFromColoursNeedsANameAndColours) {
-    SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
     EXPECT_THROW(document.addPaletteFrom("", {Swatch{}}), std::runtime_error);
     EXPECT_THROW(document.addPaletteFrom("Empty", {}), std::runtime_error);
     EXPECT_EQ(document.palettes().size(), 1u);

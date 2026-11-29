@@ -1,4 +1,5 @@
 #include "pythonconsole.h"
+#include "testowner.h"
 #include "testsupport.h"
 
 #include "curvy/assetevents.h"
@@ -49,7 +50,8 @@ namespace {
             return count;
         }
 
-        curvy::SketchDocument document_;
+        TestOwner owner_;
+        curvy::SketchDocument& document_ = *owner_.make<curvy::SketchDocument>();
         std::vector<std::string> names_;
     };
 

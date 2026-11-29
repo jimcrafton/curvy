@@ -7,6 +7,7 @@
 #include "curvy/tracelook.h"
 #include "curvy/traceperspectivetool.h"
 
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <newui/mouse_constants.h>
@@ -98,7 +99,8 @@ TEST(PerspectiveRig, theFanSnapsToTheNearestLineThroughAVanishingPoint) {
 TEST(PerspectiveDocument, hidingTheGuidesStopsSnappingToThemKeepsThePointsAndIsSaved) {
     const std::filesystem::path path = curvytest::tempFile("curvyGuidesHidden.curvy");
     {
-        curvy::SketchDocument document;
+        TestOwner scratch;
+        auto& document = *scratch.make<curvy::SketchDocument>();
         document.newBlank("Perspective", 612.0f, 792.0f);
         document.addVanishingPoint(100.0, 100.0);
         const curvy::Snapper snapper(document, nullptr);
@@ -112,7 +114,8 @@ TEST(PerspectiveDocument, hidingTheGuidesStopsSnappingToThemKeepsThePointsAndIsS
         EXPECT_FALSE(document.trace().guidesVisible()) << "an undo of another edit leaves the switch alone";
         ASSERT_TRUE(document.save(path.u8string())) << document.lastError();
     }
-    curvy::SketchDocument loaded;
+    TestOwner owner;
+    auto& loaded = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(loaded.load(path.u8string())) << loaded.lastError();
     EXPECT_FALSE(loaded.trace().guidesVisible());
     EXPECT_EQ(1u, loaded.trace().perspective().points().size());
@@ -120,7 +123,8 @@ TEST(PerspectiveDocument, hidingTheGuidesStopsSnappingToThemKeepsThePointsAndIsS
 }
 
 TEST(PerspectiveDocument, theFanStepIsUndoableSavedAndKeptWithNoPoints) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Perspective", 612.0f, 792.0f);
     document.setPerspectiveStep(30.0);
     EXPECT_EQ(30.0, document.trace().perspective().step());
@@ -131,14 +135,15 @@ TEST(PerspectiveDocument, theFanStepIsUndoableSavedAndKeptWithNoPoints) {
 
     const std::filesystem::path path = curvytest::tempFile("curvyPerspectiveStep.curvy");
     ASSERT_TRUE(document.save(path.u8string())) << document.lastError();
-    curvy::SketchDocument reopened;
+    auto& reopened = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(reopened.load(path.u8string())) << reopened.lastError();
     EXPECT_EQ(30.0, reopened.trace().perspective().step());
     std::filesystem::remove(path);
 }
 
 TEST(PerspectiveDocument, editsUndoSaveAndSnap) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Perspective", 612.0f, 792.0f);
     EXPECT_EQ(0u, document.addVanishingPoint(500.0, 100.0));
     EXPECT_EQ(1u, document.addVanishingPoint(-200.0, 140.0));
@@ -161,7 +166,7 @@ TEST(PerspectiveDocument, editsUndoSaveAndSnap) {
 
     const std::filesystem::path path = curvytest::tempFile("curvyPerspective.curvy");
     ASSERT_TRUE(document.save(path.u8string())) << document.lastError();
-    curvy::SketchDocument reopened;
+    auto& reopened = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(reopened.load(path.u8string())) << reopened.lastError();
     EXPECT_EQ(document.trace().perspective(), reopened.trace().perspective());
     std::filesystem::remove(path);
@@ -328,7 +333,8 @@ TEST(PerspectiveGizmo, dragsMoveOnePointOrBothAndThreePointKeepsTheBoxWhereItIs)
 }
 
 TEST(PerspectiveRigStyle, theStyleIsSavedUndoableAndEveryStylePaints) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Perspective", 612.0f, 792.0f);
     EXPECT_EQ(PerspectiveRig::GuideStyle::Active, document.trace().perspective().guideStyle());
     document.setupPerspective(3, 1, 300.0, 400.0, 1.0);
@@ -340,7 +346,7 @@ TEST(PerspectiveRigStyle, theStyleIsSavedUndoableAndEveryStylePaints) {
 
     const std::filesystem::path path = curvytest::tempFile("curvyPerspectiveStyle.curvy");
     ASSERT_TRUE(document.save(path.u8string())) << document.lastError();
-    curvy::SketchDocument reopened;
+    auto& reopened = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(reopened.load(path.u8string())) << reopened.lastError();
     EXPECT_EQ(PerspectiveRig::GuideStyle::Cone, reopened.trace().perspective().guideStyle());
     ASSERT_EQ(3u, reopened.trace().perspective().points().size());
@@ -365,7 +371,8 @@ TEST(PerspectiveRigStyle, theStyleIsSavedUndoableAndEveryStylePaints) {
 }
 
 TEST(PerspectiveDocument, aSetupRigsFanSnapsLikeAHandPlacedOne) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Perspective", 612.0f, 792.0f);
     document.setupPerspective(2, 2, 300.0, 400.0, 1.0);
     const BLPoint left = document.trace().perspective().points()[0];
@@ -397,7 +404,8 @@ TEST(PerspectiveRigStyle, theActivePointIsClampedAndNotPartOfTheRigsValue) {
 }
 
 TEST(PerspectiveDocument, aSetupIsOneUndoStepAndBadOnesAreRefused) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Perspective", 612.0f, 792.0f);
     document.setPerspectiveStep(30.0);
     document.setupPerspective(2, 2, 300.0, 400.0, 1.0);

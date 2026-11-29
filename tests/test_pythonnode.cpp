@@ -2,6 +2,7 @@
 
 #include "curvy/assetpropertiessession.h"
 #include "curvy/sketchdocument.h"
+#include "testowner.h"
 
 #include <gtest/gtest.h>
 #include <jitnodes/graph/network.h>
@@ -159,7 +160,8 @@ TEST_F(PythonNodeTest, aKeyTheScriptGaveIsKeptAndOnlyTheOthersAreStamped) {
 }
 
 TEST_F(PythonNodeTest, theDocumentNetworkStamps) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     EXPECT_TRUE(document.network().stampAnonymousShapes());
 }
 
@@ -480,7 +482,8 @@ namespace {
             return id;
         }
 
-        curvy::SketchDocument document_;
+        TestOwner owner_;
+        curvy::SketchDocument& document_ = *owner_.make<curvy::SketchDocument>();
     };
 
 }

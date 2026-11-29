@@ -1,6 +1,7 @@
 #include "curvy/guides.h"
 #include "curvy/sketchdocument.h"
 
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <cmath>
@@ -22,7 +23,8 @@ namespace {
 }
 
 TEST(Guides, anAddedGuideIsKeptInOrderWithItsAxis) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Guides", 612.0f, 792.0f);
     EXPECT_TRUE(document.guides().empty());
     EXPECT_EQ(0u, document.addGuide(true, 120.5));
@@ -33,7 +35,8 @@ TEST(Guides, anAddedGuideIsKeptInOrderWithItsAxis) {
 }
 
 TEST(Guides, everyEditIsOneUndoStepAndRedoRepeatsIt) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Guides", 612.0f, 792.0f);
     document.addGuide(true, 10.0);
     document.addGuide(false, 20.0);
@@ -59,7 +62,8 @@ TEST(Guides, everyEditIsOneUndoStepAndRedoRepeatsIt) {
 }
 
 TEST(Guides, aMoveToTheSamePlaceIsNotAStep) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Guides", 612.0f, 792.0f);
     document.addGuide(true, 10.0);
     const std::string last = document.undoStack().undoDescription();
@@ -68,7 +72,8 @@ TEST(Guides, aMoveToTheSamePlaceIsNotAStep) {
 }
 
 TEST(Guides, badArgumentsAreRefused) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Guides", 612.0f, 792.0f);
     document.addGuide(true, 10.0);
     EXPECT_THROW(document.moveGuide(5, 1.0), std::runtime_error);
@@ -80,7 +85,8 @@ TEST(Guides, badArgumentsAreRefused) {
 }
 
 TEST(Guides, lockedGuidesCannotBeMovedRemovedOrClearedButCanBeAdded) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Guides", 612.0f, 792.0f);
     document.addGuide(true, 10.0);
     document.setGuidesLocked(true);
@@ -94,7 +100,8 @@ TEST(Guides, lockedGuidesCannotBeMovedRemovedOrClearedButCanBeAdded) {
 }
 
 TEST(Guides, lockAndVisibilityAreNotEditsButTheDocumentTellsListeners) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Guides", 612.0f, 792.0f);
     int calls = 0;
     document.onGuidesChanged += [&calls](curvy::SketchDocument&) {
@@ -114,7 +121,8 @@ TEST(Guides, lockAndVisibilityAreNotEditsButTheDocumentTellsListeners) {
 }
 
 TEST(Guides, aNewDocumentStartsWithoutGuides) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Guides", 612.0f, 792.0f);
     document.addGuide(true, 10.0);
     document.setGuidesLocked(true);
@@ -128,7 +136,8 @@ TEST(Guides, aNewDocumentStartsWithoutGuides) {
 TEST(GuidesFile, areSavedWithTheDocumentAndReadBack) {
     const std::filesystem::path path = curvytest::tempFile("curvy_test_guides.curvy");
     std::filesystem::remove(path);
-    curvy::SketchDocument saved;
+    TestOwner owner;
+    auto& saved = *owner.make<curvy::SketchDocument>();
     saved.newBlank("Guides", 612.0f, 792.0f);
     saved.addGuide(true, 120.5);
     saved.addGuide(false, 40.0);
@@ -136,7 +145,7 @@ TEST(GuidesFile, areSavedWithTheDocumentAndReadBack) {
     saved.setGuidesVisible(true);
     ASSERT_TRUE(saved.save(path.u8string()));
 
-    curvy::SketchDocument loaded;
+    auto& loaded = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(loaded.load(path.u8string())) << loaded.lastError();
     ASSERT_EQ(2u, loaded.guides().size());
     EXPECT_EQ((Guide{true, 120.5}), loaded.guides()[0]);
@@ -151,7 +160,8 @@ TEST(GuidesFile, areSavedWithTheDocumentAndReadBack) {
 TEST(GuidesFile, aDocumentWithoutGuidesWritesNoSection) {
     const std::filesystem::path path = curvytest::tempFile("curvy_test_noguides.curvy");
     std::filesystem::remove(path);
-    curvy::SketchDocument saved;
+    TestOwner owner;
+    auto& saved = *owner.make<curvy::SketchDocument>();
     saved.newBlank("Plain", 100.0f, 100.0f);
     ASSERT_TRUE(saved.save(path.u8string()));
     EXPECT_EQ(std::string::npos, readFile(path).find("guides"));
@@ -161,7 +171,8 @@ TEST(GuidesFile, aDocumentWithoutGuidesWritesNoSection) {
 TEST(GuidesFile, malformedEntriesAreDroppedAndTheFileStillOpens) {
     const std::filesystem::path path = curvytest::tempFile("curvy_test_badguides.curvy");
     std::filesystem::remove(path);
-    curvy::SketchDocument saved;
+    TestOwner owner;
+    auto& saved = *owner.make<curvy::SketchDocument>();
     saved.newBlank("Bad", 100.0f, 100.0f);
     saved.addGuide(true, 11.0);
     ASSERT_TRUE(saved.save(path.u8string()));
@@ -176,7 +187,7 @@ TEST(GuidesFile, malformedEntriesAreDroppedAndTheFileStillOpens) {
         std::ofstream out(path, std::ios::binary | std::ios::trunc);
         out << text;
     }
-    curvy::SketchDocument loaded;
+    auto& loaded = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(loaded.load(path.u8string())) << loaded.lastError();
     ASSERT_EQ(2u, loaded.guides().size());
     EXPECT_EQ((Guide{false, 22.0}), loaded.guides()[0]);
@@ -185,7 +196,8 @@ TEST(GuidesFile, malformedEntriesAreDroppedAndTheFileStillOpens) {
 }
 
 TEST(Guides, theRulerOriginIsSetupSavedWithTheDocumentAndResetByNew) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Origin", 612.0f, 792.0f);
     EXPECT_EQ((curvy::RulerOrigin{0.0, 0.0}), document.rulerOrigin());
     int changes = 0;
@@ -204,7 +216,7 @@ TEST(Guides, theRulerOriginIsSetupSavedWithTheDocumentAndResetByNew) {
     const std::filesystem::path path = curvytest::tempFile("curvy_test_origin.curvy");
     std::filesystem::remove(path);
     ASSERT_TRUE(document.save(path.u8string()));
-    curvy::SketchDocument loaded;
+    auto& loaded = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(loaded.load(path.u8string())) << loaded.lastError();
     EXPECT_EQ((curvy::RulerOrigin{36.0, 72.5}), loaded.rulerOrigin());
     loaded.newBlank("Fresh", 100.0f, 100.0f);

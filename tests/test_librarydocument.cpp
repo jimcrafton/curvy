@@ -7,6 +7,7 @@
 #include "curvy/librarydocument.h"
 #include "curvy/scriptconsole.h"
 
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <gtest/gtest.h>
@@ -34,7 +35,8 @@ namespace {
 
 TEST(LibraryDocument, aNewAssetIsASubnetThatPassesTheStrokeThrough) {
     const auto folder = scratchFolder("curvyLibraryNew");
-    curvy::LibraryDocument library(folder / "assets", folder / "library.curvy");
+    TestOwner owner;
+    auto& library = *owner.make<curvy::LibraryDocument>(folder / "assets", folder / "library.curvy");
     const curvy::NodeRef subnet = library.newAsset("passThrough");
     ASSERT_TRUE(subnet.valid());
     EXPECT_EQ("passThrough", library.node(subnet).name());
@@ -49,7 +51,8 @@ TEST(LibraryDocument, aNewAssetIsASubnetThatPassesTheStrokeThrough) {
 
 TEST(LibraryDocument, publishingWritesTheFileRegistersTheAssetAndTagsTheSubnet) {
     const auto folder = scratchFolder("curvyLibraryPublish");
-    curvy::LibraryDocument library(folder / "assets", folder / "library.curvy");
+    TestOwner owner;
+    auto& library = *owner.make<curvy::LibraryDocument>(folder / "assets", folder / "library.curvy");
     const curvy::NodeRef subnet = library.newAsset("libTestPublish");
     EXPECT_EQ("", library.publish(subnet));
     EXPECT_TRUE(std::filesystem::exists(folder / "assets" / "libTestPublish.asset.json"));
@@ -66,7 +69,8 @@ TEST(LibraryDocument, publishingWritesTheFileRegistersTheAssetAndTagsTheSubnet) 
 TEST(LibraryDocument, aRampEditedInTheLibraryReachesTheNextStrokeOnlyOncePublished) {
     curvytest::registerReflection();
     const auto folder = scratchFolder("curvyLibraryRampPublish");
-    curvy::LibraryDocument library(folder / "assets", folder / "library.curvy");
+    TestOwner owner;
+    auto& library = *owner.make<curvy::LibraryDocument>(folder / "assets", folder / "library.curvy");
     const curvy::NodeRef subnet = library.newAsset("libTestRamp");
     jitnodes::Network* inner = library.node(subnet).childNetwork();
     const jitnodes::NodeId remap = inner->addNode("remap", "curve");
@@ -77,7 +81,7 @@ TEST(LibraryDocument, aRampEditedInTheLibraryReachesTheNextStrokeOnlyOncePublish
     inner->node(remap).setString("ramp", "0 0.5 linear, 1 0.5 linear");
     ASSERT_EQ("", library.publish(subnet));
 
-    curvy::SketchDocument document;
+    auto& document = *owner.make<curvy::SketchDocument>();
     const curvy::NodeRef layer = document.addLayer();
     curvy::SketchDocument::PathLook look;
     look.inputAsset = "libTestRamp";
@@ -108,7 +112,8 @@ TEST(LibraryDocument, aRampEditedInTheLibraryReachesTheNextStrokeOnlyOncePublish
 
 TEST(LibraryDocument, revertPutsThePublishedContentsBackAndDuplicateMakesAnUnpublishedCopy) {
     const auto folder = scratchFolder("curvyLibraryRevert");
-    curvy::LibraryDocument library(folder / "assets", folder / "library.curvy");
+    TestOwner owner;
+    auto& library = *owner.make<curvy::LibraryDocument>(folder / "assets", folder / "library.curvy");
     const curvy::NodeRef subnet = library.newAsset("libTestRevert");
     ASSERT_EQ("", library.publish(subnet));
     EXPECT_NE("", library.revert(library.newAsset("neverPublished"))) << "an unpublished subnet cannot be reverted";
@@ -132,11 +137,13 @@ TEST(LibraryDocument, revertPutsThePublishedContentsBackAndDuplicateMakesAnUnpub
 TEST(LibraryDocument, theGraphIsSavedAndLoadedBesideTheAssets) {
     const auto folder = scratchFolder("curvyLibrarySave");
     {
-        curvy::LibraryDocument library(folder / "assets", folder / "library.curvy");
+        TestOwner scratch;
+        auto& library = *scratch.make<curvy::LibraryDocument>(folder / "assets", folder / "library.curvy");
         library.newAsset("keptAsset");
         ASSERT_TRUE(library.saveGraph());
     }
-    curvy::LibraryDocument again(folder / "assets", folder / "library.curvy");
+    TestOwner owner;
+    auto& again = *owner.make<curvy::LibraryDocument>(folder / "assets", folder / "library.curvy");
     ASSERT_TRUE(again.loadGraph());
     ASSERT_EQ(1u, again.subnets().size());
     EXPECT_EQ("keptAsset", again.node(again.subnets()[0]).name());

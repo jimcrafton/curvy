@@ -3,6 +3,7 @@
 #include "curvy/objectnode.h"
 #include "curvy/selectionmodel.h"
 #include "curvy/sketchdocument.h"
+#include "testowner.h"
 
 #include <gtest/gtest.h>
 
@@ -15,7 +16,8 @@ namespace {
 
     // A layer with one circle (circle -> fill -> the layer's merge).
     struct OneShape {
-        curvy::SketchDocument document;
+        TestOwner owner;
+        curvy::SketchDocument& document = *owner.make<curvy::SketchDocument>();
         NodeRef layer, fill;
         OneShape() {
             layer = document.addLayer();
@@ -206,12 +208,12 @@ TEST(SelectionModelTest, nothingSelectedMeansNothingFound) {
 TEST(SelectionModelTest, theGraphViewAndAnotherViewShareOneSelection) {
     OneShape s;
     curvy::SelectionModel shared(&s.document);
-    newui::Component owner;
-    curvy::GraphView view;
+    TestOwner owner;
+    auto& view = *owner.make<curvy::GraphView>();
     view.setSelectionModel(&shared);
     view.setDocument(&s.document);
     int fired = 0;
-    view.onSelectionChanged.set(owner, [&fired]() { ++fired; });
+    view.onSelectionChanged.set(owner.component(),[&fired]() { ++fired; });
 
     shared.set(s.layer);   // another view picked it
     EXPECT_EQ(view.selected(), s.layer);
@@ -224,7 +226,8 @@ TEST(SelectionModelTest, theGraphViewAndAnotherViewShareOneSelection) {
 
 TEST(SelectionModelTest, theViewKeepsItsOwnSelectionUntilGivenAShared) {
     OneShape s;
-    curvy::GraphView view;
+    TestOwner owner;
+    auto& view = *owner.make<curvy::GraphView>();
     view.setDocument(&s.document);
     view.select(s.layer);
     EXPECT_EQ(view.selection().size(), 1u);

@@ -2,6 +2,7 @@
 #include "curvy/selectionmodel.h"
 #include "curvy/shapegeometry.h"
 #include "curvy/sketchdocument.h"
+#include "testowner.h"
 
 #include <gtest/gtest.h>
 
@@ -89,7 +90,8 @@ TEST(ShapeKeyTest, aKeyParsesToTheUidsOfItsPath) {
 namespace {
 
     struct OneCircle {
-        curvy::SketchDocument document;
+        TestOwner owner;
+        curvy::SketchDocument& document = *owner.make<curvy::SketchDocument>();
         curvy::NodeRef layer, fill;
         OneCircle() {
             layer = document.addLayer();
@@ -158,7 +160,8 @@ TEST(ShapeKeyTest, theSelectionFollowsAKeyAndTheEnclosingLayer) {
 
 TEST(ShapeKeyTest, theCanvasHandsBackTheKeyOfTheShapeUnderThePointer) {
     OneCircle s;
-    curvy::CanvasView canvas;
+    TestOwner owner;
+    auto& canvas = *owner.make<curvy::CanvasView>();
     canvas.setDocument(&s.document);
     canvas.setZoom(2.0f);
     canvas.setPan(100.0f, 100.0f);
@@ -169,10 +172,11 @@ TEST(ShapeKeyTest, theCanvasHandsBackTheKeyOfTheShapeUnderThePointer) {
 }
 
 TEST(ShapeKeyTest, aShapeBeyondThePageCannotBeClickedWhereItIsNotDrawn) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     const curvy::NodeRef layer = document.addLayer();
     document.addCircle(layer, 0.0f, 0.0f, 500.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));   // far larger than the page, centred on its corner
-    curvy::CanvasView canvas;
+    auto& canvas = *owner.make<curvy::CanvasView>();
     canvas.setDocument(&document);
     canvas.setZoom(1.0f);
     canvas.setPan(100.0f, 100.0f);

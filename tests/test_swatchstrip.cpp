@@ -1,6 +1,7 @@
 #include "curvy/swatchpalettecontroller.h"
 #include "curvy/swatchstrip.h"
 
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <gtest/gtest.h>
@@ -46,7 +47,8 @@ namespace {
 }
 
 TEST(SwatchTilesTest, tilesWrapAtTheWidthAndTheAddTileComesLast) {
-    SwatchTiles tiles;
+    TestOwner owner;
+    auto& tiles = *owner.make<SwatchTiles>();
     tiles.setBounds(newui::Rect(0.0f, 0.0f, 214.0f, 60.0f));
     tiles.setSwatches(swatches(13));
     EXPECT_EQ(tiles.columnsFor(214.0f), 10u);   // 18 + 3 per tile
@@ -61,7 +63,8 @@ TEST(SwatchTilesTest, tilesWrapAtTheWidthAndTheAddTileComesLast) {
 }
 
 TEST(SwatchTilesTest, clickingUsesASwatchThePlusTileAddsAndARightClickAsksForTheMenu) {
-    SwatchTiles tiles;
+    TestOwner owner;
+    auto& tiles = *owner.make<SwatchTiles>();
     tiles.setBounds(newui::Rect(0.0f, 0.0f, 214.0f, 60.0f));
     tiles.setSwatches(swatches(4));
     int used = -1, added = 0, menu = -1;
@@ -95,7 +98,8 @@ TEST(SwatchTilesTest, clickingUsesASwatchThePlusTileAddsAndARightClickAsksForThe
 }
 
 TEST(SwatchTilesTest, draggingASwatchOntoAnotherMovesItButNotInAnAutomaticPalette) {
-    SwatchTiles tiles;
+    TestOwner owner;
+    auto& tiles = *owner.make<SwatchTiles>();
     tiles.setBounds(newui::Rect(0.0f, 0.0f, 214.0f, 60.0f));
     tiles.setSwatches(swatches(5));
     int from = -1, to = -1, used = 0;
@@ -127,7 +131,8 @@ TEST(SwatchTilesTest, draggingASwatchOntoAnotherMovesItButNotInAnAutomaticPalett
 }
 
 TEST(SwatchTilesTest, theHoverReportsTheSwatchUnderThePointer) {
-    SwatchTiles tiles;
+    TestOwner owner;
+    auto& tiles = *owner.make<SwatchTiles>();
     tiles.setBounds(newui::Rect(0.0f, 0.0f, 214.0f, 60.0f));
     tiles.setSwatches(swatches(3));
     int hovered = -2;
@@ -139,7 +144,8 @@ TEST(SwatchTilesTest, theHoverReportsTheSwatchUnderThePointer) {
 }
 
 TEST(SwatchStripTest, theMenusFollowWhetherThePaletteIsAutomatic) {
-    SwatchStrip strip;
+    TestOwner owner;
+    auto& strip = *owner.make<SwatchStrip>();
     strip.setPalettes({{"Recent", true}, {"Sunset", false}, {"Greys", false}}, 1);
     strip.setSwatches(swatches(3));
 
@@ -176,7 +182,8 @@ TEST(SwatchStripTest, theMenusFollowWhetherThePaletteIsAutomatic) {
 }
 
 TEST(SwatchStripTest, theInlineBarAsksToConfirmOrToTypeAndGrowsTheStrip) {
-    SwatchStrip strip;
+    TestOwner owner;
+    auto& strip = *owner.make<SwatchStrip>();
     strip.setPalettes({{"Recent", true}, {"Sunset", false}}, 1);
     strip.setSwatches(swatches(3));
     int heightChanges = 0;
@@ -207,8 +214,9 @@ TEST(SwatchStripTest, theInlineBarAsksToConfirmOrToTypeAndGrowsTheStrip) {
 }
 
 TEST(SwatchPaletteControllerTest, theStripShowsRecentThenTheDocumentsPalettes) {
-    SketchDocument document;
-    SwatchStrip strip;
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
+    auto& strip = *owner.make<SwatchStrip>();
     SwatchPaletteController controller(document, strip);
     ASSERT_EQ(strip.palettes().size(), 2u);
     EXPECT_EQ(strip.palettes()[0].name, "Recent");
@@ -232,8 +240,9 @@ TEST(SwatchPaletteControllerTest, theStripShowsRecentThenTheDocumentsPalettes) {
 }
 
 TEST(SwatchPaletteControllerTest, theStripsRequestsAreDocumentEditsThatUndo) {
-    SketchDocument document;
-    SwatchStrip strip;
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
+    auto& strip = *owner.make<SwatchStrip>();
     SwatchPaletteController controller(document, strip);
     std::string message;
     controller.onMessage = [&](const std::string& text) { message = text; };
@@ -271,8 +280,9 @@ TEST(SwatchPaletteControllerTest, theStripsRequestsAreDocumentEditsThatUndo) {
 }
 
 TEST(SwatchPaletteControllerTest, palettesAreMadeRenamedDuplicatedAndDeletedFromTheMenu) {
-    SketchDocument document;
-    SwatchStrip strip;
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
+    auto& strip = *owner.make<SwatchStrip>();
     SwatchPaletteController controller(document, strip);
     std::string message;
     controller.onMessage = [&](const std::string& text) { message = text; };
@@ -311,8 +321,9 @@ TEST(SwatchPaletteControllerTest, palettesAreMadeRenamedDuplicatedAndDeletedFrom
 }
 
 TEST(SwatchPaletteControllerTest, aRecentColourCanBeSavedIntoTheActivePalette) {
-    SketchDocument document;
-    SwatchStrip strip;
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
+    auto& strip = *owner.make<SwatchStrip>();
     SwatchPaletteController controller(document, strip);
     std::string message;
     controller.onMessage = [&](const std::string& text) { message = text; };

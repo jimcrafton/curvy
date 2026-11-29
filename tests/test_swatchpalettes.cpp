@@ -1,6 +1,7 @@
 #include "curvy/sketchdocument.h"
 
 #include "curvy/objectnode.h"
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <algorithm>
@@ -27,7 +28,8 @@ namespace {
 }
 
 TEST(Palettes, aNewDocumentHasOneDefaultPaletteWithThirteenSwatches) {
-    SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
     ASSERT_EQ(document.palettes().size(), 1u);
     EXPECT_EQ(document.activePalette(), 0u);
     EXPECT_EQ(document.palettes()[0].name, "Swatches");
@@ -36,7 +38,8 @@ TEST(Palettes, aNewDocumentHasOneDefaultPaletteWithThirteenSwatches) {
 }
 
 TEST(Palettes, addingDuplicatingRenamingAndDeletingPalettesEachUndoes) {
-    SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
     const std::size_t sunset = document.addPalette("Sunset");
     EXPECT_EQ(sunset, 1u);
     EXPECT_EQ(document.addPalette("Sunset"), 2u);
@@ -66,7 +69,8 @@ TEST(Palettes, addingDuplicatingRenamingAndDeletingPalettesEachUndoes) {
 }
 
 TEST(Palettes, theLastPaletteCannotBeDeletedAndTheActiveOneFollowsDeletions) {
-    SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
     EXPECT_THROW(document.deletePalette(0), std::runtime_error);
     document.addPalette("B");
     document.addPalette("C");
@@ -82,7 +86,8 @@ TEST(Palettes, theLastPaletteCannotBeDeletedAndTheActiveOneFollowsDeletions) {
 }
 
 TEST(Palettes, choosingTheActivePaletteIsNotAnUndoStepOrAChange) {
-    SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
     document.addPalette("B");
     document.undoStack().clear();
     document.setActivePalette(1);
@@ -91,7 +96,8 @@ TEST(Palettes, choosingTheActivePaletteIsNotAnUndoStepOrAChange) {
 }
 
 TEST(Palettes, swatchEditsEachUndoAndKeepTheOrderTheyMake) {
-    SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
     document.addPalette("Work");
     document.deletePalette(0);   // leave only "Work"
     ASSERT_EQ(document.palettes().size(), 1u);
@@ -123,7 +129,8 @@ TEST(Palettes, swatchEditsEachUndoAndKeepTheOrderTheyMake) {
 }
 
 TEST(Palettes, recentColoursAreNewestFirstWithoutRepeatsAndNotAChange) {
-    SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
     document.undoStack().clear();
     document.noteRecentColor(swatch(1, 0, 0, "ignored name"));
     document.noteRecentColor(swatch(0, 1, 0));
@@ -152,7 +159,8 @@ namespace {
         float red() { return document.node(fill).getFloat("r"); }
         bool tied() { return std::any_of(document.node(fill).tags().begin(), document.node(fill).tags().end(), [](const std::string& tag) { return tag.rfind("swatch:", 0) == 0; }); }
 
-        SketchDocument document;
+        TestOwner owner;
+        SketchDocument& document = *owner.make<SketchDocument>();
         curvy::NodeRef fill;
         std::size_t index = 0;
     };
@@ -221,7 +229,8 @@ TEST(LinkedSwatches, unlinkingAndDeletingKeepTheRowsColoursAndDropTheTie) {
 }
 
 TEST(LinkedSwatches, copiesAndSavedRecentColoursArePlain) {
-    SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
     document.setSwatchLinked(0, 5, true);
     EXPECT_EQ(document.addSwatch(0, document.palettes()[0].swatches[5]), 13u);
     EXPECT_EQ(document.palettes()[0].swatches[13].link, 0u);
@@ -259,14 +268,15 @@ namespace {
 }
 
 TEST_F(PaletteFile, palettesAndTheActiveOneSurviveASaveAndLoad) {
-    SketchDocument saved;
+    TestOwner owner;
+    auto& saved = *owner.make<SketchDocument>();
     saved.addPalette("Alpha");
     saved.addSwatch(1, Swatch{0.25f, 0.5f, 0.75f, 0.5f, "Slate"});
     saved.addSwatch(1, swatch(1, 1, 0));
     saved.setActivePalette(1);
     ASSERT_TRUE(saved.save(path_.u8string()));
 
-    SketchDocument loaded;
+    auto& loaded = *owner.make<SketchDocument>();
     ASSERT_TRUE(loaded.load(path_.u8string())) << loaded.lastError();
     ASSERT_EQ(loaded.palettes().size(), 2u);
     EXPECT_EQ(loaded.activePalette(), 1u);
@@ -279,10 +289,11 @@ TEST_F(PaletteFile, palettesAndTheActiveOneSurviveASaveAndLoad) {
 }
 
 TEST_F(PaletteFile, theLinkOfASwatchSurvivesASaveAndLoad) {
-    SketchDocument saved;
+    TestOwner owner;
+    auto& saved = *owner.make<SketchDocument>();
     saved.setSwatchLinked(0, 5, true);
     ASSERT_TRUE(saved.save(path_.u8string()));
-    SketchDocument loaded;
+    auto& loaded = *owner.make<SketchDocument>();
     ASSERT_TRUE(loaded.load(path_.u8string())) << loaded.lastError();
     EXPECT_EQ(loaded.palettes()[0].swatches[5].link, saved.palettes()[0].swatches[5].link);
     EXPECT_NE(loaded.palettes()[0].swatches[5].link, 0u);
@@ -290,7 +301,8 @@ TEST_F(PaletteFile, theLinkOfASwatchSurvivesASaveAndLoad) {
 }
 
 TEST_F(PaletteFile, aFileFromBeforeSwatchesGetsTheDefaultPalette) {
-    SketchDocument saved;
+    TestOwner owner;
+    auto& saved = *owner.make<SketchDocument>();
     ASSERT_TRUE(saved.save(path_.u8string()));
     std::string content = text();
     const std::size_t at = content.find("palettes");
@@ -298,7 +310,7 @@ TEST_F(PaletteFile, aFileFromBeforeSwatchesGetsTheDefaultPalette) {
     content.replace(at, 8, "xalettes");   // the reader ignores a key it does not know
     write(content);
 
-    SketchDocument loaded;
+    auto& loaded = *owner.make<SketchDocument>();
     loaded.addPalette("Leftover");
     ASSERT_TRUE(loaded.load(path_.u8string())) << loaded.lastError();
     ASSERT_EQ(loaded.palettes().size(), 1u);
@@ -306,7 +318,8 @@ TEST_F(PaletteFile, aFileFromBeforeSwatchesGetsTheDefaultPalette) {
 }
 
 TEST_F(PaletteFile, aFileWithTwoPalettesOfOneNameIsRefusedAndTheDocumentIsUntouched) {
-    SketchDocument saved;
+    TestOwner owner;
+    auto& saved = *owner.make<SketchDocument>();
     saved.addPalette("Alpha");
     saved.addPalette("Beta");
     ASSERT_TRUE(saved.save(path_.u8string()));
@@ -316,7 +329,7 @@ TEST_F(PaletteFile, aFileWithTwoPalettesOfOneNameIsRefusedAndTheDocumentIsUntouc
     content.replace(at, 4, "Alpha");
     write(content);
 
-    SketchDocument loaded;
+    auto& loaded = *owner.make<SketchDocument>();
     loaded.addPalette("Mine");
     EXPECT_FALSE(loaded.load(path_.u8string()));
     EXPECT_NE(loaded.lastError().find("used twice"), std::string::npos) << loaded.lastError();
@@ -324,7 +337,8 @@ TEST_F(PaletteFile, aFileWithTwoPalettesOfOneNameIsRefusedAndTheDocumentIsUntouc
 }
 
 TEST(Palettes, importingPalettesAddsThemAllAsOneUndoStepAndActivatesTheLast) {
-    SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
     const std::size_t before = document.palettes().size();
     Swatch linked = swatch(1.0f, 0.0f, 0.0f, "Red");
     linked.link = 7;
@@ -343,7 +357,8 @@ TEST(Palettes, importingPalettesAddsThemAllAsOneUndoStepAndActivatesTheLast) {
 }
 
 TEST(Palettes, addingSeveralSwatchesIsOneUndoStep) {
-    SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
     const std::size_t before = document.palettes()[0].swatches.size();
     EXPECT_EQ(document.addSwatches(0, {swatch(0.1f, 0.2f, 0.3f), swatch(0.4f, 0.5f, 0.6f)}), before + 2);
     EXPECT_EQ(document.palettes()[0].swatches.size(), before + 2);

@@ -1,3 +1,4 @@
+#include "testowner.h"
 #include "testsupport.h"
 
 namespace {
@@ -284,7 +285,8 @@ TEST_F(SwatchesTabTest, choosingTheSwatchesTabReadsWhatIsInUseAgain) {
 }
 
 TEST(TextFieldSelectAll, selectsTheWholeTextWithTheCaretAtTheEnd) {
-    newui::TextField field;
+    TestOwner owner;
+    auto& field = *owner.make<newui::TextField>();
     field.setText(L"Ember");
     EXPECT_TRUE(field.selection().isEmpty());
     field.selectAll();
@@ -293,7 +295,7 @@ TEST(TextFieldSelectAll, selectsTheWholeTextWithTheCaretAtTheEnd) {
     field.selectAll();
     EXPECT_TRUE(field.selection().isEmpty()) << "nothing to select in an empty field";
 
-    newui::TextControl control;
+    auto& control = *owner.make<newui::TextControl>();
     control.setText(L"two\nlines");
     control.selectAll();
     EXPECT_FALSE(control.selection().isEmpty());

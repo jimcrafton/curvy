@@ -169,7 +169,7 @@ namespace curvy {
             return SyncReturn::Handled;
         });
         panel_.presentMenu.set(*this, [this](const std::vector<PanelMenuEntry>& entries, const Point& screen) {
-            PanelsMenu::popup(context_.frame.frameHandle(), entries, screen);
+            PanelsMenu::popup(context_.frame, entries, screen);
         });
         connect(panel_.onSaveToLibraryRequested, [this](AssetManagerPanel&) {
             const std::string name = model_.selected();

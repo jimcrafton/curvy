@@ -2,6 +2,7 @@
 #include "curvy/dimensions.h"
 #include "curvy/selecttool.h"
 
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <newui/keyboard_constants.h>
@@ -17,7 +18,8 @@ namespace {
 
     // A layer with a circle of radius 30 at (100, 100) and one of radius 10 at (300, 200).
     struct Shapes {
-        curvy::SketchDocument document;
+        TestOwner owner;
+        curvy::SketchDocument& document = *owner.make<curvy::SketchDocument>();
         curvy::SelectionModel selection{&document};
         curvy::DimensionModel model{document, selection};
         curvy::NodeRef layer, first, second;

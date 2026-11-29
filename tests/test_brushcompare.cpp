@@ -3,6 +3,7 @@
 #include "curvy/objectnode.h"
 #include "curvy/shapegeometry.h"
 #include "curvy/sketchdocument.h"
+#include "testowner.h"
 
 #include <jitnodes/geo/nibBrush.h>
 #include <jitnodes/geo/trajectoryFit.h>
@@ -157,7 +158,9 @@ namespace {
 }
 
 TEST_F(BrushCompare, twoRenderingsOfTheSameDocumentDoNotDiffer) {
-    curvy::SketchDocument first, second;
+    TestOwner owner;
+    auto& first = *owner.make<curvy::SketchDocument>();
+    auto& second = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(first.load(sample("perf2.curvy"))) << first.lastError();
     ASSERT_TRUE(second.load(sample("perf2.curvy"))) << second.lastError();
     const curvytest::CoverageMask a = mask(first), b = mask(second);
@@ -169,7 +172,9 @@ TEST_F(BrushCompare, twoRenderingsOfTheSameDocumentDoNotDiffer) {
 }
 
 TEST_F(BrushCompare, aMovedPictureIsReportedWithItsDistance) {
-    curvy::SketchDocument first, second;
+    TestOwner owner;
+    auto& first = *owner.make<curvy::SketchDocument>();
+    auto& second = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(first.load(sample("perf2.curvy"))) << first.lastError();
     ASSERT_TRUE(second.load(sample("perf2.curvy"))) << second.lastError();
     const curvytest::CoverageMask a = mask(first);
@@ -186,7 +191,8 @@ TEST_F(BrushCompare, aMovedPictureIsReportedWithItsDistance) {
 }
 
 TEST_P(BrushCompareCurve, everyStrokeOfPerf2StaysCloseToItsOldHullUnionInOneOutline) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(document.load(sample("perf2.curvy"))) << document.lastError();
 
     double worst = 0.0, oldArea = 0.0, newArea = 0.0;
@@ -255,7 +261,8 @@ TEST_F(BrushCompare, perf2PointsAndErrorForTheTwoTolerances) {
     };
     const Setting settings[] = {{1.0f, 0.25f}, {1.5f, 0.25f}, {2.0f, 0.25f}, {1.0f, 0.4f}, {1.0f, 0.6f}, {1.5f, 0.4f}, {2.0f, 0.5f}, {2.0f, 0.6f}};
     for (const Setting& s : settings) {
-        curvy::SketchDocument document;
+        TestOwner scratch;
+        auto& document = *scratch.make<curvy::SketchDocument>();
         ASSERT_TRUE(document.load(sample("perf2.curvy"))) << document.lastError();
         double worst = 0.0, oldArea = 0.0, newArea = 0.0;
         std::size_t points = 0, strokeIndex = 0;
@@ -313,7 +320,8 @@ TEST_F(BrushCompare, perf2PointsAndErrorForTheTwoTolerances) {
 
 // While a stroke is drawn the node is cooked on the samples so far; this measures how far the start of the fitted trajectory moves as samples are added.
 TEST_F(BrushCompare, perf2StartOfTheTrajectoryHoldsStillWhileTheStrokeGrows) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(document.load(sample("perf2.curvy"))) << document.lastError();
     double worstOverall = 0.0;
     std::size_t strokes = 0, holds = 0, stillCount = 0;
@@ -393,7 +401,8 @@ TEST_F(BrushCompare, perf2StartOfTheTrajectoryHoldsStillWhileTheStrokeGrows) {
 // The same movement measured on what the node draws: the outline of the prefix within 30 units of the stroke's first sample, against the final
 // outline.
 TEST_P(BrushCompareCurve, perf2StartOfTheOutlineHoldsStillWhileTheStrokeGrows) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(document.load(sample("perf2.curvy"))) << document.lastError();
     double worstOverall = 0.0;
     std::size_t strokes = 0, still = 0;
@@ -512,7 +521,8 @@ TEST_F(BrushCompare, snapshotOfTheWorstSpotsAtTwoOutlineTolerances) {
     const Spot spots[] = {{3, 288.3, 493.1}, {12, 647.3, 337.1}};
     const float outlines[] = {0.5f, 0.6f};
     for (const float outline : outlines) {
-        curvy::SketchDocument document;
+        TestOwner scratch;
+        auto& document = *scratch.make<curvy::SketchDocument>();
         ASSERT_TRUE(document.load(sample("perf2.curvy"))) << document.lastError();
         std::size_t index = 0;
         std::function<void(const curvy::NodeRef&)> walk = [&](const curvy::NodeRef& parent) {
@@ -1055,7 +1065,8 @@ TEST(BrushedOutline, aMarqueeTakesTheBrushedFigureOfEightByItsOutline) {
 }
 
 TEST_F(BrushCompare, perf2MarqueeAndHitTestTimeOnTheNewOutlines) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(document.load(sample("perf2.curvy"))) << document.lastError();
     const jitnodes::GeometryHandle artwork = document.artwork();
     const curvy::ShapeGeometry shapes(*artwork);

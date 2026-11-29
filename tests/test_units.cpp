@@ -3,6 +3,7 @@
 #include "curvy/sketchdocument.h"
 #include "curvy/units.h"
 
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <filesystem>
@@ -108,12 +109,13 @@ TEST(UnitsParse, Angles) {
 TEST(DocumentUnitsFile, AreSavedWithTheDocumentAndReadBack) {
     const std::filesystem::path path = curvytest::tempFile("curvy_test_units.curvy");
     std::filesystem::remove(path);
-    curvy::SketchDocument saved;
+    TestOwner owner;
+    auto& saved = *owner.make<curvy::SketchDocument>();
     saved.newBlank("Millimetres", 595.0f, 842.0f, 300.0f, curvy::ColorSpace::CMYK, newui::Color(1.0f, 1.0f, 1.0f, 1.0f),
                    DocumentUnits{LengthUnit::Millimeters, AngleUnit::Radians});
     ASSERT_TRUE(saved.save(path.u8string()));
 
-    curvy::SketchDocument loaded;
+    auto& loaded = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(loaded.load(path.u8string()));
     EXPECT_EQ(LengthUnit::Millimeters, loaded.units().length);
     EXPECT_EQ(AngleUnit::Radians, loaded.units().angle);
@@ -123,7 +125,8 @@ TEST(DocumentUnitsFile, AreSavedWithTheDocumentAndReadBack) {
 
 TEST(DocumentUnitsFile, AFileWithoutUnitsOrWithAnUnknownNameOpensAsPixelsAndDegrees) {
     const std::filesystem::path path = curvytest::tempFile("curvy_test_units_old.curvy");
-    curvy::SketchDocument saved;
+    TestOwner owner;
+    auto& saved = *owner.make<curvy::SketchDocument>();
     saved.newBlank("Old", 100.0f, 100.0f, 72.0f, curvy::ColorSpace::RGB, newui::Color(1.0f, 1.0f, 1.0f, 1.0f),
                    DocumentUnits{LengthUnit::Feet, AngleUnit::Radians});
     ASSERT_TRUE(saved.save(path.u8string()));
@@ -141,7 +144,7 @@ TEST(DocumentUnitsFile, AFileWithoutUnitsOrWithAnUnknownNameOpensAsPixelsAndDegr
         std::ofstream out(path, std::ios::binary | std::ios::trunc);
         out << text;
     }
-    curvy::SketchDocument loaded;
+    auto& loaded = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(loaded.load(path.u8string())) << loaded.lastError();
     EXPECT_EQ(LengthUnit::Pixels, loaded.units().length);
     EXPECT_EQ(AngleUnit::Radians, loaded.units().angle);   // each name is judged alone
@@ -149,7 +152,8 @@ TEST(DocumentUnitsFile, AFileWithoutUnitsOrWithAnUnknownNameOpensAsPixelsAndDegr
 }
 
 TEST(DocumentUnitsEdit, SettingTheUnitsMarksTheDocumentModifiedButLeavesTheGeometry) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Edit", 612.0f, 792.0f);
     EXPECT_EQ(LengthUnit::Pixels, document.units().length);
     EXPECT_FALSE(document.isModified());

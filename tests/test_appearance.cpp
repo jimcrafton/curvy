@@ -1,6 +1,7 @@
 #include "curvy/appearancenode.h"
 #include "curvy/objectnode.h"
 #include "curvy/sketchdocument.h"
+#include "testowner.h"
 
 #include <gtest/gtest.h>
 
@@ -74,7 +75,8 @@ TEST_F(Appearance, anInvisibleLookPassesItsInputOnUntouched) {
 }
 
 TEST_F(Appearance, theLookSurvivesTheTransformAndTheMergesAboveIt) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     const curvy::NodeRef layer = document.addLayer();
     auto& object = static_cast<curvy::ObjectNode&>(document.node(layer));
     Network& inner = object.network();

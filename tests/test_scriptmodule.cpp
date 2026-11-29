@@ -1,4 +1,5 @@
 #include "pythonconsole.h"
+#include "testowner.h"
 #include "testsupport.h"
 
 #include "curvy/commandregistry.h"
@@ -28,7 +29,8 @@ namespace {
 }
 
 TEST(ScriptModule, theSnapFlagsAreSharedWithTheEditorAndSnapPointFollowsThem) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Snap", 612.0f, 792.0f);
     EXPECT_FALSE(runOn(document, "doc.snap_options").ok) << "no editor settings in this run";
     EXPECT_TRUE(runOn(document, "doc.add_trace_item(curvy.TraceItem(100, 100, 200, 180))\nprint(doc.snap_point(103, 98)[2])").ok);
@@ -63,7 +65,8 @@ TEST(ScriptModule, everySampleScriptRunsAndDrawsSomething) {
         }
         std::ifstream in(entry.path(), std::ios::binary);
         const std::string code((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-        curvy::SketchDocument document;
+        TestOwner scratch;
+        auto& document = *scratch.make<curvy::SketchDocument>();
         document.newBlank("Sample", 612.0f, 792.0f);
         const std::size_t before = document.undoStack().depth();
         auto result = runOn(document, code);
@@ -76,7 +79,8 @@ TEST(ScriptModule, everySampleScriptRunsAndDrawsSomething) {
 }
 
 TEST(ScriptModule, pageSettings) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Page", 612.0f, 792.0f);
     auto result = runOn(document, "doc.ppi = 144\ndoc.page_color = (1, 0, 0, 1)\ndoc.color_mode = 'cmyk'\ndoc.name = 'Renamed'\n"
                                   "print(doc.ppi, doc.page_color, doc.color_mode, doc.name)");
@@ -88,7 +92,8 @@ TEST(ScriptModule, pageSettings) {
 }
 
 TEST(ScriptModule, theRendererCanBeSwitchedToTheProxyAndBack) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Proxy", 200.0f, 100.0f);
     EXPECT_FALSE(runOn(document, "doc.proxy_renderer = True").ok) << "no render node until there is a layer";
     auto result = runOn(document, "doc.add_layer('A')\nprint(doc.proxy_renderer)\ndoc.proxy_renderer = True\nprint(doc.proxy_renderer)");
@@ -101,7 +106,8 @@ TEST(ScriptModule, theRendererCanBeSwitchedToTheProxyAndBack) {
 }
 
 TEST(ScriptModule, documentUnits) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Units", 612.0f, 792.0f);
     auto result = runOn(document, "print(doc.unit, doc.angle_unit)\ndoc.unit = 'mm'\ndoc.angle_unit = 'rad'\n"
                                   "print(curvy.to_points(1, 'in'), curvy.from_points(72, 'in'), curvy.to_points(10, 'px', 144))");
@@ -114,7 +120,8 @@ TEST(ScriptModule, documentUnits) {
 }
 
 TEST(ScriptModule, guides) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Guides", 100.0f, 100.0f);
     auto result = runOn(document,
                         "i = doc.add_guide(True, 12.5)\n"
@@ -137,7 +144,8 @@ TEST(ScriptModule, guides) {
 }
 
 TEST(ScriptModule, perspectiveRig) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Perspective", 100.0f, 100.0f);
     auto result = runOn(document,
                         "print(doc.horizon, doc.vanishing_points)\n"
@@ -156,7 +164,8 @@ TEST(ScriptModule, perspectiveRig) {
 }
 
 TEST(ScriptModule, perspectiveSetupAndGuideStyle) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Perspective", 612.0f, 792.0f);
     auto result = runOn(document,
                         "print(doc.perspective_style, doc.perspective_active)\n"
@@ -174,7 +183,8 @@ TEST(ScriptModule, perspectiveSetupAndGuideStyle) {
 }
 
 TEST(ScriptModule, traceLayer) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 100.0f, 100.0f);
     auto result = runOn(document,
                         "i = doc.add_trace_item(curvy.TraceItem(50, 60, 10, 20))\n"
@@ -230,7 +240,8 @@ TEST(ScriptModule, traceImagesAreLinkedAndEdited) {
         ctx.end();
         image.write_to_file(path.u8string().c_str());
     }
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 600.0f, 800.0f);
     std::string code = "i = doc.add_trace_image(r'" + path.u8string() + "')\n"
                        "im = doc.trace_images[i]\n"
@@ -255,7 +266,8 @@ TEST(ScriptModule, traceImagesAreLinkedAndEdited) {
 }
 
 TEST(ScriptModule, traceArcsAreBuiltFromThreePointsOrACentre) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 600.0f, 600.0f);
     auto result = runOn(document,
                         "a = curvy.TraceItem.arc((100, 300), (200, 200), (300, 300))\n"
@@ -270,7 +282,8 @@ TEST(ScriptModule, traceArcsAreBuiltFromThreePointsOrACentre) {
 }
 
 TEST(ScriptModule, traceFiguresAreReadAndSetThroughACopy) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Trace", 600.0f, 600.0f);
     auto result = runOn(document,
                         "i = doc.add_trace_item(curvy.TraceItem(10, 20, 110, 70))\n"
@@ -289,7 +302,8 @@ TEST(ScriptModule, traceFiguresAreReadAndSetThroughACopy) {
 }
 
 TEST(ScriptModule, selectionDimensionsAreReadAndSetInOneUndoStep) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Dimensions", 612.0f, 792.0f);
     const curvy::NodeRef layer = document.addLayer();
     document.addCircle(layer, 100.0f, 100.0f, 30.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
@@ -318,7 +332,8 @@ TEST(ScriptModule, selectionDimensionsAreReadAndSetInOneUndoStep) {
 }
 
 TEST(ScriptModule, aPivotIsReadAndMovedInOneUndoStepWithoutMovingTheShape) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Pivots", 612.0f, 792.0f);
     const curvy::NodeRef layer = document.addLayer();
     document.addCircle(layer, 100.0f, 100.0f, 30.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
@@ -347,7 +362,8 @@ TEST(ScriptModule, aPivotIsReadAndMovedInOneUndoStepWithoutMovingTheShape) {
 }
 
 TEST(ScriptModule, layersAndGroups) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Objects", 100.0f, 100.0f);
     auto result = runOn(document,
                         "a = doc.add_layer('Back')\n"
@@ -368,7 +384,8 @@ TEST(ScriptModule, layersAndGroups) {
 }
 
 TEST(ScriptModule, addCircleAndArtwork) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Art", 100.0f, 100.0f);
     auto result = runOn(document,
                         "layer = doc.add_layer()\n"
@@ -380,7 +397,8 @@ TEST(ScriptModule, addCircleAndArtwork) {
 }
 
 TEST(ScriptModule, nodesInsideAnObject) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Inner", 100.0f, 100.0f);
     auto result = runOn(document,
                         "layer = doc.add_layer()\n"
@@ -392,7 +410,8 @@ TEST(ScriptModule, nodesInsideAnObject) {
 }
 
 TEST(ScriptModule, palettesAndSwatches) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Swatches", 100.0f, 100.0f);
     const std::size_t before = document.palettes().size();
     auto result = runOn(document,
@@ -408,7 +427,8 @@ TEST(ScriptModule, palettesAndSwatches) {
 }
 
 TEST(ScriptModule, aGoneObjectRaises) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Gone", 100.0f, 100.0f);
     auto result = runOn(document, "layer = doc.add_layer('Temp')\ndoc.undo()\nlayer.name");
     EXPECT_FALSE(result.ok);
@@ -416,7 +436,8 @@ TEST(ScriptModule, aGoneObjectRaises) {
 }
 
 TEST(ScriptModule, aScriptIsOneUndoStep) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Steps", 100.0f, 100.0f);
     const std::size_t before = document.undoStack().depth();
     auto result = runOn(document, "a = doc.add_layer('A')\nb = doc.add_layer('B')\na.add_circle(5, 5, 2)\ndoc.name = 'Changed'");
@@ -432,7 +453,8 @@ TEST(ScriptModule, aScriptIsOneUndoStep) {
 }
 
 TEST(ScriptModule, aScriptThatFailsMidwayStillMakesOneStep) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Fails", 100.0f, 100.0f);
     const std::size_t before = document.undoStack().depth();
     auto result = runOn(document, "doc.add_layer('A')\ndoc.add_layer('B')\nraise ValueError('boom')");
@@ -442,7 +464,8 @@ TEST(ScriptModule, aScriptThatFailsMidwayStillMakesOneStep) {
 }
 
 TEST(ScriptModule, aScriptThatChangesNothingAddsNoStep) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Quiet", 100.0f, 100.0f);
     const std::size_t before = document.undoStack().depth();
     EXPECT_TRUE(runOn(document, "print(doc.name, len(doc.layers))").ok);
@@ -450,7 +473,8 @@ TEST(ScriptModule, aScriptThatChangesNothingAddsNoStep) {
 }
 
 TEST(ScriptModule, undoInsideAScriptClosesTheStepSoFar) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Inside", 100.0f, 100.0f);
     EXPECT_TRUE(runOn(document, "doc.add_layer('A')").ok);
     const std::size_t before = document.undoStack().depth();
@@ -463,7 +487,8 @@ TEST(ScriptModule, undoInsideAScriptClosesTheStepSoFar) {
 }
 
 TEST(ScriptModule, newBlankInsideAScriptKeepsLaterEditsAsOneStep) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Fresh", 100.0f, 100.0f);
     EXPECT_TRUE(runOn(document, "doc.add_layer('Old')").ok);
     auto result = runOn(document, "doc.new_blank('New', 50, 50)\ndoc.add_layer('X')\ndoc.add_layer('Y')");
@@ -473,7 +498,8 @@ TEST(ScriptModule, newBlankInsideAScriptKeepsLaterEditsAsOneStep) {
 }
 
 TEST(ScriptModule, aTransactionBlockThatRaisesTakesItsEditsBack) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Block", 100.0f, 100.0f);
     auto result = runOn(document,
                         "doc.add_layer('Kept')\n"
@@ -492,7 +518,8 @@ TEST(ScriptModule, aTransactionBlockThatRaisesTakesItsEditsBack) {
 }
 
 TEST(ScriptModule, aTransactionBlockThatEndsNormallyKeepsItsEditsAsOneStep) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Block", 100.0f, 100.0f);
     const std::size_t before = document.undoStack().depth();
     auto result = runOn(document,
@@ -507,7 +534,8 @@ TEST(ScriptModule, aTransactionBlockThatEndsNormallyKeepsItsEditsAsOneStep) {
 }
 
 TEST(ScriptModule, aFailedTransactionBlockDoesNotTouchEarlierEditsOrLeaveRedoSteps) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Block", 100.0f, 100.0f);
     auto result = runOn(document,
                         "with doc.transaction():\n"
@@ -520,7 +548,8 @@ TEST(ScriptModule, aFailedTransactionBlockDoesNotTouchEarlierEditsOrLeaveRedoSte
 }
 
 TEST(ScriptModule, shapesAndPrimitivesDraw) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Shapes", 200.0f, 200.0f);
     auto result = runOn(document,
                         "layer = doc.add_layer('Art')\n"
@@ -540,7 +569,8 @@ TEST(ScriptModule, shapesAndPrimitivesDraw) {
 }
 
 TEST(ScriptModule, curvedShapesAreCubicAndTheCountsAreChecked) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Curves", 100.0f, 100.0f);
     auto result = runOn(document,
                         "layer = doc.add_layer()\n"
@@ -562,7 +592,8 @@ TEST(ScriptModule, curvedShapesAreCubicAndTheCountsAreChecked) {
 }
 
 TEST(ScriptModule, pointEditingIsOneUndoStepEach) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Points", 100.0f, 100.0f);
     ASSERT_TRUE(runOn(document, "layer = doc.add_layer()\nshape = layer.add_polygon(50, 50, 20, 4, rotation=0, stroke=(0, 0, 0, 1))").ok);
 
@@ -594,7 +625,8 @@ TEST(ScriptModule, pointEditingIsOneUndoStepEach) {
 }
 
 TEST(ScriptModule, curvePointEditingKeepsTheLayout) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Curve", 100.0f, 100.0f);
     ASSERT_TRUE(runOn(document, "layer = doc.add_layer()\ne = layer.add_ellipse(50, 50, 20, 10)").ok);
     EXPECT_FALSE(runOn(document, "doc.insert_point(e, 0, 1, 1)").ok);
@@ -608,7 +640,8 @@ TEST(ScriptModule, curvePointEditingKeepsTheLayout) {
 }
 
 TEST(ScriptModule, wholeObjectTransforms) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Xform", 100.0f, 100.0f);
     auto result = runOn(document,
                         "layer = doc.add_layer('L')\n"
@@ -650,7 +683,8 @@ TEST(ScriptModule, wholeObjectTransforms) {
 }
 
 TEST(ScriptModule, singleShapeTransforms) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("ShapeXform", 100.0f, 100.0f);
     ASSERT_TRUE(runOn(document,
                       "layer = doc.add_layer('L')\n"
@@ -701,7 +735,8 @@ TEST(ScriptModule, singleShapeTransforms) {
 }
 
 TEST(ScriptModule, fillsAndStrokesOfExistingShapesCanBeEdited) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Looks", 100.0f, 100.0f);
     ASSERT_TRUE(runOn(document,
                       "layer = doc.add_layer('L')\n"
@@ -759,7 +794,8 @@ TEST(ScriptModule, fillsAndStrokesOfExistingShapesCanBeEdited) {
 }
 
 TEST(ScriptModule, aPathIsFoundFromAnyNodeOfItsChain) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Chain", 100.0f, 100.0f);
     auto result = runOn(document,
                         "layer = doc.add_layer()\n"
@@ -772,7 +808,8 @@ TEST(ScriptModule, aPathIsFoundFromAnyNodeOfItsChain) {
 }
 
 TEST(ScriptModule, theEditorSelectionIsReadAndChangedByScripts) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Selection", 100.0f, 100.0f);
     curvy::SelectionModel selection(&document);
     auto run = [&](const std::string& code) { return curvytest::sharedConsole().run(code, &document, &selection); };
@@ -826,7 +863,8 @@ TEST(ScriptModule, theEditorSelectionIsReadAndChangedByScripts) {
 }
 
 TEST(ScriptModule, shapesAreFoundByPointRectangleAndProperty) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Find", 100.0f, 100.0f);
     curvy::SelectionModel selection(&document);
     auto run = [&](const std::string& code) { return curvytest::sharedConsole().run(code, &document, &selection); };
@@ -868,7 +906,8 @@ namespace {
     void writeSample(const std::string& path, const char* layer) {
         std::filesystem::remove(path);
         std::filesystem::remove(path + ".bak");
-        curvy::SketchDocument document;
+        TestOwner owner;
+        auto& document = *owner.make<curvy::SketchDocument>();
         document.newBlank("Sample", 200.0f, 300.0f);
         document.addLayer(layer);
         ASSERT_TRUE(document.save(path)) << document.lastError();
@@ -877,7 +916,8 @@ namespace {
 }
 
 TEST(ScriptModule, aNewDocumentHasNoPathAndSaveNeedsOne) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Fresh", 100.0f, 100.0f);
     const auto result = runOn(document, "print(doc.path)\ndoc.save()");
     EXPECT_FALSE(result.ok);
@@ -892,7 +932,8 @@ TEST(ScriptModule, saveWritesTheFileAndSaveAsMovesTheDocumentToIt) {
         std::filesystem::remove(file);
         std::filesystem::remove(file + ".bak");
     }
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Saving", 100.0f, 100.0f);
     const auto result = runOn(document, "doc.add_layer('A')\nprint(doc.is_modified)\nprint(doc.save('" + first + "') == '" + first +
                                             "')\nprint(doc.is_modified, doc.path == '" + first + "')\ndoc.add_layer('B')\ndoc.save()\n"
@@ -902,10 +943,10 @@ TEST(ScriptModule, saveWritesTheFileAndSaveAsMovesTheDocumentToIt) {
     EXPECT_TRUE(std::filesystem::exists(first));
     EXPECT_TRUE(std::filesystem::exists(second));
 
-    curvy::SketchDocument back;
+    auto& back = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(back.load(second)) << back.lastError();
     EXPECT_EQ(back.childrenOf().size(), 2u) << "the second save has both layers";
-    curvy::SketchDocument older;
+    auto& older = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(older.load(first)) << older.lastError();
     EXPECT_EQ(older.childrenOf().size(), 2u) << "doc.save() with no path rewrote the first file after B was added";
     for (const std::string& file : {first, second}) {
@@ -915,7 +956,8 @@ TEST(ScriptModule, saveWritesTheFileAndSaveAsMovesTheDocumentToIt) {
 }
 
 TEST(ScriptModule, aSaveThatCannotWriteRaises) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Nowhere", 100.0f, 100.0f);
     const auto result = runOn(document, "doc.save('" + scriptPath("curvy_no_such_folder/x/y.curvy") + "')");
     EXPECT_FALSE(result.ok);
@@ -926,7 +968,8 @@ TEST(ScriptModule, aSaveThatCannotWriteRaises) {
 TEST(ScriptModule, openReplacesTheDocumentAndOldHandlesAreGone) {
     const std::string file = scriptPath("curvy_script_open.curvy");
     writeSample(file, "FromFile");
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Target", 100.0f, 100.0f);
     const auto result = runOn(document, "old = doc.add_layer('Old')\ndoc.open('" + file + "', discard_changes=True)\nprint([l.name for l in doc.layers], doc.page_width, doc.path == '" + file +
                                             "', doc.is_modified)\nold.name");
@@ -939,7 +982,8 @@ TEST(ScriptModule, openReplacesTheDocumentAndOldHandlesAreGone) {
 }
 
 TEST(ScriptModule, anObjectFromBeforeANewOrAnOpenIsGoneEvenWhenANewOneHasItsId) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Ids", 100.0f, 100.0f);
     // Ids start again, so the first layer of the blank document has the id the old one had.
     auto result = runOn(document, "old = doc.add_layer('Old')\ndoc.new_blank('Fresh', 50, 50)\nnew = doc.add_layer('New')\nprint(old.id == new.id)\nprint(repr(old))");
@@ -957,7 +1001,8 @@ TEST(ScriptModule, anObjectFromBeforeANewOrAnOpenIsGoneEvenWhenANewOneHasItsId) 
 TEST(ScriptModule, openRefusesUnsavedChangesUnlessToldToDiscardThem) {
     const std::string file = scriptPath("curvy_script_refuse.curvy");
     writeSample(file, "FromFile");
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Target", 100.0f, 100.0f);
     auto result = runOn(document, "doc.add_layer('Mine')\ndoc.open('" + file + "')");
     EXPECT_FALSE(result.ok);
@@ -978,7 +1023,8 @@ TEST(ScriptModule, openingAFileThatIsMissingOrNotACurvyFileLeavesTheDocumentAlon
         std::ofstream out(notCurvy, std::ios::binary);
         out << "this is not a curvy file";
     }
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Keep", 100.0f, 100.0f);
     ASSERT_TRUE(runOn(document, "doc.add_layer('Stay')").ok);
     for (const std::string& file : {scriptPath("curvy_script_missing.curvy"), notCurvy}) {
@@ -994,7 +1040,8 @@ TEST(ScriptModule, openingAFileThatIsMissingOrNotACurvyFileLeavesTheDocumentAlon
 TEST(ScriptModule, editsAfterAnOpenInTheSameScriptAreOneUndoStepOfTheNewDocument) {
     const std::string file = scriptPath("curvy_script_after.curvy");
     writeSample(file, "FromFile");
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Target", 100.0f, 100.0f);
     const auto result = runOn(document, "doc.open('" + file + "')\ndoc.add_layer('A')\ndoc.add_layer('B')");
     EXPECT_TRUE(result.ok) << result.error;
@@ -1012,7 +1059,8 @@ TEST(ScriptModule, theWindowIsToldWhenAScriptSavesOrOpens) {
     writeSample(file, "FromFile");
     std::vector<bool> told;
     curvytest::sharedConsole().setDocumentFileHook([&told](bool replaced) { told.push_back(replaced); });
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Hook", 100.0f, 100.0f);
     const auto result = runOn(document, "doc.save('" + file + "')\ndoc.open('" + file + "')\ntry:\n    doc.open('x:/no/such.curvy')\nexcept RuntimeError:\n    pass");
     curvytest::sharedConsole().setDocumentFileHook(nullptr);
@@ -1023,7 +1071,8 @@ TEST(ScriptModule, theWindowIsToldWhenAScriptSavesOrOpens) {
 }
 
 TEST(ScriptModule, selectionIsNoneWithoutAnEditorAndRefusesAForeignDocument) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("None", 100.0f, 100.0f);
     auto result = runOn(document, "print(selection, doc.selection)");
     EXPECT_TRUE(result.ok) << result.error;
@@ -1041,7 +1090,8 @@ TEST(ScriptModule, theWrangleNodeSampleScriptMakesAWrangleWithDeclaredParameters
     std::ifstream in("Resources/samples/scripts/wrangleNode.py");
     ASSERT_TRUE(in.is_open());
     const std::string code((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Wrangle", 100.0f, 100.0f);
     curvy::SelectionModel selection(&document);
     const auto result = curvytest::sharedConsole().run(code, &document, &selection);
@@ -1055,7 +1105,8 @@ TEST(ScriptModule, theWrangleNodeSampleScriptMakesAWrangleWithDeclaredParameters
 }
 
 TEST(ScriptModule, checkWrangleNamesTheFirstProblemAndListsTheFunctions) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Wrangle check", 100.0f, 100.0f);
     auto run = [&](const std::string& code) { return runOn(document, "import curvy\n" + code); };
     auto result = run("print(curvy.check_wrangle('y = y + 1;'))");
@@ -1070,7 +1121,8 @@ TEST(ScriptModule, checkWrangleNamesTheFirstProblemAndListsTheFunctions) {
 }
 
 TEST(ScriptModule, anObjectsOpacityAndBlendAreParametersOfItsNode) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Effects", 100.0f, 100.0f);
     auto result = runOn(document, "import curvy\nlayer = doc.add_layer('L')\nlayer.opacity = 0.5\nlayer.blend = 'multiply'\n"
                                   "print(layer.opacity, layer.blend, curvy.blend_modes()[:2])");
@@ -1084,7 +1136,8 @@ TEST(ScriptModule, anObjectsOpacityAndBlendAreParametersOfItsNode) {
 }
 
 TEST(ScriptModule, rampsCanBeAddedPromotedAndListedOnAnAssetDefinitionFromPython) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Ramps", 100.0f, 100.0f);
     const auto result = runOn(document, "box = doc.add_node('subnet', 'box')\nbox.add_spare_ramp('shape', '0 1, 1 0')\nprint(box.shape)\n"
                                         "import jitnodes\nd = jitnodes.assets.AssetDef()\np = d.add_param('profile', ramp='0 0, 1 1')\n"
@@ -1095,7 +1148,8 @@ TEST(ScriptModule, rampsCanBeAddedPromotedAndListedOnAnAssetDefinitionFromPython
 }
 
 TEST(ScriptModule, anAssetParameterObjectFollowsItsParameterWhenTheListChanges) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Params", 100.0f, 100.0f);
     const auto result = runOn(document, R"py(
 import jitnodes as jn
@@ -1125,7 +1179,8 @@ print(kept.default, loose.name)
 }
 
 TEST(ScriptModule, aNodeReachedThroughChildNetworkIsPartOfTheDocument) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Nested", 100.0f, 100.0f);
     auto result = runOn(document, "outer = doc.add_node('subnet', 'outer')\ninner = outer.child_network().add_node('subnet', 'inner')\n"
                                   "leaf = inner.child_network().add_node('transform', 'leaf')\ndoc.set_param(leaf, 'tx', 4.0)\nprint(leaf.tx)\n"
@@ -1138,7 +1193,8 @@ TEST(ScriptModule, aNodeReachedThroughChildNetworkIsPartOfTheDocument) {
 }
 
 TEST(ScriptModule, aWrangleNodesDeclaredLimitsAreReadableFromPython) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Limits", 100.0f, 100.0f);
     const auto result = runOn(document, "w = doc.add_node('wrangle', 'bend')\ndoc.set_string(w, 'code', '| gain = 2(0, 10), steps(1,) |\\ny = y * gain;')\n"
                                         "print(w.float_minimum('gain'), w.float_maximum('gain'), w.float_minimum('steps'), w.float_maximum('steps'))");
@@ -1160,7 +1216,8 @@ TEXT = '''{ format: "jitnodes-asset", version: 1, type: "pyTestAsset", inputs: 1
 }
 
 TEST(ScriptModule, anAssetDefinitionIsEditedRegisteredAndInstancedFromPython) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Assets", 100.0f, 100.0f);
     const auto result = runOn(document, std::string(assetPrelude) + R"py(
 d = a.AssetDef.from_text(TEXT)
@@ -1208,7 +1265,8 @@ print(a.has("pyTestAsset"))
 }
 
 TEST(ScriptModule, docAssetsUpdateAndUnlockAreUndoStepsOfTheDocument) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("DocAssets", 100.0f, 100.0f);
     auto result = runOn(document, std::string(assetPrelude) + R"py(
 d = a.AssetDef.from_text(TEXT.replace("pyTestAsset", "pyDocAsset"))
@@ -1250,7 +1308,8 @@ except RuntimeError:
 }
 
 TEST(ScriptModule, aDefinitionIsSavedToAFileAndInstalledAgain) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Assets", 100.0f, 100.0f);
     const auto result = runOn(document, std::string(assetPrelude) + R"py(
 import os, tempfile
@@ -1278,7 +1337,8 @@ print(a.has("pyFileAsset"))
 }
 
 TEST(ScriptModule, theScriptCheckNamesWhatAnEventMayNotDo) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Check", 100.0f, 100.0f);
     const auto result = runOn(document, std::string(assetPrelude) + R"py(
 def problems(**scripts):
@@ -1330,7 +1390,8 @@ print(msg[3])
 }
 
 TEST(ScriptModule, aDefinitionWithAScriptThatBreaksTheRulesIsRefused) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Refuse", 100.0f, 100.0f);
     const auto result = runOn(document, std::string(assetPrelude) + R"py(
 d = a.AssetDef.from_text(TEXT.replace("pyTestAsset", "pyRefusedAsset"))
@@ -1355,7 +1416,8 @@ a.uninstall("pyRefusedAsset")
 }
 
 TEST(ScriptModule, aMigrationRestrictionAllowsOnlyTheNewInstance) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Migration", 100.0f, 100.0f);
     const auto result = runOn(document, std::string(assetPrelude) + R"py(
 a.AssetDef.from_text(TEXT.replace("pyTestAsset", "pyMigAsset")).apply()
@@ -1384,7 +1446,8 @@ a.uninstall("pyMigAsset")
 }
 
 TEST(ScriptModule, theEventGuardCostsLittleForAllowedEditsAndNothingForReads) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("GuardCost", 100.0f, 100.0f);
     const auto result = runOn(document, std::string(assetPrelude) + R"py(
 import time
@@ -1423,7 +1486,8 @@ print("reads unchanged:", guardedReads < plainReads * 1.5 + 0.002)
 }
 
 TEST(ScriptModule, whileAnEventRunsTheHandlesRefuseEditsToTheAssetAndWhatItReadsFrom) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Guard", 100.0f, 100.0f);
     const auto result = runOn(document, std::string(assetPrelude) + R"py(
 a.AssetDef.from_text(TEXT.replace("pyTestAsset", "pyGuardAsset")).apply()
@@ -1488,7 +1552,8 @@ a.uninstall("pyGuardAsset")
 }
 
 TEST(ScriptModule, rulerOrigin) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Origin", 100.0f, 100.0f);
     auto result = runOn(document, "print(doc.ruler_origin)\ndoc.ruler_origin = (10, 20.5)\nprint(doc.ruler_origin)");
     EXPECT_TRUE(result.ok) << result.error;
@@ -1498,7 +1563,8 @@ TEST(ScriptModule, rulerOrigin) {
 }
 
 TEST(ScriptModule, theAnimationsFrameRangeWorkRangeAndFrameRate) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Frames", 100.0f, 100.0f);
     auto result = runOn(document,
                         "print(doc.frame_range, doc.work_range, doc.fps)\n"
@@ -1569,7 +1635,8 @@ namespace {
 
 TEST(ScriptModule, commandsListAndDescribeTheRegistry) {
     CommandHostFixture fixture;
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Commands", 100.0f, 100.0f);
     auto result = runOn(document,
                         "import curvy.commands as commands\n"
@@ -1589,7 +1656,8 @@ TEST(ScriptModule, commandsListAndDescribeTheRegistry) {
 
 TEST(ScriptModule, commandsRunAndRefuseWhatCannotRun) {
     CommandHostFixture fixture;
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Commands", 100.0f, 100.0f);
     EXPECT_TRUE(runOn(document, "curvy.commands.run('edit.selectAll')").ok);
     EXPECT_EQ(fixture.selectAllRuns, 1);
@@ -1607,7 +1675,8 @@ TEST(ScriptModule, commandsRunAndRefuseWhatCannotRun) {
 
 TEST(ScriptModule, commandsReadAndChangeShortcuts) {
     CommandHostFixture fixture;
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Commands", 100.0f, 100.0f);
     auto result = runOn(document,
                         "c = curvy.commands\n"
@@ -1632,7 +1701,8 @@ TEST(ScriptModule, commandsReadAndChangeShortcuts) {
 
 TEST(ScriptModule, commandsRejectBadShortcuts) {
     CommandHostFixture fixture;
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Commands", 100.0f, 100.0f);
     for (const char* code : {"curvy.commands.set_shortcut('edit.redo', 'Esc')", "curvy.commands.set_shortcut('edit.redo', 'Ctrl+')",
                              "curvy.commands.set_shortcut('edit.redo', 'Space')", "curvy.commands.set_shortcut('nope', 'F5')",
@@ -1646,7 +1716,8 @@ TEST(ScriptModule, commandsRejectBadShortcuts) {
 
 TEST(ScriptModule, commandsTakeChordShortcuts) {
     CommandHostFixture fixture;
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Commands", 100.0f, 100.0f);
     auto result = runOn(document,
                         "c = curvy.commands\n"
@@ -1664,7 +1735,8 @@ TEST(ScriptModule, commandsTakeChordShortcuts) {
 
 TEST(ScriptModule, aScriptUnregistersItsOwnCommandButNotABuiltInOne) {
     CommandHostFixture fixture;
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Commands", 100.0f, 100.0f);
     EXPECT_TRUE(runOn(document, "curvy.commands.register('my.temp', 'Temp', lambda d: None, shortcut='Ctrl+K')").ok);
     auto result = runOn(document,
@@ -1682,7 +1754,8 @@ TEST(ScriptModule, aScriptUnregistersItsOwnCommandButNotABuiltInOne) {
 }
 
 TEST(ScriptModule, commandsAreUnavailableWithoutAWindow) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Commands", 100.0f, 100.0f);
     auto result = runOn(document, "curvy.commands.list()");
     EXPECT_FALSE(result.ok);
@@ -1691,7 +1764,8 @@ TEST(ScriptModule, commandsAreUnavailableWithoutAWindow) {
 
 TEST(ScriptModule, aScriptRegistersItsOwnCommandAndTheEditorRunsItsCallbackWithTheDocument) {
     CommandHostFixture fixture;
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Commands", 100.0f, 100.0f);
     auto result = runOn(document,
                         "import curvy.commands as commands\n"
@@ -1708,7 +1782,8 @@ TEST(ScriptModule, aScriptRegistersItsOwnCommandAndTheEditorRunsItsCallbackWithT
 
 TEST(ScriptModule, registeringRefusesBadIdsCallbacksKeysAndBuiltInCommands) {
     CommandHostFixture fixture;
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Commands", 100.0f, 100.0f);
     for (const char* code : {"curvy.commands.register('', 'x', lambda d: None)", "curvy.commands.register('has space', 'x', lambda d: None)",
                              "curvy.commands.register('my.x', 'x', 'not callable')", "curvy.commands.register('my.x', 'x', lambda d: None, shortcut='Ctrl+')",
@@ -1737,7 +1812,8 @@ namespace {
 
 TEST(ScriptModule, inputStrokesCarryTheirAttributesAsNumpyArrays) {
     installShippedInputAssets();
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Input", 612.0f, 792.0f);
     const auto result = runOn(document,
                               "s = curvy.input.Stroke.from_arrays([0, 10, 20, 30], [0, 0, 0, 0], t=[0, 0.1, 0.2, 0.3], pressure=[0.2, 0.4, 0.6, 0.8])\n"
@@ -1752,7 +1828,8 @@ TEST(ScriptModule, inputStrokesCarryTheirAttributesAsNumpyArrays) {
 
 TEST(ScriptModule, processRunsAStrokeThroughAnInputAssetOnAScratchGraph) {
     installShippedInputAssets();
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Input", 612.0f, 792.0f);
     const auto result = runOn(document,
                               "names = [a.name for a in curvy.input.assets()]\n"
@@ -1772,7 +1849,8 @@ TEST(ScriptModule, processRunsAStrokeThroughAnInputAssetOnAScratchGraph) {
 
 TEST(ScriptModule, theTestStrokesAreStrokesAScriptCanProcess) {
     installShippedInputAssets();
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Input", 612.0f, 792.0f);
     const auto result = runOn(document,
                               "names = curvy.input.test_strokes()\n"
@@ -1791,7 +1869,8 @@ TEST(ScriptModule, theTestStrokesAreStrokesAScriptCanProcess) {
 
 TEST(ScriptModule, addStrokePutsAnInputStrokeIntoTheDocumentInOneUndoStep) {
     installShippedInputAssets();
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Input", 612.0f, 792.0f);
     const auto result = runOn(document,
                               "layer = doc.add_layer()\n"
@@ -1822,7 +1901,8 @@ TEST(ScriptModule, inputAssetsCanBePublishedRevertedDuplicatedAndRestoredFromASc
     const std::filesystem::path folder = std::filesystem::temp_directory_path() / "curvyScriptLibrary";
     std::filesystem::remove_all(folder);
     curvy::UserAssetLibrary::setFolders(folder, curvy::executableDirectory() / "Resources" / "inputassets");
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Input", 612.0f, 792.0f);
     const auto result = runOn(document,
                               "sn = doc.add_node('subnet', 'mine')\n"

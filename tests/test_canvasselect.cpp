@@ -1,5 +1,6 @@
 #include "curvy/inputattributes.h"
 #include "pythonconsole.h"
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <newui/keyboard_constants.h>
@@ -293,7 +294,8 @@ TEST_F(MarqueeTest, aLongFreehandLoopAroundDenseStrokesIsAnsweredQuickly) {
 }
 
 TEST(PaintbrushSample, aScribbleOf23StrokesIsNotTensOfThousandsOfPoints) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     const std::string sample = (std::filesystem::path(__FILE__).parent_path().parent_path() / "Resources" / "samples" / "perf2.curvy").u8string();
     ASSERT_TRUE(document.load(sample)) << document.lastError();
     const jitnodes::GeometryHandle artwork = document.artwork();
@@ -304,7 +306,8 @@ TEST(PaintbrushSample, aScribbleOf23StrokesIsNotTensOfThousandsOfPoints) {
 }
 
 TEST(MarqueeSample, aMarqueeOverTheLotsOfShapesSampleIsAnsweredQuickly) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     const std::string sample = (std::filesystem::path(__FILE__).parent_path().parent_path() / "Resources" / "samples" / "lots-o-shapes.curvy").u8string();
     ASSERT_TRUE(document.load(sample)) << document.lastError();
     const jitnodes::GeometryHandle artwork = document.artwork();
@@ -556,7 +559,8 @@ TEST_F(MarqueeTest, theToolLettersAreBoundInTheCanvasAndTraceContextsAndNothingC
 }
 
 TEST_F(MarqueeTest, aScriptCanRegisterACommandWithAKeyAndRegisteringAgainReplacesIt) {
-    curvy::SketchDocument scratch;
+    TestOwner owner;
+    auto& scratch = *owner.make<curvy::SketchDocument>();
     scratch.newBlank("Scratch", 100.0f, 100.0f);
     auto result = curvytest::sharedConsole().run(
         "import curvy.commands as c\n"

@@ -1,5 +1,6 @@
 #include "curvy/sketchdocument.h"
 
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <filesystem>
@@ -36,7 +37,8 @@ namespace {
 
         std::filesystem::path path_;
         std::string file_;
-        SketchDocument saved_;
+        TestOwner owner_;
+        SketchDocument& saved_ = *owner_.make<SketchDocument>();
         TaskProgress progress_;
     };
 }
@@ -61,7 +63,8 @@ TEST_F(NativeFile, TheFileIsMetaThenTheDocumentThenTheGraph) {
 
 TEST_F(NativeFile, LoadingReadsBackTheSameDocument) {
     ASSERT_TRUE(saved_.save(file_));
-    SketchDocument loaded;
+    TestOwner owner;
+    auto& loaded = *owner.make<SketchDocument>();
     TaskProgress progress;
     loaded.setTaskProgress(&progress);
     EXPECT_TRUE(loaded.load(file_));
@@ -78,7 +81,8 @@ TEST_F(NativeFile, LoadingReadsBackTheSameDocument) {
 
 TEST_F(NativeFile, ACancelledLoadOrSaveChangesNothing) {
     ASSERT_TRUE(saved_.save(file_));
-    SketchDocument loaded;
+    TestOwner owner;
+    auto& loaded = *owner.make<SketchDocument>();
     TaskProgress progress;
     loaded.setTaskProgress(&progress);
     ASSERT_TRUE(loaded.load(file_));
@@ -96,7 +100,8 @@ TEST_F(NativeFile, ACancelledLoadOrSaveChangesNothing) {
 
 TEST_F(NativeFile, ABadFileIsRefusedAndTheDocumentIsUntouched) {
     ASSERT_TRUE(saved_.save(file_));
-    SketchDocument loaded;
+    TestOwner owner;
+    auto& loaded = *owner.make<SketchDocument>();
     TaskProgress progress;
     loaded.setTaskProgress(&progress);
     ASSERT_TRUE(loaded.load(file_));
@@ -144,7 +149,8 @@ TEST_F(NativeFile, TheViewComesBackWithTheFile) {
     EXPECT_LT(content.find("document"), content.find("view")) << "the view follows the document";
     EXPECT_LT(content.find("view"), content.find("nodes")) << "and comes before the node graph";
 
-    SketchDocument loaded;
+    TestOwner owner;
+    auto& loaded = *owner.make<SketchDocument>();
     ASSERT_TRUE(loaded.load(file_));
     const curvy::ViewState& view = loaded.viewState();
     ASSERT_TRUE(view.canvas.has_value());
@@ -165,7 +171,8 @@ TEST_F(NativeFile, TheViewComesBackWithTheFile) {
 TEST_F(NativeFile, AFileWithoutAViewOpensWithNoneAndNewClearsIt) {
     ASSERT_TRUE(saved_.save(file_));
     EXPECT_EQ(std::string::npos, text().find("view"));
-    SketchDocument loaded;
+    TestOwner owner;
+    auto& loaded = *owner.make<SketchDocument>();
     loaded.setViewState(sampleView(1));
     ASSERT_TRUE(loaded.load(file_));
     EXPECT_FALSE(loaded.viewState().canvas.has_value());
@@ -190,7 +197,8 @@ TEST_F(NativeFile, AMalformedPartOfTheViewIsDroppedAndTheFileStillOpens) {
         std::ofstream out(path_, std::ios::binary | std::ios::trunc);
         out << content;
     }
-    SketchDocument loaded;
+    TestOwner owner;
+    auto& loaded = *owner.make<SketchDocument>();
     ASSERT_TRUE(loaded.load(file_)) << loaded.lastError();
     EXPECT_FALSE(loaded.viewState().canvas.has_value()) << "a canvas part without a pan is not used";
     ASSERT_TRUE(loaded.viewState().graph.has_value());
@@ -208,7 +216,8 @@ TEST_F(NativeFile, TheParameterTagsAPersonAddedAreSavedAndTheDeclaredOnesAreNot)
     EXPECT_NE(std::string::npos, text().find("ptags"));
     EXPECT_EQ(std::string::npos, text().find("unit:0.01")) << "a tag the node type declares is not written";
 
-    SketchDocument loaded;
+    TestOwner owner;
+    auto& loaded = *owner.make<SketchDocument>();
     ASSERT_TRUE(loaded.load(file_));
     const jitnodes::Node& back = loaded.node(ref);
     EXPECT_EQ((std::vector<std::string>{"unit:0.01", "hot"}), back.paramTags("sx"));

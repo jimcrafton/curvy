@@ -616,6 +616,19 @@ document and the workspace model, graph view from the document) and the timeline
 tests of the guard are gone; new ones: a model keeps a view until it is removed, a freed text field leaves its own
 model before the model goes, the workspace's views leave both models before they go.
 
+### Tests own their components (2026-11-29, owner's decision)
+
+A test's components are owned like everyone else's: a RAII `TestOwner` (`testowner.h` in newui `unittests/`, the
+manyrows and sketch `tests/` and curvy `tests/`, one copy per tree) holds a heap `newui::Component` and frees it in its
+destructor, so an `ASSERT` that returns early frees too. `make<T>(args)` is `createOwned<T>`; tests keep references
+(`auto& doc = *owner.make<SketchDocument>();`) so their bodies did not change. One owner per test; a scope or loop that
+needs its component gone before the test goes on gets its own; fixtures hold `TestOwner owner_` as their first member
+and references to what it makes. Helpers that returned a component by value take the owner and return a reference.
+The demos' copies carry `@reflect ignore=true`, as their reflectgen scans `tests/`. Left as they are: the tests of the
+unowned and plain-delete paths, `test_menus` (MenuItem redesign), stack `Dialog`s, and `shared_ptr` shared data.
+Same counts as before: newui_tests 1880 release / 1883 debug (no clipboard), manyrows 131 / 1 skipped, sketch 253 / 4
+skipped, curvyTests 1351 / 1 skipped (release).
+
 ### 11.2 Checklist
 
 - [x] N1: one teardown order (curvy stage 9a, 2026-11-29)

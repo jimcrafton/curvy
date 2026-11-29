@@ -41,6 +41,14 @@ derived from them) is a heap object with an owner, or a child view in a parent v
       while a load runs; was by value) and the controller cancels and joins the worker in `beforeDestruction()`.
       Both `main()`s use `app.createFrame`; lite's `SpreadsheetController` is owned by the root view.
       (The manyrows tests' stack `ManyRowsModel`s / `ManyRowsDocument`s belong to the Tests item below.)
+- [x] Tests' stack components (2026-11-29): newui unittests, manyrows, sketch and curvy tests make their components
+      through a `TestOwner` (`testowner.h` in each test folder: a heap `Component` freed by the destructor,
+      `make<T>(args)` = `createOwned<T>`). One owner per test, or per scope where a test needs a component gone early;
+      fixtures hold `TestOwner owner_` first and references to what it makes. Includes the 6 stack `LibraryDocument`s
+      in `tests/test_librarydocument.cpp`. Left on purpose: tests of the unowned and plain-delete paths
+      (`test_frameownership`, `test_component`, `test_freenotification`, `test_viewownership`, `test_windowclose`),
+      `test_menus` (waits for the MenuItem redesign), stack `Dialog`s (newui `test_dialogs`, curvy dialog tests),
+      `TextStyleSheet` and `SketchDocument` `shared_ptr`s.
 
 ## newui library
 
@@ -54,7 +62,6 @@ derived from them) is a heap object with an owner, or a child view in a parent v
 
 ## curvy
 
-- Stack `LibraryDocument`s in `tests/test_librarydocument.cpp` (6).
 - Code languages' `shared_ptr<const TextStyleSheet>`; `pythonhighlight.cpp` `new TextStyle`.
 - Stack `Dialog`s (5 dialogs) and stack `MenuItem` popup menus (2).
 - `delete` of a loaded view whose type was wrong (about 10 load-failure paths), and of child views after
@@ -69,6 +76,5 @@ derived from them) is a heap object with an owner, or a child view in a parent v
 
 ## Tests
 
-Stack controllers in newui tests (`test_items.cpp`, `test_table.cpp`, `test_documents.cpp`, `test_controllers.cpp`,
-`test_viewownership.cpp`, `test_frameownership.cpp` (inside death tests), `test_windowclose.cpp`), stack controls
-(`test_textfolding.cpp`).
+Done (see "Done" above) except the files left on purpose: stack controllers inside `test_viewownership.cpp`,
+`test_frameownership.cpp` (death tests) and `test_windowclose.cpp`, which test the unowned paths themselves.

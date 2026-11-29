@@ -3,6 +3,7 @@
 #include "curvy/strokepreview.h"
 #include "curvy/teststrokes.h"
 
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <gtest/gtest.h>
@@ -59,7 +60,8 @@ TEST(StrokePreview, anInstalledAssetChangesTheWidthAttribute) {
 
 TEST(StrokePreview, anUnpublishedSubnetIsCookedWithItsCurrentEdits) {
     installShipped();
-    curvy::LibraryDocument library(std::filesystem::temp_directory_path() / "curvyPreviewLib" / "assets", std::filesystem::temp_directory_path() / "curvyPreviewLib" / "library.curvy");
+    TestOwner owner;
+    auto& library = *owner.make<curvy::LibraryDocument>(std::filesystem::temp_directory_path() / "curvyPreviewLib" / "assets", std::filesystem::temp_directory_path() / "curvyPreviewLib" / "library.curvy");
     const curvy::NodeRef subnet = library.openAsset("inputPressureCurve");
     ASSERT_TRUE(subnet.valid());
     curvy::StrokePreview preview;

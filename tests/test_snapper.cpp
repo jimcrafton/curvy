@@ -1,5 +1,6 @@
 #include "curvy/sketchdocument.h"
 #include "curvy/snapper.h"
+#include "testowner.h"
 
 #include <gtest/gtest.h>
 
@@ -22,7 +23,8 @@ namespace {
             return Snapper(document_).snap(BLPoint(x, y), zoom, exclude);
         }
 
-        curvy::SketchDocument document_;
+        TestOwner owner_;
+        curvy::SketchDocument& document_ = *owner_.make<curvy::SketchDocument>();
     };
 
 }

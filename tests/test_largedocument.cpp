@@ -1,6 +1,7 @@
 #include "curvy/sketchdocument.h"
 
 #include "curvy/objectnode.h"
+#include "testowner.h"
 
 #include <gtest/gtest.h>
 
@@ -49,18 +50,20 @@ namespace {
 TEST(LargeDocument, DISABLED_WriteTheLargeFile) {
     const char* target = std::getenv("CURVY_LARGE_FILE");
     ASSERT_NE(target, nullptr) << "set CURVY_LARGE_FILE to the path to write";
-    SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
     buildLarge(document);
     ASSERT_TRUE(document.save(target)) << document.lastError();
 }
 
 TEST(LargeDocument, itSavesAndLoadsBackWithEveryLayer) {
     const std::filesystem::path file = std::filesystem::temp_directory_path() / "curvyLargeDocument.curvy";
-    SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
     buildLarge(document);
     ASSERT_TRUE(document.save(file.u8string())) << document.lastError();
 
-    SketchDocument loaded;
+    auto& loaded = *owner.make<SketchDocument>();
     ASSERT_TRUE(loaded.load(file.u8string())) << loaded.lastError();
     EXPECT_EQ(loaded.childrenOf().size(), std::size_t(kLayers));
     EXPECT_EQ(loaded.childrenOf(loaded.childrenOf()[0]).size(), std::size_t(kGroupsPerLayer));

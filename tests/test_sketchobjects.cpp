@@ -1,6 +1,7 @@
 #include "curvy/sketchdocument.h"
 
 #include "curvy/objectnode.h"
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <filesystem>
@@ -24,7 +25,8 @@ namespace {
             return names;
         }
 
-        SketchDocument document_;
+        TestOwner owner_;
+        SketchDocument& document_ = *owner_.make<SketchDocument>();
     };
 
 }
@@ -184,7 +186,8 @@ TEST_F(SketchObjectsTest, aDamagedObjectIsFlaggedOnOpenAndOnlyRepairedWhenAsked)
     const std::string file = curvytest::tempFile("curvy_test_damaged.curvy").u8string();
     ASSERT_TRUE(document_.save(file));
 
-    SketchDocument opened;
+    TestOwner owner;
+    auto& opened = *owner.make<SketchDocument>();
     ASSERT_TRUE(opened.load(file));
     ASSERT_EQ(opened.objectProblems().size(), 1u);
     EXPECT_NE(opened.objectProblems()[0].text.find("Damaged"), std::string::npos);
@@ -196,10 +199,10 @@ TEST_F(SketchObjectsTest, aDamagedObjectIsFlaggedOnOpenAndOnlyRepairedWhenAsked)
     opened.undoStack().undo();
     EXPECT_FALSE(static_cast<curvy::ObjectNode&>(opened.node(layer)).validate().empty());
 
-    SketchDocument sound;
+    auto& sound = *owner.make<SketchDocument>();
     sound.addLayer();
     ASSERT_TRUE(sound.save(file));
-    SketchDocument reopened;
+    auto& reopened = *owner.make<SketchDocument>();
     ASSERT_TRUE(reopened.load(file));
     EXPECT_TRUE(reopened.objectProblems().empty());
     std::filesystem::remove(file);

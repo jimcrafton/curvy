@@ -6,6 +6,7 @@
 #include "curvy/nodepanel.h"
 #include "curvy/objectnode.h"
 #include "curvy/sketchdocument.h"
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <newui/mouse_constants.h>
@@ -15,9 +16,10 @@
 #include <gtest/gtest.h>
 
 TEST(GraphViewTest, entersASubnetAndGoesBackUp) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.buildSampleLayers();
-    curvy::GraphView view;
+    auto& view = *owner.make<curvy::GraphView>();
     view.setDocument(&document);
     EXPECT_EQ(view.path(), "root");
 
@@ -38,9 +40,10 @@ TEST(GraphViewTest, entersASubnetAndGoesBackUp) {
 }
 
 TEST(GraphViewTest, goesStraightUpToAnAncestorLevel) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.buildSampleLayers();
-    curvy::GraphView view;
+    auto& view = *owner.make<curvy::GraphView>();
     view.setDocument(&document);
     const curvy::NodeRef layer = document.childrenOf()[0];
     ASSERT_TRUE(view.enter(layer));
@@ -54,9 +57,10 @@ TEST(GraphViewTest, goesStraightUpToAnAncestorLevel) {
 }
 
 TEST(GraphViewTest, refusesToEnterANodeThatIsNotASubnet) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.buildSampleLayers();
-    curvy::GraphView view;
+    auto& view = *owner.make<curvy::GraphView>();
     view.setDocument(&document);
     const curvy::NodeRef group = document.childrenOf(document.childrenOf()[0])[0];
     ASSERT_TRUE(view.enter(group));
@@ -65,9 +69,10 @@ TEST(GraphViewTest, refusesToEnterANodeThatIsNotASubnet) {
 }
 
 TEST(GraphViewTest, describesTheSelectedNode) {
-    curvy::SketchDocument document;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
     document.buildSampleLayers();
-    curvy::GraphView view;
+    auto& view = *owner.make<curvy::GraphView>();
     view.setDocument(&document);
     EXPECT_EQ(view.describeSelected(), "");
     view.select(document.childrenOf()[1]);
@@ -77,9 +82,9 @@ TEST(GraphViewTest, describesTheSelectedNode) {
 namespace {
 
     struct ClipboardFixture {
-        curvy::SketchDocument document;
-        newui::Component owner;   // of the view's callbacks
-        curvy::GraphView view;
+        TestOwner owner;   // also of the view's callbacks
+        curvy::SketchDocument& document = *owner.make<curvy::SketchDocument>();
+        curvy::GraphView& view = *owner.make<curvy::GraphView>();
         std::string clipboard;
         std::vector<std::string> messages;
 
@@ -88,7 +93,7 @@ namespace {
             view.setDocument(&document);
             view.setClipboard = [this](const std::string& text) { clipboard = text; };
             view.getClipboard = [this]() { return clipboard; };
-            view.onMessage.set(owner, [this](const std::string& text) { messages.push_back(text); });
+            view.onMessage.set(owner.component(),[this](const std::string& text) { messages.push_back(text); });
         }
 
         std::size_t countOf(const std::string& type) {
@@ -187,7 +192,7 @@ TEST(GraphViewTest, whatReactsToPastedNodesJoinsThePasteUndoStep) {
     f.view.selectionModel().set(line);
     ASSERT_TRUE(f.view.copySelected());
     std::size_t seen = 0;
-    f.view.onPasted.set(f.owner, [&](std::uint32_t scope, const std::vector<curvy::NodeRef>& pasted) {
+    f.view.onPasted.set(f.owner.component(),[&](std::uint32_t scope, const std::vector<curvy::NodeRef>& pasted) {
         seen = pasted.size();
         f.document.addGraphNode("null", "reaction", scope);
     });
@@ -702,7 +707,8 @@ TEST_F(GraphOverlayTest, theColourCardShowsThePalettesAndASwatchClickEditsTheCol
 }
 
 TEST_F(GraphOverlayTest, theColourCardHasRgbHsbCmykAndGraySlidersOverOneColour) {
-    curvy::ColorPickerCard card;
+    TestOwner owner;
+    auto& card = *owner.make<curvy::ColorPickerCard>();
     int changes = 0;
     card.onChanged += [&changes](curvy::ColorPickerCard&) {
         ++changes;
@@ -740,7 +746,8 @@ TEST_F(GraphOverlayTest, theColourCardHasRgbHsbCmykAndGraySlidersOverOneColour) 
 }
 
 TEST_F(GraphOverlayTest, theColourCardsHexFieldCanBeHiddenAndStillWorks) {
-    curvy::ColorPickerCard card;
+    TestOwner owner;
+    auto& card = *owner.make<curvy::ColorPickerCard>();
     EXPECT_TRUE(card.hexVisible());   // shown unless the owner hides it
     card.setColor(1.0, 0.5, 0.0, 0.25, true);
     EXPECT_EQ(card.hexText(), "#FF800040");

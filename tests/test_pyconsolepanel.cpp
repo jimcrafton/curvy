@@ -1,4 +1,5 @@
 #include "pythonconsole.h"
+#include "testowner.h"
 #include "testsupport.h"
 
 #include "curvy/pyconsolepanel.h"
@@ -22,7 +23,8 @@ namespace {
             frame_.rootView().addChild(panel_);   // the view tree owns it from here
         }
 
-        curvy::SketchDocument document_;
+        TestOwner owner_;
+        curvy::SketchDocument& document_ = *owner_.make<curvy::SketchDocument>();
         curvy::PyConsolePanel* panel_ = nullptr;
     };
 
