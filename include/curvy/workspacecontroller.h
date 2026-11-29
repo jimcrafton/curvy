@@ -2,7 +2,7 @@
 
 #include "curvy/backgroundtask.h"
 #include "curvy/canvasview.h"
-#include "curvy/commandregistry.h"
+#include "curvy/commandscontroller.h"
 #include "curvy/dockcontroller.h"
 #include "curvy/docklayout.h"
 #include "curvy/documentpanel.h"
@@ -10,7 +10,6 @@
 #include "curvy/paneldock.h"
 #include "curvy/panelsmenu.h"
 #include "curvy/graphcrumbs.h"
-#include "curvy/keymap.h"
 #include "curvy/guidedrag.h"
 #include "curvy/nodepanel.h"
 #include "curvy/generatorpreview.h"
@@ -54,7 +53,6 @@
 #include "curvy/workspacecontext.h"
 #include "curvy/workspacemodel.h"
 
-#include <newui/action.h>
 #include <newui/componentref.h>
 #include <newui/controllers.h>
 #include <newui/controls.h>
@@ -68,7 +66,6 @@
 #include <chrono>
 #include <cstdint>
 #include <deque>
-#include <list>
 #include <set>
 #include <functional>
 #include <map>
@@ -240,14 +237,14 @@ namespace curvy {
         // Reads the open options card again, or closes it when it belongs to a tool that stays open (optionsStayOpen) and is no longer the
         // current one. Runs after every press, release, key and command.
         void syncOptionsCard();
-        void runCommand(const std::string& command);
+        void runCommand(const std::string& command) { commands_->run(command); }
         // True when the command is registered; the rings show every other slot dimmed and ignore it. A command gets built by registering it
         // in WorkspaceController::registerCommands (the one place that says what works).
         bool commandWired(const std::string& command) const {
-            const CommandRegistry::Entry* entry = commands_.find(command);
+            const CommandRegistry::Entry* entry = commands().find(command);
             return entry != nullptr && !entry->planned;
         }
-        const CommandRegistry& commands() const { return commands_; }
+        const CommandRegistry& commands() const { return commands_->registry(); }
 
         // One step back or forward in the document's history (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z); the graph panel is shown again so it follows.
         // False when there was nothing to do.
@@ -266,22 +263,13 @@ namespace curvy {
         bool filterPress(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         bool filterKey(std::uint32_t keyMask, std::uint32_t vkCode);
         bool stepHistory(bool forward);
-        void registerActions();
-        std::string keyMapPath() const;
-        // Makes `keys` the key map and gives every command Action its bindings; the Settings Keyboard page calls it after each edit.
-        void applyKeyMap(const KeyMap& keys);
-        std::string shortcutFor(const std::string& command) const;
+        // What curvy.commands reaches; after the commands have their Actions.
+        void wireScriptCommands();
         // curvy.commands.register: adds (or refreshes) a script's command and its Action. "" when done, else why not.
         std::string addScriptCommand(const std::string& id, const std::string& title, const std::string& category, const std::string& context,
                                      const std::string& key);
         // curvy.commands.unregister: removes a command a script registered, with its Action and default keys. "" when done, else why not.
         std::string removeScriptCommand(const std::string& id);
-        newui::Action& makeCommandAction(const CommandRegistry::Entry& entry);
-        // The Action of a command, null when there is none.
-        newui::Action* actionFor(const std::string& command);
-        void saveKeyMap() const;
-        KeyMap keyMap_;
-        std::vector<newui::ActionContext> activeContexts() const;
         newui::SyncReturn handleKeyUp(newui::View& sender, std::uint32_t keyMask, int keyChar, int repeatCount, std::uint32_t vkCode);
         newui::SyncReturn handleMouseMove(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         newui::SyncReturn handleMouseUp(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
@@ -418,7 +406,6 @@ namespace curvy {
         bool installFlushQueued_ = false;
         newui::ComponentRef<PyConsolePanel> pyConsolePanel_;
         newui::ComponentRef<ScriptEditorPanel> scriptEditorPanel_;
-        std::list<newui::Action> commandActions_;   // one per registry entry (a list: removing one leaves the others where the run loop points)
         std::unique_ptr<GraphCrumbs> graphCrumbs_;
         RadialMenu* menu_ = nullptr;
         std::unique_ptr<DockController> docks_;
@@ -474,11 +461,9 @@ namespace curvy {
         void syncToolOptionsPanel();
         void makeTools();
         void registerCommands();
-        // The commands the rings and docs list that are not built yet, as disabled entries (so the palette and the Keyboard page show them).
-        void registerPlannedCommands();
-        CommandRegistry commands_;
+        newui::ComponentRef<CommandsController> commands_;   // built before context_, which refers to its registry
         std::set<std::string> scriptCommandIds_;   // the commands scripts registered (the only ones a script may replace)
-        ScriptCommandHost scriptCommands_;   // what curvy.commands uses; set in registerActions
+        ScriptCommandHost scriptCommands_;   // what curvy.commands uses; set in wireScriptCommands
         ToolEvent toolEvent(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys, bool secondary) const;
         ToolRegistry tools_;
         SelectTool* selectTool_ = nullptr;   // owned by tools_

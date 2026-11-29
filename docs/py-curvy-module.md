@@ -735,10 +735,10 @@ The editor's commands (`CommandRegistry`, docs/actions-plan.md, docs/command-ind
   is swallowed. A one-stroke key that equals a chord's first stroke wins, so the chord could never start (the Keyboard page and `KeyMap::conflicts` report it).
 
 How it reaches the window: `ScriptCommandHost` (in `scriptmodule.h`: the registry, the key map, a `run` function and a `keysChanged` function) is
-set by `WorkspaceController::registerActions` with `setScriptCommandHost` and cleared by its destructor with `clearScriptCommandHost(&host)` (which only
+set by `WorkspaceController::wireScriptCommands` (registry and key map are the `CommandsController`'s) with `setScriptCommandHost` and cleared by its destructor with `clearScriptCommandHost(&host)` (which only
 clears when the host is still that one, like the snap pointer). Without a host (a plain console) every call raises RuntimeError "not available". Each
 function is wrapped with `guarded(...)`, so a script on a worker thread reaches the registry and key map on the main thread. `keysChanged` makes the
-window re-bind its Actions (`applyKeyMap`) and save `keymap.json5`, so a script's shortcut survives a restart exactly like one set on the Keyboard page.
+window re-bind its Actions (`CommandsController::applyKeyMap`) and save `keymap.json5`, so a script's shortcut survives a restart exactly like one set on the Keyboard page.
 
 Tests (`tests/test_scriptmodule.cpp`, a `CommandHostFixture` with a small registry): `ScriptModule.commandsListAndDescribeTheRegistry`,
 `commandsRunAndRefuseWhatCannotRun`, `commandsReadAndChangeShortcuts`, `commandsRejectBadShortcuts`, `commandsAreUnavailableWithoutAWindow`.

@@ -225,13 +225,14 @@ namespace curvy {
     }
 
     bool WorkspaceController::settingsDialog() {
-        const SettingsDialog::Keyboard keyboard{commands_, keyMap_, loop_->contexts(), [this](const KeyMap& keys) { applyKeyMap(keys); }};
+        const SettingsDialog::Keyboard keyboard{commands(), commands_->keyMap(), loop_->contexts(),
+                                                [this](const KeyMap& keys) { commands_->applyKeyMap(keys); }};
         if (!SettingsDialog::run(frame_, settings_, [this](const Settings& settings) { applySettings(settings); }, &keyboard)) {
             return false;
         }
         applySettings(settings_);
         saveSettings();
-        saveKeyMap();
+        commands_->saveKeyMap();
         model_->say("Settings saved");
         return true;
     }
@@ -569,7 +570,11 @@ namespace curvy {
             saveSettings();
             syncToolOptionsPanel();   // the dock opened or closed (a menu, the View ring or a drag of its divider)
         });
-        context_.emplace(WorkspaceContext{frame_, settings_, document_, documents_, *model_, *canvas_, commands_, panelLayout_, *loop_, lifetime()});
+        menu_ = new RadialMenu();
+        commands_ = frame_.rootView().createOwned<CommandsController>(frame_, *model_, *loop_, *canvas_, *graphView_, *menu_, tools_, settingsPath_);
+        commands_->busyTask.set(*this, [this]() { return busy_ ? std::optional<std::string>(taskLabel_) : std::nullopt; });
+        listen(commands_->onCommandRun, [this]() { syncOptionsCard(); });
+        context_.emplace(WorkspaceContext{frame_, settings_, document_, documents_, *model_, *canvas_, commands_->registry(), panelLayout_, *loop_, lifetime()});
         timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, *docks_);
         timeline_->canMoveTime.set(*this, [this]() { return !busy_; });
         listen(document_.onTimeMoved, [this]() { followTime(); });
@@ -580,10 +585,10 @@ namespace curvy {
                 focusCanvas();
             }
         });
-        menu_ = new RadialMenu();
         registerCommands();
-        registerActions();
-        menu_->isEnabled = [this](const std::string& command) { return commands_.enabled(command); };
+        commands_->registerActions();
+        wireScriptCommands();
+        menu_->isEnabled = [this](const std::string& command) { return commands().enabled(command); };
         canvas_->addChild(menu_);
         buildRightDock();
         bindViews();
@@ -1598,9 +1603,6 @@ namespace curvy {
             jitnodes::AssetLibrary::instance().removeListener(libraryListener_);
         }
         clearScriptCommandHost(&scriptCommands_);
-        for (Action& action : commandActions_) {
-            loop_->unregisterAction(&action);
-        }
         // Null when the window's teardown already freed the panels; otherwise the root view frees them after the document has gone.
         if (documentPanel_) {
             documentPanel_->releaseDocument();
@@ -1611,6 +1613,9 @@ namespace curvy {
         // The feature controllers refer to the document and model, which go with this one.
         if (timeline_) {
             timeline_->free();
+        }
+        if (commands_) {
+            commands_->free();
         }
         if (scriptConsole_ != nullptr) {
             scriptConsole_->abort();   // a background script edits the document that is about to go
@@ -2101,7 +2106,7 @@ namespace curvy {
     void WorkspaceController::showRing(const RadialRing& ring, const Point& at, bool byPress) {
         RadialRing shown = ring;
         for (RadialSlot& slot : shown.slots) {
-            slot.shortcut = shortcutFor(slot.command);
+            slot.shortcut = commands_->shortcutFor(slot.command);
         }
         menu_->open(shown, at, byPress);
         model_->setRing(ring.title);
@@ -2246,7 +2251,7 @@ namespace curvy {
 
     void WorkspaceController::registerCommands() {
         const auto tool = [this](const char* id, const char* title, const char* toolId, const char* message, bool sizeCard = false) -> CommandRegistry::Entry& {
-            return commands_.add(id, title, "Tools", [this, toolId, message, sizeCard] {
+            return commands_->add(id, title, "Tools", [this, toolId, message, sizeCard] {
                 tools_.setCurrent(toolId);
                 canvas_->style().markDirty();   // the trace sheet shows while a trace tool is current
                 if (sizeCard) {
@@ -2256,7 +2261,7 @@ namespace curvy {
             });
         };
         const auto options = [this](const char* id, const char* title, const char* toolId) {
-            commands_.add(id, title, "Tools", [this, toolId] {
+            commands_->add(id, title, "Tools", [this, toolId] {
                 tools_.setCurrent(toolId);
                 canvas_->style().markDirty();
                 showToolOptions(toolId, menu_->optionAnchor());
@@ -2264,49 +2269,49 @@ namespace curvy {
         };
         const auto graph = [this](const char* id, const char* title) {
             const std::string command = id;
-            commands_.add(id, title, "Node graph", [this, command] { runGraphCommand(command); });
+            commands_->add(id, title, "Node graph", [this, command] { runGraphCommand(command); });
         };
         const auto guide = [this](const char* id, const char* title) {
             const std::string command = id;
-            commands_.add(id, title, "View", [this, command] { runGuideCommand(command); });
+            commands_->add(id, title, "View", [this, command] { runGuideCommand(command); });
         };
 
-        commands_.add("file.open", "Open", "File", [this] { openFile(); });
-        commands_.add("file.save", "Save", "File", [this] { saveFile(); });
-        commands_.add("dialog.new", "New document...", "File", [this] { newDocumentDialog(); });
-        commands_.add("dialog.setup", "Document setup...", "File", [this] { documentSetup(); });
-        commands_.add("dialog.settings", "Settings...", "File", [this] { settingsDialog(); });
+        commands_->add("file.open", "Open", "File", [this] { openFile(); });
+        commands_->add("file.save", "Save", "File", [this] { saveFile(); });
+        commands_->add("dialog.new", "New document...", "File", [this] { newDocumentDialog(); });
+        commands_->add("dialog.setup", "Document setup...", "File", [this] { documentSetup(); });
+        commands_->add("dialog.settings", "Settings...", "File", [this] { settingsDialog(); });
         for (const PageSize& page : kPages) {
-            commands_.add(page.command, std::string("New ") + page.name, "File", [this, &page] { newDocument(page.name, page.width, page.height); });
+            commands_->add(page.command, std::string("New ") + page.name, "File", [this, &page] { newDocument(page.name, page.width, page.height); });
         }
         for (const RingEntry& ring : kRings) {
-            commands_.add(ring.command, std::string("Ring: ") + (ring.command + 5), "Rings", [this, &ring] {
+            commands_->add(ring.command, std::string("Ring: ") + (ring.command + 5), "Rings", [this, &ring] {
                 const RadialRing made = ring.make();
                 showRing(made, ringPoint(), false);
             }).allowedWhileBusy = true;
         }
 
-        commands_.add("view.fitPage", "Fit page", "View", [this] {
+        commands_->add("view.fitPage", "Fit page", "View", [this] {
             if (model_->documentOpen()) {
                 canvas_->zoomToFit();
                 model_->say("Fit page");
             }
         });
-        commands_.add("view.toolbar", "Show / hide the left dock", "View", [this] { toggleDock(DockSide::Left); });
-        commands_.add("view.properties", "Show / hide the right dock", "View", [this] { toggleDock(DockSide::Right); });
-        commands_.add("library.show", "Show the input asset library graph", "Library", [this] { showLibraryGraph(); });
-        commands_.add("library.back", "Back to the document graph", "Library", [this] { closeLibraryGraph(); }).bindings = {{"graph", vkLeftArrow, kmAlt}};
-        commands_.add("library.newAsset", "New input asset", "Library", [this] { libraryCommand("new"); });
-        commands_.add("library.publish", "Publish the selected input asset", "Library", [this] { libraryCommand("publish"); });
-        commands_.add("library.revert", "Revert the selected input asset to its published version", "Library", [this] { libraryCommand("revert"); });
-        commands_.add("library.duplicate", "Duplicate the selected input asset", "Library", [this] { libraryCommand("duplicate"); });
-        commands_.add("library.restoreDefault", "Restore the shipped version of the selected input asset", "Library", [this] { libraryCommand("restore"); });
-        commands_.add("library.updateStrokes", "Update strokes made with the selected input asset", "Library", [this] { updateStrokesOfSelectedAsset(); });
-        CommandRegistry::Entry& graphToggle = commands_.add("view.graph", "Show / hide the node graph", "View", [this] { toggleGraph(); });
+        commands_->add("view.toolbar", "Show / hide the left dock", "View", [this] { toggleDock(DockSide::Left); });
+        commands_->add("view.properties", "Show / hide the right dock", "View", [this] { toggleDock(DockSide::Right); });
+        commands_->add("library.show", "Show the input asset library graph", "Library", [this] { showLibraryGraph(); });
+        commands_->add("library.back", "Back to the document graph", "Library", [this] { closeLibraryGraph(); }).bindings = {{"graph", vkLeftArrow, kmAlt}};
+        commands_->add("library.newAsset", "New input asset", "Library", [this] { libraryCommand("new"); });
+        commands_->add("library.publish", "Publish the selected input asset", "Library", [this] { libraryCommand("publish"); });
+        commands_->add("library.revert", "Revert the selected input asset to its published version", "Library", [this] { libraryCommand("revert"); });
+        commands_->add("library.duplicate", "Duplicate the selected input asset", "Library", [this] { libraryCommand("duplicate"); });
+        commands_->add("library.restoreDefault", "Restore the shipped version of the selected input asset", "Library", [this] { libraryCommand("restore"); });
+        commands_->add("library.updateStrokes", "Update strokes made with the selected input asset", "Library", [this] { updateStrokesOfSelectedAsset(); });
+        CommandRegistry::Entry& graphToggle = commands_->add("view.graph", "Show / hide the node graph", "View", [this] { toggleGraph(); });
         graphToggle.bindings = {{"graph", vkTab, kmUndefined}};
         graphToggle.allowedWhileBusy = true;   // Tab in the graph worked during a task before it was a command
         const auto history = [this](const char* id, const char* title, bool forward, std::uint32_t key, std::uint32_t mask) {
-            CommandRegistry::Entry& entry = commands_.add(id, title, "Edit", [this, forward] { stepHistory(forward); });
+            CommandRegistry::Entry& entry = commands_->add(id, title, "Edit", [this, forward] { stepHistory(forward); });
             entry.allowedWhileBusy = true;
             entry.bindings.push_back({"global", key, mask});
             return &entry;
@@ -2314,7 +2319,7 @@ namespace curvy {
         history("edit.undo", "Undo", false, vkLetterZ, kmCtrl);
         history("edit.redo", "Redo", true, vkLetterY, kmCtrl)->bindings.push_back({"global", vkLetterZ, kmCtrl | kmShift});
         const auto textHistory = [this](const char* id, const char* title, bool forward, std::uint32_t key, std::uint32_t mask) {
-            CommandRegistry::Entry& entry = commands_.add(id, title, "Edit", [this, forward] {
+            CommandRegistry::Entry& entry = commands_->add(id, title, "Edit", [this, forward] {
                 if (auto* editor = dynamic_cast<TextControl*>(frame_.rootView().focusedSubView())) {
                     if (forward) {
                         editor->redo();
@@ -2329,29 +2334,29 @@ namespace curvy {
         };
         textHistory("text.undo", "Undo text", false, vkLetterZ, kmCtrl);
         textHistory("text.redo", "Redo text", true, vkLetterY, kmCtrl)->bindings.push_back({"textInput", vkLetterZ, kmCtrl | kmShift});
-        CommandRegistry::Entry& selectAll = commands_.add("edit.selectAll", "Select all", "Select", [this] { selectTool_->selectAll(); });
+        CommandRegistry::Entry& selectAll = commands_->add("edit.selectAll", "Select all", "Select", [this] { selectTool_->selectAll(); });
         selectAll.enabled = [this] { return model_->documentOpen(); };
         selectAll.allowedWhileBusy = true;
         selectAll.bindings = {{"canvas", vkLetterA, kmCtrl}};
-        CommandRegistry::Entry& palette = commands_.add("app.commandPalette", "Command palette...", "Edit", [this] {
-            const std::string chosen = CommandPalette::choose(frame_, commands_, keyMap_);
+        CommandRegistry::Entry& palette = commands_->add("app.commandPalette", "Command palette...", "Edit", [this] {
+            const std::string chosen = CommandPalette::choose(frame_, commands(), commands_->keyMap());
             if (!chosen.empty()) {
                 runCommand(chosen);
             }
         });
         palette.allowedWhileBusy = true;
         palette.bindings = {{"global", vkLetterP, kmCtrl | kmShift}};
-        commands_.add("view.theme", "Toggle dark / light theme", "View", [this] {
+        commands_->add("view.theme", "Toggle dark / light theme", "View", [this] {
             setDarkTheme(!Theme::current().isDark);
             model_->say(Theme::current().isDark ? "Dark theme" : "Light theme");
         }).allowedWhileBusy = true;
-        commands_.add("view.toggleRulers", "Show / hide rulers", "View", [this] {
+        commands_->add("view.toggleRulers", "Show / hide rulers", "View", [this] {
             settings_.rulersVisible = !settings_.rulersVisible;
             canvas_->setRulersVisible(settings_.rulersVisible);
             saveSettings();
             model_->say(settings_.rulersVisible ? "Rulers shown" : "Rulers hidden");
         });
-        CommandRegistry::Entry& renderer = commands_.add("view.renderer", "Switch between the Render node and the Proxy Renderer", "View", [this] {
+        CommandRegistry::Entry& renderer = commands_->add("view.renderer", "Switch between the Render node and the Proxy Renderer", "View", [this] {
             try {
                 const bool proxy = !document_.rendererIsProxy();
                 document_.setRendererProxy(proxy);
@@ -2366,15 +2371,15 @@ namespace curvy {
         guide("view.clearGuides", "Delete all guides");
         guide("view.resetRulerOrigin", "Reset the ruler origin");
 
-        commands_.add("select.by", "Select by...", "Select", [this] { showSelectPanel(); });
-        commands_.add("select.similar", "Select similar", "Select", [this] {
+        commands_->add("select.by", "Select by...", "Select", [this] { showSelectPanel(); });
+        commands_->add("select.similar", "Select similar", "Select", [this] {
             if (selectPanel_ && !selectPanel_->selectSimilar()) {
                 model_->say(selectPanel_->status());
             }
         });
 
         tool("tool.select", "Select tool", "select", "Select").bindings = {{"canvas", vkLetterV, kmUndefined}};
-        commands_.add("options.select", "Select tool options", "Tools", [this] { showToolOptions("select", menu_->optionAnchor()); });
+        commands_->add("options.select", "Select tool options", "Tools", [this] { showToolOptions("select", menu_->optionAnchor()); });
         tool("tool.pencil", "Freehand", "pencil", "Freehand: drag to draw a line, it is fitted with curves when you let go").bindings = {{"canvas", vkLetterB, kmUndefined}};
         options("options.pencil", "Freehand options", "pencil");
         tool("tool.paintbrush", "Paintbrush", "paintbrush", "Paintbrush: drag to draw a calligraphic stroke (nib size, angle and roundness are in its options)").bindings = {{"canvas", vkLetterB, kmShift}};
@@ -2397,7 +2402,7 @@ namespace curvy {
         tool("tool.tracePerspective", "Perspective", "tracePerspective",
              "Perspective: click to place a vanishing point (up to three), drag one to move it, Delete removes").bindings = {{"trace", vkLetterG, kmUndefined}};
         options("options.tracePerspective", "Perspective options", "tracePerspective");
-        CommandRegistry::Entry& traceImage = commands_.add("tool.traceImage", "Trace image", "Tools", [this] {
+        CommandRegistry::Entry& traceImage = commands_->add("tool.traceImage", "Trace image", "Tools", [this] {
             tools_.setCurrent("traceImage");
             canvas_->style().markDirty();
             showChosenSizeCard("traceImage");
@@ -2410,25 +2415,25 @@ namespace curvy {
         traceImage.bindings = {{"trace", vkLetterI, kmUndefined}};
         options("options.traceImage", "Trace image options", "traceImage");
 
-        commands_.add("view.toggleTrace", "Show / hide the trace layer", "Trace", [this] {
+        commands_->add("view.toggleTrace", "Show / hide the trace layer", "Trace", [this] {
             if (model_->documentOpen()) {
                 document_.setTraceVisible(!document_.trace().visible());
                 model_->say(document_.trace().visible() ? "Trace layer shown" : "Trace layer hidden");
             }
         });
-        commands_.add("trace.toggleGuides", "Show / hide the perspective guides", "Trace", [this] {
+        commands_->add("trace.toggleGuides", "Show / hide the perspective guides", "Trace", [this] {
             if (model_->documentOpen()) {
                 document_.setTraceGuidesVisible(!document_.trace().guidesVisible());
                 model_->say(document_.trace().guidesVisible() ? "Perspective guides shown" : "Perspective guides hidden");
             }
         });
-        commands_.add("trace.lock", "Lock / unlock the trace layer", "Trace", [this] {
+        commands_->add("trace.lock", "Lock / unlock the trace layer", "Trace", [this] {
             if (model_->documentOpen()) {
                 document_.setTraceLocked(!document_.trace().locked());
                 model_->say(document_.trace().locked() ? "Trace layer locked" : "Trace layer unlocked");
             }
         });
-        commands_.add("trace.clear", "Delete every trace item", "Trace", [this] {
+        commands_->add("trace.clear", "Delete every trace item", "Trace", [this] {
             if (model_->documentOpen()) {
                 try {
                     model_->say(document_.clearTrace() ? "Trace layer cleared" : "The trace layer is empty");
@@ -2437,13 +2442,13 @@ namespace curvy {
                 }
             }
         });
-        commands_.add("trace.placeImage", "Place a reference image", "Trace", [this] { placeTraceImage(); });
-        commands_.add("snap.toggle", "Snapping on / off", "Trace", [this] {
+        commands_->add("trace.placeImage", "Place a reference image", "Trace", [this] { placeTraceImage(); });
+        commands_->add("snap.toggle", "Snapping on / off", "Trace", [this] {
             settings_.snap.enabled = !settings_.snap.enabled;
             saveSettings();
             model_->say(settings_.snap.enabled ? "Snapping on" : "Snapping off");
         });
-        commands_.add("options.snap", "Snap options", "Trace", [this] { showToolOptions("snap", menu_->optionAnchor()); });
+        commands_->add("options.snap", "Snap options", "Trace", [this] { showToolOptions("snap", menu_->optionAnchor()); });
 
         graph("graph.display", "Show the node on the canvas");
         graph("graph.bypass", "Bypass / enable the node");
@@ -2455,58 +2460,8 @@ namespace curvy {
         graph("graph.exit", "Leave the current network");
         graph("graph.data", "Point table of the node");
 
-        timeline_->registerCommands(commands_);
-        registerPlannedCommands();
-    }
-
-    void WorkspaceController::registerPlannedCommands() {
-        struct Planned {
-            const char* id;
-            const char* title;
-            const char* category;
-        };
-        const Planned planned[] = {
-            {"tool.rect", "Rectangle", "Tools"}, {"tool.ellipse", "Ellipse", "Tools"}, {"tool.polygon", "Polygon", "Tools"}, {"options.polygon", "Polygon options", "Tools"},
-            {"tool.star", "Star", "Tools"}, {"options.star", "Star options", "Tools"}, {"tool.line", "Line", "Tools"}, {"tool.pencil", "Freehand", "Tools"},
-            {"options.pencil", "Freehand options", "Tools"}, {"tool.text", "Text", "Tools"}, {"dialog.shape", "Shape options...", "Tools"},
-            {"file.importPdf", "Import PDF / AI", "File"}, {"file.placeImage", "Place a picture", "File"}, {"file.traceImage", "Trace a picture", "File"},
-            {"file.exportImage", "Export image", "File"}, {"file.exportPdf", "Export PDF", "File"}, {"file.exportEps", "Export EPS", "File"},
-            {"file.exportArtboards", "Export artboards", "File"}, {"doc.newArtboard", "New artboard", "File"},
-            {"dialog.object", "Object properties...", "Object"}, {"object.group", "Group the selected shapes", "Object"},
-            {"object.flipHorizontal", "Flip horizontally", "Object"}, {"object.lock", "Lock the selection", "Object"}, {"card.color", "Colour card", "Object"},
-            {"card.stroke", "Stroke card", "Object"}, {"edit.duplicate", "Duplicate", "Edit"}, {"edit.delete", "Delete", "Edit"},
-            {"arrange.bringToFront", "Bring to front", "Arrange"}, {"arrange.bringForward", "Bring forward", "Arrange"},
-            {"arrange.sendBackward", "Send backward", "Arrange"}, {"arrange.sendToBack", "Send to back", "Arrange"}};
-        for (const Planned& entry : planned) {
-            if (commands_.has(entry.id)) {
-                continue;
-            }
-            const std::string title = entry.title;
-            CommandRegistry::Entry& added = commands_.add(entry.id, entry.title, entry.category, [this, title] { model_->say(title + " is not built yet"); });
-            added.enabled = [] { return false; };
-            added.planned = true;
-        }
-    }
-
-    void WorkspaceController::runCommand(const std::string& command) {
-        struct CardSync {
-            WorkspaceController& self;
-            ~CardSync() { self.syncOptionsCard(); }
-        } cardSync{*this};
-        const CommandRegistry::Entry* entry = commands_.find(command);
-        if (busy_ && (entry == nullptr || !entry->allowedWhileBusy)) {
-            model_->say(taskLabel_ + " - wait for it to finish, or press Esc to cancel");
-            return;
-        }
-        if (entry == nullptr) {
-            model_->say("(" + command + " is not wired yet)");
-            return;
-        }
-        if (entry->planned) {
-            model_->say(command.compare(0, 5, "tool.") == 0 ? "The " + command.substr(5) + " tool is not built yet" : entry->title + " is not built yet");
-            return;
-        }
-        commands_.run(command);
+        timeline_->registerCommands(commands_->registry());
+        commands_->registerPlannedCommands();
     }
 
     void WorkspaceController::showSelectPanel() {
@@ -2880,31 +2835,12 @@ namespace curvy {
         return std::string();
     }
 
-    // One Action per command; the run loop matches the ones with keys, per context, before any view sees the key.
-    void WorkspaceController::registerActions() {
-        newui::ActionContextTree& tree = loop_->contexts();
-        const newui::ActionContext global = newui::ActionContext::global();
-        tree.setParent(newui::ActionContext("canvas"), global);
-        tree.setParent(newui::ActionContext("graph"), global);
-        tree.setParent(newui::ActionContext("trace"), newui::ActionContext("canvas"));
-        tree.setParent(newui::ActionContext("textInput"), global);
-        tree.setParent(newui::ActionContext("ring"), global);
-        loop_->setActiveContextsProvider([this] { return activeContexts(); });
-        loop_->onChordPending = [this](bool pending, std::uint32_t key, std::uint32_t mask) {
-            model_->say(pending ? KeyMap::formatKey(KeyMap::Key{key, mask}) + ", ... (Esc cancels)" : std::string());
-        };
-        keyMap_.setDefaults(commands_);
-        if (!settingsPath_.empty()) {   // a window without a settings file (the tests) never reads the user's keymap
-            keyMap_.load(keyMapPath());
-        }
-        for (const CommandRegistry::Entry& entry : commands_.all()) {
-            makeCommandAction(entry);
-        }
+    void WorkspaceController::wireScriptCommands() {
         // A script's commands.run skips the busy gate: the script is the task that is busy.
-        scriptCommands_.commands = &commands_;
-        scriptCommands_.keys = &keyMap_;
+        scriptCommands_.commands = &commands_->registry();
+        scriptCommands_.keys = &commands_->keyMap();
         scriptCommands_.run = [this](const std::string& id) {
-            const bool ran = commands_.run(id);
+            const bool ran = commands().run(id);
             syncOptionsCard();
             return ran;
         };
@@ -2912,26 +2848,15 @@ namespace curvy {
                                             const std::string& key) { return addScriptCommand(id, title, category, context, key); };
         scriptCommands_.removeCommand = [this](const std::string& id) { return removeScriptCommand(id); };
         scriptCommands_.keysChanged = [this] {
-            applyKeyMap(keyMap_);
-            saveKeyMap();
+            commands_->applyKeyMap(commands_->keyMap());
+            commands_->saveKeyMap();
         };
         setScriptCommandHost(&scriptCommands_);
     }
 
-    newui::Action& WorkspaceController::makeCommandAction(const CommandRegistry::Entry& entry) {
-        Action& action = commandActions_.emplace_back(newui::CommandId(entry.id), entry.title);
-        keyMap_.applyTo(action, entry.id);
-        action.onActionPerformed.add([this, id = entry.id](Action&) {
-            runCommand(id);
-            return SyncReturn::Handled;
-        });
-        loop_->registerAction(&action);   // a user key can be added to any command later
-        return action;
-    }
-
     std::string WorkspaceController::addScriptCommand(const std::string& id, const std::string& title, const std::string& category, const std::string& context,
                                                       const std::string& key) {
-        if (commands_.has(id) && scriptCommandIds_.count(id) == 0) {
+        if (commands().has(id) && scriptCommandIds_.count(id) == 0) {
             return "'" + id + "' is a built-in command; pick another id";
         }
         std::vector<CommandRegistry::Binding> bindings;
@@ -2950,97 +2875,21 @@ namespace curvy {
             }
             pyConsolePanel_->runScript("import curvy.commands\ncurvy.commands._invoke('" + id + "', doc)", title);
         };
-        const bool known = commands_.has(id);
-        CommandRegistry::Entry& entry = known ? commands_.replace(id, title, category, handler) : commands_.add(id, title, category, handler);
-        entry.bindings = bindings;
+        commands_->define(id, title, category, handler, std::move(bindings));
         scriptCommandIds_.insert(id);
-        keyMap_.addDefaults(entry);
-        if (Action* action = actionFor(id)) {
-            action->text = title;
-            keyMap_.applyTo(*action, id);
-        } else {
-            makeCommandAction(entry);
-        }
         return std::string();
     }
 
     std::string WorkspaceController::removeScriptCommand(const std::string& id) {
-        if (!commands_.has(id)) {
+        if (!commands().has(id)) {
             return "no command '" + id + "'";
         }
         if (scriptCommandIds_.count(id) == 0) {
             return "'" + id + "' is a built-in command and cannot be unregistered";
         }
-        for (auto it = commandActions_.begin(); it != commandActions_.end(); ++it) {
-            if (it->commandId().has_value() && it->commandId()->toString() == id) {
-                loop_->unregisterAction(&*it);
-                commandActions_.erase(it);
-                break;
-            }
-        }
-        keyMap_.removeDefaults(id);
-        commands_.remove(id);
+        commands_->undefine(id);
         scriptCommandIds_.erase(id);
         return std::string();
-    }
-
-    newui::Action* WorkspaceController::actionFor(const std::string& command) {
-        for (Action& action : commandActions_) {
-            if (action.commandId().has_value() && action.commandId()->toString() == command) {
-                return &action;
-            }
-        }
-        return nullptr;
-    }
-
-    // The first key of a command in a context a ring user can reach (not the ring's own or a text field's), for the hint under a ring slot.
-    std::string WorkspaceController::shortcutFor(const std::string& command) const {
-        for (const KeyMap::Binding& binding : keyMap_.bindingsFor(command)) {
-            if (binding.context != "ring" && binding.context != "textInput") {
-                return KeyMap::formatKey(binding.key);
-            }
-        }
-        return std::string();
-    }
-
-    void WorkspaceController::applyKeyMap(const KeyMap& keys) {
-        keyMap_ = keys;
-        for (Action& action : commandActions_) {
-            if (action.commandId().has_value()) {
-                keyMap_.applyTo(action, action.commandId()->toString());
-            }
-        }
-    }
-
-    void WorkspaceController::saveKeyMap() const {
-        if (!settingsPath_.empty()) {
-            keyMap_.save(keyMapPath());
-        }
-    }
-
-    std::string WorkspaceController::keyMapPath() const {
-        return (std::filesystem::u8path(settingsPath_).parent_path() / "keymap.json5").u8string();
-    }
-
-    // The most specific contexts the key goes to. A text control with the focus gets its own undo (single-line panel fields commit to the document as
-    // they change, but they are text controls too and keep their own undo); the canvas and graph only count while they have the focus.
-    std::vector<newui::ActionContext> WorkspaceController::activeContexts() const {
-        if (menu_ != nullptr && menu_->isOpen()) {
-            return {newui::ActionContext("ring")};
-        }
-        View* focused = frame_.rootView().focusedSubView();
-        if (dynamic_cast<TextControl*>(focused) != nullptr) {
-            return {newui::ActionContext("textInput")};
-        }
-        if (focused != nullptr && focused == canvas_) {
-            const Tool* tool = tools_.current();
-            const bool trace = tool != nullptr && tool->id().compare(0, 5, "trace") == 0;
-            return {newui::ActionContext(trace ? "trace" : "canvas")};
-        }
-        if (focused != nullptr && focused == graphView_) {
-            return {newui::ActionContext("graph")};
-        }
-        return {};
     }
 
     bool WorkspaceController::stepHistory(bool forward) {

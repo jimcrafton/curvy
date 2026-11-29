@@ -256,3 +256,15 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
   - `curvyTests` 1288 pass, 1 skipped (release, debug, AddressSanitizer). GUI suite (release): 289 tests, 287 pass, 1 skipped (two
     screens), 1 fails on the missing `brushCorners.py` sample. The Transform and Select panel GUI tests failed in the first run until
     their settings hid the new `timeline` panel; the final figures include the rerun of those two files only.
+- **Stage 3 (2026-11-28): `CommandsController`.** `src/workspacecontroller.cpp` is now 3,514 lines.
+  - `CommandsController` (`include/curvy/commandscontroller.h`) owns the registry, the key map and the Actions, runs commands by id, adds
+    the planned ones and gives the run loop its active contexts. It is built in `frameDidLoad` after the radial menu (now made before the
+    `WorkspaceContext`) and before the context, which refers to its registry, so it takes its dependencies one by one.
+  - It hears of a running file task through `busyTask` and says a command ran through `onCommandRun` (the workspace refreshes the options
+    card). `WorkspaceController::runCommand`, `commands()` and `commandWired` forward to it.
+  - Still in the workspace: `registerCommands` (adds through the controller; later stages take its blocks), `stepHistory`, key routing
+    (stage 6) and the script commands with `scriptCommandIds_` (stage 8). Those use `define` / `undefine`, which keep the entry, its
+    default keys and its Action together.
+  - Closing the window now also takes the active-context provider and the chord callback off the run loop; they stayed set before.
+  - `curvyTests` 1294 pass, 1 skipped (release, debug, AddressSanitizer with no reports; the sanitizer build needs `/bigobj`). GUI suite
+    not run for this stage.

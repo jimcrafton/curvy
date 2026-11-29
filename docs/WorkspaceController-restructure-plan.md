@@ -215,6 +215,8 @@ Move first because everything else registers commands into it.
 
 Acceptance: all commands, shortcuts, ring entries and planned commands behave as before; `window().runCommand(...)` and `window().commands()` still work (forwarding).
 
+**Done 2026-11-28 (awaiting the owner's commit).** Notes: `design.md`, "WorkspaceController restructure". `scriptCommandIds_` stayed with the script commands (stage 8), and `stepHistory` stayed in `WorkspaceController`. `tests/test_commandscontroller.cpp` is new.
+
 ### Stage 4: `PanelsController` and the panel table
 
 1. Move `panelLayout_`, `rightDock_`, `floatingPanels_`, `dockWidthBeforeCode_`, `presentMenu`, and `buildRightDock`, `applyPanelSettings`, `capturePanelSettings`, `showPanelsMenu`, `panelsMenuEntries`, `showPanelMenu`, `ensureDockShown`, `toggleDock`. `DockController` (`docks_`) moves here too unless it is used mainly by canvas input; check.
@@ -325,7 +327,7 @@ Where a controller can be built without the whole window (with a fake or minimal
 - [x] Prerequisite: newui ownership plan stages 1 to 5 merged, submodule updated (all eight stages, newui `704931c`)
 - [x] Stage 1: panel callbacks to `Delegate` / `Callback`, panels owned, `ComponentRef`s, `WorkspaceContext` (2026-11-28)
 - [x] Stage 2: `TimelineController`; `onTimeMoved` (and edit hooks) multicast (2026-11-28)
-- [ ] Stage 3: `CommandsController`
+- [x] Stage 3: `CommandsController` (2026-11-28)
 - [ ] Stage 4: `PanelsController`, panel table, panel owners moved to controllers
 - [ ] Stage 5: `DocumentsController`, `SettingsController`
 - [ ] Stage 6: `CanvasInputController`, `RingsController`, key dispatch
