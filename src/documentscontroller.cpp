@@ -1,0 +1,394 @@
+#include "curvy/documentscontroller.h"
+
+#include "curvy/newdocumentdialog.h"
+
+#include <newui/dialogs.h>
+#include <newui/rootview.h>
+
+#include <chrono>
+#include <filesystem>
+#include <utility>
+
+namespace curvy {
+
+    using namespace newui;
+
+    namespace {
+
+        struct PageSize {
+            const char* command;
+            const char* name;
+            float width, height;
+        };
+        const PageSize kPages[] = {
+            {"new.letter", "Letter", 612, 792}, {"new.a4", "A4", 595, 842}, {"new.fullhd", "Full HD", 1920, 1080}, {"new.square", "Square 1080", 1080, 1080}};
+
+        FileDialogOptions saveAsOptions(const std::string& documentName) {
+            FileDialogOptions options;
+            options.title = "Save As";
+            options.filters.push_back({"curvy documents", "*.curvy"});
+            options.defaultExtension = "curvy";
+            options.defaultFileName = documentName + ".curvy";
+            return options;
+        }
+
+    }
+
+    DocumentsController::DocumentsController(WorkspaceContext& context, GraphView& graph, TimelineController& timeline)
+        : context_(context), graph_(graph), timeline_(timeline) {
+        connect(context_.document.onModifiedChanged, [this](newui::Document&) {
+            if (!busy_) {   // a save or load flips the flag on its worker thread; its completion callback sets the title
+                showTitle();
+            }
+            return SyncReturn::Handled;
+        });
+        context_.documents.setUnsavedChangesHandler([this](newui::Document&) {
+            const DialogResult result = Dialog::showMessageBox(context_.frame.frameHandle(), "Save changes to " + context_.document.name() + "?", "Unsaved changes",
+                                                              MessageBoxButtons::YesNoCancel, MessageBoxIcon::Warning);
+            if (result == DialogResult::Yes) {
+                context_.document.setViewState(captureView());
+                return newui::UnsavedChangesChoice::Save;
+            }
+            return result == DialogResult::No ? newui::UnsavedChangesChoice::Discard : newui::UnsavedChangesChoice::Cancel;
+        });
+        context_.documents.setSavePathProvider([this](newui::Document&) {
+            std::string file;
+            return Dialog::showSaveFile(context_.frame.frameHandle(), saveAsOptions(context_.document.name()), file) ? file : std::string();
+        });
+    }
+
+    void DocumentsController::beforeDestruction() {
+        task_.cancel();
+        const bool ended = task_.waitFor(std::chrono::seconds(30));   // the task's own destructor joins; this only bounds how long a stuck job is waited on first
+        cancelTimer();
+        if (ended) {
+            context_.document.setTaskProgress(nullptr);   // the progress goes with this controller, the document stays
+        }
+        // These are plain functions that outlive this controller's connections.
+        context_.documents.setUnsavedChangesHandler({});
+        context_.documents.setSavePathProvider({});
+    }
+
+    void DocumentsController::registerFileCommands(CommandRegistry& commands) {
+        commands.add("file.open", "Open", "File", [this] { openFile(); });
+        commands.add("file.save", "Save", "File", [this] { saveFile(); });
+        commands.add("dialog.new", "New document...", "File", [this] { newDocumentDialog(); });
+        commands.add("dialog.setup", "Document setup...", "File", [this] { documentSetup(); });
+    }
+
+    void DocumentsController::registerPageCommands(CommandRegistry& commands) {
+        for (const PageSize& page : kPages) {
+            commands.add(page.command, std::string("New ") + page.name, "File", [this, &page] { newDocument(page.name, page.width, page.height); });
+        }
+    }
+
+    std::string DocumentsController::fileNameOf(const std::string& path) {
+        return std::filesystem::u8path(path).filename().u8string();
+    }
+
+    void DocumentsController::showTitle() {
+        const bool open = context_.model.documentOpen();
+        context_.frame.setTitle(open ? "curvy - " + context_.document.name() + (context_.document.isModified() ? " *" : "") : "curvy");
+    }
+
+    bool DocumentsController::confirmDiscard() {
+        if (!context_.model.documentOpen() || !context_.document.isModified()) {
+            return true;
+        }
+        return context_.documents.confirmDiscardChanges(context_.document);
+    }
+
+    bool DocumentsController::canClose() {
+        return !refuseWhileBusy() && confirmDiscard();
+    }
+
+    void DocumentsController::setBusy(bool busy, const std::string& label) {
+        busy_ = busy;
+        busyLabel_ = label;
+    }
+
+    bool DocumentsController::refuseWhileBusy() {
+        if (busy_) {
+            context_.model.say(busyLabel_ + " - wait for it to finish, or press Esc to cancel");
+        }
+        return busy_;
+    }
+
+    // ---- Open and save, on a worker ----
+
+    void DocumentsController::runTask(const std::string& label, std::function<bool()> work, std::function<void(bool)> finish) {
+        busy_ = true;
+        busyLabel_ = label;
+        taskPercent_ = -1;
+        taskFinish_ = std::move(finish);
+        context_.document.setTaskProgress(&task_.progress());
+        context_.model.say(label + " - Esc cancels");
+        const bool started = task_.start([this, alive = lifetime(), work = std::move(work)](TaskProgress&) {
+            bool ok = false;
+            try {
+                ok = work();
+            } catch (...) {
+            }
+            context_.loop.post([this, alive, ok]() {
+                if (!alive.expired()) {
+                    finishTask(ok);
+                }
+            });
+        });
+        if (!started) {
+            busy_ = false;
+            context_.document.setTaskProgress(nullptr);
+            return;
+        }
+        timer_ = context_.loop.postDelayed(std::chrono::milliseconds(33), [this]() { return tickTask(); });
+    }
+
+    bool DocumentsController::tickTask() {
+        if (!busy_) {
+            timer_ = RunLoop::kInvalidTimerHandle;
+            return true;
+        }
+        const float fraction = task_.progress().fraction();
+        const int percent = fraction < 0.0f ? -1 : int(fraction * 100.0f);
+        if (percent != taskPercent_) {
+            taskPercent_ = percent;
+            context_.model.say(busyLabel_ + (percent < 0 ? std::string() : " " + std::to_string(percent) + "%") + " - Esc cancels");
+        }
+        return false;
+    }
+
+    void DocumentsController::finishTask(bool ok) {
+        task_.waitFor(std::chrono::seconds(10));   // the worker posted this as its last act: it is ending
+        cancelTimer();
+        busy_ = false;
+        context_.document.setTaskProgress(nullptr);
+        std::function<void(bool)> finish = std::move(taskFinish_);
+        taskFinish_ = nullptr;
+        if (finish) {
+            finish(ok);
+        }
+    }
+
+    void DocumentsController::cancelTimer() {
+        if (timer_ != RunLoop::kInvalidTimerHandle) {
+            context_.loop.cancelDelayed(timer_);
+            timer_ = RunLoop::kInvalidTimerHandle;
+        }
+    }
+
+    void DocumentsController::showDocument() {
+        onShowing(*this);
+        context_.canvas.setDocument(&context_.document);
+        graph_.setDocument(&context_.document);
+        context_.model.setDocument(true, context_.document.name());
+        onShown(*this);
+        onPageChanged(*this);
+        showTitle();
+        timeline_.documentShown();
+        applyView(context_.document.viewState());
+        context_.canvas.style().markDirty();
+    }
+
+    ViewState DocumentsController::captureView() const {
+        ViewState view;
+        if (!context_.model.documentOpen()) {
+            return view;
+        }
+        const CanvasView& canvas = context_.canvas;
+        if (!canvas.centered()) {
+            view.canvas = CanvasViewState{canvas.zoom(), canvas.panX(), canvas.panY()};
+        }
+        view.graph = graph_.state();
+        view.graph->open = graphShown.call(false);
+        return view;
+    }
+
+    void DocumentsController::applyView(const ViewState& view) {
+        if (view.canvas) {
+            context_.canvas.setZoom(view.canvas->zoom);
+            context_.canvas.setPan(view.canvas->panX, view.canvas->panY);
+        } else {
+            context_.canvas.zoomToFit(1.0f);
+        }
+        if (view.graph) {
+            graph_.restore(*view.graph);
+        }
+        if (showGraph) {
+            showGraph(view.graph && view.graph->open);
+        }
+    }
+
+    void DocumentsController::openFile(const std::string& path) {
+        if (refuseWhileBusy()) {
+            return;
+        }
+        std::string file = path;
+        if (file.empty()) {
+            FileDialogOptions options;
+            options.title = "Open";
+            options.filters.push_back({"curvy documents", "*.curvy"});
+            options.filters.push_back({"All Files", "*.*"});
+            if (!Dialog::showOpenFile(context_.frame.frameHandle(), options, file) || file.empty()) {
+                return;
+            }
+        }
+        if (!confirmDiscard()) {
+            return;
+        }
+        // The worker rewrites the document, so the canvas lets go of it until the load is over.
+        const bool wasOpen = context_.model.documentOpen();
+        const ViewState previousView = captureView();
+        context_.document.removeView(&context_.canvas);
+        context_.document.removeView(&graph_);
+        context_.canvas.setDocument(nullptr);
+        graph_.setDocument(nullptr);
+        runTask("Opening " + fileNameOf(file), [this, file]() { return context_.document.load(file); }, [this, file, wasOpen, previousView](bool ok) {
+            context_.document.addView(&context_.canvas);
+            context_.document.addView(&graph_);
+            if (ok) {
+                showDocument();
+                context_.model.say("Opened " + fileNameOf(file));
+                onOpened(*this);
+                offerObjectRepair();
+            } else {
+                if (wasOpen) {
+                    context_.document.setViewState(previousView);
+                    showDocument();   // a refused or cancelled load leaves the document as it was
+                }
+                context_.model.say(task_.progress().cancelled() ? std::string("Open cancelled") : "Could not open " + fileNameOf(file) + ": " + context_.document.lastError());
+            }
+        });
+    }
+
+    void DocumentsController::offerObjectRepair() {
+        const auto& problems = context_.document.objectProblems();
+        if (problems.empty()) {
+            return;
+        }
+        std::string text = std::to_string(problems.size()) + (problems.size() == 1 ? " layer or group in this file is damaged:\n\n" : " layers and groups in this file are damaged:\n\n");
+        for (std::size_t i = 0; i < problems.size() && i < 5; ++i) {
+            text += problems[i].text + "\n";
+        }
+        if (problems.size() > 5) {
+            text += "and " + std::to_string(problems.size() - 5) + " more\n";
+        }
+        text += "\nRepair them? Repairing changes their structure, which may undo something that was done on purpose. You can undo it afterwards.";
+        if (Dialog::showMessageBox(context_.frame.frameHandle(), text, "Damaged objects", MessageBoxButtons::YesNo, MessageBoxIcon::Warning) == DialogResult::Yes) {
+            context_.document.repairObjectProblems();
+            context_.model.say("Repaired the damaged objects");
+        } else {
+            context_.model.say("Opened " + std::to_string(problems.size()) + " damaged object(s) without repairing them");
+        }
+    }
+
+    void DocumentsController::saveFile(const std::string& path) {
+        if (refuseWhileBusy()) {
+            return;
+        }
+        if (!context_.model.documentOpen()) {
+            context_.model.say("Nothing is open to save");
+            return;
+        }
+        std::string file = path;
+        if (file.empty() && context_.document.hasFilePath()) {
+            file = context_.document.filePath();
+        }
+        if (file.empty()) {
+            if (!Dialog::showSaveFile(context_.frame.frameHandle(), saveAsOptions(context_.document.name()), file) || file.empty()) {
+                return;
+            }
+        }
+        context_.document.setViewState(captureView());
+        runTask("Saving " + fileNameOf(file), [this, file]() { return context_.document.save(file); }, [this, file](bool ok) {
+            showTitle();
+            context_.model.say(ok ? "Saved " + fileNameOf(file)
+                                  : task_.progress().cancelled() ? std::string("Save cancelled") : "Could not save " + fileNameOf(file) + ": " + context_.document.lastError());
+        });
+    }
+
+    // ---- New and setup ----
+
+    void DocumentsController::newDocument(const std::string& name, float width, float height) {
+        NewDocumentModel settings;
+        settings.loadSetup(double(width), double(height), 72.0, ColorSpace::RGB, PageBackground::White, context_.settings.defaultUnits.length);
+        settings.setName(name);
+        startDocument(settings);
+    }
+
+    void DocumentsController::startDocument(const NewDocumentModel& settings) {
+        if (!confirmDiscard()) {
+            return;
+        }
+        const newui::Color page = settings.background() == PageBackground::Transparent ? newui::Color(1.0f, 1.0f, 1.0f, 0.0f) : newui::Color(1.0f, 1.0f, 1.0f, 1.0f);
+        context_.document.newBlank(settings.name(), float(settings.widthPoints()), float(settings.heightPoints()), float(settings.ppi()), settings.colorMode(), page,
+                                   DocumentUnits{settings.unit(), context_.settings.defaultUnits.angle});
+        context_.canvas.setDocument(&context_.document);
+        graph_.setDocument(&context_.document);
+        context_.canvas.zoomToFit(1.0f);
+        context_.model.setDocument(true, settings.name());
+        onPageChanged(*this);
+        showTitle();
+        timeline_.documentShown();
+        context_.canvas.style().markDirty();
+        context_.model.say("New " + settings.name());
+    }
+
+    bool DocumentsController::newDocumentDialog() {
+        NewDocumentModel settings;
+        if (!NewDocumentDialog::run(context_.frame, settings)) {
+            return false;
+        }
+        startDocument(settings);
+        return true;
+    }
+
+    bool DocumentsController::documentSetup() {
+        if (!context_.model.documentOpen()) {
+            context_.model.say("Nothing is open to set up");
+            return false;
+        }
+        SketchDocument& document = context_.document;
+        const newui::Color white(1.0f, 1.0f, 1.0f, 1.0f);
+        PageBackground background = PageBackground::White;
+        if (document.pageTransparent()) {
+            background = PageBackground::Transparent;
+        } else if (!(document.pageColor() == white)) {
+            background = PageBackground::CurrentFill;
+        }
+        NewDocumentModel settings;
+        settings.loadSetup(double(document.pageWidth()), double(document.pageHeight()), double(document.ppi()), document.colorMode(), background,
+                           document.units().length);
+        settings.setName(document.name());
+        if (!NewDocumentDialog::runSetup(context_.frame, settings, true)) {
+            return false;
+        }
+        if (!settings.name().empty()) {
+            document.setName(settings.name());
+        }
+        document.setPageSize(float(settings.widthPoints()), float(settings.heightPoints()));
+        context_.canvas.zoomToFit(1.0f);
+        document.setPpi(float(settings.ppi()));
+        document.setUnits(DocumentUnits{settings.unit(), document.units().angle});
+        document.setColorMode(settings.colorMode());
+        switch (settings.background()) {
+            case PageBackground::Transparent:
+                document.setPageColor(newui::Color(1.0f, 1.0f, 1.0f, 0.0f));
+                break;
+            case PageBackground::CurrentFill:
+                if (background != PageBackground::CurrentFill) {   // an existing custom color stays when it is unchanged
+                    document.setPageColor(white);
+                }
+                break;
+            default:
+                document.setPageColor(white);
+                break;
+        }
+        context_.model.setDocument(true, document.name());
+        onPageChanged(*this);
+        showTitle();
+        context_.canvas.style().markDirty();
+        context_.model.say("Document setup changed");
+        return true;
+    }
+
+}
