@@ -190,8 +190,8 @@ These work in the graph view; `D B F R G U E X` are also bare hotkeys there (no 
 
 ## Keys and gestures that are not commands
 
-These are handled directly by the key filter (`WorkspaceController::filterKey`, `filterGraphKey`, which ask the canvas input and rings
-controllers in a fixed order) or by a tool, not through `runCommand`. They become commands when the registry in `docs/actions-plan.md` is built.
+These are handled directly by a key filter (`WorkspaceController::filterKey` for the canvas, `GraphController::filterKey` for the graph; each
+asks in a fixed order) or by a tool, not through `runCommand`. They become commands when the registry in `docs/actions-plan.md` is built.
 
 | Key / gesture | Does | Where |
 | --- | --- | --- |

@@ -4,6 +4,8 @@
 #include "curvy/canvasview.h"
 #include "curvy/commandscontroller.h"
 #include "curvy/ringscontroller.h"
+#include "curvy/graphcontroller.h"
+#include "curvy/librarycontroller.h"
 #include "curvy/documentscontroller.h"
 #include "curvy/settingscontroller.h"
 #include "curvy/documentpanel.h"
@@ -170,28 +172,61 @@ namespace curvy {
         bool busy() const { return documentsController_ && documentsController_->busy(); }
 
         // The node graph view over the canvas (the Graph button, Tab and the View ring's Graph slot toggle it).
-        void showGraph(bool show);
-        void toggleGraph();
-        // The graph view shows the input asset library's own graph (LibraryDocument) instead of the document's, and back. The library
-        // commands (new, publish, revert, duplicate) work on the selected subnet of that graph.
-        void showLibraryGraph();
-        void closeLibraryGraph();
-        bool libraryGraphShown() const { return libraryShown_; }
-        LibraryDocument* libraryDocument() { return library_.get(); }
-        GeneratorPreviewStrip* previewStrip() { return previewStrip_.get(); }
-        // `what` is new, publish, revert, duplicate or restore. With an asset name (the Assets panel) it acts on that asset's subnet in the library
-        // graph, made from the installed definition when there is none; without one it acts on the subnet selected in the library graph.
-        void libraryCommand(const std::string& what, const std::string& assetName = std::string());
-        void ensureLibrary();
-        void updateStrokesOfSelectedAsset();
-        void editInputAsset(const std::string& type);
-        void showInputAssetInLibrary(const std::string& type);
-        bool graphShown() const { return graphOverlay_->isVisible(); }
+        // What follows up to nodePanel() forwards to the GraphController and the LibraryController, which say what each one does.
+        void showGraph(bool show) {
+            if (graph_) {
+                graph_->show(show);
+            }
+        }
+        void toggleGraph() {
+            if (graph_) {
+                graph_->toggle();
+            }
+        }
+        void showLibraryGraph() {
+            if (library_) {
+                library_->showGraph();
+            }
+        }
+        void closeLibraryGraph() {
+            if (library_) {
+                library_->closeGraph();
+            }
+        }
+        bool libraryGraphShown() const { return library_ && library_->graphShown(); }
+        LibraryDocument* libraryDocument() { return library_ ? library_->document() : nullptr; }
+        GeneratorPreviewStrip* previewStrip() { return library_ ? library_->previewStrip() : nullptr; }
+        void libraryCommand(const std::string& what, const std::string& assetName = std::string()) {
+            if (library_) {
+                library_->run(what, assetName);
+            }
+        }
+        void ensureLibrary() {
+            if (library_) {
+                library_->ensureDocument();
+            }
+        }
+        void updateStrokesOfSelectedAsset() {
+            if (library_) {
+                library_->updateStrokesOfSelectedAsset();
+            }
+        }
+        void editInputAsset(const std::string& type) {
+            if (library_) {
+                library_->editInputAsset(type);
+            }
+        }
+        void showInputAssetInLibrary(const std::string& type) {
+            if (library_) {
+                library_->showInputAsset(type);
+            }
+        }
+        bool graphShown() const { return graph_ && graph_->shown(); }
         // The data popup for the node selected in the graph view (what the property panel's button does).
         // @reflect ignore=true
-        PointTable& pointTable() { return *pointTable_; }
+        PointTable& pointTable() { return graph_->pointTable(); }
         // @reflect ignore=true
-        NodePanel& nodePanel() { return *nodePanel_; }
+        NodePanel& nodePanel() { return *graph_->nodePanel(); }
         TransformPanel& transformPanel() { return *transformPanel_; }
         SelectPanel& selectPanel() { return *selectPanel_; }
         ToolOptionsPanel& toolOptionsPanel() { return input_->toolOptionsPanel(); }
@@ -211,11 +246,14 @@ namespace curvy {
         // The Edit... button: opens it on the selected asset.
         void editAsset();
         SwatchesTab& swatchesTab() { return *swatchesTab_; }
-        GraphCrumbs& graphCrumbs() { return *graphCrumbs_; }
-        // Runs a command of the node ring ("graph.bypass", ...) on the node selected in the graph view.
-        bool runGraphCommandFor(const std::string& command) { return runGraphCommand(command); }
-        void openPointTable() { showPointTable(); }
-        GraphView& graph() { return *graphView_; }
+        GraphCrumbs& graphCrumbs() { return graph_->crumbs(); }
+        bool runGraphCommandFor(const std::string& command) { return graph_ && graph_->run(command); }
+        void openPointTable() {
+            if (graph_) {
+                graph_->showPointTable();
+            }
+        }
+        GraphView& graph() { return graph_->view(); }
         // The playhead and its strip in the bottom dock (view.timeline; hidden until shown).
         TimelineController& timeline() { return *timeline_; }
 
@@ -252,7 +290,7 @@ namespace curvy {
             }
         }
         void ensureDockShown(DockSide side);
-        bool recentColorKey(std::uint32_t vk, bool shift);
+        bool recentColorKey(std::uint32_t vk, bool shift) { return graph_ && graph_->recentColorKey(vk, shift); }
         bool selectAt(const newui::Point& pt, bool additive) { return input_->selectTool().selectAt(pt, additive); }
         const Marquee& marquee() const { return input_->selectTool().marquee(); }
         void cycleSelectRegion() { input_->selectTool().cycleRegion(); }
@@ -300,8 +338,12 @@ namespace curvy {
         std::string removeScriptCommand(const std::string& id);
         newui::SyncReturn handleKeyUp(newui::View& sender, std::uint32_t keyMask, int keyChar, int repeatCount, std::uint32_t vkCode);
 
+        // Builds the GraphController, which has the graph view the later ones need, and connects what the assets do in it.
+        void createGraphController();
         // Builds the CanvasInputController and the RingsController and connects what other features do with what they say.
         void createInputControllers();
+        // After the documents controller, which the library controller listens to.
+        void createLibraryController();
         // The keyboard goes to the graph while it is shown, else to the canvas.
         void focusSurface();
         // Builds the DocumentsController and connects what other features do when the document changes.
@@ -314,7 +356,7 @@ namespace curvy {
         void addPanelSpecs();
         Panel* createAssetPanel();
         void connectAssetPanel();
-        void connectNodePanel();
+        void connectNodePanelPython();   // the Node panel's code fields reach the console and the trust gate
         void connectPythonPanels();
         void connectSwatches();
         // A panel owned by the root view, which frees it before its views go.
@@ -358,16 +400,6 @@ namespace curvy {
         void runNextStartupScript();
         std::deque<ScriptFile> startupQueue_;
         bool startupRunning_ = false;   // the script that is running now came from the startup folder
-        void buildGraphOverlay();
-        void layoutGraphOverlay();
-        newui::SyncReturn handleCanvasSized(newui::View& sender, const newui::Size& size);
-        void focusGraph();
-        void showPointTable();
-        bool filterGraphKey(std::uint32_t keyMask, std::uint32_t vkCode);
-        bool runGraphCommand(const std::string& command);
-        newui::SyncReturn handleGraphMouseDown(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
-        newui::SyncReturn handleGraphMouseMove(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
-        newui::SyncReturn handleGraphMouseUp(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         void paintTop(BLContext& ctx) const;
 
         newui::Frame& frame_;
@@ -378,30 +410,15 @@ namespace curvy {
         newui::DocumentController documents_;
         SketchDocument& document_;   // owned by documents_
         CanvasView* canvas_ = nullptr;
-        GraphView* graphView_ = nullptr;
-        newui::SubView* graphOverlay_ = nullptr;
-        std::unique_ptr<newui::ToolFrame> pointFrame_;
-        std::unique_ptr<PointTable> pointTable_;
+        GraphView* graphView_ = nullptr;   // the graph controller's, kept for the selection it holds
+        newui::ComponentRef<GraphController> graph_;
         // The panels are owned by the root view (it frees them before its views go) and parented in the right dock or a floating frame.
-        newui::ComponentRef<NodePanel> nodePanel_;
         newui::ComponentRef<TransformPanel> transformPanel_;
         newui::ComponentRef<SelectPanel> selectPanel_;
         // What the feature controllers refer to; they are owned by the root view, and the destructor frees the ones still there.
         std::optional<WorkspaceContext> context_;
         newui::ComponentRef<TimelineController> timeline_;
-        std::unique_ptr<LibraryDocument> library_;
-        bool libraryShown_ = false;
-        newui::SubView* libraryBanner_ = nullptr;   // in the graph overlay, which owns it
-        newui::Label* libraryUnpublished_ = nullptr;   // the banner's marker and button
-        newui::Button* libraryPublish_ = nullptr;
-        std::unique_ptr<GeneratorPreviewStrip> previewStrip_;   // the test-stroke strip under the library graph
-        StrokeData lastStroke_;                                 // the last stroke a tool recorded, for the strip's "Last stroke"
-        newui::Connection libraryChangedConnection_;
-        newui::Connection librarySelectionConnection_;
-        void refreshPreviewStrip();
-        // The banner's marker says what is not published; its button publishes the asset LibraryDocument::publishTarget names.
-        void refreshLibraryPublishState();
-        void showLibraryBanner(bool shown);
+        newui::ComponentRef<LibraryController> library_;
         std::shared_ptr<AssetManagerModel> assetModel_;   // shared with the panel, which can outlive this
         newui::ComponentRef<AssetManagerPanel> assetPanel_;
         ScriptConsole* scriptConsole_ = nullptr;   // the application's, outlives the window
@@ -415,7 +432,6 @@ namespace curvy {
         bool installFlushQueued_ = false;
         newui::ComponentRef<PyConsolePanel> pyConsolePanel_;
         newui::ComponentRef<ScriptEditorPanel> scriptEditorPanel_;
-        std::unique_ptr<GraphCrumbs> graphCrumbs_;
         newui::ComponentRef<CanvasInputController> input_;
         newui::ComponentRef<RingsController> rings_;
         newui::ComponentRef<PanelsController> panels_;   // built before context_, which refers to its layout

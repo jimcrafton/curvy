@@ -34,7 +34,7 @@ These operations have no input-asset special handling: `UserAssetLibrary::publis
 asset's category, a new one gets `Input`; there is no "needs an input" check). The only difference between assets is where their nodes end up: instances
 in the document, the editable source subnet in the library graph. The Assets panel's "..." menu (with an asset selected) has **Open in library graph** (shows the library graph with the asset's subnet selected, and so the test-stroke strip),
 **Publish to library**,
-**Revert to published version**, **Duplicate** and **Restore shipped version**; they call `WorkspaceController::libraryCommand(what, assetName)`, which
+**Revert to published version**, **Duplicate** and **Restore shipped version**; they call `LibraryController::run(what, assetName)`, which
 opens the asset's subnet in the library graph (made from the installed definition when there is none, `LibraryDocument::openAsset`) without showing the
 graph. The panel's "Update instances" banner button and `library.updateStrokes` are the same operation (`updateAssetInstances`); only the way the asset is picked differs.
 
@@ -65,7 +65,7 @@ recorded; a cook that fails shows no result (`GeneratorPreviewStrip::message()` 
 | `SketchDocument::appendLook`, `addStroke`, `PathLook::inputAsset` | `sketchdocument.h`, `sketchobjects.cpp` |
 | `UserAssetLibrary` | `userassetlibrary.h` (user folder, seed, load, list, restore default) |
 | `LibraryDocument` | `librarydocument.h` (a `GraphDocument`); `GraphView` now holds a `GraphDocument*` (`sketchDocument()` is null while the library shows) |
-| `TestStrokes`, `StrokePreview`, the strip | `teststrokes.h`, `strokepreview.h` (cooks a stroke through an installed asset or an unpublished subnet), `generatorpreview.h` (`StrokePlotView`, `StrokeSampleView`, `GeneratorPreviewStrip`); the workspace shows it in `showLibraryGraph` and refreshes it from the library's `onGraphChanged` and the selection |
+| `TestStrokes`, `StrokePreview`, the strip | `teststrokes.h`, `strokepreview.h` (cooks a stroke through an installed asset or an unpublished subnet), `generatorpreview.h` (`StrokePlotView`, `StrokeSampleView`, `GeneratorPreviewStrip`); `LibraryController::showGraph` shows it and refreshes it from the library's `onGraphChanged` and the selection |
 | Python | `curvy.input`, see `docs/py-curvy-module.md` |
 
 ## Known limits

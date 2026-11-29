@@ -67,10 +67,10 @@ namespace {
 
 }
 
-TEST_F(DocumentsControllerTest, aNewDocumentChangesThePageOnly) {
+TEST_F(DocumentsControllerTest, aNewDocumentIsAboutToBeShownAndChangesThePage) {
     recordAll();
     window().newDocument("New", 612.0f, 792.0f);
-    EXPECT_EQ(events_, std::vector<std::string>({"page"}));
+    EXPECT_EQ(events_, std::vector<std::string>({"showing", "page"}));
 }
 
 TEST_F(DocumentsControllerTest, anOpenSaysEachStepInOrderAndBringsTheSavedGraphViewBack) {

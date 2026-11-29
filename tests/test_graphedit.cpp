@@ -29,7 +29,7 @@ namespace {
             graph_ = &window().graph();
             graph_->fit();
             messages_.clear();
-            graph_->onMessage = [this](const std::string& text) { messages_.push_back(text); };
+            graph_->onMessage.set(listener_, [this](const std::string& text) { messages_.push_back(text); });
         }
 
         std::size_t indexOf(jitnodes::NodeId id) const {
@@ -80,6 +80,7 @@ namespace {
         curvy::GraphView* graph_ = nullptr;
         jitnodes::NodeId circle_ = jitnodes::invalidNodeId, fill_ = jitnodes::invalidNodeId;
         std::vector<std::string> messages_;
+        newui::Component listener_;   // of the graph view's message callback
     };
 
 }

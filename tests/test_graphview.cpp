@@ -75,6 +75,7 @@ namespace {
 
     struct ClipboardFixture {
         curvy::SketchDocument document;
+        newui::Component owner;   // of the view's callbacks
         curvy::GraphView view;
         std::string clipboard;
         std::vector<std::string> messages;
@@ -84,7 +85,7 @@ namespace {
             view.setDocument(&document);
             view.setClipboard = [this](const std::string& text) { clipboard = text; };
             view.getClipboard = [this]() { return clipboard; };
-            view.onMessage = [this](const std::string& text) { messages.push_back(text); };
+            view.onMessage.set(owner, [this](const std::string& text) { messages.push_back(text); });
         }
 
         std::size_t countOf(const std::string& type) {
@@ -183,10 +184,10 @@ TEST(GraphViewTest, whatReactsToPastedNodesJoinsThePasteUndoStep) {
     f.view.selectionModel().set(line);
     ASSERT_TRUE(f.view.copySelected());
     std::size_t seen = 0;
-    f.view.onPasted = [&](std::uint32_t scope, const std::vector<curvy::NodeRef>& pasted) {
+    f.view.onPasted.set(f.owner, [&](std::uint32_t scope, const std::vector<curvy::NodeRef>& pasted) {
         seen = pasted.size();
         f.document.addGraphNode("null", "reaction", scope);
-    };
+    });
     const std::size_t depth = f.document.undoStack().depth();
     ASSERT_TRUE(f.view.pasteClipboard());
     EXPECT_EQ(seen, 1u);

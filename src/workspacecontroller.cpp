@@ -13,8 +13,6 @@
 #include "curvy/theme.h"
 
 #include <jitnodes/graph/assetLibrary.h>
-#include <newui/automation.h>
-#include <newui/bundle.h>
 #include <newui/dialogs.h>
 #include <newui/font.h>
 #include <newui/runloop.h>
@@ -72,13 +70,66 @@ namespace curvy {
         panels_->docks().refresh();
     }
 
+    void WorkspaceController::createGraphController() {
+        graph_ = frame_.rootView().createOwned<GraphController>(frame_, *canvas_, document_, *model_, *panels_);
+        graphView_ = &graph_->view();
+        listen(graph_->onFocusReleased, [this]() { focusCanvas(); });
+        listen(graph_->onGraphCommandDone, [this]() {
+            if (transformPanel_) {
+                transformPanel_->refresh();
+            }
+            if (selectPanel_) {
+                selectPanel_->refresh();
+            }
+        });
+        graphView_->onPasted.set(*this, [this](std::uint32_t scope, const std::vector<NodeRef>& pasted) {
+            if (!assetEvents_) {
+                return;
+            }
+            std::vector<jitnodes::NodeId> ids;
+            for (const NodeRef& ref : pasted) {
+                ids.push_back(ref.id);
+            }
+            const std::string errors = assetEvents_->fireCreatedFor(document_, &graphView_->selectionModel(), scope, ids, "pasted");
+            if (!errors.empty()) {
+                model_->say(errors);
+            }
+        });
+        wireAssetEvents();
+        graphView_->onKeyUp.add(this, &WorkspaceController::handleKeyUp);
+    }
+
+    void WorkspaceController::createLibraryController() {
+        library_ = frame_.rootView().createOwned<LibraryController>(*context_, *graph_, *input_, *documentsController_);
+        library_->inputAssetsFolder.set(*this, [this]() { return userInputAssetsFolder(); });
+        library_->updateInstances.set(*this, [this](const std::string& type, std::size_t& count) { return updateAssetInstances(type, count); });
+        listen(library_->onAssetsChanged, [this]() {
+            if (assetModel_) {
+                assetModel_->refresh();
+            }
+        });
+    }
+
     void WorkspaceController::createInputControllers() {
         input_ = frame_.rootView().createOwned<CanvasInputController>(*context_, *graphView_, *panels_, *commands_, *settingsController_);
         rings_ = frame_.rootView().createOwned<RingsController>(*context_, *graphView_, *panels_, *commands_, *input_);
         input_->graphShown.set(*this, [this]() { return graphShown(); });
         rings_->graphShown.set(*this, [this]() { return graphShown(); });
-        listen(input_->onStrokeRecorded, [this](const StrokeData& stroke) { lastStroke_ = stroke; });
-        listen(input_->onEditInputAsset, [this](const std::string& type) { editInputAsset(type); });
+        // What the graph view takes from the canvas input and the rings.
+        graph_->ringKey.set(*this, [this](std::uint32_t vk, bool shift) {
+            if (!menu().isOpen()) {
+                return false;
+            }
+            rings_->handleKey(vk, shift, [this]() { graph_->focus(); });
+            return true;
+        });
+        listen(graph_->onSpacePressed, [this](std::uint32_t mask) { input_->holdSpace(mask); });
+        listen(graph_->onRingRequested, [this](const Point& at) {
+            input_->setPointer(at);
+            openRing(true);
+        });
+        listen(graph_->onPointerMoved, [this](const Point& pt, std::uint32_t buttons, std::uint32_t keys) { input_->mouseMoved(pt, buttons, keys); });
+        listen(graph_->onPointerReleased, [this](const Point& pt, std::uint32_t buttons, std::uint32_t keys) { input_->mouseReleased(pt, buttons, keys); });
         listen(input_->onFocusReleased, [this]() { focusCanvas(); });
         listen(rings_->onCommandDone, [this]() { focusSurface(); });
         listen(rings_->onUnitsChanged, [this]() {
@@ -90,7 +141,7 @@ namespace curvy {
 
     void WorkspaceController::focusSurface() {
         if (graphShown()) {
-            focusGraph();
+            graph_->focus();
         } else {
             focusCanvas();
         }
@@ -100,11 +151,6 @@ namespace curvy {
         documentsController_ = frame_.rootView().createOwned<DocumentsController>(*context_, *graphView_, *timeline_);
         documentsController_->graphShown.set(*this, [this]() { return graphShown(); });
         documentsController_->showGraph.set(*this, [this](bool show) { showGraph(show); });
-        listen(documentsController_->onShowing, [this]() {
-            if (libraryShown_) {
-                closeLibraryGraph();
-            }
-        });
         listen(documentsController_->onShown, [this]() {
             if (assetEvents_) {
                 assetEvents_->remember(document_);
@@ -329,7 +375,6 @@ namespace curvy {
         document_.addView(canvas_);   // the canvas shows no page until a document is started (newDocument)
         settingsController_->applyContentBackground();
 
-        buildGraphOverlay();
         panels_ = frame_.rootView().createOwned<PanelsController>(frame_, settings_, *model_);
         listen(panels_->onSettingsChanged, [this]() { saveSettings(); });
         listen(panels_->onVisibilityChanged, [this]() {
@@ -343,6 +388,7 @@ namespace curvy {
                 panels_->capture();   // the floating windows move without telling anyone
             }
         });
+        createGraphController();
         commands_ = frame_.rootView().createOwned<CommandsController>(frame_, *model_, *loop_, *canvas_, *graphView_, settingsPath());
         commands_->busyTask.set(*this, [this]() {
             return busy() ? std::optional<std::string>(documentsController_->busyLabel()) : std::nullopt;
@@ -353,6 +399,7 @@ namespace curvy {
         timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, panels_->docks());
         timeline_->canMoveTime.set(*this, [this]() { return !busy(); });
         createDocumentsController();
+        createLibraryController();
         listen(document_.onTimeMoved, [this]() { followTime(); });
         listen(timeline_->onControlUsed, [this]() { focusSurface(); });
         registerCommands();
@@ -372,12 +419,7 @@ namespace curvy {
                           return documentPanel_.get();
                       },
                       {}});
-        panels_->add({"node", "Node", DockSide::Right, false,
-                      [this]() -> Panel* {
-                          nodePanel_ = makePanel<NodePanel>(document_, *canvas_);
-                          return nodePanel_.get();
-                      },
-                      [this]() { connectNodePanel(); }});
+        graph_->addNodePanel();
         panels_->add({"transform", "Transform", DockSide::Right, false,
                       [this]() -> Panel* {
                           transformPanel_ = makePanel<TransformPanel>(document_, graphView_->selectionModel());
@@ -432,10 +474,11 @@ namespace curvy {
         if (!panels_->build()) {
             return;
         }
+        connectNodePanelPython();
         // Whatever the selection is, picked in the graph view or on the canvas, is what the panel shows.
         graphView_->selectionModel().onChanged += [this](SelectionModel& selection) {
-            if (nodePanel_) {
-                nodePanel_->show(selection.primary());
+            if (graph_ && graph_->nodePanel()) {
+                graph_->nodePanel()->show(selection.primary());
             }
             if (transformPanel_) {
                 transformPanel_->refresh();
@@ -449,20 +492,9 @@ namespace curvy {
         connectSwatches();
     }
 
-    void WorkspaceController::connectNodePanel() {
-        listen(nodePanel_->onCommand, [this](const std::string& command) {
-            runGraphCommand(command);
-            if (graphOverlay_->isVisible()) {
-                focusGraph();
-            }
-        });
-        listen(nodePanel_->onRefused, [this](const std::string& message) { model_->say(message); });
-        listen(nodePanel_->onCodeToggled, [this](bool open) { panels_->setRightDockWidened(NodePanel::kCodeWidth, open); });
-        listen(nodePanel_->onEdited, [this]() {
-            graphView_->style().markDirty();
-            canvas_->style().markDirty();
-        });
-        nodePanel_->onCheckPython.set(*this, [this](const std::string& code) -> std::optional<SyntaxProblem> {
+    void WorkspaceController::connectNodePanelPython() {
+        NodePanel& panel = *graph_->nodePanel();
+        panel.onCheckPython.set(*this, [this](const std::string& code) -> std::optional<SyntaxProblem> {
             return scriptConsole_ != nullptr ? scriptConsole_->checkSyntax(code) : std::nullopt;
         });
         const auto trustCode = [this](const std::string& code) {
@@ -470,14 +502,8 @@ namespace curvy {
                 pythonNodeTrust_->trust(code);
             }
         };
-        listen(nodePanel_->onPythonCodeCommitted, trustCode);
-        listen(nodePanel_->onPythonCodeAllowed, trustCode);
-        if (auto* data = dynamic_cast<Button*>(nodePanel_->findView("graphDataButton"))) {
-            data->onClick += [this](Control&) {
-                showPointTable();
-                return SyncReturn::Handled;
-            };
-        }
+        listen(panel.onPythonCodeCommitted, trustCode);
+        listen(panel.onPythonCodeAllowed, trustCode);
     }
 
     // After both Python panels are in the dock: each one's events reach the other.
@@ -527,8 +553,8 @@ namespace curvy {
             showTitle();   // the modified marker is not refreshed while a script runs
             graphView_->style().markDirty();
             canvas_->style().markDirty();
-            if (nodePanel_) {
-                nodePanel_->show(graphView_->selectionModel().primary());
+            if (graph_ && graph_->nodePanel()) {
+                graph_->nodePanel()->show(graphView_->selectionModel().primary());
             }
             if (transformPanel_) {
                 transformPanel_->refresh();
@@ -603,7 +629,7 @@ namespace curvy {
                 documentPanel_->fitHeight();
             }
         };
-        if (SwatchPaletteController* cardSwatches = nodePanel_->swatches()) {
+        if (SwatchPaletteController* cardSwatches = graph_->nodePanel()->swatches()) {
             wireSwatchActions(*cardSwatches);
         }
     }
@@ -625,8 +651,8 @@ namespace curvy {
             document_.setGraphFloats(fill, {{"r", swatch.r}, {"g", swatch.g}, {"b", swatch.b}, {"alpha", swatch.a}}, "Use Swatch");
             graphView_->style().markDirty();
             canvas_->style().markDirty();
-            nodePanel_->show(graphView_->selected());
-            model_->say(swatch.name.empty() ? "Fill set from the swatch" : "Fill set to " + swatch.name);
+            graph_->nodePanel()->show(graphView_->selected());
+            model_->say(swatch.name.empty() ?"Fill set from the swatch" : "Fill set to " + swatch.name);
         } catch (const std::exception& problem) {
             model_->say(problem.what());
         }
@@ -730,537 +756,6 @@ namespace curvy {
         ensureDockShown(DockSide::Right);
     }
 
-    // Resources/graphView.newui (from docs/mockups/graphView.html) lies over the canvas, hidden until the Graph button or Tab shows it.
-    void WorkspaceController::buildGraphOverlay() {
-        View* loaded = Bundle::instance().loadView("graphView");
-        graphOverlay_ = dynamic_cast<SubView*>(loaded);
-        if (graphOverlay_ == nullptr) {
-            delete loaded;
-            throw std::runtime_error("WorkspaceController: Resources/graphView.newui did not load");
-        }
-        graphView_ = dynamic_cast<GraphView*>(graphOverlay_->findView("graphNodes"));
-        if (graphView_ == nullptr) {
-            throw std::runtime_error("WorkspaceController: graphView.newui has no GraphView named \"graphNodes\"");
-        }
-        graphOverlay_->setVisible(false);
-        canvas_->addChild(graphOverlay_);
-        document_.addView(graphView_);
-        canvas_->onSizeChanged.add(this, &WorkspaceController::handleCanvasSized);
-
-        graphView_->onSelectionChanged = [this]() {
-            model_->say(graphView_->hint());
-            graphCrumbs_->show(graphView_->levelNames());
-            refreshLibraryPublishState();   // also how entering or leaving a subnet is told
-        };
-        graphView_->onViewChanged = [this]() {
-            if (auto* zoom = find<Label>(frame_, "graphZoom")) {
-                zoom->setText(std::to_string(int(std::lround(graphView_->zoom() * 100.0))) + "%");
-            }
-        };
-        graphView_->onCloseRequested = [this]() { showGraph(false); };
-        graphView_->onMessage = [this](const std::string& text) { model_->say(text); };
-        graphView_->onKeyFilter = [this](std::uint32_t mask, std::uint32_t vk) { return filterGraphKey(mask, vk); };
-        graphView_->onPasted = [this](std::uint32_t scope, const std::vector<NodeRef>& pasted) {
-            if (!assetEvents_) {
-                return;
-            }
-            std::vector<jitnodes::NodeId> ids;
-            for (const NodeRef& ref : pasted) {
-                ids.push_back(ref.id);
-            }
-            const std::string errors = assetEvents_->fireCreatedFor(document_, &graphView_->selectionModel(), scope, ids, "pasted");
-            if (!errors.empty()) {
-                model_->say(errors);
-            }
-        };
-        wireAssetEvents();
-        graphView_->onKeyUp.add(this, &WorkspaceController::handleKeyUp);
-        graphView_->onMouseDown.add(this, &WorkspaceController::handleGraphMouseDown);
-        graphView_->onMouseMove.add(this, &WorkspaceController::handleGraphMouseMove);
-        graphView_->onMouseUp.add(this, &WorkspaceController::handleGraphMouseUp);
-
-        auto* crumbBox = dynamic_cast<SubView*>(graphOverlay_->findView("graphCrumbs"));
-        auto* crumbCurrent = dynamic_cast<Label*>(graphOverlay_->findView("graphCrumb"));
-        if (crumbBox == nullptr || crumbCurrent == nullptr) {
-            throw std::runtime_error("WorkspaceController: graphView.newui has no graphCrumbs / graphCrumb");
-        }
-        graphCrumbs_ = std::make_unique<GraphCrumbs>(*crumbBox, *crumbCurrent);
-        graphCrumbs_->onNavigate = [this](std::size_t level) {
-            graphView_->goToLevel(level);
-            focusGraph();
-        };
-
-        View* popup = Bundle::instance().loadView("pointTable");
-        auto* popupView = dynamic_cast<SubView*>(popup);
-        if (popupView == nullptr) {
-            delete popup;
-            throw std::runtime_error("WorkspaceController: Resources/pointTable.newui did not load");
-        }
-        pointFrame_ = std::make_unique<ToolFrame>();
-        pointFrame_->setTitle("Data");
-        pointFrame_->setBounds(Rect(0.0f, 0.0f, 660.0f, 500.0f));
-        pointFrame_->setMinimumSize(Size(380.0f, 260.0f));
-        pointFrame_->setActivatesOnClick(true);   // its filter field takes keystrokes
-        if (frame_.frameHandle() == nullptr || !pointFrame_->initialize(frame_.frameHandle())) {
-            throw std::runtime_error("WorkspaceController: the data window could not be created (the main window does not exist yet)");
-        }
-#ifdef CURVY_GUI_AUTOMATION
-        pointFrame_->rootView().setName("dataRoot");   // the workspace's own root is "rootview" too, and the driver finds the first
-        Automation::expose(pointFrame_->rootView());
-#endif
-        pointFrame_->rootView().addChild(popupView);
-        pointFrame_->rootView().onSizeChanged += [popupView](View&, const Size& size) {
-            const Rect all(0.0f, 0.0f, size.width, size.height);
-            popupView->setBounds(all);
-            if (View* box = popupView->findView("pointTableBox")) {
-                box->setBounds(all);
-            }
-            popupView->updateLayout();
-            return SyncReturn::Handled;
-        };
-        pointFrame_->onClosed += [this](ToolFrame&) {
-            pointTable_->hide();
-            return SyncReturn::Handled;
-        };
-        pointTable_ = std::make_unique<PointTable>(*popupView, document_);
-        pointTable_->onHidden = [this]() {
-            pointFrame_->hide();
-            focusGraph();
-        };
-        if (auto* fit = dynamic_cast<Button*>(graphOverlay_->findView("graphFitButton"))) {
-            fit->onClick += [this](Control&) {
-                graphView_->fit();
-                focusGraph();
-                return SyncReturn::Handled;
-            };
-        }
-        libraryBanner_ = dynamic_cast<SubView*>(graphOverlay_->findView("libraryBanner"));
-        libraryUnpublished_ = dynamic_cast<Label*>(graphOverlay_->findView("libraryUnpublished"));
-        libraryPublish_ = dynamic_cast<Button*>(graphOverlay_->findView("libraryPublishButton"));
-        if (libraryPublish_ != nullptr) {
-            libraryPublish_->onClick += [this](Control&) {
-                libraryCommand("publish");
-                focusGraph();
-                return SyncReturn::Handled;
-            };
-        }
-        if (auto* back = dynamic_cast<Button*>(graphOverlay_->findView("libraryBackLink"))) {
-            back->onClick += [this](Control&) {
-                closeLibraryGraph();
-                focusGraph();
-                return SyncReturn::Handled;
-            };
-        }
-    }
-
-    void WorkspaceController::showLibraryBanner(bool shown) {
-        if (libraryBanner_ != nullptr && libraryBanner_->isVisible() != shown) {
-            libraryBanner_->setVisible(shown);
-            if (View* main = libraryBanner_->parent()) {
-                main->updateLayout();
-                main->style().markDirty();
-            }
-        }
-    }
-
-    SyncReturn WorkspaceController::handleCanvasSized(View&, const Size&) {
-        layoutGraphOverlay();
-        return SyncReturn::Handled;
-    }
-
-    void WorkspaceController::layoutGraphOverlay() {
-        const Rect client = canvas_->getClientBounds();
-        const Rect all(0.0f, 0.0f, client.width(), client.height());
-        graphOverlay_->setBounds(all);
-        if (View* box = graphOverlay_->findView("graphViewBox")) {
-            box->setBounds(all);
-        }
-        graphOverlay_->updateLayout();
-    }
-
-    // While the Node panel's colour card is open the number keys 1 to 8 apply the recent colours. The card lies over the canvas, so a click in it
-    // leaves the keyboard with the canvas as often as with the graph view; both filters ask.
-    bool WorkspaceController::recentColorKey(std::uint32_t vk, bool shift) {
-        if (shift || vk < vkNumber1 || vk > vkNumber8 || !nodePanel_ || !nodePanel_->colorPickerOpen()) {
-            return false;
-        }
-        const std::size_t index = vk - vkNumber1;
-        if (nodePanel_->useRecentColor(index)) {
-            graphView_->style().markDirty();
-            canvas_->style().markDirty();
-            model_->say("Recent colour " + std::to_string(index + 1));
-        } else {
-            model_->say("No recent colour " + std::to_string(index + 1));
-        }
-        return true;
-    }
-
-    bool WorkspaceController::filterGraphKey(std::uint32_t mask, std::uint32_t vk) {
-        if ((mask & (kmAlt | kmCtrl)) != 0) {
-            return false;
-        }
-        const bool shift = (mask & kmShift) != 0;
-        if (menu().isOpen()) {
-            rings_->handleKey(vk, shift, [this]() { focusGraph(); });
-            return true;
-        }
-        if (vk == vkSpaceBar) {
-            input_->holdSpace(mask);
-            return true;
-        }
-        if (recentColorKey(vk, shift)) {
-            return true;
-        }
-        const std::string key = RingsController::keyName(vk);
-        if (!key.empty() && !shift) {
-            for (const RadialSlot& slot : RingsController::nodeRing("").slots) {
-                if (slot.key == key) {
-                    runGraphCommand(slot.command);
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    SyncReturn WorkspaceController::handleGraphMouseDown(View&, const Point& pt, std::uint32_t buttons, std::uint32_t) {
-        nodePanel_->closeColorPicker();
-        if ((buttons & mbmRightButton) != 0) {
-            input_->setPointer(graphView_->mapTo(*canvas_, pt));
-            openRing(true);
-        }
-        return SyncReturn::Handled;
-    }
-
-    SyncReturn WorkspaceController::handleGraphMouseMove(View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
-        return input_->mouseMoved(graphView_->mapTo(*canvas_, pt), buttons, keys);
-    }
-
-    SyncReturn WorkspaceController::handleGraphMouseUp(View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
-        return input_->mouseReleased(graphView_->mapTo(*canvas_, pt), buttons, keys);
-    }
-
-    bool WorkspaceController::runGraphCommand(const std::string& command) {
-        if (command.rfind("graph.", 0) != 0) {
-            return false;
-        }
-        const NodeRef selected = graphView_->selected();
-        try {
-            if (command == "graph.exit") {
-                if (!graphView_->exit()) {
-                    model_->say("Already at the root");
-                }
-                return true;
-            }
-            if (!selected.valid() || !document_.hasNode(selected)) {
-                model_->say("Select a node first");
-                return true;
-            }
-            const std::string name = document_.node(selected).name();
-            if (command == "graph.display") {
-                document_.setNodeDisplayed(selected);
-                model_->say("Showing " + name + " on the canvas");
-            } else if (command == "graph.bypass") {
-                const bool now = !document_.node(selected).bypassed();
-                document_.setNodeBypassed(selected, now);
-                model_->say(name + (now ? " bypassed" : " enabled"));
-            } else if (command == "graph.freeze") {
-                const bool now = !document_.node(selected).frozen();
-                document_.setNodeFrozen(selected, now);
-                model_->say(name + (now ? " frozen" : " unfrozen"));
-            } else if (command == "graph.rename") {
-                nodePanel_->focusName();
-                model_->say("Type the new name and press Enter");
-                return true;
-            } else if (command == "graph.group") {
-                const NodeRef group = document_.groupNode(selected);
-                graphView_->select(NodeRef());
-                graphView_->select(group);
-                model_->say("Grouped " + name);
-            } else if (command == "graph.ungroup") {
-                const std::vector<NodeRef> out = document_.ungroup(selected);
-                graphView_->select(NodeRef());
-                if (!out.empty()) {
-                    graphView_->select(out.front());
-                }
-                model_->say("Ungrouped " + name);
-            } else if (command == "graph.enter") {
-                if (!graphView_->enter(selected)) {
-                    model_->say("Only a layer or group can be entered");
-                }
-                return true;
-            } else if (command == "graph.data") {
-                showPointTable();
-                return true;
-            } else {
-                model_->say("(" + command + " is not wired yet)");
-                return true;
-            }
-        } catch (const std::exception& error) {
-            model_->say(error.what());
-        }
-        nodePanel_->show(graphView_->selected());
-        transformPanel_->refresh();
-        selectPanel_->refresh();
-        graphView_->style().markDirty();
-        canvas_->style().markDirty();
-        return true;
-    }
-
-    void WorkspaceController::showPointTable() {
-        if (!graphView_->selected().valid()) {
-            model_->say("Select a node to see its data");
-            return;
-        }
-        if (!pointFrame_->isVisible()) {
-            const Rect screen = canvas_->localToScreen(canvas_->getClientBounds());
-            const float w = pointFrame_->getBounds().width(), h = pointFrame_->getBounds().height();
-            pointFrame_->moveTo(Rect(screen.left() + (screen.width() - w) * 0.5f, screen.top() + (screen.height() - h) * 0.5f, w, h));
-        }
-        pointTable_->show(graphView_->selected());
-        pointFrame_->show();
-        pointTable_->root()->updateLayout();
-    }
-
-    void WorkspaceController::focusGraph() {
-        if (RootView* root = graphView_->rootView()) {
-            root->setFocusedSubView(graphView_);
-        }
-    }
-
-    void WorkspaceController::ensureLibrary() {
-        if (!library_) {
-            library_ = std::make_unique<LibraryDocument>(userInputAssetsFolder(), userInputAssetsFolder().parent_path() / "library.curvy");
-            if (!library_->loadGraph()) {
-                model_->say("The library graph did not load");
-            }
-        }
-    }
-
-    void WorkspaceController::showLibraryGraph() {
-        if (!model_->documentOpen()) {
-            model_->say("Open or start a document first");
-            return;
-        }
-        ensureLibrary();
-        libraryShown_ = true;
-        graphView_->setDocument(library_.get());
-        nodePanel_->setGraphDocument(library_.get());
-        if (previewStrip_ == nullptr) {
-            if (auto* main = dynamic_cast<SubView*>(graphOverlay_->findView("graphMain"))) {
-                previewStrip_ = std::make_unique<GeneratorPreviewStrip>(*main);
-            }
-        }
-        libraryChangedConnection_ = library_->onGraphChanged.add([this](GraphDocument&) {
-            refreshPreviewStrip();
-            refreshLibraryPublishState();
-            return SyncReturn::Handled;
-        });
-        librarySelectionConnection_ = graphView_->selectionModel().onChanged.add([this](SelectionModel&) {
-            refreshPreviewStrip();
-            refreshLibraryPublishState();
-            return SyncReturn::Handled;
-        });
-        if (previewStrip_ != nullptr) {
-            previewStrip_->setLastStroke(lastStroke_);
-            previewStrip_->setVisible(true);
-        }
-        refreshPreviewStrip();
-        showGraph(true);
-        showLibraryBanner(true);
-        refreshLibraryPublishState();
-        model_->say("Input asset library graph: Back to document (Alt+Left) returns");
-    }
-
-    void WorkspaceController::closeLibraryGraph() {
-        if (!libraryShown_) {
-            return;
-        }
-        if (library_ && !library_->saveGraph()) {
-            model_->say("The library graph did not save");
-        }
-        libraryShown_ = false;
-        showLibraryBanner(false);
-        library_->onGraphChanged.remove(libraryChangedConnection_);
-        graphView_->selectionModel().onChanged.remove(librarySelectionConnection_);
-        if (previewStrip_ != nullptr) {
-            previewStrip_->setVisible(false);
-        }
-        graphView_->setDocument(&document_);
-        nodePanel_->setGraphDocument(nullptr);
-        graphView_->style().markDirty();
-    }
-
-    void WorkspaceController::refreshLibraryPublishState() {
-        if (!libraryShown_ || !library_ || libraryUnpublished_ == nullptr || libraryPublish_ == nullptr) {
-            return;
-        }
-        const NodeRef target = library_->publishTarget(graphView_->selectionModel().primary(), graphView_->scope());
-        const bool publishable = target.valid() && library_->hasUnpublishedChanges(target);
-        std::string others;
-        for (const NodeRef& changed : library_->unpublished()) {
-            if (!(changed == target)) {
-                others += (others.empty() ? "" : ", ") + library_->node(changed).name();
-            }
-        }
-        std::string text;
-        if (publishable) {
-            text = "\xE2\x97\x8F " + library_->node(target).name() + " has unpublished changes";
-        } else if (!others.empty()) {
-            text = "\xE2\x97\x8F Unpublished: " + others + (target.valid() ? "" : " (select one)");
-        } else if (target.valid()) {
-            text = library_->node(target).name() + " is published";
-        }
-        libraryUnpublished_->setText(text);
-        libraryPublish_->setEnabled(publishable);
-        libraryUnpublished_->style().markDirty();
-        libraryPublish_->style().markDirty();
-    }
-
-    void WorkspaceController::refreshPreviewStrip() {
-        if (previewStrip_ == nullptr || !libraryShown_ || !library_) {
-            return;
-        }
-        const NodeRef selected = graphView_->selectionModel().primary();
-        jitnodes::NodeId subject = jitnodes::invalidNodeId;
-        if (selected.valid() && library_->hasNode(selected)) {
-            // A node inside an asset's subnet stands for that asset: the strip shows the top-level subnet that holds the selection.
-            const std::vector<jitnodes::NodeId>& path = library_->scopePath(selected.scope);
-            if (!path.empty()) {
-                subject = path.front();
-            } else if (library_->node(selected).childNetwork() != nullptr) {
-                subject = selected.id;
-            }
-        }
-        previewStrip_->setSubject(&library_->network(), subject);
-    }
-
-    void WorkspaceController::libraryCommand(const std::string& what, const std::string& assetName) {
-        if (assetName.empty() && (!libraryShown_ || !library_)) {
-            model_->say("Show the library graph first");
-            return;
-        }
-        ensureLibrary();
-        NodeRef selected;
-        if (assetName.empty()) {
-            selected = graphView_->selectionModel().primary();
-            if (what == "publish") {
-                selected = library_->publishTarget(selected, graphView_->scope());
-            }
-        } else if (what != "restore") {
-            selected = library_->openAsset(assetName);
-            if (!selected.valid()) {
-                model_->say(library_->lastMessage());
-                return;
-            }
-        }
-        std::string problem;
-        std::string done;
-        if (what == "new") {
-            library_->newAsset("newInput");
-            done = "New input asset added";
-        } else if (what == "publish") {
-            problem = library_->publish(selected);
-            done = "Published " + library_->assetOf(selected);
-            const std::size_t outdated = problem.empty() ? jitnodes::outdatedAssetInstances(document_.network(), library_->assetOf(selected)) : 0;
-            if (outdated > 0) {
-                done += "; " + std::to_string(outdated) + " in the document use an older version (command: Update strokes made with the selected input asset)";
-            }
-        } else if (what == "revert") {
-            problem = library_->revert(selected);
-            done = "Reverted to the published asset";
-        } else if (what == "restore") {
-            const std::string type = assetName.empty() ? library_->assetOf(selected) : assetName;
-            problem = type.empty() ? std::string("Select a published input asset first") : library_->restoreDefault(executableDirectory() / "Resources" / "inputassets", type);
-            done = "Restored the shipped " + type;
-        } else if (what == "duplicate") {
-            const NodeRef copy = library_->duplicate(selected);
-            problem = copy.valid() ? std::string() : library_->lastMessage();
-            done = "Duplicated";
-        }
-        if (problem.empty()) {
-            library_->saveGraph();
-        }
-        if (assetModel_) {
-            assetModel_->refresh();
-        }
-        graphView_->style().markDirty();
-        refreshLibraryPublishState();
-        model_->say(problem.empty() ? done : problem);
-    }
-
-    void WorkspaceController::editInputAsset(const std::string& type) {
-        // The Edit button of the options card calls this from its own click handler, and closing the card deletes that button, so while the
-        // run loop is pumping the work waits until the handler has returned.
-        RunLoop& loop = RunLoop::current();
-        if (loop.isRunning()) {
-            loop.post([this, type]() { showInputAssetInLibrary(type); });
-        } else {
-            showInputAssetInLibrary(type);
-        }
-    }
-
-    void WorkspaceController::showInputAssetInLibrary(const std::string& type) {
-        if (input_) {
-            input_->closeOptionsCard();
-        }
-        showLibraryGraph();
-        if (!libraryShown_ || !library_) {
-            return;
-        }
-        const NodeRef subnet = library_->openAsset(type);
-        if (!subnet.valid()) {
-            model_->say(library_->lastMessage());
-            return;
-        }
-        graphView_->selectionModel().set(subnet);
-        graphView_->style().markDirty();
-    }
-
-    void WorkspaceController::updateStrokesOfSelectedAsset() {
-        const NodeRef selected = graphView_->selectionModel().primary();
-        std::string type;
-        if (libraryShown_ && library_) {
-            type = library_->assetOf(selected);
-        } else if (model_->documentOpen()) {
-            type = document_.strokeAssetOf(selected);
-        }
-        if (type.empty()) {
-            model_->say(libraryShown_ ? "Select a published input asset first" : "Select a stroke made with an input asset first");
-            return;
-        }
-        std::size_t count = 0;
-        const std::string problem = updateAssetInstances(type, count);
-        model_->say(!problem.empty() ? problem : std::to_string(count) + " strokes updated to the current " + type);
-    }
-
-    void WorkspaceController::showGraph(bool show) {
-        if (show && !model_->documentOpen()) {
-            model_->say("Open or start a document first");
-            return;
-        }
-        if (graphOverlay_->isVisible() == show) {
-            return;
-        }
-        if (show) {
-            ensureDockShown(DockSide::Right);   // before the layout, so the overlay is sized for the narrower canvas
-            frame_.rootView().updateLayout();   // the dock changes the canvas size, which the overlay reads next
-            layoutGraphOverlay();
-        }
-        if (!show) {
-            pointTable_->hide();
-        }
-        graphOverlay_->setVisible(show);
-        if (show) {
-            focusGraph();
-            graphView_->onSelectionChanged();
-        } else {
-            focusCanvas();
-        }
-        canvas_->style().markDirty();
-        model_->say(show ? graphView_->hint() : "Canvas");
-    }
-
     WorkspaceController::~WorkspaceController() {
         *alive_ = false;
         jitnodes::python::setPythonNodePolicy(nullptr);
@@ -1273,8 +768,8 @@ namespace curvy {
         if (documentPanel_) {
             documentPanel_->releaseDocument();
         }
-        if (nodePanel_) {
-            nodePanel_->releaseDocument();
+        if (graph_ && graph_->nodePanel()) {
+            graph_->nodePanel()->releaseDocument();
         }
         // The feature controllers refer to the document and model, which go with this one. One that uses another goes before it.
         if (rings_) {
@@ -1293,6 +788,12 @@ namespace curvy {
             scriptConsole_->abort();   // a background script edits the document that is about to go
             scriptConsole_->setDocumentFileHook(nullptr);
             scriptConsole_->setSnapOptions(nullptr);   // it points into settings_, which goes with this window
+        }
+        if (library_) {
+            library_->free();
+        }
+        if (graph_) {
+            graph_->free();
         }
         if (panels_) {
             panels_->free();
@@ -1362,27 +863,14 @@ namespace curvy {
                 return SyncReturn::Handled;
             };
         }
-        if (auto* button = dynamic_cast<Button*>(frame_.rootView().findView("graphToggle"))) {
-            button->onClick += [this](Control&) {
-                toggleGraph();
-                return SyncReturn::Handled;
-            };
-        }
+        graph_->bindViews();
         if (auto* button = dynamic_cast<Button*>(frame_.rootView().findView("timelineToggle"))) {
             button->onClick += [this](Control&) {
                 runCommand("view.timeline");
-                if (graphShown()) {
-                    focusGraph();
-                } else {
-                    focusCanvas();
-                }
+                focusSurface();
                 return SyncReturn::Handled;
             };
         }
-    }
-
-    void WorkspaceController::toggleGraph() {
-        showGraph(!graphOverlay_->isVisible());
     }
 
     std::filesystem::path WorkspaceController::userScriptsFolder() const {
@@ -1478,7 +966,6 @@ namespace curvy {
     }
 
     void WorkspaceController::start() {
-        graphOverlay_->setVisible(false);
         canvas_->setDocument(nullptr);
         graphView_->setDocument(nullptr);
         model_->setDocument(false, std::string());
@@ -1521,11 +1008,6 @@ namespace curvy {
     }
 
     void WorkspaceController::registerCommands() {
-        const auto graph = [this](const char* id, const char* title) {
-            const std::string command = id;
-            commands_->add(id, title, "Node graph", [this, command] { runGraphCommand(command); });
-        };
-
         documentsController_->registerFileCommands(commands_->registry());
         settingsController_->registerDialogCommand(*commands_, *model_);
         documentsController_->registerPageCommands(commands_->registry());
@@ -1539,17 +1021,8 @@ namespace curvy {
         });
         commands_->add("view.toolbar", "Show / hide the left dock", "View", [this] { panels_->toggle(DockSide::Left); });
         commands_->add("view.properties", "Show / hide the right dock", "View", [this] { panels_->toggle(DockSide::Right); });
-        commands_->add("library.show", "Show the input asset library graph", "Library", [this] { showLibraryGraph(); });
-        commands_->add("library.back", "Back to the document graph", "Library", [this] { closeLibraryGraph(); }).bindings = {{"graph", vkLeftArrow, kmAlt}};
-        commands_->add("library.newAsset", "New input asset", "Library", [this] { libraryCommand("new"); });
-        commands_->add("library.publish", "Publish the selected input asset", "Library", [this] { libraryCommand("publish"); });
-        commands_->add("library.revert", "Revert the selected input asset to its published version", "Library", [this] { libraryCommand("revert"); });
-        commands_->add("library.duplicate", "Duplicate the selected input asset", "Library", [this] { libraryCommand("duplicate"); });
-        commands_->add("library.restoreDefault", "Restore the shipped version of the selected input asset", "Library", [this] { libraryCommand("restore"); });
-        commands_->add("library.updateStrokes", "Update strokes made with the selected input asset", "Library", [this] { updateStrokesOfSelectedAsset(); });
-        CommandRegistry::Entry& graphToggle = commands_->add("view.graph", "Show / hide the node graph", "View", [this] { toggleGraph(); });
-        graphToggle.bindings = {{"graph", vkTab, kmUndefined}};
-        graphToggle.allowedWhileBusy = true;   // Tab in the graph worked during a task before it was a command
+        library_->registerCommands(*commands_);
+        graph_->registerShowCommand(*commands_);
         const auto history = [this](const char* id, const char* title, bool forward, std::uint32_t key, std::uint32_t mask) {
             CommandRegistry::Entry& entry = commands_->add(id, title, "Edit", [this, forward] { stepHistory(forward); });
             entry.allowedWhileBusy = true;
@@ -1636,15 +1109,7 @@ namespace curvy {
         commands_->add("trace.placeImage", "Place a reference image", "Trace", [this] { placeTraceImage(); });
         input_->registerSnapCommands();
 
-        graph("graph.display", "Show the node on the canvas");
-        graph("graph.bypass", "Bypass / enable the node");
-        graph("graph.freeze", "Freeze / unfreeze the node");
-        graph("graph.rename", "Rename the node");
-        graph("graph.group", "Group the node");
-        graph("graph.ungroup", "Ungroup the node");
-        graph("graph.enter", "Enter the layer or group");
-        graph("graph.exit", "Leave the current network");
-        graph("graph.data", "Point table of the node");
+        graph_->registerNodeCommands(*commands_);
 
         timeline_->registerCommands(commands_->registry());
         commands_->registerPlannedCommands();
@@ -1746,7 +1211,7 @@ namespace curvy {
             stack.mergeSince(mark, "Asset events");
         }
         // The panel is not a view of the document: it shows the selected node again (a node an undo removed shows as an empty panel).
-        nodePanel_->show(graphView_->selected());
+        graph_->nodePanel()->show(graphView_->selected());
         transformPanel_->refresh();
         selectPanel_->refresh();
         graphView_->style().markDirty();
@@ -2030,8 +1495,8 @@ namespace curvy {
         if (!model_->documentOpen()) {
             return;
         }
-        if (nodePanel_) {
-            nodePanel_->followTime();
+        if (graph_ && graph_->nodePanel()) {
+            graph_->nodePanel()->followTime();
         }
         if (transformPanel_) {
             transformPanel_->followTime();

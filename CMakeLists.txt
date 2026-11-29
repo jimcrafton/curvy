@@ -101,6 +101,8 @@ add_library(curvy_core STATIC
     src/settingscontroller.cpp
     src/canvasinputcontroller.cpp
     src/ringscontroller.cpp
+    src/graphcontroller.cpp
+    src/librarycontroller.cpp
     src/dockcontroller.cpp
     src/documentpanel.cpp
     src/floatingpanels.cpp

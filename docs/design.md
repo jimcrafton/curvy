@@ -316,3 +316,25 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
   - `tests/test_canvasinputcontroller.cpp` and `tests/test_ringscontroller.cpp` are new (the latter also checks the command order).
   - `curvyTests` 1322 pass, 1 skipped (release and debug). GUI suite (release), the first run since stage 2: 289 tests, 287 pass, 1
     skipped (two screens), 1 fails on the missing `brushCorners.py` sample. AddressSanitizer not run.
+- **Stage 7 (2026-11-28): `GraphController` and `LibraryController`.** `src/workspacecontroller.cpp` is now 1,778 lines.
+  - `GraphController` (`include/curvy/graphcontroller.h`) has the graph overlay and view, the breadcrumbs, the data window and point
+    table, showing and hiding the graph, its keys and presses, the `graph.*` commands and `view.graph`, the Graph button, the recent-colour
+    keys and the Node panel (its table row and wiring). It is built right after the `PanelsController`, before the `CommandsController` and
+    the context, because they need the graph view; so it takes its dependencies one by one.
+  - **What it asks for.** It knows nothing of the tools or the rings: an open ring takes a graph key through `ringKey`, and Space, a right
+    press, moves and releases go out as delegates that `createInputControllers` connects. `GraphController::filterKey` holds the graph's key
+    order; `filterKey` in the workspace is still the canvas's.
+  - `LibraryController` (`include/curvy/librarycontroller.h`) has the library document, its graph in the graph view, the banner and
+    test-stroke strip, publishing, "Edit in library...", updating strokes and the `library.*` commands. It is built after the documents
+    controller, whose `onShowing` closes the library graph. It asks the workspace for the input-asset folder and to update instances
+    (both move to the assets controller in stage 8).
+  - The Python hooks of the Node panel (`connectNodePanelPython`) and what the assets do on a paste stay in the workspace until stage 8.
+  - `GraphView`'s `onSelectionChanged`, `onMessage`, `onKeyFilter`, `onCloseRequested`, `onViewChanged` and `onPasted` are
+    `newui::Callback`s; `setClipboard` and `getClipboard` stay plain functions.
+  - A posted "Edit in library..." now does nothing if the window closed before it ran.
+  - Found during the move and fixed afterwards, as its own change: **New** while the library graph showed put the document in the graph
+    view but left the library marked as shown, with its banner up (so before the restructure too). `DocumentsController::startDocument`
+    now says `onShowing`, as a load does, so the library closes (and saves its graph) first. 1334 tests: 1333 pass, 1 skipped in release;
+    in debug only the document, library, graph controller and workspace tests were run again.
+  - `tests/test_graphcontroller.cpp` and `tests/test_librarycontroller.cpp` are new. `curvyTests` 1332 pass, 1 skipped (release and
+    debug). AddressSanitizer and the GUI suite not run for this stage.

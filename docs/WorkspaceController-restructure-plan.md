@@ -257,6 +257,10 @@ in the workspace. `tests/test_canvasinputcontroller.cpp` and `tests/test_ringsco
 
 Acceptance: `test_graphview.cpp`, `test_graphedit.cpp`, `test_nodepanel.cpp`, `test_curvy_graphview.py`, `test_librarydocument.cpp`, input-asset and library tests.
 
+**Done 2026-11-28 (awaiting the owner's commit).** Notes: `design.md`, "WorkspaceController restructure". The graph's key filter went
+with the graph controller; the Node panel's Python hooks stay in the workspace until stage 8. `tests/test_graphcontroller.cpp` and
+`tests/test_librarycontroller.cpp` are new.
+
 ### Stage 8: `AssetsController`, `ScriptingController`, `SwatchesController`
 
 1. Assets (largest group): `assetModel_`, `assetPanel_`, `assetEvents_`, `pythonNodeTrust_` (or scripting; decide by who changes it), `deleteMark_`, `deleteErrors_`, `installedSeen_`, `libraryListener_`, `installFlushQueued_`, and the functions listed in section 3.2. The `AssetLibrary::instance()` listener is removed in its destructor. The `onTimeMoved` subscription for `onFrameChanged` moves here (it is a `Delegate` since stage 2).
@@ -339,7 +343,7 @@ Where a controller can be built without the whole window (with a fake or minimal
 - [x] Stage 4: `PanelsController`, panel table (2026-11-28)
 - [x] Stage 5: `DocumentsController`, `SettingsController` (2026-11-28)
 - [x] Stage 6: `CanvasInputController`, `RingsController`, key dispatch (2026-11-28)
-- [ ] Stage 7: `GraphController`, `LibraryController`
+- [x] Stage 7: `GraphController`, `LibraryController` (2026-11-28)
 - [ ] Stage 8: `AssetsController`, `ScriptingController`, `SwatchesController`
 - [ ] Stage 9: `registerCommands` and callback resets gone, header trimmed, docs updated
 - [ ] Stage 10 (after newui stage 6, frames as components): `main.cpp` creates the frame with `Application::createFrame` and the frame owns `WorkspaceController` (this part done 2026-11-27, with newui's ownership check); `pointFrame_` and `FloatingPanels`' `std::unique_ptr<PanelFrame>`s become owned tool frames; window placement may move to `Frame` settings

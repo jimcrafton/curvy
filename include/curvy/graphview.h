@@ -5,6 +5,7 @@
 #include "curvy/sketchdocument.h"
 #include "curvy/viewstate.h"
 
+#include <newui/callback.h>
 #include <newui/subview.h>
 
 #include <cstdint>
@@ -68,7 +69,7 @@ namespace curvy {
         std::function<void(const std::string&)> setClipboard;
         std::function<std::string()> getClipboard;
         // Called inside the paste's undo step with the new nodes, so what reacts to new nodes (asset scripts) is part of the step.
-        std::function<void(std::uint32_t scope, const std::vector<NodeRef>& pasted)> onPasted;
+        newui::Callback<void(std::uint32_t scope, const std::vector<NodeRef>& pasted)> onPasted;
         // "root > Layer1 > Group1" for the shown network.
         std::string path() const;
         // The names that make up path(): "root" first, the shown subnet last; empty without a document.
@@ -83,15 +84,15 @@ namespace curvy {
         std::string hint() const;
 
         // Fired when the selection changes or a subnet is entered or left.
-        std::function<void()> onSelectionChanged;
+        newui::Callback<void()> onSelectionChanged;
         // A short sentence for the status line, such as why an edit was refused.
-        std::function<void(const std::string&)> onMessage;
+        newui::Callback<void(const std::string&)> onMessage;
         // Asked first with every key; true when it was used (the owner handles the ring keys and Tab here).
-        std::function<bool(std::uint32_t keyMask, std::uint32_t vkCode)> onKeyFilter;
+        newui::Callback<bool(std::uint32_t keyMask, std::uint32_t vkCode)> onKeyFilter;
         // Tab asks to go back to the canvas.
-        std::function<void()> onCloseRequested;
+        newui::Callback<void()> onCloseRequested;
         // Fired when the zoom or pan changed, so the toolbar's zoom label can follow.
-        std::function<void()> onViewChanged;
+        newui::Callback<void()> onViewChanged;
         double zoom() const { return zoom_; }
 
         // The level shown, the zoom and pan, and the selection, for the file's "view" section (open is the owner's to fill in). restore() puts them

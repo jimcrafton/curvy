@@ -206,11 +206,12 @@ TEST(SelectionModelTest, nothingSelectedMeansNothingFound) {
 TEST(SelectionModelTest, theGraphViewAndAnotherViewShareOneSelection) {
     OneShape s;
     curvy::SelectionModel shared(&s.document);
+    newui::Component owner;
     curvy::GraphView view;
     view.setSelectionModel(&shared);
     view.setDocument(&s.document);
     int fired = 0;
-    view.onSelectionChanged = [&fired]() { ++fired; };
+    view.onSelectionChanged.set(owner, [&fired]() { ++fired; });
 
     shared.set(s.layer);   // another view picked it
     EXPECT_EQ(view.selected(), s.layer);

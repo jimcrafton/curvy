@@ -319,6 +319,7 @@ namespace curvy {
         if (!confirmDiscard()) {
             return;
         }
+        onShowing(*this);
         const newui::Color page = settings.background() == PageBackground::Transparent ? newui::Color(1.0f, 1.0f, 1.0f, 0.0f) : newui::Color(1.0f, 1.0f, 1.0f, 1.0f);
         context_.document.newBlank(settings.name(), float(settings.widthPoints()), float(settings.heightPoints()), float(settings.ppi()), settings.colorMode(), page,
                                    DocumentUnits{settings.unit(), context_.settings.defaultUnits.angle});
