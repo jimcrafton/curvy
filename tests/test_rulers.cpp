@@ -280,7 +280,7 @@ TEST_F(GuideDragTest, draggingFromTheCornerSetsTheRulerOriginOnReleaseAndPreview
 
 TEST_F(GuideDragTest, aCornerClickOpensTheRulerMenuInsteadOfMovingTheOrigin) {
     std::size_t shown = 0;
-    window().presentMenu = [&shown](const std::vector<curvy::PanelMenuEntry>& entries, const newui::Point&) { shown = entries.size(); };
+    window().panels().presentMenu =[&shown](const std::vector<curvy::PanelMenuEntry>& entries, const newui::Point&) { shown = entries.size(); };
     const newui::Point corner = onTopRuler(4.0f);
     EXPECT_TRUE(press(corner));
     release(corner);
@@ -290,7 +290,7 @@ TEST_F(GuideDragTest, aCornerClickOpensTheRulerMenuInsteadOfMovingTheOrigin) {
 
 TEST_F(GuideDragTest, aRightClickOnARulerOpensTheRulerMenuNotTheRing) {
     std::size_t shown = 0;
-    window().presentMenu = [&shown](const std::vector<curvy::PanelMenuEntry>& entries, const newui::Point&) { shown = entries.size(); };
+    window().panels().presentMenu =[&shown](const std::vector<curvy::PanelMenuEntry>& entries, const newui::Point&) { shown = entries.size(); };
     EXPECT_TRUE(window().pressed(pen_, onTopRuler(200.0f), newui::mbmRightButton, 0));
     EXPECT_GT(shown, 0u);
     EXPECT_FALSE(window().menu().isOpen());

@@ -3,12 +3,8 @@
 #include "curvy/backgroundtask.h"
 #include "curvy/canvasview.h"
 #include "curvy/commandscontroller.h"
-#include "curvy/dockcontroller.h"
-#include "curvy/docklayout.h"
 #include "curvy/documentpanel.h"
-#include "curvy/floatingpanels.h"
-#include "curvy/paneldock.h"
-#include "curvy/panelsmenu.h"
+#include "curvy/panelscontroller.h"
 #include "curvy/graphcrumbs.h"
 #include "curvy/guidedrag.h"
 #include "curvy/nodepanel.h"
@@ -195,10 +191,12 @@ namespace curvy {
         WorkspaceModel& workspace() { return *model_; }
         CanvasView& canvas() { return *canvas_; }
         RadialMenu& menu() { return *menu_; }
-        DockController& docks() { return *docks_; }
-        DockLayout& panelLayout() { return panelLayout_; }
+        // The dock areas, the panel table and the panel menus; presentMenu there is how every menu of the window is shown.
+        PanelsController& panels() { return *panels_; }
+        DockController& docks() { return panels_->docks(); }
+        DockLayout& panelLayout() { return panels_->layout(); }
         // The lines of the Panels button's menu as they are now (the popup itself blocks, so tests read the lines instead).
-        std::vector<PanelMenuEntry> panelsMenuEntries(bool dockShown);
+        std::vector<PanelMenuEntry> panelsMenuEntries(bool dockShown) { return panels_->panelsMenuEntries(dockShown); }
         // The lines of the Scripts button's menu as they are now: the user's scripts folder (next to the settings file), the samples, and
         // "Open scripts folder". A picked script runs like Run in the editor, shown in the console panel.
         std::vector<PanelMenuEntry> scriptsMenuEntries();
@@ -206,10 +204,8 @@ namespace curvy {
         // commands and the ruler origin reset. Shown through presentMenu.
         std::vector<PanelMenuEntry> rulerMenuEntries();
         std::filesystem::path userScriptsFolder() const;
-        // How a panel menu is shown (screen point); the native popup unless a test replaces it, because that one blocks until the user picks.
-        std::function<void(const std::vector<PanelMenuEntry>&, const newui::Point&)> presentMenu;
-        PanelDock& rightDock() { return *rightDock_; }
-        FloatingPanels& floatingPanels() { return *floatingPanels_; }
+        PanelDock& rightDock() { return panels_->rightDock(); }
+        FloatingPanels& floatingPanels() { return panels_->floatingPanels(); }
         DocumentPanel& documentPanel() { return *documentPanel_; }
 
         // A press on the canvas as the pen (or mouse) made it; filterPress passes the root view's pen state. The pen's barrel button does what
@@ -287,13 +283,18 @@ namespace curvy {
         void applyView(const ViewState& view);
         static std::string fileNameOf(const std::string& path);
         // What a swatch strip's menus ask the workspace for (see SwatchPaletteController): the file dialogs, and the selection.
-        void createAssetPanel();
-        // new T(args...) owned by the root view, added to the right dock.
+        // The rows of the panel table, then the dock and panels, and what needs the panels to exist.
+        void createPanels();
+        void addPanelSpecs();
+        Panel* createAssetPanel();
+        void connectAssetPanel();
+        void connectNodePanel();
+        void connectPythonPanels();
+        void connectSwatches();
+        // A panel owned by the root view, which frees it before its views go.
         template <typename T, typename... A>
-        T* addDockPanel(A&&... args) {
-            T* panel = frame_.rootView().createOwned<T>(std::forward<A>(args)...);
-            rightDock_->addPanel(panel);
-            return panel;
+        T* makePanel(A&&... args) {
+            return frame_.rootView().createOwned<T>(std::forward<A>(args)...);
         }
         // Subscribes to a delegate for as long as this controller lives; the handler returns nothing.
         template <typename DelegateT, typename Handler>
@@ -328,8 +329,6 @@ namespace curvy {
         void bindViews();
         void applyContentBackground();
         void focusCanvas();
-        void toggleDock(DockSide side);
-        void showPanelsMenu(const newui::Point& screen);
         void showScriptsMenu(const newui::Point& screen);
         void showRulerMenu(const newui::Point& at);
         void runGuideCommand(const std::string& command);
@@ -340,12 +339,7 @@ namespace curvy {
         void runNextStartupScript();
         std::deque<ScriptFile> startupQueue_;
         bool startupRunning_ = false;   // the script that is running now came from the startup folder
-        void showPanelMenu(Panel& panel, const newui::Point& screen);
         void buildGraphOverlay();
-        void buildRightDock();
-        // Settings::panels <-> the layout, the panel views and the floating windows.
-        void applyPanelSettings();
-        void capturePanelSettings();
         void layoutGraphOverlay();
         newui::SyncReturn handleCanvasSized(newui::View& sender, const newui::Size& size);
         void focusGraph();
@@ -401,6 +395,7 @@ namespace curvy {
         std::unique_ptr<PythonNodeTrust> pythonNodeTrust_;   // likewise
         std::optional<std::size_t> deleteMark_;      // the undo depth when onDeleted started, until the delete's step is recorded
         std::string deleteErrors_;
+        std::string assetLoadError_;   // the first folder that failed to load, said once the Assets panel is wired
         std::map<std::string, int> installedSeen_;   // asset name -> version already announced with onInstalled
         int libraryListener_ = 0;
         bool installFlushQueued_ = false;
@@ -408,12 +403,8 @@ namespace curvy {
         newui::ComponentRef<ScriptEditorPanel> scriptEditorPanel_;
         std::unique_ptr<GraphCrumbs> graphCrumbs_;
         RadialMenu* menu_ = nullptr;
-        std::unique_ptr<DockController> docks_;
-        float dockWidthBeforeCode_ = 0.0f;   // the right dock's width before the node panel's code section widened it
-        DockLayout panelLayout_;   // where every panel is; the dock views read it
-        PanelDock* rightDock_ = nullptr;   // owned by the right area's view tree
+        newui::ComponentRef<PanelsController> panels_;   // built before context_, which refers to its layout
         newui::ComponentRef<DocumentPanel> documentPanel_;
-        std::unique_ptr<FloatingPanels> floatingPanels_;   // declared before swatchesTab_: that is gone first, then the frames and their panels
         std::unique_ptr<SwatchesTab> swatchesTab_;   // declared after the document: gone before it (its views belong to the Document panel)
         newui::Label* hintTool_ = nullptr;
         newui::Label* hintKeys_ = nullptr;

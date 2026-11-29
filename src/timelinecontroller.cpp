@@ -14,7 +14,7 @@ namespace curvy {
         if (body == nullptr) {
             throw std::runtime_error("TimelineController: the window has no view named \"bottomAreaBody\"");
         }
-        bar_ = createOwned<TimelineBar>(*body);
+        bar_ = context_.frame.rootView().createOwned<TimelineBar>(*body);
         connect(bar_->onAction, [this](TimelineBar&, TimelineBar::Action action) {
             switch (action) {
                 case TimelineBar::Action::First:

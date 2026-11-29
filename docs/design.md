@@ -268,3 +268,17 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
   - Closing the window now also takes the active-context provider and the chord callback off the run loop; they stayed set before.
   - `curvyTests` 1294 pass, 1 skipped (release, debug, AddressSanitizer with no reports; the sanitizer build needs `/bigobj`). GUI suite
     not run for this stage.
+- **Stage 4 (2026-11-28): `PanelsController`.** `src/workspacecontroller.cpp` is now 3,413 lines.
+  - `PanelsController` (`include/curvy/panelscontroller.h`) has the dock areas (`DockController`), the panel layout, the right dock, the
+    floating windows, the Panels and panel menus (`presentMenu`), the saved panel state and the node panel's widening of the dock. It is
+    built first of the feature controllers (the context refers to its layout) and says what happened through `onSettingsChanged` and
+    `onVisibilityChanged`.
+  - **The panel table.** A panel is a `PanelSpec` row (id, title, side, collapsed default, `create`, optional `connect`); `build` makes the
+    dock and then, row by row, creates a panel, docks it and runs `connect`. `WorkspaceController::addPanelSpecs` still has all the rows;
+    later stages move each to its feature.
+  - **Ownership.** The root view still owns the panels (owner's decision, against step 3 of the plan's stage 4): they are views, and
+    freeing a controller must not take them off the window. The workspace destructor frees the controller last. The floating panel
+    windows stay with the controller. The timeline's `TimelineBar` is now owned by the root view too, not by `TimelineController`.
+  - `curvyTests` 1297 pass, 1 skipped (release and debug). AddressSanitizer and the GUI suite not run for this stage.
+  - Found while pinning the old behaviour, not changed: a row's `collapsed` default reaches the layout but never the panel view, so with
+    no saved state Select by, Assets and Timeline start open.

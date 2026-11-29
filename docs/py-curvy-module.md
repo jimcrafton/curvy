@@ -210,7 +210,7 @@ export to scripts therefore means porting the exporters to read the v2 graph doc
 ## The Scripts menu
 
 The top bar's **Scripts** button (`scriptsToggle`, next to Panels) runs a script without opening the editor. It lists, as `PanelMenuEntry` lines
-built by `ScriptsMenu::entries` (the same data-then-popup pattern as the Panels menu, shown through `WorkspaceController::presentMenu`):
+built by `ScriptsMenu::entries` (the same data-then-popup pattern as the Panels menu, shown through `PanelsController::presentMenu`):
 
 1. Your scripts: the `.py` files directly in the `scripts` folder next to the settings file (`WorkspaceController::userScriptsFolder`, so a
    `--settings` file brings its own folder), ordered by name without regard to case. An empty or missing folder shows a line that says so.

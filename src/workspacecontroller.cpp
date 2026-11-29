@@ -221,7 +221,7 @@ namespace curvy {
         if (scriptEditorPanel_) {
             scriptEditorPanel_->applySettings(settings_);   // font, tab width and colours
         }
-        docks_->refresh();
+        panels_->docks().refresh();
     }
 
     bool WorkspaceController::settingsDialog() {
@@ -306,7 +306,9 @@ namespace curvy {
                 placed.monitor.push_back(char(*c));   // device names are plain ASCII ("\\.\DISPLAY1")
             }
         }
-        capturePanelSettings();   // the floating windows move without telling anyone
+        if (panels_) {
+            panels_->capture();   // the floating windows move without telling anyone
+        }
         if (placed.known()) {
             settings_.window = placed;
             saveSettings();
@@ -566,16 +568,15 @@ namespace curvy {
         });
 
         buildGraphOverlay();
-        docks_ = std::make_unique<DockController>(frame_, settings_, [this]() {
-            saveSettings();
-            syncToolOptionsPanel();   // the dock opened or closed (a menu, the View ring or a drag of its divider)
-        });
+        panels_ = frame_.rootView().createOwned<PanelsController>(frame_, settings_, *model_);
+        listen(panels_->onSettingsChanged, [this]() { saveSettings(); });
+        listen(panels_->onVisibilityChanged, [this]() { syncToolOptionsPanel(); });
         menu_ = new RadialMenu();
         commands_ = frame_.rootView().createOwned<CommandsController>(frame_, *model_, *loop_, *canvas_, *graphView_, *menu_, tools_, settingsPath_);
         commands_->busyTask.set(*this, [this]() { return busy_ ? std::optional<std::string>(taskLabel_) : std::nullopt; });
         listen(commands_->onCommandRun, [this]() { syncOptionsCard(); });
-        context_.emplace(WorkspaceContext{frame_, settings_, document_, documents_, *model_, *canvas_, commands_->registry(), panelLayout_, *loop_, lifetime()});
-        timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, *docks_);
+        context_.emplace(WorkspaceContext{frame_, settings_, document_, documents_, *model_, *canvas_, commands_->registry(), panels_->layout(), *loop_, lifetime()});
+        timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, panels_->docks());
         timeline_->canMoveTime.set(*this, [this]() { return !busy_; });
         listen(document_.onTimeMoved, [this]() { followTime(); });
         listen(timeline_->onControlUsed, [this]() {
@@ -590,84 +591,102 @@ namespace curvy {
         wireScriptCommands();
         menu_->isEnabled = [this](const std::string& command) { return commands().enabled(command); };
         canvas_->addChild(menu_);
-        buildRightDock();
+        createPanels();
         bindViews();
         makeTools();
         start();
     }
 
-    void WorkspaceController::buildRightDock() {
-        auto* body = dynamic_cast<SubView*>(frame_.rootView().findView("rightAreaBody"));
-        if (body == nullptr) {
+    void WorkspaceController::addPanelSpecs() {
+        panels_->add({"document", "Document", DockSide::Right, false,
+                      [this]() -> Panel* {
+                          documentPanel_ = makePanel<DocumentPanel>(document_);
+                          return documentPanel_.get();
+                      },
+                      {}});
+        panels_->add({"node", "Node", DockSide::Right, false,
+                      [this]() -> Panel* {
+                          nodePanel_ = makePanel<NodePanel>(document_, *canvas_);
+                          return nodePanel_.get();
+                      },
+                      [this]() { connectNodePanel(); }});
+        panels_->add({"transform", "Transform", DockSide::Right, false,
+                      [this]() -> Panel* {
+                          transformPanel_ = makePanel<TransformPanel>(document_, graphView_->selectionModel());
+                          return transformPanel_.get();
+                      },
+                      [this]() {
+                          listen(transformPanel_->onRefused, [this](const std::string& message) { model_->say(message); });
+                          listen(transformPanel_->onEdited, [this]() {
+                              graphView_->style().markDirty();
+                              canvas_->style().markDirty();
+                          });
+                      }});
+        panels_->add({"toolOptions", "Tool Options", DockSide::Right, false,
+                      [this]() -> Panel* {
+                          toolOptionsPanel_ = makePanel<ToolOptionsPanel>();
+                          return toolOptionsPanel_.get();
+                      },
+                      [this]() { listen(toolOptionsPanel_->onToggled, [this]() { focusCanvas(); }); }});
+        // Used now and then: the title shows until it is opened (the ring's "By..." opens it).
+        panels_->add({"select", "Select by", DockSide::Right, true,
+                      [this]() -> Panel* {
+                          selectPanel_ = makePanel<SelectPanel>(document_, graphView_->selectionModel());
+                          return selectPanel_.get();
+                      },
+                      [this]() {
+                          listen(selectPanel_->onMessage, [this](const std::string& message) { model_->say(message); });
+                          listen(selectPanel_->onCollapsedChanged, [this]() {
+                              if (!selectPanel_->collapsed()) {
+                                  selectPanel_->refresh();   // the time may have moved while it was collapsed
+                              }
+                          });
+                      }});
+        // A long panel: the title shows until it is opened.
+        panels_->add({"assets", "Assets", DockSide::Right, true, [this]() { return createAssetPanel(); }, [this]() { connectAssetPanel(); }});
+        if (scriptConsole_ != nullptr) {
+            panels_->add({"pyconsole", "Python Console", DockSide::Right, false,
+                          [this]() -> Panel* {
+                              pyConsolePanel_ = makePanel<PyConsolePanel>(*scriptConsole_, &document_);
+                              return pyConsolePanel_.get();
+                          },
+                          {}});
+            panels_->add({"pyeditor", "Python Script Editor", DockSide::Right, false,
+                          [this]() -> Panel* {
+                              scriptEditorPanel_ = makePanel<ScriptEditorPanel>();
+                              return scriptEditorPanel_.get();
+                          },
+                          [this]() { connectPythonPanels(); }});
+        }
+        // Set now and then; last, so it moves no other panel.
+        panels_->add({"timeline", "Timeline", DockSide::Right, true,
+                      [this]() -> Panel* { return makePanel<TimelinePanel>(); },
+                      [this]() { timeline_->setPanel(static_cast<TimelinePanel&>(*panels_->rightDock().panel("timeline"))); }});
+    }
+
+    void WorkspaceController::createPanels() {
+        addPanelSpecs();
+        if (!panels_->build()) {
             return;
         }
-        presentMenu = [this](const std::vector<PanelMenuEntry>& entries, const Point& screen) {
-            PanelsMenu::popup(frame_.frameHandle(), entries, screen);
+        // Whatever the selection is, picked in the graph view or on the canvas, is what the panel shows.
+        graphView_->selectionModel().onChanged += [this](SelectionModel& selection) {
+            if (nodePanel_) {
+                nodePanel_->show(selection.primary());
+            }
+            if (transformPanel_) {
+                transformPanel_->refresh();
+            }
+            if (selectPanel_) {
+                selectPanel_->refresh();
+            }
+            return SyncReturn::Ignored;
         };
-        PanelInfo info;
-        info.id = "document";
-        info.title = "Document";
-        info.side = DockSide::Right;
-        panelLayout_.add(info);
-        PanelInfo nodeInfo;
-        nodeInfo.id = "node";
-        nodeInfo.title = "Node";
-        nodeInfo.side = DockSide::Right;
-        panelLayout_.add(nodeInfo);
-        PanelInfo transformInfo;
-        transformInfo.id = "transform";
-        transformInfo.title = "Transform";
-        transformInfo.side = DockSide::Right;
-        panelLayout_.add(transformInfo);
-        PanelInfo optionsInfo;
-        optionsInfo.id = "toolOptions";
-        optionsInfo.title = "Tool Options";
-        optionsInfo.side = DockSide::Right;
-        panelLayout_.add(optionsInfo);
-        PanelInfo selectInfo;
-        selectInfo.id = "select";
-        selectInfo.title = "Select by";
-        selectInfo.side = DockSide::Right;
-        selectInfo.collapsed = true;   // used now and then: the title shows until it is opened (the ring's "By..." opens it)
-        panelLayout_.add(selectInfo);
-        PanelInfo assetsInfo;
-        assetsInfo.id = "assets";
-        assetsInfo.title = "Assets";
-        assetsInfo.side = DockSide::Right;
-        assetsInfo.collapsed = true;   // a long panel: the title shows until it is opened
-        panelLayout_.add(assetsInfo);
-        if (scriptConsole_ != nullptr) {
-            PanelInfo pythonInfo;
-            pythonInfo.id = "pyconsole";
-            pythonInfo.title = "Python Console";
-            pythonInfo.side = DockSide::Right;
-            panelLayout_.add(pythonInfo);
-            PanelInfo editorInfo;
-            editorInfo.id = "pyeditor";
-            editorInfo.title = "Python Script Editor";
-            editorInfo.side = DockSide::Right;
-            panelLayout_.add(editorInfo);
-        }
-        PanelInfo timelineInfo;
-        timelineInfo.id = "timeline";
-        timelineInfo.title = "Timeline";
-        timelineInfo.side = DockSide::Right;
-        timelineInfo.collapsed = true;   // set now and then; last, so it moves no other panel
-        panelLayout_.add(timelineInfo);
+        panels_->restore();
+        connectSwatches();
+    }
 
-        rightDock_ = new PanelDock(panelLayout_, DockSide::Right);
-        rightDock_->setLayoutParams(std::make_unique<FlexLayoutParams>(1.0f));
-        body->addChild(rightDock_);
-        floatingPanels_ = std::make_unique<FloatingPanels>(frame_.frameHandle(), panelLayout_, [this](DockSide side) {
-            return side == DockSide::Right ? rightDock_ : nullptr;
-        });
-        panelLayout_.onChanged = [this]() {
-            floatingPanels_->sync();   // panels leave and enter their frames first, then the dock stacks what it has
-            rightDock_->sync();
-        };
-
-        documentPanel_ = addDockPanel<DocumentPanel>(document_);
-        nodePanel_ = addDockPanel<NodePanel>(document_, *canvas_);
+    void WorkspaceController::connectNodePanel() {
         listen(nodePanel_->onCommand, [this](const std::string& command) {
             runGraphCommand(command);
             if (graphOverlay_->isVisible()) {
@@ -675,17 +694,7 @@ namespace curvy {
             }
         });
         listen(nodePanel_->onRefused, [this](const std::string& message) { model_->say(message); });
-        listen(nodePanel_->onCodeToggled, [this](bool open) {
-            if (open) {
-                dockWidthBeforeCode_ = docks_->size(DockSide::Right);
-                if (dockWidthBeforeCode_ < NodePanel::kCodeWidth) {
-                    docks_->setSize(DockSide::Right, NodePanel::kCodeWidth);
-                }
-            } else if (dockWidthBeforeCode_ > 0.0f) {
-                docks_->setSize(DockSide::Right, dockWidthBeforeCode_);
-                dockWidthBeforeCode_ = 0.0f;
-            }
-        });
+        listen(nodePanel_->onCodeToggled, [this](bool open) { panels_->setRightDockWidened(NodePanel::kCodeWidth, open); });
         listen(nodePanel_->onEdited, [this]() {
             graphView_->style().markDirty();
             canvas_->style().markDirty();
@@ -706,124 +715,56 @@ namespace curvy {
                 return SyncReturn::Handled;
             };
         }
-        transformPanel_ = addDockPanel<TransformPanel>(document_, graphView_->selectionModel());
-        listen(transformPanel_->onRefused, [this](const std::string& message) { model_->say(message); });
-        listen(transformPanel_->onEdited, [this]() {
+    }
+
+    // After both Python panels are in the dock: each one's events reach the other.
+    void WorkspaceController::connectPythonPanels() {
+        pyConsolePanel_->setSelection(&graphView_->selectionModel());
+        listen(pyConsolePanel_->onBeforeRun, [this]() {
+            frame_.rootView().repaintNow();
+            ::UpdateWindow(frame_.rootView().windowHandle());
+        });
+        listen(pyConsolePanel_->onFinished, [this](const ScriptResult& result) {
+            if (startupRunning_) {
+                startupRunning_ = false;
+                if (!result.ok) {
+                    model_->say("A startup script failed; see the console");
+                }
+                runNextStartupScript();
+                return;
+            }
+            if (!commandLineRun_) {
+                return;
+            }
+            flushCommandLineOutput(result.output);   // the rest: what was printed since the last poll
+            if (!result.ok) {
+                std::fputs(result.error.c_str(), stderr);
+            }
+            std::fflush(stdout);
+            std::fflush(stderr);
+            finishCommandLineRun(result.ok ? 0 : (result.cancelled ? 2 : 1));
+        });
+        listen(pyConsolePanel_->onRunningChanged, [this](bool running) {
+            busy_ = running;
+            taskLabel_ = "A script is running";
+            if (scriptEditorPanel_) {
+                scriptEditorPanel_->setRunning(running);
+            }
+            if (running) {
+                startScriptStatus();
+            } else {
+                stopScriptStatus();
+                if (scriptStatusShown_) {
+                    model_->say(scriptStatusText(true));
+                }
+            }
+        });
+        listen(pyConsolePanel_->onExecuted, [this]() {
+            showTitle();   // the modified marker is not refreshed while a script runs
             graphView_->style().markDirty();
             canvas_->style().markDirty();
-        });
-        toolOptionsPanel_ = addDockPanel<ToolOptionsPanel>();
-        listen(toolOptionsPanel_->onToggled, [this]() { focusCanvas(); });
-        selectPanel_ = addDockPanel<SelectPanel>(document_, graphView_->selectionModel());
-        listen(selectPanel_->onMessage, [this](const std::string& message) { model_->say(message); });
-        listen(selectPanel_->onCollapsedChanged, [this]() {
-            if (!selectPanel_->collapsed()) {
-                selectPanel_->refresh();   // the time may have moved while it was collapsed
-            }
-        });
-        createAssetPanel();
-        if (scriptConsole_ != nullptr) {
-            pyConsolePanel_ = addDockPanel<PyConsolePanel>(*scriptConsole_, &document_);
-            pyConsolePanel_->setSelection(&graphView_->selectionModel());
-            listen(pyConsolePanel_->onBeforeRun, [this]() {
-                frame_.rootView().repaintNow();
-                ::UpdateWindow(frame_.rootView().windowHandle());
-            });
-            listen(pyConsolePanel_->onFinished, [this](const ScriptResult& result) {
-                if (startupRunning_) {
-                    startupRunning_ = false;
-                    if (!result.ok) {
-                        model_->say("A startup script failed; see the console");
-                    }
-                    runNextStartupScript();
-                    return;
-                }
-                if (!commandLineRun_) {
-                    return;
-                }
-                flushCommandLineOutput(result.output);   // the rest: what was printed since the last poll
-                if (!result.ok) {
-                    std::fputs(result.error.c_str(), stderr);
-                }
-                std::fflush(stdout);
-                std::fflush(stderr);
-                finishCommandLineRun(result.ok ? 0 : (result.cancelled ? 2 : 1));
-            });
-            listen(pyConsolePanel_->onRunningChanged, [this](bool running) {
-                busy_ = running;
-                taskLabel_ = "A script is running";
-                if (scriptEditorPanel_) {
-                    scriptEditorPanel_->setRunning(running);
-                }
-                if (running) {
-                    startScriptStatus();
-                } else {
-                    stopScriptStatus();
-                    if (scriptStatusShown_) {
-                        model_->say(scriptStatusText(true));
-                    }
-                }
-            });
-            listen(pyConsolePanel_->onExecuted, [this]() {
-                showTitle();   // the modified marker is not refreshed while a script runs
-                graphView_->style().markDirty();
-                canvas_->style().markDirty();
-                if (nodePanel_) {
-                    nodePanel_->show(graphView_->selectionModel().primary());
-                }
-                if (transformPanel_) {
-                    transformPanel_->refresh();
-                }
-                if (selectPanel_) {
-                    selectPanel_->refresh();
-                }
-            });
-            scriptEditorPanel_ = addDockPanel<ScriptEditorPanel>();
-            scriptEditorPanel_->applySettings(settings_);
-            listen(scriptEditorPanel_->onRun, [this](const std::string& code, const std::string& name) {
-                if (pyConsolePanel_) {
-                    pyConsolePanel_->runScript(code, name);
-                }
-            });
-            listen(scriptEditorPanel_->onStop, [this]() {
-                if (pyConsolePanel_) {
-                    pyConsolePanel_->cancelRun();
-                }
-            });
-            scriptEditorPanel_->onChooseOpen.set(*this, [this]() {
-                FileDialogOptions options;
-                options.title = "Open script";
-                options.filters.push_back({"Python scripts", "*.py"});
-                options.filters.push_back({"All Files", "*.*"});
-                std::string file;
-                return Dialog::showOpenFile(frame_.frameHandle(), options, file) ? std::filesystem::path(file) : std::filesystem::path();
-            });
-            scriptEditorPanel_->onChooseSave.set(*this, [this](const std::filesystem::path& current) {
-                FileDialogOptions options;
-                options.title = "Save script";
-                options.filters.push_back({"Python scripts", "*.py"});
-                options.defaultExtension = "py";
-                options.defaultFileName = current.empty() ? std::string("script.py") : current.filename().string();
-                std::string file;
-                return Dialog::showSaveFile(frame_.frameHandle(), options, file) ? std::filesystem::path(file) : std::filesystem::path();
-            });
-            listen(scriptEditorPanel_->onMessage, [this](const std::string& message) { model_->say(message); });
-            if (!settingsPath_.empty()) {
-                // Next to the settings file, so a run with another --settings file keeps its own script.
-                scriptEditorPanel_->setScratchFile(std::filesystem::path(settingsPath_).parent_path() / "scratch.py");
-            }
-            scriptEditorPanel_->onCheckSyntax.set(*this, [this](const std::string& code) { return scriptConsole_->checkSyntax(code); });
-            scriptEditorPanel_->restoreFile(std::filesystem::u8path(settings_.editorFile));
-            listen(scriptEditorPanel_->onFileChanged, [this](const std::filesystem::path& file) {
-                settings_.editorFile = file.u8string();
-                saveSettings();
-            });
-        }
-        timeline_->setPanel(*addDockPanel<TimelinePanel>());
-        // Whatever the selection is, picked in the graph view or on the canvas, is what the panel shows.
-        graphView_->selectionModel().onChanged += [this](SelectionModel& selection) {
             if (nodePanel_) {
-                nodePanel_->show(selection.primary());
+                nodePanel_->show(graphView_->selectionModel().primary());
             }
             if (transformPanel_) {
                 transformPanel_->refresh();
@@ -831,32 +772,54 @@ namespace curvy {
             if (selectPanel_) {
                 selectPanel_->refresh();
             }
-            return SyncReturn::Ignored;
-        };
-        rightDock_->onPanelMenu += [this](PanelDock&, Panel& panel, const Point& at) {
-            showPanelMenu(panel, at);
-            return SyncReturn::Handled;
-        };
-        applyPanelSettings();
-        syncToolOptionsPanel();
-        // Saving starts after the saved state is applied, so applying it does not write the half-built state back.
-        panelLayout_.onChanged = [this]() {
-            floatingPanels_->sync();
-            rightDock_->sync();
-            syncToolOptionsPanel();
-            capturePanelSettings();
+        });
+        scriptEditorPanel_->applySettings(settings_);
+        listen(scriptEditorPanel_->onRun, [this](const std::string& code, const std::string& name) {
+            if (pyConsolePanel_) {
+                pyConsolePanel_->runScript(code, name);
+            }
+        });
+        listen(scriptEditorPanel_->onStop, [this]() {
+            if (pyConsolePanel_) {
+                pyConsolePanel_->cancelRun();
+            }
+        });
+        scriptEditorPanel_->onChooseOpen.set(*this, [this]() {
+            FileDialogOptions options;
+            options.title = "Open script";
+            options.filters.push_back({"Python scripts", "*.py"});
+            options.filters.push_back({"All Files", "*.*"});
+            std::string file;
+            return Dialog::showOpenFile(frame_.frameHandle(), options, file) ? std::filesystem::path(file) : std::filesystem::path();
+        });
+        scriptEditorPanel_->onChooseSave.set(*this, [this](const std::filesystem::path& current) {
+            FileDialogOptions options;
+            options.title = "Save script";
+            options.filters.push_back({"Python scripts", "*.py"});
+            options.defaultExtension = "py";
+            options.defaultFileName = current.empty() ? std::string("script.py") : current.filename().string();
+            std::string file;
+            return Dialog::showSaveFile(frame_.frameHandle(), options, file) ? std::filesystem::path(file) : std::filesystem::path();
+        });
+        listen(scriptEditorPanel_->onMessage, [this](const std::string& message) { model_->say(message); });
+        if (!settingsPath_.empty()) {
+            // Next to the settings file, so a run with another --settings file keeps its own script.
+            scriptEditorPanel_->setScratchFile(std::filesystem::path(settingsPath_).parent_path() / "scratch.py");
+        }
+        scriptEditorPanel_->onCheckSyntax.set(*this, [this](const std::string& code) { return scriptConsole_->checkSyntax(code); });
+        scriptEditorPanel_->restoreFile(std::filesystem::u8path(settings_.editorFile));
+        listen(scriptEditorPanel_->onFileChanged, [this](const std::filesystem::path& file) {
+            settings_.editorFile = file.u8string();
             saveSettings();
-        };
-        rightDock_->onPanelResized += [this](PanelDock&, Panel&) {
-            capturePanelSettings();
-            saveSettings();
-            return SyncReturn::Handled;
-        };
+        });
+    }
+
+    void WorkspaceController::connectSwatches() {
         swatchesTab_ = std::make_unique<SwatchesTab>(document_, documentPanel_->swatchPage());
         swatchesTab_->onMessage = [this](const std::string& message) { model_->say(message); };
         swatchesTab_->presentMenu = [this](const std::vector<PanelMenuEntry>& entries, const Point& screen) {
-            if (presentMenu) {
-                presentMenu(entries, screen);
+            if (panels_ && panels_->presentMenu) {
+                panels_->presentMenu(entries, screen);
             }
         };
         wireSwatchActions(*swatchesTab_);
@@ -1001,48 +964,6 @@ namespace curvy {
         }
         selection.replace(shapes);
         ensureDockShown(DockSide::Right);
-    }
-
-    void WorkspaceController::applyPanelSettings() {
-        for (const Settings::PanelState& state : settings_.panels) {
-            Panel* panel = rightDock_->panel(state.id);
-            const PanelInfo* info = panelLayout_.find(state.id);
-            if (panel == nullptr || info == nullptr) {
-                continue;
-            }
-            if (state.bodyHeight > 0.0f) {
-                panel->restoreBodyHeight((std::max)(Panel::kMinBodyHeight, state.bodyHeight));
-            }
-            panel->setCollapsed(state.collapsed);
-            panelLayout_.setUserHidden(state.id, state.userHidden);
-            if (state.floating && info->canTearOff) {
-                panelLayout_.tearOff(state.id, state.floatX, state.floatY);
-            } else if (!state.userHidden) {
-                panelLayout_.move(state.id, DockLayout::kEnd);   // in the saved order, one after another
-            }
-        }
-    }
-
-    void WorkspaceController::capturePanelSettings() {
-        if (rightDock_ == nullptr || floatingPanels_ == nullptr) {
-            return;
-        }
-        std::vector<Settings::PanelState> states;
-        for (const PanelInfo& info : panelLayout_.panels()) {
-            Settings::PanelState state;
-            state.id = info.id;
-            state.userHidden = info.userHidden;
-            state.floating = info.floating;
-            state.floatX = info.floatX;
-            state.floatY = info.floatY;
-            floatingPanels_->screenPosition(info.id, state.floatX, state.floatY);
-            if (const Panel* panel = rightDock_->panel(info.id)) {
-                state.collapsed = panel->collapsed();
-                state.bodyHeight = panel->userResized() ? panel->bodyHeight() : 0.0f;   // a height the panel chose itself is not saved: its content decides
-            }
-            states.push_back(state);
-        }
-        settings_.panels = std::move(states);
     }
 
     // Resources/graphView.newui (from docs/mockups/graphView.html) lies over the canvas, hidden until the Graph button or Tab shows it.
@@ -1622,6 +1543,9 @@ namespace curvy {
             scriptConsole_->setDocumentFileHook(nullptr);
             scriptConsole_->setSnapOptions(nullptr);   // it points into settings_, which goes with this window
         }
+        if (panels_) {
+            panels_->free();
+        }
         stopScriptStatus();
         task_.cancel();
         task_.waitFor(std::chrono::seconds(30));   // the task's own destructor joins; this only bounds how long a stuck job is waited on first
@@ -1886,7 +1810,7 @@ namespace curvy {
         for (const Toggle& toggle : {Toggle{"toolbarToggle", DockSide::Left}}) {
             if (auto* button = dynamic_cast<Button*>(frame_.rootView().findView(toggle.button))) {
                 button->onClick += [this, side = toggle.side](Control&) {
-                    toggleDock(side);
+                    panels_->toggle(side);
                     focusCanvas();
                     return SyncReturn::Handled;
                 };
@@ -1895,7 +1819,7 @@ namespace curvy {
         // The Panels button lists the panels; the dock itself is the menu's last line.
         if (auto* button = dynamic_cast<Button*>(frame_.rootView().findView("propertiesToggle"))) {
             button->onClick += [this, button](Control&) {
-                showPanelsMenu(button->localToScreen(Point(0.0f, button->bounds().height())));
+                panels_->showPanelsMenu(button->localToScreen(Point(0.0f, button->bounds().height())));
                 focusCanvas();
                 return SyncReturn::Handled;
             };
@@ -1952,7 +1876,7 @@ namespace curvy {
             model_->say("Python is not available, so scripts cannot run");
             return;
         }
-        presentMenu(scriptsMenuEntries(), screen);
+        panels_->presentMenu(scriptsMenuEntries(), screen);
     }
 
     void WorkspaceController::runMenuScript(const ScriptFile& file) {
@@ -2016,41 +1940,11 @@ namespace curvy {
         }
     }
 
-    void WorkspaceController::showPanelsMenu(const Point& screen) {
-        const bool shown = !docks_->collapsed(DockSide::Right);
-        presentMenu(panelsMenuEntries(shown), screen);
-    }
-
-    std::vector<PanelMenuEntry> WorkspaceController::panelsMenuEntries(bool dockShown) {
-        return PanelsMenu::forPanels(
-            panelLayout_, dockShown,
-            [this]() {
-                if (docks_->collapsed(DockSide::Right)) {
-                    toggleDock(DockSide::Right);
-                }
-            },
-            [this]() { toggleDock(DockSide::Right); });
-    }
-
-    void WorkspaceController::showPanelMenu(Panel& panel, const Point& screen) {
-        const Point floatAt(screen.x - DockLayout::kTearOffDistance - 200.0f, screen.y);
-        presentMenu(PanelsMenu::forPanel(panelLayout_, panel, floatAt), screen);
-    }
-
     // The Node panel is what shows the selection, so whatever selects something or shows the graph makes sure the dock it lives in is open.
     void WorkspaceController::ensureDockShown(DockSide side) {
-        if (docks_ != nullptr && docks_->collapsed(side)) {
-            docks_->setCollapsed(side, false);
-            syncToolOptionsPanel();
+        if (panels_) {
+            panels_->ensureShown(side);
         }
-    }
-
-    void WorkspaceController::toggleDock(DockSide side) {
-        docks_->toggle(side);
-        syncToolOptionsPanel();
-        std::string label = DockController::name(side);
-        label[0] = char(std::toupper(static_cast<unsigned char>(label[0])));
-        model_->say(label + " area " + (docks_->collapsed(side) ? "hidden" : "shown"));
     }
 
     void WorkspaceController::start() {
@@ -2297,8 +2191,8 @@ namespace curvy {
                 model_->say("Fit page");
             }
         });
-        commands_->add("view.toolbar", "Show / hide the left dock", "View", [this] { toggleDock(DockSide::Left); });
-        commands_->add("view.properties", "Show / hide the right dock", "View", [this] { toggleDock(DockSide::Right); });
+        commands_->add("view.toolbar", "Show / hide the left dock", "View", [this] { panels_->toggle(DockSide::Left); });
+        commands_->add("view.properties", "Show / hide the right dock", "View", [this] { panels_->toggle(DockSide::Right); });
         commands_->add("library.show", "Show the input asset library graph", "Library", [this] { showLibraryGraph(); });
         commands_->add("library.back", "Back to the document graph", "Library", [this] { closeLibraryGraph(); }).bindings = {{"graph", vkLeftArrow, kmAlt}};
         commands_->add("library.newAsset", "New input asset", "Library", [this] { libraryCommand("new"); });
@@ -2696,10 +2590,10 @@ namespace curvy {
     }
 
     bool WorkspaceController::optionsInPanel() const {
-        if (!toolOptionsPanel_ || docks_ == nullptr || docks_->collapsed(DockSide::Right)) {
+        if (!toolOptionsPanel_ || !panels_ || panels_->docks().collapsed(DockSide::Right)) {
             return false;
         }
-        const PanelInfo* info = panelLayout_.find("toolOptions");
+        const PanelInfo* info = panels_->layout().find("toolOptions");
         return info != nullptr && !info->userHidden && info->contextVisible;
     }
 
@@ -2767,8 +2661,8 @@ namespace curvy {
     }
 
     void WorkspaceController::showRulerMenu(const Point& at) {
-        if (model_->documentOpen() && presentMenu) {
-            presentMenu(rulerMenuEntries(), canvas_->localToScreen(at));
+        if (model_->documentOpen() && panels_ && panels_->presentMenu) {
+            panels_->presentMenu(rulerMenuEntries(), canvas_->localToScreen(at));
         }
     }
 
@@ -3050,7 +2944,7 @@ namespace curvy {
         return std::filesystem::u8path(settingsFile).parent_path() / "assets";
     }
 
-    void WorkspaceController::createAssetPanel() {
+    Panel* WorkspaceController::createAssetPanel() {
         AssetManagerHooks hooks;
         hooks.network = [this]() { return &document_.network(); };
         hooks.addInstance = [this](const std::string& type) { return addAssetInstance(type); };
@@ -3058,18 +2952,22 @@ namespace curvy {
         hooks.unlockSelected = [this]() { return unlockSelectedInstance(); };
         assetModel_ = std::make_shared<AssetManagerModel>(hooks);
 
-        std::string firstError;
+        assetLoadError_.clear();
         UserAssetLibrary::setFolders(userInputAssetsFolder(), executableDirectory() / "Resources" / "inputassets");
         UserAssetLibrary::seedDefaults(executableDirectory() / "Resources" / "inputassets", userInputAssetsFolder());
         for (const std::filesystem::path& folder : {executableDirectory() / "Resources" / "assets", userAssetsFolder(), userInputAssetsFolder()}) {
             const std::string error = assetModel_->installFolder(folder.u8string());
-            if (firstError.empty()) {
-                firstError = error;
+            if (assetLoadError_.empty()) {
+                assetLoadError_ = error;
             }
         }
         assetModel_->refresh();
 
-        assetPanel_ = addDockPanel<AssetManagerPanel>(assetModel_);
+        assetPanel_ = makePanel<AssetManagerPanel>(assetModel_);
+        return assetPanel_.get();
+    }
+
+    void WorkspaceController::connectAssetPanel() {
         listen(assetPanel_->onMessage, [this](const std::string& message) { model_->say(message); });
         listen(assetPanel_->onNewRequested, [this]() { newAsset(); });
         listen(assetPanel_->onEditRequested, [this]() { editAsset(); });
@@ -3135,8 +3033,8 @@ namespace curvy {
             }
             return SyncReturn::Handled;
         };
-        if (!firstError.empty()) {
-            model_->say(firstError);
+        if (!assetLoadError_.empty()) {
+            model_->say(assetLoadError_);
         }
     }
 

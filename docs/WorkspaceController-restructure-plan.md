@@ -141,7 +141,7 @@ private:
 All of this uses newui's ownership model; nothing here is implemented in curvy.
 
 1. **Controllers are heap components owned by the root view.** In `frameDidLoad()`, each feature controller is made with `frame().rootView().createOwned<FeatureController>(context, ...)`. newui frees root-owned components **before** it tears down the view tree, in reverse creation order, so a controller never outlives the views it observes and never observes freed views at close. Feature controllers are never `delete`d, never in a `unique_ptr`, never on the stack.
-2. **Panels are owned components too.** A panel is created with an owner (its feature controller, or the root view) and only *parented* in the dock or a floating frame. Moving it between the dock and a floating frame (`FloatingPanels`) changes its parent, never its owner, so nothing is deleted by the move.
+2. **Panels are owned components too.** A panel is owned by the root view and only *parented* in the dock or a floating frame. Moving it between the dock and a floating frame (`FloatingPanels`) changes its parent, never its owner, so nothing is deleted by the move.
 3. **Subscriptions go through component-owned connections.** A controller connects to delegates with its own `connections()` (newui) or a `newui::ScopedConnection` member. They disconnect automatically when the controller is freed, and newui's connections are safe whichever side goes first.
 4. **Panel callbacks become delegates.** The plain `std::function` callback fields on curvy panels and the document (`onDestroyed`, `onCommand`, `onEdited`, `onRefused`, `onCodeToggled`, `onNewRequested`, `onMessage`, `afterEdit`, `beforeRemove`, `afterRemove`, `onTimeMoved`, ...) are converted to `newui::Delegate`s. Callbacks that return a value (`onCheckPython`, `presentMenu`, `layoutSwatches`, `swatchesShown`, `swatchesContentHeight`, ...) become `newui::Callback<R(Args...)>`, set with the controller as owner, so they report "unset" once it is freed.
 5. **Pointers to panels are `newui::ComponentRef<T>`,** which become null when the panel is freed. The `onDestroyed` handlers that only null a pointer are deleted.
@@ -221,10 +221,11 @@ Acceptance: all commands, shortcuts, ring entries and planned commands behave as
 
 1. Move `panelLayout_`, `rightDock_`, `floatingPanels_`, `dockWidthBeforeCode_`, `presentMenu`, and `buildRightDock`, `applyPanelSettings`, `capturePanelSettings`, `showPanelsMenu`, `panelsMenuEntries`, `showPanelMenu`, `ensureDockShown`, `toggleDock`. `DockController` (`docks_`) moves here too unless it is used mainly by canvas input; check.
 2. Introduce `PanelSpec`. At first `WorkspaceController` still creates every panel, but through specs, in the same order. Later stages move each spec to its feature.
-3. Panels' owner moves from the root view to `PanelsController` or the feature controller that creates them; parenting stays with the dock / floating frames.
+3. Panels stay owned by the root view (owner's decision 2026-11-28; this step first moved them to controllers); parenting stays with the dock / floating frames. The same holds for the panels later stages move to their feature controllers.
 
 Acceptance: panel order, titles, collapsed defaults, floating state and saved panel settings unchanged (compare a settings file written before and after); GUI dock tests pass (`test_curvy_dock.py`, `test_curvy_panels.py`, `tests/test_dock.cpp`, `test_paneldock.cpp`, `test_docklayout.cpp`).
 
+**Done 2026-11-28 (awaiting the owner's commit).** Notes: `design.md`, "WorkspaceController restructure". The saved state is compared by `tests/test_panelscontroller.cpp`, written against the code before the move. `PanelSpec` has a `connect` step besides `create`, so a panel is wired once it is in the dock, as before.
 ### Stage 5: `DocumentsController` and `SettingsController`
 
 1. Documents: `documents_`, `task_`, `timer_`, `busy_`, `taskLabel_`, `taskPercent_`, `taskFinish_`, and `openFile`, `saveFile`, `offerObjectRepair`, `newDocument`, `startDocument`, `newDocumentDialog`, `documentSetup`, `showDocument`, `captureView`, `applyView`, `runTask`, `tickTask`, `finishTask`, `frameShouldClose`, `confirmDiscard`, `showTitle`, the unsaved-changes and save-path handlers from `frameDidLoad`. Its destructor cancels and waits for the task.
@@ -328,7 +329,7 @@ Where a controller can be built without the whole window (with a fake or minimal
 - [x] Stage 1: panel callbacks to `Delegate` / `Callback`, panels owned, `ComponentRef`s, `WorkspaceContext` (2026-11-28)
 - [x] Stage 2: `TimelineController`; `onTimeMoved` (and edit hooks) multicast (2026-11-28)
 - [x] Stage 3: `CommandsController` (2026-11-28)
-- [ ] Stage 4: `PanelsController`, panel table, panel owners moved to controllers
+- [x] Stage 4: `PanelsController`, panel table (2026-11-28)
 - [ ] Stage 5: `DocumentsController`, `SettingsController`
 - [ ] Stage 6: `CanvasInputController`, `RingsController`, key dispatch
 - [ ] Stage 7: `GraphController`, `LibraryController`
