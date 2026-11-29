@@ -50,7 +50,9 @@ namespace curvy {
         View* loaded = Bundle::instance().loadView("assetManager");
         root_ = dynamic_cast<SubView*>(loaded);
         if (root_ == nullptr) {
-            delete loaded;
+            if (loaded != nullptr) {
+                loaded->free();
+            }
             throw std::runtime_error("AssetManagerPanel: Resources/assetManager.newui did not load");
         }
         body().addChild(root_);
@@ -80,8 +82,7 @@ namespace curvy {
         statusHeight_ = (std::max)(status_->bounds().height(), 20.0f);
 
         for (SubView* child : std::vector<SubView*>(list_->childViews())) {   // the mockup's sample rows
-            list_->removeChild(child);
-            delete child;
+            child->free();
         }
         list_->setLayout(nullptr);
         listScroll_ = new ScrollView();

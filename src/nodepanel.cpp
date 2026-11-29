@@ -31,7 +31,9 @@ namespace curvy {
         View* loaded = Bundle::instance().loadView("nodePanel");
         auto* content = dynamic_cast<SubView*>(loaded);
         if (content == nullptr) {
-            delete loaded;
+            if (loaded != nullptr) {
+                loaded->free();
+            }
             throw std::runtime_error("NodePanel: Resources/nodePanel.newui did not load");
         }
         body().addChild(content);
@@ -137,7 +139,9 @@ namespace curvy {
         View* loaded = Bundle::instance().loadView("nodePanelCode");
         auto* section = dynamic_cast<SubView*>(loaded);
         if (section == nullptr) {
-            delete loaded;
+            if (loaded != nullptr) {
+                loaded->free();
+            }
             throw std::runtime_error("NodePanel: Resources/nodePanelCode.newui did not load");
         }
         root_.addChild(section);

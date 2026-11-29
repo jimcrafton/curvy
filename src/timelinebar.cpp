@@ -33,7 +33,9 @@ namespace curvy {
         View* loaded = Bundle::instance().loadView("timelineBar");
         view_ = dynamic_cast<SubView*>(loaded);
         if (view_ == nullptr) {
-            delete loaded;
+            if (loaded != nullptr) {
+                loaded->free();
+            }
             throw std::runtime_error("TimelineBar: Resources/timelineBar.newui did not load");
         }
         view_->setDesiredSize(Size(0.0f, kHeight));

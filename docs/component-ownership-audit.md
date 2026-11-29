@@ -47,32 +47,43 @@ derived from them) is a heap object with an owner, or a child view in a parent v
       fixtures hold `TestOwner owner_` first and references to what it makes. Includes the 6 stack `LibraryDocument`s
       in `tests/test_librarydocument.cpp`. Left on purpose: tests of the unowned and plain-delete paths
       (`test_frameownership`, `test_component`, `test_freenotification`, `test_viewownership`, `test_windowclose`),
-      `test_menus` (waits for the MenuItem redesign), stack `Dialog`s (newui `test_dialogs`, curvy dialog tests),
-      `TextStyleSheet` and `SketchDocument` `shared_ptr`s.
+      stack `Dialog`s (newui `test_dialogs`, curvy dialog tests), `TextStyleSheet` and `SketchDocument` `shared_ptr`s.
+- [x] Menu trees (2026-11-29): a child `MenuItem` is owned by its parent item (`addChild(MenuItem*)` takes it and
+      returns it, `removeChild()` gives it up, a child freed while attached leaves `children()`); `~MenuItem`, the
+      `addChild(unique_ptr)` overload and `Separator()`'s `unique_ptr` are gone (`Separator()` returns a new item).
+      `MenuBar` owns its root item (`createOwned`), `setMenuItems(vector<MenuItem*>)`, `rebuildButtons()` frees its
+      buttons. Popup menus are owned by whoever opens them and freed after `show()`: curvy `PanelsMenu::popup` (now
+      takes the `Frame`) and `SwatchStrip::showMenu`, sketch `StylePanel::showEffectMenu`, the jitnodes editor's
+      viewport menu; sketch's parked Open Recent items are owned by `SketchWindowController` until the next rebuild.
+      `test_menus` uses `TestOwner`. reflectgen accepts a collection `add=` that returns something (it had dropped
+      `addChild` silently).
+- [x] Hand deletes (2026-11-29): `Application::frameOwner_` is a raw heap `Component` (an empty one is `free()`d when
+      replaced and at static destruction; one still holding frames is left alone there, as before).
+      `ViewController` `free()`s an unowned view, `TabControl::pageRemoved` `free()`s the tab button, and the reflection
+      reader `free()`s a replaced Component collection element (plain objects are still deleted). curvy: the ten
+      load-failure paths `free()` the wrongly typed view, the mockup sample rows / option rows / form rows are
+      `free()`d (no `removeChild` + `delete`), `PanelDock::addPanel` always `free()`s a refused panel.
+      `RingsController` owns its `RadialMenu` from construction (`createOwned`); `attachMenu()` only puts it on the
+      canvas. Left as they are: `ViewBuilder` (it hands its view to `addChild` / `addComponent`; comment corrected),
+      the reflection reader's `unique_ptr` setters (they take `Layout`, `ViewStyle`, `LayoutParams`, `Overlay`, which
+      are not Components), `View::destroy()` deleting its unowned child views (that is the child-view rule).
 
 ## newui library
 
-- `MenuItem`: `children_` raw owning vector deleted by hand, `addChild(unique_ptr)`, `Separator()` returning
-  `unique_ptr`, `MenuBar::setMenuItems(vector<unique_ptr>)`, `MenuBar::root_` by value, `MenuBar::rebuildButtons()`
-  deleting button views.
-- `TextStyleSheet` held by `shared_ptr` (`TextControl::styleSheet_`), deleting its `TextStyle`s by hand.
-- `Application::frameOwner_` (`unique_ptr<Component>`, `release()`d at static destruction).
-- `ViewController` deleting an unowned view; `TabControl` deleting tab buttons; `ViewBuilder` holding a raw view.
-- reflection: the reader calls `unique_ptr` setters and deletes a replaced unowned collection element.
+- `TextStyleSheet` held by `shared_ptr` (`TextControl::styleSheet_`), deleting its `TextStyle`s by hand. (ask first)
 
 ## curvy
 
-- Code languages' `shared_ptr<const TextStyleSheet>`; `pythonhighlight.cpp` `new TextStyle`.
-- Stack `Dialog`s (5 dialogs) and stack `MenuItem` popup menus (2).
-- `delete` of a loaded view whose type was wrong (about 10 load-failure paths), and of child views after
-  `removeChild` (about 8 sites); `PanelDock` deleting an unowned panel.
-- `RingsController::menu_` (`new RadialMenu`, a raw view until `attachMenu()`).
+- Code languages' `shared_ptr<const TextStyleSheet>`; `pythonhighlight.cpp` `new TextStyle`. (with `TextStyleSheet`)
+- [x] Stack `Dialog`s: allowed (owner's decision, 2026-11-29). curvy's assetproperties, newdocument, paletteimage and
+      settings dialogs already keep the safe shape (plain `Dialog`, no owner, state in a plain `Session` declared after
+      it); the dialog tests' stack dialogs too. See the plan's "Modal dialogs on the stack".
 
 ## newui demos
 
-- sketch: `main.cpp` stack `SketchDocument` and `Frame`; stack `Dialog`s (4); stack scratch `SketchDocument`s (3);
-  `SymbolDef::content` / brush art `shared_ptr<SketchDocument>` (6 sites); `parkedMenuItems_`; menu items made with
-  `new`.
+- sketch: `main.cpp` stack `SketchDocument` and `Frame`; stack scratch `SketchDocument`s (3);
+  (its 4 stack `Dialog`s, in `newdocumentdialog.cpp` and `tracedialog.cpp`, are allowed and already have the safe shape);
+  `SymbolDef::content` / brush art `shared_ptr<SketchDocument>` (6 sites).
 
 ## Tests
 

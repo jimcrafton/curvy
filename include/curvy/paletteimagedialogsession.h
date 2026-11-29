@@ -171,8 +171,7 @@ namespace curvy::paletteimagedialog {
             if (found_ != nullptr) {
                 found_->setLayout(nullptr);   // the chips are placed by hand: wrapping rows are not something the flex layout does
                 for (SubView* sample : std::vector<SubView*>(found_->childViews())) {   // the mockup's sample colours
-                    found_->removeChild(sample);
-                    delete sample;
+                    sample->free();
                 }
                 for (std::size_t i = 0; i < kMaxChips; ++i) {
                     auto* chip = new SubView();
@@ -186,8 +185,7 @@ namespace curvy::paletteimagedialog {
             if (picture_ != nullptr) {
                 picture_->setLayout(nullptr);
                 for (SubView* child : std::vector<SubView*>(picture_->childViews())) {
-                    picture_->removeChild(child);
-                    delete child;
+                    child->free();
                 }
                 preview_ = new ImagePreview();
                 preview_->setVisible(true);   // a view made in code starts hidden

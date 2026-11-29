@@ -35,7 +35,9 @@ namespace curvy {
         View* loaded = Bundle::instance().loadView("panel");
         content_ = dynamic_cast<SubView*>(loaded);
         if (content_ == nullptr) {
-            delete loaded;
+            if (loaded != nullptr) {
+                loaded->free();
+            }
             throw std::runtime_error("Panel: Resources/panel.newui did not load");
         }
         addChild(content_);

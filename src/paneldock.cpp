@@ -87,11 +87,7 @@ namespace curvy {
     void PanelDock::addPanel(Panel* panel) {
         if (layout_.find(panel->id()) == nullptr) {
             const std::string id = panel->id();
-            if (panel->owner() != nullptr) {
-                panel->free();
-            } else {
-                delete panel;
-            }
+            panel->free();
             throw std::runtime_error("PanelDock: the layout has no panel \"" + id + "\"");
         }
         panels_[panel->id()] = panel;

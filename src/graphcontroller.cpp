@@ -32,7 +32,9 @@ namespace curvy {
         auto* overlay = dynamic_cast<SubView*>(loaded);
         auto* view = overlay == nullptr ? nullptr : dynamic_cast<GraphView*>(overlay->findView("graphNodes"));
         if (view == nullptr) {
-            delete loaded;
+            if (loaded != nullptr) {
+                loaded->free();
+            }
             throw std::runtime_error("GraphController: Resources/graphView.newui did not load, or has no GraphView named \"graphNodes\"");
         }
         overlay->setVisible(false);
@@ -99,7 +101,9 @@ namespace curvy {
         View* popup = Bundle::instance().loadView("pointTable");
         auto* popupView = dynamic_cast<SubView*>(popup);
         if (popupView == nullptr) {
-            delete popup;
+            if (popup != nullptr) {
+                popup->free();
+            }
             throw std::runtime_error("GraphController: Resources/pointTable.newui did not load");
         }
         pointFrame_ = createOwned<ToolFrame>();

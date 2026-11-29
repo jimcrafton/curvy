@@ -52,8 +52,7 @@ namespace curvy {
         if (body_ != nullptr) {
             for (const char* name : {"optionRow1", "optionRow2"}) {   // the mockup's slider rows: the rows are made from the tool's options
                 if (auto* row = dynamic_cast<SubView*>(body_->findView(name))) {
-                    body_->removeChild(row);
-                    delete row;
+                    row->free();
                 }
             }
         }

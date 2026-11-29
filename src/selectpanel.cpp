@@ -117,7 +117,9 @@ namespace curvy {
         View* loaded = Bundle::instance().loadView("selectPanel");
         root_ = dynamic_cast<SubView*>(loaded);
         if (root_ == nullptr) {
-            delete loaded;
+            if (loaded != nullptr) {
+                loaded->free();
+            }
             throw std::runtime_error("SelectPanel: Resources/selectPanel.newui did not load");
         }
         body().addChild(root_);
@@ -165,8 +167,7 @@ namespace curvy {
         };
 
         for (SubView* child : std::vector<SubView*>(valuesBox_->childViews())) {   // the mockup's placeholder list
-            valuesBox_->removeChild(child);
-            delete child;
+            child->free();
         }
         auto* scroll = new ScrollView();
         valuesBox_->addChild(scroll);

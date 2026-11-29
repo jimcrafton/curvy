@@ -26,7 +26,9 @@ namespace curvy {
         View* loaded = Bundle::instance().loadView("timelinePanel");
         auto* content = dynamic_cast<SubView*>(loaded);
         if (content == nullptr) {
-            delete loaded;
+            if (loaded != nullptr) {
+                loaded->free();
+            }
             throw std::runtime_error("TimelinePanel: Resources/timelinePanel.newui did not load");
         }
         body().addChild(content);

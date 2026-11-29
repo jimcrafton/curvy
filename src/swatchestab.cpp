@@ -87,7 +87,9 @@ namespace curvy {
         View* loaded = Bundle::instance().loadView("swatchesTab");
         root_ = dynamic_cast<SubView*>(loaded);
         if (root_ == nullptr) {
-            delete loaded;
+            if (loaded != nullptr) {
+                loaded->free();
+            }
             throw std::runtime_error("SwatchesTab: Resources/swatchesTab.newui did not load");
         }
         scroll_->addChild(root_);
@@ -149,8 +151,7 @@ namespace curvy {
             return;
         }
         for (SubView* child : std::vector<SubView*>(container->childViews())) {
-            container->removeChild(child);
-            delete child;
+            child->free();
         }
     }
 

@@ -42,8 +42,7 @@ namespace curvy {
         if (host_ != nullptr) {
             for (Row& row : rows_) {
                 if (row.holder != nullptr) {
-                    host_->removeChild(row.holder);
-                    delete row.holder;
+                    row.holder->free();
                 }
             }
         }

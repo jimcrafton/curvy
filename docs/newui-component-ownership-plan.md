@@ -625,9 +625,70 @@ destructor, so an `ASSERT` that returns early frees too. `make<T>(args)` is `cre
 needs its component gone before the test goes on gets its own; fixtures hold `TestOwner owner_` as their first member
 and references to what it makes. Helpers that returned a component by value take the owner and return a reference.
 The demos' copies carry `@reflect ignore=true`, as their reflectgen scans `tests/`. Left as they are: the tests of the
-unowned and plain-delete paths, `test_menus` (MenuItem redesign), stack `Dialog`s, and `shared_ptr` shared data.
-Same counts as before: newui_tests 1880 release / 1883 debug (no clipboard), manyrows 131 / 1 skipped, sketch 253 / 4
-skipped, curvyTests 1351 / 1 skipped (release).
+unowned and plain-delete paths, stack `Dialog`s, and `shared_ptr` shared data (`test_menus` followed with the menu
+change below). Same counts as before: newui_tests 1880 release / 1883 debug (no clipboard), manyrows 131 / 1 skipped,
+sketch 253 / 4 skipped, curvyTests 1351 / 1 skipped (release and debug).
+
+### Menu items own their submenus (2026-11-29, owner's decision)
+
+`MenuItem` kept its children in a raw vector it deleted by hand and took them as `unique_ptr`s. Now the tree is the
+ownership tree:
+
+- `addChild(MenuItem*)` makes the item the child's owner (moving it from a previous parent or owner) and returns it,
+  null when refused (the item itself or one of its parents, or either being destroyed). `removeChild()` takes the child
+  out and gives it up, so the caller owns it again. `children_` is the ordered list only; `notification(Removing)`
+  drops a child freed while attached (address only). `deleteChildren()` frees them. `~MenuItem` is gone: the
+  `Component` teardown frees the children.
+- Removed: `addChild(unique_ptr<MenuItem>)`; `Separator()` returns a new unowned item for `addChild()`.
+- `MenuBar` owns its root item (`createOwned` in the constructor, `root()` still returns a reference);
+  `setMenuItems(const vector<MenuItem*>&)` frees the old top-level items and adopts the new ones; `rebuildButtons()`
+  frees its buttons instead of `destroy()` + `delete`.
+- A popup menu is owned by whoever opens it, for as long as the blocking `ContextMenu::show()` runs, then freed:
+  curvy's `PanelsMenu::popup(Frame&, ...)` (was an `HWND`; owned by the frame) and `SwatchStrip::showMenu()`, sketch's
+  `StylePanel::showEffectMenu()`, the jitnodes editor's viewport menu (its frame). None of their lines frees the
+  opener. Sketch's Open Recent rebuild runs inside a clicked item's handler, so the items it replaces are owned by the
+  `SketchWindowController` and freed by the next rebuild.
+- reflectgen took a collection's `add=` only when it returned `void`, and silently registered none for
+  `addChild` once it returned the item (a saved menu bar lost its submenus on load). It now accepts any return type;
+  `propertyCollection()` drops the result. No other registration changed.
+- Tests: `test_menus.cpp` uses `TestOwner`; new: the child's owner after `addChild`, an item owned elsewhere moves,
+  `removeChild` gives up ownership, a freed child leaves its parent, freeing an item frees its subtree,
+  `deleteChildren` frees, `addChild` refuses the item and its parents, the bar owns its root, `setMenuItems` frees the
+  old items; the bundle round trip checks the loaded items' owners.
+
+### No hand deletes of components (2026-11-29, audit leftovers)
+
+A component that is not a child view goes through `free()`, never `delete`:
+
+- newui: `Application::frameOwner_` is a raw `Component*` (`free()`d when an empty one is replaced and at static
+  destruction; one that still holds frames is left alone then, as before). `ViewController`'s destructor `free()`s an
+  unowned view; `TabControl::pageRemoved` `free()`s the tab button; the reflection reader `free()`s a replaced
+  collection element that is a Component (other element types are still deleted).
+- curvy: the load-failure paths `free()` the wrongly typed loaded view; the mockup sample rows, option rows and form
+  rows are `free()`d (it takes them out of their parent); `PanelDock::addPanel` `free()`s a refused panel whether or
+  not it has an owner; `RingsController` owns its `RadialMenu` from the constructor, and `attachMenu()` only makes it
+  a child of the canvas.
+- Not changed: `ViewBuilder` (it hands its view on; comment corrected), the reader's `unique_ptr` setters (the
+  types they take are not Components), `View::destroy()` deleting unowned child views.
+- Tests: newui `TheApplicationOwnsFramesMadeAfterAllItsFramesWereFreed`,
+  `AViewControllerFreesAViewNothingOwnsSoItsTeardownRuns`, `ARemovedPagesButtonIsFreedWithItsOwnedComponentsFirst`,
+  the bundle type-swap test checks the replaced child is freed; curvy `theControllerOwnsTheMenuTheCanvasShows`.
+
+### Modal dialogs on the stack (2026-11-29, owner's decision)
+
+A modal `Dialog` may be a stack value in the function that shows it. It works without any library change:
+
+- A frame frees itself after its window is destroyed only when it has an owner (`Frame`'s WM_DESTROY handling), so a
+  stack dialog with no owner stays put once `showModal()` returns, and its views stay readable.
+- When it leaves scope, `~Frame` sees the window gone and frees the root view with everything on it.
+- Stack destruction is not `free()`: the destructors run first and the `Component` teardown last, so the dialog's own
+  `beforeDestruction()` never runs, and `onFreeing` and its owned components go after a subclass's members are gone.
+
+The rule: never `free()` a stack dialog or give it an owner; keep its state in a plain session object declared after
+it, not in components the dialog owns. A dialog that owns controllers, or stays open without blocking, is a heap object
+with an owner (as the popup menus are). curvy's four dialog functions and sketch's two (plus their two `check()`s)
+already follow it: a plain `Dialog` and a plain `Session` class. Test: newui
+`Dialog.AStackDialogKeepsItselfAfterClosingAndFreesItsViewsAtTheEndOfItsScope`. The rule is also in `dialogs.h`.
 
 ### 11.2 Checklist
 

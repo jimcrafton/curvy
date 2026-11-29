@@ -29,7 +29,7 @@ namespace curvy {
 
         // The ring.* commands.
         void registerRingCommands();
-        // Puts the menu over the canvas's views that are there by now; the canvas owns it from here on.
+        // Puts the menu over the canvas's views that are there by now. The controller owns it: it leaves the canvas when the controller goes.
         void attachMenu();
         // Keeps the menu the canvas's size and runs what its slots name.
         void bindViews();
@@ -65,7 +65,7 @@ namespace curvy {
         PanelsController& panels_;
         CommandsController& commands_;
         CanvasInputController& input_;
-        RadialMenu* menu_ = nullptr;   // owned by the canvas once attached
+        RadialMenu* menu_ = nullptr;
     };
 
 }

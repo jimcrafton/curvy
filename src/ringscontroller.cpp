@@ -82,7 +82,7 @@ namespace curvy {
 
     RingsController::RingsController(WorkspaceContext& context, GraphView& graph, PanelsController& panels, CommandsController& commands,
                                      CanvasInputController& input)
-        : context_(context), graph_(graph), panels_(panels), commands_(commands), input_(input), menu_(new RadialMenu()) {
+        : context_(context), graph_(graph), panels_(panels), commands_(commands), input_(input), menu_(createOwned<RadialMenu>()) {
         menu_->isEnabled.set(*this, [this](const std::string& command) { return context_.commands.enabled(command); });
         commands_.ringOpen.set(*this, [this]() { return menu_->isOpen(); });
         input_.ringOpen.set(*this, [this]() { return menu_->isOpen(); });

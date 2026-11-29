@@ -70,6 +70,11 @@ TEST_F(RingsControllerTest, aSlotThatCannotRunIsRefused) {
     EXPECT_TRUE(controller().menu().commandEnabled("ring.view"));
 }
 
+TEST_F(RingsControllerTest, theControllerOwnsTheMenuTheCanvasShows) {
+    EXPECT_EQ(controller().menu().owner(), &controller());
+    EXPECT_EQ(controller().menu().parent(), static_cast<newui::View*>(&window().canvas()));
+}
+
 TEST_F(RingsControllerTest, namesTheKeysTheSlotsUse) {
     EXPECT_EQ(curvy::RingsController::keyName(newui::vkLetterA), "A");
     EXPECT_EQ(curvy::RingsController::keyName(newui::vkNumber3), "3");
