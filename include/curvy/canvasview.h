@@ -6,6 +6,7 @@
 #include "curvy/shapegeometry.h"
 #include "curvy/sketchdocument.h"
 
+#include <newui/callback.h>
 #include <newui/subview.h>
 
 #include <cstdint>
@@ -94,17 +95,17 @@ namespace curvy {
         ViewChangedDelegate onZoomChanged;
 
         // Return true when the press / key was used.
-        std::function<bool(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys)> onPressFilter;
-        std::function<bool(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys)> onDoubleClickFilter;
+        newui::Callback<bool(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys)> onPressFilter;
+        newui::Callback<bool(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys)> onDoubleClickFilter;
         std::function<bool(std::uint32_t keyMask, std::uint32_t vkCode)> onKeyFilter;
         // Painted over everything the canvas draws.
         std::function<void(BLContext& ctx)> onPaintTop;
         // The uid of the layer or group being isolated (the rest is shown faded), or 0; handed to the render node on every paint.
         std::function<std::uint32_t()> isolatedUid;
         // True while the trace sheet should show although the trace layer has no shapes yet (a trace tool is the current tool).
-        std::function<bool()> traceSheetActive;
+        newui::Callback<bool()> traceSheetActive;
         // True while the current tool paints the perspective rig itself (the Perspective tool), so the trace layer leaves it out.
-        std::function<bool()> traceRigByTool;
+        newui::Callback<bool()> traceRigByTool;
 
         void paint(BLContext& ctx) override;
 

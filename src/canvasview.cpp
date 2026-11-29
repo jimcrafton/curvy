@@ -280,11 +280,11 @@ namespace curvy {
                 return SyncReturn::Handled;
             }
         }
-        return onPressFilter && onPressFilter(pt, buttons, keys) ? SyncReturn::Handled : SyncReturn::Ignored;
+        return onPressFilter.call(false, pt, buttons, keys) ? SyncReturn::Handled : SyncReturn::Ignored;
     }
 
     SyncReturn CanvasView::handleMouseDoubleClick(View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
-        return onDoubleClickFilter && onDoubleClickFilter(pt, buttons, keys) ? SyncReturn::Handled : SyncReturn::Ignored;
+        return onDoubleClickFilter.call(false, pt, buttons, keys) ? SyncReturn::Handled : SyncReturn::Ignored;
     }
 
     SyncReturn CanvasView::handleKeyDown(View&, std::uint32_t keyMask, int, int, std::uint32_t vkCode) {
@@ -421,11 +421,11 @@ namespace curvy {
             paintPage(ctx, client);
             paintRender(ctx, client);
             const TraceLayer& trace = document_->trace();
-            if (!trace.empty() || !trace.images().empty() || (traceSheetActive && traceSheetActive())) {
+            if (!trace.empty() || !trace.images().empty() || traceSheetActive.call(false)) {
                 trace.paintSheet(ctx, BLRect(client.left(), client.top(), client.width(), client.height()));
             }
             trace.paintImages(ctx, toView(BLPoint(0.0, 0.0)), double(zoom_));
-            trace.paint(ctx, toView(BLPoint(0.0, 0.0)), double(zoom_), !(traceRigByTool && traceRigByTool()));
+            trace.paint(ctx, toView(BLPoint(0.0, 0.0)), double(zoom_), !traceRigByTool.call(false));
             paintGuides(ctx, client);
         }
         if (onPaintTop) {

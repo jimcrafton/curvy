@@ -1,7 +1,6 @@
 #pragma once
 
-#include <functional>
-
+#include <newui/callback.h>
 #include <newui/delegate.h>
 #include <newui/geometry.h>
 #include <newui/subview.h>
@@ -74,8 +73,8 @@ namespace curvy {
 
         newui::Delegate<RadialMenu, const std::string&> onCommand;
         // Asked for every command of the ring when it is drawn and chosen. A command it refuses is shown dimmed and does nothing (the ring
-        // stays open). Empty: every command is enabled.
-        std::function<bool(const std::string& command)> isEnabled;
+        // stays open). Unset: every command is enabled.
+        newui::Callback<bool(const std::string& command)> isEnabled;
         bool commandEnabled(const std::string& command) const;
         // Where the option box of the slot last chosen through its options command sat (the menu's own pixels, the ring's centre included):
         // the point a card opened by that command should sit beside, so the pointer has no distance to travel.

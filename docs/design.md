@@ -299,3 +299,20 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
   - `WorkspaceController` keeps its public calls as forwarding functions; they do nothing once their controller is gone.
   - `tests/test_documentscontroller.cpp` and `tests/test_settingscontroller.cpp` are new. `curvyTests` 1308 pass, 1 skipped (release
     and debug). AddressSanitizer and the GUI suite not run for this stage.
+- **Stage 6 (2026-11-28): `CanvasInputController` and `RingsController`.** `src/workspacecontroller.cpp` is now 2,313 lines.
+  - `CanvasInputController` (`include/curvy/canvasinputcontroller.h`) has the pointer, Space panning and zooming, the pen's eraser end
+    and barrel button, the guide drag, the tools with their options card, panel and perspective picker, and the commands `edit.selectAll`,
+    `view.toggleRulers`, the guide commands, `tool.*`, `options.*` and `snap.toggle`. It adds the Tool Options row of the panel table.
+  - `RingsController` (`include/curvy/ringscontroller.h`) has the radial menu, the rings and which one opens, the `ring.*` commands and
+    the ruler menu. `keyName` went here (the plan listed it under canvas input), as only the rings and the node ring's keys use it.
+  - **One direction.** The canvas input knows nothing of the rings: it asks through `onRingRequested` and `onRulerMenuRequested`, passes
+    pointer moves on through `onPointerMoved` / `onPointerReleased`, and learns of an open ring through `ringOpen` and `ringAnchor`. The
+    rings controller takes it in its constructor and connects itself.
+  - **Key routing** stays in `WorkspaceController::filterKey` and `filterGraphKey`; the comment on `filterKey` gives the order.
+  - `CommandsController` no longer takes the radial menu and the tool registry; it asks `ringOpen` and `traceActive`, so it can still be
+    built first.
+  - `CanvasView::onPressFilter`, `onDoubleClickFilter`, `traceSheetActive`, `traceRigByTool` and `RadialMenu::isEnabled` are
+    `newui::Callback`s. `onKeyFilter`, `onPaintTop` and `isolatedUid` stay plain functions the workspace sets.
+  - `tests/test_canvasinputcontroller.cpp` and `tests/test_ringscontroller.cpp` are new (the latter also checks the command order).
+  - `curvyTests` 1322 pass, 1 skipped (release and debug). GUI suite (release), the first run since stage 2: 289 tests, 287 pass, 1
+    skipped (two screens), 1 fails on the missing `brushCorners.py` sample. AddressSanitizer not run.

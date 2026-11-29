@@ -11,8 +11,8 @@ namespace curvy {
     using namespace newui;
 
     CommandsController::CommandsController(Frame& frame, WorkspaceModel& model, RunLoop& loop, const CanvasView& canvas, const GraphView& graph,
-                                           const RadialMenu& menu, const ToolRegistry& tools, const std::string& settingsPath)
-        : frame_(frame), model_(model), loop_(loop), canvas_(canvas), graph_(graph), menu_(menu), tools_(tools), settingsPath_(settingsPath) {}
+                                           const std::string& settingsPath)
+        : frame_(frame), model_(model), loop_(loop), canvas_(canvas), graph_(graph), settingsPath_(settingsPath) {}
 
     CommandRegistry::Entry& CommandsController::add(std::string id, std::string title, std::string category, std::function<void()> handler) {
         return registry_.add(std::move(id), std::move(title), std::move(category), std::move(handler));
@@ -173,7 +173,7 @@ namespace curvy {
     // The most specific contexts the key goes to. A text control with the focus gets its own undo (single-line panel fields commit to the document as
     // they change, but they are text controls too and keep their own undo); the canvas and graph only count while they have the focus.
     std::vector<ActionContext> CommandsController::activeContexts() const {
-        if (menu_.isOpen()) {
+        if (ringOpen.call(false)) {
             return {ActionContext("ring")};
         }
         const View* focused = frame_.rootView().focusedSubView();
@@ -181,9 +181,7 @@ namespace curvy {
             return {ActionContext("textInput")};
         }
         if (focused == static_cast<const View*>(&canvas_)) {
-            const Tool* tool = tools_.current();
-            const bool trace = tool != nullptr && tool->id().compare(0, 5, "trace") == 0;
-            return {ActionContext(trace ? "trace" : "canvas")};
+            return {ActionContext(traceActive.call(false) ? "trace" : "canvas")};
         }
         if (focused == static_cast<const View*>(&graph_)) {
             return {ActionContext("graph")};

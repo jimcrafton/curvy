@@ -4,8 +4,6 @@
 #include "curvy/commandregistry.h"
 #include "curvy/graphview.h"
 #include "curvy/keymap.h"
-#include "curvy/radialmenu.h"
-#include "curvy/tool.h"
 #include "curvy/workspacemodel.h"
 
 #include <newui/action.h>
@@ -31,7 +29,7 @@ namespace curvy {
     public:
         // `settingsPath` is read at the time of use; keymap.json5 sits beside that file, and with an empty path there is no key map file.
         CommandsController(newui::Frame& frame, WorkspaceModel& model, newui::RunLoop& loop, const CanvasView& canvas, const GraphView& graph,
-                           const RadialMenu& menu, const ToolRegistry& tools, const std::string& settingsPath);
+                           const std::string& settingsPath);
 
         // Like CommandRegistry::add. Only for the commands there when registerActions() is called; later ones go through define().
         CommandRegistry::Entry& add(std::string id, std::string title, std::string category, std::function<void()> handler);
@@ -62,6 +60,9 @@ namespace curvy {
 
         // The label of the task that is running, nothing when idle. Unset: idle.
         newui::Callback<std::optional<std::string>()> busyTask;
+        // Which keys are live: the ring's own while one is open, the trace tools' on the canvas while one is current. Unset: no.
+        newui::Callback<bool()> ringOpen;
+        newui::Callback<bool()> traceActive;
         newui::Delegate<CommandsController> onCommandRun;
 
     protected:
@@ -79,8 +80,6 @@ namespace curvy {
         newui::RunLoop& loop_;
         const CanvasView& canvas_;
         const GraphView& graph_;
-        const RadialMenu& menu_;
-        const ToolRegistry& tools_;
         const std::string& settingsPath_;
         CommandRegistry registry_;
         KeyMap keyMap_;

@@ -244,6 +244,11 @@ Acceptance: new/open/save/close/discard flows, autosave and recovery (if wired h
 
 Acceptance: all tool, pen, snap, guide, marquee, perspective and ring tests pass (`test_curvy_peninput.py`, `test_curvy_snap.py`, `test_curvy_guides.py`, `test_curvy_marqueemany.py`, `test_curvy_perspective.py`, `test_canvasselect.cpp`, `test_freehand.cpp`, ...).
 
+**Done 2026-11-28 (awaiting the owner's commit).** Notes: `design.md`, "WorkspaceController restructure". `keyName` went to
+`RingsController` (against step 1). `view.fitPage`, the trace layer commands, `trace.placeImage` and `select.by` / `select.similar` stay
+in the workspace. `tests/test_canvasinputcontroller.cpp` and `tests/test_ringscontroller.cpp` are new. GUI suite (release): 289 tests,
+287 pass, 1 skipped, 1 fails on the missing `brushCorners.py` sample.
+
 ### Stage 7: `GraphController` and `LibraryController`
 
 1. Graph: `graphView_`, `graphOverlay_`, `graphCrumbs_`, `pointFrame_`, `pointTable_`, `nodePanel_` wiring, and `buildGraphOverlay`, `layoutGraphOverlay`, `handleCanvasSized` (if only for the overlay), `filterGraphKey`, `handleGraphMouse*`, `runGraphCommand`, `runGraphCommandFor`, `showGraph`, `toggleGraph`, `focusGraph`, `showPointTable`, `bindViews` parts for the graph.
@@ -333,7 +338,7 @@ Where a controller can be built without the whole window (with a fake or minimal
 - [x] Stage 3: `CommandsController` (2026-11-28)
 - [x] Stage 4: `PanelsController`, panel table (2026-11-28)
 - [x] Stage 5: `DocumentsController`, `SettingsController` (2026-11-28)
-- [ ] Stage 6: `CanvasInputController`, `RingsController`, key dispatch
+- [x] Stage 6: `CanvasInputController`, `RingsController`, key dispatch (2026-11-28)
 - [ ] Stage 7: `GraphController`, `LibraryController`
 - [ ] Stage 8: `AssetsController`, `ScriptingController`, `SwatchesController`
 - [ ] Stage 9: `registerCommands` and callback resets gone, header trimmed, docs updated

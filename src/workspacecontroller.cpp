@@ -51,75 +51,6 @@ namespace curvy {
         T* find(Frame& frame, const char* name) {
             return dynamic_cast<T*>(frame.rootView().findView(name));
         }
-
-        RadialRing newRing() {
-            return {"New", "Create...", "dialog.new", {
-                {"Letter", "1", "new.letter"}, {"A4", "2", "new.a4"}, {"Full HD", "3", "new.fullhd"}, {"Square", "4", "new.square"},
-                {"Open", "O", "file.open"}, {"Import", "I", "file.importPdf"}, {"Settings", "S", "dialog.settings"}}, 3};
-        }
-        RadialRing createRing() {
-            return {"Create", "Shape options...", "dialog.shape", {
-                {"Rectangle", "R", "tool.rect"}, {"Ellipse", "E", "tool.ellipse"}, {"Polygon", "P", "tool.polygon", "options.polygon"}, {"Star", "S", "tool.star", "options.star"},
-                {"Line", "L", "tool.line"}, {"Freehand", "B", "tool.pencil", "options.pencil"}, {"Text", "T", "tool.text"}, {"Select", "V", "tool.select", "options.select"}}};
-        }
-        RadialRing documentRing() {
-            return {"Document", "Setup...", "dialog.setup", {
-                {"New artboard", "A", "doc.newArtboard"}, {"New document", "N", "ring.new"}, {"Open", "O", "file.open"}, {"Save", "S", "file.save"},
-                {"Export", "E", "ring.export"}, {"Import", "I", "ring.import"}, {"View", "V", "ring.view"}, {"Trace", "T", "tool.traceLine"}}};
-        }
-        RadialRing traceRing() {
-            return {"Trace", "Layer...", "ring.traceLayer", {
-                {"Draw", "D", "ring.traceDraw"}, {"Select", "S", "tool.traceSelect"}, {"Dimension", "M", "tool.traceDimension"}, {"Snap", "N", "snap.toggle", "options.snap"},
-                {"Perspective", "P", "tool.tracePerspective", "options.tracePerspective"}, {"Done", "X", "tool.select"}}};
-        }
-        RadialRing traceDrawRing() {
-            return {"Draw", "Back", "ring.trace", {
-                {"Line", "L", "tool.traceLine"}, {"Rect", "R", "tool.traceRect"}, {"Ellipse", "E", "tool.traceEllipse"}, {"Curve", "C", "tool.traceCurve", "options.traceCurve"},
-                {"Arc", "A", "tool.traceArc", "options.traceArc"}, {"PolyLine", "P", "tool.tracePolyline", "options.tracePolyline"}}};
-        }
-        RadialRing traceLayerRing() {
-            return {"Layer", "Back", "ring.trace", {
-                {"Show / hide", "H", "view.toggleTrace"}, {"Lock", "K", "trace.lock"}, {"Delete all", "X", "trace.clear"},
-                {"Place image", "P", "trace.placeImage"}, {"Image tool", "I", "tool.traceImage", "options.traceImage"},
-                {"Guides", "G", "trace.toggleGuides"}}};
-        }
-        RadialRing exportRing() {
-            return {"Export", "Back", "ring.document", {
-                {"Image", "I", "file.exportImage"}, {"PDF", "P", "file.exportPdf"}, {"EPS", "E", "file.exportEps"}, {"Artboards", "A", "file.exportArtboards"}}};
-        }
-        RadialRing importRing() {
-            return {"Import", "Back", "ring.document", {
-                {"Picture", "P", "file.placeImage"}, {"Trace", "T", "file.traceImage"}, {"PDF / AI", "F", "file.importPdf"}}};
-        }
-        RadialRing viewRing() {
-            return {"View", "Back", "ring.document", {
-                {"Toolbar", "T", "view.toolbar"}, {"Properties", "P", "view.properties"}, {"Rulers", "G", "ring.rulers"}, {"Fit page", "0", "view.fitPage"},
-                {"Theme", "L", "view.theme"}, {"Graph", "N", "view.graph"}, {"Timeline", "M", "view.timeline"}, {"Settings", "S", "dialog.settings"}}};
-        }
-        RadialRing rulersRing() {
-            return {"Rulers", "Back", "ring.view", {
-                {"Rulers", "R", "view.toggleRulers"}, {"Guides", "G", "view.toggleGuides"}, {"Lock guides", "L", "view.lockGuides"},
-                {"Clear guides", "C", "view.clearGuides"}, {"Reset origin", "O", "view.resetRulerOrigin"}}};
-        }
-        RadialRing objectRing() {
-            return {"Object", "Properties...", "dialog.object", {
-                {"Arrange", "1", "ring.arrange"}, {"Group", "2", "object.group"}, {"Color", "3", "card.color"}, {"Stroke", "4", "card.stroke"},
-                {"Duplicate", "D", "edit.duplicate"}, {"Delete", "X", "edit.delete"}, {"Flip", "F", "object.flipHorizontal"}, {"Lock", "K", "object.lock"}}};
-        }
-        RadialRing arrangeRing() {
-            return {"Arrange", "Back", "ring.object", {
-                {"To front", "F", "arrange.bringToFront"}, {"Forward", "W", "arrange.bringForward"}, {"Backward", "B", "arrange.sendBackward"}, {"To back", "K", "arrange.sendToBack"}}};
-        }
-
-        struct RingEntry {
-            const char* command;
-            RadialRing (*make)();
-        };
-        const RingEntry kRings[] = {
-            {"ring.new", newRing}, {"ring.create", createRing}, {"ring.document", documentRing}, {"ring.export", exportRing},
-            {"ring.import", importRing}, {"ring.view", viewRing}, {"ring.object", objectRing}, {"ring.arrange", arrangeRing},
-            {"ring.rulers", rulersRing}, {"ring.trace", traceRing}, {"ring.traceDraw", traceDrawRing},
-            {"ring.traceLayer", traceLayerRing}};
     }
 
     WorkspaceController::WorkspaceController(Frame& frame, Settings& settings, const std::string& settingsPath) : FrameController(frame), frame_(frame), settings_(settings), document_(*new SketchDocument()) {
@@ -139,6 +70,30 @@ namespace curvy {
             scriptEditorPanel_->applySettings(settings_);   // font, tab width and colours
         }
         panels_->docks().refresh();
+    }
+
+    void WorkspaceController::createInputControllers() {
+        input_ = frame_.rootView().createOwned<CanvasInputController>(*context_, *graphView_, *panels_, *commands_, *settingsController_);
+        rings_ = frame_.rootView().createOwned<RingsController>(*context_, *graphView_, *panels_, *commands_, *input_);
+        input_->graphShown.set(*this, [this]() { return graphShown(); });
+        rings_->graphShown.set(*this, [this]() { return graphShown(); });
+        listen(input_->onStrokeRecorded, [this](const StrokeData& stroke) { lastStroke_ = stroke; });
+        listen(input_->onEditInputAsset, [this](const std::string& type) { editInputAsset(type); });
+        listen(input_->onFocusReleased, [this]() { focusCanvas(); });
+        listen(rings_->onCommandDone, [this]() { focusSurface(); });
+        listen(rings_->onUnitsChanged, [this]() {
+            if (documentPanel_) {
+                documentPanel_->refresh();
+            }
+        });
+    }
+
+    void WorkspaceController::focusSurface() {
+        if (graphShown()) {
+            focusGraph();
+        } else {
+            focusCanvas();
+        }
     }
 
     void WorkspaceController::createDocumentsController() {
@@ -377,39 +332,36 @@ namespace curvy {
         buildGraphOverlay();
         panels_ = frame_.rootView().createOwned<PanelsController>(frame_, settings_, *model_);
         listen(panels_->onSettingsChanged, [this]() { saveSettings(); });
-        listen(panels_->onVisibilityChanged, [this]() { syncToolOptionsPanel(); });
-        menu_ = new RadialMenu();
+        listen(panels_->onVisibilityChanged, [this]() {
+            if (input_) {
+                input_->syncToolOptionsPanel();
+            }
+        });
         listen(settingsController_->onApplied, [this]() { followSettings(); });
         listen(settingsController_->onSavingWindow, [this]() {
             if (panels_) {
                 panels_->capture();   // the floating windows move without telling anyone
             }
         });
-        commands_ = frame_.rootView().createOwned<CommandsController>(frame_, *model_, *loop_, *canvas_, *graphView_, *menu_, tools_, settingsPath());
+        commands_ = frame_.rootView().createOwned<CommandsController>(frame_, *model_, *loop_, *canvas_, *graphView_, settingsPath());
         commands_->busyTask.set(*this, [this]() {
             return busy() ? std::optional<std::string>(documentsController_->busyLabel()) : std::nullopt;
         });
         listen(commands_->onCommandRun, [this]() { syncOptionsCard(); });
         context_.emplace(WorkspaceContext{frame_, settings_, document_, documents_, *model_, *canvas_, commands_->registry(), panels_->layout(), *loop_, lifetime()});
+        createInputControllers();
         timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, panels_->docks());
         timeline_->canMoveTime.set(*this, [this]() { return !busy(); });
         createDocumentsController();
         listen(document_.onTimeMoved, [this]() { followTime(); });
-        listen(timeline_->onControlUsed, [this]() {
-            if (graphShown()) {
-                focusGraph();
-            } else {
-                focusCanvas();
-            }
-        });
+        listen(timeline_->onControlUsed, [this]() { focusSurface(); });
         registerCommands();
         commands_->registerActions();
         wireScriptCommands();
-        menu_->isEnabled = [this](const std::string& command) { return commands().enabled(command); };
-        canvas_->addChild(menu_);
+        rings_->attachMenu();
         createPanels();
         bindViews();
-        makeTools();
+        input_->makeTools();
         start();
     }
 
@@ -438,12 +390,7 @@ namespace curvy {
                               canvas_->style().markDirty();
                           });
                       }});
-        panels_->add({"toolOptions", "Tool Options", DockSide::Right, false,
-                      [this]() -> Panel* {
-                          toolOptionsPanel_ = makePanel<ToolOptionsPanel>();
-                          return toolOptionsPanel_.get();
-                      },
-                      [this]() { listen(toolOptionsPanel_->onToggled, [this]() { focusCanvas(); }); }});
+        input_->addToolOptionsPanel();
         // Used now and then: the title shows until it is opened (the ring's "By..." opens it).
         panels_->add({"select", "Select by", DockSide::Right, true,
                       [this]() -> Panel* {
@@ -733,10 +680,10 @@ namespace curvy {
         }
         try {
             document_.addTraceImage(file);
-            tools_.setCurrent("traceImage");
-            static_cast<TraceImageTool*>(tools_.current())->choose(document_.trace().images().size() - 1);
+            tools().setCurrent("traceImage");
+            static_cast<TraceImageTool*>(tools().current())->choose(document_.trace().images().size() - 1);
             canvas_->style().markDirty();
-            showChosenSizeCard("traceImage");
+            input_->showChosenSizeCard("traceImage");
             model_->say("Placed " + DocumentsController::fileNameOf(file) + " on the trace layer: drag to move, drag a corner to resize");
         } catch (const std::runtime_error& problem) {
             model_->say("Could not place " + DocumentsController::fileNameOf(file) + ": " + problem.what());
@@ -931,12 +878,6 @@ namespace curvy {
         graphOverlay_->updateLayout();
     }
 
-    RadialRing WorkspaceController::nodeRing(const std::string& name) {
-        return {name, "Data...", "graph.data", {
-            {"Display", "D", "graph.display"}, {"Bypass", "B", "graph.bypass"}, {"Freeze", "F", "graph.freeze"}, {"Rename", "R", "graph.rename"},
-            {"Group", "G", "graph.group"}, {"Ungroup", "U", "graph.ungroup"}, {"Enter", "E", "graph.enter"}, {"Exit", "X", "graph.exit"}}};
-    }
-
     // While the Node panel's colour card is open the number keys 1 to 8 apply the recent colours. The card lies over the canvas, so a click in it
     // leaves the keyboard with the canvas as often as with the graph view; both filters ask.
     bool WorkspaceController::recentColorKey(std::uint32_t vk, bool shift) {
@@ -959,32 +900,20 @@ namespace curvy {
             return false;
         }
         const bool shift = (mask & kmShift) != 0;
-        if (menu_->isOpen()) {
-            if (vk == vkEscape || vk == vkSpaceBar) {
-                menu_->handleEscape();
-                model_->setRing(std::string());
-                model_->say("Ring closed");
-                focusGraph();
-            } else {
-                menu_->handleKey(keyName(vk), shift);
-            }
+        if (menu().isOpen()) {
+            rings_->handleKey(vk, shift, [this]() { focusGraph(); });
             return true;
         }
         if (vk == vkSpaceBar) {
-            if (!spaceDown_) {
-                spaceDown_ = true;
-                spaceUsed_ = false;
-                spaceStart_ = std::chrono::steady_clock::now();
-                model_->setSpaceDown(true);
-            }
+            input_->holdSpace(mask);
             return true;
         }
         if (recentColorKey(vk, shift)) {
             return true;
         }
-        const std::string key = keyName(vk);
+        const std::string key = RingsController::keyName(vk);
         if (!key.empty() && !shift) {
-            for (const RadialSlot& slot : nodeRing("").slots) {
+            for (const RadialSlot& slot : RingsController::nodeRing("").slots) {
                 if (slot.key == key) {
                     runGraphCommand(slot.command);
                     return true;
@@ -997,19 +926,18 @@ namespace curvy {
     SyncReturn WorkspaceController::handleGraphMouseDown(View&, const Point& pt, std::uint32_t buttons, std::uint32_t) {
         nodePanel_->closeColorPicker();
         if ((buttons & mbmRightButton) != 0) {
-            pointer_ = graphView_->mapTo(*canvas_, pt);
-            pointerKnown_ = true;
+            input_->setPointer(graphView_->mapTo(*canvas_, pt));
             openRing(true);
         }
         return SyncReturn::Handled;
     }
 
     SyncReturn WorkspaceController::handleGraphMouseMove(View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
-        return handleMouseMove(*graphView_, graphView_->mapTo(*canvas_, pt), buttons, keys);
+        return input_->mouseMoved(graphView_->mapTo(*canvas_, pt), buttons, keys);
     }
 
     SyncReturn WorkspaceController::handleGraphMouseUp(View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
-        return handleMouseUp(*graphView_, graphView_->mapTo(*canvas_, pt), buttons, keys);
+        return input_->mouseReleased(graphView_->mapTo(*canvas_, pt), buttons, keys);
     }
 
     bool WorkspaceController::runGraphCommand(const std::string& command) {
@@ -1273,8 +1201,8 @@ namespace curvy {
     }
 
     void WorkspaceController::showInputAssetInLibrary(const std::string& type) {
-        if (optionsCard_ != nullptr) {
-            optionsCard_->close();
+        if (input_) {
+            input_->closeOptionsCard();
         }
         showLibraryGraph();
         if (!libraryShown_ || !library_) {
@@ -1348,7 +1276,13 @@ namespace curvy {
         if (nodePanel_) {
             nodePanel_->releaseDocument();
         }
-        // The feature controllers refer to the document and model, which go with this one.
+        // The feature controllers refer to the document and model, which go with this one. One that uses another goes before it.
+        if (rings_) {
+            rings_->free();
+        }
+        if (input_) {
+            input_->free();
+        }
         if (timeline_) {
             timeline_->free();
         }
@@ -1373,20 +1307,12 @@ namespace curvy {
     }
 
     void WorkspaceController::bindViews() {
-        canvas_->onSizeChanged += [this](View&, const Size& size) {
-            menu_->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
-            return SyncReturn::Handled;
-        };
-        menu_->setBounds(Rect(0.0f, 0.0f, canvas_->bounds().size().width, canvas_->bounds().size().height));
-        menu_->onCommand.add(this, &WorkspaceController::handleRingCommand);
-
+        rings_->bindViews();
         canvas_->onZoomChanged += [this](CanvasView&) {
             model_->setZoom(double(canvas_->zoom()) * 100.0);
             return SyncReturn::Handled;
         };
-        guideDrag_ = std::make_unique<GuideDrag>(document_, *canvas_);
-        guideDrag_->onCornerClick = [this]() { showRulerMenu(pointer_); };
-        canvas_->setRulersVisible(settings_.rulersVisible);
+        input_->bindViews();
         document_.onGuidesChanged += [this](SketchDocument&) {
             canvas_->style().markDirty();
             return SyncReturn::Ignored;
@@ -1394,13 +1320,6 @@ namespace curvy {
         document_.onTraceChanged += [this](SketchDocument&) {
             canvas_->style().markDirty();
             return SyncReturn::Ignored;
-        };
-        canvas_->traceSheetActive = [this]() { return tools_.current() != nullptr && tools_.current()->id().compare(0, 5, "trace") == 0; };
-        canvas_->traceRigByTool = [this]() { return tools_.current() != nullptr && tools_.current()->id() == "tracePerspective"; };
-        canvas_->onPressFilter = [this](const Point& pt, std::uint32_t buttons, std::uint32_t keys) { return filterPress(pt, buttons, keys); };
-        canvas_->onDoubleClickFilter = [this](const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
-            const RootView* root = canvas_->rootView();
-            return doubleClicked(root != nullptr ? root->penState() : PenState(), pt, buttons, keys);
         };
         canvas_->onKeyFilter = [this](std::uint32_t mask, std::uint32_t vk) { return filterKey(mask, vk); };
         canvas_->onPaintTop = [this](BLContext& ctx) { paintTop(ctx); };
@@ -1413,8 +1332,6 @@ namespace curvy {
             return SyncReturn::Ignored;
         };
         canvas_->onKeyUp.add(this, &WorkspaceController::handleKeyUp);
-        canvas_->onMouseMove.add(this, &WorkspaceController::handleMouseMove);
-        canvas_->onMouseUp.add(this, &WorkspaceController::handleMouseUp);
 
         // A button that was clicked keeps the keyboard focus and would take the next Space, which belongs to the canvas.
         struct Toggle {
@@ -1603,107 +1520,16 @@ namespace curvy {
         return SyncReturn::Handled;
     }
 
-    // ---- Rings ----
-
-    Point WorkspaceController::ringPoint() const {
-        const Rect client = canvas_->getClientBounds();
-        return pointerKnown_ ? pointer_ : Point(client.width() * 0.5f, client.height() * 0.5f);
-    }
-
-    void WorkspaceController::showRing(const RadialRing& ring, const Point& at, bool byPress) {
-        RadialRing shown = ring;
-        for (RadialSlot& slot : shown.slots) {
-            slot.shortcut = commands_->shortcutFor(slot.command);
-        }
-        menu_->open(shown, at, byPress);
-        model_->setRing(ring.title);
-    }
-
-    void WorkspaceController::openRing(bool byPress) {
-        if (graphOverlay_->isVisible()) {
-            const NodeRef selected = graphView_->selected();
-            if (!selected.valid() || !document_.hasNode(selected)) {
-                model_->say("Select a node first");
-                return;
-            }
-            showRing(nodeRing(document_.node(selected).name()), ringPoint(), byPress);
-            return;
-        }
-        if (!model_->documentOpen()) {
-            showRing(newRing(), ringPoint(), byPress);
-            return;
-        }
-        if (tools_.current() != nullptr && tools_.current()->id().compare(0, 5, "trace") == 0) {
-            showRing(traceRing(), ringPoint(), byPress);
-            return;
-        }
-        // Over a shape: the object ring (the shape is selected first, unless it already is, so Group and Arrange act on the whole selection).
-        // Over the page: the creation ring. Over the grey workspace around it: the document ring.
-        const Point at = ringPoint();
-        const std::optional<ShapeHit> hit = canvas_->shapeAt(at);
-        if (hit.has_value() && !hit->key.empty() && !graphView_->selectionModel().isShapeKeyDimmed(hit->key)) {
-            SelectionModel& selection = graphView_->selectionModel();
-            if (!selection.isShapeKeySelected(hit->key)) {
-                selection.set(selection.pickShapeKey(hit->key));
-            }
-            showRing(objectRing(), at, byPress);
-            return;
-        }
-        const BLPoint world = canvas_->toDocument(at);
-        const bool onPage = world.x >= 0.0 && world.y >= 0.0 && world.x <= double(document_.pageWidth()) && world.y <= double(document_.pageHeight());
-        showRing(onPage ? createRing() : documentRing(), at, byPress);
-    }
-
-    SyncReturn WorkspaceController::handleRingCommand(RadialMenu&, const std::string& command) {
-        model_->setRing(std::string());
-        runCommand(command);
-        if (command == "graph.rename") {
-            return SyncReturn::Handled;   // the name field keeps the keyboard
-        }
-        if (graphOverlay_->isVisible()) {
-            focusGraph();
-        } else {
-            focusCanvas();
-        }
-        return SyncReturn::Handled;
-    }
-
     void WorkspaceController::registerCommands() {
-        const auto tool = [this](const char* id, const char* title, const char* toolId, const char* message, bool sizeCard = false) -> CommandRegistry::Entry& {
-            return commands_->add(id, title, "Tools", [this, toolId, message, sizeCard] {
-                tools_.setCurrent(toolId);
-                canvas_->style().markDirty();   // the trace sheet shows while a trace tool is current
-                if (sizeCard) {
-                    showChosenSizeCard(toolId);
-                }
-                model_->say(message);
-            });
-        };
-        const auto options = [this](const char* id, const char* title, const char* toolId) {
-            commands_->add(id, title, "Tools", [this, toolId] {
-                tools_.setCurrent(toolId);
-                canvas_->style().markDirty();
-                showToolOptions(toolId, menu_->optionAnchor());
-            });
-        };
         const auto graph = [this](const char* id, const char* title) {
             const std::string command = id;
             commands_->add(id, title, "Node graph", [this, command] { runGraphCommand(command); });
-        };
-        const auto guide = [this](const char* id, const char* title) {
-            const std::string command = id;
-            commands_->add(id, title, "View", [this, command] { runGuideCommand(command); });
         };
 
         documentsController_->registerFileCommands(commands_->registry());
         settingsController_->registerDialogCommand(*commands_, *model_);
         documentsController_->registerPageCommands(commands_->registry());
-        for (const RingEntry& ring : kRings) {
-            commands_->add(ring.command, std::string("Ring: ") + (ring.command + 5), "Rings", [this, &ring] {
-                const RadialRing made = ring.make();
-                showRing(made, ringPoint(), false);
-            }).allowedWhileBusy = true;
-        }
+        rings_->registerRingCommands();
 
         commands_->add("view.fitPage", "Fit page", "View", [this] {
             if (model_->documentOpen()) {
@@ -1748,10 +1574,7 @@ namespace curvy {
         };
         textHistory("text.undo", "Undo text", false, vkLetterZ, kmCtrl);
         textHistory("text.redo", "Redo text", true, vkLetterY, kmCtrl)->bindings.push_back({"textInput", vkLetterZ, kmCtrl | kmShift});
-        CommandRegistry::Entry& selectAll = commands_->add("edit.selectAll", "Select all", "Select", [this] { selectTool_->selectAll(); });
-        selectAll.enabled = [this] { return model_->documentOpen(); };
-        selectAll.allowedWhileBusy = true;
-        selectAll.bindings = {{"canvas", vkLetterA, kmCtrl}};
+        input_->registerSelectAllCommand();
         CommandRegistry::Entry& palette = commands_->add("app.commandPalette", "Command palette...", "Edit", [this] {
             const std::string chosen = CommandPalette::choose(frame_, commands(), commands_->keyMap());
             if (!chosen.empty()) {
@@ -1761,12 +1584,7 @@ namespace curvy {
         palette.allowedWhileBusy = true;
         palette.bindings = {{"global", vkLetterP, kmCtrl | kmShift}};
         settingsController_->registerThemeCommand(*commands_, *model_);
-        commands_->add("view.toggleRulers", "Show / hide rulers", "View", [this] {
-            settings_.rulersVisible = !settings_.rulersVisible;
-            canvas_->setRulersVisible(settings_.rulersVisible);
-            saveSettings();
-            model_->say(settings_.rulersVisible ? "Rulers shown" : "Rulers hidden");
-        });
+        input_->registerRulersCommand();
         CommandRegistry::Entry& renderer = commands_->add("view.renderer", "Switch between the Render node and the Proxy Renderer", "View", [this] {
             try {
                 const bool proxy = !document_.rendererIsProxy();
@@ -1777,10 +1595,7 @@ namespace curvy {
             }
         });
         renderer.enabled = [this] { return model_->documentOpen() && document_.rendererNode() != jitnodes::invalidNodeId; };
-        guide("view.toggleGuides", "Show / hide guides");
-        guide("view.lockGuides", "Lock / unlock guides");
-        guide("view.clearGuides", "Delete all guides");
-        guide("view.resetRulerOrigin", "Reset the ruler origin");
+        input_->registerGuideCommands();
 
         commands_->add("select.by", "Select by...", "Select", [this] { showSelectPanel(); });
         commands_->add("select.similar", "Select similar", "Select", [this] {
@@ -1789,42 +1604,7 @@ namespace curvy {
             }
         });
 
-        tool("tool.select", "Select tool", "select", "Select").bindings = {{"canvas", vkLetterV, kmUndefined}};
-        commands_->add("options.select", "Select tool options", "Tools", [this] { showToolOptions("select", menu_->optionAnchor()); });
-        tool("tool.pencil", "Freehand", "pencil", "Freehand: drag to draw a line, it is fitted with curves when you let go").bindings = {{"canvas", vkLetterB, kmUndefined}};
-        options("options.pencil", "Freehand options", "pencil");
-        tool("tool.paintbrush", "Paintbrush", "paintbrush", "Paintbrush: drag to draw a calligraphic stroke (nib size, angle and roundness are in its options)").bindings = {{"canvas", vkLetterB, kmShift}};
-        options("options.paintbrush", "Paintbrush options", "paintbrush");
-        tool("tool.scatter", "Scatter Brush", "scatter", "Scatter brush: drag to stand copies of a small shape along a stroke (shape, size, spacing and scatter are in its options)");
-        options("options.scatter", "Scatter Brush options", "scatter");
-        tool("tool.traceRect", "Trace rectangle", "traceRect", "Trace rectangle: drag on the canvas (Shift square, Alt from the centre)").bindings = {{"trace", vkLetterR, kmUndefined}};
-        tool("tool.traceEllipse", "Trace ellipse", "traceEllipse", "Trace ellipse: drag on the canvas (Shift circle, Alt from the centre)").bindings = {{"trace", vkLetterE, kmUndefined}};
-        tool("tool.tracePolyline", "Trace polyline", "tracePolyline",
-             "Trace polyline: click to add points, Enter or double-click to finish, click the first point to close").bindings = {{"trace", vkLetterP, kmUndefined}};
-        options("options.tracePolyline", "Polyline options", "tracePolyline");
-        tool("tool.traceCurve", "Trace curve", "traceCurve", "Trace curve: click two or more points, Enter or double-click to finish, click the first point to close").bindings = {{"trace", vkLetterC, kmUndefined}};
-        options("options.traceCurve", "Curve options", "traceCurve");
-        tool("tool.traceArc", "Trace arc", "traceArc", "Trace arc: three clicks (start, a point on the arc, end); the options card has centre, start, end").bindings = {{"trace", vkLetterA, kmUndefined}};
-        options("options.traceArc", "Arc options", "traceArc");
-        tool("tool.traceDimension", "Trace dimension", "traceDimension",
-             "Trace dimension: click a shape to show its figures, double-click a figure to type a new value").bindings = {{"trace", vkLetterM, kmUndefined}};
-        tool("tool.traceLine", "Trace line", "traceLine", "Trace line: drag on the canvas (Shift locks the angle to 45 degrees)").bindings = {{"trace", vkLetterL, kmUndefined}};
-        tool("tool.traceSelect", "Trace select", "traceSelect", "Trace select: click or drag a box to select, drag to move, Delete removes", true).bindings = {{"trace", vkLetterS, kmUndefined}};
-        tool("tool.tracePerspective", "Perspective", "tracePerspective",
-             "Perspective: click to place a vanishing point (up to three), drag one to move it, Delete removes").bindings = {{"trace", vkLetterG, kmUndefined}};
-        options("options.tracePerspective", "Perspective options", "tracePerspective");
-        CommandRegistry::Entry& traceImage = commands_->add("tool.traceImage", "Trace image", "Tools", [this] {
-            tools_.setCurrent("traceImage");
-            canvas_->style().markDirty();
-            showChosenSizeCard("traceImage");
-            if (document_.trace().images().empty()) {
-                model_->say("Image tool: there is no reference image yet, use Place image first");
-            } else {
-                model_->say("Trace image: click a picture to choose it, drag to move, drag a corner to resize, Delete removes");
-            }
-        });
-        traceImage.bindings = {{"trace", vkLetterI, kmUndefined}};
-        options("options.traceImage", "Trace image options", "traceImage");
+        input_->registerToolCommands();
 
         commands_->add("view.toggleTrace", "Show / hide the trace layer", "Trace", [this] {
             if (model_->documentOpen()) {
@@ -1854,12 +1634,7 @@ namespace curvy {
             }
         });
         commands_->add("trace.placeImage", "Place a reference image", "Trace", [this] { placeTraceImage(); });
-        commands_->add("snap.toggle", "Snapping on / off", "Trace", [this] {
-            settings_.snap.enabled = !settings_.snap.enabled;
-            saveSettings();
-            model_->say(settings_.snap.enabled ? "Snapping on" : "Snapping off");
-        });
-        commands_->add("options.snap", "Snap options", "Trace", [this] { showToolOptions("snap", menu_->optionAnchor()); });
+        input_->registerSnapCommands();
 
         graph("graph.display", "Show the node on the canvas");
         graph("graph.bypass", "Bypass / enable the node");
@@ -1885,366 +1660,7 @@ namespace curvy {
         model_->say("Select by: choose a property, then a value");
     }
 
-    // ---- Pen and mouse ----
-
-    bool WorkspaceController::filterPress(const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
-        const RootView* root = canvas_->rootView();
-        return pressed(root != nullptr ? root->penState() : PenState(), pt, buttons, keys);
-    }
-
-    bool WorkspaceController::doubleClicked(const PenState& pen, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
-        const bool plainLeft = (buttons & mbmLeftButton) != 0 && (buttons & mbmRightButton) == 0 && !spaceDown_ && !pen.eraser && model_->documentOpen() &&
-                               !graphOverlay_->isVisible() && !menu_->isOpen();
-        if (plainLeft && tools_.current()->inputDoubleClick(toolEvent(pt, buttons, keys, false))) {
-            pointer_ = pt;
-            pointerKnown_ = true;
-            return true;
-        }
-        return pressed(pen, pt, buttons, keys);
-    }
-
-    bool WorkspaceController::pressed(const PenState& pen, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
-        const bool used = pressedOnCanvas(pen, pt, buttons, keys);
-        syncOptionsCard();
-        return used;
-    }
-
-    void WorkspaceController::syncOptionsCard() {
-        if (optionsInPanel()) {
-            toolOptionsPanel_->refresh();   // a key, a command or the document may have changed what a row shows
-        }
-        if (optionsCard_ == nullptr || !optionsCard_->isOpen()) {
-            return;
-        }
-        const Tool* cardTool = tools_.find(optionsCard_->toolId());
-        if (cardTool == nullptr || !cardTool->optionsStayOpen()) {
-            return;
-        }
-        if (cardTool != tools_.current()) {
-            optionsCard_->close();
-            return;
-        }
-        optionsCard_->refresh();
-    }
-
-    void WorkspaceController::showChosenSizeCard(const std::string& toolId) {
-        if (model_->documentOpen()) {
-            showToolOptions(toolId, Point(8.0f, 8.0f));
-        }
-    }
-
-    bool WorkspaceController::pressedOnCanvas(const PenState& pen, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
-        pointer_ = pt;
-        pointerKnown_ = true;
-        panning_ = false;
-        zooming_ = false;
-        if (perspectivePicker_ != nullptr && perspectivePicker_->isOpen() && !perspectivePicker_->contains(pt)) {
-            perspectivePicker_->close();
-        }
-        if (optionsCard_ != nullptr && optionsCard_->isOpen() && !optionsCard_->contains(pt)) {
-            const Tool* cardTool = tools_.find(optionsCard_->toolId());
-            if (cardTool == nullptr || !cardTool->optionsStayOpen() || cardTool != tools_.current()) {
-                optionsCard_->close();
-            }
-        }
-        if (pen.eraser && (buttons & mbmLeftButton) != 0) {
-            switch (settings_.eraserEnd) {
-                case Settings::EraserAction::Erase:
-                    model_->say("(erase is not wired yet)");
-                    break;
-                case Settings::EraserAction::Undo:
-                    if (document_.undoStack().canUndo()) {
-                        document_.undoStack().undo();
-                        model_->say("Undo");
-                    } else {
-                        model_->say("Nothing to undo");
-                    }
-                    break;
-                case Settings::EraserAction::Nothing:
-                    break;
-            }
-            return true;
-        }
-        if ((buttons & mbmRightButton) != 0 && model_->documentOpen() && canvas_->rulerAt(pt) != Rulers::Region::None) {
-            showRulerMenu(pt);   // a right click on a ruler is its unit menu, not the ring
-            return true;
-        }
-        if ((buttons & mbmRightButton) != 0) {
-            const bool barrel = pen.barrel || pen.inRange;   // Windows reports the barrel button as a right click; a mouse is not in range
-            if (barrel && settings_.barrelButton == Settings::PenButton::Pan) {
-                panning_ = true;
-            } else if (!barrel || settings_.barrelButton == Settings::PenButton::Rings) {
-                if (!tools_.current()->inputDown(toolEvent(pt, buttons, keys, true))) {
-                    openRing(true);
-                }
-            }
-            return true;
-        }
-        if ((buttons & mbmLeftButton) != 0 && !model_->documentOpen()) {
-            model_->say("Tap Space to start");
-            return true;
-        }
-        if ((buttons & mbmLeftButton) != 0 && spaceDown_) {   // Space held, then a press and drag: pan, or with Ctrl zoom around the press
-            spaceUsed_ = true;
-            if ((keys & kmCtrl) != 0) {
-                zooming_ = true;
-                zoomFrom_ = pt;
-                zoomStart_ = canvas_->zoom();
-            } else {
-                panning_ = true;
-            }
-            return true;
-        }
-        if ((buttons & mbmLeftButton) == 0) {
-            return false;
-        }
-        // A trace tool snaps to guides, so a press on one must start the tool's stroke, not move the guide.
-        const bool tracing = tools_.current() != nullptr && tools_.current()->id().compare(0, 5, "trace") == 0;
-        if (!graphOverlay_->isVisible() && !menu_->isOpen() && guideDrag_->begin(pt, !tracing)) {
-            return true;
-        }
-        return tools_.current()->inputDown(toolEvent(pt, buttons, keys, false));
-    }
-
-    ToolEvent WorkspaceController::toolEvent(const Point& pt, std::uint32_t buttons, std::uint32_t keys, bool secondary) const {
-        ToolEvent event;
-        event.view = pt;
-        event.document = canvas_->toDocument(pt);
-        event.buttons = buttons;
-        event.keys = keys;
-        event.secondary = secondary;
-        const RootView* root = canvas_->rootView();
-        event.pen = root != nullptr && root->penState().inRange;
-        event.time = newui::performanceNowSeconds();
-        if (root != nullptr && root->penState().inRange) {
-            const PenState& state = root->penState();
-            event.hasPressure = state.hasPressure;
-            event.hasTilt = state.hasTilt;
-            event.eraser = state.eraser;
-            event.barrel = state.barrel;
-            event.tiltX = float(state.tiltX);
-            event.tiltY = float(state.tiltY);
-            event.twist = float(state.twist);
-            if (state.timeSeconds > 0.0) {
-                event.time = state.timeSeconds;
-            }
-        }
-        if (root != nullptr && root->penState().inContact && root->penState().hasPressure) {
-            event.pressure = std::min(1.0f, std::max(0.0f, root->penState().pressure));
-        }
-        return event;
-    }
-
-    void WorkspaceController::makeTools() {
-        ToolContext context{document_, graphView_->selectionModel(), *canvas_, settings_};
-        context.say = [this](const std::string& text) { model_->say(text); };
-        context.saveSettings = [this]() { saveSettings(); };
-        context.openRing = [this]() { openRing(false); };
-        context.showSelection = [this]() { ensureDockShown(DockSide::Right); };
-        context.documentOpen = [this]() { return model_->documentOpen(); };
-        context.graphShown = [this]() { return graphOverlay_->isVisible(); };
-        context.menuOpen = [this]() { return menu_->isOpen(); };
-        context.showSelectBy = [this]() { runCommand("select.by"); };
-        context.selectSimilar = [this]() { runCommand("select.similar"); };
-        context.editInputAsset = [this](const std::string& type) { editInputAsset(type); };
-        context.strokeRecorded = [this](const StrokeData& stroke) { lastStroke_ = stroke; };
-        context.pickPerspective = [this](std::function<void(int, int)> onPick) {
-            // Called from the Setup button of the options card, whose close deletes that button: see editInputAsset.
-            const auto open = [this](std::function<void(int, int)> onPicked) {
-                if (optionsCard_ != nullptr) {
-                    optionsCard_->close();
-                }
-                perspectivePicker_->show(std::move(onPicked));
-            };
-            RunLoop& loop = RunLoop::current();
-            if (loop.isRunning()) {
-                loop.post([open, onPick = std::move(onPick)]() { open(onPick); });
-            } else {
-                open(std::move(onPick));
-            }
-        };
-        selectTool_ = static_cast<SelectTool*>(&tools_.add(std::make_unique<SelectTool>(context)));
-        tools_.add(std::make_unique<FreehandTool>(context));
-        tools_.add(std::make_unique<FreehandTool>(context, FreehandTool::Mode::Paintbrush));
-        tools_.add(std::make_unique<FreehandTool>(context, FreehandTool::Mode::Scatter));
-        tools_.add(std::make_unique<TraceRectTool>(context));
-        tools_.add(std::make_unique<TraceEllipseTool>(context));
-        tools_.add(std::make_unique<TracePolyLineTool>(context));
-        tools_.add(std::make_unique<TraceCurveTool>(context));
-        tools_.add(std::make_unique<TraceArcTool>(context));
-        tools_.add(std::make_unique<TraceDimensionTool>(context));
-        tools_.add(std::make_unique<TraceLineTool>(context));
-        tools_.add(std::make_unique<TraceSelectTool>(context));
-        tools_.add(std::make_unique<TracePerspectiveTool>(context));
-        tools_.add(std::make_unique<TraceImageTool>(context));
-        tools_.add(std::make_unique<SnapTool>(context));
-        tools_.onCurrentChanged = [this](const Tool& tool) {
-            model_->setTool(tool.title());
-            syncToolOptionsPanel();
-        };
-        perspectivePicker_ = std::make_unique<PerspectivePicker>(*canvas_);
-        perspectivePicker_->onDismissed = [this]() { focusCanvas(); };
-        optionsCard_ = std::make_unique<ToolOptionsCard>(*canvas_);
-        optionsCard_->onDismissed = [this]() { focusCanvas(); };
-        optionsCard_->onToggled = [this]() { focusCanvas(); };   // the check box keeps the key focus otherwise and Escape never reaches the key filter
-    }
-
-    bool WorkspaceController::showToolOptions(const std::string& toolId, const Point& at) {
-        Tool* tool = tools_.find(toolId);
-        if (tool == nullptr || optionsCard_ == nullptr) {
-            return false;
-        }
-        if (optionsInPanel()) {
-            if (tool->options().empty()) {
-                return false;
-            }
-            optionsCard_->close();
-            toolOptionsPanel_->showTool(tool);
-            toolOptionsPanel_->setCollapsed(false);
-            return true;
-        }
-        return optionsCard_->show(*tool, at);
-    }
-
-    bool WorkspaceController::optionsInPanel() const {
-        if (!toolOptionsPanel_ || !panels_ || panels_->docks().collapsed(DockSide::Right)) {
-            return false;
-        }
-        const PanelInfo* info = panels_->layout().find("toolOptions");
-        return info != nullptr && !info->userHidden && info->contextVisible;
-    }
-
-    void WorkspaceController::syncToolOptionsPanel() {
-        if (!optionsInPanel()) {
-            return;
-        }
-        if (optionsCard_ != nullptr) {
-            optionsCard_->close();
-        }
-        Tool* current = tools_.current();
-        if (current != nullptr && toolOptionsPanel_->toolId() == current->id()) {
-            toolOptionsPanel_->refresh();   // a layout change (a press that activates the panel) must not rebuild the control under the pointer
-            return;
-        }
-        toolOptionsPanel_->showTool(current);
-    }
-
-    void WorkspaceController::runGuideCommand(const std::string& command) {
-        if (!model_->documentOpen()) {
-            return;
-        }
-        try {
-            if (command == "view.toggleGuides") {
-                document_.setGuidesVisible(!document_.guidesVisible());
-                model_->say(document_.guidesVisible() ? "Guides shown" : "Guides hidden");
-            } else if (command == "view.lockGuides") {
-                document_.setGuidesLocked(!document_.guidesLocked());
-                model_->say(document_.guidesLocked() ? "Guides locked" : "Guides unlocked");
-            } else if (command == "view.clearGuides") {
-                model_->say(document_.clearGuides() ? "Guides cleared" : "No guides to clear");
-            } else {
-                document_.setRulerOrigin(RulerOrigin());
-                model_->say("Ruler origin reset to the page corner");
-            }
-        } catch (const std::runtime_error& error) {
-            model_->say(error.what());
-        }
-    }
-
-    std::vector<PanelMenuEntry> WorkspaceController::rulerMenuEntries() {
-        std::vector<PanelMenuEntry> entries;
-        const DocumentUnits units = document_.units();
-        for (int i = 0; i < Units::kLengthCount; ++i) {
-            const LengthUnit unit = LengthUnit(i);
-            entries.push_back({Units::name(unit), unit == units.length, false, [this, unit]() {
-                document_.setUnits(DocumentUnits{unit, document_.units().angle});
-                documentPanel_->refresh();
-            }});
-        }
-        entries.push_back({"", false, true, nullptr});
-        for (const AngleUnit angle : {AngleUnit::Degrees, AngleUnit::Radians}) {
-            entries.push_back({Units::name(angle), angle == units.angle, false, [this, angle]() {
-                document_.setUnits(DocumentUnits{document_.units().length, angle});
-                documentPanel_->refresh();
-            }});
-        }
-        entries.push_back({"", false, true, nullptr});
-        entries.push_back({"Show guides", document_.guidesVisible(), false, [this]() { runGuideCommand("view.toggleGuides"); }});
-        entries.push_back({"Lock guides", document_.guidesLocked(), false, [this]() { runGuideCommand("view.lockGuides"); }});
-        entries.push_back({"Clear guides", false, false, [this]() { runGuideCommand("view.clearGuides"); }});
-        entries.push_back({"", false, true, nullptr});
-        entries.push_back({"Reset ruler origin", false, false, [this]() { runGuideCommand("view.resetRulerOrigin"); }});
-        return entries;
-    }
-
-    void WorkspaceController::showRulerMenu(const Point& at) {
-        if (model_->documentOpen() && panels_ && panels_->presentMenu) {
-            panels_->presentMenu(rulerMenuEntries(), canvas_->localToScreen(at));
-        }
-    }
-
-    SyncReturn WorkspaceController::handleMouseMove(View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
-        canvas_->setPointer(pt);
-        if (panning_) {
-            if ((buttons & (mbmRightButton | mbmLeftButton)) != 0) {
-                canvas_->panBy(pt.x - pointer_.x, pt.y - pointer_.y);
-            } else {
-                panning_ = false;
-            }
-        }
-        if (zooming_) {
-            if ((buttons & mbmLeftButton) != 0) {
-                // Up or right zooms in, down or left out; 200 pixels is one doubling, and the point pressed stays where it is.
-                const float travel = (pt.x - zoomFrom_.x) + (zoomFrom_.y - pt.y);
-                canvas_->zoomAt(zoomFrom_, zoomStart_ * std::pow(2.0f, travel / 200.0f));
-            } else {
-                zooming_ = false;
-            }
-        }
-        if (guideDrag_->active()) {
-            if ((buttons & mbmLeftButton) != 0) {
-                guideDrag_->move(pt);
-            } else {
-                guideDrag_->cancel();
-            }
-        } else if (tools_.current() != nullptr && !panning_ && !zooming_) {
-            tools_.current()->inputMove(toolEvent(pt, buttons, keys, false));
-        }
-        pointer_ = pt;
-        pointerKnown_ = true;
-        if (menu_->isOpen()) {
-            menu_->onMouseMove(*menu_, pt, buttons, keys);
-        }
-        return SyncReturn::Handled;
-    }
-
-    SyncReturn WorkspaceController::handleMouseUp(View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
-        panning_ = false;
-        zooming_ = false;
-        if (guideDrag_->end(pt)) {
-            return SyncReturn::Handled;
-        }
-        if (tools_.current() != nullptr) {
-            tools_.current()->inputUp(toolEvent(pt, buttons, keys, (buttons & mbmRightButton) != 0));
-        }
-        syncOptionsCard();
-        if (menu_->isOpen()) {
-            menu_->onMouseUp(*menu_, pt, buttons, keys);
-        }
-        return SyncReturn::Handled;
-    }
-
     // ---- Keys ----
-
-    std::string WorkspaceController::keyName(std::uint32_t vk) {
-        if (vk >= vkLetterA && vk <= vkLetterZ) {
-            return std::string(1, char('A' + (vk - vkLetterA)));
-        }
-        if (vk >= vkNumber0 && vk <= vkNumber9) {
-            return std::string(1, char('0' + (vk - vkNumber0)));
-        }
-        return std::string();
-    }
 
     void WorkspaceController::wireScriptCommands() {
         // A script's commands.run skips the busy gate: the script is the task that is busy.
@@ -2339,12 +1755,15 @@ namespace curvy {
         return true;
     }
 
+    // Who gets a canvas key, in this order: Esc stops a running task; an open ring; Esc closes the perspective picker, then the options
+    // card; the current tool; the recent colours; Tab cycles the selected shapes, else (without Shift) shows the graph; Space. Keys
+    // bound to commands never get here: the run loop takes them first. Changing the order changes what a key does.
     bool WorkspaceController::filterKey(std::uint32_t mask, std::uint32_t vk) {
         if ((mask & kmAlt) != 0 || ((mask & kmCtrl) != 0 && vk != vkSpaceBar)) {   // Ctrl+Space is the zoom drag
             return false;
         }
         const bool shift = (mask & kmShift) != 0;
-        if (busy() && vk == vkEscape && !menu_->isOpen()) {
+        if (busy() && vk == vkEscape && !menu().isOpen()) {
             if (scriptConsole_ != nullptr && scriptConsole_->running()) {
                 scriptConsole_->cancel();
             } else {
@@ -2352,36 +1771,17 @@ namespace curvy {
             }
             return true;
         }
-        if (menu_->isOpen()) {
-            if (vk == vkEscape || vk == vkSpaceBar) {
-                menu_->handleEscape();
-                model_->setRing(std::string());
-                model_->say("Ring closed");
-                focusCanvas();
-            } else {
-                menu_->handleKey(keyName(vk), shift);
-            }
+        if (menu().isOpen()) {
+            rings_->handleKey(vk, shift, [this]() { focusCanvas(); });
             return true;
         }
-        if (vk == vkEscape && perspectivePicker_ != nullptr && perspectivePicker_->isOpen()) {
-            perspectivePicker_->close();
-            return true;
-        }
-        if (vk == vkEscape && optionsCard_ != nullptr && optionsCard_->isOpen()) {
-            optionsCard_->close();
-            return true;
-        }
-        ToolKeyEvent keyEvent;
-        keyEvent.vk = vk;
-        keyEvent.mask = mask;
-        if (tools_.current()->keyDown(keyEvent)) {
-            syncOptionsCard();
+        if (input_->closeOnEscape(vk) || input_->toolKeyDown(vk, mask)) {
             return true;
         }
         if (recentColorKey(vk, shift)) {
             return true;
         }
-        if (vk == vkTab && !graphOverlay_->isVisible() && selectTool_->cycle(shift ? -1 : 1)) {
+        if (vk == vkTab && !graphShown() && input_->cycleSelection(shift ? -1 : 1)) {
             return true;
         }
         if (vk == vkTab && !shift) {
@@ -2389,31 +1789,15 @@ namespace curvy {
             return true;
         }
         if (vk == vkSpaceBar) {
-            if (!spaceDown_) {
-                spaceDown_ = true;
-                spaceUsed_ = (mask & kmCtrl) != 0;   // Ctrl+Space is not a tap for the rings
-                spaceStart_ = std::chrono::steady_clock::now();
-                model_->setSpaceDown(true);
-            }
+            input_->holdSpace(mask);
             return true;
         }
-        if (spaceDown_) {
-            spaceUsed_ = true;
-        }
+        input_->useSpace();
         return false;
     }
 
     SyncReturn WorkspaceController::handleKeyUp(View&, std::uint32_t, int, int, std::uint32_t vk) {
-        ToolKeyEvent keyEvent;
-        keyEvent.vk = vk;
-        tools_.current()->keyUp(keyEvent);
-        if (vk == vkSpaceBar && spaceDown_) {
-            spaceDown_ = false;
-            model_->setSpaceDown(false);
-            if (!spaceUsed_ && std::chrono::steady_clock::now() - spaceStart_ < std::chrono::milliseconds(settings_.spaceTapMs) && !menu_->isOpen()) {
-                openRing(false);
-            }
-        }
+        input_->keyUp(vk);
         return SyncReturn::Handled;
     }
 
@@ -2433,8 +1817,8 @@ namespace curvy {
                     }
                 }
             }
-            if (tools_.current() != nullptr) {
-                tools_.current()->paintOverlay(ctx);
+            if (input_ && input_->tools().current() != nullptr) {
+                input_->tools().current()->paintOverlay(ctx);
             }
             return;
         }

@@ -5,8 +5,8 @@ renamed, rebound, wired or removed.** Tools are described in `docs/tool-index.md
 registry and Keyboard settings page in `docs/actions-plan.md` (tracker AC-01).
 
 Last updated 2026-11-22. Since 2026-11-22 a command is **wired** when it is registered in `CommandRegistry`
-(`include/curvy/commandregistry.h`, filled by `WorkspaceController::registerCommands`); `commandWired` and the `runCommand` if-chain are gone. This
-file is the inventory (plan phase 1) the registry's ids, titles and categories were taken from.
+(`include/curvy/commandregistry.h`, filled by `WorkspaceController::registerCommands`, which has each feature controller add its own block);
+the `runCommand` if-chain is gone. This file is the inventory (plan phase 1) the registry's ids, titles and categories were taken from.
 
 **Hotkeys.** There are no global hotkeys yet: commands are reached from rings (Space tap, or a secondary press on the canvas) and from the
 graph view's node ring. The "Hotkey" column gives the key as `Ring + letter`, which works only while that ring is open (Shift + letter = the
@@ -190,8 +190,8 @@ These work in the graph view; `D B F R G U E X` are also bare hotkeys there (no 
 
 ## Keys and gestures that are not commands
 
-These are handled directly by the key filter (`WorkspaceController::filterKey`, `filterGraphKey`) or by a tool, not through `runCommand`. They
-become commands when the registry in `docs/actions-plan.md` is built.
+These are handled directly by the key filter (`WorkspaceController::filterKey`, `filterGraphKey`, which ask the canvas input and rings
+controllers in a fixed order) or by a tool, not through `runCommand`. They become commands when the registry in `docs/actions-plan.md` is built.
 
 | Key / gesture | Does | Where |
 | --- | --- | --- |

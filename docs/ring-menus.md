@@ -2,7 +2,8 @@
 
 The ring (`RadialMenu`, `include/curvy/radialmenu.h`) is the editor's only menu. Right press (pen barrel or mouse), a Space tap, or a click that the Select
 tool treats as a "ring click" opens it at the pointer. Which ring opens depends only on context; it is decided in one place,
-`WorkspaceController::openRing` (`src/workspacecontroller.cpp`). Ring contents are the `*Ring()` functions at the top of that file.
+`RingsController::openRing` (`src/ringscontroller.cpp`). Ring contents are the `*Ring()` functions at the top of that file (the node ring is
+`RingsController::nodeRing`).
 
 How a ring works, the same for every ring:
 
@@ -164,7 +165,7 @@ Sub-rings: Draw (Line, Rect, Ellipse, Curve, Arc, PolyLine) and Layer, each with
 `docs/mockups/selectShortcutsAndSnap.html`): the Snap slot is `snap.toggle` (master on/off, ring closes) with an option box `options.snap` that opens the
 Snap card (`SnapTool`, never current: Snapping, Points, Edges, Crossings, Guides, Line-up, Perspective rays; the rows grey out while the master is off).
 The flags are `Settings::snap` (`SnapOptions`, `include/curvy/snapoptions.h`), saved in the Drawing group of the settings file; `Snapper` reads them at every query.
-Slots whose tool or switch is not built (Dimension was built 2026-11-20 as `traceDimension`; Ellipse, PolyLine, Curve and Arc were built 2026-11-20, the PolyLine and Curve slots' option boxes open their "Close the shape" card, the Arc slot's its "Place by" / "Clockwise" card) are dead until the command is registered in `WorkspaceController::registerCommands`.
+Slots whose tool or switch is not built (Dimension was built 2026-11-20 as `traceDimension`; Ellipse, PolyLine, Curve and Arc were built 2026-11-20, the PolyLine and Curve slots' option boxes open their "Close the shape" card, the Arc slot's its "Place by" / "Clockwise" card) are dead until the command is registered (`WorkspaceController::registerCommands` or a feature controller's block that it calls).
 The Document ring's `Select` slot became `Trace` (-> `tool.traceLine`); the Rulers ring is back to five slots. `ring.select` (By..., Similar) is still
 registered and its commands still work, but no ring links to it any more: the Select tool options card now has By... / Similar buttons (2026-11-21), and
 the Select by panel stays the only place with the property list. `ring.select` itself is dead and can be removed. No "keep open" ring flag was needed.
@@ -178,7 +179,8 @@ the Select by panel stays the only place with the property list. `ring.select` i
 
 ## 6. Implementation notes (when decided)
 
-- `traceRing()` next to the other `*Ring()` functions; register `ring.trace` in `kRings`; register the new commands in `registerCommands`.
+- `traceRing()` next to the other `*Ring()` functions in `src/ringscontroller.cpp`; register `ring.trace` in `kRings`; register the new commands
+  with the controller that runs them.
 - `openRing`: one new branch before the shape hit test, using the tool id check already used for `traceSheetActive`.
 - `rulersRing()` loses the four trace slots; `documentRing()` swaps `Select` for `Trace`; the By... / Similar commands (`select.by`, `select.similar`) get a
   home in the Select tool's options card (`docs/tools.md`).

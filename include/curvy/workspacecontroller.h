@@ -1,13 +1,14 @@
 #pragma once
 
+#include "curvy/canvasinputcontroller.h"
 #include "curvy/canvasview.h"
 #include "curvy/commandscontroller.h"
+#include "curvy/ringscontroller.h"
 #include "curvy/documentscontroller.h"
 #include "curvy/settingscontroller.h"
 #include "curvy/documentpanel.h"
 #include "curvy/panelscontroller.h"
 #include "curvy/graphcrumbs.h"
-#include "curvy/guidedrag.h"
 #include "curvy/nodepanel.h"
 #include "curvy/generatorpreview.h"
 #include "curvy/graphview.h"
@@ -193,10 +194,8 @@ namespace curvy {
         NodePanel& nodePanel() { return *nodePanel_; }
         TransformPanel& transformPanel() { return *transformPanel_; }
         SelectPanel& selectPanel() { return *selectPanel_; }
-        ToolOptionsPanel& toolOptionsPanel() { return *toolOptionsPanel_; }
-        // True while the Tool Options panel is on show (the right dock open and the panel not hidden): then a tool's options go there and
-        // the floating card stays closed.
-        bool optionsInPanel() const;
+        ToolOptionsPanel& toolOptionsPanel() { return input_->toolOptionsPanel(); }
+        bool optionsInPanel() const { return input_ && input_->optionsInPanel(); }
         AssetManagerPanel& assetPanel() { return *assetPanel_; }
         AssetManagerModel& assetModel() { return *assetModel_; }
         AssetEvents* assetEvents() { return assetEvents_.get(); }   // null until there is a script console
@@ -223,7 +222,7 @@ namespace curvy {
         SketchDocument& document() { return document_; }
         WorkspaceModel& workspace() { return *model_; }
         CanvasView& canvas() { return *canvas_; }
-        RadialMenu& menu() { return *menu_; }
+        RadialMenu& menu() { return rings_->menu(); }
         // The dock areas, the panel table and the panel menus; presentMenu there is how every menu of the window is shown.
         PanelsController& panels() { return *panels_; }
         DockController& docks() { return panels_->docks(); }
@@ -233,39 +232,40 @@ namespace curvy {
         // The lines of the Scripts button's menu as they are now: the user's scripts folder (next to the settings file), the samples, and
         // "Open scripts folder". A picked script runs like Run in the editor, shown in the console panel.
         std::vector<PanelMenuEntry> scriptsMenuEntries();
-        // The ruler menu (a click in the rulers' corner or a right click on a ruler): the length and angle units with the document's ticked, the guides
-        // commands and the ruler origin reset. Shown through presentMenu.
-        std::vector<PanelMenuEntry> rulerMenuEntries();
+        std::vector<PanelMenuEntry> rulerMenuEntries() { return rings_ ? rings_->rulerMenuEntries() : std::vector<PanelMenuEntry>(); }
         std::filesystem::path userScriptsFolder() const;
         PanelDock& rightDock() { return panels_->rightDock(); }
         FloatingPanels& floatingPanels() { return panels_->floatingPanels(); }
         DocumentPanel& documentPanel() { return *documentPanel_; }
 
-        // A press on the canvas as the pen (or mouse) made it; filterPress passes the root view's pen state. The pen's barrel button does what
-        // Settings::barrelButton says (open the rings, pan while it is held, or nothing), its eraser end what Settings::eraserEnd says; a
-        // mouse's right button always opens the rings. True when the press was used.
-        bool pressed(const newui::PenState& pen, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
-        // The system's double-click on the canvas (it arrives instead of the second press): the current tool may use it, else it is a press.
-        bool doubleClicked(const newui::PenState& pen, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
+        // What follows forwards to the CanvasInputController and the RingsController, which say what each one does.
+        bool pressed(const newui::PenState& pen, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys) {
+            return input_ && input_->pressed(pen, pt, buttons, keys);
+        }
+        bool doubleClicked(const newui::PenState& pen, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys) {
+            return input_ && input_->doubleClicked(pen, pt, buttons, keys);
+        }
 
-        void openRing(bool byPress);
+        void openRing(bool byPress) {
+            if (rings_) {
+                rings_->openRing(byPress);
+            }
+        }
         void ensureDockShown(DockSide side);
         bool recentColorKey(std::uint32_t vk, bool shift);
-        // The Select tool's click and marquee (see SelectTool); these hand over to it so callers and tests keep one entry point.
-        bool selectAt(const newui::Point& pt, bool additive) { return selectTool_->selectAt(pt, additive); }
-        const Marquee& marquee() const { return selectTool_->marquee(); }
-        void cycleSelectRegion() { selectTool_->cycleRegion(); }
-        const std::vector<std::string>& marqueeHits() const { return selectTool_->marqueeHits(); }
-        // The tools, and the card their options open in (built from Tool::options()).
-        ToolRegistry& tools() { return tools_; }
-        ToolOptionsCard& optionsCard() { return *optionsCard_; }
-        // The Perspective tool's setup picker (opened when that tool starts with no rig, and from its options).
-        PerspectivePicker& perspectivePicker() { return *perspectivePicker_; }
-        // Opens the options card of a tool at a point of the canvas; false for an unknown tool or one with no options.
-        bool showToolOptions(const std::string& toolId, const newui::Point& at);
-        // Reads the open options card again, or closes it when it belongs to a tool that stays open (optionsStayOpen) and is no longer the
-        // current one. Runs after every press, release, key and command.
-        void syncOptionsCard();
+        bool selectAt(const newui::Point& pt, bool additive) { return input_->selectTool().selectAt(pt, additive); }
+        const Marquee& marquee() const { return input_->selectTool().marquee(); }
+        void cycleSelectRegion() { input_->selectTool().cycleRegion(); }
+        const std::vector<std::string>& marqueeHits() const { return input_->selectTool().marqueeHits(); }
+        ToolRegistry& tools() { return input_->tools(); }
+        ToolOptionsCard& optionsCard() { return input_->optionsCard(); }
+        PerspectivePicker& perspectivePicker() { return input_->perspectivePicker(); }
+        bool showToolOptions(const std::string& toolId, const newui::Point& at) { return input_ && input_->showToolOptions(toolId, at); }
+        void syncOptionsCard() {
+            if (input_) {
+                input_->syncOptionsCard();
+            }
+        }
         void runCommand(const std::string& command) { commands_->run(command); }
         // True when the command is registered; the rings show every other slot dimmed and ignore it. A command gets built by registering it
         // in WorkspaceController::registerCommands (the one place that says what works).
@@ -289,7 +289,6 @@ namespace curvy {
     private:
         // The blank state: no document, the canvas focused.
         void start();
-        bool filterPress(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         bool filterKey(std::uint32_t keyMask, std::uint32_t vkCode);
         bool stepHistory(bool forward);
         // What curvy.commands reaches; after the commands have their Actions.
@@ -300,10 +299,11 @@ namespace curvy {
         // curvy.commands.unregister: removes a command a script registered, with its Action and default keys. "" when done, else why not.
         std::string removeScriptCommand(const std::string& id);
         newui::SyncReturn handleKeyUp(newui::View& sender, std::uint32_t keyMask, int keyChar, int repeatCount, std::uint32_t vkCode);
-        newui::SyncReturn handleMouseMove(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
-        newui::SyncReturn handleMouseUp(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
-        newui::SyncReturn handleRingCommand(RadialMenu& sender, const std::string& command);
 
+        // Builds the CanvasInputController and the RingsController and connects what other features do with what they say.
+        void createInputControllers();
+        // The keyboard goes to the graph while it is shown, else to the canvas.
+        void focusSurface();
         // Builds the DocumentsController and connects what other features do when the document changes.
         void createDocumentsController();
         // What the other features do when the settings change.
@@ -354,11 +354,6 @@ namespace curvy {
         void bindViews();
         void focusCanvas();
         void showScriptsMenu(const newui::Point& screen);
-        void showRulerMenu(const newui::Point& at);
-        void runGuideCommand(const std::string& command);
-        bool pressedOnCanvas(const newui::PenState& pen, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
-        // Opens the card of a tool that edits what it has chosen (the picture tool, trace select) at the canvas's top left.
-        void showChosenSizeCard(const std::string& toolId);
         void runMenuScript(const ScriptFile& file);
         void runNextStartupScript();
         std::deque<ScriptFile> startupQueue_;
@@ -368,17 +363,12 @@ namespace curvy {
         newui::SyncReturn handleCanvasSized(newui::View& sender, const newui::Size& size);
         void focusGraph();
         void showPointTable();
-        // The ring of a node picked in the graph view, and what its slots and the keys on the graph do.
-        static RadialRing nodeRing(const std::string& name);
         bool filterGraphKey(std::uint32_t keyMask, std::uint32_t vkCode);
         bool runGraphCommand(const std::string& command);
         newui::SyncReturn handleGraphMouseDown(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         newui::SyncReturn handleGraphMouseMove(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         newui::SyncReturn handleGraphMouseUp(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
-        void showRing(const RadialRing& ring, const newui::Point& at, bool byPress);
-        newui::Point ringPoint() const;
         void paintTop(BLContext& ctx) const;
-        static std::string keyName(std::uint32_t vkCode);
 
         newui::Frame& frame_;
         Settings& settings_;
@@ -396,7 +386,6 @@ namespace curvy {
         newui::ComponentRef<NodePanel> nodePanel_;
         newui::ComponentRef<TransformPanel> transformPanel_;
         newui::ComponentRef<SelectPanel> selectPanel_;
-        newui::ComponentRef<ToolOptionsPanel> toolOptionsPanel_;
         // What the feature controllers refer to; they are owned by the root view, and the destructor frees the ones still there.
         std::optional<WorkspaceContext> context_;
         newui::ComponentRef<TimelineController> timeline_;
@@ -427,7 +416,8 @@ namespace curvy {
         newui::ComponentRef<PyConsolePanel> pyConsolePanel_;
         newui::ComponentRef<ScriptEditorPanel> scriptEditorPanel_;
         std::unique_ptr<GraphCrumbs> graphCrumbs_;
-        RadialMenu* menu_ = nullptr;
+        newui::ComponentRef<CanvasInputController> input_;
+        newui::ComponentRef<RingsController> rings_;
         newui::ComponentRef<PanelsController> panels_;   // built before context_, which refers to its layout
         newui::ComponentRef<DocumentPanel> documentPanel_;
         std::unique_ptr<SwatchesTab> swatchesTab_;   // declared after the document: gone before it (its views belong to the Document panel)
@@ -457,30 +447,12 @@ namespace curvy {
         std::size_t commandLinePrinted_ = 0;
         std::chrono::steady_clock::time_point scriptStarted_;
 
-        newui::Point pointer_;
-        bool pointerKnown_ = false;
-        bool panning_ = false;
-        bool zooming_ = false;   // Ctrl+Space and a drag: zoom around the press point
-        newui::Point zoomFrom_;
-        float zoomStart_ = 1.0f;
-        bool spaceDown_ = false, spaceUsed_ = false;
-        std::chrono::steady_clock::time_point spaceStart_;
-
         // Shows the right dock and the Select by panel (the ring's "By..." slot).
         void showSelectPanel();
-        // Shows the current tool's options in the Tool Options panel when it is on show (an empty panel for a tool without options).
-        void syncToolOptionsPanel();
-        void makeTools();
         void registerCommands();
         newui::ComponentRef<CommandsController> commands_;   // built before context_, which refers to its registry
         std::set<std::string> scriptCommandIds_;   // the commands scripts registered (the only ones a script may replace)
         ScriptCommandHost scriptCommands_;   // what curvy.commands uses; set in wireScriptCommands
-        ToolEvent toolEvent(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys, bool secondary) const;
-        ToolRegistry tools_;
-        SelectTool* selectTool_ = nullptr;   // owned by tools_
-        std::unique_ptr<ToolOptionsCard> optionsCard_;
-        std::unique_ptr<PerspectivePicker> perspectivePicker_;
-        std::unique_ptr<GuideDrag> guideDrag_;   // above the tools: a press in a ruler or on a guide is its drag
     };
 
 }

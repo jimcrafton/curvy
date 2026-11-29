@@ -8,7 +8,7 @@ controller. v2 uses one class per tool instead.
 - `ToolEvent`: one press, drag step or release: the view point (canvas pixels), the document point, buttons, key modifiers, `secondary`
   (right mouse or the pen's barrel button) and `pen`. `ToolKeyEvent`: virtual key and modifier mask.
 - `ToolContext`: what a tool reaches the editor through: the document, the `SelectionModel`, the `CanvasView`, the `Settings`, and
-  callbacks (`say`, `saveSettings`, `openRing`, `showSelection`, `documentOpen`, `graphShown`, `menuOpen`). `WorkspaceController::makeTools`
+  callbacks (`say`, `saveSettings`, `openRing`, `showSelection`, `documentOpen`, `graphShown`, `menuOpen`). `CanvasInputController::makeTools`
   fills it in. A tool never sees the controller, so tools can be tested with a plain fixture.
 - `Tool`: `id()` / `title()`, `activate` / `deactivate` / `cancel` / `busy`, `inputDown` / `inputMove` / `inputUp`, `keyDown` / `keyUp`,
   `paintOverlay`, `options()` and `optionsNote()`. No `exec()`: a tool changes the document through the same operations scripts use, so a
@@ -18,22 +18,25 @@ controller. v2 uses one class per tool instead.
   shows and `setText(typed)` takes it (false refuses it and the field goes back); `SizeText` formats and parses a length in the document's unit.
   The tool draws no UI. `Tool::optionsStayOpen()` is true for a tool whose card is about what it has *chosen* (the picture tool, trace select): the
   card opens with the tool, stays open across canvas presses and is read again after every press, release, key and command
-  (`WorkspaceController::syncOptionsCard`), and closes when another tool becomes current.
+  (`CanvasInputController::syncOptionsCard`), and closes when another tool becomes current.
 - `ToolRegistry`: tools by string id in the order added; the first is current; `setCurrent(id)` deactivates the old tool and activates the
   new one. Ids are strings (not an enum) so ring slots, commands and Python can name tools and later tools can register themselves.
 
-## What stays in `WorkspaceController`
+## What sits above a tool
 
-Everything above a tool: Space panning and Ctrl+Space zoom, the rings, the pen's eraser end and barrel button, the "Tap Space to start"
-state, the recent-colour keys, the graph toggle, Ctrl+A / Tab cycling routing, and the options card's dismissal (Esc, a press outside it).
-The controller turns presses, moves, releases and keys into events and hands them to `tools_.current()`; `paintTop` draws the selection
-outline and then `current()->paintOverlay`. A secondary press that the tool does not use opens the ring.
+`CanvasInputController` (`canvasinputcontroller.h`): Space panning and Ctrl+Space zoom, the pen's eraser end and barrel button, the "Tap
+Space to start" state, guide drags, Ctrl+A, and the options card's dismissal (a press outside it). It turns presses, moves, releases and
+keys into events and hands them to the current tool. It asks for the rings through `onRingRequested`; a secondary press that the tool
+does not use asks for them.
+
+`WorkspaceController` keeps the key routing (`filterKey`: its comment gives the order), the recent-colour keys, the graph toggle and
+`paintTop`, which draws the selection outline and then `current()->paintOverlay`.
 
 ## `SelectTool` (`selecttool.h`, `selecttool.cpp`)
 
 The only tool so far, and the default. It owns the `Marquee` gesture and the marquee's hit list, and has click-select (`selectAt`), Esc
 (cancel a region, leave a group, or clear the selection), `M` (cycle the region), `selectAll` (Ctrl+A) and `cycle`
-(Tab / Shift+Tab; the controller calls it and keeps Tab's graph toggle when it returns false). Options: Region, "Secondary button picks
+(Tab / Shift+Tab; the key filter calls it and keeps Tab's graph toggle when it returns false). Options: Region, "Secondary button picks
 what it touches", Containment (greyed while the two-button rule is on). They read and write `Settings::selectRegion`,
 `selectTwoButton`, `selectContainment` and save the settings file. `WorkspaceController` keeps `selectAt`, `marquee`, `marqueeHits` and
 `cycleSelectRegion` as one-line forwards so callers and tests have one entry point.
@@ -47,7 +50,7 @@ Clicking the selected thing again changes nothing (the old click-again-goes-up r
 
 - **Double-click a group** (no modifier): `enterGroupAt` makes it the *isolation* (`isolation()`), and selects what is under the pointer
   one level down. The double-click is the system's own: Windows sends `WM_LBUTTONDBLCLK` in place of the second press (a pen tap too), newui
-  raises `onMouseDblClick` on the canvas, `CanvasView::onDoubleClickFilter` calls `WorkspaceController::doubleClicked`, which offers it to
+  raises `onMouseDblClick` on the canvas, `CanvasView::onDoubleClickFilter` calls `CanvasInputController::doubleClicked`, which offers it to
   `Tool::inputDoubleClick`; a tool that does not use it gets an ordinary press, so the system's double-click speed and distance settings
   apply and no timing code is ours. Tests call `doubleClicked` after a `pressed`.
 - **Inside a group** the artwork outside it is drawn at 30% (`CanvasView::shapeDimmed`, a hook the controller points at
@@ -62,7 +65,7 @@ Clicking the selected thing again changes nothing (the old click-again-goes-up r
 ## The Tool Options panel (`tooloptionspanel.h`, `tooloptionsform.h`; 2026-11-26)
 
 The rows of an options card are built by `ToolOptionsForm` (`tooloptionsform.h/.cpp`), which the floating card and the **Tool Options panel**
-of the right dock both use, so the two show the same controls. `WorkspaceController::optionsInPanel()` is true while the right dock is open and
+of the right dock both use, so the two show the same controls. `CanvasInputController::optionsInPanel()` is true while the right dock is open and
 the panel is not hidden (Panels menu / the panel's Hide). Then:
 
 - `showToolOptions(toolId, at)` fills the panel with that tool's options (and expands it) instead of opening the card; false, as before, for an
@@ -91,11 +94,11 @@ removed on load and the rows are made from `Tool::options()`: a choice is a `Seg
 its text (18 x 18 check box, as in the Settings dialog, in a 24 px row; only standard control sizes go on the card), a number a `Slider` and a field, a text a wide field (Enter or losing the focus applies it; Enter also gives the canvas the focus back), an `Action` a row of buttons (one per entry of `choices`, `set(index)` runs; no value, Reset skips it:
 the Select card's By... / Similar). The card widens to fit the widest segmented control. Controls are named `option_<id>` (GUI
 tests find them by it). A row whose `enabled` says no is greyed; Reset applies every option's `reset` value. Opened by
-`WorkspaceController::showToolOptions(toolId, at)`; the option box on the Create ring's Select slot (command `options.select`) calls it. This
+`CanvasInputController::showToolOptions(toolId, at)`; the option box on the Create ring's Select slot (command `options.select`) calls it. This
 supersedes `tmp/include/curvy/tooloptionscard.h`, which was tied to the `SketchTool` enum and the `CanvasView` defaults; port the shape
 tools' options by giving each tool an `options()` list, not by reviving that file.
 
-## The rings (`WorkspaceController::openRing`, `radialmenu.h`)
+## The rings (`RingsController::openRing`, `radialmenu.h`)
 
 Brought back from v1 (`tmp/src/workspacecontroller.cpp`). Which ring opens depends on where the pointer is:
 
@@ -110,12 +113,12 @@ Brought back from v1 (`tmp/src/workspacecontroller.cpp`). Which ring opens depen
 **Disabled slots.** `RadialMenu::isEnabled(command)` is asked for every slot, option box and hub when the ring is drawn and chosen. A
 command it refuses is drawn dimmed (faded pill, chip, label, option box and hub "...") and never lights up; a tap, flick or key does nothing
 and the ring stays open. `WorkspaceController::commandWired(command)` is true for a command in the `CommandRegistry`
-(`WorkspaceController::registerCommands`), the one list of what `runCommand` really does: when a command is built, register it there and its
-slot comes alive. At the time of writing the dimmed ones are the Create ring's tools other than Select, their
+(`WorkspaceController::registerCommands` and the controllers' blocks it calls), the one list of what `runCommand` really does: when a
+command is built, register it and its slot comes alive. At the time of writing the dimmed ones are the Create ring's tools other than Select, their
 option boxes, the Object and Arrange rings' actions, Export, Import (Picture, Trace, PDF), New artboard, Rulers and the hubs of
 the Create and Object rings.
 
-Only `tool.select` works from the Create ring (`tools_.setCurrent("select")`); the other tool slots say "The <name> tool is not built yet".
+Only `tool.select` works from the Create ring (`tools().setCurrent("select")`); the other tool slots say "The <name> tool is not built yet".
 A slot with options carries an **option box** at its outer end, drawn inside the pill as in `docs/mockups/tooloptions.html` (a key chip, the
 label, and a small dialog glyph with a heavier top edge; on the left side of the ring the box is on the left). A tap on the box, or Shift +
 the slot's key, runs the slot's `optionsCommand`. Slots with a box today: Select (`options.select`, opens the card), Freehand (`options.pencil`) and v1's Polygon
@@ -125,7 +128,8 @@ and barrel routes of the mockup are not built.
 ## Adding a tool
 
 1. A class in `include/curvy/<name>tool.h` + `src/<name>tool.cpp` (with `// @reflect ignore=true` above it), listed in `CMakeLists.txt`.
-2. Register it in `WorkspaceController::makeTools`; give it a ring slot or command that calls `tools_.setCurrent(id)`.
+2. Register it in `CanvasInputController::makeTools`; give it a command (`registerToolCommands`) or ring slot that calls
+   `tools_.setCurrent(id)`.
 3. Return its settings from `options()` so the card, and later the Settings dialog, show them.
 4. Tests in `tests/` against a `ToolContext` or the `WorkspaceTest` fixture.
 

@@ -16,8 +16,7 @@ namespace {
         void SetUp() override {
             WorkspaceTest::SetUp();
             commands_ = frame_.rootView().createOwned<curvy::CommandsController>(frame_, window().workspace(), newui::RunLoop::current(),
-                                                                                 window().canvas(), window().graph(), window().menu(),
-                                                                                 window().tools(), noSettings_);
+                                                                                 window().canvas(), window().graph(), noSettings_);
         }
 
         void TearDown() override {
