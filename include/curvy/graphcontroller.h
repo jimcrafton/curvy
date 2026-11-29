@@ -1,0 +1,101 @@
+#pragma once
+
+#include "curvy/canvasview.h"
+#include "curvy/commandscontroller.h"
+#include "curvy/graphcrumbs.h"
+#include "curvy/graphview.h"
+#include "curvy/nodepanel.h"
+#include "curvy/panelscontroller.h"
+#include "curvy/pointtable.h"
+#include "curvy/sketchdocument.h"
+#include "curvy/workspacemodel.h"
+
+#include <newui/callback.h>
+#include <newui/componentref.h>
+#include <newui/controllers.h>
+#include <newui/delegate.h>
+#include <newui/frame.h>
+#include <newui/toolframe.h>
+
+#include <cstdint>
+#include <memory>
+#include <string>
+
+namespace curvy {
+
+    // The node graph over the canvas: the overlay with its view, breadcrumbs and data window, showing and hiding it, the keys and presses on
+    // it, the graph.* commands and the Node panel. It knows nothing of the tools or the rings: what they take of the graph's input it asks
+    // for through its delegates and callbacks. The CommandsController is built after it, as the commands need the graph view. Owned by the
+    // root view; whoever owns what it is given frees it first.
+    // @reflect ignore=true
+    class GraphController : public newui::Controller {
+    public:
+        // Loads the overlay (Resources/graphView.newui, hidden) over the canvas and makes the data window, which needs the frame's window.
+        GraphController(newui::Frame& frame, CanvasView& canvas, SketchDocument& document, WorkspaceModel& model, PanelsController& panels);
+
+        // The Node row of the panel table.
+        void addNodePanel();
+        // The top bar's Graph button.
+        void bindViews();
+        // The command list keeps its order, so each block is registered by itself.
+        void registerShowCommand(CommandsController& commands);    // view.graph
+        void registerNodeCommands(CommandsController& commands);   // graph.*
+
+        bool shown() const { return overlay_->isVisible(); }
+        void show(bool show);
+        void toggle() { show(!shown()); }
+        void focus();
+        // Runs a command of the node ring ("graph.bypass", ...) on the node selected in the graph view; false for any other command.
+        bool run(const std::string& command);
+        // The data window for the selected node.
+        void showPointTable();
+
+        // A key on the graph view; true when it was used.
+        bool filterKey(std::uint32_t mask, std::uint32_t vk);
+        // While the Node panel's colour card is open the number keys 1 to 8 apply the recent colours. The card lies over the canvas, so a
+        // click in it leaves the keyboard with the canvas as often as with the graph view; both key filters ask.
+        bool recentColorKey(std::uint32_t vk, bool shift);
+
+        GraphView& view() { return *view_; }
+        newui::SubView& overlay() { return *overlay_; }
+        GraphCrumbs& crumbs() { return *crumbs_; }
+        PointTable& pointTable() { return *pointTable_; }
+        // Null before the panels are built, and once the panel is freed.
+        NodePanel* nodePanel() const { return nodePanel_.get(); }
+
+        // A key on the graph while a ring may be open; true when the ring took it. Unset: no ring.
+        newui::Callback<bool(std::uint32_t vk, bool shift)> ringKey;
+
+        newui::Delegate<GraphController, std::uint32_t> onSpacePressed;   // with the key modifiers
+        // A right press on the graph, in the canvas's pixels: the rings are asked for there.
+        newui::Delegate<GraphController, const newui::Point&> onRingRequested;
+        newui::Delegate<GraphController, const newui::Point&, std::uint32_t, std::uint32_t> onPointerMoved;
+        newui::Delegate<GraphController, const newui::Point&, std::uint32_t, std::uint32_t> onPointerReleased;
+        // The selection or the network shown changed, and the status line and breadcrumbs say so.
+        newui::Delegate<GraphController> onSelectionShown;
+        // A graph command changed the graph: whatever shows the selected node's values reads them again.
+        newui::Delegate<GraphController> onGraphCommandDone;
+        // The graph was hidden: the keyboard goes back to the canvas.
+        newui::Delegate<GraphController> onFocusReleased;
+
+    private:
+        void buildOverlay();
+        void buildPointTable();
+        void layoutOverlay();
+        void connectNodePanel();
+        void markViews();
+
+        newui::Frame& frame_;
+        CanvasView& canvas_;
+        SketchDocument& document_;
+        WorkspaceModel& model_;
+        PanelsController& panels_;
+        GraphView* view_ = nullptr;            // in the overlay
+        newui::SubView* overlay_ = nullptr;    // owned by the canvas
+        std::unique_ptr<GraphCrumbs> crumbs_;
+        std::unique_ptr<newui::ToolFrame> pointFrame_;
+        std::unique_ptr<PointTable> pointTable_;   // after its frame, so it goes first
+        newui::ComponentRef<NodePanel> nodePanel_;   // owned by the root view
+    };
+
+}
