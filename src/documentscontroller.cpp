@@ -82,8 +82,7 @@ namespace curvy {
     std::string DocumentsController::defaultOutputPath() {
         const SketchDocument& document = context_.document;
         if (document.hasFilePath()) {
-            const std::filesystem::path file = std::filesystem::u8path(document.filePath());
-            return (file.parent_path() / "render" / (file.stem().u8string() + ".$F4.exr")).u8string();
+            return RenderJob::defaultPath(document.filePath());
         }
         FileDialogOptions options;
         options.title = "Render frames to";
@@ -98,7 +97,7 @@ namespace curvy {
         // The frame number goes before the extension: shot.exr renders shot.0001.exr, shot.0002.exr ...
         const std::filesystem::path picked = std::filesystem::u8path(chosen);
         const std::string extension = picked.has_extension() ? picked.extension().u8string() : std::string(".exr");
-        return (picked.parent_path() / (picked.stem().u8string() + ".$F4" + extension)).u8string();
+        return (picked.parent_path() / std::filesystem::u8path(picked.stem().u8string() + ".$F4" + extension)).u8string();
     }
 
     void DocumentsController::renderOutput(const NodeRef& node) {

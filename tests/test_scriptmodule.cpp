@@ -1618,6 +1618,11 @@ TEST(ScriptModule, makesAnOutputNodeAndRendersItsFramesToDisk) {
     EXPECT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output, "None\nTrue True\n['s.0000.exr', 's.0001.exr']\n");
     EXPECT_TRUE(std::filesystem::exists(folder / "s.0001.exr"));
+    const std::string other = (folder / "t.$F4.exr").generic_string();
+    result = runOn(document, "print([p.rsplit('/', 1)[-1] for p in doc.render_output(path='" + other + "', start=3, end=7, step=2)])\n"
+                             "print(doc.output_node['end'], doc.output_node['path'] == '" + pattern + "')");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "['t.0003.exr', 't.0005.exr', 't.0007.exr']\n1.0 True\n") << "the overrides leave the node alone";
     EXPECT_FALSE(runOn(document, "doc.output_node['step'] = 0\ndoc.render_output()").ok);
     std::filesystem::remove_all(folder);
 }

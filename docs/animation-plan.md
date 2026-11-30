@@ -33,7 +33,7 @@ Done means: a user can key parameters, scrub and play a timeline, edit keys and 
 | Key hotkeys (2026-11-29) | `K` keys the selection at the playhead, `Shift+K` removes those keys; auto-key is a Timeline panel toggle with no hotkey |
 | EXR pixels (2026-11-29) | **Premultiplied alpha, linear light** (the OpenEXR convention): sRGB is converted to linear, then premultiplied |
 | Render model (2026-11-29) | **Graph nodes, Houdini style**: the render node says how the page is drawn (`outputScale` = resolution); an `imageOut` node wired after it says where, which format and which frames (`start`/`end`/`step`). `file.renderOutput` renders that node from a copy of the graph on a worker; no export dialog. See `docs/render-output.md` |
-| Headless export (2026-11-29) | A new **`curvyCli`** console exe linked to `curvy_core` (`curvyCli doc.curvy --range 0:48 --out shot.$F4.exr`); `jitnodesCli` also gets `--range`/`--fps`/`--out` for plain graphs |
+| Headless export (2026-11-29) | A new **`curvyCli`** console exe linked to `curvy_core` (`curvyCli doc.curvy --range 0:48 --out shot.$F4.exr`). `jitnodesCli` range flags dropped (owner, 2026-11-29: not needed) |
 | Cook cancel on playhead move (2026-11-29) | **Not needed**: curvy cooks on the main thread, so no cook is in flight when the playhead moves; playback skips frames. Revisit if playback cooks move to a worker |
 
 ## 4. Open decisions (need the owner's answer before the phase that depends on them)
@@ -57,7 +57,7 @@ Tasks
 - Cancel an in-flight cook when the playhead moves; skip frames rather than queue.
 - Key commands: Key / Unkey at playhead, Shift+K, auto-key mode (the key diamond already exists).
 - EXR range export: command and dialog (folder, base name, range, scale, artboard, half/float, compression); reuse `ImageOutNode`/`exrFile.h`; render on a worker with progress and cancel; do not disturb the user's playhead (render a copy of the network or restore the playhead).
-- CLI: `--range a:b`, `--fps`, `--out name.$F4.exr` in `jitnodesCli`.
+- CLI: `curvyCli` renders a document's output node (`--range a:b`, `--out name.$F4.exr`). Not `jitnodesCli` (dropped 2026-11-29). Done 2026-11-29: `docs/curvy-cli.md`.
 - Decide EXR alpha convention (straight) and linear vs sRGB handling.
 - Engine changes go in `3rdparty/jitnodes` (source of truth); keep its tests (`jitnodesTests`) passing in curvy's build.
 

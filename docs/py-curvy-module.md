@@ -678,7 +678,9 @@ Test: `ScriptModule.keysTransformsAndSwitchesAutoKey`.
 `doc.ensure_output_node(path)` returns it, or makes one in one undo step (`path` with `$F4` for the frame, `start`/`end` from the frame range).
 `doc.render_output(node=None)` renders that node's frames to disk from a copy of the graph and returns the paths; it blocks, releases the GIL
 while it renders (Python nodes in the copy take it to cook), does not move the time and is not an undo step. Set the frames and format on the
-node (`out['end'] = 12`, `out['half'] = 1`) and the resolution on the render node (`outputScale`). See `docs/render-output.md`. C++:
+node (`out['end'] = 12`, `out['half'] = 1`) and the resolution on the render node (`outputScale`). Keyword-only `path`, `start`, `end`,
+`step` replace the node's own for that one render (`doc.render_output(path='x/$F4.exr', start=3, end=7)`), as `curvyCli --out/--range` do;
+the node is not changed (C++ `RenderOverrides`). See `docs/render-output.md`. C++:
 `SketchDocument::outputNode` / `ensureOutputNode`, `RenderJob`. Test: `ScriptModule.makesAnOutputNodeAndRendersItsFramesToDisk`.
 
 `doc.ruler_origin` is an `(x, y)` pair, the point the rulers read zero at (points from the page's top left, default `(0, 0)`; set it from a tuple; raises

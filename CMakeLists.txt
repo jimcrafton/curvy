@@ -158,6 +158,7 @@ add_library(curvy_core STATIC
     src/userassetlibrary.cpp
     src/documentstats.cpp
     src/renderjob.cpp
+    src/curvycli.cpp
     src/tracearctool.cpp
     src/sizetext.cpp
     src/traceimage.cpp
@@ -191,6 +192,11 @@ add_executable(curvy src/main.cpp)
 target_link_libraries(curvy PRIVATE curvy_core)
 curvyCopyPython(curvy)
 target_compile_definitions(curvy PRIVATE CURVY_PYTHON_HOME="${CURVY_PYTHON_HOME}")
+
+# Headless render of a document's output node (docs/curvy-cli.md). curvy_core links Python, so its DLLs go next to this exe too.
+add_executable(curvyCli src/curvyclimain.cpp)
+target_link_libraries(curvyCli PRIVATE curvy_core)
+curvyCopyPython(curvyCli)
 
 # newui_add_reflectgen_output() reads these from the scope ReflectGen.cmake was included in (newui's).
 set(NEWUI_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/newui)

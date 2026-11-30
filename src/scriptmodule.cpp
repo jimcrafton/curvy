@@ -1483,7 +1483,8 @@ namespace curvy {
                          return wrapNode(doc, doc.ensureOutputNode(path));
                      }, py::arg("path"),
                      "output_node, or a new one wired from the render node writing `path` ($F4 is the frame) over the frame range, as one undo step.")
-                .def("render_output", [](const ScriptDocument& d, const py::object& node) {
+                .def("render_output", [](const ScriptDocument& d, const py::object& node, std::optional<std::string> path,
+                                         std::optional<long long> start, std::optional<long long> end, std::optional<long long> step) {
                          SketchDocument& doc = d.get();
                          const NodeRef output = node.is_none() ? doc.outputNode() : refOf(doc, node);
                          if (!output.valid()) {
@@ -1492,16 +1493,23 @@ namespace curvy {
                          if (output.scope != 0) {
                              throw std::runtime_error("an output node inside a layer or group cannot be rendered");
                          }
-                         RenderJob job(doc, output.id);
+                         RenderOverrides overrides;
+                         overrides.path = std::move(path);
+                         overrides.start = start;
+                         overrides.end = end;
+                         overrides.step = step;
+                         RenderJob job(doc, output.id, overrides);
                          std::vector<std::string> written;
                          {
                              py::gil_scoped_release released;   // the copy may hold Python nodes, which take the lock to cook
                              written = job.run();
                          }
                          return written;
-                     }, py::arg("node") = py::none(),
+                     }, py::arg("node") = py::none(), py::kw_only(), py::arg("path") = py::none(), py::arg("start") = py::none(),
+                     py::arg("end") = py::none(), py::arg("step") = py::none(),
                      "Renders the output node's frames (start..end every step) to its path from a copy of the graph, so the time and the "
-                     "document stay as they are; returns the paths written. Blocks until done. Not an undo step.")
+                     "document stay as they are; returns the paths written. path/start/end/step, when given, replace the node's own for this "
+                     "render only (the node is not changed). Blocks until done. Not an undo step.")
 
                 .def_property("ruler_origin",[](const ScriptDocument& d) { return std::make_pair(d.get().rulerOrigin().x, d.get().rulerOrigin().y); },
                               [](const ScriptDocument& d, const std::pair<double, double>& origin) { d.get().setRulerOrigin(RulerOrigin{origin.first, origin.second}); },
