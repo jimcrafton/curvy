@@ -261,21 +261,102 @@ namespace curvy {
             node.setKeyframes(name, std::move(keys));
         }
 
-        // A keyed parameter takes an edit as a key at the current time, any other as its stored value.
-        void writeFloat(jitnodes::Network& network, jitnodes::NodeId id, const std::string& name, float value, double time) {
+        // A number written to a parameter an expression drives replaces the expression (as the jitnodes editor does). A keyed parameter
+        // takes an edit as a key at the current time, and so does any other while auto-key is on; otherwise the edit is its stored value.
+        void writeFloat(jitnodes::Network& network, jitnodes::NodeId id, const std::string& name, float value, double time, bool autoKey) {
             jitnodes::Node& node = network.node(id);
-            if (node.keyframes(name).empty()) {
-                node.setFloat(name, value);
-            } else {
+            if (!node.expression(name).empty()) {
+                node.setExpression(name, "");
+            }
+            const bool keyed = !node.keyframes(name).empty();
+            if (keyed || autoKey) {
                 putKey(node, name, time, value);
+            } else {
+                node.setFloat(name, value);
             }
             network.markDirty(id);
+        }
+
+        const jitnodes::Keyframe* keyAt(const std::vector<jitnodes::Keyframe>& keys, double time) {
+            for (const jitnodes::Keyframe& key : keys) {
+                if (std::abs(key.time - time) < kKeyTolerance) {
+                    return &key;
+                }
+            }
+            return nullptr;
+        }
+
+        // The key at `time` goes; the last one leaves the parameter a plain number at the value it had.
+        bool dropKey(jitnodes::Node& node, const std::string& name, double time) {
+            std::vector<jitnodes::Keyframe> keys = node.keyframes(name);
+            const auto at = std::find_if(keys.begin(), keys.end(), [&](const jitnodes::Keyframe& key) { return std::abs(key.time - time) < kKeyTolerance; });
+            if (at == keys.end()) {
+                return false;
+            }
+            keys.erase(at);
+            if (keys.empty()) {
+                const float held = jitnodes::evaluateKeyframes(node.keyframes(name), time);
+                node.clearAnimation(name);
+                node.setFloat(name, held);
+            } else {
+                node.setKeyframes(name, std::move(keys));
+            }
+            return true;
         }
     }
 
     void GraphDocument::setGraphFloatLive(const NodeRef& ref, const std::string& name, float value) {
-        writeFloat(networkOf(ref.scope), ref.id, name, value, network_->time());
+        writeFloat(networkOf(ref.scope), ref.id, name, value, network_->time(), autoKey_);
         graphChanged();
+    }
+
+    std::size_t GraphDocument::keyGraphParams(const std::vector<ParamRef>& params, const std::string& description) {
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        const std::size_t keyed = keyGraphParamsLive(params);
+        if (keyed > 0) {
+            commitGraphEdit(before, description);
+        }
+        return keyed;
+    }
+
+    std::size_t GraphDocument::keyGraphParamsLive(const std::vector<ParamRef>& params) {
+        const double time = network_->time();
+        std::size_t keyed = 0;
+        for (const auto& [ref, name] : params) {
+            jitnodes::Network& net = networkOf(ref.scope);
+            jitnodes::Node& node = net.node(ref.id);
+            if (!node.expression(name).empty() || keyAt(node.keyframes(name), time) != nullptr) {
+                continue;
+            }
+            putKey(node, name, time, net.paramValue(ref.id, name));
+            net.markDirty(ref.id);
+            ++keyed;
+        }
+        return keyed;
+    }
+
+    std::size_t GraphDocument::removeGraphKeys(const std::vector<ParamRef>& params, const std::string& description) {
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        std::size_t removed = 0;
+        for (const auto& [ref, name] : params) {
+            jitnodes::Network& net = networkOf(ref.scope);
+            if (dropKey(net.node(ref.id), name, network_->time())) {
+                net.markDirty(ref.id);
+                ++removed;
+            }
+        }
+        if (removed > 0) {
+            commitGraphEdit(before, description);
+        }
+        return removed;
+    }
+
+    void GraphDocument::setAutoKey(bool on) {
+        if (on == autoKey_) {
+            return;
+        }
+        autoKey_ = on;
+        onAutoKeyChanged(*this);
     }
 
     void GraphDocument::setGraphStringLive(const NodeRef& ref, const std::string& name, const std::string& value) {
@@ -301,35 +382,19 @@ namespace curvy {
     }
 
     void GraphDocument::removeGraphKey(const NodeRef& ref, const std::string& name) {
-        jitnodes::Network& net = networkOf(ref.scope);
-        jitnodes::Node& node = net.node(ref.id);
-        std::vector<jitnodes::Keyframe> keys = node.keyframes(name);
-        const double time = network_->time();
-        const auto at = std::find_if(keys.begin(), keys.end(), [&](const jitnodes::Keyframe& key) { return std::abs(key.time - time) < kKeyTolerance; });
-        if (at == keys.end()) {
-            return;
-        }
-        const jitnodes::GraphSnapshot before = snapshotGraph();
-        keys.erase(at);
-        if (keys.empty()) {
-            // The last key goes: the parameter keeps the value it had, as a plain number.
-            const float held = jitnodes::evaluateKeyframes(node.keyframes(name), time);
-            node.clearAnimation(name);
-            node.setFloat(name, held);
-        } else {
-            node.setKeyframes(name, std::move(keys));
-        }
-        net.markDirty(ref.id);
-        commitGraphEdit(before, "Remove Key " + name);
+        removeGraphKeys({{ref, name}}, "Remove Key " + name);
     }
 
     bool GraphDocument::hasKeyAtTime(const NodeRef& ref, const std::string& name) const {
-        for (const jitnodes::Keyframe& key : node(ref).keyframes(name)) {
-            if (std::abs(key.time - network_->time()) < kKeyTolerance) {
-                return true;
-            }
+        return keyAt(node(ref).keyframes(name), network_->time()) != nullptr;
+    }
+
+    void GraphDocument::toggleGraphKey(const NodeRef& ref, const std::string& name) {
+        if (hasKeyAtTime(ref, name)) {
+            removeGraphKey(ref, name);
+        } else {
+            keyGraphParams({{ref, name}}, "Set Key " + name);
         }
-        return false;
     }
 
     void GraphDocument::restoreGraph(const jitnodes::GraphSnapshot& target) {
@@ -484,14 +549,14 @@ namespace curvy {
 
     void GraphDocument::setGraphParam(const NodeRef& ref, const std::string& name, float value) {
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        writeFloat(networkOf(ref.scope), ref.id, name, value, network_->time());
+        writeFloat(networkOf(ref.scope), ref.id, name, value, network_->time(), autoKey_);
         commitGraphEdit(before, "Change " + name);
     }
 
     void GraphDocument::setGraphFloats(const NodeRef& ref, const std::map<std::string, float>& values, const std::string& description) {
         const jitnodes::GraphSnapshot before = snapshotGraph();
         for (const auto& [name, value] : values) {
-            node(ref).setFloat(name, value);
+            writeFloat(networkOf(ref.scope), ref.id, name, value, network_->time(), autoKey_);
         }
         commitGraphEdit(before, description);
     }

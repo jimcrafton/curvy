@@ -264,6 +264,15 @@ namespace curvy {
         // Sets the named parameters (the others keep their values) as one undo step; an unknown name throws and changes nothing.
         void setObjectTransform(const NodeRef& object, const std::map<std::string, float>& values);
 
+        // Keys the move, turn, scale and skew (keyedTransformParams) of each node's transform at the current time, as one undo step: a layer's
+        // or group's object transform, or a shape's local transform, which a shape without one is given first. Any node of a shape's chain
+        // stands for the shape; a node that is neither is skipped, and so is a parameter driven by an expression. Returns how many
+        // transforms gained a key.
+        std::size_t keyTransforms(const std::vector<NodeRef>& nodes);
+        // Removes those parameters' keys at the current time, as one undo step; returns how many transforms lost one.
+        std::size_t unkeyTransforms(const std::vector<NodeRef>& nodes);
+        static const std::vector<std::string>& keyedTransformParams();
+
         // The transform of one shape: a transform node ("localXform") right after the shape's generator, before its fill and stroke. `node` is any
         // node of the shape's chain; these throw std::runtime_error when it is not part of a shape (a layer or group has objectTransform).
         // localTransformOf: the existing transform node, or an invalid ref.

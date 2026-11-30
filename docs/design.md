@@ -258,6 +258,30 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
   - `curvyTests` 1288 pass, 1 skipped (release, debug, AddressSanitizer). GUI suite (release): 289 tests, 287 pass, 1 skipped (two
     screens), 1 fails on the missing `brushCorners.py` sample. The Transform and Select panel GUI tests failed in the first run until
     their settings hid the new `timeline` panel; the final figures include the rerun of those two files only.
+- **Animation phase 1: keys (2026-11-29).** Owner's decisions are in `animation-plan.md` section 3.
+  - `timeline.key` (K, canvas) and `timeline.unkey` (Shift+K) key or unkey `tx ty rot sx sy skew` of the selection at the playhead
+    (`SketchDocument::keyTransforms` / `unkeyTransforms`, one undo step): a layer's or group's transform, or a shape's local transform,
+    which a shape without one is given in the same step. The pivot is not keyed. `TimelineController` takes the graph view's selection.
+  - **Auto-key** (`GraphDocument::setAutoKey`, the Timeline panel's switch, `timeline.autoKey`): an edit of an unkeyed float parameter
+    through `setGraphParam`, `setGraphFloats` or `setGraphFloatLive` makes a key; expression-driven parameters are changed as before. A
+    working choice: not saved, not undoable, kept across documents.
+  - **Fixed:** `setGraphFloats` (so `setObjectTransform` and scripts' `set_transform`) wrote a keyed parameter's hidden base value, so the
+    edit had no visible effect; it now writes a key like the panels do.
+  - Cancelling an in-flight cook on a playhead move is closed as not needed: cooks run on the main thread.
+  - **Key diamond.** The `ParamGrid` / `ExpressionField` diamond described above (2026-10-25) is on `main` only; v2 had no keyed
+    indicator. `KeyDiamond` (`include/curvy/keydiamond.h`) now sits at the left of each keyable row of the Node and Transform panels,
+    drawn as the mockups `animation.html` and `rig.html` have it (◇ not keyed, ◈ keyed between keys, ◆ on a key); a click is
+    `GraphDocument::toggleGraphKey`, one undo step. It follows the playhead, undo and K / Shift+K (`TimelineController::onEdited` makes
+    the workspace refresh the panels). Expression-driven, colour, choice and ramp rows show none.
+  - **Expressions in the fields**, following the jitnodes editor (`editor/parameterPanel.cpp`): a number field driven by an expression
+    shows the expression's text, not its value, in the new theme colour `expression` (violet: dark `#C792EA`, light `#7B3FB0`); a keyed
+    one shows its value at the playhead in the accent (amber, like its diamond); a plain one the ordinary text colour (owner's choice of
+    colours, 2026-11-29). Typing (`applyParamText` in `keydiamond.h`): a number is the value and replaces an expression, any other text
+    (a leading `=` is dropped, so `=3` is an expression too) becomes the expression, empty text or `=` alone drops the expression and
+    keeps the value it gave; text that does not parse is refused. `writeFloat` now replaces an expression with the number written, so
+    `setGraphParam`, `setGraphFloats`, a caption scrub and Python's `set_transform` all do. Not done: the jitnodes editor's `fx` button.
+  - `curvyTests` 1367 tests: 1366 pass, 1 skipped (release; the last two fixes rerun as the affected suites only). GUI suite (release):
+    39 of 40 files OK, 1 skipped (two screens); `test_curvy_scriptsmenu.py` fails on the known missing `brushCorners.py` sample.
 - **Stage 3 (2026-11-28): `CommandsController`.** `src/workspacecontroller.cpp` is now 3,514 lines.
   - `CommandsController` (`include/curvy/commandscontroller.h`) owns the registry, the key map and the Actions, runs commands by id, adds
     the planned ones and gives the run loop its active contexts. It is built in `frameDidLoad` after the radial menu (now made before the

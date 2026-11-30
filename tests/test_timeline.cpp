@@ -2,6 +2,7 @@
 
 #include "curvy/nodepanel.h"
 #include "curvy/sketchdocument.h"
+#include "curvy/theme.h"
 
 #include <newui/controls.h>
 #include <newui/runloop.h>
@@ -33,6 +34,10 @@ namespace {
         curvy::TimelineController& timeline() { return window().timeline(); }
 
         double time() { return window().document().time(); }
+
+        curvy::NodeRef xformOf(const curvy::NodeRef& object) {
+            return window().graph().selectionModel().find(curvy::SelectionModel::Role::ObjectXform, object);
+        }
 
         template <typename T>
         T& part(const char* name) {
@@ -221,8 +226,12 @@ TEST_F(TimelineTest, leavingAPanelFieldUntouchedChangesNothing) {
 }
 
 TEST_F(TimelineTest, theSidePanelsShowAnimatedValuesAtTheNewTime) {
-    const curvy::NodeRef node = window().document().addGraphNode("transform");
-    ASSERT_EQ(window().document().setGraphExpression(node, "tx", "frame * 2"), "");
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef node = document.addGraphNode("transform");
+    timeline().setFrame(0);
+    document.setGraphKey(node, "tx", 0.0f);
+    timeline().setFrame(10);
+    document.setGraphKey(node, "tx", 20.0f);
     window().graph().selectionModel().set(node);
     curvy::NodePanel& panel = window().nodePanel();
     std::size_t row = 0;
@@ -232,8 +241,51 @@ TEST_F(TimelineTest, theSidePanelsShowAnimatedValuesAtTheNewTime) {
     ASSERT_LT(row, panel.paramCount());
     timeline().setFrame(7);
     EXPECT_EQ(panel.paramValue(row), "14");
-    timeline().setFrame(12);
-    EXPECT_EQ(panel.paramValue(row), "24");
+    timeline().setFrame(3);
+    EXPECT_EQ(panel.paramValue(row), "6");
+}
+
+TEST_F(TimelineTest, aFieldShowsAnExpressionInItsOwnColourAndAKeyedValueInTheAccent) {
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef node = document.addGraphNode("transform");
+    window().graph().selectionModel().set(node);
+    curvy::NodePanel& panel = window().nodePanel();
+    const auto rowOf = [&panel](const char* name) {
+        std::size_t row = 0;
+        while (row < panel.paramCount() && panel.paramCaption(row) != name) {
+            ++row;
+        }
+        return row;
+    };
+    const std::size_t tx = rowOf("tx"), ty = rowOf("ty"), sx = rowOf("sx");
+    ASSERT_LT(sx, panel.paramCount());
+    const auto colourOf = [&panel](std::size_t row) { return panel.paramFieldColour(row); };
+    const curvy::Theme& theme = curvy::Theme::current();
+
+    panel.setParam(ty, "frame * 2");
+    EXPECT_EQ(document.node(node).expression("ty"), "frame * 2") << "text that is not a number is an expression";
+    EXPECT_EQ(panel.paramValue(ty), "frame * 2") << "the field shows the expression, as in the jitnodes editor";
+    EXPECT_EQ(colourOf(ty), newui::Color(theme.expression, false));
+    timeline().setFrame(7);
+    EXPECT_EQ(panel.paramValue(ty), "frame * 2") << "not its value at the playhead";
+    EXPECT_FLOAT_EQ(document.network().paramValue(node.id, "ty"), 14.0f);
+
+    panel.paramKey(tx).onClicked(panel.paramKey(tx));
+    EXPECT_EQ(colourOf(tx), newui::Color(theme.accent, false));
+    EXPECT_NE(colourOf(sx), colourOf(tx)) << "a plain number is neither";
+    EXPECT_NE(colourOf(sx), colourOf(ty));
+
+    panel.setParam(ty, "");
+    EXPECT_TRUE(document.node(node).expression("ty").empty()) << "empty text drops the expression";
+    EXPECT_EQ(panel.paramValue(ty), "14") << "and keeps the value it gave";
+    panel.setParam(ty, "=3");
+    EXPECT_EQ(document.node(node).expression("ty"), "3") << "a leading = makes even a number an expression";
+    panel.setParam(ty, "5");
+    EXPECT_TRUE(document.node(node).expression("ty").empty()) << "a number replaces the expression";
+    EXPECT_FLOAT_EQ(document.node(node).getFloat("ty"), 5.0f);
+    panel.setParam(ty, "sin(");
+    EXPECT_NE(window().workspace().hintKeys().find("not a number or an expression"), std::string::npos);
+    EXPECT_FLOAT_EQ(document.node(node).getFloat("ty"), 5.0f);
 }
 
 TEST_F(TimelineTest, theTopBarButtonShowsAndHidesTheTimeline) {
@@ -384,4 +436,160 @@ TEST_F(TimelineTest, aTimeChangeRedrawsTheViewsWhenSomethingDependsOnTheTime) {
     window().document().setTime(2.0);
     EXPECT_GT(counter->count, before);
     window().document().removeView(counter);   // the document outlives the view
+}
+
+TEST_F(TimelineTest, keyAndUnkeyAreKAndShiftKOnTheCanvas) {
+    const std::pair<const char*, std::uint32_t> keys[] = {{"timeline.key", 0u}, {"timeline.unkey", newui::kmShift}};
+    for (const auto& [id, mask] : keys) {
+        const curvy::CommandRegistry::Entry* entry = window().commands().find(id);
+        ASSERT_NE(entry, nullptr) << id;
+        ASSERT_EQ(entry->bindings.size(), 1u) << id;
+        EXPECT_EQ(entry->bindings[0].context, "canvas") << id;
+        EXPECT_EQ(entry->bindings[0].key, std::uint32_t(newui::vkLetterK)) << id;
+        EXPECT_EQ(entry->bindings[0].mask, mask) << id;
+    }
+    EXPECT_TRUE(window().commandWired("timeline.autoKey"));
+}
+
+TEST_F(TimelineTest, keyKeysTheSelectedLayersTransformAtThePlayheadAsOneStep) {
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef layer = document.addLayer();
+    document.setObjectTransform(layer, {{"tx", 10.0f}});
+    const curvy::NodeRef xform = xformOf(layer);
+    window().graph().selectionModel().set(layer);
+    timeline().setFrame(12);
+    const std::size_t depth = document.undoStack().depth();
+
+    window().runCommand("timeline.key");
+    EXPECT_EQ(document.undoStack().depth(), depth + 1);
+    EXPECT_EQ(window().workspace().hintKeys(), "Keyed 1 transform at frame 12");
+    for (const std::string& name : curvy::SketchDocument::keyedTransformParams()) {
+        EXPECT_TRUE(document.hasKeyAtTime(xform, name)) << name;
+    }
+    EXPECT_FALSE(document.node(xform).isAnimated("px")) << "the pivot is not keyed";
+    EXPECT_FLOAT_EQ(document.node(xform).keyframes("tx").front().value, 10.0f);
+
+    window().runCommand("timeline.key");
+    EXPECT_EQ(document.undoStack().depth(), depth + 1) << "keyed at this frame already: no step";
+
+    timeline().setFrame(24);
+    document.setObjectTransform(layer, {{"tx", 30.0f}});
+    EXPECT_EQ(document.node(xform).keyframes("tx").size(), 2u) << "an edit of a keyed parameter is a key, from a script too";
+    timeline().setFrame(18);
+    EXPECT_FLOAT_EQ(document.networkOf(xform.scope).paramValue(xform.id, "tx"), 20.0f);
+
+    window().undo();
+    window().undo();
+    EXPECT_FALSE(document.node(xform).isAnimated("tx"));
+    EXPECT_FLOAT_EQ(document.node(xform).getFloat("tx"), 10.0f);
+}
+
+TEST_F(TimelineTest, keyingAShapeGivesItALocalTransformInTheSameStep) {
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef layer = document.addLayer();
+    const curvy::NodeRef fill = document.addCircle(layer, 50.0f, 50.0f, 20.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+    ASSERT_FALSE(document.localTransformOf(fill).valid());
+    const std::size_t depth = document.undoStack().depth();
+
+    EXPECT_EQ(document.keyTransforms({fill, fill}), 1u);
+    EXPECT_EQ(document.undoStack().depth(), depth + 1);
+    const curvy::NodeRef local = document.localTransformOf(fill);
+    ASSERT_TRUE(local.valid());
+    EXPECT_TRUE(document.hasKeyAtTime(local, "tx"));
+    window().undo();
+    EXPECT_FALSE(document.localTransformOf(fill).valid());
+
+    EXPECT_EQ(document.keyTransforms({curvy::NodeRef()}), 0u);
+    EXPECT_EQ(document.undoStack().depth(), depth) << "nothing to key: no step";
+}
+
+TEST_F(TimelineTest, unkeyRemovesTheKeysAtThePlayheadAndTheLastLeavesTheValue) {
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef layer = document.addLayer();
+    const curvy::NodeRef xform = xformOf(layer);
+    window().graph().selectionModel().set(layer);
+    timeline().setFrame(0);
+    window().runCommand("timeline.key");
+    timeline().setFrame(10);
+    document.setObjectTransform(layer, {{"ty", 40.0f}});
+    const std::size_t depth = document.undoStack().depth();
+
+    window().runCommand("timeline.unkey");
+    EXPECT_EQ(document.undoStack().depth(), depth + 1);
+    EXPECT_EQ(window().workspace().hintKeys(), "Removed the key of 1 transform");
+    EXPECT_EQ(document.node(xform).keyframes("ty").size(), 1u);
+    window().runCommand("timeline.unkey");
+    EXPECT_EQ(window().workspace().hintKeys(), "No key at frame 10");
+    EXPECT_EQ(document.undoStack().depth(), depth + 1);
+
+    timeline().setFrame(0);
+    document.setObjectTransform(layer, {{"ty", 5.0f}});
+    window().runCommand("timeline.unkey");
+    EXPECT_FALSE(document.node(xform).isAnimated("ty"));
+    EXPECT_FLOAT_EQ(document.node(xform).getFloat("ty"), 5.0f);
+}
+
+TEST_F(TimelineTest, theNodePanelsKeyDiamondShowsAndTogglesTheKeyOfANumber) {
+    using State = curvy::KeyDiamond::State;
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef node = document.addGraphNode("transform");
+    ASSERT_EQ(document.setGraphExpression(node, "ty", "frame"), "");
+    window().graph().selectionModel().set(node);
+    curvy::NodePanel& panel = window().nodePanel();
+    const auto rowOf = [&panel](const char* name) {
+        std::size_t row = 0;
+        while (row < panel.paramCount() && panel.paramCaption(row) != name) {
+            ++row;
+        }
+        return row;
+    };
+    const std::size_t tx = rowOf("tx");
+    ASSERT_LT(tx, panel.paramCount());
+    curvy::KeyDiamond& diamond = panel.paramKey(tx);
+    EXPECT_TRUE(diamond.isVisible());
+    EXPECT_EQ(diamond.state(), State::NotKeyed);
+    EXPECT_FALSE(panel.paramKey(rowOf("ty")).isVisible()) << "driven by an expression";
+
+    timeline().setFrame(3);
+    const std::size_t depth = document.undoStack().depth();
+    diamond.onClicked(diamond);
+    EXPECT_EQ(document.undoStack().depth(), depth + 1);
+    EXPECT_EQ(panel.paramKey(tx).state(), State::OnKey);
+    EXPECT_TRUE(document.hasKeyAtTime(node, "tx"));
+    timeline().setFrame(5);
+    EXPECT_EQ(panel.paramKey(tx).state(), State::Between);
+    timeline().setFrame(3);
+    panel.paramKey(tx).onClicked(panel.paramKey(tx));
+    EXPECT_FALSE(document.node(node).isAnimated("tx"));
+    EXPECT_EQ(panel.paramKey(tx).state(), State::NotKeyed);
+}
+
+TEST_F(TimelineTest, keyWithNothingSelectedSaysWhatToDo) {
+    window().graph().selectionModel().clear();
+    window().runCommand("timeline.key");
+    EXPECT_EQ(window().workspace().hintKeys(), "Select a shape, layer or group to key it");
+}
+
+TEST_F(TimelineTest, autoKeyMakesAnEditAKeyAndANumberReplacesAnExpression) {
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef node = document.addGraphNode("transform");
+    ASSERT_EQ(document.setGraphExpression(node, "ty", "frame"), "");
+    timeline().setFrame(6);
+
+    auto* toggle = &timeline().panel().autoKeyToggle();
+    toggle->setChecked(true);
+    EXPECT_TRUE(document.autoKey());
+    document.setGraphParam(node, "tx", 3.0f);
+    ASSERT_EQ(document.node(node).keyframes("tx").size(), 1u);
+    EXPECT_DOUBLE_EQ(document.node(node).keyframes("tx").front().time, 0.25);
+    document.setGraphParam(node, "ty", 4.0f);
+    EXPECT_TRUE(document.node(node).expression("ty").empty()) << "a number replaces the expression (as in the jitnodes editor)";
+    EXPECT_EQ(document.node(node).keyframes("ty").size(), 1u) << "and, with auto-key, is a key";
+
+    window().runCommand("timeline.autoKey");
+    EXPECT_FALSE(document.autoKey());
+    EXPECT_FALSE(toggle->isChecked()) << "the panel follows the document";
+    EXPECT_EQ(window().workspace().hintKeys(), "Auto-key off");
+    document.setGraphParam(node, "sx", 2.0f);
+    EXPECT_FALSE(document.node(node).isAnimated("sx"));
 }

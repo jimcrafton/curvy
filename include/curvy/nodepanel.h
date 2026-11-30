@@ -2,6 +2,7 @@
 
 #include "curvy/codeeditorview.h"
 #include "curvy/colorpickercard.h"
+#include "curvy/keydiamond.h"
 #include "curvy/noderef.h"
 #include "curvy/numberscrubber.h"
 #include "curvy/panel.h"
@@ -76,6 +77,13 @@ namespace curvy {
         bool paramDraggable(std::size_t row) const;
         // Types into a row's field and commits it, as Enter does.
         void setParam(std::size_t row, const std::string& text);
+        // The key diamond at the left of a row: shown for a number that can be keyed (a scalar float with no expression); a click keys or
+        // unkeys it at the playhead, one undo step.
+        KeyDiamond& paramKey(std::size_t row) { return *rows_.at(row).key; }
+        void toggleParamKey(std::size_t row);
+        newui::Color paramFieldColour(std::size_t row) const { return rows_.at(row).field->textColor(); }
+        // A keyed number's field is in the accent colour, one an expression drives in the theme's expression colour, showing the expression.
+        void themeChanged() override;
         void rename(const std::string& text);
         // Sets the node's tags from words separated by spaces, as one undo step; the panel shows the node as it is afterwards (a refused edit
         // goes to onRefused and the field goes back).
@@ -172,6 +180,7 @@ namespace curvy {
             std::string r, g, b, a;
         };
         struct Row {
+            KeyDiamond* key = nullptr;
             newui::Label* caption = nullptr;
             RampThumbView* thumb = nullptr;
             std::shared_ptr<RampModel> thumbModel;

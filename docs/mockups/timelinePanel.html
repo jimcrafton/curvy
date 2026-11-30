@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>curvy timeline panel</title>
-<!-- The body of the right dock's Timeline panel: the animation's first and last frame, its frame rate, and the work range playback repeats (both fields empty:
-     none). TimelinePanel (src/timelinepanel.cpp) shows it and TimelineController applies what is typed. Colours come from the theme at run time.
+<!-- The body of the right dock's Timeline panel: the animation's first and last frame, its frame rate, the work range playback repeats (both fields empty:
+     none) and the auto-key switch (edits of parameters that are not keyed make keys at the playhead). TimelinePanel (src/timelinepanel.cpp) shows it and TimelineController applies what is typed. Colours come from the theme at run time.
      Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/timelinePanel.html -o Resources/timelinePanel.newui --name timelinePanel --fragment -->
 <link rel="stylesheet" href="preview.css">
 <style>
-  body { width: 266px; height: 150px; margin: 0; font-family: "Segoe UI", sans-serif; font-size: 12px; }
-  #timelinePanelBox { display: flex; flex-direction: column; gap: 4px; padding: 8px; height: 150px; }
+  body { width: 266px; height: 176px; margin: 0; font-family: "Segoe UI", sans-serif; font-size: 12px; }
+  #timelinePanelBox { display: flex; flex-direction: column; gap: 4px; padding: 8px; height: 176px; }
   .row { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 22px; }
   .caption { width: 90px; }
   .field { width: 80px; }
@@ -36,6 +36,9 @@
     <div class="row">
       <span id="timelineWorkEndCaption" class="caption">Work end</span>
       <input id="timelineWorkEnd" class="field" type="text" value="">
+    </div>
+    <div class="row">
+      <input id="timelineAutoKey" type="checkbox"><span id="timelineAutoKeyCaption">Auto-key</span>
     </div>
   </div>
 </body>

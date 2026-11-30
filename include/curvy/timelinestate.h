@@ -14,6 +14,7 @@ namespace curvy {
         std::optional<FrameRange> work;
         double fps = 24.0;
         bool playing = false;
+        bool autoKey = false;
     };
 
 }

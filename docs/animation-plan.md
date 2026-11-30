@@ -30,6 +30,10 @@ Done means: a user can key parameters, scrub and play a timeline, edit keys and 
 | Easing | **Bezier easing in jitnodes** (per-key tangents), in addition to constant/linear/smooth |
 | HDR EXR | **Float render path is in scope**: EXR output is real float data, not 8-bit in a float container |
 | jitnodes source of truth | **`curvy/3rdparty/jitnodes`**. Engine changes are made there; the standalone jitnodes repo is not edited by this plan |
+| Key hotkeys (2026-11-29) | `K` keys the selection at the playhead, `Shift+K` removes those keys; auto-key is a Timeline panel toggle with no hotkey |
+| EXR pixels (2026-11-29) | **Premultiplied alpha, linear light** (the OpenEXR convention): sRGB is converted to linear, then premultiplied |
+| Headless export (2026-11-29) | A new **`curvyCli`** console exe linked to `curvy_core` (`curvyCli doc.curvy --range 0:48 --out shot.$F4.exr`); `jitnodesCli` also gets `--range`/`--fps`/`--out` for plain graphs |
+| Cook cancel on playhead move (2026-11-29) | **Not needed**: curvy cooks on the main thread, so no cook is in flight when the playhead moves; playback skips frames. Revisit if playback cooks move to a worker |
 
 ## 4. Open decisions (need the owner's answer before the phase that depends on them)
 

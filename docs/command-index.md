@@ -123,6 +123,9 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `timeline.setWorkStart` | Start the work range at the current frame | none (command palette; bindable on the Keyboard page) | wired |
 | `timeline.setWorkEnd` | End the work range at the current frame | none (command palette; bindable on the Keyboard page) | wired |
 | `timeline.clearWorkRange` | Clear the work range | none (command palette; bindable on the Keyboard page) | wired |
+| `timeline.key` | Key the move, turn, scale and skew of the selection at the current frame, one undo step: a layer's or group's transform, a shape's local transform (made when it has none) | K (canvas) | wired |
+| `timeline.unkey` | Remove the selection's transform keys at the current frame, one undo step (the last key leaves the value as a plain number) | Shift+K (canvas) | wired |
+| `timeline.autoKey` | Auto-key on / off: while on, an edit of a parameter that is not keyed makes a key at the current frame (not saved); also the Timeline panel's Auto-key switch | none (command palette; bindable on the Keyboard page) | wired |
 | `view.renderer` | Switch the document's renderer between the full Render node and the outline-only Proxy Renderer (one undo step; disabled while there is no render node) | none (command palette; bindable on the Keyboard page) | wired |
 | `view.toggleRulers` | Show / hide rulers | Rulers ring R | wired |
 | `view.toggleGuides` | Show / hide guides | Rulers ring G | wired |

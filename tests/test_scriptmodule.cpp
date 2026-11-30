@@ -1583,6 +1583,24 @@ TEST(ScriptModule, theAnimationsFrameRangeWorkRangeAndFrameRate) {
     EXPECT_EQ(document.frameRate(), 30.0);
 }
 
+TEST(ScriptModule, keysTransformsAndSwitchesAutoKey) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Keys", 100.0f, 100.0f);
+    document.setTime(0.5);
+    auto result = runOn(document,
+                        "layer = doc.add_layer('A')\n"
+                        "print(doc.auto_key, doc.key_transforms([layer]), doc.key_transforms([layer]))\n"
+                        "layer.set_transform(tx=8)\n"
+                        "print(doc.unkey_transforms([layer]), doc.unkey_transforms([layer]), layer.transform['tx'])\n"
+                        "doc.auto_key = True\n"
+                        "layer.set_transform(rot=45)\n"
+                        "print(doc.auto_key, doc.unkey_transforms([layer]), layer.transform['rot'])");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "False 1 0\n1 0 8.0\nTrue 1 45.0\n") << "removing the last key leaves the value it had";
+    EXPECT_TRUE(document.autoKey());
+}
+
 namespace {
 
     // A registry and key map like the editor's, wired into curvy.commands for one test.

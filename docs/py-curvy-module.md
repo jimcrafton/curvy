@@ -666,6 +666,14 @@ clear raise (adding stays allowed); `doc.guides_visible` shows them (False in a 
 playback repeats: `None` when there is none (set `None` to clear it), clipped to `frame_range`, and not undoable. Bad values raise. On the C++
 side: `SketchDocument::frameRange()` and friends (`include/curvy/framerange.h`).
 
+**Keys (2026-11-29).** `doc.key_transforms(nodes)` keys `tx ty rot sx sy skew` of each layer's or group's transform, or of each shape's local
+transform (made in the same step when the shape has none; any node of the shape's chain stands for it), at the current time; other nodes and
+expression-driven parameters are skipped, and it returns how many transforms gained a key. `doc.unkey_transforms(nodes)` removes those keys at
+the current time (the last key leaves the value as a plain number) and returns how many transforms lost one. `doc.auto_key` (not saved, not
+undoable) makes an edit of a float parameter that is not keyed a key at the current time; `set_transform` on a keyed parameter writes a key
+whatever it is, and on a parameter an expression drives it replaces the expression with the number. C++: `SketchDocument::keyTransforms` / `unkeyTransforms`, `GraphDocument::keyGraphParams` / `removeGraphKeys` / `setAutoKey`.
+Test: `ScriptModule.keysTransformsAndSwitchesAutoKey`.
+
 `doc.ruler_origin` is an `(x, y)` pair, the point the rulers read zero at (points from the page's top left, default `(0, 0)`; set it from a tuple; raises
 for a non-finite number; not undoable, saved as `document.rulerOrigin`). The C++ side is `SketchDocument::guides()` and friends (`include/curvy/guides.h`); the file keeps them in `document.guides`
 (`{ list: [["v", 120.5], ["h", 40]], locked, visible }`, lenient reader: bad entries are dropped). Tests: `ScriptModule.guides`, `tests/test_guides.cpp`.

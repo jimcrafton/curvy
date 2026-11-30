@@ -99,6 +99,14 @@ namespace curvy {
         for (const Param& param : kParams) {
             Row row;
             row.param = param.name;
+            const std::size_t at = page.rows.size();
+            row.key = new KeyDiamond();
+            row.key->setName(std::string(part == Part::Object ? "objectXformKey_" : "localXformKey_") + param.name);
+            row.key->onClicked += [this, part, at](KeyDiamond&) {
+                toggleKey(part, at);
+                return SyncReturn::Handled;
+            };
+            page.scroll->addChild(row.key);
             row.caption = new Label();
             row.caption->setText(param.caption);
             row.caption->setTextAlignment(TextAlignment::Left);
@@ -108,7 +116,6 @@ namespace curvy {
             row.field->caret().setColor(theme.textColor());
             page.scroll->addChild(row.field);
 
-            const std::size_t at = page.rows.size();
             row.field->onReturnPressed += [this, part, at](TextField&) {
                 commit(part, at);
                 return SyncReturn::Handled;
@@ -156,9 +163,10 @@ namespace curvy {
             page.node = page.shown ? node : NodeRef();
             for (Row& row : page.rows) {
                 if (page.shown) {
-                    row.field->setText(widen(numberText(row.param, double(document_.node(node).getFloat(row.param)))));
+                    row.field->setText(widen(fieldText(page.node, row.param)));
                 }
             }
+            showKeys(page);
             if (page.shown) {
                 page.note->setText((part == Part::Object ? "Object transform: " : "Local transform: ") + document_.node(node).name());
             } else if (selection_.empty()) {
@@ -180,17 +188,59 @@ namespace curvy {
             if (!page.shown || !document_.hasNode(page.node)) {
                 continue;
             }
-            jitnodes::Network& net = document_.networkOf(page.node.scope);
             for (Row& row : page.rows) {
-                if (!net.node(page.node.id).isAnimated(row.param) || row.field->isFocused()) {
-                    continue;
+                if (driveOf(document_, page.node, row.param) != ParamDrive::Keyed || row.field->isFocused()) {
+                    continue;   // an expression's field shows its text, which the time does not change
                 }
-                try {
-                    row.field->setText(widen(numberText(row.param, double(net.paramValue(page.node.id, row.param)))));
-                } catch (const std::exception&) {   // a bad expression: the cook reports it
-                }
+                row.field->setText(widen(fieldText(page.node, row.param)));
+            }
+            showKeys(page);
+        }
+    }
+
+    std::string TransformPanel::fieldText(const NodeRef& node, const std::string& param) {
+        return paramFieldText(document_, node, param, [this, &param](double value) { return numberText(param, value); });
+    }
+
+    void TransformPanel::showKeys(Page& page) {
+        for (Row& row : page.rows) {
+            if (page.shown) {
+                showKeyState(*row.key, document_, page.node, row.param);
+            }
+            row.key->setVisible(page.shown && row.key->isVisible());
+            colourParamField(*row.field, page.shown ? driveOf(document_, page.node, row.param) : ParamDrive::Plain);
+        }
+    }
+
+    void TransformPanel::themeChanged() {
+        Panel::themeChanged();
+        for (Page& page : pages_) {
+            showKeys(page);
+        }
+    }
+
+    void TransformPanel::toggleKey(Part part, std::size_t row) {
+        Page& page = pages_[index(part)];
+        if (!page.shown || row >= page.rows.size() || !document_.hasNode(page.node) ||
+            !keyStateOf(document_, page.node, page.rows[row].param).has_value()) {
+            return;
+        }
+        try {
+            document_.toggleGraphKey(page.node, page.rows[row].param);
+            onEdited(*this);
+        } catch (const std::exception& error) {
+            onRefused(*this, error.what());
+        }
+        refresh();
+    }
+
+    KeyDiamond& TransformPanel::keyDiamond(Part part, const std::string& param) {
+        for (Row& row : pages_[index(part)].rows) {
+            if (param == row.param) {
+                return *row.key;
             }
         }
+        throw std::out_of_range("no transform parameter " + param);
     }
 
     void TransformPanel::layoutParts() {
@@ -215,11 +265,13 @@ namespace curvy {
             if (offerAdd) {
                 y += kLine;
             }
+            constexpr float keyWidth = KeyDiamond::kWidth + 2.0f;
             for (Row& row : page.rows) {
                 row.caption->setVisible(page.shown);
                 row.field->setVisible(page.shown);
-                row.caption->setBounds(Rect(kPad, y, kLabelWidth, kLine));
-                row.field->setBounds(Rect(kPad + kLabelWidth, y, (std::max)(width - kLabelWidth, 40.0f), kLine - 4.0f));
+                row.key->setBounds(Rect(kPad, y, KeyDiamond::kWidth, kLine - 4.0f));
+                row.caption->setBounds(Rect(kPad + keyWidth, y, kLabelWidth, kLine));
+                row.field->setBounds(Rect(kPad + keyWidth + kLabelWidth, y, (std::max)(width - keyWidth - kLabelWidth, 40.0f), kLine - 4.0f));
                 y += kLine;
             }
             page.contentHeight = y + kPad;
@@ -237,20 +289,22 @@ namespace curvy {
         if (!page.shown || row >= page.rows.size() || !document_.hasNode(page.node)) {
             return;
         }
+        const std::string param = page.rows[row].param;
         const std::string text = narrow(page.rows[row].field->text());
-        if (text == numberText(page.rows[row].param, double(document_.node(page.node).getFloat(page.rows[row].param)))) {
+        if (text == fieldText(page.node, param)) {
             refresh();   // unchanged text: parsing it back would round the stored value
             return;
         }
-        double number = 0.0;
-        if (!Units::parseQuantity(text, quantityOf(page.rows[row].param), document_.units(), double(document_.ppi()), number)) {
-            onRefused(*this, "'" + text + "' is not a number");
-            refresh();
-            return;
-        }
+        const auto parse = [this, &param](const std::string& typed, double& number) {
+            return Units::parseQuantity(typed, quantityOf(param), document_.units(), double(document_.ppi()), number);
+        };
         try {
-            document_.setGraphParam(page.node, page.rows[row].param, float(number));
-            onEdited(*this);
+            const std::string refused = applyParamText(document_, page.node, param, text, parse);
+            if (refused.empty()) {
+                onEdited(*this);
+            } else {
+                onRefused(*this, refused);
+            }
         } catch (const std::exception& error) {
             onRefused(*this, error.what());
         }

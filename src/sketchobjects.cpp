@@ -412,6 +412,84 @@ namespace curvy {
         setGraphFloats(xform, changes, "Transform Object");
     }
 
+    const std::vector<std::string>& SketchDocument::keyedTransformParams() {
+        static const std::vector<std::string> names{"tx", "ty", "rot", "sx", "sy", "skew"};
+        return names;
+    }
+
+    namespace {
+        // The transform a key of `node` goes on: an object's own, or the local transform of the shape it is part of (made when `make` and
+        // the shape has none). Invalid for anything else.
+        NodeRef transformToKey(SketchDocument& document, const NodeRef& node, bool make) {
+            if (!document.hasNode(node)) {
+                return NodeRef();
+            }
+            if (dynamic_cast<ObjectNode*>(&document.node(node)) != nullptr) {
+                try {
+                    return objectXformRef(document, node);
+                } catch (const std::runtime_error&) {
+                    return NodeRef();
+                }
+            }
+            try {
+                return make ? document.ensureLocalTransformLive(node) : document.localTransformOf(node);
+            } catch (const std::runtime_error&) {
+                return NodeRef();   // not part of a shape
+            }
+        }
+    }
+
+    std::size_t SketchDocument::keyTransforms(const std::vector<NodeRef>& nodes) {
+        requireUnlocked();
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        std::vector<NodeRef> done;
+        std::size_t keyed = 0;
+        for (const NodeRef& node : nodes) {
+            const NodeRef xform = transformToKey(*this, node, true);
+            if (!xform.valid() || std::find(done.begin(), done.end(), xform) != done.end()) {
+                continue;
+            }
+            done.push_back(xform);
+            std::vector<ParamRef> params;
+            for (const std::string& name : keyedTransformParams()) {
+                params.emplace_back(xform, name);
+            }
+            if (keyGraphParamsLive(params) > 0) {
+                ++keyed;
+            }
+        }
+        if (!done.empty()) {
+            commitGraphEdit(before, "Key Transform");   // also when only a local transform was added: it is part of the step
+        }
+        return keyed;
+    }
+
+    std::size_t SketchDocument::unkeyTransforms(const std::vector<NodeRef>& nodes) {
+        requireUnlocked();
+        std::vector<ParamRef> params;
+        std::vector<NodeRef> done;
+        for (const NodeRef& node : nodes) {
+            const NodeRef xform = transformToKey(*this, node, false);
+            if (!xform.valid() || std::find(done.begin(), done.end(), xform) != done.end()) {
+                continue;
+            }
+            done.push_back(xform);
+        }
+        std::size_t unkeyed = 0;
+        for (const NodeRef& xform : done) {
+            bool any = false;
+            for (const std::string& name : keyedTransformParams()) {
+                any = any || hasKeyAtTime(xform, name);
+                params.emplace_back(xform, name);
+            }
+            if (any) {
+                ++unkeyed;
+            }
+        }
+        removeGraphKeys(params, "Remove Transform Key");
+        return unkeyed;
+    }
+
     std::optional<std::pair<float, float>> SketchDocument::defaultPivot(const NodeRef& from) {
         const bool isObject = hasNode(from) && dynamic_cast<ObjectNode*>(&node(from)) != nullptr;
         try {

@@ -688,6 +688,14 @@ namespace curvy {
         }
         const std::size_t index = rows_.size();
         Row row;
+        row.key = new KeyDiamond();
+        row.key->setName("nodeKey" + std::to_string(index));
+        row.key->setVisible(false);
+        row.key->onClicked += [this, index](KeyDiamond&) {
+            toggleParamKey(index);
+            return SyncReturn::Handled;
+        };
+        viewport_->addChild(row.key);
         row.caption = new Label();
         row.caption->setTextAlignment(TextAlignment::Left);
         row.caption->setName("nodeCaption" + std::to_string(index));
@@ -860,6 +868,11 @@ namespace curvy {
     void NodePanel::fillRow(std::size_t index) {
         Row& row = rows_[index];
         const bool used = index < entries_.size() && node_.valid() && graph().hasNode(node_);
+        if (used && paramDraggable(index)) {
+            showKeyState(*row.key, graph(), node_, entries_[index].name);
+        } else {
+            row.key->setVisible(false);
+        }
         row.caption->setVisible(used);
         row.field->setVisible(used);
         row.swatch->setVisible(used && entries_[index].isColor());
@@ -923,9 +936,12 @@ namespace curvy {
             row.field->setText(widen(entry.a.empty() ? colorText(r, g, b) : colorText(r, g, b, shown.getFloat(entry.a))));
             const auto byte = [](float v) { return std::uint32_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
             row.swatch->style().setBackgroundColor(BLRgba32(0xFF000000u | (byte(r) << 16) | (byte(g) << 8) | byte(b)));
+        } else if (paramDraggable(index)) {
+            row.field->setText(widen(paramFieldText(graph(), node_, entry.name, [this, &entry](double value) { return displayText(entry, value); })));
         } else {
             row.field->setText(widen(displayText(entry, double(shown.getFloat(entry.name)))));
         }
+        colourParamField(*row.field, paramDraggable(index) ? driveOf(graph(), node_, entry.name) : ParamDrive::Plain);
     }
 
     std::string NodePanel::displayText(const Entry& entry, double stored) const {
@@ -938,7 +954,7 @@ namespace curvy {
         if (viewport_ == nullptr || scroll_ == nullptr) {
             return;
         }
-        constexpr float margin = 8.0f, captionWidth = 90.0f, swatchWidth = 22.0f, scrollBar = 16.0f;
+        constexpr float margin = 8.0f, keyWidth = KeyDiamond::kWidth + 2.0f, captionWidth = 90.0f, swatchWidth = 22.0f, scrollBar = 16.0f;
         const float rowHeight = paramRowHeight();
         const float width = (std::max)(120.0f, scroll_->getClientBounds().width() - scrollBar);
         const float height = (std::max)(rowHeight, rowHeight * float(entries_.size()));
@@ -947,8 +963,9 @@ namespace curvy {
         for (std::size_t i = 0; i < rows_.size(); ++i) {
             const float y = rowHeight * float(i);
             Row& row = rows_[i];
-            row.caption->setBounds(Rect(margin, y + 3.0f, captionWidth, 18.0f));
-            float fieldLeft = margin + captionWidth + 6.0f;
+            row.key->setBounds(Rect(margin, y + 2.0f, KeyDiamond::kWidth, 20.0f));
+            row.caption->setBounds(Rect(margin + keyWidth, y + 3.0f, captionWidth, 18.0f));
+            float fieldLeft = margin + keyWidth + captionWidth + 6.0f;
             if (i < entries_.size() && entries_[i].isColor()) {
                 row.swatch->setBounds(Rect(fieldLeft, y + 4.0f, swatchWidth, 16.0f));
                 fieldLeft += swatchWidth + 6.0f;
@@ -1316,6 +1333,27 @@ namespace curvy {
         commitParam(row);
     }
 
+    void NodePanel::themeChanged() {
+        Panel::themeChanged();
+        for (std::size_t row = 0; row < rows_.size() && row < entries_.size(); ++row) {
+            const bool keyable = node_.valid() && graph().hasNode(node_) && paramDraggable(row);
+            colourParamField(*rows_[row].field, keyable ? driveOf(graph(), node_, entries_[row].name) : ParamDrive::Plain);
+        }
+    }
+
+    void NodePanel::toggleParamKey(std::size_t row) {
+        if (row >= entries_.size() || !paramDraggable(row) || !keyStateOf(graph(), node_, entries_[row].name).has_value()) {
+            return;
+        }
+        try {
+            graph().toggleGraphKey(node_, entries_[row].name);
+            onEdited(*this);
+        } catch (const std::exception& error) {
+            onRefused(*this, error.what());
+        }
+        show(node_);
+    }
+
     void NodePanel::commitParam(std::size_t row) {
         if (row >= rows_.size() || row >= entries_.size() || !node_.valid() || !graph().hasNode(node_)) {
             return;
@@ -1344,6 +1382,29 @@ namespace curvy {
             }
             dropLinkTags(entry.name);   // a colour typed by hand is no longer the swatch's
             graph().commitGraphEdit(before, "Change " + entry.name);
+        } else if (paramDraggable(row)) {
+            const Entry& entry = entries_[row];
+            if (text == paramFieldText(graph(), node_, entry.name, [this, &entry](double value) { return displayText(entry, value); })) {
+                show(node_);   // the text is what the row already shows; parsing it back would round the stored value
+                return;
+            }
+            const auto parse = [this, &entry](const std::string& typed, double& number) {
+                if (!Units::parseQuantity(typed, entry.quantity, document_.units(), double(document_.ppi()), number)) {
+                    return false;
+                }
+                const double limited = clampTo(entry, number);
+                if (limited != number) {
+                    onRefused(*this, entry.name + " is limited to " + limitText(entry));
+                    number = limited;
+                }
+                return true;
+            };
+            const std::string refused = applyParamText(graph(), node_, entry.name, text, parse);
+            if (!refused.empty()) {
+                onRefused(*this, refused);
+                show(node_);
+                return;
+            }
         } else {
             if (text == displayText(entries_[row], double(graph().node(node_).getFloat(entries_[row].name)))) {
                 show(node_);   // the text is what the row already shows; parsing it back would round the stored value

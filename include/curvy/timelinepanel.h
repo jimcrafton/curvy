@@ -29,6 +29,9 @@ namespace curvy {
         newui::Delegate<TimelinePanel, Setting, std::optional<double>> onSettingChosen;
         // Return in a field is done, so the keyboard can go back to where it belongs.
         newui::Delegate<TimelinePanel> onUsed;
+        // The Auto-key switch was clicked.
+        newui::Delegate<TimelinePanel, bool> onAutoKeyChosen;
+        newui::Toggle& autoKeyToggle() { return *autoKey_; }
 
     private:
         static constexpr int kSettings = 5;
@@ -37,6 +40,7 @@ namespace curvy {
         std::string textOf(Setting setting) const;
 
         newui::TextField* fields_[kSettings] = {};
+        newui::Toggle* autoKey_ = nullptr;
         TimelineState state_;
         bool updating_ = false;
     };

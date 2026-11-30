@@ -16,7 +16,7 @@ namespace curvy {
     using namespace newui;
 
     namespace {
-        constexpr float kContentHeight = 146.0f;
+        constexpr float kContentHeight = 172.0f;
         constexpr const char* kFields[] = {"timelineStart", "timelineEnd", "timelineFps", "timelineWorkStart", "timelineWorkEnd"};
         constexpr const char* kCaptions[] = {"timelineStartCaption", "timelineEndCaption", "timelineFpsCaption", "timelineWorkStartCaption",
                                              "timelineWorkEndCaption"};
@@ -51,6 +51,18 @@ namespace curvy {
                 return SyncReturn::Handled;
             });
         }
+        autoKey_ = dynamic_cast<Toggle*>(content->findView("timelineAutoKey"));
+        auto* autoKeyCaption = dynamic_cast<Label*>(content->findView("timelineAutoKeyCaption"));
+        if (autoKey_ == nullptr || autoKeyCaption == nullptr) {
+            throw std::runtime_error("TimelinePanel: timelinePanel.newui lacks a view it should have");
+        }
+        connect(autoKey_->onCheckedChanged, [this](Toggle& toggle) {
+            if (!updating_) {
+                onAutoKeyChosen(*this, toggle.isChecked());
+                onUsed(*this);
+            }
+            return SyncReturn::Handled;
+        });
         body().onSizeChanged += [this, content, box](View&, const Size&) {
             const float width = body().bounds().width();
             content->setBounds(Rect(0.0f, 0.0f, width, kContentHeight));
@@ -88,6 +100,9 @@ namespace curvy {
             if (fields_[i]->text() != text) {
                 fields_[i]->setText(text);
             }
+        }
+        if (autoKey_->isChecked() != state.autoKey) {
+            autoKey_->setChecked(state.autoKey);
         }
         updating_ = false;
     }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "curvy/dockcontroller.h"
+#include "curvy/selectionmodel.h"
 #include "curvy/timelinebar.h"
 #include "curvy/timelinepanel.h"
 #include "curvy/workspacecontext.h"
@@ -23,10 +24,17 @@ namespace curvy {
         // The strip in the bottom dock and the right dock's Timeline panel, both made before this. The panel shows the settings and has
         // what is typed there applied to the document; a value the document refuses, or a work range outside the animation, is said in
         // the status bar.
-        TimelineController(WorkspaceContext& context, DockController& docks, TimelineBar& bar, TimelinePanel& panel);
+        // `selection` is what Key and Unkey work on.
+        TimelineController(WorkspaceContext& context, DockController& docks, TimelineBar& bar, TimelinePanel& panel, const SelectionModel& selection);
 
-        // view.timeline and the timeline.* transport commands.
+        // view.timeline, the timeline.* transport commands, timeline.key (K) / timeline.unkey (Shift+K) and timeline.autoKey.
         void registerCommands(CommandRegistry& commands);
+
+        // Keys the transforms of the selection at the playhead (SketchDocument::keyTransforms), or removes those keys; one undo step,
+        // and what happened is said in the status bar.
+        void keySelection();
+        void unkeySelection();
+        void setAutoKey(bool on);
 
         TimelineBar& bar() { return bar_; }
         TimelinePanel& panel() { return panel_; }
@@ -67,6 +75,8 @@ namespace curvy {
         newui::Callback<bool()> canMoveTime;
         // A click or Return in the strip or the panel is done, so the keyboard can go back to where it belongs.
         newui::Delegate<TimelineController> onControlUsed;
+        // Key or Unkey changed the document, so the panels show it again.
+        newui::Delegate<TimelineController> onEdited;
 
     protected:
         void beforeDestruction() override;
@@ -80,6 +90,7 @@ namespace curvy {
         DockController& docks_;
         TimelineBar& bar_;       // owned by the root view, like the panel
         TimelinePanel& panel_;
+        const SelectionModel& selection_;
         double position_ = -1.0;   // where playback is, in frames and fractions; only whole frames are shown
         newui::RunLoop::TimerHandle timer_ = newui::RunLoop::kInvalidTimerHandle;
         std::uint64_t run_ = 0;   // a tick of an earlier play() finds another number and ends its timer

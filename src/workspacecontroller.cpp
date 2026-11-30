@@ -300,13 +300,19 @@ namespace curvy {
         context_.emplace(WorkspaceContext{frame_, settings_, document_, *documents_, *model_, *canvas_, commands_->registry(), panels_->layout(), *loop_});
         createAssetsController();
         createInputControllers();
-        timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, panels_->docks(), *timelineBar_, *timelinePanel_);
+        timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, panels_->docks(), *timelineBar_, *timelinePanel_,
+                                                                       graphView_->selectionModel());
         timeline_->canMoveTime.set(*this, [this]() { return !busy(); });
         createDocumentsController();
         createLibraryController();
         createScriptingController();
         listen(document_.onTimeMoved, [this]() { followTime(); });
         listen(timeline_->onControlUsed, [this]() { focusSurface(); });
+        listen(timeline_->onEdited, [this]() {
+            nodePanel_->show(graphView_->selectionModel().primary());
+            transformPanel_->refresh();
+            selectPanel_->refresh();
+        });
         registerCommands();
         commands_->registerActions();
         scripting_->wireCommands();

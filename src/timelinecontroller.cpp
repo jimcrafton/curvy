@@ -1,5 +1,7 @@
 #include "curvy/timelinecontroller.h"
 
+#include <newui/keyboard_constants.h>
+
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -9,8 +11,9 @@ namespace curvy {
 
     using namespace newui;
 
-    TimelineController::TimelineController(WorkspaceContext& context, DockController& docks, TimelineBar& bar, TimelinePanel& panel)
-        : context_(context), docks_(docks), bar_(bar), panel_(panel) {
+    TimelineController::TimelineController(WorkspaceContext& context, DockController& docks, TimelineBar& bar, TimelinePanel& panel,
+                                           const SelectionModel& selection)
+        : context_(context), docks_(docks), bar_(bar), panel_(panel), selection_(selection) {
         connect(bar_.onAction, [this](TimelineBar&, TimelineBar::Action action) {
             switch (action) {
                 case TimelineBar::Action::First:
@@ -62,6 +65,55 @@ namespace curvy {
             onControlUsed(*this);
             return SyncReturn::Handled;
         });
+        connect(panel_.onAutoKeyChosen, [this](TimelinePanel&, bool on) {
+            setAutoKey(on);
+            return SyncReturn::Handled;
+        });
+        connect(context_.document.onAutoKeyChanged, [this](GraphDocument&) {
+            refresh();   // a script sets it too
+            return SyncReturn::Handled;
+        });
+        refresh();
+    }
+
+    void TimelineController::keySelection() {
+        if (selection_.empty()) {
+            context_.model.say("Select a shape, layer or group to key it");
+            return;
+        }
+        try {
+            const std::size_t keyed = context_.document.keyTransforms(selection_.items());
+            if (keyed == 0) {
+                context_.model.say("Nothing to key: it is keyed at this frame already, or is not a shape, layer or group");
+            } else {
+                context_.model.say("Keyed " + std::to_string(keyed) + (keyed == 1 ? " transform" : " transforms") + " at frame " +
+                                   std::to_string(frame()));
+            }
+            onEdited(*this);   // also when nothing was keyed: a shape may have been given a local transform
+        } catch (const std::runtime_error& problem) {
+            context_.model.say(problem.what());
+        }
+    }
+
+    void TimelineController::unkeySelection() {
+        if (selection_.empty()) {
+            context_.model.say("Select a shape, layer or group to remove its key");
+            return;
+        }
+        try {
+            const std::size_t unkeyed = context_.document.unkeyTransforms(selection_.items());
+            context_.model.say(unkeyed == 0 ? "No key at frame " + std::to_string(frame())
+                                            : "Removed the key of " + std::to_string(unkeyed) + (unkeyed == 1 ? " transform" : " transforms"));
+            if (unkeyed > 0) {
+                onEdited(*this);
+            }
+        } catch (const std::runtime_error& problem) {
+            context_.model.say(problem.what());
+        }
+    }
+
+    void TimelineController::setAutoKey(bool on) {
+        context_.document.setAutoKey(on);
         refresh();
     }
 
@@ -129,6 +181,19 @@ namespace curvy {
         transport("timeline.setWorkStart", "Start the work range at this frame", [](TimelineController& timeline) { timeline.setWorkStart(); });
         transport("timeline.setWorkEnd", "End the work range at this frame", [](TimelineController& timeline) { timeline.setWorkEnd(); });
         transport("timeline.clearWorkRange", "Clear the work range", [](TimelineController& timeline) { timeline.clearWorkRange(); });
+        const auto keying = [this, &commands](const char* id, const char* title, std::uint32_t mask, std::function<void(TimelineController&)> run) {
+            CommandRegistry::Entry& entry = commands.add(id, title, "Timeline", [this, run = std::move(run)] {
+                run(*this);
+            });
+            entry.enabled = [this] { return context_.model.documentOpen(); };
+            entry.bindings = {{"canvas", vkLetterK, mask}};
+        };
+        keying("timeline.key", "Key the selection at this frame", kmUndefined, [](TimelineController& timeline) { timeline.keySelection(); });
+        keying("timeline.unkey", "Remove the selection's key at this frame", kmShift, [](TimelineController& timeline) { timeline.unkeySelection(); });
+        transport("timeline.autoKey", "Auto-key on / off", [](TimelineController& timeline) {
+            timeline.setAutoKey(!timeline.context_.document.autoKey());
+            timeline.context_.model.say(timeline.context_.document.autoKey() ? "Auto-key on" : "Auto-key off");
+        });
     }
 
     void TimelineController::setWorkStart() {
@@ -270,7 +335,8 @@ namespace curvy {
     }
 
     void TimelineController::refresh() {
-        const TimelineState state{frame(), context_.document.frameRange(), context_.document.workRange(), fps(), isPlaying()};
+        const TimelineState state{frame(), context_.document.frameRange(), context_.document.workRange(), fps(), isPlaying(),
+                                  context_.document.autoKey()};
         bar_.show(state);
         panel_.show(state);
     }

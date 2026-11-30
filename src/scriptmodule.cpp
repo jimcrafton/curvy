@@ -1460,6 +1460,17 @@ namespace curvy {
                 .def_property("fps", [](const ScriptDocument& d) { return d.get().frameRate(); },
                               [](const ScriptDocument& d, double rate) { d.get().setFrameRate(rate); },
                               "Frames per second. One undo step; keys keep their times, so their frame numbers change. Raises unless 0 < fps <= 240.")
+                .def_property("auto_key", [](const ScriptDocument& d) { return d.get().autoKey(); },
+                              [](const ScriptDocument& d, bool on) { d.get().setAutoKey(on); },
+                              "While True, an edit of a float parameter that is not keyed keys it at the current time (one driven by an expression is "
+                              "changed as before). Not saved, not undoable.")
+                .def("key_transforms", [](const ScriptDocument& d, const py::sequence& nodes) { return d.get().keyTransforms(refsOf(d.get(), nodes)); },
+                     py::arg("nodes"),
+                     "Keys tx, ty, rot, sx, sy and skew of each layer's or group's transform, or of each shape's local transform (made when the shape "
+                     "has none), at the current time. Any node of a shape stands for the shape; other nodes are skipped. Returns how many transforms "
+                     "gained a key.")
+                .def("unkey_transforms", [](const ScriptDocument& d, const py::sequence& nodes) { return d.get().unkeyTransforms(refsOf(d.get(), nodes)); },
+                     py::arg("nodes"), "Removes the keys key_transforms makes at the current time. Returns how many transforms lost one.")
 
                 .def_property("ruler_origin",[](const ScriptDocument& d) { return std::make_pair(d.get().rulerOrigin().x, d.get().rulerOrigin().y); },
                               [](const ScriptDocument& d, const std::pair<double, double>& origin) { d.get().setRulerOrigin(RulerOrigin{origin.first, origin.second}); },

@@ -27,8 +27,9 @@ Surveyed 2026-11-27 from `jimcrafton/curvy` branch `v2` and `jimcrafton/jitnodes
 
 - [x] `GraphDocument::setTime(seconds)` (not an undo step), `time()`, `onTimeMoved` callback; `SketchDocument::timeChanged` refreshes time-following objects
 - [x] Keying API: `setGraphKey`, `removeGraphKey`, `hasKeyAtTime` (undoable); editing a keyed parameter writes a key at the current time; removing the last key leaves a plain number
-- [x] Expression API: `setGraphExpression` (one undo step, returns parser error text); `ExpressionField` UI
-- [x] `ParamGrid` parameter box with key diamond (hollow/filled), Ctrl+K to key, `=expr` shown in accent colour
+- [x] Expression API: `setGraphExpression` (one undo step, returns parser error text). The `ExpressionField` UI (`=expr` in the accent colour) is on `main` only, not in v2
+- [x] Key diamond (2026-11-29, v2): `KeyDiamond` at the left of every keyable row of the Node and Transform panels, as in `animation.html` / `rig.html`: hollow muted (not keyed), accent with a dot (keyed, no key here), filled accent (key at the playhead); a click keys or unkeys at the playhead (`GraphDocument::toggleGraphKey`); hidden for expression-driven and non-number rows. The `ParamGrid` / `ExpressionField` diamond and Ctrl+K described in `design.md` (2026-10-25) are `main`'s and were not ported. Not yet: Ctrl+K in a field, colour rows (key all channels, see 4b)
+- [x] Expression and keyed fields (2026-11-29): an expression-driven number shows its expression in the theme's `expression` colour (violet), a keyed one its value in the accent (amber); typing text makes an expression, a number replaces one (as the jitnodes editor does). No `fx` button yet
 - [x] Driven objects: objects whose chain has expressions/keys/move-points show the cooked result at the current time and snap back on outline edits
 - [x] Placement and move-points cooks read **resolved** (time-evaluated) values
 - [x] Asset events: `onFrameChanged(node, frame, playing)` fired from `onTimeMoved` (`playing` is true during timeline playback)
@@ -64,12 +65,12 @@ Ordered roughly by dependency. Items marked (jit) are changes in jitnodes.
 - [x] Port `TimelineBar` from `main` onto `GraphDocument::setTime`; wire `view.timeline` (M), enable the dimmed command (2026-11-28; a top-bar Timeline button instead of a menu item)
 - [x] Play/Stop on a wall-clock timer, loop; set `playing=true` in `fireFrameChanged` (2026-11-28; no default key, by the owner's choice)
 - [x] Document settings, saved: frame range (start/end), work range, fps, edited in the Timeline panel (2026-11-28)
-- [~] Frame-drop behaviour on slow cooks (skip frames, never queue: done 2026-11-28); cancel in-flight cook when the playhead moves (`Network::cancel`)
+- [x] Frame-drop behaviour on slow cooks (skip frames, never queue: done 2026-11-28); cancelling an in-flight cook is not needed, cooks are synchronous on the main thread (owner, 2026-11-29)
 - [ ] Per-frame result cache so replay of a cooked range is instant (invalidate on graph edit)
 - [ ] Ruler/time axis with ticks, current-frame marker, snapping
 
 ### B. Keys and easing
-- [ ] Key at playhead from the UI for all keyable params (the diamond exists; add Key/Unkey commands, Shift+K, auto-key mode)
+- [x] Key at playhead from the UI (2026-11-29): the diamond keys one parameter; `timeline.key` (K) / `timeline.unkey` (Shift+K) key the selection's transforms; auto-key (Timeline panel switch, `timeline.autoKey`) keys any float parameter that is edited
 - [ ] (jit) Bezier easing / tangents per key (today only constant/linear/smooth); ease in/out presets, key tangent handles
 - [ ] (jit) Typed keys: int, enum/choice, bool, colour (needed for switch layers, visibility, drawing substitution). Today only float is keyable; string params are not animatable
 - [ ] (jit) Per-key interpolation editing API with undo; key copy/paste/retime helpers (curvy-side `putKey` only creates linear keys)

@@ -1,7 +1,7 @@
 {
   meta: {
     author: "",
-    date: "2026-11-28",
+    date: "2026-11-29",
     copyright: "",
     version: "0.1.0.900"
   },
@@ -9,7 +9,7 @@
   bounds: {
     type: "Rect",
     pos: { type: "Point", x: 0, y: 0 },
-    size: { type: "Size", width: 266, height: 150 }
+    size: { type: "Size", width: 266, height: 176 }
   },
   visible: true,
   name: "timelinePanel",
@@ -19,7 +19,7 @@
       bounds: {
         type: "Rect",
         pos: { type: "Point", x: 0, y: 0 },
-        size: { type: "Size", width: 266, height: 150 }
+        size: { type: "Size", width: 266, height: 176 }
       },
       visible: true,
       name: "timelinePanelBox",
@@ -29,7 +29,7 @@
         spacing: 4,
         padding: 8
       },
-      desiredSize: { type: "Size", width: 266, height: 150 },
+      desiredSize: { type: "Size", width: 266, height: 176 },
       desiredSizeOverride: true,
       childViews: [
         {
@@ -287,6 +287,52 @@
               name: "timelineWorkEnd",
               desiredSize: { type: "Size", width: 80, height: 24 },
               desiredSizeOverride: true
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 8, y: 138 },
+            size: { type: "Size", width: 250, height: 22 }
+          },
+          visible: true,
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6
+          },
+          desiredSize: { type: "Size", width: 250, height: 22 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Toggle",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 2 },
+                size: { type: "Size", width: 18, height: 18 }
+              },
+              name: "timelineAutoKey"
+            },
+            {
+              type: "Label",
+              text: "Auto-key",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 24, y: 2 },
+                size: { type: "Size", width: 56, height: 17 }
+              },
+              name: "timelineAutoKeyCaption",
+              style: {
+                type: "LabelStyle",
+                text: "Auto-key",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textAlignment: "Left"
+              }
             }
           ]
         }

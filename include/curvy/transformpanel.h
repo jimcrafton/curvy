@@ -1,5 +1,6 @@
 #pragma once
 
+#include "curvy/keydiamond.h"
 #include "curvy/noderef.h"
 #include "curvy/numberscrubber.h"
 #include "curvy/panel.h"
@@ -54,10 +55,13 @@ namespace curvy {
         // Creates the local transform of the selected shape, between its generator and what the generator fed; false when there is no shape or
         // it already has one.
         bool addLocalTransform();
+        // The row's key diamond (shown at its left; a click keys or unkeys the parameter at the playhead), for tests.
+        KeyDiamond& keyDiamond(Part part, const std::string& param);
 
     private:
         struct Row {
             const char* param;
+            KeyDiamond* key = nullptr;
             newui::Label* caption = nullptr;
             newui::TextField* field = nullptr;
             std::shared_ptr<NumberScrubber> scrubber;
@@ -80,6 +84,11 @@ namespace curvy {
         void buildPage(Part part, const char* title);
         void layoutParts();
         void commit(Part part, std::size_t row);
+        void toggleKey(Part part, std::size_t row);
+        // The key diamonds and the field colours (keyed, expression or plain).
+        void showKeys(Page& page);
+        std::string fieldText(const NodeRef& node, const std::string& param);
+        void themeChanged() override;
         NodeRef nodeFor(Part part) const;
 
         SketchDocument& document_;

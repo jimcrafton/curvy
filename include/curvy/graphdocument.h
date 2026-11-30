@@ -109,6 +109,27 @@ namespace curvy {
         void setGraphKey(const NodeRef& ref, const std::string& name, float value);
         void removeGraphKey(const NodeRef& ref, const std::string& name);
         bool hasKeyAtTime(const NodeRef& ref, const std::string& name) const;
+        // What a key diamond does: removes the key at the current time, or keys the parameter there with the value it has now; one undo
+        // step. Nothing happens to a parameter driven by an expression.
+        void toggleGraphKey(const NodeRef& ref, const std::string& name);
+        // A float parameter of a node, for the edits of many parameters at once.
+        using ParamRef = std::pair<NodeRef, std::string>;
+        // Keys each parameter at the current time with the value it has there, as one undo step (none when nothing was keyed). A parameter
+        // driven by an expression, or that is already keyed at this time, is left as it is. Returns how many were keyed.
+        std::size_t keyGraphParams(const std::vector<ParamRef>& params, const std::string& description);
+        // The same without the undo step, for an edit that records one step around more than this (see commitGraphEdit).
+        std::size_t keyGraphParamsLive(const std::vector<ParamRef>& params);
+        // Removes each parameter's key at the current time, as one undo step (none when there was no such key), as removeGraphKey does.
+        // Returns how many keys went.
+        std::size_t removeGraphKeys(const std::vector<ParamRef>& params, const std::string& description);
+
+        // Auto-key: while it is on, an edit of a float parameter that is not keyed (setGraphParam, setGraphFloats, setGraphFloatLive) keys it
+        // at the current time instead of changing its stored value. Those edits also replace an expression that drives the parameter. A
+        // working choice: never saved, no undo step, and kept when another document is opened.
+        bool autoKey() const { return autoKey_; }
+        void setAutoKey(bool on);
+        // Fired after setAutoKey changed it.
+        newui::Delegate<GraphDocument> onAutoKeyChanged;
 
         // Root-scope shortcuts for code that only deals with the document's top graph; code that can meet a node inside a subnet uses the NodeRef forms.
         void removeGraphNode(jitnodes::NodeId id) { removeGraphNode(NodeRef(id)); }
@@ -198,6 +219,7 @@ namespace curvy {
         // One thread: documents are created freely (clipboard, symbols) and live shapes are small. Held by pointer so documents stay movable.
         std::unique_ptr<jitnodes::Network> network_ = std::make_unique<jitnodes::Network>(1);
         mutable std::shared_ptr<const jitnodes::GraphSnapshot> lastSnapshot_;   // the base snapshotGraph() reuses the text of; a node's revision is process-unique, so a replaced network cannot match it
+        bool autoKey_ = false;
     };
 
 }

@@ -96,16 +96,28 @@ TEST_F(TransformPanelTest, aTypedValueMovesTheObjectAsOneUndoStep) {
     EXPECT_NEAR(firstX(), before, 1e-3f);
 }
 
-TEST_F(TransformPanelTest, textThatIsNotANumberIsRefusedAndChangesNothing) {
+TEST_F(TransformPanelTest, textThatIsNeitherANumberNorAnExpressionIsRefusedAndChangesNothing) {
     ASSERT_TRUE(click(100.0, 100.0));
     std::string refused;
     panel().onRefused += [&](curvy::TransformPanel&, const std::string& message) {
         refused = message;
         return newui::SyncReturn::Handled;
     };
-    panel().setValue(Part::Object, "tx", "abc");
-    EXPECT_EQ(refused, "'abc' is not a number");
+    panel().setValue(Part::Object, "tx", "2 +");
+    EXPECT_EQ(refused.rfind("'2 +' is not a number or an expression", 0), 0u) << refused;
     EXPECT_EQ(panel().value(Part::Object, "tx"), "0");
+}
+
+TEST_F(TransformPanelTest, otherTextIsAnExpressionShownInItsOwnColour) {
+    ASSERT_TRUE(click(100.0, 100.0));
+    panel().setValue(Part::Object, "tx", "frame * 3");
+    const curvy::NodeRef xform = selection().objectXform();
+    EXPECT_EQ(window().document().node(xform).expression("tx"), "frame * 3");
+    EXPECT_EQ(panel().value(Part::Object, "tx"), "frame * 3");
+    EXPECT_FALSE(panel().keyDiamond(Part::Object, "tx").isVisible()) << "an expression cannot be keyed";
+    panel().setValue(Part::Object, "tx", "12");
+    EXPECT_TRUE(window().document().node(xform).expression("tx").empty()) << "a number replaces it";
+    EXPECT_EQ(panel().value(Part::Object, "tx"), "12");
 }
 
 TEST_F(TransformPanelTest, addingALocalTransformSitsBetweenTheShapeAndItsLookAndIsOneUndoStep) {
@@ -149,4 +161,39 @@ TEST_F(TransformPanelTest, selectingSomethingElseShowsThatThingsTransforms) {
     EXPECT_TRUE(click(600.0, 700.0));   // empty canvas clears
     EXPECT_FALSE(panel().hasNode(Part::Object));
     EXPECT_EQ(panel().note(Part::Object), "Nothing selected");
+}
+
+TEST_F(TransformPanelTest, eachRowHasAKeyDiamondThatShowsAndTogglesTheKeyAtThePlayhead) {
+    using State = curvy::KeyDiamond::State;
+    ASSERT_TRUE(click(100.0, 100.0));
+    curvy::KeyDiamond& tx = panel().keyDiamond(Part::Object, "tx");
+    EXPECT_TRUE(tx.isVisible());
+    EXPECT_EQ(tx.state(), State::NotKeyed);
+    EXPECT_LT(tx.bounds().right(), panel().findView("objectXform_tx")->bounds().left()) << "at the left of the row, as in the mockups";
+    const std::size_t depth = window().document().undoStack().depth();
+
+    window().timeline().setFrame(4);
+    tx.onClicked(tx);
+    EXPECT_EQ(window().document().undoStack().depth(), depth + 1);
+    EXPECT_EQ(tx.state(), State::OnKey);
+    EXPECT_EQ(panel().keyDiamond(Part::Object, "ty").state(), State::NotKeyed) << "one parameter only";
+    window().timeline().setFrame(9);
+    EXPECT_EQ(tx.state(), State::Between) << "the diamond follows the playhead";
+    tx.onClicked(tx);
+    EXPECT_EQ(tx.state(), State::OnKey);
+    window().undo();
+    EXPECT_EQ(tx.state(), State::Between);
+
+    window().runCommand("timeline.key");   // a shape is selected: K keys its own transform, made for it
+    ASSERT_TRUE(panel().hasNode(Part::Local)) << "the panel shows what K made";
+    EXPECT_EQ(panel().keyDiamond(Part::Local, "tx").state(), State::OnKey);
+    EXPECT_EQ(panel().keyDiamond(Part::Local, "skew").state(), State::OnKey) << "K keys the whole transform";
+    EXPECT_EQ(panel().keyDiamond(Part::Local, "px").state(), State::NotKeyed) << "but not the pivot";
+    EXPECT_EQ(tx.state(), State::Between) << "the layer's transform is not the shape's";
+    window().runCommand("timeline.unkey");
+    EXPECT_EQ(panel().keyDiamond(Part::Local, "tx").state(), State::NotKeyed);
+
+    ASSERT_EQ(window().document().setGraphExpression(window().graph().selectionModel().objectXform(), "rot", "frame"), "");
+    panel().refresh();
+    EXPECT_FALSE(panel().keyDiamond(Part::Object, "rot").isVisible()) << "an expression drives it: nothing to key";
 }
