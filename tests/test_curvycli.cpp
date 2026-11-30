@@ -1,0 +1,190 @@
+#include "testsupport.h"
+
+#include "curvy/curvycli.h"
+#include "curvy/renderjob.h"
+#include "curvy/selectionmodel.h"
+#include "curvy/sketchdocument.h"
+
+#include <jitnodes/geo/exrFile.h>
+#include <jitnodes/geo/floatImage.h>
+
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace {
+
+    std::string fileText(const std::filesystem::path& path) {
+        std::ifstream in(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+
+    class CurvyCliTest : public curvytest::WorkspaceTest {
+    protected:
+        void SetUp() override {
+            WorkspaceTest::SetUp();
+            window().newDocument("Shot", 40.0f, 30.0f);
+            folder_ = std::filesystem::temp_directory_path() / "curvyCliTest";
+            std::filesystem::remove_all(folder_);
+            std::filesystem::create_directories(folder_);
+        }
+
+        void TearDown() override {
+            std::error_code ignored;
+            std::filesystem::remove_all(folder_, ignored);
+            WorkspaceTest::TearDown();
+        }
+
+        // A red circle on a layer, the layer keyed to move 10 points a frame from frame 0 to frame 2, saved as shot.curvy.
+        std::string saveAnimated(bool withOutput) {
+            curvy::SketchDocument& document = window().document();
+            const curvy::NodeRef layer = document.addLayer();
+            document.addCircle(layer, 8.0f, 15.0f, 6.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+            const curvy::NodeRef xform = window().graph().selectionModel().find(curvy::SelectionModel::Role::ObjectXform, layer);
+            EXPECT_TRUE(xform.valid());
+            document.setTime(0.0);
+            document.setGraphKey(xform, "tx", 0.0f);
+            document.setTime(2.0 / document.frameRate());
+            document.setGraphKey(xform, "tx", 20.0f);
+            document.setTime(0.0);
+            if (withOutput) {
+                const curvy::NodeRef output = document.ensureOutputNode(path("own.$F4.exr"));
+                document.node(output).setFloat("start", 0.0f);
+                document.node(output).setFloat("end", 1.0f);
+            }
+            const std::string file = path("shot.curvy");
+            EXPECT_TRUE(document.save(file));
+            return file;
+        }
+
+        std::string path(const std::string& name) const { return (folder_ / name).u8string(); }
+
+        static std::string frameName(const std::string& stem, int frame) {
+            char name[64];
+            std::snprintf(name, sizeof(name), "%s.%04d.exr", stem.c_str(), frame);
+            return name;
+        }
+
+        curvy::CliExit run(const std::vector<std::string>& args) {
+            curvy::CliOptions options;
+            std::string error;
+            if (!curvy::parseCliOptions(args, options, error)) {
+                ADD_FAILURE() << error;
+                return curvy::CliExit::usage;
+            }
+            out_.str({});
+            err_.str({});
+            return curvy::runCli(options, out_, err_);
+        }
+
+        std::filesystem::path folder_;
+        std::ostringstream out_;
+        std::ostringstream err_;
+    };
+
+}
+
+TEST(CurvyCliOptions, aRangeIsStartEndAndStepOrOneFrame) {
+    curvy::RenderOverrides overrides;
+    ASSERT_TRUE(curvy::parseFrameRange("3:10:2", overrides));
+    EXPECT_EQ(*overrides.start, 3);
+    EXPECT_EQ(*overrides.end, 10);
+    EXPECT_EQ(*overrides.step, 2);
+    ASSERT_TRUE(curvy::parseFrameRange("7", overrides));
+    EXPECT_EQ(*overrides.start, 7);
+    EXPECT_EQ(*overrides.end, 7);
+    EXPECT_EQ(*overrides.step, 1);
+    for (const char* bad : {"", "a:b", "5:2", "0:4:0", "1:2:3:4", "1:", "1.5:3"}) {
+        EXPECT_FALSE(curvy::parseFrameRange(bad, overrides)) << bad;
+    }
+}
+
+TEST(CurvyCliOptions, theCommandLineIsParsedAndMistakesAreRefused) {
+    curvy::CliOptions options;
+    std::string error;
+    ASSERT_TRUE(curvy::parseCliOptions({"doc.curvy", "--node", "beauty", "--range", "0:48", "--out", "x.$F4.exr", "--quiet"}, options, error));
+    EXPECT_EQ(options.documentPath, "doc.curvy");
+    EXPECT_EQ(options.nodeName, "beauty");
+    EXPECT_EQ(*options.overrides.end, 48);
+    EXPECT_EQ(*options.overrides.path, "x.$F4.exr");
+    EXPECT_TRUE(options.quiet);
+
+    const std::vector<std::vector<std::string>> bad = {{}, {"a.curvy", "b.curvy"}, {"a.curvy", "--range"}, {"a.curvy", "--range", "9:1"},
+                                                       {"a.curvy", "--frobnicate"}, {"a.curvy", "--out", ""}};
+    for (const auto& args : bad) {
+        curvy::CliOptions refused;
+        error.clear();
+        EXPECT_FALSE(curvy::parseCliOptions(args, refused, error));
+        EXPECT_FALSE(error.empty());
+    }
+    curvy::CliOptions help;
+    EXPECT_TRUE(curvy::parseCliOptions({"--help"}, help, error));
+    EXPECT_TRUE(help.help);
+}
+
+TEST_F(CurvyCliTest, theOutputNodeRendersItsOwnFramesAndTheFileIsLeftAlone) {
+    const std::string file = saveAnimated(true);
+    const std::string before = fileText(file);
+
+    EXPECT_EQ(run({file}), curvy::CliExit::ok) << err_.str();
+    EXPECT_TRUE(std::filesystem::exists(folder_ / frameName("own", 0)));
+    EXPECT_TRUE(std::filesystem::exists(folder_ / frameName("own", 1)));
+    EXPECT_FALSE(std::filesystem::exists(folder_ / frameName("own", 2)));
+    EXPECT_NE(out_.str().find("rendered 2 frames"), std::string::npos) << out_.str();
+    EXPECT_EQ(fileText(file), before);
+}
+
+TEST_F(CurvyCliTest, rangeAndOutOverrideTheNodeIncludingAKeyedEnd) {
+    const std::string file = saveAnimated(false);
+    {
+        curvy::SketchDocument& document = window().document();
+        const curvy::NodeRef output = document.ensureOutputNode(path("own.$F4.exr"));
+        document.setTime(0.0);
+        document.setGraphKey(output, "end", 1.0f);
+        ASSERT_TRUE(document.save(file));
+    }
+    EXPECT_EQ(run({file, "--range", "0:2", "--out", path("cli.$F4.exr"), "--quiet"}), curvy::CliExit::ok) << err_.str();
+    EXPECT_TRUE(out_.str().empty());
+    for (int frame = 0; frame < 3; ++frame) {
+        EXPECT_TRUE(std::filesystem::exists(folder_ / frameName("cli", frame))) << frame;
+    }
+    EXPECT_FALSE(std::filesystem::exists(folder_ / frameName("own", 0)));
+
+    // The circle has moved 40 px (two frames at the default 1 px/pt) between the first and the last frame: green tells red (0) from white (1).
+    const jitnodes::FloatImage first = jitnodes::ExrImage::read(path(frameName("cli", 0))).toFloatImage();
+    const jitnodes::FloatImage last = jitnodes::ExrImage::read(path(frameName("cli", 2))).toFloatImage();
+    ASSERT_EQ(first.width, 40);
+    const std::size_t at = (std::size_t(15) * 40 + 8) * 4 + 1;
+    EXPECT_LT(first.rgba[at], 0.1f);
+    EXPECT_GT(last.rgba[at], 0.9f);
+}
+
+TEST_F(CurvyCliTest, aDocumentWithoutAnOutputNodeRendersBesideItsFile) {
+    const std::string file = saveAnimated(false);
+    EXPECT_EQ(run({file, "--range", "4"}), curvy::CliExit::ok) << err_.str();
+    EXPECT_TRUE(std::filesystem::exists(folder_ / "render" / frameName("shot", 4)));
+    EXPECT_EQ(curvy::RenderJob::defaultPath(file), (folder_ / "render" / "shot.$F4.exr").u8string());
+}
+
+TEST(CurvyCliOptions, theDefaultPathKeepsANonAsciiNameIntact) {
+    const std::string folder = "C:/caf\xC3\xA9";
+    const std::string file = folder + "/sc\xC3\xA8ne.curvy";
+    EXPECT_EQ(std::filesystem::u8path(curvy::RenderJob::defaultPath(file)), std::filesystem::u8path(folder + "/render/sc\xC3\xA8ne.$F4.exr"));
+}
+
+TEST_F(CurvyCliTest, failuresHaveTheirOwnExitCodes) {
+    EXPECT_EQ(run({path("missing.curvy")}), curvy::CliExit::cannotOpen);
+    EXPECT_NE(err_.str().find("cannot open"), std::string::npos);
+
+    const std::string file = saveAnimated(true);
+    EXPECT_EQ(run({file, "--node", "nothere"}), curvy::CliExit::nothingToRender);
+    EXPECT_NE(err_.str().find("nothere"), std::string::npos);
+
+    const std::string renderer = window().document().network().node(window().document().rendererNode()).name();
+    EXPECT_EQ(run({file, "--node", renderer}), curvy::CliExit::nothingToRender);
+    EXPECT_NE(err_.str().find("not an image output node"), std::string::npos);
+}
