@@ -1,6 +1,7 @@
 #include "curvy/documentscontroller.h"
 
 #include "curvy/newdocumentdialog.h"
+#include "curvy/renderjob.h"
 
 #include <newui/dialogs.h>
 #include <newui/rootview.h>
@@ -75,6 +76,88 @@ namespace curvy {
         commands.add("file.save", "Save", "File", [this] { saveFile(); });
         commands.add("dialog.new", "New document...", "File", [this] { newDocumentDialog(); });
         commands.add("dialog.setup", "Document setup...", "File", [this] { documentSetup(); });
+        commands.add("file.renderOutput", "Render output to disk", "File", [this] { renderOutput(); });
+    }
+
+    std::string DocumentsController::defaultOutputPath() {
+        const SketchDocument& document = context_.document;
+        if (document.hasFilePath()) {
+            const std::filesystem::path file = std::filesystem::u8path(document.filePath());
+            return (file.parent_path() / "render" / (file.stem().u8string() + ".$F4.exr")).u8string();
+        }
+        FileDialogOptions options;
+        options.title = "Render frames to";
+        options.filters.push_back({"OpenEXR frames", "*.exr"});
+        options.filters.push_back({"PNG frames", "*.png"});
+        options.defaultExtension = "exr";
+        options.defaultFileName = document.name() + ".exr";
+        std::string chosen;
+        if (!Dialog::showSaveFile(context_.frame.frameHandle(), options, chosen) || chosen.empty()) {
+            return {};
+        }
+        // The frame number goes before the extension: shot.exr renders shot.0001.exr, shot.0002.exr ...
+        const std::filesystem::path picked = std::filesystem::u8path(chosen);
+        const std::string extension = picked.has_extension() ? picked.extension().u8string() : std::string(".exr");
+        return (picked.parent_path() / (picked.stem().u8string() + ".$F4" + extension)).u8string();
+    }
+
+    void DocumentsController::renderOutput(const NodeRef& node) {
+        if (refuseWhileBusy()) {
+            return;
+        }
+        if (!context_.model.documentOpen()) {
+            context_.model.say("Nothing is open to render");
+            return;
+        }
+        SketchDocument& document = context_.document;
+        if (node.valid() && node.scope != 0) {
+            context_.model.say("Cannot render: an output node inside a layer or group is not rendered");
+            return;
+        }
+        NodeRef output = node.valid() ? node : document.outputNode();
+        if (!output.valid()) {
+            const std::string path = defaultOutputPath();
+            if (path.empty()) {
+                return;
+            }
+            try {
+                output = document.ensureOutputNode(path);
+            } catch (const std::exception& problem) {
+                context_.model.say(std::string("Cannot render: ") + problem.what());
+                return;
+            }
+        }
+        std::shared_ptr<RenderJob> job;
+        try {
+            job = std::make_shared<RenderJob>(document, output.id);
+        } catch (const std::exception& problem) {
+            context_.model.say(std::string("Cannot render: ") + problem.what());
+            return;
+        }
+        auto written = std::make_shared<std::vector<std::string>>();
+        auto error = std::make_shared<std::string>();
+        const std::size_t total = job->frames().size();
+        const std::string folder = std::filesystem::u8path(job->firstPath()).parent_path().u8string();
+        runTask("Rendering " + std::to_string(total) + (total == 1 ? " frame" : " frames"),
+                [this, job, written, error]() {
+                    try {
+                        *written = job->run(&task_.progress());
+                    } catch (const std::exception& problem) {
+                        *error = problem.what();
+                        return false;
+                    }
+                    return !task_.progress().cancelled();
+                },
+                [this, written, error, total, folder](bool ok) {
+                    const std::string count = std::to_string(written->size()) + " of " + std::to_string(total);
+                    if (ok) {
+                        context_.model.say("Rendered " + count + " frames to " + folder);
+                    } else if (!error->empty()) {
+                        context_.model.say("Render stopped after " + count + " frames: " + *error);
+                    } else {
+                        context_.model.say("Render cancelled after " + count + " frames");
+                    }
+                });
     }
 
     void DocumentsController::registerPageCommands(CommandRegistry& commands) {

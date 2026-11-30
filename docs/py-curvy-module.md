@@ -674,6 +674,13 @@ undoable) makes an edit of a float parameter that is not keyed a key at the curr
 whatever it is, and on a parameter an expression drives it replaces the expression with the number. C++: `SketchDocument::keyTransforms` / `unkeyTransforms`, `GraphDocument::keyGraphParams` / `removeGraphKeys` / `setAutoKey`.
 Test: `ScriptModule.keysTransformsAndSwitchesAutoKey`.
 
+**Render output (2026-11-29).** `doc.output_node` is the `imageOut` node wired from the render node (a jitnodes node handle), or `None`.
+`doc.ensure_output_node(path)` returns it, or makes one in one undo step (`path` with `$F4` for the frame, `start`/`end` from the frame range).
+`doc.render_output(node=None)` renders that node's frames to disk from a copy of the graph and returns the paths; it blocks, releases the GIL
+while it renders (Python nodes in the copy take it to cook), does not move the time and is not an undo step. Set the frames and format on the
+node (`out['end'] = 12`, `out['half'] = 1`) and the resolution on the render node (`outputScale`). See `docs/render-output.md`. C++:
+`SketchDocument::outputNode` / `ensureOutputNode`, `RenderJob`. Test: `ScriptModule.makesAnOutputNodeAndRendersItsFramesToDisk`.
+
 `doc.ruler_origin` is an `(x, y)` pair, the point the rulers read zero at (points from the page's top left, default `(0, 0)`; set it from a tuple; raises
 for a non-finite number; not undoable, saved as `document.rulerOrigin`). The C++ side is `SketchDocument::guides()` and friends (`include/curvy/guides.h`); the file keeps them in `document.guides`
 (`{ list: [["v", 120.5], ["h", 40]], locked, visible }`, lenient reader: bad entries are dropped). Tests: `ScriptModule.guides`, `tests/test_guides.cpp`.

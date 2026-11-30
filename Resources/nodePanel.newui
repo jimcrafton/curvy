@@ -314,6 +314,42 @@
       bounds: {
         type: "Rect",
         pos: { type: "Point", x: 0, y: 152 },
+        size: { type: "Size", width: 260, height: 24 }
+      },
+      visible: true,
+      name: "graphRenderRow",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 6,
+        padding: 4
+      },
+      desiredSize: { type: "Size", width: 260, height: 24 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Button",
+          text: "Render frames to disk",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 4, y: 1 },
+            size: { type: "Size", width: 252, height: 22 }
+          },
+          name: "graphRenderButton",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          style: {
+            type: "ThemedButtonStyle",
+            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+          },
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 152 },
         size: { type: "Size", width: 260, height: 22 }
       },
       visible: true,

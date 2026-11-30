@@ -60,6 +60,10 @@ namespace curvy {
 
         // "graph.display", "graph.bypass" or "graph.freeze" from the buttons.
         newui::Delegate<NodePanel, const std::string&> onCommand;
+        // The Render frames to disk button, shown for an image output node (imageOut) of the document's root graph: the owner renders that
+        // node (DocumentsController::renderOutput).
+        newui::Delegate<NodePanel, const NodeRef&> onRenderOutput;
+        bool rendersToDisk() const;
         // Fired after the panel changed the document (a rename or a number), so the owner can refresh the other views.
         newui::Delegate<NodePanel> onEdited;
         // Fired after an edit was refused (the text says why).
@@ -207,6 +211,7 @@ namespace curvy {
         newui::Button* classButton_ = nullptr;
         newui::Label* cookErrorLabel_ = nullptr;
         newui::Button* allowButton_ = nullptr;
+        newui::SubView* renderRow_ = nullptr;
         CodeEditorView* editor_ = nullptr;          // the one on show: wrangleEditor_ or pythonEditor_
         CodeEditorView* wrangleEditor_ = nullptr;
         CodeEditorView* pythonEditor_ = nullptr;

@@ -690,3 +690,23 @@ TEST_F(PythonCodeTest, theAllowButtonIsOnlyForARefusalNotForOtherErrorsOrOtherNo
     panel.allowCode();   // nothing to allow: no effect, no crash
     EXPECT_EQ(window().pythonNodeTrust()->pendingCount(), 0u);
 }
+
+TEST_F(NodePanelTest, theRenderRowIsShownOnlyForAnOutputNodeOfTheDocumentsGraph) {
+    curvy::SketchDocument& document = window().document();
+    curvy::NodePanel& panel = window().nodePanel();
+    auto* row = dynamic_cast<newui::SubView*>(panel.findView("graphRenderRow"));
+    ASSERT_NE(row, nullptr);
+    EXPECT_FALSE(row->isVisible());
+    const float without = panel.contentHeightFor(3);
+
+    // Pressing it is DocumentsControllerTest.theNodePanelsRenderButtonRendersTheShownOutputNodeOnTheBackgroundTask (it needs the run loop).
+    const curvy::NodeRef output = document.ensureOutputNode("frames.$F4.exr");
+    window().graph().selectionModel().set(output);
+    EXPECT_TRUE(row->isVisible());
+    EXPECT_TRUE(panel.rendersToDisk());
+    EXPECT_GT(panel.contentHeightFor(3), without) << "the row takes room, so nothing below it is cut off";
+
+    window().graph().selectionModel().set(look_);
+    EXPECT_FALSE(row->isVisible());
+    EXPECT_FLOAT_EQ(panel.contentHeightFor(3), without);
+}

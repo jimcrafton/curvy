@@ -382,6 +382,15 @@ namespace curvy {
         // page parameters, one undo step. Throws std::runtime_error when the document has no render node; does nothing when it already is that kind.
         void setRendererProxy(bool proxy);
 
+        // ---- Render output ----
+        // The image output node (jitnodes imageOut) that a render to disk writes, Houdini style: the render node says how the page is drawn
+        // (its outputScale is the resolution), the output node where the frames go, in which format and which frames. outputNode is the first
+        // one at the root wired from the render node; invalid when there is none.
+        NodeRef outputNode() const;
+        // outputNode, or a new one wired from the render node with `path` and the frame range as its frames, as one undo step. Throws
+        // std::runtime_error when the document has no render node.
+        NodeRef ensureOutputNode(const std::string& path);
+
         // A layer or group whose structure is not what the document expects (a missing or doubled xform or merge, a merge that does not feed
         // the xform), found when a file loads. Loading changes nothing: the user decides whether to repair, because the odd structure may be
         // deliberate.

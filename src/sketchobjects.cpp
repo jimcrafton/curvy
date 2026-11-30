@@ -4,6 +4,7 @@
 #include "curvy/dimensions.h"
 #include "curvy/objectnode.h"
 #include "curvy/rendernode.h"
+#include "curvy/renderjob.h"
 #include "curvy/scattershapes.h"
 #include "curvy/selectionmodel.h"
 #include "curvy/shapegeometry.h"
@@ -916,6 +917,44 @@ namespace curvy {
         }
         commitGraphEdit(before, "Add Render Node");
         return render;
+    }
+
+    NodeRef SketchDocument::outputNode() const {
+        const NodeId render = ObjectTree::rootRenderOf(network());
+        if (render == jitnodes::invalidNodeId) {
+            return NodeRef();
+        }
+        for (const NodeId id : network().consumersOf(render)) {
+            if (network().node(id).typeName() == imageOutNodeType && network().inputOf(id, 0) == render) {
+                return NodeRef(id);
+            }
+        }
+        return NodeRef();
+    }
+
+    NodeRef SketchDocument::ensureOutputNode(const std::string& path) {
+        requireUnlocked();
+        if (const NodeRef existing = outputNode(); existing.valid()) {
+            return existing;
+        }
+        const NodeId render = ObjectTree::rootRenderOf(network());
+        if (render == jitnodes::invalidNodeId) {
+            throw std::runtime_error("The document has no render node to take the output from.");
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        jitnodes::Network& net = network();
+        const NodeId id = net.addNode(imageOutNodeType, net.uniqueName("output"));
+        jitnodes::Node& node = net.node(id);
+        node.setString("path", path);
+        node.setFloat("start", float(frameRange_.first));
+        node.setFloat("end", float(frameRange_.last));
+        const jitnodes::Node& renderer = net.node(render);
+        if (renderer.hasPosition()) {
+            node.setPosition(renderer.posX(), renderer.posY() + 120.0f);
+        }
+        net.connect(render, id);
+        commitGraphEdit(before, "Add Image Output");
+        return NodeRef(id);
     }
 
     bool SketchDocument::rendererIsProxy() const {

@@ -66,6 +66,9 @@ namespace curvy {
         tagParam("bgG", "channel:g");
         tagParam("bgB", "channel:b");
         tagParam("bgAlpha", "channel:a");
+        declareFloat("outputScale", 1.0f);
+        tagParam("outputScale", "min:0.01");
+        tagParam("outputScale", "max:64");
     }
 
     void RenderNode::setIsolated(std::uint32_t uid) {
@@ -102,8 +105,11 @@ namespace curvy {
         if (window.valid()) {
             view = viewToRender(window);
         } else {
-            view.width = int(std::ceil(pageWidth));
-            view.height = int(std::ceil(pageHeight));
+            const double scale = std::clamp(double(getFloat("outputScale")), 0.01, 64.0);
+            view.transform = jitnodes::Matrix2D::scaling(scale);
+            view.width = int(std::ceil(pageWidth * scale - 1e-6));
+            view.height = int(std::ceil(pageHeight * scale - 1e-6));
+            view.transparentPage = getFloat("bgAlpha") <= 0.0f;
         }
         const jitnodes::Network* root = context.network;
         while (root != nullptr && root->parent() != nullptr) {

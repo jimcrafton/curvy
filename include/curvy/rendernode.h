@@ -34,7 +34,8 @@ namespace curvy {
     // The document's renderer: geometry in, a picture out. It draws the page (a rectangle of `pageWidth` x `pageHeight` points filled with the
     // background colour, transparent when its alpha is 0) and the shapes of the geometry wired in, each from its fill.* and stroke.* attributes,
     // with the opacity and blend of the layers and groups they lie in (read from the object nodes by uid, so nothing is stamped on the geometry).
-    // The picture is as big as the render view says; a node whose view was never set draws the whole page at one pixel per point.
+    // The picture is as big as the render view says; a node whose view was never set (a render to disk, on a copy of the graph) draws the
+    // whole page at `outputScale` pixels per point.
     //
     // The transform of the view must only move and scale (the canvas never turns the page).
     // @reflect ignore=true

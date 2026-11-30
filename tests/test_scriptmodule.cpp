@@ -1601,6 +1601,27 @@ TEST(ScriptModule, keysTransformsAndSwitchesAutoKey) {
     EXPECT_TRUE(document.autoKey());
 }
 
+TEST(ScriptModule, makesAnOutputNodeAndRendersItsFramesToDisk) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Render", 20.0f, 10.0f);
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "curvyScriptRender";
+    std::filesystem::remove_all(folder);
+    const std::string pattern = (folder / "s.$F4.exr").generic_string();
+    auto result = runOn(document,
+                        "print(doc.output_node)\n"
+                        "doc.add_layer('A')\n"
+                        "out = doc.ensure_output_node('" + pattern + "')\n"
+                        "out['end'] = 1\n"
+                        "print(doc.output_node == out, doc.ensure_output_node('x.exr') == out)\n"
+                        "print([p.rsplit('/', 1)[-1] for p in doc.render_output()])");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "None\nTrue True\n['s.0000.exr', 's.0001.exr']\n");
+    EXPECT_TRUE(std::filesystem::exists(folder / "s.0001.exr"));
+    EXPECT_FALSE(runOn(document, "doc.output_node['step'] = 0\ndoc.render_output()").ok);
+    std::filesystem::remove_all(folder);
+}
+
 namespace {
 
     // A registry and key map like the editor's, wired into curvy.commands for one test.

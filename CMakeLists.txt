@@ -157,6 +157,7 @@ add_library(curvy_core STATIC
     src/librarydocument.cpp
     src/userassetlibrary.cpp
     src/documentstats.cpp
+    src/renderjob.cpp
     src/tracearctool.cpp
     src/sizetext.cpp
     src/traceimage.cpp

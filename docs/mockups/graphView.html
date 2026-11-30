@@ -90,6 +90,8 @@
       <div class="prow"><span class="cap">Tags</span><input id="graphTagsField" type="text" value="group"></div>
       <div id="graphFlags"><button id="graphDisplayButton">Display</button><button id="graphBypassButton">Bypass</button><button id="graphFreezeButton">Freeze</button></div>
       <div id="graphDataRow" class="prow"><button id="graphDataButton" style="flex-grow:1;height:22px">View points and attributes...</button></div>
+      <!-- Only for an image output (imageOut) node: renders its start..end frames to its path (docs/render-output.md). -->
+      <div id="graphRenderRow" class="prow"><button id="graphRenderButton" style="flex-grow:1;height:22px">Render frames to disk</button></div>
       <div class="section">Parameters</div>
       <!-- The rows are made in code (GraphPanel): one per parameter of the selected node, a colour swatch and hex field for r/g/b, captions scrub. -->
       <div id="graphParamScroll">

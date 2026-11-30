@@ -5,6 +5,7 @@
 #include <pyPythonNode.h>
 
 #include "curvy/pythonhighlight.h"
+#include "curvy/renderjob.h"
 #include "curvy/theme.h"
 #include "curvy/wranglecheck.h"
 #include "curvy/wranglehighlight.h"
@@ -89,6 +90,10 @@ namespace curvy {
 
     NodePanel::NodePanel(SketchDocument& document, SubView& pickerHost) : Panel("node", "Node"), root_(loadContent()), pickerHost_(pickerHost), document_(document) {
         scroll_ = dynamic_cast<ScrollView*>(root_.findView("graphParamScroll"));   // needed now: the preferred height leaves its rows out
+        renderRow_ = dynamic_cast<SubView*>(root_.findView("graphRenderRow"));
+        if (renderRow_ != nullptr) {
+            renderRow_->setVisible(false);
+        }
         setPreferredBodyHeight(contentHeightFor(kPreferredParamRows));
         body().onSizeChanged += [this](View&, const Size&) {
             layoutContent();
@@ -119,6 +124,14 @@ namespace curvy {
         if (scroll_ != nullptr) {
             scroll_->onSizeChanged += [this](View&, const Size&) {
                 layoutRows();
+                return SyncReturn::Handled;
+            };
+        }
+        if (auto* render = dynamic_cast<Button*>(root_.findView("graphRenderButton"))) {
+            render->onClick += [this](Control&) {
+                if (rendersToDisk()) {
+                    onRenderOutput(*this, node_);
+                }
                 return SyncReturn::Handled;
             };
         }
@@ -343,6 +356,11 @@ namespace curvy {
         show(node_);
     }
 
+    bool NodePanel::rendersToDisk() const {
+        const bool documentGraph = &graph() == static_cast<const GraphDocument*>(&document_);
+        return documentGraph && node_.valid() && node_.scope == 0 && graph().hasNode(node_) && graph().node(node_).typeName() == imageOutNodeType;
+    }
+
     std::string NodePanel::codeClass() const {
         if (node_.valid() && graph().hasNode(node_) && graph().node(node_).typeName() == "wrangle") {
             return graph().node(node_).getString("class");
@@ -450,6 +468,10 @@ namespace curvy {
                 button->setEnabled(shown != nullptr);
             }
         };
+        if (renderRow_ != nullptr && renderRow_->isVisible() != rendersToDisk()) {
+            renderRow_->setVisible(rendersToDisk());
+            layoutContent();
+        }
         const bool displayed = have && node.scope == 0 && graph().network().displayNode() == node.id;
         flag("graphDisplayButton", displayed ? "Displayed" : "Display");
         flag("graphBypassButton", shown != nullptr && shown->bypassed() ? "Enable" : "Bypass");

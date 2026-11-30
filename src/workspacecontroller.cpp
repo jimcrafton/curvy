@@ -226,6 +226,7 @@ namespace curvy {
         documentsController_->graphShown.set(*this, [this]() { return graphShown(); });
         documentsController_->showGraph.set(*this, [this](bool show) { showGraph(show); });
         listen(documentsController_->onShown, [this]() { assets_->rememberDocument(); });
+        listen(nodePanel_->onRenderOutput, [this](const NodeRef& node) { documentsController_->renderOutput(node); });
         listen(documentsController_->onPageChanged, [this]() {
             documentPanel_->refresh();
             if (swatches_) {

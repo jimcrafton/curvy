@@ -40,6 +40,11 @@ namespace curvy {
         // dialog is asked; save with no path writes to the document's own file, asking only when it has none.
         void openFile(const std::string& path = std::string());
         void saveFile(const std::string& path = std::string());
+        // file.renderOutput: renders the document's image output node (SketchDocument::outputNode) to disk on the background thread, from a
+        // copy of the graph; the hint bar shows the progress and Esc cancels between frames. Without an output node one is made first,
+        // writing an EXR sequence next to the saved document (render/<name>.$F4.exr) or where a save dialog says. A valid `node` renders that
+        // image output node of the root graph instead (the Node panel's Render frames to disk button).
+        void renderOutput(const NodeRef& node = NodeRef());
         // After an open: when the file had damaged layers or groups, asks whether to repair them.
         void offerObjectRepair();
         // The canvas, graph view and panels show the document as it is now, with its saved view.
@@ -80,6 +85,8 @@ namespace curvy {
 
     private:
         void startDocument(const NewDocumentModel& settings);
+        // Where a new output node writes: beside the saved document, else where the user picks; empty when they cancel.
+        std::string defaultOutputPath();
         // The canvas and graph view as they are now, for the file's "view" section; applyView puts a saved one back (no canvas part: fitted;
         // no graph part: the canvas shows). Both need a document to be open.
         ViewState captureView() const;

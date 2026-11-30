@@ -34,6 +34,7 @@ disabled). A dimmed command is registered as a disabled `planned` entry, so the 
 | `file.exportPdf` | Export PDF | Export ring P | dimmed |
 | `file.exportEps` | Export EPS | Export ring E | dimmed |
 | `file.exportArtboards` | Export artboards | Export ring A | dimmed |
+| `file.renderOutput` | Render output to disk: the frames of the document's image output node (made beside the saved document, or where a save dialog says, when there is none), from a copy of the graph on the background task; Esc cancels between frames (see `docs/render-output.md`); the Node panel's Render frames to disk button does the same for the output node it shows | Export ring R | wired |
 | `doc.newArtboard` | New artboard | Document ring A | dimmed |
 
 ## Rings (open another ring)

@@ -43,7 +43,8 @@ namespace curvy {
         }
         RadialRing exportRing() {
             return {"Export", "Back", "ring.document", {
-                {"Image", "I", "file.exportImage"}, {"PDF", "P", "file.exportPdf"}, {"EPS", "E", "file.exportEps"}, {"Artboards", "A", "file.exportArtboards"}}};
+                {"Image", "I", "file.exportImage"}, {"PDF", "P", "file.exportPdf"}, {"EPS", "E", "file.exportEps"}, {"Artboards", "A", "file.exportArtboards"},
+                {"Render", "R", "file.renderOutput"}}};
         }
         RadialRing importRing() {
             return {"Import", "Back", "ring.document", {

@@ -1,6 +1,11 @@
 #include "testsupport.h"
 
 #include "curvy/documentscontroller.h"
+#include "curvy/nodepanel.h"
+#include "curvy/selectionmodel.h"
+#include "curvy/sketchdocument.h"
+
+#include <newui/controls.h>
 
 #include <chrono>
 #include <filesystem>
@@ -104,3 +109,27 @@ TEST_F(DocumentsControllerTest, whileBusyNothingElseOpensOrSavesOrCloses) {
     EXPECT_TRUE(controller().canClose());
 }
 
+
+TEST_F(DocumentsControllerTest, theNodePanelsRenderButtonRendersTheShownOutputNodeOnTheBackgroundTask) {
+    window().newDocument("Render", 30.0f, 20.0f);
+    curvy::SketchDocument& document = window().document();
+    document.addLayer();
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "curvyRenderButton";
+    std::filesystem::remove_all(folder);
+    const curvy::NodeRef output = document.ensureOutputNode((folder / "b.$F4.exr").u8string());
+    document.node(output).setFloat("end", 1.0f);
+    window().graph().selectionModel().set(output);
+    curvy::NodePanel& panel = window().nodePanel();
+    ASSERT_TRUE(panel.rendersToDisk());
+    auto* button = dynamic_cast<newui::Button*>(panel.findView("graphRenderButton"));
+    ASSERT_NE(button, nullptr);
+    const double time = document.time();
+
+    runUntilIdle([button]() { button->onClick(*button); });
+    EXPECT_TRUE(std::filesystem::exists(folder / "b.0000.exr"));
+    EXPECT_TRUE(std::filesystem::exists(folder / "b.0001.exr"));
+    EXPECT_FALSE(std::filesystem::exists(folder / "b.0002.exr"));
+    EXPECT_EQ(said(), "Rendered 2 of 2 frames to " + folder.u8string());
+    EXPECT_DOUBLE_EQ(document.time(), time);
+    std::filesystem::remove_all(folder);
+}

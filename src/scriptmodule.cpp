@@ -9,6 +9,7 @@
 #include "curvy/keyboardpage.h"
 #include "curvy/keymap.h"
 #include "curvy/objectnode.h"
+#include "curvy/renderjob.h"
 #include "curvy/selectionmodel.h"
 #include "curvy/shapegeometry.h"
 #include "curvy/shapetable.h"
@@ -1471,6 +1472,36 @@ namespace curvy {
                      "gained a key.")
                 .def("unkey_transforms", [](const ScriptDocument& d, const py::sequence& nodes) { return d.get().unkeyTransforms(refsOf(d.get(), nodes)); },
                      py::arg("nodes"), "Removes the keys key_transforms makes at the current time. Returns how many transforms lost one.")
+                .def_property_readonly("output_node", [](const ScriptDocument& d) -> py::object {
+                         SketchDocument& doc = d.get();
+                         const NodeRef output = doc.outputNode();
+                         return output.valid() ? wrapNode(doc, output) : py::none();
+                     },
+                     "The image output node (imageOut) wired from the render node that render_output writes, or None.")
+                .def("ensure_output_node", [](const ScriptDocument& d, const std::string& path) {
+                         SketchDocument& doc = d.get();
+                         return wrapNode(doc, doc.ensureOutputNode(path));
+                     }, py::arg("path"),
+                     "output_node, or a new one wired from the render node writing `path` ($F4 is the frame) over the frame range, as one undo step.")
+                .def("render_output", [](const ScriptDocument& d, const py::object& node) {
+                         SketchDocument& doc = d.get();
+                         const NodeRef output = node.is_none() ? doc.outputNode() : refOf(doc, node);
+                         if (!output.valid()) {
+                             throw std::runtime_error("the document has no output node (see ensure_output_node)");
+                         }
+                         if (output.scope != 0) {
+                             throw std::runtime_error("an output node inside a layer or group cannot be rendered");
+                         }
+                         RenderJob job(doc, output.id);
+                         std::vector<std::string> written;
+                         {
+                             py::gil_scoped_release released;   // the copy may hold Python nodes, which take the lock to cook
+                             written = job.run();
+                         }
+                         return written;
+                     }, py::arg("node") = py::none(),
+                     "Renders the output node's frames (start..end every step) to its path from a copy of the graph, so the time and the "
+                     "document stay as they are; returns the paths written. Blocks until done. Not an undo step.")
 
                 .def_property("ruler_origin",[](const ScriptDocument& d) { return std::make_pair(d.get().rulerOrigin().x, d.get().rulerOrigin().y); },
                               [](const ScriptDocument& d, const std::pair<double, double>& origin) { d.get().setRulerOrigin(RulerOrigin{origin.first, origin.second}); },
