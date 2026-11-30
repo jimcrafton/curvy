@@ -361,3 +361,17 @@ TEST_F(SwatchesTabTest, aDragReleasedOffTheTilesOrInRecentChangesNothing) {
     tab().releaseTileAt(tab().tileCenter(1));
     EXPECT_EQ(document().palettes()[0].swatches[0].name, before[0].name);
 }
+
+// The tab goes with its controller, before the views it fills: it must leave none of its handlers on them.
+TEST_F(SwatchesTabTest, aTabThatGoesTakesItsHandlersOffTheViewsItLeavesBehind) {
+    TestOwner owner;
+    auto* parent = owner.make<newui::SubView>();
+    auto tab = std::make_unique<curvy::SwatchesTab>(document(), *parent);
+    auto* hex = dynamic_cast<newui::TextField*>(parent->findView("detailHex"));
+    ASSERT_NE(hex, nullptr);
+    ASSERT_FALSE(hex->onReturnPressed.empty()) << "only the tab listens to this one";
+
+    tab.reset();
+
+    EXPECT_TRUE(hex->onReturnPressed.empty());
+}

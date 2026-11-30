@@ -2,6 +2,7 @@
 
 #include "curvy/settings.h"
 
+#include <newui/delegate.h>
 #include <newui/frame.h>
 #include <newui/splitter.h>
 #include <newui/subview.h>
@@ -52,6 +53,8 @@ namespace curvy {
         Settings& settings_;
         std::function<void()> changed_;
         Part parts_[Settings::dockCount];
+        // The splitters' handlers. Last, so that they go first: the splitters outlive it (it goes with the PanelsController).
+        newui::Connections connections_;
     };
 
 }

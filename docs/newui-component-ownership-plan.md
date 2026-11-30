@@ -238,7 +238,8 @@ It holds the owner's weak lifetime, so it behaves as unset once the owner is gon
 - **Window destroyed from outside** (Windows destroying an owned window because its owner went, or a `DestroyWindow` not called by `free()`): the frame's `WM_DESTROY` runs `destroy()` as today, and if the frame is an owned component that is not already being freed, it then `release()`s itself so the object does not outlive its window.
 - **Close is not free.** `WM_CLOSE` keeps today's meaning per frame type: a main `Frame` asks (`onClosing`), then destroys; a `ToolFrame` hides and fires `onClosed`. Whether closing a tool frame should also free it is the owner's decision, made in its `onClosed` handler (with `release()`).
 - **`~Frame` stays strict:** it still throws on a live window with an undestroyed root view; `free()` guarantees it never gets there. `~ToolFrame`'s `DestroyWindow` fallback stays for frames not created as owned components.
-- **Settings:** a frame can use `Component` settings and `loadSettings` / `storeSettings` for window placement (curvy's `restoreWindow` / `saveWindow` could move onto this later; not required by this plan).
+- **Settings:** a frame can use `Component` settings and `loadSettings` / `storeSettings` for window placement (curvy's `restoreWindow` / `saveWindow` could move onto this later; not required by this plan). Not built: newui has no
+  component settings, and curvy's placement stays in its `SettingsController` (owner's decision, 2026-11-29).
 
 ## 5. Stages
 
@@ -715,12 +716,50 @@ already follow it: a plain `Dialog` and a plain `Session` class. Test: newui
 `component-ownership-audit.md` for why (definitions copied on rename, import and brush presets share their artwork)
 and the proper fix (artwork as plain, non-Component data). sketch's three scratch documents stay on the stack (a demo).
 
+### A delegate tells its handles (2026-11-29, owner's decision)
+
+This closes the open question on `Connection`'s weak delegate state. A `Connection` held a `weak_ptr` to its delegate's
+listener list so that `disconnect()` could run after the delegate was gone. Now the dying target tells the holder:
+
+- The listener list (`detail::DelegateStateBase`) keeps a list of the handles made from it, under a mutex; its
+  destructor clears each one (`connected()` false, no pointer kept), so `disconnect()` afterwards does nothing.
+- `Connection` is move-only (one handle per listener); a move re-registers the handle, so handles moved by a growing
+  vector stay known. Destroying a handle still leaves the listener in place (`ScopedConnection` and `Connections`
+  remove theirs). `Delegate::remove` takes `const Connection&`.
+- A moved delegate keeps its handles (they follow its listener list); a delegate assigned over clears the old ones.
+- A queued `postCall` no longer holds the listener list weakly (see "Queued calls belong to their sender").
+- Rule: a handle and its delegate are used from one thread at a time.
+- Changed callers: `automation.cpp` (moves the handle into its list), `test_delegate.cpp` (a test copied a handle).
+- Tests: `Connection.ADelegateThatGoesClearsEveryHandleMadeFromIt`, `AMovedHandleIsStillClearedByItsDelegate`,
+  `HandlesMovedByAGrowingVectorStayRegistered`, `AHandleDestroyedBeforeItsDelegateLeavesTheListenerInPlace`,
+  `AMovedDelegateKeepsItsHandlesAndAReplacedOneClearsThem`; `DisconnectAfterTheDelegateIsGoneDoesNothing` now expects
+  the handle to be cleared.
+
+### Queued calls belong to their sender (2026-11-29, owner's order)
+
+`postCall` kept a `weak_ptr` to the delegate's listener list so a call queued on a delegate that was then destroyed
+did nothing. That only covered a delegate outliving nothing that withdraws its calls, so it went:
+
+- The call is queued under its sender (as before). The sender and the delegate must outlive it: the sender withdraws
+  it with `RunLoop::cancelPosts(sender)` before either goes. A sender that holds its delegate (the usual shape) does
+  that once and it covers both.
+- Kept: the call stops at a component sender that is `Destroying` (live state, not a guard), and a removed listener is
+  skipped (its `active` flag).
+- No caller in newui or curvy relied on the guard (`postCall` is used by `examples/delegates1.cpp` and tests only).
+- Test: `RunLoopPostCall.ACallQueuedOnADelegateThatIsThenDestroyedCallsNothing` replaced by
+  `ASenderThatHoldsItsDelegateWithdrawsTheCallsQueuedOnItBeforeItGoes`.
+- Checked at the same time (curvy): no worker-thread callback can reach a controller after its `cancelPosts`. The jitnodes
+  `AssetLibrary` (no mutex) is changed and notifies on the main thread only (scripts reach it through `callOnMain`), and
+  the documents controller, which owns the load worker, is made after the assets controller, so it is freed first and
+  joins the worker before the assets controller removes its library listener. A wrong comment in `assetscontroller.cpp`
+  that said the library changes on a load's thread was corrected.
+
 ### 11.2 Checklist
 
 - [x] N1: one teardown order (curvy stage 9a, 2026-11-29)
 - [x] N2: cancellable queued work (2026-11-29)
 - [x] N3: holders are told (2026-11-29)
-- [x] N4: weak mechanisms removed (2026-11-29; `Connection`'s weak state still open)
+- [x] N4: weak mechanisms removed (2026-11-29; `Connection`'s weak state too, see "A delegate tells its handles")
 
 ## 10. References
 

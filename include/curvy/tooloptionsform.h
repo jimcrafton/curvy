@@ -4,6 +4,7 @@
 #include "curvy/tool.h"
 
 #include <newui/controls.h>
+#include <newui/delegate.h>
 #include <newui/segmentedcontrol.h>
 #include <newui/subview.h>
 
@@ -78,6 +79,8 @@ namespace curvy {
         std::vector<Row> rows_;
         bool updating_ = false;
         bool committing_ = false;
+        // The rows' handlers. Last, so that they go first: the rows outlive a form that is not cleared (it goes with its card).
+        newui::Connections connections_;
     };
 
 }

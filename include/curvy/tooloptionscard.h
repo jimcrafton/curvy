@@ -4,6 +4,7 @@
 #include "curvy/tooloptionsform.h"
 
 #include <newui/controls.h>
+#include <newui/delegate.h>
 #include <newui/geometry.h>
 #include <newui/segmentedcontrol.h>
 #include <newui/subview.h>
@@ -70,6 +71,8 @@ namespace curvy {
         ToolOptionsForm form_;
         std::string toolId_;
         bool open_ = false;
+        // Last, so that it goes first: the card's views outlive it (it goes with its controller).
+        newui::Connections connections_;
     };
 
 }

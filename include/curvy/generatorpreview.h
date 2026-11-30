@@ -3,6 +3,7 @@
 #include "curvy/strokepreview.h"
 
 #include <newui/controls.h>
+#include <newui/delegate.h>
 #include <newui/subview.h>
 
 #include <functional>
@@ -99,6 +100,8 @@ namespace curvy {
         jitnodes::NodeId subnet_ = jitnodes::invalidNodeId;
         bool updating_ = false;
         bool fitting_ = false;
+        // Last, so that it goes first: the strip and its parent outlive it (it goes with its controller).
+        newui::Connections connections_;
     };
 
 }

@@ -27,7 +27,6 @@ namespace curvy {
     public:
         // Loads the content into a scroll view that fills `parent`; the owner sizes it with layoutFor().
         SwatchesTab(SketchDocument& document, newui::SubView& parent);
-        ~SwatchesTab();
         SwatchesTab(const SwatchesTab&) = delete;
         SwatchesTab& operator=(const SwatchesTab&) = delete;
 
@@ -150,7 +149,6 @@ namespace curvy {
         newui::SubView& parent_;
         newui::ScrollView* scroll_ = nullptr;
         newui::SubView* root_ = nullptr;
-        newui::Connection connection_;
         newui::Button* paletteButton_ = nullptr;
         newui::Button* moreButton_ = nullptr;
         newui::TextField* renameField_ = nullptr;
@@ -189,6 +187,8 @@ namespace curvy {
         float contentHeight_ = 0.0f;
         float detailsHeight_ = 0.0f;
         float lastWidth_ = 268.0f;
+        // Its handlers on its views and the document. Last, so that they go first: the views outlive the tab (it goes with its controller).
+        newui::Connections connections_;
     };
 
 }

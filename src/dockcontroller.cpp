@@ -25,18 +25,18 @@ namespace curvy {
         if (splitter == nullptr) {
             return;
         }
-        splitter->onMouseDblClick += [this, side](View&, const Point&, std::uint32_t, std::uint32_t) {
+        connections_.add(splitter->onMouseDblClick, [this, side](View&, const Point&, std::uint32_t, std::uint32_t) {
             toggle(side);
-            return SyncReturn::Handled;
-        };
-        splitter->onMouseMove += [this, side](View&, const Point&, std::uint32_t, std::uint32_t) {
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connections_.add(splitter->onMouseMove, [this, side](View&, const Point&, std::uint32_t, std::uint32_t) {
             guardDrag(side);
-            return SyncReturn::Ignored;
-        };
-        splitter->onMouseUp += [this, side](View&, const Point&, std::uint32_t, std::uint32_t) {
+            return SyncReturn(SyncReturn::Ignored);
+        });
+        connections_.add(splitter->onMouseUp, [this, side](View&, const Point&, std::uint32_t, std::uint32_t) {
             dragged(side);
-            return SyncReturn::Ignored;
-        };
+            return SyncReturn(SyncReturn::Ignored);
+        });
     }
 
     void DockController::apply(DockSide side) {

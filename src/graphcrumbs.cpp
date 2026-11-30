@@ -41,12 +41,12 @@ namespace curvy {
         segment.name->setHoveredLinkColor(BLRgba32(Theme::argb(theme.accent)));
 
         const std::size_t level = segments_.size();
-        segment.name->onLinkClicked += [this, level](Label&) {
+        connections_.add(segment.name->onLinkClicked, [this, level](Label&) {
             if (onNavigate) {
                 onNavigate(level);
             }
             return SyncReturn(SyncReturn::Handled);
-        };
+        });
         container_.addChild(segment.name);
         container_.addChild(segment.separator);
         container_.reorderChild(segment.name, level * 2);

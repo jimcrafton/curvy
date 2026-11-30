@@ -3,6 +3,53 @@
 #include "curvy/settings.h"
 #include "curvy/workspacecontroller.h"
 
+// What the workspace tests reach through the window; workspacecontroller.h only declares most of it.
+#include "curvy/assetevents.h"
+#include "curvy/assetmanagermodel.h"
+#include "curvy/assetmanagerpanel.h"
+#include "curvy/assetpropertiessession.h"
+#include "curvy/canvasview.h"
+#include "curvy/documentpanel.h"
+#include "curvy/freehandtool.h"
+#include "curvy/generatorpreview.h"
+#include "curvy/graphcrumbs.h"
+#include "curvy/graphview.h"
+#include "curvy/librarydocument.h"
+#include "curvy/marquee.h"
+#include "curvy/newdocumentdialog.h"
+#include "curvy/nodepanel.h"
+#include "curvy/perspectivepicker.h"
+#include "curvy/pointtable.h"
+#include "curvy/pyconsolepanel.h"
+#include "curvy/pythonnodetrust.h"
+#include "curvy/radialmenu.h"
+#include "curvy/scripteditorpanel.h"
+#include "curvy/scriptmodule.h"
+#include "curvy/scriptsmenu.h"
+#include "curvy/selectpanel.h"
+#include "curvy/sketchdocument.h"
+#include "curvy/snaptool.h"
+#include "curvy/swatchestab.h"
+#include "curvy/swatchpalettecontroller.h"
+#include "curvy/timelinecontroller.h"
+#include "curvy/tool.h"
+#include "curvy/tooloptionscard.h"
+#include "curvy/tooloptionspanel.h"
+#include "curvy/tracearctool.h"
+#include "curvy/tracedimensiontool.h"
+#include "curvy/traceimagetool.h"
+#include "curvy/tracelinetool.h"
+#include "curvy/traceperspectivetool.h"
+#include "curvy/tracepolylinetool.h"
+#include "curvy/tracerecttool.h"
+#include "curvy/traceselecttool.h"
+#include "curvy/transformpanel.h"
+#include "curvy/workspacemodel.h"
+
+#include <newui/controls.h>
+#include <newui/pen.h>
+#include <newui/toolframe.h>
+
 #include <newui/application.h>
 #include <newui/bundle.h>
 #include <newui/frame.h>

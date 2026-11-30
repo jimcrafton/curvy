@@ -59,19 +59,19 @@ namespace curvy {
         if (close_ != nullptr) {
             close_->setIcon("icons/close.svg");
             close_->setIconSize(14.0f);
-            close_->onClick += [this](Control&) {
+            connections_.add(close_->onClick, [this](Control&) {
                 close();
                 if (onDismissed) {
                     onDismissed();
                 }
                 return SyncReturn::Handled;
-            };
+            });
         }
         if (reset_ != nullptr) {
-            reset_->onClick += [this](Control&) {
+            connections_.add(reset_->onClick, [this](Control&) {
                 form_.resetAll();
                 return SyncReturn::Handled;
-            };
+            });
         }
         card_->themeChanged();
     }

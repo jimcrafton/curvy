@@ -135,15 +135,11 @@ namespace curvy {
         root_->addChild(renameField_);
 
         wire();
-        connection_ = document_.onPalettesChanged.add([this](SketchDocument&) {
+        connections_.add(document_.onPalettesChanged, [this](SketchDocument&) {
             refresh();
             return SyncReturn::Handled;
         });
         refresh();
-    }
-
-    SwatchesTab::~SwatchesTab() {
-        document_.onPalettesChanged.remove(connection_);
     }
 
     void SwatchesTab::clearBuiltIn(SubView* container) {
@@ -156,69 +152,68 @@ namespace curvy {
     }
 
     void SwatchesTab::wire() {
-        paletteButton_->onClick += [this](Control&) {
+        connections_.add(paletteButton_->onClick, [this](Control&) {
             popup(paletteListMenu(), *paletteButton_, Point(0.0f, paletteButton_->bounds().height()));
             return SyncReturn::Handled;
-        };
-        moreButton_->onClick += [this](Control&) {
+        });
+        connections_.add(moreButton_->onClick, [this](Control&) {
             popup(paletteMoreMenu(), *moreButton_, Point(0.0f, moreButton_->bounds().height()));
             return SyncReturn::Handled;
-        };
-        const auto commitName = [this](TextField&) {
+        });
+        connections_.add(detailName_->onReturnPressed, [this](TextField&) {
             if (!updating_) {
                 setName(narrow(detailName_->text()));
             }
             return SyncReturn::Handled;
-        };
-        detailName_->onReturnPressed += commitName;
-        detailName_->onLostFocus += [this](View&) {
+        });
+        connections_.add(detailName_->onLostFocus, [this](View&) {
             if (!updating_) {
                 setName(narrow(detailName_->text()));
             }
             return SyncReturn::Handled;
-        };
-        detailHex_->onReturnPressed += [this](TextField&) {
+        });
+        connections_.add(detailHex_->onReturnPressed, [this](TextField&) {
             if (!updating_) {
                 setHex(narrow(detailHex_->text()));
             }
             return SyncReturn::Handled;
-        };
-        detailHex_->onLostFocus += [this](View&) {
+        });
+        connections_.add(detailHex_->onLostFocus, [this](View&) {
             if (!updating_ && narrow(detailHex_->text()) != hexText()) {
                 setHex(narrow(detailHex_->text()));
             }
             return SyncReturn::Handled;
-        };
-        detailLinked_->onCheckedChanged += [this](Toggle& changed) {
+        });
+        connections_.add(detailLinked_->onCheckedChanged, [this](Toggle& changed) {
             if (!updating_) {
                 setLinked(changed.isChecked());
             }
             return SyncReturn::Handled;
-        };
-        selectThem_->onClick += [this](Control&) {
+        });
+        connections_.add(selectThem_->onClick, [this](Control&) {
             selectUsers();
             return SyncReturn::Handled;
-        };
-        useAsFill_->onClick += [this](Control&) {
+        });
+        connections_.add(useAsFill_->onClick, [this](Control&) {
             useSelected();
             return SyncReturn::Handled;
-        };
-        addAll_->onClick += [this](Control&) {
+        });
+        connections_.add(addAll_->onClick, [this](Control&) {
             addAllInUse();
             return SyncReturn::Handled;
-        };
-        renameField_->onReturnPressed += [this](TextField&) {
+        });
+        connections_.add(renameField_->onReturnPressed, [this](TextField&) {
             if (renameField_->isVisible()) {
                 const std::string name = narrow(renameField_->text());
                 renameField_->setVisible(false);
                 renameActivePalette(name);
             }
             return SyncReturn::Handled;
-        };
-        renameField_->onLostFocus += [this](View&) {
+        });
+        connections_.add(renameField_->onLostFocus, [this](View&) {
             renameField_->setVisible(false);
             return SyncReturn::Handled;
-        };
+        });
     }
 
     // ---- State ----
@@ -529,10 +524,10 @@ namespace curvy {
             row.info = makeLabel(*row.view, true);
             row.add = new Button();
             row.add->setText("+");
-            row.add->onClick += [this, at](Control&) {
+            connections_.add(row.add->onClick, [this, at](Control&) {
                 addInUse(at);
                 return SyncReturn::Handled;
-            };
+            });
             row.view->addChild(row.add);
             useRows_.push_back(row);
         }

@@ -89,7 +89,8 @@ namespace curvy {
         for (const jitnodes::AssetEntry& entry : jitnodes::AssetLibrary::instance().list()) {
             installedSeen_[entry.name] = entry.version;   // what is registered now was installed before anything could listen
         }
-        // The library may change on another thread (a document load): only a task on the main thread looks at what changed.
+        // The library changes on the main thread only (scripts reach it through callOnMain), but a change can come in the middle of
+        // other work such as a document load: a task looks at what changed once that work is out of the way.
         libraryListener_ = jitnodes::AssetLibrary::instance().addListener([this, loop = &context_.loop]() {
             if (installFlushQueued_) {
                 return;

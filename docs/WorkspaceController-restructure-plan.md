@@ -334,6 +334,28 @@ The newui results are in its plan under N1. Not run: the GUI suite (last run bef
 
 **In progress 2026-11-29.** Done: items 1 to 5, 8, 9 and 10. One change from the diagram above: the `PanelsController` is made before the panels (its dock and floating windows must outlive them). The graph overlay is loaded by `GraphController::loadOverlay()` before the panels; `PanelSpec` holds the made panel; the dock is told (`freeNotification`) when a panel goes; `FloatingPanels` asks the dock. The workspace controller asks to be told when the root view goes and drops every pointer to what it owns then (`forgetRootOwned`); its destructor is empty and `listen()` uses `add()`. `DocumentPanel` and `NodePanel` let go of the document in their destructors. `CloseOrder` is now `FrameFreed` / `WindowDestroyed`. Tests removed as unsupported states (a single panel or feature controller freed while the window stays): `afterPanelsWereFreedOnTheirOwn`, `thePanelsStopCallingAControllerThatIsGone`, `aReleasedPanelNoLongerListensToTheDocument`, `aFreedControllerLeavesTheDocumentAndTheLibraryAlone`, `freeingItLetsGoOfTheDocument`, `theCardsMenusStopCallingAControllerThatIsGone`. New: `theRootViewFreesWhatItOwnsLastMadeFirstThenTheViewsThenTheController`, and `theEditorsFileComesBackWhenTheWindowOpens` (the GUI suite found that wiring the Python panels before the console was set crashed a start with a restored editor file; `ScriptingController` now takes the console in its constructor). Release `curvyTests` 1342 pass, 1 skipped; the same under AddressSanitizer with no reports. GUI suite: all files pass but `test_curvy_scriptsmenu.py` (the missing `brushCorners.py`, as before); `test_curvy_unsaved.py` timed out once on the native Open dialog and passed on a rerun. Still to do: item 6 (the subscription audit table), item 7, item 11 and the debug run. Noted for 9e: the timeline's commands hold a `ComponentRef` to it because the command registry outlives it.
 
+**Items 6 and 7 done 2026-11-29.** Item 6, the subscription audit (`+=`, `.add(` and `std::function` hooks in `src/*controller.cpp`,
+`dockcontroller.cpp`, `floatingpanels.cpp`, `swatchestab.cpp`, `swatchpalettecontroller.cpp`):
+
+| Subscriber | Publisher | Dies first | Action |
+|---|---|---|---|
+| `WorkspaceController` | graph view, canvas, its selection model, dock buttons, the document | publisher (the workspace outlives the views and frees the document itself) | none |
+| `CommandsController` | its own `Action`s; the key loop (`onChordPending`, context provider, registered actions) | actions: with it; loop: outlives it | none: `beforeDestruction()` clears the loop's hooks and unregisters the actions |
+| `DockController` (member of `PanelsController`) | the four splitters | **subscriber** (root-owned components go before the views) | **fixed**: handlers kept in a `Connections`, removed as it goes |
+| `FloatingPanels` | the panel frames it owns | publisher | none |
+| `GraphController` | the data window it owns, its crumbs and point table | publisher | none |
+| `LibraryController` | the library, the selection model | subscriber | none: stored connections disconnected in `beforeDestruction()` |
+| `CanvasInputController`, `SwatchesController`, `PanelsController` | their own members (tools, picker, options card, guide drag, tab, layout) | with it | none |
+| `SwatchPaletteController` (owned by the Node panel) | its swatch strip; the document | strip: first (a child view, deleted before the panel's destructor); document: outlives it | none: the document handler is removed in its destructor |
+| `SwatchesTab` | its views, the document | **subscriber** | **fixed** (item 7) |
+
+Item 7, the non-component helpers: `GraphCrumbs`, `PerspectivePicker`, `PointTable`, `SwatchesTab`, `ToolOptionsCard` with its
+`ToolOptionsForm`, and `GeneratorPreviewStrip` subscribed with `+=` to views that outlive them (a field losing the focus, or a size
+change, as the views go would have called a helper already gone). Each keeps its handlers in a `newui::Connections` declared last, so
+they go first; the form also clears them when it rebuilds its rows. `AssetEvents`, `GuideDrag` and `PythonNodeTrust` hook nothing.
+Tests: `GraphCrumbs.crumbsThatGoTakeTheirHandlersOffTheLinksTheyLeaveBehind`,
+`SwatchesTabTest.aTabThatGoesTakesItsHandlersOffTheViewsItLeavesBehind`. Item 11 was done earlier; 9b is complete.
+
 Tests: new teardown tests that record the free order (a test component created at each point, or `onFreeing` on each controller) and assert it; teardown cases under AddressSanitizer (**ask the owner before the run**; this change is the reason it is worth it); GUI suite (ask first).
 
 Acceptance: destructor empty or a few lines; no `releaseDocument()` call; no curvy `ComponentRef` to a panel or controller; teardown tests pass under AddressSanitizer.
@@ -387,6 +409,18 @@ panel-dock test watches `onFreeing()`.
 5. Update `CLAUDE.md`-referenced docs that describe `ComponentRef`.
 
 Acceptance: section 1 "done means" holds.
+
+**Done 2026-11-29.**
+1. Already the case for every feature: documents, settings, rings, library, graph, canvas input, timeline and the commands controller
+   register their own commands. What `registerCommands()` still defines itself are the workspace's own commands (undo / redo, text undo /
+   redo, the trace layer, Select by, the dock toggles, the command palette, the renderer switch), which act on what the workspace holds
+   (the document, the panels). They stay there: the registration order is what the command palette and the Keyboard page list, and a test
+   pins it.
+2. `workspacecontroller.h` includes only the headers its inline forwarders call into and declares the rest (panels, views, tools,
+   dialogs); `workspacecontroller.cpp` and `tests/testsupport.h` include what they use.
+3. `docs/architecture.md` section 8: the controller map, the free order and the rule.
+4. Test facade kept (owner's decision, 2026-11-29): the accessors forward to the controllers and the tests use them as they are.
+5. `design.md`'s stage notes that describe `ComponentRef` say where it went.
 
 ## 6. Rules for Claude while doing this
 
@@ -455,11 +489,11 @@ Where a controller can be built without the whole window (with a fake or minimal
 - [x] Stage 7: `GraphController`, `LibraryController` (2026-11-28)
 - [x] Stage 8: `AssetsController`, `ScriptingController`, `SwatchesController` (2026-11-28)
 - [x] Stage 9a: newui N1, one teardown order (2026-11-29)
-- [ ] Stage 9b: panels first, creation order is free order, destructor emptied
+- [x] Stage 9b: panels first, creation order is free order, destructor emptied (2026-11-29)
 - [x] Stage 9c: queued work cancelled by its owner (after newui N2) (2026-11-29)
 - [x] Stage 9d: remaining weak references (then newui N3, N4) (2026-11-29, with N2-N4)
-- [ ] Stage 9e: `registerCommands` gone, header trimmed, docs updated
-- [ ] Stage 10 (after newui stage 6, frames as components): `main.cpp` creates the frame with `Application::createFrame` and the frame owns `WorkspaceController` (this part done 2026-11-27, with newui's ownership check); `pointFrame_` and `FloatingPanels`' `std::unique_ptr<PanelFrame>`s become owned tool frames (done 2026-11-29: `GraphController` owns the data window, `FloatingPanels` is a component of the `PanelsController` and owns the panel frames; `LibraryController` owns its `LibraryDocument` too); window placement may move to `Frame` settings
+- [x] Stage 9e: header trimmed, docs updated; the workspace's own commands stay in `registerCommands` (2026-11-29)
+- [x] Stage 10 (after newui stage 6, frames as components; closed 2026-11-29): `main.cpp` creates the frame with `Application::createFrame` and the frame owns `WorkspaceController` (this part done 2026-11-27, with newui's ownership check); `pointFrame_` and `FloatingPanels`' `std::unique_ptr<PanelFrame>`s become owned tool frames (done 2026-11-29: `GraphController` owns the data window, `FloatingPanels` is a component of the `PanelsController` and owns the panel frames; `LibraryController` owns its `LibraryDocument` too). Window placement stays in curvy's `SettingsController` (owner's decision, 2026-11-29): newui has no component settings to move it onto.
 - [x] `workspacecontroller.cpp` under about 800 lines (727 after stage 8)
 
 ## 10. References

@@ -1,82 +1,65 @@
 #pragma once
 
+// Only what the inline forwarders below call into; everything else is declared.
+#include "curvy/assetscontroller.h"
 #include "curvy/canvasinputcontroller.h"
-#include "curvy/canvasview.h"
 #include "curvy/commandscontroller.h"
-#include "curvy/ringscontroller.h"
+#include "curvy/documentscontroller.h"
 #include "curvy/graphcontroller.h"
 #include "curvy/librarycontroller.h"
-#include "curvy/documentscontroller.h"
-#include "curvy/settingscontroller.h"
-#include "curvy/documentpanel.h"
 #include "curvy/panelscontroller.h"
-#include "curvy/graphcrumbs.h"
-#include "curvy/nodepanel.h"
-#include "curvy/generatorpreview.h"
-#include "curvy/graphview.h"
-#include "curvy/marquee.h"
-#include "curvy/scriptmodule.h"
-#include "curvy/selecttool.h"
-#include "curvy/snaptool.h"
-#include "curvy/traceperspectivetool.h"
-#include "curvy/tracelinetool.h"
-#include "curvy/tracearctool.h"
-#include "curvy/tracedimensiontool.h"
-#include "curvy/traceimagetool.h"
-#include "curvy/freehandtool.h"
-#include "curvy/librarydocument.h"
-#include "curvy/tracepolylinetool.h"
-#include "curvy/tracerecttool.h"
-#include "curvy/traceselecttool.h"
-#include "curvy/tool.h"
-#include "curvy/perspectivepicker.h"
-#include "curvy/tooloptionscard.h"
-#include "curvy/tooloptionspanel.h"
-#include "curvy/newdocumentdialog.h"
-#include "curvy/pointtable.h"
-#include "curvy/radialmenu.h"
-#include "curvy/assetevents.h"
-#include "curvy/pythonnodetrust.h"
-#include "curvy/assetmanagermodel.h"
-#include "curvy/assetmanagerpanel.h"
-#include "curvy/assetpropertiessession.h"
-#include "curvy/selectpanel.h"
-#include "curvy/settings.h"
-#include "curvy/sketchdocument.h"
-#include "curvy/swatchestab.h"
-#include "curvy/swatchpalettecontroller.h"
-#include "curvy/pyconsolepanel.h"
-#include "curvy/scripteditorpanel.h"
-#include "curvy/scriptsmenu.h"
-#include "curvy/transformpanel.h"
-#include "curvy/timelinecontroller.h"
-#include "curvy/assetscontroller.h"
+#include "curvy/ringscontroller.h"
 #include "curvy/scriptingcontroller.h"
+#include "curvy/selecttool.h"
+#include "curvy/settingscontroller.h"
 #include "curvy/swatchescontroller.h"
 #include "curvy/workspacecontext.h"
-#include "curvy/workspacemodel.h"
 
 #include <newui/controllers.h>
-#include <newui/controls.h>
 #include <newui/frame.h>
-#include <newui/pen.h>
-#include <newui/rootview.h>
-#include <newui/runloop.h>
-#include <newui/toolframe.h>
 
-#include <array>
-#include <chrono>
 #include <cstdint>
-#include <deque>
-#include <set>
-#include <functional>
-#include <map>
-#include <memory>
+#include <filesystem>
 #include <optional>
 #include <string>
-#include <unordered_map>
+#include <vector>
+
+namespace newui {
+    class Label;
+    struct PenState;
+}
 
 namespace curvy {
+
+    class AssetEvents;
+    class AssetManagerModel;
+    class AssetManagerPanel;
+    class CanvasView;
+    class DocumentPanel;
+    class GeneratorPreviewStrip;
+    class GraphCrumbs;
+    class GraphView;
+    class LibraryDocument;
+    class Marquee;
+    class NodePanel;
+    class PerspectivePicker;
+    class PointTable;
+    class PyConsolePanel;
+    class PythonNodeTrust;
+    class RadialMenu;
+    class ScriptConsole;
+    class ScriptEditorPanel;
+    class SelectPanel;
+    class SketchDocument;
+    class SwatchesTab;
+    class TimelineBar;
+    class TimelineController;
+    class TimelinePanel;
+    class ToolOptionsCard;
+    class ToolOptionsPanel;
+    class TransformPanel;
+    class WorkspaceModel;
+    struct Settings;
 
     // The controller of the pen-and-keyboard workspace (Resources/workspace.newui: a thin top bar, the canvas, the hint bar). Tap Space
     // (or right-click / the pen's barrel button) opens the ring menu at the pointer; hold Space and release without using it also

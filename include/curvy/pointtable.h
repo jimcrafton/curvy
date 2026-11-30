@@ -5,6 +5,7 @@
 #include "curvy/sketchdocument.h"
 
 #include <newui/controls.h>
+#include <newui/delegate.h>
 #include <newui/segmentedcontrol.h>
 #include <newui/view.h>
 
@@ -61,6 +62,8 @@ namespace curvy {
         newui::Label* info_ = nullptr;
         newui::Label* status_ = nullptr;
         bool updating_ = false;
+        // Last, so that it goes first: the table's views may outlive it.
+        newui::Connections connections_;
     };
 
 }

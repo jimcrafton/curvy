@@ -39,6 +39,7 @@ namespace curvy {
 
     void ToolOptionsForm::clear() {
         updating_ = true;   // a field losing the focus as it goes must not commit
+        connections_.clear();
         if (host_ != nullptr) {
             for (Row& row : rows_) {
                 if (row.holder != nullptr) {
@@ -81,12 +82,12 @@ namespace curvy {
                     row.segments->setBounds(Rect(0.0f, kLineHeight + 3.0f, natural.width, controlHeight()));
                     holder->addChild(row.label);
                     holder->addChild(row.segments);
-                    row.segments->onSelectionChanged += [this, index](SegmentedControl& changed) {
+                    connections_.add(row.segments->onSelectionChanged, [this, index](SegmentedControl& changed) {
                         if (!updating_) {
                             apply(index, double(changed.selectedIndex()));
                         }
                         return SyncReturn::Handled;
-                    };
+                    });
                     break;
                 }
                 case ToolOption::Kind::Toggle: {
@@ -96,7 +97,7 @@ namespace curvy {
                     row.label->setBounds(Rect(kToggleSize + 6.0f, 0.0f, inside - kToggleSize - 6.0f, controlHeight()));
                     holder->addChild(row.toggle);
                     holder->addChild(row.label);
-                    row.toggle->onCheckedChanged += [this, index](Toggle& changed) {
+                    connections_.add(row.toggle->onCheckedChanged, [this, index](Toggle& changed) {
                         if (!updating_) {
                             apply(index, changed.isChecked() ? 1.0 : 0.0);
                             if (onToggled) {
@@ -104,7 +105,7 @@ namespace curvy {
                             }
                         }
                         return SyncReturn::Handled;
-                    };
+                    });
                     break;
                 }
                 case ToolOption::Kind::Action: {
@@ -120,13 +121,13 @@ namespace curvy {
                         button->setName("option_" + row.option.id + "_" + std::to_string(i));
                         button->setBounds(Rect(float(i) * (each + gap), kLineHeight + 3.0f, each, controlHeight()));
                         button->setVisible(true);
-                        button->onClick += [this, index, i](Control&) {
+                        connections_.add(button->onClick, [this, index, i](Control&) {
                             const ToolOption& option = rows_[index].option;
                             if (option.set) {
                                 option.set(double(i));
                             }
                             return SyncReturn::Handled;
-                        };
+                        });
                         holder->addChild(button);
                         row.buttons.push_back(button);
                     }
@@ -138,35 +139,35 @@ namespace curvy {
                     row.field->setBounds(Rect(96.0f, 2.0f, inside - 96.0f, 20.0f));
                     holder->addChild(row.label);
                     holder->addChild(row.field);
-                    row.field->onReturnPressed += [this, index](TextField&) {
+                    connections_.add(row.field->onReturnPressed, [this, index](TextField&) {
                         commitText(index, true);
                         return SyncReturn::Handled;
-                    };
-                    row.field->onLostFocus += [this, index](View&) {
+                    });
+                    connections_.add(row.field->onLostFocus, [this, index](View&) {
                         commitText(index, false);
                         return SyncReturn::Handled;
-                    };
+                    });
                     if (row.option.scrubUnit > 0.0 && row.option.scrubBegin && row.option.scrubChange) {
                         row.scrubber = NumberScrubber::attach(*row.label, row.option.scrubUnit, -1e9, 1e9);
-                        row.scrubber->onBegin += [this, index](NumberScrubber&, double& value) {
+                        connections_.add(row.scrubber->onBegin, [this, index](NumberScrubber&, double& value) {
                             const ToolOption& option = rows_[index].option;
                             if ((option.enabled && !option.enabled()) || !option.scrubBegin(value)) {
                                 return SyncReturn(SyncReturn::Ignored);
                             }
                             return SyncReturn(SyncReturn::Handled);
-                        };
-                        row.scrubber->onChange += [this, index](NumberScrubber&, double value) {
+                        });
+                        connections_.add(row.scrubber->onChange, [this, index](NumberScrubber&, double value) {
                             rows_[index].option.scrubChange(value);
                             refresh();
                             return SyncReturn::Handled;
-                        };
-                        row.scrubber->onEnd += [this, index](NumberScrubber&, bool changed) {
+                        });
+                        connections_.add(row.scrubber->onEnd, [this, index](NumberScrubber&, bool changed) {
                             if (rows_[index].option.scrubEnd) {
                                 rows_[index].option.scrubEnd(changed);
                             }
                             refresh();
                             return SyncReturn::Handled;
-                        };
+                        });
                     }
                     break;
                 }
@@ -180,13 +181,13 @@ namespace curvy {
                     holder->addChild(row.label);
                     holder->addChild(row.slider);
                     holder->addChild(row.field);
-                    row.slider->onValueChanged += [this, index](Slider& changed) {
+                    connections_.add(row.slider->onValueChanged, [this, index](Slider& changed) {
                         if (!updating_) {
                             apply(index, double(changed.value()));
                         }
                         return SyncReturn::Handled;
-                    };
-                    row.field->onReturnPressed += [this, index](TextField& field) {
+                    });
+                    connections_.add(row.field->onReturnPressed, [this, index](TextField& field) {
                         char* end = nullptr;
                         const std::string text = narrow(field.text());
                         const double parsed = std::strtod(text.c_str(), &end);
@@ -195,7 +196,7 @@ namespace curvy {
                         }
                         refresh();   // a refused value goes back to the kept one
                         return SyncReturn::Handled;
-                    };
+                    });
                     break;
                 }
             }

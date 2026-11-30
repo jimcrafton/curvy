@@ -69,13 +69,13 @@ namespace curvy {
                 }
                 auto* thumb = new PerspectiveThumb(kind, variant);
                 thumb->setBounds(Rect(0.0f, 0.0f, holder->bounds().width(), holder->bounds().height()));
-                thumb->onMouseDown += [this, kind, variant](View&, const Point&, std::uint32_t buttons, std::uint32_t) {
+                connections_.add(thumb->onMouseDown, [this, kind, variant](View&, const Point&, std::uint32_t buttons, std::uint32_t) {
                     if ((buttons & mbmLeftButton) == 0) {
-                        return SyncReturn::Ignored;
+                        return SyncReturn(SyncReturn::Ignored);
                     }
                     pick(kind, variant);
-                    return SyncReturn::Handled;
-                };
+                    return SyncReturn(SyncReturn::Handled);
+                });
                 holder->addChild(thumb);
                 cells_.push_back(thumb);
             }
@@ -83,13 +83,13 @@ namespace curvy {
         if (auto* close = find<ToolbarButton>(*card_, "pickerClose")) {
             close->setIcon("icons/close.svg");
             close->setIconSize(14.0f);
-            close->onClick += [this](Control&) {
+            connections_.add(close->onClick, [this](Control&) {
                 this->close();
                 if (onDismissed) {
                     onDismissed();
                 }
-                return SyncReturn::Handled;
-            };
+                return SyncReturn(SyncReturn::Handled);
+            });
         }
     }
 

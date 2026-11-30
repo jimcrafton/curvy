@@ -1,6 +1,7 @@
 #pragma once
 
 #include <newui/controls.h>
+#include <newui/delegate.h>
 #include <newui/geometry.h>
 #include <newui/subview.h>
 
@@ -58,6 +59,8 @@ namespace curvy {
         std::vector<PerspectiveThumb*> cells_;
         std::function<void(int, int)> onPick_;
         bool open_ = false;
+        // Last, so that it goes first: the card's views outlive the picker, which goes with its controller.
+        newui::Connections connections_;
     };
 
 }

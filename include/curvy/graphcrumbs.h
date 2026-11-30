@@ -1,6 +1,7 @@
 #pragma once
 
 #include <newui/controls.h>
+#include <newui/delegate.h>
 #include <newui/subview.h>
 
 #include <cstddef>
@@ -41,6 +42,8 @@ namespace curvy {
         newui::Label& current_;
         std::vector<Segment> segments_;
         std::size_t used_ = 0;
+        // Last, so that it goes first: the labels outlive the crumbs, which go with their controller.
+        newui::Connections connections_;
     };
 
 }

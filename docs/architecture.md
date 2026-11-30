@@ -153,3 +153,30 @@ is bookkeeping (hash lookups, string compares, allocation), so more JIT would no
 - `Selection.TheFrameOfALargeGraphIsCheapToMeasureWhileScrubbing`, `SketchPerf.*`, `AThousandsObjectDocumentStaysResponsive`: time budgets.
 - `curvy --check-workspace` and `--check-tools`: headless UI drives. GUI suite (`tests/gui`): real input; run on request.
 - Not written yet (DG-12 acceptance): a scaling test comparing one parametric edit at 100 and 1000 objects (at most about 3 times).
+
+## 8. The workspace window: controllers and teardown (2026-11-29)
+
+Sections 1 to 7 predate this; the window is no longer one class. `WorkspaceController` (a `newui::FrameController` owned by the frame)
+builds the window in `frameDidLoad()` and keeps only what the whole window shares: the document and its `DocumentController`, the
+`WorkspaceModel`, the settings, and the forwarders the tests use. Everything else is a feature controller or a panel owned by the root view:
+
+| Owned by | Component | What it does |
+|---|---|---|
+| frame | `WorkspaceController` | the document, model and settings; builds the rest; its own commands (undo / redo, trace layer, Select by, docks) |
+| root view | `SettingsController` | settings file, theme, window placement, the Settings dialog |
+| root view | `PanelsController` | the dock areas (`DockController`), the panel table, the right dock and floating panel windows, every menu |
+| root view | the panels | Document, Node, Transform, Select by, Tool options, Assets, Python console and editor, Timeline panel and bar |
+| root view | `GraphController` | the graph overlay, crumbs, the data window and its point table |
+| root view | `CommandsController` | the command registry, key map and actions |
+| root view | `AssetsController`, `CanvasInputController`, `RingsController`, `TimelineController`, `DocumentsController`, `LibraryController`, `ScriptingController`, `SwatchesController` | one feature each |
+
+**Free order.** The root view frees what it owns in the reverse of the order it was made (written once in `frameDidLoad()`), before any
+view goes; then the views go; the `WorkspaceController`, with the document, goes last. Closing the window and freeing the frame take the
+same path.
+
+**The rule.** An object refers only to what outlives it. Where the target can go first, the target tells the holder: `onFreeing()`
+through `connect()`, or `notification(Removing)` for an owner. Queued work is posted under its owner and withdrawn with `cancelPosts`.
+A component that subscribes to something outliving it uses `connect()`; a non-component helper (crumbs, cards, tabs) keeps its handlers in
+a `newui::Connections` declared last, so they go first. A `newui::Connection` is cleared by its delegate when the delegate goes. No
+weak references: a reference that could outlive its target is a design bug. Details: `WorkspaceController-restructure-plan.md` (stage 9)
+and `newui-component-ownership-plan.md` (section 11).

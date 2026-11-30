@@ -30,33 +30,33 @@ namespace curvy {
         updating_ = true;
         tabs_->setSegments({"Points", "Primitives", "Detail"});
         updating_ = false;
-        tabs_->onSelectionChanged += [this](SegmentedControl&) {
+        connections_.add(tabs_->onSelectionChanged, [this](SegmentedControl&) {
             if (!updating_) {
                 refresh();
             }
-            return SyncReturn::Handled;
-        };
-        sourceList_->onSelectionChanged += [this](DropDownList&) {
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connections_.add(sourceList_->onSelectionChanged, [this](DropDownList&) {
             if (!updating_ && sourceList_->selectedIndex().has_value()) {
                 source_ = *sourceList_->selectedIndex();
                 refresh();
             }
-            return SyncReturn::Handled;
-        };
-        filterField_->onReturnPressed += [this](TextField&) {
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connections_.add(filterField_->onReturnPressed, [this](TextField&) {
             const std::wstring text = filterField_->text();
             setFilter(std::string(text.begin(), text.end()));
-            return SyncReturn::Handled;
-        };
-        grid_->onSelectionChanged += [this](TableView&) {
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connections_.add(grid_->onSelectionChanged, [this](TableView&) {
             showStatus();
-            return SyncReturn::Handled;
-        };
+            return SyncReturn(SyncReturn::Handled);
+        });
         if (auto* copy = dynamic_cast<Button*>(find("pointTableCopyButton"))) {
-            copy->onClick += [this](Control&) {
+            connections_.add(copy->onClick, [this](Control&) {
                 copySelection();
-                return SyncReturn::Handled;
-            };
+                return SyncReturn(SyncReturn::Handled);
+            });
         }
         root_.setVisible(false);
     }

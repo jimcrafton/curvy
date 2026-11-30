@@ -182,10 +182,10 @@ namespace curvy {
             holder->addChild(sample_);
         }
         for (View* watched : {static_cast<View*>(&parent_), static_cast<View*>(strip_)}) {
-            watched->onSizeChanged += [this](View&, const Size&) {
+            connections_.add(watched->onSizeChanged, [this](View&, const Size&) {
                 fit();
                 return SyncReturn::Handled;
-            };
+            });
         }
         pressure_ = find<Toggle>(*strip_, "previewShowPressure");
         speed_ = find<Toggle>(*strip_, "previewShowSpeed");
@@ -193,12 +193,12 @@ namespace curvy {
         before_ = find<Toggle>(*strip_, "previewBefore");
         for (Toggle* toggle : {pressure_, speed_, width_, before_}) {
             if (toggle != nullptr) {
-                toggle->onCheckedChanged += [this](Toggle&) {
+                connections_.add(toggle->onCheckedChanged, [this](Toggle&) {
                     if (!updating_) {
                         refresh();
                     }
                     return SyncReturn::Handled;
-                };
+                });
             }
         }
         choice_ = find<DropDownList>(*strip_, "previewStrokeChoice");
@@ -209,12 +209,12 @@ namespace curvy {
             }
             choice_->setModel(model);
             choice_->setSelectedIndex(1);
-            choice_->onSelectionChanged += [this](DropDownList& list) {
+            connections_.add(choice_->onSelectionChanged, [this](DropDownList& list) {
                 if (!updating_ && list.selectedIndex().has_value()) {
                     chooseStroke(strokeChoices().at(*list.selectedIndex()));
                 }
                 return SyncReturn::Handled;
-            };
+            });
         }
     }
 
