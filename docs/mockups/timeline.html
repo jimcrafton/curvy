@@ -1,0 +1,83 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy timeline</title>
+<!-- The timeline (replaces timelineBar.html). Design: docs/mockups/timelineChosen.html and docs/timeline-research.md, "Owner's decision" (2026-12-01):
+     timeline A (rows = the node tree with summary rows) with exposure cells inline, one thin bar, no tool row, verbs in the timeline ring.
+     The same view sits in the bottom dock and, for the full dope sheet, in the canvas area (the way the graph view takes over); the crumb row is
+     shown only there. Keys / Curves is a mode of the rows; Normalise, Fit and the key readout are shown only in Curves.
+     Bar: crumb (Canvas > Dope sheet), the current frame (type a frame), "/ end  fps", First / Previous / Play / Next / Last, Loop, Key, Auto-key, the mode
+     in words, Curves-only Normalise / Fit / readout, and the ring hint at the right end.
+     Drawn in code (placeholders here): timelineHeaders (row tree: twirl, colour chip, name, eye / solo / lock, the value at the playhead and the key
+     diamond), timelineRuler (frame ticks and numbers, work range bar, markers, onion range, playhead flag), timelineRows (summary keys, key spans,
+     exposure cells, expression tracks, curves, box selection, playhead). The timeline ring (Space, the pen's barrel button, a press on a selected key) is
+     a RadialMenu made in code: Ease, Copy, Paste, Scale, Delete, Key, Keys / Curves, Full view.
+     Colours come from the theme at run time (text roles are set in code or in the .newui).
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/timeline.html -o Resources/timeline.newui --name timeline --fragment -->
+<link rel="stylesheet" href="preview.css">
+<style>
+  body { width: 1060px; height: 300px; margin: 0; font-family: "Segoe UI", sans-serif; font-size: 12px; }
+  #timelineBox { display: flex; flex-direction: column; width: 1060px; height: 300px; }
+  #timelineBar { display: flex; flex-direction: row; align-items: center; gap: 4px; height: 34px; padding: 0 8px; }
+  #timelineCrumb { display: flex; flex-direction: row; align-items: center; gap: 4px; width: 140px; }
+  #timelineCrumbSep { width: 10px; }
+  #timelineCrumbHere { width: 80px; font-weight: 700; }
+  #timelineFrame { width: 60px; font-size: 16px; text-align: right; }
+  #timelineRange { width: 80px; }
+  .step { width: 30px; }
+  #timelinePlay { width: 60px; }
+  .gap { width: 8px; }
+  #timelineMode { width: 50px; }
+  #timelineReadout { width: 160px; }
+  #timelineSpace { flex-grow: 1; }
+  #timelineHint { width: 140px; text-align: right; }
+  #timelineBody { display: flex; flex-direction: row; flex-grow: 1; }
+  #timelineHeadColumn { display: flex; flex-direction: column; width: 250px; }
+  #timelineSelectionCaption { height: 26px; padding: 0 8px; }
+  #timelineHeaders { flex-grow: 1; }
+  #timelineLaneColumn { display: flex; flex-direction: column; flex-grow: 1; }
+  #timelineRuler { height: 26px; }
+  #timelineRows { flex-grow: 1; }
+</style>
+</head>
+<body>
+  <div id="timelineBox">
+    <div id="timelineBar">
+      <div id="timelineCrumb">
+        <a id="timelineCrumbCanvas">Canvas</a>
+        <span id="timelineCrumbSep">&gt;</span>
+        <span id="timelineCrumbHere">Dope sheet</span>
+      </div>
+      <input id="timelineFrame" type="text" value="18">
+      <span id="timelineRange">/ 48  24 fps</span>
+      <button id="timelineFirst" class="step">|&lt;</button>
+      <button id="timelinePrev" class="step">&lt;</button>
+      <button id="timelinePlay">Play</button>
+      <button id="timelineNext" class="step">&gt;</button>
+      <button id="timelineLast" class="step">&gt;|</button>
+      <button id="timelineLoop">Loop</button>
+      <span id="timelineGap1" class="gap"></span>
+      <button id="timelineKey">Key</button>
+      <button id="timelineAutoKey">Auto-key</button>
+      <span id="timelineGap2" class="gap"></span>
+      <span id="timelineMode">Keys</span>
+      <button id="timelineNormalise">Normalise</button>
+      <button id="timelineFit">Fit</button>
+      <span id="timelineReadout">Move Y, frame 24: 120.0</span>
+      <span id="timelineSpace"></span>
+      <span id="timelineHint">Space: timeline ring</span>
+    </div>
+    <div id="timelineBody">
+      <div id="timelineHeadColumn">
+        <span id="timelineSelectionCaption">Ball selected</span>
+        <canvas id="timelineHeaders"></canvas>
+      </div>
+      <div id="timelineLaneColumn">
+        <canvas id="timelineRuler"></canvas>
+        <canvas id="timelineRows"></canvas>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

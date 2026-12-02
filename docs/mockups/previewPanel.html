@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy preview panel</title>
+<!-- The body of the right dock's Preview panel (docs/mockups/timelineChosen.html; owner, 2026-12-01): the page at the playhead, so the picture stays in
+     sight while the full dope sheet has the canvas area. previewView is drawn in code with the canvas renderer (scaled to fit, or 100% around the selection),
+     follows play and scrub, outlines the selection, and a click on a shape selects it. Fit / 100% set the zoom; Onion shows the onion skin; the label
+     names the frame. The panel tears off into a floating window like every right-dock panel. Colours come from the theme at run time.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/previewPanel.html -o Resources/previewPanel.newui --name previewPanel --fragment -->
+<link rel="stylesheet" href="preview.css">
+<style>
+  body { width: 266px; height: 210px; margin: 0; font-family: "Segoe UI", sans-serif; font-size: 12px; }
+  #previewPanelBox { display: flex; flex-direction: column; gap: 4px; padding: 6px; width: 266px; height: 210px; }
+  #previewView { flex-grow: 1; }
+  #previewButtons { display: flex; flex-direction: row; align-items: center; gap: 4px; height: 28px; }
+  #previewFit { width: 44px; }
+  #preview100 { width: 50px; }
+  #previewOnion { width: 56px; }
+  #previewSpace { flex-grow: 1; }
+  #previewFrame { width: 60px; text-align: right; }
+</style>
+</head>
+<body>
+  <div id="previewPanelBox">
+    <canvas id="previewView"></canvas>
+    <div id="previewButtons">
+      <button id="previewFit">Fit</button>
+      <button id="preview100">100%</button>
+      <button id="previewOnion">Onion</button>
+      <span id="previewSpace"></span>
+      <span id="previewFrame">frame 18</span>
+    </div>
+  </div>
+</body>
+</html>
