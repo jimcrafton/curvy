@@ -4,12 +4,17 @@
 #include "curvy/sketchdocument.h"
 #include "curvy/theme.h"
 
+#include "curvy/timelinescale.h"
+
 #include <newui/controls.h>
+#include <newui/mouse_constants.h>
 #include <newui/runloop.h>
 
 #include <chrono>
 #include <cmath>
 #include <functional>
+#include <initializer_list>
+#include <vector>
 
 namespace {
 
@@ -41,7 +46,7 @@ namespace {
 
         template <typename T>
         T& part(const char* name) {
-            T* found = dynamic_cast<T*>(timeline().bar().view().findView(name));
+            T* found = dynamic_cast<T*>(timeline().view().view().findView(name));
             EXPECT_NE(nullptr, found) << name;
             return *found;
         }
@@ -62,6 +67,30 @@ namespace {
         void click(const char* name) {
             newui::Button& button = part<newui::Button>(name);
             button.onClick(button);
+        }
+
+        // Shows the timeline and lays it out, so the ruler has a width.
+        curvy::TimelineRuler& shownRuler() {
+            window().runCommand("view.timeline");
+            frame_.rootView().updateLayout();
+            return timeline().view().ruler();
+        }
+
+        // A press at `from`, a drag through `through` and a release on the ruler, each a frame.
+        static void scrub(curvy::TimelineRuler& ruler, std::initializer_list<int> frames) {
+            const curvy::TimelineScale scale = ruler.scale();
+            const float y = ruler.bounds().height() * 0.5f;
+            bool first = true;
+            for (int frame : frames) {
+                const newui::Point at(scale.x(frame), y);
+                if (first) {
+                    ruler.onMouseDown(ruler, at, newui::mbmLeftButton, 0);
+                    first = false;
+                } else {
+                    ruler.onMouseMove(ruler, at, newui::mbmLeftButton, 0);
+                }
+            }
+            ruler.onMouseUp(ruler, newui::Point(0.0f, y), 0, 0);
         }
 
         // Runs `during` with the run loop running (timers need it), then ends the loop after `wait`, calling `after` first.
@@ -93,12 +122,16 @@ TEST_F(TimelineTest, isHiddenByDefaultAndTheViewCommandShowsItInTheBottomDock) {
     EXPECT_EQ(window().workspace().hintKeys(), "Timeline on");
     EXPECT_LT(window().canvas().bounds().size().height, full);
 
-    newui::SubView& strip = timeline().bar().view();
+    newui::SubView& strip = timeline().view().view();
     ASSERT_EQ(strip.parent(), frame_.rootView().findView("bottomAreaBody"));
-    const float body = strip.parent()->bounds().size().width;
-    EXPECT_GT(strip.bounds().width(), body * 0.9f);
-    EXPECT_FLOAT_EQ(strip.bounds().height(), curvy::TimelineBar::kHeight);
-    EXPECT_FLOAT_EQ(strip.findView("timelineBarBox")->bounds().width(), strip.bounds().width());
+    const newui::Size body = strip.parent()->bounds().size();
+    EXPECT_GT(strip.bounds().width(), body.width * 0.9f);
+    EXPECT_GT(strip.bounds().height(), body.height * 0.8f) << "the timeline fills the dock";
+    EXPECT_FLOAT_EQ(strip.findView("timelineBox")->bounds().width(), strip.bounds().width());
+    EXPECT_FLOAT_EQ(strip.findView("timelineBox")->bounds().height(), strip.bounds().height());
+    curvy::TimelineRuler& ruler = timeline().view().ruler();
+    EXPECT_GT(ruler.bounds().width(), body.width * 0.5f) << "the ruler fills its placeholder";
+    EXPECT_FLOAT_EQ(ruler.bounds().height(), strip.findView("timelineRuler")->bounds().height());
 
     window().runCommand("view.timeline");
     frame_.rootView().updateLayout();
@@ -176,10 +209,11 @@ TEST_F(TimelineTest, thePanelIsLastInTheRightDockCollapsedAndShowsTheDocumentsRa
     EXPECT_EQ(setting("timelineStart").text(), L"5");
     EXPECT_EQ(setting("timelineEnd").text(), L"60");
     EXPECT_EQ(setting("timelineWorkStart").text(), L"");
-    EXPECT_FLOAT_EQ(part<newui::Slider>("timelineScrub").minValue(), 5.0f);
-    EXPECT_FLOAT_EQ(part<newui::Slider>("timelineScrub").maxValue(), 60.0f);
+    EXPECT_EQ(timeline().view().ruler().state().range, (curvy::FrameRange{5, 60}));
+    EXPECT_EQ(part<newui::Label>("timelineRange").text(), "/ 60  24 fps");
     window().document().setFrameRate(30.0);
     EXPECT_EQ(setting("timelineFps").text(), L"30");
+    EXPECT_EQ(part<newui::Label>("timelineRange").text(), "/ 60  30 fps");
     window().undo();
     EXPECT_EQ(setting("timelineFps").text(), L"24");
 }
@@ -309,8 +343,8 @@ TEST_F(TimelineTest, theTransportCommandsMoveThePlayhead) {
     EXPECT_EQ(timeline().frame(), 0);
 }
 
-TEST_F(TimelineTest, theButtonsTheFieldAndTheScrubberMoveThePlayhead) {
-    window().runCommand("view.timeline");
+TEST_F(TimelineTest, theButtonsTheFieldAndTheRulerMoveThePlayhead) {
+    curvy::TimelineRuler& ruler = shownRuler();
     click("timelineNext");
     EXPECT_EQ(timeline().frame(), 1);
     click("timelineLast");
@@ -329,16 +363,121 @@ TEST_F(TimelineTest, theButtonsTheFieldAndTheScrubberMoveThePlayhead) {
     EXPECT_EQ(timeline().frame(), 10);
     EXPECT_EQ(field.text(), L"10");
 
-    part<newui::Slider>("timelineScrub").setValue(36.0f);
+    scrub(ruler, {36});
     EXPECT_EQ(timeline().frame(), 36);
     EXPECT_EQ(field.text(), L"36");
+    EXPECT_EQ(ruler.state().frame, 36);
+}
+
+TEST_F(TimelineTest, draggingOnTheRulerScrubsAndTheKeyboardGoesBackAfter) {
+    curvy::TimelineRuler& ruler = shownRuler();
+    std::vector<int> seen;
+    window().document().onTimeMoved += [this, &seen](curvy::GraphDocument&) {
+        seen.push_back(timeline().frame());
+        return newui::SyncReturn::Handled;
+    };
+    int used = 0;
+    timeline().onControlUsed += [&used](curvy::TimelineController&) {
+        ++used;
+        return newui::SyncReturn::Handled;
+    };
+    scrub(ruler, {4, 9, 9, 20, 200});
+    EXPECT_EQ(seen, (std::vector<int>{4, 9, 20, 48})) << "one move per new frame, clamped to the range";
+    EXPECT_EQ(used, 1) << "once, on the release";
+
+    window().document().setWorkRange(curvy::FrameRange{10, 30});
+    EXPECT_EQ(ruler.state().work, (curvy::FrameRange{10, 30}));
+    scrub(ruler, {40});
+    EXPECT_EQ(timeline().frame(), 40) << "the ruler picks any frame of the animation, outside the work range too";
 }
 
 TEST_F(TimelineTest, theStripFollowsATimeSetElsewhere) {
     window().runCommand("view.timeline");
     window().document().setTime(0.5);
     EXPECT_EQ(part<newui::TextField>("timelineFrame").text(), L"12");
-    EXPECT_FLOAT_EQ(part<newui::Slider>("timelineScrub").value(), 12.0f);
+    EXPECT_EQ(timeline().view().ruler().state().frame, 12);
+}
+
+TEST_F(TimelineTest, partsForLaterStagesAreHidden) {
+    window().runCommand("view.timeline");
+    for (const char* name : {"timelineCrumb", "timelineNormalise", "timelineFit", "timelineReadout"}) {
+        EXPECT_FALSE(part<newui::View>(name).isVisible()) << name;
+    }
+    EXPECT_EQ(part<newui::Label>("timelineMode").text(), "Keys");
+}
+
+TEST_F(TimelineTest, theRulerHeadersAndLanesAreShownAndFillTheirPlaces) {
+    window().runCommand("view.timeline");
+    curvy::TimelineView& view = timeline().view();
+    for (newui::View* drawn : {static_cast<newui::View*>(&view.ruler()), static_cast<newui::View*>(&view.headers()),
+                               static_cast<newui::View*>(&view.lanes())}) {
+        EXPECT_TRUE(drawn->isVisible()) << "a newui view starts hidden and is never painted until shown";
+        EXPECT_GT(drawn->bounds().width(), 0.0f);
+        EXPECT_GT(drawn->bounds().height(), 0.0f);
+    }
+}
+
+TEST_F(TimelineTest, loopOffStopsPlaybackOnTheLastFrame) {
+    EXPECT_TRUE(timeline().isLooping());
+    click("timelineLoop");
+    EXPECT_FALSE(timeline().isLooping());
+    EXPECT_FALSE(part<newui::Button>("timelineLoop").isChecked());
+    timeline().setFrame(47);
+    EXPECT_TRUE(timeline().advance(0.1));
+    EXPECT_EQ(timeline().frame(), 48) << "stays on the last frame instead of starting over";
+    EXPECT_TRUE(timeline().advance(0.1));
+    EXPECT_EQ(timeline().frame(), 48);
+
+    window().runCommand("timeline.loop");
+    EXPECT_TRUE(timeline().isLooping());
+    EXPECT_TRUE(part<newui::Button>("timelineLoop").isChecked());
+    EXPECT_EQ(window().workspace().hintKeys(), "Loop on");
+}
+
+TEST_F(TimelineTest, loopOffEndsPlay) {
+    window().runCommand("timeline.loop");
+    timeline().setShown(true);   // playback stops while the timeline is hidden
+    timeline().setFrame(46);
+    bool stopped = false;
+    inRunLoop([this]() { timeline().play(); }, std::chrono::milliseconds(400), [this, &stopped]() {
+        stopped = !timeline().isPlaying();
+        timeline().stop();
+    });
+    EXPECT_TRUE(stopped);
+    EXPECT_EQ(timeline().frame(), 48);
+    EXPECT_EQ(part<newui::Button>("timelinePlay").text(), "Play");
+}
+
+TEST_F(TimelineTest, theKeyAndAutoKeyButtonsKeyAndSwitch) {
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef layer = document.addLayer();
+    window().graph().selectionModel().set(layer);
+    timeline().setFrame(6);
+    click("timelineKey");
+    EXPECT_TRUE(document.hasKeyAtTime(xformOf(layer), "tx"));
+    EXPECT_EQ(window().workspace().hintKeys(), "Keyed 1 transform at frame 6");
+
+    EXPECT_FALSE(part<newui::Button>("timelineAutoKey").isChecked());
+    click("timelineAutoKey");
+    EXPECT_TRUE(document.autoKey());
+    EXPECT_TRUE(part<newui::Button>("timelineAutoKey").isChecked());
+    document.setAutoKey(false);
+    EXPECT_FALSE(part<newui::Button>("timelineAutoKey").isChecked()) << "the button follows the document";
+}
+
+TEST(TimelineScaleTest, mapsFramesAcrossTheWidthAndBack) {
+    const curvy::TimelineScale scale = curvy::TimelineScale::fit(curvy::FrameRange{0, 48}, 500.0f, 10.0f);
+    EXPECT_FLOAT_EQ(scale.x(0), 10.0f);
+    EXPECT_FLOAT_EQ(scale.x(48), 490.0f);
+    EXPECT_EQ(scale.frameAt(scale.x(17) + 3.0f), 17);
+    EXPECT_EQ(scale.frameAt(-100.0f), 0);
+    EXPECT_EQ(scale.frameAt(2000.0f), 48);
+    EXPECT_EQ(scale.stepFor(5.0f), 1);
+    EXPECT_EQ(scale.stepFor(48.0f), 5);
+
+    const curvy::TimelineScale offset = curvy::TimelineScale::fit(curvy::FrameRange{100, 100}, 200.0f, 10.0f);
+    EXPECT_FLOAT_EQ(offset.x(100), 10.0f) << "a one-frame range does not divide by zero";
+    EXPECT_EQ(offset.frameAt(150.0f), 100);
 }
 
 TEST_F(TimelineTest, leavingTheFieldDoesNotMoveAPlayheadBetweenTwoFrames) {

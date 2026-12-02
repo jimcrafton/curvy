@@ -683,6 +683,23 @@ node (`out['end'] = 12`, `out['half'] = 1`) and the resolution on the render nod
 the node is not changed (C++ `RenderOverrides`). See `docs/render-output.md`. C++:
 `SketchDocument::outputNode` / `ensureOutputNode`, `RenderJob`. Test: `ScriptModule.makesAnOutputNodeAndRendersItsFramesToDisk`.
 
+**Key edits (2026-12-01).** A key is named by a `(node, param, frame)` tuple (node: a node handle or an Object; frames at the document's
+frame rate). `doc.keys(node, param)` lists a float parameter's keys as `(frame, value, interpolation)` tuples, interpolation `'constant'`
+(holds), `'linear'` or `'smooth'`. `doc.retime_keys(keys, offset=0, factor=1, pivot=0)` moves and scales keys (new frame = pivot + (frame -
+pivot) * factor + offset, on the nearest whole frame; a key landing on one that does not move replaces it) and returns where they are now;
+`doc.delete_keys(keys)` removes them (a parameter's last key leaves a plain number) and returns how many; `doc.set_key_interp(keys, interp)`
+sets the interpolation and returns how many changed. Each is one undo step (inside a script run, the run's one step). C++:
+`GraphDocument::retimeGraphKeys` / `deleteGraphKeys` / `setGraphKeyInterp` (and `retimeKeyframes`, `KeyRef`), which the timeline uses too.
+Test: `ScriptModule.readsRetimesDeletesAndHoldsKeysInFrames`.
+
+**The timeline (2026-12-01): `curvy.timeline`.** A submodule that reaches the window's timeline through `ScriptTimelineHost`
+(`include/curvy/scriptmodule.h`), which `TimelineController` sets while it lives and clears in `beforeDestruction` (the same pattern as
+`ScriptActivityHost`); without a window the calls raise "the editor's timeline is not available here". Every call runs on the main thread
+(`guarded`). `rows()` gives `curvy.timeline.Row` snapshots (`kind` 'document' / 'layer' / 'group' / 'param', `depth`, `label`, `object` and
+`node` as node handles or None, `param`, `open`, `frames`, `expression`, `stepped`); `scope()` / `set_scope('selected' | 'all')`;
+`set_open(object, bool)`; `selected_keys()` and `select_keys(keys)` read and set the keys picked in the timeline (keys that do not exist are
+left out). C++: `TimelineRowModel`, `TimelineController::selectedKeys` / `setSelectedKeys`. Test: `TimelineKeysTest.scriptsReadTheRowsAndPickKeys`.
+
 `doc.ruler_origin` is an `(x, y)` pair, the point the rulers read zero at (points from the page's top left, default `(0, 0)`; set it from a tuple; raises
 for a non-finite number; not undoable, saved as `document.rulerOrigin`). The C++ side is `SketchDocument::guides()` and friends (`include/curvy/guides.h`); the file keeps them in `document.guides`
 (`{ list: [["v", 120.5], ["h", 40]], locked, visible }`, lenient reader: bad entries are dropped). Tests: `ScriptModule.guides`, `tests/test_guides.cpp`.

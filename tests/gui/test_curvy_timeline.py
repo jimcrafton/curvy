@@ -2,8 +2,8 @@ r"""GUI check of the timeline strip, with real mouse and keyboard.
 
     python tests\gui\test_curvy_timeline.py --exe out\build\x64-release\curvy.exe
 
-The View ring's Timeline slot (M) and the top bar's Timeline button show and hide the bottom dock, which holds the strip. Its buttons, frame
-field and scrubber move the playhead, Play runs it, and after a click or Return the keyboard is back with the canvas. The right dock's Timeline
+The View ring's Timeline slot (M) and the top bar's Timeline button show and hide the bottom dock, which holds the timeline. Its buttons, frame
+field and ruler move the playhead, Play runs it, and after a click or Return the keyboard is back with the canvas. The right dock's Timeline
 panel sets the frame range, the frame rate and the work range.
 """
 import os
@@ -64,16 +64,16 @@ class TimelineGui(CurvyCase):
         self.tap_space()   # the canvas has the keyboard, not the button
         self.app.key("escape")
 
-    def test_a_typed_frame_and_the_scrubber_move_the_playhead(self):
+    def test_a_typed_frame_and_the_ruler_move_the_playhead(self):
         field = self.app.find("timelineFrame")
         self.app.click_at((field.x + field.w - 4, field.y + field.h // 2))
         self.app.key("ctrl+a")
         self.app.type("12")
         self.app.key("enter")
         self.app.wait_until(lambda: self.frame() == 12, "the typed frame")
-        scrub = self.app.find("timelineScrub")
-        middle = scrub.y + scrub.h // 2
-        self.app.drag((scrub.x + scrub.w // 4, middle), (scrub.x + scrub.w - 2, middle))
+        ruler = self.app.find("timelineRuler")
+        middle = ruler.y + ruler.h // 2
+        self.app.drag((ruler.x + ruler.w // 4, middle), (ruler.x + ruler.w - 2, middle))
         self.app.wait_until(lambda: self.frame() == 48, "the scrubbed frame")
         self.tap_space()
         self.app.key("escape")

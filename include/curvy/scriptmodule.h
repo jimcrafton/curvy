@@ -17,6 +17,7 @@ namespace curvy {
     class KeyMap;
     class MessageLog;
     class TaskCenter;
+    class TimelineController;
     class SketchDocument;
     class SelectionModel;
     struct SnapOptions;
@@ -54,6 +55,17 @@ namespace curvy {
     void setScriptActivityHost(const ScriptActivityHost* host);
     // Clears the host only if it is still `host`.
     void clearScriptActivityHost(const ScriptActivityHost* host);
+
+    // What curvy.timeline reaches: the window's timeline (its rows and selected keys) and the document it shows. Set by the
+    // TimelineController while it lives, on the main thread; the calls run on the main thread.
+    // @reflect ignore=true
+    struct ScriptTimelineHost {
+        TimelineController* timeline = nullptr;
+        SketchDocument* document = nullptr;
+    };
+    void setScriptTimelineHost(const ScriptTimelineHost* host);
+    // Clears the host only if it is still `host`.
+    void clearScriptTimelineHost(const ScriptTimelineHost* host);
 
     // Runs `task` on the main thread, later; callable from any thread (the application passes RunLoop::post).
     using MainThreadPoster = std::function<void(std::function<void()>)>;

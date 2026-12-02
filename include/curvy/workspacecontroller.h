@@ -54,7 +54,7 @@ namespace curvy {
     class SelectPanel;
     class SketchDocument;
     class SwatchesTab;
-    class TimelineBar;
+    class TimelineView;
     class TimelineController;
     class TimelinePanel;
     class ToolOptionsCard;
@@ -403,7 +403,7 @@ namespace curvy {
         PyConsolePanel* consolePanel_ = nullptr;    // the Python panels only with a script console
         ScriptEditorPanel* editorPanel_ = nullptr;
         TimelinePanel* timelinePanel_ = nullptr;
-        TimelineBar* timelineBar_ = nullptr;
+        TimelineView* timelineView_ = nullptr;
         ActivityPanel* activityPanel_ = nullptr;
         // What the feature controllers refer to.
         std::optional<WorkspaceContext> context_;

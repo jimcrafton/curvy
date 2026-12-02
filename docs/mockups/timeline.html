@@ -19,7 +19,7 @@
 <style>
   body { width: 1060px; height: 300px; margin: 0; font-family: "Segoe UI", sans-serif; font-size: 12px; }
   #timelineBox { display: flex; flex-direction: column; width: 1060px; height: 300px; }
-  #timelineBar { display: flex; flex-direction: row; align-items: center; gap: 4px; height: 34px; padding: 0 8px; }
+  #timelineBar { display: flex; flex-direction: row; align-items: center; gap: 4px; height: 34px; padding: 4px; }
   #timelineCrumb { display: flex; flex-direction: row; align-items: center; gap: 4px; width: 140px; }
   #timelineCrumbSep { width: 10px; }
   #timelineCrumbHere { width: 80px; font-weight: 700; }
@@ -34,7 +34,8 @@
   #timelineHint { width: 140px; text-align: right; }
   #timelineBody { display: flex; flex-direction: row; flex-grow: 1; }
   #timelineHeadColumn { display: flex; flex-direction: column; width: 250px; }
-  #timelineSelectionCaption { height: 26px; padding: 0 8px; }
+  #timelineSelectionRow { display: flex; flex-direction: row; align-items: center; height: 26px; padding: 6px; }
+  #timelineSelectionCaption { flex-grow: 1; }
   #timelineHeaders { flex-grow: 1; }
   #timelineLaneColumn { display: flex; flex-direction: column; flex-grow: 1; }
   #timelineRuler { height: 26px; }
@@ -70,7 +71,7 @@
     </div>
     <div id="timelineBody">
       <div id="timelineHeadColumn">
-        <span id="timelineSelectionCaption">Ball selected</span>
+        <div id="timelineSelectionRow"><span id="timelineSelectionCaption">Ball selected</span></div>
         <canvas id="timelineHeaders"></canvas>
       </div>
       <div id="timelineLaneColumn">

@@ -118,7 +118,8 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `view.theme` | Toggle dark / light theme (allowed while busy) | View ring L | wired |
 | `view.graph` | Show / hide the node graph (allowed while busy) | View ring N; Tab (graph context; in the canvas the key filter still handles it) | wired |
 | `view.timeline` | Show / hide the timeline, in the bottom dock (hidden by default, saved with the docks; hiding it stops playback) | View ring M | wired |
-| `timeline.play` | Play / stop the animation by the wall clock, whole frames, looping over the work range (the frame range without one); shows the timeline (needs a document, like the other `timeline.*` commands) | none (command palette; bindable on the Keyboard page) | wired |
+| `timeline.play` | Play / stop the animation by the wall clock, whole frames, looping over the work range (the frame range without one), or stopping on its last frame with Loop off; shows the timeline (needs a document, like the other `timeline.*` commands); also the timeline's Play button | none (command palette; bindable on the Keyboard page) | wired |
+| `timeline.loop` | Loop playback on / off (on by default, not saved); also the timeline's Loop button | none (command palette; bindable on the Keyboard page) | wired |
 | `timeline.previousFrame` | Previous frame | none (command palette; bindable on the Keyboard page) | wired |
 | `timeline.nextFrame` | Next frame | none (command palette; bindable on the Keyboard page) | wired |
 | `timeline.firstFrame` | First frame of the work range (of the animation without one) | none (command palette; bindable on the Keyboard page) | wired |

@@ -28,7 +28,7 @@ per network, so a node is always addressed as `NodeRef(scope, id)`.
 | Graph document | `graphdocument.*` | Owns the `jitnodes::Network`; graph undo (`commitGraphEdit`), snapshots, scopes (`NodeRef`). |
 | Object <-> node sync | `documentlive.cpp`, `pathnode.*`, `shapenode.*`, `appearancenode.*`, `liveshape.*` | The node types and the code that mirrors objects into nodes and pulls graph edits back. The hot area. |
 | Canvas and tools | `canvasview.*`, `canvastools.cpp`, `shapetools.cpp`, `transformtools.cpp`, `cuttools.cpp`, `texttool.cpp`, `artboardtool.cpp`, `guides.cpp` | Input handling and overlays; each tool turns mouse/pen events into document calls. |
-| Panels | `stylepanel.*`, `shapepanel.*`, `textpanel.*`, `layerspanel.*`, `graphdock.*`, `timelinebar.*`, ... | Property docks and the node graph editor; read the model and call document methods. |
+| Panels | `stylepanel.*`, `shapepanel.*`, `textpanel.*`, `layerspanel.*`, `graphdock.*`, `timelineview.*` (with `timelineruler.*`, `timelinescale.*`), ... | Property docks and the node graph editor; read the model and call document methods. |
 | Files and export | `curvyfile.cpp` (.curvy, the native format), `sketchbin.cpp` (.skb), `io/svg/sketchsvg.cpp`, `io/pdf/` (PDF / AI import and export, fonts, encryption), `io/eps/epsexport.cpp`, `sketchexport.cpp` | Serialisation and output. |
 | Geometry | `pathops.cpp`, `pathflatten.cpp`, `textoutline.cpp`, `imagetrace.cpp` | Boolean ops, flattening, text to outlines, tracing. |
 | Checks | `sketchchecks.cpp`, `workspacechecks.cpp` | `--check-tools` and `--check-workspace` headless self-tests. |

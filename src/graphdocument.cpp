@@ -4,8 +4,11 @@
 #include "curvy/objectnode.h"
 #include "curvy/rendernode.h"
 
+#include <jitnodes/graph/animation.h>
+
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <memory>
 #include <stdexcept>
 
@@ -349,6 +352,134 @@ namespace curvy {
             commitGraphEdit(before, description);
         }
         return removed;
+    }
+
+    std::vector<jitnodes::Keyframe> GraphDocument::retimeKeyframes(const std::vector<jitnodes::Keyframe>& keys, const std::vector<double>& moving,
+                                                                   double offset, double factor, double pivot, double fps, std::vector<double>* moved) {
+        const auto isMoving = [&moving](double time) {
+            return std::any_of(moving.begin(), moving.end(), [time](double at) { return std::abs(at - time) < kKeyTolerance; });
+        };
+        const auto place = [&](double time) { return std::round((pivot + (time - pivot) * factor + offset) * fps) / fps; };
+        std::vector<jitnodes::Keyframe> movedKeys;
+        std::vector<jitnodes::Keyframe> staying;
+        for (const jitnodes::Keyframe& key : keys) {
+            if (isMoving(key.time)) {
+                jitnodes::Keyframe placed = key;
+                placed.time = place(key.time);
+                movedKeys.push_back(placed);
+            } else {
+                staying.push_back(key);
+            }
+        }
+        // The later of two moved keys on one frame wins: keys are in time order, so keep the last one placed at each time.
+        std::vector<jitnodes::Keyframe> result;
+        for (const jitnodes::Keyframe& key : staying) {
+            const bool covered = std::any_of(movedKeys.begin(), movedKeys.end(), [&key](const jitnodes::Keyframe& m) { return std::abs(m.time - key.time) < kKeyTolerance; });
+            if (!covered) {
+                result.push_back(key);
+            }
+        }
+        for (std::size_t i = 0; i < movedKeys.size(); ++i) {
+            const bool laterOnSameFrame = std::any_of(movedKeys.begin() + std::ptrdiff_t(i) + 1, movedKeys.end(),
+                                                      [&](const jitnodes::Keyframe& m) { return std::abs(m.time - movedKeys[i].time) < kKeyTolerance; });
+            if (!laterOnSameFrame) {
+                result.push_back(movedKeys[i]);
+            }
+        }
+        jitnodes::sortKeyframes(result);
+        if (moved != nullptr) {
+            moved->clear();
+            for (double time : moving) {
+                const bool found = std::any_of(keys.begin(), keys.end(), [time](const jitnodes::Keyframe& key) { return std::abs(key.time - time) < kKeyTolerance; });
+                moved->push_back(found ? place(time) : time);
+            }
+        }
+        return result;
+    }
+
+    void GraphDocument::setGraphKeyframesLive(const NodeRef& ref, const std::string& name, std::vector<jitnodes::Keyframe> keys) {
+        jitnodes::Network& net = networkOf(ref.scope);
+        net.node(ref.id).setKeyframes(name, std::move(keys));
+        net.markDirty(ref.id);
+        graphChanged();
+    }
+
+    std::vector<KeyRef> GraphDocument::retimeGraphKeys(const std::vector<KeyRef>& keys, double offset, double factor, double pivot,
+                                                       const std::string& description) {
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        std::map<std::pair<NodeRef, std::string>, std::vector<std::size_t>> byParam;
+        for (std::size_t i = 0; i < keys.size(); ++i) {
+            byParam[{keys[i].node, keys[i].param}].push_back(i);
+        }
+        std::vector<KeyRef> result = keys;
+        const double fps = network_->fps();
+        for (const auto& [param, indices] : byParam) {
+            if (!hasNode(param.first)) {
+                continue;
+            }
+            jitnodes::Network& net = networkOf(param.first.scope);
+            jitnodes::Node& node = net.node(param.first.id);
+            std::vector<double> moving;
+            for (std::size_t index : indices) {
+                moving.push_back(keys[index].time);
+            }
+            std::vector<double> moved;
+            node.setKeyframes(param.second, retimeKeyframes(node.keyframes(param.second), moving, offset, factor, pivot, fps, &moved));
+            net.markDirty(param.first.id);
+            for (std::size_t i = 0; i < indices.size(); ++i) {
+                result[indices[i]].time = moved[i];
+            }
+        }
+        commitGraphEdit(before, description);
+        return result;
+    }
+
+    std::size_t GraphDocument::deleteGraphKeys(const std::vector<KeyRef>& keys, const std::string& description) {
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        std::size_t removed = 0;
+        for (const KeyRef& key : keys) {
+            if (!hasNode(key.node)) {
+                continue;
+            }
+            jitnodes::Network& net = networkOf(key.node.scope);
+            if (dropKey(net.node(key.node.id), key.param, key.time)) {
+                net.markDirty(key.node.id);
+                ++removed;
+            }
+        }
+        if (removed > 0) {
+            commitGraphEdit(before, description);
+        }
+        return removed;
+    }
+
+    std::size_t GraphDocument::setGraphKeyInterp(const std::vector<KeyRef>& keys, jitnodes::KeyInterp interp, const std::string& description) {
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        std::size_t changed = 0;
+        for (const KeyRef& ref : keys) {
+            if (!hasNode(ref.node)) {
+                continue;
+            }
+            jitnodes::Network& net = networkOf(ref.node.scope);
+            jitnodes::Node& node = net.node(ref.node.id);
+            std::vector<jitnodes::Keyframe> list = node.keyframes(ref.param);
+            bool hit = false;
+            for (jitnodes::Keyframe& key : list) {
+                if (std::abs(key.time - ref.time) < kKeyTolerance && key.interp != interp) {
+                    key.interp = interp;
+                    hit = true;
+                }
+            }
+            if (hit) {
+                node.setKeyframes(ref.param, std::move(list));
+                net.markDirty(ref.node.id);
+                ++changed;
+            }
+        }
+        if (changed > 0) {
+            commitGraphEdit(before, description);
+        }
+        return changed;
     }
 
     void GraphDocument::setAutoKey(bool on) {

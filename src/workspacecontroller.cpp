@@ -14,7 +14,7 @@
 #include "curvy/settingsdialog.h"
 #include "curvy/shapegeometry.h"
 #include "curvy/theme.h"
-#include "curvy/timelinebar.h"
+#include "curvy/timelineview.h"
 #include "curvy/timelinecontroller.h"
 #include "curvy/timelinepanel.h"
 #include "curvy/traceimagetool.h"
@@ -102,7 +102,7 @@ namespace curvy {
         if (bottom == nullptr) {
             throw std::runtime_error("WorkspaceController: the window has no view named \"bottomAreaBody\"");
         }
-        timelineBar_ = frame_.rootView().createOwned<TimelineBar>(*bottom);
+        timelineView_ = frame_.rootView().createOwned<TimelineView>(*bottom);
     }
 
     void WorkspaceController::forgetRootOwned() {
@@ -127,7 +127,7 @@ namespace curvy {
         consolePanel_ = nullptr;
         editorPanel_ = nullptr;
         timelinePanel_ = nullptr;
-        timelineBar_ = nullptr;
+        timelineView_ = nullptr;
         activityPanel_ = nullptr;
         timeline_ = nullptr;
         library_ = nullptr;
@@ -318,7 +318,7 @@ namespace curvy {
                                           activity_->log(), activity_->tasks()});
         createAssetsController();
         createInputControllers();
-        timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, panels_->docks(), *timelineBar_, *timelinePanel_,
+        timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, panels_->docks(), *timelineView_, *timelinePanel_,
                                                                        graphView_->selectionModel());
         timeline_->canMoveTime.set(*this, [this]() { return !busy(); });
         createDocumentsController();

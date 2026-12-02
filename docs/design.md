@@ -223,7 +223,8 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
   - GUI suite (release): 283 tests, 281 pass, 1 skipped (needs two screens), 1 fails on the known missing `brushCorners.py` sample.
 - **Stage 2 (2026-11-28): the timeline.** The first feature controller, and the pattern for the others.
   - `TimelineController` (`include/curvy/timelinecontroller.h`) is owned by the root view and takes the `WorkspaceContext`. It owns the
-    strip, `TimelineBar` (ported from `main`; it only shows a `TimelineState` and says what the user did), the play timer, the frame range
+    strip, `TimelineBar` (ported from `main`; it only shows a `TimelineState` and says what the user did; replaced 2026-12-01 by `TimelineView`
+    with its ruler, see `docs/timeline-research.md`), the play timer, the frame range
     (0..48, not saved) and the commands `view.timeline` and `timeline.*`. The workspace asks it for nothing it can be told through the
     context, except the `DockController` it is given; it hears back through `canMoveTime` (not while a file task runs) and
     `onControlUsed` (the keyboard goes back to the canvas or graph).

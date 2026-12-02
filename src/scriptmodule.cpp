@@ -17,6 +17,7 @@
 #include "curvy/sketchdocument.h"
 #include "curvy/snapper.h"
 #include "curvy/taskcenter.h"
+#include "curvy/timelinecontroller.h"
 #include "curvy/tracedimensions.h"
 #include "curvy/wranglecheck.h"
 
@@ -278,6 +279,55 @@ namespace curvy {
                 return 0;
             }
             return document.scopeOfSubnet(refOf(document, parent));
+        }
+
+        // ---- Keys: a script names one as (node, param, frame), frames at the document's frame rate ----
+
+        jitnodes::KeyInterp interpFrom(const std::string& name) {
+            if (name == "constant") {
+                return jitnodes::KeyInterp::constant;
+            }
+            if (name == "linear") {
+                return jitnodes::KeyInterp::linear;
+            }
+            if (name == "smooth") {
+                return jitnodes::KeyInterp::smooth;
+            }
+            throw std::invalid_argument("interpolation is 'constant', 'linear' or 'smooth', not '" + name + "'");
+        }
+
+        const char* interpName(jitnodes::KeyInterp interp) {
+            switch (interp) {
+                case jitnodes::KeyInterp::constant:
+                    return "constant";
+                case jitnodes::KeyInterp::smooth:
+                    return "smooth";
+                case jitnodes::KeyInterp::linear:
+                    break;
+            }
+            return "linear";
+        }
+
+        std::vector<KeyRef> keyRefsOf(SketchDocument& document, const py::iterable& keys) {
+            const double fps = document.network().fps();
+            std::vector<KeyRef> refs;
+            for (const py::handle item : keys) {
+                const py::sequence key = py::reinterpret_borrow<py::sequence>(item);
+                if (key.size() != 3) {
+                    throw std::invalid_argument("a key is (node, param, frame)");
+                }
+                refs.push_back(KeyRef{refOf(document, key[0]), key[1].cast<std::string>(), key[2].cast<double>() / fps});
+            }
+            return refs;
+        }
+
+        py::list keyTuples(SketchDocument& document, const std::vector<KeyRef>& keys) {
+            const double fps = document.network().fps();
+            py::list out;
+            for (const KeyRef& key : keys) {
+                out.append(py::make_tuple(wrapNode(document, key.node), key.param, std::round(key.time * fps * 1e6) / 1e6));
+            }
+            return out;
         }
 
         newui::Color colorOf(const Rgba& value) {
@@ -1513,6 +1563,39 @@ namespace curvy {
                      "document stay as they are; returns the paths written. path/start/end/step, when given, replace the node's own for this "
                      "render only (the node is not changed). Blocks until done. Not an undo step.")
 
+                .def("keys", [](const ScriptDocument& d, const py::object& node, const std::string& param) {
+                         SketchDocument& doc = d.get();
+                         const NodeRef ref = refOf(doc, node);
+                         if (!doc.node(ref).hasFloat(param)) {
+                             throw std::invalid_argument("the node has no float parameter '" + param + "'");
+                         }
+                         const double fps = doc.network().fps();
+                         py::list out;
+                         for (const jitnodes::Keyframe& key : doc.node(ref).keyframes(param)) {
+                             out.append(py::make_tuple(std::round(key.time * fps * 1e6) / 1e6, key.value, interpName(key.interp)));
+                         }
+                         return out;
+                     }, py::arg("node"), py::arg("param"),
+                     "The keys of a float parameter as (frame, value, interpolation) tuples, in time order; interpolation is 'constant', "
+                     "'linear' or 'smooth' (how the segment after the key goes).")
+                .def("retime_keys", [](const ScriptDocument& d, const py::iterable& keys, double offset, double factor, double pivot) {
+                         SketchDocument& doc = d.get();
+                         const double fps = doc.network().fps();
+                         return keyTuples(doc, doc.retimeGraphKeys(keyRefsOf(doc, keys), offset / fps, factor, pivot / fps, "Retime Keys"));
+                     }, py::arg("keys"), py::arg("offset") = 0.0, py::arg("factor") = 1.0, py::arg("pivot") = 0.0,
+                     "Moves and scales keys, each (node, param, frame): a key's new frame is pivot + (frame - pivot) * factor + offset, on the "
+                     "nearest whole frame. A key landing on one that does not move replaces it. One undo step; returns the keys where they are now.")
+                .def("delete_keys", [](const ScriptDocument& d, const py::iterable& keys) {
+                         SketchDocument& doc = d.get();
+                         return doc.deleteGraphKeys(keyRefsOf(doc, keys), "Delete Keys");
+                     }, py::arg("keys"),
+                     "Removes keys, each (node, param, frame), as one undo step; a parameter's last key leaves it a plain number. Returns how many went.")
+                .def("set_key_interp", [](const ScriptDocument& d, const py::iterable& keys, const std::string& interp) {
+                         SketchDocument& doc = d.get();
+                         return doc.setGraphKeyInterp(keyRefsOf(doc, keys), interpFrom(interp), "Key Interpolation");
+                     }, py::arg("keys"), py::arg("interp"),
+                     "Sets how the segment after each key goes ('constant' holds, 'linear', 'smooth') as one undo step; returns how many changed.")
+
                 .def_property("ruler_origin",[](const ScriptDocument& d) { return std::make_pair(d.get().rulerOrigin().x, d.get().rulerOrigin().y); },
                               [](const ScriptDocument& d, const std::pair<double, double>& origin) { d.get().setRulerOrigin(RulerOrigin{origin.first, origin.second}); },
                               "Where the rulers read zero, an (x, y) pair in points from the page's top left (0, 0 by default). Not undoable; raises for a non-finite number.")
@@ -2214,6 +2297,112 @@ namespace curvy {
                "state is 'queued', 'running', 'done', 'failed' or 'cancelled'.");
         }
 
+        const ScriptTimelineHost*& timelineHost() {
+            static const ScriptTimelineHost* host = nullptr;
+            return host;
+        }
+
+        const ScriptTimelineHost& requireTimeline() {
+            const ScriptTimelineHost* host = timelineHost();
+            if (host == nullptr || host->timeline == nullptr || host->document == nullptr) {
+                throw std::runtime_error("the editor's timeline is not available here");
+            }
+            return *host;
+        }
+
+        // One row of the timeline as a script sees it: a snapshot.
+        struct ScriptTimelineRow {
+            std::string kind, label, param, expression;
+            int depth = 0;
+            bool open = true, stepped = false;
+            py::object object, node;
+            std::vector<double> frames;
+        };
+
+        const char* rowKindName(TimelineRowKind kind) {
+            switch (kind) {
+                case TimelineRowKind::Document:
+                    return "document";
+                case TimelineRowKind::Layer:
+                    return "layer";
+                case TimelineRowKind::Group:
+                    return "group";
+                case TimelineRowKind::Param:
+                    break;
+            }
+            return "param";
+        }
+
+        void bindTimeline(py::module_& curvy) {
+            py::module_ timeline = curvy.def_submodule("timeline", "The editor's timeline: its rows and the keys picked in it.");
+            py::class_<ScriptTimelineRow>(timeline, "Row", "One row of the timeline (a snapshot).")
+                .def_readonly("kind", &ScriptTimelineRow::kind, "'document', 'layer', 'group' or 'param'.")
+                .def_readonly("depth", &ScriptTimelineRow::depth)
+                .def_readonly("label", &ScriptTimelineRow::label)
+                .def_readonly("object", &ScriptTimelineRow::object, "The layer or group (a node handle); None for the document.")
+                .def_readonly("node", &ScriptTimelineRow::node, "A parameter row's node (a node handle), else None.")
+                .def_readonly("param", &ScriptTimelineRow::param)
+                .def_readonly("open", &ScriptTimelineRow::open)
+                .def_readonly("frames", &ScriptTimelineRow::frames, "The frames that hold a key (summary rows: every key under the row).")
+                .def_readonly("expression", &ScriptTimelineRow::expression)
+                .def_readonly("stepped", &ScriptTimelineRow::stepped, "Every key holds its value: the row is drawn as exposure cells.")
+                .def("__repr__", [](const ScriptTimelineRow& r) { return "Row(" + r.kind + ", '" + r.label + "')"; });
+
+            timeline.def("rows", []() {
+                const ScriptTimelineHost& host = requireTimeline();
+                std::vector<ScriptTimelineRow> rows;
+                for (const TimelineRow& row : host.timeline->rows().rows()) {
+                    ScriptTimelineRow out;
+                    out.kind = rowKindName(row.kind);
+                    out.label = row.label;
+                    out.depth = row.depth;
+                    out.param = row.param;
+                    out.expression = row.expression;
+                    out.open = row.open;
+                    out.stepped = row.stepped;
+                    out.frames = row.keyFrames;
+                    out.object = row.object.valid() ? wrapNode(*host.document, row.object) : py::none();
+                    out.node = row.node.valid() ? wrapNode(*host.document, row.node) : py::none();
+                    rows.push_back(std::move(out));
+                }
+                return rows;
+            }, "The timeline's rows, top first, as Row objects.");
+            timeline.def("scope", []() {
+                return requireTimeline().timeline->rows().scope() == TimelineScope::All ? "all" : "selected";
+            }, "'selected' (the objects of the selection, every one when nothing is selected) or 'all'.");
+            timeline.def("set_scope", [](const std::string& scope) {
+                if (scope != "selected" && scope != "all") {
+                    throw std::invalid_argument("scope is 'selected' or 'all', not '" + scope + "'");
+                }
+                requireTimeline().timeline->rows().setScope(scope == "all" ? TimelineScope::All : TimelineScope::Selected);
+            }, py::arg("scope"));
+            timeline.def("set_open", [](const py::object& object, bool open) {
+                const ScriptTimelineHost& host = requireTimeline();
+                host.timeline->rows().setOpen(refOf(*host.document, object), open);
+            }, py::arg("object"), py::arg("open"), "Opens or closes a layer's or group's rows.");
+            timeline.def("selected_keys", []() {
+                const ScriptTimelineHost& host = requireTimeline();
+                return keyTuples(*host.document, host.timeline->selectedKeys());
+            }, "The keys picked in the timeline, each (node, param, frame).");
+            timeline.def("select_keys", [](const py::iterable& keys) {
+                const ScriptTimelineHost& host = requireTimeline();
+                host.timeline->setSelectedKeys(keyRefsOf(*host.document, keys));
+            }, py::arg("keys"), "Picks these keys (each (node, param, frame)) in the timeline; keys that do not exist are left out.");
+            for (const char* name : {"rows", "scope", "set_scope", "set_open", "selected_keys", "select_keys"}) {
+                timeline.attr(name) = guarded(timeline.attr(name));
+            }
+        }
+
+    }
+
+    void setScriptTimelineHost(const ScriptTimelineHost* host) {
+        timelineHost() = host;
+    }
+
+    void clearScriptTimelineHost(const ScriptTimelineHost* host) {
+        if (timelineHost() == host) {
+            timelineHost() = nullptr;
+        }
     }
 
     void setScriptActivityHost(const ScriptActivityHost* host) {
@@ -2249,6 +2438,7 @@ namespace curvy {
         bindDocument(module);
         bindCommands(module);
         bindActivity(module);
+        bindTimeline(module);
         bindInput(module);
         module.def("progress", [](float fraction, const std::string& message) {
             Dispatch& state = dispatch();

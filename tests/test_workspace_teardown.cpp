@@ -220,7 +220,7 @@ TEST_P(WorkspaceTeardownTest, theRootViewFreesWhatItOwnsLastMadeFirstThenTheView
     EXPECT_LT(position(&window().panels()), position(&window().documentPanel()));
     EXPECT_LT(position(&window().timeline().panel()), position(&window().timeline()));
     EXPECT_LT(position(&window().nodePanel()), position(&window().timeline()));
-    EXPECT_LT(position(&window().timeline().bar()), position(&window().timeline()));
+    EXPECT_LT(position(&window().timeline().view()), position(&window().timeline()));
     EXPECT_LT(position(&window().assetPanel()), position(&window().timeline()));
 
     std::vector<newui::Component*> freed;

@@ -16,6 +16,25 @@
 
 namespace curvy {
 
+    // One key of a float parameter, named by its time in seconds (a parameter has at most one key at a time).
+    // @reflect ignore=true
+    struct KeyRef {
+        NodeRef node;
+        std::string param;
+        double time = 0.0;
+
+        bool operator==(const KeyRef& other) const { return node == other.node && param == other.param && time == other.time; }
+        bool operator<(const KeyRef& other) const {
+            if (node != other.node) {
+                return node < other.node;
+            }
+            if (param != other.param) {
+                return param < other.param;
+            }
+            return time < other.time;
+        }
+    };
+
     // A newui Document that owns a jitnodes Network and the one undo stack shared by graph and (in derived classes) other edits.
     // It knows nothing of sketch types, so it is testable alone.
     class GraphDocument : public newui::Document {
@@ -122,6 +141,22 @@ namespace curvy {
         // Removes each parameter's key at the current time, as one undo step (none when there was no such key), as removeGraphKey does.
         // Returns how many keys went.
         std::size_t removeGraphKeys(const std::vector<ParamRef>& params, const std::string& description);
+
+        // Moves and scales keys (any time, not only the current one): each key's new time is pivot + (time - pivot) * factor + offset
+        // (seconds), put on the nearest whole frame of the document's frame rate. A key that lands where a key that is not moving is
+        // replaces it; moved keys that land on one frame keep the one that was later. One undo step (none when nothing moved); returns
+        // where the keys are now, in the same order (a key that was not found keeps its old time).
+        std::vector<KeyRef> retimeGraphKeys(const std::vector<KeyRef>& keys, double offset, double factor, double pivot, const std::string& description);
+        // Removes these keys as one undo step; a parameter's last key leaves it a plain number at the value it had. Returns how many went.
+        std::size_t deleteGraphKeys(const std::vector<KeyRef>& keys, const std::string& description);
+        // Sets how the segment after each key is interpolated, as one undo step; returns how many keys changed.
+        std::size_t setGraphKeyInterp(const std::vector<KeyRef>& keys, jitnodes::KeyInterp interp, const std::string& description);
+        // One step of a key drag (no undo step; the drag records it with commitGraphEdit): replaces a parameter's keys.
+        void setGraphKeyframesLive(const NodeRef& ref, const std::string& name, std::vector<jitnodes::Keyframe> keys);
+        // What retimeGraphKeys does to one parameter's keys: `moving` are the times (seconds) of the keys that move, `fps` the frame rate.
+        // Returns the new keys, sorted by time, and in `moved` where each moving key went (same order as `moving`).
+        static std::vector<jitnodes::Keyframe> retimeKeyframes(const std::vector<jitnodes::Keyframe>& keys, const std::vector<double>& moving, double offset,
+                                                               double factor, double pivot, double fps, std::vector<double>* moved = nullptr);
 
         // Auto-key: while it is on, an edit of a float parameter that is not keyed (setGraphParam, setGraphFloats, setGraphFloatLive) keys it
         // at the current time instead of changing its stored value. Those edits also replace an expression that drives the parameter. A

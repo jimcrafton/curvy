@@ -11,39 +11,89 @@ namespace curvy {
 
     using namespace newui;
 
-    TimelineController::TimelineController(WorkspaceContext& context, DockController& docks, TimelineBar& bar, TimelinePanel& panel,
-                                           const SelectionModel& selection)
-        : context_(context), docks_(docks), bar_(bar), panel_(panel), selection_(selection) {
-        connect(bar_.onAction, [this](TimelineBar&, TimelineBar::Action action) {
+    TimelineController::TimelineController(WorkspaceContext& context, DockController& docks, TimelineView& view, TimelinePanel& panel,
+                                           SelectionModel& selection)
+        : context_(context), docks_(docks), view_(view), panel_(panel), selection_(selection), rows_(context.document, selection) {
+        connect(rows_.onChanged, [this](TimelineRowModel&) {
+            showRows();
+            return SyncReturn::Handled;
+        });
+        connect(view_.onRowToggled, [this](TimelineView&, const TimelineRow& row) {
+            if (row.object.valid()) {
+                rows_.setOpen(row.object, !row.open);
+            }
+            return SyncReturn::Handled;
+        });
+        connect(view_.lanes().onKeyPress, [this](TimelineLanes&, const TimelineKeyPress& press) {
+            pickKeys(press.row, press.frame, press.additive);
+            return SyncReturn::Handled;
+        });
+        connect(view_.lanes().onKeyDrag, [this](TimelineLanes&, const TimelineKeyDrag& drag) {
+            dragKeys(drag);
+            return SyncReturn::Handled;
+        });
+        connect(view_.lanes().onKeyDragEnd, [this](TimelineLanes&) {
+            endKeyDrag();
+            onControlUsed(*this);
+            return SyncReturn::Handled;
+        });
+        connect(view_.lanes().onBoxSelect, [this](TimelineLanes&, const TimelineBox& box) {
+            if (box.empty) {
+                if (!box.additive) {
+                    clearSelectedKeys();
+                }
+            } else {
+                boxKeys(box.firstRow, box.lastRow, box.firstFrame, box.lastFrame, box.additive);
+            }
+            onControlUsed(*this);
+            return SyncReturn::Handled;
+        });
+        connect(selection_.onChanged, [this](SelectionModel&) {
+            if (!context_.document.isLocked()) {
+                rows_.rebuild();
+            }
+            return SyncReturn::Handled;
+        });
+        connect(view_.onAction, [this](TimelineView&, TimelineView::Action action) {
             switch (action) {
-                case TimelineBar::Action::First:
+                case TimelineView::Action::First:
                     goToStart();
                     break;
-                case TimelineBar::Action::Previous:
+                case TimelineView::Action::Previous:
                     step(-1);
                     break;
-                case TimelineBar::Action::PlayStop:
+                case TimelineView::Action::PlayStop:
                     togglePlay();
                     break;
-                case TimelineBar::Action::Next:
+                case TimelineView::Action::Next:
                     step(1);
                     break;
-                case TimelineBar::Action::Last:
+                case TimelineView::Action::Last:
                     goToEnd();
+                    break;
+                case TimelineView::Action::Loop:
+                    setLooping(!loop_);
+                    break;
+                case TimelineView::Action::Key:
+                    keySelection();
+                    break;
+                case TimelineView::Action::AutoKey:
+                    setAutoKey(!context_.document.autoKey());
                     break;
             }
             return SyncReturn::Handled;
         });
-        connect(bar_.onFrameChosen, [this](TimelineBar&, int frame) {
+        connect(view_.onFrameChosen, [this](TimelineView&, int frame) {
             setFrame(frame);
             return SyncReturn::Handled;
         });
-        connect(bar_.onUsed, [this](TimelineBar&) {
+        connect(view_.onUsed, [this](TimelineView&) {
             onControlUsed(*this);
             return SyncReturn::Handled;
         });
         connect(context_.document.onTimeMoved, [this](GraphDocument&) {
             refresh();   // a script moves the time too
+            view_.showValues(rows_.values());
             return SyncReturn::Handled;
         });
         connect(context_.document.onTimelineChanged, [this](SketchDocument&) {
@@ -54,6 +104,8 @@ namespace curvy {
             // The frame rate is the graph's, so an undo of it arrives here. A load does too, on its worker thread: documentShown follows it.
             if (!context_.document.isLocked() && canMoveTime.call(true)) {
                 refresh();
+                rows_.rebuild();
+                pruneKeys();
             }
             return SyncReturn::Handled;
         });
@@ -74,6 +126,10 @@ namespace curvy {
             return SyncReturn::Handled;
         });
         refresh();
+        rows_.rebuild();
+        scriptHost_.timeline = this;
+        scriptHost_.document = &context_.document;
+        setScriptTimelineHost(&scriptHost_);
     }
 
     void TimelineController::keySelection() {
@@ -181,6 +237,10 @@ namespace curvy {
         transport("timeline.setWorkStart", "Start the work range at this frame", [](TimelineController& timeline) { timeline.setWorkStart(); });
         transport("timeline.setWorkEnd", "End the work range at this frame", [](TimelineController& timeline) { timeline.setWorkEnd(); });
         transport("timeline.clearWorkRange", "Clear the work range", [](TimelineController& timeline) { timeline.clearWorkRange(); });
+        transport("timeline.loop", "Loop playback on / off", [](TimelineController& timeline) {
+            timeline.setLooping(!timeline.isLooping());
+            timeline.context_.model.say(timeline.isLooping() ? "Loop on" : "Loop off");
+        });
         const auto keying = [this, &commands](const char* id, const char* title, std::uint32_t mask, std::function<void(TimelineController&)> run) {
             CommandRegistry::Entry& entry = commands.add(id, title, "Timeline", [this, run = std::move(run)] {
                 run(*this);
@@ -299,25 +359,222 @@ namespace curvy {
         }
         position_ += seconds * fps();
         const FrameRange range = context_.document.playRange();
+        bool ended = false;
         if (position_ < range.first) {
             position_ = range.first;
         } else if (position_ >= range.last + 1.0) {
-            position_ = range.first + std::fmod(position_ - range.first, double(range.count()));
+            if (loop_) {
+                position_ = range.first + std::fmod(position_ - range.first, double(range.count()));
+            } else {
+                position_ = range.last;
+                ended = true;
+            }
         }
         const int next = int(std::floor(position_));
         if (next != shown) {
             context_.document.setTime(double(next) / fps());
         }
+        if (ended) {
+            cancelTimer();
+        }
         refresh();
         return true;
+    }
+
+    void TimelineController::setLooping(bool on) {
+        loop_ = on;
+        refresh();
     }
 
     void TimelineController::documentShown() {
         stop();
         refresh();
+        keys_.clear();
+        rows_.rebuild();
+        showKeys();
+    }
+
+    // ---- Selected keys ----
+
+    void TimelineController::setSelectedKeys(const std::vector<KeyRef>& keys) {
+        keys_.clear();
+        for (const KeyRef& key : keys) {
+            if (rows_.hasKey(key)) {
+                keys_.insert(key);
+            }
+        }
+        showKeys();
+    }
+
+    void TimelineController::pickKeys(std::size_t row, double frame, bool additive) {
+        if (row >= rows_.rows().size()) {
+            return;
+        }
+        const std::vector<KeyRef> keys = rows_.keysOf(rows_.rows()[row], frame);
+        if (keys.empty()) {
+            return;
+        }
+        const bool allSelected = std::all_of(keys.begin(), keys.end(), [this](const KeyRef& key) { return keys_.count(key) != 0; });
+        if (additive) {
+            for (const KeyRef& key : keys) {
+                if (allSelected) {
+                    keys_.erase(key);
+                } else {
+                    keys_.insert(key);
+                }
+            }
+        } else if (!allSelected) {
+            keys_ = std::set<KeyRef>(keys.begin(), keys.end());
+        }
+        showKeys();
+    }
+
+    void TimelineController::boxKeys(std::size_t firstRow, std::size_t lastRow, double firstFrame, double lastFrame, bool additive) {
+        if (!additive) {
+            keys_.clear();
+        }
+        const double fps = this->fps();
+        const std::vector<TimelineRow>& rows = rows_.rows();
+        for (std::size_t row = firstRow; row <= lastRow && row < rows.size(); ++row) {
+            for (const KeyRef& key : rows_.keysOf(rows[row])) {
+                const double frame = key.time * fps;
+                if (frame >= firstFrame - 1e-6 && frame <= lastFrame + 1e-6) {
+                    keys_.insert(key);
+                }
+            }
+        }
+        showKeys();
+    }
+
+    void TimelineController::moveSelectedKeys(int frames) {
+        if (keys_.empty() || frames == 0 || !canMove()) {
+            return;
+        }
+        const std::vector<KeyRef> moved = context_.document.retimeGraphKeys(selectedKeys(), double(frames) / fps(), 1.0, 0.0, "Move Keys");
+        keys_ = std::set<KeyRef>(moved.begin(), moved.end());
+        pruneKeys();
+        context_.model.say("Moved " + std::to_string(keys_.size()) + (keys_.size() == 1 ? " key " : " keys ") + std::to_string(frames) +
+                           (std::abs(frames) == 1 ? " frame" : " frames"));
+    }
+
+    void TimelineController::scaleSelectedKeys(double factor) {
+        if (keys_.empty() || !(factor > 0.0) || !canMove()) {
+            return;
+        }
+        const std::vector<KeyRef> moved = context_.document.retimeGraphKeys(selectedKeys(), 0.0, factor, double(frame()) / fps(), "Scale Keys");
+        keys_ = std::set<KeyRef>(moved.begin(), moved.end());
+        pruneKeys();
+    }
+
+    void TimelineController::deleteSelectedKeys() {
+        if (keys_.empty() || !canMove()) {
+            return;
+        }
+        const std::size_t removed = context_.document.deleteGraphKeys(selectedKeys(), "Delete Keys");
+        keys_.clear();
+        showKeys();
+        context_.model.say("Deleted " + std::to_string(removed) + (removed == 1 ? " key" : " keys"));
+    }
+
+    void TimelineController::setSelectedInterp(jitnodes::KeyInterp interp) {
+        if (keys_.empty() || !canMove()) {
+            return;
+        }
+        context_.document.setGraphKeyInterp(selectedKeys(), interp, "Key Interpolation");
+    }
+
+    void TimelineController::dragKeys(const TimelineKeyDrag& drag) {
+        if (keys_.empty() || !canMove()) {
+            return;
+        }
+        SketchDocument& document = context_.document;
+        if (!dragging_) {
+            dragging_ = true;
+            dragBefore_ = document.snapshotGraph();
+            dragKeys_ = selectedKeys();
+            dragOriginals_.clear();
+            for (const KeyRef& key : dragKeys_) {
+                dragOriginals_.emplace(std::make_pair(key.node, key.param), document.node(key.node).keyframes(key.param));
+            }
+        }
+        const double rate = fps();
+        double offset = 0.0, factor = 1.0, pivot = 0.0;
+        if (drag.scale) {
+            const double pivotFrame = double(frame());
+            if (std::fabs(drag.from - pivotFrame) >= 0.5) {
+                factor = (std::max)((drag.to - pivotFrame) / (drag.from - pivotFrame), 0.05);
+            }
+            pivot = pivotFrame / rate;
+        } else {
+            offset = std::round(drag.to - drag.from) / rate;
+        }
+        std::set<KeyRef> moved;
+        for (const auto& [param, original] : dragOriginals_) {
+            std::vector<double> moving;
+            for (const KeyRef& key : dragKeys_) {
+                if (key.node == param.first && key.param == param.second) {
+                    moving.push_back(key.time);
+                }
+            }
+            std::vector<double> placed;
+            std::vector<jitnodes::Keyframe> keys = GraphDocument::retimeKeyframes(original, moving, offset, factor, pivot, rate, &placed);
+            for (double time : placed) {
+                moved.insert(KeyRef{param.first, param.second, time});
+            }
+            document.setGraphKeyframesLive(param.first, param.second, std::move(keys));
+        }
+        keys_ = std::move(moved);
+        showKeys();
+    }
+
+    void TimelineController::endKeyDrag() {
+        if (!dragging_) {
+            return;
+        }
+        dragging_ = false;
+        context_.document.commitGraphEdit(dragBefore_, "Retime Keys");
+        dragOriginals_.clear();
+        dragKeys_.clear();
+        pruneKeys();
+    }
+
+    void TimelineController::pruneKeys() {
+        if (dragging_) {
+            return;   // the keys are on their way; the drag keeps the selection
+        }
+        for (auto it = keys_.begin(); it != keys_.end();) {
+            if (rows_.hasKey(*it)) {
+                ++it;
+            } else {
+                it = keys_.erase(it);
+            }
+        }
+        showKeys();
+    }
+
+    void TimelineController::showKeys() {
+        view_.showSelection(keys_);
+    }
+
+    void TimelineController::showRows() {
+        view_.showRows(rows_.rows(), rows_.values(), rowsCaption());
+    }
+
+    std::string TimelineController::rowsCaption() const {
+        if (rows_.scope() == TimelineScope::All || selection_.empty()) {
+            return "All layers";
+        }
+        for (const TimelineRow& row : rows_.rows()) {
+            if (row.kind != TimelineRowKind::Param && row.object.valid() &&
+                (row.object == selection_.primary() || row.object == selection_.enclosing(selection_.primary()))) {
+                return selection_.items().size() == 1 ? row.label + " selected" : row.label + " and " + std::to_string(selection_.items().size() - 1) + " more";
+            }
+        }
+        return std::to_string(selection_.items().size()) + " selected";
     }
 
     void TimelineController::beforeDestruction() {
+        clearScriptTimelineHost(&scriptHost_);
         cancelTimer();
     }
 
@@ -336,8 +593,8 @@ namespace curvy {
 
     void TimelineController::refresh() {
         const TimelineState state{frame(), context_.document.frameRange(), context_.document.workRange(), fps(), isPlaying(),
-                                  context_.document.autoKey()};
-        bar_.show(state);
+                                  context_.document.autoKey(), loop_};
+        view_.show(state);
         panel_.show(state);
     }
 

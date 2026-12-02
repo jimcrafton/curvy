@@ -60,6 +60,56 @@ same panel, D as a "simple" density, B alone last.
   Auto-key). A **Preview panel** in the right dock shows the page at the playhead, so the picture stays visible while the dope sheet has the
   canvas area. Final mockup: `docs/mockups/timelineChosen.html`.
 
+## newui mockups and build plan (2026-12-01)
+
+Convertible mockups (converted with `--fragment`, 0 validator errors; `MutedText` text roles added by hand to the captions):
+
+| Mockup | `.newui` | Drawn in code (placeholder views) |
+|---|---|---|
+| `docs/mockups/timeline.html` | `Resources/timeline.newui` (replaces `timelineBar.newui` when built) | `timelineHeaders`, `timelineRuler`, `timelineRows` |
+| `docs/mockups/previewPanel.html` | `Resources/previewPanel.newui` | `previewView` |
+| `docs/mockups/xsheetPanel.html` | `Resources/xsheetPanel.newui` | `xsheetView` |
+
+The bar's crumb row (`timelineCrumb`) shows only in the full view; `timelineNormalise`, `timelineFit` and `timelineReadout` only in Curves. The
+current frame field's accent colour is set in code (newui has no accent text role). The timeline ring is a `RadialMenu` made in code.
+
+Build stages (each built and tested before the next):
+1. Timeline view from `timeline.newui` in the bottom dock in place of `TimelineBar` (same transport commands); ruler with ticks, work range and playhead.
+   **Done 2026-12-01:** `TimelineView` (`include/curvy/timelineview.h`) loads `timeline.newui` and fills the bottom dock; `TimelineRuler` draws
+   ticks (steps of 1, 2, 5, 6, 10, 12, 24 ... frames chosen from the width), frame numbers, the work range bar with the outside shaded and the
+   playhead flag, and a press or drag on it picks frames (one move per new frame, clamped; the keyboard goes back on release);
+   `TimelineScale` maps frames to x for the ruler and, later, the rows. Loop is a toggle (`TimelineController::setLooping`, command
+   `timeline.loop`, not saved; off stops on the last frame); Key and Auto-key buttons call the existing commands. The crumb and the Curves-only
+   parts are hidden; headers and rows are empty placeholders. `TimelineBar`, `timelineBar.newui` and `timelineBar.html` are removed.
+   Tests: `TimelineTest.*` (37 with teardown), `TimelineScaleTest`.
+2. Row model from the node tree (summary rows, parameter rows, Selected / pinned), headers, keys and spans, inline exposure cells, expression tracks.
+   **Done 2026-12-01:** `TimelineRowModel` (`include/curvy/timelinerows.h`): rows for the document, each layer and group (front first,
+   nested by depth, a label colour picked by node uid, the frames of every key under it), and each animated float parameter (keys or an
+   expression) of the object's own node and the nodes in its network (a transform's parameters by their Transform panel captions, others as
+   "node param"). `TimelineScope::Selected` (default) lists the objects the selection is in, with the layers and groups around them and
+   everything inside a selected object; with nothing selected, or `All`, every object. Objects open and close (twirl); a closed one keeps its
+   summary keys. `values()` gives each parameter's value at the playhead and its key mark. Rebuilt on graph change (edit, undo, load),
+   selection change and New / open; values on every time move. Views (`include/curvy/timelinelanes.h`): `TimelineHeaders` (twirl, colour chip,
+   name, value in accent when keyed or the expression colour, key diamond) and `TimelineLanes` (faint bar + summary keys on object rows; keys by
+   interpolation: diamond linear, circle smooth, square constant; a line where the value changes, dashed where it holds; expression track;
+   work-range shading; playhead), scrolled together by the wheel. **Exposure cells, until typed keys exist:** a parameter whose keys are all
+   constant (held) draws as runs of cells labelled with the value. Pin, Selected / All in the UI and eye / solo / lock wait for the ring
+   (stage 4) and phase 3. Tests: `TimelineRowsTest.*` (9).
+3. Key selection (click, Shift, box), drag to retime, scale; undo steps; Python access to the row model and the selection.
+   **Done 2026-12-01:** `GraphDocument::retimeGraphKeys` / `deleteGraphKeys` / `setGraphKeyInterp` (one undo step each) on `KeyRef`s
+   (node, param, time), built on the pure `retimeKeyframes` (new time = pivot + (time - pivot) * factor + offset on a whole frame; a moved key
+   replaces a still one it lands on; of moved keys on one frame the later wins), and `setGraphKeyframesLive` for drags. `TimelineController`
+   keeps the selected keys (`selectedKeys` / `setSelectedKeys`, pruned after an edit or undo, followed when moved, cleared by New / open):
+   a press on a key picks it, on a summary mark every key at that frame under the row; a press on a key already selected keeps the
+   selection; Shift toggles; a box on empty lanes selects the keys inside (summary rows bring every key under them); a click on nothing
+   clears. Dragging from a key moves the selection by whole frames live and records one undo step at the release; Ctrl+drag scales it about
+   the playhead. `moveSelectedKeys`, `scaleSelectedKeys`, `deleteSelectedKeys`, `setSelectedInterp` are ready for the ring (stage 4).
+   Python: `doc.keys` / `retime_keys` / `delete_keys` / `set_key_interp` and the `curvy.timeline` submodule (`docs/py-curvy-module.md`).
+   Tests: `TimelineKeysTest.*` (8), `RetimeKeyframesTest`, `ScriptModule.readsRetimesDeletesAndHoldsKeysInFrames`.
+4. The timeline ring and its `timeline.*` commands (ring docs, command index).
+5. Full view in the canvas area with the crumb; Curves mode (move keys in time and value; handles wait for jitnodes bezier keys).
+6. Preview panel and Xsheet panel in the right dock.
+
 ## Must-haves in every variation
 
 - Rows from the node tree (subnet = group), search, show selected with a pin, parameter-type filters, collapse to summary rows.

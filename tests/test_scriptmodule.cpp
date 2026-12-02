@@ -1585,6 +1585,33 @@ TEST(ScriptModule, theAnimationsFrameRangeWorkRangeAndFrameRate) {
     EXPECT_EQ(document.frameRate(), 30.0);
 }
 
+TEST(ScriptModule, readsRetimesDeletesAndHoldsKeysInFrames) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Keys", 100.0f, 100.0f);
+    const std::size_t depth = document.undoStack().depth();
+    auto result = runOn(document,
+                        "import jitnodes\n"
+                        "layer = doc.add_layer('A')\n"
+                        "x = layer.network.find_node('objectXform')\n"
+                        "a = jitnodes.Keyframe()\na.time = 0.0\na.value = 1.0\n"
+                        "b = jitnodes.Keyframe()\nb.time = 0.5\nb.value = 3.0\n"
+                        "x.set_keyframes('tx', [a, b])\n"
+                        "print(doc.keys(x, 'tx'))\n"
+                        "print([(p, f) for n, p, f in doc.retime_keys([(x, 'tx', 12)], offset=6)])\n"
+                        "print(doc.set_key_interp([(x, 'tx', 0)], 'constant'), doc.keys(x, 'tx')[0][2])\n"
+                        "print(doc.delete_keys([(x, 'tx', 0), (x, 'tx', 18)]), doc.keys(x, 'tx'))");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output,
+              "[(0.0, 1.0, 'linear'), (12.0, 3.0, 'linear')]\n"
+              "[('tx', 18.0)]\n"
+              "1 constant\n"
+              "2 []\n");
+    EXPECT_EQ(document.undoStack().depth(), depth + 1) << "a script run is one undo step";
+    EXPECT_FALSE(runOn(document, "doc.set_key_interp([], 'bezier')").ok);
+    EXPECT_FALSE(runOn(document, "doc.delete_keys([(1, 2)])").ok);
+}
+
 TEST(ScriptModule, keysTransformsAndSwitchesAutoKey) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

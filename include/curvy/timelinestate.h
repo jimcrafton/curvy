@@ -6,7 +6,7 @@
 
 namespace curvy {
 
-    // What the timeline's views show: the strip (TimelineBar) and the settings panel (TimelinePanel).
+    // What the timeline's views show: the timeline in the bottom dock (TimelineView) and the settings panel (TimelinePanel).
     // @reflect ignore=true
     struct TimelineState {
         int frame = 0;
@@ -15,6 +15,7 @@ namespace curvy {
         double fps = 24.0;
         bool playing = false;
         bool autoKey = false;
+        bool loop = true;
     };
 
 }
