@@ -6,6 +6,8 @@
 #include "curvy/userassetlibrary.h"
 #include "curvy/scriptconsole.h"
 #include "curvy/keymap.h"
+#include "curvy/messagelog.h"
+#include "curvy/taskcenter.h"
 #include "curvy/perspectiverig.h"
 #include "curvy/scriptmodule.h"
 #include "curvy/selectionmodel.h"
@@ -1982,4 +1984,53 @@ TEST(ScriptModule, inputAssetsCanBePublishedRevertedDuplicatedAndRestoredFromASc
     jitnodes::AssetLibrary::instance().uninstall("scriptPublished");
     curvy::UserAssetLibrary::setFolders({}, {});
     std::filesystem::remove_all(folder);
+}
+
+TEST(ScriptModule, scriptsWriteToTheMessageLogAndReadTheBackgroundTasks) {
+    curvy::MessageLog log;
+    curvy::TaskCenter tasks(newui::RunLoop::current());
+    curvy::ScriptActivityHost host;
+    host.log = &log;
+    host.tasks = &tasks;
+    curvy::setScriptActivityHost(&host);
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Activity", 100.0f, 100.0f);
+
+    curvytest::settleRunLoop();
+    newui::RunLoop& loop = newui::RunLoop::current();
+    loop.post([&]() {
+        tasks.enqueue("render", "Rendering 3 frames", [](curvy::TaskProgress&) {
+            curvy::TaskResult result;
+            result.message = "Rendered 3 of 3 frames";
+            return result;
+        });
+        loop.postDelayed(std::chrono::milliseconds(10), [&]() {
+            if (tasks.pending() > 0) {
+                return false;
+            }
+            loop.quit();
+            return true;
+        });
+    });
+    loop.run();
+
+    auto result = runOn(document,
+                        "curvy.log('frame 12 was slow', severity='warning')\n"
+                        "curvy.log('hello')\n"
+                        "m = curvy.messages()\n"
+                        "print(len(m), m[0].severity, m[0].source, m[0].text, m[1].severity, m[1].time > 0)\n"
+                        "t = curvy.tasks()\n"
+                        "print(len(t), t[0].kind, t[0].label, t[0].state, t[0].fraction, t[0].message)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output,
+              "2 warning script frame 12 was slow info True\n"
+              "1 render Rendering 3 frames done 1.0 Rendered 3 of 3 frames\n");
+    EXPECT_EQ(log.unseen(), 1u);
+    EXPECT_FALSE(runOn(document, "curvy.log('x', severity='fatal')").ok);
+
+    curvy::clearScriptActivityHost(&host);
+    const curvy::ScriptResult missing = runOn(document, "curvy.messages()");
+    EXPECT_FALSE(missing.ok);
+    EXPECT_NE(missing.error.find("not available"), std::string::npos) << missing.error;
 }

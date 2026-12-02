@@ -40,8 +40,8 @@ namespace curvy {
         // dialog is asked; save with no path writes to the document's own file, asking only when it has none.
         void openFile(const std::string& path = std::string());
         void saveFile(const std::string& path = std::string());
-        // file.renderOutput: renders the document's image output node (SketchDocument::outputNode) to disk on the background thread, from a
-        // copy of the graph; the hint bar shows the progress and Esc cancels between frames. Without an output node one is made first,
+        // file.renderOutput: queues a render of the document's image output node (SketchDocument::outputNode) to disk on the TaskCenter,
+        // from a copy of the graph, so the document stays free meanwhile; the outcome is said and logged. Without an output node one is made first,
         // writing an EXR sequence next to the saved document (render/<name>.$F4.exr) or where a save dialog says. A valid `node` renders that
         // image output node of the root graph instead (the Node panel's Render frames to disk button).
         void renderOutput(const NodeRef& node = NodeRef());
@@ -52,8 +52,13 @@ namespace curvy {
 
         // True when the open document has no unsaved edits, or the user saved or discarded them; false when they cancelled.
         bool confirmDiscard();
-        // False, with the reason said, while a task runs or when the user keeps unsaved edits.
+        // False, with the reason said, while an open or save runs, when the user keeps unsaved edits, or when they keep the background
+        // tasks (renders) going.
         bool canClose();
+        // True when no background task runs or is queued, or the user agreed to stop them (they are cancelled then).
+        bool confirmStopTasks();
+        // Asks the question confirmStopTasks puts; a Yes/No message box unless a test replaces it.
+        std::function<bool(const std::string&)> askStopTasks;
         void showTitle();
 
         bool busy() const { return busy_; }

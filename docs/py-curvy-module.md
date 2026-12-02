@@ -798,6 +798,22 @@ Tests: `ScriptModule.aScriptRegistersItsOwnCommandAndTheEditorRunsItsCallbackWit
 `aScriptUnregistersItsOwnCommandButNotABuiltInOne`. The startup runner and `removeScriptCommand` are controller code with no unit test (private members); a GUI
 check is still to do.
 
+### Message log and background tasks: `curvy.log`, `curvy.messages`, `curvy.tasks` (2026-11-30)
+
+The window's `MessageLog` and `TaskCenter` (`docs/task-center.md`), reached through `ScriptActivityHost` (`setScriptActivityHost`, set by
+`ScriptingController` in its constructor and cleared in `beforeDestruction`). Without a host (curvyCli, a bare console) each call raises
+RuntimeError "... not available here". All three are `guarded`: from a background script they run on the main thread.
+
+- `curvy.log(text, severity='info', source='script')` adds a line (ValueError for a severity other than info, warning, error). Warnings and
+  errors count toward the status bar's unseen badge.
+- `curvy.messages()` returns `Message` snapshots, oldest first: `serial`, `time` (seconds since the epoch, as `time.time()`), `severity`,
+  `source`, `text`.
+- `curvy.tasks()` returns `Task` snapshots: the finished tasks still kept, the running one, the queued ones; `id`, `kind`, `label`, `state`
+  ('queued', 'running', 'done', 'failed', 'cancelled'), `fraction` (negative while unknown), `message`.
+- `doc.render_output()` stays synchronous; it does not go through the TaskCenter.
+
+Test: `ScriptModule.scriptsWriteToTheMessageLogAndReadTheBackgroundTasks`.
+
 ## Input strokes: `curvy.input`
 
 `bindInput` in `src/scriptmodule.cpp` builds the submodule `curvy.input` (registered in `sys.modules` like `curvy.commands`). Everything in it is a

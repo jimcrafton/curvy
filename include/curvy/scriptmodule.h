@@ -15,6 +15,8 @@ namespace curvy {
 
     class CommandRegistry;
     class KeyMap;
+    class MessageLog;
+    class TaskCenter;
     class SketchDocument;
     class SelectionModel;
     struct SnapOptions;
@@ -41,6 +43,17 @@ namespace curvy {
     void setScriptCommandHost(const ScriptCommandHost* host);
     // Clears the host only if it is still `host` (a window that closes after a newer one opened leaves the newer one alone).
     void clearScriptCommandHost(const ScriptCommandHost* host);
+
+    // What curvy.log, curvy.messages and curvy.tasks reach: the window's message log and background tasks. Set by the window on the main
+    // thread; calls from scripts reach it through the main thread.
+    // @reflect ignore=true
+    struct ScriptActivityHost {
+        MessageLog* log = nullptr;
+        TaskCenter* tasks = nullptr;
+    };
+    void setScriptActivityHost(const ScriptActivityHost* host);
+    // Clears the host only if it is still `host`.
+    void clearScriptActivityHost(const ScriptActivityHost* host);
 
     // Runs `task` on the main thread, later; callable from any thread (the application passes RunLoop::post).
     using MainThreadPoster = std::function<void(std::function<void()>)>;

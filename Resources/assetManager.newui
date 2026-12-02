@@ -1035,6 +1035,7 @@
           layout: {
             type: "FlexLayout",
             orientation: "Horizontal",
+            crossAxisAlignment: "Center",
             wrap: true,
             spacing: 6,
             lineSpacing: 6,

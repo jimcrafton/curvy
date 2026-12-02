@@ -133,30 +133,42 @@ namespace curvy {
             context_.model.say(std::string("Cannot render: ") + problem.what());
             return;
         }
-        auto written = std::make_shared<std::vector<std::string>>();
-        auto error = std::make_shared<std::string>();
         const std::size_t total = job->frames().size();
         const std::string folder = std::filesystem::u8path(job->firstPath()).parent_path().u8string();
-        runTask("Rendering " + std::to_string(total) + (total == 1 ? " frame" : " frames"),
-                [this, job, written, error]() {
-                    try {
-                        *written = job->run(&task_.progress());
-                    } catch (const std::exception& problem) {
-                        *error = problem.what();
-                        return false;
-                    }
-                    return !task_.progress().cancelled();
-                },
-                [this, written, error, total, folder](bool ok) {
-                    const std::string count = std::to_string(written->size()) + " of " + std::to_string(total);
-                    if (ok) {
-                        context_.model.say("Rendered " + count + " frames to " + folder);
-                    } else if (!error->empty()) {
-                        context_.model.say("Render stopped after " + count + " frames: " + *error);
-                    } else {
-                        context_.model.say("Render cancelled after " + count + " frames");
-                    }
-                });
+        const std::string label = "Rendering " + std::to_string(total) + (total == 1 ? " frame" : " frames");
+        WorkspaceModel& model = context_.model;
+        MessageLog& log = context_.log;
+        // The work has its own copy of the graph, so the document stays free. The outcome reaches only the model and the log, which
+        // outlive the task center, so a render may finish after this controller is gone.
+        context_.tasks.enqueue("render", label,
+                               [job, total, folder](TaskProgress& progress) {
+                                   TaskResult result;
+                                   std::vector<std::string> written;
+                                   try {
+                                       written = job->run(&progress);
+                                   } catch (const std::exception& problem) {
+                                       result.state = TaskState::failed;
+                                       result.message = "Render stopped: " + std::string(problem.what());
+                                       return result;
+                                   }
+                                   const std::string count = std::to_string(written.size()) + " of " + std::to_string(total);
+                                   if (progress.cancelled()) {
+                                       result.state = TaskState::cancelled;
+                                       result.message = "Render cancelled after " + count + " frames";
+                                   } else {
+                                       result.message = "Rendered " + count + " frames to " + folder;
+                                   }
+                                   return result;
+                               },
+                               [&model, &log](const TaskInfo& info) {
+                                   const Severity severity = info.state == TaskState::failed ? Severity::error
+                                                             : info.state == TaskState::cancelled ? Severity::warning
+                                                                                                  : Severity::info;
+                                   const std::string text = info.message.empty() ? info.label + " " + taskStateName(info.state) : info.message;
+                                   log.add(severity, "render", text);
+                                   model.say(text);
+                               });
+        context_.model.say(context_.tasks.pending() > 1 ? label + " - queued" : label);
     }
 
     void DocumentsController::registerPageCommands(CommandRegistry& commands) {
@@ -182,7 +194,27 @@ namespace curvy {
     }
 
     bool DocumentsController::canClose() {
-        return !refuseWhileBusy() && confirmDiscard();
+        return !refuseWhileBusy() && confirmDiscard() && confirmStopTasks();
+    }
+
+    bool DocumentsController::confirmStopTasks() {
+        const std::size_t pending = context_.tasks.pending();
+        if (pending == 0) {
+            return true;
+        }
+        const std::optional<TaskInfo> running = context_.tasks.current();
+        std::string question = (running ? running->label : std::string("A task")) + " is still running";
+        if (pending > 1) {
+            question += " and " + std::to_string(pending - 1) + (pending == 2 ? " more is queued" : " more are queued");
+        }
+        question += ". Stop and close anyway?";
+        const bool stop = askStopTasks ? askStopTasks(question)
+                                       : Dialog::showMessageBox(context_.frame.frameHandle(), question, "Background work", MessageBoxButtons::YesNo,
+                                                                MessageBoxIcon::Warning) == DialogResult::Yes;
+        if (stop) {
+            context_.tasks.cancelAll();
+        }
+        return stop;
     }
 
     void DocumentsController::setBusy(bool busy, const std::string& label) {
@@ -336,7 +368,13 @@ namespace curvy {
                     context_.document.setViewState(previousView);
                     showDocument();   // a refused or cancelled load leaves the document as it was
                 }
-                context_.model.say(task_.progress().cancelled() ? std::string("Open cancelled") : "Could not open " + fileNameOf(file) + ": " + context_.document.lastError());
+                if (task_.progress().cancelled()) {
+                    context_.model.say("Open cancelled");
+                } else {
+                    const std::string problem = "Could not open " + fileNameOf(file) + ": " + context_.document.lastError();
+                    context_.log.error("file", problem);
+                    context_.model.say(problem);
+                }
             }
         });
     }
@@ -382,8 +420,15 @@ namespace curvy {
         context_.document.setViewState(captureView());
         runTask("Saving " + fileNameOf(file), [this, file]() { return context_.document.save(file); }, [this, file](bool ok) {
             showTitle();
-            context_.model.say(ok ? "Saved " + fileNameOf(file)
-                                  : task_.progress().cancelled() ? std::string("Save cancelled") : "Could not save " + fileNameOf(file) + ": " + context_.document.lastError());
+            if (ok) {
+                context_.model.say("Saved " + fileNameOf(file));
+            } else if (task_.progress().cancelled()) {
+                context_.model.say("Save cancelled");
+            } else {
+                const std::string problem = "Could not save " + fileNameOf(file) + ": " + context_.document.lastError();
+                context_.log.error("file", problem);
+                context_.model.say(problem);
+            }
         });
     }
 

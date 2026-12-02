@@ -1,0 +1,93 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy timeline D: motion clips</title>
+<!-- Timeline design variation D (docs/timeline-research.md). Design exploration only, not converted to .newui. -->
+<link rel="stylesheet" href="timelineVariations.css">
+<script src="timelineScene.js"></script>
+<style>
+  .lane { height: 34px; }
+  .row { height: 34px; }
+  .clip { position: absolute; top: 4px; height: 26px; border-radius: 13px; display: flex; align-items: center; gap: 6px; padding: 0 10px; color: #101010; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+  .clip .ease { font-weight: 400; background: #00000030; border-radius: 8px; padding: 0 6px; height: 16px; line-height: 16px; }
+  .clip.sel { box-shadow: 0 0 0 2px var(--accent); }
+  .clip .k { position: absolute; top: 9px; width: 6px; height: 6px; background: #101010aa; transform: rotate(45deg); margin-left: -3px; }
+  .ringDemo { position: absolute; width: 0; height: 0; z-index: 5; }
+  .ringDemo .hub { position: absolute; left: -32px; top: -32px; width: 64px; height: 64px; border-radius: 50%; background: #1E1E1EF0; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; text-align: center; color: var(--accent); font-size: 11px; line-height: 1.2; }
+  .ringDemo .slot { position: absolute; transform: translate(-50%, -50%); height: 24px; padding: 0 10px; border-radius: 12px; background: #1E1E1EF0; border: 1px solid var(--border); font-size: 11px; line-height: 22px; white-space: nowrap; }
+  .ringDemo .slot.on { border-color: var(--accent); color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="page">
+  <nav><a href="timelineVariations.html">All variations</a><a href="timelineA.html">A: keys and summary rows</a><a href="timelineB.html">B: layer bars</a><a href="timelineC.html">C: exposure grid</a><a class="cur" href="timelineD.html">D: motion clips</a></nav>
+  <h1>D. Motion clips: one lane per object, each bar is a whole move</h1>
+  <p class="lead">Rows are objects only. Each bar is a named motion (Drop, Bounce, Squash, Sway, Fly in) made of the keys it spans; the bar carries its easing as a
+    chip, picked from a ring. Drag a bar to move the motion, its ends to make it faster or slower; keys appear as small marks inside and become editable when
+    you zoom in or open the bar. Recorded motions (auto-key, a gesture scrub, a Python script) arrive as new bars. From Jitter, Figma Motion and Rive.</p>
+
+  <div class="dock" id="dock"></div>
+
+  <div class="cols">
+    <div><h2>Strong</h2><ul>
+      <li><b>Fast and ring-native:</b> pick a motion and an easing from a ring, drag bars with the pen.</li>
+      <li><b>Readable:</b> a scene of many objects stays a few named bars.</li>
+      <li><b>Scriptable:</b> a bar maps to one Python call (`obj.animate('bounce', start, end, ease)`).</li></ul></div>
+    <div><h2>Weak</h2><ul>
+      <li>Ceiling for character animation and fine timing: you drop to keys for anything precise.</li>
+      <li>Needs a notion of a named motion over a set of keys that curvy does not have yet.</li></ul></div>
+    <div><h2>Needs</h2><ul>
+      <li><b>New:</b> motion clips (a named group of keys, or an asset that writes keys), stored in the document.</li>
+      <li><b>jitnodes bezier keys:</b> the easing chips.</li>
+      <li>Could be a "simple" density of A rather than its own panel.</li></ul></div>
+  </div>
+</div>
+<script>
+const PX = 18;
+const host = document.getElementById('dock');
+const strip = add(host, el('div', 'bar'));
+add(strip, el('span', 'clock', null, String(NOW).padStart(4, '0')), el('span', 'muted', { marginRight: '10px' }, '/ 48  24 fps'));
+add(strip, el('button', 'icon', null, '|<'), el('button', null, { width: '56px' }, 'Play'), el('button', 'icon', null, '>|'), el('span', 'sep'));
+add(strip, el('button', null, null, '+ Motion'), el('button', null, null, 'Record'), el('span', 'sep'), el('button', 'on', null, 'Clips'), el('button', null, null, 'Keys'), el('span', 'grow'));
+add(strip, el('span', 'muted', null, 'Press a bar for the ring'));
+
+const body = add(host, el('div', 'body'));
+const heads = add(body, el('div', 'heads', { width: '190px' }));
+add(heads, el('div', 'headTop muted', null, 'Objects'));
+const lanes = add(body, el('div', 'lanes'));
+drawRuler(lanes, PX, { markers: true });
+const area = add(lanes, el('div', null, { position: 'relative' }));
+const clips = {
+  ball: [[0, 48, 'Travel', 'linear'], [0, 12, 'Drop', 'ease in'], [12, 24, 'Bounce', 'ease out'], [24, 36, 'Drop', 'ease in'], [36, 48, 'Settle', 'ease out']],
+  face: [[9, 17, 'Surprise', 'step'], [33, 41, 'Surprise', 'step']],
+  stem: [[0, 48, 'Sway', 'smooth'], [0, 48, 'Wave (expression)', 'live']],
+  bird: [[6, 42, 'Fly across', 'linear'], [6, 42, 'Flap on 2s', 'cycle']],
+  bg: [],
+};
+let i = 0;
+allObjects().forEach(({ o, depth }) => {
+  const list = clips[o.id];
+  const lineCount = o.id === 'ball' ? 2 : (list.length > 1 && list[0][0] === list[1][0] ? 2 : 1);
+  for (let line = 0; line < lineCount; line++) {
+    const r = add(heads, el('div', 'row' + (i % 2 ? ' stripe' : '') + (SELECTED_OBJECTS.includes(o.id) ? ' sel' : ''), { paddingLeft: 6 + depth * 12 + 'px' }));
+    if (line === 0) {
+      add(r, el('span', 'dot', { background: o.color }), el('span', 'nm', { fontWeight: 600 }, o.name));
+    }
+    const lane = add(area, el('div', 'lane' + (i++ % 2 ? ' stripe' : '')));
+    const mine = o.id === 'ball' ? (line === 0 ? [list[0]] : list.slice(1)) : (lineCount === 2 ? [list[line]] : list);
+    mine.forEach(c => {
+      const sel = o.id === 'ball' && c[2] === 'Bounce';
+      const bar = add(lane, el('div', 'clip' + (sel ? ' sel' : ''), { left: frameX(c[0], PX) + 1 + 'px', width: (c[1] - c[0]) * PX - 2 + 'px', background: c[3] === 'live' ? '#B48CFF' : o.color }));
+      add(bar, el('span', null, null, c[2]), el('span', 'ease', null, c[3]));
+    });
+  }
+});
+drawWorkShade(area, PX);
+drawPlayhead(area, PX);
+const ring = add(area, el('div', 'ringDemo', { left: frameX(18, PX) + 'px', top: '92px' }));
+add(ring, el('div', 'hub', null, 'Bounce'));
+[['Ease out', 0, -58, true], ['Ease in', 92, -30], ['Smooth', 100, 20], ['Linear', 60, 58], ['Step', -60, 58], ['Open keys', -100, 20], ['Duplicate', -92, -30]].forEach(s => add(ring, el('div', 'slot' + (s[3] ? ' on' : ''), { left: s[1] + 'px', top: s[2] + 'px' }, s[0])));
+</script>
+</body>
+</html>

@@ -102,7 +102,8 @@ namespace curvy {
         scroll_->setBounds(Rect(kPad, kPad, width, outputHeight));
         const float cancelWidth = running_ ? kCancelWidth + kPad : 0.0f;
         input_->setBounds(Rect(kPad, kPad * 2.0f + outputHeight, (std::max)(width - cancelWidth, 20.0f), kInputHeight));
-        cancel_->setBounds(Rect(kPad + width - kCancelWidth, kPad * 2.0f + outputHeight, kCancelWidth, kInputHeight));
+        const float cancelHeight = cancel_->desiredSize().height;
+        cancel_->setBounds(Rect(kPad + width - kCancelWidth, kPad * 2.0f + outputHeight + (kInputHeight - cancelHeight) * 0.5f, kCancelWidth, cancelHeight));
         // The scroll view sizes its bar from the text's last layout, which is the old text until this; then the newest line is shown.
         output_->controller().ensureLayoutUpToDate();
         scroll_->updateLayout();

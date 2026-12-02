@@ -34,7 +34,8 @@ disabled). A dimmed command is registered as a disabled `planned` entry, so the 
 | `file.exportPdf` | Export PDF | Export ring P | dimmed |
 | `file.exportEps` | Export EPS | Export ring E | dimmed |
 | `file.exportArtboards` | Export artboards | Export ring A | dimmed |
-| `file.renderOutput` | Render output to disk: the frames of the document's image output node (made beside the saved document, or where a save dialog says, when there is none), from a copy of the graph on the background task; Esc cancels between frames (see `docs/render-output.md`); the Node panel's Render frames to disk button does the same for the output node it shows | Export ring R | wired |
+| `file.renderOutput` | Render output to disk: the frames of the document's image output node (made beside the saved document, or where a save dialog says, when there is none), from a copy of the graph, queued on the TaskCenter so the document stays free; the outcome goes to the message log (see `docs/render-output.md`, `docs/task-center.md`); the Node panel's Render frames to disk button does the same for the output node it shows | Export ring R | wired |
+| `tasks.cancelAll` | Cancel all background tasks (renders): the queued ones are dropped, the running one stops between frames; says how many (allowed while busy; see `docs/task-center.md`) | - (Activity panel's Cancel all button) | wired |
 | `doc.newArtboard` | New artboard | Document ring A | dimmed |
 
 ## Rings (open another ring)
@@ -111,6 +112,7 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | Command | Description | Hotkey | Status |
 | --- | --- | --- | --- |
 | `view.fitPage` | Zoom to fit the page | View ring 0 | wired |
+| `panel.activity` | Show the Activity panel (background tasks and the message log), expanded, in the right dock (allowed while busy) | - (the hint bar's problems badge) | wired |
 | `view.toolbar` | Show / hide the left dock | View ring T | wired |
 | `view.properties` | Show / hide the right dock | View ring P | wired |
 | `view.theme` | Toggle dark / light theme (allowed while busy) | View ring L | wired |
@@ -202,7 +204,7 @@ asks in a fixed order) or by a tool, not through `runCommand`. They become comma
 | Space (tap) | Open the ring for what is under the pointer: New (no document), Node ring (graph), Trace ring (trace tool), Object, Create, Document | canvas, graph |
 | Space (hold) + drag | Pan; with Ctrl, zoom around the press | canvas |
 | Secondary press (right button, pen barrel) | Open the ring (pen barrel can be set to pan) | canvas, graph |
-| Esc | Close the ring; close the options card; cancel a running task; tool cancel | canvas |
+| Esc | Close the ring; close the options card; cancel a running open or save (not a background render); tool cancel | canvas |
 | Tab / Shift+Tab | Select tool: cycle shapes; otherwise Tab toggles the graph | canvas |
 | Tab | Toggle the graph | graph |
 | 1 to 8 | Apply a recent colour while the Node panel colour card is open | canvas, graph |

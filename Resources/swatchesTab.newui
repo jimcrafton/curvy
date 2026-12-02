@@ -1164,7 +1164,7 @@
             size: { type: "Size", width: 232, height: 26 }
           },
           visible: true,
-          layout: { type: "FlexLayout", orientation: "Horizontal", spacing: 5 },
+          layout: { type: "FlexLayout", orientation: "Horizontal", crossAxisAlignment: "Center", spacing: 5 },
           childViews: [
             {
               type: "Button",

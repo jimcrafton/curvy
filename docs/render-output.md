@@ -25,9 +25,12 @@ EXR files are written with tinyexr, vendored in jitnodes (`3rdparty/jitnodes/3rd
   asset definitions the graph embeds) and runs `renderRange` on the copy, so the document and its playhead are never touched.
 - `SketchDocument::outputNode()` finds the first `imageOut` at the root wired from the render node; `ensureOutputNode(path)` makes one in one
   undo step.
-- `file.renderOutput` (File, Export ring R; `DocumentsController::renderOutput`) renders the output node on the background task: the hint
-  bar shows the percentage and Esc cancels between frames. Without an output node it makes one writing `render/<name>.$F4.exr` beside the
-  saved document, or asks where with a save dialog for an unsaved one. The document is busy (no edits) while it renders.
+- `file.renderOutput` (File, Export ring R; `DocumentsController::renderOutput`) queues the render on the workspace's `TaskCenter`
+  (`docs/task-center.md`): the document stays free for edits, open and save meanwhile; a second render waits for the first. The outcome
+  is said in the hint bar and kept in the message log (info when done, warning when cancelled, error when it failed). While it runs the
+  hint bar's task pane shows its label, a progress bar and the percentage, with a Cancel link; Esc does not cancel it; closing the window
+  asks first and cancels. Without an output node it makes one writing `render/<name>.$F4.exr` beside the saved
+  document, or asks where with a save dialog for an unsaved one.
 - Node panel: an image output node of the document's root graph shows a **Render frames to disk** button under "View points and
   attributes..." (row `graphRenderRow`, from `docs/mockups/graphView.html`). It renders that node (`NodePanel::onRenderOutput` ->
   `DocumentsController::renderOutput(node)`), the same way as `file.renderOutput`. Hidden for other nodes, for one inside a layer or group,
@@ -44,10 +47,12 @@ EXR files are written with tinyexr, vendored in jitnodes (`3rdparty/jitnodes/3rd
 `outputScale`), jitnodes `imageOutRenderRange*`, `ScriptModule.makesAnOutputNodeAndRendersItsFramesToDisk`,
 `NodePanelTest.theRenderRowIsShownOnlyForAnOutputNodeOfTheDocumentsGraph`,
 `DocumentsControllerTest.theNodePanelsRenderButtonRendersTheShownOutputNodeOnTheBackgroundTask` (presses the button, waits for the task),
+`DocumentsControllerTest.aRenderLeavesTheDocumentFreeAndLogsItsOutcome`, `aSecondRenderWaitsForTheFirst`,
+`closingWithARenderGoingAsksAndCancelsOnYes`,
 `tests/test_curvycli.cpp` (`CurvyCliOptions.*`, `CurvyCliTest.*`).
 
 ## Not yet
 
 - The picture is the 8-bit Blend2D render widened to float (phase 1b brings the float rasterizer and AOV channels).
 - `jitnodesCli` gets no range flags (not needed; `curvyCli` covers documents).
-- Rendering while the user keeps editing (the copy allows it; the task currently holds the document busy).
+- A per-row cancel button in the Activity panel (Cancel acts on the selected task; `docs/task-center.md`).

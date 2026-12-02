@@ -395,6 +395,115 @@
             }
           },
           {
+            type: "SubView",
+            bounds: {
+              type: "Rect",
+              pos: { type: "Point", x: 672, y: 5 },
+              size: { type: "Size", width: 401, height: 17 }
+            },
+            visible: true,
+            name: "taskPane",
+            layout: {
+              type: "FlexLayout",
+              orientation: "Horizontal",
+              crossAxisAlignment: "Center",
+              spacing: 8
+            },
+            childViews: [
+              {
+                type: "Label",
+                text: "",
+                textAlignment: "Left",
+                bounds: {
+                  type: "Rect",
+                  pos: { type: "Point", x: 0, y: 0 },
+                  size: { type: "Size", width: 210, height: 17 }
+                },
+                name: "taskLabel",
+                textRole: "ControlText",
+                style: {
+                  type: "LabelStyle",
+                  text: "",
+                  wordWrap: false,
+                  font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                  textAlignment: "Left"
+                }
+              },
+              {
+                type: "Progress",
+                value: 0,
+                bounds: {
+                  type: "Rect",
+                  pos: { type: "Point", x: 218, y: 5 },
+                  size: { type: "Size", width: 90, height: 8 }
+                },
+                name: "taskProgress",
+                desiredSize: { type: "Size", width: 90, height: 8 },
+                desiredSizeOverride: true
+              },
+              {
+                type: "Label",
+                text: "",
+                textAlignment: "Right",
+                bounds: {
+                  type: "Rect",
+                  pos: { type: "Point", x: 316, y: 0 },
+                  size: { type: "Size", width: 34, height: 17 }
+                },
+                name: "taskPercent",
+                textRole: "MutedText",
+                style: {
+                  type: "LabelStyle",
+                  text: "",
+                  wordWrap: false,
+                  font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                  textAlignment: "Right"
+                },
+                desiredSize: { type: "Size", width: 34, height: 17 },
+                desiredSizeOverride: true
+              },
+              {
+                type: "Label",
+                text: "Cancel",
+                hotLink: true,
+                textAlignment: "Left",
+                bounds: {
+                  type: "Rect",
+                  pos: { type: "Point", x: 358, y: 0 },
+                  size: { type: "Size", width: 42, height: 17 }
+                },
+                name: "taskCancel",
+                style: {
+                  type: "LabelStyle",
+                  text: "Cancel",
+                  wordWrap: false,
+                  font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                  textAlignment: "Left"
+                }
+              }
+            ]
+          },
+          {
+            type: "Label",
+            text: "",
+            hotLink: true,
+            textAlignment: "Left",
+            bounds: {
+              type: "Rect",
+              pos: { type: "Point", x: 1090, y: 5 },
+              size: { type: "Size", width: 75, height: 17 }
+            },
+            name: "logBadge",
+            style: {
+              type: "LabelStyle",
+              text: "",
+              wordWrap: false,
+              font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+              textColor: "#e5484d",
+              textAlignment: "Left"
+            }
+          },
+          {
             type: "Label",
             text: "",
             textAlignment: "Right",

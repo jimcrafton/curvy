@@ -22,6 +22,9 @@ namespace curvy {
                                              ScriptConsole* console, PyConsolePanel* consolePanel, ScriptEditorPanel* editorPanel)
         : context_(context), graph_(graph), commands_(commands), input_(input), documents_(documents), assets_(assets), settings_(settings),
           consolePanel_(consolePanel), editorPanel_(editorPanel) {
+        activityHost_.log = &context_.log;
+        activityHost_.tasks = &context_.tasks;
+        setScriptActivityHost(&activityHost_);
         setConsole(console);   // before the panels: the editor checks the file it restores with the console
         if (consolePanel_ != nullptr && editorPanel_ != nullptr) {
             connectPythonPanels();
@@ -30,6 +33,7 @@ namespace curvy {
 
     void ScriptingController::beforeDestruction() {
         clearScriptCommandHost(&host_);
+        clearScriptActivityHost(&activityHost_);
         if (console_ != nullptr) {
             console_->abort();   // a background script edits the document that is about to go
             releaseConsole();

@@ -122,6 +122,10 @@ add_library(curvy_core STATIC
     src/sketchobjects.cpp
     src/sketchdocument.cpp
     src/backgroundtask.cpp
+    src/taskcenter.cpp
+    src/messagelog.cpp
+    src/activitycontroller.cpp
+    src/activitypanel.cpp
     src/scriptconsole.cpp
     src/assetevents.cpp
     src/pythonnodetrust.cpp

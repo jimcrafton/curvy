@@ -124,14 +124,15 @@ namespace curvy {
         body().setContentSize(Size(own.width(), own.height()));
         const float width = (std::max)(own.width() - 2.0f * kPad, 40.0f);
         // The editor takes everything above the button row; the row sits kPad above the bottom edge.
-        const float editorHeight = (std::max)(own.height() - kButtonHeight - kPad, 2.0f * kPad + 20.0f);
+        const float buttonHeight = runButton_->desiredSize().height;
+        const float editorHeight = (std::max)(own.height() - buttonHeight - kPad, 2.0f * kPad + 20.0f);
         editor_->setBounds(Rect(0.0f, 0.0f, own.width(), editorHeight));
         // Run is the wide one: its label can be "Run Selection".
         const float room = width - 2.0f * kPad;
         const float quarter = room * 0.25f;
-        openButton_->setBounds(Rect(kPad, editorHeight, quarter, kButtonHeight));
-        saveButton_->setBounds(Rect(kPad * 2.0f + quarter, editorHeight, quarter, kButtonHeight));
-        runButton_->setBounds(Rect(kPad * 3.0f + quarter * 2.0f, editorHeight, room - quarter * 2.0f, kButtonHeight));
+        openButton_->setBounds(Rect(kPad, editorHeight, quarter, buttonHeight));
+        saveButton_->setBounds(Rect(kPad * 2.0f + quarter, editorHeight, quarter, buttonHeight));
+        runButton_->setBounds(Rect(kPad * 3.0f + quarter * 2.0f, editorHeight, room - quarter * 2.0f, buttonHeight));
     }
 
     std::string ScriptEditorPanel::script() const {

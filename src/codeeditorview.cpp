@@ -489,43 +489,44 @@ namespace curvy {
     void CodeEditorView::layoutParts() {
         const Rect own = bounds();
         const float width = (std::max)(own.width() - 2.0f * kPad, 40.0f);
-        const float findRow = findShown_ ? (kButtonHeight + kPad) * (replaceShown_ ? 3.0f : 2.0f) : 0.0f;
+        const float buttonHeight = findNextButton_->desiredSize().height;
+        const float findRow = findShown_ ? (buttonHeight + kPad) * (replaceShown_ ? 3.0f : 2.0f) : 0.0f;
         const float problemRow = problem_ ? kProblemHeight : 0.0f;
         const float textHeight = (std::max)(own.height() - 2.0f * kPad - findRow - problemRow, 20.0f);
         scroll_->setBounds(Rect(kPad, kPad, width, textHeight));
         problemLabel_->setBounds(Rect(kPad, kPad + textHeight + 2.0f, width, kProblemHeight - 2.0f));
         if (findShown_) {
             const float y = kPad * 2.0f + textHeight + problemRow;
-            const float closeWidth = kButtonHeight;
+            const float closeWidth = buttonHeight;
             const float buttonWidth = 44.0f;
             const float statusWidth = 64.0f;
             float right = kPad + width;
-            findCloseButton_->setBounds(Rect(right - closeWidth, y, closeWidth, kButtonHeight));
+            findCloseButton_->setBounds(Rect(right - closeWidth, y, closeWidth, buttonHeight));
             right -= closeWidth + kPad;
-            findNextButton_->setBounds(Rect(right - buttonWidth, y, buttonWidth, kButtonHeight));
+            findNextButton_->setBounds(Rect(right - buttonWidth, y, buttonWidth, buttonHeight));
             right -= buttonWidth + kPad;
-            findPrevButton_->setBounds(Rect(right - buttonWidth, y, buttonWidth, kButtonHeight));
+            findPrevButton_->setBounds(Rect(right - buttonWidth, y, buttonWidth, buttonHeight));
             right -= buttonWidth + kPad;
-            findLabel_->setBounds(Rect(right - statusWidth, y, statusWidth, kButtonHeight));
+            findLabel_->setBounds(Rect(right - statusWidth, y, statusWidth, buttonHeight));
             right -= statusWidth + kPad;
-            findField_->setBounds(Rect(kPad, y, (std::max)(right - kPad, 30.0f), kButtonHeight));
-            const float switchY = y + kButtonHeight + kPad;
+            findField_->setBounds(Rect(kPad, y, (std::max)(right - kPad, 30.0f), buttonHeight));
+            const float switchY = y + buttonHeight + kPad;
             const float switchWidth = 34.0f;
             float switchX = kPad;
             for (Button* button : {matchCaseButton_, wholeWordButton_, regexButton_}) {
-                button->setBounds(Rect(switchX, switchY, switchWidth, kButtonHeight));
+                button->setBounds(Rect(switchX, switchY, switchWidth, buttonHeight));
                 switchX += switchWidth + kPad;
             }
             if (replaceShown_) {
-                const float y2 = switchY + kButtonHeight + kPad;
+                const float y2 = switchY + buttonHeight + kPad;
                 const float allWidth = 36.0f;
                 const float oneWidth = 60.0f;
                 float edge = kPad + width - closeWidth - kPad;   // the right edge of the Next button
-                replaceAllButton_->setBounds(Rect(edge - allWidth, y2, allWidth, kButtonHeight));
+                replaceAllButton_->setBounds(Rect(edge - allWidth, y2, allWidth, buttonHeight));
                 edge -= allWidth + kPad;
-                replaceButton_->setBounds(Rect(edge - oneWidth, y2, oneWidth, kButtonHeight));
+                replaceButton_->setBounds(Rect(edge - oneWidth, y2, oneWidth, buttonHeight));
                 edge -= oneWidth + kPad;
-                replaceField_->setBounds(Rect(kPad, y2, (std::max)(edge - kPad, 30.0f), kButtonHeight));
+                replaceField_->setBounds(Rect(kPad, y2, (std::max)(edge - kPad, 30.0f), buttonHeight));
             }
         }
         text_->controller().ensureLayoutUpToDate();

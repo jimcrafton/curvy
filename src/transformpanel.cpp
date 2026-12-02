@@ -260,7 +260,8 @@ namespace curvy {
             const bool offerAdd = page.add != nullptr && !page.shown && selection_.shape().valid();
             if (page.add != nullptr) {
                 page.add->setVisible(offerAdd);
-                page.add->setBounds(Rect(kPad, y, width, kLine));
+                const float addHeight = page.add->desiredSize().height;
+                page.add->setBounds(Rect(kPad, y + (kLine - addHeight) * 0.5f, width, addHeight));
             }
             if (offerAdd) {
                 y += kLine;

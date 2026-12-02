@@ -76,7 +76,8 @@ TEST_F(PanelTableTest, hasThePanelsInOrderWithTheirDefaults) {
         "assets | Assets | collapsed",
         "pyconsole | Python Console",
         "pyeditor | Python Script Editor",
-        "timeline | Timeline | collapsed"};
+        "timeline | Timeline | collapsed",
+        "activity | Activity | collapsed"};
     EXPECT_EQ(lines(), expected);
     for (const curvy::PanelInfo& info : window().panelLayout().panels()) {
         EXPECT_EQ(info.side, curvy::DockSide::Right) << info.id;
@@ -112,6 +113,7 @@ TEST_F(PanelTableTest, savesEveryPanelAsTheUserLeftIt) {
         "select collapsed",
         "assets collapsed",
         "pyconsole",
-        "pyeditor"};
+        "pyeditor",
+        "activity collapsed"};
     EXPECT_EQ(saved(), expected);
 }

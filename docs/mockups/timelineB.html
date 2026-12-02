@@ -1,0 +1,109 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy timeline B: layer bars</title>
+<!-- Timeline design variation B (docs/timeline-research.md). Design exploration only, not converted to .newui. -->
+<link rel="stylesheet" href="timelineVariations.css">
+<script src="timelineScene.js"></script>
+<style>
+  .heads { width: 430px; }
+  .colHead { display: flex; align-items: center; height: 26px; padding: 0 6px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 11px; }
+  .c-sw { width: 66px; } .c-lab { width: 16px; } .c-idx { width: 22px; } .c-nm { flex: 1; } .c-bl { width: 70px; } .c-op { width: 44px; } .c-pa { width: 62px; }
+  .row .bl, .row .op, .row .pa { color: #D0D0D0; font-size: 11px; }
+  .row .bl { width: 70px; } .row .op { width: 44px; } .row .pa { width: 62px; color: var(--muted); }
+  .row .idx { width: 22px; color: var(--muted); }
+  .layerBar { position: absolute; top: 3px; height: 18px; border-radius: 3px; opacity: .8; }
+  .layerBar.sel { opacity: 1; box-shadow: 0 0 0 1px #F0F0F0 inset; }
+  .layerBar .grip { position: absolute; top: 0; bottom: 0; width: 6px; background: #00000040; }
+  .layerBar .grip.r { right: 0; }
+  .nav { position: relative; height: 14px; background: var(--bgSurface); }
+  .nav .win { position: absolute; top: 3px; height: 8px; border-radius: 4px; background: var(--border); border: 1px solid var(--disabled); }
+  .bottom { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-top: 1px solid var(--border); }
+</style>
+</head>
+<body>
+<div class="page">
+  <nav><a href="timelineVariations.html">All variations</a><a href="timelineA.html">A: keys and summary rows</a><a class="cur" href="timelineB.html">B: layer bars</a><a href="timelineC.html">C: exposure grid</a><a href="timelineD.html">D: motion clips</a></nav>
+  <h1>B. Layer timeline: a duration bar per layer, properties twirl down</h1>
+  <p class="lead">One row per layer and group, with a bar from its in point to its out point (drag the ends to trim, the middle to slide). Groups are folders.
+    Twirling a layer open shows its animated parameters with their keys, and the span between keys is a keybar you can drag (solid = changing, dashed = holding).
+    The left side is a table of switches and values: eye, solo, lock, label colour, stacking order, name, blend mode, opacity, parent. A navigator over the ruler
+    zooms and scrolls by its ends and middle. From After Effects, Cavalry and LottieFiles Creator.</p>
+
+  <div class="dock" id="dock"></div>
+
+  <div class="cols">
+    <div><h2>Strong</h2><ul>
+      <li><b>Familiar</b> to anyone from motion graphics.</li>
+      <li><b>Layer timing is direct:</b> trim, slide and stagger layers by their bars.</li>
+      <li>Blend and opacity are at hand without opening a panel.</li></ul></div>
+    <div><h2>Weak</h2><ul>
+      <li><b>Dense:</b> After Effects users ask for folders, a dope sheet, and markers of where a property changes; this inherits those complaints.</li>
+      <li>The switch columns are small mouse targets, poor for a pen.</li>
+      <li>Repeats layer state the node graph and Layers already show.</li></ul></div>
+    <div><h2>Needs</h2><ul>
+      <li><b>Phase 3:</b> layer in / out (lifetimes) and visibility for the bars, eye and solo.</li>
+      <li><b>Phase 4:</b> parenting for the Parent column.</li>
+      <li><b>Now:</b> keys, keybars, blend, opacity, navigator, work area.</li></ul></div>
+  </div>
+</div>
+<script>
+const PX = 15;
+const host = document.getElementById('dock');
+const strip = add(host, el('div', 'bar'));
+add(strip, el('span', 'clock', null, timecode(NOW)), el('span', 'muted', { marginRight: '10px' }, String(NOW).padStart(5, '0') + ' (24 fps)'));
+add(strip, el('input', 'field', { width: '150px' }));
+strip.lastChild.placeholder = 'Search layers';
+add(strip, el('span', 'sep'), el('button', 'icon', null, '|<'), el('button', 'icon', null, '<'), el('button', null, { width: '56px' }, 'Play'), el('button', 'icon', null, '>'), el('button', 'icon', null, '>|'));
+add(strip, el('span', 'sep'), el('button', null, null, 'Key'), el('button', 'on', null, 'Auto-key'), el('span', 'sep'), el('button', 'on', null, 'Layers'), el('button', null, null, 'Graph'), el('span', 'grow'));
+
+const body = add(host, el('div', 'body'));
+const heads = add(body, el('div', 'heads'));
+const ch = add(heads, el('div', 'colHead'));
+[['c-sw', 'eye solo lock'], ['c-lab', ''], ['c-idx', '#'], ['c-nm', 'Layer name'], ['c-bl', 'Blend'], ['c-op', 'Opacity'], ['c-pa', 'Parent']].forEach(c => add(ch, el('span', c[0], null, c[1])));
+const lanes = add(body, el('div', 'lanes'));
+const nav = add(lanes, el('div', 'nav'));
+add(nav, el('div', 'win', { left: '0', width: (LAST - FIRST) * PX * 0.82 + 'px' }));
+drawRuler(lanes, PX, { labelEvery: 12, seconds: true });
+const area = add(lanes, el('div', null, { position: 'relative' }));
+
+const blends = { ball: 'Normal', face: 'Normal', stem: 'Multiply', bird: 'Normal', bg: 'Normal' };
+const opac = { ball: '100%', face: '100%', stem: '80%', bird: '100%', bg: '100%' };
+const parents = { ball: 'None', face: 'Ball', stem: 'None', bird: 'None', bg: 'None' };
+let i = 0, index = 1;
+allObjects().forEach(({ o, depth }) => {
+  const open = o.id === 'ball';
+  const row = add(heads, el('div', 'row' + (i % 2 ? ' stripe' : '') + (SELECTED_OBJECTS.includes(o.id) ? ' sel' : '')));
+  add(row, el('span', 'sw on', null, 'o'), el('span', 'sw solo', null, 'S'), el('span', 'sw', null, 'L'), el('span', 'dot', { background: o.color, marginRight: '4px' }), el('span', 'idx', null, String(index++)));
+  const nm = add(row, el('span', 'nm', { paddingLeft: depth * 12 + 'px', fontWeight: 600 }, (open ? 'v ' : '> ') + o.name + ' '));
+  add(nm, el('small', null, null, o.kind === 'group' ? 'folder' : 'layer'));
+  add(row, el('span', 'bl', null, blends[o.id]), el('span', 'op', null, opac[o.id]), el('span', 'pa', null, parents[o.id]));
+  const lane = add(area, el('div', 'lane' + (i % 2 ? ' stripe' : '')));
+  const bar = add(lane, el('div', 'layerBar' + (SELECTED_OBJECTS.includes(o.id) ? ' sel' : ''), { left: frameX(o.life[0], PX) + 'px', width: (o.life[1] - o.life[0]) * PX + 'px', background: o.color }));
+  add(bar, el('div', 'grip'), el('div', 'grip r'));
+  i++;
+  if (!open) { return; }
+  o.params.forEach(p => {
+    const pr = add(heads, el('div', 'row' + (i % 2 ? ' stripe' : ''), { paddingLeft: 96 + depth * 12 + 'px' }));
+    add(pr, el('span', 'kd here', null, '◆'), el('span', 'nm', null, p.name), el('span', 'val', null, valueText(p, NOW)));
+    const pl = add(area, el('div', 'lane' + (i % 2 ? ' stripe' : '')));
+    p.keys.forEach((k, j) => {
+      if (j + 1 < p.keys.length) {
+        const id = o.id + '/' + p.name + '/';
+        const sel = SELECTED_KEYS.has(id + k[0]) && SELECTED_KEYS.has(id + p.keys[j + 1][0]);
+        add(pl, el('div', 'span' + (k[2] === p.keys[j + 1][2] ? ' hold' : '') + (sel ? ' sel' : ''), { left: frameX(k[0], PX) + 'px', width: (p.keys[j + 1][0] - k[0]) * PX + 'px' }));
+      }
+      add(pl, el('div', 'key ' + k[1] + (SELECTED_KEYS.has(o.id + '/' + p.name + '/' + k[0]) ? ' sel' : ''), { left: frameX(k[0], PX) + 'px' }));
+    });
+    i++;
+  });
+});
+drawWorkShade(area, PX);
+drawPlayhead(area, PX);
+const bottom = add(host, el('div', 'bottom'));
+add(bottom, el('span', 'muted', { width: '430px' }, 'Toggle switches / modes'), el('span', 'muted', null, 'Zoom'), el('input', null, { width: '200px' }), el('button', null, null, 'Fit'));
+bottom.children[2].type = 'range';
+</script>
+</body>
+</html>

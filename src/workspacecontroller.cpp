@@ -1,4 +1,5 @@
 #include "curvy/workspacecontroller.h"
+#include "curvy/activitypanel.h"
 #include "curvy/assetmanagermodel.h"
 #include "curvy/assetmanagerpanel.h"
 #include "curvy/canvasview.h"
@@ -96,6 +97,7 @@ namespace curvy {
             editorPanel_ = makePanel<ScriptEditorPanel>();
         }
         timelinePanel_ = makePanel<TimelinePanel>();
+        activityPanel_ = makePanel<ActivityPanel>(activity_->tasks(), activity_->log());
         auto* bottom = dynamic_cast<SubView*>(frame_.rootView().findView("bottomAreaBody"));
         if (bottom == nullptr) {
             throw std::runtime_error("WorkspaceController: the window has no view named \"bottomAreaBody\"");
@@ -126,6 +128,7 @@ namespace curvy {
         editorPanel_ = nullptr;
         timelinePanel_ = nullptr;
         timelineBar_ = nullptr;
+        activityPanel_ = nullptr;
         timeline_ = nullptr;
         library_ = nullptr;
         assets_ = nullptr;
@@ -134,6 +137,7 @@ namespace curvy {
         input_ = nullptr;
         rings_ = nullptr;
         panels_ = nullptr;
+        activity_ = nullptr;
         documentsController_ = nullptr;
         commands_ = nullptr;
         canvas_ = nullptr;
@@ -273,10 +277,22 @@ namespace curvy {
         });
 
         // What the root view owns is made in this order, and it frees it in the reverse one, so each refers only to what was made before
-        // it: the settings controller (constructor), the panels controller, the panels, the graph, commands, assets, canvas input and
-        // rings, timeline, documents, library, scripting and swatches controllers. The assets come before the documents, whose cancelled
-        // load may still call them. The views (with the graph overlay) go after all of it.
-        panels_ = frame_.rootView().createOwned<PanelsController>(frame_, settings_, *model_);
+        // it: the settings controller (constructor), the activity controller, the panels controller, the panels, the graph, commands,
+        // assets, canvas input and rings, timeline, documents, library, scripting and swatches controllers. The assets come before the
+        // documents, whose cancelled load may still call them. The views (with the graph overlay) go after all of it.
+        activity_ = frame_.rootView().createOwned<ActivityController>(*loop_);
+        activity_->bindStatus(frame_.rootView());
+        listen(activity_->onShowLog, [this]() {
+            showActivityPanel();
+            const auto& messages = activity_->log().messages();
+            for (auto it = messages.rbegin(); it != messages.rend(); ++it) {
+                if (it->severity != Severity::info) {
+                    model_->say(it->text);
+                    return;
+                }
+            }
+        });
+        panels_ =frame_.rootView().createOwned<PanelsController>(frame_, settings_, *model_);
         listen(panels_->onSettingsChanged, [this]() { saveSettings(); });
         listen(panels_->onVisibilityChanged, [this]() {
             if (input_) {
@@ -298,7 +314,8 @@ namespace curvy {
             return busy() ? std::optional<std::string>(documentsController_->busyLabel()) : std::nullopt;
         });
         listen(commands_->onCommandRun, [this]() { syncOptionsCard(); });
-        context_.emplace(WorkspaceContext{frame_, settings_, document_, *documents_, *model_, *canvas_, commands_->registry(), panels_->layout(), *loop_});
+        context_.emplace(WorkspaceContext{frame_, settings_, document_, *documents_, *model_, *canvas_, commands_->registry(), panels_->layout(), *loop_,
+                                          activity_->log(), activity_->tasks()});
         createAssetsController();
         createInputControllers();
         timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, panels_->docks(), *timelineBar_, *timelinePanel_,
@@ -339,6 +356,8 @@ namespace curvy {
         }
         // Set now and then; last, so it moves no other panel.
         panels_->add({"timeline", "Timeline", DockSide::Right, true, timelinePanel_});
+        // Added after the timeline, so a saved layout from before keeps every other panel where it was.
+        panels_->add({"activity", "Activity", DockSide::Right, true, activityPanel_});
     }
 
     void WorkspaceController::createPanels() {
@@ -570,6 +589,13 @@ namespace curvy {
         input_->registerGuideCommands();
 
         commands_->add("select.by", "Select by...", "Select", [this] { showSelectPanel(); });
+        commands_->add("panel.activity", "Activity panel: background tasks and messages", "View", [this] { showActivityPanel(); }).allowedWhileBusy = true;
+        CommandRegistry::Entry& cancelAll = commands_->add("tasks.cancelAll", "Cancel all background tasks", "File", [this] {
+            const std::size_t pending = activity_->tasks().pending();
+            activity_->tasks().cancelAll();
+            model_->say(pending == 0 ? std::string("No background task is running") : "Cancelling " + std::to_string(pending) + (pending == 1 ? " task" : " tasks"));
+        });
+        cancelAll.allowedWhileBusy = true;
         commands_->add("select.similar", "Select similar", "Select", [this] {
             if (selectPanel_ && !selectPanel_->selectSimilar()) {
                 model_->say(selectPanel_->status());
@@ -612,6 +638,15 @@ namespace curvy {
 
         timeline_->registerCommands(commands_->registry());
         commands_->registerPlannedCommands();
+    }
+
+    void WorkspaceController::showActivityPanel() {
+        if (activityPanel_ == nullptr || panels_ == nullptr) {
+            return;
+        }
+        ensureDockShown(DockSide::Right);
+        panels_->layout().setUserHidden("activity", false);
+        activityPanel_->setCollapsed(false);
     }
 
     void WorkspaceController::showSelectPanel() {

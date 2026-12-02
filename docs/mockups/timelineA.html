@@ -1,0 +1,173 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy timeline A: keys and summary rows</title>
+<!-- Timeline design variation A (docs/timeline-research.md). Design exploration only, not converted to .newui. -->
+<link rel="stylesheet" href="timelineVariations.css">
+<script src="timelineScene.js"></script>
+</head>
+<body>
+<div class="page">
+  <nav><a href="timelineVariations.html">All variations</a><a class="cur" href="timelineA.html">A: keys and summary rows</a><a href="timelineB.html">B: layer bars</a><a href="timelineC.html">C: exposure grid</a><a href="timelineD.html">D: motion clips</a></nav>
+  <h1>A. Timeline of keys, with summary rows and an in-place curves view</h1>
+  <p class="lead">Rows are the node tree: document, layers and groups (subnets), then their animated parameters. Every parent row is a summary of the keys under it, so
+    dragging one summary key moves that moment for the whole object or group. The layer's lifetime is a faint bar behind its summary keys. The span between two keys
+    shows the interpolation (line = moves, dashed = holds), and the key shape says which kind (diamond eased or linear, circle smooth, square stepped). Curves replace the key rows in place and keep the same selection and zoom. From Spine, Rive, Blender, Moho and Synfig.</p>
+
+  <div class="dock" id="dock"></div>
+  <p class="caption">The same dock in Curves mode: the selected rows become normalised curves; the key selection and zoom carry over.</p>
+  <div class="dock" id="curves"></div>
+
+  <div class="cols">
+    <div><h2>Strong</h2><ul>
+      <li><b>Matches curvy's model:</b> keys live on node parameters, layers and groups are subnets, so the row tree is the graph.</li>
+      <li><b>Scales:</b> Selected / pinned rows, search, parameter-type chips and collapsed summary rows keep a big scene to a few rows.</li>
+      <li><b>Pen-friendly:</b> 24 px rows, keys and spans are big targets, box select then drag or scale with one stroke.</li>
+      <li><b>Timing and values apart:</b> timing here, polish in Curves, as animators ask for.</li></ul></div>
+    <div><h2>Weak</h2><ul>
+      <li>A layer's lifetime and visibility are quieter than in B's bars.</li>
+      <li>Frame-by-frame drawings show as a stepped switch row, not as cells (C does that better).</li></ul></div>
+    <div><h2>Needs</h2><ul>
+      <li><b>Now:</b> rows, summaries, key selection, retime, Smooth / Linear / Step, expression tracks, work area, markers.</li>
+      <li><b>jitnodes bezier keys:</b> ease shapes and the Curves handles.</li>
+      <li><b>Phase 3:</b> lifetime bars, eye / solo / lock that render.</li></ul></div>
+  </div>
+</div>
+<script>
+const PX = 18;
+function topBar(host, curves) {
+  const b = add(host, el('div', 'bar'));
+  add(b, el('span', 'clock', null, String(NOW).padStart(4, '0')), el('span', 'muted', { marginRight: '10px' }, '/ 48  24 fps'));
+  add(b, el('button', 'icon', null, '|<'), el('button', 'icon', null, '<'), el('button', null, { width: '56px' }, 'Play'));
+  add(b, el('button', 'icon', null, '>'), el('button', 'icon', null, '>|'), el('button', 'on', null, 'Loop'), el('span', 'sep'));
+  add(b, el('button', null, null, 'Key'), el('button', 'on', null, 'Auto-key'), el('span', 'sep'));
+  add(b, el('button', curves ? null : 'on', null, 'Keys'), el('button', curves ? 'on' : null, null, 'Curves'), el('span', 'sep'));
+  add(b, el('input', 'field', { width: '130px' }));
+  b.lastChild.placeholder = 'Search';
+  add(b, el('button', 'on', null, 'Selected'), el('button', null, null, 'Pin'));
+  ['Move', 'Rotate', 'Scale', 'Switch', 'Colour', 'Other'].forEach((c, i) => add(b, el('span', i === 0 || i === 3 ? 'chip on' : 'chip', null, c)));
+  add(b, el('span', 'grow'), el('span', 'muted', null, '2 keys selected'));
+}
+function rowsFor() {
+  const rows = [{ label: 'Document', kind: 'doc', keys: [...new Set(SCENE.flatMap(keysOf))].sort((a, b) => a - b), depth: 0 }];
+  allObjects().forEach(({ o, depth }) => {
+    rows.push({ label: o.name, kind: o.kind, obj: o, keys: keysOf(o), depth: depth + 1, open: o.id !== 'bg' });
+    o.params.forEach(p => rows.push({ label: p.name, kind: 'param', obj: o, param: p, depth: depth + 2 }));
+  });
+  return rows;
+}
+function headRow(r, i) {
+  const row = el('div', 'row' + (i % 2 ? ' stripe' : '') + (r.obj && SELECTED_OBJECTS.includes(r.obj.id) && r.kind !== 'param' ? ' sel' : ''), { paddingLeft: 6 + r.depth * 12 + 'px' });
+  add(row, el('span', 'tw', null, r.kind === 'param' ? '' : (r.open === false ? '>' : 'v')));
+  if (r.kind !== 'param' && r.kind !== 'doc') {
+    add(row, el('span', 'dot', { background: r.obj.color }));
+  }
+  const nm = add(row, el('span', 'nm', r.kind === 'param' ? null : { fontWeight: 600 }, r.label + ' '));
+  const expr = r.kind === 'param' && r.param.type === 'expr';
+  if (r.kind === 'layer' || r.kind === 'group') { add(nm, el('small', null, null, r.kind)); }
+  if (r.kind === 'param') {
+    add(row, el('span', 'val' + (expr ? ' expr' : ''), null, r.param.cycle ? String(drawingAt(r.obj, NOW)) : valueText(r.param, NOW)));
+    add(row, el('span', 'kd' + (expr ? '' : ' here'), null, expr ? '' : '◆'));
+  } else if (r.kind !== 'doc') {
+    add(row, el('span', 'sw on', null, 'o'), el('span', 'sw solo', null, 'S'), el('span', 'sw', null, 'L'));
+  }
+  return row;
+}
+function laneRow(r, i) {
+  const lane = el('div', 'lane' + (i % 2 ? ' stripe' : ''));
+  if (r.kind === 'layer' || r.kind === 'group') {
+    add(lane, el('div', 'life', { left: frameX(r.obj.life[0], PX) + 'px', width: (r.obj.life[1] - r.obj.life[0]) * PX + 'px', background: r.obj.color }));
+  }
+  if (r.kind !== 'param') {
+    r.keys.forEach(f => add(lane, el('div', 'key sum', { left: frameX(f, PX) + 'px' })));
+    return lane;
+  }
+  const p = r.param;
+  if (p.type === 'expr') {
+    add(lane, el('div', 'exprTrack', { left: 0, width: (LAST - FIRST) * PX + 'px' }, '= ' + p.expr));
+    return lane;
+  }
+  if (p.cycle) {
+    for (let f = r.obj.life[0]; f < r.obj.life[1]; f += r.obj.drawings.on) {
+      add(lane, el('div', 'key step', { left: frameX(f, PX) + 'px', width: '8px', height: '8px', marginLeft: '-4px', top: '8px' }));
+    }
+    return lane;
+  }
+  const keys = p.keys;
+  keys.forEach((k, j) => {
+    if (j + 1 < keys.length) {
+      const hold = k[1] === 'step' || k[2] === keys[j + 1][2];
+      const id = r.obj.id + '/' + p.name + '/';
+      const sel = SELECTED_KEYS.has(id + k[0]) && SELECTED_KEYS.has(id + keys[j + 1][0]);
+      add(lane, el('div', 'span' + (hold ? ' hold' : '') + (sel ? ' sel' : ''), { left: frameX(k[0], PX) + 'px', width: (keys[j + 1][0] - k[0]) * PX + 'px' }));
+    }
+    const sel = SELECTED_KEYS.has(r.obj.id + '/' + p.name + '/' + k[0]);
+    add(lane, el('div', 'key ' + k[1] + (sel ? ' sel' : ''), { left: frameX(k[0], PX) + 'px' }));
+  });
+  return lane;
+}
+function build(hostId, curves) {
+  const host = document.getElementById(hostId);
+  topBar(host, curves);
+  const body = add(host, el('div', 'body'));
+  const heads = add(body, el('div', 'heads'));
+  add(heads, el('div', 'headTop muted', null, 'Ball selected'));
+  const lanes = add(body, el('div', 'lanes'));
+  drawRuler(lanes, PX, { onion: true, markers: true });
+  const rows = curves ? rowsFor().filter(r => r.obj && r.obj.id === 'ball') : rowsFor();
+  rows.forEach((r, i) => add(heads, headRow(r, i)));
+  if (!curves) {
+    const area = add(lanes, el('div', null, { position: 'relative' }));
+    rows.forEach((r, i) => add(area, laneRow(r, i)));
+    drawWorkShade(area, PX);
+    drawPlayhead(area, PX);
+    add(area, el('div', 'boxsel', { left: frameX(11, PX) + 'px', top: 24 * 3 + 2 + 'px', width: 15 * PX + 'px', height: '22px' }));
+    return;
+  }
+  const h = rows.length * 24;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', (LAST - FIRST) * PX + 20);
+  svg.setAttribute('height', h);
+  svg.style.display = 'block';
+  const colours = { 'Move X': '#6FA8DC', 'Move Y': '#FFB454', 'Squash': '#46B07A' };
+  SCENE[0].params.forEach(p => {
+    const vs = p.keys.map(k => k[2]), lo = Math.min(...vs), hi = Math.max(...vs);
+    const y = v => 8 + (1 - (v - lo) / ((hi - lo) || 1)) * (h - 16);
+    let d = '';
+    for (let f = FIRST; f <= LAST; f += 0.5) {
+      let v = p.keys[0][2];
+      for (let j = 0; j + 1 < p.keys.length; j++) {
+        const a = p.keys[j], b = p.keys[j + 1];
+        if (f >= a[0] && f <= b[0]) { let t = (f - a[0]) / (b[0] - a[0]); if (a[1] !== 'linear') { t = t * t * (3 - 2 * t); } v = a[2] + (b[2] - a[2]) * t; }
+      }
+      if (f > p.keys[p.keys.length - 1][0]) { v = p.keys[p.keys.length - 1][2]; }
+      d += (d ? ' L' : 'M') + (f * PX).toFixed(1) + ' ' + y(v).toFixed(1);
+    }
+    const path = document.createElementNS(svg.namespaceURI, 'path');
+    path.setAttribute('d', d); path.setAttribute('fill', 'none'); path.setAttribute('stroke', colours[p.name]); path.setAttribute('stroke-width', p.name === 'Move Y' ? 2 : 1.2);
+    svg.appendChild(path);
+    p.keys.forEach(k => {
+      const c = document.createElementNS(svg.namespaceURI, 'rect');
+      const sel = SELECTED_KEYS.has('ball/' + p.name + '/' + k[0]);
+      c.setAttribute('x', k[0] * PX - 4); c.setAttribute('y', y(k[2]) - 4); c.setAttribute('width', 8); c.setAttribute('height', 8);
+      c.setAttribute('fill', sel ? '#FFB454' : '#D0D0D0'); c.setAttribute('transform', 'rotate(45 ' + k[0] * PX + ' ' + y(k[2]) + ')');
+      svg.appendChild(c);
+      if (sel) {
+        const hl = document.createElementNS(svg.namespaceURI, 'path');
+        hl.setAttribute('d', 'M' + (k[0] * PX - 50) + ' ' + y(k[2]) + ' L' + (k[0] * PX + 50) + ' ' + y(k[2]));
+        hl.setAttribute('stroke', '#FFB454'); hl.setAttribute('stroke-dasharray', '3 3');
+        svg.appendChild(hl);
+      }
+    });
+  });
+  const area = add(lanes, el('div', null, { position: 'relative', height: h + 'px' }));
+  area.appendChild(svg);
+  drawWorkShade(area, PX);
+  drawPlayhead(area, PX);
+}
+build('dock', false);
+build('curves', true);
+</script>
+</body>
+</html>

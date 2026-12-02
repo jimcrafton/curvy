@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy timeline: design variations</title>
+<!-- Index of the timeline design variations; research and ranking in docs/timeline-research.md. Design exploration only. -->
+<link rel="stylesheet" href="timelineVariations.css">
+<style>
+  .card { display: block; padding: 12px 14px; margin-bottom: 10px; background: var(--bgSurface); border: 1px solid var(--border); border-radius: 4px; color: var(--text); text-decoration: none; }
+  .card:hover { border-color: var(--accent); }
+  .card h2 { margin: 0 0 4px; font-size: 14px; color: var(--accent); }
+  .card p { margin: 0; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="page" style="width:900px">
+  <h1>Timeline: four directions</h1>
+  <p class="lead">All four are horizontal timelines with a ruler, playhead and transport over the same sample scene (a bouncing Ball with a Face whose mouth and
+    eyes swap, a swaying Stem with an expression, a Bird drawn frame by frame on 2s, a Background). They differ in what a row is and how time is edited.
+    The research ranked A first for a pen-first, node-based 2D editor, C as a second mode of the same panel, D as a simple density, B alone last.</p>
+  <a class="card" href="timelineA.html"><h2>A. Keys and summary rows, curves in place</h2><p>Rows are the node tree; parents summarise their keys; spans show interpolation; Curves swap in. Spine, Rive, Blender, Moho, Synfig.</p></a>
+  <a class="card" href="timelineB.html"><h2>B. Layer bars</h2><p>A duration bar per layer, properties twirl down, switch columns, navigator. After Effects, Cavalry, LottieFiles Creator.</p></a>
+  <a class="card" href="timelineC.html"><h2>C. Exposure grid and xsheet</h2><p>A cell per frame, drawings and swaps as runs, function rows for keys, a vertical xsheet of the same data. Harmony, OpenToonz, Animate.</p></a>
+  <a class="card" href="timelineD.html"><h2>D. Motion clips</h2><p>One lane per object, bars are named moves with an easing chip from a ring. Jitter, Figma Motion, Rive.</p></a>
+</div>
+</body>
+</html>

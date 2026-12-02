@@ -1,0 +1,49 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy activity panel (static layout for conversion)</title>
+<!-- The Activity panel of the right dock (docs/task-center.md): the background tasks on top, the message log below. Sample rows stand in for
+     what the code fills: one task row per finished, running or queued task (label, state, a progress bar while it runs, its outcome), and one
+     message row per log entry (time, severity dot, source, text), newest last. Cancel stops the selected task (the running one when none is
+     selected). Width is the right dock's. Convert with: html2newui.py activityPanel.html --fragment --name activityPanel
+     The code places every row itself (ActivityPanel::layoutAll): the log's Clear sits at the right end of the filter row, and the log list
+     takes the height the dock gives the panel (300 px preferred); the heights here are the preferred ones. -->
+
+<link rel="stylesheet" href="preview.css">
+<style>
+  body { margin: 0; padding: 10px; width: 268px; background: #1E1E1E; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; display: flex; flex-direction: column; gap: 6px; }
+  .row { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+  .title { color: #A0A0A0; font-size: 10px; flex-grow: 1; }
+  .list { display: flex; flex-direction: column; gap: 2px; padding: 3px; background: #121212; border: 1px solid #4A4A4A; }
+  .item { display: flex; flex-direction: row; align-items: center; gap: 8px; height: 34px; padding: 0 6px; }
+  .item.on { background: #2A3F66; border: 1px solid #4C8DFF; }
+  .item .grow { flex-grow: 1; }
+  .dim { color: #A0A0A0; }
+  .warn { color: #FFB454; }
+  .err { color: #E5484D; }
+  .buttons { display: flex; flex-direction: row; align-items: center; gap: 5px; }
+  .buttons button { flex-grow: 1; height: 24px; }
+</style>
+</head>
+<body>
+  <div id="activityTasksHeader" class="row"><span id="activityTasksTitle" class="title">TASKS</span></div>
+  <div id="activityTasksBox" class="list" style="height:84px">
+    <canvas id="activityTasks" data-newui-type="ListView" style="flex-grow:1"></canvas>
+  </div>
+  <div id="activityTaskButtons" class="buttons">
+    <button id="activityCancel">Cancel</button>
+    <button id="activityCancelAll">Cancel all</button>
+    <button id="activityClearTasks">Clear finished</button>
+  </div>
+
+  <div id="activityLogHeader" class="row"><span id="activityLogTitle" class="title">MESSAGES</span></div>
+  <div id="activityFilterRow"><canvas id="activityFilter" data-newui-type="SegmentedControl"></canvas></div>
+  <div id="activityLogBox" class="list" style="height:88px">
+    <canvas id="activityLog" data-newui-type="ListView" style="flex-grow:1"></canvas>
+  </div>
+  <div id="activityLogButtons" class="buttons">
+    <button id="activityClearLog">Clear</button>
+  </div>
+</body>
+</html>

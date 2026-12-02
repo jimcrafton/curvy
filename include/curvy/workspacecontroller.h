@@ -1,6 +1,7 @@
 #pragma once
 
 // Only what the inline forwarders below call into; everything else is declared.
+#include "curvy/activitycontroller.h"
 #include "curvy/assetscontroller.h"
 #include "curvy/canvasinputcontroller.h"
 #include "curvy/commandscontroller.h"
@@ -31,6 +32,7 @@ namespace newui {
 
 namespace curvy {
 
+    class ActivityPanel;
     class AssetEvents;
     class AssetManagerModel;
     class AssetManagerPanel;
@@ -165,6 +167,11 @@ namespace curvy {
             }
         }
         bool busy() const { return documentsController_ && documentsController_->busy(); }
+        // The background tasks and the message log; valid from frameDidLoad until the root view is freed.
+        ActivityController& activity() { return *activity_; }
+        ActivityPanel& activityPanel() { return *activityPanel_; }
+        // panel.activity: shows the right dock and the Activity panel, expanded (the hint bar's badge does it too).
+        void showActivityPanel();
 
         // The node graph view over the canvas (the Graph button, Tab and the View ring's Graph slot toggle it).
         // What follows up to nodePanel() forwards to the GraphController and the LibraryController, which say what each one does.
@@ -397,6 +404,7 @@ namespace curvy {
         ScriptEditorPanel* editorPanel_ = nullptr;
         TimelinePanel* timelinePanel_ = nullptr;
         TimelineBar* timelineBar_ = nullptr;
+        ActivityPanel* activityPanel_ = nullptr;
         // What the feature controllers refer to.
         std::optional<WorkspaceContext> context_;
         TimelineController* timeline_ = nullptr;
@@ -408,6 +416,7 @@ namespace curvy {
         CanvasInputController* input_ = nullptr;
         RingsController* rings_ = nullptr;
         PanelsController* panels_ = nullptr;   // built before context_, which refers to its layout
+        ActivityController* activity_ = nullptr;   // built before context_, which refers to its log and tasks
         newui::Label* hintTool_ = nullptr;
         newui::Label* hintKeys_ = nullptr;
         newui::Label* hintInfo_ = nullptr;

@@ -39,8 +39,9 @@
   .prow input { flex-grow: 1; height: 20px; background: #121212; color: #F0F0F0; }
   #graphParamScroll { position: relative; flex-grow: 1; overflow: auto; background: #1E1E1E; }
   #graphParamViewport { position: relative; width: 244px; height: 24px; }
-  #graphFlags { display: flex; flex-direction: row; gap: 6px; height: 30px; padding: 4px 8px; }
-  #graphFlags button { flex-grow: 1; height: 22px; }
+  #graphFlags { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 32px; padding: 4px 8px; }
+  #graphFlags button { flex-grow: 1; height: 24px; }
+  #graphDataRow, #graphRenderRow { height: 32px; }
   .link { color: #A0A0A0; height: 20px; padding: 0 8px; }
   #graphHint { color: #A0A0A0; height: 36px; padding: 6px 8px; }
   /* Illustration only (data-newui-skip: the converter ignores it). The node ring is drawn by RadialMenu in code; see "Node ring" in docs/ui-design.md. */
@@ -89,9 +90,9 @@
       <div class="prow"><span class="cap">Name</span><input id="graphNameField" type="text" value="Group1"></div>
       <div class="prow"><span class="cap">Tags</span><input id="graphTagsField" type="text" value="group"></div>
       <div id="graphFlags"><button id="graphDisplayButton">Display</button><button id="graphBypassButton">Bypass</button><button id="graphFreezeButton">Freeze</button></div>
-      <div id="graphDataRow" class="prow"><button id="graphDataButton" style="flex-grow:1;height:22px">View points and attributes...</button></div>
+      <div id="graphDataRow" class="prow"><button id="graphDataButton" style="flex-grow:1;height:24px">View points and attributes...</button></div>
       <!-- Only for an image output (imageOut) node: renders its start..end frames to its path (docs/render-output.md). -->
-      <div id="graphRenderRow" class="prow"><button id="graphRenderButton" style="flex-grow:1;height:22px">Render frames to disk</button></div>
+      <div id="graphRenderRow" class="prow"><button id="graphRenderButton" style="flex-grow:1;height:24px">Render frames to disk</button></div>
       <div class="section">Parameters</div>
       <!-- The rows are made in code (GraphPanel): one per parameter of the selected node, a colour swatch and hex field for r/g/b, captions scrub. -->
       <div id="graphParamScroll">

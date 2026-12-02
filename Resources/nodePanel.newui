@@ -213,17 +213,18 @@
       bounds: {
         type: "Rect",
         pos: { type: "Point", x: 0, y: 98 },
-        size: { type: "Size", width: 260, height: 30 }
+        size: { type: "Size", width: 260, height: 32 }
       },
       visible: true,
       name: "graphFlags",
       layout: {
         type: "FlexLayout",
         orientation: "Horizontal",
+        crossAxisAlignment: "Center",
         spacing: 6,
-        padding: 6
+        padding: 4
       },
-      desiredSize: { type: "Size", width: 260, height: 30 },
+      desiredSize: { type: "Size", width: 260, height: 32 },
       desiredSizeOverride: true,
       childViews: [
         {
@@ -278,7 +279,7 @@
       bounds: {
         type: "Rect",
         pos: { type: "Point", x: 0, y: 128 },
-        size: { type: "Size", width: 260, height: 24 }
+        size: { type: "Size", width: 260, height: 32 }
       },
       visible: true,
       name: "graphDataRow",
@@ -289,7 +290,7 @@
         spacing: 6,
         padding: 4
       },
-      desiredSize: { type: "Size", width: 260, height: 24 },
+      desiredSize: { type: "Size", width: 260, height: 32 },
       desiredSizeOverride: true,
       childViews: [
         {
@@ -297,7 +298,7 @@
           text: "View points and attributes...",
           bounds: {
             type: "Rect",
-            pos: { type: "Point", x: 4, y: 1 },
+            pos: { type: "Point", x: 4, y: 4 },
             size: { type: "Size", width: 252, height: 22 }
           },
           name: "graphDataButton",
@@ -313,8 +314,8 @@
       type: "SubView",
       bounds: {
         type: "Rect",
-        pos: { type: "Point", x: 0, y: 152 },
-        size: { type: "Size", width: 260, height: 24 }
+        pos: { type: "Point", x: 0, y: 158 },
+        size: { type: "Size", width: 260, height: 32 }
       },
       visible: true,
       name: "graphRenderRow",
@@ -325,7 +326,7 @@
         spacing: 6,
         padding: 4
       },
-      desiredSize: { type: "Size", width: 260, height: 24 },
+      desiredSize: { type: "Size", width: 260, height: 32 },
       desiredSizeOverride: true,
       childViews: [
         {
@@ -333,7 +334,7 @@
           text: "Render frames to disk",
           bounds: {
             type: "Rect",
-            pos: { type: "Point", x: 4, y: 1 },
+            pos: { type: "Point", x: 4, y: 4 },
             size: { type: "Size", width: 252, height: 22 }
           },
           name: "graphRenderButton",

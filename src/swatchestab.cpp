@@ -651,7 +651,8 @@ namespace curvy {
             row.chip->setBounds(Rect(0.0f, 4.0f, 18.0f, 18.0f));
             row.hex->setBounds(Rect(26.0f, 4.0f, 62.0f, 18.0f));
             row.info->setBounds(Rect(92.0f, 4.0f, (std::max)(inner - 92.0f - 34.0f, 20.0f), 18.0f));
-            row.add->setBounds(Rect(inner - 28.0f, 0.0f, 28.0f, kUseHeight - 2.0f));
+            const float addHeight = row.add->desiredSize().height;
+            row.add->setBounds(Rect(inner - 28.0f, (kUseHeight - addHeight) * 0.5f, 28.0f, addHeight));
         }
         place(root_->findView("bottomRow"), kHeadHeight);
         contentHeight_ = y - kGap + kPad;

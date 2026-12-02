@@ -54,7 +54,6 @@ namespace curvy {
     class CodeEditorView : public newui::SubView {
     public:
         static constexpr float kPad = 6.0f;
-        static constexpr float kButtonHeight = 24.0f;
         static constexpr float kProblemHeight = 20.0f;   // the line under the editor that names a syntax problem
 
         // `language` gives the colours, folds and indentation (null: plain text). `namePrefix` names the parts ("pyEditor" gives

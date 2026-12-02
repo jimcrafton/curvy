@@ -34,6 +34,7 @@ Done means: a user can key parameters, scrub and play a timeline, edit keys and 
 | EXR pixels (2026-11-29) | **Premultiplied alpha, linear light** (the OpenEXR convention): sRGB is converted to linear, then premultiplied |
 | Render model (2026-11-29) | **Graph nodes, Houdini style**: the render node says how the page is drawn (`outputScale` = resolution); an `imageOut` node wired after it says where, which format and which frames (`start`/`end`/`step`). `file.renderOutput` renders that node from a copy of the graph on a worker; no export dialog. See `docs/render-output.md` |
 | Headless export (2026-11-29) | A new **`curvyCli`** console exe linked to `curvy_core` (`curvyCli doc.curvy --range 0:48 --out shot.$F4.exr`). `jitnodesCli` range flags dropped (owner, 2026-11-29: not needed) |
+| Timeline design (2026-12-01) | After web research (`docs/timeline-research.md`, variations in `docs/mockups/timelineVariations.html`): the bottom-dock timeline is **variation A** (rows = node tree, summary rows, spans show interpolation, Curves in place) with **an Exposure mode** (C: frame cells for drawings and switches); an **Xsheet panel** in the right dock (vertical, tears off); a **full dope sheet view** that takes over the canvas area like the graph view. The current `TimelineBar` is only its transport |
 | Cook cancel on playhead move (2026-11-29) | **Not needed**: curvy cooks on the main thread, so no cook is in flight when the playhead moves; playback skips frames. Revisit if playback cooks move to a worker |
 
 ## 4. Open decisions (need the owner's answer before the phase that depends on them)
@@ -43,6 +44,9 @@ Done means: a user can key parameters, scrub and play a timeline, edit keys and 
 3. **Playhead driver:** keep a curvy wall-clock timer (recommended) or adapt newui's `AnimationManager` run-loop hook.
 4. **Float rasterizer design** (new, from the HDR decision): see phase 1b. Scanline fill with interpolated per-vertex attributes (as sketched in `ui-design.md`), or another approach; Blend2D stays for the on-screen beauty view.
 5. **Does the on-screen canvas also use the float path**, or only export? (Affects whether preview and export can differ.)
+6. **Where render lives in the menus** (flagged by the owner 2026-12-01). Today it is `file.renderOutput` under File, Export ring R, plus the
+   Node panel's Render frames to disk button. It works, but the owner wants a better arrangement (for example a Render menu or ring with
+   render, render settings / output node, and the Activity panel). Not designed yet.
 
 ## 5. Phases
 

@@ -257,7 +257,7 @@ namespace curvy {
     // ---- SwatchStrip ----
 
     namespace {
-        constexpr float kHeadHeight = 22.0f, kHeadGap = 6.0f, kFootHeight = 16.0f, kBarGap = 4.0f, kBarPad = 6.0f, kMoreWidth = 24.0f, kArrowWidth = 18.0f;
+        constexpr float kHeadGap = 6.0f, kFootHeight = 16.0f, kBarGap = 4.0f, kBarPad = 6.0f, kMoreWidth = 24.0f, kArrowWidth = 18.0f;
     }
 
     DropArrow::DropArrow() {
@@ -415,10 +415,11 @@ namespace curvy {
     float SwatchStrip::layoutFor(float width) {
         width_ = width;
         const float buttonWidth = (std::max)(20.0f, width - kMoreWidth - 4.0f);
-        paletteButton_->setBounds(Rect(0.0f, 0.0f, buttonWidth, kHeadHeight));
-        arrow_->setBounds(Rect(buttonWidth - kArrowWidth - 2.0f, 0.0f, kArrowWidth, kHeadHeight));
-        moreButton_->setBounds(Rect(width - kMoreWidth, 0.0f, kMoreWidth, kHeadHeight));
-        float y = kHeadHeight + kHeadGap;
+        const float headHeight = paletteButton_->desiredSize().height;
+        paletteButton_->setBounds(Rect(0.0f, 0.0f, buttonWidth, headHeight));
+        arrow_->setBounds(Rect(buttonWidth - kArrowWidth - 2.0f, 0.0f, kArrowWidth, headHeight));
+        moreButton_->setBounds(Rect(width - kMoreWidth, 0.0f, kMoreWidth, headHeight));
+        float y = headHeight + kHeadGap;
         const float gridHeight = tiles_->heightFor(width);
         tiles_->setBounds(Rect(0.0f, y, width, gridHeight));
         y += gridHeight + kBarGap;
@@ -436,9 +437,10 @@ namespace curvy {
                 barField_->setBounds(Rect(kBarPad, inner, width - 2.0f * kBarPad, 22.0f));
                 inner += 22.0f + 4.0f;
             }
-            barOk_->setBounds(Rect(kBarPad, inner, 70.0f, 24.0f));
-            barCancel_->setBounds(Rect(kBarPad + 76.0f, inner, 70.0f, 24.0f));
-            inner += 24.0f + kBarPad;
+            const float barButtonHeight = barOk_->desiredSize().height;
+            barOk_->setBounds(Rect(kBarPad, inner, 70.0f, barButtonHeight));
+            barCancel_->setBounds(Rect(kBarPad + 76.0f, inner, 70.0f, barButtonHeight));
+            inner += barButtonHeight + kBarPad;
             bar_->setBounds(Rect(0.0f, y, width, inner));
             y += inner;
         }

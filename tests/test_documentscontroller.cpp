@@ -1,5 +1,7 @@
 #include "testsupport.h"
 
+#include "curvy/activitycontroller.h"
+#include "curvy/activitypanel.h"
 #include "curvy/documentscontroller.h"
 #include "curvy/nodepanel.h"
 #include "curvy/selectionmodel.h"
@@ -45,14 +47,14 @@ namespace {
             record(controller().onOpened, "opened");
         }
 
-        // Starts `task` with the run loop running and returns once nothing is busy.
+        // Starts `task` with the run loop running and returns once nothing is busy and no background task runs or waits.
         void runUntilIdle(const std::function<void()>& task) {
             curvytest::settleRunLoop();
             newui::RunLoop& loop = newui::RunLoop::current();
             loop.post([this, &loop, &task]() {
                 task();
                 loop.postDelayed(std::chrono::milliseconds(20), [this, &loop]() {
-                    if (window().busy()) {
+                    if (window().busy() || tasks().pending() > 0) {
                         return false;
                     }
                     loop.quit();
@@ -60,6 +62,20 @@ namespace {
                 });
             });
             loop.run();
+        }
+
+        curvy::TaskCenter& tasks() { return window().activity().tasks(); }
+        curvy::MessageLog& log() { return window().activity().log(); }
+
+        // A document with a layer and an output node rendering frames 0..`end` into `folder`, emptied first.
+        curvy::NodeRef makeRenderable(const std::filesystem::path& folder, float end) {
+            window().newDocument("Render", 30.0f, 20.0f);
+            curvy::SketchDocument& document = window().document();
+            document.addLayer();
+            std::filesystem::remove_all(folder);
+            const curvy::NodeRef output = document.ensureOutputNode((folder / "b.$F4.exr").u8string());
+            document.node(output).setFloat("end", end);
+            return output;
         }
 
         std::string said() {
@@ -131,5 +147,252 @@ TEST_F(DocumentsControllerTest, theNodePanelsRenderButtonRendersTheShownOutputNo
     EXPECT_FALSE(std::filesystem::exists(folder / "b.0002.exr"));
     EXPECT_EQ(said(), "Rendered 2 of 2 frames to " + folder.u8string());
     EXPECT_DOUBLE_EQ(document.time(), time);
+    std::filesystem::remove_all(folder);
+}
+
+TEST_F(DocumentsControllerTest, aRenderLeavesTheDocumentFreeAndLogsItsOutcome) {
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "curvyRenderFree";
+    makeRenderable(folder, 1.0f);
+    const std::size_t logged = log().messages().size();
+
+    bool freeWhileRendering = false;
+    std::filesystem::remove(file_);
+    runUntilIdle([this, &freeWhileRendering]() {
+        window().runCommand("file.renderOutput");
+        freeWhileRendering = tasks().pending() == 1 && !window().busy();
+        window().saveFile(file_.u8string());   // refused while busy: a render must not make it so
+    });
+    EXPECT_TRUE(freeWhileRendering);
+    EXPECT_TRUE(std::filesystem::exists(file_));
+    EXPECT_TRUE(std::filesystem::exists(folder / "b.0001.exr"));
+    ASSERT_EQ(log().messages().size(), logged + 1);
+    const curvy::LogMessage& message = log().messages().back();
+    EXPECT_EQ(message.severity, curvy::Severity::info);
+    EXPECT_EQ(message.source, "render");
+    EXPECT_EQ(message.text, "Rendered 2 of 2 frames to " + folder.u8string());
+    EXPECT_EQ(tasks().tasks().back().state, curvy::TaskState::done);
+    std::filesystem::remove_all(folder);
+}
+
+TEST_F(DocumentsControllerTest, aSecondRenderWaitsForTheFirst) {
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "curvyRenderQueue";
+    makeRenderable(folder, 0.0f);
+    std::size_t pendingAfterBoth = 0;
+    std::string saidAfterBoth;
+    runUntilIdle([this, &pendingAfterBoth, &saidAfterBoth]() {
+        window().runCommand("file.renderOutput");
+        window().runCommand("file.renderOutput");
+        pendingAfterBoth = tasks().pending();
+        saidAfterBoth = said();
+    });
+    EXPECT_EQ(pendingAfterBoth, 2u);
+    EXPECT_EQ(saidAfterBoth, "Rendering 1 frame - queued");
+    const std::vector<curvy::TaskInfo> list = tasks().tasks();
+    ASSERT_GE(list.size(), 2u);
+    EXPECT_EQ(list[list.size() - 2].state, curvy::TaskState::done);
+    EXPECT_EQ(list.back().state, curvy::TaskState::done);
+    std::filesystem::remove_all(folder);
+}
+
+TEST_F(DocumentsControllerTest, closingWithARenderGoingAsksAndCancelsOnYes) {
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "curvyRenderClose";
+    makeRenderable(folder, 0.0f);
+    std::vector<std::string> asked;
+    bool answer = false;
+    controller().askStopTasks = [&asked, &answer](const std::string& question) {
+        asked.push_back(question);
+        return answer;
+    };
+    bool keptOnNo = false;
+    bool closedOnYes = false;
+    // confirmStopTasks, not canClose: the new document has unsaved edits, and that question would come first as a real dialog.
+    runUntilIdle([this, &answer, &keptOnNo, &closedOnYes]() {
+        window().runCommand("file.renderOutput");
+        window().runCommand("file.renderOutput");
+        keptOnNo = !controller().confirmStopTasks() && tasks().pending() == 2;
+        answer = true;
+        closedOnYes = controller().confirmStopTasks();
+    });
+    controller().askStopTasks = nullptr;
+    EXPECT_TRUE(keptOnNo);
+    EXPECT_TRUE(closedOnYes);
+    ASSERT_EQ(asked.size(), 2u);
+    EXPECT_EQ(asked[0], "Rendering 1 frame is still running and 1 more is queued. Stop and close anyway?");
+    // The queued render is dropped; the running one may have finished its one frame before it saw the cancel.
+    const std::vector<curvy::TaskInfo> list = tasks().tasks();
+    ASSERT_GE(list.size(), 2u);
+    const curvy::TaskInfo& queued = list[list.size() - 2].id > list.back().id ? list[list.size() - 2] : list.back();
+    EXPECT_EQ(queued.state, curvy::TaskState::cancelled);
+    bool warned = false;
+    for (const curvy::LogMessage& message : log().messages()) {
+        if (message.severity == curvy::Severity::warning && message.text == "Rendering 1 frame cancelled") {
+            warned = true;
+        }
+    }
+    EXPECT_TRUE(warned);
+    std::filesystem::remove_all(folder);
+}
+
+TEST(ActivityStatus, theTextsOfThePaneAndTheBadge) {
+    curvy::TaskInfo running;
+    running.label = "Rendering 24 frames";
+    EXPECT_EQ(curvy::ActivityController::taskPaneLabel(running, 0), "Rendering 24 frames");
+    EXPECT_EQ(curvy::ActivityController::taskPaneLabel(running, 2), "Rendering 24 frames (+2 queued)");
+    EXPECT_EQ(curvy::ActivityController::taskPanePercent(-1.0f), "");
+    EXPECT_EQ(curvy::ActivityController::taskPanePercent(0.425f), "42%");
+    EXPECT_EQ(curvy::ActivityController::badgeText(1), "1 problem");
+    EXPECT_EQ(curvy::ActivityController::badgeText(3), "3 problems");
+}
+
+TEST_F(DocumentsControllerTest, theTaskPaneShowsWhileARenderRunsAndItsCancelStopsIt) {
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "curvyRenderPane";
+    makeRenderable(folder, 200.0f);
+    newui::View* pane = frame_.rootView().findView("taskPane");
+    auto* label = dynamic_cast<newui::Label*>(frame_.rootView().findView("taskLabel"));
+    auto* cancel = dynamic_cast<newui::Label*>(frame_.rootView().findView("taskCancel"));
+    ASSERT_NE(pane, nullptr);
+    ASSERT_NE(label, nullptr);
+    ASSERT_NE(cancel, nullptr);
+    EXPECT_FALSE(pane->isVisible());
+
+    bool shown = false;
+    std::string text;
+    runUntilIdle([&]() {
+        window().runCommand("file.renderOutput");
+        window().runCommand("file.renderOutput");
+        shown = pane->isVisible();
+        text = label->text();
+        tasks().cancel(tasks().tasks().back().id);   // the queued one
+        cancel->onClick(*cancel);                    // the running one
+    });
+    EXPECT_TRUE(shown);
+    EXPECT_EQ(text, "Rendering 201 frames (+1 queued)");
+    EXPECT_FALSE(pane->isVisible());
+    const std::vector<curvy::TaskInfo> list = tasks().tasks();
+    ASSERT_GE(list.size(), 2u);
+    EXPECT_EQ(list[list.size() - 2].state, curvy::TaskState::cancelled);
+    EXPECT_EQ(list.back().state, curvy::TaskState::cancelled);
+    EXPECT_FALSE(std::filesystem::exists(folder / "b.0200.exr"));
+    std::filesystem::remove_all(folder);
+}
+
+TEST_F(DocumentsControllerTest, theBadgeCountsUnseenProblemsAndAClickSaysTheLatest) {
+    auto* badge = dynamic_cast<newui::Label*>(frame_.rootView().findView("logBadge"));
+    ASSERT_NE(badge, nullptr);
+    log().markSeen();
+    EXPECT_FALSE(badge->isVisible());
+    log().info("test", "fine");
+    EXPECT_FALSE(badge->isVisible());
+    log().warning("test", "frame 3 was slow");
+    log().error("test", "disk full");
+    EXPECT_TRUE(badge->isVisible());
+    EXPECT_EQ(badge->text(), "2 problems");
+    badge->onClick(*badge);
+    EXPECT_FALSE(badge->isVisible());
+    EXPECT_EQ(log().unseen(), 0u);
+    EXPECT_EQ(said(), "disk full");
+}
+
+TEST(ActivityPanelTexts, statesFiltersAndTheClock) {
+    curvy::TaskInfo task;
+    task.state = curvy::TaskState::running;
+    EXPECT_EQ(curvy::ActivityPanel::stateText(task), "running");
+    task.fraction = 0.5f;
+    EXPECT_EQ(curvy::ActivityPanel::stateText(task), "running 50%");
+    task.state = curvy::TaskState::failed;
+    EXPECT_EQ(curvy::ActivityPanel::stateText(task), "failed");
+    using Filter = curvy::ActivityPanel::Filter;
+    EXPECT_TRUE(curvy::ActivityPanel::passes(Filter::All, curvy::Severity::info));
+    EXPECT_FALSE(curvy::ActivityPanel::passes(Filter::Problems, curvy::Severity::info));
+    EXPECT_TRUE(curvy::ActivityPanel::passes(Filter::Problems, curvy::Severity::warning));
+    EXPECT_FALSE(curvy::ActivityPanel::passes(Filter::Errors, curvy::Severity::warning));
+    EXPECT_TRUE(curvy::ActivityPanel::passes(Filter::Errors, curvy::Severity::error));
+    const std::string clock = curvy::ActivityPanel::clockText(std::chrono::system_clock::now());
+    ASSERT_EQ(clock.size(), 8u);
+    EXPECT_EQ(clock[2], ':');
+    EXPECT_EQ(clock[5], ':');
+}
+
+TEST_F(DocumentsControllerTest, theActivityPanelFollowsTheLogAndFiltersIt) {
+    curvy::ActivityPanel& panel = window().activityPanel();
+    log().clear();
+    EXPECT_EQ(panel.messageRowCount(), 0u);
+    log().info("render", "Rendered 2 of 2 frames");
+    log().warning("render", "Render cancelled after 1 of 2 frames");
+    log().error("file", "Could not save a.curvy");
+    ASSERT_EQ(panel.messageRowCount(), 3u);
+    EXPECT_EQ(panel.messageRow(2)->text, "Could not save a.curvy");
+    panel.setFilter(curvy::ActivityPanel::Filter::Problems);
+    EXPECT_EQ(panel.messageRowCount(), 2u);
+    panel.setFilter(curvy::ActivityPanel::Filter::Errors);
+    ASSERT_EQ(panel.messageRowCount(), 1u);
+    EXPECT_EQ(panel.messageRow(0)->source, "file");
+    panel.setFilter(curvy::ActivityPanel::Filter::All);
+    auto* clear = dynamic_cast<newui::Button*>(panel.findView("activityClearLog"));
+    ASSERT_NE(clear, nullptr);
+    clear->onClick(*clear);
+    EXPECT_TRUE(log().messages().empty());
+    EXPECT_EQ(panel.messageRowCount(), 0u);
+}
+
+TEST_F(DocumentsControllerTest, theActivityPanelListsTheRendersAndItsCancelStopsTheRunningOne) {
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "curvyRenderPanel";
+    makeRenderable(folder, 200.0f);
+    curvy::ActivityPanel& panel = window().activityPanel();
+    tasks().clearFinished();
+    std::size_t rowsWhileRunning = 0;
+    std::string stateWhileRunning;
+    bool cancelled = false;
+    runUntilIdle([&]() {
+        window().runCommand("file.renderOutput");
+        rowsWhileRunning = panel.taskRowCount();
+        stateWhileRunning = panel.taskRowCount() > 0 ? curvy::ActivityPanel::stateText(*panel.taskRow(0)) : std::string();
+        cancelled = panel.cancelSelected();
+    });
+    EXPECT_EQ(rowsWhileRunning, 1u);
+    EXPECT_EQ(stateWhileRunning.rfind("running", 0), 0u);
+    EXPECT_TRUE(cancelled);
+    ASSERT_EQ(panel.taskRowCount(), 1u);
+    EXPECT_EQ(panel.taskRow(0)->state, curvy::TaskState::cancelled);
+    EXPECT_FALSE(panel.cancelSelected());
+
+    auto* clearFinished = dynamic_cast<newui::Button*>(panel.findView("activityClearTasks"));
+    ASSERT_NE(clearFinished, nullptr);
+    clearFinished->onClick(*clearFinished);
+    EXPECT_EQ(panel.taskRowCount(), 0u);
+    std::filesystem::remove_all(folder);
+}
+
+TEST_F(DocumentsControllerTest, theCommandAndTheBadgeOpenTheActivityPanel) {
+    curvy::DockLayout& layout = window().panels().layout();
+    curvy::ActivityPanel& panel = window().activityPanel();
+    layout.setUserHidden("activity", true);
+    EXPECT_FALSE(layout.shown("activity"));
+    window().runCommand("panel.activity");
+    EXPECT_TRUE(layout.shown("activity"));
+    EXPECT_FALSE(panel.collapsed());
+
+    layout.setUserHidden("activity", true);
+    log().error("file", "Could not open b.curvy");
+    auto* badge = dynamic_cast<newui::Label*>(frame_.rootView().findView("logBadge"));
+    ASSERT_NE(badge, nullptr);
+    badge->onClick(*badge);
+    EXPECT_TRUE(layout.shown("activity"));
+
+    window().runCommand("tasks.cancelAll");
+    EXPECT_EQ(said(), "No background task is running");
+}
+
+TEST_F(DocumentsControllerTest, aFailedSaveIsLoggedAsAnError) {
+    window().newDocument("Unsaveable", 612.0f, 792.0f);
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "curvySaveIntoAFolder";
+    std::filesystem::create_directories(folder);
+    const std::size_t logged = log().messages().size();
+    runUntilIdle([this, &folder]() { window().saveFile(folder.u8string()); });
+    ASSERT_EQ(log().messages().size(), logged + 1);
+    EXPECT_EQ(log().messages().back().severity, curvy::Severity::error);
+    EXPECT_EQ(log().messages().back().source, "file");
+    EXPECT_EQ(log().messages().back().text.rfind("Could not save", 0), 0u);
+    EXPECT_EQ(said(), log().messages().back().text);
     std::filesystem::remove_all(folder);
 }

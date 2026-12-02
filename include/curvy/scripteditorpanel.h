@@ -119,7 +119,6 @@ namespace curvy {
         void refreshHighlight() { editor_->refreshHighlight(); }
 
         static constexpr float kPad = CodeEditorView::kPad;
-        static constexpr float kButtonHeight = CodeEditorView::kButtonHeight;
         static constexpr float kProblemHeight = CodeEditorView::kProblemHeight;   // the line under the editor that names a syntax problem
 
     protected:

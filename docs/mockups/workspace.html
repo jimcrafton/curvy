@@ -16,6 +16,13 @@
   #hintTool { color: var(--accent2); font-weight: 600; }
   #hintKeys { color: var(--dim); flex-grow: 1; }
   #hintInfo { color: var(--dim); width: 170px; text-align: right; }
+  /* Background tasks (docs/task-center.md): shown while one runs or waits; the badge while the log has unseen warnings or errors. */
+  #taskPane { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+  #taskLabel { color: var(--text); }
+  #taskProgress { width: 90px; height: 8px; }
+  #taskPercent { color: var(--dim); width: 34px; text-align: right; }
+  #taskCancel { color: var(--accent); }
+  #logBadge { color: #E5484D; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -34,6 +41,13 @@
   <div id="hintBar">
     <span id="hintTool">Nothing open</span>
     <span id="hintKeys">Tap Space to start</span>
+    <div id="taskPane">
+      <span id="taskLabel">Rendering 24 frames (+1 queued)</span>
+      <progress id="taskProgress" value="42" max="100"></progress>
+      <span id="taskPercent">42%</span>
+      <a id="taskCancel" href="#">Cancel</a>
+    </div>
+    <a id="logBadge" href="#">2 problems</a>
     <span id="hintInfo"></span>
   </div>
 </body>

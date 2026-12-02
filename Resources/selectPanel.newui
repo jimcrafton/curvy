@@ -166,7 +166,7 @@
       },
       visible: true,
       name: "selectButtons",
-      layout: { type: "FlexLayout", orientation: "Horizontal", spacing: 5 },
+      layout: { type: "FlexLayout", orientation: "Horizontal", crossAxisAlignment: "Center", spacing: 5 },
       childViews: [
         {
           type: "Button",

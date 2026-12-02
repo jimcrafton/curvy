@@ -1005,10 +1005,12 @@ namespace curvy {
                     row.rampCount->setBounds(Rect(fieldLeft, y + 3.0f, 40.0f, 18.0f));
                     fieldLeft += 40.0f + 2.0f;
                 }
-                row.rampEdit->setBounds(Rect(fieldLeft, y + 2.0f, 36.0f, 20.0f));
+                const float buttonHeight = row.rampEdit->desiredSize().height;
+                const float buttonTop = y + (rowHeight - buttonHeight) * 0.5f;
+                row.rampEdit->setBounds(Rect(fieldLeft, buttonTop, 36.0f, buttonHeight));
                 fieldLeft += 36.0f + 6.0f;
                 if (row.rampPromote->isVisible()) {
-                    row.rampPromote->setBounds(Rect(fieldLeft - 4.0f, y + 2.0f, 56.0f, 20.0f));
+                    row.rampPromote->setBounds(Rect(fieldLeft - 4.0f, buttonTop, 56.0f, buttonHeight));
                     fieldLeft += 56.0f + 2.0f;
                 }
             }

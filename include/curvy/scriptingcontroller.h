@@ -119,6 +119,7 @@ namespace curvy {
         std::size_t commandLinePrinted_ = 0;
         std::set<std::string> commandIds_;   // the commands scripts registered (the only ones a script may replace)
         ScriptCommandHost host_;             // what curvy.commands uses; set in wireCommands
+        ScriptActivityHost activityHost_;    // what curvy.log, curvy.messages and curvy.tasks use
     };
 
 }
