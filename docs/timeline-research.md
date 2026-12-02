@@ -53,6 +53,12 @@ same panel, D as a "simple" density, B alone last.
   into a floating window like every right-dock panel.
 - **Full dope sheet = a view that takes over the canvas area**, as the graph view does, for heavy timing work (the bottom dock stays compact).
 - B and D are not built. D's named motions may come back later as a simple density of A.
+- **Workspace layout (2026-12-01, from `docs/mockups/timelineLayouts.html`): layout 4 with layout 3's inline exposure.** One thin timeline bar and no
+  tool row; modes and key verbs in a timeline ring (Space, or press on a selected key); the full dope sheet is entered like the graph view with a
+  "Canvas > Dope sheet" crumb. No Exposure mode: drawing and switch rows always draw as frame cells, float parameters as keys; the ring switches
+  Keys / Curves. The bar's time display and transport read like layout 1 (`0018 / 48  24 fps`, First / Previous / Play / Next / Last, Loop, Key,
+  Auto-key). A **Preview panel** in the right dock shows the page at the playhead, so the picture stays visible while the dope sheet has the
+  canvas area. Final mockup: `docs/mockups/timelineChosen.html`.
 
 ## Must-haves in every variation
 

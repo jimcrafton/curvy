@@ -61,6 +61,10 @@ function switchAt(p, f) {
 function valueText(p, f) {
   if (p.type === 'expr') { return '= ' + p.expr; }
   if (p.type === 'switch') { return p.cycle ? '' : switchAt(p, f); }
+  const v = valueAt(p, f);
+  return Math.abs(v) < 2 ? v.toFixed(2) : v.toFixed(1);
+}
+function valueAt(p, f) {
   const ks = p.keys;
   let v = f <= ks[0][0] ? ks[0][2] : ks[ks.length - 1][2];
   for (let j = 0; j + 1 < ks.length; j++) {
@@ -71,7 +75,7 @@ function valueText(p, f) {
       v = a[2] + (b[2] - a[2]) * t;
     }
   }
-  return Math.abs(v) < 2 ? v.toFixed(2) : v.toFixed(1);
+  return v;
 }
 function timecode(f) {
   const s = Math.floor(f / FPS), fr = f % FPS;
