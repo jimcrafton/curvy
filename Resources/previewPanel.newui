@@ -1,0 +1,162 @@
+{
+  meta: {
+    author: "",
+    date: "2026-12-01",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 266, height: 210 }
+  },
+  visible: true,
+  name: "previewPanel",
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 266, height: 210 }
+      },
+      visible: true,
+      name: "previewPanelBox",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Vertical",
+        spacing: 4,
+        padding: 6
+      },
+      desiredSize: { type: "Size", width: 266, height: 210 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 6, y: 6 },
+            size: { type: "Size", width: 254, height: 166 }
+          },
+          visible: true,
+          name: "previewView",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          style: {
+            type: "ViewStyle",
+            backgroundFill: { type: "Fill", kind: "Color", color: "#8080801a" }
+          },
+          childViews: []
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 6, y: 176 },
+            size: { type: "Size", width: 254, height: 28 }
+          },
+          visible: true,
+          name: "previewButtons",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 4
+          },
+          desiredSize: { type: "Size", width: 254, height: 28 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Button",
+              text: "Fit",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 1 },
+                size: { type: "Size", width: 44, height: 26 }
+              },
+              name: "previewFit",
+              style: {
+                type: "ThemedButtonStyle",
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              },
+              desiredSize: { type: "Size", width: 44, height: 26 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "Button",
+              text: "100%",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 48, y: 1 },
+                size: { type: "Size", width: 50, height: 26 }
+              },
+              name: "preview100",
+              style: {
+                type: "ThemedButtonStyle",
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              },
+              desiredSize: { type: "Size", width: 50, height: 26 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "Button",
+              text: "Onion",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 102, y: 1 },
+                size: { type: "Size", width: 56, height: 26 }
+              },
+              name: "previewOnion",
+              style: {
+                type: "ThemedButtonStyle",
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              },
+              desiredSize: { type: "Size", width: 56, height: 26 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "Label",
+              text: "",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 162, y: 5 },
+                size: { type: "Size", width: 28, height: 17 }
+              },
+              name: "previewSpace",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              style: {
+                type: "LabelStyle",
+                text: "",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textAlignment: "Left"
+              }
+            },
+            {
+              type: "Label",
+              text: "frame 18",
+              textAlignment: "Right",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 194, y: 5 },
+                size: { type: "Size", width: 60, height: 17 }
+              },
+              name: "previewFrame",
+              style: {
+                type: "LabelStyle",
+                text: "frame 18",
+                textRole: "MutedText",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textAlignment: "Right"
+              },
+              desiredSize: { type: "Size", width: 60, height: 17 },
+              desiredSizeOverride: true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

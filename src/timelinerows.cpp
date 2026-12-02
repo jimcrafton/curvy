@@ -1,0 +1,263 @@
+#include "curvy/timelinerows.h"
+
+#include "curvy/keydiamond.h"
+#include "curvy/objectnode.h"
+#include "curvy/selectionmodel.h"
+#include "curvy/sketchdocument.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <iterator>
+#include <optional>
+
+namespace curvy {
+
+    namespace {
+        // Label colours of layers and groups, picked by the node's uid so a row keeps its colour while the rows around it change.
+        constexpr std::uint32_t kLabelColours[] = {0xE8604C, 0x46B07A, 0xF2C14E, 0x6FA8DC, 0xB48CFF, 0xC9A27A, 0x7FD1B9, 0xD98EBF};
+
+        void addFrames(std::vector<double>& to, const std::vector<double>& from) {
+            to.insert(to.end(), from.begin(), from.end());
+        }
+
+        void sortUnique(std::vector<double>& frames) {
+            std::sort(frames.begin(), frames.end());
+            frames.erase(std::unique(frames.begin(), frames.end()), frames.end());
+        }
+    }
+
+    TimelineRowModel::TimelineRowModel(SketchDocument& document, const SelectionModel& selection) : document_(document), selection_(selection) {}
+
+    std::string TimelineRowModel::captionOf(const std::string& param) {
+        static const char* const captions[][2] = {{"tx", "Move X"}, {"ty", "Move Y"}, {"rot", "Rotate"}, {"sx", "Scale X"}, {"sy", "Scale Y"},
+                                                  {"skew", "Skew"}, {"px", "Pivot X"}, {"py", "Pivot Y"}, {"opacity", "Opacity"}, {"blend", "Blend"}};
+        for (const auto& caption : captions) {
+            if (param == caption[0]) {
+                return caption[1];
+            }
+        }
+        return param;
+    }
+
+    void TimelineRowModel::setScope(TimelineScope scope) {
+        if (scope != scope_) {
+            scope_ = scope;
+            rebuild();
+        }
+    }
+
+    void TimelineRowModel::setOpen(const NodeRef& object, bool open) {
+        if (open == isOpen(object)) {
+            return;
+        }
+        if (open) {
+            closed_.erase(object);
+        } else {
+            closed_.insert(object);
+        }
+        rebuild();
+    }
+
+    void TimelineRowModel::rebuild() {
+        rows_.clear();
+        std::set<NodeRef> selected;
+        if (scope_ == TimelineScope::Selected) {
+            for (const NodeRef& item : selection_.items()) {
+                if (!document_.hasNode(item)) {
+                    continue;
+                }
+                const bool isObject = dynamic_cast<const ObjectNode*>(&document_.node(item)) != nullptr;
+                const NodeRef object = isObject ? item : selection_.enclosing(item);
+                if (object.valid()) {
+                    selected.insert(object);
+                }
+            }
+        }
+        std::set<NodeRef> shown;   // the selected objects and the layers and groups around them
+        for (const NodeRef& object : selected) {
+            for (NodeRef at = object; at.valid(); at = selection_.enclosing(at)) {
+                shown.insert(at);
+            }
+        }
+
+        TimelineRow document;
+        document.kind = TimelineRowKind::Document;
+        document.label = "Document";
+        std::vector<NodeRef> layers = document_.childrenOf();
+        std::reverse(layers.begin(), layers.end());
+        for (const NodeRef& layer : layers) {
+            addFrames(document.keyFrames, keyFramesUnder(layer));
+        }
+        sortUnique(document.keyFrames);
+        rows_.push_back(std::move(document));
+
+        // Walks the tree; `inside` is true under an object that was selected, where everything is listed.
+        struct Walk {
+            TimelineRowModel& model;
+            const std::set<NodeRef>& selected;
+            const std::set<NodeRef>& shown;
+            void operator()(const NodeRef& object, int depth, bool inside) {
+                const bool listAll = selected.empty() || inside;
+                if (!listAll && shown.count(object) == 0) {
+                    return;
+                }
+                const bool open = model.isOpen(object);
+                const auto& node = model.document_.node(object);
+                TimelineRow row;
+                row.kind = node.hasTag(layerTag) ? TimelineRowKind::Layer : TimelineRowKind::Group;
+                row.depth = depth;
+                row.label = node.name();
+                row.object = object;
+                row.open = open;
+                row.colour = kLabelColours[node.uid() % std::size(kLabelColours)];
+                row.keyFrames = model.keyFramesUnder(object);
+                model.rows_.push_back(std::move(row));
+                if (!open) {
+                    return;
+                }
+                const std::uint32_t colour = model.rows_.back().colour;
+                for (TimelineRow& param : model.paramRowsOf(object, depth + 1)) {
+                    param.colour = colour;
+                    model.rows_.push_back(std::move(param));
+                }
+                std::vector<NodeRef> groups = model.document_.childrenOf(object);
+                std::reverse(groups.begin(), groups.end());
+                for (const NodeRef& group : groups) {
+                    (*this)(group, depth + 1, inside || selected.count(object) != 0);
+                }
+            }
+        };
+        Walk walk{*this, selected, shown};
+        for (const NodeRef& layer : layers) {
+            walk(layer, 1, false);
+        }
+        onChanged(*this);
+    }
+
+    std::vector<TimelineRow> TimelineRowModel::paramRowsOf(const NodeRef& object, int depth) {
+        const double fps = document_.network().fps();
+        std::vector<TimelineRow> rows;
+        const auto addNode = [&](const NodeRef& ref, bool captionOnly) {
+            const jitnodes::Node& node = document_.node(ref);
+            for (const std::string& name : node.floatNames()) {
+                if (!node.isAnimated(name)) {
+                    continue;
+                }
+                TimelineRow row;
+                row.kind = TimelineRowKind::Param;
+                row.depth = depth;
+                row.label = captionOnly ? captionOf(name) : node.name() + " " + captionOf(name);
+                row.object = object;
+                row.node = ref;
+                row.param = name;
+                row.expression = node.expression(name);
+                bool allHeld = true;
+                for (const jitnodes::Keyframe& key : node.keyframes(name)) {
+                    row.keys.push_back(TimelineKey{key.time * fps, key.time, key.value, key.interp});
+                    row.keyFrames.push_back(key.time * fps);
+                    allHeld = allHeld && key.interp == jitnodes::KeyInterp::constant;
+                }
+                row.stepped = !row.keys.empty() && allHeld;
+                rows.push_back(std::move(row));
+            }
+        };
+        addNode(object, true);
+        const auto* objectNode = dynamic_cast<const ObjectNode*>(&document_.node(object));
+        const std::uint32_t scope = document_.scopeOfSubnet(object);
+        const jitnodes::Network& network = document_.networkOf(scope);
+        const jitnodes::NodeId xform = objectNode != nullptr ? objectNode->xformId() : jitnodes::invalidNodeId;
+        if (xform != jitnodes::invalidNodeId) {
+            addNode(NodeRef(scope, xform), true);
+        }
+        for (jitnodes::NodeId id : network.nodeIds()) {
+            if (id == xform || dynamic_cast<const ObjectNode*>(&network.node(id)) != nullptr) {
+                continue;
+            }
+            addNode(NodeRef(scope, id), false);
+        }
+        return rows;
+    }
+
+    std::vector<TimelineRowValue> TimelineRowModel::values() {
+        std::vector<TimelineRowValue> values(rows_.size());
+        for (std::size_t i = 0; i < rows_.size(); ++i) {
+            const TimelineRow& row = rows_[i];
+            if (row.kind != TimelineRowKind::Param || !document_.hasNode(row.node)) {
+                continue;
+            }
+            if (!row.expression.empty()) {
+                values[i].text = "= " + row.expression;
+                continue;
+            }
+            const float value = document_.networkOf(row.node.scope).paramValue(row.node.id, row.param);
+            char text[32];
+            std::snprintf(text, sizeof(text), std::fabs(value) < 10.0f ? "%.2f" : "%.1f", double(value));
+            values[i].text = text;
+            if (const std::optional<KeyDiamond::State> state = keyStateOf(document_, row.node, row.param)) {
+                values[i].keyState = int(*state);
+            }
+        }
+        return values;
+    }
+
+    std::vector<KeyRef> TimelineRowModel::keysOf(const TimelineRow& row, std::optional<double> frame) {
+        std::vector<KeyRef> keys;
+        const auto addRow = [&keys, &frame](const TimelineRow& param) {
+            for (const TimelineKey& key : param.keys) {
+                if (!frame || std::fabs(key.frame - *frame) < 1e-6) {
+                    keys.push_back(KeyRef{param.node, param.param, key.time});
+                }
+            }
+        };
+        if (row.kind == TimelineRowKind::Param) {
+            addRow(row);
+            return keys;
+        }
+        std::vector<NodeRef> objects;
+        if (row.kind == TimelineRowKind::Document) {
+            objects = document_.childrenOf();
+        } else {
+            objects.push_back(row.object);
+        }
+        while (!objects.empty()) {
+            const NodeRef object = objects.back();
+            objects.pop_back();
+            if (!document_.hasNode(object)) {
+                continue;
+            }
+            for (const TimelineRow& param : paramRowsOf(object, 0)) {
+                addRow(param);
+            }
+            for (const NodeRef& group : document_.childrenOf(object)) {
+                objects.push_back(group);
+            }
+        }
+        return keys;
+    }
+
+    bool TimelineRowModel::hasKey(const KeyRef& key) const {
+        if (!document_.hasNode(key.node)) {
+            return false;
+        }
+        const jitnodes::Node& node = document_.node(key.node);
+        if (!node.hasFloat(key.param)) {
+            return false;
+        }
+        const std::vector<jitnodes::Keyframe>& keys = node.keyframes(key.param);
+        return std::any_of(keys.begin(), keys.end(), [&key](const jitnodes::Keyframe& at) { return std::fabs(at.time - key.time) < 1e-6; });
+    }
+
+    std::vector<double> TimelineRowModel::keyFramesUnder(const NodeRef& object) {
+        std::vector<double> frames;
+        for (const TimelineRow& row : paramRowsOf(object, 0)) {
+            addFrames(frames, row.keyFrames);
+        }
+        for (const NodeRef& group : document_.childrenOf(object)) {
+            addFrames(frames, keyFramesUnder(group));
+        }
+        sortUnique(frames);
+        return frames;
+    }
+
+}

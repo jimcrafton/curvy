@@ -1,0 +1,105 @@
+#pragma once
+
+#include "curvy/graphdocument.h"
+#include "curvy/noderef.h"
+
+#include <jitnodes/graph/animation.h>
+
+#include <newui/delegate.h>
+
+#include <cstdint>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace curvy {
+
+    class SketchDocument;
+    class SelectionModel;
+
+    // @reflect ignore=true
+    enum class TimelineRowKind { Document, Layer, Group, Param };
+
+    // Which objects the timeline lists: those of the selection (with the layers and groups around them), or every one.
+    // @reflect ignore=true
+    enum class TimelineScope { Selected, All };
+
+    // One key of a parameter row, at a frame of the document's frame rate.
+    // @reflect ignore=true
+    struct TimelineKey {
+        double frame = 0.0;
+        double time = 0.0;   // seconds, as the parameter stores it (what names the key, see KeyRef)
+        float value = 0.0f;
+        jitnodes::KeyInterp interp = jitnodes::KeyInterp::linear;
+    };
+
+    // A row of the timeline (docs/timeline-research.md, "Owner's decision"): the document, a layer or group (a summary of the keys under
+    // it), or one animated float parameter of a node inside an object.
+    // @reflect ignore=true
+    struct TimelineRow {
+        TimelineRowKind kind = TimelineRowKind::Param;
+        int depth = 0;
+        std::string label;
+        NodeRef object;                  // the layer or group the row is, or holds the parameter; kNoNode for the document
+        NodeRef node;                    // a parameter row's node
+        std::string param;               // a parameter row's float parameter
+        bool open = true;                // a layer or group twirled open
+        std::uint32_t colour = 0;        // a layer or group's label colour, 0xRRGGBB
+        std::vector<double> keyFrames;   // the frames that hold a key: a parameter's own, or (summary rows) every key under the row
+        std::vector<TimelineKey> keys;   // a parameter row's keys
+        std::string expression;          // a parameter driven by an expression (no keys then)
+        bool stepped = false;            // every key holds its value (constant interpolation): drawn as exposure cells
+    };
+
+    // What a row's header shows at the current time: a parameter's value (or its expression) and its key mark.
+    // @reflect ignore=true
+    struct TimelineRowValue {
+        std::string text;
+        // KeyDiamond::State as an int (0 not keyed, 1 between keys, 2 on a key); -1 when the row has no mark (not a parameter, or an expression).
+        int keyState = -1;
+    };
+
+    // The rows of the timeline, built from the document's layers and groups and the animated parameters inside them. Parameter rows list
+    // every float parameter with keys or an expression, of the object's own node and the nodes in its network (not those of the groups
+    // inside it, which have their own rows). Layers come front first, as on the canvas. With TimelineScope::Selected and something
+    // selected, only the objects the selection is in (and the layers and groups around and inside them) are listed; with nothing
+    // selected every object is. A closed object keeps its summary row and hides what is under it. rebuild() reads the document again.
+    // @reflect ignore=true
+    class TimelineRowModel {
+    public:
+        TimelineRowModel(SketchDocument& document, const SelectionModel& selection);
+
+        void rebuild();
+        const std::vector<TimelineRow>& rows() const { return rows_; }
+        // One per row, at the document's current time (rows whose node is gone get an empty value).
+        std::vector<TimelineRowValue> values();
+        // The keys a row stands for: a parameter's own, or every key of every parameter under a layer, group or the document (closed
+        // ones too). With `frame`, only those on that frame. An expression row has none.
+        std::vector<KeyRef> keysOf(const TimelineRow& row, std::optional<double> frame = std::nullopt);
+        // Whether the key still exists (a selection is pruned with it after an edit or undo).
+        bool hasKey(const KeyRef& key) const;
+
+        TimelineScope scope() const { return scope_; }
+        void setScope(TimelineScope scope);
+        bool isOpen(const NodeRef& object) const { return closed_.count(object) == 0; }
+        void setOpen(const NodeRef& object, bool open);
+
+        // What a parameter is called on a row: the Transform panel's caption for a transform's own parameters ("Move X"), else the name.
+        static std::string captionOf(const std::string& param);
+
+        newui::Delegate<TimelineRowModel> onChanged;
+
+    private:
+        void addObject(const NodeRef& object, int depth, const std::set<NodeRef>& shown);
+        std::vector<TimelineRow> paramRowsOf(const NodeRef& object, int depth);
+        std::vector<double> keyFramesUnder(const NodeRef& object);
+
+        SketchDocument& document_;
+        const SelectionModel& selection_;
+        TimelineScope scope_ = TimelineScope::Selected;
+        std::set<NodeRef> closed_;
+        std::vector<TimelineRow> rows_;
+    };
+
+}

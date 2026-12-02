@@ -1,0 +1,572 @@
+{
+  meta: {
+    author: "",
+    date: "2026-12-01",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 1060, height: 300 }
+  },
+  visible: true,
+  name: "timeline",
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 1060, height: 300 }
+      },
+      visible: true,
+      name: "timelineBox",
+      layout: { type: "FlexLayout", orientation: "Vertical" },
+      desiredSize: { type: "Size", width: 1060, height: 300 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 0 },
+            size: { type: "Size", width: 1060, height: 34 }
+          },
+          visible: true,
+          name: "timelineBar",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 4,
+            padding: 4
+          },
+          desiredSize: { type: "Size", width: 1060, height: 34 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 4, y: 8 },
+                size: { type: "Size", width: 140, height: 17 }
+              },
+              visible: true,
+              name: "timelineCrumb",
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 4
+              },
+              desiredSize: { type: "Size", width: 140, height: 17 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Label",
+                  text: "Canvas",
+                  hotLink: true,
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 0 },
+                    size: { type: "Size", width: 42, height: 17 }
+                  },
+                  name: "timelineCrumbCanvas",
+                  style: {
+                    type: "LabelStyle",
+                    text: "Canvas",
+                    wordWrap: true,
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    textAlignment: "Left"
+                  }
+                },
+                {
+                  type: "Label",
+                  text: ">",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 46, y: 0 },
+                    size: { type: "Size", width: 10, height: 17 }
+                  },
+                  name: "timelineCrumbSep",
+                  style: {
+                    type: "LabelStyle",
+                    text: ">",
+                    textRole: "MutedText",
+                    wordWrap: true,
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 10, height: 17 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Label",
+                  text: "Dope sheet",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 60, y: 0 },
+                    size: { type: "Size", width: 80, height: 17 }
+                  },
+                  name: "timelineCrumbHere",
+                  style: {
+                    type: "LabelStyle",
+                    text: "Dope sheet",
+                    wordWrap: true,
+                    font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 80, height: 17 },
+                  desiredSizeOverride: true
+                }
+              ]
+            },
+            {
+              type: "TextField",
+              text: "18",
+              font: { type: "Font", name: "Segoe UI", size: 16, bold: false, italic: false, strikeThrough: false, underlined: false },
+              textAlignment: "Right",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 148, y: 5 },
+                size: { type: "Size", width: 60, height: 24 }
+              },
+              name: "timelineFrame",
+              desiredSize: { type: "Size", width: 60, height: 24 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "Label",
+              text: "/ 48 24 fps",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 212, y: 8 },
+                size: { type: "Size", width: 80, height: 17 }
+              },
+              name: "timelineRange",
+              style: {
+                type: "LabelStyle",
+                text: "/ 48 24 fps",
+                textRole: "MutedText",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 80, height: 17 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "Button",
+              text: "|<",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 296, y: 4 },
+                size: { type: "Size", width: 30, height: 26 }
+              },
+              name: "timelineFirst",
+              style: {
+                type: "ThemedButtonStyle",
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              },
+              desiredSize: { type: "Size", width: 30, height: 26 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "Button",
+              text: "<",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 330, y: 4 },
+                size: { type: "Size", width: 30, height: 26 }
+              },
+              name: "timelinePrev",
+              style: {
+                type: "ThemedButtonStyle",
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              },
+              desiredSize: { type: "Size", width: 30, height: 26 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "Button",
+              text: "Play",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 364, y: 4 },
+                size: { type: "Size", width: 60, height: 26 }
+              },
+              name: "timelinePlay",
+              style: {
+                type: "ThemedButtonStyle",
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              },
+              desiredSize: { type: "Size", width: 60, height: 26 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "Button",
+              text: ">",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 428, y: 4 },
+                size: { type: "Size", width: 30, height: 26 }
+              },
+              name: "timelineNext",
+              style: {
+                type: "ThemedButtonStyle",
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              },
+              desiredSize: { type: "Size", width: 30, height: 26 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "Button",
+              text: ">|",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 462, y: 4 },
+                size: { type: "Size", width: 30, height: 26 }
+              },
+              name: "timelineLast",
+              style: {
+                type: "ThemedButtonStyle",
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              },
+              desiredSize: { type: "Size", width: 30, height: 26 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "Button",
+              text: "Loop",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 496, y: 4 },
+                size: { type: "Size", width: 75, height: 26 }
+              },
+              name: "timelineLoop",
+              style: {
+                type: "ThemedButtonStyle",
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              }
+            },
+            {
+              type: "Label",
+              text: "",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 575, y: 8 },
+                size: { type: "Size", width: 8, height: 17 }
+              },
+              name: "timelineGap1",
+              style: {
+                type: "LabelStyle",
+                text: "",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 8, height: 17 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "Button",
+              text: "Key",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 587, y: 4 },
+                size: { type: "Size", width: 75, height: 26 }
+              },
+              name: "timelineKey",
+              style: {
+                type: "ThemedButtonStyle",
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              }
+            },
+            {
+              type: "Button",
+              text: "Auto-key",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 666, y: 4 },
+                size: { type: "Size", width: 84, height: 26 }
+              },
+              name: "timelineAutoKey",
+              style: {
+                type: "ThemedButtonStyle",
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              }
+            },
+            {
+              type: "Label",
+              text: "",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 754, y: 8 },
+                size: { type: "Size", width: 8, height: 17 }
+              },
+              name: "timelineGap2",
+              style: {
+                type: "LabelStyle",
+                text: "",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 8, height: 17 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "Label",
+              text: "Keys",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 766, y: 8 },
+                size: { type: "Size", width: 50, height: 17 }
+              },
+              name: "timelineMode",
+              style: {
+                type: "LabelStyle",
+                text: "Keys",
+                textRole: "MutedText",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 50, height: 17 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "Button",
+              text: "Normalise",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 820, y: 4 },
+                size: { type: "Size", width: 90, height: 26 }
+              },
+              name: "timelineNormalise",
+              style: {
+                type: "ThemedButtonStyle",
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              }
+            },
+            {
+              type: "Button",
+              text: "Fit",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 914, y: 4 },
+                size: { type: "Size", width: 75, height: 26 }
+              },
+              name: "timelineFit",
+              style: {
+                type: "ThemedButtonStyle",
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              }
+            },
+            {
+              type: "Label",
+              text: "Move Y, frame 24: 120.0",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 993, y: 8 },
+                size: { type: "Size", width: 160, height: 17 }
+              },
+              name: "timelineReadout",
+              style: {
+                type: "LabelStyle",
+                text: "Move Y, frame 24: 120.0",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 160, height: 17 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "Label",
+              text: "",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 1157, y: 8 },
+                size: { type: "Size", width: 0, height: 17 }
+              },
+              name: "timelineSpace",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              style: {
+                type: "LabelStyle",
+                text: "",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textAlignment: "Left"
+              }
+            },
+            {
+              type: "Label",
+              text: "Space: timeline ring",
+              textAlignment: "Right",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 1161, y: 8 },
+                size: { type: "Size", width: 140, height: 17 }
+              },
+              name: "timelineHint",
+              style: {
+                type: "LabelStyle",
+                text: "Space: timeline ring",
+                textRole: "MutedText",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textAlignment: "Right"
+              },
+              desiredSize: { type: "Size", width: 140, height: 17 },
+              desiredSizeOverride: true
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 34 },
+            size: { type: "Size", width: 1060, height: 266 }
+          },
+          visible: true,
+          name: "timelineBody",
+          layout: { type: "FlexLayout", orientation: "Horizontal" },
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          childViews: [
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 0 },
+                size: { type: "Size", width: 250, height: 266 }
+              },
+              visible: true,
+              name: "timelineHeadColumn",
+              layout: { type: "FlexLayout", orientation: "Vertical" },
+              desiredSize: { type: "Size", width: 250, height: 266 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 0 },
+                    size: { type: "Size", width: 250, height: 26 }
+                  },
+                  visible: true,
+                  name: "timelineSelectionRow",
+                  layout: {
+                    type: "FlexLayout",
+                    orientation: "Horizontal",
+                    crossAxisAlignment: "Center",
+                    padding: 6
+                  },
+                  desiredSize: { type: "Size", width: 250, height: 26 },
+                  desiredSizeOverride: true,
+                  childViews: [
+                    {
+                      type: "Label",
+                      text: "Ball selected",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 6, y: 4 },
+                        size: { type: "Size", width: 238, height: 17 }
+                      },
+                      name: "timelineSelectionCaption",
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      style: {
+                        type: "LabelStyle",
+                        text: "Ball selected",
+                        textRole: "MutedText",
+                        wordWrap: true,
+                        font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                        textAlignment: "Left"
+                      }
+                    }
+                  ]
+                },
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 26 },
+                    size: { type: "Size", width: 250, height: 240 }
+                  },
+                  visible: true,
+                  name: "timelineHeaders",
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  style: {
+                    type: "ViewStyle",
+                    backgroundFill: { type: "Fill", kind: "Color", color: "#8080801a" }
+                  },
+                  childViews: []
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 250, y: 0 },
+                size: { type: "Size", width: 810, height: 266 }
+              },
+              visible: true,
+              name: "timelineLaneColumn",
+              layout: { type: "FlexLayout", orientation: "Vertical" },
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              childViews: [
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 0 },
+                    size: { type: "Size", width: 810, height: 26 }
+                  },
+                  visible: true,
+                  name: "timelineRuler",
+                  style: {
+                    type: "ViewStyle",
+                    backgroundFill: { type: "Fill", kind: "Color", color: "#8080801a" }
+                  },
+                  desiredSize: { type: "Size", width: 810, height: 26 },
+                  desiredSizeOverride: true,
+                  childViews: []
+                },
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 26 },
+                    size: { type: "Size", width: 810, height: 240 }
+                  },
+                  visible: true,
+                  name: "timelineRows",
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  style: {
+                    type: "ViewStyle",
+                    backgroundFill: { type: "Fill", kind: "Color", color: "#8080801a" }
+                  },
+                  childViews: []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

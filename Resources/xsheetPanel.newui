@@ -1,0 +1,123 @@
+{
+  meta: {
+    author: "",
+    date: "2026-12-01",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 266, height: 420 }
+  },
+  visible: true,
+  name: "xsheetPanel",
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 266, height: 420 }
+      },
+      visible: true,
+      name: "xsheetPanelBox",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Vertical",
+        spacing: 4,
+        padding: 6
+      },
+      desiredSize: { type: "Size", width: 266, height: 420 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 6, y: 6 },
+            size: { type: "Size", width: 254, height: 24 }
+          },
+          visible: true,
+          name: "xsheetTop",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6
+          },
+          desiredSize: { type: "Size", width: 254, height: 24 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "Selected layers",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 3 },
+                size: { type: "Size", width: 180, height: 17 }
+              },
+              name: "xsheetCaption",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              style: {
+                type: "LabelStyle",
+                text: "Selected layers",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textAlignment: "Left"
+              }
+            },
+            {
+              type: "Toggle",
+              checked: true,
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 186, y: 3 },
+                size: { type: "Size", width: 18, height: 18 }
+              },
+              name: "xsheetFollow"
+            },
+            {
+              type: "Label",
+              text: "Follow",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 210, y: 3 },
+                size: { type: "Size", width: 44, height: 17 }
+              },
+              name: "xsheetFollowCaption",
+              style: {
+                type: "LabelStyle",
+                text: "Follow",
+                wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 44, height: 17 },
+              desiredSizeOverride: true
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 6, y: 34 },
+            size: { type: "Size", width: 254, height: 380 }
+          },
+          visible: true,
+          name: "xsheetView",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          style: {
+            type: "ViewStyle",
+            backgroundFill: { type: "Fill", kind: "Color", color: "#8080801a" }
+          },
+          childViews: []
+        }
+      ]
+    }
+  ]
+}
