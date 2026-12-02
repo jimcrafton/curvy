@@ -1,0 +1,57 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy timeline layout 3: exposure inline</title>
+<!-- Timeline layout variation 3 (timelineLayouts.html). Design exploration only, not converted to .newui. -->
+<link rel="stylesheet" href="timelineVariations.css">
+<script src="timelineScene.js"></script>
+<script src="timelineKit.js"></script>
+<style>
+  .side { display: flex; width: 100%; height: 100%; }
+  .side .dope { flex: 1; min-width: 0; }
+  .side .xsBig { width: 330px; flex: none; border-left: 2px solid var(--border); background: var(--bgSurface); overflow: hidden; }
+  .side .xsBig .bar { height: 30px; }
+</style>
+</head>
+<body>
+<div class="page" style="width:1380px">
+  <nav><a href="timelineLayouts.html">All layouts</a><a href="timelineLayout1.html">1: mode tabs</a><a href="timelineLayout2.html">2: compact dock, split full view</a><a class="cur" href="timelineLayout3.html">3: exposure inline</a><a href="timelineLayout4.html">4: ring, minimal chrome</a></nav>
+  <h1>3. Exposure inline: no Exposure mode, cells appear where they mean something</h1>
+  <p class="lead">There is no mode to switch to: rows of drawings and switches always draw as runs of frame cells, float parameters always draw as keys, so a
+    character with mouth swaps and a bounce reads in one view. The mode switch is only Keys / Curves. In the full view the dope sheet and a large xsheet sit side
+    by side, scrolled together (the xsheet is the same panel as in the right dock, given room).</p>
+
+  <p class="state"><b>Working.</b> Mouth, Eyes and the Bird's drawings show as cells, Move Y and Squash as keys, in the same rows.</p>
+  <div id="s1"></div>
+  <p class="state"><b>Full view</b> (Tab): dope sheet and xsheet side by side.</p>
+  <div id="s2"></div>
+
+  <div class="cols">
+    <div><h2>Strong</h2><ul><li>No mode to forget: the row type decides how it draws.</li><li>Cut-out and drawn animation in one view, as most characters mix both.</li></ul></div>
+    <div><h2>Weak</h2><ul><li>A busy view when a scene has many switch rows.</li><li>Cells and keys share a row height, so cell labels stay short.</li></ul></div>
+    <div><h2>Notes</h2><ul><li>Typing a number over selected cells sets the drawing in either view.</li></ul></div>
+  </div>
+</div>
+<script>
+const s = workspace(document.getElementById('s1'), { height: 760, bottomHeight: 330 });
+canvasPage(s.canvas);
+timeline(s.bottom, { mode: 'exposure', px: 15, tools: true, bar: b => { transport(b); add(b, el('span', 'sep'), button('Keys', true), button('Curves'), el('span', 'grow'), button('Full')); } });
+panel(s.right, 'Node', false);
+panel(s.right, 'Timeline', false);
+xsheet(panel(s.right, 'Xsheet', true));
+
+const f = workspace(document.getElementById('s2'), { height: 760, bottomHeight: 36, hint: 'Tab back to the canvas   type 1-6 over cells' });
+f.canvas.style.display = 'block';
+const side = add(f.canvas, el('div', 'side'));
+timeline(add(side, el('div', 'dope')), { mode: 'exposure', px: 15, tools: true, headWidth: 220, bar: b => { add(b, button('Keys', true), button('Curves'), el('span', 'grow'), button('Back to canvas', true)); } });
+const big = add(side, el('div', 'xsBig'));
+add(add(big, el('div', 'bar')), el('span', 'muted', null, 'Xsheet, frames 0 to 34'));
+xsheet(big, { from: 0, to: 34 });
+const mini = add(f.bottom, el('div', 'bar', { borderBottom: 'none' }));
+transport(mini);
+panel(f.right, 'Node', true, 120);
+panel(f.right, 'Timeline', false);
+</script>
+</body>
+</html>

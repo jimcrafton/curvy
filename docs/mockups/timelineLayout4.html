@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy timeline layout 4: ring, minimal chrome</title>
+<!-- Timeline layout variation 4 (timelineLayouts.html). Design exploration only, not converted to .newui. -->
+<link rel="stylesheet" href="timelineVariations.css">
+<script src="timelineScene.js"></script>
+<script src="timelineKit.js"></script>
+<style>
+  .ringDemo { position: absolute; width: 0; height: 0; z-index: 5; }
+  .ringDemo .hub { position: absolute; left: -36px; top: -36px; width: 72px; height: 72px; border-radius: 50%; background: #1E1E1EF0; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; text-align: center; color: var(--accent); font-size: 11px; line-height: 1.25; }
+  .ringDemo .slot { position: absolute; transform: translate(-50%, -50%); height: 26px; padding: 0 10px; border-radius: 13px; background: #1E1E1EF0; border: 1px solid var(--border); font-size: 11px; line-height: 24px; white-space: nowrap; }
+  .ringDemo .slot small { color: var(--muted); margin-left: 5px; }
+  .ringDemo .slot.on { border-color: var(--accent); color: var(--accent); }
+  .crumb { color: var(--muted); }
+  .crumb b { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="page" style="width:1380px">
+  <nav><a href="timelineLayouts.html">All layouts</a><a href="timelineLayout1.html">1: mode tabs</a><a href="timelineLayout2.html">2: compact dock, split full view</a><a href="timelineLayout3.html">3: exposure inline</a><a class="cur" href="timelineLayout4.html">4: ring, minimal chrome</a></nav>
+  <h1>4. Ring, minimal chrome: the rows get the room, the verbs live in a ring</h1>
+  <p class="lead">The timeline has one thin bar (time, play, the mode in words) and no tool row. Pressing Space over the timeline (or the pen's barrel button)
+    opens the timeline ring: modes (Keys, Curves, Exposure), Full view, and the verbs for the key selection (Key, Ease, Copy, Paste, Scale, Delete). Pressing on a
+    selected key opens the same ring centred there. The full view is entered like the graph view and shows a crumb (Canvas &gt; Dope sheet) to get back.</p>
+
+  <p class="state"><b>Working</b>, with the timeline ring open over the two selected keys.</p>
+  <div id="s1"></div>
+  <p class="state"><b>Full view</b> from the ring: the same minimal bar, a crumb back to the canvas.</p>
+  <div id="s2"></div>
+
+  <div class="cols">
+    <div><h2>Strong</h2><ul><li>Pen-first, like the rest of curvy (rings over toolbars).</li><li>The most rows in the least height.</li></ul></div>
+    <div><h2>Weak</h2><ul><li>Verbs are hidden until you learn the ring; the hint bar and the ring's hub text carry the teaching.</li></ul></div>
+    <div><h2>Notes</h2><ul><li>Every ring slot is a command (`timeline.*`), so it can also have a hotkey and appear in the command palette.</li></ul></div>
+  </div>
+</div>
+<script>
+const s = workspace(document.getElementById('s1'), { height: 700, bottomHeight: 290, hint: 'Space timeline ring   K key   Enter play   drag keys to retime' });
+canvasPage(s.canvas);
+const tl = timeline(s.bottom, { mode: 'keys', px: 16, bar: b => {
+  add(b, el('span', 'clock', null, '0018'), el('span', 'muted', null, '/ 48'), button('Play', false, { width: '52px' }), el('span', 'sep'), el('span', 'muted', null, 'Keys'), el('span', 'grow'), el('span', 'muted', null, 'Space for the timeline ring'));
+} });
+const lanes = tl.querySelector('.lanes');
+const ring = add(lanes, el('div', 'ringDemo', { left: frameX(18, 16) + 'px', top: '118px' }));
+add(ring, el('div', 'hub', null, '2 keys'));
+[['Ease', 0, -64, 'E', true], ['Copy', 86, -42, 'C'], ['Paste', 104, 4, 'V'], ['Scale', 84, 50, 'S'], ['Delete', 0, 70, 'Del'], ['Curves', -88, 50, ''], ['Exposure', -106, 4, ''], ['Full view', -88, -42, 'Tab']].forEach(x => {
+  const slot = add(ring, el('div', 'slot' + (x[4] ? ' on' : ''), { left: x[1] + 'px', top: x[2] + 'px' }, x[0]));
+  if (x[3]) { add(slot, el('small', null, null, x[3])); }
+});
+panel(s.right, 'Node', false);
+xsheet(panel(s.right, 'Xsheet', true), { to: 28 });
+
+const f = workspace(document.getElementById('s2'), { height: 700, bottomHeight: 36, graphOn: false, hint: 'Space timeline ring   Esc or the crumb back to the canvas' });
+f.canvas.style.display = 'block';
+timeline(f.canvas, { mode: 'keys', px: 21, bar: b => {
+  const c = add(b, el('span', 'crumb'));
+  c.innerHTML = 'Canvas &gt; <b>Dope sheet</b>';
+  add(b, el('span', 'sep'), el('span', 'clock', null, '0018'), el('span', 'muted', null, '/ 48'), button('Play', false, { width: '52px' }), el('span', 'grow'), el('span', 'muted', null, 'Space for the timeline ring'));
+} });
+const mini = add(f.bottom, el('div', 'bar', { borderBottom: 'none' }));
+add(mini, el('span', 'muted', null, 'Timeline is in the canvas area'));
+panel(f.right, 'Node', false);
+xsheet(panel(f.right, 'Xsheet', true), { to: 28 });
+</script>
+</body>
+</html>

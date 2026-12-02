@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy timeline: layout variations</title>
+<!-- Index of the timeline layout variations: the chosen timeline (A + Exposure mode, Xsheet panel, full dope sheet view; docs/timeline-research.md,
+     "Owner's decision") placed in the workspace four ways. Design exploration only. -->
+<link rel="stylesheet" href="timelineVariations.css">
+<style>
+  .card { display: block; padding: 12px 14px; margin-bottom: 10px; background: var(--bgSurface); border: 1px solid var(--border); border-radius: 4px; color: var(--text); text-decoration: none; }
+  .card:hover { border-color: var(--accent); }
+  .card h2 { margin: 0 0 4px; font-size: 14px; color: var(--accent); }
+  .card p { margin: 0; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="page" style="width:900px">
+  <h1>Timeline in the workspace: four layouts</h1>
+  <p class="lead">All four use the chosen design: timeline A (key rows with summaries, Curves in place) with the exposure grid, an Xsheet panel in the right
+    dock, and a full dope sheet view that takes over the canvas area. They differ in how much sits in the bottom dock, how modes are switched and what the full
+    view holds. The design variations they came from: <a href="timelineVariations.html" style="color:var(--link)">timelineVariations.html</a>.</p>
+  <a class="card" href="timelineLayout1.html"><h2>1. Mode tabs</h2><p>Keys / Curves / Exposure tabs, transport and a tool row in the dock; the full view is the same timeline, bigger.</p></a>
+  <a class="card" href="timelineLayout2.html"><h2>2. Compact dock, split full view</h2><p>The dock shows layer summaries only; the full view is dope sheet over curves with a live preview.</p></a>
+  <a class="card" href="timelineLayout3.html"><h2>3. Exposure inline</h2><p>No Exposure mode: drawings and switches always draw as cells, floats as keys; the full view puts a big xsheet beside the dope sheet.</p></a>
+  <a class="card" href="timelineLayout4.html"><h2>4. Ring, minimal chrome</h2><p>One thin bar, no tool row; modes and key verbs in a timeline ring; the full view has a crumb back, like the graph view.</p></a>
+</div>
+</body>
+</html>

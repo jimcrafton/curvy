@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy timeline layout 1: mode tabs</title>
+<!-- Timeline layout variation 1 (timelineLayouts.html). Design exploration only, not converted to .newui. -->
+<link rel="stylesheet" href="timelineVariations.css">
+<script src="timelineScene.js"></script>
+<script src="timelineKit.js"></script>
+</head>
+<body>
+<div class="page" style="width:1380px">
+  <nav><a href="timelineLayouts.html">All layouts</a><a class="cur" href="timelineLayout1.html">1: mode tabs</a><a href="timelineLayout2.html">2: compact dock, split full view</a><a href="timelineLayout3.html">3: exposure inline</a><a href="timelineLayout4.html">4: ring, minimal chrome</a></nav>
+  <h1>1. Mode tabs: Keys, Curves, Exposure at the left of the timeline</h1>
+  <p class="lead">The bottom dock holds the whole timeline: a mode tab strip (Keys / Curves / Exposure), the transport, a tool row, and the rows. The right dock
+    has the Xsheet panel under the other panels. Tab (or the Full button) moves the timeline into the canvas area at full size, the way the graph view takes
+    over; the bottom dock then shrinks to the transport so the playhead stays at hand. The most conventional of the four: everything visible, one click away.</p>
+
+  <p class="state"><b>Working, Keys mode.</b> Ball selected; two Move Y keys selected.</p>
+  <div id="s1"></div>
+  <p class="state"><b>Working, Exposure mode.</b> Drawings and switches become runs of frame cells; float parameters keep their keys.</p>
+  <div id="s2"></div>
+  <p class="state"><b>Full dope sheet</b> (Tab): the timeline fills the canvas area; the bottom dock keeps only the transport.</p>
+  <div id="s3"></div>
+
+  <div class="cols">
+    <div><h2>Strong</h2><ul><li>Discoverable: every mode and tool is a visible button.</li><li>One panel, three modes; the full view is the same panel, bigger.</li></ul></div>
+    <div><h2>Weak</h2><ul><li>The tool row costs a line of the dock height.</li><li>Many small buttons for a pen.</li></ul></div>
+    <div><h2>Notes</h2><ul><li>The Xsheet panel shows frames around the playhead and scrolls with it; tear it off to float it.</li></ul></div>
+  </div>
+</div>
+<script>
+const bar = b => { add(b, el('span', 'sep')); transport(b); add(b, el('span', 'grow'), button('Full')); };
+function working(id, mode) {
+  const s = workspace(document.getElementById(id), { height: 760, bottomHeight: 330 });
+  canvasPage(s.canvas);
+  const rows = mode === 'exposure' ? (r => !(r.kind === 'param' && r.obj.id === 'ball')) : null;
+  timeline(s.bottom, { mode, px: 15, modeTabs: true, tools: true, bar, rows });
+  panel(s.right, 'Node', false);
+  panel(s.right, 'Timeline', false);
+  xsheet(panel(s.right, 'Xsheet', true));
+}
+working('s1', 'keys');
+working('s2', 'exposure');
+const s = workspace(document.getElementById('s3'), { height: 760, bottomHeight: 36, hint: 'Tab back to the canvas' });
+timeline(s.canvas, { mode: 'keys', px: 21, modeTabs: true, tools: true, bar: b => add(b, el('span', 'grow'), button('Back to canvas', true)) });
+s.canvas.style.display = 'block';
+const mini = add(s.bottom, el('div', 'bar', { borderBottom: 'none' }));
+transport(mini);
+panel(s.right, 'Node', false);
+xsheet(panel(s.right, 'Xsheet', true));
+</script>
+</body>
+</html>

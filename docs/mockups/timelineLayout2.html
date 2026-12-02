@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy timeline layout 2: compact dock, split full view</title>
+<!-- Timeline layout variation 2 (timelineLayouts.html). Design exploration only, not converted to .newui. -->
+<link rel="stylesheet" href="timelineVariations.css">
+<script src="timelineScene.js"></script>
+<script src="timelineKit.js"></script>
+<style>
+  .split { display: flex; flex-direction: column; width: 100%; height: 100%; }
+  .split .top { display: flex; flex: 1; min-height: 0; }
+  .split .preview { width: 250px; flex: none; padding: 8px; border-right: 1px solid var(--border); background: var(--bgSurface); color: var(--muted); font-size: 11px; }
+  .split .preview .wsPage { width: 232px; height: 132px; margin-bottom: 8px; }
+  .split .dope { flex: 1; min-width: 0; }
+  .split .curves { height: 210px; flex: none; border-top: 2px solid var(--border); }
+</style>
+</head>
+<body>
+<div class="page" style="width:1380px">
+  <nav><a href="timelineLayouts.html">All layouts</a><a href="timelineLayout1.html">1: mode tabs</a><a class="cur" href="timelineLayout2.html">2: compact dock, split full view</a><a href="timelineLayout3.html">3: exposure inline</a><a href="timelineLayout4.html">4: ring, minimal chrome</a></nav>
+  <h1>2. Compact dock; the full view is where editing happens (dope sheet over curves)</h1>
+  <p class="lead">The bottom dock stays short: transport, ruler and the summary rows of the layers only (no parameter rows, no tool row), enough to see timing
+    and scrub while drawing. Opening the full view (Tab) gives the canvas area to a split: the dope sheet on top, the curves of the selected keys below, and a
+    small live preview of the page with the selection at the left (from animation.html). The Xsheet panel shows a thumbnail per column.</p>
+
+  <p class="state"><b>Working.</b> The dock shows layers only; the canvas keeps its room.</p>
+  <div id="s1"></div>
+  <p class="state"><b>Full view</b> (Tab): dope sheet over curves, shared selection and zoom, a preview at the left.</p>
+  <div id="s2"></div>
+
+  <div class="cols">
+    <div><h2>Strong</h2><ul><li>Drawing keeps the canvas big; animating gets the whole area.</li><li>Timing and values side by side, as Blender users work.</li></ul></div>
+    <div><h2>Weak</h2><ul><li>Two places to edit keys; the compact dock is for looking and scrubbing, editing pulls you into the full view.</li><li>The canvas becomes a thumbnail while you edit timing.</li></ul></div>
+    <div><h2>Notes</h2><ul><li>Exposure is a mode of the dope sheet in the full view and of the dock.</li></ul></div>
+  </div>
+</div>
+<script>
+const layersOnly = r => r.kind !== 'param';
+const s = workspace(document.getElementById('s1'), { height: 700, bottomHeight: 200 });
+canvasPage(s.canvas);
+timeline(s.bottom, { mode: 'keys', px: 15, rows: layersOnly, headTitle: 'Layers', bar: b => { transport(b); add(b, el('span', 'grow'), button('Keys', true), button('Exposure'), el('span', 'sep'), button('Full view')); } });
+panel(s.right, 'Node', false);
+xsheet(panel(s.right, 'Xsheet', true), { thumbs: true, keys: false, to: 26 });
+
+const f = workspace(document.getElementById('s2'), { height: 780, bottomHeight: 36, hint: 'Tab back to the canvas   G move keys   E scale keys' });
+f.canvas.style.display = 'block';
+const split = add(f.canvas, el('div', 'split'));
+const topPart = add(split, el('div', 'top'));
+const prev = add(topPart, el('div', 'preview'));
+canvasPage(prev);
+add(prev, el('div', null, null, 'Frame 18. Ball selected: Move Y 200.0, Squash -0.11. Two keys selected (12, 24).'));
+timeline(add(topPart, el('div', 'dope')), { mode: 'keys', px: 17, tools: true, headWidth: 230, bar: b => { add(b, button('Keys', true), button('Exposure'), el('span', 'grow'), button('Back to canvas', true)); } });
+timeline(add(split, el('div', 'curves')), { mode: 'curves', px: 17, curvesHeight: 150, headWidth: 480, bar: b => add(b, el('span', 'muted', null, 'Curves of the selected rows'), el('span', 'grow'), button('Normalise', true), button('Fit')) });
+const mini = add(f.bottom, el('div', 'bar', { borderBottom: 'none' }));
+transport(mini);
+panel(f.right, 'Node', false);
+xsheet(panel(f.right, 'Xsheet', true), { thumbs: true, keys: false });
+</script>
+</body>
+</html>

@@ -1,0 +1,204 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy timeline: chosen layout</title>
+<!-- The owner's choice (2026-12-01, docs/timeline-research.md "Owner's decision"): layout 4 (ring, minimal chrome) with layout 3's inline exposure,
+     layout 1's time display and transport, and a Preview panel in the right dock. Design exploration only; the newui-convertible mockups come next. -->
+<link rel="stylesheet" href="timelineVariations.css">
+<script src="timelineScene.js"></script>
+<script src="timelineKit.js"></script>
+<style>
+  .ringDemo { position: absolute; width: 0; height: 0; z-index: 5; }
+  .ringDemo .hub { position: absolute; left: -36px; top: -36px; width: 72px; height: 72px; border-radius: 50%; background: #1E1E1EF0; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; text-align: center; color: var(--accent); font-size: 11px; line-height: 1.25; }
+  .ringDemo .slot { position: absolute; transform: translate(-50%, -50%); height: 26px; padding: 0 10px; border-radius: 13px; background: #1E1E1EF0; border: 1px solid var(--border); font-size: 11px; line-height: 24px; white-space: nowrap; }
+  .ringDemo .slot small { color: var(--muted); margin-left: 5px; }
+  .ringDemo .slot.on { border-color: var(--accent); color: var(--accent); }
+  .crumb { color: var(--muted); }
+  .crumb b { color: var(--text); }
+  .previewBody { padding: 6px; display: flex; flex-direction: column; gap: 4px; align-items: center; color: var(--muted); font-size: 11px; }
+  .previewBody .wsPage { width: 262px; height: 148px; }
+  .previewBody .pbar { display: flex; gap: 4px; width: 100%; align-items: center; }
+</style>
+</head>
+<body>
+<div class="page" style="width:1380px">
+  <nav><a href="timelineLayouts.html">All layouts</a><a class="cur" href="timelineChosen.html">Chosen</a></nav>
+  <h1>Chosen: ring and minimal chrome, exposure inline, a Preview panel</h1>
+  <p class="lead">The timeline bar reads like layout 1 (the frame, the end frame and fps, First / Previous / Play / Next / Last, Loop, Key, Auto-key) and has no
+    tool row. Rows of drawings and switches draw as frame cells and float parameters as keys, in the same view. The timeline ring (Space over the timeline, the
+    pen's barrel button, or a press on a selected key) holds Keys / Curves, Full view and the key verbs. The full dope sheet takes the canvas area with a crumb
+    back; the <b>Preview panel</b> in the right dock keeps the picture at the playhead in sight while it does (collapsed or hidden while the canvas is showing,
+    since the canvas already is the preview).</p>
+
+  <p class="state"><b>Working</b>, the timeline ring open over the two selected keys. The Preview panel is collapsed: the canvas is in view.</p>
+  <div id="s1"></div>
+  <p class="state"><b>Full dope sheet</b>: the dope sheet has the canvas area; the Preview panel shows the frame, with its own fit / zoom and a selection outline.</p>
+  <div id="s2"></div>
+
+  <p class="state"><b>Curves</b> (ring: Keys / Curves), here in the full view. The selected rows become curves on one time axis. Move Y is being edited (the
+    others are drawn thin); Move X is hidden; the Stem's Wave phase is an expression, drawn violet and read-only. Normalise is on, so each curve uses the full
+    height. Frame 24 of Move Y is selected with its tangent handles, and the readout shows the key's frame and value. Tangent handles and ease presets need
+    bezier keys in jitnodes; until then a key can be moved and switched between Linear, Smooth and Step.</p>
+  <div id="s3"></div>
+
+  <div class="cols">
+    <div><h2>Editing curves</h2><ul>
+      <li>Drag a key: sideways is time, up and down is value; Shift locks to one axis. Box-select to move or scale several.</li>
+      <li>Drag a handle to shape the ease; Alt breaks the in and out handles apart. The ring's Ease slot has presets (in, out, in-out) and Linear / Smooth / Step.</li>
+      <li>Type an exact value in the row's value field.</li></ul></div>
+    <div><h2>Which curves</h2><ul>
+      <li>Click a row's chip to show or hide its curve; double-click the name to edit only that curve (the others stay as thin guides).</li>
+      <li>Normalise on: every curve fills the height (compare timing). Off: real values on a shared scale with a value axis (compare amounts).</li>
+      <li>Fit frames the visible curves; the same ruler, zoom and key selection as Keys mode.</li></ul></div>
+    <div><h2>Read-only curves</h2><ul>
+      <li>An expression-driven parameter draws its result in violet, dashed, with no keys; its row shows the expression.</li>
+      <li>Switch rows (Mouth, drawings) have no curve; they stay as cells in Keys mode.</li></ul></div>
+  </div>
+
+  <div class="cols">
+    <div><h2>Preview panel</h2><ul>
+      <li>Renders the page at the playhead (the same render as the canvas, scaled to fit), follows play and scrub.</li>
+      <li>Shows the selection's outline; a click on a shape selects it, so rows can be picked from the picture.</li>
+      <li>Fit / 100% and an onion-skin toggle; tears off into a floating window like every right-dock panel.</li></ul></div>
+    <div><h2>Ring slots</h2><ul>
+      <li>On selected keys: Ease, Copy, Paste, Scale, Delete, Key.</li>
+      <li>Always: Keys / Curves, Full view (Tab), Fit to work area.</li>
+      <li>Each slot is a <code>timeline.*</code> command, so it can have a hotkey and be in the command palette.</li></ul></div>
+    <div><h2>Exposure inline</h2><ul>
+      <li>Switch and drawing rows: runs of frame cells labelled with the value; type a number over selected cells to set it.</li>
+      <li>Float rows: keys and spans. Expressions: a violet track.</li></ul></div>
+  </div>
+</div>
+<script>
+const ringSlots = [['Ease', 0, -64, 'E', true], ['Copy', 86, -42, 'C'], ['Paste', 104, 4, 'V'], ['Scale', 84, 50, 'S'], ['Delete', 0, 70, 'Del'], ['Key', -88, 50, 'K'], ['Curves', -106, 4, ''], ['Full view', -88, -42, 'Tab']];
+function ringAt(host, x, y) {
+  const ring = add(host, el('div', 'ringDemo', { left: x + 'px', top: y + 'px' }));
+  add(ring, el('div', 'hub', null, '2 keys'));
+  ringSlots.forEach(s => {
+    const slot = add(ring, el('div', 'slot' + (s[4] ? ' on' : ''), { left: s[1] + 'px', top: s[2] + 'px' }, s[0]));
+    if (s[3]) { add(slot, el('small', null, null, s[3])); }
+  });
+}
+function barOf(b, crumb) {
+  if (crumb) {
+    const c = add(b, el('span', 'crumb'));
+    c.innerHTML = 'Canvas &gt; <b>Dope sheet</b>';
+    add(b, el('span', 'sep'));
+  }
+  transport(b);
+  add(b, el('span', 'sep'), el('span', 'muted', null, 'Keys'), el('span', 'grow'), el('span', 'muted', null, 'Space: timeline ring'));
+}
+function previewPanel(host, open) {
+  const body = panel(host, 'Preview', open);
+  if (!body) { return; }
+  body.className = 'panelBody previewBody';
+  canvasPage(body);
+  const pb = add(body, el('div', 'pbar'));
+  add(pb, button('Fit', true), button('100%'), button('Onion'), el('span', 'grow'), el('span', 'muted', null, 'frame 18'));
+}
+
+const s = workspace(document.getElementById('s1'), { height: 720, bottomHeight: 300, hint: 'Space timeline ring   K key   Enter play   drag keys to retime   type a number over cells' });
+canvasPage(s.canvas);
+const tl = timeline(s.bottom, { mode: 'exposure', px: 16, bar: b => barOf(b, false) });
+ringAt(tl.querySelector('.lanes'), frameX(18, 16), 118);
+previewPanel(s.right, false);
+panel(s.right, 'Node', false);
+xsheet(panel(s.right, 'Xsheet', true), { to: 28 });
+
+const f = workspace(document.getElementById('s2'), { height: 720, bottomHeight: 0, hint: 'Space timeline ring   Esc or the crumb back to the canvas' });
+f.canvas.style.display = 'block';
+f.bottom.style.display = 'none';
+timeline(f.canvas, { mode: 'exposure', px: 21, bar: b => barOf(b, true) });
+previewPanel(f.right, true);
+panel(f.right, 'Node', false);
+xsheet(panel(f.right, 'Xsheet', true), { from: 12, to: 27 });
+
+// Curves state.
+const c = workspace(document.getElementById('s3'), { height: 640, bottomHeight: 0, hint: 'Drag a key: time and value   Shift one axis   drag a handle to ease   Alt break handles   Space ring' });
+c.canvas.style.display = 'block';
+c.bottom.style.display = 'none';
+const PXC = 21, H = 470;
+const dock = add(c.canvas, el('div', 'tl'));
+const cbar = add(dock, el('div', 'bar'));
+const crumb = add(cbar, el('span', 'crumb'));
+crumb.innerHTML = 'Canvas &gt; <b>Dope sheet</b>';
+add(cbar, el('span', 'sep'));
+transport(cbar);
+add(cbar, el('span', 'sep'), el('span', 'muted', null, 'Curves'), el('span', 'sep'), button('Normalise', true), button('Fit'), el('span', 'grow'), el('span', 'muted', null, 'Move Y, frame 24: 120.0'));
+const cbody = add(dock, el('div', 'body'));
+const cheads = add(cbody, el('div', 'heads', { width: '250px' }));
+add(cheads, el('div', 'headTop muted', null, 'Ball, Stem selected'));
+const curveRows = [
+  { label: 'Ball', kind: 'layer', depth: 1, colour: SCENE[0].color },
+  { label: 'Move X', p: SCENE[0].params[0], colour: '#6FA8DC', shown: false },
+  { label: 'Move Y', p: SCENE[0].params[1], colour: '#FFB454', shown: true, editing: true },
+  { label: 'Squash', p: SCENE[0].params[2], colour: '#46B07A', shown: true },
+  { label: 'Stem', kind: 'layer', depth: 1, colour: SCENE[1].color },
+  { label: 'Bend', p: SCENE[1].params[0], colour: '#7FD1B9', shown: true },
+  { label: 'Wave phase', p: SCENE[1].params[1], colour: '#B48CFF', shown: true },
+];
+curveRows.forEach((r, i) => {
+  const row = add(cheads, el('div', 'row' + (i % 2 ? ' stripe' : '') + (r.editing ? ' sel' : ''), { paddingLeft: r.p ? '30px' : '18px' }));
+  if (!r.p) {
+    add(row, el('span', 'dot', { background: r.colour }), el('span', 'nm', { fontWeight: 600 }, r.label));
+    return;
+  }
+  add(row, el('span', 'dot', { background: r.shown ? r.colour : 'transparent', border: '1px solid ' + r.colour, width: '12px', height: '12px', borderRadius: '6px' }));
+  add(row, el('span', 'nm', r.shown ? null : { color: 'var(--disabled)' }, r.label + (r.editing ? '  (editing)' : '')));
+  const expr = r.p.type === 'expr';
+  add(row, el('span', 'val' + (expr ? ' expr' : ''), null, valueText(r.p, NOW)), el('span', 'kd' + (expr ? '' : ' here'), null, expr ? '' : '◆'));
+});
+const clanes = add(cbody, el('div', 'lanes'));
+drawRuler(clanes, PXC, { markers: true });
+const carea = add(clanes, el('div', null, { position: 'relative', height: H + 'px' }));
+const NS = 'http://www.w3.org/2000/svg';
+const svg = document.createElementNS(NS, 'svg');
+svg.setAttribute('width', (LAST - FIRST) * PXC + 40);
+svg.setAttribute('height', H);
+svg.style.display = 'block';
+carea.appendChild(svg);
+const mk = (tag, attrs) => { const e = document.createElementNS(NS, tag); Object.keys(attrs).forEach(k => e.setAttribute(k, attrs[k])); svg.appendChild(e); return e; };
+[0, 0.25, 0.5, 0.75, 1].forEach(t => {
+  const y = 16 + t * (H - 32);
+  mk('line', { x1: 0, x2: (LAST - FIRST) * PXC, y1: y, y2: y, stroke: t === 0 || t === 1 ? '#3A3A3A' : '#262626' });
+  const label = mk('text', { x: 4, y: y - 3, fill: '#6E6E6E', 'font-size': 10 });
+  label.textContent = Math.round((1 - t) * 100) + '%';
+});
+function sample(p, f) { return p.type === 'expr' ? f * 15 : valueAt(p, f); }
+curveRows.filter(r => r.p && r.shown).forEach(r => {
+  const p = r.p;
+  const values = [];
+  for (let f = FIRST; f <= LAST; f += 0.5) { values.push(sample(p, f)); }
+  const lo = Math.min(...values), hi = Math.max(...values);
+  const y = v => 16 + (1 - (v - lo) / ((hi - lo) || 1)) * (H - 32);
+  let d = '';
+  for (let f = FIRST; f <= LAST; f += 0.5) { d += (d ? ' L' : 'M') + (f * PXC).toFixed(1) + ' ' + y(sample(p, f)).toFixed(1); }
+  const expr = p.type === 'expr';
+  mk('path', { d, fill: 'none', stroke: r.colour, 'stroke-width': r.editing ? 2.2 : 1.2, 'stroke-dasharray': expr ? '5 4' : 'none', opacity: r.editing || expr ? 1 : 0.55 });
+  if (expr) { return; }
+  p.keys.forEach(k => {
+    const x = k[0] * PXC, ky = y(k[2]);
+    const sel = r.editing && (k[0] === 12 || k[0] === 24);
+    if (r.editing && k[0] === 24) {
+      [[-1, 0.9], [1, 0.9]].forEach(([side, len]) => {
+        const hx = x + side * 4 * PXC * len, hy = ky;
+        mk('line', { x1: x, y1: ky, x2: hx, y2: hy, stroke: '#FFB454', 'stroke-width': 1.2 });
+        mk('circle', { cx: hx, cy: hy, r: 5, fill: '#121212', stroke: '#FFB454', 'stroke-width': 1.5 });
+      });
+      const tip = mk('text', { x: x + 12, y: ky + 30, fill: '#FFB454', 'font-size': 11 });
+      tip.textContent = 'frame 24   120.0';
+    }
+    const size = r.editing ? 9 : 6;
+    mk('rect', { x: x - size / 2, y: ky - size / 2, width: size, height: size, fill: sel ? '#FFB454' : (r.editing ? '#D0D0D0' : r.colour), transform: 'rotate(45 ' + x + ' ' + ky + ')' });
+  });
+});
+drawWorkShade(carea, PXC);
+drawPlayhead(carea, PXC);
+add(carea, el('div', 'boxsel', { left: 11 * PXC + 'px', top: '330px', width: 14 * PXC + 'px', height: '120px' }));
+previewPanel(c.right, true);
+panel(c.right, 'Node', false);
+panel(c.right, 'Xsheet', false);
+</script>
+</body>
+</html>
