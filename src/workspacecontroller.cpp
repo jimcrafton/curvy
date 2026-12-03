@@ -321,6 +321,15 @@ namespace curvy {
         timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, panels_->docks(), *timelineView_, *timelinePanel_,
                                                                        graphView_->selectionModel());
         timeline_->canMoveTime.set(*this, [this]() { return !busy(); });
+        rings_->timelinePointer.set(*this, [this]() -> std::optional<Point> {
+            const std::optional<Point> over = timeline_->isShown() ? timelineView_->pointer() : std::nullopt;
+            return over ? std::optional<Point>(timelineView_->view().mapTo(*canvas_, *over)) : std::nullopt;
+        });
+        rings_->timelineTitle.set(*this, [this]() { return timeline_->ringTitle(); });
+        listen(timeline_->onRingRequested, [this](const Point& at) {
+            rings_->openTimelineRing(timelineView_->lanes().mapTo(*canvas_, at));
+            focusSurface();   // the ring's keys, and Esc, go where the canvas's keys go
+        });
         createDocumentsController();
         createLibraryController();
         createScriptingController();
@@ -768,7 +777,7 @@ namespace curvy {
         const Rect client = canvas_->getClientBounds();
         const std::string text = "Tap Space to start";
         ctx.set_fill_style(rgb(Theme::current().textMuted));
-        ctx.fill_utf8_text(BLPoint(double(client.width() - font.measureText(text).width) * 0.5, double(client.height()) * 0.5), *blFont, text.c_str(), text.size());
+        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(double(client.width() - font.measureText(text).width) * 0.5, double(client.height()) * 0.5)), *blFont, text.c_str(), text.size());
     }
 
 }

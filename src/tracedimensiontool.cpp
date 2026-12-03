@@ -280,7 +280,7 @@ namespace curvy {
             ctx.fill_round_rect(BLRoundRect(double(r.left()), double(r.top()), double(r.width()), double(r.height()), 4.0));
             if (blFont != nullptr && blFont->is_valid()) {
                 ctx.set_fill_style(rgb(Theme::current().onAccent));
-                ctx.fill_utf8_text(BLPoint(double(r.left() + kPillPad), double(r.top()) + 13.0), *blFont, label.text.c_str(), label.text.size());
+                ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(double(r.left() + kPillPad), double(r.top()) + 13.0)), *blFont, label.text.c_str(), label.text.size());
             }
         }
     }

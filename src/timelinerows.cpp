@@ -59,19 +59,45 @@ namespace curvy {
         rebuild();
     }
 
+    void TimelineRowModel::setPinned(bool pinned) {
+        if (pinned == isPinned()) {
+            return;
+        }
+        if (pinned) {
+            pinned_ = selectedObjects();
+        } else {
+            pinned_.reset();
+        }
+        rebuild();
+    }
+
+    std::set<NodeRef> TimelineRowModel::selectedObjects() const {
+        std::set<NodeRef> objects;
+        for (const NodeRef& item : selection_.items()) {
+            if (!document_.hasNode(item)) {
+                continue;
+            }
+            const bool isObject = dynamic_cast<const ObjectNode*>(&document_.node(item)) != nullptr;
+            const NodeRef object = isObject ? item : selection_.enclosing(item);
+            if (object.valid()) {
+                objects.insert(object);
+            }
+        }
+        return objects;
+    }
+
     void TimelineRowModel::rebuild() {
         rows_.clear();
         std::set<NodeRef> selected;
         if (scope_ == TimelineScope::Selected) {
-            for (const NodeRef& item : selection_.items()) {
-                if (!document_.hasNode(item)) {
-                    continue;
+            if (pinned_) {
+                for (const NodeRef& object : *pinned_) {
+                    if (document_.hasNode(object)) {
+                        selected.insert(object);
+                    }
                 }
-                const bool isObject = dynamic_cast<const ObjectNode*>(&document_.node(item)) != nullptr;
-                const NodeRef object = isObject ? item : selection_.enclosing(item);
-                if (object.valid()) {
-                    selected.insert(object);
-                }
+            } else {
+                selected = selectedObjects();
             }
         }
         std::set<NodeRef> shown;   // the selected objects and the layers and groups around them

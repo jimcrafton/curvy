@@ -114,7 +114,7 @@ namespace curvy {
             stateColour = rgbColour(kWarningColour);
         }
         ctx.set_fill_style(isSelected() ? textColour : stateColour);
-        ctx.fill_utf8_text(BLPoint(stateLeft, baselineFor(*base, centerY)), *base, state.c_str(), state.size());
+        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(stateLeft, baselineFor(*base, centerY))), *base, state.c_str(), state.size());
         if (task->state == TaskState::running && task->fraction >= 0.0f) {
             const double width = bounds.size().width - 12.0;
             ctx.set_fill_style(rgbColour(Theme::current().accent));
@@ -122,7 +122,7 @@ namespace curvy {
         }
         ctx.clip_to_rect(BLRect(left, bounds.top(), (std::max)(stateLeft - 6.0 - left, 0.0), bounds.size().height));
         ctx.set_fill_style(textColour);
-        ctx.fill_utf8_text(BLPoint(left, baselineFor(*base, centerY)), *base, task->label.c_str(), task->label.size());
+        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(left, baselineFor(*base, centerY))), *base, task->label.c_str(), task->label.size());
         ctx.restore();
     }
 
@@ -142,7 +142,7 @@ namespace curvy {
         ctx.save();
         const std::string clock = ActivityPanel::clockText(message->time);
         ctx.set_fill_style(muted);
-        ctx.fill_utf8_text(BLPoint(x, baselineFor(*base, centerY)), *base, clock.c_str(), clock.size());
+        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(x, baselineFor(*base, centerY))), *base, clock.c_str(), clock.size());
         x += textWidth(*base, clock) + 8.0;
         BLRgba32 dot = roleColour(UIColorRole::MutedText);
         if (message->severity == Severity::warning) {
@@ -155,11 +155,11 @@ namespace curvy {
         x += 13.0;
         const std::string source = message->source + "  ";
         ctx.set_fill_style(muted);
-        ctx.fill_utf8_text(BLPoint(x, baselineFor(*base, centerY)), *base, source.c_str(), source.size());
+        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(x, baselineFor(*base, centerY))), *base, source.c_str(), source.size());
         x += textWidth(*base, source);
         ctx.clip_to_rect(BLRect(x, bounds.top(), (std::max)(bounds.left() + bounds.size().width - 4.0 - x, 0.0), bounds.size().height));
         ctx.set_fill_style(roleColour(isSelected() ? UIColorRole::HighlightText : UIColorRole::ControlText));
-        ctx.fill_utf8_text(BLPoint(x, baselineFor(*base, centerY)), *base, message->text.c_str(), message->text.size());
+        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(x, baselineFor(*base, centerY))), *base, message->text.c_str(), message->text.size());
         ctx.restore();
     }
 

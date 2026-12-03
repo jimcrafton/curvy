@@ -4,6 +4,7 @@
 
 #include <newui/bundle.h>
 #include <newui/layout.h>
+#include <newui/rootview.h>
 #include <newui/uicolormanager.h>
 #include <newui/utils.h>
 
@@ -65,6 +66,12 @@ namespace curvy {
         }
         caption_ = find<Label>(*view_, "timelineSelectionCaption");
         caption_->setText("");
+        for (SubView* child : find<View>(*view_, "timelineBar")->childViews()) {
+            if (auto* control = dynamic_cast<Control*>(child)) {
+                barControls_.push_back(control);
+            }
+        }
+        barControls_.push_back(caption_);
 
         headers_ = new TimelineHeaders();
         lanes_ = new TimelineLanes();
@@ -101,6 +108,12 @@ namespace curvy {
             onUsed(*this);
             return SyncReturn::Handled;
         });
+        for (View* part : {static_cast<View*>(ruler_), static_cast<View*>(headers_), static_cast<View*>(lanes_)}) {
+            connect(part->onMouseMove, [this, part](View&, const Point& pt, std::uint32_t, std::uint32_t) {
+                pointer_ = part->mapTo(*view_, pt);
+                return SyncReturn(SyncReturn::Ignored);
+            });
+        }
 
         struct Binding {
             const char* button;
@@ -152,6 +165,9 @@ namespace curvy {
         play_->setText(state.playing ? "Stop" : "Play");
         loop_->setChecked(state.loop);
         autoKey_->setChecked(state.autoKey);
+        for (Control* control : barControls_) {
+            control->setEnabled(state.documentOpen);
+        }
         const std::wstring text = utf8ToWide(std::to_string(state.frame));
         if (field_->text() != text) {
             field_->setText(text);
@@ -210,6 +226,19 @@ namespace curvy {
         if (frame != state_.frame) {
             onFrameChosen(*this, frame);
         }
+    }
+
+    std::optional<Point> TimelineView::pointer() const {
+        const RootView* root = view_->rootView();
+        if (!pointer_ || root == nullptr) {
+            return std::nullopt;
+        }
+        for (const View* at = root->hoveredSubView(); at != nullptr; at = at->parent()) {
+            if (at == view_) {
+                return pointer_;
+            }
+        }
+        return std::nullopt;
     }
 
     void TimelineView::restyle() {

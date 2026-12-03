@@ -104,6 +104,10 @@ namespace curvy {
         if (autoKey_->isChecked() != state.autoKey) {
             autoKey_->setChecked(state.autoKey);
         }
+        for (TextField* field : fields_) {
+            field->setEnabled(state.documentOpen);
+        }
+        autoKey_->setEnabled(state.documentOpen);
         updating_ = false;
     }
 

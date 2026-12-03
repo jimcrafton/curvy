@@ -29,7 +29,7 @@ namespace curvy {
     TimelineRuler::TimelineRuler() {
         setVisible(true);
         connect(onMouseDown, [this](View&, const Point& pt, std::uint32_t buttons, std::uint32_t) {
-            if ((buttons & mbmLeftButton) == 0) {
+            if ((buttons & mbmLeftButton) == 0 || !state_.documentOpen) {
                 return SyncReturn(SyncReturn::Ignored);
             }
             scrubbing_ = true;
@@ -82,7 +82,8 @@ namespace curvy {
         ctx.set_fill_style(colour(theme.bgSurface));
         ctx.fill_rect(BLRect(bounds.left(), top, bounds.width(), height));
 
-        if (state_.work) {
+        const bool live = state_.documentOpen;
+        if (live && state_.work) {
             const double from = at.x(state_.work->first), to = at.x(state_.work->last);
             ctx.set_fill_style(colour(0x000000, 0x50));
             ctx.fill_rect(BLRect(bounds.left(), top, (std::max)(from - bounds.left(), 0.0), height));
@@ -93,7 +94,7 @@ namespace curvy {
 
         const int minor = at.stepFor(5.0f), major = at.stepFor(48.0f);
         const int first = state_.range.first - (state_.range.first % minor + minor) % minor;
-        ctx.set_fill_style(colour(theme.textMuted));
+        ctx.set_fill_style(colour(theme.textMuted, live ? 255 : 0x60));
         for (int frame = first; frame <= state_.range.last; frame += minor) {
             if (frame < state_.range.first) {
                 continue;
@@ -104,11 +105,15 @@ namespace curvy {
             ctx.fill_rect(BLRect(x - 0.5, bottom - tall, 1.0, tall));
             if (labelled && base != nullptr && base->is_valid()) {
                 const std::string text = std::to_string(frame);
-                ctx.fill_utf8_text(BLPoint(x + 3.0, top + 4.0 + base->metrics().ascent), *base, text.c_str(), text.size());
+                ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(x + 3.0, top + 4.0 + base->metrics().ascent)), *base, text.c_str(), text.size());
             }
         }
         ctx.set_fill_style(colour(theme.border));
         ctx.fill_rect(BLRect(bounds.left(), bottom - 1.0, bounds.width(), 1.0));
+        if (!live) {
+            ctx.restore();
+            return;
+        }
 
         const double playX = std::floor(at.x(state_.frame)) + 0.5;
         ctx.set_fill_style(colour(theme.accent));
@@ -120,7 +125,7 @@ namespace curvy {
             const BLRoundRect flag(playX - width * 0.5, top + 5.0, width, flagHeight, 3.0);
             ctx.fill_round_rect(flag);
             ctx.set_fill_style(colour(theme.onAccent));
-            ctx.fill_utf8_text(BLPoint(flag.x + 4.0, flag.y + 1.0 + base->metrics().ascent), *base, text.c_str(), text.size());
+            ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(flag.x + 4.0, flag.y + 1.0 + base->metrics().ascent)), *base, text.c_str(), text.size());
         }
         ctx.restore();
     }

@@ -70,10 +70,27 @@ namespace curvy {
                 {"To front", "F", "arrange.bringToFront"}, {"Forward", "W", "arrange.bringForward"}, {"Backward", "B", "arrange.sendBackward"}, {"To back", "K", "arrange.sendToBack"}}};
         }
 
+        RadialRing timelineEaseRing() {
+            return {"Ease", "Back", "ring.timeline", {
+                {"Linear", "L", "timeline.easeLinear"}, {"Smooth", "S", "timeline.easeSmooth"}, {"Step", "T", "timeline.easeStep"}}};
+        }
+        RadialRing timelineScaleRing() {
+            return {"Scale", "Back", "ring.timeline", {
+                {"50%", "1", "timeline.scaleKeys50"}, {"80%", "2", "timeline.scaleKeys80"}, {"125%", "3", "timeline.scaleKeys125"},
+                {"200%", "4", "timeline.scaleKeys200"}}};
+        }
+        RadialRing timelineRowsRing() {
+            return {"Rows", "Back", "ring.timeline", {
+                {"Selected / All", "A", "timeline.scope"}, {"Pin", "P", "timeline.pin"}}};
+        }
+
         struct RingEntry {
             const char* command;
             RadialRing (*make)();
         };
+        // The timeline's sub-rings open where the timeline ring was.
+        const RingEntry kTimelineRings[] = {
+            {"ring.timelineEase", timelineEaseRing}, {"ring.timelineScale", timelineScaleRing}, {"ring.timelineRows", timelineRowsRing}};
         const RingEntry kRings[] = {
             {"ring.new", newRing}, {"ring.create", createRing}, {"ring.document", documentRing}, {"ring.export", exportRing},
             {"ring.import", importRing}, {"ring.view", viewRing}, {"ring.object", objectRing}, {"ring.arrange", arrangeRing},
@@ -117,6 +134,24 @@ namespace curvy {
                 showRing(made, ringPoint(), false);
             }).allowedWhileBusy = true;
         }
+        commands_.add("ring.timeline", "Ring: timeline", "Rings", [this] { openTimelineRing(timelineAt_.value_or(ringPoint())); }).allowedWhileBusy = true;
+        for (const RingEntry& ring : kTimelineRings) {
+            commands_.add(ring.command, std::string("Ring: ") + (ring.command + 5), "Rings", [this, &ring] {
+                showRing(ring.make(), timelineAt_.value_or(ringPoint()), false);
+            }).allowedWhileBusy = true;
+        }
+    }
+
+    void RingsController::openTimelineRing(const Point& at) {
+        timelineAt_ = at;
+        showRing(timelineRing(timelineTitle.call(std::string("Timeline"))), at, false);
+    }
+
+    RadialRing RingsController::timelineRing(const std::string& title) {
+        return {title, "Rows...", "ring.timelineRows", {
+            {"Ease", "E", "ring.timelineEase"}, {"Copy", "C", "timeline.copyKeys"}, {"Paste", "V", "timeline.pasteKeys"},
+            {"Scale", "S", "ring.timelineScale"}, {"Delete", "X", "timeline.deleteKeys"}, {"Key", "K", "timeline.key"},
+            {"Curves", "U", "timeline.curves"}, {"Full view", "F", "timeline.fullView"}}};
     }
 
     void RingsController::attachMenu() {
@@ -156,6 +191,10 @@ namespace curvy {
 
     void RingsController::openRing(bool byPress) {
         SketchDocument& document = context_.document;
+        if (const std::optional<Point> overTimeline = timelinePointer.call(std::nullopt); overTimeline && context_.model.documentOpen()) {
+            openTimelineRing(*overTimeline);   // never a flick: the press, if any, went to the timeline
+            return;
+        }
         if (graphShown.call(false)) {
             const NodeRef selected = graph_.selected();
             if (!selected.valid() || !document.hasNode(selected)) {

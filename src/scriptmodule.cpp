@@ -2388,7 +2388,26 @@ namespace curvy {
                 const ScriptTimelineHost& host = requireTimeline();
                 host.timeline->setSelectedKeys(keyRefsOf(*host.document, keys));
             }, py::arg("keys"), "Picks these keys (each (node, param, frame)) in the timeline; keys that do not exist are left out.");
-            for (const char* name : {"rows", "scope", "set_scope", "set_open", "selected_keys", "select_keys"}) {
+            timeline.def("pinned", []() { return requireTimeline().timeline->rows().isPinned(); },
+                         "True while the rows keep the objects that were selected when they were pinned.");
+            timeline.def("set_pinned", [](bool pinned) {
+                TimelineRowModel& rows = requireTimeline().timeline->rows();
+                rows.setPinned(pinned);
+            }, py::arg("pinned"), "Pins the rows to the objects selected now, or lets them follow the selection again.");
+            timeline.def("copy_keys", []() {
+                TimelineController& controller = *requireTimeline().timeline;
+                controller.copySelectedKeys();
+                return controller.copiedKeys().size();
+            }, "Copies the picked keys (as the ring's Copy does); returns how many.");
+            timeline.def("paste_keys", [](std::optional<int> frame) {
+                const ScriptTimelineHost& host = requireTimeline();
+                host.timeline->pasteKeys(frame);
+                return keyTuples(*host.document, host.timeline->selectedKeys());
+            }, py::arg("frame") = py::none(),
+               "Pastes the copied keys on the parameters they came from, the earliest at `frame` (the playhead when None); one undo step. "
+               "Returns the pasted keys, each (node, param, frame), which are now the picked ones.");
+            for (const char* name : {"rows", "scope", "set_scope", "set_open", "selected_keys", "select_keys", "pinned", "set_pinned", "copy_keys",
+                                     "paste_keys"}) {
                 timeline.attr(name) = guarded(timeline.attr(name));
             }
         }

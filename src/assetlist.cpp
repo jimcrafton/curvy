@@ -31,7 +31,7 @@ namespace curvy {
 
         void drawText(BLContext& ctx, const BLFont& font, double x, double centerY, const std::string& text, BLRgba32 color) {
             ctx.set_fill_style(color);
-            ctx.fill_utf8_text(BLPoint(x, baselineFor(font, centerY)), font, text.c_str(), text.size());
+            ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(x, baselineFor(font, centerY))), font, text.c_str(), text.size());
         }
     }
 

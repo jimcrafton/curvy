@@ -34,7 +34,7 @@ namespace curvy {
 
         void drawText(BLContext& ctx, const BLFont& font, double x, double centerY, const std::string& text, BLRgba32 fill) {
             ctx.set_fill_style(fill);
-            ctx.fill_utf8_text(BLPoint(x, baselineFor(font, centerY)), font, text.c_str(), text.size());
+            ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(x, baselineFor(font, centerY))), font, text.c_str(), text.size());
         }
 
         BLPath diamond(double cx, double cy, double half) {
@@ -197,11 +197,20 @@ namespace curvy {
 
     TimelineLanes::TimelineLanes() {
         connect(onMouseDown, [this](View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
+            if (shown_ != nullptr && !shown_->state.documentOpen) {
+                return SyncReturn(SyncReturn::Ignored);
+            }
+            if ((buttons & mbmRightButton) != 0) {   // the pen's barrel too
+                gesture_ = Gesture::None;
+                onRingRequested(*this, pt);
+                return SyncReturn(SyncReturn::Handled);
+            }
             if ((buttons & mbmLeftButton) == 0 || shown_ == nullptr) {
                 return SyncReturn(SyncReturn::Ignored);
             }
             additive_ = (keys & kmShift) != 0;
             pressAt_ = pt;
+            dragged_ = false;
             const std::size_t row = rowAt(pt.y);
             const std::optional<double> hit = row < shown_->rows.size() ? keyAt(row, pt.x) : std::nullopt;
             if (hit) {
@@ -216,6 +225,10 @@ namespace curvy {
         });
         connect(onMouseMove, [this](View&, const Point& pt, std::uint32_t, std::uint32_t keys) {
             if (gesture_ == Gesture::DragKeys) {
+                if (!dragged_ && std::fabs(pt.x - pressAt_.x) < kDragSlop && std::fabs(pt.y - pressAt_.y) < kDragSlop) {
+                    return SyncReturn(SyncReturn::Handled);   // still a tap
+                }
+                dragged_ = true;
                 const TimelineScale at = scale();
                 const double frame = double(at.range.first) + double(pt.x - at.left) / double(at.pixelsPerFrame);
                 onKeyDrag(*this, TimelineKeyDrag{pressFrame_, frame, (keys & kmCtrl) != 0});
@@ -231,6 +244,10 @@ namespace curvy {
         connect(onMouseUp, [this](View&, const Point&, std::uint32_t, std::uint32_t) {
             const Gesture gesture = gesture_;
             gesture_ = Gesture::None;
+            if (gesture == Gesture::DragKeys && !dragged_) {
+                onKeyTap(*this, pressAt_);
+                return SyncReturn(SyncReturn::Handled);
+            }
             if (gesture == Gesture::DragKeys) {
                 onKeyDragEnd(*this);
                 return SyncReturn(SyncReturn::Handled);
@@ -296,7 +313,7 @@ namespace curvy {
         ctx.fill_rect(BLRect(bounds.left(), bounds.top(), bounds.width(), bounds.height()));
         ctx.clip_to_rect(BLRect(bounds.left(), bounds.top(), bounds.width(), bounds.height()));
         paintStripes(ctx);
-        if (shown_ == nullptr) {
+        if (shown_ == nullptr || !shown_->state.documentOpen) {
             ctx.restore();
             return;
         }

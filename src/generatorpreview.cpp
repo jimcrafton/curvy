@@ -34,7 +34,7 @@ namespace curvy {
             const BLFont* blFont = font.blFont();
             if (blFont != nullptr && blFont->is_valid()) {
                 ctx.set_fill_style(BLRgba32(color));
-                ctx.fill_utf8_text(BLPoint(x, baseline), *blFont, text.c_str(), text.size());
+                ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(x, baseline)), *blFont, text.c_str(), text.size());
             }
         }
 

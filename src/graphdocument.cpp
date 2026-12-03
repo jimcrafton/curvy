@@ -482,6 +482,59 @@ namespace curvy {
         return changed;
     }
 
+    std::vector<KeyCopy> GraphDocument::copyGraphKeys(const std::vector<KeyRef>& keys) const {
+        std::vector<KeyCopy> copies;
+        for (const KeyRef& ref : keys) {
+            if (!hasNode(ref.node)) {
+                continue;
+            }
+            const jitnodes::Keyframe* key = keyAt(node(ref.node).keyframes(ref.param), ref.time);
+            if (key != nullptr) {
+                copies.push_back(KeyCopy{ref.node, ref.param, key->time, key->value, key->interp});
+            }
+        }
+        if (copies.empty()) {
+            return copies;
+        }
+        std::stable_sort(copies.begin(), copies.end(), [](const KeyCopy& a, const KeyCopy& b) { return a.offset < b.offset; });
+        const double first = copies.front().offset;
+        for (KeyCopy& copy : copies) {
+            copy.offset -= first;
+        }
+        return copies;
+    }
+
+    std::vector<KeyRef> GraphDocument::pasteGraphKeys(const std::vector<KeyCopy>& keys, double at, const std::string& description) {
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        const double fps = network_->fps();
+        std::vector<KeyRef> pasted;
+        for (const KeyCopy& copy : keys) {
+            if (!hasNode(copy.node)) {
+                continue;
+            }
+            jitnodes::Network& net = networkOf(copy.node.scope);
+            jitnodes::Node& target = net.node(copy.node.id);
+            if (!target.expression(copy.param).empty()) {
+                continue;
+            }
+            const double time = std::round((at + copy.offset) * fps) / fps;
+            putKey(target, copy.param, time, copy.value);
+            std::vector<jitnodes::Keyframe> list = target.keyframes(copy.param);
+            for (jitnodes::Keyframe& key : list) {
+                if (std::abs(key.time - time) < kKeyTolerance) {
+                    key.interp = copy.interp;
+                }
+            }
+            target.setKeyframes(copy.param, std::move(list));
+            net.markDirty(copy.node.id);
+            pasted.push_back(KeyRef{copy.node, copy.param, time});
+        }
+        if (!pasted.empty()) {
+            commitGraphEdit(before, description);
+        }
+        return pasted;
+    }
+
     void GraphDocument::setAutoKey(bool on) {
         if (on == autoKey_) {
             return;

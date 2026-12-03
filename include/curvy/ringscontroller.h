@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -42,6 +43,10 @@ namespace curvy {
 
         // The ring of a node picked in the graph view, and what its slots and the keys on the graph do.
         static RadialRing nodeRing(const std::string& name);
+        // The timeline ring (docs/ring-menus.md, "The timeline ring") titled `title`, and opening it at a point of the canvas (the menu
+        // keeps it inside the canvas, so over the bottom dock it sits just above the timeline). Its sub-rings open at the same point.
+        static RadialRing timelineRing(const std::string& title);
+        void openTimelineRing(const newui::Point& at);
         // The letter or digit of a key as the ring slots name it, "" for any other key.
         static std::string keyName(std::uint32_t vk);
 
@@ -52,6 +57,11 @@ namespace curvy {
 
         // Whether the node graph lies over the canvas. Unset: no.
         newui::Callback<bool()> graphShown;
+        // Where the pointer is over the timeline, in the canvas's coordinates, or nothing when it is not over it: openRing then opens
+        // the timeline ring. Unset: never.
+        newui::Callback<std::optional<newui::Point>()> timelinePointer;
+        // The timeline ring's hub title. Unset: "Timeline".
+        newui::Callback<std::string()> timelineTitle;
         // A slot's command ran and nothing else claimed the keyboard.
         newui::Delegate<RingsController> onCommandDone;
         newui::Delegate<RingsController> onUnitsChanged;
@@ -66,6 +76,7 @@ namespace curvy {
         CommandsController& commands_;
         CanvasInputController& input_;
         RadialMenu* menu_ = nullptr;
+        std::optional<newui::Point> timelineAt_;   // where the timeline ring last opened
     };
 
 }

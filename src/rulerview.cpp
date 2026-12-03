@@ -89,12 +89,12 @@ namespace curvy {
                 const std::string label = Units::number(tick.value, 4);
                 ctx.set_fill_style(ink);
                 if (horizontal_) {
-                    ctx.fill_utf8_text(BLPoint(at + 3.0, 10.0), *blFont, label.c_str(), label.size());
+                    ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(at + 3.0, 10.0)), *blFont, label.c_str(), label.size());
                 } else {
                     ctx.save();
                     ctx.translate(10.0, at + 3.0);
                     ctx.rotate(1.5707963267948966);
-                    ctx.fill_utf8_text(BLPoint(0.0, 0.0), *blFont, label.c_str(), label.size());
+                    ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(0.0, 0.0)), *blFont, label.c_str(), label.size());
                     ctx.restore();
                 }
             }

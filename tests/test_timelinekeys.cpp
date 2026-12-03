@@ -236,7 +236,161 @@ TEST_F(TimelineKeysTest, scriptsReadTheRowsAndPickKeys) {
 
 TEST_F(TimelineKeysTest, aNewDocumentClearsTheSelectedKeys) {
     timeline().pickKeys(rowOf("Move X"), 0.0, false);
+    timeline().copySelectedKeys();
+    timeline().rows().setPinned(true);
     document().markUnmodified();
     window().newDocument("Other", 612.0f, 792.0f);
     EXPECT_TRUE(timeline().selectedKeys().empty());
+    EXPECT_TRUE(timeline().copiedKeys().empty()) << "they named the other document's nodes";
+    EXPECT_FALSE(timeline().rows().isPinned());
+}
+
+TEST_F(TimelineKeysTest, copiedKeysPasteAtThePlayheadAsOneStepKeepingTheirSpacingAndEase) {
+    timeline().pickKeys(rowOf("Move X"), 0.0, false);
+    timeline().pickKeys(rowOf("Move X"), 10.0, true);
+    timeline().setSelectedInterp(KeyInterp::constant);
+    timeline().copySelectedKeys();
+    ASSERT_EQ(timeline().copiedKeys().size(), 2u);
+    EXPECT_DOUBLE_EQ(timeline().copiedKeys()[1].offset * 24.0, 10.0) << "timed from the earliest";
+    EXPECT_EQ(window().workspace().hintKeys(), "Copied 2 keys");
+
+    timeline().setFrame(30);
+    const std::size_t depth = document().undoStack().depth();
+    timeline().pasteKeys();
+    EXPECT_EQ(frames("tx"), (std::vector<double>{0.0, 10.0, 30.0, 40.0}));
+    EXPECT_EQ(document().undoStack().depth(), depth + 1);
+    const std::vector<Keyframe>& tx = document().node(xform_).keyframes("tx");
+    EXPECT_FLOAT_EQ(tx[3].value, 100.0f);
+    EXPECT_EQ(tx[2].interp, KeyInterp::constant);
+    ASSERT_EQ(timeline().selectedKeys().size(), 2u) << "the pasted keys are selected";
+    EXPECT_DOUBLE_EQ(timeline().selectedKeys()[0].time * 24.0, 30.0);
+    EXPECT_EQ(window().workspace().hintKeys(), "Pasted 2 keys at frame 30");
+
+    timeline().pasteKeys(10);
+    EXPECT_EQ(frames("tx"), (std::vector<double>{0.0, 10.0, 20.0, 30.0, 40.0}));
+    EXPECT_FLOAT_EQ(document().node(xform_).keyframes("tx")[1].value, 0.0f) << "the key at 10 took the pasted value";
+
+    window().undo();
+    window().undo();
+    EXPECT_EQ(frames("tx"), (std::vector<double>{0.0, 10.0}));
+
+    ASSERT_EQ(document().setGraphExpression(xform_, "tx", "2"), "");
+    timeline().pasteKeys(50);
+    EXPECT_EQ(window().workspace().hintKeys(), "Nothing to paste: the copied keys' parameters are gone or driven by expressions");
+}
+
+TEST_F(TimelineKeysTest, theRingCommandsWorkOnTheSelectedKeysAndWaitForThem) {
+    for (const char* command : {"timeline.easeSmooth", "timeline.copyKeys", "timeline.deleteKeys", "timeline.scaleKeys200"}) {
+        EXPECT_FALSE(window().commands().enabled(command)) << command << " with no key selected";
+    }
+    EXPECT_FALSE(window().commands().enabled("timeline.pasteKeys")) << "nothing copied";
+    EXPECT_TRUE(window().commands().find("timeline.curves")->planned);
+    EXPECT_TRUE(window().commands().find("timeline.fullView")->planned);
+
+    timeline().pickKeys(rowOf("Move X"), 10.0, false);
+    window().runCommand("timeline.easeSmooth");
+    EXPECT_EQ(document().node(xform_).keyframes("tx")[1].interp, KeyInterp::smooth);
+    EXPECT_EQ(window().workspace().hintKeys(), "Smooth: 1 key");
+    window().runCommand("timeline.easeStep");
+    EXPECT_EQ(document().node(xform_).keyframes("tx")[1].interp, KeyInterp::constant);
+    window().runCommand("timeline.easeLinear");
+    EXPECT_EQ(document().node(xform_).keyframes("tx")[1].interp, KeyInterp::linear);
+
+    timeline().setFrame(0);
+    window().runCommand("timeline.scaleKeys200");
+    EXPECT_EQ(frames("tx"), (std::vector<double>{0.0, 20.0}));
+    window().runCommand("timeline.scaleKeys50");
+    EXPECT_EQ(frames("tx"), (std::vector<double>{0.0, 10.0}));
+    window().runCommand("timeline.scaleKeys125");
+    EXPECT_EQ(frames("tx"), (std::vector<double>{0.0, 13.0})) << "12.5 to the nearest whole frame";
+    window().runCommand("timeline.scaleKeys80");
+    EXPECT_EQ(frames("tx"), (std::vector<double>{0.0, 10.0}));
+
+    window().runCommand("timeline.copyKeys");
+    EXPECT_TRUE(window().commands().enabled("timeline.pasteKeys"));
+    window().runCommand("timeline.deleteKeys");
+    EXPECT_EQ(frames("tx"), (std::vector<double>{0.0}));
+}
+
+TEST_F(TimelineKeysTest, aRightPressOrATapOnSelectedKeysOpensTheTimelineRing) {
+    curvy::TimelineLanes& lanes = timeline().view().lanes();
+    const std::size_t row = rowOf("Move X");
+    lanes.onMouseDown(lanes, at(row, 10.0), newui::mbmLeftButton, 0);
+    lanes.onMouseUp(lanes, at(row, 10.0), 0, 0);
+    EXPECT_FALSE(window().menu().isOpen()) << "the first tap only picks the key";
+    ASSERT_EQ(timeline().selectedKeys().size(), 1u);
+
+    lanes.onMouseDown(lanes, at(row, 10.0), newui::mbmLeftButton, 0);
+    lanes.onMouseUp(lanes, at(row, 10.0), 0, 0);
+    ASSERT_TRUE(window().menu().isOpen()) << "a tap on a selected key";
+    const curvy::RadialRing& ring = window().menu().ring();
+    EXPECT_EQ(ring.title, "1 key");
+    EXPECT_EQ(ring.hubCommand, "ring.timelineRows");
+    std::vector<std::string> commands;
+    for (const curvy::RadialSlot& slot : ring.slots) {
+        commands.push_back(slot.command);
+    }
+    EXPECT_EQ(commands, (std::vector<std::string>{"ring.timelineEase", "timeline.copyKeys", "timeline.pasteKeys", "ring.timelineScale",
+                                                  "timeline.deleteKeys", "timeline.key", "timeline.curves", "timeline.fullView"}));
+    EXPECT_EQ(frames("tx"), (std::vector<double>{0.0, 10.0})) << "a tap moves nothing";
+
+    window().menu().handleKey("E");
+    ASSERT_TRUE(window().menu().isOpen());
+    EXPECT_EQ(window().menu().ring().title, "Ease");
+    window().menu().handleKey("S");
+    EXPECT_FALSE(window().menu().isOpen());
+    EXPECT_EQ(document().node(xform_).keyframes("tx")[1].interp, KeyInterp::smooth);
+
+    timeline().clearSelectedKeys();
+    lanes.onMouseDown(lanes, at(row, 30.0), newui::mbmRightButton, 0);
+    ASSERT_TRUE(window().menu().isOpen()) << "a right press, or the pen's barrel";
+    EXPECT_EQ(window().menu().ring().title, "Timeline");
+    EXPECT_FALSE(window().menu().commandEnabled("timeline.deleteKeys"));
+    window().menu().handleEscape();
+}
+
+TEST_F(TimelineKeysTest, pinnedRowsKeepTheirObjectsWhileTheSelectionMoves) {
+    const curvy::NodeRef other = document().addLayer("Other");
+    const curvy::NodeRef otherXform = window().graph().selectionModel().find(curvy::SelectionModel::Role::ObjectXform, other);
+    document().setGraphKey(otherXform, "rot", 0.0f);
+    curvy::SelectionModel& selection = window().graph().selectionModel();
+    const auto labels = [this]() {
+        std::vector<std::string> out;
+        for (const curvy::TimelineRow& row : timeline().rows().rows()) {
+            if (row.kind == curvy::TimelineRowKind::Layer) {
+                out.push_back(row.label);
+            }
+        }
+        return out;
+    };
+    selection.set(layer_);
+    EXPECT_EQ(labels(), (std::vector<std::string>{"Layer"}));
+    window().runCommand("timeline.pin");
+    EXPECT_TRUE(timeline().rows().isPinned());
+    selection.set(other);
+    EXPECT_EQ(labels(), (std::vector<std::string>{"Layer"})) << "pinned: the selection moved, the rows did not";
+
+    window().runCommand("timeline.scope");
+    EXPECT_EQ(labels(), (std::vector<std::string>{"Other", "Layer"})) << "All: every layer, front first";
+    window().runCommand("timeline.scope");
+    EXPECT_EQ(labels(), (std::vector<std::string>{"Layer"}));
+
+    window().runCommand("timeline.pin");
+    EXPECT_EQ(labels(), (std::vector<std::string>{"Other"})) << "unpinned: follows the selection again";
+}
+
+TEST_F(TimelineKeysTest, scriptsCopyPasteAndPin) {
+    curvy::ScriptConsole& console = curvytest::sharedConsole();
+    auto result = console.run("t = curvy.timeline\n"
+                              "x = [r for r in t.rows() if r.label == 'Move X'][0]\n"
+                              "t.select_keys([(x.node, 'tx', 10)])\n"
+                              "print(t.copy_keys())\n"
+                              "print([k[1:] for k in t.paste_keys(20)])\n"
+                              "print(t.pinned())\n"
+                              "t.set_pinned(True)\n"
+                              "print(t.pinned())",
+                              &document());
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "1\n[('tx', 20.0)]\nFalse\nTrue\n");
+    EXPECT_EQ(frames("tx"), (std::vector<double>{0.0, 10.0, 20.0}));
 }

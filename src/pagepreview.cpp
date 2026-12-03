@@ -65,7 +65,7 @@ namespace curvy {
         ctx.set_fill_style(BLRgba32(0x99000000u));
         ctx.fill_round_rect(BLRoundRect(centerX - textW * 0.5 - 5.0, centerY - textH * 0.5 - 1.0, textW + 10.0, textH + 2.0, 2.0));
         ctx.set_fill_style(BLRgba32(0xFFFFFFFFu));
-        ctx.fill_utf8_text(BLPoint(centerX - textW * 0.5, centerY - textH * 0.5 + fontMetrics.ascent), *blFont, text.c_str(), text.size());
+        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(centerX - textW * 0.5, centerY - textH * 0.5 + fontMetrics.ascent)), *blFont, text.c_str(), text.size());
         ctx.restore();
     }
 

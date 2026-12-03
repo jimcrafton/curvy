@@ -699,6 +699,10 @@ Test: `ScriptModule.readsRetimesDeletesAndHoldsKeysInFrames`.
 `node` as node handles or None, `param`, `open`, `frames`, `expression`, `stepped`); `scope()` / `set_scope('selected' | 'all')`;
 `set_open(object, bool)`; `selected_keys()` and `select_keys(keys)` read and set the keys picked in the timeline (keys that do not exist are
 left out). C++: `TimelineRowModel`, `TimelineController::selectedKeys` / `setSelectedKeys`. Test: `TimelineKeysTest.scriptsReadTheRowsAndPickKeys`.
+Added 2026-12-02 (the timeline ring): `pinned()` / `set_pinned(bool)` (`TimelineRowModel::setPinned`); `copy_keys()` copies the picked keys
+into the timeline's copy (the ring's Copy, `TimelineController::copySelectedKeys`) and returns how many; `paste_keys(frame=None)` pastes
+them (`pasteKeys`, `GraphDocument::pasteGraphKeys`, one undo step) and returns the pasted keys as (node, param, frame), now the picked ones.
+Test: `TimelineKeysTest.scriptsCopyPasteAndPin`.
 
 `doc.ruler_origin` is an `(x, y)` pair, the point the rulers read zero at (points from the page's top left, default `(0, 0)`; set it from a tuple; raises
 for a non-finite number; not undoable, saved as `document.rulerOrigin`). The C++ side is `SketchDocument::guides()` and friends (`include/curvy/guides.h`); the file keeps them in `document.guides`

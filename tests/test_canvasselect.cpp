@@ -965,7 +965,8 @@ TEST_F(RingChoiceTest, onlyWhatIsRegisteredIsWired) {
 
 TEST_F(RingChoiceTest, everyRingAndPageCommandIsRegisteredAndEveryEntryHasATitleAndCategory) {
     for (const char* command : {"ring.new", "ring.create", "ring.document", "ring.export", "ring.import", "ring.view", "ring.object", "ring.arrange",
-                                "ring.rulers", "ring.trace", "ring.traceDraw", "ring.traceLayer", "new.letter", "new.a4", "new.fullhd", "new.square"}) {
+                                "ring.rulers", "ring.trace", "ring.traceDraw", "ring.traceLayer", "ring.timeline", "ring.timelineEase", "ring.timelineScale",
+                                "ring.timelineRows", "new.letter", "new.a4", "new.fullhd", "new.square"}) {
         EXPECT_TRUE(window().commands().has(command)) << command;
     }
     for (const curvy::CommandRegistry::Entry& entry : window().commands().all()) {
@@ -980,7 +981,8 @@ TEST_F(RingChoiceTest, everyRingAndPageCommandIsRegisteredAndEveryEntryHasATitle
 TEST_F(RingChoiceTest, everyRingSlotHubAndOptionBoxCommandIsRegisteredAndTheUnbuiltOnesAreDisabledPlannedEntries) {
     std::set<std::string> planned;
     for (const char* ring : {"ring.new", "ring.create", "ring.document", "ring.export", "ring.import", "ring.view", "ring.object", "ring.arrange",
-                             "ring.rulers", "ring.trace", "ring.traceDraw", "ring.traceLayer"}) {
+                             "ring.rulers", "ring.trace", "ring.traceDraw", "ring.traceLayer", "ring.timeline", "ring.timelineEase",
+                             "ring.timelineScale", "ring.timelineRows"}) {
         window().runCommand(ring);
         const curvy::RadialRing& open = window().menu().ring();
         std::vector<std::string> commands = {open.hubCommand};
@@ -1002,7 +1004,8 @@ TEST_F(RingChoiceTest, everyRingSlotHubAndOptionBoxCommandIsRegisteredAndTheUnbu
         }
         window().menu().handleEscape();
     }
-    for (const char* command : {"tool.rect", "tool.text", "file.exportPdf", "doc.newArtboard", "object.group", "arrange.sendToBack", "dialog.shape"}) {
+    for (const char* command : {"tool.rect", "tool.text", "file.exportPdf", "doc.newArtboard", "object.group", "arrange.sendToBack", "dialog.shape",
+                                "timeline.curves", "timeline.fullView"}) {
         EXPECT_TRUE(planned.count(command) == 1) << command;
     }
     EXPECT_EQ(planned.count("tool.select"), 0u);

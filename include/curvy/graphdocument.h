@@ -35,6 +35,16 @@ namespace curvy {
         }
     };
 
+    // A key copied from the timeline: the parameter it came from, its time after the earliest key copied, its value and interpolation.
+    // @reflect ignore=true
+    struct KeyCopy {
+        NodeRef node;
+        std::string param;
+        double offset = 0.0;   // seconds after the earliest key copied
+        float value = 0.0f;
+        jitnodes::KeyInterp interp = jitnodes::KeyInterp::linear;
+    };
+
     // A newui Document that owns a jitnodes Network and the one undo stack shared by graph and (in derived classes) other edits.
     // It knows nothing of sketch types, so it is testable alone.
     class GraphDocument : public newui::Document {
@@ -151,6 +161,12 @@ namespace curvy {
         std::size_t deleteGraphKeys(const std::vector<KeyRef>& keys, const std::string& description);
         // Sets how the segment after each key is interpolated, as one undo step; returns how many keys changed.
         std::size_t setGraphKeyInterp(const std::vector<KeyRef>& keys, jitnodes::KeyInterp interp, const std::string& description);
+        // The keys that exist of these, as copies timed from the earliest of them (in time order).
+        std::vector<KeyCopy> copyGraphKeys(const std::vector<KeyRef>& keys) const;
+        // Puts copied keys back on the parameters they came from, the earliest at `at` (seconds), each on the nearest whole frame; a
+        // key already there takes the copy's value and interpolation. A parameter whose node is gone, or that an expression drives, is
+        // left out. One undo step (none when nothing was pasted); returns the keys pasted.
+        std::vector<KeyRef> pasteGraphKeys(const std::vector<KeyCopy>& keys, double at, const std::string& description);
         // One step of a key drag (no undo step; the drag records it with commitGraphEdit): replaces a parameter's keys.
         void setGraphKeyframesLive(const NodeRef& ref, const std::string& name, std::vector<jitnodes::Keyframe> keys);
         // What retimeGraphKeys does to one parameter's keys: `moving` are the times (seconds) of the keys that move, `fps` the frame rate.

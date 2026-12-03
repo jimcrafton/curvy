@@ -230,11 +230,11 @@ namespace curvy {
                     ctx.fill_round_rect(BLRoundRect(tx, y + h * 0.5 - chip * 0.5, chip, chip, 4.0));
                     ctx.set_fill_style(hot ? rgb(theme.onAccent) : faded(theme.textMuted));
                     const double keyWidth = double(tiny.measureText(slot.key).width);
-                    ctx.fill_utf8_text(BLPoint(tx + (chip - keyWidth) * 0.5, y + h * 0.5 + 3.5), *blSmall, slot.key.c_str(), slot.key.size());
+                    ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(tx + (chip - keyWidth) * 0.5, y + h * 0.5 + 3.5)), *blSmall, slot.key.c_str(), slot.key.size());
                     tx += chip + gap;
                 }
                 ctx.set_fill_style(hot ? rgb(theme.onAccent) : faded(enabled ? theme.textPrimary : theme.textMuted));
-                ctx.fill_utf8_text(BLPoint(tx, y + h * 0.5 + 4.0), *blFont, slot.label.c_str(), slot.label.size());
+                ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(tx, y + h * 0.5 + 4.0)), *blFont, slot.label.c_str(), slot.label.size());
                 if (isSubRing && slot.optionsCommand.empty()) {
                     // Right-pointing arrow at the outer end marks a slot that opens another ring.
                     const double ax = left ? x + h * 0.35 + boxZone * 0.5 : x + w - h * 0.35 - boxZone * 0.5;
@@ -255,7 +255,7 @@ namespace curvy {
                 ctx.set_fill_style(rgb(theme.bgSurface));
                 ctx.fill_round_rect(BLRoundRect(hx, hy, hintWidth, 15.0, 4.0));
                 ctx.set_fill_style(rgb(theme.textMuted));
-                ctx.fill_utf8_text(BLPoint(hx + 6.0, hy + 11.0), *blSmall, slot.shortcut.c_str(), slot.shortcut.size());
+                ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(hx + 6.0, hy + 11.0)), *blSmall, slot.shortcut.c_str(), slot.shortcut.size());
             }
             if (!slot.optionsCommand.empty()) {
                 // The option box (a tiny dialog glyph, heavier top edge) at the slot's outer end; it is a tap target. Dimmed when what it opens
@@ -283,13 +283,13 @@ namespace curvy {
         if (blFont != nullptr && blFont->is_valid()) {
             const float titleWidth = font.measureText(ring_.title).width;
             ctx.set_fill_style(rgb(theme.textPrimary));
-            ctx.fill_utf8_text(BLPoint(cx - double(titleWidth) * 0.5, cy - 6.0), *blFont, ring_.title.c_str(), ring_.title.size());
+            ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(cx - double(titleWidth) * 0.5, cy - 6.0)), *blFont, ring_.title.c_str(), ring_.title.size());
             ctx.set_fill_style(hubEnabled ? rgb(theme.highlight) : BLRgba32(Theme::argb(theme.textMuted, 0x70)));
-            ctx.fill_utf8_text(BLPoint(cx - 6.0, cy + 8.0), *blFont, "...", 3);
+            ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(cx - 6.0, cy + 8.0)), *blFont, "...", 3);
             if (blSmall != nullptr && blSmall->is_valid() && !ring_.caption.empty()) {
                 const float captionWidth = tiny.measureText(ring_.caption).width;
                 ctx.set_fill_style(hubEnabled ? rgb(theme.textMuted) : BLRgba32(Theme::argb(theme.textMuted, 0x70)));
-                ctx.fill_utf8_text(BLPoint(cx - double(captionWidth) * 0.5, cy + 22.0), *blSmall, ring_.caption.c_str(), ring_.caption.size());
+                ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(cx - double(captionWidth) * 0.5, cy + 22.0)), *blSmall, ring_.caption.c_str(), ring_.caption.size());
             }
         }
     }

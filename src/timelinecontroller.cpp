@@ -25,7 +25,20 @@ namespace curvy {
             return SyncReturn::Handled;
         });
         connect(view_.lanes().onKeyPress, [this](TimelineLanes&, const TimelineKeyPress& press) {
-            pickKeys(press.row, press.frame, press.additive);
+            tapOpensRing_ = pickKeys(press.row, press.frame, press.additive);
+            return SyncReturn::Handled;
+        });
+        connect(view_.lanes().onKeyTap, [this](TimelineLanes&, const Point& at) {
+            if (tapOpensRing_) {
+                tapOpensRing_ = false;
+                onRingRequested(*this, at);
+            } else {
+                onControlUsed(*this);
+            }
+            return SyncReturn::Handled;
+        });
+        connect(view_.lanes().onRingRequested, [this](TimelineLanes&, const Point& at) {
+            onRingRequested(*this, at);
             return SyncReturn::Handled;
         });
         connect(view_.lanes().onKeyDrag, [this](TimelineLanes&, const TimelineKeyDrag& drag) {
@@ -124,6 +137,14 @@ namespace curvy {
         connect(context_.document.onAutoKeyChanged, [this](GraphDocument&) {
             refresh();   // a script sets it too
             return SyncReturn::Handled;
+        });
+        connect(context_.model.onChanged, [this](Model&) {
+            if (context_.model.documentOpen() != documentOpen_) {   // the model changes with every hint; only opening and closing matter here
+                stop();
+                refresh();
+                showRows();
+            }
+            return SyncReturn::Ignored;
         });
         refresh();
         rows_.rebuild();
@@ -254,6 +275,50 @@ namespace curvy {
             timeline.setAutoKey(!timeline.context_.document.autoKey());
             timeline.context_.model.say(timeline.context_.document.autoKey() ? "Auto-key on" : "Auto-key off");
         });
+
+        // The timeline ring's verbs (docs/ring-menus.md, "The timeline ring").
+        const auto onKeys = [this, &commands](const char* id, const char* title, std::function<void(TimelineController&)> run) {
+            CommandRegistry::Entry& entry = commands.add(id, title, "Timeline", [this, run = std::move(run)] {
+                run(*this);
+            });
+            entry.enabled = [this] { return context_.model.documentOpen() && !keys_.empty(); };
+        };
+        struct Ease {
+            const char* id;
+            const char* title;
+            jitnodes::KeyInterp interp;
+            const char* said;
+        };
+        for (const Ease& ease : {Ease{"timeline.easeLinear", "Ease the selected keys: linear", jitnodes::KeyInterp::linear, "Linear"},
+                                 Ease{"timeline.easeSmooth", "Ease the selected keys: smooth", jitnodes::KeyInterp::smooth, "Smooth"},
+                                 Ease{"timeline.easeStep", "Ease the selected keys: step (hold)", jitnodes::KeyInterp::constant, "Step"}}) {
+            onKeys(ease.id, ease.title, [ease](TimelineController& timeline) {
+                timeline.setSelectedInterp(ease.interp);
+                timeline.context_.model.say(std::string(ease.said) + ": " + timeline.ringTitle());
+            });
+        }
+        onKeys("timeline.copyKeys", "Copy the selected keys", [](TimelineController& timeline) { timeline.copySelectedKeys(); });
+        CommandRegistry::Entry& paste = commands.add("timeline.pasteKeys", "Paste keys at the playhead", "Timeline", [this] { pasteKeys(); });
+        paste.enabled = [this] { return context_.model.documentOpen() && !copied_.empty(); };
+        onKeys("timeline.deleteKeys", "Delete the selected keys", [](TimelineController& timeline) { timeline.deleteSelectedKeys(); });
+        struct Scale {
+            const char* id;
+            const char* title;
+            double factor;
+            const char* said;
+        };
+        for (const Scale& scale : {Scale{"timeline.scaleKeys50", "Scale the selected keys' timing to 50%", 0.5, "50%"},
+                                   Scale{"timeline.scaleKeys80", "Scale the selected keys' timing to 80%", 0.8, "80%"},
+                                   Scale{"timeline.scaleKeys125", "Scale the selected keys' timing to 125%", 1.25, "125%"},
+                                   Scale{"timeline.scaleKeys200", "Scale the selected keys' timing to 200%", 2.0, "200%"}}) {
+            onKeys(scale.id, scale.title, [scale](TimelineController& timeline) {
+                timeline.scaleSelectedKeys(scale.factor);
+                timeline.context_.model.say("Scaled the timing of " + timeline.ringTitle() + " to " + scale.said + " about frame " +
+                                            std::to_string(timeline.frame()));
+            });
+        }
+        transport("timeline.scope", "Timeline rows: the selection's / all layers", [](TimelineController& timeline) { timeline.toggleScope(); });
+        transport("timeline.pin", "Pin the timeline rows / follow the selection", [](TimelineController& timeline) { timeline.togglePinned(); });
     }
 
     void TimelineController::setWorkStart() {
@@ -390,6 +455,8 @@ namespace curvy {
         stop();
         refresh();
         keys_.clear();
+        copied_.clear();   // they name nodes of the other document
+        rows_.setPinned(false);
         rows_.rebuild();
         showKeys();
     }
@@ -406,13 +473,13 @@ namespace curvy {
         showKeys();
     }
 
-    void TimelineController::pickKeys(std::size_t row, double frame, bool additive) {
+    bool TimelineController::pickKeys(std::size_t row, double frame, bool additive) {
         if (row >= rows_.rows().size()) {
-            return;
+            return false;
         }
         const std::vector<KeyRef> keys = rows_.keysOf(rows_.rows()[row], frame);
         if (keys.empty()) {
-            return;
+            return false;
         }
         const bool allSelected = std::all_of(keys.begin(), keys.end(), [this](const KeyRef& key) { return keys_.count(key) != 0; });
         if (additive) {
@@ -427,6 +494,7 @@ namespace curvy {
             keys_ = std::set<KeyRef>(keys.begin(), keys.end());
         }
         showKeys();
+        return allSelected && !additive;
     }
 
     void TimelineController::boxKeys(std::size_t firstRow, std::size_t lastRow, double firstFrame, double lastFrame, bool additive) {
@@ -481,6 +549,50 @@ namespace curvy {
             return;
         }
         context_.document.setGraphKeyInterp(selectedKeys(), interp, "Key Interpolation");
+    }
+
+    void TimelineController::copySelectedKeys() {
+        if (keys_.empty()) {
+            context_.model.say("Select keys to copy");
+            return;
+        }
+        copied_ = context_.document.copyGraphKeys(selectedKeys());
+        context_.model.say("Copied " + std::to_string(copied_.size()) + (copied_.size() == 1 ? " key" : " keys"));
+    }
+
+    void TimelineController::pasteKeys(std::optional<int> frame) {
+        if (copied_.empty()) {
+            context_.model.say("Copy keys first");
+            return;
+        }
+        if (!canMove()) {
+            return;
+        }
+        const int at = frame.value_or(this->frame());
+        const std::vector<KeyRef> pasted = context_.document.pasteGraphKeys(copied_, double(at) / fps(), "Paste Keys");
+        keys_ = std::set<KeyRef>(pasted.begin(), pasted.end());
+        pruneKeys();
+        context_.model.say(pasted.empty() ? "Nothing to paste: the copied keys' parameters are gone or driven by expressions"
+                                          : "Pasted " + std::to_string(pasted.size()) + (pasted.size() == 1 ? " key" : " keys") +
+                                                " at frame " + std::to_string(at));
+    }
+
+    void TimelineController::toggleScope() {
+        const bool all = rows_.scope() != TimelineScope::All;
+        rows_.setScope(all ? TimelineScope::All : TimelineScope::Selected);
+        context_.model.say(all ? "Timeline: all layers" : "Timeline: the selection's layers");
+    }
+
+    void TimelineController::togglePinned() {
+        rows_.setPinned(!rows_.isPinned());
+        context_.model.say(rows_.isPinned() ? "Timeline rows pinned" : "Timeline rows follow the selection");
+    }
+
+    std::string TimelineController::ringTitle() const {
+        if (keys_.empty()) {
+            return "Timeline";
+        }
+        return std::to_string(keys_.size()) + (keys_.size() == 1 ? " key" : " keys");
     }
 
     void TimelineController::dragKeys(const TimelineKeyDrag& drag) {
@@ -557,10 +669,23 @@ namespace curvy {
     }
 
     void TimelineController::showRows() {
+        if (!context_.model.documentOpen()) {
+            view_.showRows({}, {}, "");
+            return;
+        }
         view_.showRows(rows_.rows(), rows_.values(), rowsCaption());
     }
 
     std::string TimelineController::rowsCaption() const {
+        if (rows_.scope() == TimelineScope::Selected && rows_.isPinned()) {
+            const std::set<NodeRef> pinned = rows_.pinnedObjects();
+            for (const TimelineRow& row : rows_.rows()) {
+                if (row.kind != TimelineRowKind::Param && pinned.count(row.object) != 0) {
+                    return pinned.size() == 1 ? row.label + " pinned" : row.label + " and " + std::to_string(pinned.size() - 1) + " more pinned";
+                }
+            }
+            return "All layers (pinned)";
+        }
         if (rows_.scope() == TimelineScope::All || selection_.empty()) {
             return "All layers";
         }
@@ -593,7 +718,8 @@ namespace curvy {
 
     void TimelineController::refresh() {
         const TimelineState state{frame(), context_.document.frameRange(), context_.document.workRange(), fps(), isPlaying(),
-                                  context_.document.autoKey(), loop_};
+                                  context_.document.autoKey(), loop_, context_.model.documentOpen()};
+        documentOpen_ = state.documentOpen;
         view_.show(state);
         panel_.show(state);
     }

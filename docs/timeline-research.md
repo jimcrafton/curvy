@@ -107,6 +107,14 @@ Build stages (each built and tested before the next):
    Python: `doc.keys` / `retime_keys` / `delete_keys` / `set_key_interp` and the `curvy.timeline` submodule (`docs/py-curvy-module.md`).
    Tests: `TimelineKeysTest.*` (8), `RetimeKeyframesTest`, `ScriptModule.readsRetimesDeletesAndHoldsKeysInFrames`.
 4. The timeline ring and its `timeline.*` commands (ring docs, command index).
+   **Done 2026-12-02:** the ring opens with Space over the timeline, a right press (pen barrel) on the lanes, or a tap on keys already
+   selected; it sits on the canvas just above the timeline. Slots Ease > (Linear / Smooth / Step), Copy, Paste, Scale > (50 / 80 / 125 / 200%
+   about the playhead), Delete, Key, Curves and Full view (planned, stage 5); the hub "Rows..." has Selected / All and Pin
+   (`TimelineRowModel::setPinned`: the Selected scope keeps the objects selected when pinned). Copy / Paste: `GraphDocument::copyGraphKeys` /
+   `pasteGraphKeys` (`KeyCopy`: back on the parameters they came from, the earliest at the playhead, one undo step). Python:
+   `curvy.timeline.copy_keys` / `paste_keys` / `pinned` / `set_pinned`. Layout and commands: `docs/ring-menus.md`, `docs/command-index.md`.
+   Not built: pasting onto other objects' parameters, ease presets (bezier keys), Reverse. Tests: `TimelineKeysTest.*` (14),
+   `RingChoiceTest` lists.
 5. Full view in the canvas area with the crumb; Curves mode (move keys in time and value; handles wait for jitnodes bezier keys).
 6. Preview panel and Xsheet panel in the right dock.
 

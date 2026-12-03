@@ -20,6 +20,7 @@ Checked in this order, first match wins:
 
 | # | Context | Ring | Hub tap |
 |---|---|---|---|
+| 0 | A document open, the mouse over the timeline (Space) | **Timeline** (see "The timeline ring") | Rows... |
 | 1 | Node graph shown, a node selected | **Node** (title = node name) | Data... |
 | 1b | Node graph shown, no node selected | none ("Select a node first") | |
 | 2 | No document open | **New** | Create... (new-document dialog) |
@@ -169,6 +170,33 @@ Slots whose tool or switch is not built (Dimension was built 2026-11-20 as `trac
 The Document ring's `Select` slot became `Trace` (-> `tool.traceLine`); the Rulers ring is back to five slots. `ring.select` (By..., Similar) is still
 registered and its commands still work, but no ring links to it any more: the Select tool options card now has By... / Similar buttons (2026-11-21), and
 the Select by panel stays the only place with the property list. `ring.select` itself is dead and can be removed. No "keep open" ring flag was needed.
+
+## The timeline ring (built 2026-12-02, AN-15 stage 4)
+
+Design: `docs/timeline-research.md` (layout 4: verbs in a ring, no tool row) and `docs/mockups/timelineChosen.html`. The menu is the canvas's
+`RadialMenu`; the timeline is in the bottom dock, so the ring opens at the pointer's place mapped onto the canvas and the menu's own clamp puts
+it just above the timeline. It never acts as a flick (the press went to the timeline): it stays open for a tap or a key.
+
+How it opens (`RingsController::openTimelineRing`, wired in `WorkspaceController`):
+
+- **Space** tapped with the mouse over the timeline: `openRing` checks `timelinePointer` first (before the graph and every other rule), which is
+  `TimelineView::pointer()` (the hovered view is inside the timeline) mapped to the canvas.
+- **Right press or pen barrel** on the lanes (`TimelineLanes::onRingRequested`).
+- **A tap on keys that were already selected** (`TimelineLanes::onKeyTap`, a press that moved less than `kDragSlop`; `pickKeys` returns
+  whether the keys were all selected). A tap on unselected keys only picks them; a drag still moves them.
+
+```
+TIMELINE (hub: "N keys" or "Timeline"; "Rows..." -> ROWS)
+  Ease  E -> EASE (Linear L, Smooth S, Step T; hub Back)
+  Copy  C -> timeline.copyKeys          Paste V -> timeline.pasteKeys
+  Scale S -> SCALE (50% 1, 80% 2, 125% 3, 200% 4, about the playhead; hub Back)
+  Delete X -> timeline.deleteKeys       Key K -> timeline.key
+  Curves U -> timeline.curves (planned) Full view F -> timeline.fullView (planned)
+ROWS: Selected / All A -> timeline.scope, Pin P -> timeline.pin; hub Back
+```
+
+Key verbs are dimmed with no key selected, Paste until something is copied. Curves and Full view are planned entries (stage 5). The
+sub-rings open where the timeline ring last opened. Ease presets (in, out, in-out) wait for jitnodes bezier keys.
 
 ## 5. Decisions needed
 

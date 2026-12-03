@@ -54,6 +54,10 @@ disabled). A dimmed command is registered as a disabled `planned` entry, so the 
 | `ring.trace` | Trace ring (opens by itself while a trace tool is current) | Document ring T chooses the Trace line tool, which opens it | wired |
 | `ring.traceDraw` | Trace Draw sub-ring | Trace ring D | wired |
 | `ring.traceLayer` | Trace Layer sub-ring | Trace ring hub "Layer..." | wired |
+| `ring.timeline` | Timeline ring (hub titled with the number of selected keys, or "Timeline"); opens where it last opened | Space over the timeline, a right press (pen barrel) on its lanes, a tap on keys already selected | wired |
+| `ring.timelineEase` | Timeline Ease sub-ring (Linear, Smooth, Step) | Timeline ring E | wired |
+| `ring.timelineScale` | Timeline Scale sub-ring (50%, 80%, 125%, 200%) | Timeline ring S | wired |
+| `ring.timelineRows` | Timeline Rows sub-ring (Selected / All, Pin) | Timeline ring hub "Rows..." | wired |
 
 ## Tools and options cards
 
@@ -130,6 +134,15 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `timeline.key` | Key the move, turn, scale and skew of the selection at the current frame, one undo step: a layer's or group's transform, a shape's local transform (made when it has none) | K (canvas) | wired |
 | `timeline.unkey` | Remove the selection's transform keys at the current frame, one undo step (the last key leaves the value as a plain number) | Shift+K (canvas) | wired |
 | `timeline.autoKey` | Auto-key on / off: while on, an edit of a parameter that is not keyed makes a key at the current frame (not saved); also the Timeline panel's Auto-key switch | none (command palette; bindable on the Keyboard page) | wired |
+| `timeline.easeLinear` / `timeline.easeSmooth` / `timeline.easeStep` | Set the interpolation after each selected key (Step holds the value), one undo step; disabled with no key selected | Ease ring L / S / T | wired |
+| `timeline.copyKeys` | Copy the selected keys (values, ease, spacing); disabled with no key selected | Timeline ring C | wired |
+| `timeline.pasteKeys` | Paste the copied keys on the parameters they came from, the earliest at the playhead, one undo step; a key already there is replaced; parameters gone or driven by an expression are skipped; the pasted keys become the selection. Disabled until something is copied; New / open forgets the copy | Timeline ring V | wired |
+| `timeline.deleteKeys` | Delete the selected keys, one undo step (a parameter's last key leaves a plain number) | Timeline ring X | wired |
+| `timeline.scaleKeys50` / `80` / `125` / `200` | Scale the selected keys' timing about the playhead, one undo step, keys on whole frames | Scale ring 1 / 2 / 3 / 4 | wired |
+| `timeline.scope` | Timeline rows: the selection's layers / all layers | Rows ring A | wired |
+| `timeline.pin` | Pin the timeline rows to the objects selected now / follow the selection again (New / open unpins) | Rows ring P | wired |
+| `timeline.curves` | Switch the timeline between keys and curves (stage 5) | Timeline ring U | planned |
+| `timeline.fullView` | The timeline as a full view in the canvas area with a "Canvas > Dope sheet" crumb (stage 5) | Timeline ring F | planned |
 | `view.renderer` | Switch the document's renderer between the full Render node and the outline-only Proxy Renderer (one undo step; disabled while there is no render node) | none (command palette; bindable on the Keyboard page) | wired |
 | `view.toggleRulers` | Show / hide rulers | Rulers ring R | wired |
 | `view.toggleGuides` | Show / hide guides | Rulers ring G | wired |

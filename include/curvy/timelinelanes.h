@@ -96,11 +96,12 @@ namespace curvy {
     // @reflect ignore=true
     // A press on a key selects it (Shift adds or removes it) and a drag from there moves the selection (Ctrl: scales it about the
     // playhead); a press on empty lanes draws a box that selects the keys inside on release (Shift: adds them). Selected keys are drawn
-    // in the accent.
+    // in the accent. A right press (or the pen's barrel) asks for the timeline ring, and so may a tap on a key (see onKeyTap).
     class TimelineLanes : public TimelineRowsBase {
     public:
         static constexpr float kMargin = 12.0f;   // as the ruler's, so frames line up
         static constexpr float kHitRadius = 6.0f;
+        static constexpr float kDragSlop = 3.0f;   // a press on a key that moves less than this is a tap, not a drag
 
         TimelineLanes();
         void paint(BLContext& ctx) override;
@@ -114,11 +115,16 @@ namespace curvy {
         newui::Delegate<TimelineLanes, const TimelineKeyDrag&> onKeyDrag;
         newui::Delegate<TimelineLanes> onKeyDragEnd;
         newui::Delegate<TimelineLanes, const TimelineBox&> onBoxSelect;
+        // A press on a key let go without dragging, with where it was pressed (this view's coordinates); no onKeyDragEnd follows.
+        newui::Delegate<TimelineLanes, const newui::Point&> onKeyTap;
+        // A right press, at that point.
+        newui::Delegate<TimelineLanes, const newui::Point&> onRingRequested;
 
     private:
         enum class Gesture { None, DragKeys, Box };
 
         Gesture gesture_ = Gesture::None;
+        bool dragged_ = false;
         newui::Point pressAt_;
         double pressFrame_ = 0.0;
         bool additive_ = false;

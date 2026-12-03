@@ -41,6 +41,8 @@ namespace curvy {
         // Scrolls the rows by `pixels` (down positive), within what there is.
         void scrollBy(float pixels);
         void restyle();
+        // Where the pointer is over the ruler or the rows (view() coordinates), when the mouse is over the timeline; for Space there.
+        std::optional<newui::Point> pointer() const;
 
         newui::Delegate<TimelineView, Action> onAction;
         // A press on the twirl of a layer, group or the document's row.
@@ -61,10 +63,12 @@ namespace curvy {
         newui::TextField* field_ = nullptr;
         newui::Label* range_ = nullptr;
         newui::Label* caption_ = nullptr;
+        std::vector<newui::Control*> barControls_;   // disabled while no document is open
         TimelineRuler* ruler_ = nullptr;
         TimelineHeaders* headers_ = nullptr;
         TimelineLanes* lanes_ = nullptr;
         TimelineRowsShown shown_;
+        std::optional<newui::Point> pointer_;
         TimelineState state_;
         bool updating_ = false;
     };

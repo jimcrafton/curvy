@@ -16,6 +16,8 @@ namespace curvy {
         bool playing = false;
         bool autoKey = false;
         bool loop = true;
+        // False while no document is open: the timeline's controls are disabled and it draws no playhead.
+        bool documentOpen = true;
     };
 
 }

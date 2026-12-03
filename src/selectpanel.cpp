@@ -106,10 +106,10 @@ namespace curvy {
         const std::string count = std::to_string(row->count);
         const double countLeft = bounds.left() + bounds.size().width - 8.0 - textWidth(*base, count);
         ctx.set_fill_style(isSelected() ? textColor : newui::UIColorManager::colorFor(newui::UIColorRole::MutedText).toBLRgba32());
-        ctx.fill_utf8_text(BLPoint(countLeft, baselineFor(*base, centerY)), *base, count.c_str(), count.size());
+        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(countLeft, baselineFor(*base, centerY))), *base, count.c_str(), count.size());
         ctx.clip_to_rect(BLRect(textLeft, bounds.top(), (std::max)(countLeft - 6.0 - textLeft, 0.0), bounds.size().height));
         ctx.set_fill_style(textColor);
-        ctx.fill_utf8_text(BLPoint(textLeft, baselineFor(*base, centerY)), *base, row->text.c_str(), row->text.size());
+        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(textLeft, baselineFor(*base, centerY))), *base, row->text.c_str(), row->text.size());
         ctx.restore();
     }
 

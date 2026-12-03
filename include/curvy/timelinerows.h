@@ -82,6 +82,13 @@ namespace curvy {
 
         TimelineScope scope() const { return scope_; }
         void setScope(TimelineScope scope);
+        // Pinned, the Selected scope keeps the objects the selection was in when it was pinned instead of following the selection
+        // (those that are gone drop out; when none is left every object is listed).
+        bool isPinned() const { return pinned_.has_value(); }
+        std::set<NodeRef> pinnedObjects() const { return pinned_.value_or(std::set<NodeRef>()); }
+        void setPinned(bool pinned);
+        // The objects that pinning now would keep.
+        std::set<NodeRef> selectedObjects() const;
         bool isOpen(const NodeRef& object) const { return closed_.count(object) == 0; }
         void setOpen(const NodeRef& object, bool open);
 
@@ -98,6 +105,7 @@ namespace curvy {
         SketchDocument& document_;
         const SelectionModel& selection_;
         TimelineScope scope_ = TimelineScope::Selected;
+        std::optional<std::set<NodeRef>> pinned_;
         std::set<NodeRef> closed_;
         std::vector<TimelineRow> rows_;
     };

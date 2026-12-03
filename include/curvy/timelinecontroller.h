@@ -14,6 +14,7 @@
 #include <chrono>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -35,7 +36,8 @@ namespace curvy {
         // `selection` is what Key and Unkey work on, and what the rows follow.
         TimelineController(WorkspaceContext& context, DockController& docks, TimelineView& view, TimelinePanel& panel, SelectionModel& selection);
 
-        // view.timeline, the timeline.* transport commands, timeline.loop, timeline.key (K) / timeline.unkey (Shift+K) and timeline.autoKey.
+        // view.timeline, the timeline.* transport commands, timeline.loop, timeline.key (K) / timeline.unkey (Shift+K), timeline.autoKey,
+        // and what the timeline ring runs (docs/command-index.md): the key verbs, Selected / All, Pin, and the planned Curves and Full view.
         void registerCommands(CommandRegistry& commands);
 
         // Keys the transforms of the selection at the playhead (SketchDocument::keyTransforms), or removes those keys; one undo step,
@@ -56,8 +58,9 @@ namespace curvy {
         void clearSelectedKeys() { setSelectedKeys({}); }
         // A press on a key of row `row` (index into rows().rows()) at `frame`: a parameter's key, or every key on that frame under a
         // summary row. Replaces the selection unless those keys are all selected already (so a drag can start on any of them);
-        // `additive` adds them, or removes them when all are selected.
-        void pickKeys(std::size_t row, double frame, bool additive);
+        // `additive` adds them, or removes them when all are selected. True when, without `additive`, they were all selected already:
+        // a tap there opens the timeline ring.
+        bool pickKeys(std::size_t row, double frame, bool additive);
         // The keys of rows firstRow..lastRow (summary rows bring every key under them) between the two frames, both included;
         // replaces the selection unless `additive`.
         void boxKeys(std::size_t firstRow, std::size_t lastRow, double firstFrame, double lastFrame, bool additive);
@@ -66,6 +69,16 @@ namespace curvy {
         void scaleSelectedKeys(double factor);
         void deleteSelectedKeys();
         void setSelectedInterp(jitnodes::KeyInterp interp);
+        // Copy keeps the selected keys (GraphDocument::copyGraphKeys); Paste puts them back on their parameters with the earliest at
+        // `frame` (the playhead without one), as one undo step, and selects what it pasted. Both say what they did in the status bar.
+        void copySelectedKeys();
+        void pasteKeys(std::optional<int> frame = std::nullopt);
+        const std::vector<KeyCopy>& copiedKeys() const { return copied_; }
+        // Selected / All and Pin (TimelineRowModel), said in the status bar.
+        void toggleScope();
+        void togglePinned();
+        // The hub of the timeline ring: how many keys are selected, or "Timeline".
+        std::string ringTitle() const;
         // A drag of the selection, from the lanes: live while it goes, one undo step at the end.
         void dragKeys(const TimelineKeyDrag& drag);
         void endKeyDrag();
@@ -114,6 +127,9 @@ namespace curvy {
         newui::Delegate<TimelineController> onControlUsed;
         // Key or Unkey changed the document, so the panels show it again.
         newui::Delegate<TimelineController> onEdited;
+        // The timeline ring is asked for at a point of the lanes (their coordinates): a right press there, or a tap on keys that were
+        // selected already.
+        newui::Delegate<TimelineController, const newui::Point&> onRingRequested;
 
     protected:
         void beforeDestruction() override;
@@ -135,12 +151,15 @@ namespace curvy {
         TimelineRowModel rows_;
         ScriptTimelineHost scriptHost_;   // what curvy.timeline reaches
         std::set<KeyRef> keys_;
+        std::vector<KeyCopy> copied_;
+        bool tapOpensRing_ = false;   // the last press was on keys that were all selected already
         // A key drag: the graph before it, the keys as they were, and where the selection started.
         bool dragging_ = false;
         jitnodes::GraphSnapshot dragBefore_;
         std::map<std::pair<NodeRef, std::string>, std::vector<jitnodes::Keyframe>> dragOriginals_;
         std::vector<KeyRef> dragKeys_;
         bool loop_ = true;
+        bool documentOpen_ = false;
         double position_ = -1.0;   // where playback is, in frames and fractions; only whole frames are shown
         newui::RunLoop::TimerHandle timer_ = newui::RunLoop::kInvalidTimerHandle;
         std::uint64_t run_ = 0;   // a tick of an earlier play() finds another number and ends its timer

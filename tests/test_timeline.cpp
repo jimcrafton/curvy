@@ -560,6 +560,31 @@ TEST_F(TimelineTest, theTransportCommandsNeedADocument) {
     EXPECT_EQ(timeline().frame(), 0);
 }
 
+TEST_F(TimelineTest, withNoDocumentTheControlsAreDisabledAndTheRowsEmpty) {
+    curvy::TimelineRuler& ruler = shownRuler();
+    window().workspace().setDocument(false, std::string());
+    for (const char* name : {"timelineFirst", "timelinePrev", "timelinePlay", "timelineNext", "timelineLast", "timelineLoop", "timelineKey",
+                             "timelineAutoKey"}) {
+        EXPECT_FALSE(part<newui::Button>(name).isEnabled()) << name;
+    }
+    EXPECT_FALSE(part<newui::TextField>("timelineFrame").isEnabled());
+    EXPECT_FALSE(part<newui::Label>("timelineRange").isEnabled());
+    EXPECT_FALSE(setting("timelineStart").isEnabled());
+    EXPECT_FALSE(timeline().panel().autoKeyToggle().isEnabled());
+    EXPECT_TRUE(timeline().view().rowsShown().rows.empty());
+    EXPECT_FALSE(ruler.state().documentOpen);
+    scrub(ruler, {12});
+    EXPECT_EQ(timeline().frame(), 0);
+
+    window().workspace().setDocument(true, "again");
+    EXPECT_TRUE(part<newui::Button>("timelinePlay").isEnabled());
+    EXPECT_TRUE(part<newui::TextField>("timelineFrame").isEnabled());
+    EXPECT_TRUE(setting("timelineStart").isEnabled());
+    EXPECT_FALSE(timeline().view().rowsShown().rows.empty());
+    scrub(ruler, {12});
+    EXPECT_EQ(timeline().frame(), 12);
+}
+
 TEST_F(TimelineTest, aTimeChangeRedrawsTheViewsWhenSomethingDependsOnTheTime) {
     auto* counter = new RepaintCounter();
     frame_.rootView().addChild(counter);
