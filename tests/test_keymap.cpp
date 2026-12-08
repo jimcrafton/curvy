@@ -35,6 +35,11 @@ namespace {
 
 }
 
+TEST(KeyMapKeys, contextsListsEveryContextOutermostFirst) {
+    const std::vector<std::string> expected = {"global", "canvas", "trace", "graph", "textInput", "ring"};
+    EXPECT_EQ(KeyMap::contexts(), expected);
+}
+
 TEST(KeyMapKeys, parseAcceptsModifiersInAnyOrderAndCase) {
     KeyMap::Key parsed;
     ASSERT_TRUE(KeyMap::parseKey("ctrl+SHIFT+z", parsed));

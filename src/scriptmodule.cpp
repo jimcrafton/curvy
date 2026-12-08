@@ -6,7 +6,6 @@
 #include "curvy/userassetlibrary.h"
 #include "curvy/inputattributes.h"
 #include "curvy/teststrokes.h"
-#include "curvy/keyboardpage.h"
 #include "curvy/keymap.h"
 #include "curvy/messagelog.h"
 #include "curvy/objectnode.h"
@@ -1934,7 +1933,7 @@ namespace curvy {
         }
 
         void requireContext(const std::string& context) {
-            const std::vector<std::string>& known = KeyboardPage::contexts();
+            const std::vector<std::string>& known = KeyMap::contexts();
             if (std::find(known.begin(), known.end(), context) == known.end()) {
                 std::string list;
                 for (const std::string& name : known) {
@@ -2189,7 +2188,7 @@ namespace curvy {
                 }
             }, py::arg("id"),
                "Runs a command as if its key had been pressed. ValueError for an unknown id; RuntimeError when the command is disabled (no document, for example).");
-            commands.def("contexts", []() { return KeyboardPage::contexts(); },
+            commands.def("contexts", []() { return KeyMap::contexts(); },
                          "The contexts a shortcut can belong to: 'global', 'canvas', 'trace', 'graph', 'textInput', 'ring'. A key counts in its context and the ones below it.");
             commands.def("shortcut", [](const std::string& id, const std::optional<std::string>& context) {
                 const ScriptCommandHost& host = requireCommandHost();

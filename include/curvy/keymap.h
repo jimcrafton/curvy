@@ -60,6 +60,9 @@ namespace curvy {
         // the first, so a bare letter is fine there.
         static bool allowedIn(const std::string& context, const Key& key);
 
+        // The contexts a key can belong to, outermost first.
+        static const std::vector<std::string>& contexts();
+
         static std::string defaultPath();
 
         // Takes the defaults from the registry (a command's Entry::bindings); overrides for commands it does not have wait aside (see addDefaults).

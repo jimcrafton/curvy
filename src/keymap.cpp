@@ -188,6 +188,11 @@ namespace curvy {
 
     }
 
+    const std::vector<std::string>& KeyMap::contexts() {
+        static const std::vector<std::string> names = {"global", "canvas", "trace", "graph", "textInput", "ring"};
+        return names;
+    }
+
     bool KeyMap::clashes(const Key& a, const Key& b) {
         if (a.isChord() == b.isChord()) {
             return a == b;

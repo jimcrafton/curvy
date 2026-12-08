@@ -794,7 +794,7 @@ The editor's commands (`CommandRegistry`, docs/actions-plan.md, docs/command-ind
 - `commands.shortcut(id, context=None)` returns the key names (`['Ctrl+Y', 'Ctrl+Shift+Z']`); without a context, the one the command's first key is bound in
   (`'global'` when it has none). `commands.set_shortcut(id, keys, context=None)` replaces the keys of that command in that context (one name or a list;
   `''` or `[]` unbinds); ValueError for an unknown command or context or a key `KeyMap::parseKey` refuses (Esc, Space, a bare modifier). `commands.reset(id)`
-  restores the defaults in every context. `commands.contexts()` lists the context names (`KeyboardPage::contexts()`).
+  restores the defaults in every context. `commands.contexts()` lists the context names (`KeyMap::contexts()`).
 - Key names are the ones `KeyMap::formatKey` writes (`Ctrl+Shift+Z`, `F5`, `[`). A **chord** is two strokes in a row, written `"Ctrl+K, Ctrl+C"` (comma and a
   space between the strokes; the comma key itself is `"Ctrl+,"`). It works anywhere a key name does (`set_shortcut`, `register(shortcut=...)`, `shortcut()` returns
   it as one string). Only the first stroke has to follow `KeyMap::allowedIn` (Ctrl or Alt in `global` / `textInput`); the second may be a bare letter. Esc and Space

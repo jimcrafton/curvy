@@ -40,11 +40,6 @@ namespace curvy {
 
     }
 
-    const std::vector<std::string>& KeyboardPage::contexts() {
-        static const std::vector<std::string> names = {"global", "canvas", "trace", "graph", "textInput", "ring"};
-        return names;
-    }
-
     std::string KeyboardPage::contextTitle(const std::string& context) {
         if (context == "global") {
             return "Global";
@@ -102,7 +97,7 @@ namespace curvy {
             if (withAll) {
                 model->addItem("All contexts");
             }
-            for (const std::string& context : contexts()) {
+            for (const std::string& context : KeyMap::contexts()) {
                 model->addItem(contextTitle(context));
             }
             box->setModel(model);
@@ -114,7 +109,7 @@ namespace curvy {
             filter_->onSelectionChanged += [this](DropDownList& changed) {
                 const std::optional<std::size_t> index = changed.selectedIndex();
                 if (!updating_ && index.has_value()) {
-                    setFilterContext(*index == 0 ? std::string() : contexts()[*index - 1]);
+                    setFilterContext(*index == 0 ? std::string() : KeyMap::contexts()[*index - 1]);
                 }
                 return SyncReturn::Handled;
             };
@@ -124,7 +119,7 @@ namespace curvy {
             contextBox_->onSelectionChanged += [this](DropDownList& changed) {
                 const std::optional<std::size_t> index = changed.selectedIndex();
                 if (!updating_ && index.has_value()) {
-                    setContext(contexts()[*index]);
+                    setContext(KeyMap::contexts()[*index]);
                 }
                 return SyncReturn::Handled;
             };
@@ -370,9 +365,9 @@ namespace curvy {
             updating_ = false;
         }
         if (contextBox_ != nullptr) {
-            const auto found = std::find(contexts().begin(), contexts().end(), context_);
+            const auto found = std::find(KeyMap::contexts().begin(), KeyMap::contexts().end(), context_);
             updating_ = true;
-            contextBox_->setSelectedIndex(std::size_t(found - contexts().begin()));
+            contextBox_->setSelectedIndex(std::size_t(found - KeyMap::contexts().begin()));
             updating_ = false;
         }
         setEnabled(root_, "keyboardAdd", entry != nullptr && pending_.has_value() && !chordNext_);

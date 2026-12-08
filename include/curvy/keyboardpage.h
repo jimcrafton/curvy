@@ -56,7 +56,6 @@ namespace curvy {
         // The line under the capture field: empty, or who already uses the pending key where it would clash.
         std::string conflictText() const;
 
-        static const std::vector<std::string>& contexts();
         static std::string contextTitle(const std::string& context);
 
     private:
