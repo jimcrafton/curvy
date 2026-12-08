@@ -1,6 +1,7 @@
 #pragma once
 
 #include "curvy/graphdocument.h"
+#include "curvy/keystate.h"
 
 #include <newui/controls.h>
 #include <newui/delegate.h>
@@ -18,8 +19,7 @@ namespace curvy {
     // @reflect ignore=true
     class KeyDiamond : public newui::SubView {
     public:
-        // @reflect ignore=true
-        enum class State { NotKeyed, Between, OnKey };
+        using State = KeyState;
         static constexpr float kWidth = 14.0f;
 
         KeyDiamond();
@@ -49,10 +49,7 @@ namespace curvy {
     std::string applyParamText(GraphDocument& document, const NodeRef& node, const std::string& name, const std::string& text,
                                const std::function<bool(const std::string&, double&)>& parse);
 
-    // What the diamond of a parameter shows at the document's current time; nothing for one that cannot be keyed (not a float parameter
-    // of the node, or driven by an expression).
-    std::optional<KeyDiamond::State> keyStateOf(const GraphDocument& document, const NodeRef& node, const std::string& name);
-    // Shows that state on the diamond, or hides it.
+    // Shows keyStateOf() on the diamond, or hides it.
     void showKeyState(KeyDiamond& diamond, const GraphDocument& document, const NodeRef& node, const std::string& name);
 
 }

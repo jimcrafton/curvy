@@ -58,7 +58,7 @@ namespace curvy {
     // @reflect ignore=true
     struct TimelineRowValue {
         std::string text;
-        // KeyDiamond::State as an int (0 not keyed, 1 between keys, 2 on a key); -1 when the row has no mark (not a parameter, or an expression).
+        // KeyState as an int (0 not keyed, 1 between keys, 2 on a key); -1 when the row has no mark (not a parameter, or an expression).
         int keyState = -1;
     };
 

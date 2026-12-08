@@ -138,20 +138,6 @@ namespace curvy {
         return error.empty() ? error : "'" + typed + "' is not a number or an expression: " + error;
     }
 
-    std::optional<KeyDiamond::State> keyStateOf(const GraphDocument& document, const NodeRef& node, const std::string& name) {
-        if (!document.hasNode(node)) {
-            return std::nullopt;
-        }
-        const jitnodes::Node& shown = document.node(node);
-        if (!shown.hasFloat(name) || !shown.expression(name).empty()) {
-            return std::nullopt;
-        }
-        if (shown.keyframes(name).empty()) {
-            return KeyDiamond::State::NotKeyed;
-        }
-        return document.hasKeyAtTime(node, name) ? KeyDiamond::State::OnKey : KeyDiamond::State::Between;
-    }
-
     void showKeyState(KeyDiamond& diamond, const GraphDocument& document, const NodeRef& node, const std::string& name) {
         const std::optional<KeyDiamond::State> state = keyStateOf(document, node, name);
         diamond.setVisible(state.has_value());

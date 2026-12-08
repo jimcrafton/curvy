@@ -1,6 +1,6 @@
 #include "curvy/timelinerows.h"
 
-#include "curvy/keydiamond.h"
+#include "curvy/keystate.h"
 #include "curvy/objectnode.h"
 #include "curvy/selectionmodel.h"
 #include "curvy/sketchdocument.h"
@@ -245,7 +245,7 @@ namespace curvy {
             char text[32];
             std::snprintf(text, sizeof(text), std::fabs(value) < 10.0f ? "%.2f" : "%.1f", double(value));
             values[i].text = text;
-            if (const std::optional<KeyDiamond::State> state = keyStateOf(document_, row.node, row.param)) {
+            if (const std::optional<KeyState> state = keyStateOf(document_, row.node, row.param)) {
                 values[i].keyState = int(*state);
             }
         }

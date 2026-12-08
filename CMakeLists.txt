@@ -102,6 +102,7 @@ add_library(curvy_core STATIC
     src/timelinelanes.cpp
     src/timelinepanel.cpp
     src/keydiamond.cpp
+    src/keystate.cpp
     src/timelinecontroller.cpp
     src/commandscontroller.cpp
     src/panelscontroller.cpp
