@@ -25,7 +25,7 @@ ALLOWED keys for these: the held type (owned), Class::member (events), "<file st
     python tools/checkViewOwnership.py --self-test
     python tools/checkViewOwnership.py --hook     (Claude Code PostToolUse hook: checks the tree after an edit, reports on stderr)
 
-The unported v1 io code (include/curvy/io, src/io) is not built and is not checked.
+The unported v1 io code (attic/v1-io) is not built and is not checked.
 
 Classes not yet fixed are in ALLOWED; the plan's steps remove them one by one and the list must end empty. A class in ALLOWED
 that no longer breaks the rule is an error too, so the list cannot go stale.

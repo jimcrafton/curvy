@@ -29,8 +29,8 @@ Not enforced, but the same kind of problem: `NumberScrubber` keeps itself alive 
 - Don't change behaviour; anything that looks like a bug goes in the step's tracker notes, not the code.
 - Convert an event and its listeners together: when `std::function onX` becomes a `Delegate`, every `x->onX = [this] ...` becomes
   `connect(x->onX, ...)` in the same step. Delegate signatures pass the sender first, like newui's; handlers return
-  `newui::SyncReturn`. A `std::function` that returns something one handler decides (`getClipboard`, `isolatedUid`, `presentMenu`,
-  `askStopTasks`) becomes a `newui::Callback`.
+  `newui::SyncReturn`. A `std::function` that returns something (`getClipboard`, `isolatedUid`, `askStopTasks`) becomes a query
+  `Delegate` (step 9's form: the result is a reference parameter, called with `syncCallFirst`), never a new `newui::Callback`.
 - Done when: the build passes (the check runs in it), `curvyTests` passes, the step's GUI scripts pass (ask first; one file at a time;
   read each `OK` / `FAILED` line), the step's entries are gone from `ALLOWED`, and CQ-03 has a note for the step
   (`python tools/projectTracker.py set CQ-03 --appendNotes "..."`).
@@ -100,7 +100,7 @@ freed controllers until `CommandsController` goes.
 
 ### Step 6: `CodeEditorView` events (`events` x5, `lambdas` x10)
 
-- `codeeditorview.h:109-121`: `onCheckSyntax` (returns the problem: `Callback`), `onExecuteKey`, `onHistoryChanged`,
+- `codeeditorview.h:109-121`: `onCheckSyntax` (returns the problem: a query `Delegate`, step 9's form), `onExecuteKey`, `onHistoryChanged`,
   `onSelectionChanged`, `onProblemChanged` become `Delegate`s.
 - Listeners: `scripteditorpanel.cpp:62-68`, `nodepanel.cpp:196,197,203`, `assetpropertiesdialogsession.h:763,777`.
 - GUI scripts: `test_curvy_pyeditor.py`, `test_curvy_pyconsole.py`, `test_curvy_scripteditorsettings.py`, `test_curvy_assets.py`.
@@ -118,15 +118,66 @@ Do this with the CQ-02 decision on `SwatchPaletteController` ("Found by the chec
 
 ### Step 8: the remaining events
 
-- `CanvasView` (`canvasview.h:100-104`): `onKeyFilter` (returns bool) and `isolatedUid` become `Callback`s, `onPaintTop` a
-  `Delegate`; listener `workspacecontroller.cpp:473-474`.
+- `CanvasView` (`canvasview.h:100-104`): `onKeyFilter` (returns bool) and `isolatedUid` become query `Delegate`s (step 9's form),
+  `onPaintTop` a `Delegate`; listener `workspacecontroller.cpp:473-474`.
 - `GraphView::setClipboard` / `getClipboard` (`graphview.h:69-70`), `PanelsController::presentMenu` (`panelscontroller.h:91`),
-  `DocumentsController::askStopTasks` / `taskFinish_` (`documentscontroller.h:61,114`): `Callback`s.
+  `DocumentsController::askStopTasks` / `taskFinish_` (`documentscontroller.h:61,114`): `Delegate`s, query `Delegate`s for those
+  that return something.
 - Targets the listener owns, safe by lifetime but converted so the list ends empty: `guideDrag_->onCornerClick` and
   `tools_.onCurrentChanged` (`canvasinputcontroller.cpp:41,103`), `loop_.onChordPending` (`commandscontroller.cpp:61`),
   `layout_.onChanged` (`panelscontroller.cpp:49,67`), `form_.onToggled` (`tooloptionscard.cpp:32`, `tooloptionspanel.cpp:42`).
 - GUI scripts: `test_curvy_dock.py`, `test_curvy_panels.py`, `test_curvy_panelmenus.py`, `test_curvy_graphview.py`,
   `test_curvy_canvasselect.py`.
+
+### Step 9: `newui::Callback` becomes a query `Delegate`
+
+`newui::Callback<R(Args...)>` (`3rdparty/newui/include/newui/callback.h`) is a single listener that returns a value. It has a lifetime
+mechanism of its own: `set(owner, fn)` subscribes to the owner's `onFreeing()`, `clear()` and the destructor take that back. A
+`Delegate` subscribed with `connect` already ends with its component through `Connections`, so `Callback` duplicates it. The owner
+decided (2026-12-08) to use `Delegate` for these too and remove `Callback`.
+
+The form, with what `Delegate` has today (nothing new in newui):
+```cpp
+newui::Delegate<NodePanel, const std::string&, std::optional<SyntaxProblem>&> onCheckPython;    // the result is the last parameter
+
+std::optional<SyntaxProblem> problem;                                                            // the caller's fallback
+const newui::SyncReturn answered = onCheckPython.syncCallFirst(*this, code, problem);            // stops at the first Handled
+// answered.handled(): someone answered (what Callback's operator bool said)
+
+connect(panel.onCheckPython, [this](NodePanel&, const std::string& code, std::optional<SyntaxProblem>& out) {
+    out = console_->checkSyntax(code);
+    return newui::SyncReturn(newui::SyncReturn::Handled);
+});
+```
+- A `Callback` that returns `void` (`presentMenu`, `layoutSwatches`, `swatchesShown`, `onImportPalette`, `onPaletteFromImage`,
+  `onSelectUsers`, `onPasted`, `onSelectionChanged`, `onMessage`, `onCloseRequested`, `onViewChanged`, `showGraph`) is an ordinary
+  event: a plain `Delegate`, called with `syncCall`.
+- One that returns a value: the result goes last, as a reference the caller fills with its fallback first; listeners write it and
+  return `Handled`; the caller uses `syncCallFirst`. A result type with no default or that cannot be assigned is passed as
+  `std::optional<T>&`. Several listeners are a chain where the first that answers wins; add a single-listener variant in newui only if
+  a real case needs one (a second `add` asserting).
+- Never `postCall` a query: the reference would be gone by the time it runs. Say so in `delegate.h` next to `syncCallFirst`.
+- The members, 42 (from `grep -rn "Callback<" include`): `assetmanagerpanel.h` (`presentMenu`), `assetscontroller.h`
+  (`timelinePlaying`), `librarycontroller.h` (`inputAssetsFolder`, `updateInstances`), `canvasinputcontroller.h` (`graphShown`,
+  `ringOpen`, `ringAnchor`), `canvasview.h` (`onPressFilter`, `onDoubleClickFilter`, `traceSheetActive`, `traceRigByTool`),
+  `graphcontroller.h` (`ringKey`), `graphview.h` (six), `documentpanel.h` (three), `nodepanel.h` (`onCheckPython`),
+  `scripteditorpanel.h` (`onChooseOpen`, `onChooseSave`, `onCheckSyntax`), `swatchestab.h` and `swatchpalettecontroller.h` (three each),
+  `timelinecontroller.h` (`canMoveTime`), `commandscontroller.h` (`busyTask`, `ringOpen`, `traceActive`), `documentscontroller.h`
+  (`graphShown`, `showGraph`), `radialmenu.h` (`isEnabled`), `ringscontroller.h` (`graphShown`, `timelinePointer`, `timelineTitle`,
+  `timelineCurves`). Each `x.set(*this, ...)` becomes `connect(x, ...)`; each call site becomes `syncCall` / `syncCallFirst`.
+- Then in newui (`3rdparty/newui`, the owner commits it): remove `callback.h` and its tests (`unittests/test_freenotification.cpp`;
+  check `test_menus.cpp`, `test_runloop.cpp`, `test_tabcontrol.cpp`, which also match "Callback"), and the `Callback` row of
+  `README.md`'s lifetime table (`:189`); add a test of the query form (fallback kept when nobody answers, first `Handled` wins, the
+  subscription ends with its component).
+- Then in curvy: `CLAUDE.md` ("UI classes are views": "a `newui::Delegate` (or a `newui::Callback` when one handler returns a value)")
+  and `tools/checkViewOwnership.py` (the `events` rule's docstring, comment and message) say a query `Delegate` instead; the check
+  could also refuse `newui::Callback` from then on.
+- Docs that describe `Callback` as current: `WorkspaceController-restructure-plan.md` (`:5,146,187,394,400,432`), `design.md` (`:213`),
+  `newui-component-ownership-plan.md` (Stage 4): add a line that step 9 replaced it, don't rewrite history.
+- Tests: the suites of each touched class (`--gtest_filter`), then all of `curvyTests`. GUI scripts: those that drive the ring
+  (`test_curvy_keyboard.py`, `test_curvy_timeline.py`), the graph (`test_curvy_graphview.py`), the swatches
+  (`test_curvy_palettes.py`), the script editor (`test_curvy_pyeditor.py`, `test_curvy_pythonnode.py`), the assets
+  (`test_curvy_assets.py`, `test_curvy_librarycommands.py`) and the panels (`test_curvy_panelmenus.py`).
 
 ### Left with CQ-02
 
@@ -153,6 +204,7 @@ for `RampEditorCard`): `optionsCard_` and `perspectivePicker_` (`canvasinputcont
 | 6 | `CodeEditorView` events | small |
 | 7 | swatch events | large; with the CQ-02 decision on `SwatchPaletteController` |
 | 8 | remaining events | medium |
+| 9 | `newui::Callback` -> query `Delegate`; remove `Callback` from newui | medium, 42 members; any time, steps 6-8 already use the form |
 
 Steps 1-6 are independent of CQ-02 and of each other. The plan is done when `ALLOWED["events"]`, `["lambdas"]`, `["text"]` and
 `["owned"]` are empty.

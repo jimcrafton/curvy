@@ -170,7 +170,7 @@ the stroke node stores but the canvas does not draw yet (it reads only `stroke.w
 
 Only the native `.curvy` format is reachable from scripts. Export (SVG, PDF, EPS, PNG) is not yet. The import/export work is merged on main,
 and `tmp/` holds that whole tree (the old Sketch app with the file-formats and skel-strokes branches merged), but it is written for the old
-Sketch document (`layers()`, `artboards()`, symbols, brush objects). `src/io` and `include/curvy/io` in v2 are identical to the `tmp/` copy, are not in
+Sketch document (`layers()`, `artboards()`, symbols, brush objects). `attic/v1-io` (formerly `src/io` and `include/curvy/io`) is identical to the `tmp/` copy, is not in
 `CMakeLists.txt`, and need headers that exist only in `tmp/` (`gzip.h`, `imagedata.h`, `textoutline.h`, `sketchexport.h`, `graphbrush.h`). Offering
 export to scripts therefore means porting the exporters to read the v2 graph document (its cooked geometry), then wrapping them as `doc.export_*`.
 

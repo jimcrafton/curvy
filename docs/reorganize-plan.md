@@ -177,12 +177,12 @@ the document layer fails to link, not only the check.
 | # | Step | Size | Notes |
 |---|------|------|-------|
 | 0 | the `layers` rule in `checkViewOwnership.py`, the hook | done | commit with CQ-03's check changes |
-| R1 | `ToolEvent` header | small | |
-| R2 | `KeyState` header | small | |
-| R3 | `KeyMap::contexts()` | small | |
-| R4 | `ScriptTimeline` interface | small-medium | `test_curvy_timeline.py` |
-| R5 | the move | script | its own commit; every GUI script once |
-| R6 | layout notes and per-layer `CLAUDE.md` | small | |
+| R1 | `ToolEvent` header | done | |
+| R2 | `KeyState` header | done | |
+| R3 | `KeyMap::contexts()` | done | |
+| R4 | `ScriptTimeline` interface | done | 17 calls, not 6 (see R4) |
+| R5 | the move | done | committed on its own; `tools/layout.txt` and `tools/reorganize.py` deleted in R6 |
+| R6 | layout notes and per-layer `CLAUDE.md` | done | `src/<layer>/CLAUDE.md` for base, document, services, scripting, ui; `include/curvy/<layer>/CLAUDE.md` imports it |
 | R7 | libraries per layer | medium | optional; any time after R5 |
 | R8 | newui core split | medium | optional, newui repo |
 | | then `docs/cleanup-plan.md` (CQ-03) | | |

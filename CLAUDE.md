@@ -63,9 +63,23 @@ before saying a step is done. We do not use ctest
   a script exits with code 0 even when its tests fail.
 
 ## Layout
-- `include/curvy/` headers (every header goes here, none under `src/`), `src/` implementation, both flat for now; moving them into
-  layer folders (`base < document < services < scripting < ui < app`) is `docs/reorganize-plan.md`.
-- `include/curvy/io` and `src/io` are v1 code (SVG, PDF, EPS) that is not built and not ported to v2: never use them as examples.
+- Headers go under `include/curvy/<layer>/` (every header, none under `src/`), sources under `src/<layer>/`, in the same folder;
+  includes are `#include "curvy/<layer>/<stem>.h"`. `tests/` is flat.
+- The layers, lowest first: `base < document < services < scripting < ui < app`. A file includes its own layer and the ones before
+  it, never one after; below `ui`, only newui's core (Delegate, Model, UndoStack, Color, geometry, actions), never a view.
+  `tools/checkViewOwnership.py` (rule `layers`) fails the build on an include that goes up.
+  - `base`: plain values and arithmetic, no newui (units, colour spaces, curve fitting, rulers, UTF-8).
+  - `document`: the document and what it is made of (graph, objects, nodes, render, selection, swatches, trace layer, snapping,
+    strokes, the timeline's rows and curves).
+  - `services`: what the editor keeps besides the document (commands, key map, settings, tasks, messages).
+  - `scripting`: the `curvy` Python module and script checks; reaches the editor only through its hosts in `scriptmodule.h`.
+  - `ui/<feature>`: views and controllers, one folder per feature (`workspace`, `canvas`, `widgets`, `tools`, `graph`, `panels`,
+    `swatches`, `timeline`, `assets`, `scripting`, `dialogs`); features may include each other.
+  - `app`: `main`, `curvyCli`.
+- A new file goes in the folder of its layer; a UI file in the folder of its feature. Each layer's `src/<layer>/CLAUDE.md` says what
+  belongs there.
+- `attic/v1-io` holds the v1 code (SVG, PDF, EPS) that is not built and not ported to v2: never use it as an example. Ported code goes
+  in a new `io` layer between `document` and `services`.
 - `docs/design.md` research notes and phased plan. `docs/architecture.md` describes v1: don't design from it.
 - `.claude/skills/` project skills: `html-mockup-to-newui` (HTML mockup to newui `.newui` UI document) and
   `newui-view-json5` (the `.newui` format plus schema lookup and validator scripts).
@@ -83,8 +97,9 @@ before saying a step is done. We do not use ctest
 - Components (views, controllers, models, frames) are owned by their owner tree: make them with `createOwned` or `new` handed straight
   to `addChild` / `addComponent`, and keep plain pointers. Never hold one in `unique_ptr` / `shared_ptr` or by value, never `delete`
   one (`free()` it). Stop work and cancel posts in `beforeDestruction()`, not in the destructor.
-- An event a view or controller raises is a `newui::Delegate` (or a `newui::Callback` when one handler returns a value), and listeners
-  subscribe with `connect`. No `std::function` event members, and never store a lambda in another object's event
+- An event a view or controller raises is a `newui::Delegate`, and listeners subscribe with `connect`. One that asks for a value is a
+  query `Delegate`: the result is its last parameter, a reference the caller fills with its fallback, called with `syncCallFirst`
+  (`docs/cleanup-plan.md`, step 9). No new `newui::Callback`; the existing ones go in that step. No `std::function` event members, and never store a lambda in another object's event
   (`strip_->onUse = [this] ...`): nothing removes it when `this` is freed. `std::function` is fine as a parameter called before the
   function returns, and in plain data (a tool option's get/set).
 - Never invent a design reason in a code comment (for splitting a class, for a pattern): a comment states what the code does, and a

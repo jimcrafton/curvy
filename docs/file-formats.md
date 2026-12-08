@@ -2,6 +2,9 @@
 
 What Curvy reads and writes, and how much of each format is supported.
 
+This describes the v1 io code (SVG, PDF, EPS), which is not built and not ported to v2: it is parked in `attic/v1-io/`
+(`docs/reorganize-plan.md`). v2 reads and writes its native `.curvy` format (`docs/native-format.md`).
+
 Coverage ratings are judgements, not measurements: **Full** means everything the format normally holds for vector illustration round-trips; **High** means common content works and only rare features are missing; **Partial** means a useful subset; **Minimal** means only the basics. Anything not listed under "Supported" should be assumed unsupported.
 
 ## Summary
@@ -21,7 +24,7 @@ Formats are told apart by their first bytes, not the file name (`.skb`, gzip, `%
 
 ## SVG (`.svg`, `.svgz`) - the native document format
 
-Source: `include/curvy/io/svg/sketchsvg.h`, `src/io/svg/sketchsvg.cpp`. Curvy files are ordinary SVG plus `data-*` attributes carrying what SVG cannot (object type and name, frame angle, original color space, ppi, artboards, layers, guides, swatches, symbols, patterns, brushes, graphic styles, node graph).
+Source: `attic/v1-io/include/curvy/io/svg/sketchsvg.h`, `attic/v1-io/src/io/svg/sketchsvg.cpp`. Curvy files are ordinary SVG plus `data-*` attributes carrying what SVG cannot (object type and name, frame angle, original color space, ppi, artboards, layers, guides, swatches, symbols, patterns, brushes, graphic styles, node graph).
 
 - **Own files:** Full. Everything in the document model round-trips.
 - **Other SVG files, supported:** `path` (all commands, arcs), `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `g`, `transform`, fill/stroke/opacity as attributes or `style=""`, named / `#rgb` / `#rrggbb` / `rgb()` colors, linear and radial gradients (objectBoundingBox or userSpaceOnUse, `href` stops).
@@ -53,7 +56,7 @@ Source: `sketchbin.h`, `sketchbin.cpp`. Chunked little-endian binary (`SKB1`), g
 
 ## PDF export (`.pdf`)
 
-Source: `include/curvy/io/pdf/pdfexport.h`, `src/io/pdf/pdfexport.cpp`. PDF 1.4, one page per artboard.
+Source: `attic/v1-io/include/curvy/io/pdf/pdfexport.h`, `attic/v1-io/src/io/pdf/pdfexport.cpp`. PDF 1.4, one page per artboard.
 
 - **Supported:** vector paths; RGB, CMYK and gray color; axial and radial gradients (with stitched stops); tiling pattern fills; dashes, caps, joins, miter limit; clipping masks; group and object opacity and blend modes; symbols; pictures (with soft mask); text as outlines; brush strokes and variable-width strokes as outlines.
 - **Pages and pictures:** a page holds only the objects whose bounds touch its artboard, so export time and size grow with the content, not with pages times content. A picture is stored once however often it is placed; a baseline JPEG (gray or RGB) is written as its own bytes, any other picture as Flate-compressed RGB (level 1) with a soft mask when it has transparency.
@@ -63,7 +66,7 @@ Source: `include/curvy/io/pdf/pdfexport.h`, `src/io/pdf/pdfexport.cpp`. PDF 1.4,
 
 ## PDF and Illustrator import (`.pdf`, `.ai`)
 
-Source: `include/curvy/io/pdf/pdfimport.h`, `src/io/pdf/pdfimport.cpp`. File > Import PDF / Illustrator. One artboard per page, laid out left to right with a 40 pt gap. The result is an untitled, modified document.
+Source: `attic/v1-io/include/curvy/io/pdf/pdfimport.h`, `attic/v1-io/src/io/pdf/pdfimport.cpp`. File > Import PDF / Illustrator. One artboard per page, laid out left to right with a 40 pt gap. The result is an untitled, modified document.
 
 - **Supported:**
   - File structure: objects found by scanning (works without a cross-reference table, after incremental updates, and on slightly damaged files); object streams; page tree with inherited media box, resources and `/Rotate`.
@@ -77,7 +80,7 @@ Source: `include/curvy/io/pdf/pdfimport.h`, `src/io/pdf/pdfimport.cpp`. File > I
   - Pages: a file of several pages is laid out side by side, so each page's content is wrapped in one clipping group of its page box (what a viewer crops would otherwise show on the neighboring page). A one-page file gets no such group.
   - Even-odd fills: `f*`, `B*` and `b*` set the object's fill rule, which is kept in SVG as `fill-rule="evenodd"`, written back as `f*` in PDF and `eofill` in EPS, and used by hit testing.
   - Soft masks: an ExtGState `/SMask` (luminosity or alpha, with `/BC`) is rendered over the page; every object painted while it is active is drawn through it and kept as a picture, because the document has no opacity masks. Such objects stop being editable vectors.
-  - Embedded fonts (`src/io/pdf/fontprogram.cpp`, `FontProgram`): TrueType (`glyf`, composites included), OpenType with CFF outlines, Type 1 (`FontFile`: PFB or bare, eexec binary or hex, charstring and `Subrs` decryption, flex, hint replacement, `seac` accents, the font's own `/Encoding`), and bare CFF (`Type1C`, `CIDFontType0C`, with local and global subroutines, flex operators, CID charsets and FDSelect). A run of text in such a font becomes one path made of the font's own glyph outlines (named after its text), so the letterforms are exact whatever is installed; `PdfImportOptions::textAsOutlines = false` asks for live text instead. Glyphs are found by `/Differences` glyph name, then by Unicode through the font's cmap or glyph names, then by the font's own encoding; composite fonts go by CID (or `CIDToGIDMap`). Fonts are read once per file and their glyph paths cached. Not read: hinting, CFF `seac`-style accented endchar, Type 3 glyph procedures. The words are no longer editable text; where the characters are known the path's name keeps them.
+  - Embedded fonts (`attic/v1-io/src/io/pdf/fontprogram.cpp`, `FontProgram`): TrueType (`glyf`, composites included), OpenType with CFF outlines, Type 1 (`FontFile`: PFB or bare, eexec binary or hex, charstring and `Subrs` decryption, flex, hint replacement, `seac` accents, the font's own `/Encoding`), and bare CFF (`Type1C`, `CIDFontType0C`, with local and global subroutines, flex operators, CID charsets and FDSelect). A run of text in such a font becomes one path made of the font's own glyph outlines (named after its text), so the letterforms are exact whatever is installed; `PdfImportOptions::textAsOutlines = false` asks for live text instead. Glyphs are found by `/Differences` glyph name, then by Unicode through the font's cmap or glyph names, then by the font's own encoding; composite fonts go by CID (or `CIDToGIDMap`). Fonts are read once per file and their glyph paths cached. Not read: hinting, CFF `seac`-style accented endchar, Type 3 glyph procedures. The words are no longer editable text; where the characters are known the path's name keeps them.
   - Live text: each show operation (`Tj TJ ' "`) of a font whose program is missing or unreadable becomes a live Text object, with `BT Tf Td TD Tm T* Tc Tw Tz TL Ts Tr` honored (render modes fill, stroke, both; invisible is skipped). Characters come from the font's `ToUnicode` map, else its encoding (WinAnsi or MacRoman, plus `/Differences` glyph names); advances come from `/Widths` (`/W`, `/DW` for composite fonts), or from the installed font when the file gives none. The font is the installed one of the family in `BaseFont` (subset prefix and `MT`/`PS` suffixes dropped; Helvetica, Times and Courier map to Arial, Times New Roman and Courier New), bold and italic from the name and the descriptor. A `TJ` kern wider than a quarter em becomes a space. The run's length in the file is kept: the object's tracking is set so the stand-in font fills the same width (within 0.3 em per character). A font that is not installed (and has no readable program) is replaced by Courier New (fixed-pitch descriptor), Times New Roman (serif) or Arial, and widths can drift where the file gives none (checked against PyMuPDF's render on a 115-page Courier screenplay and a 103-page magazine with Type1 and Type0 fonts, 90 MB, imported in about 4 s); that magazine is encrypted and opens as it is; composite fonts without `ToUnicode` and Type 3 fonts are skipped.
 - **Choosing pages:** in the app a PDF with more than one page first opens the Import PDF Pages dialog (`Resources/pdfpagesdialog.newui`, mockup in `mockup/pdfpagesdialog.html`): all pages, the first N, or a list such as `1,5,10` or `2-4,9` (`parsePageList`). Chosen pages become artboards named by their number in the file (`PdfImportOptions::pages`); when only some pages are chosen the file's pictures are decoded as the pages draw them instead of all up front. Tests and scripts import every page unless `SketchDocument::setPdfPages` is called first.
 - **Images with a soft mask:** a JPEG's `/SMask` (any size) becomes its alpha channel.
@@ -88,7 +91,7 @@ Source: `include/curvy/io/pdf/pdfimport.h`, `src/io/pdf/pdfimport.cpp`. File > I
 
 ## EPS export (`.eps`)
 
-Source: `include/curvy/io/eps/epsexport.h`, `src/io/eps/epsexport.cpp`. Encapsulated PostScript level 2 for the **active artboard** only.
+Source: `attic/v1-io/include/curvy/io/eps/epsexport.h`, `attic/v1-io/src/io/eps/epsexport.cpp`. Encapsulated PostScript level 2 for the **active artboard** only.
 
 - **Supported:** vector paths; RGB, CMYK and gray color; dashes, caps, joins; clipping groups; symbols; text as outlines; brush strokes as outlines; gradients as 96 vector bands; pictures as ASCIIHex RGB.
 - **Approximated:** colors with opacity are mixed with the page color (white if the page is transparent). Gradient and picture transparency is flattened onto the page color. Objects with shadows, glows, blurs or pattern fills become opaque pictures.
