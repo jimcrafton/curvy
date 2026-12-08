@@ -1,0 +1,1 @@
+@../../../src/scripting/CLAUDE.md
