@@ -1,7 +1,7 @@
 #pragma once
 
 #include "curvy/inputstroke.h"
-#include "curvy/tool.h"
+#include "curvy/toolevent.h"
 
 namespace curvy {
 

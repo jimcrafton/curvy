@@ -48,7 +48,8 @@ Running it from the tool (PowerShell), the way that works:
 - Close `curvy.exe` first (the linker cannot overwrite a running exe). Run `curvyTests.exe` directly, never through ctest.
 
 ## Testing
-- Unit tests are GoogleTest only: the `curvyTests` executable, sources in `tests/`. Run `curvyTests.exe` directly. We do not use ctest
+- Unit tests are GoogleTest only: the `curvyTests` executable, sources in `tests/`. Run affected tests while working, the full parallel run once 
+before saying a step is done. We do not use ctest
   (no `add_test` / `gtest_discover_tests`), and no test or check code goes into the app: no `--check-*` flags in `main.cpp`, no `check()`
   methods in `src/`.
 - `curvyTests` links the same `curvy_core` library as `curvy.exe`. Code that tests need to reach (such as a dialog's session class)
