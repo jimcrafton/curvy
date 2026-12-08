@@ -1,0 +1,194 @@
+# Where each module of curvy lives (docs/reorganize-plan.md). One line per module: the file stem, then its folder.
+# A module is include/curvy/<stem>.h and/or src/<stem>.cpp; both move to include/curvy/<folder>/ and src/<folder>/.
+# The first part of the folder is the layer, and a layer may only include from itself and the layers listed before it:
+#
+#   base < document < services < scripting < ui < app
+#
+# tools/reorganize.py moves the files; tools/checkViewOwnership.py enforces the order (rule "layers").
+
+# --- base: no newui, no curvy outside base -------------------------------------------------------
+utf8                         base
+units                        base
+colorspace                   base
+framerange                   base
+curvefit                     base
+rulers                       base
+timelinescale                base
+syntaxproblem                base
+backgroundtask               base
+
+# --- document: the document and everything it is made of; newui's core only (Delegate, Model, UndoStack, Color)
+sketchdocument               document
+sketchobjects                document
+sketchnodes                  document
+graphdocument                document
+objectnode                   document
+rendernode                   document
+appearancenode               document
+renderjob                    document
+artworkpainter               document
+noderef                      document
+blendmodes                   document
+guides                       document
+viewstate                    document
+selectionmodel               document
+dimensions                   document
+documentstats                document
+shapegeometry                document
+shapetable                   document
+scattershapes                document
+swatchpalettes               document
+swatchimport                 document
+paletteextract               document
+tracelayer                   document
+traceimage                   document
+tracedimensions              document
+tracelook                    document
+perspectiverig               document
+perspectivegizmo             document
+sizetext                     document
+snapper                      document
+snapoptions                  document
+timelinestate                document
+timelinerows                 document
+timelinecurves               document
+inputstroke                  document
+toolevent                    document   # new in step R1: ToolEvent / ToolKeyEvent out of tool.h
+keystate                     document   # new in step R2: KeyState and keyStateOf() out of keydiamond.h
+inputattributes              document
+strokerecorder               document
+strokesession                document
+strokepreview                document
+strokeproxy                  document
+teststrokes                  document
+cookthrottle                 document
+userassetlibrary             document
+librarydocument              document
+
+# --- services: what the editor keeps besides the document; no views ----------------------------
+commandregistry              services
+keymap                       services
+settings                     services
+taskcenter                   services
+messagelog                   services
+
+# --- scripting: the curvy Python module and script checks; reaches the workspace only through its hosts
+scriptmodule                 scripting
+scriptconsole                scripting
+assetevents                  scripting
+assetpropertiessession       scripting
+pythonnodetrust              scripting
+wranglecheck                 scripting
+
+# --- ui: views and controllers, by feature. Inside ui, features may include each other. -----------
+workspacecontroller          ui/workspace
+workspacecontext             ui/workspace
+workspacemodel               ui/workspace
+commandscontroller           ui/workspace
+commandpalette               ui/workspace
+documentscontroller          ui/workspace
+settingscontroller           ui/workspace
+activitycontroller           ui/workspace
+activitypanel                ui/workspace
+ringscontroller              ui/workspace
+radialmenu                   ui/workspace
+popupmenu                    ui/workspace
+uifont                       ui/workspace
+theme                        ui/workspace
+panel                        ui/workspace
+paneldock                    ui/workspace
+panelframe                   ui/workspace
+panelscontroller             ui/workspace
+docklayout                   ui/workspace
+
+canvasview                   ui/canvas
+rulerview                    ui/canvas
+dimensionoverlay             ui/canvas
+canvasinputcontroller        ui/canvas
+
+numberscrubber               ui/widgets
+colorwheel                   ui/widgets
+keydiamond                   ui/widgets
+
+tool                         ui/tools
+selecttool                   ui/tools
+freehandtool                 ui/tools
+snaptool                     ui/tools
+tracearctool                 ui/tools
+tracedimensiontool           ui/tools
+traceimagetool               ui/tools
+tracelinetool                ui/tools
+traceperspectivetool         ui/tools
+tracepolylinetool            ui/tools
+tracerecttool                ui/tools
+traceselecttool              ui/tools
+marquee                      ui/tools
+guidedrag                    ui/tools
+perspectivepicker            ui/tools
+tooloptionscard              ui/tools
+tooloptionsform              ui/tools
+tooloptionspanel             ui/tools
+tooloptionsview              ui/tools
+
+graphview                    ui/graph
+graphcontroller              ui/graph
+graphcrumbs                  ui/graph
+graphoverviews               ui/graph
+pointtable                   ui/graph
+geometrytable                ui/graph
+
+nodepanel                    ui/panels
+transformpanel               ui/panels
+selectpanel                  ui/panels
+documentpanel                ui/panels
+previewpanel                 ui/panels
+
+swatchstrip                  ui/swatches
+swatchestab                  ui/swatches
+swatchescontroller           ui/swatches
+swatchpalettecontroller      ui/swatches
+colorpickercard              ui/swatches
+rampeditorcard               ui/swatches
+rampcurveview                ui/swatches
+rampmodel                    ui/swatches
+
+timelinecontroller           ui/timeline
+timelinelanes                ui/timeline
+timelinepanel                ui/timeline
+timelineruler                ui/timeline
+timelineview                 ui/timeline
+xsheetpanel                  ui/timeline
+
+assetscontroller             ui/assets
+assetmanagerpanel            ui/assets
+assetmanagermodel            ui/assets
+assetlist                    ui/assets
+librarycontroller            ui/assets
+generatorpreview             ui/assets
+assetpropertiesdialog        ui/assets
+assetpropertiesdialogsession ui/assets
+
+scriptingcontroller          ui/scripting
+scripteditorpanel            ui/scripting
+pyconsolepanel               ui/scripting
+codeeditorview               ui/scripting
+codelanguage                 ui/scripting
+pythonhighlight              ui/scripting
+wranglehighlight             ui/scripting
+editorfonts                  ui/scripting
+
+newdocumentdialog            ui/dialogs
+newdocumentdialogsession     ui/dialogs
+newdocumentmodel             ui/dialogs
+pagepreview                  ui/dialogs
+paletteimagedialog           ui/dialogs
+paletteimagedialogsession    ui/dialogs
+paletteimagemodel            ui/dialogs
+settingsdialog               ui/dialogs
+settingsdialogsession        ui/dialogs
+keyboardpage                 ui/dialogs
+
+# --- app: the executables -------------------------------------------------------------------------
+main                         app
+curvyclimain                 app
+curvycli                     app

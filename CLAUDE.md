@@ -18,6 +18,8 @@ C++17 node based vector graphics editor
 - do not use single line constructs with For/While/do loops, or with If/Then blocks. Always use braces
 - new features should take into account that they potentially need to support scripting via python. Classes and secodnary data structures should be
 designed with that in mind.
+- Strings are UTF-8 `std::string`; newui controls take `std::wstring`. Convert with `utf8ToWide` / `wideToUtf8` (`include/curvy/utf8.h`),
+  never `std::wstring(s.begin(), s.end())` or a local `widen` / `narrow`: a byte-by-byte copy garbles anything outside ASCII.
 
 ## jitnodes
 - Edit jitnodes only in `3rdparty/jitnodes`; the user commits it on its `main` branch (the former `python` branch has been merged into it). `C:\code\jitnodes` is a separate
@@ -55,10 +57,15 @@ Running it from the tool (PowerShell), the way that works:
   class is not reflected, such as a jitnodes `Node` or `SubnetNode`, or a helper class). Mark such a class with `// @reflect ignore=true` on
   the line directly above it (as `SketchDocument` does); a nested-namespace helper struct needs the marker too.
 - GUI tests (real mouse and keyboard through the automation pipe) are Python, in `tests/gui/`, run by hand; ask before running them.
+  They are the only tests of real input routing: after a UI change, ask to run the feature's scripts, one file at a time
+  (`python tests/gui/test_curvy_<feature>.py --exe out/build/x64-release/curvy.exe`), and read each file's `OK` / `FAILED` line:
+  a script exits with code 0 even when its tests fail.
 
 ## Layout
-- `include/curvy/` headers (every header goes here, none under `src/`), `src/` implementation (core, geo, graph, jit).
-- `docs/design.md` research notes and phased plan.
+- `include/curvy/` headers (every header goes here, none under `src/`), `src/` implementation, both flat for now; moving them into
+  layer folders (`base < document < services < scripting < ui < app`) is `docs/reorganize-plan.md`.
+- `include/curvy/io` and `src/io` are v1 code (SVG, PDF, EPS) that is not built and not ported to v2: never use them as examples.
+- `docs/design.md` research notes and phased plan. `docs/architecture.md` describes v1: don't design from it.
 - `.claude/skills/` project skills: `html-mockup-to-newui` (HTML mockup to newui `.newui` UI document) and
   `newui-view-json5` (the `.newui` format plus schema lookup and validator scripts).
 
@@ -72,11 +79,22 @@ Running it from the tool (PowerShell), the way that works:
   instead of being refreshed by hand. A model is not copyable (copying a `Delegate` copies its subscribers): give it `assign(other)`.
   A class named `*Model` must be one; a class that only computes or edits is not a model and is not named one.
 - No class of only static members: write free functions, or make them members of the class that uses them.
+- Components (views, controllers, models, frames) are owned by their owner tree: make them with `createOwned` or `new` handed straight
+  to `addChild` / `addComponent`, and keep plain pointers. Never hold one in `unique_ptr` / `shared_ptr` or by value, never `delete`
+  one (`free()` it). Stop work and cancel posts in `beforeDestruction()`, not in the destructor.
+- An event a view or controller raises is a `newui::Delegate` (or a `newui::Callback` when one handler returns a value), and listeners
+  subscribe with `connect`. No `std::function` event members, and never store a lambda in another object's event
+  (`strip_->onUse = [this] ...`): nothing removes it when `this` is freed. `std::function` is fine as a parameter called before the
+  function returns, and in plain data (a tool option's get/set).
 - Never invent a design reason in a code comment (for splitting a class, for a pattern): a comment states what the code does, and a
   reason only when the owner gave it.
 - `tools/checkViewOwnership.py` enforces these at build time (views kept by a non-view, a `Frame` or `Connections` member, static-only
-  classes, `*Model` not a `newui::Model`). Its `ALLOWED` lists are what is not fixed yet; they only ever shrink.
-- Plan and status of the fix for the existing ones: `docs/view-ownership-plan.md` (CQ-02).
+  classes, `*Model` not a `newui::Model`, Components in smart pointers, `std::function` events, lambdas stored in another object's
+  event, byte-by-byte string conversions, includes that go up the layers). Its `ALLOWED` lists are what is not fixed yet; they only
+  ever shrink. A Claude Code hook (`.claude/settings.json`) runs it after every edit: when it reports something, change the design;
+  never add to `ALLOWED` to get past it, and ask if a finding looks wrong.
+- Plan and status of the fix for the existing ones: `docs/view-ownership-plan.md` (CQ-02, the view classes), then
+  `docs/cleanup-plan.md` (events, text, the rest).
 
 ## Editor UI
 The editor front end uses newui, a submodule at `3rdparty/newui`: read and edit newui only there. `C:\code\newui` is a separate

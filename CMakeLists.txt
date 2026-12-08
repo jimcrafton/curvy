@@ -229,12 +229,15 @@ newui_add_reflectgen_output(curvy_core
 # The function only tracks headers it finds by globbing a directory; the files above are not one, so say what the output depends on.
 add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/generated/curvy_core_reflection_generated.cpp APPEND DEPENDS ${CURVY_REFLECT_HEADERS})
 
-# UI classes must be views (docs/view-ownership-plan.md): fails the build on a class that keeps views without being one.
+# UI classes must be views (docs/view-ownership-plan.md), events are Delegates, text converts as UTF-8 and includes keep to the
+# layers (docs/cleanup-plan.md, docs/reorganize-plan.md): fails the build on anything new that breaks one of the rules.
 set(CURVY_VIEW_CHECK_STAMP ${CMAKE_CURRENT_BINARY_DIR}/checkViewOwnership.stamp)
+file(GLOB_RECURSE CURVY_CHECK_FILES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/include/curvy/*.h ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
 add_custom_command(OUTPUT ${CURVY_VIEW_CHECK_STAMP}
     COMMAND ${NEWUI_REFLECTGEN_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/tools/checkViewOwnership.py
-            --newui ${NEWUI_ROOT}/include/newui --headers ${CMAKE_CURRENT_SOURCE_DIR}/include/curvy --stamp ${CURVY_VIEW_CHECK_STAMP}
-    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/checkViewOwnership.py ${CURVY_REFLECT_HEADERS}
+            --newui ${NEWUI_ROOT}/include/newui --headers ${CMAKE_CURRENT_SOURCE_DIR}/include/curvy
+            --sources ${CMAKE_CURRENT_SOURCE_DIR}/src --stamp ${CURVY_VIEW_CHECK_STAMP}
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/checkViewOwnership.py ${CURVY_CHECK_FILES}
     COMMENT "Checking that UI classes are views"
     VERBATIM)
 add_custom_target(checkViewOwnership DEPENDS ${CURVY_VIEW_CHECK_STAMP})
