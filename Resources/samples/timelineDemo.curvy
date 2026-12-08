@@ -1,0 +1,1142 @@
+{
+  format: "curvy",
+  version: 3,
+  meta: {
+    app: "curvy",
+    appVersion: "0.1.0",
+    saved: "2026-12-03T03:49:26Z"
+  },
+  document: {
+    name: "Timeline demo",
+    page: {
+      width: 800,
+      height: 600,
+      ppi: 72,
+      colorMode: "rgb",
+      background: [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    units: {
+      length: "px",
+      angle: "deg"
+    },
+    palettes: {
+      active: 0,
+      list: [
+        {
+          name: "Swatches",
+          swatches: [
+            {
+              color: [
+                0,
+                0,
+                0,
+                1
+              ],
+              name: "Black"
+            },
+            {
+              color: [
+                0.25,
+                0.25,
+                0.25,
+                1
+              ],
+              name: "Dark grey"
+            },
+            {
+              color: [
+                0.5,
+                0.5,
+                0.5,
+                1
+              ],
+              name: "Grey"
+            },
+            {
+              color: [
+                0.75,
+                0.75,
+                0.75,
+                1
+              ],
+              name: "Light grey"
+            },
+            {
+              color: [
+                1,
+                1,
+                1,
+                1
+              ],
+              name: "White"
+            },
+            {
+              color: [
+                0.9,
+                0.2,
+                0.2,
+                1
+              ],
+              name: "Red"
+            },
+            {
+              color: [
+                0.96,
+                0.55,
+                0.13,
+                1
+              ],
+              name: "Orange"
+            },
+            {
+              color: [
+                0.98,
+                0.8,
+                0.15,
+                1
+              ],
+              name: "Yellow"
+            },
+            {
+              color: [
+                0.3,
+                0.72,
+                0.31,
+                1
+              ],
+              name: "Green"
+            },
+            {
+              color: [
+                0.2,
+                0.72,
+                0.8,
+                1
+              ],
+              name: "Cyan"
+            },
+            {
+              color: [
+                0.2,
+                0.45,
+                0.9,
+                1
+              ],
+              name: "Blue"
+            },
+            {
+              color: [
+                0.55,
+                0.3,
+                0.85,
+                1
+              ],
+              name: "Purple"
+            },
+            {
+              color: [
+                0.92,
+                0.35,
+                0.65,
+                1
+              ],
+              name: "Pink"
+            }
+          ]
+        }
+      ]
+    },
+    timeline: {
+      first: 0,
+      last: 96
+    }
+  },
+  graph: {
+    format: "jitnodes",
+    version: 1,
+    fps: 24,
+    time: 0,
+    display: 2,
+    nodes: [
+      {
+        id: 1,
+        type: "merge",
+        name: "layers",
+        uid: 1,
+        tags: [
+          "document:merge"
+        ],
+        floats: {},
+        strings: {},
+        inputs: [
+          3,
+          4,
+          5,
+          6,
+          0
+        ]
+      },
+      {
+        id: 2,
+        type: "curvyRender",
+        name: "render",
+        uid: 2,
+        tags: [
+          "document:render"
+        ],
+        floats: {
+          pageHeight: 600,
+          pageWidth: 800
+        },
+        strings: {},
+        inputs: [
+          1
+        ]
+      },
+      {
+        id: 3,
+        type: "curvyObject",
+        name: "Sky",
+        uid: 3,
+        tags: [
+          "layer"
+        ],
+        floats: {
+          blend: 0,
+          locked: 0,
+          opacity: 1
+        },
+        strings: {},
+        inputs: [],
+        graph: {
+          fps: 24,
+          display: 1,
+          nodes: [
+            {
+              id: 1,
+              type: "transform",
+              name: "objectXform",
+              uid: 1,
+              tags: [
+                "object:xform"
+              ],
+              floats: {},
+              strings: {},
+              inputs: [
+                2
+              ]
+            },
+            {
+              id: 2,
+              type: "merge",
+              name: "merge",
+              uid: 2,
+              tags: [
+                "object:merge"
+              ],
+              floats: {},
+              strings: {},
+              inputs: [
+                4,
+                6,
+                0
+              ]
+            },
+            {
+              id: 3,
+              type: "geometry",
+              name: "path",
+              uid: 4,
+              floats: {},
+              strings: {},
+              geometries: {
+                geometry: {
+                  points: 4,
+                  prims: [
+                    [
+                      0,
+                      4,
+                      1,
+                      0
+                    ]
+                  ],
+                  attribs: [
+                    {
+                      name: "x",
+                      values: [
+                        0,
+                        800,
+                        800,
+                        0
+                      ]
+                    },
+                    {
+                      name: "y",
+                      values: [
+                        0,
+                        0,
+                        600,
+                        600
+                      ]
+                    }
+                  ],
+                  primStrings: [
+                    {
+                      name: "shape.key",
+                      values: [
+                        "3/4"
+                      ]
+                    }
+                  ]
+                }
+              },
+              inputs: []
+            },
+            {
+              id: 4,
+              type: "curvyFill",
+              name: "fill",
+              uid: 5,
+              floats: {
+                b: 0.95,
+                g: 0.8,
+                r: 0.62
+              },
+              strings: {},
+              inputs: [
+                3
+              ]
+            },
+            {
+              id: 5,
+              type: "geometry",
+              name: "path1",
+              uid: 6,
+              floats: {},
+              strings: {},
+              geometries: {
+                geometry: {
+                  points: 4,
+                  prims: [
+                    [
+                      0,
+                      4,
+                      1,
+                      0
+                    ]
+                  ],
+                  attribs: [
+                    {
+                      name: "x",
+                      values: [
+                        0,
+                        800,
+                        800,
+                        0
+                      ]
+                    },
+                    {
+                      name: "y",
+                      values: [
+                        480,
+                        480,
+                        600,
+                        600
+                      ]
+                    }
+                  ],
+                  primStrings: [
+                    {
+                      name: "shape.key",
+                      values: [
+                        "3/6"
+                      ]
+                    }
+                  ]
+                }
+              },
+              inputs: []
+            },
+            {
+              id: 6,
+              type: "curvyFill",
+              name: "fill1",
+              uid: 7,
+              floats: {
+                b: 0.3,
+                g: 0.62,
+                r: 0.36
+              },
+              strings: {},
+              inputs: [
+                5
+              ]
+            }
+          ]
+        }
+      },
+      {
+        id: 4,
+        type: "curvyObject",
+        name: "Sun",
+        uid: 8,
+        tags: [
+          "layer"
+        ],
+        floats: {
+          blend: 0,
+          locked: 0,
+          opacity: 1
+        },
+        strings: {},
+        inputs: [],
+        graph: {
+          fps: 24,
+          display: 1,
+          nodes: [
+            {
+              id: 1,
+              type: "transform",
+              name: "objectXform",
+              uid: 1,
+              tags: [
+                "object:xform"
+              ],
+              floats: {
+                px: 680,
+                py: 110,
+                rot: 0
+              },
+              strings: {},
+              expressions: {
+                rot: "frame * 4"
+              },
+              inputs: [
+                2
+              ]
+            },
+            {
+              id: 2,
+              type: "merge",
+              name: "merge",
+              uid: 2,
+              tags: [
+                "object:merge"
+              ],
+              floats: {},
+              strings: {},
+              inputs: [
+                4,
+                0
+              ]
+            },
+            {
+              id: 3,
+              type: "geometry",
+              name: "path",
+              uid: 9,
+              floats: {},
+              strings: {},
+              geometries: {
+                geometry: {
+                  points: 16,
+                  prims: [
+                    [
+                      0,
+                      16,
+                      1,
+                      0
+                    ]
+                  ],
+                  attribs: [
+                    {
+                      name: "x",
+                      values: [
+                        740,
+                        707.7164,
+                        722.4264,
+                        691.4805,
+                        680,
+                        668.5195,
+                        637.5736,
+                        652.2836,
+                        620,
+                        652.2836,
+                        637.5736,
+                        668.5195,
+                        680,
+                        691.4805,
+                        722.4264,
+                        707.7164
+                      ]
+                    },
+                    {
+                      name: "y",
+                      values: [
+                        110,
+                        121.48051,
+                        152.4264,
+                        137.71638,
+                        170,
+                        137.71638,
+                        152.4264,
+                        121.48051,
+                        109.99999,
+                        98.51949,
+                        67.57359,
+                        82.283615,
+                        50,
+                        82.283615,
+                        67.573586,
+                        98.51951
+                      ]
+                    }
+                  ],
+                  primStrings: [
+                    {
+                      name: "shape.key",
+                      values: [
+                        "8/9"
+                      ]
+                    }
+                  ]
+                }
+              },
+              inputs: []
+            },
+            {
+              id: 4,
+              type: "curvyFill",
+              name: "fill",
+              uid: 10,
+              floats: {
+                b: 0.2,
+                g: 0.82,
+                r: 1
+              },
+              strings: {},
+              inputs: [
+                3
+              ]
+            }
+          ]
+        }
+      },
+      {
+        id: 5,
+        type: "curvyObject",
+        name: "Clock",
+        uid: 11,
+        tags: [
+          "layer"
+        ],
+        floats: {
+          blend: 0,
+          locked: 0,
+          opacity: 1
+        },
+        strings: {},
+        inputs: [],
+        graph: {
+          fps: 24,
+          display: 1,
+          nodes: [
+            {
+              id: 1,
+              type: "transform",
+              name: "objectXform",
+              uid: 1,
+              tags: [
+                "object:xform"
+              ],
+              floats: {},
+              strings: {},
+              inputs: [
+                2
+              ]
+            },
+            {
+              id: 2,
+              type: "merge",
+              name: "merge",
+              uid: 2,
+              tags: [
+                "object:merge"
+              ],
+              floats: {},
+              strings: {},
+              inputs: [
+                5,
+                7,
+                8,
+                0
+              ]
+            },
+            {
+              id: 3,
+              type: "geometry",
+              name: "path",
+              uid: 12,
+              floats: {},
+              strings: {},
+              geometries: {
+                geometry: {
+                  points: 12,
+                  prims: [
+                    [
+                      0,
+                      12,
+                      1,
+                      1
+                    ]
+                  ],
+                  attribs: [
+                    {
+                      name: "x",
+                      values: [
+                        210,
+                        210,
+                        183.13708,
+                        150,
+                        116.862915,
+                        90,
+                        90,
+                        90,
+                        116.862915,
+                        150,
+                        183.13708,
+                        210
+                      ]
+                    },
+                    {
+                      name: "y",
+                      values: [
+                        130,
+                        163.13708,
+                        190,
+                        190,
+                        190,
+                        163.13708,
+                        130,
+                        96.862915,
+                        70,
+                        70,
+                        70,
+                        96.862915
+                      ]
+                    }
+                  ],
+                  primStrings: [
+                    {
+                      name: "shape.key",
+                      values: [
+                        "b/c"
+                      ]
+                    }
+                  ]
+                }
+              },
+              inputs: []
+            },
+            {
+              id: 4,
+              type: "curvyFill",
+              name: "fill",
+              uid: 13,
+              floats: {
+                b: 1,
+                g: 1,
+                r: 1
+              },
+              strings: {},
+              inputs: [
+                3
+              ]
+            },
+            {
+              id: 5,
+              type: "curvyStroke",
+              name: "stroke",
+              uid: 14,
+              floats: {
+                b: 0.2,
+                g: 0.15,
+                r: 0.15,
+                width: 4
+              },
+              strings: {},
+              inputs: [
+                4
+              ]
+            },
+            {
+              id: 6,
+              type: "circle",
+              name: "circle",
+              uid: 15,
+              floats: {
+                count: 96,
+                cx: 150,
+                cy: 130,
+                radius: 5
+              },
+              strings: {},
+              inputs: []
+            },
+            {
+              id: 7,
+              type: "curvyFill",
+              name: "fill1",
+              uid: 16,
+              floats: {
+                b: 0.2,
+                g: 0.15,
+                r: 0.15
+              },
+              strings: {},
+              inputs: [
+                6
+              ]
+            },
+            {
+              id: 8,
+              type: "curvyObject",
+              name: "Hand",
+              uid: 17,
+              tags: [
+                "group"
+              ],
+              floats: {
+                blend: 0,
+                locked: 0,
+                opacity: 1
+              },
+              strings: {},
+              inputs: [],
+              graph: {
+                fps: 24,
+                display: 1,
+                nodes: [
+                  {
+                    id: 1,
+                    type: "transform",
+                    name: "objectXform",
+                    uid: 1,
+                    tags: [
+                      "object:xform"
+                    ],
+                    floats: {
+                      px: 150,
+                      py: 130,
+                      rot: 0
+                    },
+                    strings: {},
+                    keyframes: {
+                      rot: [
+                        {
+                          time: 0,
+                          value: 0,
+                          interp: "constant"
+                        },
+                        {
+                          time: 0.5,
+                          value: 30,
+                          interp: "constant"
+                        },
+                        {
+                          time: 1,
+                          value: 60,
+                          interp: "constant"
+                        },
+                        {
+                          time: 1.5,
+                          value: 90,
+                          interp: "constant"
+                        },
+                        {
+                          time: 2,
+                          value: 120,
+                          interp: "constant"
+                        },
+                        {
+                          time: 2.5,
+                          value: 150,
+                          interp: "constant"
+                        },
+                        {
+                          time: 3,
+                          value: 180,
+                          interp: "constant"
+                        },
+                        {
+                          time: 3.5,
+                          value: 210,
+                          interp: "constant"
+                        },
+                        {
+                          time: 4,
+                          value: 240,
+                          interp: "constant"
+                        }
+                      ]
+                    },
+                    inputs: [
+                      2
+                    ]
+                  },
+                  {
+                    id: 2,
+                    type: "merge",
+                    name: "merge",
+                    uid: 2,
+                    tags: [
+                      "object:merge"
+                    ],
+                    floats: {},
+                    strings: {},
+                    inputs: [
+                      4,
+                      0
+                    ]
+                  },
+                  {
+                    id: 3,
+                    type: "geometry",
+                    name: "path",
+                    uid: 18,
+                    floats: {},
+                    strings: {},
+                    geometries: {
+                      geometry: {
+                        points: 24,
+                        prims: [
+                          [
+                            0,
+                            24,
+                            1,
+                            1
+                          ]
+                        ],
+                        attribs: [
+                          {
+                            name: "x",
+                            values: [
+                              150,
+                              150,
+                              150,
+                              150,
+                              151.65686,
+                              153,
+                              153,
+                              153,
+                              153,
+                              153,
+                              153,
+                              151.65686,
+                              150,
+                              150,
+                              150,
+                              150,
+                              148.34314,
+                              147,
+                              147,
+                              147,
+                              147,
+                              147,
+                              147,
+                              148.34314
+                            ]
+                          },
+                          {
+                            name: "y",
+                            values: [
+                              82,
+                              82,
+                              82,
+                              82,
+                              82,
+                              83.34315,
+                              85,
+                              99.666664,
+                              114.333336,
+                              129,
+                              130.65686,
+                              132,
+                              132,
+                              132,
+                              132,
+                              132,
+                              132,
+                              130.65686,
+                              129,
+                              114.333336,
+                              99.666664,
+                              85,
+                              83.34315,
+                              82
+                            ]
+                          }
+                        ],
+                        primStrings: [
+                          {
+                            name: "shape.key",
+                            values: [
+                              "b/h/i"
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    inputs: []
+                  },
+                  {
+                    id: 4,
+                    type: "curvyFill",
+                    name: "fill",
+                    uid: 19,
+                    floats: {
+                      b: 0.15,
+                      g: 0.15,
+                      r: 0.85
+                    },
+                    strings: {},
+                    inputs: [
+                      3
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        id: 6,
+        type: "curvyObject",
+        name: "Ball",
+        uid: 20,
+        tags: [
+          "layer"
+        ],
+        floats: {
+          blend: 0,
+          locked: 0,
+          opacity: 1
+        },
+        strings: {},
+        inputs: [],
+        graph: {
+          fps: 24,
+          display: 1,
+          nodes: [
+            {
+              id: 1,
+              type: "transform",
+              name: "objectXform",
+              uid: 1,
+              tags: [
+                "object:xform"
+              ],
+              floats: {
+                px: 100,
+                py: 480,
+                sx: 1,
+                sy: 1,
+                tx: 0,
+                ty: 0
+              },
+              strings: {},
+              keyframes: {
+                sx: [
+                  {
+                    time: 0,
+                    value: 1,
+                    interp: "linear"
+                  },
+                  {
+                    time: 0.583333333,
+                    value: 1,
+                    interp: "linear"
+                  },
+                  {
+                    time: 0.666666667,
+                    value: 1.25,
+                    interp: "linear"
+                  },
+                  {
+                    time: 0.791666667,
+                    value: 1,
+                    interp: "linear"
+                  },
+                  {
+                    time: 1.91666667,
+                    value: 1,
+                    interp: "linear"
+                  },
+                  {
+                    time: 2,
+                    value: 1.15,
+                    interp: "linear"
+                  },
+                  {
+                    time: 2.125,
+                    value: 1,
+                    interp: "linear"
+                  }
+                ],
+                sy: [
+                  {
+                    time: 0,
+                    value: 1,
+                    interp: "linear"
+                  },
+                  {
+                    time: 0.583333333,
+                    value: 1,
+                    interp: "linear"
+                  },
+                  {
+                    time: 0.666666667,
+                    value: 0.7,
+                    interp: "linear"
+                  },
+                  {
+                    time: 0.791666667,
+                    value: 1,
+                    interp: "linear"
+                  },
+                  {
+                    time: 1.91666667,
+                    value: 1,
+                    interp: "linear"
+                  },
+                  {
+                    time: 2,
+                    value: 0.8,
+                    interp: "linear"
+                  },
+                  {
+                    time: 2.125,
+                    value: 1,
+                    interp: "linear"
+                  }
+                ],
+                tx: [
+                  {
+                    time: 0,
+                    value: 0,
+                    interp: "linear"
+                  },
+                  {
+                    time: 4,
+                    value: 600,
+                    interp: "linear"
+                  }
+                ],
+                ty: [
+                  {
+                    time: 0,
+                    value: -280,
+                    interp: "bezier",
+                    outInfluence: 0.5
+                  },
+                  {
+                    time: 0.666666667,
+                    value: 0,
+                    interp: "bezier",
+                    inSlope: 420,
+                    outSlope: -300
+                  },
+                  {
+                    time: 1.33333333,
+                    value: -200,
+                    interp: "bezier",
+                    inInfluence: 0.5,
+                    outInfluence: 0.5
+                  },
+                  {
+                    time: 2,
+                    value: 0,
+                    interp: "bezier",
+                    inSlope: 300,
+                    outSlope: -180
+                  },
+                  {
+                    time: 2.66666667,
+                    value: -120,
+                    interp: "bezier",
+                    inInfluence: 0.5,
+                    outInfluence: 0.5
+                  },
+                  {
+                    time: 3.33333333,
+                    value: 0,
+                    interp: "linear",
+                    inSlope: 180
+                  },
+                  {
+                    time: 4,
+                    value: 0,
+                    interp: "linear"
+                  }
+                ]
+              },
+              inputs: [
+                2
+              ]
+            },
+            {
+              id: 2,
+              type: "merge",
+              name: "merge",
+              uid: 2,
+              tags: [
+                "object:merge"
+              ],
+              floats: {},
+              strings: {},
+              inputs: [
+                4,
+                0
+              ]
+            },
+            {
+              id: 3,
+              type: "circle",
+              name: "circle",
+              uid: 21,
+              floats: {
+                count: 96,
+                cx: 100,
+                cy: 440,
+                radius: 40
+              },
+              strings: {},
+              inputs: []
+            },
+            {
+              id: 4,
+              type: "curvyFill",
+              name: "fill",
+              uid: 22,
+              floats: {
+                b: 0.2,
+                g: 0.25,
+                r: 0.9
+              },
+              strings: {},
+              inputs: [
+                3
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

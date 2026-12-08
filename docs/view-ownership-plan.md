@@ -1,0 +1,115 @@
+# UI classes that are not views: plan to fix (CQ-02, 2026-12-02)
+
+## The flaw
+
+Nine classes load or drive a piece of the view tree without being views. The parent view owns the views, while some other object owns
+the class that drives them through a `unique_ptr` or `createOwned`. So the two can die in either order. Most of them hold
+`newui::Connections` so their subscriptions survive the tree dying first. That is the "a pointer or subscription that outlives its
+target" design rejected on 2026-11-29. `RampEditorCard` and `KeyboardPage` do not even have that: their raw `+= [this]` subscriptions are
+never removed.
+
+The right shape already exists in the code: `Panel` subclasses (`PreviewPanel`, `XsheetPanel`, `TimelinePanel`) and the custom views
+(`TimelineLanes`, `CanvasView`). Each derives from `SubView`, loads its `.newui` content as its own child, subscribes with `connect` (so
+the subscriptions go with it), and is owned by whatever view it sits in.
+
+## The rule (also in CLAUDE.md)
+
+- A class that loads a `.newui` tree, or holds pointers to views it wires, **is a view**: it derives from `newui::SubView` (or `Panel`)
+  and loads its content as its own child. Its subscriptions go through `connect`, never raw `+=` and never a `Connections` member.
+- Whoever needs it keeps a plain pointer to it. The view tree owns it; nothing else does (no `unique_ptr`, no `createOwned` on the root).
+- Only these may drive views they do not derive from: newui `Controller` / `FrameController` subclasses (owned by their frame), dialog
+  classes and their sessions (they own their window), and helpers that only build into a host they are given and keep nothing
+  (`ToolOptionsForm`) or only paint (`GraphOverlayChrome`).
+- Moving a view (the timeline's full view) moves the whole object, wiring and all.
+
+## The classes
+
+| # | Class | Now | Becomes | Owner today | Uses (src / tests) |
+|---|---|---|---|---|---|
+| 1 | `RampEditorCard` | plain class, loads `rampEditor.newui`, 13 raw `+=` | `SubView`, content as its child | `NodePanel` `unique_ptr`, rebuilt with `make_unique` (possible use-after-free) | nodepanel / test_rampeditor |
+| 2 | `TimelineView` | `Component` owned by the root view, loads `timeline.newui` into the bottom dock | `SubView` in the bottom dock, reparented whole by the full view | root view `createOwned` | timelinecontroller, workspacecontroller / test_timeline, test_timelinerows, test_timelinecurves (`view().view()` x8) |
+| 3 | `ToolOptionsCard` | plain class, loads `toolOptionsCard.newui` | `SubView` | `CanvasInputController` `unique_ptr` | canvasinputcontroller, tooloptionsform/panel/view / test_canvasselect, test_perspective, test_traceimage |
+| 4 | `PerspectivePicker` | plain class, loads `perspectivePicker.newui`, `Connections` + 2 raw `+=` | `SubView` | `CanvasInputController` `unique_ptr` | canvasinputcontroller / none: add a test |
+| 5 | `SwatchesTab` | plain class, loads `swatchesTab.newui` into the Document panel | `SubView` in the Document panel | `SwatchesController` `unique_ptr` | swatchescontroller, documentpanel / test_swatchestab, test_swatchactions |
+| 6 | `GeneratorPreviewStrip` | plain class, loads `generatorPreview.newui` | `SubView` | `LibraryController` `unique_ptr` | librarycontroller / test_librarydocument |
+| 7 | `PointTable` | plain class, wires the `pointTable.newui` popup that `GraphController` loads | `SubView` that loads its own popup content | `GraphController` `unique_ptr` | graphcontroller / none: add a test |
+| 8 | `GraphCrumbs` | plain class, fills a container of the graph view | `SubView` that is the crumb row | `GraphController` `unique_ptr` | graphcontroller / test_graphcrumbs, test_graphview |
+| 9 | `KeyboardPage` | plain class, wires the Keyboard page of the Settings dialog, 7 raw `+=` | `SubView` that is the page, or `connect` through its session (decide at step 9) | `SettingsDialogSession` `unique_ptr` | settingsdialogsession, scriptmodule / test_keyboardpage |
+
+Order: 1 first (possible memory bug), then 2 (moved between parents), then 3-9. Each step on its own: change the class, its owner and
+its tests; run the touched suites; the full suites (curvyTests, jitnodesTests) at the end of each step; tracker CQ-02 notes per step.
+
+### Per step
+
+1. Derive from `newui::SubView`, `setVisible(true)` in the constructor (newui views start hidden), load the `.newui` with
+   `Bundle::instance().loadView` and `addChild` it, size it on `onSizeChanged`.
+2. Replace every raw `+=` and every `Connections` member with `connect(...)` (Component::connect: dropped when the view is freed).
+3. The owner creates it with `new` + `parent.addChild(...)` and keeps a raw pointer; remove the `unique_ptr` / `createOwned`. Where the
+   owner rebuilt it (`RampEditorCard`), free the old one (`free()`) before making the new one.
+4. Check for anything that outlives it (callbacks or pointers held elsewhere) and make the order follow the dependencies; no flags or
+   weak tokens.
+5. Drop accessors that only existed to reach the inner view (`TimelineView::view()`, `RampEditorCard::view()`,
+   `GeneratorPreviewStrip::view()`, `PointTable::root()`); update the callers and tests.
+6. Remove the `// @reflect ignore=true` marker only if reflectgen can register the class (it must not need registering; leave the
+   marker where unsure).
+7. Docs: the class's notes in `docs/` (timeline-research.md for `TimelineView`, py-curvy-module.md if a Python path changes).
+
+## Keeping it from coming back
+
+Memory notes did not stop this: the rule was written down on 2026-11-29 and the pattern was copied again in AN-15. Text that has to be
+remembered loses to the concrete example in the code. So the rule becomes something that fails:
+
+1. **A build check** (step 0, before the fixes): `tools/checkViewOwnership.py`, run by CMake before `curvy_core` builds, fails the build
+   when a class in `include/curvy/` holds pointers to newui view types or calls `loadView` in its `.cpp` without deriving from a view,
+   `Controller` / `FrameController`, or being marked as a dialog, session or builder (`// @ui role=dialog|session|builder`, each needing
+   a one-line reason). It starts with the nine classes above in an allow list, which each step shrinks; the list must be empty when
+   CQ-02 is done. A self-test against small sample sources runs before every check, so a broken checker fails the build too.
+2. **CLAUDE.md** states the rule (CLAUDE.md is read at the start of every session; memory is not always).
+3. **A design line before a new UI class**: before writing one, Claude states its base class and its owner in one line and waits for
+   the owner's OK when it is not a `SubView` / `Panel`.
+4. **The bad examples go**: once the nine are fixed, there is no wrapper left in the code to copy.
+
+## Found by the check (2026-12-02), to decide with the owner
+
+The check found ten more classes that keep views without being views. They are in `ALLOWED` until decided:
+
+- Dialog sessions: the `Session` classes of the asset properties, new document, palette from image and settings dialogs, and
+  `CommandPaletteSession`. Each keeps its dialog window's root view and controls. Either they are the window's content view, or they
+  stay as sessions owned with their window (marker `@ui role=session`).
+- `DimensionOverlay`, `TraceDimensionTool`: keep a `TextField` they put on the canvas (the typed dimension). Likely the same flaw: the
+  field should be a view of its own that owns its behaviour.
+- `SwatchPaletteController`: keeps a `SwatchStrip`; a plain class acting as a controller.
+- `GuideDrag`: keeps the `CanvasView` it drags on (a gesture, not UI).
+- `ToolOptionsForm`: keeps the host it builds rows into (a builder).
+
+## Classes with only static members (found 2026-12-02, to decide with the owner)
+
+The check refuses a class of only static members (`ALLOWED['static']` lists the 23 there were). `PanelsMenu` and `ScriptsMenu` are
+gone (folded into `PanelsController` and `ScriptingController`; `popupMenu()` is a free function in `popupmenu.h`). The rest:
+
+- Dialogs with a static `run()`: `AssetPropertiesDialog`, `CommandPalette`, `NewDocumentDialog`, `PaletteImageDialog`, `SettingsDialog`.
+- Painters and layout helpers: `GraphOverlayChrome`, `RadialLayout`, `RampPainter`, `Rulers`, `TimelineCurves`.
+- Geometry, units and data helpers: `BlendModes`, `CurveFit`, `DefaultPalette`, `ObjectTree`, `ScatterShapes`, `SizeText`, `StrokeProxy`,
+  `SwatchImport`, `SwatchLinks`, `TestStrokes`, `TraceDimensions`, `Units`, `UserAssetLibrary`.
+
+Each becomes free functions in its header (or a namespace), or members of the one class that uses it.
+
+## Status
+
+- Step 0 (the check): done 2026-12-02. `tools/checkViewOwnership.py` (self-test built in, runs first) is a CMake target that
+  `curvy_core` depends on; it passes with the 19 classes allowed and fails on any new one.
+- Step 1 (`RampEditorCard`): done 2026-12-02. The class is a `SubView` (content as its own child, `connect`, `Delegate` callbacks).
+  `NodePanel` creates it once with `new` + `pickerHost_.addChild`, keeps a raw pointer (the host outlives the panel), subscribes with
+  `connect` and closes it in its destructor. Out of `ALLOWED`. The tests needed no change (they go through `NodePanel`).
+- Wider cleanup, done 2026-12-02 (curvyTests 1473 pass, 1 skipped):
+  - `RampModel` is a `newui::Model` (onChanged on every change, `load()`, not copyable); the curve view, the thumbnail and the card
+    subscribe instead of being refreshed by hand (docs/ramp-editor.md).
+  - `DockController`, `FloatingPanels` and `PanelsMenu` folded into `PanelsController` (docs/docks-and-panels.md); `ScriptsMenu` folded
+    into `scriptingcontroller.h` (free `scriptsIn`, `readScript`, `scriptsMenuEntries`); `popupMenu()` free in `popupmenu.h`.
+  - `SelectionModel`, `TimelineRowModel`, `AssetManagerModel`, `NewDocumentModel` and `PaletteImageModel` are `newui::Model`s; the two
+    dialog sessions refresh from onChanged (one `ScopedConnection` each) and the dialogs copy with `assign()`. `SelectionModel::clear()`
+    is `void` (Model's); callers that need to know test `empty()` first. `DimensionModel` is `DimensionEditor` (it edits, holds no view state).
+  - The check also refuses views in nested structs and containers, `Frame` / `Connections` members, static-only classes and `*Model`
+    classes that are not `newui::Model`s; `ALLOWED` is per rule. CLAUDE.md states the rules.
+  - `NodePanel` subscribes to the colour picker (which lives in the picker host and outlives the panel) with `connect`.
+- Steps 2-9, the ten found by the check and the static-only classes: not started.

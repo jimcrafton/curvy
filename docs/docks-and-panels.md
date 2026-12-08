@@ -1,0 +1,46 @@
+# Docks and panels
+
+`PanelsController` (`include/curvy/panelscontroller.h`, `src/panelscontroller.cpp`) is the one class for the workspace's dock areas and
+panels. It is a `newui::Controller` owned by the root view, built before the panels and the `WorkspaceContext` (which refers to its
+layout). It does not own the panels: the root view does, and the dock and the floating frames parent them.
+
+Until 2026-12-02 this was four classes: `DockController` (dock areas), `FloatingPanels` (floating windows), `PanelsMenu` (static menu
+builders) and `PanelsController`. They were merged under CQ-02 (docs/view-ownership-plan.md): `DockController` held splitters and areas
+without being a view or a controller and kept a `Connections` member; `PanelsMenu` was a class of static functions.
+
+## Dock areas
+
+`Resources/workspace.newui`: topSplitter > bottomSplitter > leftSplitter > rightSplitter, each holding its area and the rest.
+
+- A double-click on a splitter hides the area beside it; a second one brings it back at the size it had.
+- Dragging resizes it, never below `Settings::minDockSize` and never leaving the canvas less than that; a drag step that would is ignored
+  and the divider stays where it was last valid. Dragging a hidden area's splitter opens it.
+- Sizes and hidden flags live in `Settings::docks`. Each change fires `onSettingsChanged` (save) and `onVisibilityChanged`.
+- API: `dockCollapsed`, `dockSize`, `setDockCollapsed`, `setDockSize`, `refreshDocks` (after the settings changed elsewhere; saves
+  nothing), `ensureShown`, `toggle` (also says "Left area hidden" in the status), `setRightDockWidened`, `dockSplitter`, `dockArea`.
+
+## Floating windows
+
+One `PanelFrame` (a `ToolFrame`) for every panel `DockLayout` says is floating, made on its first tear-off and owned by the controller.
+
+- The panel view moves into the frame and back into its dock, so it keeps its state and its controllers.
+- Closing the frame, or the panel's own Close while it floats, docks the panel back at the bottom of its dock (the layout does that; the
+  frames follow on the layout's `onChanged`).
+- A frame is hidden, never destroyed, when its panel goes back: the close arrives from inside the frame's own message handler. The next
+  tear-off reuses it. A frame whose window the main window took down frees itself; `notification` forgets it.
+- Dragging the caption over the dock outlines the drop line (`hoverFloating`); releasing over the dock docks it there (`dropFloating`).
+- API: `floatingFrame`, `floatingShowing`, `floatingPosition`, `hoverFloating`, `dropFloating`.
+
+## Menus
+
+Menus are built as `PanelMenuEntry` lists and shown with `presentMenu`, which is `popupMenu()` (`include/curvy/popupmenu.h`, a native
+popup that blocks until the user picks) unless a test replaces it.
+
+- `panelsMenuEntries(dockShown)`: the top bar's Panels button. Every panel with a tick on the shown ones; clicking one shows or hides it,
+  and a docked panel shown from it opens the dock. The last line shows or hides the dock.
+- `panelMenuEntries(panel, floatAt)`: a panel's own "..." button. Collapse / Expand (not while floating), Float or Dock, Hide.
+
+## Saved state
+
+`restore()` applies `Settings::panels` (order, hidden, collapsed, floating position, a height the user dragged); from then on every
+layout change is captured back (`capture()`) and reported through `onSettingsChanged`.

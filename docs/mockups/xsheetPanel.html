@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy xsheet panel</title>
+<!-- The body of the right dock's Xsheet panel (docs/timeline-research.md, "Owner's decision", 2026-12-01): the exposure grid laid vertically, frames
+     down and columns across (drawings, switches, and the keys of the selection's parameters), the frame at the playhead highlighted. xsheetView is drawn in
+     code: a column head per layer or switch (colour chip, name), a row per frame, the value where it changes and a bar where it is held. Selecting cells
+     and typing a number sets the drawing or switch value, as in the timeline. Follow keeps the playhead's frame in view while it moves. The panel tears
+     off into a floating window like every right-dock panel. Colours come from the theme at run time.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/xsheetPanel.html -o Resources/xsheetPanel.newui --name xsheetPanel --fragment -->
+<link rel="stylesheet" href="preview.css">
+<style>
+  body { width: 266px; height: 420px; margin: 0; font-family: "Segoe UI", sans-serif; font-size: 12px; }
+  #xsheetPanelBox { display: flex; flex-direction: column; gap: 4px; padding: 6px; width: 266px; height: 420px; }
+  #xsheetTop { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 24px; }
+  #xsheetCaption { flex-grow: 1; }
+  #xsheetFollowCaption { width: 44px; }
+  #xsheetView { flex-grow: 1; }
+</style>
+</head>
+<body>
+  <div id="xsheetPanelBox">
+    <div id="xsheetTop">
+      <span id="xsheetCaption">Selected layers</span>
+      <input id="xsheetFollow" type="checkbox" checked><span id="xsheetFollowCaption">Follow</span>
+    </div>
+    <canvas id="xsheetView"></canvas>
+  </div>
+</body>
+</html>
