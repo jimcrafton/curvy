@@ -1,11 +1,15 @@
 #pragma once
 
+#include "curvy/timelinecurves.h"
+
 #include <newui/delegate.h>
 
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace pybind11 {
     class object;
@@ -17,7 +21,6 @@ namespace curvy {
     class KeyMap;
     class MessageLog;
     class TaskCenter;
-    class TimelineController;
     class SketchDocument;
     class SelectionModel;
     struct SnapOptions;
@@ -26,22 +29,26 @@ namespace curvy {
     // called once, by ScriptConsole, on the main thread.
     void registerCurvyModule();
 
-    // What `curvy.commands` works on: the editor's command registry and key map, a way to run one command, and what to do after the key map changed
-    // (the window re-binds its Actions and saves keymap.json5). Set by the window on the main thread; calls from scripts reach it through the main thread.
+    // What `curvy.commands` works on: the editor's command registry and key map, running one command, what to do after the key map changed, and the
+    // commands scripts register. ScriptingController implements it and sets it on the main thread; calls from scripts reach it through the main thread.
     // @reflect ignore=true
-    struct ScriptCommandHost {
-        CommandRegistry* commands = nullptr;
-        KeyMap* keys = nullptr;
-        std::function<bool(const std::string&)> run;   // false when the command is unknown or disabled
-        std::function<void()> keysChanged;
+    class ScriptCommandHost {
+    public:
+        virtual ~ScriptCommandHost() = default;
+        virtual CommandRegistry& commandRegistry() = 0;
+        virtual KeyMap& keyMap() = 0;
+        // False when the command is unknown or disabled.
+        virtual bool runCommand(const std::string& id) = 0;
+        // The key map changed: the window re-binds its Actions and saves keymap.json5.
+        virtual void keyMapChanged() = 0;
         // Adds a command a script registers (or refreshes one the same script registered before), with an optional default key ("Ctrl+K", "" for none) in
         // a context. Its handler runs the script's callback. Returns "" when done, else why not (a built-in command has that id, the key is not allowed).
-        std::function<std::string(const std::string& id, const std::string& title, const std::string& category, const std::string& context,
-                                  const std::string& key)> addCommand;
+        virtual std::string addScriptCommand(const std::string& id, const std::string& title, const std::string& category, const std::string& context,
+                                             const std::string& key) = 0;
         // Removes a command a script registered (a built-in one is refused). Returns "" when done, else why not.
-        std::function<std::string(const std::string& id)> removeCommand;
+        virtual std::string removeScriptCommand(const std::string& id) = 0;
     };
-    void setScriptCommandHost(const ScriptCommandHost* host);
+    void setScriptCommandHost(ScriptCommandHost* host);
     // Clears the host only if it is still `host` (a window that closes after a newer one opened leaves the newer one alone).
     void clearScriptCommandHost(const ScriptCommandHost* host);
 
@@ -56,11 +63,36 @@ namespace curvy {
     // Clears the host only if it is still `host`.
     void clearScriptActivityHost(const ScriptActivityHost* host);
 
+    // What curvy.timeline calls on the window's timeline: its rows, the keys picked in it, copy and paste, Curves mode and the full view.
+    // TimelineController implements it.
+    // @reflect ignore=true
+    class ScriptTimeline {
+    public:
+        virtual ~ScriptTimeline() = default;
+        virtual TimelineRowModel& rows() = 0;
+        virtual std::vector<KeyRef> selectedKeys() const = 0;
+        virtual void setSelectedKeys(const std::vector<KeyRef>& keys) = 0;
+        virtual void copySelectedKeys() = 0;
+        virtual void pasteKeys(std::optional<int> frame) = 0;
+        virtual const std::vector<KeyCopy>& copiedKeys() const = 0;
+        virtual bool isCurves() const = 0;
+        virtual void setCurves(bool on) = 0;
+        virtual bool isNormalised() const = 0;
+        virtual void setNormalised(bool on) = 0;
+        virtual void fitCurves() = 0;
+        virtual bool isFullView() const = 0;
+        virtual void setFullView(bool on) = 0;
+        virtual bool isCurveShown(const CurveId& curve) const = 0;
+        virtual void setCurveShown(const CurveId& curve, bool shown) = 0;
+        virtual std::optional<CurveId> editedCurve() const = 0;
+        virtual void setEditedCurve(std::optional<CurveId> curve) = 0;
+    };
+
     // What curvy.timeline reaches: the window's timeline (its rows and selected keys) and the document it shows. Set by the
     // TimelineController while it lives, on the main thread; the calls run on the main thread.
     // @reflect ignore=true
     struct ScriptTimelineHost {
-        TimelineController* timeline = nullptr;
+        ScriptTimeline* timeline = nullptr;
         SketchDocument* document = nullptr;
     };
     void setScriptTimelineHost(const ScriptTimelineHost* host);

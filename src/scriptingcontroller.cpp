@@ -136,7 +136,7 @@ namespace curvy {
     }
 
     void ScriptingController::beforeDestruction() {
-        clearScriptCommandHost(&host_);
+        clearScriptCommandHost(this);
         clearScriptActivityHost(&activityHost_);
         if (console_ != nullptr) {
             console_->abort();   // a background script edits the document that is about to go
@@ -515,22 +515,26 @@ namespace curvy {
     }
 
     void ScriptingController::wireCommands() {
-        // A script's commands.run skips the busy gate: the script is the task that is busy.
-        host_.commands = &commands_.registry();
-        host_.keys = &commands_.keyMap();
-        host_.run = [this](const std::string& id) {
-            const bool ran = commands_.registry().run(id);
-            input_.syncOptionsCard();
-            return ran;
-        };
-        host_.addCommand = [this](const std::string& id, const std::string& title, const std::string& category, const std::string& context,
-                                  const std::string& key) { return addScriptCommand(id, title, category, context, key); };
-        host_.removeCommand = [this](const std::string& id) { return removeScriptCommand(id); };
-        host_.keysChanged = [this] {
-            commands_.applyKeyMap(commands_.keyMap());
-            commands_.saveKeyMap();
-        };
-        setScriptCommandHost(&host_);
+        setScriptCommandHost(this);
+    }
+
+    CommandRegistry& ScriptingController::commandRegistry() {
+        return commands_.registry();
+    }
+
+    KeyMap& ScriptingController::keyMap() {
+        return commands_.keyMap();
+    }
+
+    bool ScriptingController::runCommand(const std::string& id) {
+        const bool ran = commands_.registry().run(id);
+        input_.syncOptionsCard();
+        return ran;
+    }
+
+    void ScriptingController::keyMapChanged() {
+        commands_.applyKeyMap(commands_.keyMap());
+        commands_.saveKeyMap();
     }
 
     std::string ScriptingController::addScriptCommand(const std::string& id, const std::string& title, const std::string& category, const std::string& context,

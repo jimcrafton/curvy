@@ -17,7 +17,8 @@
 #include "curvy/sketchdocument.h"
 #include "curvy/snapper.h"
 #include "curvy/taskcenter.h"
-#include "curvy/timelinecontroller.h"
+#include "curvy/timelinecurves.h"
+#include "curvy/timelinerows.h"
 #include "curvy/tracedimensions.h"
 #include "curvy/wranglecheck.h"
 
@@ -1905,21 +1906,21 @@ namespace curvy {
 
     namespace {
 
-        const ScriptCommandHost*& commandHost() {
-            static const ScriptCommandHost* host = nullptr;
+        ScriptCommandHost*& commandHost() {
+            static ScriptCommandHost* host = nullptr;
             return host;
         }
 
-        const ScriptCommandHost& requireCommandHost() {
-            const ScriptCommandHost* host = commandHost();
-            if (host == nullptr || host->commands == nullptr || host->keys == nullptr) {
+        ScriptCommandHost& requireCommandHost() {
+            ScriptCommandHost* host = commandHost();
+            if (host == nullptr) {
                 throw std::runtime_error("the editor's commands are not available here");
             }
             return *host;
         }
 
-        const CommandRegistry::Entry& requireCommand(const ScriptCommandHost& host, const std::string& id) {
-            const CommandRegistry::Entry* entry = host.commands->find(id);
+        const CommandRegistry::Entry& requireCommand(ScriptCommandHost& host, const std::string& id) {
+            const CommandRegistry::Entry* entry = host.commandRegistry().find(id);
             if (entry == nullptr) {
                 throw std::invalid_argument("no command '" + id + "'");
             }
@@ -1927,8 +1928,8 @@ namespace curvy {
         }
 
         // The context a call without one means: where the command's first key is bound, "global" for a command with no key.
-        std::string defaultContext(const ScriptCommandHost& host, const std::string& id) {
-            const std::vector<KeyMap::Binding> bindings = host.keys->bindingsFor(id);
+        std::string defaultContext(ScriptCommandHost& host, const std::string& id) {
+            const std::vector<KeyMap::Binding> bindings = host.keyMap().bindingsFor(id);
             return bindings.empty() ? std::string("global") : bindings.front().context;
         }
 
@@ -1958,13 +1959,13 @@ namespace curvy {
             std::map<std::string, std::vector<std::string>> shortcuts;   // context -> keys
         };
 
-        ScriptCommand describeCommand(const ScriptCommandHost& host, const CommandRegistry::Entry& entry) {
+        ScriptCommand describeCommand(ScriptCommandHost& host, const CommandRegistry::Entry& entry) {
             ScriptCommand command;
             command.id = entry.id;
             command.title = entry.title;
             command.category = entry.category;
-            command.enabled = host.commands->enabled(entry.id);
-            for (const KeyMap::Binding& binding : host.keys->bindingsFor(entry.id)) {
+            command.enabled = host.commandRegistry().enabled(entry.id);
+            for (const KeyMap::Binding& binding : host.keyMap().bindingsFor(entry.id)) {
                 command.shortcuts[binding.context].push_back(KeyMap::formatKey(binding.key));
             }
             return command;
@@ -1973,12 +1974,6 @@ namespace curvy {
         // Looked up when needed: a module object captured by a function that outlives the interpreter would be released too late.
         py::object scriptCommandModule() {
             return py::module_::import("sys").attr("modules")["curvy.commands"];
-        }
-
-        void keysChanged(const ScriptCommandHost& host) {
-            if (host.keysChanged) {
-                host.keysChanged();
-            }
         }
 
         // One entry of curvy.input.assets().
@@ -2165,25 +2160,25 @@ namespace curvy {
                 .def("__repr__", [](const ScriptCommand& c) { return "Command('" + c.id + "')"; });
 
             commands.def("list", [](const std::optional<std::string>& search) {
-                const ScriptCommandHost& host = requireCommandHost();
+                ScriptCommandHost& host = requireCommandHost();
                 std::vector<ScriptCommand> result;
-                for (const CommandRegistry::Entry* entry : host.commands->search(search.value_or(std::string()))) {
+                for (const CommandRegistry::Entry* entry : host.commandRegistry().search(search.value_or(std::string()))) {
                     result.push_back(describeCommand(host, *entry));
                 }
                 return result;
             }, py::arg("search") = py::none(),
                "Every command, in registration order, as Command objects. `search` keeps those whose id, title or category contains every word (case-insensitive).");
             commands.def("get", [](const std::string& id) {
-                const ScriptCommandHost& host = requireCommandHost();
+                ScriptCommandHost& host = requireCommandHost();
                 return describeCommand(host, requireCommand(host, id));
             }, py::arg("id"), "The Command with this id; ValueError if there is none.");
             commands.def("run", [](const std::string& id) {
-                const ScriptCommandHost& host = requireCommandHost();
+                ScriptCommandHost& host = requireCommandHost();
                 requireCommand(host, id);
                 if (id == "edit.undo" || id == "edit.redo") {
                     throw std::invalid_argument("use doc.undo() / doc.redo() from a script: the run's undo step is kept as one");
                 }
-                if (!host.run || !host.run(id)) {
+                if (!host.runCommand(id)) {
                     throw std::runtime_error("the command '" + id + "' is not available right now");
                 }
             }, py::arg("id"),
@@ -2191,15 +2186,15 @@ namespace curvy {
             commands.def("contexts", []() { return KeyMap::contexts(); },
                          "The contexts a shortcut can belong to: 'global', 'canvas', 'trace', 'graph', 'textInput', 'ring'. A key counts in its context and the ones below it.");
             commands.def("shortcut", [](const std::string& id, const std::optional<std::string>& context) {
-                const ScriptCommandHost& host = requireCommandHost();
+                ScriptCommandHost& host = requireCommandHost();
                 requireCommand(host, id);
                 const std::string where = context.value_or(defaultContext(host, id));
                 requireContext(where);
-                return keyNames(host.keys->keysFor(id, where));
+                return keyNames(host.keyMap().keysFor(id, where));
             }, py::arg("id"), py::arg("context") = py::none(),
                "The key names of a command in one context, e.g. ['Ctrl+Y', 'Ctrl+Shift+Z']. Without a context, the one the command's first key is bound in ('global' when it has none).");
             commands.def("set_shortcut", [](const std::string& id, const py::object& keys, const std::optional<std::string>& context) {
-                const ScriptCommandHost& host = requireCommandHost();
+                ScriptCommandHost& host = requireCommandHost();
                 requireCommand(host, id);
                 const std::string where = context.value_or(defaultContext(host, id));
                 requireContext(where);
@@ -2219,25 +2214,22 @@ namespace curvy {
                     }
                     parsed.push_back(key);
                 }
-                if (!host.keys->setKeys(id, where, parsed)) {
+                if (!host.keyMap().setKeys(id, where, parsed)) {
                     throw std::invalid_argument("could not set the shortcut of '" + id + "'");
                 }
-                keysChanged(host);
+                host.keyMapChanged();
             }, py::arg("id"), py::arg("keys"), py::arg("context") = py::none(),
                "Replaces the keys of a command in one context with `keys` (one name or a list, e.g. 'Ctrl+K'); '' or [] unbinds it there. The change is saved in keymap.json5. ValueError for an unknown command or context, or a key that cannot be assigned.");
             commands.def("reset", [](const std::string& id) {
-                const ScriptCommandHost& host = requireCommandHost();
+                ScriptCommandHost& host = requireCommandHost();
                 requireCommand(host, id);
-                host.keys->reset(id);
-                keysChanged(host);
+                host.keyMap().reset(id);
+                host.keyMapChanged();
             }, py::arg("id"), "Puts the command's shortcuts back to the defaults, in every context.");
             commands.attr("_callbacks") = py::dict();
             commands.def("register", [](const std::string& id, const std::string& title, const py::object& callback, const std::string& category,
                                                 const std::string& shortcut, const std::string& context) {
-                const ScriptCommandHost& host = requireCommandHost();
-                if (!host.addCommand) {
-                    throw std::runtime_error("the editor cannot add commands here");
-                }
+                ScriptCommandHost& host = requireCommandHost();
                 if (id.empty() || !std::all_of(id.begin(), id.end(), [](unsigned char c) { return std::isalnum(c) != 0 || c == '.' || c == '_' || c == '-'; })) {
                     throw std::invalid_argument("a command id is letters, digits, '.', '_' and '-' (like 'my.sortLayers')");
                 }
@@ -2254,20 +2246,17 @@ namespace curvy {
                         throw std::invalid_argument("'" + shortcut + "' needs Ctrl or Alt in the '" + context + "' context: a bare key would fire while typing");
                     }
                 }
-                const std::string error = host.addCommand(id, title, category, context, shortcut);
+                const std::string error = host.addScriptCommand(id, title, category, context, shortcut);
                 if (!error.empty()) {
                     throw std::invalid_argument(error);
                 }
                 scriptCommandModule().attr("_callbacks")[py::str(id)] = callback;
-                keysChanged(host);
+                host.keyMapChanged();
             }, py::arg("id"), py::arg("title"), py::arg("callback"), py::arg("category") = "Script", py::arg("shortcut") = "", py::arg("context") = "canvas",
                "Adds your own command to the editor: `callback(doc)` runs, as a script run (one undo step), when the command is chosen from the palette (Ctrl+Shift+P), the Keyboard settings or its shortcut. `shortcut` ('Ctrl+K') is the default key in `context` (default 'canvas'; 'global' and 'textInput' keys need Ctrl or Alt); the user can change it on the Keyboard page. Registering the same id again replaces the command; an id that belongs to a built-in command raises ValueError. The command lasts until the editor closes: run the script again to bring it back.");
             commands.def("unregister", [](const std::string& id) {
-                const ScriptCommandHost& host = requireCommandHost();
-                if (!host.removeCommand) {
-                    throw std::runtime_error("the editor cannot remove commands here");
-                }
-                const std::string error = host.removeCommand(id);
+                ScriptCommandHost& host = requireCommandHost();
+                const std::string error = host.removeScriptCommand(id);
                 if (!error.empty()) {
                     throw std::invalid_argument(error);
                 }
@@ -2275,7 +2264,7 @@ namespace curvy {
                 if (callbacks.contains(py::str(id))) {
                     PyDict_DelItemString(callbacks.ptr(), id.c_str());
                 }
-                keysChanged(host);
+                host.keyMapChanged();
             }, py::arg("id"),
                "Removes a command a script added with register(), with its shortcut. Keys the user set for it on the Keyboard page are kept and come back if it is registered again. ValueError for an unknown id or a built-in command.");
             commands.def("_invoke", [](const std::string& id, const py::object& doc) {
@@ -2477,7 +2466,7 @@ namespace curvy {
                 rows.setPinned(pinned);
             }, py::arg("pinned"), "Pins the rows to the objects selected now, or lets them follow the selection again.");
             timeline.def("copy_keys", []() {
-                TimelineController& controller = *requireTimeline().timeline;
+                ScriptTimeline& controller = *requireTimeline().timeline;
                 controller.copySelectedKeys();
                 return controller.copiedKeys().size();
             }, "Copies the picked keys (as the ring's Copy does); returns how many.");
@@ -2503,7 +2492,7 @@ namespace curvy {
             timeline.def("full_view", []() { return requireTimeline().timeline->isFullView(); },
                          "True while the timeline has the canvas area (the 'Canvas > Dope sheet' crumb).");
             timeline.def("set_full_view", [](bool on) {
-                TimelineController& controller = *requireTimeline().timeline;
+                ScriptTimeline& controller = *requireTimeline().timeline;
                 controller.setFullView(on);
                 if (on && !controller.isFullView()) {
                     throw std::runtime_error("the full view needs an open document");
@@ -2511,15 +2500,15 @@ namespace curvy {
             }, py::arg("on"));
             timeline.def("curve_shown", [](const py::object& node, const std::string& param) {
                 const ScriptTimelineHost& host = requireTimeline();
-                return host.timeline->view().isCurveShown(CurveId(refOf(*host.document, node), param));
+                return host.timeline->isCurveShown(CurveId(refOf(*host.document, node), param));
             }, py::arg("node"), py::arg("param"), "Whether a parameter's curve shows in Curves mode (its row's chip).");
             timeline.def("set_curve_shown", [](const py::object& node, const std::string& param, bool shown) {
                 const ScriptTimelineHost& host = requireTimeline();
-                host.timeline->view().setCurveShown(CurveId(refOf(*host.document, node), param), shown);
+                host.timeline->setCurveShown(CurveId(refOf(*host.document, node), param), shown);
             }, py::arg("node"), py::arg("param"), py::arg("shown"));
             timeline.def("edited_curve", []() -> py::object {
                 const ScriptTimelineHost& host = requireTimeline();
-                const std::optional<CurveId> curve = host.timeline->view().editedCurve();
+                const std::optional<CurveId> curve = host.timeline->editedCurve();
                 if (!curve || !host.document->hasNode(curve->first)) {
                     return py::none();
                 }
@@ -2528,13 +2517,13 @@ namespace curvy {
             timeline.def("set_edited_curve", [](const py::object& node, const std::optional<std::string>& param) {
                 const ScriptTimelineHost& host = requireTimeline();
                 if (node.is_none()) {
-                    host.timeline->view().setEditedCurve(std::nullopt);
+                    host.timeline->setEditedCurve(std::nullopt);
                     return;
                 }
                 if (!param) {
                     throw py::value_error("set_edited_curve needs the parameter's name with a node");
                 }
-                host.timeline->view().setEditedCurve(CurveId(refOf(*host.document, node), *param));
+                host.timeline->setEditedCurve(CurveId(refOf(*host.document, node), *param));
             }, py::arg("node"), py::arg("param") = py::none(), "Edits only this curve; set_edited_curve(None) edits every shown curve again.");
             for (const char* name : {"rows", "scope", "set_scope", "set_open", "selected_keys", "select_keys", "pinned", "set_pinned", "copy_keys",
                                      "paste_keys", "mode", "set_mode", "normalised", "set_normalised", "fit_curves", "full_view", "set_full_view",
@@ -2565,7 +2554,7 @@ namespace curvy {
         }
     }
 
-    void setScriptCommandHost(const ScriptCommandHost* host) {
+    void setScriptCommandHost(ScriptCommandHost* host) {
         commandHost() = host;
     }
 

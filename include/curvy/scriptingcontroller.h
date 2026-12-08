@@ -52,7 +52,7 @@ namespace curvy {
     // script, the Scripts menu, the startup and command-line scripts and the commands scripts register. Owned by the root view; whoever owns
     // what it is given frees it first. Freeing it aborts a running script.
     // @reflect ignore=true
-    class ScriptingController : public newui::Controller {
+    class ScriptingController : public newui::Controller, public ScriptCommandHost {
     public:
         // `console` as setConsole takes it. The two Python panels are made before this, both or neither (none without a console).
         ScriptingController(WorkspaceContext& context, GraphView& graph, CommandsController& commands, CanvasInputController& input,
@@ -65,8 +65,20 @@ namespace curvy {
         void attachNodePanel(NodePanel& panel);
         // The top bar's Scripts button.
         void bindViews(PanelsController& panels);
-        // What curvy.commands reaches; after the commands have their Actions.
+        // Sets this as what curvy.commands reaches; after the commands have their Actions.
         void wireCommands();
+
+        // ---- ScriptCommandHost (curvy.commands) ----
+        CommandRegistry& commandRegistry() override;
+        KeyMap& keyMap() override;
+        // Skips the busy gate: the script is the task that is busy.
+        bool runCommand(const std::string& id) override;
+        void keyMapChanged() override;
+        // curvy.commands.register: adds (or refreshes) a script's command and its Action. "" when done, else why not.
+        std::string addScriptCommand(const std::string& id, const std::string& title, const std::string& category, const std::string& context,
+                                     const std::string& key) override;
+        // curvy.commands.unregister: removes a command a script registered, with its Action and default keys. "" when done, else why not.
+        std::string removeScriptCommand(const std::string& id) override;
         // The parts of the settings that concern scripts.
         void applySettings();
 
@@ -111,11 +123,6 @@ namespace curvy {
         void finishCommandLineRun(int code);
         void flushCommandLineOutput(const std::string& text);
         void cancelCommandLineTimer();
-        // curvy.commands.register: adds (or refreshes) a script's command and its Action. "" when done, else why not.
-        std::string addScriptCommand(const std::string& id, const std::string& title, const std::string& category, const std::string& context,
-                                     const std::string& key);
-        // curvy.commands.unregister: removes a command a script registered, with its Action and default keys. "" when done, else why not.
-        std::string removeScriptCommand(const std::string& id);
 
         WorkspaceContext& context_;
         GraphView& graph_;
@@ -138,7 +145,6 @@ namespace curvy {
         newui::RunLoop::TimerHandle commandLineTimer_ = newui::RunLoop::kInvalidTimerHandle;
         std::size_t commandLinePrinted_ = 0;
         std::set<std::string> commandIds_;   // the commands scripts registered (the only ones a script may replace)
-        ScriptCommandHost host_;             // what curvy.commands uses; set in wireCommands
         ScriptActivityHost activityHost_;    // what curvy.log, curvy.messages and curvy.tasks use
     };
 

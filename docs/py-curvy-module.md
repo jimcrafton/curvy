@@ -712,7 +712,10 @@ whether anything changed; `ValueError` for `last < first` or an unknown paramete
 
 **The timeline (2026-12-01): `curvy.timeline`.** A submodule that reaches the window's timeline through `ScriptTimelineHost`
 (`include/curvy/scriptmodule.h`), which `TimelineController` sets while it lives and clears in `beforeDestruction` (the same pattern as
-`ScriptActivityHost`); without a window the calls raise "the editor's timeline is not available here". Every call runs on the main thread
+`ScriptActivityHost`); without a window the calls raise "the editor's timeline is not available here". The host holds a `ScriptTimeline*`,
+an interface in `scriptmodule.h` with exactly the calls the submodule makes; `TimelineController` implements it, so `scriptmodule.cpp`
+does not include the controller (2026-12-07, `docs/reorganize-plan.md` R4). A call the submodule needs from the timeline goes on that
+interface first. Test with a stand-in timeline: `ScriptModule.theTimelineModuleWorksThroughTheScriptTimelineInterface`. Every call runs on the main thread
 (`guarded`). `rows()` gives `curvy.timeline.Row` snapshots (`kind` 'document' / 'layer' / 'group' / 'param', `depth`, `label`, `object` and
 `node` as node handles or None, `param`, `open`, `frames`, `expression`, `stepped`); `scope()` / `set_scope('selected' | 'all')`;
 `set_open(object, bool)`; `selected_keys()` and `select_keys(keys)` read and set the keys picked in the timeline (keys that do not exist are
@@ -801,13 +804,14 @@ The editor's commands (`CommandRegistry`, docs/actions-plan.md, docs/command-ind
   are refused in either stroke. While the editor waits for the second stroke the status bar shows `Ctrl+K, ... (Esc cancels)`; any other key ends the wait and
   is swallowed. A one-stroke key that equals a chord's first stroke wins, so the chord could never start (the Keyboard page and `KeyMap::conflicts` report it).
 
-How it reaches the window: `ScriptCommandHost` (in `scriptmodule.h`: the registry, the key map, a `run` function and a `keysChanged` function) is
-set by `ScriptingController::wireCommands` (registry and key map are the `CommandsController`'s) with `setScriptCommandHost` and cleared when that controller is freed, with `clearScriptCommandHost(&host)` (which only
+How it reaches the window: `ScriptCommandHost` (in `scriptmodule.h`) is an interface: `commandRegistry()`, `keyMap()`, `runCommand(id)`,
+`keyMapChanged()`, `addScriptCommand(...)` and `removeScriptCommand(id)`. `ScriptingController` implements it (registry and key map are the
+`CommandsController`'s), sets itself with `setScriptCommandHost(this)` in `wireCommands` and clears itself in `beforeDestruction`, with `clearScriptCommandHost(this)` (which only
 clears when the host is still that one, like the snap pointer). Without a host (a plain console) every call raises RuntimeError "not available". Each
-function is wrapped with `guarded(...)`, so a script on a worker thread reaches the registry and key map on the main thread. `keysChanged` makes the
+function is wrapped with `guarded(...)`, so a script on a worker thread reaches the registry and key map on the main thread. `keyMapChanged` makes the
 window re-bind its Actions (`CommandsController::applyKeyMap`) and save `keymap.json5`, so a script's shortcut survives a restart exactly like one set on the Keyboard page.
 
-Tests (`tests/test_scriptmodule.cpp`, a `CommandHostFixture` with a small registry): `ScriptModule.commandsListAndDescribeTheRegistry`,
+Tests (`tests/test_scriptmodule.cpp`, `CommandHostFixture`, a `ScriptCommandHost` with a small registry): `ScriptModule.commandsListAndDescribeTheRegistry`,
 `commandsRunAndRefuseWhatCannotRun`, `commandsReadAndChangeShortcuts`, `commandsRejectBadShortcuts`, `commandsAreUnavailableWithoutAWindow`.
 
 #### Registering your own commands: `commands.register` (2026-11-22, AC-01 phase 8)
@@ -826,7 +830,7 @@ on the Keyboard page like any other). `callback(doc)` runs as an ordinary script
   the callback in `_callbacks`. ValueError for an unknown id or a built-in command. Keys the user set for it stay in `keymap.json5` (they move to `pending_`) and
   apply again if the command is registered again. `CommandRegistry::remove` erases the entry (so `Entry` pointers die with it), `KeyMap::removeDefaults`
   forgets it, and the controller's Actions live in a `std::list` so removing one leaves the others where the run loop points. Hook:
-  `ScriptCommandHost::removeCommand` (`ScriptingController::removeScriptCommand`).
+  `ScriptCommandHost::removeScriptCommand` (implemented by `ScriptingController`).
 - A key the user set for a script command is kept in `keymap.json5` even while the script has not run: `KeyMap` keeps overrides of commands it does not know
   (`pending_`) and applies them when `addDefaults` sees the command.
 - The callbacks live in `curvy.commands._callbacks` (a dict in the module, released with the interpreter); the module is looked up by name when needed, never
@@ -839,7 +843,7 @@ script runs (`doc`, console output, time limit, one undo step) named `startup/<f
 rest still run; an empty or unreadable file is skipped. If a `--open` file is still loading the run waits for it. The folder is not created for the user, and a
 window without a settings path (the unit tests) never reads it. Trust: the folder is the user's own, like `scripts/`, so there is no allow prompt.
 
-`ScriptCommandHost::addCommand` is the hook (`ScriptingController::addScriptCommand`: `CommandRegistry::add` or `replace`, `KeyMap::addDefaults`, one Action).
+`ScriptCommandHost::addScriptCommand` is the hook (`ScriptingController`'s: `CommandRegistry::add` or `replace`, `KeyMap::addDefaults`, one Action).
 Tests: `ScriptModule.aScriptRegistersItsOwnCommandAndTheEditorRunsItsCallbackWithTheDocument`, `registeringRefusesBadIdsCallbacksKeysAndBuiltInCommands`, and
 `MarqueeTest.aScriptCanRegisterACommandWithAKeyAndRegisteringAgainReplacesIt` (the real window). Chords and unregister: `commandsTakeChordShortcuts`,
 `aScriptUnregistersItsOwnCommandButNotABuiltInOne`. The startup runner and `removeScriptCommand` are controller code with no unit test (private members); a GUI

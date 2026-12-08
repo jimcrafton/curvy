@@ -103,6 +103,9 @@ controller. The other hosts already reach the workspace through plain members; t
   };
   ```
   `ScriptTimelineHost::timeline` becomes `ScriptTimeline*`.
+  Done 2026-12-07 with 17 calls, not six: since this plan was written the scripts also reach Curves mode, Normalise, Fit, the full
+  view and which curves are shown and edited (`isCurves` / `setCurves`, `isNormalised` / `setNormalised`, `fitCurves`, `isFullView` /
+  `setFullView`, `isCurveShown` / `setCurveShown`, `editedCurve` / `setEditedCurve`; the last four forward to `TimelineView`).
 - `TimelineController : public newui::Controller, public ScriptTimeline`, marking the six as `override`
   (`timelinecontroller.h:55-86`; `pasteKeys` keeps its default argument on the controller).
 - `scriptmodule.cpp` drops `#include "curvy/timelinecontroller.h"` and uses `timelinerows.h` / `graphdocument.h`.

@@ -29,7 +29,7 @@ namespace curvy {
     // (or stops at its end with Loop off) and stops when the bottom dock is hidden. Owned by the root view; whoever owns what `context`
     // and `panels` refer to frees it first.
     // @reflect ignore=true
-    class TimelineController : public newui::Controller {
+    class TimelineController : public newui::Controller, public ScriptTimeline {
     public:
         // The timeline in the bottom dock and the right dock's Timeline panel, both made before this. The panel shows the settings and has
         // what is typed there applied to the document; a value the document refuses, or a work range outside the animation, is said in
@@ -52,13 +52,13 @@ namespace curvy {
 
         TimelineView& view() { return view_; }
         // The timeline's rows: rebuilt after every graph change, selection change and new document, and when a row is opened or closed.
-        TimelineRowModel& rows() { return rows_; }
+        TimelineRowModel& rows() override { return rows_; }
 
         // ---- Selected keys ----
         // The keys picked in the timeline (not the canvas selection). Keys that an edit or undo removed drop out; a key that was moved is
         // followed to its new time.
-        std::vector<KeyRef> selectedKeys() const { return std::vector<KeyRef>(keys_.begin(), keys_.end()); }
-        void setSelectedKeys(const std::vector<KeyRef>& keys);
+        std::vector<KeyRef> selectedKeys() const override { return std::vector<KeyRef>(keys_.begin(), keys_.end()); }
+        void setSelectedKeys(const std::vector<KeyRef>& keys) override;
         void clearSelectedKeys() { setSelectedKeys({}); }
         // A press on a key of row `row` (index into rows().rows()) at `frame`: a parameter's key, or every key on that frame under a
         // summary row. Replaces the selection unless those keys are all selected already (so a drag can start on any of them);
@@ -81,9 +81,9 @@ namespace curvy {
         static constexpr float kEaseInfluence = 0.5f;
         // Copy keeps the selected keys (GraphDocument::copyGraphKeys); Paste puts them back on their parameters with the earliest at
         // `frame` (the playhead without one), as one undo step, and selects what it pasted. Both say what they did in the status bar.
-        void copySelectedKeys();
-        void pasteKeys(std::optional<int> frame = std::nullopt);
-        const std::vector<KeyCopy>& copiedKeys() const { return copied_; }
+        void copySelectedKeys() override;
+        void pasteKeys(std::optional<int> frame = std::nullopt) override;
+        const std::vector<KeyCopy>& copiedKeys() const override { return copied_; }
         // Selected / All and Pin (TimelineRowModel), said in the status bar.
         void toggleScope();
         void togglePinned();
@@ -106,16 +106,21 @@ namespace curvy {
 
         // ---- Curves mode and the full view (docs/timeline-research.md, stage 5) ----
         // Keys mode (rows of keys) or Curves mode (one graph of value against time); the selection is the same in both.
-        bool isCurves() const { return curves_; }
-        void setCurves(bool on);
+        bool isCurves() const override { return curves_; }
+        void setCurves(bool on) override;
         // Normalise on: each curve spans the height; off: one shared scale with a value axis.
-        bool isNormalised() const { return normalise_; }
-        void setNormalised(bool on);
-        void fitCurves() { view_.fitCurves(); }
+        bool isNormalised() const override { return normalise_; }
+        void setNormalised(bool on) override;
+        void fitCurves() override { view_.fitCurves(); }
         // The timeline over the canvas area with the "Canvas > Dope sheet" crumb (Tab over the timeline; Esc or the crumb leave). The
         // bottom dock is collapsed meanwhile and comes back as it was. Needs an open document.
-        bool isFullView() const { return view_.isFullView(); }
-        void setFullView(bool on);
+        bool isFullView() const override { return view_.isFullView(); }
+        void setFullView(bool on) override;
+        // Which curves Curves mode shows and which one it edits (TimelineView).
+        bool isCurveShown(const CurveId& curve) const override { return view_.isCurveShown(curve); }
+        void setCurveShown(const CurveId& curve, bool shown) override { view_.setCurveShown(curve, shown); }
+        std::optional<CurveId> editedCurve() const override { return view_.editedCurve(); }
+        void setEditedCurve(std::optional<CurveId> curve) override { view_.setEditedCurve(curve); }
 
         // ---- The Xsheet (docs/timeline-research.md, stage 6) ----
         XsheetPanel& xsheet() { return xsheet_; }

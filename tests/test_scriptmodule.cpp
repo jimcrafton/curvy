@@ -12,6 +12,7 @@
 #include "curvy/scriptmodule.h"
 #include "curvy/selectionmodel.h"
 #include "curvy/sketchdocument.h"
+#include "curvy/timelinerows.h"
 
 #include <gtest/gtest.h>
 #include <jitnodes/graph/assetLibrary.h>
@@ -20,6 +21,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
+#include <set>
 #include <vector>
 
 namespace {
@@ -1730,7 +1733,7 @@ TEST(ScriptModule, makesAnOutputNodeAndRendersItsFramesToDisk) {
 namespace {
 
     // A registry and key map like the editor's, wired into curvy.commands for one test.
-    class CommandHostFixture {
+    class CommandHostFixture : public curvy::ScriptCommandHost {
     public:
         CommandHostFixture() {
             registry.add("edit.undo", "Undo", "Edit", [] {}).bindings = {{"global", newui::vkLetterZ, newui::kmCtrl}};
@@ -1739,36 +1742,37 @@ namespace {
             curvy::CommandRegistry::Entry& needsDocument = registry.add("view.fitPage", "Fit page", "View", [this] { ++fitRuns; });
             needsDocument.enabled = [this] { return documentOpen; };
             keys.setDefaults(registry);
-            host.commands = &registry;
-            host.keys = &keys;
-            host.run = [this](const std::string& id) { return registry.run(id); };
-            host.keysChanged = [this] { ++keyChanges; };
-            host.addCommand = [this](const std::string& id, const std::string& title, const std::string& category, const std::string& context, const std::string& key) {
-                if (registry.has(id)) {
-                    return std::string("'" + id + "' is a built-in command");
-                }
-                added.push_back(id + "|" + title + "|" + category + "|" + context + "|" + key);
-                return std::string();
-            };
-            host.removeCommand = [this](const std::string& id) {
-                if (registry.has(id)) {
-                    return std::string("'" + id + "' is a built-in command");
-                }
-                const auto found = std::find_if(added.begin(), added.end(), [&id](const std::string& line) { return line.compare(0, id.size() + 1, id + "|") == 0; });
-                if (found == added.end()) {
-                    return std::string("no command '" + id + "'");
-                }
-                added.erase(found);
-                removed.push_back(id);
-                return std::string();
-            };
-            curvy::setScriptCommandHost(&host);
+            curvy::setScriptCommandHost(this);
         }
-        ~CommandHostFixture() { curvy::clearScriptCommandHost(&host); }
+        ~CommandHostFixture() override { curvy::clearScriptCommandHost(this); }
+
+        curvy::CommandRegistry& commandRegistry() override { return registry; }
+        curvy::KeyMap& keyMap() override { return keys; }
+        bool runCommand(const std::string& id) override { return registry.run(id); }
+        void keyMapChanged() override { ++keyChanges; }
+        std::string addScriptCommand(const std::string& id, const std::string& title, const std::string& category, const std::string& context,
+                                     const std::string& key) override {
+            if (registry.has(id)) {
+                return "'" + id + "' is a built-in command";
+            }
+            added.push_back(id + "|" + title + "|" + category + "|" + context + "|" + key);
+            return {};
+        }
+        std::string removeScriptCommand(const std::string& id) override {
+            if (registry.has(id)) {
+                return "'" + id + "' is a built-in command";
+            }
+            const auto found = std::find_if(added.begin(), added.end(), [&id](const std::string& line) { return line.compare(0, id.size() + 1, id + "|") == 0; });
+            if (found == added.end()) {
+                return "no command '" + id + "'";
+            }
+            added.erase(found);
+            removed.push_back(id);
+            return {};
+        }
 
         curvy::CommandRegistry registry;
         curvy::KeyMap keys;
-        curvy::ScriptCommandHost host;
         std::vector<std::string> added;
         std::vector<std::string> removed;
         int selectAllRuns = 0, fitRuns = 0, keyChanges = 0;
@@ -2131,4 +2135,82 @@ TEST(ScriptModule, scriptsWriteToTheMessageLogAndReadTheBackgroundTasks) {
     const curvy::ScriptResult missing = runOn(document, "curvy.messages()");
     EXPECT_FALSE(missing.ok);
     EXPECT_NE(missing.error.find("not available"), std::string::npos) << missing.error;
+}
+
+namespace {
+
+    // A timeline that records what curvy.timeline asks of it: scripts reach the timeline only through ScriptTimeline.
+    class RecordingTimeline : public curvy::ScriptTimeline {
+    public:
+        explicit RecordingTimeline(curvy::TimelineRowModel& rows) : rows_(rows) {}
+
+        curvy::TimelineRowModel& rows() override { return rows_; }
+        std::vector<curvy::KeyRef> selectedKeys() const override { return selected_; }
+        void setSelectedKeys(const std::vector<curvy::KeyRef>& keys) override { selected_ = keys; }
+        void copySelectedKeys() override { copied_.resize(3); }
+        void pasteKeys(std::optional<int> frame) override { pastedAt = frame.value_or(-1); }
+        const std::vector<curvy::KeyCopy>& copiedKeys() const override { return copied_; }
+        bool isCurves() const override { return curves_; }
+        void setCurves(bool on) override { curves_ = on; }
+        bool isNormalised() const override { return normalised_; }
+        void setNormalised(bool on) override { normalised_ = on; }
+        void fitCurves() override { ++fits; }
+        bool isFullView() const override { return false; }
+        void setFullView(bool) override { ++fullViewTries; }
+        bool isCurveShown(const curvy::CurveId& curve) const override { return hidden_.count(curve) == 0; }
+        void setCurveShown(const curvy::CurveId& curve, bool shown) override {
+            if (shown) {
+                hidden_.erase(curve);
+            } else {
+                hidden_.insert(curve);
+            }
+        }
+        std::optional<curvy::CurveId> editedCurve() const override { return edited_; }
+        void setEditedCurve(std::optional<curvy::CurveId> curve) override { edited_ = curve; }
+
+        int pastedAt = 0;
+        int fits = 0;
+        int fullViewTries = 0;
+
+    private:
+        curvy::TimelineRowModel& rows_;
+        std::vector<curvy::KeyRef> selected_;
+        std::vector<curvy::KeyCopy> copied_;
+        std::set<curvy::CurveId> hidden_;
+        std::optional<curvy::CurveId> edited_;
+        bool curves_ = false;
+        bool normalised_ = true;
+    };
+
+}
+
+TEST(ScriptModule, theTimelineModuleWorksThroughTheScriptTimelineInterface) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Timeline", 100.0f, 100.0f);
+    auto& selection = *owner.make<curvy::SelectionModel>(&document);
+    auto& rows = *owner.make<curvy::TimelineRowModel>(document, selection);
+    rows.rebuild();
+    RecordingTimeline timeline(rows);
+    curvy::ScriptTimelineHost host;
+    host.timeline = &timeline;
+    host.document = &document;
+
+    EXPECT_FALSE(runOn(document, "curvy.timeline.mode()").ok) << "no timeline host yet";
+    curvy::setScriptTimelineHost(&host);
+    auto result = runOn(document,
+                        "t = curvy.timeline\n"
+                        "print(len(t.rows()) == " + std::to_string(rows.rows().size()) + ", t.mode(), t.normalised(), t.selected_keys())\n"
+                        "t.set_mode('curves')\n"
+                        "t.set_normalised(False)\n"
+                        "t.fit_curves()\n"
+                        "print(t.mode(), t.normalised(), t.copy_keys(), t.paste_keys(7), t.edited_curve())");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "True keys True []\ncurves False 3 [] None\n");
+    EXPECT_EQ(timeline.pastedAt, 7);
+    EXPECT_EQ(timeline.fits, 1);
+    EXPECT_FALSE(runOn(document, "curvy.timeline.set_full_view(True)").ok) << "the timeline refused the full view";
+    EXPECT_EQ(timeline.fullViewTries, 1);
+    curvy::clearScriptTimelineHost(&host);
+    EXPECT_FALSE(runOn(document, "curvy.timeline.mode()").ok) << "the host is cleared";
 }
