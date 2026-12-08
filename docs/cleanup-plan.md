@@ -57,7 +57,7 @@ non-ASCII lose data too):
 - `docs/architecture.md` describes v1 (none of the files it names exists on v2). Move it to `docs/archive/architecture-v1.md` and write
   a v2 one from the code (`WorkspaceController::frameDidLoad()` is the map of the controllers); the owner reviews it. Then drop the
   CLAUDE.md line about it.
-- `include/curvy/sketchdocument.h:26`: the class comment says there are no objects yet.
+- `include/curvy/document/sketchdocument.h:26`: the class comment says there are no objects yet.
 - newui (`3rdparty/newui`), `include/newui/controllers.h:36`: "own a Controller as a member" reads as by value or `unique_ptr`; say it
   owns it through `setController()`.
 

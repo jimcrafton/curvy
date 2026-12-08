@@ -1,4 +1,4 @@
-#include "curvy/editorfonts.h"
+#include "curvy/ui/scripting/editorfonts.h"
 
 #include <newui/fontmanager.h>
 

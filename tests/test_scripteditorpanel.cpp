@@ -2,8 +2,8 @@
 
 #include "pythonconsole.h"
 
-#include "curvy/editorfonts.h"
-#include "curvy/scripteditorpanel.h"
+#include "curvy/ui/scripting/editorfonts.h"
+#include "curvy/ui/scripting/scripteditorpanel.h"
 
 #include <newui/fontmanager.h>
 #include <newui/keyboard_constants.h>

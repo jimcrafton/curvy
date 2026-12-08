@@ -2,7 +2,7 @@
 
 #include "pythonconsole.h"
 
-#include "curvy/pythonnodetrust.h"
+#include "curvy/scripting/pythonnodetrust.h"
 
 #include <gtest/gtest.h>
 

@@ -1,9 +1,9 @@
 #include "testsupport.h"
 
-#include "curvy/renderjob.h"
-#include "curvy/rendernode.h"
-#include "curvy/selectionmodel.h"
-#include "curvy/sketchdocument.h"
+#include "curvy/document/renderjob.h"
+#include "curvy/document/rendernode.h"
+#include "curvy/document/selectionmodel.h"
+#include "curvy/document/sketchdocument.h"
 
 #include <jitnodes/geo/exrFile.h>
 #include <jitnodes/geo/floatImage.h>

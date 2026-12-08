@@ -67,7 +67,7 @@ class LibraryPublishCase(KeyboardCase):
 
     def set_ramp(self, text):
         self.app.click("nodeRampThumb0")
-        self.app.wait_until(lambda: self.app.find("rampEditor").visible and self.app.find("rampText").w > 0, "the ramp card")
+        self.app.wait_until(lambda: self.app.find("rampEditorCard").visible and self.app.find("rampText").w > 0, "the ramp card")
         self.app.wait_idle()
         self.app.click("rampText")
         self.app.key("ctrl+a")
@@ -75,7 +75,7 @@ class LibraryPublishCase(KeyboardCase):
         self.app.key("enter")
         self.app.wait_idle()
         self.app.click("rampClose")
-        self.app.wait_until(lambda: not self.app.find("rampEditor").visible, "the card to close")
+        self.app.wait_until(lambda: not self.app.find("rampEditorCard").visible, "the card to close")
 
     def back_to_document(self):
         self.app.click("libraryBackLink")

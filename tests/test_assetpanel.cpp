@@ -2,7 +2,7 @@
 
 #include "pythonconsole.h"
 
-#include "curvy/assetpropertiesdialogsession.h"
+#include "curvy/ui/assets/assetpropertiesdialogsession.h"
 
 #include <jitnodes/graph/assetLibrary.h>
 #include <jitnodes/graph/serialize.h>

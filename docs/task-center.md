@@ -6,9 +6,9 @@ How long work runs beside the editor and where its outcome is kept. Plan and own
 
 | Class | Header | Role |
 |---|---|---|
-| `TaskCenter` | `include/curvy/taskcenter.h` | FIFO queue of tasks, one running at a time on a `BackgroundTask` worker |
-| `MessageLog` | `include/curvy/messagelog.h` | What is kept to be read later: `{serial, time, severity, source, text}`, capped at 1000 |
-| `ActivityController` | `include/curvy/activitycontroller.h` | Owns both; root-owned, made before the panels and feature controllers so it is freed after them |
+| `TaskCenter` | `include/curvy/services/taskcenter.h` | FIFO queue of tasks, one running at a time on a `BackgroundTask` worker |
+| `MessageLog` | `include/curvy/services/messagelog.h` | What is kept to be read later: `{serial, time, severity, source, text}`, capped at 1000 |
+| `ActivityController` | `include/curvy/ui/workspace/activitycontroller.h` | Owns both; root-owned, made before the panels and feature controllers so it is freed after them |
 
 `WorkspaceContext` carries `log` and `tasks`; `WorkspaceController::activity()` reaches them from tests.
 
@@ -66,7 +66,7 @@ in by hand, with theme `textRole`s (`ControlText`, `MutedText`) in place of the 
 
 ## Activity panel
 
-`ActivityPanel` (`include/curvy/activitypanel.h`, `Resources/activityPanel.newui` from `docs/mockups/activityPanel.html`), panel id
+`ActivityPanel` (`include/curvy/ui/workspace/activitypanel.h`, `Resources/activityPanel.newui` from `docs/mockups/activityPanel.html`), panel id
 `activity`, the last row of the panel table (so saved layouts keep the other panels where they were), collapsed by default. Shown by
 `panel.activity` and by the badge (`WorkspaceController::showActivityPanel`: right dock shown, not user-hidden, expanded).
 

@@ -6,7 +6,7 @@
 #include <newui/pen.h>
 #include <newui/undostack.h>
 
-#include "curvy/wranglecheck.h"
+#include "curvy/scripting/wranglecheck.h"
 
 #include <jitnodes/graph/serialize.h>
 

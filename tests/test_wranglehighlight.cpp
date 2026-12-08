@@ -1,4 +1,4 @@
-#include "curvy/wranglehighlight.h"
+#include "curvy/ui/scripting/wranglehighlight.h"
 #include "testowner.h"
 
 #include <newui/textstyle.h>

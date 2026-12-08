@@ -1,0 +1,430 @@
+#include "curvy/document/selectionmodel.h"
+
+#include "curvy/document/appearancenode.h"
+#include "curvy/document/objectnode.h"
+
+#include <algorithm>
+
+namespace curvy {
+
+    using newui::SyncReturn;
+
+    namespace {
+        constexpr const char* const mergeType = "merge";
+        constexpr const char* const transformType = "transform";
+    }
+
+    void SelectionModel::setDocument(GraphDocument* document) {
+        connection_.disconnect();
+        documentGoing_.disconnect();
+        isolation_ = NodeRef();
+        document_ = document;
+        if (document_) {
+            connection_ = document_->onGraphChanged.add([this](GraphDocument&) {
+                prune();
+                return SyncReturn(SyncReturn::Ignored);
+            });
+            documentGoing_ = document_->onFreeing().add([this](newui::Component&) {
+                document_ = nullptr;
+                return SyncReturn(SyncReturn::Ignored);
+            });
+        }
+        deselect();
+    }
+
+    bool SelectionModel::contains(const NodeRef& node) const {
+        return std::find(items_.begin(), items_.end(), node) != items_.end();
+    }
+
+    bool SelectionModel::known(const NodeRef& node) const {
+        return document_ && node.valid() && document_->hasNode(node);
+    }
+
+    void SelectionModel::changed() {
+        onChanged(*this);
+    }
+
+    bool SelectionModel::set(const NodeRef& node) {
+        if (!known(node)) {
+            return deselect();
+        }
+        if (items_.size() == 1 && items_.front() == node && primary_ == node) {
+            return false;
+        }
+        items_.assign(1, node);
+        primary_ = node;
+        changed();
+        return true;
+    }
+
+    bool SelectionModel::selectShapeKey(const std::string& key, bool additive) {
+        if (!document_) {
+            return false;
+        }
+        const NodeRef node = document_->nodeForShapeKey(key);
+        if (additive) {
+            return node.valid() && (contains(node) ? setPrimary(node) : add(node));
+        }
+        return set(node);   // a key that names nothing (a click on empty canvas) clears
+    }
+
+    bool SelectionModel::selectShapeKeys(const std::vector<std::string>& keys, Combine how) {
+        if (!document_) {
+            return false;
+        }
+        std::vector<NodeRef> nodes;
+        for (const std::string& key : keys) {
+            nodes.push_back(document_->nodeForShapeKey(key));
+        }
+        return selectNodes(nodes, how);
+    }
+
+    bool SelectionModel::selectNodes(const std::vector<NodeRef>& all, Combine how) {
+        std::vector<NodeRef> nodes;
+        for (const NodeRef& node : all) {
+            if (node.valid() && std::find(nodes.begin(), nodes.end(), node) == nodes.end()) {
+                nodes.push_back(node);
+            }
+        }
+        switch (how) {
+            case Combine::Replace:
+                return nodes.empty() ? deselect() : replace(nodes);
+            case Combine::Add:
+                return addAll(nodes);
+            case Combine::Subtract: {
+                std::vector<NodeRef> kept;
+                for (const NodeRef& item : items_) {
+                    if (std::find(nodes.begin(), nodes.end(), item) == nodes.end()) {
+                        kept.push_back(item);
+                    }
+                }
+                return kept.size() == items_.size() ? false : (kept.empty() ? deselect() : replace(kept));
+            }
+        }
+        return false;
+    }
+
+    bool SelectionModel::stepUp() {
+        if (!document_ || !primary_.valid()) {
+            return false;
+        }
+        const NodeRef up = enclosing(primary_);
+        return up.valid() && set(up);
+    }
+
+    NodeRef SelectionModel::pickShapeKey(const std::string& key) const {
+        const std::vector<std::uint32_t> uids = document_ ? GraphDocument::uidsOfShapeKey(key) : std::vector<std::uint32_t>();
+        if (uids.empty()) {
+            return kNoNode;
+        }
+        std::size_t from = 0;
+        if (known(isolation_)) {
+            const auto inside = std::find(uids.begin(), uids.end() - 1, document_->node(isolation_).uid());
+            if (inside == uids.end() - 1) {
+                return kNoNode;
+            }
+            from = std::size_t(inside - uids.begin()) + 1;
+        }
+        for (std::size_t i = from; i + 1 < uids.size(); ++i) {   // the last uid is the generator itself
+            const NodeRef ref = document_->nodeOfUid(uids[i]);
+            if (known(ref) && dynamic_cast<const ObjectNode*>(&document_->node(ref)) != nullptr && !document_->node(ref).hasTag(layerTag)) {
+                return ref;
+            }
+        }
+        return document_->nodeForShapeKey(key);
+    }
+
+    bool SelectionModel::enterGroupAt(const std::string& key) {
+        const NodeRef group = pickShapeKey(key);
+        if (!known(group) || dynamic_cast<const ObjectNode*>(&document_->node(group)) == nullptr) {
+            return false;
+        }
+        isolation_ = group;
+        if (!set(pickShapeKey(key))) {
+            changed();   // the dimming around the group still has to repaint
+        }
+        return true;
+    }
+
+    bool SelectionModel::enterGroup(const NodeRef& group) {
+        if (!known(group) || group == isolation_ || dynamic_cast<const ObjectNode*>(&document_->node(group)) == nullptr ||
+            document_->node(group).hasTag(layerTag)) {
+            return false;
+        }
+        isolation_ = group;
+        changed();
+        return true;
+    }
+
+    bool SelectionModel::exitGroup() {
+        if (!isolation_.valid()) {
+            return false;
+        }
+        const NodeRef left = isolation_;
+        const NodeRef up = known(left) ? enclosing(left) : kNoNode;
+        isolation_ = known(up) && !document_->node(up).hasTag(layerTag) ? up : NodeRef();
+        if (!set(left)) {
+            changed();
+        }
+        return true;
+    }
+
+    bool SelectionModel::isShapeKeyDimmed(const std::string& key) const {
+        if (!known(isolation_)) {
+            return false;
+        }
+        const std::vector<std::uint32_t> uids = GraphDocument::uidsOfShapeKey(key);
+        return std::find(uids.begin(), uids.end(), document_->node(isolation_).uid()) == uids.end();
+    }
+
+    bool SelectionModel::isShapeKeySelected(const std::string& key) const {
+        if (!document_ || items_.empty()) {
+            return false;
+        }
+        const std::vector<std::uint32_t> uids = GraphDocument::uidsOfShapeKey(key);
+        for (const NodeRef& item : items_) {
+            if (document_->hasNode(item) && std::find(uids.begin(), uids.end(), document_->node(item).uid()) != uids.end()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void SelectionModel::clear() {
+        deselect();
+    }
+
+    bool SelectionModel::deselect() {
+        if (items_.empty() && !primary_.valid()) {
+            return false;
+        }
+        items_.clear();
+        primary_ = NodeRef();
+        changed();
+        return true;
+    }
+
+    bool SelectionModel::add(const NodeRef& node) {
+        if (!known(node)) {
+            return false;
+        }
+        if (contains(node)) {
+            return setPrimary(node);
+        }
+        items_.push_back(node);
+        primary_ = node;
+        changed();
+        return true;
+    }
+
+    bool SelectionModel::addAll(const std::vector<NodeRef>& nodes) {
+        bool any = false;
+        for (const NodeRef& node : nodes) {
+            if (known(node) && !contains(node)) {
+                items_.push_back(node);
+                primary_ = node;
+                any = true;
+            }
+        }
+        if (any) {
+            changed();
+        }
+        return any;
+    }
+
+    bool SelectionModel::remove(const NodeRef& node) {
+        const auto found = std::find(items_.begin(), items_.end(), node);
+        if (found == items_.end()) {
+            return false;
+        }
+        items_.erase(found);
+        primary_ = items_.empty() ? NodeRef() : items_.back();
+        changed();
+        return true;
+    }
+
+    bool SelectionModel::toggle(const NodeRef& node) {
+        return contains(node) ? remove(node) : add(node);
+    }
+
+    bool SelectionModel::setPrimary(const NodeRef& node) {
+        if (!contains(node) || primary_ == node) {
+            return false;
+        }
+        primary_ = node;
+        changed();
+        return true;
+    }
+
+    bool SelectionModel::replace(const std::vector<NodeRef>& nodes) {
+        std::vector<NodeRef> next;
+        for (const NodeRef& node : nodes) {
+            if (known(node) && std::find(next.begin(), next.end(), node) == next.end()) {
+                next.push_back(node);
+            }
+        }
+        const NodeRef primary = next.empty() ? NodeRef() : next.back();
+        if (next == items_ && primary == primary_) {
+            return false;
+        }
+        items_ = std::move(next);
+        primary_ = primary;
+        changed();
+        return true;
+    }
+
+    bool SelectionModel::prune() {
+        const bool isolationLost = isolation_.valid() && !known(isolation_);
+        if (isolationLost) {
+            isolation_ = NodeRef();
+        }
+        const std::size_t before = items_.size();
+        items_.erase(std::remove_if(items_.begin(), items_.end(), [this](const NodeRef& node) { return !known(node); }), items_.end());
+        if (items_.size() == before) {
+            if (isolationLost) {
+                changed();
+            }
+            return isolationLost;
+        }
+        if (!contains(primary_)) {
+            primary_ = items_.empty() ? NodeRef() : items_.back();
+        }
+        changed();
+        return true;
+    }
+
+    NodeRef SelectionModel::enclosing(const NodeRef& node) const {
+        NodeRef current = node;
+        while (document_ && current.scope != 0) {
+            const NodeRef owner = document_->parentOfScope(current.scope);
+            if (!known(owner)) {
+                return kNoNode;
+            }
+            if (dynamic_cast<const ObjectNode*>(&document_->node(owner)) != nullptr) {
+                return owner;
+            }
+            current = owner;
+        }
+        return kNoNode;
+    }
+
+    NodeRef SelectionModel::objectOf(const NodeRef& node) const {
+        if (!known(node)) {
+            return kNoNode;
+        }
+        if (dynamic_cast<const ObjectNode*>(&document_->node(node)) != nullptr) {
+            return node;
+        }
+        return enclosing(node);
+    }
+
+    std::vector<NodeRef> SelectionModel::chainOf(const NodeRef& from) const {
+        std::vector<NodeRef> chain;
+        if (!known(from) || dynamic_cast<const ObjectNode*>(&document_->node(from)) != nullptr) {
+            return chain;
+        }
+        const jitnodes::Network* network = document_->findNetwork(from.scope);
+        if (network == nullptr) {
+            return chain;
+        }
+        const auto stops = [network](jitnodes::NodeId id) {
+            const jitnodes::Node& node = network->node(id);
+            return node.typeName() == mergeType || dynamic_cast<const ObjectNode*>(&node) != nullptr;
+        };
+        std::vector<jitnodes::NodeId> ids{from.id};
+        const std::size_t limit = network->nodeCount();
+        jitnodes::NodeId current = from.id;
+        for (std::size_t i = 0; i < limit && network->node(current).inputCount() > 0; ++i) {
+            const jitnodes::NodeId input = network->inputOf(current, 0);
+            if (input == jitnodes::invalidNodeId || stops(input) || std::find(ids.begin(), ids.end(), input) != ids.end()) {
+                break;
+            }
+            ids.insert(ids.begin(), input);
+            current = input;
+        }
+        current = from.id;
+        for (std::size_t i = 0; i < limit; ++i) {
+            jitnodes::NodeId next = jitnodes::invalidNodeId;
+            for (jitnodes::NodeId consumer : network->consumersOf(current)) {
+                if (!stops(consumer) && std::find(ids.begin(), ids.end(), consumer) == ids.end()) {
+                    next = consumer;   // a branch that also feeds the merge is followed past it
+                    break;
+                }
+            }
+            if (next == jitnodes::invalidNodeId) {
+                break;
+            }
+            ids.push_back(next);
+            current = next;
+        }
+        for (jitnodes::NodeId id : ids) {
+            chain.push_back(NodeRef(from.scope, id));
+        }
+        return chain;
+    }
+
+    NodeRef SelectionModel::find(Role role, const NodeRef& from) const {
+        if (!known(from)) {
+            return kNoNode;
+        }
+        switch (role) {
+        case Role::Object:
+            return objectOf(from);
+        case Role::Layer: {
+            for (NodeRef object = objectOf(from); known(object); object = enclosing(object)) {
+                if (document_->node(object).hasTag(layerTag)) {
+                    return object;
+                }
+            }
+            return kNoNode;
+        }
+        case Role::ObjectXform: {
+            const NodeRef object = objectOf(from);
+            if (!known(object)) {
+                return kNoNode;
+            }
+            const jitnodes::NodeId id = static_cast<const ObjectNode&>(document_->node(object)).xformId();
+            const NodeRef xform(document_->scopeOfSubnet(object), id);
+            return known(xform) ? xform : kNoNode;
+        }
+        default:
+            break;
+        }
+        const std::vector<NodeRef> chain = chainOf(from);
+        const auto typeOf = [this](const NodeRef& ref) -> const std::string& { return document_->node(ref).typeName(); };
+        NodeRef found;
+        for (const NodeRef& ref : chain) {
+            const std::string& type = typeOf(ref);
+            if ((role == Role::Fill && type == fillNodeType) || (role == Role::Stroke && type == strokeNodeType) ||
+                (role == Role::LocalTransform && type == transformType)) {
+                found = ref;   // the last one is nearest the merge
+            }
+        }
+        if (role == Role::Shape && !chain.empty()) {
+            const std::string& type = typeOf(chain.front());
+            if (type != fillNodeType && type != strokeNodeType && type != transformType) {
+                found = chain.front();
+            }
+        }
+        return found;
+    }
+
+    int SelectionModel::count(Role role, const NodeRef& from) const {
+        if (!known(from)) {
+            return 0;
+        }
+        if (role == Role::Object || role == Role::Layer || role == Role::ObjectXform || role == Role::Shape) {
+            return find(role, from).valid() ? 1 : 0;
+        }
+        int total = 0;
+        for (const NodeRef& ref : chainOf(from)) {
+            const std::string& type = document_->node(ref).typeName();
+            if ((role == Role::Fill && type == fillNodeType) || (role == Role::Stroke && type == strokeNodeType) ||
+                (role == Role::LocalTransform && type == transformType)) {
+                ++total;
+            }
+        }
+        return total;
+    }
+
+}

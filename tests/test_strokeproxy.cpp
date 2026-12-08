@@ -1,4 +1,4 @@
-#include "curvy/strokeproxy.h"
+#include "curvy/document/strokeproxy.h"
 
 #include <gtest/gtest.h>
 

@@ -18,7 +18,7 @@ C++17 node based vector graphics editor
 - do not use single line constructs with For/While/do loops, or with If/Then blocks. Always use braces
 - new features should take into account that they potentially need to support scripting via python. Classes and secodnary data structures should be
 designed with that in mind.
-- Strings are UTF-8 `std::string`; newui controls take `std::wstring`. Convert with `utf8ToWide` / `wideToUtf8` (`include/curvy/utf8.h`),
+- Strings are UTF-8 `std::string`; newui controls take `std::wstring`. Convert with `utf8ToWide` / `wideToUtf8` (`include/curvy/base/utf8.h`),
   never `std::wstring(s.begin(), s.end())` or a local `widen` / `narrow`: a byte-by-byte copy garbles anything outside ASCII.
 
 ## jitnodes
@@ -26,7 +26,7 @@ designed with that in mind.
   checkout: never edit it and never carry edits there. Older notes in `docs/` that say "carry to `D:\code\jitnodes`" are obsolete.
 
 ## Python scripting
-- The `curvy` Python module (`src/scriptmodule.cpp`, `include/curvy/scriptmodule.h`) is a hand-written pybind11 wrapper, not generated. It does
+- The `curvy` Python module (`src/scripting/scriptmodule.cpp`, `include/curvy/scripting/scriptmodule.h`) is a hand-written pybind11 wrapper, not generated. It does
   not follow the C++ API automatically: when a feature is added to `SketchDocument`, layers/groups, palettes or the graph operations that
   scripts should reach, update the wrapper (and its tests in `tests/test_scriptmodule.cpp`) in the same task.
 - Keep developer documentation for it in `docs/` (how the wrapper works: the lifetime guard, `NodeRef`/handle conversion, the undo-step rule,

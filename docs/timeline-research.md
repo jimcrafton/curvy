@@ -75,7 +75,7 @@ current frame field's accent colour is set in code (newui has no accent text rol
 
 Build stages (each built and tested before the next):
 1. Timeline view from `timeline.newui` in the bottom dock in place of `TimelineBar` (same transport commands); ruler with ticks, work range and playhead.
-   **Done 2026-12-01:** `TimelineView` (`include/curvy/timelineview.h`) loads `timeline.newui` and fills the bottom dock; `TimelineRuler` draws
+   **Done 2026-12-01:** `TimelineView` (`include/curvy/ui/timeline/timelineview.h`) loads `timeline.newui` and fills the bottom dock; `TimelineRuler` draws
    ticks (steps of 1, 2, 5, 6, 10, 12, 24 ... frames chosen from the width), frame numbers, the work range bar with the outside shaded and the
    playhead flag, and a press or drag on it picks frames (one move per new frame, clamped; the keyboard goes back on release);
    `TimelineScale` maps frames to x for the ruler and, later, the rows. Loop is a toggle (`TimelineController::setLooping`, command
@@ -83,13 +83,13 @@ Build stages (each built and tested before the next):
    parts are hidden; headers and rows are empty placeholders. `TimelineBar`, `timelineBar.newui` and `timelineBar.html` are removed.
    Tests: `TimelineTest.*` (37 with teardown), `TimelineScaleTest`.
 2. Row model from the node tree (summary rows, parameter rows, Selected / pinned), headers, keys and spans, inline exposure cells, expression tracks.
-   **Done 2026-12-01:** `TimelineRowModel` (`include/curvy/timelinerows.h`): rows for the document, each layer and group (front first,
+   **Done 2026-12-01:** `TimelineRowModel` (`include/curvy/document/timelinerows.h`): rows for the document, each layer and group (front first,
    nested by depth, a label colour picked by node uid, the frames of every key under it), and each animated float parameter (keys or an
    expression) of the object's own node and the nodes in its network (a transform's parameters by their Transform panel captions, others as
    "node param"). `TimelineScope::Selected` (default) lists the objects the selection is in, with the layers and groups around them and
    everything inside a selected object; with nothing selected, or `All`, every object. Objects open and close (twirl); a closed one keeps its
    summary keys. `values()` gives each parameter's value at the playhead and its key mark. Rebuilt on graph change (edit, undo, load),
-   selection change and New / open; values on every time move. Views (`include/curvy/timelinelanes.h`): `TimelineHeaders` (twirl, colour chip,
+   selection change and New / open; values on every time move. Views (`include/curvy/ui/timeline/timelinelanes.h`): `TimelineHeaders` (twirl, colour chip,
    name, value in accent when keyed or the expression colour, key diamond) and `TimelineLanes` (faint bar + summary keys on object rows; keys by
    interpolation: diamond linear, circle smooth, square constant; a line where the value changes, dashed where it holds; expression track;
    work-range shading; playhead), scrolled together by the wheel. **Exposure cells, until typed keys exist:** a parameter whose keys are all

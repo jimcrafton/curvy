@@ -1,4 +1,4 @@
-#include "curvy/commandregistry.h"
+#include "curvy/services/commandregistry.h"
 
 #include <gtest/gtest.h>
 

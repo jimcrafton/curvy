@@ -1,7 +1,7 @@
-#include "curvy/artworkpainter.h"
-#include "curvy/objectnode.h"
-#include "curvy/rendernode.h"
-#include "curvy/sketchdocument.h"
+#include "curvy/document/artworkpainter.h"
+#include "curvy/document/objectnode.h"
+#include "curvy/document/rendernode.h"
+#include "curvy/document/sketchdocument.h"
 #include "testowner.h"
 
 #include <blend2d/blend2d.h>

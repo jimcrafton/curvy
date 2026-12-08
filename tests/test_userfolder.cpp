@@ -1,6 +1,6 @@
-#include "curvy/keymap.h"
-#include "curvy/settings.h"
-#include "curvy/userassetlibrary.h"
+#include "curvy/services/keymap.h"
+#include "curvy/services/settings.h"
+#include "curvy/document/userassetlibrary.h"
 
 #include <newui/utils.h>
 

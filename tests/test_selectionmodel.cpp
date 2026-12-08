@@ -1,8 +1,8 @@
-#include "curvy/appearancenode.h"
-#include "curvy/graphview.h"
-#include "curvy/objectnode.h"
-#include "curvy/selectionmodel.h"
-#include "curvy/sketchdocument.h"
+#include "curvy/document/appearancenode.h"
+#include "curvy/ui/graph/graphview.h"
+#include "curvy/document/objectnode.h"
+#include "curvy/document/selectionmodel.h"
+#include "curvy/document/sketchdocument.h"
 #include "testowner.h"
 
 #include <gtest/gtest.h>

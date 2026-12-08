@@ -1,0 +1,116 @@
+#pragma once
+
+#include "curvy/document/graphdocument.h"
+#include "curvy/document/noderef.h"
+
+#include <newui/delegate.h>
+#include <newui/models.h>
+
+#include <vector>
+
+namespace curvy {
+
+    // What is selected in the document, shared by every view of it (the graph view, the canvas, the panels): a list of nodes, one of them the
+    // primary, and what the primary means in the graph (the object it belongs to, its fill, its stroke ...). A view only turns its own input into
+    // NodeRefs and calls set/add/toggle; it repaints from onChanged, so a pick in one view shows in the others. The model reads the graph and never
+    // edits it. Nodes that are deleted (or whose edit is undone away) leave the selection when the document fires onGraphChanged.
+    // A model may outlive its document: document() is then null and nothing more can be selected.
+    // @reflect ignore=true
+    class SelectionModel : public newui::Model {
+    public:
+        SelectionModel() = default;
+        explicit SelectionModel(GraphDocument* document) { setDocument(document); }
+        SelectionModel(const SelectionModel&) = delete;
+        SelectionModel& operator=(const SelectionModel&) = delete;
+
+        // Clears the selection (silently when it was empty, onChanged otherwise).
+        void setDocument(GraphDocument* document);
+        GraphDocument* document() const { return document_; }
+
+        const std::vector<NodeRef>& items() const { return items_; }
+        // The one the panels show; kNoNode when nothing is selected.
+        const NodeRef& primary() const { return primary_; }
+        bool empty() const override { return items_.empty(); }
+        std::size_t size() const override { return items_.size(); }
+        bool contains(const NodeRef& node) const;
+
+        // Deselects everything (onChanged when something was selected).
+        void clear() override;
+        // Each returns whether the selection changed, and fires onChanged once when it did. An invalid or unknown node is not selected.
+        bool set(const NodeRef& node);                      // just this one (an invalid ref clears)
+        bool add(const NodeRef& node);                      // joins the selection and becomes the primary
+        bool addAll(const std::vector<NodeRef>& nodes);     // a marquee: the last new one becomes the primary
+        bool remove(const NodeRef& node);
+        bool toggle(const NodeRef& node);
+        bool setPrimary(const NodeRef& node);               // must already be selected; the selection itself stays
+        bool replace(const std::vector<NodeRef>& nodes);    // the last one is the primary; unknown nodes are skipped
+        // Selects the node that made the shapes with this key (what a click on the canvas hands over; see CanvasView::shapeAt). A key that
+        // names no node clears the selection, unless `additive`, which then changes nothing; additive joins the selection like add().
+        bool selectShapeKey(const std::string& key, bool additive = false);
+        // A marquee or a select-by result: the nodes that made these shapes, combined with the selection. Replace with no shapes clears;
+        // Add joins (the last new one becomes the primary); Subtract removes them. One onChanged at most.
+        enum class Combine { Replace, Add, Subtract };
+        bool selectShapeKeys(const std::vector<std::string>& keys, Combine how);
+        // The same combine rules for nodes the caller already chose (the canvas picks them with pickShapeKey).
+        bool selectNodes(const std::vector<NodeRef>& nodes, Combine how);
+
+        // Isolation, as in Illustrator: a click on the canvas picks a whole group; a double-click enters that group, so its members become
+        // the pickable things and the rest of the artwork is dimmed and not pickable, until exitGroup(). Layers are never entered.
+        // kNoNode: the top level.
+        const NodeRef& isolation() const { return isolation_; }
+        // What a click on a shape with this key selects at the current level: the outermost group inside the isolated group (or inside the
+        // layer at the top level), or the shape's own node when no group is left. kNoNode for a shape outside the isolated group.
+        NodeRef pickShapeKey(const std::string& key) const;
+        // Enters the group a click on this shape would pick and selects what is under the pointer one level down. False (nothing
+        // changes) when the click would pick a shape rather than a group.
+        bool enterGroupAt(const std::string& key);
+        // Enters a group directly (scripts); the selection is left as it is. False for a layer, a non-group or the group already entered.
+        bool enterGroup(const NodeRef& group);
+        // Goes up one level and selects the group that was left. False at the top level.
+        bool exitGroup();
+        // True for a shape outside the isolated group.
+        bool isShapeKeyDimmed(const std::string& key) const;
+        // Replaces the selection with the nearest group or layer around the primary; false (nothing changes) at the top level.
+        bool stepUp();
+        // True when the node that made the shape, or a subnet around it (a layer or group), is selected: what the canvas highlights.
+        bool isShapeKeySelected(const std::string& key) const;
+        // Drops the nodes the document no longer has (done by itself on onGraphChanged).
+        bool prune();
+        // The nearest object (layer or group) that contains `node`, not the node itself; kNoNode at the top level.
+        NodeRef enclosing(const NodeRef& node) const;
+
+        // The parts of an object, found by walking the chain around a node: upstream along input 0 and downstream through the first consumer,
+        // stopping at a merge. A graph that was built by hand may lack a part or have two; find() then gives the one nearest the merge (the one
+        // whose stamp wins) and count() says how many there are. kNoNode: the part is missing.
+        enum class Role { Object, Layer, ObjectXform, LocalTransform, Fill, Stroke, Shape };
+        NodeRef find(Role role) const { return find(role, primary_); }
+        int count(Role role) const { return count(role, primary_); }
+        NodeRef find(Role role, const NodeRef& from) const;
+        int count(Role role, const NodeRef& from) const;
+
+        NodeRef object() const { return find(Role::Object); }
+        NodeRef layer() const { return find(Role::Layer); }
+        NodeRef objectXform() const { return find(Role::ObjectXform); }
+        NodeRef localTransform() const { return find(Role::LocalTransform); }
+        NodeRef fill() const { return find(Role::Fill); }
+        NodeRef stroke() const { return find(Role::Stroke); }
+        NodeRef shape() const { return find(Role::Shape); }
+
+    private:
+        bool deselect();
+        bool known(const NodeRef& node) const;
+        void changed();
+        // The object a node belongs to: itself when it is an object, else the nearest enclosing one.
+        NodeRef objectOf(const NodeRef& node) const;
+        // The nodes around `from` in flow order, from the source to the node before the merge.
+        std::vector<NodeRef> chainOf(const NodeRef& from) const;
+
+        GraphDocument* document_ = nullptr;
+        newui::ScopedConnection connection_;      // to document_->onGraphChanged
+        newui::ScopedConnection documentGoing_;   // to document_->onFreeing(): clears document_
+        std::vector<NodeRef> items_;
+        NodeRef primary_;
+        NodeRef isolation_;
+    };
+
+}

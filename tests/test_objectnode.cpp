@@ -1,4 +1,4 @@
-#include "curvy/objectnode.h"
+#include "curvy/document/objectnode.h"
 
 #include <jitnodes/graph/network.h>
 #include <jitnodes/graph/serialize.h>

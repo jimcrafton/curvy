@@ -1,4 +1,4 @@
-#include "curvy/newdocumentdialogsession.h"
+#include "curvy/ui/dialogs/newdocumentdialogsession.h"
 
 #include "testsupport.h"
 

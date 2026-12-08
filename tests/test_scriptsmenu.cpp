@@ -1,6 +1,6 @@
 #include "testsupport.h"
 
-#include "curvy/scriptingcontroller.h"
+#include "curvy/ui/scripting/scriptingcontroller.h"
 
 #include <gtest/gtest.h>
 

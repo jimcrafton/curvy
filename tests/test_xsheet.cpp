@@ -1,11 +1,11 @@
 #include "pythonconsole.h"
 #include "testsupport.h"
 
-#include "curvy/docklayout.h"
-#include "curvy/graphdocument.h"
-#include "curvy/previewpanel.h"
-#include "curvy/sketchdocument.h"
-#include "curvy/xsheetpanel.h"
+#include "curvy/ui/workspace/docklayout.h"
+#include "curvy/document/graphdocument.h"
+#include "curvy/ui/panels/previewpanel.h"
+#include "curvy/document/sketchdocument.h"
+#include "curvy/ui/timeline/xsheetpanel.h"
 
 #include <newui/keyboard_constants.h>
 #include <newui/mouse_constants.h>

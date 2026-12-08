@@ -1,8 +1,8 @@
-#include "curvy/canvasview.h"
-#include "curvy/objectnode.h"
-#include "curvy/rendernode.h"
-#include "curvy/sketchdocument.h"
-#include "curvy/theme.h"
+#include "curvy/ui/canvas/canvasview.h"
+#include "curvy/document/objectnode.h"
+#include "curvy/document/rendernode.h"
+#include "curvy/document/sketchdocument.h"
+#include "curvy/ui/workspace/theme.h"
 #include "testowner.h"
 
 #include <blend2d/blend2d.h>

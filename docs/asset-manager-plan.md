@@ -46,7 +46,7 @@ Manager (libraries, embedded vs file), `hou.hda` (`installFile`, `definitionsInF
 |---|---|---|
 | C | HTML mockups (**done**) | `docs/mockups/` |
 | A | Core: `AssetDefinition`, `AssetLibrary`, format extension, spare-parameter API | `3rdparty/jitnodes` (branch `python`; not carried to `D:\code\jitnodes`) |
-| B | Python: `jitnodes.assets`, curvy wrapper, tests, `docs/py-curvy-module.md` update | jitnodes `python/`, `src/scriptmodule.cpp` |
+| B | Python: `jitnodes.assets`, curvy wrapper, tests, `docs/py-curvy-module.md` update | jitnodes `python/`, `src/scripting/scriptmodule.cpp` |
 | D | UI: `AssetManagerModel`, `AssetManagerPanel`, `AssetPropertiesDialog` (convert the mockups, then wire) | `include/curvy/`, `src/`, `Resources/` |
 | E | Curvy integration: panels menu, node palette, graph-brush badge, create-from-selection | curvy |
 
@@ -224,7 +224,7 @@ The cost test of section 8 is not written yet.
 
 ### Built in phase D
 
-- **Models (headless):** `AssetManagerModel` (`include/curvy/assetmanagermodel.h`) and `AssetPropertiesSession` (`assetpropertiessession.h`), see
+- **Models (headless):** `AssetManagerModel` (`include/curvy/ui/assets/assetmanagermodel.h`) and `AssetPropertiesSession` (`assetpropertiessession.h`), see
   their headers; the document is reached through `AssetManagerHooks`, so tests run without a window.
 - **Views:** `Resources/assetManager.newui` and `assetProperties.newui` are converted from the mockups (`html2newui`, validated). Changes from the
   approved mockups: the panel's header row has no title (the Panel's own title bar says "Assets"), and Category is a text field (a dropdown cannot

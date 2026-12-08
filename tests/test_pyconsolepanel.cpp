@@ -2,8 +2,8 @@
 #include "testowner.h"
 #include "testsupport.h"
 
-#include "curvy/pyconsolepanel.h"
-#include "curvy/sketchdocument.h"
+#include "curvy/ui/scripting/pyconsolepanel.h"
+#include "curvy/document/sketchdocument.h"
 
 #include <chrono>
 #include <deque>

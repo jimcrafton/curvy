@@ -1,4 +1,4 @@
-#include "curvy/geometrytable.h"
+#include "curvy/ui/graph/geometrytable.h"
 #include "testowner.h"
 
 #include <gtest/gtest.h>

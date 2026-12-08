@@ -1,9 +1,9 @@
-#include "curvy/curvefit.h"
-#include "curvy/freehandtool.h"
-#include "curvy/scattershapes.h"
-#include "curvy/selectionmodel.h"
-#include "curvy/sketchdocument.h"
-#include "curvy/tooloptionspanel.h"
+#include "curvy/base/curvefit.h"
+#include "curvy/ui/tools/freehandtool.h"
+#include "curvy/document/scattershapes.h"
+#include "curvy/document/selectionmodel.h"
+#include "curvy/document/sketchdocument.h"
+#include "curvy/ui/tools/tooloptionspanel.h"
 
 #include "testsupport.h"
 

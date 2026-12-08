@@ -2,8 +2,8 @@
 #include "testowner.h"
 #include "testsupport.h"
 
-#include "curvy/assetevents.h"
-#include "curvy/sketchdocument.h"
+#include "curvy/scripting/assetevents.h"
+#include "curvy/document/sketchdocument.h"
 
 #include <jitnodes/graph/assetLibrary.h>
 #include <jitnodes/graph/serialize.h>

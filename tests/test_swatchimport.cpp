@@ -1,4 +1,4 @@
-#include "curvy/swatchimport.h"
+#include "curvy/document/swatchimport.h"
 
 #include <gtest/gtest.h>
 

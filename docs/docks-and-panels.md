@@ -1,6 +1,6 @@
 # Docks and panels
 
-`PanelsController` (`include/curvy/panelscontroller.h`, `src/panelscontroller.cpp`) is the one class for the workspace's dock areas and
+`PanelsController` (`include/curvy/ui/workspace/panelscontroller.h`, `src/ui/workspace/panelscontroller.cpp`) is the one class for the workspace's dock areas and
 panels. It is a `newui::Controller` owned by the root view, built before the panels and the `WorkspaceContext` (which refers to its
 layout). It does not own the panels: the root view does, and the dock and the floating frames parent them.
 
@@ -33,7 +33,7 @@ One `PanelFrame` (a `ToolFrame`) for every panel `DockLayout` says is floating, 
 
 ## Menus
 
-Menus are built as `PanelMenuEntry` lists and shown with `presentMenu`, which is `popupMenu()` (`include/curvy/popupmenu.h`, a native
+Menus are built as `PanelMenuEntry` lists and shown with `presentMenu`, which is `popupMenu()` (`include/curvy/ui/workspace/popupmenu.h`, a native
 popup that blocks until the user picks) unless a test replaces it.
 
 - `panelsMenuEntries(dockShown)`: the top bar's Panels button. Every panel with a tick on the shown ones; clicking one shows or hides it,

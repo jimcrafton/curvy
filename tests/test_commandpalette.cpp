@@ -1,5 +1,5 @@
-#include "curvy/commandpalette.h"
-#include "curvy/settingsdialogsession.h"
+#include "curvy/ui/workspace/commandpalette.h"
+#include "curvy/ui/dialogs/settingsdialogsession.h"
 
 #include "testsupport.h"
 

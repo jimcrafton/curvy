@@ -1,11 +1,11 @@
-#include "curvy/graphview.h"
+#include "curvy/ui/graph/graphview.h"
 
-#include "curvy/geometrytable.h"
-#include "curvy/graphcontroller.h"
-#include "curvy/graphcrumbs.h"
-#include "curvy/nodepanel.h"
-#include "curvy/objectnode.h"
-#include "curvy/sketchdocument.h"
+#include "curvy/ui/graph/geometrytable.h"
+#include "curvy/ui/graph/graphcontroller.h"
+#include "curvy/ui/graph/graphcrumbs.h"
+#include "curvy/ui/panels/nodepanel.h"
+#include "curvy/document/objectnode.h"
+#include "curvy/document/sketchdocument.h"
 #include "testowner.h"
 #include "testsupport.h"
 

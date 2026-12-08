@@ -76,7 +76,7 @@ nothing of sketch types (paths, layers, artboards), so it can be unit tested alo
   (paint, opacity, blend, visible), `curvyStroke` (the same plus weight, cap, join, miter, align, arrows, brush, dashes and width profile) and `curvyEffect`
   (kind, amount, tint, softness, offsets, radius). They pass the shape through and carry the look as parameters: every number is a float parameter, a
   colour is its colour space plus four components plus alpha, and the gradient stops, point-gradient points, dashes and width points are small geometry tables (one point per row).
-  `AppearanceParams` (include/curvy/appearancenode.h) is the plain-value form of one node; two looks are the same exactly when their params are equal.
+  `AppearanceParams` (include/curvy/document/appearancenode.h) is the plain-value form of one node; two looks are the same exactly when their params are equal.
   Authority works as for curves: `SketchDocument` keeps what each node held when it and its object last agreed (`appearanceSynced_`), so an object edited
   since wins and writes the node, and a node edited since (graph edit, undo, redo) wins and `itemFrom` changes only the fields that differ, leaving the
   rest at full double precision. A number that went through the graph is the node's float. Which items an object has is read from the graph (the chain
@@ -182,7 +182,7 @@ nothing of sketch types (paths, layers, artboards), so it can be unit tested alo
   from the definition). Same 2000-shape measurement as the spike: edit+snapshot 1.1 ms (flat 1.5), undo 0.6 ms (0.7), redo 0.6 ms (0.7), so option A no longer has an undo-cost problem;
   its remaining cost is the (network, id) pair change in curvy. Tests: jitnodes `snapshotsOfSubnetsRestoreThemInPlace`, `snapshotsOfBigSubnetsCostAboutAsMuchAsFlatOnes` (188 pass), curvy ctest 2079 pass.
   Uncommitted in the jitnodes submodule (serialize.h/.cpp, tests/testMain.cpp): user commits+pushes, then bumps.
-- **DG-04 S1 (2026-10-28): `NodeRef` and scopes.** `curvy::NodeRef{scope,id}` (include/curvy/noderef.h); `GraphDocument` interns scope numbers for subnet paths and resolves them
+- **DG-04 S1 (2026-10-28): `NodeRef` and scopes.** `curvy::NodeRef{scope,id}` (include/curvy/document/noderef.h); `GraphDocument` interns scope numbers for subnet paths and resolves them
   (`networkOf`, `node(ref)`, `hasNode`, `parentOfScope`), and its edit/cook methods take a `NodeRef` (root-scope `NodeId` shortcuts remain). `SketchObject` carries `graphScope()`.
   jitnodes got `Network::hasNode` (uncommitted in the submodule with the snapshot change). The sync code in `documentlive.cpp` is still root-only; it becomes per-scope in S2/S3.
   Idea logged for later: a packed-paths node (many paths in one node, Houdini packed-geometry style), see `docs/dg04-layers-subnets.md`.
@@ -190,7 +190,7 @@ nothing of sketch types (paths, layers, artboards), so it can be unit tested alo
 ## WorkspaceController restructure
 Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
 
-- **Stage 0 (2026-11-28): safety net and measurements.** Progress measure: `src/workspacecontroller.cpp` is 3,659 lines. No production code
+- **Stage 0 (2026-11-28): safety net and measurements.** Progress measure: `src/ui/workspace/workspacecontroller.cpp` is 3,659 lines. No production code
   changed. `tests/test_workspace_teardown.cpp` closes the window in six states (after startup; every panel shown and two floating; panels
   closed; library graph and point table open; while saving; while a script runs), each in both orders: the frame freed with the window
   up, and the window destroyed first as a real close does. `WorkspaceTest` gained `startupConsole()`, `destroyWindow()`, `freeFrame()`
@@ -208,7 +208,7 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
   `SelectionModel::document()` is now null (it dangled) once the document is destroyed, and its graph subscription is a
   `newui::ScopedConnection`. A document destroyed by plain `delete` (as `newui::DocumentController` does) expires such references only at
   the end of its destruction, so nothing may reach back into a document from its own members' destructors.
-- **Stage 1, the rest (2026-11-28): panel delegates and ownership.** `src/workspacecontroller.cpp` is now 3,609 lines.
+- **Stage 1, the rest (2026-11-28): panel delegates and ownership.** `src/ui/workspace/workspacecontroller.cpp` is now 3,609 lines.
   - The callback fields of the eight dock panels and the document hooks `afterEdit`, `beforeRemove`, `afterRemove` and `onTimeMoved` are
     `newui::Delegate`s; those that return a value (and `presentMenu`, `layoutSwatches`, `swatchesShown`) are `newui::Callback`s. The
     panels' `onDestroyed` fields are gone.
@@ -217,12 +217,12 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
     stage 9b and 9d: plain pointers, told by `onFreeing()`; see `architecture.md` section 8).
   - The controller subscribes with `listen` (its component connections) or as the owner of a `Callback`, so the destructor no longer
     resets anything by hand; it still releases the document from the Document and Node panels.
-  - `include/curvy/workspacecontext.h` is added; nothing uses it until the first feature controller.
+  - `include/curvy/ui/workspace/workspacecontext.h` is added; nothing uses it until the first feature controller.
   - Still plain `std::function`: `SwatchesTab`, `SwatchPaletteController`, `CodeEditorView`, `ToolOptionsForm`, `AssetManagerModel` and
     `WorkspaceController::presentMenu`.
   - GUI suite (release): 283 tests, 281 pass, 1 skipped (needs two screens), 1 fails on the known missing `brushCorners.py` sample.
 - **Stage 2 (2026-11-28): the timeline.** The first feature controller, and the pattern for the others.
-  - `TimelineController` (`include/curvy/timelinecontroller.h`) is owned by the root view and takes the `WorkspaceContext`. It owns the
+  - `TimelineController` (`include/curvy/ui/timeline/timelinecontroller.h`) is owned by the root view and takes the `WorkspaceContext`. It owns the
     strip, `TimelineBar` (ported from `main`; it only shows a `TimelineState` and says what the user did; replaced 2026-12-01 by `TimelineView`
     with its ruler, see `docs/timeline-research.md`), the play timer, the frame range
     (0..48, not saved) and the commands `view.timeline` and `timeline.*`. The workspace asks it for nothing it can be told through the
@@ -239,7 +239,7 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
   - `SketchDocument` starts a new document at time 0; clearing the graph kept the old one.
   - Not yet: the side panels do not follow the playhead (their numbers change at the next selection or edit), `onFrameChanged` still says
     `playing` false, there is no key for Play, and the frame range is not a document setting (`animation-plan.md`, phase 1).
-  - `src/workspacecontroller.cpp`: 3,626 lines (17 more: construction, wiring and the new-document calls).
+  - `src/ui/workspace/workspacecontroller.cpp`: 3,626 lines (17 more: construction, wiring and the new-document calls).
   - `curvyTests` 1274 pass, 1 skipped (release, debug, AddressSanitizer with no reports). GUI suite (release): 287 tests, 285 pass, 1
     skipped (two screens), 1 fails on the missing `brushCorners.py` sample.
 - **Timeline follow-ups (2026-11-28), after stage 2.** These replace what stage 2 listed as not done.
@@ -270,7 +270,7 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
     edit had no visible effect; it now writes a key like the panels do.
   - Cancelling an in-flight cook on a playhead move is closed as not needed: cooks run on the main thread.
   - **Key diamond.** The `ParamGrid` / `ExpressionField` diamond described above (2026-10-25) is on `main` only; v2 had no keyed
-    indicator. `KeyDiamond` (`include/curvy/keydiamond.h`) now sits at the left of each keyable row of the Node and Transform panels,
+    indicator. `KeyDiamond` (`include/curvy/ui/widgets/keydiamond.h`) now sits at the left of each keyable row of the Node and Transform panels,
     drawn as the mockups `animation.html` and `rig.html` have it (◇ not keyed, ◈ keyed between keys, ◆ on a key); a click is
     `GraphDocument::toggleGraphKey`, one undo step. It follows the playhead, undo and K / Shift+K (`TimelineController::onEdited` makes
     the workspace refresh the panels). Expression-driven, colour, choice and ramp rows show none.
@@ -283,8 +283,8 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
     `setGraphParam`, `setGraphFloats`, a caption scrub and Python's `set_transform` all do. Not done: the jitnodes editor's `fx` button.
   - `curvyTests` 1367 tests: 1366 pass, 1 skipped (release; the last two fixes rerun as the affected suites only). GUI suite (release):
     39 of 40 files OK, 1 skipped (two screens); `test_curvy_scriptsmenu.py` fails on the known missing `brushCorners.py` sample.
-- **Stage 3 (2026-11-28): `CommandsController`.** `src/workspacecontroller.cpp` is now 3,514 lines.
-  - `CommandsController` (`include/curvy/commandscontroller.h`) owns the registry, the key map and the Actions, runs commands by id, adds
+- **Stage 3 (2026-11-28): `CommandsController`.** `src/ui/workspace/workspacecontroller.cpp` is now 3,514 lines.
+  - `CommandsController` (`include/curvy/ui/workspace/commandscontroller.h`) owns the registry, the key map and the Actions, runs commands by id, adds
     the planned ones and gives the run loop its active contexts. It is built in `frameDidLoad` after the radial menu (now made before the
     `WorkspaceContext`) and before the context, which refers to its registry, so it takes its dependencies one by one.
   - It hears of a running file task through `busyTask` and says a command ran through `onCommandRun` (the workspace refreshes the options
@@ -295,8 +295,8 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
   - Closing the window now also takes the active-context provider and the chord callback off the run loop; they stayed set before.
   - `curvyTests` 1294 pass, 1 skipped (release, debug, AddressSanitizer with no reports; the sanitizer build needs `/bigobj`). GUI suite
     not run for this stage.
-- **Stage 4 (2026-11-28): `PanelsController`.** `src/workspacecontroller.cpp` is now 3,413 lines.
-  - `PanelsController` (`include/curvy/panelscontroller.h`) has the dock areas (`DockController`), the panel layout, the right dock, the
+- **Stage 4 (2026-11-28): `PanelsController`.** `src/ui/workspace/workspacecontroller.cpp` is now 3,413 lines.
+  - `PanelsController` (`include/curvy/ui/workspace/panelscontroller.h`) has the dock areas (`DockController`), the panel layout, the right dock, the
     floating windows, the Panels and panel menus (`presentMenu`), the saved panel state and the node panel's widening of the dock. It is
     built first of the feature controllers (the context refers to its layout) and says what happened through `onSettingsChanged` and
     `onVisibilityChanged`.
@@ -310,13 +310,13 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
   - Found while pinning the old behaviour, fixed afterwards as its own change: a row's `collapsed` default reached the layout but never
     the panel view, so with no saved state Select by, Assets and Timeline started open. `PanelDock::addPanel` now gives the view the
     layout's state; a saved state still wins. Panels an earlier session saved as open stay open.
-- **Stage 5 (2026-11-28): `DocumentsController` and `SettingsController`.** `src/workspacecontroller.cpp` is now 2,929 lines.
-  - `DocumentsController` (`include/curvy/documentscontroller.h`) has new, open, save and Document Setup, the background task and its
+- **Stage 5 (2026-11-28): `DocumentsController` and `SettingsController`.** `src/ui/workspace/workspacecontroller.cpp` is now 2,929 lines.
+  - `DocumentsController` (`include/curvy/ui/workspace/documentscontroller.h`) has new, open, save and Document Setup, the background task and its
     status line, `busy`, the title, the unsaved-changes and save-path handlers, and the saved view. It registers `file.open`, `file.save`,
     `dialog.new`, `dialog.setup` and the `new.*` page sizes. Other features hear of a document through `onShowing`, `onShown`,
     `onPageChanged` and `onOpened`; the graph view's open state goes through `graphShown` and `showGraph`. Scripts hold `busy` with
     `setBusy`. Freeing it cancels the task and waits for it.
-  - `SettingsController` (`include/curvy/settingscontroller.h`) has the settings path, the theme, the Settings dialog and the window
+  - `SettingsController` (`include/curvy/ui/workspace/settingscontroller.h`) has the settings path, the theme, the Settings dialog and the window
     placement, and registers `dialog.settings` and `view.theme`. Rulers, script time limits, the script editor and the docks follow a
     change through `onApplied`; the panels' state is captured on `onSavingWindow`. It is built in the `WorkspaceController`
     constructor, because `restoreWindow` runs before the window exists.
@@ -326,11 +326,11 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
   - `WorkspaceController` keeps its public calls as forwarding functions; they do nothing once their controller is gone.
   - `tests/test_documentscontroller.cpp` and `tests/test_settingscontroller.cpp` are new. `curvyTests` 1308 pass, 1 skipped (release
     and debug). AddressSanitizer and the GUI suite not run for this stage.
-- **Stage 6 (2026-11-28): `CanvasInputController` and `RingsController`.** `src/workspacecontroller.cpp` is now 2,313 lines.
-  - `CanvasInputController` (`include/curvy/canvasinputcontroller.h`) has the pointer, Space panning and zooming, the pen's eraser end
+- **Stage 6 (2026-11-28): `CanvasInputController` and `RingsController`.** `src/ui/workspace/workspacecontroller.cpp` is now 2,313 lines.
+  - `CanvasInputController` (`include/curvy/ui/canvas/canvasinputcontroller.h`) has the pointer, Space panning and zooming, the pen's eraser end
     and barrel button, the guide drag, the tools with their options card, panel and perspective picker, and the commands `edit.selectAll`,
     `view.toggleRulers`, the guide commands, `tool.*`, `options.*` and `snap.toggle`. It adds the Tool Options row of the panel table.
-  - `RingsController` (`include/curvy/ringscontroller.h`) has the radial menu, the rings and which one opens, the `ring.*` commands and
+  - `RingsController` (`include/curvy/ui/workspace/ringscontroller.h`) has the radial menu, the rings and which one opens, the `ring.*` commands and
     the ruler menu. `keyName` went here (the plan listed it under canvas input), as only the rings and the node ring's keys use it.
   - **One direction.** The canvas input knows nothing of the rings: it asks through `onRingRequested` and `onRulerMenuRequested`, passes
     pointer moves on through `onPointerMoved` / `onPointerReleased`, and learns of an open ring through `ringOpen` and `ringAnchor`. The
@@ -343,15 +343,15 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
   - `tests/test_canvasinputcontroller.cpp` and `tests/test_ringscontroller.cpp` are new (the latter also checks the command order).
   - `curvyTests` 1322 pass, 1 skipped (release and debug). GUI suite (release), the first run since stage 2: 289 tests, 287 pass, 1
     skipped (two screens), 1 fails on the missing `brushCorners.py` sample. AddressSanitizer not run.
-- **Stage 7 (2026-11-28): `GraphController` and `LibraryController`.** `src/workspacecontroller.cpp` is now 1,778 lines.
-  - `GraphController` (`include/curvy/graphcontroller.h`) has the graph overlay and view, the breadcrumbs, the data window and point
+- **Stage 7 (2026-11-28): `GraphController` and `LibraryController`.** `src/ui/workspace/workspacecontroller.cpp` is now 1,778 lines.
+  - `GraphController` (`include/curvy/ui/graph/graphcontroller.h`) has the graph overlay and view, the breadcrumbs, the data window and point
     table, showing and hiding the graph, its keys and presses, the `graph.*` commands and `view.graph`, the Graph button, the recent-colour
     keys and the Node panel (its table row and wiring). It is built right after the `PanelsController`, before the `CommandsController` and
     the context, because they need the graph view; so it takes its dependencies one by one.
   - **What it asks for.** It knows nothing of the tools or the rings: an open ring takes a graph key through `ringKey`, and Space, a right
     press, moves and releases go out as delegates that `createInputControllers` connects. `GraphController::filterKey` holds the graph's key
     order; `filterKey` in the workspace is still the canvas's.
-  - `LibraryController` (`include/curvy/librarycontroller.h`) has the library document, its graph in the graph view, the banner and
+  - `LibraryController` (`include/curvy/ui/assets/librarycontroller.h`) has the library document, its graph in the graph view, the banner and
     test-stroke strip, publishing, "Edit in library...", updating strokes and the `library.*` commands. It is built after the documents
     controller, whose `onShowing` closes the library graph. It asks the workspace for the input-asset folder and to update instances
     (both move to the assets controller in stage 8).
@@ -365,16 +365,16 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
     in debug only the document, library, graph controller and workspace tests were run again.
   - `tests/test_graphcontroller.cpp` and `tests/test_librarycontroller.cpp` are new. `curvyTests` 1332 pass, 1 skipped (release and
     debug). AddressSanitizer and the GUI suite not run for this stage.
-- **Stage 8 (2026-11-28): `AssetsController`, `ScriptingController`, `SwatchesController`.** `src/workspacecontroller.cpp` is now 727 lines.
-  - `AssetsController` (`include/curvy/assetscontroller.h`) has the Assets panel and model, the asset folders, the graph edits on instances,
+- **Stage 8 (2026-11-28): `AssetsController`, `ScriptingController`, `SwatchesController`.** `src/ui/workspace/workspacecontroller.cpp` is now 727 lines.
+  - `AssetsController` (`include/curvy/ui/assets/assetscontroller.h`) has the Assets panel and model, the asset folders, the graph edits on instances,
     the Asset Properties dialog, the asset events and the Python node trust gate. The workspace asks it for the asset part of an undo or redo
     (`instancesBeforeStep`, `fireAfterStep`); it asks back whether the timeline plays (`timelinePlaying`) and passes what only the library
     does through `onLibraryActionRequested`.
-  - `ScriptingController` (`include/curvy/scriptingcontroller.h`) has the console and editor panels, the console's hooks, the running
+  - `ScriptingController` (`include/curvy/ui/scripting/scriptingcontroller.h`) has the console and editor panels, the console's hooks, the running
     script's status line, the Scripts button and menu, startup and command-line scripts, the script commands and the Node panel's Python
     hooks. It gives the console to the assets controller. `setScriptConsole` before the window exists only stores the console; the
     controller is given it when it is built. The exit code stays in `WorkspaceController`, which is read after the controllers are gone.
-  - `SwatchesController` (`include/curvy/swatchescontroller.h`) has the Swatches tab and the swatch and palette actions. It is built once
+  - `SwatchesController` (`include/curvy/ui/swatches/swatchescontroller.h`) has the Swatches tab and the swatch and palette actions. It is built once
     the panels are, so it is freed before them. `onImportPalette`, `onPaletteFromImage` and `onSelectUsers` of `SwatchesTab` and
     `SwatchPaletteController` are `newui::Callback`s.
   - **Order.** The assets controller is built before the documents controller, so it is freed after it: a load that is cancelled at close

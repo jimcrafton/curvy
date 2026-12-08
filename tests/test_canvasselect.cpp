@@ -1,4 +1,4 @@
-#include "curvy/inputattributes.h"
+#include "curvy/document/inputattributes.h"
 #include "pythonconsole.h"
 #include "testowner.h"
 #include "testsupport.h"

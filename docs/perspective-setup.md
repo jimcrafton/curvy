@@ -23,7 +23,7 @@ flow, in a browser) and `docs/mockups/perspectivePicker.html` (the picker card, 
 | 2 point | eye above the box | eye level with the box | eye below the box |
 | 3 point | looking down | slight tilt down (vertical point far away) | looking up (vertical point above) |
 
-## Geometry (`PerspectiveGizmo`, `include/curvy/perspectivegizmo.h`)
+## Geometry (`PerspectiveGizmo`, `include/curvy/document/perspectivegizmo.h`)
 
 The rig stays a list of points. The gizmo is worked out from them every time, so nothing about the box is saved. Sizes are screen pixels times
 `scale` (1 / zoom), so the box keeps its size at any zoom. `anchor` is where the box sits (the middle of the canvas when the tool starts) in one and

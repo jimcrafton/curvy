@@ -1,4 +1,4 @@
-#include "curvy/pythonhighlight.h"
+#include "curvy/ui/scripting/pythonhighlight.h"
 #include "testowner.h"
 
 #include <newui/textstyle.h>

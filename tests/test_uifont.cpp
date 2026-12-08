@@ -1,5 +1,5 @@
-#include "curvy/timelineruler.h"
-#include "curvy/uifont.h"
+#include "curvy/ui/timeline/timelineruler.h"
+#include "curvy/ui/workspace/uifont.h"
 #include "testowner.h"
 
 #include <newui/controls.h>

@@ -1,5 +1,5 @@
-#include "curvy/inputattributes.h"
-#include "curvy/strokerecorder.h"
+#include "curvy/document/inputattributes.h"
+#include "curvy/document/strokerecorder.h"
 
 #include <gtest/gtest.h>
 

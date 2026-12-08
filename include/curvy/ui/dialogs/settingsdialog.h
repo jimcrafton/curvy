@@ -1,0 +1,34 @@
+#pragma once
+
+#include "curvy/services/commandregistry.h"
+#include "curvy/services/keymap.h"
+#include "curvy/services/settings.h"
+
+#include <newui/frame.h>
+
+#include <functional>
+
+namespace curvy {
+
+    // The settings dialog (Resources/settings.newui, from docs/mockups/settings.html). It edits a copy of the settings and calls `apply` with
+    // it after every change, so the workspace follows live; Cancel applies the original again. The left toolbar and right-hand boxes toggles
+    // are the left and right dock areas.
+    // @reflect ignore=true
+    class SettingsDialog {
+    public:
+        // What the Keyboard page edits: the commands to list, the key map (changed only when the user presses OK), the context tree for conflict
+        // checks, and `apply`, called with the working copy after each edit (and with the original on Cancel) so the app re-binds its Actions live.
+        // @reflect ignore=true
+        struct Keyboard {
+            const CommandRegistry& commands;
+            KeyMap& keys;
+            const newui::ActionContextTree& tree;
+            std::function<void(const KeyMap&)> apply;
+        };
+
+        // True when the user pressed OK (settings then holds the choices); false on Cancel/close or if the file cannot be loaded.
+        static bool run(newui::Frame& owner, Settings& settings, const std::function<void(const Settings&)>& apply,
+                        const Keyboard* keyboard = nullptr);
+    };
+
+}

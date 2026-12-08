@@ -1,0 +1,506 @@
+#pragma once
+
+#include "curvy/base/backgroundtask.h"
+#include "curvy/base/colorspace.h"
+#include "curvy/base/framerange.h"
+#include "curvy/document/graphdocument.h"
+#include "curvy/document/guides.h"
+#include "curvy/document/swatchpalettes.h"
+#include "curvy/document/tracelayer.h"
+#include "curvy/base/units.h"
+#include "curvy/document/viewstate.h"
+
+#include <newui/color.h>
+#include <newui/delegate.h>
+
+#include <atomic>
+#include <functional>
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace curvy {
+
+    // A vector document: the graph of GraphDocument plus the page it is drawn on. For now the page is the whole of it - no artboard list,
+    // objects or colour mode yet.
+    // @reflect ignore=true
+    class SketchDocument : public GraphDocument {
+    public:
+        SketchDocument() = default;
+
+        // The page size in points (1/72 in) and the pixel density used when exporting or previewing.
+        // The page is a setting of the document's render node (pageWidth, pageHeight and the background colour), so the picture it renders matches
+        // the page and the node's own parameters edit it. A document that has no render node yet (no layer was added) keeps the values itself and
+        // gives them to the node when it is made.
+        float pageWidth() const;
+        float pageHeight() const;
+        float ppi() const { return ppi_; }
+        // Sizes are made at least 1 point. One undo step when the render node holds the page.
+        void setPageSize(float width, float height);
+        void setPpi(float ppi);
+
+        // The units the document is worked in (rulers, dimension labels, parameter rows, typed bare numbers), saved with the file. Geometry stays
+        // in points and degrees whatever they are, so changing them changes only how numbers are shown. Like the page size it is the document's
+        // setup: not undoable, but it marks the document modified and repaints.
+        const DocumentUnits& units() const { return units_; }
+        void setUnits(const DocumentUnits& units);
+
+        // The page's fill: opaque white by default. A color with alpha 0 is a transparent page, drawn as a checkerboard.
+        newui::Color pageColor() const;
+        void setPageColor(const newui::Color& color);
+        bool pageTransparent() const { return pageColor().a <= 0.0f; }
+
+        // RGB or CMYK; other spaces are ignored.
+        ColorSpace colorMode() const { return colorMode_; }
+        void setColorMode(ColorSpace mode);
+
+        const std::string& name() const { return name_; }
+        void setName(const std::string& name);
+
+        // ---- Guides ----
+        // Ruler guides, kept beside the graph (saved as document.guides, never a node). Each edit below is one undo step and throws
+        // std::runtime_error when refused (a bad index or a position that is not a finite number). Positions are points from the page's top left.
+        // Locking and hiding are view choices: not undoable, and they do not mark the document modified, but they are saved with the guides.
+        // Locked guides cannot be moved, removed or cleared (adding one is still allowed, as in Illustrator); the refusal is here, so scripts
+        // and tools obey the same lock.
+        const std::vector<Guide>& guides() const { return guides_; }
+        std::size_t addGuide(bool vertical, double position);
+        void moveGuide(std::size_t index, double position);
+        void removeGuide(std::size_t index);
+        // One undo step; false (and no step) when there were none.
+        bool clearGuides();
+        bool guidesLocked() const { return guidesLocked_; }
+        void setGuidesLocked(bool locked);
+        bool guidesVisible() const { return guidesVisible_; }
+        void setGuidesVisible(bool visible);
+        // Where the rulers read zero. Like the units it is setup, not content: not undoable, but it marks the document modified, repaints and is
+        // saved (document.rulerOrigin). Not a finite number is refused with std::runtime_error.
+        const RulerOrigin& rulerOrigin() const { return rulerOrigin_; }
+        void setRulerOrigin(const RulerOrigin& origin);
+        // Called after the guides, their lock or visibility, or the ruler origin changed by an edit, undo, redo or the setters (on the caller's thread). Not called
+        // by New or a load: whoever shows the guides reads them again then.
+        newui::Delegate<SketchDocument> onGuidesChanged;
+
+        // ---- Animation ----
+        static constexpr double kDefaultFrameRate = 24.0;
+        static constexpr double kMostFrameRate = 240.0;
+        // The animation's frames, 0 to 48 in a new document. Setting it is one undo step; std::runtime_error unless
+        // 0 <= first < last <= FrameRange::kMostFrames.
+        const FrameRange& frameRange() const { return frameRange_; }
+        void setFrameRange(const FrameRange& range);
+        // Frames per second (the graph's, which `frame` in expressions uses). Setting it is one undo step; keys keep their times, so their
+        // frame numbers change. std::runtime_error unless 0 < rate <= kMostFrameRate.
+        double frameRate() const { return network().fps(); }
+        void setFrameRate(double rate);
+        // A shorter run that playback repeats, as far as it lies inside the frame range; empty when there is none. A choice of what to work
+        // on: not undoable, but it marks the document modified and is saved. std::runtime_error unless 0 <= first <= last.
+        std::optional<FrameRange> workRange() const;
+        void setWorkRange(const std::optional<FrameRange>& range);
+        // What playback runs over: the work range, or the whole frame range without one.
+        FrameRange playRange() const { return workRange().value_or(frameRange_); }
+        // Called after the frame range, work range or frame rate changed by an edit, undo, redo or the setters (undo and redo of the frame
+        // rate are graph changes: onGraphChanged). Not called by New or a load.
+        newui::Delegate<SketchDocument> onTimelineChanged;
+
+        // ---- Trace layer ----
+        // Guide shapes drawn over the artwork (saved as document.trace, never a node and never rendered by the graph). Each edit below is one
+        // undo step and throws std::runtime_error when refused (a bad index, a shape that is not finite or has no size, or a locked layer).
+        // Hiding and locking are view choices like the guides': not undoable, saved with the layer.
+        const TraceLayer& trace() const { return trace_; }
+        std::size_t addTraceItem(const TraceItem& item);
+        void setTraceItem(std::size_t index, const TraceItem& item);
+        void removeTraceItem(std::size_t index);
+        // Several shapes in one undo step (a bad index or a distance that is not finite is refused before anything changes; duplicates in
+        // `indices` count once). Moving by (0, 0) or an empty list is not a step.
+        void moveTraceItems(const std::vector<std::size_t>& indices, double dx, double dy);
+        void removeTraceItems(const std::vector<std::size_t>& indices);
+        // Scales several shapes by (sx, sy) about `pivot` in one undo step. Refused (before anything changes) for a bad index, a factor that is
+        // not a positive finite number or a locked layer; factors of exactly 1 or an empty list are not a step.
+        void scaleTraceItems(const std::vector<std::size_t>& indices, const BLPoint& pivot, double sx, double sy);
+        // Turns several shapes by `radians` (clockwise on the page) about `pivot` in one undo step; a rect becomes a closed polyline and an
+        // ellipse a closed curve (see TraceItem::rotatedAbout). Refused for a bad index, a non-finite value or a locked layer; 0 or an empty
+        // list is not a step.
+        // Applies a scale, a rotation and a move to several shapes in one undo step (what a handle drag on the canvas commits). Refused for a bad
+        // index, an invalid transform or a locked layer; the identity or an empty list is not a step.
+        void transformTraceItems(const std::vector<std::size_t>& indices, const TraceTransform& transform);
+        void rotateTraceItems(const std::vector<std::size_t>& indices, const BLPoint& pivot, double radians);
+        // One undo step; false (and no step) when there were none.
+        bool clearTrace();
+        void setTraceVisible(bool visible);
+        // Shows or hides the perspective guides alone (not undoable, like setTraceVisible); saved with the document.
+        void setTraceGuidesVisible(bool visible);
+        void setTraceLocked(bool locked);
+        // How see-through the layer paints (0.05..1, default 0.6); a view choice like visible. Not a finite number is refused.
+        void setTraceOpacity(double opacity);
+        // Reference pictures (TraceImage), linked by path. One undo step each, refused like the shape edits (a locked layer, a bad index, a value
+        // that is not valid). addTraceImage reads the file, fits it inside the page (never enlarged, so a small picture keeps one pixel to a
+        // point) and centres it; it throws when the file is not an image. Returns the new picture's index. setTraceImage replaces one picture's
+        // box, opacity or visibility; a path that differs from the old one is read again (and refused when unreadable).
+        std::size_t addTraceImage(const std::string& path);
+        void setTraceImage(std::size_t index, const TraceImage& image);
+        void removeTraceImage(std::size_t index);
+        // The perspective rig (vanishing points and horizon, PerspectiveRig): one undo step each, refused like the shape edits. A fourth point
+        // is refused; setting one of the first two moves the shared horizon. addVanishingPoint returns the new point's index.
+        std::size_t addVanishingPoint(double x, double y);
+        void setVanishingPoint(std::size_t index, double x, double y);
+        void removeVanishingPoint(std::size_t index);
+        bool clearPerspective();
+        // The angle between the fan lines drawn from each vanishing point, in degrees (0 = no fan, else 1..90; default 15). One undo step; a
+        // number that is not finite is refused.
+        void setPerspectiveStep(double degrees);
+        // How the fan is shown (PerspectiveRig::GuideStyle). One undo step.
+        void setPerspectiveStyle(PerspectiveRig::GuideStyle style);
+        // The point the guides come from. Not an undo step and not saved (it is where the user is working); out of range is refused.
+        void setPerspectiveActive(std::size_t index);
+        // Replaces every vanishing point with the ones a setup makes (PerspectiveGizmo::setup): `kind` 1..3 points, `variant` 1..3, the setup box
+        // centred on (x, y) with sizes in pixels times `scale` (1 / zoom). One undo step; throws for a kind or variant out of range, a position or
+        // scale that is not usable or a locked layer.
+        void setupPerspective(int kind, int variant, double x, double y, double scale);
+        // Replaces every vanishing point (the setup box dragged them): one undo step, refused for more than three or a point that is not finite.
+        void setPerspectivePoints(const std::vector<BLPoint>& points);
+        // Called after the trace layer changed by an edit, undo, redo or the setters. Not called by New or a load.
+        newui::Delegate<SketchDocument> onTraceChanged;
+
+        // ---- Swatches and palettes ----
+        // A document keeps at least one palette (a new one starts with DefaultPalette), one of them active. Every edit below is one undo step and throws
+        // std::runtime_error when refused (a bad index, a blank or taken palette name, deleting the last palette). Undo and redo keep the active palette
+        // when it still exists. Palette names are unique.
+        const std::vector<Palette>& palettes() const { return palettes_; }
+        std::size_t activePalette() const { return activePalette_; }
+        // Not an undo step and not a change of the document (it is where the user is looking), but it is saved with the file.
+        void setActivePalette(std::size_t index);
+        std::size_t addPalette(const std::string& name);
+        std::size_t duplicatePalette(std::size_t index);
+        void renamePalette(std::size_t index, const std::string& name);
+        void deletePalette(std::size_t index);
+        std::size_t addSwatch(std::size_t palette, const Swatch& swatch);
+        // Keeps the swatch's name when `swatch` has none, and its link. Replacing a linked swatch recolours every colour row tied to it
+        // (SwatchLinks::tag) in the same undo step.
+        void replaceSwatch(std::size_t palette, std::size_t index, const Swatch& swatch);
+        void renameSwatch(std::size_t palette, std::size_t index, const std::string& name);
+        // Deleting a linked swatch unlinks its colour rows (they keep their colours), in the same undo step.
+        void deleteSwatch(std::size_t palette, std::size_t index);
+        // Makes the swatch linked (it gets a new number; no colour row is tied to it yet) or plain again (its colour rows are unlinked and keep
+        // their colours), as one undo step. The swatches added, saved from Recent or copied by Duplicate are always plain.
+        void setSwatchLinked(std::size_t palette, std::size_t index, bool linked);
+        // Puts the swatch at position `to` (counted after it is taken out).
+        void moveSwatch(std::size_t palette, std::size_t from, std::size_t to);
+        // One undo step: a new active palette (the name made unique) of plain copies of `swatches`, for a palette made from an image. Throws when
+        // the name or the list is empty.
+        std::size_t addPaletteFrom(const std::string& name, const std::vector<Swatch>& swatches);
+        // One undo step: adds a palette (the name made unique, plain swatches) for each of these that has colours, and makes the last one active; returns
+        // its index. Throws when none has colours. For palettes read from an .ase or .aco file.
+        std::size_t importPalettes(const std::vector<Palette>& palettes);
+        // One undo step: appends plain copies of `swatches` to the palette; returns the palette's size afterwards. Throws when the list is empty.
+        std::size_t addSwatches(std::size_t palette, const std::vector<Swatch>& swatches);
+        // The distinct colours of the colour rows in the graph, most used first (ties keep the order they were found in). `onlyInNoPalette` leaves out
+        // the colours some swatch of some palette has. Read from the graph each time, so call it when something needs showing, not while drawing.
+        std::vector<ColorUse> colorsInUse(bool onlyInNoPalette = false);
+        // The colour rows a swatch is used by: for a linked swatch those tied to it, for a plain one those with its colour. `users` gets one node
+        // per row (a node with two colour rows is listed once).
+        ColorUse swatchUse(std::size_t palette, std::size_t index, std::vector<NodeRef>* users = nullptr);
+
+        // The colours applied lately, newest first, without repeats (at most kRecentLimit). Held for the session: not saved, not an undo step and
+        // not a change of the document.
+        // Called after the palettes, the active palette or the recent colours changed by an edit, undo or redo (on the caller's thread). Not called by
+        // New or a load, which may run on another thread: whoever shows the palettes reads them again when it opens. One listener: the colour card's
+        // swatch strips (one SwatchPaletteController each); a listener must disconnect before the document is destroyed.
+        newui::Delegate<SketchDocument> onPalettesChanged;
+
+        static constexpr std::size_t kRecentLimit = 24;
+        const std::vector<Swatch>& recentColors() const { return recent_; }
+        void noteRecentColor(const Swatch& color);
+
+        // Where the user was looking (the canvas zoom and pan, whether the graph view was up, which level of it, its zoom and pan, the selection),
+        // saved with the file in the optional "view" section and given back by a load. Not an edit: not undoable, does not mark the document
+        // modified. The workspace sets it just before a save and applies it after an open or a New; a document without it opens fitted.
+        const ViewState& viewState() const { return viewState_; }
+        void setViewState(ViewState state) { viewState_ = std::move(state); }
+
+        // Replaces everything with an empty, unmodified document: no graph, no undo history, a blank page of this size.
+        void newBlank(const std::string& name, float width, float height, float ppi = 72.0f, ColorSpace colorMode = ColorSpace::RGB,
+                      const newui::Color& pageColor = newui::Color(1.0f, 1.0f, 1.0f, 1.0f), const DocumentUnits& units = DocumentUnits());
+
+        // ---- Layers and groups ----
+        // Both are Object subnets (see docs/v2-objects-plan.md). Layers hang off the root merge, groups off another object's merge; the order of
+        // a merge's inputs is the z-order, first at the bottom. Each call is one undo step and throws std::runtime_error when it is refused.
+        // A blank name gets the next free "Layer1" / "Group1".
+        NodeRef addLayer(const std::string& name = "");
+        NodeRef addGroup(const NodeRef& parent, const std::string& name = "");
+        // The layers (parent = kNoNode) or the groups of an object, bottom first.
+        std::vector<NodeRef> childrenOf(const NodeRef& parent = kNoNode);
+        // Moves a group under `parent` (a layer or another group, not itself or something inside it) at position `index` among its children
+        // (clamped). The node gets a new id; expressions that refer to it by name are not followed.
+        NodeRef moveGroup(const NodeRef& group, const NodeRef& parent, std::size_t index);
+        // `order` is a permutation of the children of `parent`.
+        void reorderChildren(const NodeRef& parent, const std::vector<NodeRef>& order);
+        void reorderLayers(const std::vector<NodeRef>& order) { reorderChildren(kNoNode, order); }
+        // Layer1 (Group1, Group2), Layer2 (Group3), Layer3 (GroupA), no shapes; as one undo step.
+        void buildSampleLayers();
+
+        // ---- Node operations of the graph view ----
+        // Each is one undo step and throws std::runtime_error when refused.
+        // Bypass skips the node (its first input passes through); the structural nodes of layers, groups and the document are refused.
+        void setNodeBypassed(const NodeRef& node, bool bypassed);
+        // Freezing cooks the node and keeps what it made, so nothing upstream is cooked for it until it is unfrozen.
+        void setNodeFrozen(const NodeRef& node, bool frozen);
+        // Shows this node's output on the canvas; only the document's own graph (scope 0) can show another node.
+        void setNodeDisplayed(const NodeRef& node);
+        // Puts the node and everything that feeds it into a new group that takes its place (what used the node uses the group). Refused when
+        // something inside also feeds a node outside, or for layers, groups and structural nodes. Returns the group.
+        NodeRef groupNode(const NodeRef& node);
+        // The reverse: the group's contents move into the group's network and take its place; the group's own transform must be plain.
+        // Returns what now stands where the group was, bottom first.
+        std::vector<NodeRef> ungroup(const NodeRef& group);
+
+        // Adds a filled circle (a circle node into a fill node, wired into the object's merge on top of what is there) as one undo step. Only
+        // a layer's or group's own merge is touched, so reorderChildren on that object would drop the shape - shapes need their own reorder.
+        NodeRef addCircle(const NodeRef& object, float cx, float cy, float radius, const newui::Color& fill);
+
+        // The transform of a whole layer or group: the parameters of its transform node (tx ty rot sx sy skew px py; degrees, pivot in the
+        // object's own space). Throws std::runtime_error when `object` is not a sound layer or group.
+        std::map<std::string, float> objectTransform(const NodeRef& object);
+        // Sets the named parameters (the others keep their values) as one undo step; an unknown name throws and changes nothing.
+        void setObjectTransform(const NodeRef& object, const std::map<std::string, float>& values);
+
+        // Keys the move, turn, scale and skew (keyedTransformParams) of each node's transform at the current time, as one undo step: a layer's
+        // or group's object transform, or a shape's local transform, which a shape without one is given first. Any node of a shape's chain
+        // stands for the shape; a node that is neither is skipped, and so is a parameter driven by an expression. Returns how many
+        // transforms gained a key.
+        std::size_t keyTransforms(const std::vector<NodeRef>& nodes);
+        // Removes those parameters' keys at the current time, as one undo step; returns how many transforms lost one.
+        std::size_t unkeyTransforms(const std::vector<NodeRef>& nodes);
+        static const std::vector<std::string>& keyedTransformParams();
+
+        // The transform of one shape: a transform node ("localXform") right after the shape's generator, before its fill and stroke. `node` is any
+        // node of the shape's chain; these throw std::runtime_error when it is not part of a shape (a layer or group has objectTransform).
+        // localTransformOf: the existing transform node, or an invalid ref.
+        NodeRef localTransformOf(const NodeRef& node);
+        // Makes the transform node when the shape has none (one undo step; nothing happens when it has one) and returns it.
+        NodeRef addLocalTransform(const NodeRef& node);
+        // The same, but makes no undo step: for an edit that records one step itself from a snapshot taken before (a live drag).
+        NodeRef ensureLocalTransformLive(const NodeRef& node);
+        // A transform that does nothing yet has its pivot at the origin of the space it works in, which is a poor place to rotate or scale from. This moves
+        // the pivot of the layer's or group's transform (or of the shape's local one, when it has one) to the centre of what it holds, and does nothing
+        // (false) when the transform already changes something or has a pivot of its own. No undo step: it changes no result, and the caller's step covers it.
+        bool centrePivotIfIdentity(const NodeRef& objectOrShape);
+        // Where that centre is: in the space the transform's pivot is in (the layer's or group's contents, or the shape's own), or nothing when
+        // it holds no shape. Reads only.
+        std::optional<std::pair<float, float>> defaultPivot(const NodeRef& objectOrShape);
+        // The parameters (as objectTransform); the identity values when the shape has no transform node yet. Does not create one.
+        std::map<std::string, float> shapeTransform(const NodeRef& node);
+        // Sets the named parameters, making the transform node first when needed, all as one undo step; an unknown name throws and changes nothing.
+        void setShapeTransform(const NodeRef& node, const std::map<std::string, float>& values);
+
+        // The fill and stroke of one shape: the curvyFill / curvyStroke node in its chain (`node` is any node of it; throws std::runtime_error
+        // when it is part of no shape). Parameters: visible r g b alpha opacity, plus evenOdd on a fill and width on a stroke.
+        enum class LookKind { Fill, Stroke };
+        // The node's parameters, or nothing when the shape has no such node.
+        std::optional<std::map<std::string, float>> shapeLook(const NodeRef& node, LookKind kind);
+        // Sets the named parameters as one undo step, making the node first when the shape has none (a fill goes after the shape's local
+        // transform, or its generator; a stroke after the fill). An unknown name throws and changes nothing.
+        void setShapeLook(const NodeRef& node, LookKind kind, const std::map<std::string, float>& values);
+
+        // ---- Paths: shapes whose points are stored in the graph ----
+        struct PathPoint {
+            float x = 0.0f;
+            float y = 0.0f;
+            // The stroke's width here as a multiple of the stroke width (pen pressure); stored as the point attribute `w`, and only when some
+            // point is not 1.
+            float w = 1.0f;
+        };
+        // The look of a new path: a fill and/or a stroke (neither leaves the bare geometry in the object's merge).
+        struct PathLook {
+            bool hasFill = true;
+            newui::Color fill{0.0f, 0.0f, 0.0f, 1.0f};
+            bool hasStroke = false;
+            newui::Color stroke{0.0f, 0.0f, 0.0f, 1.0f};
+            float strokeWidth = 1.0f;
+            // A calligraphic pen: a `calligraphy` node after the points sweeps the path with a nib, and the outlines take the fill (`hasFill`,
+            // `fill`) in place of a stroke. The nib's long diameter, its tilt in degrees and its thickness as a percentage of its length.
+            bool calligraphy = false;
+            float nibWidth = 8.0f;
+            float nibAngle = 45.0f;
+            float nibRoundness = 25.0f;
+            // A scatter brush: an `artwork` node holding shape `scatterShape` of ScatterShapes and a `strokeScatter` node after the points stand
+            // copies along the path; the copies take the fill (`hasFill`, `fill`). The other values are the node's parameters of the same names.
+            bool scatter = false;
+            std::size_t scatterShape = 0;
+            float scatterSize = 1.0f;
+            float scatterSpacing = 100.0f;
+            float scatterStray = 0.0f;
+            float scatterSizeVariation = 0.0f;
+            float scatterRotation = 0.0f;
+            bool scatterFollowPath = true;
+            // An input asset (the node type of an asset whose first input is the stroke): an instance of it goes between the points and the
+            // rest of the look and turns the raw stroke into the points the shape is made from. Empty: none.
+            std::string inputAsset;
+        };
+        // Adds the nodes of `look` after `from` (the input asset instance, a nib or scatter, a fill, a stroke) in `net` and returns the last one.
+        // Used by addPath and addStroke, and by the stroke session to build its preview chain.
+        static jitnodes::NodeId appendLook(jitnodes::Network& net, jitnodes::NodeId from, const PathLook& look);
+        // Adds a `geometry` node holding `raw` (one polyline of at least two points, with whatever point attributes the stroke recorded) and the
+        // look after it, wired on top of the object's merge, as one undo step. Returns the last node. Throws when `object` is not a layer or group,
+        // `raw` is not one polyline, or the input asset is not installed.
+        NodeRef addStroke(const NodeRef& object, const jitnodes::GeometryHandle& raw, const PathLook& look, const std::string& name = "");
+        // The node type of the input asset instance in `node`'s stroke chain (a stroke added with an input asset), looking upstream and then,
+        // for a node before the instance, downstream as far as the object's merge; empty when the chain has none.
+        std::string strokeAssetOf(const NodeRef& node) const;
+        // Rebuilds every asset instance made from an older registration of `assetType` (the ones in strokes, anywhere in the document) as one
+        // undo step; returns how many. 0 leaves the undo stack alone.
+        std::size_t reprocessStrokes(const std::string& assetType);
+        // Adds a `geometry` node holding one primitive through `points` (a polyline, or with `cubic` Bezier control points in SVG order: anchor,
+        // out handle, in handle, anchor ...; 3n+1 points open, 3n closed), a fill and/or stroke after it, wired on top of the object's merge, as
+        // one undo step. Returns the last node of the chain (the one in the merge). Throws when `object` is not a layer or group or the points do
+        // not fit the primitive.
+        NodeRef addPath(const NodeRef& object, const std::vector<PathPoint>& points, bool closed, bool cubic, const PathLook& look, const std::string& name = "");
+        // The `geometry` node that feeds `node` along input 0 (the node itself when it is one); an invalid ref when there is none.
+        NodeRef pathNodeOf(const NodeRef& node) const;
+        // Points of a `geometry` node, all primitives in order.
+        std::vector<PathPoint> pathPoints(const NodeRef& pathNode) const;
+        // Replaces the points as one undo step. Same count: the points move. Another count: only for a single primitive, whose kind and closed
+        // flag stay (a cubic one must still fit its layout).
+        void setPathPoints(const NodeRef& pathNode, const std::vector<PathPoint>& points);
+        // Opens or closes a single-primitive path as one undo step (a cubic one must still fit).
+        void setPathClosed(const NodeRef& pathNode, bool closed);
+        bool pathClosed(const NodeRef& pathNode) const;
+        bool pathCubic(const NodeRef& pathNode) const;
+
+        // The geometry the document's render node draws: the cooked result of whatever node is wired into it (the layers' merge), with each
+        // primitive carrying its fill.* / stroke.* attributes. Null when there is no render node (nothing is displayed, so there is nothing to pick
+        // or edit), nothing is wired into it, or the graph fails to cook. Not const because cooking caches in the network.
+        jitnodes::GeometryHandle artwork();
+        // The node whose picture is shown: the display node when it is a renderer, else the document's own render node; invalid when there is none.
+        jitnodes::NodeId rendererNode() const;
+        // Gives the document a renderer when it has none (the user deleted it): the full Render node, or with `proxy` the outline-only Proxy
+        // Renderer, wired after the layers' merge (made too if missing) and shown. One undo step; returns the existing renderer when there is one.
+        jitnodes::NodeId createRenderNode(bool proxy = false);
+        // True when the document's render node is the outline-only Proxy Renderer.
+        bool rendererIsProxy() const;
+        // Swaps the document's render node between the full Render node and the Proxy Renderer: the same node id, name, place, wiring, tags and
+        // page parameters, one undo step. Throws std::runtime_error when the document has no render node; does nothing when it already is that kind.
+        void setRendererProxy(bool proxy);
+
+        // ---- Render output ----
+        // The image output node (jitnodes imageOut) that a render to disk writes, Houdini style: the render node says how the page is drawn
+        // (its outputScale is the resolution), the output node where the frames go, in which format and which frames. outputNode is the first
+        // one at the root wired from the render node; invalid when there is none.
+        NodeRef outputNode() const;
+        // outputNode, or a new one wired from the render node with `path` and the frame range as its frames, as one undo step. Throws
+        // std::runtime_error when the document has no render node.
+        NodeRef ensureOutputNode(const std::string& path);
+
+        // A layer or group whose structure is not what the document expects (a missing or doubled xform or merge, a merge that does not feed
+        // the xform), found when a file loads. Loading changes nothing: the user decides whether to repair, because the odd structure may be
+        // deliberate.
+        struct ObjectProblem {
+            NodeRef object;
+            std::string text;
+        };
+        const std::vector<ObjectProblem>& objectProblems() const { return objectProblems_; }
+        // Repairs every flagged object as one undo step and clears the flags.
+        void repairObjectProblems();
+
+        // How many times the whole document was replaced (New, a load). Node ids start again each time, so what holds a node of the document
+        // for longer than one call (a script's handle) remembers this and treats a different value as "the node is gone".
+        std::uint64_t replaceCount() const { return replaceCount_; }
+
+        // True while the document loads or saves itself, on whatever thread. Its own setters and newBlank throw std::runtime_error then.
+        bool isLocked() const { return locked_.load(); }
+
+        // Where load() and save() report how far they are and look for a cancel; a cancelled load leaves the document as it was and a
+        // cancelled save writes nothing (both return false). Null (the default) means neither.
+        void setTaskProgress(TaskProgress* progress) { taskProgress_ = progress; }
+        // Why the last load or save refused (empty when it gave no reason); read after it has finished.
+        const std::string& lastError() const { return lastError_; }
+
+    protected:
+        // The nodes that hold a layer, a group and the document together (a layer's or group's own transform and merge, the root merge and the
+        // render node) cannot be deleted, and the transform's and the render node's input is fixed. Wiring into a merge stays free: that is how shapes join.
+        std::string refuseGraphEdit(const NodeRef& node, bool removing) const override;
+        std::string refuseGraphCopy(const NodeRef& node) const override;
+        // The tags that mark layers, groups and the document's own nodes cannot be added to or taken off a node: the document finds them by tag.
+        std::string refuseTagEdit(const NodeRef& node, const std::vector<std::string>& tags) const override;
+        // The .curvy file (format version 3): meta, then the page and other non-node information, the optional view, then the node graph.
+        bool readFromFile(const std::string& path) override;
+        bool writeToFile(const std::string& path) override;
+
+    private:
+        // Locks the document for as long as it lives, so readFromFile / writeToFile set it first and release it on the way out.
+        class LockGuard {
+        public:
+            explicit LockGuard(SketchDocument& document) : document_(document) { document_.locked_.store(true); }
+            ~LockGuard() { document_.locked_.store(false); }
+            LockGuard(const LockGuard&) = delete;
+            LockGuard& operator=(const LockGuard&) = delete;
+
+        private:
+            SketchDocument& document_;
+        };
+
+        void requireUnlocked() const;
+        void install(const std::string& name, float width, float height, float ppi, ColorSpace colorMode, const newui::Color& pageColor,
+                     const DocumentUnits& units = DocumentUnits());
+        void changed();
+        // Runs `edit` (which changes palettes_ and must not throw after it has changed anything) and records the before and after as one undo step.
+        // `withGraph`: the edit also changes nodes (linked swatches), and undo and redo restore the graph with the palettes.
+        void editPalettes(const std::string& description, const std::function<void()>& edit, bool withGraph = false);
+        // Same for guides_: runs `edit` and records the before and after as one undo step (nothing when the list did not change).
+        void editGuides(const std::string& description, const std::function<void()>& edit);
+        void requireGuidesUnlocked() const;
+        // Same for trace_ (the shapes only; visible and locked are not part of a step).
+        void editTrace(const std::string& description, const std::function<void()>& edit);
+        // Every node of every network, subnets included.
+        void forEachNode(const std::function<void(jitnodes::Network&, jitnodes::NodeId)>& visit);
+        // Every colour row of the graph: the node, its colour and the swatch link it is tied to (0 for none).
+        struct ColorRow {
+            NodeRef node;
+            Swatch color;
+            std::uint32_t link = 0;
+        };
+        std::vector<ColorRow> colorRows();
+        // Gives the colour rows tied to swatch `link` the swatch's colour (`color` null: drops the tie and keeps their colours).
+        void applyLink(std::uint32_t link, const Swatch* color);
+        Palette& paletteAt(std::size_t index);
+        Swatch& swatchAt(std::size_t palette, std::size_t index);
+        void clampActivePalette();
+        void palettesChanged() {
+            onPalettesChanged(*this);
+        }
+        void findObjectProblems(const jitnodes::Network& network, std::vector<jitnodes::NodeId>& path);
+
+        std::vector<ObjectProblem> objectProblems_;
+        std::uint64_t replaceCount_ = 0;
+        std::atomic<bool> locked_{false};
+        TaskProgress* taskProgress_ = nullptr;
+        std::string lastError_;
+
+        // Copies the page held in the members to the render node (a new node, or after a file load).
+        void pushPageToRenderer();
+        // ObjectTree::ensureRootMerge, and when it had to make the render node, gives the node the page the members hold.
+        jitnodes::NodeId ensureRootMergeWithPage();
+        const jitnodes::Node* pageRenderNode() const;
+        mutable jitnodes::NodeId pageRenderId_ = jitnodes::invalidNodeId;
+
+        std::string name_ = "Untitled";
+        float pageWidth_ = 612.0f;
+        float pageHeight_ = 792.0f;
+        float ppi_ = 72.0f;
+        DocumentUnits units_;
+        ColorSpace colorMode_ = ColorSpace::RGB;
+        newui::Color pageColor_{1.0f, 1.0f, 1.0f, 1.0f};
+        std::vector<Palette> palettes_ = {DefaultPalette::make()};
+        std::size_t activePalette_ = 0;
+        std::vector<Swatch> recent_;
+        std::vector<Guide> guides_;
+        RulerOrigin rulerOrigin_;
+        bool guidesLocked_ = false;
+        bool guidesVisible_ = false;
+        TraceLayer trace_;
+        ViewState viewState_;
+        FrameRange frameRange_;
+        std::optional<FrameRange> workRange_;   // as set; workRange() clips it
+    };
+
+}

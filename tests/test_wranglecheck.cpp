@@ -1,4 +1,4 @@
-#include "curvy/wranglecheck.h"
+#include "curvy/scripting/wranglecheck.h"
 
 #include <gtest/gtest.h>
 

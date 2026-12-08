@@ -1,5 +1,5 @@
-#include "curvy/keyboardpage.h"
-#include "curvy/settingsdialogsession.h"
+#include "curvy/ui/dialogs/keyboardpage.h"
+#include "curvy/ui/dialogs/settingsdialogsession.h"
 
 #include "testsupport.h"
 

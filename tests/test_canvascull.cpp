@@ -1,5 +1,5 @@
-#include "curvy/artworkpainter.h"
-#include "curvy/sketchdocument.h"
+#include "curvy/document/artworkpainter.h"
+#include "curvy/document/sketchdocument.h"
 #include "testowner.h"
 
 #include <blend2d/blend2d.h>

@@ -1,5 +1,5 @@
-#include "curvy/guidedrag.h"
-#include "curvy/rulers.h"
+#include "curvy/ui/tools/guidedrag.h"
+#include "curvy/base/rulers.h"
 
 #include "testsupport.h"
 

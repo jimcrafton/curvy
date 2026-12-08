@@ -3,7 +3,7 @@
 newui's ThemeData (3rdparty/newui/include/newui/themedata.h) loads "Themes/dark.theme" / "Themes/light.theme" from Resources/ and
 UIColorManager::colorFor() and the themed controls consult it first. newui ships files captured from the Windows visual style
 (3rdparty/newui/Resources/Themes). This script keeps their part sizes and insets and recolours them with curvy's tokens
-(docs/dark mode.docx, include/curvy/theme.h), so every native-style control follows the same palette as the workspace.
+(docs/dark mode.docx, include/curvy/ui/workspace/theme.h), so every native-style control follows the same palette as the workspace.
 
     python tools/makeThemes.py
 
@@ -18,7 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(ROOT, "3rdparty", "newui", "Resources", "Themes")
 OUTPUT = os.path.join(ROOT, "Resources", "Themes")
 
-# Tokens, as in include/curvy/theme.h.
+# Tokens, as in include/curvy/ui/workspace/theme.h.
 DARK = dict(bgApp="121212", bgSurface="1E1E1E", slot="2E2E2E", border="4A4A4A", text="F0F0F0", muted="A0A0A0", disabled="6E6E6E",
             accent="FFB454", accentDeep="5C3D12", link="FFC77A", onAccent="101010", hot="383838", press="454545")
 LIGHT = dict(bgApp="F5F5F5", bgSurface="FFFFFF", slot="F0F0F0", border="C8C8C8", text="1A1A1A", muted="636363", disabled="9A9A9A",

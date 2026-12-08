@@ -1,7 +1,7 @@
 #include "pythonconsole.h"
 
-#include "curvy/assetpropertiessession.h"
-#include "curvy/sketchdocument.h"
+#include "curvy/scripting/assetpropertiessession.h"
+#include "curvy/document/sketchdocument.h"
 #include "testowner.h"
 
 #include <gtest/gtest.h>

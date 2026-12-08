@@ -1,4 +1,4 @@
-#include "curvy/rampmodel.h"
+#include "curvy/ui/swatches/rampmodel.h"
 
 #include <gtest/gtest.h>
 

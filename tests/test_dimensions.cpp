@@ -1,6 +1,6 @@
-#include "curvy/dimensionoverlay.h"
-#include "curvy/dimensions.h"
-#include "curvy/selecttool.h"
+#include "curvy/ui/canvas/dimensionoverlay.h"
+#include "curvy/document/dimensions.h"
+#include "curvy/ui/tools/selecttool.h"
 
 #include "testowner.h"
 #include "testsupport.h"

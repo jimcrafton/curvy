@@ -18,6 +18,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAYOUT = os.path.join(ROOT, "tools", "layout.txt")
@@ -61,7 +62,15 @@ def flat_modules():
 
 
 def git(*args):
-    subprocess.run(["git", *args], cwd=ROOT, check=True)
+    # Another process (an IDE's git integration) can hold .git/index.lock for a moment.
+    for attempt in range(20):
+        result = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+        if result.returncode == 0:
+            return
+        if "index.lock" not in result.stderr:
+            break
+        time.sleep(0.25)
+    sys.exit(f"git {' '.join(args)} failed: {result.stderr.strip()}")
 
 
 def code_files():
@@ -101,7 +110,8 @@ def preflight(layout):
     missing = sorted(set(layout) - set(mods))
     if missing:
         problems.append("in tools/layout.txt but no file (do steps R1-R2 first?): " + ", ".join(missing))
-    status = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True)
+    status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no", "--ignore-submodules=dirty", "--", ".",
+                             ":!tools/reorganize.py"], cwd=ROOT, capture_output=True, text=True)
     if status.returncode != 0:
         problems.append("not a git repository")
     elif status.stdout.strip():

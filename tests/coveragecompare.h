@@ -1,6 +1,6 @@
 #pragma once
 
-#include "curvy/shapegeometry.h"
+#include "curvy/document/shapegeometry.h"
 
 #include <jitnodes/geo/geometry.h>
 

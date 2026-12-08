@@ -164,4 +164,4 @@ v2 already has `colorspace.h`, a CMYK colour picker and CMYK in PDF/EPS/SVG impo
 
 - jitnodes: `include/jitnodes/graph/animation.h`, `network.h`, `node.h`, `simulationCache.h`, `imageOut.h`; `docs/architecture.md`, `geometryFiles.md`, `fx.md`, `ramps.md`; `tools/jitnodesCli.cpp`
 - newui: `include/newui/animation.h`, `animationframe.h`, `property.h` (`InterpolationKind`), `runloop.h`
-- curvy v2: `include/curvy/graphdocument.h`, `src/graphdocument.cpp`, `src/workspacecontroller.cpp`, `src/assetevents.cpp`; `docs/design.md`, `ui-design.md`, `asset-manager-plan.md`, `native-format.md`, `command-index.md`; `Resources/timelineBar.newui`
+- curvy v2: `include/curvy/document/graphdocument.h`, `src/document/graphdocument.cpp`, `src/ui/workspace/workspacecontroller.cpp`, `src/scripting/assetevents.cpp`; `docs/design.md`, `ui-design.md`, `asset-manager-plan.md`, `native-format.md`, `command-index.md`; `Resources/timelineBar.newui`

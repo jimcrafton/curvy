@@ -7,14 +7,14 @@ jitnodes bindings) and `docs/py_scripting_plan.md` (the whole feature). User-fac
 
 | File | Role |
 |---|---|
-| `src/scriptmodule.cpp`, `include/curvy/scriptmodule.h` | The `curvy` module: `Document`, `Object`, `Selection`, `Swatch`, `Palette`, and the `curvy.commands` submodule. Hand-written pybind11. |
-| `src/scriptconsole.cpp`, `include/curvy/scriptconsole.h` | `ScriptConsole`: starts the interpreter, owns the one scope console input runs in, runs code with `doc` and `network` bound. |
-| `src/pyconsolepanel.cpp`, `include/curvy/pyconsolepanel.h` | The right-dock panel that feeds `ScriptConsole::run`. |
-| `src/scripteditorpanel.cpp`, `include/curvy/scripteditorpanel.h` | The script editor panel (open, save, run through the console, scratch file, title); the editor itself is a `CodeEditorView`. |
-| `src/codeeditorview.cpp`, `include/curvy/codeeditorview.h` | `CodeEditorView`: the reusable code editor (text, line numbers, folds, editing keys, find and replace, problem line, highlight and syntax-check timers). Also meant for the wrangle code section of the Node panel. |
-| `src/codelanguage.cpp`, `include/curvy/codelanguage.h` | `CodeLanguage`: what an editor asks of a language (style sheet, style ranges, new-line indent, folds). The base is plain text; `PythonLanguage` (in `pythonhighlight.h`) overrides all four. |
-| `include/curvy/syntaxproblem.h` | `SyntaxProblem` (line, column, message), shared by `ScriptConsole::checkSyntax` and the editor view. |
-| `src/pythonhighlight.cpp`, `include/curvy/pythonhighlight.h`, `3rdparty/lex` | Python colours and folds for the editor (see "The `lex` library"). |
+| `src/scripting/scriptmodule.cpp`, `include/curvy/scripting/scriptmodule.h` | The `curvy` module: `Document`, `Object`, `Selection`, `Swatch`, `Palette`, and the `curvy.commands` submodule. Hand-written pybind11. |
+| `src/scripting/scriptconsole.cpp`, `include/curvy/scripting/scriptconsole.h` | `ScriptConsole`: starts the interpreter, owns the one scope console input runs in, runs code with `doc` and `network` bound. |
+| `src/ui/scripting/pyconsolepanel.cpp`, `include/curvy/ui/scripting/pyconsolepanel.h` | The right-dock panel that feeds `ScriptConsole::run`. |
+| `src/ui/scripting/scripteditorpanel.cpp`, `include/curvy/ui/scripting/scripteditorpanel.h` | The script editor panel (open, save, run through the console, scratch file, title); the editor itself is a `CodeEditorView`. |
+| `src/ui/scripting/codeeditorview.cpp`, `include/curvy/ui/scripting/codeeditorview.h` | `CodeEditorView`: the reusable code editor (text, line numbers, folds, editing keys, find and replace, problem line, highlight and syntax-check timers). Also meant for the wrangle code section of the Node panel. |
+| `src/ui/scripting/codelanguage.cpp`, `include/curvy/ui/scripting/codelanguage.h` | `CodeLanguage`: what an editor asks of a language (style sheet, style ranges, new-line indent, folds). The base is plain text; `PythonLanguage` (in `pythonhighlight.h`) overrides all four. |
+| `include/curvy/base/syntaxproblem.h` | `SyntaxProblem` (line, column, message), shared by `ScriptConsole::checkSyntax` and the editor view. |
+| `src/ui/scripting/pythonhighlight.cpp`, `include/curvy/ui/scripting/pythonhighlight.h`, `3rdparty/lex` | Python colours and folds for the editor (see "The `lex` library"). |
 | `cmake/python.cmake` | Builds jitnodes' `jitnodesPython`, links pybind11 and the bundled Python (`3rdparty/python`), copies the DLLs. |
 | `3rdparty/jitnodes/python/` | The `jitnodes` module (graph handles, Geometry, NumPy views) and `PythonRuntime`. |
 
@@ -34,7 +34,7 @@ there is one scope for the process.
 
 Python objects can outlive the document (`kept = doc`, then File > New). Raw pointers would then dangle, so:
 
-- `DocumentGuard` holds a `ScriptDocumentRef` (`include/curvy/scriptmodule.h`): a pointer plus a listener on the document's `onFreeing()`.
+- `DocumentGuard` holds a `ScriptDocumentRef` (`include/curvy/scripting/scriptmodule.h`): a pointer plus a listener on the document's `onFreeing()`.
   The document tells it as it starts being freed (`free()`) or destroyed, and the pointer is cleared; a holder that goes first removes its
   listener. `get()` then throws `std::runtime_error("the document is closed")`. Pybind11 turns that into a Python `RuntimeError`.
   `ScriptTransaction` holds one too, so ending a run whose document has gone does nothing. This is the one guard kept on purpose: scripts
@@ -380,7 +380,7 @@ Not done: an installer/zip step, code signing, the remaining licence notices, an
 
 When a `SketchDocument` or graph feature should be scriptable:
 
-1. Add the method or property in `bindDocument` or `bindObject` in `src/scriptmodule.cpp`. Call `d.get()` (or `o.document()`) inside the
+1. Add the method or property in `bindDocument` or `bindObject` in `src/scripting/scriptmodule.cpp`. Call `d.get()` (or `o.document()`) inside the
    lambda, never capture a `SketchDocument&`.
 2. Convert node arguments with `refOf` and node results with `wrapNode` / `wrapObject`; colours with `colorOf` / `rgbaOf`.
 3. Use snake_case names, keyword arguments with defaults where the C++ has them, and a short docstring for anything non-obvious.
@@ -407,7 +407,7 @@ If a new C++ class needs to appear in Python, give its wrapper a `DocumentGuard`
 
 ## The script editor panel
 
-`ScriptEditorPanel` (`include/curvy/scripteditorpanel.h`, id `pyeditor`, title "Python Script Editor", right dock, created next to the
+`ScriptEditorPanel` (`include/curvy/ui/scripting/scripteditorpanel.h`, id `pyeditor`, title "Python Script Editor", right dock, created next to the
 console panel by `ScriptingController`): a `newui::TextFoldingControl` in a `ScrollView` above Open, Save and Run buttons. It is built the
 way cpp_codetools' `CppEditor` is (`TextFoldingControl` + `HistoryTextModel` for undo, in a `ScrollView`).
 
@@ -416,7 +416,7 @@ way cpp_codetools' `CppEditor` is (`TextFoldingControl` + `HistoryTextModel` for
   reads "Run Selection" and sends the *whole lines* the selection touches, dedented (so a block from deep inside a script still runs);
   the name then ends in " (selection)". Ctrl+Enter and F5 do the same as the button (`EditorController`, a `TextFoldingController`
   subclass, because a text control would take Enter).
-- **Colours and folds:** `include/curvy/pythonhighlight.h` / `src/pythonhighlight.cpp` turn the text into styled ranges and folds with
+- **Colours and folds:** `include/curvy/ui/scripting/pythonhighlight.h` / `src/ui/scripting/pythonhighlight.cpp` turn the text into styled ranges and folds with
   the `lex` library (see below). They are recomputed 60 ms after typing stops (at once when no run loop runs, as in tests); the control
   moves the old ones along meanwhile. Folds are indentation blocks (a line ending in `:` to the last line of its block); lines inside
   triple-quoted strings or brackets, blank lines and comment-only lines do not end a block. A fold that was closed stays closed when
@@ -430,7 +430,7 @@ way cpp_codetools' `CppEditor` is (`TextFoldingControl` + `HistoryTextModel` for
   line) or, with a multi-line selection, indents every selected line (blank lines stay empty). Shift+Tab takes up to four spaces (or one
   tab character) off the caret's line or the selected lines. The tab character that follows the Tab key press is swallowed
   (`handleKeyPress`), or it would be typed as well.
-- **Font:** by default ("Automatic", `automaticEditorFont()` in `include/curvy/editorfonts.h`) the first installed of
+- **Font:** by default ("Automatic", `automaticEditorFont()` in `include/curvy/ui/scripting/editorfonts.h`) the first installed of
   JetBrainsMono-Medium, Hack-Regular, SourceCodePro-Medium, FiraCode-Medium, Fira Mono, Consolas (then newui's default). The system
   default (Cascadia Mono) looked very thin. newui lists every weight as a face of its own named after the font file
   (`JetBrainsMono-Medium`), so a heavier weight is a different entry in the list.
@@ -457,7 +457,7 @@ way cpp_codetools' `CppEditor` is (`TextFoldingControl` + `HistoryTextModel` for
   when the editor starts empty. The file is deleted when the script is saved or another file is loaded. The panel's destructor flushes a
   pending write. Which file was open is remembered separately (see "Remembered file" below), so unsaved text comes back under that file's name.
 - **Files:** Open and Save ask for a path through `onChooseOpen` / `onChooseSave` (the native dialogs, `*.py`). Files are UTF-8; a BOM and
-  carriage returns are dropped on load. The text is converted with `curvy::utf8ToWide` / `wideToUtf8` (`include/curvy/utf8.h`); the
+  carriage returns are dropped on load. The text is converted with `curvy::utf8ToWide` / `wideToUtf8` (`include/curvy/base/utf8.h`); the
   console panel uses them too (it used to widen byte by byte, which garbled non-ASCII).
 
 - **Find:** Ctrl+F (handled in `EditorController`) opens a find bar between the editor and the buttons: a `TextField`, a match count
@@ -589,7 +589,7 @@ is the design and `3rdparty/jitnodes/docs/python.md` ("Assets") the API. What cu
 ## Python nodes: the trust gate
 
 jitnodes' `python` node (see `3rdparty/jitnodes/docs/python.md`) runs the code in its `code` parameter, and refuses to until the application
-allows it. curvy's answer is `PythonNodeTrust` (`include/curvy/pythonnodetrust.h`), made by `AssetsController::wirePythonNodeTrust` whenever a
+allows it. curvy's answer is `PythonNodeTrust` (`include/curvy/scripting/pythonnodetrust.h`), made by `AssetsController::wirePythonNodeTrust` whenever a
 script console is set (without a console there is no Python and no policy, so the nodes fail):
 
 - The policy is `jitnodes::python::setPythonNodePolicy`, asking `PythonNodeTrust::allows(code)` on every cook, from any thread. It is allowed by
@@ -651,7 +651,7 @@ is unknown or not editable now (`'length'`), or the value is not above zero.
 layer or group). `doc.move_pivot(x, y, level='shape')` moves the first pivot of that level to `(x, y)` without moving anything on screen (the
 transform's translation is adjusted to match), as one undo step; it raises when nothing is selected, the level is unknown, the selection has no
 pivot of that level, or a coordinate is not finite. C++: `DimensionEditor::movePivot` (`beginPivotMove` / `previewPivotMove` / `commit` are the
-live drag). C++: `DimensionEditor` (`include/curvy/dimensions.h`; `begin` /
+live drag). C++: `DimensionEditor` (`include/curvy/document/dimensions.h`; `begin` /
 `preview` / `commit` / `cancel` are the live session the canvas scrub uses, `apply` is the three in a row). Tests:
 `ScriptModule.selectionDimensionsAreReadAndSetInOneUndoStep`, `tests/test_dimensions.cpp`.
 
@@ -664,7 +664,7 @@ clear raise (adding stays allowed); `doc.guides_visible` shows them (False in a 
 `doc.frame_range` and `doc.work_range` are `(first, last)` frame pairs, both ends included, and `doc.fps` is the frame rate. Setting
 `frame_range` or `fps` is one undo step; changing `fps` keeps keys at their times, so their frame numbers change. `work_range` is the run
 playback repeats: `None` when there is none (set `None` to clear it), clipped to `frame_range`, and not undoable. Bad values raise. On the C++
-side: `SketchDocument::frameRange()` and friends (`include/curvy/framerange.h`).
+side: `SketchDocument::frameRange()` and friends (`include/curvy/base/framerange.h`).
 
 **Keys (2026-11-29).** `doc.key_transforms(nodes)` keys `tx ty rot sx sy skew` of each layer's or group's transform, or of each shape's local
 transform (made in the same step when the shape has none; any node of the shape's chain stands for it), at the current time; other nodes and
@@ -711,7 +711,7 @@ whether anything changed; `ValueError` for `last < first` or an unknown paramete
 `exposeKeyframes`. Test: `ScriptModule.setsAnExposureOverFrames`.
 
 **The timeline (2026-12-01): `curvy.timeline`.** A submodule that reaches the window's timeline through `ScriptTimelineHost`
-(`include/curvy/scriptmodule.h`), which `TimelineController` sets while it lives and clears in `beforeDestruction` (the same pattern as
+(`include/curvy/scripting/scriptmodule.h`), which `TimelineController` sets while it lives and clears in `beforeDestruction` (the same pattern as
 `ScriptActivityHost`); without a window the calls raise "the editor's timeline is not available here". The host holds a `ScriptTimeline*`,
 an interface in `scriptmodule.h` with exactly the calls the submodule makes; `TimelineController` implements it, so `scriptmodule.cpp`
 does not include the controller (2026-12-07, `docs/reorganize-plan.md` R4). A call the submodule needs from the timeline goes on that
@@ -734,7 +734,7 @@ value as the Curves drag does. Test:
 `TimelineCurvesTest.scriptsSwitchModesAndPickCurves`.
 
 `doc.ruler_origin` is an `(x, y)` pair, the point the rulers read zero at (points from the page's top left, default `(0, 0)`; set it from a tuple; raises
-for a non-finite number; not undoable, saved as `document.rulerOrigin`). The C++ side is `SketchDocument::guides()` and friends (`include/curvy/guides.h`); the file keeps them in `document.guides`
+for a non-finite number; not undoable, saved as `document.rulerOrigin`). The C++ side is `SketchDocument::guides()` and friends (`include/curvy/document/guides.h`); the file keeps them in `document.guides`
 (`{ list: [["v", 120.5], ["h", 40]], locked, visible }`, lenient reader: bad entries are dropped). Tests: `ScriptModule.guides`, `tests/test_guides.cpp`.
 
 ### Trace layer (2026-11-19)
@@ -878,7 +878,7 @@ Tests: `ScriptModule.theUiTextSizeIsReadAndSetByName`, `SettingsControllerTest.a
 
 ## Input strokes: `curvy.input`
 
-`bindInput` in `src/scriptmodule.cpp` builds the submodule `curvy.input` (registered in `sys.modules` like `curvy.commands`). Everything in it is a
+`bindInput` in `src/scripting/scriptmodule.cpp` builds the submodule `curvy.input` (registered in `sys.modules` like `curvy.commands`). Everything in it is a
 plain copy that touches no document, so none of it needs the lifetime guard; only `assets` and `process` are wrapped with `guarded()` because they
 read the process-global asset library and create nodes.
 

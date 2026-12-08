@@ -44,7 +44,7 @@ class RampEditorGui(CurvyCase):
 
     def open_card(self):
         self.app.click("nodeRampThumb0")
-        self.app.wait_until(lambda: self.app.find("rampEditor").visible and self.app.find("rampCurve").w > 0, "the ramp card")
+        self.app.wait_until(lambda: self.app.find("rampEditorCard").visible and self.app.find("rampCurve").w > 0, "the ramp card")
         self.app.wait_idle()
 
     def curve_point(self, fx, fy):
@@ -59,7 +59,7 @@ class RampEditorGui(CurvyCase):
     def test_the_thumbnail_opens_the_card_and_the_close_button_closes_it(self):
         self.open_card()
         self.app.click("rampClose")
-        self.app.wait_until(lambda: not self.app.find("rampEditor").visible, "the card to close")
+        self.app.wait_until(lambda: not self.app.find("rampEditorCard").visible, "the card to close")
 
     def test_a_drag_on_the_curve_adds_a_point_and_one_undo_takes_it_back(self):
         self.open_card()
@@ -104,14 +104,14 @@ class RampEditorGui(CurvyCase):
     def test_a_wired_remap_opens_its_card_with_ghost_marks_and_keeps_editing(self):
         self.wire_input("x", 1000)
         self.open_card()
-        self.assertTrue(self.app.find("rampEditor").visible)
+        self.assertTrue(self.app.find("rampEditorCard").visible)
         before = self.read("r.ramp")
         start = self.curve_point(0.5, 0.5)
         self.app.drag(start, (start[0], start[1] - 40), steps=8)
         self.app.wait_idle()
         self.assertNotEqual(before, self.read("r.ramp"))
         self.app.click("rampClose")
-        self.app.wait_until(lambda: not self.app.find("rampEditor").visible, "the card to close")
+        self.app.wait_until(lambda: not self.app.find("rampEditorCard").visible, "the card to close")
 
     def test_the_input_values_far_outside_the_ramp_do_not_hurt(self):
         self.wire_input("x", 0.001)                                # every sample lies far beyond the ramp's 0..1

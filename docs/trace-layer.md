@@ -5,7 +5,7 @@ Guide shapes drawn over the artwork: reference outlines, and later the snap targ
 
 ## Pieces
 
-- `TraceItem` (`include/curvy/tracelayer.h`): one shape, in document points: `Kind::Rect` (`x`, `y` top left, `width`, `height` size) and
+- `TraceItem` (`include/curvy/document/tracelayer.h`): one shape, in document points: `Kind::Rect` (`x`, `y` top left, `width`, `height` size) and
   `Kind::PolyLine` (`points` and `closed`; x, y, width, height hold the bounding box; drawn by `TracePolyLineTool`: click adds a vertex, Enter or
   double-click finishes, a click on the first vertex closes, Backspace drops the last vertex, Shift steps to 45 degrees (and the vertex still snaps where that ray meets another shape, a guide or a line-up); the tool's "Close the shape" option
   makes Enter close too; vertices and piece midpoints are snap points) and
@@ -82,7 +82,7 @@ Guide shapes drawn over the artwork: reference outlines, and later the snap targ
 
 ## Perspective rig
 
-`PerspectiveRig` (`include/curvy/perspectiverig.h`) is a plain value inside `TraceLayer` (`perspective()`): up to three vanishing points. The first two
+`PerspectiveRig` (`include/curvy/document/perspectiverig.h`) is a plain value inside `TraceLayer` (`perspective()`): up to three vanishing points. The first two
 sit on the horizon, a horizontal line, so they share one y (setting either one's y moves the horizon, and `add` puts the second on it); the third is
 the free vertical point. One point is one-point perspective, two is two-point, three is three-point. Rays are never stored: `rayDirections(from)` gives the
 unit vectors from a point towards each vanishing point, on demand. Edits go through `SketchDocument::addVanishingPoint/setVanishingPoint/
@@ -137,7 +137,7 @@ and are not exported. The sheet shows while the layer has pictures too.
   selection has no extent) and a rotate knob 26 px above the top middle. Dragging a handle scales about the opposite side (**Alt**: about the centre);
   it is proportional when "Keep proportions" is on (**Shift** turns that the other way round for the drag). Dragging the knob rotates about the box
   centre (**Shift** steps 15 degrees). Esc drops the drag. A handle drag and a card scrub both preview through a `TraceTransform` (scale, then
-  rotation, then move; `include/curvy/tracelayer.h`) that the tool paints and `SketchDocument::transformTraceItems` commits as one undo step.
+  rotation, then move; `include/curvy/document/tracelayer.h`) that the tool paints and `SketchDocument::transformTraceItems` commits as one undo step.
   A handle sits where an outline would be pressed, so on a selected shape the press at an edge middle or corner grabs the handle rather than moving it.
   **Scrubbing:** dragging sideways on the label of X, Y, Width, Height or Rotate by on the card scrubs the number (`ToolOption::scrubUnit`,
   `scrubBegin/Change/End`; the same `NumberScrubber` as the Node and Transform panels: Shift a tenth, Ctrl+Shift a hundredth of a unit); the shapes
@@ -159,7 +159,7 @@ as shown when absent). Choosing the Perspective tool shows the guides again, sin
 
 ## Look (Settings > Drawing)
 
-`TraceLook` (`include/curvy/tracelook.h`, held as `Settings::traceLook`, saved in the Drawing group) sets the outline colour and opacity
+`TraceLook` (`include/curvy/document/tracelook.h`, held as `Settings::traceLook`, saved in the Drawing group) sets the outline colour and opacity
 (default #E040FB, 80%), the perspective guide colour and opacity (#00BCD4, 100%; the opacity scales every alpha the rig paints, so the
 fan, horizon, points and the line/polyline tools' ray previews all fade together) and the snap marker colour and radius (#00C853, 5 px;
 also the perpendicular mark of the line tool). The painters are static, so `WorkspaceController` hands the chosen look over with

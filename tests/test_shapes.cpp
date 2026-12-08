@@ -1,7 +1,7 @@
-#include "curvy/canvasview.h"
-#include "curvy/selectionmodel.h"
-#include "curvy/shapegeometry.h"
-#include "curvy/sketchdocument.h"
+#include "curvy/ui/canvas/canvasview.h"
+#include "curvy/document/selectionmodel.h"
+#include "curvy/document/shapegeometry.h"
+#include "curvy/document/sketchdocument.h"
 #include "testowner.h"
 
 #include <gtest/gtest.h>

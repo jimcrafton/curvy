@@ -4,7 +4,7 @@ Phase 1 of `docs/animation-plan.md`. The model follows Houdini: one node says ho
 
 ## Nodes
 
-- **Render node** (`curvyRender`, `include/curvy/rendernode.h`): the page (size, background) and `outputScale`, the pixels per point of a
+- **Render node** (`curvyRender`, `include/curvy/document/rendernode.h`): the page (size, background) and `outputScale`, the pixels per point of a
   render to disk. The canvas sets a view on the node and ignores `outputScale`; a node with no view (the copy a render works on) draws the
   whole page at `outputScale`. Whatever is wired in is drawn, so a document switched to the Proxy Renderer renders outlines.
 - **Image output** (jitnodes `imageOut`, `3rdparty/jitnodes/include/jitnodes/graph/imageOut.h`), wired from the render node:
@@ -21,7 +21,7 @@ EXR files are written with tinyexr, vendored in jitnodes (`3rdparty/jitnodes/3rd
 - `ImageOutNode::renderRange(network, progress)` (jitnodes) cooks and writes each frame on the calling thread, then puts the network's time
   back. `write` saves to `<path>.part` and renames it into place, so a failed or stopped render never leaves a half-written file; the frames
   finished before it stay.
-- `curvy::RenderJob` (`include/curvy/renderjob.h`) copies the document's graph in its constructor (on the UI thread: loading registers the
+- `curvy::RenderJob` (`include/curvy/document/renderjob.h`) copies the document's graph in its constructor (on the UI thread: loading registers the
   asset definitions the graph embeds) and runs `renderRange` on the copy, so the document and its playhead are never touched.
 - `SketchDocument::outputNode()` finds the first `imageOut` at the root wired from the render node; `ensureOutputNode(path)` makes one in one
   undo step.

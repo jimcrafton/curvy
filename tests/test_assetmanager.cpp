@@ -1,7 +1,7 @@
 #include "pythonconsole.h"
 
-#include "curvy/assetmanagermodel.h"
-#include "curvy/assetpropertiessession.h"
+#include "curvy/ui/assets/assetmanagermodel.h"
+#include "curvy/scripting/assetpropertiessession.h"
 
 #include <jitnodes/graph/assetLibrary.h>
 #include <jitnodes/graph/serialize.h>

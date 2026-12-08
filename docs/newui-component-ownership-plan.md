@@ -407,7 +407,7 @@ Left as they are:
 
 - Checked in `FrameController::load()`, which `Frame::onCreated` calls: unless `owner()` is the frame it asserts in debug builds, leaves `frameDidLoad()` unrun and sets `loadError()` (which quits the application when the window was being created). A later `load()` after attaching it succeeds.
 - The constructor does not attach the controller, and no new method was added: the caller writes `frame->addComponent(new T(*frame));`.
-- curvy converted with it: `src/main.cpp` makes the frame with `Application::createFrame` and the frame owns `WorkspaceController` (read the script exit code from `onFreeing()`, as the frame is freed before `run()` returns); `tests/testsupport.h` uses a heap frame ended with `free()`.
+- curvy converted with it: `src/app/main.cpp` makes the frame with `Application::createFrame` and the frame owns `WorkspaceController` (read the script exit code from `onFreeing()`, as the frame is freed before `run()` returns); `tests/testsupport.h` uses a heap frame ended with `free()`.
 
 ## 6. Compatibility
 
@@ -764,5 +764,5 @@ did nothing. That only covered a delegate outliving nothing that withdraws its c
 ## 10. References
 
 - `include/newui/component.h`, `view.h`, `subview.h`, `rootview.h`, `controllers.h`, `delegate.h`, `frame.h`, `toolframe.h`, `popupframe.h`, `application.h`; `src/view.cpp` (`View::destroy`), `src/subview.cpp`, `src/rootview.cpp` (`RootView::destroy`, `removeChild`), `src/frame.cpp` (`WM_CLOSE`, `WM_DESTROY`, `Frame::destroy`, `~Frame`), `src/toolframe.cpp`, `src/popupframe.cpp`, `src/application.cpp`.
-- curvy: `src/floatingpanels.cpp` (reparenting; `std::unique_ptr<PanelFrame>` per floating panel), `src/main.cpp` (stack `Frame`), `src/workspacecontroller.cpp` (destructor that this replaces), `WorkspaceController-restructure-plan.md`.
+- curvy: `src/floatingpanels.cpp` (reparenting; `std::unique_ptr<PanelFrame>` per floating panel), `src/app/main.cpp` (stack `Frame`), `src/ui/workspace/workspacecontroller.cpp` (destructor that this replaces), `WorkspaceController-restructure-plan.md`.
 - Delphi VCL: `TApplication` owning forms, `TComponent.Owner`, `InsertComponent`/`RemoveComponent` (here `addComponent`/`removeComponent`), `FindComponent`, `Components[]`/`ComponentCount`, `FreeNotification`/`Notification(opRemove)`, `Release`, `csDestroying`.

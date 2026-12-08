@@ -1,6 +1,6 @@
 #include "testsupport.h"
 
-#include "curvy/theme.h"
+#include "curvy/ui/workspace/theme.h"
 
 using curvytest::WorkspaceTest;
 

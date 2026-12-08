@@ -5,7 +5,7 @@ renamed, rebound, wired or removed.** Tools are described in `docs/tool-index.md
 registry and Keyboard settings page in `docs/actions-plan.md` (tracker AC-01).
 
 Last updated 2026-11-22. Since 2026-11-22 a command is **wired** when it is registered in `CommandRegistry`
-(`include/curvy/commandregistry.h`, filled by `WorkspaceController::registerCommands`, which has each feature controller add its own block);
+(`include/curvy/services/commandregistry.h`, filled by `WorkspaceController::registerCommands`, which has each feature controller add its own block);
 the `runCommand` if-chain is gone. This file is the inventory (plan phase 1) the registry's ids, titles and categories were taken from.
 
 **Hotkeys.** There are no global hotkeys yet: commands are reached from rings (Space tap, or a secondary press on the canvas) and from the

@@ -1,5 +1,5 @@
-#include "curvy/paletteimagedialogsession.h"
-#include "curvy/paletteimagemodel.h"
+#include "curvy/ui/dialogs/paletteimagedialogsession.h"
+#include "curvy/ui/dialogs/paletteimagemodel.h"
 
 #include "testsupport.h"
 

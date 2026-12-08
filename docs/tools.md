@@ -3,7 +3,7 @@
 Written 2026-11-18 (tracker TC-07). The v1 code in `tmp/` had an enum `SketchTool` and `if (tool_ == ...)` chains in the canvas and the
 controller. v2 uses one class per tool instead.
 
-## The pieces (`include/curvy/tool.h`, `src/tool.cpp`)
+## The pieces (`include/curvy/ui/tools/tool.h`, `src/ui/tools/tool.cpp`)
 
 - `ToolEvent`: one press, drag step or release: the view point (canvas pixels), the document point, buttons, key modifiers, `secondary`
   (right mouse or the pen's barrel button) and `pen`. `ToolKeyEvent`: virtual key and modifier mask.
@@ -95,7 +95,7 @@ its text (18 x 18 check box, as in the Settings dialog, in a 24 px row; only sta
 the Select card's By... / Similar). The card widens to fit the widest segmented control. Controls are named `option_<id>` (GUI
 tests find them by it). A row whose `enabled` says no is greyed; Reset applies every option's `reset` value. Opened by
 `CanvasInputController::showToolOptions(toolId, at)`; the option box on the Create ring's Select slot (command `options.select`) calls it. This
-supersedes `tmp/include/curvy/tooloptionscard.h`, which was tied to the `SketchTool` enum and the `CanvasView` defaults; port the shape
+supersedes `tmp/include/curvy/ui/tools/tooloptionscard.h`, which was tied to the `SketchTool` enum and the `CanvasView` defaults; port the shape
 tools' options by giving each tool an `options()` list, not by reviving that file.
 
 ## The rings (`RingsController::openRing`, `radialmenu.h`)

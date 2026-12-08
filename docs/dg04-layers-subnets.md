@@ -55,7 +55,7 @@ Ids are per network, so a node is addressed by `NodeRef{scope, id}`: `scope` is 
 ## Stages (each builds and passes ctest, `--check`, `--check-tools`, `--check-workspace`)
 
 - **S0 Spike** done; jitnodes hierarchical snapshots done (DG-07).
-- **S1 `NodeRef` and scopes. DONE 2026-10-28.** `include/curvy/noderef.h`; `GraphDocument` scope table (`scopeOf`, `scopeOfSubnet`, `parentOfScope`, `findNetwork`, `networkOf`,
+- **S1 `NodeRef` and scopes. DONE 2026-10-28.** `include/curvy/document/noderef.h`; `GraphDocument` scope table (`scopeOf`, `scopeOfSubnet`, `parentOfScope`, `findNetwork`, `networkOf`,
   `node(ref)`, `hasNode`) and `NodeRef` forms of every edit/cook method (new nodes take a scope; connect refuses two scopes); `SketchObject::graphScope()/graphRef()`;
   jitnodes `Network::hasNode`. The old `NodeId` forms stay as root-scope shortcuts (tests and root-only code); a caller moves to `NodeRef` when the stage that
   needs scopes reaches it (selection, graph dock rows, `transformNodeOf` and the sync loops in S2/S3), because each needs per-scope reasoning, not a rename.

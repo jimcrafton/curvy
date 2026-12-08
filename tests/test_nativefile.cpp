@@ -1,4 +1,4 @@
-#include "curvy/sketchdocument.h"
+#include "curvy/document/sketchdocument.h"
 
 #include "testowner.h"
 #include "testsupport.h"

@@ -1,5 +1,5 @@
-#include "curvy/sketchdocument.h"
-#include "curvy/snapper.h"
+#include "curvy/document/sketchdocument.h"
+#include "curvy/document/snapper.h"
 #include "testowner.h"
 
 #include <gtest/gtest.h>

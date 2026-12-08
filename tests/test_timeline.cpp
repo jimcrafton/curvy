@@ -1,10 +1,10 @@
 #include "testsupport.h"
 
-#include "curvy/nodepanel.h"
-#include "curvy/sketchdocument.h"
-#include "curvy/theme.h"
+#include "curvy/ui/panels/nodepanel.h"
+#include "curvy/document/sketchdocument.h"
+#include "curvy/ui/workspace/theme.h"
 
-#include "curvy/timelinescale.h"
+#include "curvy/base/timelinescale.h"
 
 #include <newui/controls.h>
 #include <newui/mouse_constants.h>

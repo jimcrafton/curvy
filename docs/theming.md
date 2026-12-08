@@ -9,7 +9,7 @@ when the theme changes.
 
 ## Pieces
 
-- **`Theme`** (`include/curvy/theme.h`): the workspace's colour tokens, one set per mode (`dark()`, `light()`), and `Theme::current()`.
+- **`Theme`** (`include/curvy/ui/workspace/theme.h`): the workspace's colour tokens, one set per mode (`dark()`, `light()`), and `Theme::current()`.
 - **`UIColorRole`** (newui, `uicolormanager.h`): the named colours a view can bind to. `WorkspaceController::applyTheme(dark)` overrides them
   from `Theme::current()` with `UIColorManager::setColorOverride()` and then calls `UIColorManager::notifyThemeChanged()`.
 - **`View::themeChanged()`** (newui): every `RootView` subscribes to `onThemeChanged` and calls it on every view in its tree. The default asks

@@ -1,5 +1,5 @@
-#include "curvy/panelscontroller.h"
-#include "curvy/paneldock.h"
+#include "curvy/ui/workspace/panelscontroller.h"
+#include "curvy/ui/workspace/paneldock.h"
 
 #include "testsupport.h"
 

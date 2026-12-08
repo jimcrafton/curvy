@@ -1,9 +1,9 @@
-#include "curvy/graphview.h"
+#include "curvy/ui/graph/graphview.h"
 
-#include "curvy/colorpickercard.h"
-#include "curvy/colorwheel.h"
-#include "curvy/nodepanel.h"
-#include "curvy/sketchdocument.h"
+#include "curvy/ui/swatches/colorpickercard.h"
+#include "curvy/ui/widgets/colorwheel.h"
+#include "curvy/ui/panels/nodepanel.h"
+#include "curvy/document/sketchdocument.h"
 #include "testowner.h"
 #include "testsupport.h"
 

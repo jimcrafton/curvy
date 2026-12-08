@@ -42,7 +42,7 @@ Things that are **not** there and affect scope:
 
 ## U: units
 
-### Core classes (`include/curvy/units.h`, `src/units.cpp`, marked `@reflect ignore=true` as needed)
+### Core classes (`include/curvy/base/units.h`, `src/base/units.cpp`, marked `@reflect ignore=true` as needed)
 
 ```cpp
 enum class LengthUnit { Pixels, DisplayPoints, Points, Millimeters, Centimeters, Meters, Inches, Feet };
@@ -95,7 +95,7 @@ public:
 
 ### Classes
 
-- `DimensionEditor` (`include/curvy/dimensions.h`), pure data, no UI, the thing Python can also read:
+- `DimensionEditor` (`include/curvy/document/dimensions.h`), pure data, no UI, the thing Python can also read:
 
   ```cpp
   struct DimensionItem {
@@ -179,7 +179,7 @@ bool removeGuide(std::size_t);   bool clearGuides();   bool guidesLocked() const
   Settings: `workspace.defaultLength` / `defaultAngle` (dialog rows on the Workspace page). Not done: `ToolOption::quantity` (no tool has a
   length option yet and the options card has no document; add it with the first one), tagging further shape parameters as their nodes appear.
 
-- **G1 done (2026-11-18):** `Guide` (`include/curvy/guides.h`), `SketchDocument::guides/addGuide/moveGuide/removeGuide/clearGuides`, one undo step each
+- **G1 done (2026-11-18):** `Guide` (`include/curvy/document/guides.h`), `SketchDocument::guides/addGuide/moveGuide/removeGuide/clearGuides`, one undo step each
   (`editGuides`, same pattern as `editPalettes`), `onGuidesChanged`. Differences from the plan: lock and visibility are saved inside
   `document.guides` (`locked`, `visible`) beside the list, not in the `view` section, because the document class owns them; a locked set refuses
   move, remove and clear but still allows adding. Positions are doubles written with the file's 9 digit precision. No live-drag preview call yet:

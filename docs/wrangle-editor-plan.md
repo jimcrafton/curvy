@@ -12,7 +12,7 @@ empty. Limits clamp typed and dragged values in the panel (the existing `min:` /
 1. **jitnodes language** (`3rdparty/jitnodes`, carry to `D:\code\jitnodes`): `#` comments to end of line in `exprParser.cpp`; `param`
    declarations (wrangleParamsPlan phase 1 and 2: parser out-parameter, spare floats synced from `code`, `Node::removeSpareFloat`,
    `floatRange`). Library tests; `docs/wrangle.md` updated (comments, declared parameters, grammar).
-2. **`CodeEditorView`** (`include/curvy/codeeditorview.h`) - DONE 2026-11-16: the text control, line numbers, find/replace, problem line,
+2. **`CodeEditorView`** (`include/curvy/ui/scripting/codeeditorview.h`) - DONE 2026-11-16: the text control, line numbers, find/replace, problem line,
    highlight and syntax timers, undo, extracted from `ScriptEditorPanel`, parametrised by a `CodeLanguage` interface
    (`codelanguage.h`: style sheet, style ranges, new line indent, folds; base class is plain text; `PythonLanguage` implements it).
    The checker stays a callback on the view (`onCheckSyntax`). `ScriptEditorPanel` keeps files, scratch, Run and wraps the view;

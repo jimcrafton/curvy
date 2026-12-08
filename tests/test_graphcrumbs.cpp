@@ -1,6 +1,6 @@
 #include "testowner.h"
 
-#include "curvy/graphcrumbs.h"
+#include "curvy/ui/graph/graphcrumbs.h"
 
 #include <gtest/gtest.h>
 

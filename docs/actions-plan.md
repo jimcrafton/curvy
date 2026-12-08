@@ -103,7 +103,7 @@ tests in `tests/test_scriptmodule.cpp` and `docs/py-curvy-module.md` in the same
   P polyline, C curve, A arc, M dimension, S trace select, I image, G perspective; `trace` inherits `canvas`, so V returns to Select). They fire only with the
   canvas focused. Create-ring tools (Rectangle, ...) get letters when they are built. `docs/tool-index.md` and `docs/command-index.md` list them.
 - **Command palette** (`app.commandPalette`, Ctrl+Shift+P, global, allowed while busy): `CommandPalette::choose` shows `Resources/commandPalette.newui` (from
-  `docs/mockups/commandPalette.html`) modally; `CommandPaletteSession` (`include/curvy/commandpalette.h`) holds the logic: `CommandRegistry::search` filter,
+  `docs/mockups/commandPalette.html`) modally; `CommandPaletteSession` (`include/curvy/ui/workspace/commandpalette.h`) holds the logic: `CommandRegistry::search` filter,
   Up/Down, Enter. Rows read `Title   Category   Key`; a command that cannot run now ends in `(unavailable)` and Enter only says so. The chosen id is run by the
   controller (`runCommand`) after the dialog closed. The palette does not list itself.
 - **Script commands**: `curvy.commands.register(...)` (see `docs/py-curvy-module.md`): `CommandRegistry::replace`, `KeyMap::addDefaults` and `pending_` (overrides of
@@ -145,7 +145,7 @@ tests in `tests/test_scriptmodule.cpp` and `docs/py-curvy-module.md` in the same
 
 - Mockup `docs/mockups/settingsKeyboard.html` (fragment, preview.css, amber selection) converted to a page card `pageKeyboard` + nav button `navKeyboard` in
   `Resources/settings.newui` (`settings.html` is older than the `.newui`, so the dialog is not reconverted; the fragment was spliced in).
-- `KeyboardPage` (`include/curvy/keyboardpage.h`, `src/keyboardpage.cpp`): searchable command list (rows `Redo   [Ctrl+Y, Ctrl+Shift+Z]`), a context filter
+- `KeyboardPage` (`include/curvy/ui/dialogs/keyboardpage.h`, `src/ui/dialogs/keyboardpage.cpp`): searchable command list (rows `Redo   [Ctrl+Y, Ctrl+Shift+Z]`), a context filter
   (only commands with a key in that context), the selected command's editor (context dropdown, keys, capture field, Add / Unbind / Reset command /
   Reset all keys), and a conflict line (same context: "already used by"; overlapping context: "also used by ...; the more specific context wins").
   The capture field takes the next key combination (Tab included); Esc, Space and bare modifiers are refused with a note.
@@ -163,7 +163,7 @@ tests in `tests/test_scriptmodule.cpp` and `docs/py-curvy-module.md` in the same
   with the run loop. `activeContexts()` gives `ring` (menu open), `textInput` (a TextControl focused), `trace`/`canvas` (canvas focused, a trace tool
   current or not), `graph` (graph view focused), else none (global only). Bound now: `edit.undo` / `edit.redo` (global), `text.undo` / `text.redo`
   (textInput), `edit.selectAll` (canvas), `view.graph` Tab (graph). Canvas Tab and the tool / ring keys stay in `filterKey`.
-- Phase 5: `KeyMap` (`include/curvy/keymap.h`, `src/keymap.cpp`). Defaults come from the registry; an override replaces the keys of one command in one
+- Phase 5: `KeyMap` (`include/curvy/services/keymap.h`, `src/services/keymap.cpp`). Defaults come from the registry; an override replaces the keys of one command in one
   context (empty list = unbound); setting the defaults again drops the override. `parseKey` / `formatKey` ("Ctrl+Shift+Z", "F5", "["; Esc, Space and
   modifier-only keys are refused), `conflicts(tree)` (same key in contexts where one is the other or its ancestor; `shadows` is true when the contexts
   differ, which is normal: the deeper context wins), `applyTo(action, command)`, `toText` / `fromText` / `load` / `save`.
@@ -187,7 +187,7 @@ tests in `tests/test_scriptmodule.cpp` and `docs/py-curvy-module.md` in the same
 
 ## What phase 2 built (2026-11-22)
 
-- `CommandRegistry` (`include/curvy/commandregistry.h`, `src/commandregistry.cpp`): `add(id, title, category, handler)` returns the `Entry` (set
+- `CommandRegistry` (`include/curvy/services/commandregistry.h`, `src/services/commandregistry.cpp`): `add(id, title, category, handler)` returns the `Entry` (set
   `enabled` and `allowedWhileBusy` on it), `has`, `find`, `enabled`, `run`, `all`, `search` (every word, case-insensitive: the palette's filter).
   Plain values only, so the Python module can list and run entries. Duplicate or empty ids throw.
 - `WorkspaceController::registerCommands()` registers every command that did something before, plus the ring and page commands; titles and

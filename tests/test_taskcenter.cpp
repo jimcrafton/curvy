@@ -1,7 +1,7 @@
 #include "testsupport.h"
 
-#include "curvy/messagelog.h"
-#include "curvy/taskcenter.h"
+#include "curvy/services/messagelog.h"
+#include "curvy/services/taskcenter.h"
 
 #include <gtest/gtest.h>
 #include <newui/runloop.h>

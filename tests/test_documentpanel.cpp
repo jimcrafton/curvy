@@ -1,5 +1,5 @@
-#include "curvy/documentpanel.h"
-#include "curvy/documentstats.h"
+#include "curvy/ui/panels/documentpanel.h"
+#include "curvy/document/documentstats.h"
 
 #include "testsupport.h"
 

@@ -1,6 +1,6 @@
 #include "testsupport.h"
 
-#include "curvy/commandscontroller.h"
+#include "curvy/ui/workspace/commandscontroller.h"
 
 #include <newui/keyboard_constants.h>
 

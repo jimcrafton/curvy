@@ -1,4 +1,4 @@
-#include "curvy/keymap.h"
+#include "curvy/services/keymap.h"
 
 #include <gtest/gtest.h>
 

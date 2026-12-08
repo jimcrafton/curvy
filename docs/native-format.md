@@ -13,7 +13,7 @@ interpolation" rather than misreading it. Code: jitnodes `serialize.cpp`; test: 
   opens fitted). In `graph`, `open` is 1 when the graph view covered the canvas, `level` lists the subnet node ids entered from the root (empty is the root), `zoom` and `pan`
   appear only once the view was zoomed, panned or fitted (otherwise it fits itself), and `selected` lists the selected node ids of that level, the one the panel shows last. The
   reader is lenient: a part that is missing or malformed is dropped and the file still opens; a level or node the graph no longer has falls back to the root and no selection. A view
-  is not an edit: it is not undoable and does not mark the document modified. Code: `ViewState` (`include/curvy/viewstate.h`), `SketchDocument::viewState()` (set by
+  is not an edit: it is not undoable and does not mark the document modified. Code: `ViewState` (`include/curvy/document/viewstate.h`), `SketchDocument::viewState()` (set by
   `WorkspaceController::captureView` just before a save, applied by `applyView` after an open), `GraphView::state()` / `restore()`, `CanvasView::centered()`. Tests: `NativeFile.*View*`,
   the GUI test `GraphEditing.test_the_graph_view_comes_back_when_the_file_is_opened_again`.
 - **`ptags`** (in a graph node, jitnodes): `ptags: { paramName: [tags] }` holds the tags a person added to a float parameter (`Node::setParamTags` / `addParamTag`); it is what keeps the
@@ -26,7 +26,7 @@ interpolation" rather than misreading it. Code: jitnodes `serialize.cpp`; test: 
 more named palettes of plain swatches (a copy of a colour, 0..1 floats, optional name) and the index of the active one. The key is optional: a file without it opens with the
 default palette ("Swatches", 13 colours). A palette with no name, two palettes of one name, an empty list or a colour outside 0..1 refuses the file and leaves the open document
 untouched. The automatic Recent palette is not saved. **Linked swatches (2026-11-11, additive):** a swatch may carry `link: n` (a whole number from 1, unique in the document); the colour
-rows tied to it are the nodes tagged `swatch:<n>:<group>` in the graph. A missing or invalid `link` is a plain swatch. Code: `SketchDocument::palettes()`, `include/curvy/swatchpalettes.h`; tests `tests/test_swatchpalettes.cpp`.
+rows tied to it are the nodes tagged `swatch:<n>:<group>` in the graph. A missing or invalid `link` is a plain swatch. Code: `SketchDocument::palettes()`, `include/curvy/document/swatchpalettes.h`; tests `tests/test_swatchpalettes.cpp`.
 
 **Version 2 (2026-11-08, N3): the file has no `objects` section.** The writer emits `document` (page, guides, layers, artboards, swatches, graphicStyles), `resources`
 (symbols, patterns, brushes, and `images` each with `name`, `key` = `ImageData::key`, and base64 `data`) and `graph`; the reader builds the objects from the graph with

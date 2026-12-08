@@ -1,0 +1,117 @@
+#pragma once
+
+#include "curvy/base/backgroundtask.h"
+#include "curvy/ui/graph/graphview.h"
+#include "curvy/ui/dialogs/newdocumentmodel.h"
+#include "curvy/ui/timeline/timelinecontroller.h"
+#include "curvy/document/viewstate.h"
+#include "curvy/ui/workspace/workspacecontext.h"
+
+#include <newui/callback.h>
+#include <newui/delegate.h>
+
+#include <functional>
+#include <string>
+
+namespace curvy {
+
+    // The open document's life in the window: new, open, save and setup, the background task of a load or save (its progress is said in the
+    // status bar), the title, and the unsaved-changes questions. While busy() nothing else may change the document. It does not own the
+    // document. Owned by the root view; whoever owns what it is given frees it first. Freeing it cancels the task and waits for it.
+    // @reflect ignore=true
+    class DocumentsController : public newui::Controller {
+    public:
+        DocumentsController(WorkspaceContext& context, GraphView& graph, TimelineController& timeline);
+
+        // file.open, file.save, dialog.new and dialog.setup.
+        void registerFileCommands(CommandRegistry& commands);
+        // The new.* page sizes.
+        void registerPageCommands(CommandRegistry& commands);
+
+        // Starts a blank document with an empty page of this size (points) and shows it; whatever was open is replaced.
+        void newDocument(const std::string& name, float width, float height);
+        // The New Document dialog, then a blank document with the choices made there; false when cancelled.
+        bool newDocumentDialog();
+        // The Document Setup dialog on the open document (its name, page size, resolution, color mode and background); false when
+        // cancelled or nothing is open.
+        bool documentSetup();
+
+        // Opens / saves a .curvy file on a background thread: the hint bar shows the progress and Esc cancels. With an empty path the file
+        // dialog is asked; save with no path writes to the document's own file, asking only when it has none.
+        void openFile(const std::string& path = std::string());
+        void saveFile(const std::string& path = std::string());
+        // file.renderOutput: queues a render of the document's image output node (SketchDocument::outputNode) to disk on the TaskCenter,
+        // from a copy of the graph, so the document stays free meanwhile; the outcome is said and logged. Without an output node one is made first,
+        // writing an EXR sequence next to the saved document (render/<name>.$F4.exr) or where a save dialog says. A valid `node` renders that
+        // image output node of the root graph instead (the Node panel's Render frames to disk button).
+        void renderOutput(const NodeRef& node = NodeRef());
+        // After an open: when the file had damaged layers or groups, asks whether to repair them.
+        void offerObjectRepair();
+        // The canvas, graph view and panels show the document as it is now, with its saved view.
+        void showDocument();
+
+        // True when the open document has no unsaved edits, or the user saved or discarded them; false when they cancelled.
+        bool confirmDiscard();
+        // False, with the reason said, while an open or save runs, when the user keeps unsaved edits, or when they keep the background
+        // tasks (renders) going.
+        bool canClose();
+        // True when no background task runs or is queued, or the user agreed to stop them (they are cancelled then).
+        bool confirmStopTasks();
+        // Asks the question confirmStopTasks puts; a Yes/No message box unless a test replaces it.
+        std::function<bool(const std::string&)> askStopTasks;
+        void showTitle();
+
+        bool busy() const { return busy_; }
+        // What is running; meaningful while busy().
+        const std::string& busyLabel() const { return busyLabel_; }
+        // For work that runs outside this controller (a script) and must keep the document to itself.
+        void setBusy(bool busy, const std::string& label);
+        // While busy: says what is running and returns true.
+        bool refuseWhileBusy();
+        void cancelTask() { task_.cancel(); }
+
+        static std::string fileNameOf(const std::string& path);
+
+        // Whether the graph view is on show, which the saved view remembers. Unset: no.
+        newui::Callback<bool()> graphShown;
+        // Shows or hides the graph view as a saved view says.
+        newui::Callback<void(bool)> showGraph;
+        // The document is about to be shown.
+        newui::Delegate<DocumentsController> onShowing;
+        // The canvas and graph view show the document that is there now (a load, or a script that replaced it).
+        newui::Delegate<DocumentsController> onShown;
+        // The document's page, name or palettes may be others: what lists them reads them again.
+        newui::Delegate<DocumentsController> onPageChanged;
+        // A file was just opened by openFile, before the question about damaged objects.
+        newui::Delegate<DocumentsController> onOpened;
+
+    protected:
+        void beforeDestruction() override;
+
+    private:
+        void startDocument(const NewDocumentModel& settings);
+        // Where a new output node writes: beside the saved document, else where the user picks; empty when they cancel.
+        std::string defaultOutputPath();
+        // The canvas and graph view as they are now, for the file's "view" section; applyView puts a saved one back (no canvas part: fitted;
+        // no graph part: the canvas shows). Both need a document to be open.
+        ViewState captureView() const;
+        void applyView(const ViewState& view);
+        // Runs `work` (a load or save of the document) on the worker, ticking the progress into the hint bar; `finish` runs on the UI
+        // thread with whether it succeeded.
+        void runTask(const std::string& label, std::function<bool()> work, std::function<void(bool)> finish);
+        bool tickTask();
+        void finishTask(bool ok);
+        void cancelTimer();
+
+        WorkspaceContext& context_;
+        GraphView& graph_;
+        TimelineController& timeline_;
+        BackgroundTask task_;
+        newui::RunLoop::TimerHandle timer_ = newui::RunLoop::kInvalidTimerHandle;
+        bool busy_ = false;
+        std::string busyLabel_;
+        int taskPercent_ = -1;
+        std::function<void(bool)> taskFinish_;
+    };
+
+}

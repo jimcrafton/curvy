@@ -1,4 +1,4 @@
-#include "curvy/docklayout.h"
+#include "curvy/ui/workspace/docklayout.h"
 
 #include <gtest/gtest.h>
 

@@ -1,11 +1,11 @@
 #include "testsupport.h"
 
-#include "curvy/activitycontroller.h"
-#include "curvy/activitypanel.h"
-#include "curvy/documentscontroller.h"
-#include "curvy/nodepanel.h"
-#include "curvy/selectionmodel.h"
-#include "curvy/sketchdocument.h"
+#include "curvy/ui/workspace/activitycontroller.h"
+#include "curvy/ui/workspace/activitypanel.h"
+#include "curvy/ui/workspace/documentscontroller.h"
+#include "curvy/ui/panels/nodepanel.h"
+#include "curvy/document/selectionmodel.h"
+#include "curvy/document/sketchdocument.h"
 
 #include <newui/controls.h>
 

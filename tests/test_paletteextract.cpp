@@ -1,4 +1,4 @@
-#include "curvy/paletteextract.h"
+#include "curvy/document/paletteextract.h"
 
 #include <blend2d/blend2d.h>
 #include <gtest/gtest.h>

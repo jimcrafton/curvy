@@ -1,7 +1,7 @@
 #include "pythonconsole.h"
 #include "testsupport.h"
 
-#include "curvy/docklayout.h"
+#include "curvy/ui/workspace/docklayout.h"
 
 #include <newui/runloop.h>
 

@@ -58,7 +58,7 @@ recorded; a cook that fails shows no result (`GeneratorPreviewStrip::message()` 
 | Piece | Where |
 |---|---|
 | time stamp, pen state | newui `PenState::timeSeconds`, `performanceNowSeconds()`; `ToolEvent` time, tilt, twist, flags |
-| `InputSample`, `StrokeData` | `include/curvy/inputstroke.h` |
+| `InputSample`, `StrokeData` | `include/curvy/document/inputstroke.h` |
 | calculators and pipeline | `inputattributes.h`: `TimeCalculator`, `PressureCalculator`, `TiltCalculator`, `MotionCalculator` (jitnodes `PathMotion`), `InputAttributePipeline::standard().build(stroke)`. The whole stroke is recomputed each time; there is no incremental `append` (strokes are short, motion needs the neighbours) |
 | `StrokeRecorder` | `strokerecorder.h`: no document access |
 | `CookThrottle`, `StrokeSession` | `cookthrottle.h` (time-gated, stretches when cooks are slow), `strokesession.h`: records, cooks a private copy of the chain on the UI thread (throttled) for the preview, and adds the stroke at the end |

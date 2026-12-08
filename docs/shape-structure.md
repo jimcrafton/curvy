@@ -123,7 +123,7 @@ A rig is a node that takes geometry and a list of *bindings*, each a key or a ke
 - **Marquee** (2026-11-18; now `ShapeGeometry::keysInRegion(polygon, RegionMode)`, `shapegeometry.h`, which also has `path` and `hitAt`) returns the keys a region takes: *Inside* =
   every point of the shape's outline is in the region, *Touches* = any outline point is, or the region's edge crosses the shape's fill
   or stroke. A rectangle, ellipse, freehand loop and polygon are all a polygon (`ShapeGeometry::rectRegion`, `ellipseRegion`). `Marquee`
-  (`include/curvy/marquee.h`) tracks the gesture in canvas pixels; `SelectTool` (`selecttool.h`, see `docs/tools.md`) turns it into a
+  (`include/curvy/ui/tools/marquee.h`) tracks the gesture in canvas pixels; `SelectTool` (`selecttool.h`, see `docs/tools.md`) turns it into a
   region, outlines what it would take while it is drawn and combines the result with
   `SelectionModel::selectShapeKeys(keys, Replace | Add | Subtract)` on release. Primary button = Inside, secondary = Touches (`Settings::selectTwoButton`; off: both use `selectContainment`). A press
   on a shape is a click, never a marquee; a secondary press with no drag opens the ring on release (with the setting off it opens

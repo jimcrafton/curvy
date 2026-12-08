@@ -1,7 +1,7 @@
 #include "testsupport.h"
 
-#include "curvy/nodepanel.h"
-#include "curvy/rampeditorcard.h"
+#include "curvy/ui/panels/nodepanel.h"
+#include "curvy/ui/swatches/rampeditorcard.h"
 
 #include <newui/controls.h>
 #include <newui/keyboard_constants.h>
@@ -241,6 +241,22 @@ TEST_F(RampEditorTest, everyControlOfTheOpenCardIsInsideIt) {
         EXPECT_LE(from + control->bounds().width(), right) << name;
         EXPECT_GE(control->bounds().width(), 60.0f) << name << " is wide enough to use";
     }
+}
+
+TEST_F(RampEditorTest, aClickOnTheCloseButtonClosesTheCard) {
+    panel().toggleRampEditor(row_);
+    ASSERT_TRUE(panel().rampEditorOpen());
+    frame_.rootView().updateLayout();
+    newui::View* close = frame_.rootView().findView("rampClose");
+    ASSERT_NE(nullptr, close);
+    const newui::Point inRoot = close->mapTo(frame_.rootView(), newui::Point(close->bounds().width() * 0.5f, close->bounds().height() * 0.5f));
+    const LPARAM at = MAKELPARAM(int(inRoot.x), int(inRoot.y));
+    const HWND target = frame_.rootView().windowHandle();
+    ::SendMessage(target, WM_MOUSEMOVE, 0, at);
+    ::SendMessage(target, WM_LBUTTONDOWN, MK_LBUTTON, at);
+    ::SendMessage(target, WM_LBUTTONUP, 0, at);
+    EXPECT_FALSE(panel().rampEditorOpen());
+    EXPECT_FALSE(panel().rampEditor()->isVisible()) << "the card view (rampEditorCard) hides, not only its loaded content";
 }
 
 TEST_F(RampEditorTest, theThumbnailOpensTheCardAndAnotherNodeClosesIt) {

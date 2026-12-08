@@ -1,7 +1,7 @@
-#include "curvy/newdocumentmodel.h"
-#include "curvy/settings.h"
-#include "curvy/sketchdocument.h"
-#include "curvy/units.h"
+#include "curvy/ui/dialogs/newdocumentmodel.h"
+#include "curvy/services/settings.h"
+#include "curvy/document/sketchdocument.h"
+#include "curvy/base/units.h"
 
 #include "testowner.h"
 #include "testsupport.h"

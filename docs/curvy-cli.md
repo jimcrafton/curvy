@@ -23,9 +23,9 @@ document that has none lives only in memory. Resolution is the render node's `ou
 
 ## Code
 
-- `include/curvy/curvycli.h`, `src/curvycli.cpp`: `parseCliOptions`, `parseFrameRange`, `runCli(options, out, err)`. In `curvy_core`
+- `include/curvy/app/curvycli.h`, `src/app/curvycli.cpp`: `parseCliOptions`, `parseFrameRange`, `runCli(options, out, err)`. In `curvy_core`
   so the tests reach them.
-- `src/curvyclimain.cpp`: `wmain` on Windows (arguments converted to UTF-8, so non-ASCII paths work), calls the above.
+- `src/app/curvyclimain.cpp`: `wmain` on Windows (arguments converted to UTF-8, so non-ASCII paths work), calls the above.
 - CMake target `curvyCli`, linked to `curvy_core`; `curvyCopyPython` puts the Python DLLs next to it because `curvy_core` links Python.
   It needs no window, no reflection registration and no Python start-up: `GraphDocument` registers curvy's node types itself.
 - Python scripts get the same overrides: `doc.render_output(path=..., start=..., end=..., step=...)`.

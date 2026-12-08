@@ -1,0 +1,537 @@
+#include "curvy/ui/canvas/canvasinputcontroller.h"
+
+#include "curvy/ui/tools/freehandtool.h"
+#include "curvy/ui/tools/snaptool.h"
+#include "curvy/ui/tools/tracearctool.h"
+#include "curvy/ui/tools/tracedimensiontool.h"
+#include "curvy/ui/tools/traceimagetool.h"
+#include "curvy/ui/tools/tracelinetool.h"
+#include "curvy/ui/tools/traceperspectivetool.h"
+#include "curvy/ui/tools/tracepolylinetool.h"
+#include "curvy/ui/tools/tracerecttool.h"
+#include "curvy/ui/tools/traceselecttool.h"
+
+#include <newui/keyboard_constants.h>
+#include <newui/mouse_constants.h>
+#include <newui/rootview.h>
+#include <newui/runloop.h>
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+#include <utility>
+
+namespace curvy {
+
+    using namespace newui;
+
+    CanvasInputController::CanvasInputController(WorkspaceContext& context, GraphView& graph, PanelsController& panels,
+                                                 CommandsController& commands, SettingsController& settings, ToolOptionsPanel& toolOptionsPanel)
+        : context_(context), graph_(graph), panels_(panels), commands_(commands), settingsController_(settings), toolOptionsPanel_(toolOptionsPanel) {
+        commands_.traceActive.set(*this, [this]() { return traceToolCurrent(); });
+        connect(toolOptionsPanel_.onToggled, [this](auto&&...) {
+            onFocusReleased(*this);
+            return SyncReturn::Handled;
+        });
+    }
+
+    void CanvasInputController::bindViews() {
+        CanvasView& canvas = context_.canvas;
+        guideDrag_ = std::make_unique<GuideDrag>(context_.document, canvas);
+        guideDrag_->onCornerClick = [this]() { onRulerMenuRequested(*this, pointer_); };
+        canvas.setRulersVisible(context_.settings.rulersVisible);
+        canvas.traceSheetActive.set(*this, [this]() { return traceToolCurrent(); });
+        canvas.traceRigByTool.set(*this, [this]() { return tools_.current() != nullptr && tools_.current()->id() == "tracePerspective"; });
+        canvas.onPressFilter.set(*this, [this](const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
+            const RootView* root = context_.canvas.rootView();
+            return pressed(root != nullptr ? root->penState() : PenState(), pt, buttons, keys);
+        });
+        canvas.onDoubleClickFilter.set(*this, [this](const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
+            const RootView* root = context_.canvas.rootView();
+            return doubleClicked(root != nullptr ? root->penState() : PenState(), pt, buttons, keys);
+        });
+        connect(canvas.onMouseMove, [this](View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
+            return mouseMoved(pt, buttons, keys);
+        });
+        connect(canvas.onMouseUp, [this](View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
+            return mouseReleased(pt, buttons, keys);
+        });
+    }
+
+    void CanvasInputController::makeTools() {
+        ToolContext context{context_.document, graph_.selectionModel(), context_.canvas, context_.settings};
+        context.say = [this](const std::string& text) { context_.model.say(text); };
+        context.saveSettings = [this]() { settingsController_.save(); };
+        context.openRing = [this]() { onRingRequested(*this, false); };
+        context.showSelection = [this]() { panels_.ensureShown(DockSide::Right); };
+        context.documentOpen = [this]() { return context_.model.documentOpen(); };
+        context.graphShown = [this]() { return isGraphShown(); };
+        context.menuOpen = [this]() { return isRingOpen(); };
+        context.showSelectBy = [this]() { commands_.run("select.by"); };
+        context.selectSimilar = [this]() { commands_.run("select.similar"); };
+        context.editInputAsset = [this](const std::string& type) { onEditInputAsset(*this, type); };
+        context.strokeRecorded = [this](const StrokeData& stroke) { onStrokeRecorded(*this, stroke); };
+        context.pickPerspective = [this](std::function<void(int, int)> onPick) {
+            // Called from the Setup button of the options card, whose close deletes that button, so while the run loop is pumping the work
+            // waits until the click handler has returned.
+            const auto open = [this](std::function<void(int, int)> onPicked) {
+                closeOptionsCard();
+                perspectivePicker_->show(std::move(onPicked));
+            };
+            RunLoop& loop = RunLoop::current();
+            if (loop.isRunning()) {
+                loop.post([open, onPick = std::move(onPick)]() { open(onPick); });
+            } else {
+                open(std::move(onPick));
+            }
+        };
+        selectTool_ = static_cast<SelectTool*>(&tools_.add(std::make_unique<SelectTool>(context)));
+        tools_.add(std::make_unique<FreehandTool>(context));
+        tools_.add(std::make_unique<FreehandTool>(context, FreehandTool::Mode::Paintbrush));
+        tools_.add(std::make_unique<FreehandTool>(context, FreehandTool::Mode::Scatter));
+        tools_.add(std::make_unique<TraceRectTool>(context));
+        tools_.add(std::make_unique<TraceEllipseTool>(context));
+        tools_.add(std::make_unique<TracePolyLineTool>(context));
+        tools_.add(std::make_unique<TraceCurveTool>(context));
+        tools_.add(std::make_unique<TraceArcTool>(context));
+        tools_.add(std::make_unique<TraceDimensionTool>(context));
+        tools_.add(std::make_unique<TraceLineTool>(context));
+        tools_.add(std::make_unique<TraceSelectTool>(context));
+        tools_.add(std::make_unique<TracePerspectiveTool>(context));
+        tools_.add(std::make_unique<TraceImageTool>(context));
+        tools_.add(std::make_unique<SnapTool>(context));
+        tools_.onCurrentChanged = [this](const Tool& tool) {
+            context_.model.setTool(tool.title());
+            syncToolOptionsPanel();
+        };
+        perspectivePicker_ = std::make_unique<PerspectivePicker>(context_.canvas);
+        perspectivePicker_->onDismissed = [this]() { onFocusReleased(*this); };
+        optionsCard_ = std::make_unique<ToolOptionsCard>(context_.canvas);
+        optionsCard_->onDismissed = [this]() { onFocusReleased(*this); };
+        optionsCard_->onToggled = [this]() { onFocusReleased(*this); };   // the check box keeps the key focus otherwise and Escape never reaches the key filter
+    }
+
+    // ---- Commands ----
+
+    void CanvasInputController::registerSelectAllCommand() {
+        CommandRegistry::Entry& selectAll = commands_.add("edit.selectAll", "Select all", "Select", [this] { selectTool_->selectAll(); });
+        selectAll.enabled = [this] { return context_.model.documentOpen(); };
+        selectAll.allowedWhileBusy = true;
+        selectAll.bindings = {{"canvas", vkLetterA, kmCtrl}};
+    }
+
+    void CanvasInputController::registerRulersCommand() {
+        commands_.add("view.toggleRulers", "Show / hide rulers", "View", [this] {
+            context_.settings.rulersVisible = !context_.settings.rulersVisible;
+            context_.canvas.setRulersVisible(context_.settings.rulersVisible);
+            settingsController_.save();
+            context_.model.say(context_.settings.rulersVisible ? "Rulers shown" : "Rulers hidden");
+        });
+    }
+
+    void CanvasInputController::registerGuideCommands() {
+        const auto guide = [this](const char* id, const char* title) {
+            const std::string command = id;
+            commands_.add(id, title, "View", [this, command] { runGuideCommand(command); });
+        };
+        guide("view.toggleGuides", "Show / hide guides");
+        guide("view.lockGuides", "Lock / unlock guides");
+        guide("view.clearGuides", "Delete all guides");
+        guide("view.resetRulerOrigin", "Reset the ruler origin");
+    }
+
+    void CanvasInputController::registerToolCommands() {
+        const auto tool = [this](const char* id, const char* title, const char* toolId, const char* message, bool sizeCard = false) -> CommandRegistry::Entry& {
+            return commands_.add(id, title, "Tools", [this, toolId, message, sizeCard] {
+                tools_.setCurrent(toolId);
+                context_.canvas.style().markDirty();   // the trace sheet shows while a trace tool is current
+                if (sizeCard) {
+                    showChosenSizeCard(toolId);
+                }
+                context_.model.say(message);
+            });
+        };
+        const auto options = [this](const char* id, const char* title, const char* toolId) {
+            commands_.add(id, title, "Tools", [this, toolId] {
+                tools_.setCurrent(toolId);
+                context_.canvas.style().markDirty();
+                showToolOptions(toolId, ringAnchor.call(Point()));
+            });
+        };
+
+        tool("tool.select", "Select tool", "select", "Select").bindings = {{"canvas", vkLetterV, kmUndefined}};
+        commands_.add("options.select", "Select tool options", "Tools", [this] { showToolOptions("select", ringAnchor.call(Point())); });
+        tool("tool.pencil", "Freehand", "pencil", "Freehand: drag to draw a line, it is fitted with curves when you let go").bindings = {{"canvas", vkLetterB, kmUndefined}};
+        options("options.pencil", "Freehand options", "pencil");
+        tool("tool.paintbrush", "Paintbrush", "paintbrush", "Paintbrush: drag to draw a calligraphic stroke (nib size, angle and roundness are in its options)").bindings = {{"canvas", vkLetterB, kmShift}};
+        options("options.paintbrush", "Paintbrush options", "paintbrush");
+        tool("tool.scatter", "Scatter Brush", "scatter", "Scatter brush: drag to stand copies of a small shape along a stroke (shape, size, spacing and scatter are in its options)");
+        options("options.scatter", "Scatter Brush options", "scatter");
+        tool("tool.traceRect", "Trace rectangle", "traceRect", "Trace rectangle: drag on the canvas (Shift square, Alt from the centre)").bindings = {{"trace", vkLetterR, kmUndefined}};
+        tool("tool.traceEllipse", "Trace ellipse", "traceEllipse", "Trace ellipse: drag on the canvas (Shift circle, Alt from the centre)").bindings = {{"trace", vkLetterE, kmUndefined}};
+        tool("tool.tracePolyline", "Trace polyline", "tracePolyline",
+             "Trace polyline: click to add points, Enter or double-click to finish, click the first point to close").bindings = {{"trace", vkLetterP, kmUndefined}};
+        options("options.tracePolyline", "Polyline options", "tracePolyline");
+        tool("tool.traceCurve", "Trace curve", "traceCurve", "Trace curve: click two or more points, Enter or double-click to finish, click the first point to close").bindings = {{"trace", vkLetterC, kmUndefined}};
+        options("options.traceCurve", "Curve options", "traceCurve");
+        tool("tool.traceArc", "Trace arc", "traceArc", "Trace arc: three clicks (start, a point on the arc, end); the options card has centre, start, end").bindings = {{"trace", vkLetterA, kmUndefined}};
+        options("options.traceArc", "Arc options", "traceArc");
+        tool("tool.traceDimension", "Trace dimension", "traceDimension",
+             "Trace dimension: click a shape to show its figures, double-click a figure to type a new value").bindings = {{"trace", vkLetterM, kmUndefined}};
+        tool("tool.traceLine", "Trace line", "traceLine", "Trace line: drag on the canvas (Shift locks the angle to 45 degrees)").bindings = {{"trace", vkLetterL, kmUndefined}};
+        tool("tool.traceSelect", "Trace select", "traceSelect", "Trace select: click or drag a box to select, drag to move, Delete removes", true).bindings = {{"trace", vkLetterS, kmUndefined}};
+        tool("tool.tracePerspective", "Perspective", "tracePerspective",
+             "Perspective: click to place a vanishing point (up to three), drag one to move it, Delete removes").bindings = {{"trace", vkLetterG, kmUndefined}};
+        options("options.tracePerspective", "Perspective options", "tracePerspective");
+        CommandRegistry::Entry& traceImage = commands_.add("tool.traceImage", "Trace image", "Tools", [this] {
+            tools_.setCurrent("traceImage");
+            context_.canvas.style().markDirty();
+            showChosenSizeCard("traceImage");
+            if (context_.document.trace().images().empty()) {
+                context_.model.say("Image tool: there is no reference image yet, use Place image first");
+            } else {
+                context_.model.say("Trace image: click a picture to choose it, drag to move, drag a corner to resize, Delete removes");
+            }
+        });
+        traceImage.bindings = {{"trace", vkLetterI, kmUndefined}};
+        options("options.traceImage", "Trace image options", "traceImage");
+    }
+
+    void CanvasInputController::registerSnapCommands() {
+        commands_.add("snap.toggle", "Snapping on / off", "Trace", [this] {
+            context_.settings.snap.enabled = !context_.settings.snap.enabled;
+            settingsController_.save();
+            context_.model.say(context_.settings.snap.enabled ? "Snapping on" : "Snapping off");
+        });
+        commands_.add("options.snap", "Snap options", "Trace", [this] { showToolOptions("snap", ringAnchor.call(Point())); });
+    }
+
+    void CanvasInputController::runGuideCommand(const std::string& command) {
+        if (!context_.model.documentOpen()) {
+            return;
+        }
+        SketchDocument& document = context_.document;
+        try {
+            if (command == "view.toggleGuides") {
+                document.setGuidesVisible(!document.guidesVisible());
+                context_.model.say(document.guidesVisible() ? "Guides shown" : "Guides hidden");
+            } else if (command == "view.lockGuides") {
+                document.setGuidesLocked(!document.guidesLocked());
+                context_.model.say(document.guidesLocked() ? "Guides locked" : "Guides unlocked");
+            } else if (command == "view.clearGuides") {
+                context_.model.say(document.clearGuides() ? "Guides cleared" : "No guides to clear");
+            } else {
+                document.setRulerOrigin(RulerOrigin());
+                context_.model.say("Ruler origin reset to the page corner");
+            }
+        } catch (const std::runtime_error& error) {
+            context_.model.say(error.what());
+        }
+    }
+
+    // ---- Pen and mouse ----
+
+    std::optional<Point> CanvasInputController::pointer() const {
+        return pointerKnown_ ? std::optional<Point>(pointer_) : std::nullopt;
+    }
+
+    void CanvasInputController::setPointer(const Point& pt) {
+        pointer_ = pt;
+        pointerKnown_ = true;
+    }
+
+    bool CanvasInputController::traceToolCurrent() const {
+        return tools_.current() != nullptr && tools_.current()->id().compare(0, 5, "trace") == 0;
+    }
+
+    bool CanvasInputController::doubleClicked(const PenState& pen, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
+        const bool plainLeft = (buttons & mbmLeftButton) != 0 && (buttons & mbmRightButton) == 0 && !spaceDown_ && !pen.eraser &&
+                               context_.model.documentOpen() && !isGraphShown() && !isRingOpen();
+        if (plainLeft && tools_.current()->inputDoubleClick(toolEvent(pt, buttons, keys, false))) {
+            setPointer(pt);
+            return true;
+        }
+        return pressed(pen, pt, buttons, keys);
+    }
+
+    bool CanvasInputController::pressed(const PenState& pen, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
+        const bool used = pressedOnCanvas(pen, pt, buttons, keys);
+        syncOptionsCard();
+        return used;
+    }
+
+    bool CanvasInputController::pressedOnCanvas(const PenState& pen, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
+        setPointer(pt);
+        panning_ = false;
+        zooming_ = false;
+        if (perspectivePicker_ != nullptr && perspectivePicker_->isOpen() && !perspectivePicker_->contains(pt)) {
+            perspectivePicker_->close();
+        }
+        if (optionsCard_ != nullptr && optionsCard_->isOpen() && !optionsCard_->contains(pt)) {
+            const Tool* cardTool = tools_.find(optionsCard_->toolId());
+            if (cardTool == nullptr || !cardTool->optionsStayOpen() || cardTool != tools_.current()) {
+                optionsCard_->close();
+            }
+        }
+        if (pen.eraser && (buttons & mbmLeftButton) != 0) {
+            switch (context_.settings.eraserEnd) {
+                case Settings::EraserAction::Erase:
+                    context_.model.say("(erase is not wired yet)");
+                    break;
+                case Settings::EraserAction::Undo:
+                    if (context_.document.undoStack().canUndo()) {
+                        context_.document.undoStack().undo();
+                        context_.model.say("Undo");
+                    } else {
+                        context_.model.say("Nothing to undo");
+                    }
+                    break;
+                case Settings::EraserAction::Nothing:
+                    break;
+            }
+            return true;
+        }
+        if ((buttons & mbmRightButton) != 0 && context_.model.documentOpen() && context_.canvas.rulerAt(pt) != Rulers::Region::None) {
+            onRulerMenuRequested(*this, pt);   // a right click on a ruler is its unit menu, not the ring
+            return true;
+        }
+        if ((buttons & mbmRightButton) != 0) {
+            const bool barrel = pen.barrel || pen.inRange;   // Windows reports the barrel button as a right click; a mouse is not in range
+            if (barrel && context_.settings.barrelButton == Settings::PenButton::Pan) {
+                panning_ = true;
+            } else if (!barrel || context_.settings.barrelButton == Settings::PenButton::Rings) {
+                if (!tools_.current()->inputDown(toolEvent(pt, buttons, keys, true))) {
+                    onRingRequested(*this, true);
+                }
+            }
+            return true;
+        }
+        if ((buttons & mbmLeftButton) != 0 && !context_.model.documentOpen()) {
+            context_.model.say("Tap Space to start");
+            return true;
+        }
+        if ((buttons & mbmLeftButton) != 0 && spaceDown_) {   // Space held, then a press and drag: pan, or with Ctrl zoom around the press
+            spaceUsed_ = true;
+            if ((keys & kmCtrl) != 0) {
+                zooming_ = true;
+                zoomFrom_ = pt;
+                zoomStart_ = context_.canvas.zoom();
+            } else {
+                panning_ = true;
+            }
+            return true;
+        }
+        if ((buttons & mbmLeftButton) == 0) {
+            return false;
+        }
+        // A trace tool snaps to guides, so a press on one must start the tool's stroke, not move the guide.
+        if (!isGraphShown() && !isRingOpen() && guideDrag_->begin(pt, !traceToolCurrent())) {
+            return true;
+        }
+        return tools_.current()->inputDown(toolEvent(pt, buttons, keys, false));
+    }
+
+    ToolEvent CanvasInputController::toolEvent(const Point& pt, std::uint32_t buttons, std::uint32_t keys, bool secondary) const {
+        ToolEvent event;
+        event.view = pt;
+        event.document = context_.canvas.toDocument(pt);
+        event.buttons = buttons;
+        event.keys = keys;
+        event.secondary = secondary;
+        const RootView* root = context_.canvas.rootView();
+        event.pen = root != nullptr && root->penState().inRange;
+        event.time = newui::performanceNowSeconds();
+        if (root != nullptr && root->penState().inRange) {
+            const PenState& state = root->penState();
+            event.hasPressure = state.hasPressure;
+            event.hasTilt = state.hasTilt;
+            event.eraser = state.eraser;
+            event.barrel = state.barrel;
+            event.tiltX = float(state.tiltX);
+            event.tiltY = float(state.tiltY);
+            event.twist = float(state.twist);
+            if (state.timeSeconds > 0.0) {
+                event.time = state.timeSeconds;
+            }
+        }
+        if (root != nullptr && root->penState().inContact && root->penState().hasPressure) {
+            event.pressure = std::min(1.0f, std::max(0.0f, root->penState().pressure));
+        }
+        return event;
+    }
+
+    SyncReturn CanvasInputController::mouseMoved(const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
+        CanvasView& canvas = context_.canvas;
+        canvas.setPointer(pt);
+        if (panning_) {
+            if ((buttons & (mbmRightButton | mbmLeftButton)) != 0) {
+                canvas.panBy(pt.x - pointer_.x, pt.y - pointer_.y);
+            } else {
+                panning_ = false;
+            }
+        }
+        if (zooming_) {
+            if ((buttons & mbmLeftButton) != 0) {
+                // Up or right zooms in, down or left out; 200 pixels is one doubling, and the point pressed stays where it is.
+                const float travel = (pt.x - zoomFrom_.x) + (zoomFrom_.y - pt.y);
+                canvas.zoomAt(zoomFrom_, zoomStart_ * std::pow(2.0f, travel / 200.0f));
+            } else {
+                zooming_ = false;
+            }
+        }
+        if (guideDrag_->active()) {
+            if ((buttons & mbmLeftButton) != 0) {
+                guideDrag_->move(pt);
+            } else {
+                guideDrag_->cancel();
+            }
+        } else if (tools_.current() != nullptr && !panning_ && !zooming_) {
+            tools_.current()->inputMove(toolEvent(pt, buttons, keys, false));
+        }
+        setPointer(pt);
+        onPointerMoved(*this, pt, buttons, keys);
+        return SyncReturn::Handled;
+    }
+
+    SyncReturn CanvasInputController::mouseReleased(const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
+        panning_ = false;
+        zooming_ = false;
+        if (guideDrag_->end(pt)) {
+            return SyncReturn::Handled;
+        }
+        if (tools_.current() != nullptr) {
+            tools_.current()->inputUp(toolEvent(pt, buttons, keys, (buttons & mbmRightButton) != 0));
+        }
+        syncOptionsCard();
+        onPointerReleased(*this, pt, buttons, keys);
+        return SyncReturn::Handled;
+    }
+
+    // ---- Keys ----
+
+    bool CanvasInputController::closeOnEscape(std::uint32_t vk) {
+        if (vk == vkEscape && perspectivePicker_ != nullptr && perspectivePicker_->isOpen()) {
+            perspectivePicker_->close();
+            return true;
+        }
+        if (vk == vkEscape && optionsCard_ != nullptr && optionsCard_->isOpen()) {
+            optionsCard_->close();
+            return true;
+        }
+        return false;
+    }
+
+    bool CanvasInputController::toolKeyDown(std::uint32_t vk, std::uint32_t mask) {
+        ToolKeyEvent keyEvent;
+        keyEvent.vk = vk;
+        keyEvent.mask = mask;
+        if (!tools_.current()->keyDown(keyEvent)) {
+            return false;
+        }
+        syncOptionsCard();
+        return true;
+    }
+
+    bool CanvasInputController::cycleSelection(int step) {
+        return selectTool_->cycle(step);
+    }
+
+    void CanvasInputController::holdSpace(std::uint32_t mask) {
+        if (!spaceDown_) {
+            spaceDown_ = true;
+            spaceUsed_ = (mask & kmCtrl) != 0;
+            spaceStart_ = std::chrono::steady_clock::now();
+            context_.model.setSpaceDown(true);
+        }
+    }
+
+    void CanvasInputController::useSpace() {
+        if (spaceDown_) {
+            spaceUsed_ = true;
+        }
+    }
+
+    void CanvasInputController::keyUp(std::uint32_t vk) {
+        ToolKeyEvent keyEvent;
+        keyEvent.vk = vk;
+        tools_.current()->keyUp(keyEvent);
+        if (vk == vkSpaceBar && spaceDown_) {
+            spaceDown_ = false;
+            context_.model.setSpaceDown(false);
+            if (!spaceUsed_ && std::chrono::steady_clock::now() - spaceStart_ < std::chrono::milliseconds(context_.settings.spaceTapMs) && !isRingOpen()) {
+                onRingRequested(*this, false);
+            }
+        }
+    }
+
+    // ---- Tool options ----
+
+    void CanvasInputController::syncOptionsCard() {
+        if (optionsInPanel()) {
+            toolOptionsPanel_.refresh();   // a key, a command or the document may have changed what a row shows
+        }
+        if (optionsCard_ == nullptr || !optionsCard_->isOpen()) {
+            return;
+        }
+        const Tool* cardTool = tools_.find(optionsCard_->toolId());
+        if (cardTool == nullptr || !cardTool->optionsStayOpen()) {
+            return;
+        }
+        if (cardTool != tools_.current()) {
+            optionsCard_->close();
+            return;
+        }
+        optionsCard_->refresh();
+    }
+
+    void CanvasInputController::showChosenSizeCard(const std::string& toolId) {
+        if (context_.model.documentOpen()) {
+            showToolOptions(toolId, Point(8.0f, 8.0f));
+        }
+    }
+
+    void CanvasInputController::closeOptionsCard() {
+        if (optionsCard_ != nullptr) {
+            optionsCard_->close();
+        }
+    }
+
+    bool CanvasInputController::showToolOptions(const std::string& toolId, const Point& at) {
+        Tool* tool = tools_.find(toolId);
+        if (tool == nullptr || optionsCard_ == nullptr) {
+            return false;
+        }
+        if (optionsInPanel()) {
+            if (tool->options().empty()) {
+                return false;
+            }
+            optionsCard_->close();
+            toolOptionsPanel_.showTool(tool);
+            toolOptionsPanel_.setCollapsed(false);
+            return true;
+        }
+        return optionsCard_->show(*tool, at);
+    }
+
+    bool CanvasInputController::optionsInPanel() const {
+        if (panels_.dockCollapsed(DockSide::Right)) {
+            return false;
+        }
+        const PanelInfo* info = panels_.layout().find("toolOptions");
+        return info != nullptr && !info->userHidden && info->contextVisible;
+    }
+
+    void CanvasInputController::syncToolOptionsPanel() {
+        if (!optionsInPanel()) {
+            return;
+        }
+        closeOptionsCard();
+        Tool* current = tools_.current();
+        if (current != nullptr && toolOptionsPanel_.toolId() == current->id()) {
+            toolOptionsPanel_.refresh();   // a layout change (a press that activates the panel) must not rebuild the control under the pointer
+            return;
+        }
+        toolOptionsPanel_.showTool(current);
+    }
+
+}

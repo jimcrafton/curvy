@@ -164,7 +164,7 @@ Plan: 1 and 2 only, with the control-size work.
    - The validator reports the same errors before and after (curvy's own view types are not in newui's schema).
    - Test `WorkspaceTest.TheBarsAndPanelsUseTheirControlSizesAndTheUiFont`. curvyTests 1437 pass.
    Custom-painted views done 2026-12-02:
-   - `include/curvy/uifont.h`: `uiFont(size, controlSize, bold)` / `uiFont(view, size, bold)` (an automatic font resolved:
+   - `include/curvy/ui/workspace/uifont.h`: `uiFont(size, controlSize, bold)` / `uiFont(view, size, bold)` (an automatic font resolved:
      `size` is pixels at Regular, 100% and the default text size), `controlSizeOf(ListController&)` (a list item paints with its
      controller; the size is the owning list view's) and `controlRowHeight(size)`.
    - Same pixels as before at 100%, now following DPI and the text size: canvas page labels, dimension and trace-dimension

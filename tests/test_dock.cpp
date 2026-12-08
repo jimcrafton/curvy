@@ -1,4 +1,4 @@
-#include "curvy/panelscontroller.h"
+#include "curvy/ui/workspace/panelscontroller.h"
 
 #include "testsupport.h"
 

@@ -1,7 +1,7 @@
-#include "curvy/userassetlibrary.h"
-#include "curvy/librarydocument.h"
-#include "curvy/strokepreview.h"
-#include "curvy/teststrokes.h"
+#include "curvy/document/userassetlibrary.h"
+#include "curvy/document/librarydocument.h"
+#include "curvy/document/strokepreview.h"
+#include "curvy/document/teststrokes.h"
 
 #include "testowner.h"
 #include "testsupport.h"

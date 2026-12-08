@@ -1,6 +1,6 @@
 #include "testsupport.h"
 
-#include "curvy/tooloptionspanel.h"
+#include "curvy/ui/tools/tooloptionspanel.h"
 
 #include <gtest/gtest.h>
 

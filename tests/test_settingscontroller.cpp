@@ -1,7 +1,7 @@
 #include "testsupport.h"
 
-#include "curvy/settingscontroller.h"
-#include "curvy/theme.h"
+#include "curvy/ui/workspace/settingscontroller.h"
+#include "curvy/ui/workspace/theme.h"
 
 #include <filesystem>
 

@@ -1,5 +1,5 @@
-#include "curvy/sketchdocument.h"
-#include "curvy/tracelayer.h"
+#include "curvy/document/sketchdocument.h"
+#include "curvy/document/tracelayer.h"
 
 #include "testowner.h"
 #include "testsupport.h"

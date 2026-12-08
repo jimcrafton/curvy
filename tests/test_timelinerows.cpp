@@ -1,7 +1,7 @@
 #include "testsupport.h"
 
-#include "curvy/sketchdocument.h"
-#include "curvy/timelinerows.h"
+#include "curvy/document/sketchdocument.h"
+#include "curvy/document/timelinerows.h"
 
 #include <newui/mouse_constants.h>
 

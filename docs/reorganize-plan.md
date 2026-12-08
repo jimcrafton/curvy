@@ -59,7 +59,7 @@ One step per session.
 
 `strokerecorder.h` (document) includes `tool.h` (ui/tools) for `ToolEvent` alone.
 
-- New `include/curvy/toolevent.h` holding `ToolEvent` and `ToolKeyEvent` (`tool.h:22-46`), both `// @reflect
+- New `include/curvy/document/toolevent.h` holding `ToolEvent` and `ToolKeyEvent` (`tool.h:22-46`), both `// @reflect
   ignore=true`, needing only `<blend2d/blend2d.h>`, `<newui/geometry.h>`, `<cstdint>`.
 - `tool.h` includes `toolevent.h` instead of defining them. `strokerecorder.h` includes `toolevent.h`, not `tool.h`.
 - No behaviour change; nothing else moves.
@@ -68,11 +68,11 @@ One step per session.
 
 `timelinerows.cpp` (document) includes `keydiamond.h` (a view) for `KeyDiamond::State` and `keyStateOf()`.
 
-- New `include/curvy/keystate.h`: `enum class KeyState { NotKeyed, Between, OnKey };` and
+- New `include/curvy/document/keystate.h`: `enum class KeyState { NotKeyed, Between, OnKey };` and
   `std::optional<KeyState> keyStateOf(const GraphDocument&, const NodeRef&, const std::string&)`, moved from
-  `keydiamond.h:22,54` and its `.cpp` (the function body moves to a new `src/keystate.cpp`).
+  `keydiamond.h:22,54` and its `.cpp` (the function body moves to a new `src/document/keystate.cpp`).
 - `KeyDiamond` keeps `using State = KeyState;` so its users don't change. `timelinerows.cpp` includes `keystate.h`.
-- Add `src/keystate.cpp` to CMake's source list.
+- Add `src/document/keystate.cpp` to CMake's source list.
 
 ### R3: key contexts into `KeyMap`
 

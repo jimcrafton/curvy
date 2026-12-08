@@ -21,7 +21,7 @@ can reuse. Planned 2026-11-30 (animation phase 1, "render without holding the do
 
 ## Design
 
-### 1. TaskCenter (core, `include/curvy/taskcenter.h`)
+### 1. TaskCenter (core, `include/curvy/services/taskcenter.h`)
 
 - Owned by the workspace; its API is main thread only. The work of a task runs on a worker (`BackgroundTask`).
 - A task: id, label, kind (`"render"`, ...), state (queued, running, done, failed, cancelled), `TaskProgress`, result message.
@@ -33,7 +33,7 @@ can reuse. Planned 2026-11-30 (animation phase 1, "render without holding the do
 - Closing the document leaves a render running (it owns its copy). Quitting with tasks running or queued asks first.
 - Esc does not cancel background tasks.
 
-### 2. MessageLog (core, `include/curvy/messagelog.h`)
+### 2. MessageLog (core, `include/curvy/services/messagelog.h`)
 
 - Entries `{time, severity (info / warning / error), source, text}`, capped (about 1000; the oldest go).
 - `onAdded` delegate; `clear()`; an unread count of warnings and errors for the status bar badge.

@@ -1,4 +1,4 @@
-#include "curvy/settings.h"
+#include "curvy/services/settings.h"
 
 #include "testsupport.h"
 

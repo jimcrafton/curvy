@@ -2,17 +2,17 @@
 #include "testowner.h"
 #include "testsupport.h"
 
-#include "curvy/commandregistry.h"
-#include "curvy/userassetlibrary.h"
-#include "curvy/scriptconsole.h"
-#include "curvy/keymap.h"
-#include "curvy/messagelog.h"
-#include "curvy/taskcenter.h"
-#include "curvy/perspectiverig.h"
-#include "curvy/scriptmodule.h"
-#include "curvy/selectionmodel.h"
-#include "curvy/sketchdocument.h"
-#include "curvy/timelinerows.h"
+#include "curvy/services/commandregistry.h"
+#include "curvy/document/userassetlibrary.h"
+#include "curvy/scripting/scriptconsole.h"
+#include "curvy/services/keymap.h"
+#include "curvy/services/messagelog.h"
+#include "curvy/services/taskcenter.h"
+#include "curvy/document/perspectiverig.h"
+#include "curvy/scripting/scriptmodule.h"
+#include "curvy/document/selectionmodel.h"
+#include "curvy/document/sketchdocument.h"
+#include "curvy/document/timelinerows.h"
 
 #include <gtest/gtest.h>
 #include <jitnodes/graph/assetLibrary.h>

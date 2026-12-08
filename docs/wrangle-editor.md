@@ -47,11 +47,11 @@ doc.set_string(node, "code", open(r"...\wave.wrangle").read())
 
 | Piece | File |
 |---|---|
-| The editor view (text, line numbers, find, problem line) | `include/curvy/codeeditorview.h`, `src/codeeditorview.cpp` |
+| The editor view (text, line numbers, find, problem line) | `include/curvy/ui/scripting/codeeditorview.h`, `src/ui/scripting/codeeditorview.cpp` |
 | Language interface, Python and wrangle languages | `codelanguage.h`, `pythonhighlight.h`, `wranglehighlight.h` |
 | Parse check with line and column | `wranglecheck.h` (`checkWrangle`, `wrangleFunctions`) |
 | The section's layout (from the mockups in `docs/mockups/nodePanelCode*.html`) | `Resources/nodePanelCode.newui` |
-| The panel code | `NodePanel::buildCodeSection`, `commitCode`, `updateCode`, `sliderChanged` in `src/nodepanel.cpp` |
+| The panel code | `NodePanel::buildCodeSection`, `commitCode`, `updateCode`, `sliderChanged` in `src/ui/panels/nodepanel.cpp` |
 | Widening the dock | `NodePanel::onCodeToggled`, wired in `WorkspaceController` |
 
 `Resources/nodePanelCode.newui` is generated: change `docs/mockups/nodePanelCodeSection.html` and convert it again with the

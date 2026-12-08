@@ -1,5 +1,5 @@
-#include "curvy/swatchpalettecontroller.h"
-#include "curvy/swatchstrip.h"
+#include "curvy/ui/swatches/swatchpalettecontroller.h"
+#include "curvy/ui/swatches/swatchstrip.h"
 
 #include "testowner.h"
 #include "testsupport.h"

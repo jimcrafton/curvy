@@ -1,8 +1,8 @@
 #include "coveragecompare.h"
 
-#include "curvy/objectnode.h"
-#include "curvy/shapegeometry.h"
-#include "curvy/sketchdocument.h"
+#include "curvy/document/objectnode.h"
+#include "curvy/document/shapegeometry.h"
+#include "curvy/document/sketchdocument.h"
 #include "testowner.h"
 
 #include <jitnodes/geo/nibBrush.h>

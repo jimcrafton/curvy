@@ -1,9 +1,9 @@
 #include "pythonconsole.h"
 #include "testsupport.h"
 
-#include "curvy/sketchdocument.h"
-#include "curvy/timelinecurves.h"
-#include "curvy/timelinerows.h"
+#include "curvy/document/sketchdocument.h"
+#include "curvy/document/timelinecurves.h"
+#include "curvy/document/timelinerows.h"
 
 #include <newui/keyboard_constants.h>
 #include <newui/mouse_constants.h>

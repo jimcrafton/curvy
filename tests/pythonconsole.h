@@ -1,6 +1,6 @@
 #pragma once
 
-#include "curvy/scriptconsole.h"
+#include "curvy/scripting/scriptconsole.h"
 
 namespace curvytest {
 

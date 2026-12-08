@@ -1,6 +1,6 @@
-#include "curvy/canvasview.h"
-#include "curvy/objectnode.h"
-#include "curvy/sketchdocument.h"
+#include "curvy/ui/canvas/canvasview.h"
+#include "curvy/document/objectnode.h"
+#include "curvy/document/sketchdocument.h"
 #include "testowner.h"
 
 #include <gtest/gtest.h>

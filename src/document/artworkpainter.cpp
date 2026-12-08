@@ -1,0 +1,194 @@
+#include "curvy/document/artworkpainter.h"
+
+#include "curvy/document/blendmodes.h"
+#include "curvy/document/objectnode.h"
+#include "curvy/document/shapegeometry.h"
+#include "curvy/document/sketchdocument.h"
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+namespace curvy {
+
+    namespace {
+
+        void collectEffects(const jitnodes::Network& network, ArtworkPainter::EffectMap& out) {
+            for (const jitnodes::NodeId id : network.nodeIds()) {
+                const jitnodes::Node& node = network.node(id);
+                if (node.typeName() == objectNodeType) {
+                    ArtworkPainter::Effect effect;
+                    effect.uid = node.uid();
+                    effect.opacity = std::clamp(node.getFloat("opacity"), 0.0f, 1.0f);
+                    effect.blend = int(node.getFloat("blend") + 0.5f);
+                    if (effect.opacity < 1.0f || effect.blend != 0) {
+                        out[effect.uid] = effect;
+                    }
+                }
+                if (const jitnodes::Network* child = node.childNetwork()) {
+                    collectEffects(*child, out);
+                }
+            }
+        }
+
+    }
+
+    ArtworkPainter::EffectMap ArtworkPainter::effectsOf(const jitnodes::Network& root) {
+        EffectMap effects;
+        collectEffects(root, effects);
+        return effects;
+    }
+
+    void ArtworkPainter::paint(BLContext& ctx, const jitnodes::Geometry& geo, double pageWidth, double pageHeight, double originX, double originY,
+                               double scale, const EffectMap& effectMap, const std::function<bool(const std::string&)>& dimmed, const BLBox* visible) {
+        if (geo.primitiveCount() == 0 || !geo.hasPointAttrib("x")) {
+            return;
+        }
+        const auto column = [&](const char* name) -> const float* {
+            const jitnodes::AttribArray* a = geo.findAttrib(jitnodes::AttribClass::primitive, name);
+            return a != nullptr ? a->floats().data() : nullptr;
+        };
+        const float* fillR = column("fill.r");
+        const float* fillG = column("fill.g");
+        const float* fillB = column("fill.b");
+        const float* fillA = column("fill.a");
+        const float* strokeR = column("stroke.r");
+        const float* strokeG = column("stroke.g");
+        const float* strokeB = column("stroke.b");
+        const float* strokeA = column("stroke.a");
+        const float* strokeW = column("stroke.width");
+        const float* evenOdd = column("fill.evenOdd");
+
+        const double w = pageWidth * scale, h = pageHeight * scale;
+        const auto packed = [](float r, float g, float b, float a) {
+            const auto byte = [](float v) { return std::uint32_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
+            return BLRgba32((byte(a) << 24) | (byte(r) << 16) | (byte(g) << 8) | byte(b));
+        };
+
+        // One path per shape, so the primitives of a compound shape (a ring and its counter) fill together and leave the hole open; the shape
+        // takes the look of its first primitive.
+        const std::vector<jitnodes::ShapeRange> shapes = geo.shapes();
+        std::vector<BLPath> paths;
+        paths.reserve(shapes.size());
+        const ShapeGeometry shapeGeometry(geo);
+        for (const jitnodes::ShapeRange& shape : shapes) {
+            paths.push_back(shapeGeometry.path(shape, originX, originY, scale));
+        }
+
+        // The effects each shape lies in, outermost first.
+        std::vector<std::vector<Effect>> effects(shapes.size());
+        bool anyEffect = false;
+        if (!effectMap.empty()) {
+            for (std::size_t s = 0; s < shapes.size(); ++s) {
+                const std::vector<std::uint32_t> uids = SketchDocument::uidsOfShapeKey(std::string(shapes[s].key));
+                for (std::size_t k = 0; k + 1 < uids.size(); ++k) {   // the last uid is the generator itself
+                    const auto found = effectMap.find(uids[k]);
+                    if (found != effectMap.end()) {
+                        effects[s].push_back(found->second);
+                        anyEffect = true;
+                    }
+                }
+            }
+        }
+
+        std::vector<char> faded;
+        if (dimmed) {
+            faded.reserve(shapes.size());
+            for (const jitnodes::ShapeRange& shape : shapes) {
+                faded.push_back(dimmed(std::string(shape.key)) ? 1 : 0);
+            }
+        }
+        constexpr double fadedAlpha = 0.3;
+
+        const auto paintShape = [&](BLContext& target, std::size_t s) {
+            const std::size_t i = shapes[s].first;
+            const BLPath& path = paths[s];
+            if (path.is_empty()) {
+                return;
+            }
+            if (visible != nullptr) {
+                BLBox bounds;
+                if (path.get_bounding_box(&bounds) == BL_SUCCESS) {
+                    const double grow = strokeW != nullptr && strokeA != nullptr && strokeA[i] > 0.0f ? double(strokeW[i]) * scale : 0.0;
+                    if (bounds.x1 + grow < visible->x0 || bounds.x0 - grow > visible->x1 || bounds.y1 + grow < visible->y0 || bounds.y0 - grow > visible->y1) {
+                        return;
+                    }
+                }
+            }
+            if (!faded.empty() && faded[s] != 0) {
+                target.set_global_alpha(fadedAlpha);
+            }
+            if (fillA != nullptr && fillA[i] > 0.0f) {
+                target.set_fill_rule(evenOdd != nullptr && evenOdd[i] != 0.0f ? BL_FILL_RULE_EVEN_ODD : BL_FILL_RULE_NON_ZERO);
+                target.fill_path(path, packed(fillR[i], fillG[i], fillB[i], fillA[i]));
+            }
+            if (strokeA != nullptr && strokeA[i] > 0.0f && strokeW[i] > 0.0f) {
+                target.set_stroke_width(double(strokeW[i]) * scale);
+                target.stroke_path(path, packed(strokeR[i], strokeG[i], strokeB[i], strokeA[i]));
+            }
+            target.set_global_alpha(1.0);
+        };
+
+        // Paints shapes [first, last) at `depth` into `target`, whose pixel (0, 0) is (offsetX, offsetY) of the page-space the paths are in.
+        // A run of consecutive shapes in one effect object is painted into a layer of its own (the run's bounds, inside `limit`) and
+        // composited with the object's opacity and blend, so the object fades and blends as one.
+        const std::function<void(BLContext&, std::size_t, std::size_t, std::size_t, const BLBox&)> paintRange =
+            [&](BLContext& target, std::size_t first, std::size_t last, std::size_t depth, const BLBox& limit) {
+                std::size_t s = first;
+                while (s < last) {
+                    if (effects[s].size() <= depth) {
+                        paintShape(target, s);
+                        ++s;
+                        continue;
+                    }
+                    const Effect& effect = effects[s][depth];
+                    std::size_t end = s + 1;
+                    while (end < last && effects[end].size() > depth && effects[end][depth].uid == effect.uid) {
+                        ++end;
+                    }
+                    BLBox box(1e30, 1e30, -1e30, -1e30);
+                    for (std::size_t k = s; k < end; ++k) {
+                        BLBox one;
+                        if (!paths[k].is_empty() && paths[k].get_bounding_box(&one) == BL_SUCCESS) {
+                            const double grow = strokeW != nullptr && strokeA != nullptr && strokeA[shapes[k].first] > 0.0f ? double(strokeW[shapes[k].first]) * scale : 0.0;
+                            box.x0 = (std::min)(box.x0, one.x0 - grow);
+                            box.y0 = (std::min)(box.y0, one.y0 - grow);
+                            box.x1 = (std::max)(box.x1, one.x1 + grow);
+                            box.y1 = (std::max)(box.y1, one.y1 + grow);
+                        }
+                    }
+                    box.x0 = (std::max)(std::floor(box.x0), limit.x0);
+                    box.y0 = (std::max)(std::floor(box.y0), limit.y0);
+                    box.x1 = (std::min)(std::ceil(box.x1), limit.x1);
+                    box.y1 = (std::min)(std::ceil(box.y1), limit.y1);
+                    if (box.x1 > box.x0 && box.y1 > box.y0) {
+                        BLImage layer(int(box.x1 - box.x0), int(box.y1 - box.y0), BL_FORMAT_PRGB32);
+                        BLContext inner(layer);
+                        inner.clear_all();
+                        inner.translate(-box.x0, -box.y0);
+                        paintRange(inner, s, end, depth + 1, box);
+                        inner.end();
+                        target.set_comp_op(BlendModes::compOp(effect.blend));
+                        target.set_global_alpha(double(effect.opacity));
+                        target.blit_image(BLPointI(int(box.x0), int(box.y0)), layer);
+                        target.set_global_alpha(1.0);
+                        target.set_comp_op(BL_COMP_OP_SRC_OVER);
+                    }
+                    s = end;
+                }
+            };
+
+        ctx.save();
+        ctx.clip_to_rect(BLRect(originX, originY, w, h));
+        if (!anyEffect) {
+            for (std::size_t s = 0; s < shapes.size(); ++s) {
+                paintShape(ctx, s);
+            }
+        } else {
+            // Layers are kept inside the page and the target's own pixels; the page is what the clip shows anyway.
+            paintRange(ctx, 0, shapes.size(), 0, BLBox(originX, originY, originX + w, originY + h));
+        }
+        ctx.restore();
+    }
+
+}

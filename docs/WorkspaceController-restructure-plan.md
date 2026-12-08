@@ -27,8 +27,8 @@ Turn `WorkspaceController` from one class that does everything into a thin **com
 
 ### 3.1 Size and shape
 
-- `src/workspacecontroller.cpp`: 3,659 lines, 140 member functions. `include/curvy/workspacecontroller.h`: 464 lines, about 116 data members; transitively includes 94 curvy headers.
-- Included only by `src/main.cpp`, `src/workspacecontroller.cpp` and `tests/testsupport.h`.
+- `src/ui/workspace/workspacecontroller.cpp`: 3,659 lines, 140 member functions. `include/curvy/ui/workspace/workspacecontroller.h`: 464 lines, about 116 data members; transitively includes 94 curvy headers.
+- Included only by `src/app/main.cpp`, `src/ui/workspace/workspacecontroller.cpp` and `tests/testsupport.h`.
 - Startup: the constructor stores references; the real build happens in `frameDidLoad()` (about line 527): find views, set the model, document delegates and handlers, `buildGraphOverlay`, radial menu, `registerCommands`, `registerActions`, `DockController`, `buildRightDock`, `bindViews`, `makeTools`, `start`. **This order matters** (for example, commands must exist before actions and the ring menu's `isEnabled`).
 
 ### 3.2 Responsibilities mixed in the class
@@ -501,5 +501,5 @@ Where a controller can be built without the whole window (with a fake or minimal
 - `newui-component-ownership-plan.md` (prerequisite).
 - `code-review-pass2.md` seam 1; `code-review-pass1.md` hotspot 1 (not in `docs/` yet).
 - `animation-plan.md` (stage 2 here is its timeline task).
-- Code: `include/curvy/workspacecontroller.h`, `src/workspacecontroller.cpp` (`frameDidLoad` about line 527, `buildRightDock` about 583, destructor about 1583, `registerCommands` about 2255, `onTimeMoved` about 3425), `tests/testsupport.h`, newui `include/newui/delegate.h` (`Delegate`, `Connection`, `Connections`), `include/curvy/graphdocument.h` (`onTimeMoved`).
+- Code: `include/curvy/ui/workspace/workspacecontroller.h`, `src/ui/workspace/workspacecontroller.cpp` (`frameDidLoad` about line 527, `buildRightDock` about 583, destructor about 1583, `registerCommands` about 2255, `onTimeMoved` about 3425), `tests/testsupport.h`, newui `include/newui/delegate.h` (`Delegate`, `Connection`, `Connections`), `include/curvy/document/graphdocument.h` (`onTimeMoved`).
 - `main` branch: `src/timelinebar.cpp`, `include/curvy/timelinebar.h`.
