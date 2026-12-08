@@ -83,6 +83,10 @@ namespace curvy::paletteimagedialog {
             nameField_ = find<TextField>("newName");
             ok_ = find<Button>("ok");
             cancel_ = find<Button>("cancel");
+            modelChanged_ = model_.onChanged.add([this](Model&) {
+                refresh();
+                return SyncReturn::Ignored;
+            });
         }
 
         // Hooks every control; `closeWith` ends the dialog.
@@ -93,7 +97,6 @@ namespace curvy::paletteimagedialog {
                 count_->onValueChanged += [this](Slider& changed) {
                     if (!updating_) {
                         model_.setCount(int(changed.value()));
-                        refresh();
                     }
                     return SyncReturn::Handled;
                 };
@@ -110,7 +113,6 @@ namespace curvy::paletteimagedialog {
                         model_.setOrder(*index == 1 ? PaletteExtractOptions::Order::Hue
                                         : *index == 2 ? PaletteExtractOptions::Order::Lightness
                                                       : PaletteExtractOptions::Order::MostUsed);
-                        refresh();
                     }
                     return SyncReturn::Handled;
                 };
@@ -119,7 +121,6 @@ namespace curvy::paletteimagedialog {
                 merge_->onCheckedChanged += [this](Toggle& changed) {
                     if (!updating_) {
                         model_.setMergeNearDuplicates(changed.isChecked());
-                        refresh();
                     }
                     return SyncReturn::Handled;
                 };
@@ -128,7 +129,6 @@ namespace curvy::paletteimagedialog {
                 skip_->onCheckedChanged += [this](Toggle& changed) {
                     if (!updating_) {
                         model_.setIgnoreNearWhiteAndBlack(changed.isChecked());
-                        refresh();
                     }
                     return SyncReturn::Handled;
                 };
@@ -224,7 +224,6 @@ namespace curvy::paletteimagedialog {
                 }
                 syncName();
             }
-            refresh();
         }
 
     private:
@@ -236,7 +235,6 @@ namespace curvy::paletteimagedialog {
         void commitName() {
             if (!updating_ && nameField_ != nullptr) {
                 model_.setName(narrow(nameField_->text()));
-                refresh();
             }
         }
 
@@ -305,6 +303,7 @@ namespace curvy::paletteimagedialog {
 
         RootView& root_;
         PaletteImageModel& model_;
+        ScopedConnection modelChanged_;
         std::function<std::string()> choose_;
         SubView* picture_ = nullptr;
         ImagePreview* preview_ = nullptr;

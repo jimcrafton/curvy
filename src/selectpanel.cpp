@@ -1,6 +1,7 @@
 #include "curvy/selectpanel.h"
 
 #include "curvy/theme.h"
+#include "curvy/uifont.h"
 
 #include <newui/bundle.h>
 #include <newui/fontmanager.h>
@@ -79,7 +80,7 @@ namespace curvy {
         Item::paint(ctx, rect);
         auto* model = dynamic_cast<SelectValueModel*>(controller.model());
         const SelectValueRow* row = model != nullptr ? model->row(index) : nullptr;
-        newui::Font font = newui::FontManager::getSystemFont(newui::SystemUIFont::Message);
+        const newui::Font font = uiFont(12.0f, controlSizeOf(controller));
         BLFont* base = font.blFont();
         if (row == nullptr || base == nullptr || !base->is_valid()) {
             return;
@@ -226,7 +227,7 @@ namespace curvy {
         const float width = own.width();
         const float height = (std::max)(own.height(), kPreferredHeight * 0.75f);
         const float inner = width - 2.0f * kPad;
-        const float row = FontManager::getSystemFont(SystemUIFont::Message).controlHeight();
+        const float row = controlRowHeight(root_->effectiveControlSize());
         root_->setBounds(Rect(0.0f, 0.0f, width, height));
         body().setContentSize(Size(width, height));
 

@@ -2,6 +2,7 @@
 
 #include "curvy/canvasview.h"
 #include "curvy/theme.h"
+#include "curvy/uifont.h"
 #include "curvy/units.h"
 
 #include <newui/font.h>
@@ -71,8 +72,7 @@ namespace curvy {
         const std::vector<Rulers::Tick> ticks = Rulers::ticks(-offset / zoom, (extent - offset) / zoom, zoom, document->units().length, double(document->ppi()), 5.0,
                                                                     horizontal_ ? document->rulerOrigin().x : document->rulerOrigin().y);
 
-        Font font = FontManager::getSystemFont(SystemUIFont::Message);
-        font.setSize(9.0f);
+        const Font font = uiFont(*this, 9.0f);
         const BLFont* blFont = font.blFont();
         const bool canWrite = blFont != nullptr && blFont->is_valid();
 

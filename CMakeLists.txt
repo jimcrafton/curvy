@@ -96,6 +96,9 @@ add_library(curvy_core STATIC
     src/timelineruler.cpp
     src/timelinescale.cpp
     src/timelinerows.cpp
+    src/previewpanel.cpp
+    src/xsheetpanel.cpp
+    src/timelinecurves.cpp
     src/timelinelanes.cpp
     src/timelinepanel.cpp
     src/keydiamond.cpp
@@ -111,12 +114,10 @@ add_library(curvy_core STATIC
     src/assetscontroller.cpp
     src/scriptingcontroller.cpp
     src/swatchescontroller.cpp
-    src/dockcontroller.cpp
     src/documentpanel.cpp
-    src/floatingpanels.cpp
     src/panelframe.cpp
     src/paneldock.cpp
-    src/panelsmenu.cpp
+    src/popupmenu.cpp
     src/panel.cpp
     src/settings.cpp
     src/settingsdialog.cpp
@@ -134,7 +135,6 @@ add_library(curvy_core STATIC
     src/assetevents.cpp
     src/pythonnodetrust.cpp
     src/scriptmodule.cpp
-    src/scriptsmenu.cpp
     src/pyconsolepanel.cpp
     src/codelanguage.cpp
     src/codeeditorview.cpp
@@ -228,6 +228,17 @@ newui_add_reflectgen_output(curvy_core
     REGISTER_FUNCTION registerCurvyReflection)
 # The function only tracks headers it finds by globbing a directory; the files above are not one, so say what the output depends on.
 add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/generated/curvy_core_reflection_generated.cpp APPEND DEPENDS ${CURVY_REFLECT_HEADERS})
+
+# UI classes must be views (docs/view-ownership-plan.md): fails the build on a class that keeps views without being one.
+set(CURVY_VIEW_CHECK_STAMP ${CMAKE_CURRENT_BINARY_DIR}/checkViewOwnership.stamp)
+add_custom_command(OUTPUT ${CURVY_VIEW_CHECK_STAMP}
+    COMMAND ${NEWUI_REFLECTGEN_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/tools/checkViewOwnership.py
+            --newui ${NEWUI_ROOT}/include/newui --headers ${CMAKE_CURRENT_SOURCE_DIR}/include/curvy --stamp ${CURVY_VIEW_CHECK_STAMP}
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/checkViewOwnership.py ${CURVY_REFLECT_HEADERS}
+    COMMENT "Checking that UI classes are views"
+    VERBATIM)
+add_custom_target(checkViewOwnership DEPENDS ${CURVY_VIEW_CHECK_STAMP})
+add_dependencies(curvy_core checkViewOwnership)
 
 newui_add_resources(curvy "${CMAKE_CURRENT_SOURCE_DIR}/Resources")
 

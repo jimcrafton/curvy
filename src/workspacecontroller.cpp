@@ -17,9 +17,12 @@
 #include "curvy/timelineview.h"
 #include "curvy/timelinecontroller.h"
 #include "curvy/timelinepanel.h"
+#include "curvy/previewpanel.h"
+#include "curvy/xsheetpanel.h"
 #include "curvy/traceimagetool.h"
 #include "curvy/tooloptionspanel.h"
 #include "curvy/transformpanel.h"
+#include "curvy/uifont.h"
 #include "curvy/workspacemodel.h"
 
 #include <newui/dialogs.h>
@@ -69,7 +72,7 @@ namespace curvy {
         if (scripting_) {
             scripting_->applySettings();
         }
-        panels_->docks().refresh();
+        panels_->refreshDocks();
     }
 
     void WorkspaceController::makePanels() {
@@ -98,6 +101,8 @@ namespace curvy {
         }
         timelinePanel_ = makePanel<TimelinePanel>();
         activityPanel_ = makePanel<ActivityPanel>(activity_->tasks(), activity_->log());
+        previewPanel_ = makePanel<PreviewPanel>(document_, graphView_->selectionModel());
+        xsheetPanel_ = makePanel<XsheetPanel>();
         auto* bottom = dynamic_cast<SubView*>(frame_.rootView().findView("bottomAreaBody"));
         if (bottom == nullptr) {
             throw std::runtime_error("WorkspaceController: the window has no view named \"bottomAreaBody\"");
@@ -129,6 +134,8 @@ namespace curvy {
         timelinePanel_ = nullptr;
         timelineView_ = nullptr;
         activityPanel_ = nullptr;
+        previewPanel_ = nullptr;
+        xsheetPanel_ = nullptr;
         timeline_ = nullptr;
         library_ = nullptr;
         assets_ = nullptr;
@@ -195,7 +202,7 @@ namespace curvy {
     void WorkspaceController::createInputControllers() {
         input_ = frame_.rootView().createOwned<CanvasInputController>(*context_, *graphView_, *panels_, *commands_, *settingsController_, *toolOptionsPanel_);
         rings_ = frame_.rootView().createOwned<RingsController>(*context_, *graphView_, *panels_, *commands_, *input_);
-        input_->graphShown.set(*this, [this]() { return graphShown(); });
+        input_->graphShown.set(*this, [this]() { return graphShown() || (timeline_ != nullptr && timeline_->isFullView()); });
         rings_->graphShown.set(*this, [this]() { return graphShown(); });
         // What the graph view takes from the canvas input and the rings.
         graph_->ringKey.set(*this, [this](std::uint32_t vk, bool shift) {
@@ -318,7 +325,7 @@ namespace curvy {
                                           activity_->log(), activity_->tasks()});
         createAssetsController();
         createInputControllers();
-        timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, panels_->docks(), *timelineView_, *timelinePanel_,
+        timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, *panels_,*timelineView_, *timelinePanel_, *xsheetPanel_,
                                                                        graphView_->selectionModel());
         timeline_->canMoveTime.set(*this, [this]() { return !busy(); });
         rings_->timelinePointer.set(*this, [this]() -> std::optional<Point> {
@@ -326,6 +333,28 @@ namespace curvy {
             return over ? std::optional<Point>(timelineView_->view().mapTo(*canvas_, *over)) : std::nullopt;
         });
         rings_->timelineTitle.set(*this, [this]() { return timeline_->ringTitle(); });
+        rings_->timelineCurves.set(*this, [this]() { return timeline_->isCurves(); });
+        listen(timeline_->onFullViewChanged, [this]() {
+            if (timeline_->isFullView()) {
+                showGraph(false);
+                if (previewPanel_ != nullptr && panels_ != nullptr && !previewBefore_) {
+                    const PanelInfo* info = panels_->layout().find("preview");
+                    previewBefore_ = PreviewBefore{previewPanel_->collapsed(), info != nullptr && info->userHidden,
+                                                   panels_->dockCollapsed(DockSide::Right)};
+                    showDockPanel(previewPanel_);
+                }
+            } else if (previewBefore_ && previewPanel_ != nullptr && panels_ != nullptr) {
+                previewPanel_->setCollapsed(previewBefore_->collapsed);
+                panels_->layout().setUserHidden("preview", previewBefore_->hidden);
+                if (previewBefore_->dockCollapsed) {
+                    panels_->setDockCollapsed(DockSide::Right, true);
+                }
+                previewBefore_.reset();
+            }
+            canvas_->style().markDirty();
+            focusSurface();
+        });
+        listen(graph_->onShown, [this]() { timeline_->setFullView(false); });
         listen(timeline_->onRingRequested, [this](const Point& at) {
             rings_->openTimelineRing(timelineView_->lanes().mapTo(*canvas_, at));
             focusSurface();   // the ring's keys, and Esc, go where the canvas's keys go
@@ -367,6 +396,9 @@ namespace curvy {
         panels_->add({"timeline", "Timeline", DockSide::Right, true, timelinePanel_});
         // Added after the timeline, so a saved layout from before keeps every other panel where it was.
         panels_->add({"activity", "Activity", DockSide::Right, true, activityPanel_});
+        // The timeline's panels (stage 6), after Activity for the same reason. The Preview is collapsed while the canvas shows the page.
+        panels_->add({"preview", "Preview", DockSide::Right, true, previewPanel_});
+        panels_->add({"xsheet", "Xsheet", DockSide::Right, true, xsheetPanel_});
     }
 
     void WorkspaceController::createPanels() {
@@ -378,9 +410,9 @@ namespace curvy {
         scripting_->attachNodePanel(*nodePanel_);
         // Whatever the selection is, picked in the graph view or on the canvas, is what the panel shows. The selection is the graph view's,
         // which outlives the panels.
-        graphView_->selectionModel().onChanged += [this](SelectionModel& selection) {
+        graphView_->selectionModel().onChanged += [this](Model&) {
             if (nodePanel_ != nullptr) {
-                nodePanel_->show(selection.primary());
+                nodePanel_->show(graphView_->selectionModel().primary());
                 transformPanel_->refresh();
                 selectPanel_->refresh();
             }
@@ -444,7 +476,7 @@ namespace curvy {
             const NodeRef& isolated = graphView_->selectionModel().isolation();
             return isolated.valid() && document_.hasNode(isolated) ? document_.node(isolated).uid() : 0u;
         };
-        graphView_->selectionModel().onChanged += [this](SelectionModel&) {
+        graphView_->selectionModel().onChanged += [this](Model&) {
             if (canvas_ != nullptr) {
                 canvas_->style().markDirty();   // the outline of the selected shapes
             }
@@ -516,7 +548,7 @@ namespace curvy {
                 label->setText(text);
                 if (fitWidth) {   // flex does not measure text, so these two are sized to it here
                     if (auto* style = dynamic_cast<LabelStyle*>(&label->style())) {
-                        label->setDesiredSize(Size(std::ceil(style->font().measureText(text).width) + 4.0f, label->bounds().size().height));
+                        label->setDesiredSize(Size(std::ceil(style->resolvedFont().measureText(text).width) + 4.0f, label->bounds().size().height));
                     }
                 }
                 if (std::find(bars.begin(), bars.end(), label->parent()) == bars.end()) {
@@ -599,6 +631,8 @@ namespace curvy {
 
         commands_->add("select.by", "Select by...", "Select", [this] { showSelectPanel(); });
         commands_->add("panel.activity", "Activity panel: background tasks and messages", "View", [this] { showActivityPanel(); }).allowedWhileBusy = true;
+        commands_->add("panel.preview", "Preview panel: the page at the playhead", "View", [this] { showDockPanel(previewPanel_); }).allowedWhileBusy = true;
+        commands_->add("panel.xsheet", "Xsheet panel: the exposure sheet", "View", [this] { showDockPanel(xsheetPanel_); }).allowedWhileBusy = true;
         CommandRegistry::Entry& cancelAll = commands_->add("tasks.cancelAll", "Cancel all background tasks", "File", [this] {
             const std::size_t pending = activity_->tasks().pending();
             activity_->tasks().cancelAll();
@@ -650,12 +684,16 @@ namespace curvy {
     }
 
     void WorkspaceController::showActivityPanel() {
-        if (activityPanel_ == nullptr || panels_ == nullptr) {
+        showDockPanel(activityPanel_);
+    }
+
+    void WorkspaceController::showDockPanel(Panel* panel) {
+        if (panel == nullptr || panels_ == nullptr) {
             return;
         }
         ensureDockShown(DockSide::Right);
-        panels_->layout().setUserHidden("activity", false);
-        activityPanel_->setCollapsed(false);
+        panels_->layout().setUserHidden(panel->id(), false);
+        panel->setCollapsed(false);
     }
 
     void WorkspaceController::showSelectPanel() {
@@ -704,7 +742,8 @@ namespace curvy {
     }
 
     // Who gets a canvas key, in this order: Esc stops a running task; an open ring; Esc closes the perspective picker, then the options
-    // card; the current tool; the recent colours; Tab cycles the selected shapes, else (without Shift) shows the graph; Space. Keys
+    // card; Esc leaves the timeline's full view, Tab over the timeline enters or leaves it; the current tool; the recent colours; Tab
+    // cycles the selected shapes, else (without Shift) shows the graph; Space. Keys
     // bound to commands never get here: the run loop takes them first. Changing the order changes what a key does.
     bool WorkspaceController::filterKey(std::uint32_t mask, std::uint32_t vk) {
         if ((mask & kmAlt) != 0 || ((mask & kmCtrl) != 0 && vk != vkSpaceBar)) {   // Ctrl+Space is the zoom drag
@@ -721,7 +760,18 @@ namespace curvy {
             rings_->handleKey(vk, shift, [this]() { focusCanvas(); });
             return true;
         }
-        if (input_->closeOnEscape(vk) || input_->toolKeyDown(vk, mask)) {
+        if (input_->closeOnEscape(vk)) {
+            return true;
+        }
+        if (vk == vkEscape && timeline_ != nullptr && timeline_->isFullView()) {
+            timeline_->setFullView(false);
+            return true;
+        }
+        if (vk == vkTab && !shift && timeline_ != nullptr && (timeline_->isFullView() || timelineView_->pointer())) {
+            timeline_->setFullView(!timeline_->isFullView());
+            return true;
+        }
+        if (input_->toolKeyDown(vk, mask)) {
             return true;
         }
         if (recentColorKey(vk, shift)) {
@@ -768,8 +818,7 @@ namespace curvy {
             }
             return;
         }
-        Font font = FontManager::getSystemFont(SystemUIFont::Message);
-        font.setSize(13.0f);
+        const Font font = uiFont(13.0f);
         BLFont* blFont = font.blFont();
         if (blFont == nullptr || !blFont->is_valid()) {
             return;

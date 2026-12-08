@@ -1,6 +1,7 @@
 #include "curvy/tooloptionscard.h"
 
 #include "curvy/theme.h"
+#include "curvy/uifont.h"
 
 #include <newui/bundle.h>
 #include <newui/fontmanager.h>
@@ -17,8 +18,8 @@ namespace curvy {
         constexpr float kLineHeight = 17.0f;
 
         // The head, the foot, a control and a toggle row are each one control height of the UI font.
-        float controlHeight() {
-            return FontManager::getSystemFont(SystemUIFont::Message).controlHeight();
+        float controlHeight(const View& view) {
+            return controlRowHeight(view.effectiveControlSize());
         }
 
         template <typename T>
@@ -99,7 +100,7 @@ namespace curvy {
         // A long note wraps beside the Reset button, so the foot grows by a line for each extra line instead of clipping it.
         const float noteWidth = std::max(40.0f, inside - 60.0f - 20.0f);
         const std::size_t noteLines = std::max<std::size_t>(1, std::size_t(std::ceil(double(tool.optionsNote().size()) * 6.4 / double(noteWidth))));
-        const float footHeight = std::max(controlHeight(), float(noteLines) * kLineHeight + 6.0f);
+        const float footHeight = std::max(controlHeight(*body_), float(noteLines) * kLineHeight + 6.0f);
         foot_->setDesiredSize(Size(inside, footHeight));
 
         open_ = true;
@@ -107,7 +108,7 @@ namespace curvy {
         form_.refresh();
 
         const float bodyHeight = 2.0f * ToolOptionsForm::kPadding + rowsHeight + footHeight;
-        const float height = controlHeight() + bodyHeight;
+        const float height = controlHeight(*body_) + bodyHeight;
         const Rect client = parent_.getClientBounds();
         // Beside the anchor, never over it: to its right and a little above, or to its left when there is no room on the right; then pulled
         // back inside the parent (a tall card near the bottom slides up).
@@ -125,10 +126,10 @@ namespace curvy {
             inner_->setLayout(nullptr);
         }
         if (View* head = card_->findView("optionsHead")) {
-            head->setBounds(Rect(0.0f, 0.0f, width, controlHeight()));
-            head->setDesiredSize(Size(width, controlHeight()));
+            head->setBounds(Rect(0.0f, 0.0f, width, controlHeight(*body_)));
+            head->setDesiredSize(Size(width, controlHeight(*body_)));
         }
-        body_->setBounds(Rect(0.0f, controlHeight(), width, bodyHeight));
+        body_->setBounds(Rect(0.0f, controlHeight(*body_), width, bodyHeight));
         body_->setDesiredSize(Size(width, bodyHeight));
         card_->setVisible(true);
         card_->updateLayout();

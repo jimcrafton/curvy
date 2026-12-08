@@ -1,5 +1,7 @@
 #include "curvy/tooloptionspanel.h"
 
+#include "curvy/uifont.h"
+
 #include <newui/fontmanager.h>
 
 #include <algorithm>
@@ -14,8 +16,8 @@ namespace curvy {
         constexpr float kLineHeight = 17.0f;
         constexpr float kResetWidth = 60.0f;
 
-        float controlHeight() {
-            return FontManager::getSystemFont(SystemUIFont::Message).controlHeight();
+        float controlHeight(const View& view) {
+            return controlRowHeight(view.effectiveControlSize());
         }
     }
 
@@ -83,9 +85,9 @@ namespace curvy {
         note_->setBounds(Rect(ToolOptionsForm::kPadding, y, inside, noteHeight));
         note_->setVisible(!noteText_.empty());
         y += noteHeight + (noteLines > 0 ? 4.0f : 0.0f);
-        reset_->setBounds(Rect(ToolOptionsForm::kPadding, y, kResetWidth, controlHeight()));
+        reset_->setBounds(Rect(ToolOptionsForm::kPadding, y, kResetWidth, controlHeight(*root_)));
         reset_->setVisible(true);
-        const float height = y + controlHeight() + ToolOptionsForm::kPadding;
+        const float height = y + controlHeight(*root_) + ToolOptionsForm::kPadding;
         root_->setBounds(Rect(0.0f, 0.0f, width, height));
         body().setContentSize(Size(width, height));
         setPreferredBodyHeight(std::max(kMinBodyHeight, height));

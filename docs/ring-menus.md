@@ -187,16 +187,17 @@ How it opens (`RingsController::openTimelineRing`, wired in `WorkspaceController
 
 ```
 TIMELINE (hub: "N keys" or "Timeline"; "Rows..." -> ROWS)
-  Ease  E -> EASE (Linear L, Smooth S, Step T; hub Back)
+  Ease  E -> EASE (Linear L, Smooth S, Step T, Bezier B, Ease in I, Ease out O, In-out N, Auto A; hub Back)
   Copy  C -> timeline.copyKeys          Paste V -> timeline.pasteKeys
   Scale S -> SCALE (50% 1, 80% 2, 125% 3, 200% 4, about the playhead; hub Back)
   Delete X -> timeline.deleteKeys       Key K -> timeline.key
-  Curves U -> timeline.curves (planned) Full view F -> timeline.fullView (planned)
-ROWS: Selected / All A -> timeline.scope, Pin P -> timeline.pin; hub Back
+  Curves U -> timeline.curves ("Keys" in Curves mode)   Full view F -> timeline.fullView
+ROWS: Selected / All A -> timeline.scope, Pin P -> timeline.pin, Normalise N -> timeline.normalise, Fit T -> timeline.fit; hub Back
 ```
 
-Key verbs are dimmed with no key selected, Paste until something is copied. Curves and Full view are planned entries (stage 5). The
-sub-rings open where the timeline ring last opened. Ease presets (in, out, in-out) wait for jitnodes bezier keys.
+Key verbs are dimmed with no key selected, Paste until something is copied, Fit in Keys mode. The sub-rings open where the timeline
+ring last opened. Bezier, the ease presets (in, out, in-out) and Auto came with jitnodes bezier keys (AN-04, 2026-12-02); the handles
+are dragged in Curves mode (stage 5). In the full view the whole canvas area is the timeline, so Space anywhere there opens this ring.
 
 ## 5. Decisions needed
 

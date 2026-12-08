@@ -645,7 +645,8 @@ namespace curvy {
     }
 
     NodePanel::~NodePanel() {
-        closeColorPicker();   // the card lies in the picker host, which outlives the panel
+        closeColorPicker();   // the cards lie in the picker host, which outlives the panel
+        closeRampEditor();
         swatches_.reset();
     }
 
@@ -737,11 +738,9 @@ namespace curvy {
             return SyncReturn(SyncReturn::Handled);
         };
         viewport_->addChild(row.swatch);
-        row.thumbModel = std::make_shared<RampModel>();
         row.thumb = new RampThumbView();
         row.thumb->setName("nodeRampThumb" + std::to_string(index));
         row.thumb->setVisible(false);
-        row.thumb->setModel(row.thumbModel.get());
         row.thumb->onClicked += [this, index](RampThumbView&) {
             toggleRampEditor(index);
             return SyncReturn::Handled;
@@ -911,10 +910,9 @@ namespace curvy {
                 curve = graph().node(node_).rampText(entries_[index].name);
             } catch (const std::exception&) {   // no such parent ramp: the cook reports it, the thumbnail shows what an unreadable text shows
             }
-            *row.thumbModel = RampModel::fromText(curve);
-            row.rampCount->setText(std::to_string(row.thumbModel->size()) + " pts");
+            row.thumb->model().load(curve);
+            row.rampCount->setText(std::to_string(row.thumb->model().size()) + " pts");
             row.rampEdit->setEnabled(!follows);
-            row.thumb->setModel(row.thumbModel.get());
             row.caption->setText(entries_[index].name);
             row.caption->setCursor(Cursor(CursorKind::Arrow));
             row.field->setText(widen(text));
@@ -1058,16 +1056,16 @@ namespace curvy {
         picker_->setHexVisible(false);   // the colour row already shows the hex
         picker_->setVisible(false);
         nodes->addChild(picker_);
-        picker_->onDragStarted += [this](ColorPickerCard&) {
+        connect(picker_->onDragStarted, [this](ColorPickerCard&) {
             pickerBefore_ = graph().snapshotGraph();
             return SyncReturn::Handled;
-        };
-        picker_->onChanged += [this](ColorPickerCard&) {
+        });
+        connect(picker_->onChanged, [this](ColorPickerCard&) {
             applyPicker();
             swatches_->setCurrent(Swatch{float(picker_->red()), float(picker_->green()), float(picker_->blue()), float(picker_->alpha()), ""});
             return SyncReturn::Handled;
-        };
-        picker_->onDragFinished += [this](ColorPickerCard&) {
+        });
+        connect(picker_->onDragFinished, [this](ColorPickerCard&) {
             if (pickerBefore_ && pickerRow_ < entries_.size()) {
                 if (pendingLink_ != 0 && node_.valid() && graph().hasNode(node_)) {
                     graph().node(node_).addTag(SwatchLinks::tag(pendingLink_, entries_[pickerRow_].name));
@@ -1077,7 +1075,7 @@ namespace curvy {
             pickerBefore_.reset();
             document_.noteRecentColor(Swatch{float(picker_->red()), float(picker_->green()), float(picker_->blue()), float(picker_->alpha()), ""});
             return SyncReturn::Handled;
-        };
+        });
 
         picker_->setSwatchesVisible(true);
         swatches_ = std::make_unique<SwatchPaletteController>(document_, picker_->swatchStrip());
@@ -1150,23 +1148,27 @@ namespace curvy {
     }
 
     void NodePanel::makeRampEditor() {
-        rampCard_ = std::make_unique<RampEditorCard>(pickerHost_);
-        rampCard_->onGestureStarted = [this]() {
+        rampCard_ = new RampEditorCard();
+        pickerHost_.addChild(rampCard_);
+        connect(rampCard_->onGestureStarted, [this](RampEditorCard&) {
             rampBefore_ = graph().snapshotGraph();
-        };
-        rampCard_->onChanged = [this](const std::string& text) {
+            return SyncReturn::Handled;
+        });
+        connect(rampCard_->onChanged, [this](RampEditorCard&, const std::string& text) {
             if (rampRow_ < entries_.size() && entries_[rampRow_].isRamp() &&node_.valid() && graph().hasNode(node_)) {
                 graph().setGraphStringLive(node_, entries_[rampRow_].name, text);
                 fillRow(rampRow_);
                 onEdited(*this);
             }
-        };
-        rampCard_->onGestureFinished = [this]() {
+            return SyncReturn::Handled;
+        });
+        connect(rampCard_->onGestureFinished, [this](RampEditorCard&) {
             if (rampBefore_ && rampRow_ < entries_.size()) {
                 graph().commitGraphEdit(*rampBefore_, "Change " + entries_[rampRow_].name);
             }
             rampBefore_.reset();
-        };
+            return SyncReturn::Handled;
+        });
     }
 
     void NodePanel::closeRampEditor() {
@@ -1193,13 +1195,10 @@ namespace curvy {
         if (rampCard_ == nullptr) {
             makeRampEditor();
         }
-        if (rampCard_->view() == nullptr) {
-            return;
-        }
         rampRow_ = row;
         rampCard_->open(graph().node(node_).name() + " / " + entries_[row].name, graph().node(node_).getString(entries_[row].name));
         rampCard_->setGhost(rampGhost());
-        const Rect size = rampCard_->view()->bounds();
+        const Rect size = rampCard_->bounds();
         const float hostWidth = pickerHost_.bounds().width();
         rampCard_->moveTo((std::max)(10.0f, hostWidth - size.width() - 10.0f), 10.0f);
     }

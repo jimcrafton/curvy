@@ -74,6 +74,19 @@ TEST_F(SettingsDialogTest, ChangesApplyLive) {
     EXPECT_TRUE(working_.rulersVisible);
 }
 
+TEST_F(SettingsDialogTest, TheUiTextSizeIsAChoiceOfThreeOnAppearance) {
+    auto* choice = find<newui::DropDownList>("uiTextSize");
+    ASSERT_NE(choice, nullptr);
+    EXPECT_TRUE(choice->isVisible());
+    EXPECT_EQ(std::optional<std::size_t>(1), choice->selectedIndex()) << "Medium";
+    choice->setSelectedIndex(std::size_t(2));
+    EXPECT_EQ(Settings::UiTextSize::Large, working_.uiTextSize);
+    EXPECT_EQ(Settings::UiTextSize::Large, last_.uiTextSize) << "applied live";
+    auto* reset = find<newui::Button>("settingsReset");
+    reset->onClick(*reset);
+    EXPECT_EQ(Settings::UiTextSize::Medium, working_.uiTextSize) << "Reset page on Appearance";
+}
+
 TEST_F(SettingsDialogTest, TheToolbarAndRightHandBoxesTogglesAreTheLeftAndRightAreas) {
     find<newui::Toggle>("toolbarVisible")->setChecked(true);
     find<newui::Toggle>("propertiesVisible")->setChecked(true);

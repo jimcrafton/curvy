@@ -1,6 +1,7 @@
 #include "curvy/activitypanel.h"
 
 #include "curvy/theme.h"
+#include "curvy/uifont.h"
 
 #include <newui/bundle.h>
 #include <newui/fontmanager.h>
@@ -95,7 +96,7 @@ namespace curvy {
         Item::paint(ctx, rect);
         auto* model = dynamic_cast<ActivityTaskModel*>(controller.model());
         const TaskInfo* task = model != nullptr ? model->row(index) : nullptr;
-        Font font = FontManager::getSystemFont(SystemUIFont::Message);
+        const Font font = uiFont(12.0f, controlSizeOf(controller));
         BLFont* base = font.blFont();
         if (task == nullptr || base == nullptr || !base->is_valid()) {
             return;
@@ -130,7 +131,7 @@ namespace curvy {
         Item::paint(ctx, rect);
         auto* model = dynamic_cast<ActivityMessageModel*>(controller.model());
         const LogMessage* message = model != nullptr ? model->row(index) : nullptr;
-        Font font = FontManager::getSystemFont(SystemUIFont::Message);
+        const Font font = uiFont(12.0f, controlSizeOf(controller));
         BLFont* base = font.blFont();
         if (message == nullptr || base == nullptr || !base->is_valid()) {
             return;
@@ -290,7 +291,7 @@ namespace curvy {
     void ActivityPanel::layoutAll() {
         const Rect own = body().bounds();
         const float width = own.width();
-        const float row = FontManager::getSystemFont(SystemUIFont::Message).controlHeight();
+        const float row = controlRowHeight(root_->effectiveControlSize());
         const float fixedPart = 8.0f + 2.0f * (kTitleHeight + kGap) + kTasksHeight + kGap + row + kGap + 4.0f + row + kGap + kPad;
         const float height = (std::max)(own.height(), fixedPart + kMinLog);
         const float inner = width - 2.0f * kPad;

@@ -1,5 +1,11 @@
 # Native file format: `.curvy` (design note, 2026-11-06)
 
+**Bezier keys (2026-12-02, AN-04, additive, file version stays 3).** A key in a graph node's `keyframes` may have `interp: "bezier"` and
+the handle fields `tangent: "auto"`, `inSlope`, `inInfluence`, `outSlope`, `outInfluence` (slopes in value per second, influences 0..1
+of the segment). Each is written only when it differs from a new key's (free, slopes 0, influences 1/3), so a file without bezier keys is
+written exactly as before, and a missing field reads as that default. An older reader refuses `interp: "bezier"` with "unknown keyframe
+interpolation" rather than misreading it. Code: jitnodes `serialize.cpp`; test: jitnodes `bezierKeysSurviveSaveAndLoadAndPlainKeysWriteNothingNew`.
+
 **View and parameter tags (2026-11-11, additive, file version stays 3).** Two optional pieces; a file without them opens as before.
 
 - **`view`** (root level, between `document` and `graph`) is where the user was looking:

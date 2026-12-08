@@ -138,31 +138,31 @@ TEST_F(NodePanelTest, selectingInTheGraphViewShowsTheSameNode) {
 }
 
 TEST_F(NodePanelTest, theDockOpensWhenTheGraphIsShown) {
-    ASSERT_TRUE(window().docks().collapsed(curvy::DockSide::Right));
+    ASSERT_TRUE(window().panels().dockCollapsed(curvy::DockSide::Right));
     window().toggleGraph();
     EXPECT_TRUE(window().graphShown());
-    EXPECT_FALSE(window().docks().collapsed(curvy::DockSide::Right));
+    EXPECT_FALSE(window().panels().dockCollapsed(curvy::DockSide::Right));
 }
 
 TEST_F(NodePanelTest, theDockOpensWhenAClickSelectsAShape) {
-    ASSERT_TRUE(window().docks().collapsed(curvy::DockSide::Right));
+    ASSERT_TRUE(window().panels().dockCollapsed(curvy::DockSide::Right));
     EXPECT_FALSE(click(600.0, 700.0));   // empty canvas selects nothing and leaves the dock alone
-    EXPECT_TRUE(window().docks().collapsed(curvy::DockSide::Right));
+    EXPECT_TRUE(window().panels().dockCollapsed(curvy::DockSide::Right));
     ASSERT_TRUE(click(100.0, 100.0));
-    EXPECT_FALSE(window().docks().collapsed(curvy::DockSide::Right));
+    EXPECT_FALSE(window().panels().dockCollapsed(curvy::DockSide::Right));
 }
 
 TEST_F(NodePanelTest, aDockTheUserClosedStaysClosedUntilSomethingNeedsIt) {
-    window().docks().setCollapsed(curvy::DockSide::Right, false);
-    window().docks().setCollapsed(curvy::DockSide::Right, true);
-    EXPECT_TRUE(window().docks().collapsed(curvy::DockSide::Right));
+    window().panels().setDockCollapsed(curvy::DockSide::Right, false);
+    window().panels().setDockCollapsed(curvy::DockSide::Right, true);
+    EXPECT_TRUE(window().panels().dockCollapsed(curvy::DockSide::Right));
     window().toggleGraph();
     window().toggleGraph();   // hiding the graph does not close the dock again
-    EXPECT_FALSE(window().docks().collapsed(curvy::DockSide::Right));
+    EXPECT_FALSE(window().panels().dockCollapsed(curvy::DockSide::Right));
 }
 
 TEST_F(NodePanelTest, theBodyIsTallEnoughForTheLastLineNotJustMostOfIt) {
-    window().docks().setCollapsed(curvy::DockSide::Right, false);
+    window().panels().setDockCollapsed(curvy::DockSide::Right, false);
     frame_.rootView().updateLayout();
     ASSERT_TRUE(click(100.0, 100.0));
     curvy::NodePanel& panel = window().nodePanel();
@@ -220,7 +220,7 @@ namespace {
     protected:
         void SetUp() override {
             NodePanelTest::SetUp();
-            window().docks().setCollapsed(curvy::DockSide::Right, false);
+            window().panels().setDockCollapsed(curvy::DockSide::Right, false);
             frame_.rootView().updateLayout();
             wrangle_ = window().document().addGraphNode("wrangle");
             const curvy::NodeRef source = window().document().addGraphNode("circle");
@@ -331,7 +331,7 @@ TEST_F(WrangleCodeTest, theClassButtonSwitchesBetweenPointsAndPrimitivesAsOneUnd
 }
 
 TEST_F(NodePanelTest, theParameterListIsAsTallAsItsRowsSoInputsFollowItWithoutAGap) {
-    window().docks().setCollapsed(curvy::DockSide::Right, false);
+    window().panels().setDockCollapsed(curvy::DockSide::Right, false);
     frame_.rootView().updateLayout();
     ASSERT_TRUE(click(100.0, 100.0));
     curvy::NodePanel& panel = window().nodePanel();
@@ -433,7 +433,7 @@ TEST_F(WrangleCodeTest, everySampleWrangleParsesDeclaresParametersAndCooks) {
 }
 
 TEST_F(NodePanelTest, aLayerShowsOpacityAndABlendDropdownThatSetsTheBlendIndex) {
-    window().docks().setCollapsed(curvy::DockSide::Right, false);
+    window().panels().setDockCollapsed(curvy::DockSide::Right, false);
     frame_.rootView().updateLayout();
     curvy::NodePanel& panel = window().nodePanel();
     panel.show(layer_);
@@ -474,7 +474,7 @@ TEST_F(NodePanelTest, onlyAScalarRowCanBeDragged) {
 TEST_F(NodePanelTest, aLayerOfTheOpenedSampleShowsOpacityAndBlend) {
     const std::string sample = (std::filesystem::path(__FILE__).parent_path().parent_path() / "Resources" / "samples" / "layersAndGroups.curvy").u8string();
     ASSERT_TRUE(window().document().load(sample)) << window().document().lastError();
-    window().docks().setCollapsed(curvy::DockSide::Right, false);
+    window().panels().setDockCollapsed(curvy::DockSide::Right, false);
     frame_.rootView().updateLayout();
     const curvy::NodeRef layer = window().document().childrenOf()[0];
     window().nodePanel().show(layer);
@@ -539,7 +539,7 @@ TEST_F(WrangleCodeTest, aGestureStillOpenWhenAnotherNodeIsShownIsRecorded) {
 }
 
 TEST_F(NodePanelTest, choosingInTheBlendDropdownSetsTheObjectsBlend) {
-    window().docks().setCollapsed(curvy::DockSide::Right, false);
+    window().panels().setDockCollapsed(curvy::DockSide::Right, false);
     frame_.rootView().updateLayout();
     curvy::NodePanel& panel = window().nodePanel();
     panel.show(layer_);
@@ -554,19 +554,19 @@ TEST_F(NodePanelTest, choosingInTheBlendDropdownSetsTheObjectsBlend) {
 }
 
 TEST_F(WrangleCodeTest, openingTheCodeSectionWidensTheRightDockAndClosingRestoresIt) {
-    window().docks().setSize(curvy::DockSide::Right, 260.0f);
+    window().panels().setDockSize(curvy::DockSide::Right, 260.0f);
     window().nodePanel().setCodeOpen(true);
-    EXPECT_GE(window().docks().size(curvy::DockSide::Right), curvy::NodePanel::kCodeWidth);
+    EXPECT_GE(window().panels().dockSize(curvy::DockSide::Right), curvy::NodePanel::kCodeWidth);
     window().nodePanel().setCodeOpen(false);
-    EXPECT_FLOAT_EQ(window().docks().size(curvy::DockSide::Right), 260.0f);
+    EXPECT_FLOAT_EQ(window().panels().dockSize(curvy::DockSide::Right), 260.0f);
 }
 
 TEST_F(WrangleCodeTest, aDockAlreadyWideEnoughIsLeftAlone) {
-    window().docks().setSize(curvy::DockSide::Right, 500.0f);
+    window().panels().setDockSize(curvy::DockSide::Right, 500.0f);
     window().nodePanel().setCodeOpen(true);
-    EXPECT_FLOAT_EQ(window().docks().size(curvy::DockSide::Right), 500.0f);
+    EXPECT_FLOAT_EQ(window().panels().dockSize(curvy::DockSide::Right), 500.0f);
     window().nodePanel().setCodeOpen(false);
-    EXPECT_FLOAT_EQ(window().docks().size(curvy::DockSide::Right), 500.0f);
+    EXPECT_FLOAT_EQ(window().panels().dockSize(curvy::DockSide::Right), 500.0f);
 }
 
 namespace {
@@ -578,7 +578,7 @@ namespace {
             curvytest::sharedConsole().setMainThreadPoster([](std::function<void()>) {});
             window().setScriptConsole(&curvytest::sharedConsole());
             window().pythonNodeTrust()->setTrustFile({});
-            window().docks().setCollapsed(curvy::DockSide::Right, false);
+            window().panels().setDockCollapsed(curvy::DockSide::Right, false);
             frame_.rootView().updateLayout();
             python_ = window().document().addGraphNode("python");
             window().nodePanel().show(python_);

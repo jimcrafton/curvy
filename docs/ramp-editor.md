@@ -20,9 +20,9 @@ typed value or a button is one undo step.
 
 | Piece | Where |
 |---|---|
-| `RampModel`: the points kept sorted, the selection, move / add / remove / presets, text in and out. No UI, no document; the rules live here | `include/curvy/rampmodel.h`, `src/rampmodel.cpp` |
-| `RampPainter` (grid, curve, points), `RampThumbView` (the picture in the row), `RampCurveView` (the editable curve; announces a gesture as started / changed / finished) | `include/curvy/rampcurveview.h`, `src/rampcurveview.cpp` |
-| `RampEditorCard`: loads `Resources/rampEditor.newui`, wires the controls to one `RampModel`, announces the ramp text | `include/curvy/rampeditorcard.h`, `src/rampeditorcard.cpp` |
+| `RampModel` (a `newui::Model`): the points kept sorted, the selection, move / add / remove / presets, text in and out (`load` replaces everything). Every change, the selection included, fires `onChanged` once; not copyable (assigning would drop the subscribers). No UI, no document; the rules live here | `include/curvy/rampmodel.h`, `src/rampmodel.cpp` |
+| `RampPainter` (grid, curve, points), `RampThumbView` (the picture in the row; owns its model), `RampCurveView` (the editable curve, given the card's model; announces a user's gesture as started / changed / finished). Both repaint on the model's `onChanged` | `include/curvy/rampcurveview.h`, `src/rampcurveview.cpp` |
+| `RampEditorCard`: loads `Resources/rampEditor.newui`, owns one `RampModel` and refreshes its fields on its `onChanged`; announces the ramp text only for changes made with its own controls (not for `showText`, undo or a script) | `include/curvy/rampeditorcard.h`, `src/rampeditorcard.cpp` |
 | `NodePanel`: ramp entries (`Entry::kind` from `Node::paramKind`, first in the list; only a `scalar` row drags by its caption or has a slider), the thumbnail, `toggleRampEditor`, `commitRamp`; `GraphDocument::setGraphStringLive` for the live edits | `nodepanel.h/.cpp`, `graphdocument.h/.cpp` |
 | Tests | `tests/test_rampmodel.cpp`, `tests/test_rampeditor.cpp`, GUI `tests/gui/test_curvy_rampeditor.py` |
 

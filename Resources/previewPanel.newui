@@ -77,7 +77,7 @@
               name: "previewFit",
               style: {
                 type: "ThemedButtonStyle",
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
               },
               desiredSize: { type: "Size", width: 44, height: 26 },
               desiredSizeOverride: true
@@ -93,7 +93,7 @@
               name: "preview100",
               style: {
                 type: "ThemedButtonStyle",
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
               },
               desiredSize: { type: "Size", width: 50, height: 26 },
               desiredSizeOverride: true
@@ -109,7 +109,7 @@
               name: "previewOnion",
               style: {
                 type: "ThemedButtonStyle",
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
               },
               desiredSize: { type: "Size", width: 56, height: 26 },
               desiredSizeOverride: true
@@ -129,7 +129,7 @@
                 type: "LabelStyle",
                 text: "",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textAlignment: "Left"
               }
             },
@@ -148,7 +148,7 @@
                 text: "frame 18",
                 textRole: "MutedText",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textAlignment: "Right"
               },
               desiredSize: { type: "Size", width: 60, height: 17 },

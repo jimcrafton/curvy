@@ -45,7 +45,7 @@ namespace curvy {
         static RadialRing nodeRing(const std::string& name);
         // The timeline ring (docs/ring-menus.md, "The timeline ring") titled `title`, and opening it at a point of the canvas (the menu
         // keeps it inside the canvas, so over the bottom dock it sits just above the timeline). Its sub-rings open at the same point.
-        static RadialRing timelineRing(const std::string& title);
+        static RadialRing timelineRing(const std::string& title, bool curves = false);
         void openTimelineRing(const newui::Point& at);
         // The letter or digit of a key as the ring slots name it, "" for any other key.
         static std::string keyName(std::uint32_t vk);
@@ -62,6 +62,8 @@ namespace curvy {
         newui::Callback<std::optional<newui::Point>()> timelinePointer;
         // The timeline ring's hub title. Unset: "Timeline".
         newui::Callback<std::string()> timelineTitle;
+        // The timeline is in Curves mode, so its ring's Curves slot reads "Keys". Unset: no.
+        newui::Callback<bool()> timelineCurves;
         // A slot's command ran and nothing else claimed the keyboard.
         newui::Delegate<RingsController> onCommandDone;
         newui::Delegate<RingsController> onUnitsChanged;

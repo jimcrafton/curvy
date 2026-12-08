@@ -69,7 +69,7 @@
                 type: "LabelStyle",
                 text: "Set up perspective",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
                 textRole: "ControlText",
                 textAlignment: "Left"
               }
@@ -117,7 +117,7 @@
                 type: "LabelStyle",
                 text: "Pick how the drawing is seen",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textRole: "MutedText",
                 textAlignment: "Left"
               },
@@ -359,7 +359,7 @@
                     type: "LabelStyle",
                     text: "1-POINT",
                     wordWrap: true,
-                    font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+                    font: { type: "Font", name: "", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
                     textRole: "MutedText",
                     textAlignment: "Center"
                   },
@@ -379,7 +379,7 @@
                     type: "LabelStyle",
                     text: "2-POINT",
                     wordWrap: true,
-                    font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+                    font: { type: "Font", name: "", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
                     textRole: "MutedText",
                     textAlignment: "Center"
                   },
@@ -399,7 +399,7 @@
                     type: "LabelStyle",
                     text: "3-POINT",
                     wordWrap: true,
-                    font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+                    font: { type: "Font", name: "", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
                     textRole: "MutedText",
                     textAlignment: "Center"
                   },
@@ -422,7 +422,7 @@
                 type: "LabelStyle",
                 text: "Esc closes; the rig is saved with the document",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textRole: "HighlightBackground",
                 textAlignment: "Left"
               },

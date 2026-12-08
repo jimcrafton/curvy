@@ -5,11 +5,30 @@
 
 namespace curvy {
 
+    void PaletteImageModel::assign(const PaletteImageModel& other) {
+        path_ = other.path_;
+        image_ = other.image_;
+        error_ = other.error_;
+        count_ = other.count_;
+        order_ = other.order_;
+        merge_ = other.merge_;
+        skip_ = other.skip_;
+        name_ = other.name_;
+        nameTyped_ = other.nameTyped_;
+        found_ = other.found_;
+        changed();
+    }
+
+    void PaletteImageModel::changed() {
+        onChanged(*this);
+    }
+
     bool PaletteImageModel::load(const std::string& path) {
         PaletteExtract::Image image;
         std::string problem;
         if (!PaletteExtract::load(path, image, &problem)) {
             error_ = problem;
+            changed();
             return false;
         }
         path_ = path;
@@ -48,20 +67,21 @@ namespace curvy {
     void PaletteImageModel::setName(const std::string& name) {
         name_ = name;
         nameTyped_ = true;
+        changed();
     }
 
     void PaletteImageModel::recompute() {
         found_.clear();
-        if (image_.width <= 0) {
-            return;
+        if (image_.width > 0) {
+            PaletteExtractOptions options;
+            options.count = count_;
+            options.order = order_;
+            options.mergeNearDuplicates = merge_;
+            options.ignoreNearWhiteAndBlack = skip_;
+            found_ = PaletteExtract::fromImage(image_, options);
+            error_ = found_.empty() ? "the image has no colours to take" : std::string();
         }
-        PaletteExtractOptions options;
-        options.count = count_;
-        options.order = order_;
-        options.mergeNearDuplicates = merge_;
-        options.ignoreNearWhiteAndBlack = skip_;
-        found_ = PaletteExtract::fromImage(image_, options);
-        error_ = found_.empty() ? "the image has no colours to take" : std::string();
+        changed();
     }
 
 }

@@ -24,6 +24,7 @@ namespace curvy {
         enum class EraserAction { Erase, Undo, Nothing };
         enum class SelectRegion { Rectangle, Ellipse, Freehand, Polygon };
         enum class SelectContainment { Inside, Touches };
+        enum class UiTextSize { Small, Medium, Large };
 
         // The window as the user left it, in screen pixels (the normal rectangle when maximized); known() is false until a session has
         // saved it. `monitor` is the screen it was on (its device name, such as \\.\DISPLAY2); empty when not known.
@@ -56,6 +57,12 @@ namespace curvy {
         std::uint32_t canvasBackground = 0x2A2A2A;
         bool canvasFollowsTheme = true;
         int propertyTextSize = 11;
+        // The size of the editor's own text (panels, bars, overlays), on top of the system's DPI: FontManager::setUiScale(uiScale()).
+        UiTextSize uiTextSize = UiTextSize::Medium;
+        float uiScale() const { return uiScale(uiTextSize); }
+        static float uiScale(UiTextSize size);
+        static const char* uiTextSizeName(UiTextSize size);                      // "small", "medium", "large"
+        static bool parseUiTextSize(const std::string& name, UiTextSize& size);  // false for any other name
 
         // Workspace
         bool rulersVisible = false;

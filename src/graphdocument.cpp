@@ -360,33 +360,54 @@ namespace curvy {
             return std::any_of(moving.begin(), moving.end(), [time](double at) { return std::abs(at - time) < kKeyTolerance; });
         };
         const auto place = [&](double time) { return std::round((pivot + (time - pivot) * factor + offset) * fps) / fps; };
-        std::vector<jitnodes::Keyframe> movedKeys;
-        std::vector<jitnodes::Keyframe> staying;
-        for (const jitnodes::Keyframe& key : keys) {
-            if (isMoving(key.time)) {
-                jitnodes::Keyframe placed = key;
-                placed.time = place(key.time);
-                movedKeys.push_back(placed);
+        struct Placed {
+            jitnodes::Keyframe key;
+            std::size_t origin = 0;   // index in `keys`
+        };
+        std::vector<Placed> movedKeys;
+        std::vector<Placed> staying;
+        for (std::size_t i = 0; i < keys.size(); ++i) {
+            if (isMoving(keys[i].time)) {
+                jitnodes::Keyframe placed = keys[i];
+                placed.time = place(keys[i].time);
+                movedKeys.push_back({placed, i});
             } else {
-                staying.push_back(key);
+                staying.push_back({keys[i], i});
             }
         }
         // The later of two moved keys on one frame wins: keys are in time order, so keep the last one placed at each time.
-        std::vector<jitnodes::Keyframe> result;
-        for (const jitnodes::Keyframe& key : staying) {
-            const bool covered = std::any_of(movedKeys.begin(), movedKeys.end(), [&key](const jitnodes::Keyframe& m) { return std::abs(m.time - key.time) < kKeyTolerance; });
+        std::vector<Placed> placed;
+        for (const Placed& key : staying) {
+            const bool covered = std::any_of(movedKeys.begin(), movedKeys.end(), [&key](const Placed& m) { return std::abs(m.key.time - key.key.time) < kKeyTolerance; });
             if (!covered) {
-                result.push_back(key);
+                placed.push_back(key);
             }
         }
         for (std::size_t i = 0; i < movedKeys.size(); ++i) {
             const bool laterOnSameFrame = std::any_of(movedKeys.begin() + std::ptrdiff_t(i) + 1, movedKeys.end(),
-                                                      [&](const jitnodes::Keyframe& m) { return std::abs(m.time - movedKeys[i].time) < kKeyTolerance; });
+                                                      [&](const Placed& m) { return std::abs(m.key.time - movedKeys[i].key.time) < kKeyTolerance; });
             if (!laterOnSameFrame) {
-                result.push_back(movedKeys[i]);
+                placed.push_back(movedKeys[i]);
             }
         }
-        jitnodes::sortKeyframes(result);
+        std::stable_sort(placed.begin(), placed.end(), [](const Placed& a, const Placed& b) { return a.key.time < b.key.time; });
+        // Two keys that were neighbours and still are keep the points of the handles between them: slopes are per second, so they
+        // scale by the segment's old length over its new one.
+        for (std::size_t j = 0; j + 1 < placed.size(); ++j) {
+            if (placed[j + 1].origin != placed[j].origin + 1) {
+                continue;
+            }
+            const double was = keys[placed[j + 1].origin].time - keys[placed[j].origin].time;
+            const double now = placed[j + 1].key.time - placed[j].key.time;
+            if (was > 0.0 && now > 0.0 && was != now) {
+                placed[j].key.outSlope = float(placed[j].key.outSlope * (was / now));
+                placed[j + 1].key.inSlope = float(placed[j + 1].key.inSlope * (was / now));
+            }
+        }
+        std::vector<jitnodes::Keyframe> result;
+        for (const Placed& key : placed) {
+            result.push_back(key.key);
+        }
         if (moved != nullptr) {
             moved->clear();
             for (double time : moving) {
@@ -395,6 +416,70 @@ namespace curvy {
             }
         }
         return result;
+    }
+
+    std::vector<jitnodes::Keyframe> GraphDocument::exposeKeyframes(const std::vector<jitnodes::Keyframe>& keys, double fps, int first, int last, float value,
+                                                                  bool held, float plain) {
+        if (last < first) {
+            throw std::invalid_argument("an exposure ends before it starts");
+        }
+        // The ease in effect at `time`: that of the last key before it.
+        const auto easeBefore = [&keys](double time, jitnodes::KeyInterp otherwise) {
+            jitnodes::KeyInterp interp = otherwise;
+            for (const jitnodes::Keyframe& key : keys) {
+                if (key.time < time - kKeyTolerance) {
+                    interp = key.interp;
+                }
+            }
+            return interp;
+        };
+        std::vector<jitnodes::Keyframe> result;
+        if (held) {
+            const double start = double(first) / fps, end = double(last + 1) / fps;
+            const float after = keys.empty() ? plain : jitnodes::evaluateKeyframes(keys, end);
+            const bool keyAfter = keyAt(keys, end) != nullptr;
+            for (const jitnodes::Keyframe& key : keys) {
+                if (key.time < start - kKeyTolerance || key.time > end - kKeyTolerance) {
+                    result.push_back(key);
+                }
+            }
+            result.push_back({start, value, jitnodes::KeyInterp::constant});
+            if (!keyAfter && after != value) {
+                result.push_back({end, after, easeBefore(end, jitnodes::KeyInterp::constant)});
+            }
+        } else {
+            result = keys;
+            for (int frame = first; frame <= last; ++frame) {
+                const double time = double(frame) / fps;
+                const auto there = std::find_if(result.begin(), result.end(), [time](const jitnodes::Keyframe& key) { return std::abs(key.time - time) < kKeyTolerance; });
+                if (there != result.end()) {
+                    there->value = value;
+                } else {
+                    result.push_back({time, value, easeBefore(time, jitnodes::KeyInterp::linear)});
+                }
+            }
+        }
+        jitnodes::sortKeyframes(result);
+        return result;
+    }
+
+    bool GraphDocument::setGraphExposure(const NodeRef& ref, const std::string& name, int first, int last, float value, bool held, const std::string& description) {
+        jitnodes::Network& net = networkOf(ref.scope);
+        jitnodes::Node& node = net.node(ref.id);
+        if (!node.hasFloat(name)) {
+            throw std::invalid_argument("the node has no number parameter '" + name + "'");
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        std::vector<jitnodes::Keyframe> keys = exposeKeyframes(node.keyframes(name), network_->fps(), first, last, value, held, node.baseFloat(name));
+        if (!node.expression(name).empty()) {
+            node.setExpression(name, "");
+        }
+        node.setKeyframes(name, std::move(keys));
+        net.markDirty(ref.id);
+        graphChanged();
+        const std::size_t depth = undoStack_.depth();
+        commitGraphEdit(before, description);
+        return undoStack_.depth() != depth;
     }
 
     void GraphDocument::setGraphKeyframesLive(const NodeRef& ref, const std::string& name, std::vector<jitnodes::Keyframe> keys) {
@@ -453,7 +538,8 @@ namespace curvy {
         return removed;
     }
 
-    std::size_t GraphDocument::setGraphKeyInterp(const std::vector<KeyRef>& keys, jitnodes::KeyInterp interp, const std::string& description) {
+    std::size_t GraphDocument::editGraphKeys(const std::vector<KeyRef>& keys, const std::string& description,
+                                             const std::function<bool(std::vector<jitnodes::Keyframe>&, std::size_t)>& edit) {
         const jitnodes::GraphSnapshot before = snapshotGraph();
         std::size_t changed = 0;
         for (const KeyRef& ref : keys) {
@@ -463,14 +549,8 @@ namespace curvy {
             jitnodes::Network& net = networkOf(ref.node.scope);
             jitnodes::Node& node = net.node(ref.node.id);
             std::vector<jitnodes::Keyframe> list = node.keyframes(ref.param);
-            bool hit = false;
-            for (jitnodes::Keyframe& key : list) {
-                if (std::abs(key.time - ref.time) < kKeyTolerance && key.interp != interp) {
-                    key.interp = interp;
-                    hit = true;
-                }
-            }
-            if (hit) {
+            const auto at = std::find_if(list.begin(), list.end(), [&ref](const jitnodes::Keyframe& key) { return std::abs(key.time - ref.time) < kKeyTolerance; });
+            if (at != list.end() && edit(list, std::size_t(at - list.begin()))) {
                 node.setKeyframes(ref.param, std::move(list));
                 net.markDirty(ref.node.id);
                 ++changed;
@@ -482,6 +562,68 @@ namespace curvy {
         return changed;
     }
 
+    namespace {
+        bool sameKeys(const std::vector<jitnodes::Keyframe>& a, const std::vector<jitnodes::Keyframe>& b) {
+            return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](const jitnodes::Keyframe& x, const jitnodes::Keyframe& y) {
+                return x.time == y.time && x.value == y.value && x.interp == y.interp && x.tangent == y.tangent && x.inSlope == y.inSlope &&
+                       x.inInfluence == y.inInfluence && x.outSlope == y.outSlope && x.outInfluence == y.outInfluence;
+            });
+        }
+    }
+
+    std::size_t GraphDocument::setGraphKeyInterp(const std::vector<KeyRef>& keys, jitnodes::KeyInterp interp, const std::string& description) {
+        return editGraphKeys(keys, description, [interp](std::vector<jitnodes::Keyframe>& list, std::size_t index) {
+            if (list[index].interp == interp) {
+                return false;
+            }
+            if (interp == jitnodes::KeyInterp::bezier) {
+                jitnodes::makeBezier(list, index);
+            } else {
+                list[index].interp = interp;
+            }
+            return true;
+        });
+    }
+
+    std::size_t GraphDocument::easeGraphKeys(const std::vector<KeyRef>& keys, bool easeIn, bool easeOut, float influence, const std::string& description) {
+        return editGraphKeys(keys, description, [easeIn, easeOut, influence](std::vector<jitnodes::Keyframe>& list, std::size_t index) {
+            const std::vector<jitnodes::Keyframe> was = list;
+            jitnodes::easeKey(list, index, easeIn, easeOut, influence);
+            return !sameKeys(was, list);
+        });
+    }
+
+    std::size_t GraphDocument::setGraphKeyHandles(const std::vector<KeyRef>& keys, const KeyHandleEdit& edit, const std::string& description) {
+        return editGraphKeys(keys, description, [&edit](std::vector<jitnodes::Keyframe>& list, std::size_t index) {
+            const std::vector<jitnodes::Keyframe> was = list;
+            const bool automatic = edit.tangent == jitnodes::KeyTangent::automatic;
+            if (automatic) {
+                if (index > 0) {
+                    jitnodes::makeBezier(list, index - 1);
+                }
+                jitnodes::makeBezier(list, index);
+            }
+            jitnodes::Keyframe& key = list[index];
+            if (edit.tangent) {
+                key.tangent = *edit.tangent;
+            }
+            const auto influence = [](float value) { return std::clamp(value, 0.0f, 1.0f); };
+            if (edit.inSlope) {
+                key.inSlope = *edit.inSlope;
+            }
+            if (edit.inInfluence) {
+                key.inInfluence = influence(*edit.inInfluence);
+            }
+            if (edit.outSlope) {
+                key.outSlope = *edit.outSlope;
+            }
+            if (edit.outInfluence) {
+                key.outInfluence = influence(*edit.outInfluence);
+            }
+            return !sameKeys(was, list);
+        });
+    }
+
     std::vector<KeyCopy> GraphDocument::copyGraphKeys(const std::vector<KeyRef>& keys) const {
         std::vector<KeyCopy> copies;
         for (const KeyRef& ref : keys) {
@@ -490,7 +632,8 @@ namespace curvy {
             }
             const jitnodes::Keyframe* key = keyAt(node(ref.node).keyframes(ref.param), ref.time);
             if (key != nullptr) {
-                copies.push_back(KeyCopy{ref.node, ref.param, key->time, key->value, key->interp});
+                copies.push_back(KeyCopy{ref.node, ref.param, key->time, key->value, key->interp, key->tangent, key->inSlope, key->inInfluence,
+                                         key->outSlope, key->outInfluence});
             }
         }
         if (copies.empty()) {
@@ -523,6 +666,11 @@ namespace curvy {
             for (jitnodes::Keyframe& key : list) {
                 if (std::abs(key.time - time) < kKeyTolerance) {
                     key.interp = copy.interp;
+                    key.tangent = copy.tangent;
+                    key.inSlope = copy.inSlope;
+                    key.inInfluence = copy.inInfluence;
+                    key.outSlope = copy.outSlope;
+                    key.outInfluence = copy.outInfluence;
                 }
             }
             target.setKeyframes(copy.param, std::move(list));

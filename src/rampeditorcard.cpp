@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <stdexcept>
 
 namespace curvy {
 
@@ -57,49 +58,52 @@ namespace curvy {
 
     }
 
-    RampEditorCard::RampEditorCard(SubView& parent) : parent_(parent) {
-        card_ = dynamic_cast<SubView*>(Bundle::instance().loadView("rampEditor"));
-        if (card_ == nullptr) {
-            return;
+    RampEditorCard::RampEditorCard() {
+        setName("rampEditorCard");
+        View* loaded = Bundle::instance().loadView("rampEditor");
+        content_ = dynamic_cast<SubView*>(loaded);
+        if (content_ == nullptr) {
+            if (loaded != nullptr) {
+                loaded->free();
+            }
+            throw std::runtime_error("RampEditorCard: Resources/rampEditor.newui did not load");
         }
-        card_->setVisible(false);
-        parent_.addChild(card_);
+        const Size size = content_->bounds().size();
+        addChild(content_);
+        content_->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
+        setBounds(Rect(0.0f, 0.0f, size.width, size.height));
+        setVisible(false);   // shown by open()
 
-        title_ = find<Label>(*card_, "rampTarget");
-        pointLabel_ = find<Label>(*card_, "rampPointLabel");
-        error_ = find<Label>(*card_, "rampError");
-        position_ = find<TextField>(*card_, "rampPos");
-        value_ = find<TextField>(*card_, "rampValue");
-        text_ = find<TextField>(*card_, "rampText");
-        interpolation_ = find<DropDownList>(*card_, "rampInterp");
-        preset_ = find<DropDownList>(*card_, "rampPreset");
+        connect(model_.onChanged, [this](Model&) {
+            refreshAll();
+            return SyncReturn::Handled;
+        });
 
-        if (auto* holder = find<SubView>(*card_, "rampCurve")) {
-            curve_ = new RampCurveView();
+        title_ = find<Label>(*content_, "rampTarget");
+        pointLabel_ = find<Label>(*content_, "rampPointLabel");
+        error_ = find<Label>(*content_, "rampError");
+        position_ = find<TextField>(*content_, "rampPos");
+        value_ = find<TextField>(*content_, "rampValue");
+        text_ = find<TextField>(*content_, "rampText");
+        interpolation_ = find<DropDownList>(*content_, "rampInterp");
+        preset_ = find<DropDownList>(*content_, "rampPreset");
+
+        if (auto* holder = find<SubView>(*content_, "rampCurve")) {
+            curve_ = new RampCurveView(model_);
             curve_->setBounds(Rect(0.0f, 0.0f, holder->bounds().width(), holder->bounds().height()));
-            curve_->setModel(&model_);
             holder->addChild(curve_);
-            curve_->onDragStarted += [this](RampCurveView&) {
-                if (onGestureStarted) {
-                    onGestureStarted();
-                }
+            connect(curve_->onDragStarted, [this](RampCurveView&) {
+                onGestureStarted(*this);
                 return SyncReturn::Handled;
-            };
-            curve_->onChanged += [this](RampCurveView&) {
-                refreshAll();
+            });
+            connect(curve_->onChanged, [this](RampCurveView&) {
                 announce();
                 return SyncReturn::Handled;
-            };
-            curve_->onDragFinished += [this](RampCurveView&) {
-                if (onGestureFinished) {
-                    onGestureFinished();
-                }
+            });
+            connect(curve_->onDragFinished, [this](RampCurveView&) {
+                onGestureFinished(*this);
                 return SyncReturn::Handled;
-            };
-            curve_->onSelectionChanged += [this](RampCurveView&) {
-                refreshAll();
-                return SyncReturn::Handled;
-            };
+            });
         }
 
         if (interpolation_ != nullptr) {
@@ -108,12 +112,12 @@ namespace curvy {
                 model->addItem(jitnodes::Ramp::interpName(interp));
             }
             interpolation_->setModel(model);
-            interpolation_->onSelectionChanged += [this](DropDownList& list) {
+            connect(interpolation_->onSelectionChanged, [this](DropDownList& list) {
                 if (!updating_ && list.selectedIndex().has_value()) {
                     chooseInterpolation(*list.selectedIndex());
                 }
                 return SyncReturn::Handled;
-            };
+            });
         }
         if (preset_ != nullptr) {
             auto* model = new StringListModel();
@@ -123,97 +127,93 @@ namespace curvy {
             }
             preset_->setModel(model);
             preset_->setSelectedIndex(0);
-            preset_->onSelectionChanged += [this](DropDownList& list) {
+            connect(preset_->onSelectionChanged, [this](DropDownList& list) {
                 if (updating_ || !list.selectedIndex().has_value() || *list.selectedIndex() == 0) {
                     return SyncReturn(SyncReturn::Handled);
                 }
                 const std::vector<std::string> names = RampModel::presetNames();
                 choosePreset(names.at(*list.selectedIndex() - 1));
                 return SyncReturn(SyncReturn::Handled);
-            };
+            });
         }
         if (position_ != nullptr) {
-            position_->onReturnPressed += [this](TextField&) {
+            connect(position_->onReturnPressed, [this](TextField&) {
                 setPositionText(narrow(position_->text()));
                 return SyncReturn::Handled;
-            };
+            });
         }
         if (value_ != nullptr) {
-            value_->onReturnPressed += [this](TextField&) {
+            connect(value_->onReturnPressed, [this](TextField&) {
                 setValueText(narrow(value_->text()));
                 return SyncReturn::Handled;
-            };
+            });
         }
         if (text_ != nullptr) {
-            text_->onReturnPressed += [this](TextField&) {
+            connect(text_->onReturnPressed, [this](TextField&) {
                 setRampText(narrow(text_->text()));
                 return SyncReturn::Handled;
-            };
+            });
         }
-        if (auto* add = find<Button>(*card_, "rampAdd")) {
-            add->onClick += [this](Control&) {
+        if (auto* add = find<Button>(*content_, "rampAdd")) {
+            connect(add->onClick, [this](Control&) {
                 addPoint();
                 return SyncReturn::Handled;
-            };
+            });
         }
-        if (auto* del = find<Button>(*card_, "rampDelete")) {
-            del->onClick += [this](Control&) {
+        if (auto* del = find<Button>(*content_, "rampDelete")) {
+            connect(del->onClick, [this](Control&) {
                 deleteSelected();
                 return SyncReturn::Handled;
-            };
+            });
         }
-        if (auto* resetButton = find<Button>(*card_, "rampReset")) {
-            resetButton->onClick += [this](Control&) {
+        if (auto* resetButton = find<Button>(*content_, "rampReset")) {
+            connect(resetButton->onClick, [this](Control&) {
                 reset();
                 return SyncReturn::Handled;
-            };
+            });
         }
-        if (auto* closeButton = find<ToolbarButton>(*card_, "rampClose")) {
+        if (auto* closeButton = find<ToolbarButton>(*content_, "rampClose")) {
             closeButton->setIcon("icons/close.svg");
             closeButton->setIconSize(14.0f);
-            closeButton->onClick += [this](Control&) {
+            connect(closeButton->onClick, [this](Control&) {
                 close();
-                if (onDismissed) {
-                    onDismissed();
-                }
+                onDismissed(*this);
                 return SyncReturn::Handled;
-            };
+            });
         }
     }
 
     void RampEditorCard::open(const std::string& target, const std::string& text) {
-        if (card_ == nullptr) {
-            return;
-        }
         std::string problem;
-        model_ = RampModel::fromText(text, &problem);
+        model_.load(text, &problem);
         opening_ = model_.text();
         if (title_ != nullptr) {
             title_->setText(target);
         }
         open_ = true;
-        card_->setVisible(true);
-        refreshAll();
+        setVisible(true);
         if (error_ != nullptr && !problem.empty()) {
             error_->setText(problem);
         }
-        card_->updateLayout();
-        parent_.style().markDirty();
+        content_->updateLayout();
+        style().markDirty();
     }
 
     void RampEditorCard::close() {
-        if (card_ != nullptr && open_) {
-            card_->setVisible(false);
-            parent_.style().markDirty();
+        if (open_) {
+            setVisible(false);
+            if (View* host = parent()) {
+                host->style().markDirty();
+            }
         }
         open_ = false;
     }
 
     bool RampEditorCard::contains(const Point& pt) const {
-        if (card_ == nullptr || !open_) {
+        if (!open_) {
             return false;
         }
-        const Rect r = card_->bounds();
+        const Rect r = bounds();
         return pt.x >= r.left() && pt.x <= r.left() + r.width() && pt.y >= r.top() && pt.y <= r.top() + r.height();
     }
 
@@ -224,27 +224,21 @@ namespace curvy {
     }
 
     void RampEditorCard::moveTo(float x, float y) {
-        if (card_ == nullptr) {
-            return;
+        const Size size = bounds().size();
+        setBounds(Rect(x, y, size.width, size.height));
+        if (View* host = parent()) {
+            host->style().markDirty();
         }
-        const Size size = card_->bounds().size();
-        card_->setBounds(Rect(x, y, size.width, size.height));
-        parent_.style().markDirty();
     }
 
     void RampEditorCard::showText(const std::string& text) {
         if (!open_ || (curve_ != nullptr && curve_->isDragging())) {
             return;
         }
-        if (model_.setText(text).empty()) {
-            refreshAll();
-        }
+        model_.setText(text);
     }
 
     void RampEditorCard::refreshAll() {
-        if (card_ == nullptr) {
-            return;
-        }
         updating_ = true;
         const std::size_t selected = model_.selected();
         const jitnodes::RampPoint& point = model_.points()[selected];
@@ -271,28 +265,18 @@ namespace curvy {
             error_->setText("");
         }
         updating_ = false;
-        card_->style().markDirty();
+        style().markDirty();
     }
 
     void RampEditorCard::announce() {
-        if (onChanged) {
-            onChanged(model_.text());
-        }
+        onChanged(*this, model_.text());
     }
 
     void RampEditorCard::applyAsGesture(const std::function<void()>& change) {
-        if (onGestureStarted) {
-            onGestureStarted();
-        }
+        onGestureStarted(*this);
         change();
-        refreshAll();
         announce();
-        if (onGestureFinished) {
-            onGestureFinished();
-        }
-        if (curve_ != nullptr) {
-            curve_->style().markDirty();
-        }
+        onGestureFinished(*this);
     }
 
     void RampEditorCard::addPoint() {

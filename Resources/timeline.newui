@@ -32,10 +32,11 @@
           bounds: {
             type: "Rect",
             pos: { type: "Point", x: 0, y: 0 },
-            size: { type: "Size", width: 1060, height: 34 }
+            size: { type: "Size", width: 1060, height: 30 }
           },
           visible: true,
           name: "timelineBar",
+          controlSize: "Mini",
           layout: {
             type: "FlexLayout",
             orientation: "Horizontal",
@@ -43,7 +44,7 @@
             spacing: 4,
             padding: 4
           },
-          desiredSize: { type: "Size", width: 1060, height: 34 },
+          desiredSize: { type: "Size", width: 1060, height: 30 },
           desiredSizeOverride: true,
           childViews: [
             {
@@ -79,7 +80,7 @@
                     type: "LabelStyle",
                     text: "Canvas",
                     wordWrap: true,
-                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                     textAlignment: "Left"
                   }
                 },
@@ -98,7 +99,7 @@
                     text: ">",
                     textRole: "MutedText",
                     wordWrap: true,
-                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                     textAlignment: "Left"
                   },
                   desiredSize: { type: "Size", width: 10, height: 17 },
@@ -118,7 +119,7 @@
                     type: "LabelStyle",
                     text: "Dope sheet",
                     wordWrap: true,
-                    font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+                    font: { type: "Font", name: "", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
                     textAlignment: "Left"
                   },
                   desiredSize: { type: "Size", width: 80, height: 17 },
@@ -129,7 +130,7 @@
             {
               type: "TextField",
               text: "18",
-              font: { type: "Font", name: "Segoe UI", size: 16, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 16, bold: false, italic: false, strikeThrough: false, underlined: false },
               textAlignment: "Right",
               bounds: {
                 type: "Rect",
@@ -155,7 +156,7 @@
                 text: "/ 48 24 fps",
                 textRole: "MutedText",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textAlignment: "Left"
               },
               desiredSize: { type: "Size", width: 80, height: 17 },
@@ -172,7 +173,7 @@
               name: "timelineFirst",
               style: {
                 type: "ThemedButtonStyle",
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
               },
               desiredSize: { type: "Size", width: 30, height: 26 },
               desiredSizeOverride: true
@@ -188,7 +189,7 @@
               name: "timelinePrev",
               style: {
                 type: "ThemedButtonStyle",
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
               },
               desiredSize: { type: "Size", width: 30, height: 26 },
               desiredSizeOverride: true
@@ -204,7 +205,7 @@
               name: "timelinePlay",
               style: {
                 type: "ThemedButtonStyle",
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
               },
               desiredSize: { type: "Size", width: 60, height: 26 },
               desiredSizeOverride: true
@@ -220,7 +221,7 @@
               name: "timelineNext",
               style: {
                 type: "ThemedButtonStyle",
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
               },
               desiredSize: { type: "Size", width: 30, height: 26 },
               desiredSizeOverride: true
@@ -236,7 +237,7 @@
               name: "timelineLast",
               style: {
                 type: "ThemedButtonStyle",
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
               },
               desiredSize: { type: "Size", width: 30, height: 26 },
               desiredSizeOverride: true
@@ -252,7 +253,7 @@
               name: "timelineLoop",
               style: {
                 type: "ThemedButtonStyle",
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
               }
             },
             {
@@ -269,7 +270,7 @@
                 type: "LabelStyle",
                 text: "",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textAlignment: "Left"
               },
               desiredSize: { type: "Size", width: 8, height: 17 },
@@ -286,7 +287,7 @@
               name: "timelineKey",
               style: {
                 type: "ThemedButtonStyle",
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
               }
             },
             {
@@ -300,7 +301,7 @@
               name: "timelineAutoKey",
               style: {
                 type: "ThemedButtonStyle",
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
               }
             },
             {
@@ -317,7 +318,7 @@
                 type: "LabelStyle",
                 text: "",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textAlignment: "Left"
               },
               desiredSize: { type: "Size", width: 8, height: 17 },
@@ -338,7 +339,7 @@
                 text: "Keys",
                 textRole: "MutedText",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textAlignment: "Left"
               },
               desiredSize: { type: "Size", width: 50, height: 17 },
@@ -355,7 +356,7 @@
               name: "timelineNormalise",
               style: {
                 type: "ThemedButtonStyle",
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
               }
             },
             {
@@ -369,7 +370,7 @@
               name: "timelineFit",
               style: {
                 type: "ThemedButtonStyle",
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
               }
             },
             {
@@ -386,7 +387,7 @@
                 type: "LabelStyle",
                 text: "Move Y, frame 24: 120.0",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textAlignment: "Left"
               },
               desiredSize: { type: "Size", width: 160, height: 17 },
@@ -407,7 +408,7 @@
                 type: "LabelStyle",
                 text: "",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textAlignment: "Left"
               }
             },
@@ -426,7 +427,7 @@
                 text: "Space: timeline ring",
                 textRole: "MutedText",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textAlignment: "Right"
               },
               desiredSize: { type: "Size", width: 140, height: 17 },
@@ -493,7 +494,7 @@
                         text: "Ball selected",
                         textRole: "MutedText",
                         wordWrap: true,
-                        font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                        font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                         textAlignment: "Left"
                       }
                     }

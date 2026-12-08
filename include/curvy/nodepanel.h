@@ -160,7 +160,7 @@ namespace curvy {
         bool promoteShown(std::size_t row) const;
         void closeRampEditor();
         bool rampEditorOpen() const { return rampCard_ != nullptr && rampCard_->isOpen(); }
-        RampEditorCard* rampEditor() const { return rampCard_.get(); }
+        RampEditorCard* rampEditor() const { return rampCard_; }
 
         // "#RRGGBB" (or "#RRGGBBAA" with an alpha) for channels in 0..1, and back; false when the text is not a colour. parseColor sets hasAlpha
         // for the 8 digit form and leaves `a` alone otherwise.
@@ -187,7 +187,6 @@ namespace curvy {
             KeyDiamond* key = nullptr;
             newui::Label* caption = nullptr;
             RampThumbView* thumb = nullptr;
-            std::shared_ptr<RampModel> thumbModel;
             newui::Label* rampCount = nullptr;
             newui::Button* rampEdit = nullptr;
             newui::Button* rampPromote = nullptr;
@@ -261,7 +260,7 @@ namespace curvy {
         std::unique_ptr<SwatchPaletteController> swatches_;
         std::size_t pickerRow_ = 0;
         std::optional<jitnodes::GraphSnapshot> pickerBefore_;
-        std::unique_ptr<RampEditorCard> rampCard_;
+        RampEditorCard* rampCard_ = nullptr;   // a child of the picker host, which outlives the panel
         std::size_t rampRow_ = 0;
         std::optional<jitnodes::GraphSnapshot> rampBefore_;
         GraphDocument& graph() { return graph_ != nullptr ? *graph_ : static_cast<GraphDocument&>(document_); }

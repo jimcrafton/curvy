@@ -30,6 +30,38 @@ namespace curvy {
         loadPreset(kPresets.front());
     }
 
+    void NewDocumentModel::assign(const NewDocumentModel& other) {
+        name_ = other.name_;
+        unit_ = other.unit_;
+        width_ = other.width_;
+        height_ = other.height_;
+        ppi_ = other.ppi_;
+        colorMode_ = other.colorMode_;
+        background_ = other.background_;
+        linked_ = other.linked_;
+        ratio_ = other.ratio_;
+        changed();
+    }
+
+    void NewDocumentModel::changed() {
+        onChanged(*this);
+    }
+
+    void NewDocumentModel::setName(const std::string& name) {
+        name_ = name;
+        changed();
+    }
+
+    void NewDocumentModel::setColorMode(ColorSpace mode) {
+        colorMode_ = mode == ColorSpace::CMYK ? ColorSpace::CMYK : ColorSpace::RGB;
+        changed();
+    }
+
+    void NewDocumentModel::setBackground(PageBackground background) {
+        background_ = background;
+        changed();
+    }
+
     const std::vector<DocumentPreset>& NewDocumentModel::presets() {
         return kPresets;
     }
@@ -84,10 +116,11 @@ namespace curvy {
         ppi_ = ppi > 0.0 ? ppi : 72.0;
         width_ = fromPoints(widthPoints, unit);
         height_ = fromPoints(heightPoints, unit);
-        setColorMode(colorMode);
+        colorMode_ = colorMode == ColorSpace::CMYK ? ColorSpace::CMYK : ColorSpace::RGB;
         background_ = background;
         linked_ = false;
         captureRatio();
+        changed();
     }
 
     void NewDocumentModel::loadPreset(const DocumentPreset& preset) {
@@ -98,6 +131,7 @@ namespace curvy {
         ppi_ = preset.ppi;
         colorMode_ = preset.colorMode;
         captureRatio();
+        changed();
     }
 
     void NewDocumentModel::setUnit(LengthUnit unit) {
@@ -107,6 +141,7 @@ namespace curvy {
         width_ = fromPoints(toPoints(width_, unit_), unit);
         height_ = fromPoints(toPoints(height_, unit_), unit);
         unit_ = unit;
+        changed();
     }
 
     void NewDocumentModel::setWidth(double width) {
@@ -117,6 +152,7 @@ namespace curvy {
         if (linked_ && ratio_ > 0.0) {
             height_ = width_ / ratio_;
         }
+        changed();
     }
 
     void NewDocumentModel::setHeight(double height) {
@@ -127,6 +163,7 @@ namespace curvy {
         if (linked_ && ratio_ > 0.0) {
             width_ = height_ * ratio_;
         }
+        changed();
     }
 
     void NewDocumentModel::setKeepProportions(bool linked) {
@@ -134,6 +171,7 @@ namespace curvy {
         if (linked_) {
             captureRatio();
         }
+        changed();
     }
 
     void NewDocumentModel::setLandscape(bool landscape) {
@@ -141,11 +179,13 @@ namespace curvy {
             std::swap(width_, height_);
         }
         captureRatio();
+        changed();
     }
 
     void NewDocumentModel::setPpi(double ppi) {
         if (ppi > 0.0) {
             ppi_ = ppi;
+            changed();
         }
     }
 

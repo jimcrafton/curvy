@@ -29,7 +29,7 @@ namespace curvy {
                 return SyncReturn(SyncReturn::Ignored);
             });
         }
-        clear();
+        deselect();
     }
 
     bool SelectionModel::contains(const NodeRef& node) const {
@@ -46,7 +46,7 @@ namespace curvy {
 
     bool SelectionModel::set(const NodeRef& node) {
         if (!known(node)) {
-            return clear();
+            return deselect();
         }
         if (items_.size() == 1 && items_.front() == node && primary_ == node) {
             return false;
@@ -88,7 +88,7 @@ namespace curvy {
         }
         switch (how) {
             case Combine::Replace:
-                return nodes.empty() ? clear() : replace(nodes);
+                return nodes.empty() ? deselect() : replace(nodes);
             case Combine::Add:
                 return addAll(nodes);
             case Combine::Subtract: {
@@ -98,7 +98,7 @@ namespace curvy {
                         kept.push_back(item);
                     }
                 }
-                return kept.size() == items_.size() ? false : (kept.empty() ? clear() : replace(kept));
+                return kept.size() == items_.size() ? false : (kept.empty() ? deselect() : replace(kept));
             }
         }
         return false;
@@ -190,7 +190,11 @@ namespace curvy {
         return false;
     }
 
-    bool SelectionModel::clear() {
+    void SelectionModel::clear() {
+        deselect();
+    }
+
+    bool SelectionModel::deselect() {
         if (items_.empty() && !primary_.valid()) {
             return false;
         }

@@ -67,6 +67,10 @@ namespace curvy::newdocdialog {
             ppiCombo_ = find<DropDownList>("ppiPresetCombo");
             backgroundCombo_ = find<DropDownList>("backgroundCombo");
             summary_ = find<Label>("summaryLabel");
+            modelChanged_ = model_.onChanged.add([this](Model&) {
+                refresh();
+                return SyncReturn::Ignored;
+            });
         }
 
         // Hooks every control; `closeWith` ends the dialog.
@@ -84,7 +88,6 @@ namespace curvy::newdocdialog {
                     std::optional<std::size_t> index = changed.selectedIndex();
                     if (!updating_ && index.has_value() && *index < rows_.size()) {
                         model_.loadPreset(NewDocumentModel::presets()[rows_[*index]]);
-                        refresh();
                     }
                     return SyncReturn::Handled;
                 };
@@ -107,7 +110,6 @@ namespace curvy::newdocdialog {
                     if (!updating_ && index.has_value()) {
                         commitFields(false);  // typed-but-uncommitted numbers convert too
                         model_.setUnit(LengthUnit(*index));
-                        refresh();
                     }
                     return SyncReturn::Handled;
                 };
@@ -117,7 +119,6 @@ namespace curvy::newdocdialog {
                     std::optional<std::size_t> index = changed.selectedIndex();
                     if (!updating_ && index.has_value() && *index < 5) {
                         model_.setPpi(kPpiPresets[*index]);
-                        refresh();
                     }
                     return SyncReturn::Handled;
                 };
@@ -135,7 +136,6 @@ namespace curvy::newdocdialog {
                 modeControl_->onSelectionChanged += [this](SegmentedControl& changed) {
                     if (!updating_) {
                         model_.setColorMode(changed.selectedIndex() == 1 ? ColorSpace::CMYK : ColorSpace::RGB);
-                        refresh();
                     }
                     return SyncReturn::Handled;
                 };
@@ -145,7 +145,6 @@ namespace curvy::newdocdialog {
                     if (!updating_) {
                         commitFields(false);
                         model_.setKeepProportions(changed.isChecked());
-                        refresh();
                     }
                     return SyncReturn::Handled;
                 };
@@ -198,25 +197,24 @@ namespace curvy::newdocdialog {
             return dynamic_cast<T*>(root_.findView(name));
         }
 
-        // Reads the text boxes into the model (name, width, height, resolution).
+        // Reads the text boxes into the model (name, width, height, resolution). All of them are read before any is written: each write
+        // refreshes the boxes from the model. `refreshAfter` puts back a box whose text was not taken.
         void commitFields(bool refreshAfter = true) {
             if (updating_) {
                 return;
             }
-            double number = 0.0;
-            if (nameField_ != nullptr) {
-                std::string name = narrow(nameField_->text());
-                if (!name.empty()) {
-                    model_.setName(name);
-                }
+            const std::string name = nameField_ != nullptr ? narrow(nameField_->text()) : std::string();
+            double ppi = 0.0, w = 0.0, h = 0.0;
+            const bool havePpi = ppiField_ != nullptr && parseNumber(ppiField_->text(), ppi);
+            const bool haveW = widthField_ != nullptr && parseNumber(widthField_->text(), w);
+            const bool haveH = heightField_ != nullptr && parseNumber(heightField_->text(), h);
+            if (!name.empty() && name != model_.name()) {
+                model_.setName(name);
             }
-            if (ppiField_ != nullptr && parseNumber(ppiField_->text(), number)) {
-                model_.setPpi(number);
+            if (havePpi && ppi != model_.ppi()) {
+                model_.setPpi(ppi);
             }
             // Whichever of width/height changed drives the other when proportions are linked.
-            double w = 0.0, h = 0.0;
-            bool haveW = widthField_ != nullptr && parseNumber(widthField_->text(), w);
-            bool haveH = heightField_ != nullptr && parseNumber(heightField_->text(), h);
             if (haveW && NewDocumentModel::format(w) != NewDocumentModel::format(model_.width())) {
                 model_.setWidth(w);
             } else if (haveH && NewDocumentModel::format(h) != NewDocumentModel::format(model_.height())) {
@@ -253,7 +251,6 @@ namespace curvy::newdocdialog {
             updating_ = wasUpdating;
             if (loadFirst && !rows_.empty()) {
                 model_.loadPreset(NewDocumentModel::presets()[rows_.front()]);
-                refresh();
             }
         }
 
@@ -316,6 +313,7 @@ namespace curvy::newdocdialog {
 
         RootView& root_;
         NewDocumentModel& model_;
+        ScopedConnection modelChanged_;
         bool updating_ = false;
         std::vector<std::size_t> rows_;  // list row -> index into NewDocumentModel::presets()
 

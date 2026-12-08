@@ -12,6 +12,7 @@
 #include "curvy/objectnode.h"
 #include "curvy/renderjob.h"
 #include "curvy/selectionmodel.h"
+#include "curvy/settings.h"
 #include "curvy/shapegeometry.h"
 #include "curvy/shapetable.h"
 #include "curvy/sketchdocument.h"
@@ -21,6 +22,7 @@
 #include "curvy/tracedimensions.h"
 #include "curvy/wranglecheck.h"
 
+#include <newui/fontmanager.h>
 #include <pyGuard.h>
 #include <pyHandles.h>
 
@@ -293,7 +295,10 @@ namespace curvy {
             if (name == "smooth") {
                 return jitnodes::KeyInterp::smooth;
             }
-            throw std::invalid_argument("interpolation is 'constant', 'linear' or 'smooth', not '" + name + "'");
+            if (name == "bezier") {
+                return jitnodes::KeyInterp::bezier;
+            }
+            throw std::invalid_argument("interpolation is 'constant', 'linear', 'smooth' or 'bezier', not '" + name + "'");
         }
 
         const char* interpName(jitnodes::KeyInterp interp) {
@@ -302,10 +307,22 @@ namespace curvy {
                     return "constant";
                 case jitnodes::KeyInterp::smooth:
                     return "smooth";
+                case jitnodes::KeyInterp::bezier:
+                    return "bezier";
                 case jitnodes::KeyInterp::linear:
                     break;
             }
             return "linear";
+        }
+
+        jitnodes::KeyTangent tangentFrom(const std::string& name) {
+            if (name == "free") {
+                return jitnodes::KeyTangent::free;
+            }
+            if (name == "auto") {
+                return jitnodes::KeyTangent::automatic;
+            }
+            throw std::invalid_argument("tangent is 'free' or 'auto', not '" + name + "'");
         }
 
         std::vector<KeyRef> keyRefsOf(SketchDocument& document, const py::iterable& keys) {
@@ -614,19 +631,19 @@ namespace curvy {
                 return [which](const ScriptSelection& s) { return wrapOptional(s.guard(), s.model().find(which)); };
             };
             py::class_<DimensionItem>(module, "Dimension", "One measurement of the selection, as the canvas labels it. Values are in points.")
-                .def_property_readonly("kind", [](const DimensionItem& i) { return std::string(DimensionModel::name(i.kind)); },
+                .def_property_readonly("kind", [](const DimensionItem& i) { return std::string(DimensionEditor::name(i.kind)); },
                                        "'width', 'height', 'radius' (one circle) or 'length' (one other shape).")
                 .def_property_readonly("value", [](const DimensionItem& i) { return i.value; })
                 .def_property_readonly("anchor", [](const DimensionItem& i) { return std::make_pair(i.anchor.x, i.anchor.y); }, "Where the label sits, in points.")
                 .def_property_readonly("editable", [](const DimensionItem& i) { return i.editable; })
-                .def("__repr__", [](const DimensionItem& i) { return "Dimension(" + std::string(DimensionModel::name(i.kind)) + ", " + std::to_string(i.value) + ")"; });
+                .def("__repr__", [](const DimensionItem& i) { return "Dimension(" + std::string(DimensionEditor::name(i.kind)) + ", " + std::to_string(i.value) + ")"; });
             py::class_<ScriptSelection>(module, "Selection", "What is selected in the editor (layers, groups and graph nodes). Changing it is not an undo step.")
-                .def("dimensions", [](const ScriptSelection& s) { return DimensionModel(s.guard()->get(), s.model()).compute(); },
+                .def("dimensions", [](const ScriptSelection& s) { return DimensionEditor(s.guard()->get(), s.model()).compute(); },
                      "The measurements of the selection: width and height of its box, a circle's radius, a curve's length (the numbers the canvas labels).")
                 .def("pivots", [](const ScriptSelection& s) {
                          py::list result;
-                         for (const DimensionModel::PivotMark& mark : DimensionModel(s.guard()->get(), s.model()).pivots()) {
-                             result.append(py::make_tuple(DimensionModel::levelName(mark.level), mark.at.x, mark.at.y));
+                         for (const DimensionEditor::PivotMark& mark : DimensionEditor(s.guard()->get(), s.model()).pivots()) {
+                             result.append(py::make_tuple(DimensionEditor::levelName(mark.level), mark.at.x, mark.at.y));
                          }
                          return result;
                      }, "The pivots of the selection the canvas marks, as (level, x, y) tuples in points: level is 'shape' (the shape's own transform) or 'object' "
@@ -644,7 +661,11 @@ namespace curvy {
                 .def("toggle", [](const ScriptSelection& s, const py::object& node) { return s.model().toggle(refOf(s.guard()->get(), node)); })
                 .def("replace", [](const ScriptSelection& s, const py::sequence& nodes) { return s.model().replace(refsOf(s.guard()->get(), nodes)); },
                      "Selects exactly these; the last becomes the primary.")
-                .def("clear", [](const ScriptSelection& s) { return s.model().clear(); })
+                .def("clear", [](const ScriptSelection& s) {
+                    const bool changed = !s.model().empty();
+                    s.model().clear();
+                    return changed;
+                })
                 .def("step_up", [](const ScriptSelection& s) { return s.model().stepUp(); },
                      "Selects the group or layer around the primary; False at the top level.")
                 .def_property_readonly("isolation", [](const ScriptSelection& s) { return wrapOptional(s.guard(), s.model().isolation()); },
@@ -1351,11 +1372,11 @@ namespace curvy {
                          if (d.selection() == nullptr) {
                              throw std::runtime_error("this run has no editor selection");
                          }
-                         const std::optional<DimensionItem::Kind> which = DimensionModel::kindFromName(kind);
+                         const std::optional<DimensionItem::Kind> which = DimensionEditor::kindFromName(kind);
                          if (!which.has_value()) {
                              throw std::runtime_error("kind must be 'width', 'height', 'radius' or 'length'");
                          }
-                         DimensionModel model(d.get(), *d.selection());
+                         DimensionEditor model(d.get(), *d.selection());
                          if (!model.apply(*which, value, aboutPivot)) {
                              throw std::runtime_error(model.message().empty() ? "nothing changed" : model.message());
                          }
@@ -1367,11 +1388,11 @@ namespace curvy {
                          if (d.selection() == nullptr) {
                              throw std::runtime_error("this run has no editor selection");
                          }
-                         const std::optional<DimensionModel::PivotMark::Level> which = DimensionModel::levelFromName(level);
+                         const std::optional<DimensionEditor::PivotMark::Level> which = DimensionEditor::levelFromName(level);
                          if (!which.has_value()) {
                              throw std::runtime_error("level must be 'shape' or 'object'");
                          }
-                         DimensionModel model(d.get(), *d.selection());
+                         DimensionEditor model(d.get(), *d.selection());
                          if (!model.movePivot(*which, BLPoint(x, y))) {
                              throw std::runtime_error(model.message().empty() ? "nothing changed" : model.message());
                          }
@@ -1577,7 +1598,7 @@ namespace curvy {
                          return out;
                      }, py::arg("node"), py::arg("param"),
                      "The keys of a float parameter as (frame, value, interpolation) tuples, in time order; interpolation is 'constant', "
-                     "'linear' or 'smooth' (how the segment after the key goes).")
+                     "'linear', 'smooth' or 'bezier' (how the segment after the key goes; key_handles has a bezier key's handles).")
                 .def("retime_keys", [](const ScriptDocument& d, const py::iterable& keys, double offset, double factor, double pivot) {
                          SketchDocument& doc = d.get();
                          const double fps = doc.network().fps();
@@ -1590,11 +1611,73 @@ namespace curvy {
                          return doc.deleteGraphKeys(keyRefsOf(doc, keys), "Delete Keys");
                      }, py::arg("keys"),
                      "Removes keys, each (node, param, frame), as one undo step; a parameter's last key leaves it a plain number. Returns how many went.")
+                .def("set_exposure", [](const ScriptDocument& d, const py::object& node, const std::string& param, int first, int last, float value,
+                                        bool held) {
+                         SketchDocument& doc = d.get();
+                         return doc.setGraphExposure(refOf(doc, node), param, first, last, value, held, held ? "Expose" : "Key Frames");
+                     }, py::arg("node"), py::arg("param"), py::arg("first"), py::arg("last"), py::arg("value"), py::arg("held") = true,
+                     "Gives a parameter `value` over frames first..last, as typing over Xsheet cells does. held: one held key at `first`, the keys "
+                     "inside go, and a key at last + 1 keeps what followed. Not held: a key on every frame of the run. One undo step; returns whether "
+                     "anything changed. Raises ValueError for last < first or an unknown parameter.")
                 .def("set_key_interp", [](const ScriptDocument& d, const py::iterable& keys, const std::string& interp) {
                          SketchDocument& doc = d.get();
                          return doc.setGraphKeyInterp(keyRefsOf(doc, keys), interpFrom(interp), "Key Interpolation");
                      }, py::arg("keys"), py::arg("interp"),
-                     "Sets how the segment after each key goes ('constant' holds, 'linear', 'smooth') as one undo step; returns how many changed.")
+                     "Sets how the segment after each key goes ('constant' holds, 'linear', 'smooth', 'bezier') as one undo step; returns how many "
+                     "changed. 'bezier' keeps the segment's shape and gives it handles (see key_handles).")
+                .def("ease_keys", [](const ScriptDocument& d, const py::iterable& keys, bool easeIn, bool easeOut, float influence) {
+                         SketchDocument& doc = d.get();
+                         return doc.easeGraphKeys(keyRefsOf(doc, keys), easeIn, easeOut, influence, "Ease Keys");
+                     }, py::arg("keys"), py::arg("ease_in") = true, py::arg("ease_out") = true, py::arg("influence") = 0.5f,
+                     "Eases into (ease_in) and / or out of (ease_out) each key, (node, param, frame): the segments on that side become bezier "
+                     "and the key's handle there goes flat, reaching `influence` (0..1) of the segment. One undo step; returns how many changed.")
+                .def("key_handles", [](const ScriptDocument& d, const py::object& node, const std::string& param) {
+                         SketchDocument& doc = d.get();
+                         const NodeRef ref = refOf(doc, node);
+                         if (!doc.node(ref).hasFloat(param)) {
+                             throw std::invalid_argument("the node has no float parameter '" + param + "'");
+                         }
+                         const double fps = doc.network().fps();
+                         const std::vector<jitnodes::Keyframe>& list = doc.node(ref).keyframes(param);
+                         py::list out;
+                         for (std::size_t i = 0; i < list.size(); ++i) {
+                             const jitnodes::KeySlopes slopes = jitnodes::keySlopes(list, i);
+                             py::dict handles;
+                             handles["frame"] = std::round(list[i].time * fps * 1e6) / 1e6;
+                             handles["tangent"] = list[i].tangent == jitnodes::KeyTangent::automatic ? "auto" : "free";
+                             handles["in_slope"] = slopes.inSlope / fps;
+                             handles["in_influence"] = list[i].inInfluence;
+                             handles["out_slope"] = slopes.outSlope / fps;
+                             handles["out_influence"] = list[i].outInfluence;
+                             out.append(handles);
+                         }
+                         return out;
+                     }, py::arg("node"), py::arg("param"),
+                     "Each key's bezier handles as a dict: frame, tangent ('free' or 'auto'), in_slope / out_slope (value per frame; an "
+                     "'auto' key's worked-out slopes) and in_influence / out_influence (how far the handle reaches, 0..1 of the segment). "
+                     "Handles shape a segment only when the key that starts it is 'bezier'.")
+                .def("set_key_handles", [](const ScriptDocument& d, const py::iterable& keys, std::optional<float> inSlope, std::optional<float> inInfluence,
+                                           std::optional<float> outSlope, std::optional<float> outInfluence, std::optional<std::string> tangent) {
+                         SketchDocument& doc = d.get();
+                         const float fps = float(doc.network().fps());
+                         KeyHandleEdit edit;
+                         if (inSlope) {
+                             edit.inSlope = *inSlope * fps;
+                         }
+                         if (outSlope) {
+                             edit.outSlope = *outSlope * fps;
+                         }
+                         edit.inInfluence = inInfluence;
+                         edit.outInfluence = outInfluence;
+                         if (tangent) {
+                             edit.tangent = tangentFrom(*tangent);
+                         }
+                         return doc.setGraphKeyHandles(keyRefsOf(doc, keys), edit, "Key Handles");
+                     }, py::arg("keys"), py::kw_only(), py::arg("in_slope") = py::none(), py::arg("in_influence") = py::none(),
+                     py::arg("out_slope") = py::none(), py::arg("out_influence") = py::none(), py::arg("tangent") = py::none(),
+                     "Sets the bezier handles of keys, each (node, param, frame); what is left out stays. Slopes in value per frame, "
+                     "influences 0..1 (clamped). tangent='auto' works the slopes out from the neighbouring keys and makes the segments on "
+                     "both sides bezier; 'free' keeps the stored slopes. One undo step; returns how many changed.")
 
                 .def_property("ruler_origin",[](const ScriptDocument& d) { return std::make_pair(d.get().rulerOrigin().x, d.get().rulerOrigin().y); },
                               [](const ScriptDocument& d, const std::pair<double, double>& origin) { d.get().setRulerOrigin(RulerOrigin{origin.first, origin.second}); },
@@ -2406,8 +2489,57 @@ namespace curvy {
             }, py::arg("frame") = py::none(),
                "Pastes the copied keys on the parameters they came from, the earliest at `frame` (the playhead when None); one undo step. "
                "Returns the pasted keys, each (node, param, frame), which are now the picked ones.");
+            timeline.def("mode", []() { return requireTimeline().timeline->isCurves() ? "curves" : "keys"; },
+                         "'keys' (rows of keys) or 'curves' (one graph of value against time).");
+            timeline.def("set_mode", [](const std::string& mode) {
+                if (mode != "keys" && mode != "curves") {
+                    throw py::value_error("mode is 'keys' or 'curves', not '" + mode + "'");
+                }
+                requireTimeline().timeline->setCurves(mode == "curves");
+            }, py::arg("mode"));
+            timeline.def("normalised", []() { return requireTimeline().timeline->isNormalised(); },
+                         "Curves mode: True when each curve spans the height, False for one shared value scale.");
+            timeline.def("set_normalised", [](bool on) { requireTimeline().timeline->setNormalised(on); }, py::arg("on"));
+            timeline.def("fit_curves", []() { requireTimeline().timeline->fitCurves(); }, "Frames the shown curves again (the Fit button).");
+            timeline.def("full_view", []() { return requireTimeline().timeline->isFullView(); },
+                         "True while the timeline has the canvas area (the 'Canvas > Dope sheet' crumb).");
+            timeline.def("set_full_view", [](bool on) {
+                TimelineController& controller = *requireTimeline().timeline;
+                controller.setFullView(on);
+                if (on && !controller.isFullView()) {
+                    throw std::runtime_error("the full view needs an open document");
+                }
+            }, py::arg("on"));
+            timeline.def("curve_shown", [](const py::object& node, const std::string& param) {
+                const ScriptTimelineHost& host = requireTimeline();
+                return host.timeline->view().isCurveShown(CurveId(refOf(*host.document, node), param));
+            }, py::arg("node"), py::arg("param"), "Whether a parameter's curve shows in Curves mode (its row's chip).");
+            timeline.def("set_curve_shown", [](const py::object& node, const std::string& param, bool shown) {
+                const ScriptTimelineHost& host = requireTimeline();
+                host.timeline->view().setCurveShown(CurveId(refOf(*host.document, node), param), shown);
+            }, py::arg("node"), py::arg("param"), py::arg("shown"));
+            timeline.def("edited_curve", []() -> py::object {
+                const ScriptTimelineHost& host = requireTimeline();
+                const std::optional<CurveId> curve = host.timeline->view().editedCurve();
+                if (!curve || !host.document->hasNode(curve->first)) {
+                    return py::none();
+                }
+                return py::make_tuple(wrapNode(*host.document, curve->first), curve->second);
+            }, "The (node, param) only Curves mode edits (the others are thin guides), or None when every shown curve takes edits.");
+            timeline.def("set_edited_curve", [](const py::object& node, const std::optional<std::string>& param) {
+                const ScriptTimelineHost& host = requireTimeline();
+                if (node.is_none()) {
+                    host.timeline->view().setEditedCurve(std::nullopt);
+                    return;
+                }
+                if (!param) {
+                    throw py::value_error("set_edited_curve needs the parameter's name with a node");
+                }
+                host.timeline->view().setEditedCurve(CurveId(refOf(*host.document, node), *param));
+            }, py::arg("node"), py::arg("param") = py::none(), "Edits only this curve; set_edited_curve(None) edits every shown curve again.");
             for (const char* name : {"rows", "scope", "set_scope", "set_open", "selected_keys", "select_keys", "pinned", "set_pinned", "copy_keys",
-                                     "paste_keys"}) {
+                                     "paste_keys", "mode", "set_mode", "normalised", "set_normalised", "fit_curves", "full_view", "set_full_view",
+                                     "curve_shown", "set_curve_shown", "edited_curve", "set_edited_curve"}) {
                 timeline.attr(name) = guarded(timeline.attr(name));
             }
         }
@@ -2487,11 +2619,30 @@ namespace curvy {
             }
             return functions;
         }, "The functions the wrangle language has, as (name, number of arguments).");
+        module.def("ui_text_size", []() {
+            const Settings::UiTextSize sizes[] = {Settings::UiTextSize::Small, Settings::UiTextSize::Medium, Settings::UiTextSize::Large};
+            Settings::UiTextSize nearest = Settings::UiTextSize::Medium;
+            for (Settings::UiTextSize size : sizes) {
+                if (std::abs(Settings::uiScale(size) - newui::FontManager::uiScale()) < std::abs(Settings::uiScale(nearest) - newui::FontManager::uiScale())) {
+                    nearest = size;
+                }
+            }
+            return std::string(Settings::uiTextSizeName(nearest));
+        }, "The editor's UI text size (Settings > Appearance): 'small', 'medium' or 'large'.");
+        module.def("set_ui_text_size", [](const std::string& name) {
+            Settings::UiTextSize size = Settings::UiTextSize::Medium;
+            if (!Settings::parseUiTextSize(name, size)) {
+                throw py::value_error("set_ui_text_size: '" + name + "' is not 'small', 'medium' or 'large'");
+            }
+            newui::FontManager::setUiScale(Settings::uiScale(size));
+        }, py::arg("size"),
+           "Sets the editor's UI text size, as the Settings dialog does: the open panels and bars resize at once and the choice is saved with the "
+           "settings. Not an undo step. Raises ValueError for any other name.");
 
         for (const char* name : {"Selection", "Object", "Transaction", "Document", "Assets"}) {
             guardClass(module.attr(name));
         }
-        for (const char* name : {"log", "messages", "tasks"}) {
+        for (const char* name : {"log", "messages", "tasks", "ui_text_size", "set_ui_text_size"}) {
             module.attr(name) = guarded(module.attr(name));
         }
         // Input assets come from the process-global asset library, so these run on the main thread as the jitnodes.assets calls do.

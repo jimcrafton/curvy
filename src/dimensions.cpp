@@ -65,7 +65,7 @@ namespace curvy {
 
     }
 
-    const char* DimensionModel::name(DimensionItem::Kind kind) {
+    const char* DimensionEditor::name(DimensionItem::Kind kind) {
         switch (kind) {
             case DimensionItem::Kind::Width:
                 return "width";
@@ -79,7 +79,7 @@ namespace curvy {
         return "";
     }
 
-    std::optional<DimensionItem::Kind> DimensionModel::kindFromName(const std::string& text) {
+    std::optional<DimensionItem::Kind> DimensionEditor::kindFromName(const std::string& text) {
         for (DimensionItem::Kind kind : {DimensionItem::Kind::Width, DimensionItem::Kind::Height, DimensionItem::Kind::Radius, DimensionItem::Kind::CurveLength}) {
             if (text == name(kind)) {
                 return kind;
@@ -88,7 +88,7 @@ namespace curvy {
         return std::nullopt;
     }
 
-    DimensionModel::Affine DimensionModel::multiply(const Affine& l, const Affine& r) {
+    DimensionEditor::Affine DimensionEditor::multiply(const Affine& l, const Affine& r) {
         Affine m;
         m.a = l.a * r.a + l.c * r.b;
         m.b = l.b * r.a + l.d * r.b;
@@ -99,7 +99,7 @@ namespace curvy {
         return m;
     }
 
-    bool DimensionModel::invert(const Affine& m, Affine& out) {
+    bool DimensionEditor::invert(const Affine& m, Affine& out) {
         const double det = m.a * m.d - m.b * m.c;
         if (std::fabs(det) < kEpsilon) {
             return false;
@@ -114,7 +114,7 @@ namespace curvy {
     }
 
     // The matrix the transform node applies (see TransformNode in jitnodes: p + t + R Sk S (v - p)).
-    DimensionModel::Affine DimensionModel::fromNode(const jitnodes::Node& node) {
+    DimensionEditor::Affine DimensionEditor::fromNode(const jitnodes::Node& node) {
         const double sx = node.getFloat("sx"), sy = node.getFloat("sy");
         const double px = node.getFloat("px"), py = node.getFloat("py");
         const double r = double(node.getFloat("rot")) * kDegrees;
@@ -130,12 +130,12 @@ namespace curvy {
         return m;
     }
 
-    bool DimensionModel::refuse(const std::string& text) {
+    bool DimensionEditor::refuse(const std::string& text) {
         message_ = text;
         return false;
     }
 
-    bool DimensionModel::bounds(BLBox& box) {
+    bool DimensionEditor::bounds(BLBox& box) {
         const jitnodes::GeometryHandle artwork = selection_.empty() ? nullptr : document_.artwork();
         if (artwork == nullptr) {
             return false;
@@ -164,7 +164,7 @@ namespace curvy {
         return any;
     }
 
-    NodeRef DimensionModel::singleShape() {
+    NodeRef DimensionEditor::singleShape() {
         const jitnodes::GeometryHandle artwork = selection_.empty() ? nullptr : document_.artwork();
         if (artwork == nullptr) {
             return NodeRef();
@@ -180,7 +180,7 @@ namespace curvy {
         return count == 1 ? document_.nodeForShapeKey(key) : NodeRef();
     }
 
-    std::vector<DimensionItem> DimensionModel::compute() {
+    std::vector<DimensionItem> DimensionEditor::compute() {
         std::vector<DimensionItem> items;
         BLBox box;
         if (!bounds(box)) {
@@ -211,7 +211,7 @@ namespace curvy {
         return items;
     }
 
-    std::vector<NodeRef> DimensionModel::editableNodes() const {
+    std::vector<NodeRef> DimensionEditor::editableNodes() const {
         std::vector<NodeRef> nodes;
         for (const NodeRef& item : selection_.items()) {
             if (!document_.hasNode(item)) {
@@ -231,7 +231,7 @@ namespace curvy {
         return nodes;
     }
 
-    DimensionModel::Affine DimensionModel::aboveOf(const NodeRef& object) const {
+    DimensionEditor::Affine DimensionEditor::aboveOf(const NodeRef& object) const {
         Affine total;
         for (NodeRef up = object; up.valid(); up = selection_.enclosing(up)) {
             const NodeRef xform = selection_.find(SelectionModel::Role::ObjectXform, up);
@@ -242,7 +242,7 @@ namespace curvy {
         return total;
     }
 
-    bool DimensionModel::begin(DimensionItem::Kind kind) {
+    bool DimensionEditor::begin(DimensionItem::Kind kind) {
         if (editing_) {
             cancel();
         }
@@ -263,11 +263,11 @@ namespace curvy {
         return true;
     }
 
-    BLPoint DimensionModel::through(const Affine& m, double x, double y) {
+    BLPoint DimensionEditor::through(const Affine& m, double x, double y) {
         return BLPoint(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f);
     }
 
-    bool DimensionModel::open(const std::vector<NodeRef>& nodes) {
+    bool DimensionEditor::open(const std::vector<NodeRef>& nodes) {
         before_ = document_.snapshotGraph();
         targets_.clear();
         try {
@@ -307,7 +307,7 @@ namespace curvy {
         return true;
     }
 
-    std::vector<DimensionModel::PivotMark> DimensionModel::pivots() {
+    std::vector<DimensionEditor::PivotMark> DimensionEditor::pivots() {
         std::vector<PivotMark> marks;
         if (selection_.empty()) {
             return marks;
@@ -372,7 +372,7 @@ namespace curvy {
         return marks;
     }
 
-    bool DimensionModel::beginPivotMove(const PivotMark& mark) {
+    bool DimensionEditor::beginPivotMove(const PivotMark& mark) {
         if (editing_) {
             cancel();
         }
@@ -389,11 +389,11 @@ namespace curvy {
         return true;
     }
 
-    const char* DimensionModel::levelName(PivotMark::Level level) {
+    const char* DimensionEditor::levelName(PivotMark::Level level) {
         return level == PivotMark::Level::Shape ? "shape" : "object";
     }
 
-    std::optional<DimensionModel::PivotMark::Level> DimensionModel::levelFromName(const std::string& text) {
+    std::optional<DimensionEditor::PivotMark::Level> DimensionEditor::levelFromName(const std::string& text) {
         if (text == "shape") {
             return PivotMark::Level::Shape;
         }
@@ -403,7 +403,7 @@ namespace curvy {
         return std::nullopt;
     }
 
-    bool DimensionModel::movePivot(PivotMark::Level level, const BLPoint& at) {
+    bool DimensionEditor::movePivot(PivotMark::Level level, const BLPoint& at) {
         message_.clear();
         if (!std::isfinite(at.x) || !std::isfinite(at.y)) {
             return refuse("the pivot position must be a finite number");
@@ -424,7 +424,7 @@ namespace curvy {
         return refuse("the selection has no pivot of that level");
     }
 
-    bool DimensionModel::previewPivotMove(const BLPoint& at) {
+    bool DimensionEditor::previewPivotMove(const BLPoint& at) {
         if (!editing_ || !pivotMove_ || targets_.empty()) {
             return false;
         }
@@ -445,7 +445,7 @@ namespace curvy {
         return true;
     }
 
-    bool DimensionModel::preview(double value, bool aboutPivot) {
+    bool DimensionEditor::preview(double value, bool aboutPivot) {
         if (!editing_ || pivotMove_) {
             return false;
         }
@@ -528,7 +528,7 @@ namespace curvy {
         return true;
     }
 
-    bool DimensionModel::commit() {
+    bool DimensionEditor::commit() {
         if (!editing_) {
             return false;
         }
@@ -544,7 +544,7 @@ namespace curvy {
         return changed;
     }
 
-    void DimensionModel::cancel() {
+    void DimensionEditor::cancel() {
         if (!editing_) {
             return;
         }
@@ -554,7 +554,7 @@ namespace curvy {
         targets_.clear();
     }
 
-    bool DimensionModel::apply(DimensionItem::Kind kind, double value, bool aboutPivot) {
+    bool DimensionEditor::apply(DimensionItem::Kind kind, double value, bool aboutPivot) {
         if (!begin(kind)) {
             return false;
         }

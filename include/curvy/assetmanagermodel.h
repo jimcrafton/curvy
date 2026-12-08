@@ -4,6 +4,8 @@
 #include <jitnodes/graph/assetLibrary.h>
 #include <jitnodes/graph/network.h>
 
+#include <newui/models.h>
+
 #include <functional>
 #include <optional>
 #include <string>
@@ -27,10 +29,10 @@ namespace curvy {
 
     // The state and commands behind the Asset Manager panel (docs/asset-manager-plan.md, docs/mockups/assetManager.html): the library grouped by
     // category with a search and a category filter, the selected asset's details, the "outdated instances" banner, and one function per button. A command
-    // returns an error message, or an empty string when it worked; none of them throws. The model listens to the asset library and calls onChanged
-    // after anything changed, so a panel only has to redraw.
+    // returns an error message, or an empty string when it worked; none of them throws. The model listens to the asset library and fires onChanged
+    // after the list, the selection, a filter or an instance count changed, so a panel only has to redraw.
     // @reflect ignore=true
-    class AssetManagerModel {
+    class AssetManagerModel : public newui::Model {
     public:
         static constexpr const char* kAllCategories = "All";
         static constexpr const char* kEmbeddedCategory = "Embedded";
@@ -99,9 +101,6 @@ namespace curvy {
         std::string installFile(const std::string& path);
         // Registers every *.asset.json in the folder; `loaded` gets how many.
         std::string installFolder(const std::string& folder, std::size_t* loaded = nullptr);
-
-        // Fired after the list, the selection, a filter or an instance count changed.
-        std::function<void()> onChanged;
 
         const AssetManagerHooks& hooks() const { return hooks_; }
         // The workspace makes the model before the controller that answers the hooks, and that controller clears them as it goes.

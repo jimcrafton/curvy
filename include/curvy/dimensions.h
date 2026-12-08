@@ -30,9 +30,9 @@ namespace curvy {
     // about the top-left corner of its box, a radius about its centre, by editing the transform of each selected object or shape (a shape
     // gets a local transform when it has none), so it works through rotated and scaled groups around it.
     // @reflect ignore=true
-    class DimensionModel {
+    class DimensionEditor {
     public:
-        DimensionModel(SketchDocument& document, SelectionModel& selection) : document_(document), selection_(selection) {}
+        DimensionEditor(SketchDocument& document, SelectionModel& selection) : document_(document), selection_(selection) {}
 
         static const char* name(DimensionItem::Kind kind);
         static std::optional<DimensionItem::Kind> kindFromName(const std::string& text);

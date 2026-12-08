@@ -1,6 +1,7 @@
 #include "curvy/timelineruler.h"
 
 #include "curvy/theme.h"
+#include "curvy/uifont.h"
 
 #include <newui/font.h>
 #include <newui/mouse_constants.h>
@@ -28,6 +29,7 @@ namespace curvy {
 
     TimelineRuler::TimelineRuler() {
         setVisible(true);
+        setControlSize(ControlSize::Mini);   // the frame numbers, like the timeline bar
         connect(onMouseDown, [this](View&, const Point& pt, std::uint32_t buttons, std::uint32_t) {
             if ((buttons & mbmLeftButton) == 0 || !state_.documentOpen) {
                 return SyncReturn(SyncReturn::Ignored);
@@ -76,7 +78,7 @@ namespace curvy {
         const double top = bounds.top(), height = bounds.height(), bottom = top + height;
         const Theme& theme = Theme::current();
         const TimelineScale at = scale();
-        Font font = FontManager::getSystemFont(SystemUIFont::Message);
+        const Font font = uiFont(*this);
         BLFont* base = font.blFont();
         ctx.save();
         ctx.set_fill_style(colour(theme.bgSurface));

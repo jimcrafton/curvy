@@ -163,7 +163,7 @@ TEST_F(FreehandToolTest, theOptionsHoldSmoothingAndWidthWithinTheirLimits) {
 }
 
 TEST_F(FreehandToolTest, smoothingIsGreyedWhileAnInputAssetIsChosen) {
-    window().docks().setCollapsed(curvy::DockSide::Right, false);
+    window().panels().setDockCollapsed(curvy::DockSide::Right, false);
     frame_.rootView().updateLayout();
     window().runCommand("tool.paintbrush");
     ASSERT_TRUE(window().showToolOptions("paintbrush", at(10.0, 10.0)));

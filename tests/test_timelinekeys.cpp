@@ -284,8 +284,11 @@ TEST_F(TimelineKeysTest, theRingCommandsWorkOnTheSelectedKeysAndWaitForThem) {
         EXPECT_FALSE(window().commands().enabled(command)) << command << " with no key selected";
     }
     EXPECT_FALSE(window().commands().enabled("timeline.pasteKeys")) << "nothing copied";
-    EXPECT_TRUE(window().commands().find("timeline.curves")->planned);
-    EXPECT_TRUE(window().commands().find("timeline.fullView")->planned);
+    for (const char* built : {"timeline.curves", "timeline.fullView", "timeline.normalise"}) {
+        EXPECT_FALSE(window().commands().find(built)->planned) << built;
+        EXPECT_TRUE(window().commands().enabled(built)) << built << " needs only an open document";
+    }
+    EXPECT_FALSE(window().commands().enabled("timeline.fit")) << "Fit is Curves mode's";
 
     timeline().pickKeys(rowOf("Move X"), 10.0, false);
     window().runCommand("timeline.easeSmooth");
@@ -310,6 +313,65 @@ TEST_F(TimelineKeysTest, theRingCommandsWorkOnTheSelectedKeysAndWaitForThem) {
     EXPECT_TRUE(window().commands().enabled("timeline.pasteKeys"));
     window().runCommand("timeline.deleteKeys");
     EXPECT_EQ(frames("tx"), (std::vector<double>{0.0}));
+}
+
+TEST_F(TimelineKeysTest, theEaseRingHasBezierPresetsAndAutomaticTangents) {
+    timeline().setFrame(20);
+    document().setGraphKey(xform_, "tx", 0.0f);   // Move X: 0, 100, 0 at frames 0, 10, 20
+    const auto valueAt = [this](double frame) { return jitnodes::evaluateKeyframes(document().node(xform_).keyframes("tx"), frame / 24.0); };
+    const auto tx = [this]() -> const std::vector<Keyframe>& { return document().node(xform_).keyframes("tx"); };
+
+    timeline().pickKeys(rowOf("Move X"), 10.0, false);
+    for (const char* command : {"timeline.easeBezier", "timeline.easeIn", "timeline.easeOut", "timeline.easeInOut", "timeline.autoTangents"}) {
+        EXPECT_TRUE(window().commands().enabled(command)) << command;
+    }
+    const std::size_t depth = document().undoStack().depth();
+    window().runCommand("timeline.easeInOut");
+    EXPECT_EQ(document().undoStack().depth(), depth + 1);
+    EXPECT_EQ(window().workspace().hintKeys(), "Ease in-out: 1 key");
+    ASSERT_EQ(tx().size(), 3u);
+    EXPECT_EQ(tx()[0].interp, KeyInterp::bezier);
+    EXPECT_EQ(tx()[1].interp, KeyInterp::bezier);
+    EXPECT_EQ(tx()[1].inSlope, 0.0f);
+    EXPECT_EQ(tx()[1].outSlope, 0.0f);
+    EXPECT_EQ(tx()[1].inInfluence, curvy::TimelineController::kEaseInfluence);
+    EXPECT_GT(valueAt(9.0), 90.0f) << "eased: slower than linear into the key";
+    EXPECT_FLOAT_EQ(valueAt(10.0), 100.0f);
+    window().undo();
+    EXPECT_EQ(tx()[0].interp, KeyInterp::linear);
+    EXPECT_EQ(tx()[1].interp, KeyInterp::linear);
+
+    window().runCommand("timeline.easeBezier");
+    EXPECT_EQ(tx()[1].interp, KeyInterp::bezier);
+    EXPECT_NEAR(valueAt(15.0), 50.0f, 1e-3f) << "bezier keeps the linear shape";
+    window().runCommand("timeline.autoTangents");
+    EXPECT_EQ(tx()[1].tangent, jitnodes::KeyTangent::automatic);
+    EXPECT_EQ(tx()[0].interp, KeyInterp::bezier);
+    EXPECT_FLOAT_EQ(jitnodes::keySlopes(tx(), 1).outSlope, 0.0f) << "a peak is flat";
+
+    window().runCommand("timeline.easeOut");
+    window().runCommand("timeline.copyKeys");
+    timeline().pasteKeys(30);
+    ASSERT_EQ(tx().size(), 4u);
+    EXPECT_EQ(tx()[3].tangent, jitnodes::KeyTangent::free);
+    EXPECT_EQ(tx()[3].outInfluence, curvy::TimelineController::kEaseInfluence) << "the handles are pasted too";
+
+    timeline().clearSelectedKeys();
+    timeline().pickKeys(rowOf("Move X"), 0.0, false);
+    const float slope = tx()[0].outSlope;
+    timeline().setFrame(0);
+    window().runCommand("timeline.scaleKeys200");
+    EXPECT_FLOAT_EQ(tx()[0].outSlope, slope) << "the key on the playhead stays, and so does its segment";
+    for (double frame : {10.0, 20.0, 30.0}) {
+        timeline().pickKeys(rowOf("Move X"), frame, true);
+    }
+    const float quarter = valueAt(2.5);
+    const float middle = valueAt(15.0);
+    window().runCommand("timeline.scaleKeys200");
+    EXPECT_EQ(frames("tx"), (std::vector<double>{0.0, 20.0, 40.0, 60.0}));
+    EXPECT_FLOAT_EQ(tx()[0].outSlope, slope / 2.0f) << "slopes are per second: a segment twice as long halves them";
+    EXPECT_NEAR(valueAt(5.0), quarter, 1e-3f) << "the stretched segments keep their shape";
+    EXPECT_NEAR(valueAt(30.0), middle, 1e-3f);
 }
 
 TEST_F(TimelineKeysTest, aRightPressOrATapOnSelectedKeysOpensTheTimelineRing) {
@@ -337,6 +399,12 @@ TEST_F(TimelineKeysTest, aRightPressOrATapOnSelectedKeysOpensTheTimelineRing) {
     window().menu().handleKey("E");
     ASSERT_TRUE(window().menu().isOpen());
     EXPECT_EQ(window().menu().ring().title, "Ease");
+    std::vector<std::string> ease;
+    for (const curvy::RadialSlot& slot : window().menu().ring().slots) {
+        ease.push_back(slot.command);
+    }
+    EXPECT_EQ(ease, (std::vector<std::string>{"timeline.easeLinear", "timeline.easeSmooth", "timeline.easeStep", "timeline.easeBezier",
+                                              "timeline.easeIn", "timeline.easeOut", "timeline.easeInOut", "timeline.autoTangents"}));
     window().menu().handleKey("S");
     EXPECT_FALSE(window().menu().isOpen());
     EXPECT_EQ(document().node(xform_).keyframes("tx")[1].interp, KeyInterp::smooth);

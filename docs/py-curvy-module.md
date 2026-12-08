@@ -650,8 +650,8 @@ is unknown or not editable now (`'length'`), or the value is not above zero.
 `selection.pivots()` lists the pivots the canvas marks as `(level, x, y)` tuples in points (`'shape'`: the shape's own transform; `'object'`: its
 layer or group). `doc.move_pivot(x, y, level='shape')` moves the first pivot of that level to `(x, y)` without moving anything on screen (the
 transform's translation is adjusted to match), as one undo step; it raises when nothing is selected, the level is unknown, the selection has no
-pivot of that level, or a coordinate is not finite. C++: `DimensionModel::movePivot` (`beginPivotMove` / `previewPivotMove` / `commit` are the
-live drag). C++: `DimensionModel` (`include/curvy/dimensions.h`; `begin` /
+pivot of that level, or a coordinate is not finite. C++: `DimensionEditor::movePivot` (`beginPivotMove` / `previewPivotMove` / `commit` are the
+live drag). C++: `DimensionEditor` (`include/curvy/dimensions.h`; `begin` /
 `preview` / `commit` / `cancel` are the live session the canvas scrub uses, `apply` is the three in a row). Tests:
 `ScriptModule.selectionDimensionsAreReadAndSetInOneUndoStep`, `tests/test_dimensions.cpp`.
 
@@ -692,6 +692,24 @@ sets the interpolation and returns how many changed. Each is one undo step (insi
 `GraphDocument::retimeGraphKeys` / `deleteGraphKeys` / `setGraphKeyInterp` (and `retimeKeyframes`, `KeyRef`), which the timeline uses too.
 Test: `ScriptModule.readsRetimesDeletesAndHoldsKeysInFrames`.
 
+**Bezier keys (2026-12-02, AN-04).** Interpolation can also be `'bezier'`: the segment after the key follows the key's out handle and
+the next key's in handle. `doc.set_key_interp(keys, 'bezier')` keeps each segment's shape (linear and smooth exactly) and gives it
+handles. `doc.ease_keys(keys, ease_in=True, ease_out=True, influence=0.5)` eases into and / or out of keys (the segments on that side
+become bezier, the key's handle goes flat). `doc.key_handles(node, param)` lists each key's handles as dicts: `frame`, `tangent`
+(`'free'` or `'auto'`), `in_slope` / `out_slope` in **value per frame** (an `'auto'` key's worked-out slopes), `in_influence` /
+`out_influence` (how far the handle reaches, 0..1 of the segment). `doc.set_key_handles(keys, *, in_slope, in_influence, out_slope,
+out_influence, tangent)` sets what is given (influences clamped; `tangent='auto'` also makes the segments on both sides bezier). jitnodes
+stores slopes per second; the wrapper converts with the document's frame rate. Each is one undo step. C++: `GraphDocument::easeGraphKeys` /
+`setGraphKeyHandles` (`KeyHandleEdit`), jitnodes `makeBezier` / `easeKey` / `keySlopes`. Test:
+`ScriptModule.easesKeysAndReadsAndSetsBezierHandlesInFrames`.
+
+**Exposures (2026-12-02, AN-15 stage 6).** `doc.set_exposure(node, param, first, last, value, held=True)` does what typing over Xsheet
+cells does. Held: one hold key at `first`, the keys inside the run go, and a key at `last + 1` gives back the value that followed (unless a
+key is there already or the value is the same). Not held: a key with `value` on every frame of the run (an existing key keeps its
+interpolation, a new one takes that of the key before it, or linear). Clears an expression on the parameter. One undo step; returns
+whether anything changed; `ValueError` for `last < first` or an unknown parameter. C++: `GraphDocument::setGraphExposure` /
+`exposeKeyframes`. Test: `ScriptModule.setsAnExposureOverFrames`.
+
 **The timeline (2026-12-01): `curvy.timeline`.** A submodule that reaches the window's timeline through `ScriptTimelineHost`
 (`include/curvy/scriptmodule.h`), which `TimelineController` sets while it lives and clears in `beforeDestruction` (the same pattern as
 `ScriptActivityHost`); without a window the calls raise "the editor's timeline is not available here". Every call runs on the main thread
@@ -703,6 +721,14 @@ Added 2026-12-02 (the timeline ring): `pinned()` / `set_pinned(bool)` (`Timeline
 into the timeline's copy (the ring's Copy, `TimelineController::copySelectedKeys`) and returns how many; `paste_keys(frame=None)` pastes
 them (`pasteKeys`, `GraphDocument::pasteGraphKeys`, one undo step) and returns the pasted keys as (node, param, frame), now the picked ones.
 Test: `TimelineKeysTest.scriptsCopyPasteAndPin`.
+Added 2026-12-02 (Curves mode and the full view, timeline stage 5): `mode()` / `set_mode('keys' | 'curves')` (ValueError otherwise;
+`TimelineController::setCurves`); `normalised()` / `set_normalised(bool)`; `fit_curves()`; `full_view()` / `set_full_view(bool)` (raises
+RuntimeError when asked to show it with no document open); `curve_shown(node, param)` / `set_curve_shown(node, param, bool)` and
+`edited_curve()` (a `(node, param)` tuple or None) / `set_edited_curve(node, param)` / `set_edited_curve(None)`. Which curves show and the
+edited curve are the view's state (`TimelineView::setCurveShown` / `setEditedCurve`), not the document's: not saved, not undoable. Shaping
+handles from a script stays with `doc.set_key_handles` and retiming with `doc.retime_keys`; there is no `doc` call yet that moves a key's
+value as the Curves drag does. Test:
+`TimelineCurvesTest.scriptsSwitchModesAndPickCurves`.
 
 `doc.ruler_origin` is an `(x, y)` pair, the point the rulers read zero at (points from the page's top left, default `(0, 0)`; set it from a tuple; raises
 for a non-finite number; not undoable, saved as `document.rulerOrigin`). The C++ side is `SketchDocument::guides()` and friends (`include/curvy/guides.h`); the file keeps them in `document.guides`
@@ -834,6 +860,17 @@ RuntimeError "... not available here". All three are `guarded`: from a backgroun
 - `doc.render_output()` stays synchronous; it does not go through the TaskCenter.
 
 Test: `ScriptModule.scriptsWriteToTheMessageLogAndReadTheBackgroundTasks`.
+
+### UI text size: `curvy.ui_text_size`, `curvy.set_ui_text_size` (2026-12-02)
+
+The editor's "UI text size" (Settings > Appearance; `Settings::uiTextSize`, plan `docs/mini-controls-plan.md` stage 4). `ui_text_size()`
+returns 'small', 'medium' or 'large' (the one nearest `FontManager::uiScale()`); `set_ui_text_size(name)` sets `FontManager::setUiScale`
+to that size's scale (0.9 / 1.0 / 1.15) and raises ValueError for any other name. Both are `guarded` (the change relays out the open views,
+so it runs on the main thread). There is no settings pointer in the module: `SettingsController` listens to `FontManager::onUiFontChanged`
+and, when the scale is one of the three sizes and not the one in its settings, records it and saves, so a script's choice is kept like the
+dialog's. Without an editor (curvyCli) the scale changes for the process only. Not an undo step.
+
+Tests: `ScriptModule.theUiTextSizeIsReadAndSetByName`, `SettingsControllerTest.aTextSizeAScriptSetsIsKeptInTheSettingsAndSaved`.
 
 ## Input strokes: `curvy.input`
 

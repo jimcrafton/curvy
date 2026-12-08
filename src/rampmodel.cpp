@@ -34,7 +34,24 @@ namespace curvy {
         if (error != nullptr) {
             *error = problem;
         }
-        return problem.empty() ? RampModel(jitnodes::Ramp::parse(text)) : RampModel();
+        if (problem.empty()) {
+            return RampModel(jitnodes::Ramp::parse(text));
+        }
+        return RampModel();
+    }
+
+    void RampModel::load(const std::string& text, std::string* error) {
+        const std::string problem = jitnodes::Ramp::check(text);
+        if (error != nullptr) {
+            *error = problem;
+        }
+        points_ = (problem.empty() ? jitnodes::Ramp::parse(text) : jitnodes::Ramp()).points();
+        selected_ = 0;
+        changed();
+    }
+
+    void RampModel::changed() {
+        onChanged(*this);
     }
 
     std::string RampModel::text() const {
@@ -56,12 +73,14 @@ namespace curvy {
         }
         points_ = jitnodes::Ramp::parse(text).points();
         selected_ = std::min(selected_, points_.size() - 1);
+        changed();
         return {};
     }
 
     void RampModel::select(std::size_t index) {
-        if (index < points_.size()) {
+        if (index < points_.size() && index != selected_) {
             selected_ = index;
+            changed();
         }
     }
 
@@ -75,6 +94,7 @@ namespace curvy {
         points_[index].pos = low <= high ? std::clamp(position, low, high) : points_[index].pos;
         points_[index].value = value;
         selected_ = index;
+        changed();
         return index;
     }
 
@@ -93,8 +113,9 @@ namespace curvy {
     }
 
     void RampModel::setInterp(std::size_t index, jitnodes::RampInterp interp) {
-        if (index < points_.size()) {
+        if (index < points_.size() && points_[index].interp != interp) {
             points_[index].interp = interp;
+            changed();
         }
     }
 
@@ -113,6 +134,7 @@ namespace curvy {
         added.interp = at > 0 ? points_[at - 1].interp : jitnodes::RampInterp::linear;
         points_.insert(points_.begin() + std::ptrdiff_t(at), added);
         selected_ = at;
+        changed();
         return at;
     }
 
@@ -122,6 +144,7 @@ namespace curvy {
         }
         points_.erase(points_.begin() + std::ptrdiff_t(index));
         selected_ = std::min(index, points_.size() - 1);
+        changed();
         return true;
     }
 
@@ -153,6 +176,7 @@ namespace curvy {
             if (name == preset.name) {
                 points_ = jitnodes::Ramp::parse(preset.text).points();
                 selected_ = 0;
+                changed();
                 return true;
             }
         }

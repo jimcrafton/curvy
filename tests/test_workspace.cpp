@@ -35,6 +35,41 @@ TEST_F(WorkspaceTest, TheDocumentRingLeadsBackToTheNewRingAndReplacesTheDocument
     EXPECT_EQ(1920.0f, window().document().pageWidth());
 }
 
+TEST_F(WorkspaceTest, TheBarsAndPanelsUseTheirControlSizesAndTheUiFont) {
+    using newui::ControlSize;
+    using newui::FontManager;
+    window().runCommand("view.timeline");
+    frame_.rootView().updateLayout();
+    newui::View& root = frame_.rootView();
+    const auto view = [&root](const char* name) -> newui::View& {
+        newui::View* found = root.findView(name);
+        EXPECT_NE(found, nullptr) << name;
+        return *found;
+    };
+
+    EXPECT_EQ(view("topBar").effectiveControlSize(), ControlSize::Regular);
+    EXPECT_EQ(view("hintKeys").effectiveControlSize(), ControlSize::Mini);
+    EXPECT_TRUE(view("hintKeys").style().font().isAutomatic()) << "the files no longer name Segoe UI";
+    EXPECT_FLOAT_EQ(view("hintKeys").style().resolvedFont().size(), FontManager::uiFontSize(ControlSize::Mini));
+
+    EXPECT_EQ(view("timelineBox").effectiveControlSize(), ControlSize::Regular) << "the timeline spans the bottom area, not a dock";
+    EXPECT_EQ(view("panelBody").effectiveControlSize(), ControlSize::Small) << "dock panel bodies";
+    newui::View& play = view("timelinePlay");
+    EXPECT_EQ(play.effectiveControlSize(), ControlSize::Mini) << "the timeline bar";
+    EXPECT_FLOAT_EQ(play.desiredSize().height, FontManager::uiFont(ControlSize::Mini).controlHeight(ControlSize::Mini));
+    EXPECT_FLOAT_EQ(view("panelTitle").style().resolvedFont().size(), FontManager::uiFontSize(ControlSize::Mini)) << "dock captions";
+
+    auto* assetRows = dynamic_cast<newui::ListView*>(window().assetPanel().findView("assetRows"));
+    ASSERT_NE(assetRows, nullptr);
+    EXPECT_EQ(assetRows->rowHeight(), 0.0f) << "automatic";
+    EXPECT_FLOAT_EQ(assetRows->resolvedRowHeight(), FontManager::uiControlHeight(ControlSize::Mini)) << "the asset list is Mini";
+
+    const float before = view("hintKeys").style().resolvedFont().size();
+    FontManager::setUiScale(1.5f);
+    EXPECT_GT(view("hintKeys").style().resolvedFont().size(), before) << "the text size setting reaches the loaded views";
+    FontManager::setUiScale(1.0f);
+}
+
 TEST_F(WorkspaceTest, TheBarsAndLabelsFollowTheThemeWithoutAnyRestyleCall) {
     const auto background = [this](const char* name) {
         return frame_.rootView().findView(name)->style().backgroundFill().color();

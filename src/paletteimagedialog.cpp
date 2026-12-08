@@ -20,7 +20,8 @@ namespace curvy {
             return false;
         }
         dialog.setTitle("New palette from image");
-        PaletteImageModel working = model;
+        PaletteImageModel working;
+        working.assign(model);
         const auto choose = [&dialog]() {
             FileDialogOptions options;
             options.title = "Choose image";
@@ -39,7 +40,7 @@ namespace curvy {
         if (dialog.showModal(&owner) != DialogResult::Ok) {
             return false;
         }
-        model = working;
+        model.assign(working);
         return true;
     }
 

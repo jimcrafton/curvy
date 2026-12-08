@@ -3,8 +3,8 @@
 #include "curvy/graphdocument.h"
 #include "curvy/noderef.h"
 
-#include <newui/component.h>
 #include <newui/delegate.h>
+#include <newui/models.h>
 
 #include <vector>
 
@@ -16,7 +16,7 @@ namespace curvy {
     // edits it. Nodes that are deleted (or whose edit is undone away) leave the selection when the document fires onGraphChanged.
     // A model may outlive its document: document() is then null and nothing more can be selected.
     // @reflect ignore=true
-    class SelectionModel {
+    class SelectionModel : public newui::Model {
     public:
         SelectionModel() = default;
         explicit SelectionModel(GraphDocument* document) { setDocument(document); }
@@ -30,12 +30,14 @@ namespace curvy {
         const std::vector<NodeRef>& items() const { return items_; }
         // The one the panels show; kNoNode when nothing is selected.
         const NodeRef& primary() const { return primary_; }
-        bool empty() const { return items_.empty(); }
+        bool empty() const override { return items_.empty(); }
+        std::size_t size() const override { return items_.size(); }
         bool contains(const NodeRef& node) const;
 
+        // Deselects everything (onChanged when something was selected).
+        void clear() override;
         // Each returns whether the selection changed, and fires onChanged once when it did. An invalid or unknown node is not selected.
         bool set(const NodeRef& node);                      // just this one (an invalid ref clears)
-        bool clear();
         bool add(const NodeRef& node);                      // joins the selection and becomes the primary
         bool addAll(const std::vector<NodeRef>& nodes);     // a marquee: the last new one becomes the primary
         bool remove(const NodeRef& node);
@@ -94,9 +96,8 @@ namespace curvy {
         NodeRef stroke() const { return find(Role::Stroke); }
         NodeRef shape() const { return find(Role::Shape); }
 
-        newui::Delegate<SelectionModel> onChanged;
-
     private:
+        bool deselect();
         bool known(const NodeRef& node) const;
         void changed();
         // The object a node belongs to: itself when it is an object, else the nearest enclosing one.

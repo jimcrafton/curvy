@@ -4,6 +4,7 @@
 #include "curvy/rampmodel.h"
 
 #include <newui/controls.h>
+#include <newui/delegate.h>
 #include <newui/subview.h>
 
 #include <functional>
@@ -19,17 +20,20 @@ namespace curvy {
     //
     // A change is announced as onGestureStarted, onChanged(text) (as often as it moves, for a drag) and onGestureFinished, so the owner can apply it
     // live and make the whole gesture one undo step; a typed value or a button is a gesture of its own.
+    //
+    // The card is a view: it loads its content as its own child and belongs to the view it is added to (the canvas), starting hidden.
     // @reflect ignore=true
-    class RampEditorCard {
+    class RampEditorCard : public newui::SubView {
     public:
-        explicit RampEditorCard(newui::SubView& parent);
+        // Throws std::runtime_error when Resources/rampEditor.newui does not load.
+        RampEditorCard();
 
         // Shows the card for the ramp `text` of `target` (the name shown in the title). Text that is not a ramp shows the default ramp, with the
         // parser's message under the text field.
         void open(const std::string& target, const std::string& text);
         void close();
         bool isOpen() const { return open_; }
-        newui::SubView* view() const { return card_; }
+        // Whether a point of the parent's coordinates lies on the open card.
         bool contains(const newui::Point& pt) const;
         // Live data the ramp works on, as positions in the ramp's 0..1 domain (faint marks on the curve); empty clears them.
         void setGhost(std::vector<double> positions);
@@ -59,10 +63,10 @@ namespace curvy {
         std::size_t interpolationIndex() const;
         RampCurveView* curve() const { return curve_; }
 
-        std::function<void()> onGestureStarted;
-        std::function<void(const std::string& text)> onChanged;
-        std::function<void()> onGestureFinished;
-        std::function<void()> onDismissed;
+        newui::Delegate<RampEditorCard> onGestureStarted;
+        newui::Delegate<RampEditorCard, const std::string&> onChanged;
+        newui::Delegate<RampEditorCard> onGestureFinished;
+        newui::Delegate<RampEditorCard> onDismissed;
 
     private:
         void refreshAll();
@@ -70,8 +74,7 @@ namespace curvy {
         // One whole change made by a button or a typed value.
         void applyAsGesture(const std::function<void()>& change);
 
-        newui::SubView& parent_;
-        newui::SubView* card_ = nullptr;
+        newui::SubView* content_ = nullptr;
         RampCurveView* curve_ = nullptr;
         newui::Label* title_ = nullptr;
         newui::Label* pointLabel_ = nullptr;

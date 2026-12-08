@@ -14,6 +14,7 @@ namespace {
         changed.canvasBackground = 0x123456;
         changed.canvasFollowsTheme = false;
         changed.propertyTextSize = 14;
+        changed.uiTextSize = Settings::UiTextSize::Large;
         changed.rulersVisible = true;
         changed.showDimensions = true;
         changed.hintsFade = false;
@@ -82,6 +83,7 @@ TEST(SettingsFile, EverySettingRoundTrips) {
     EXPECT_EQ(0x123456u, back.canvasBackground);
     EXPECT_FALSE(back.canvasFollowsTheme);
     EXPECT_EQ(14, back.propertyTextSize);
+    EXPECT_EQ(Settings::UiTextSize::Large, back.uiTextSize);
     EXPECT_TRUE(back.rulersVisible);
     EXPECT_TRUE(back.showDimensions);
     EXPECT_FALSE(back.hintsFade);
@@ -159,11 +161,12 @@ TEST(SettingsFile, TheDockAreasRoundTrip) {
 
 TEST(SettingsFile, UnknownAndOutOfRangeValuesAreSkipped) {
     Settings bad;
-    bad.fromText("{ appearance: { theme: 'neon', canvasBackground: 'red', propertyTextSize: 99 }, pen: { spaceTapMs: 5 }, "
+    bad.fromText("{ appearance: { theme: 'neon', canvasBackground: 'red', propertyTextSize: 99, uiTextSize: 'huge' }, pen: { spaceTapMs: 5 }, "
                  "window: { x: 10, y: 10, width: 5, height: 5 }, docks: { left: { size: 10, collapsed: 'yes' } } }");
     EXPECT_EQ(Settings::ThemeChoice::Dark, bad.theme);
     EXPECT_EQ(0x2A2A2Au, bad.canvasBackground);
     EXPECT_EQ(11, bad.propertyTextSize);
+    EXPECT_EQ(Settings::UiTextSize::Medium, bad.uiTextSize);
     EXPECT_EQ(300, bad.spaceTapMs);
     EXPECT_FALSE(bad.window.known()) << "a tiny window is skipped";
     EXPECT_EQ(220.0f, bad.docks[1].size) << "a tiny dock size is skipped";

@@ -268,7 +268,7 @@ TEST_F(SwatchesTabTest, theScrollRangeFollowsTheContentWhenColoursAreAddedWithou
 }
 
 TEST_F(SwatchesTabTest, theTabHasASizeAsSoonAsItsPageIsChosenNotOnlyAfterTheDockIsResized) {
-    window().docks().setCollapsed(curvy::DockSide::Right, false);
+    window().panels().setDockCollapsed(curvy::DockSide::Right, false);
     frame_.rootView().updateLayout();
     window().documentPanel().tabs().selectTab(0);   // the Document tab shows first, as at start up
     window().documentPanel().tabs().selectTab(1);
@@ -277,7 +277,7 @@ TEST_F(SwatchesTabTest, theTabHasASizeAsSoonAsItsPageIsChosenNotOnlyAfterTheDock
 }
 
 TEST_F(SwatchesTabTest, choosingTheSwatchesTabReadsWhatIsInUseAgain) {
-    window().docks().setCollapsed(curvy::DockSide::Right, false);
+    window().panels().setDockCollapsed(curvy::DockSide::Right, false);
     document().addCircle(layer_, 100.0f, 100.0f, 30.0f, newui::Color(0.123f, 0.456f, 0.789f, 1.0f));
     EXPECT_EQ(tab().inUseCount(), 0u) << "shapes drawn after the last read do not change the list by themselves";
     window().documentPanel().tabs().selectTab(1);

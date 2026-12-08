@@ -95,7 +95,7 @@ public:
 
 ### Classes
 
-- `DimensionModel` (`include/curvy/dimensions.h`), pure data, no UI, the thing Python can also read:
+- `DimensionEditor` (`include/curvy/dimensions.h`), pure data, no UI, the thing Python can also read:
 
   ```cpp
   struct DimensionItem {
@@ -106,7 +106,7 @@ public:
       std::string target;          // what an edit changes: a node uid + parameter, or empty for "transform the selection"
       bool editable;
   };
-  class DimensionModel {
+  class DimensionEditor {
   public:
       std::vector<DimensionItem> compute(const SketchDocument&, const SelectionModel&) const;   // selection -> items
       bool apply(SketchDocument&, const SelectionModel&, const DimensionItem&, double newValue);  // one undo step
@@ -125,7 +125,7 @@ public:
   its shape node is a circle/ellipse type, with `rx == ry`, show Radius and Diameter (one label, toggled by Alt-click or a setting); an arc node
   shows the Arc angle from its sweep parameter, at the arc's midpoint. A single open or closed curve shows CurveLength (flattened path
   length via the existing flatten code). Shape kind is read from the node type of `nodeForShapeKey`, so this is a table of node
-  type -> (which parameters mean radius, sweep) kept in one place (`DimensionModel`), not scattered through tools.
+  type -> (which parameters mean radius, sweep) kept in one place (`DimensionEditor`), not scattered through tools.
 - **D2 Display.** Value formatted with `Units::format` in the document's units; hidden when the box is smaller than ~24 px on screen (or the
   label would cover the box) and while a drag moves the selection. A setting `Settings::showDimensions`.
 - **D3 Edit by typing.** Double-click a label (`Tool::inputDoubleClick`, system double-click, as groups do) opens a small `TextBox` placed over the
@@ -195,7 +195,7 @@ bool removeGuide(std::size_t);   bool clearGuides();   bool guidesLocked() const
   `CanvasView::snap(value, vertical)` (guides only, 6 px) are the hit test and the one snapping entry point; no tool calls `snap` yet (the Select tool
   does not drag shapes). The pointer marker is on the rulers (`CanvasView::setPointer`; only the ruler marks itself dirty). Presses, moves and releases on a ruler are forwarded to the canvas, so the guide drag is unchanged. A dirty ruler still repaints the canvas under its strip, clipped, and that includes building every shape's path: measure on a big document. **G2 leftovers finished (2026-11-18):** the canvas shows a resize cursor over an unlocked guide; a click in the rulers' corner or a right click on a ruler opens the ruler menu (`WorkspaceController::rulerMenuEntries`: length and angle units with the document's ticked, show/lock/clear guides, reset origin); the ruler origin is `SketchDocument::rulerOrigin` (saved as `document.rulerOrigin`, Python `doc.ruler_origin`, setup not an undo step), `Rulers::ticks` counts from it, and dragging out of the corner sets it with a crosshair preview (`GuideDrag`); the View ring's Rulers slot opens a Rulers ring (Rulers, Guides, Lock guides, Clear guides, Reset origin). Guide positions are still page coordinates. Settings has its own Units page (default length and angle). Not done: tools calling `snap`.
 
-- **D1-D5 done (2026-11-18):** `DimensionModel` (`dimensions.h`) and `DimensionOverlay` (`dimensionoverlay.h`, owned by `SelectTool`). Differences from the plan:
+- **D1-D5 done (2026-11-18):** `DimensionEditor` (`dimensions.h`) and `DimensionOverlay` (`dimensionoverlay.h`, owned by `SelectTool`). Differences from the plan:
   the kinds are Width, Height, Radius (one circle) and CurveLength (one other shape, not editable); there is no ArcAngle (no arc node exists yet) and no
   Diameter. The model has no `target` field: every edit is a document-axis scale of the selection's box (width and height about the box's top-left,
   radius about the centre), written into the transform node of each selected object, or into a shape's local transform (made when missing, by
@@ -218,7 +218,7 @@ bool removeGuide(std::size_t);   bool clearGuides();   bool guidesLocked() const
 2. **U2** `quantity:` tags + Node panel / Transform panel / tool option conversion; tag the node parameters; Settings row; Python `doc.units`.
 3. **G1** guides in the document, file, undo, Python (no UI yet), tests.
 4. **G2** `RulerView`, drag-out guides, canvas painting, snapping.
-5. **D1-D3** `DimensionModel`, overlay, typed edit.
+5. **D1-D3** `DimensionEditor`, overlay, typed edit.
 6. **D4-D5** drag edit, Python, GUI test.
 7. Later, with direct selection: edge length labels.
 

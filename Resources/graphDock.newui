@@ -67,7 +67,7 @@
                 type: "LabelStyle",
                 text: "Graph",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
                 textColor: "#f0f0f0",
                 textAlignment: "Left"
               }
@@ -86,7 +86,7 @@
                 type: "LabelStyle",
                 text: "",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textColor: "#a0a0a0",
                 textAlignment: "Right"
               },
@@ -136,7 +136,7 @@
             {
               type: "TextField",
               placeholder: "Filter by name, type or value",
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               textColor: "#f0f0f0",
               bounds: {
                 type: "Rect",
@@ -198,7 +198,7 @@
                 type: "LabelStyle",
                 text: "Node",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
                 textColor: "#f0f0f0",
                 textAlignment: "Left"
               }
@@ -217,7 +217,7 @@
                 type: "LabelStyle",
                 text: "",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textColor: "#a0a0a0",
                 textAlignment: "Right"
               },
@@ -253,7 +253,7 @@
             type: "LabelStyle",
             text: "",
             wordWrap: true,
-            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+            font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
             textColor: "#a0a0a0",
             textAlignment: "Left"
           },

@@ -59,13 +59,10 @@ namespace curvy {
             return std::to_string(count) + " " + (count == 1 ? one : many);
         }
 
-        constexpr float kDescriptionSize = 11.0f;   // the muted, descriptive text: a little smaller than the names and values
-
-        void setFontSize(Label* label, float size) {
+        // The muted, descriptive text is one size smaller than the panel's names and values.
+        void makeDescription(Label* label) {
             if (label != nullptr) {
-                Font font = label->style().font();
-                font.setSize(size);
-                label->style().setFont(font);
+                label->setControlSize(ControlSize::Mini);
             }
         }
 
@@ -74,7 +71,7 @@ namespace curvy {
             label->setTextAlignment(TextAlignment::Left);
             label->setTextRole(muted ? "MutedText" : "ControlText");
             if (muted) {
-                setFontSize(label, kDescriptionSize);
+                makeDescription(label);
             }
             parent.addChild(label);
             return label;
@@ -112,8 +109,8 @@ namespace curvy {
         inUseList_ = find<SubView>("inUseList");
         addAll_ = find<Button>("addAllInUse");
         status_ = find<Label>("status");
-        setFontSize(status_, kDescriptionSize);
-        setFontSize(usedBy_, kDescriptionSize);
+        makeDescription(status_);
+        makeDescription(usedBy_);
         if (auto* statusStyle = dynamic_cast<LabelStyle*>(&status_->style())) {
             statusStyle->setWordWrap(false);   // one line: a message that is too long is cut, not allowed to push the row's height
         }

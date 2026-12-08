@@ -48,7 +48,7 @@
           {
             type: "TextField",
             placeholder: "Type a command",
-            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+            font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
             textRole: "ControlText",
             bounds: {
               type: "Rect",
@@ -98,7 +98,7 @@
               type: "LabelStyle",
               text: "Enter runs the command, Esc closes",
               wordWrap: true,
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               textRole: "MutedText",
               textAlignment: "Left"
             },

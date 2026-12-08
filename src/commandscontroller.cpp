@@ -35,8 +35,7 @@ namespace curvy {
             {"object.flipHorizontal", "Flip horizontally", "Object"}, {"object.lock", "Lock the selection", "Object"}, {"card.color", "Colour card", "Object"},
             {"card.stroke", "Stroke card", "Object"}, {"edit.duplicate", "Duplicate", "Edit"}, {"edit.delete", "Delete", "Edit"},
             {"arrange.bringToFront", "Bring to front", "Arrange"}, {"arrange.bringForward", "Bring forward", "Arrange"},
-            {"arrange.sendBackward", "Send backward", "Arrange"}, {"arrange.sendToBack", "Send to back", "Arrange"},
-            {"timeline.curves", "Timeline: keys / curves", "Timeline"}, {"timeline.fullView", "Timeline: full view in the canvas area", "Timeline"}};
+            {"arrange.sendBackward", "Send backward", "Arrange"}, {"arrange.sendToBack", "Send to back", "Arrange"}};
         for (const Planned& entry : planned) {
             if (registry_.has(entry.id)) {
                 continue;

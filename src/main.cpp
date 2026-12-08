@@ -17,6 +17,7 @@
 #endif
 #include "newui/application.h"
 #include "newui/bundle.h"
+#include "newui/fontmanager.h"
 #include "newui/frame.h"
 #include "newui/rootview.h"
 
@@ -97,6 +98,7 @@ int main(int argc, char** argv) {
     const std::string settingsPath = options.dumpViews ? std::string() : (options.settingsPath.empty() ? curvy::Settings::defaultPath() : options.settingsPath);
     curvy::Settings settings = curvy::Settings::load(settingsPath);
     curvy::WorkspaceController::applyTheme(settings.darkTheme());
+    newui::FontManager::setUiScale(settings.uiScale());   // before the layout loads, so nothing is laid out twice
     newui::Application& app = newui::Application::instance();
     app.setName("curvy");
     newui::Frame* frame = app.createFrame<newui::Frame>();

@@ -55,7 +55,7 @@
               type: "LabelStyle",
               text: "Choose which pages of the file to import. Each page becomes an artboard.",
               wordWrap: true,
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               textAlignment: "Left"
             }
           }
@@ -92,7 +92,7 @@
               type: "LabelStyle",
               text: "File",
               wordWrap: true,
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               textAlignment: "Left"
             },
             desiredSize: { type: "Size", width: 120, height: 17 },
@@ -113,7 +113,7 @@
               type: "LabelStyle",
               text: "document.pdf",
               wordWrap: true,
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               textAlignment: "Left"
             }
           }
@@ -150,7 +150,7 @@
               type: "LabelStyle",
               text: "Pages in file",
               wordWrap: true,
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               textAlignment: "Left"
             },
             desiredSize: { type: "Size", width: 120, height: 17 },
@@ -171,7 +171,7 @@
               type: "LabelStyle",
               text: "20",
               wordWrap: true,
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               textAlignment: "Left"
             }
           }
@@ -208,7 +208,7 @@
               type: "LabelStyle",
               text: "Import",
               wordWrap: true,
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               textAlignment: "Left"
             },
             desiredSize: { type: "Size", width: 120, height: 17 },
@@ -258,7 +258,7 @@
               type: "LabelStyle",
               text: "Number of pages",
               wordWrap: true,
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               textAlignment: "Left"
             },
             desiredSize: { type: "Size", width: 120, height: 17 },
@@ -267,7 +267,7 @@
           {
             type: "TextField",
             text: "1",
-            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+            font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
             bounds: {
               type: "Rect",
               pos: { type: "Point", x: 126, y: 3 },
@@ -302,7 +302,7 @@
               type: "LabelStyle",
               text: "For specific pages, list page numbers and ranges: 1,5,10 or 2-4,9.",
               wordWrap: true,
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               textAlignment: "Left"
             }
           }
@@ -343,7 +343,7 @@
             name: "pagesImportButton",
             style: {
               type: "ThemedButtonStyle",
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
             },
           },
           {
@@ -358,7 +358,7 @@
             name: "pagesCancelButton",
             style: {
               type: "ThemedButtonStyle",
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
             },
           }
         ]

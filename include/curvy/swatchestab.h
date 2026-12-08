@@ -1,7 +1,7 @@
 #pragma once
 
 #include "curvy/noderef.h"
-#include "curvy/panelsmenu.h"
+#include "curvy/popupmenu.h"
 #include "curvy/sketchdocument.h"
 #include "curvy/swatchpalettes.h"
 

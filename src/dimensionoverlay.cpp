@@ -5,6 +5,7 @@
 #include "curvy/settings.h"
 #include "curvy/sketchdocument.h"
 #include "curvy/theme.h"
+#include "curvy/uifont.h"
 #include "curvy/units.h"
 
 #include <newui/font.h>
@@ -42,15 +43,15 @@ namespace curvy {
     }
 
     DimensionOverlay::DimensionOverlay(ToolContext context)
-        : context_(std::move(context)), model_(context_.document, context_.selection) {
+        : context_(std::move(context)), editor_(context_.document, context_.selection) {
         scrub_.onBegin += [this](NumberScrubber&, double& value) {
-            if (!scrubKind_.has_value() || !model_.begin(*scrubKind_)) {
+            if (!scrubKind_.has_value() || !editor_.begin(*scrubKind_)) {
                 if (scrubKind_.has_value()) {
-                    context_.say(model_.message());
+                    context_.say(editor_.message());
                 }
                 return SyncReturn(SyncReturn::Ignored);
             }
-            for (const DimensionItem& item : model_.compute()) {
+            for (const DimensionItem& item : editor_.compute()) {
                 if (item.kind == *scrubKind_) {
                     value = Units::toDisplay(item.value, Quantity::Length, context_.document.units(), double(context_.document.ppi()));
                 }
@@ -59,17 +60,17 @@ namespace curvy {
         };
         scrub_.onChange += [this](NumberScrubber&, double value) {
             const double scale = Units::displayScale(Quantity::Length, context_.document.units(), double(context_.document.ppi()));
-            if (!model_.preview(value * scale, aboutPivot_)) {
-                context_.say(model_.message());
+            if (!editor_.preview(value * scale, aboutPivot_)) {
+                context_.say(editor_.message());
             }
             context_.canvas.style().markDirty();
             return SyncReturn::Handled;
         };
         scrub_.onEnd += [this](NumberScrubber&, bool changed) {
             if (changed && !abandon_) {
-                model_.commit();
+                editor_.commit();
             } else {
-                model_.cancel();
+                editor_.cancel();
             }
             scrubKind_.reset();
             context_.canvas.style().markDirty();
@@ -101,16 +102,15 @@ namespace curvy {
             return;
         }
         BLBox box;
-        const std::vector<DimensionItem> items = model_.compute();
-        if (items.empty() || !model_.bounds(box)) {
+        const std::vector<DimensionItem> items = editor_.compute();
+        if (items.empty() || !editor_.bounds(box)) {
             return;
         }
         const double zoom = double(context_.canvas.zoom());
         const bool wideEnough = (box.x1 - box.x0) * zoom >= kMinBoxPixels;
         const bool tallEnough = (box.y1 - box.y0) * zoom >= kMinBoxPixels;
 
-        Font font = FontManager::getSystemFont(SystemUIFont::Message);
-        font.setSize(11.0f);
+        const Font font = uiFont(11.0f);
         for (const DimensionItem& item : items) {
             const bool fits = item.kind == DimensionItem::Kind::Height ? tallEnough
                               : item.kind == DimensionItem::Kind::CurveLength ? (wideEnough || tallEnough)
@@ -159,16 +159,16 @@ namespace curvy {
         return std::nullopt;
     }
 
-    const std::vector<DimensionModel::PivotMark>& DimensionOverlay::pivotMarks() {
+    const std::vector<DimensionEditor::PivotMark>& DimensionOverlay::pivotMarks() {
         marks_.clear();
         if (shown()) {
-            marks_ = model_.pivots();   // read live, so a mark being dragged is drawn where the graph now has it
+            marks_ = editor_.pivots();   // read live, so a mark being dragged is drawn where the graph now has it
         }
         return marks_;
     }
 
     std::optional<std::size_t> DimensionOverlay::pivotAt(const Point& view) {
-        const std::vector<DimensionModel::PivotMark>& marks = pivotMarks();
+        const std::vector<DimensionEditor::PivotMark>& marks = pivotMarks();
         for (std::size_t i = marks.size(); i > 0; --i) {
             const BLPoint at = context_.canvas.toView(marks[i - 1].at);
             if (std::hypot(at.x - double(view.x), at.y - double(view.y)) <= kPivotGrab) {
@@ -185,8 +185,8 @@ namespace curvy {
             if (!mark.has_value()) {
                 return false;
             }
-            if (!model_.beginPivotMove(marks_[*mark])) {
-                context_.say(model_.message());
+            if (!editor_.beginPivotMove(marks_[*mark])) {
+                context_.say(editor_.message());
                 return true;
             }
             pivotDrag_ = true;
@@ -202,7 +202,7 @@ namespace curvy {
 
     void DimensionOverlay::move(const Point& view, std::uint32_t keys) {
         if (pivotDrag_) {
-            model_.previewPivotMove(context_.canvas.toDocument(view));
+            editor_.previewPivotMove(context_.canvas.toDocument(view));
             context_.canvas.style().markDirty();
             return;
         }
@@ -218,9 +218,9 @@ namespace curvy {
         if (pivotDrag_) {
             pivotDrag_ = false;
             if (!abandon_) {
-                model_.commit();
+                editor_.commit();
             } else {
-                model_.cancel();
+                editor_.cancel();
             }
             context_.canvas.style().markDirty();
             return;
@@ -289,8 +289,8 @@ namespace curvy {
             context_.say("'" + text + "' is not a length");
             return false;
         }
-        if (!model_.apply(kind, points)) {
-            context_.say(model_.message().empty() ? "Nothing changed" : model_.message());
+        if (!editor_.apply(kind, points)) {
+            context_.say(editor_.message().empty() ? "Nothing changed" : editor_.message());
             return false;
         }
         context_.canvas.style().markDirty();
@@ -329,10 +329,10 @@ namespace curvy {
         const BLRgba32 ink = rgb(Theme::current().dimension);
         const BLRgba32 halo = rgb(Theme::current().onAccent, 0xE0);
         ctx.set_stroke_width(3.0);
-        for (const DimensionModel::PivotMark& mark : pivotMarks()) {
+        for (const DimensionEditor::PivotMark& mark : pivotMarks()) {
             const BLPoint at = context_.canvas.toView(mark.at);
             const double r = kPivotRadius;
-            if (mark.level == DimensionModel::PivotMark::Level::Object) {
+            if (mark.level == DimensionEditor::PivotMark::Level::Object) {
                 BLPath diamond;
                 diamond.move_to(at.x, at.y - r - 1.0);
                 diamond.line_to(at.x + r + 1.0, at.y);
@@ -360,14 +360,13 @@ namespace curvy {
             return;
         }
         BLBox box;
-        if (model_.bounds(box)) {
+        if (editor_.bounds(box)) {
             const BLPoint a = context_.canvas.toView(BLPoint(box.x0, box.y0));
             const BLPoint b = context_.canvas.toView(BLPoint(box.x1, box.y1));
             ctx.set_stroke_width(1.0);
             ctx.stroke_rect(BLRect(a.x, a.y, b.x - a.x, b.y - a.y), rgb(Theme::current().dimension, 0xB0));
         }
-        Font font = FontManager::getSystemFont(SystemUIFont::Message);
-        font.setSize(11.0f);
+        const Font font = uiFont(11.0f);
         BLFont* blFont = font.blFont();
         for (const Label& label : labels_) {
             const Rect& r = label.rect;

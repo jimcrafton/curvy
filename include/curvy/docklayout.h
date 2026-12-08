@@ -1,13 +1,14 @@
 #pragma once
 
-#include "curvy/dockcontroller.h"
-
 #include <cstddef>
 #include <functional>
 #include <string>
 #include <vector>
 
 namespace curvy {
+
+    // The four dock areas around the canvas; the order is Settings::docks's.
+    enum class DockSide { Top, Left, Right, Bottom };
 
     // The state of one panel (docs/mockups/dockPanels.html): which dock it belongs to, whether it can leave it, and what it is doing now.
     // @reflect ignore=true

@@ -15,12 +15,12 @@ namespace {
         }
 
         void openDock() {
-            window().docks().setCollapsed(curvy::DockSide::Right, false);
+            window().panels().setDockCollapsed(curvy::DockSide::Right, false);
             frame_.rootView().updateLayout();
         }
 
         void closeDock() {
-            window().docks().setCollapsed(curvy::DockSide::Right, true);
+            window().panels().setDockCollapsed(curvy::DockSide::Right, true);
             frame_.rootView().updateLayout();
         }
 

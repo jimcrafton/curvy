@@ -1,5 +1,6 @@
 #include "curvy/radialmenu.h"
 #include "curvy/theme.h"
+#include "curvy/uifont.h"
 
 #include <newui/font.h>
 #include <newui/fontmanager.h>
@@ -188,11 +189,8 @@ namespace curvy {
             return;
         }
         const Theme& theme = Theme::current();
-        Font font = FontManager::getSystemFont(SystemUIFont::Message);
-        font.setSize(12.0f);
-        font.setBold(true);
-        Font tiny = FontManager::getSystemFont(SystemUIFont::Message);
-        tiny.setSize(10.0f);
+        const Font font = uiFont(*this, 12.0f, true);
+        const Font tiny = uiFont(*this, 10.0f);
         BLFont* blFont = font.blFont();
         BLFont* blSmall = tiny.blFont();
         const int count = int(ring_.slots.size());

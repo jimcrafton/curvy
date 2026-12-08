@@ -71,7 +71,7 @@ Ordered roughly by dependency. Items marked (jit) are changes in jitnodes.
 
 ### B. Keys and easing
 - [x] Key at playhead from the UI (2026-11-29): the diamond keys one parameter; `timeline.key` (K) / `timeline.unkey` (Shift+K) key the selection's transforms; auto-key (Timeline panel switch, `timeline.autoKey`) keys any float parameter that is edited
-- [ ] (jit) Bezier easing / tangents per key (today only constant/linear/smooth); ease in/out presets, key tangent handles
+- [x] (jit) Bezier easing / tangents per key; ease in/out presets, key tangent handles (2026-12-02, AN-04: `KeyInterp::bezier`, in / out slope and influence per key, `KeyTangent` free / automatic, `makeBezier`, `easeKey`; timeline Ease ring Bezier / Ease in / out / in-out / Auto; Python `ease_keys`, `key_handles`, `set_key_handles`). Handles are dragged in the timeline's Curves mode (AN-15 stage 5)
 - [ ] (jit) Typed keys: int, enum/choice, bool, colour (needed for switch layers, visibility, drawing substitution). Today only float is keyable; string params are not animatable
 - [ ] (jit) Per-key interpolation editing API with undo; key copy/paste/retime helpers (curvy-side `putKey` only creates linear keys)
 - [ ] Keyed-parameter indicators on canvas objects and in the graph view
@@ -80,9 +80,9 @@ Ordered roughly by dependency. Items marked (jit) are changes in jitnodes.
 - [ ] Keyed rows panel: Selected / All tree, summary rows, collapse, scroll
 - [ ] Key selection model (parameter, key) pairs; click, shift-click, box-select, select all/at frame
 - [ ] Drag to retime with snapping; G move, E scale about playhead; copy/paste/duplicate; insert/remove frames (ripple)
-- [ ] Interpolation change for selection (Smooth/Linear/Step, plus Bezier once B lands)
-- [ ] Curves view (normalized curves, two-axis key drag)
-- [ ] Full dopesheet / xsheet view (Tab)
+- [x] Interpolation change for selection (Smooth/Linear/Step/Bezier and the ease presets, timeline Ease ring)
+- [x] Curves view (normalized curves, two-axis key drag) (2026-12-02, AN-15 stage 5: timeline Curves mode with Normalise / Fit, handle drag with Alt to break, expression curves, chips, edit one curve, full view; `docs/timeline-research.md` step 5)
+- [x] Full dopesheet / xsheet view (Tab) (2026-12-02, AN-15 stages 5-6: full view over the canvas with Tab; Preview panel opens beside it; Xsheet panel with typed exposures; `docs/timeline-research.md` steps 5 and 6)
 - [ ] Layer-style rows: eye/solo/lock, in/out bars per object (needs per-object time range support, see D)
 
 ### D. Document and object model

@@ -75,7 +75,7 @@
                 type: "LabelStyle",
                 text: "Ramp",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
                 textRole: "ControlText",
                 textAlignment: "Left"
               }
@@ -94,7 +94,7 @@
                 type: "LabelStyle",
                 text: "remap1 / ramp",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textRole: "MutedText",
                 textAlignment: "Left"
               }
@@ -179,7 +179,7 @@
                     type: "LabelStyle",
                     text: "Point 3 of 4",
                     wordWrap: true,
-                    font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+                    font: { type: "Font", name: "", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
                     textRole: "HighlightBackground",
                     textAlignment: "Left"
                   }
@@ -195,7 +195,7 @@
                   name: "rampAdd",
                   style: {
                     type: "ThemedButtonStyle",
-                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                    font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                   },
                 },
                 {
@@ -209,7 +209,7 @@
                   name: "rampDelete",
                   style: {
                     type: "ThemedButtonStyle",
-                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                    font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                   },
                 }
               ]
@@ -244,7 +244,7 @@
                     type: "LabelStyle",
                     text: "Position",
                     wordWrap: true,
-                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                     textRole: "MutedText",
                     textAlignment: "Left"
                   },
@@ -254,7 +254,7 @@
                 {
                   type: "TextField",
                   text: "0.68",
-                  font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                  font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                   textRole: "ControlText",
                   bounds: {
                     type: "Rect",
@@ -276,7 +276,7 @@
                     type: "LabelStyle",
                     text: "Value",
                     wordWrap: true,
-                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                     textRole: "MutedText",
                     textAlignment: "Left"
                   },
@@ -286,7 +286,7 @@
                 {
                   type: "TextField",
                   text: "0.92",
-                  font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                  font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                   textRole: "ControlText",
                   bounds: {
                     type: "Rect",
@@ -327,7 +327,7 @@
                     type: "LabelStyle",
                     text: "To next",
                     wordWrap: true,
-                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                     textRole: "MutedText",
                     textAlignment: "Left"
                   },
@@ -358,7 +358,7 @@
                     type: "LabelStyle",
                     text: "Preset",
                     wordWrap: true,
-                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                     textRole: "MutedText",
                     textAlignment: "Left"
                   },
@@ -373,6 +373,7 @@
                     size: { type: "Size", width: 115, height: 22 }
                   },
                   name: "rampPreset",
+                  controlSize: "Mini",
                   desiredSize: { type: "Size", width: 115, height: 22 },
                   desiredSizeOverride: true
                 }
@@ -391,7 +392,7 @@
                 type: "LabelStyle",
                 text: "TEXT",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textRole: "MutedText",
                 textAlignment: "Left"
               },
@@ -401,7 +402,7 @@
             {
               type: "TextField",
               text: "0 0 monotone, 0.4 0.55 monotone, 0.68 0.92 monotone, 1 0.95",
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               textRole: "ControlText",
               bounds: {
                 type: "Rect",
@@ -425,7 +426,7 @@
                 type: "LabelStyle",
                 text: "",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textRole: "HighlightBackground",
                 textAlignment: "Left"
               },
@@ -460,7 +461,7 @@
                   name: "rampReset",
                   style: {
                     type: "ThemedButtonStyle",
-                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                    font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                   },
                 },
                 {
@@ -477,7 +478,7 @@
                     type: "LabelStyle",
                     text: "Drag points. Click the curve to add one. Shift lets two points share a position (a step).",
                     wordWrap: true,
-                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                     textRole: "MutedText",
                     textAlignment: "Left"
                   },

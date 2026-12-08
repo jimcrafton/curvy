@@ -18,7 +18,7 @@ namespace curvy {
     // measurement live and ends as one undo step (the Transform panel's scrub: Shift and Ctrl+Shift give finer steps); a double-click on one
     // opens a field over it where a value is typed ("12", "3mm", "1 in"), Enter applies it and Esc leaves it. Owned by the Select tool, which
     // offers it presses and moves first. Labels are hidden while the box is too small on screen to hold them, and when Settings::showDimensions
-    // is off. The model is DimensionModel, so a script reaches the same numbers.
+    // is off. The measuring and editing is DimensionEditor's, so a script reaches the same numbers.
     // @reflect ignore=true
     class DimensionOverlay {
     public:
@@ -46,7 +46,7 @@ namespace curvy {
         bool scrubbing() const { return scrub_.active() || pivotDrag_; }
 
         // The pivot marks as they are drawn now (empty when hidden). A shape's is a ring with a cross, a layer's or group's a filled diamond.
-        const std::vector<DimensionModel::PivotMark>& pivotMarks();
+        const std::vector<DimensionEditor::PivotMark>& pivotMarks();
         std::optional<std::size_t> pivotAt(const newui::Point& view);
 
         // A double-click on an editable label opens the field over it.
@@ -71,9 +71,9 @@ namespace curvy {
         void paintPivots(BLContext& ctx);
 
         ToolContext context_;
-        DimensionModel model_;
+        DimensionEditor editor_;
         std::vector<Label> labels_;
-        std::vector<DimensionModel::PivotMark> marks_;
+        std::vector<DimensionEditor::PivotMark> marks_;
         bool pivotDrag_ = false;
         bool aboutPivot_ = false;
         NumberScrubber scrub_;

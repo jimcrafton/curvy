@@ -117,6 +117,8 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | --- | --- | --- | --- |
 | `view.fitPage` | Zoom to fit the page | View ring 0 | wired |
 | `panel.activity` | Show the Activity panel (background tasks and the message log), expanded, in the right dock (allowed while busy) | - (the hint bar's problems badge) | wired |
+| `panel.preview` | Show the Preview panel (the page at the playhead; a click selects a shape), expanded, in the right dock (allowed while busy; the timeline's full view opens it too) | - | wired |
+| `panel.xsheet` | Show the Xsheet panel (the exposure sheet of the timeline's rows; typed numbers set frames), expanded, in the right dock (allowed while busy) | - | wired |
 | `view.toolbar` | Show / hide the left dock | View ring T | wired |
 | `view.properties` | Show / hide the right dock | View ring P | wired |
 | `view.theme` | Toggle dark / light theme (allowed while busy) | View ring L | wired |
@@ -135,14 +137,19 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `timeline.unkey` | Remove the selection's transform keys at the current frame, one undo step (the last key leaves the value as a plain number) | Shift+K (canvas) | wired |
 | `timeline.autoKey` | Auto-key on / off: while on, an edit of a parameter that is not keyed makes a key at the current frame (not saved); also the Timeline panel's Auto-key switch | none (command palette; bindable on the Keyboard page) | wired |
 | `timeline.easeLinear` / `timeline.easeSmooth` / `timeline.easeStep` | Set the interpolation after each selected key (Step holds the value), one undo step; disabled with no key selected | Ease ring L / S / T | wired |
+| `timeline.easeBezier` | Make the segment after each selected key bezier with the shape it has now (handles added where the curve already is), one undo step | Ease ring B | wired |
+| `timeline.easeIn` / `timeline.easeOut` / `timeline.easeInOut` | Ease into / out of / into and out of each selected key: the segments on that side become bezier, the key's handle goes flat reaching half the segment (`TimelineController::kEaseInfluence`), one undo step | Ease ring I / O / N | wired |
+| `timeline.autoTangents` | Give the selected keys automatic tangents (slopes from the neighbouring keys, flat at peaks and ends, no overshoot); the segments on both sides become bezier, one undo step | Ease ring A | wired |
 | `timeline.copyKeys` | Copy the selected keys (values, ease, spacing); disabled with no key selected | Timeline ring C | wired |
 | `timeline.pasteKeys` | Paste the copied keys on the parameters they came from, the earliest at the playhead, one undo step; a key already there is replaced; parameters gone or driven by an expression are skipped; the pasted keys become the selection. Disabled until something is copied; New / open forgets the copy | Timeline ring V | wired |
 | `timeline.deleteKeys` | Delete the selected keys, one undo step (a parameter's last key leaves a plain number) | Timeline ring X | wired |
 | `timeline.scaleKeys50` / `80` / `125` / `200` | Scale the selected keys' timing about the playhead, one undo step, keys on whole frames | Scale ring 1 / 2 / 3 / 4 | wired |
 | `timeline.scope` | Timeline rows: the selection's layers / all layers | Rows ring A | wired |
 | `timeline.pin` | Pin the timeline rows to the objects selected now / follow the selection again (New / open unpins) | Rows ring P | wired |
-| `timeline.curves` | Switch the timeline between keys and curves (stage 5) | Timeline ring U | planned |
-| `timeline.fullView` | The timeline as a full view in the canvas area with a "Canvas > Dope sheet" crumb (stage 5) | Timeline ring F | planned |
+| `timeline.curves` | Switch the timeline between Keys and Curves mode (the ring slot reads "Keys" in Curves mode); shows the timeline when hidden | Timeline ring U | wired |
+| `timeline.fullView` | The timeline over the canvas area with a "Canvas > Dope sheet" crumb, the bottom dock collapsed meanwhile; leaving puts both back. Needs an open document; showing the graph leaves it | Timeline ring F; Tab over the timeline (and Tab, Esc or a click on the crumb to leave) | wired |
+| `timeline.normalise` | Curves mode: each curve spans the height / one shared value scale with a value axis (the bar's Normalise) | Rows ring N | wired |
+| `timeline.fit` | Curves mode: frame the shown curves again (the bar's Fit); disabled in Keys mode | Rows ring T | wired |
 | `view.renderer` | Switch the document's renderer between the full Render node and the outline-only Proxy Renderer (one undo step; disabled while there is no render node) | none (command palette; bindable on the Keyboard page) | wired |
 | `view.toggleRulers` | Show / hide rulers | Rulers ring R | wired |
 | `view.toggleGuides` | Show / hide guides | Rulers ring G | wired |

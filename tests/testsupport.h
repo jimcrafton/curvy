@@ -24,8 +24,8 @@
 #include "curvy/pythonnodetrust.h"
 #include "curvy/radialmenu.h"
 #include "curvy/scripteditorpanel.h"
+#include "curvy/scriptingcontroller.h"
 #include "curvy/scriptmodule.h"
-#include "curvy/scriptsmenu.h"
 #include "curvy/selectpanel.h"
 #include "curvy/sketchdocument.h"
 #include "curvy/snaptool.h"
@@ -52,6 +52,7 @@
 
 #include <newui/application.h>
 #include <newui/bundle.h>
+#include <newui/fontmanager.h>
 #include <newui/frame.h>
 #include <newui/rootview.h>
 #include <newui/runloop.h>
@@ -107,6 +108,7 @@ namespace curvytest {
         void SetUp() override {
             registerReflection();
             curvy::WorkspaceController::applyTheme(true);
+            newui::FontManager::setUiScale(1.0f);   // the text size is global: a test that changed it must not reach the next
             newui::Application& app = newui::Application::instance();
             app.setName("curvy");
             app.setFrame(&frame_);

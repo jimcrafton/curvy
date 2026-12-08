@@ -15,12 +15,13 @@ namespace curvy {
     // bar with the frame being shown, the range and frame rate, First / Previous / Play / Next / Last, Loop, Key and Auto-key, then the
     // ruler (TimelineRuler) over the rows: the headers (TimelineHeaders) at the left and the lanes (TimelineLanes) under the ruler, scrolled
     // together. It only shows a TimelineState and the rows it is given and says what the user did; TimelineController owns the playhead and
-    // the rows. The crumb (full view) and the Curves-only parts of the bar are hidden.
+    // the rows. In Curves mode the bar also has Normalise, Fit and the readout; in the full view (the timeline over the canvas area) it
+    // starts with the "Canvas > Dope sheet" crumb. Which curves show, the edited curve and the value ranges are the view's own.
     // @reflect ignore=true
     class TimelineView : public newui::Component {
     public:
         // @reflect ignore=true
-        enum class Action { First, Previous, PlayStop, Next, Last, Loop, Key, AutoKey };
+        enum class Action { First, Previous, PlayStop, Next, Last, Loop, Key, AutoKey, Normalise, Fit, LeaveFullView };
 
         // Loads the timeline as a child of `parent`, which owns the view, gives it its size and lets it fill the space. Throws
         // std::runtime_error when the resource does not load.
@@ -44,6 +45,21 @@ namespace curvy {
         // Where the pointer is over the ruler or the rows (view() coordinates), when the mouse is over the timeline; for Space there.
         std::optional<newui::Point> pointer() const;
 
+        // Curves mode, Normalise on or off. Entering Curves frames the curves (fitCurves).
+        void showCurves(bool curves, bool normalise);
+        // Frames every shown curve again: each its own range, and one shared range over them all.
+        void fitCurves();
+        bool isCurveShown(const CurveId& curve) const { return shown_.hidden.count(curve) == 0; }
+        void setCurveShown(const CurveId& curve, bool shown);
+        std::optional<CurveId> editedCurve() const { return shown_.edited; }
+        // The only curve that takes edits (the others are drawn thin); none: every shown curve does.
+        void setEditedCurve(std::optional<CurveId> curve);
+        std::string readout() const;
+
+        // Moves the timeline over `over` (filling it) for the full view, or back into its dock with nullptr.
+        void setFullView(newui::SubView* over);
+        bool isFullView() const;
+
         newui::Delegate<TimelineView, Action> onAction;
         // A press on the twirl of a layer, group or the document's row.
         newui::Delegate<TimelineView, const TimelineRow&> onRowToggled;
@@ -55,8 +71,17 @@ namespace curvy {
     private:
         void readFrame();
         void fill(newui::View& placeholder, newui::SubView& content);
+        // Gives a range to every curve that has none yet (a new curve, or a shown one before the first shared range).
+        void frameNewCurves();
+        void markRows();
 
         newui::SubView* view_ = nullptr;
+        newui::SubView* home_ = nullptr;
+        newui::SubView* sizedHost_ = nullptr;
+        newui::View* crumb_ = nullptr;
+        newui::Button* normalise_ = nullptr;
+        newui::Button* fit_ = nullptr;
+        newui::Label* readout_ = nullptr;
         newui::Button* play_ = nullptr;
         newui::Button* loop_ = nullptr;
         newui::Button* autoKey_ = nullptr;

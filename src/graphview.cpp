@@ -2,6 +2,7 @@
 
 #include "curvy/graphoverviews.h"
 #include "curvy/theme.h"
+#include "curvy/uifont.h"
 
 #include <jitnodes/graph/network.h>
 #include <jitnodes/graph/subnet.h>
@@ -40,7 +41,7 @@ namespace curvy {
         onMouseWheel.add(this, &GraphView::handleMouseWheel);
         onKeyDown.add(this, &GraphView::handleKeyDown);
         onSizeChanged.add(this, &GraphView::handleSizeChanged);
-        modelConnection_ = model_->onChanged.add([this](SelectionModel&) {
+        modelConnection_ = model_->onChanged.add([this](Model&) {
             selectionChanged();
             return SyncReturn::Ignored;
         });
@@ -57,7 +58,7 @@ namespace curvy {
         }
         model_->onChanged.remove(modelConnection_);
         model_ = next;
-        modelConnection_ = model_->onChanged.add([this](SelectionModel&) {
+        modelConnection_ = model_->onChanged.add([this](Model&) {
             selectionChanged();
             return SyncReturn::Ignored;
         });
@@ -100,9 +101,10 @@ namespace curvy {
         }
         scope_ = document_->scopeOfSubnet(subnet);
         fitted_ = false;
-        if (!model_->clear()) {
+        if (model_->empty()) {
             selectionChanged();   // the level changed even when nothing was selected
         }
+        model_->clear();
         return true;
     }
 
@@ -895,8 +897,7 @@ namespace curvy {
             ctx.stroke_rect(BLRect(left, top, w, h));
         }
 
-        Font font = FontManager::getSystemFont(SystemUIFont::Message);
-        font.setSize(11.0f);
+        const Font font = uiFont(*this, 11.0f);
         if (BLFont* blFont = font.blFont(); blFont != nullptr && all.empty() && blFont->is_valid()) {
             const std::string text = "(empty)";
             ctx.set_fill_style(BLRgba32(Theme::argb(theme.textMuted)));

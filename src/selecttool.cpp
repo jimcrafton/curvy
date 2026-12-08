@@ -240,7 +240,11 @@ namespace curvy {
         SelectionModel& selection = context_.selection;
         const std::optional<ShapeHit> hit = hitAt(pt);
         if (!hit.has_value() || hit->key.empty()) {   // an anonymous shape has no node to name
-            return !additive && selection.clear();
+            if (additive || selection.empty()) {
+                return false;
+            }
+            selection.clear();
+            return true;
         }
         const NodeRef pick = selection.pickShapeKey(hit->key);
         bool changed = false;

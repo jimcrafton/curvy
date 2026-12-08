@@ -33,6 +33,7 @@ namespace curvy {
         constexpr const char* eraserNames[] = {"erase", "undo", "nothing"};
         constexpr const char* regionNames[] = {"rectangle", "ellipse", "freehand", "polygon"};
         constexpr const char* containmentNames[] = {"inside", "touches"};
+        constexpr const char* uiTextSizeNames[] = {"small", "medium", "large"};
         constexpr float defaultDockSize[Settings::dockCount] = {64.0f, 220.0f, 268.0f, 120.0f};
 
         bool find(const json5::value& object, const char* key, json5::value& out) {
@@ -122,6 +123,32 @@ namespace curvy {
         return names[index];
     }
 
+    float Settings::uiScale(UiTextSize size) {
+        switch (size) {
+            case UiTextSize::Small:
+                return 0.9f;
+            case UiTextSize::Large:
+                return 1.15f;
+            case UiTextSize::Medium:
+                break;
+        }
+        return 1.0f;
+    }
+
+    const char* Settings::uiTextSizeName(UiTextSize size) {
+        return uiTextSizeNames[int(size)];
+    }
+
+    bool Settings::parseUiTextSize(const std::string& name, UiTextSize& size) {
+        for (int i = 0; i < 3; ++i) {
+            if (name == uiTextSizeNames[i]) {
+                size = UiTextSize(i);
+                return true;
+            }
+        }
+        return false;
+    }
+
     void Settings::resetPage(SettingsPage page) {
         const Settings defaults;
         switch (page) {
@@ -130,6 +157,7 @@ namespace curvy {
                 canvasBackground = defaults.canvasBackground;
                 canvasFollowsTheme = defaults.canvasFollowsTheme;
                 propertyTextSize = defaults.propertyTextSize;
+                uiTextSize = defaults.uiTextSize;
                 break;
             case SettingsPage::Workspace:
                 rulersVisible = defaults.rulersVisible;
@@ -214,6 +242,7 @@ namespace curvy {
         text("canvasBackground", hexColor(canvasBackground));
         flag("canvasFollowsTheme", canvasFollowsTheme);
         number("propertyTextSize", propertyTextSize);
+        text("uiTextSize", uiTextSizeNames[int(uiTextSize)]);
         b["appearance"] = b.pop();
 
         b.push_object();
@@ -344,6 +373,9 @@ namespace curvy {
             readColor(g, "canvasBackground", canvasBackground);
             readBool(g, "canvasFollowsTheme", canvasFollowsTheme);
             readInt(g, "propertyTextSize", propertyTextSize, 10, 20);
+            choice = int(uiTextSize);
+            readChoice(g, "uiTextSize", choice, uiTextSizeNames);
+            uiTextSize = UiTextSize(choice);
         }
         if (group(root, "workspace", g)) {
             readBool(g, "rulersVisible", rulersVisible);

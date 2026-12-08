@@ -101,7 +101,7 @@ namespace curvy {
             refreshPublishState();
             return SyncReturn::Handled;
         });
-        selectionChanged_ = graph_.view().selectionModel().onChanged.add([this](SelectionModel&) {
+        selectionChanged_ = graph_.view().selectionModel().onChanged.add([this](Model&) {
             refreshPreviewStrip();
             refreshPublishState();
             return SyncReturn::Handled;

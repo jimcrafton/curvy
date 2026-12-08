@@ -2,6 +2,7 @@
 
 #include "curvy/nodepanel.h"
 #include "curvy/theme.h"
+#include "curvy/uifont.h"
 
 #include <newui/mouse_constants.h>
 
@@ -189,7 +190,7 @@ namespace curvy {
     void ColorPickerCard::layoutCard() {
         static const char* const captions[4][4] = {{"R", "G", "B", ""}, {"H", "S", "B", ""}, {"C", "M", "Y", "K"}, {"Gray", "", "", ""}};
         const std::size_t mode = static_cast<std::size_t>(mode_);
-        const float row = FontManager::getSystemFont(SystemUIFont::Message).controlHeight();
+        const float row = controlRowHeight(effectiveControlSize());
         wheel_->setBounds(Rect((kWidth - kWheel) * 0.5f, kMargin, kWheel, kWheel));
         float y = kMargin + kWheel + 6.0f;
         modes_->setBounds(Rect(kMargin, y, kWidth - 2.0f * kMargin, row));

@@ -35,14 +35,6 @@ namespace curvy {
             return text;
         }
 
-        void setFontSize(Label* label, float size) {
-            if (label != nullptr) {
-                Font font = label->style().font();
-                font.setSize(size);
-                label->style().setFont(font);
-            }
-        }
-
     }
 
     AssetManagerPanel::AssetManagerPanel(std::shared_ptr<AssetManagerModel> model)
@@ -92,21 +84,20 @@ namespace curvy {
         listScroll_->addChild(assets_);
         wireList();
         actions_->setLayout(nullptr);
-        setFontSize(status_, 11.0f);
+        status_->setControlSize(ControlSize::Mini);   // muted status text, one size smaller than the panel
         status_->setTextRole("MutedText");
 
         wire();
-        model_.onChanged = [this]() { refresh(); };
+        connect(model_.onChanged, [this](Model&) {
+            refresh();
+            return SyncReturn::Handled;
+        });
         body().onSizeChanged += [this](View&, const Size&) {
             layoutAll();
             return SyncReturn::Ignored;
         };
         setPreferredBodyHeight(kPreferredHeight);
         refresh();
-    }
-
-    AssetManagerPanel::~AssetManagerPanel() {
-        model_.onChanged = nullptr;
     }
 
     void AssetManagerPanel::say(const std::string& message) {

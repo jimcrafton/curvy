@@ -135,6 +135,8 @@ namespace curvy::settingsdialog {
 
             dropDown("themeChoice", {"Dark", "Light", "Follow Windows"},
                 [this] { return int(working_.theme); }, [this](int v) { working_.theme = Settings::ThemeChoice(v); });
+            dropDown("uiTextSize", {"Small", "Medium", "Large"},
+                [this] { return int(working_.uiTextSize); }, [this](int v) { working_.uiTextSize = Settings::UiTextSize(v); });
             dropDown("scrubAxis", {"Vertical", "Horizontal"},
                 [this] { return int(working_.scrubAxis); }, [this](int v) { working_.scrubAxis = Settings::ScrubAxis(v); });
             dropDown("barrelButton", {"Open the rings", "Pan", "Nothing"},

@@ -88,6 +88,51 @@ TEST(RampModel, setValueAndInterpAndPositionEditThePoint) {
     EXPECT_EQ(4u, model.size());
 }
 
+TEST(RampModel, everyChangeFiresOnChangedOnceAndARefusedOneFiresNothing) {
+    curvy::RampModel model = four();
+    int fired = 0;
+    model.onChanged += [&fired](newui::Model&) {
+        ++fired;
+        return newui::SyncReturn::Handled;
+    };
+    model.movePoint(1, 0.5f, 0.5f);
+    model.addPoint(0.2f);
+    model.removePoint(1);
+    model.setInterp(0, jitnodes::RampInterp::constant);
+    model.applyPreset("Linear");
+    EXPECT_EQ("", model.setText("0 1, 1 0"));
+    EXPECT_EQ(6, fired);
+    model.select(1);
+    EXPECT_EQ(7, fired) << "the selection is part of the model";
+    model.select(1);
+    model.select(9);
+    model.setInterp(1, model.points()[1].interp);
+    EXPECT_NE("", model.setText("nonsense"));
+    EXPECT_FALSE(model.removePoint(0));
+    EXPECT_FALSE(model.applyPreset("no such preset"));
+    EXPECT_EQ(7, fired) << "nothing changed, nothing fired";
+}
+
+TEST(RampModel, loadReplacesEverythingAndFallsBackToTheDefaultRamp) {
+    curvy::RampModel model = four();
+    model.select(3);
+    int fired = 0;
+    model.onChanged += [&fired](newui::Model&) {
+        ++fired;
+        return newui::SyncReturn::Handled;
+    };
+    std::string error;
+    model.load("0 0.2 linear, 0.5 0.8 smooth, 1 1 linear", &error);
+    EXPECT_EQ("", error);
+    EXPECT_EQ(3u, model.size());
+    EXPECT_EQ(0u, model.selected());
+    model.load("nonsense", &error);
+    EXPECT_NE("", error);
+    EXPECT_EQ(2u, model.size());
+    EXPECT_FLOAT_EQ(0.25f, model.eval(0.25f));
+    EXPECT_EQ(2, fired);
+}
+
 TEST(RampModel, everyPresetIsAValidRampAndAnUnknownOneIsRefused) {
     curvy::RampModel model;
     for (const std::string& name : curvy::RampModel::presetNames()) {

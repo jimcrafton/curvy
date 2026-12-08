@@ -57,6 +57,9 @@ namespace curvy {
     class TimelineView;
     class TimelineController;
     class TimelinePanel;
+    class PreviewPanel;
+    class XsheetPanel;
+    class Panel;
     class ToolOptionsCard;
     class ToolOptionsPanel;
     class TransformPanel;
@@ -172,6 +175,14 @@ namespace curvy {
         ActivityPanel& activityPanel() { return *activityPanel_; }
         // panel.activity: shows the right dock and the Activity panel, expanded (the hint bar's badge does it too).
         void showActivityPanel();
+        // The timeline's panels in the right dock (stage 6); panel.preview / panel.xsheet show them expanded. The Preview panel also opens
+        // while the timeline's full view has the canvas area, and goes back to how it was afterwards.
+        // @reflect ignore=true
+        PreviewPanel& previewPanel() { return *previewPanel_; }
+        // @reflect ignore=true
+        XsheetPanel& xsheetPanel() { return *xsheetPanel_; }
+        // @reflect ignore=true
+        void showDockPanel(Panel* panel);
 
         // The node graph view over the canvas (the Graph button, Tab and the View ring's Graph slot toggle it).
         // What follows up to nodePanel() forwards to the GraphController and the LibraryController, which say what each one does.
@@ -273,7 +284,6 @@ namespace curvy {
         RadialMenu& menu() { return rings_->menu(); }
         // The dock areas, the panel table and the panel menus; presentMenu there is how every menu of the window is shown.
         PanelsController& panels() { return *panels_; }
-        DockController& docks() { return panels_->docks(); }
         DockLayout& panelLayout() { return panels_->layout(); }
         // The lines of the Panels button's menu as they are now (the popup itself blocks, so tests read the lines instead).
         std::vector<PanelMenuEntry> panelsMenuEntries(bool dockShown) { return panels_->panelsMenuEntries(dockShown); }
@@ -281,7 +291,6 @@ namespace curvy {
         std::vector<PanelMenuEntry> rulerMenuEntries() { return rings_ ? rings_->rulerMenuEntries() : std::vector<PanelMenuEntry>(); }
         std::filesystem::path userScriptsFolder() const { return scripting_ ? scripting_->userScriptsFolder() : std::filesystem::path(); }
         PanelDock& rightDock() { return panels_->rightDock(); }
-        FloatingPanels& floatingPanels() { return panels_->floatingPanels(); }
         DocumentPanel& documentPanel() { return *documentPanel_; }
 
         // What follows forwards to the CanvasInputController and the RingsController, which say what each one does.
@@ -405,6 +414,16 @@ namespace curvy {
         TimelinePanel* timelinePanel_ = nullptr;
         TimelineView* timelineView_ = nullptr;
         ActivityPanel* activityPanel_ = nullptr;
+        PreviewPanel* previewPanel_ = nullptr;
+        XsheetPanel* xsheetPanel_ = nullptr;
+        // How the Preview panel and the right dock were before the full view opened them.
+        // @reflect ignore=true
+        struct PreviewBefore {
+            bool collapsed = true;
+            bool hidden = false;
+            bool dockCollapsed = false;
+        };
+        std::optional<PreviewBefore> previewBefore_;
         // What the feature controllers refer to.
         std::optional<WorkspaceContext> context_;
         TimelineController* timeline_ = nullptr;

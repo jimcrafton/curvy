@@ -21,7 +21,7 @@ namespace curvy {
             }
             label->setText(text);
             if (auto* style = dynamic_cast<newui::LabelStyle*>(&label->style())) {
-                label->setDesiredSize(newui::Size(std::ceil(style->font().measureText(text).width) + 4.0f, label->bounds().size().height));
+                label->setDesiredSize(newui::Size(std::ceil(style->resolvedFont().measureText(text).width) + 4.0f, label->bounds().size().height));
             }
         }
 

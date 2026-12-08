@@ -55,9 +55,7 @@ namespace curvy {
     }
 
     void AssetManagerModel::changed() {
-        if (onChanged) {
-            onChanged();
-        }
+        onChanged(*this);
     }
 
     void AssetManagerModel::refresh() {

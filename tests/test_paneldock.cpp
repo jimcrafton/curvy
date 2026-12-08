@@ -1,4 +1,4 @@
-#include "curvy/floatingpanels.h"
+#include "curvy/panelscontroller.h"
 #include "curvy/paneldock.h"
 
 #include "testsupport.h"
@@ -20,7 +20,9 @@ namespace {
             layout().setUserHidden("assets", true);
             layout().setUserHidden("timeline", true);
             layout().setUserHidden("activity", true);
-            window().docks().setCollapsed(DockSide::Right, false);   // the dock must have a size for "outside it" to mean something
+            layout().setUserHidden("preview", true);
+            layout().setUserHidden("xsheet", true);
+            window().panels().setDockCollapsed(DockSide::Right, false);   // the dock must have a size for "outside it" to mean something
             frame_.rootView().updateLayout();
         }
 
@@ -138,9 +140,9 @@ TEST_F(PanelDockTest, DraggingFarOutsideTheDockTearsThePanelOff) {
     EXPECT_LT(dock().dropLineY(), 0.0f);   // no drop line while it would tear off
     document.releaseTitle(outside);
     EXPECT_TRUE(layout().find("document")->floating);
-    ASSERT_NE(nullptr, window().floatingPanels().frame("document"));
-    EXPECT_TRUE(window().floatingPanels().showing("document"));
-    EXPECT_EQ(&window().floatingPanels().frame("document")->rootView(), document.parent());
+    ASSERT_NE(nullptr, window().panels().floatingFrame("document"));
+    EXPECT_TRUE(window().panels().floatingShowing("document"));
+    EXPECT_EQ(&window().panels().floatingFrame("document")->rootView(), document.parent());
     EXPECT_FALSE(document.movable());
 }
 
@@ -157,20 +159,20 @@ TEST_F(PanelDockTest, ADragThatStaysCloseDoesNotTearOff) {
 TEST_F(PanelDockTest, ClosingTheFloatingPanelDocksItBack) {
     curvy::Panel& document = window().documentPanel();
     layout().tearOff("document", 200.0f, 200.0f);
-    ASSERT_EQ(window().floatingPanels().frame("document")->rootView().childViews().size(), 1u);
+    ASSERT_EQ(window().panels().floatingFrame("document")->rootView().childViews().size(), 1u);
     document.closeButton().onClick(document.closeButton());
     EXPECT_FALSE(layout().find("document")->floating);
     EXPECT_FALSE(layout().find("document")->userHidden);
     EXPECT_EQ(&dock(), document.parent());
     EXPECT_TRUE(document.movable());
     EXPECT_TRUE(document.isVisible());
-    EXPECT_FALSE(window().floatingPanels().showing("document"));
+    EXPECT_FALSE(window().panels().floatingShowing("document"));
 }
 
 TEST_F(PanelDockTest, ClosingTheFrameDocksThePanelBack) {
     curvy::Panel& document = window().documentPanel();
     layout().tearOff("document", 200.0f, 200.0f);
-    window().floatingPanels().frame("document")->onClosed(*window().floatingPanels().frame("document"));
+    window().panels().floatingFrame("document")->onClosed(*window().panels().floatingFrame("document"));
     EXPECT_FALSE(layout().find("document")->floating);
     EXPECT_EQ(&dock(), document.parent());
 }
@@ -180,36 +182,35 @@ TEST_F(PanelDockTest, ATornOffPanelCanFloatAgain) {
     layout().tearOff("document", 200.0f, 200.0f);
     layout().dock("document");
     layout().tearOff("document", 300.0f, 250.0f);
-    EXPECT_TRUE(window().floatingPanels().showing("document"));
-    EXPECT_EQ(&window().floatingPanels().frame("document")->rootView(), document.parent());
+    EXPECT_TRUE(window().panels().floatingShowing("document"));
+    EXPECT_EQ(&window().panels().floatingFrame("document")->rootView(), document.parent());
 }
 
-TEST_F(PanelDockTest, TheFloatingFramesAreOwnedByTheFloatingPanelsWhichThePanelsControllerOwns) {
+TEST_F(PanelDockTest, TheFloatingFramesAreOwnedByThePanelsController) {
     layout().tearOff("document", 200.0f, 200.0f);
-    ASSERT_NE(nullptr, window().floatingPanels().frame("document"));
-    EXPECT_EQ(&window().floatingPanels(), window().floatingPanels().frame("document")->owner());
-    EXPECT_EQ(&window().panels(), window().floatingPanels().owner());
+    ASSERT_NE(nullptr, window().panels().floatingFrame("document"));
+    EXPECT_EQ(&window().panels(), window().panels().floatingFrame("document")->owner());
 }
 
 TEST_F(PanelDockTest, AFrameWhoseWindowWentIsForgottenAndThePanelCanDockOrFloatAgain) {
     curvy::Panel& document = window().documentPanel();
     layout().tearOff("document", 200.0f, 200.0f);
-    ::DestroyWindow(window().floatingPanels().frame("document")->frameHandle());
+    ::DestroyWindow(window().panels().floatingFrame("document")->frameHandle());
     curvytest::settleRunLoop();   // the frame frees itself on the next turn of the loop
-    EXPECT_EQ(nullptr, window().floatingPanels().frame("document"));
+    EXPECT_EQ(nullptr, window().panels().floatingFrame("document"));
     EXPECT_EQ(nullptr, document.parent()) << "the panel belongs to the window's root view and outlives the frame";
     layout().dock("document");
     EXPECT_EQ(&dock(), document.parent());
     layout().tearOff("document", 300.0f, 250.0f);
-    ASSERT_NE(nullptr, window().floatingPanels().frame("document"));
-    EXPECT_TRUE(window().floatingPanels().showing("document"));
-    EXPECT_EQ(&window().floatingPanels().frame("document")->rootView(), document.parent());
+    ASSERT_NE(nullptr, window().panels().floatingFrame("document"));
+    EXPECT_TRUE(window().panels().floatingShowing("document"));
+    EXPECT_EQ(&window().panels().floatingFrame("document")->rootView(), document.parent());
 }
 
 TEST_F(PanelDockTest, TheFloatingPanelFillsItsFrame) {
     curvy::Panel& document = window().documentPanel();
     layout().tearOff("document", 200.0f, 200.0f);
-    const newui::Size size = window().floatingPanels().frame("document")->rootView().bounds().size();
+    const newui::Size size = window().panels().floatingFrame("document")->rootView().bounds().size();
     EXPECT_NEAR(size.width, document.bounds().width(), 1.0f);
     EXPECT_NEAR(size.height, document.bounds().height(), 1.0f);
 }
@@ -286,7 +287,7 @@ TEST_F(SavedPanelsTest, TheSavedStateIsAppliedAtStartup) {
     curvy::Panel& panel = window().documentPanel();
     EXPECT_FALSE(panel.collapsed());   // a floating panel cannot stay collapsed
     EXPECT_FLOAT_EQ(210.0f, panel.bodyHeight());
-    EXPECT_TRUE(window().floatingPanels().showing("document"));
+    EXPECT_TRUE(window().panels().floatingShowing("document"));
 }
 
 TEST_F(PanelDockTest, DraggingAFloatingWindowOverTheDockOutlinesItAndDropsThePanelBack) {
@@ -296,17 +297,17 @@ TEST_F(PanelDockTest, DraggingAFloatingWindowOverTheDockOutlinesItAndDropsThePan
     const Point over = dock().localToScreen(Point(50.0f, dock().bounds().height() - 5.0f));
     const Point away = dock().localToScreen(Point(-400.0f, 50.0f));
 
-    window().floatingPanels().hover("document", over);
+    window().panels().hoverFloating("document", over);
     EXPECT_TRUE(dock().dropTargetShowing());
     EXPECT_GE(dock().dropLineY(), 0.0f);
-    window().floatingPanels().hover("document", away);
+    window().panels().hoverFloating("document", away);
     EXPECT_FALSE(dock().dropTargetShowing());
 
-    window().floatingPanels().drop("document", away);
+    window().panels().dropFloating("document", away);
     EXPECT_TRUE(layout().find("document")->floating);   // let go elsewhere: it stays a window
 
-    window().floatingPanels().hover("document", over);
-    window().floatingPanels().drop("document", over);
+    window().panels().hoverFloating("document", over);
+    window().panels().dropFloating("document", over);
     EXPECT_FALSE(layout().find("document")->floating);
     EXPECT_FALSE(dock().dropTargetShowing());
     EXPECT_EQ(&dock(), window().documentPanel().parent());
@@ -318,7 +319,7 @@ TEST_F(PanelDockTest, DroppingAboveThePanelsPutsTheFloatingPanelFirst) {
     addSample();
     layout().tearOff("document", 300.0f, 300.0f);
     const Point top = dock().localToScreen(Point(50.0f, 2.0f));
-    window().floatingPanels().drop("document", top);
+    window().panels().dropFloating("document", top);
     EXPECT_EQ("document", layout().docked(DockSide::Right).front());
 }
 

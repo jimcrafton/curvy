@@ -177,6 +177,44 @@ TEST_F(PaletteImageDialogTest, theFoundColoursAreShownAsChipsAndCounted) {
     EXPECT_NEAR(session_->chipColor(0).r + session_->chipColor(1).r, (200.0f + 40.0f) / 255.0f, 0.01f) << "the chips hold the found colours";
 }
 
+TEST(PaletteImageModelTest, everyChangeFiresOnChangedAndAssignCopiesEverything) {
+    TempImage image("curvyModelEvents.png", kRed, kBlue);
+    PaletteImageModel model;
+    int fired = 0;
+    model.onChanged += [&fired](newui::Model&) {
+        ++fired;
+        return newui::SyncReturn::Handled;
+    };
+    ASSERT_TRUE(model.load(image.path()));
+    model.setCount(6);
+    model.setOrder(PaletteExtractOptions::Order::Hue);
+    model.setMergeNearDuplicates(false);
+    model.setIgnoreNearWhiteAndBlack(false);
+    model.setName("Mine");
+    EXPECT_FALSE(model.load((std::filesystem::temp_directory_path() / "curvyNoSuchImage.png").u8string()));
+    EXPECT_EQ(fired, 7) << "a failed load changes the error text";
+
+    PaletteImageModel copy;
+    copy.assign(model);
+    EXPECT_EQ(copy.path(), image.path());
+    EXPECT_EQ(copy.count(), 6);
+    EXPECT_EQ(copy.name(), "Mine");
+    EXPECT_EQ(copy.found().size(), 2u);
+    EXPECT_EQ(fired, 7) << "the copy has no subscribers of its own";
+}
+
+TEST_F(PaletteImageDialogTest, theControlsFollowTheModel) {
+    TempImage image("curvyDialogFollow.png", kRed, kBlue);
+    open(image.path());
+    model_.setCount(12);
+    EXPECT_EQ(find<newui::Slider>("count")->value(), 12.0f);
+    EXPECT_EQ(session_->countText(), "12");
+    model_.setMergeNearDuplicates(false);
+    EXPECT_FALSE(find<newui::Toggle>("merge")->isChecked());
+    model_.setName("");
+    EXPECT_FALSE(session_->createEnabled());
+}
+
 TEST_F(PaletteImageDialogTest, withNoImageThereIsNothingToCreate) {
     open();
     EXPECT_EQ(session_->chipCount(), 0u);

@@ -242,6 +242,9 @@ namespace curvy {
         }
         canvas_.style().markDirty();
         model_.say(show ? view_->hint() : "Canvas");
+        if (show) {
+            onShown(*this);
+        }
     }
 
     void GraphController::focus() {

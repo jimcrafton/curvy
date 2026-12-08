@@ -930,7 +930,7 @@
                                   type: "LabelStyle",
                                   text: "Transform",
                                   textAlignment: "Left",
-                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: true }
+                                  font: { type: "Font", name: "", size: 12, bold: true }
                                 }
                               },
                               {
@@ -1147,7 +1147,7 @@
                                   type: "LabelStyle",
                                   text: "Color",
                                   textAlignment: "Left",
-                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: true }
+                                  font: { type: "Font", name: "", size: 12, bold: true }
                                 }
                               },
                               {
@@ -1710,7 +1710,7 @@
                                   type: "LabelStyle",
                                   text: "Stroke",
                                   textAlignment: "Left",
-                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: true }
+                                  font: { type: "Font", name: "", size: 12, bold: true }
                                 }
                               },
                               {
@@ -2157,7 +2157,7 @@
                                   type: "LabelStyle",
                                   text: "Text",
                                   textAlignment: "Left",
-                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: true }
+                                  font: { type: "Font", name: "", size: 12, bold: true }
                                 }
                               },
                               {
@@ -2439,7 +2439,7 @@
                                   type: "LabelStyle",
                                   text: "Appearance",
                                   textAlignment: "Left",
-                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: true }
+                                  font: { type: "Font", name: "", size: 12, bold: true }
                                 }
                               },
                               {
@@ -2794,7 +2794,7 @@
                                   type: "LabelStyle",
                                   text: "Graphic Styles",
                                   textAlignment: "Left",
-                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: true }
+                                  font: { type: "Font", name: "", size: 12, bold: true }
                                 }
                               },
                               {
@@ -2910,7 +2910,7 @@
                                   type: "LabelStyle",
                                   text: "Symbols",
                                   textAlignment: "Left",
-                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: true }
+                                  font: { type: "Font", name: "", size: 12, bold: true }
                                 }
                               },
                               {
@@ -3085,7 +3085,7 @@
                                   type: "LabelStyle",
                                   text: "Patterns",
                                   textAlignment: "Left",
-                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: true }
+                                  font: { type: "Font", name: "", size: 12, bold: true }
                                 }
                               },
                               {
@@ -3298,7 +3298,7 @@
                                   type: "LabelStyle",
                                   text: "Brushes",
                                   textAlignment: "Left",
-                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: true }
+                                  font: { type: "Font", name: "", size: 12, bold: true }
                                 }
                               },
                               {
@@ -3853,7 +3853,7 @@
                                   type: "LabelStyle",
                                   text: "Layers",
                                   textAlignment: "Left",
-                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: true }
+                                  font: { type: "Font", name: "", size: 12, bold: true }
                                 }
                               },
                               {
@@ -4026,7 +4026,7 @@
                                   type: "LabelStyle",
                                   text: "Artboards",
                                   textAlignment: "Left",
-                                  font: { type: "Font", name: "Segoe UI", size: 12, bold: true }
+                                  font: { type: "Font", name: "", size: 12, bold: true }
                                 }
                               },
                               {

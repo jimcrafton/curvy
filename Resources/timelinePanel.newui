@@ -63,7 +63,7 @@
                 type: "LabelStyle",
                 text: "Start frame",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textAlignment: "Left"
               },
               desiredSize: { type: "Size", width: 90, height: 17 },
@@ -72,7 +72,7 @@
             {
               type: "TextField",
               text: "0",
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               bounds: {
                 type: "Rect",
                 pos: { type: "Point", x: 96, y: -1 },
@@ -115,7 +115,7 @@
                 type: "LabelStyle",
                 text: "End frame",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textAlignment: "Left"
               },
               desiredSize: { type: "Size", width: 90, height: 17 },
@@ -124,7 +124,7 @@
             {
               type: "TextField",
               text: "48",
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               bounds: {
                 type: "Rect",
                 pos: { type: "Point", x: 96, y: -1 },
@@ -167,7 +167,7 @@
                 type: "LabelStyle",
                 text: "Frame rate (fps)",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textAlignment: "Left"
               },
               desiredSize: { type: "Size", width: 90, height: 35 },
@@ -176,7 +176,7 @@
             {
               type: "TextField",
               text: "24",
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               bounds: {
                 type: "Rect",
                 pos: { type: "Point", x: 96, y: -1 },
@@ -219,7 +219,7 @@
                 type: "LabelStyle",
                 text: "Work start",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textAlignment: "Left"
               },
               desiredSize: { type: "Size", width: 90, height: 17 },
@@ -227,7 +227,7 @@
             },
             {
               type: "TextField",
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               bounds: {
                 type: "Rect",
                 pos: { type: "Point", x: 96, y: -1 },
@@ -270,7 +270,7 @@
                 type: "LabelStyle",
                 text: "Work end",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textAlignment: "Left"
               },
               desiredSize: { type: "Size", width: 90, height: 17 },
@@ -278,7 +278,7 @@
             },
             {
               type: "TextField",
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               bounds: {
                 type: "Rect",
                 pos: { type: "Point", x: 96, y: -1 },
@@ -330,7 +330,7 @@
                 type: "LabelStyle",
                 text: "Auto-key",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textAlignment: "Left"
               }
             }

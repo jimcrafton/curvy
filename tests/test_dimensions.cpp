@@ -21,7 +21,7 @@ namespace {
         TestOwner owner;
         curvy::SketchDocument& document = *owner.make<curvy::SketchDocument>();
         curvy::SelectionModel selection{&document};
-        curvy::DimensionModel model{document, selection};
+        curvy::DimensionEditor model{document, selection};
         curvy::NodeRef layer, first, second;
 
         Shapes() {
@@ -161,12 +161,12 @@ TEST(Dimensions, aLayerPivotIsAtTheCentreOfItsContentsOnceTheLayerIsTransformed)
 TEST(Dimensions, aSelectedShapeShowsItsOwnPivotAndItsLayersOnTheCanvas) {
     Shapes s;
     s.select(s.first);
-    const std::vector<curvy::DimensionModel::PivotMark> marks = s.model.pivots();
+    const std::vector<curvy::DimensionEditor::PivotMark> marks = s.model.pivots();
     ASSERT_EQ(marks.size(), 2u);
-    EXPECT_EQ(marks[0].level, curvy::DimensionModel::PivotMark::Level::Shape);
+    EXPECT_EQ(marks[0].level, curvy::DimensionEditor::PivotMark::Level::Shape);
     EXPECT_NEAR(marks[0].at.x, 100.0, 1e-3);
     EXPECT_NEAR(marks[0].at.y, 100.0, 1e-3);
-    EXPECT_EQ(marks[1].level, curvy::DimensionModel::PivotMark::Level::Object);
+    EXPECT_EQ(marks[1].level, curvy::DimensionEditor::PivotMark::Level::Object);
     EXPECT_NEAR(marks[1].at.x, 190.0, 1e-3);
     EXPECT_NEAR(marks[1].at.y, 140.0, 1e-3);
 }
@@ -176,7 +176,7 @@ TEST(Dimensions, movingAPivotMovesNothingOnScreenAndIsOneUndoStep) {
     s.select(s.first);
     ASSERT_TRUE(s.model.apply(Kind::Width, 120.0));
     const BLBox before = s.box();
-    const std::vector<curvy::DimensionModel::PivotMark> marks = s.model.pivots();
+    const std::vector<curvy::DimensionEditor::PivotMark> marks = s.model.pivots();
     ASSERT_FALSE(marks.empty());
     ASSERT_TRUE(s.model.beginPivotMove(marks[0]));
     ASSERT_TRUE(s.model.previewPivotMove(BLPoint(50.0, 60.0)));
@@ -187,7 +187,7 @@ TEST(Dimensions, movingAPivotMovesNothingOnScreenAndIsOneUndoStep) {
     EXPECT_NEAR(after.x0, before.x0, 1e-3);
     EXPECT_NEAR(after.x1, before.x1, 1e-3);
     EXPECT_NEAR(after.y0, before.y0, 1e-3);
-    const std::vector<curvy::DimensionModel::PivotMark> moved = s.model.pivots();
+    const std::vector<curvy::DimensionEditor::PivotMark> moved = s.model.pivots();
     ASSERT_FALSE(moved.empty());
     EXPECT_NEAR(moved[0].at.x, 50.0, 1e-3) << "the mark is where it was dropped, on the shape as it is shown";
     EXPECT_NEAR(moved[0].at.y, 60.0, 1e-3);
@@ -200,7 +200,7 @@ TEST(Dimensions, aPivotAtTheCentreStaysAtTheCentreWhenTheShapeIsResized) {
     Shapes s;
     s.select(s.first);
     ASSERT_TRUE(s.model.apply(Kind::Width, 120.0));
-    const std::vector<curvy::DimensionModel::PivotMark> marks = s.model.pivots();
+    const std::vector<curvy::DimensionEditor::PivotMark> marks = s.model.pivots();
     ASSERT_FALSE(marks.empty());
     EXPECT_NEAR(marks[0].at.x, 130.0, 1e-3) << "the box is now 70 .. 190";
     EXPECT_NEAR(marks[0].at.y, 100.0, 1e-3);
@@ -282,9 +282,9 @@ TEST(Dimensions, aGroupAndItsMemberSelectedTogetherAreScaledOnce) {
 
 TEST(Dimensions, kindsHaveStableNamesForScripts) {
     for (Kind kind : {Kind::Width, Kind::Height, Kind::Radius, Kind::CurveLength}) {
-        EXPECT_EQ(curvy::DimensionModel::kindFromName(curvy::DimensionModel::name(kind)), kind);
+        EXPECT_EQ(curvy::DimensionEditor::kindFromName(curvy::DimensionEditor::name(kind)), kind);
     }
-    EXPECT_FALSE(curvy::DimensionModel::kindFromName("depth").has_value());
+    EXPECT_FALSE(curvy::DimensionEditor::kindFromName("depth").has_value());
 }
 
 namespace {
@@ -311,7 +311,7 @@ namespace {
         }
         newui::Point centreOf(const newui::Rect& r) { return newui::Point(r.left() + r.width() * 0.5f, r.top() + r.height() * 0.5f); }
         double width() {
-            curvy::DimensionModel model(window().document(), selection());
+            curvy::DimensionEditor model(window().document(), selection());
             for (const curvy::DimensionItem& i : model.compute()) {
                 if (i.kind == Kind::Width) {
                     return i.value;

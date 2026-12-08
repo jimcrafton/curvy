@@ -157,6 +157,27 @@ TEST_F(RampEditorTest, theCardOpensOnTheRowsRampAndEditsTheParameterOneUndoStepP
     EXPECT_FALSE(panel().rampEditorOpen());
 }
 
+TEST_F(RampEditorTest, theCardFollowsItsModelWithoutAnnouncingAChange) {
+    panel().toggleRampEditor(row_);
+    ASSERT_TRUE(panel().rampEditorOpen());
+    curvy::RampEditorCard& card = *panel().rampEditor();
+    int announced = 0;
+    card.onChanged += [&announced](curvy::RampEditorCard&, const std::string&) {
+        ++announced;
+        return newui::SyncReturn::Handled;
+    };
+    const std::string before = stored();
+    card.model().addPoint(0.5f);
+    EXPECT_EQ("Point 2 of 3", card.pointLabel());
+    card.model().select(0);
+    EXPECT_EQ("Point 1 of 3", card.pointLabel());
+    EXPECT_EQ("0", card.positionText());
+    card.model().setValue(0, 0.25f);
+    EXPECT_EQ("0.25", card.valueText());
+    EXPECT_EQ(0, announced) << "only the card's own controls announce";
+    EXPECT_EQ(before, stored());
+}
+
 TEST_F(RampEditorTest, draggingAPointOnTheCurveMovesItAndIsOneUndoStep) {
     panel().toggleRampEditor(row_);
     curvy::RampEditorCard& card = *panel().rampEditor();

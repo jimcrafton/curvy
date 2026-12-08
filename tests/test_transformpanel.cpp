@@ -146,7 +146,7 @@ TEST_F(TransformPanelTest, thePanelAsksForTheHeightItsRowsNeed) {
 }
 
 TEST_F(TransformPanelTest, eachPageScrollsInsteadOfClippingAndIsLaidOutWhenItsTabIsChosen) {
-    window().docks().setCollapsed(curvy::DockSide::Right, false);
+    window().panels().setDockCollapsed(curvy::DockSide::Right, false);
     frame_.rootView().updateLayout();
     ASSERT_TRUE(click(100.0, 100.0));
     EXPECT_TRUE(panel().scrollHasSize(Part::Object));

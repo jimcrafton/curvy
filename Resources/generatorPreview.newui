@@ -40,6 +40,7 @@
           },
           visible: true,
           name: "previewSide",
+          controlSize: "Mini",
           layout: {
             type: "FlexLayout",
             orientation: "Vertical",
@@ -62,7 +63,7 @@
                 type: "LabelStyle",
                 text: "TEST STROKE",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textRole: "MutedText",
                 textAlignment: "Left"
               },
@@ -79,11 +80,12 @@
                 size: { type: "Size", width: 186, height: 52 }
               },
               name: "previewCaption",
+              controlSize: "Mini",
               style: {
                 type: "LabelStyle",
                 text: "A made-up pen stroke run through this asset. The plots show the input (pressure, speed) and the width w that comes out.",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textRole: "MutedText",
                 textAlignment: "Left"
               },
@@ -140,7 +142,7 @@
                     type: "LabelStyle",
                     text: "pressure",
                     wordWrap: true,
-                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                     textRole: "ControlText",
                     textAlignment: "Left"
                   }
@@ -187,7 +189,7 @@
                     type: "LabelStyle",
                     text: "speed",
                     wordWrap: true,
-                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                     textRole: "ControlText",
                     textAlignment: "Left"
                   }
@@ -234,7 +236,7 @@
                     type: "LabelStyle",
                     text: "w (result)",
                     wordWrap: true,
-                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                     textRole: "ControlText",
                     textAlignment: "Left"
                   }
@@ -281,7 +283,7 @@
                     type: "LabelStyle",
                     text: "show before",
                     wordWrap: true,
-                    font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                    font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                     textRole: "ControlText",
                     textAlignment: "Left"
                   }

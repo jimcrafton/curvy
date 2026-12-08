@@ -47,7 +47,7 @@
           type: "LabelStyle",
           text: "New palette from image",
           wordWrap: true,
-          font: { type: "Font", name: "Segoe UI", size: 13, bold: false, italic: false, strikeThrough: false, underlined: false },
+          font: { type: "Font", name: "", size: 13, bold: false, italic: false, strikeThrough: false, underlined: false },
           textRole: "ControlText",
           textAlignment: "Left"
         }
@@ -98,7 +98,7 @@
             name: "chooseImage",
             style: {
               type: "ThemedButtonStyle",
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
             }
           },
           {
@@ -115,7 +115,7 @@
               type: "LabelStyle",
               text: "sunsetReference.png",
               wordWrap: true,
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               textRole: "MutedText",
               textAlignment: "Left"
             }
@@ -150,7 +150,7 @@
               type: "LabelStyle",
               text: "Colours",
               wordWrap: true,
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               textRole: "MutedText",
               textAlignment: "Left"
             },
@@ -182,7 +182,7 @@
               type: "LabelStyle",
               text: "8",
               wordWrap: true,
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               textRole: "ControlText",
               textAlignment: "Left"
             },
@@ -219,7 +219,7 @@
               type: "LabelStyle",
               text: "Order by",
               wordWrap: true,
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               textRole: "MutedText",
               textAlignment: "Left"
             },
@@ -276,7 +276,7 @@
               type: "LabelStyle",
               text: "Merge near-duplicates",
               wordWrap: true,
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               textRole: "ControlText",
               textAlignment: "Left"
             }
@@ -321,7 +321,7 @@
               type: "LabelStyle",
               text: "Ignore near-white and near-black",
               wordWrap: true,
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               textRole: "ControlText",
               textAlignment: "Left"
             }
@@ -508,7 +508,7 @@
           type: "LabelStyle",
           text: "8 colours found",
           wordWrap: true,
-          font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+          font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
           textRole: "MutedText",
           textAlignment: "Left"
         }
@@ -541,7 +541,7 @@
               type: "LabelStyle",
               text: "Name",
               wordWrap: true,
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               textRole: "MutedText",
               textAlignment: "Left"
             },
@@ -551,7 +551,7 @@
           {
             type: "TextField",
             text: "sunsetReference",
-            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+            font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
             textRole: "ControlText",
             bounds: {
               type: "Rect",
@@ -589,7 +589,7 @@
             name: "cancel",
             style: {
               type: "ThemedButtonStyle",
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
             },
           },
           {
@@ -603,7 +603,7 @@
             name: "ok",
             style: {
               type: "ThemedButtonStyle",
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
             },
           }
         ]

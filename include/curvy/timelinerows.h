@@ -5,7 +5,7 @@
 
 #include <jitnodes/graph/animation.h>
 
-#include <newui/delegate.h>
+#include <newui/models.h>
 
 #include <cstdint>
 #include <optional>
@@ -48,8 +48,10 @@ namespace curvy {
         std::uint32_t colour = 0;        // a layer or group's label colour, 0xRRGGBB
         std::vector<double> keyFrames;   // the frames that hold a key: a parameter's own, or (summary rows) every key under the row
         std::vector<TimelineKey> keys;   // a parameter row's keys
+        std::vector<jitnodes::Keyframe> keyframes;   // the same keys as the parameter stores them (handles included), for Curves
         std::string expression;          // a parameter driven by an expression (no keys then)
-        bool stepped = false;            // every key holds its value (constant interpolation): drawn as exposure cells
+        std::vector<std::pair<double, float>> samples;   // an expression's value at frames of the range, (frame, value), for Curves
+        bool stepped = false;           // every key holds its value (constant interpolation): drawn as exposure cells
     };
 
     // What a row's header shows at the current time: a parameter's value (or its expression) and its key mark.
@@ -66,12 +68,14 @@ namespace curvy {
     // selected, only the objects the selection is in (and the layers and groups around and inside them) are listed; with nothing
     // selected every object is. A closed object keeps its summary row and hides what is under it. rebuild() reads the document again.
     // @reflect ignore=true
-    class TimelineRowModel {
+    class TimelineRowModel : public newui::Model {
     public:
         TimelineRowModel(SketchDocument& document, const SelectionModel& selection);
 
         void rebuild();
         const std::vector<TimelineRow>& rows() const { return rows_; }
+        std::size_t size() const override { return rows_.size(); }
+        bool empty() const override { return rows_.empty(); }
         // One per row, at the document's current time (rows whose node is gone get an empty value).
         std::vector<TimelineRowValue> values();
         // The keys a row stands for: a parameter's own, or every key of every parameter under a layer, group or the document (closed
@@ -95,11 +99,10 @@ namespace curvy {
         // What a parameter is called on a row: the Transform panel's caption for a transform's own parameters ("Move X"), else the name.
         static std::string captionOf(const std::string& param);
 
-        newui::Delegate<TimelineRowModel> onChanged;
-
     private:
         void addObject(const NodeRef& object, int depth, const std::set<NodeRef>& shown);
-        std::vector<TimelineRow> paramRowsOf(const NodeRef& object, int depth);
+        std::vector<TimelineRow> paramRowsOf(const NodeRef& object, int depth, bool sample = false);
+        std::vector<std::pair<double, float>> sampleExpression(const NodeRef& node, const std::string& param);
         std::vector<double> keyFramesUnder(const NodeRef& object);
 
         SketchDocument& document_;

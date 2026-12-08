@@ -514,7 +514,7 @@ namespace curvy {
     }
 
     bool CanvasInputController::optionsInPanel() const {
-        if (panels_.docks().collapsed(DockSide::Right)) {
+        if (panels_.dockCollapsed(DockSide::Right)) {
             return false;
         }
         const PanelInfo* info = panels_.layout().find("toolOptions");

@@ -147,6 +147,6 @@ TEST_F(SelectPanelTest, similarSelectsWhatSharesTheSelectedShapesValue) {
 
 TEST_F(SelectPanelTest, theRingsBySlotShowsThePanel) {
     window().runCommand("select.by");
-    EXPECT_FALSE(window().docks().collapsed(curvy::DockSide::Right));
+    EXPECT_FALSE(window().panels().dockCollapsed(curvy::DockSide::Right));
     EXPECT_FALSE(panel().collapsed());
 }

@@ -134,7 +134,10 @@ TEST_F(AssetUiTest, theManagerShowsDetailsTheOutdatedBannerAndUpdatesInstances) 
     };
     curvy::AssetManagerModel model(hooks);
     int changes = 0;
-    model.onChanged = [&changes]() { ++changes; };
+    model.onChanged += [&changes](newui::Model&) {
+        ++changes;
+        return newui::SyncReturn::Handled;
+    };
 
     EXPECT_FALSE(model.details().has_value());
     model.select("amTestDetail");

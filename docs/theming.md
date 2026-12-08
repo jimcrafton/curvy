@@ -73,6 +73,13 @@ Buttons, list rows and the rows of the panels and cards are one height: the line
 `WorkspaceController::applyContentBackground()` overrides `ContentBackground` with the theme's `bgCanvas` or, when `canvasFollowsTheme` is off,
 the user's `canvasBackground`. It runs when the theme or the settings change and once at start-up; `CanvasView::paint` reads the role.
 
+## UI text size
+
+`Settings::uiTextSize` (Appearance page, file key `appearance.uiTextSize`: `"small"`, `"medium"`, `"large"`) is a multiplier on the
+system UI font, `FontManager::setUiScale(0.9 / 1.0 / 1.15)`: `main.cpp` sets it before the layout loads and `SettingsController::apply`
+sets it live (the dialog previews it; Cancel re-applies the old settings). Every automatic font and every `uiFont()` follows it (see
+`docs/mini-controls-plan.md`); Consolas code fonts, the script editor's own font and graph node text do not.
+
 ## Tests
 
 `WorkspaceTest.TheBarsAndLabelsFollowTheThemeWithoutAnyRestyleCall` loads `workspace.newui` and checks the colours after dark -> light -> dark.

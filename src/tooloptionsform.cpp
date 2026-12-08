@@ -1,5 +1,7 @@
 #include "curvy/tooloptionsform.h"
 
+#include "curvy/uifont.h"
+
 #include <newui/fontmanager.h>
 
 #include <algorithm>
@@ -14,9 +16,9 @@ namespace curvy {
         constexpr float kLineHeight = 17.0f;
         constexpr float kToggleSize = 18.0f;     // the check box size the Settings and palette dialogs use
 
-        // A control row and a toggle row are each one control height of the UI font.
-        float controlHeight() {
-            return FontManager::getSystemFont(SystemUIFont::Message).controlHeight();
+        // A control row and a toggle row are each one control height at the host's control size (Small in the dock panel).
+        float controlHeight(const View& host) {
+            return controlRowHeight(host.effectiveControlSize());
         }
 
         std::wstring widen(const std::string& text) { return std::wstring(text.begin(), text.end()); }
@@ -72,14 +74,14 @@ namespace curvy {
         for (std::size_t index = 0; index < rows_.size(); ++index) {
             Row& row = rows_[index];
             auto* holder = new SubView();
-            float height = controlHeight();
+            float height = controlHeight(host);
             row.label = makeLabel(row.option.label);
             switch (row.option.kind) {
                 case ToolOption::Kind::Choice: {
-                    height = kLineHeight + 3.0f + controlHeight();
+                    height = kLineHeight + 3.0f + controlHeight(host);
                     row.label->setBounds(Rect(0.0f, 0.0f, inside, kLineHeight));
                     const Size natural = row.segments->naturalSize();
-                    row.segments->setBounds(Rect(0.0f, kLineHeight + 3.0f, natural.width, controlHeight()));
+                    row.segments->setBounds(Rect(0.0f, kLineHeight + 3.0f, natural.width, controlHeight(host)));
                     holder->addChild(row.label);
                     holder->addChild(row.segments);
                     connections_.add(row.segments->onSelectionChanged, [this, index](SegmentedControl& changed) {
@@ -91,10 +93,10 @@ namespace curvy {
                     break;
                 }
                 case ToolOption::Kind::Toggle: {
-                    height = controlHeight();
+                    height = controlHeight(host);
                     row.toggle = new Toggle();
-                    row.toggle->setBounds(Rect(0.0f, (controlHeight() - kToggleSize) * 0.5f, kToggleSize, kToggleSize));
-                    row.label->setBounds(Rect(kToggleSize + 6.0f, 0.0f, inside - kToggleSize - 6.0f, controlHeight()));
+                    row.toggle->setBounds(Rect(0.0f, (controlHeight(host) - kToggleSize) * 0.5f, kToggleSize, kToggleSize));
+                    row.label->setBounds(Rect(kToggleSize + 6.0f, 0.0f, inside - kToggleSize - 6.0f, controlHeight(host)));
                     holder->addChild(row.toggle);
                     holder->addChild(row.label);
                     connections_.add(row.toggle->onCheckedChanged, [this, index](Toggle& changed) {
@@ -109,7 +111,7 @@ namespace curvy {
                     break;
                 }
                 case ToolOption::Kind::Action: {
-                    height = kLineHeight + 3.0f + controlHeight();
+                    height = kLineHeight + 3.0f + controlHeight(host);
                     row.label->setBounds(Rect(0.0f, 0.0f, inside, kLineHeight));
                     holder->addChild(row.label);
                     const std::size_t count = std::max<std::size_t>(1, row.option.choices.size());
@@ -119,7 +121,7 @@ namespace curvy {
                         auto* button = new Button();
                         button->setText(row.option.choices[i]);
                         button->setName("option_" + row.option.id + "_" + std::to_string(i));
-                        button->setBounds(Rect(float(i) * (each + gap), kLineHeight + 3.0f, each, controlHeight()));
+                        button->setBounds(Rect(float(i) * (each + gap), kLineHeight + 3.0f, each, controlHeight(host)));
                         button->setVisible(true);
                         connections_.add(button->onClick, [this, index, i](Control&) {
                             const ToolOption& option = rows_[index].option;
@@ -175,7 +177,7 @@ namespace curvy {
                     row.label->setBounds(Rect(0.0f, 3.0f, 90.0f, kLineHeight));
                     row.slider = new Slider();
                     row.slider->setRange(float(row.option.min), float(row.option.max));
-                    row.slider->setBounds(Rect(96.0f, 0.0f, std::max(40.0f, inside - 96.0f - 50.0f), controlHeight()));
+                    row.slider->setBounds(Rect(96.0f, 0.0f, std::max(40.0f, inside - 96.0f - 50.0f), controlHeight(host)));
                     row.field = new TextField();
                     row.field->setBounds(Rect(inside - 44.0f, 2.0f, 44.0f, 20.0f));
                     holder->addChild(row.label);

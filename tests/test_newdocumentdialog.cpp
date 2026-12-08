@@ -64,6 +64,55 @@ TEST_F(NewDocumentDialogTest, OpensOnLetter) {
     EXPECT_FALSE(find<newui::ToolbarButton>("landscapeButton")->isChecked());
 }
 
+TEST_F(NewDocumentDialogTest, TheFormFollowsTheModel) {
+    model_.setWidth(5.0);
+    EXPECT_EQ("5", narrow(find<newui::TextField>("widthField")->text()));
+    model_.setColorMode(curvy::ColorSpace::RGB);
+    EXPECT_EQ(0u, find<newui::SegmentedControl>("colorModeControl")->selectedIndex());
+    NewDocumentModel other;
+    other.setName("Poster");
+    other.setLandscape(true);
+    model_.assign(other);
+    EXPECT_EQ("Poster", narrow(find<newui::TextField>("newDocumentName")->text()));
+    EXPECT_TRUE(find<newui::ToolbarButton>("landscapeButton")->isChecked());
+}
+
+TEST_F(NewDocumentDialogTest, TypedFieldsAreAllTakenWhenTheUnitChanges) {
+    find<newui::TextField>("newDocumentName")->setText(L"Card");
+    find<newui::TextField>("ppiField")->setText(L"150");
+    find<newui::TextField>("widthField")->setText(L"5");
+    find<newui::DropDownList>("unitCombo")->setSelectedIndex(std::size_t(curvy::LengthUnit::Points));
+    EXPECT_EQ("Card", model_.name());
+    EXPECT_DOUBLE_EQ(150.0, model_.ppi());
+    EXPECT_DOUBLE_EQ(360.0, model_.width()) << "5 in typed, then shown in points";
+}
+
+TEST(NewDocumentModelEvents, everyChangeFiresOnChangedAndAssignCopiesTheSettings) {
+    NewDocumentModel model;
+    int fired = 0;
+    model.onChanged += [&fired](newui::Model&) {
+        ++fired;
+        return newui::SyncReturn::Handled;
+    };
+    model.setName("A");
+    model.setWidth(4.0);
+    model.setPpi(72.0);
+    model.setUnit(curvy::LengthUnit::Points);
+    model.setBackground(curvy::PageBackground::Transparent);
+    EXPECT_EQ(5, fired);
+    model.setPpi(-1.0);
+    model.setWidth(0.0);
+    EXPECT_EQ(5, fired) << "a refused value changes nothing";
+
+    NewDocumentModel copy;
+    copy.assign(model);
+    EXPECT_EQ("A", copy.name());
+    EXPECT_EQ(curvy::LengthUnit::Points, copy.unit());
+    EXPECT_DOUBLE_EQ(model.width(), copy.width());
+    EXPECT_EQ(curvy::PageBackground::Transparent, copy.background());
+    EXPECT_EQ(5, fired) << "the copy has no subscribers of its own";
+}
+
 TEST_F(NewDocumentDialogTest, ChoosingAPresetLoadsIt) {
     find<newui::SegmentedControl>("categoryControl")->setSelectedIndex(1);   // Web
     auto* list = find<newui::ListView>("presetList");

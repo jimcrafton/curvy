@@ -109,14 +109,65 @@ Build stages (each built and tested before the next):
 4. The timeline ring and its `timeline.*` commands (ring docs, command index).
    **Done 2026-12-02:** the ring opens with Space over the timeline, a right press (pen barrel) on the lanes, or a tap on keys already
    selected; it sits on the canvas just above the timeline. Slots Ease > (Linear / Smooth / Step), Copy, Paste, Scale > (50 / 80 / 125 / 200%
-   about the playhead), Delete, Key, Curves and Full view (planned, stage 5); the hub "Rows..." has Selected / All and Pin
+   about the playhead), Delete, Key, Curves and Full view (built in stage 5); the hub "Rows..." has Selected / All and Pin
    (`TimelineRowModel::setPinned`: the Selected scope keeps the objects selected when pinned). Copy / Paste: `GraphDocument::copyGraphKeys` /
    `pasteGraphKeys` (`KeyCopy`: back on the parameters they came from, the earliest at the playhead, one undo step). Python:
    `curvy.timeline.copy_keys` / `paste_keys` / `pinned` / `set_pinned`. Layout and commands: `docs/ring-menus.md`, `docs/command-index.md`.
-   Not built: pasting onto other objects' parameters, ease presets (bezier keys), Reverse. Tests: `TimelineKeysTest.*` (14),
-   `RingChoiceTest` lists.
-5. Full view in the canvas area with the crumb; Curves mode (move keys in time and value; handles wait for jitnodes bezier keys).
+   Not built: pasting onto other objects' parameters, Reverse. Tests: `TimelineKeysTest.*` (14), `RingChoiceTest` lists.
+   **Bezier keys (AN-04, 2026-12-02):** the Ease sub-ring gained Bezier (keeps the curve, adds handles), Ease in / Ease out / In-out
+   (flat handles reaching half the segment) and Auto (automatic tangents); bezier keys draw as rounded diamonds; copy / paste carry
+   the handles; scaling keys keeps each segment's shape (slopes scale with the segment's length). Test
+   `TimelineKeysTest.theEaseRingHasBezierPresetsAndAutomaticTangents`.
+5. Full view in the canvas area with the crumb; Curves mode (move keys in time and value, and drag bezier handles: the data, ease
+   presets and automatic tangents exist since AN-04).
+   **Done 2026-12-02:**
+   - Curves mode (`timeline.curves`, ring U, "Keys" there while on). The lanes become one graph of value against time over the same
+     ruler: every parameter row with keys that are not all held is a curve in its parameter's colour (`TimelineCurves::colourOf`), an
+     expression is drawn violet and dashed from samples taken over the frame range when the rows are built
+     (`jitnodes::Network::paramValueAt`, which leaves the network's time and dirty flags alone), held (switch / drawing) rows have none.
+   - Headers: a curve's row has a chip (hollow while hidden); a press on it shows / hides the curve, a double press on the name edits
+     only that curve (the others are thin guides, "(editing)" after the name).
+   - Normalise (bar button, `timeline.normalise`, Rows ring N): on, each curve spans the height (grid 0..100%); off, one shared scale
+     whose values label the grid. The framing is kept while editing, so keys do not jump: Fit (bar, `timeline.fit`, Rows ring T)
+     frames the shown curves again; entering Curves mode fits, and a curve seen for the first time is framed on its own.
+   - Editing: a drag from a key moves the selection in time (whole frames) and value (each curve by its own scale), Shift keeps to the
+     axis moved most, Ctrl scales the timing about the playhead as in Keys mode; one undo step "Move Keys". A selected bezier key shows
+     its handles; dragging one sets its slope and reach (`TimelineCurves::setHandle`: an automatic key becomes free, the reach stays
+     between the key and its neighbour), the other handle turns with it unless Alt is held; one undo step "Shape Key Handle". A box
+     selects the keys inside it, Shift adds. The readout says "Move Y, frame 24: 120.0" for the key under the pointer (or whose handle
+     is dragged).
+   - Full view (`timeline.fullView`, ring F, Tab over the timeline): the timeline view moves onto the canvas (as the graph overlay
+     does) with the "Canvas > Dope sheet" crumb, and the bottom dock collapses; Esc, Tab or a click on the crumb put both back. The
+     canvas tools stand down meanwhile (the input's "graph shown" test covers it), showing the graph leaves it, closing the document
+     leaves it, and hiding the timeline (`view.timeline`) leaves it first. Works in Keys and Curves mode. In the full view the timeline paints
+     its own background (the app colour); docked it has none, so the dock shows behind its bar and header strip as before (without it,
+     the canvas's rulers and page showed through, found in the app 2026-12-02).
+   - Python: `curvy.timeline.mode` / `set_mode`, `normalised` / `set_normalised`, `fit_curves`, `full_view` / `set_full_view`,
+     `curve_shown` / `set_curve_shown`, `edited_curve` / `set_edited_curve` (`docs/py-curvy-module.md`).
+   - Found on the way: jitnodes `Node::hasSameStateAs` ignored key handles, so an edit that only changed handles left no undo step;
+     it now compares the tangent, slopes and influences.
+   - Not built: zooming or panning the value axis by hand (Fit only), scaling values of a box of keys (the Preview panel beside the full
+     view came in stage 6). Tests: `TimelineCurvesMath.*`, `TimelineCurvesTest.*` (8), jitnodes `paramValueAtReadsAnotherTimeAndKeepsTheCurrentOne`.
 6. Preview panel and Xsheet panel in the right dock.
+   **Done (2026-12-02).** Two right-dock panels after Activity, both collapsed by default, both tear off like the others.
+   - Preview (`PreviewPanel` / `PreviewView`, `Resources/previewPanel.newui`, `panel.preview`): the page at the playhead, drawn by the
+     document's renderer through its second render view (`RenderNode::renderAt`, cached on geometry, scale, origin, size and renderer
+     revision), so the canvas's picture is untouched. Fit, or 100% centred on the selection and panned by dragging. The selected shapes
+     are outlined in the accent; a click on a shape selects it (Shift adds), a click on nothing clears. "frame N" follows the time.
+     Entering the full view shows the right dock and opens the Preview; leaving puts the panel, its hidden state and the dock back.
+   - Xsheet (`XsheetPanel` / `XsheetView`, `Resources/xsheetPanel.newui`, `panel.xsheet`): a frame column and a column per keyed
+     parameter of the timeline's rows (expressions left out), headed by the object's colour chip and "object parameter"; the caption is
+     the rows' caption. A held column (every key holds: drawings, switches) writes the value where it changes and a bar while it holds;
+     another writes the value on its keys. The playhead's row is highlighted, each second has a stronger line; Follow scrolls to it.
+     A press on a frame number moves the playhead; a press on a cell selects it, a drag or Shift press a run of the column; Up / Down
+     move it. Typed digits, `.` and `-` go into the run's first cell, Return sets it, Esc drops the typing or hands the keyboard back.
+     Setting goes through `GraphDocument::setGraphExposure` (`exposeKeyframes`): held, one hold key at the first frame, the keys inside
+     go, and a key at last + 1 gives back what followed (unless a key is there or the value is the same); not held, a key on every frame
+     (an existing key keeps its ease, a new one takes the ease before it). One undo step ("Expose" / "Key Frames"), said in the status bar.
+   - Python: `doc.set_exposure(node, param, first, last, value, held=True)`.
+   - Not built: Onion (the Preview's button is disabled; onion skin needs cooking at other times), drawing-swap columns from a drawing
+     list (columns are parameters for now), a scroll bar on the sheet (it scrolls by the wheel and by Follow). Tests: `ExposeKeyframes.*`,
+     `XsheetTest.*` (7), `ScriptModule.setsAnExposureOverFrames`.
 
 ## Must-haves in every variation
 

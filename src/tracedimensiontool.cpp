@@ -3,6 +3,7 @@
 #include "curvy/canvasview.h"
 #include "curvy/sketchdocument.h"
 #include "curvy/theme.h"
+#include "curvy/uifont.h"
 #include "curvy/units.h"
 
 #include <newui/font.h>
@@ -101,8 +102,7 @@ namespace curvy {
         if (!index.has_value() || !context_.documentOpen()) {
             return labels_;
         }
-        Font font = FontManager::getSystemFont(SystemUIFont::Message);
-        font.setSize(11.0f);
+        const Font font = uiFont(11.0f);
         for (const TraceFigure& figure : TraceDimensions::figures(context_.document.trace().items()[*index])) {
             Label label;
             label.figure = figure;
@@ -271,8 +271,7 @@ namespace curvy {
         const BLPoint origin = context_.canvas.toView(BLPoint(0.0, 0.0));
         TraceLayer::paintItemAs(ctx, context_.document.trace().items()[*index], origin, double(context_.canvas.zoom()),
                                 BLRgba32(Theme::argb(Theme::current().accent)), 2.0);
-        Font font = FontManager::getSystemFont(SystemUIFont::Message);
-        font.setSize(11.0f);
+        const Font font = uiFont(11.0f);
         BLFont* blFont = font.blFont();
         for (const Label& label : labels()) {
             const Rect& r = label.rect;

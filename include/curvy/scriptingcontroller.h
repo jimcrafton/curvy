@@ -7,10 +7,10 @@
 #include "curvy/graphview.h"
 #include "curvy/nodepanel.h"
 #include "curvy/panelscontroller.h"
+#include "curvy/popupmenu.h"
 #include "curvy/pyconsolepanel.h"
 #include "curvy/scripteditorpanel.h"
 #include "curvy/scriptmodule.h"
-#include "curvy/scriptsmenu.h"
 #include "curvy/settingscontroller.h"
 #include "curvy/workspacecontext.h"
 
@@ -22,11 +22,31 @@
 #include <cstddef>
 #include <deque>
 #include <filesystem>
+#include <functional>
 #include <set>
 #include <string>
 #include <vector>
 
 namespace curvy {
+
+    // One Python file a menu can run.
+    // @reflect ignore=true
+    struct ScriptFile {
+        std::string name;                 // the file name without ".py"
+        std::filesystem::path path;
+        bool sample = false;              // one of the scripts that come with the app
+    };
+
+    // The .py files directly in `folder`, ordered by name without regard to case. Empty when the folder does not exist or cannot be read.
+    std::vector<ScriptFile> scriptsIn(const std::filesystem::path& folder, bool sample = false);
+
+    // The text of a script file as Python should get it: a UTF-8 byte order mark dropped. False when the file cannot be read.
+    bool readScript(const std::filesystem::path& path, std::string& code);
+
+    // The Scripts button's menu: the scripts in `userFolder`, then those in `samplesFolder`, then "Open scripts folder". `run` gets the file
+    // of the line that was picked, `openFolder` is the last line. A user folder with no scripts shows one line that says so and does nothing.
+    std::vector<PanelMenuEntry> scriptsMenuEntries(const std::filesystem::path& userFolder, const std::filesystem::path& samplesFolder,
+                                                   std::function<void(const ScriptFile&)> run, std::function<void()> openFolder);
 
     // Running Python in the window: the console it is given and what that reaches, the console and editor panels, the status line of a running
     // script, the Scripts menu, the startup and command-line scripts and the commands scripts register. Owned by the root view; whoever owns

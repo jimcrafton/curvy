@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <functional>
 #include <stdexcept>
 
@@ -11,10 +12,22 @@ namespace curvy {
 
     using namespace newui;
 
-    TimelineController::TimelineController(WorkspaceContext& context, DockController& docks, TimelineView& view, TimelinePanel& panel,
-                                           SelectionModel& selection)
-        : context_(context), docks_(docks), view_(view), panel_(panel), selection_(selection), rows_(context.document, selection) {
-        connect(rows_.onChanged, [this](TimelineRowModel&) {
+    TimelineController::TimelineController(WorkspaceContext& context, PanelsController& panels, TimelineView& view, TimelinePanel& panel,
+                                           XsheetPanel& xsheet, SelectionModel& selection)
+        : context_(context), panels_(panels), view_(view), panel_(panel), xsheet_(xsheet), selection_(selection), rows_(context.document, selection) {
+        connect(xsheet_.view().onFrameChosen, [this](XsheetView&, int frame) {
+            setFrame(frame);
+            return SyncReturn::Handled;
+        });
+        connect(xsheet_.view().onCellsTyped, [this](XsheetView&, const XsheetEdit& edit) {
+            exposeCells(edit.column, edit.first, edit.last, edit.value);
+            return SyncReturn::Handled;
+        });
+        connect(xsheet_.view().onDone, [this](XsheetView&) {
+            onControlUsed(*this);
+            return SyncReturn::Handled;
+        });
+        connect(rows_.onChanged, [this](Model&) {
             showRows();
             return SyncReturn::Handled;
         });
@@ -50,6 +63,25 @@ namespace curvy {
             onControlUsed(*this);
             return SyncReturn::Handled;
         });
+        connect(view_.lanes().onCurveDrag, [this](TimelineLanes&, const TimelineCurveDrag& drag) {
+            dragCurveKeys(drag);
+            return SyncReturn::Handled;
+        });
+        connect(view_.lanes().onHandleDrag, [this](TimelineLanes&, const TimelineHandleDrag& drag) {
+            dragHandle(drag);
+            return SyncReturn::Handled;
+        });
+        connect(view_.lanes().onCurveBox, [this](TimelineLanes&, const TimelineCurveBox& box) {
+            if (box.additive) {
+                std::vector<KeyRef> keys = selectedKeys();
+                keys.insert(keys.end(), box.keys.begin(), box.keys.end());
+                setSelectedKeys(keys);
+            } else {
+                setSelectedKeys(box.keys);
+            }
+            onControlUsed(*this);
+            return SyncReturn::Handled;
+        });
         connect(view_.lanes().onBoxSelect, [this](TimelineLanes&, const TimelineBox& box) {
             if (box.empty) {
                 if (!box.additive) {
@@ -61,7 +93,7 @@ namespace curvy {
             onControlUsed(*this);
             return SyncReturn::Handled;
         });
-        connect(selection_.onChanged, [this](SelectionModel&) {
+        connect(selection_.onChanged, [this](Model&) {
             if (!context_.document.isLocked()) {
                 rows_.rebuild();
             }
@@ -92,6 +124,15 @@ namespace curvy {
                     break;
                 case TimelineView::Action::AutoKey:
                     setAutoKey(!context_.document.autoKey());
+                    break;
+                case TimelineView::Action::Normalise:
+                    setNormalised(!normalise_);
+                    break;
+                case TimelineView::Action::Fit:
+                    fitCurves();
+                    break;
+                case TimelineView::Action::LeaveFullView:
+                    setFullView(false);
                     break;
             }
             return SyncReturn::Handled;
@@ -141,6 +182,9 @@ namespace curvy {
         connect(context_.model.onChanged, [this](Model&) {
             if (context_.model.documentOpen() != documentOpen_) {   // the model changes with every hint; only opening and closing matter here
                 stop();
+                if (!context_.model.documentOpen()) {
+                    setFullView(false);
+                }
                 refresh();
                 showRows();
             }
@@ -291,12 +335,33 @@ namespace curvy {
         };
         for (const Ease& ease : {Ease{"timeline.easeLinear", "Ease the selected keys: linear", jitnodes::KeyInterp::linear, "Linear"},
                                  Ease{"timeline.easeSmooth", "Ease the selected keys: smooth", jitnodes::KeyInterp::smooth, "Smooth"},
-                                 Ease{"timeline.easeStep", "Ease the selected keys: step (hold)", jitnodes::KeyInterp::constant, "Step"}}) {
+                                 Ease{"timeline.easeStep", "Ease the selected keys: step (hold)", jitnodes::KeyInterp::constant, "Step"},
+                                 Ease{"timeline.easeBezier", "Ease the selected keys: bezier (keeps the curve, adds handles)",
+                                      jitnodes::KeyInterp::bezier, "Bezier"}}) {
             onKeys(ease.id, ease.title, [ease](TimelineController& timeline) {
                 timeline.setSelectedInterp(ease.interp);
                 timeline.context_.model.say(std::string(ease.said) + ": " + timeline.ringTitle());
             });
         }
+        struct Preset {
+            const char* id;
+            const char* title;
+            bool easeIn;
+            bool easeOut;
+            const char* said;
+        };
+        for (const Preset& preset : {Preset{"timeline.easeIn", "Ease into the selected keys", true, false, "Ease in"},
+                                     Preset{"timeline.easeOut", "Ease out of the selected keys", false, true, "Ease out"},
+                                     Preset{"timeline.easeInOut", "Ease into and out of the selected keys", true, true, "Ease in-out"}}) {
+            onKeys(preset.id, preset.title, [preset](TimelineController& timeline) {
+                timeline.easeSelectedKeys(preset.easeIn, preset.easeOut);
+                timeline.context_.model.say(std::string(preset.said) + ": " + timeline.ringTitle());
+            });
+        }
+        onKeys("timeline.autoTangents", "Automatic tangents for the selected keys", [](TimelineController& timeline) {
+            timeline.autoTangentSelectedKeys();
+            timeline.context_.model.say("Automatic tangents: " + timeline.ringTitle());
+        });
         onKeys("timeline.copyKeys", "Copy the selected keys", [](TimelineController& timeline) { timeline.copySelectedKeys(); });
         CommandRegistry::Entry& paste = commands.add("timeline.pasteKeys", "Paste keys at the playhead", "Timeline", [this] { pasteKeys(); });
         paste.enabled = [this] { return context_.model.documentOpen() && !copied_.empty(); };
@@ -319,6 +384,55 @@ namespace curvy {
         }
         transport("timeline.scope", "Timeline rows: the selection's / all layers", [](TimelineController& timeline) { timeline.toggleScope(); });
         transport("timeline.pin", "Pin the timeline rows / follow the selection", [](TimelineController& timeline) { timeline.togglePinned(); });
+        transport("timeline.curves", "Timeline: keys / curves", [](TimelineController& timeline) {
+            timeline.setShown(true);
+            timeline.setCurves(!timeline.isCurves());
+            timeline.context_.model.say(timeline.isCurves() ? "Curves: drag a key in time and value, Shift one axis, a handle to ease, Alt breaks it"
+                                                            : "Keys");
+        });
+        transport("timeline.fullView", "Timeline: full view in the canvas area", [](TimelineController& timeline) {
+            timeline.setFullView(!timeline.isFullView());
+        });
+        transport("timeline.normalise", "Timeline curves: normalise on / off", [](TimelineController& timeline) {
+            timeline.setNormalised(!timeline.isNormalised());
+            timeline.context_.model.say(timeline.isNormalised() ? "Normalise on: each curve spans the height" : "Normalise off: one value scale");
+        });
+        CommandRegistry::Entry& fit = commands.add("timeline.fit", "Timeline curves: fit the shown curves", "Timeline", [this] { fitCurves(); });
+        fit.enabled = [this] { return context_.model.documentOpen() && curves_; };
+    }
+
+    void TimelineController::setCurves(bool on) {
+        curves_ = on;
+        view_.showCurves(curves_, normalise_);
+    }
+
+    void TimelineController::setNormalised(bool on) {
+        normalise_ = on;
+        view_.showCurves(curves_, normalise_);
+    }
+
+    void TimelineController::setFullView(bool on) {
+        if (on == isFullView()) {
+            return;
+        }
+        if (on && !context_.model.documentOpen()) {
+            context_.model.say("Open or start a document first");
+            return;
+        }
+        if (on) {
+            dockCollapsedBeforeFullView_ = panels_.dockCollapsed(DockSide::Bottom);
+            view_.setFullView(&context_.canvas);
+            panels_.setDockCollapsed(DockSide::Bottom, true);
+            context_.model.say("Dope sheet: Esc, Tab or the crumb back to the canvas");
+        } else {
+            view_.setFullView(nullptr);
+            panels_.setDockCollapsed(DockSide::Bottom, dockCollapsedBeforeFullView_);
+            if (dockCollapsedBeforeFullView_) {
+                stop();
+            }
+            context_.model.say("Canvas");
+        }
+        onFullViewChanged(*this);
     }
 
     void TimelineController::setWorkStart() {
@@ -348,10 +462,16 @@ namespace curvy {
     }
 
     void TimelineController::setShown(bool shown) {
+        if (isFullView()) {
+            if (shown) {
+                return;
+            }
+            setFullView(false);
+        }
         if (!shown) {
             stop();
         }
-        docks_.setCollapsed(DockSide::Bottom, !shown);
+        panels_.setDockCollapsed(DockSide::Bottom, !shown);
     }
 
     int TimelineController::frame() const {
@@ -551,6 +671,22 @@ namespace curvy {
         context_.document.setGraphKeyInterp(selectedKeys(), interp, "Key Interpolation");
     }
 
+    void TimelineController::easeSelectedKeys(bool easeIn, bool easeOut) {
+        if (keys_.empty() || !canMove()) {
+            return;
+        }
+        context_.document.easeGraphKeys(selectedKeys(), easeIn, easeOut, kEaseInfluence, "Ease Keys");
+    }
+
+    void TimelineController::autoTangentSelectedKeys() {
+        if (keys_.empty() || !canMove()) {
+            return;
+        }
+        KeyHandleEdit edit;
+        edit.tangent = jitnodes::KeyTangent::automatic;
+        context_.document.setGraphKeyHandles(selectedKeys(), edit, "Automatic Tangents");
+    }
+
     void TimelineController::copySelectedKeys() {
         if (keys_.empty()) {
             context_.model.say("Select keys to copy");
@@ -595,30 +731,44 @@ namespace curvy {
         return std::to_string(keys_.size()) + (keys_.size() == 1 ? " key" : " keys");
     }
 
+    void TimelineController::startDrag(const std::string& description) {
+        dragging_ = true;
+        dragDescription_ = description;
+        dragBefore_ = context_.document.snapshotGraph();
+        dragKeys_.clear();
+        dragOriginals_.clear();
+    }
+
     void TimelineController::dragKeys(const TimelineKeyDrag& drag) {
+        dragSelected(drag.from, drag.to, drag.scale, nullptr);
+    }
+
+    void TimelineController::dragCurveKeys(const TimelineCurveDrag& drag) {
+        dragSelected(drag.from, drag.to, drag.scale, &drag.valueOffset);
+    }
+
+    void TimelineController::dragSelected(double from, double to, bool scale, const std::map<CurveId, double>* valueOffset) {
         if (keys_.empty() || !canMove()) {
             return;
         }
         SketchDocument& document = context_.document;
         if (!dragging_) {
-            dragging_ = true;
-            dragBefore_ = document.snapshotGraph();
+            startDrag(valueOffset != nullptr ? "Move Keys" : "Retime Keys");
             dragKeys_ = selectedKeys();
-            dragOriginals_.clear();
             for (const KeyRef& key : dragKeys_) {
                 dragOriginals_.emplace(std::make_pair(key.node, key.param), document.node(key.node).keyframes(key.param));
             }
         }
         const double rate = fps();
         double offset = 0.0, factor = 1.0, pivot = 0.0;
-        if (drag.scale) {
+        if (scale) {
             const double pivotFrame = double(frame());
-            if (std::fabs(drag.from - pivotFrame) >= 0.5) {
-                factor = (std::max)((drag.to - pivotFrame) / (drag.from - pivotFrame), 0.05);
+            if (std::fabs(from - pivotFrame) >= 0.5) {
+                factor = (std::max)((to - pivotFrame) / (from - pivotFrame), 0.05);
             }
             pivot = pivotFrame / rate;
         } else {
-            offset = std::round(drag.to - drag.from) / rate;
+            offset = std::round(to - from) / rate;
         }
         std::set<KeyRef> moved;
         for (const auto& [param, original] : dragOriginals_) {
@@ -628,8 +778,17 @@ namespace curvy {
                     moving.push_back(key.time);
                 }
             }
+            std::vector<jitnodes::Keyframe> shifted = original;
+            const auto found = valueOffset != nullptr ? valueOffset->find(param) : std::map<CurveId, double>::const_iterator();
+            if (valueOffset != nullptr && found != valueOffset->end() && found->second != 0.0) {
+                for (jitnodes::Keyframe& key : shifted) {
+                    if (std::find(moving.begin(), moving.end(), key.time) != moving.end()) {
+                        key.value = float(double(key.value) + found->second);
+                    }
+                }
+            }
             std::vector<double> placed;
-            std::vector<jitnodes::Keyframe> keys = GraphDocument::retimeKeyframes(original, moving, offset, factor, pivot, rate, &placed);
+            std::vector<jitnodes::Keyframe> keys = GraphDocument::retimeKeyframes(shifted, moving, offset, factor, pivot, rate, &placed);
             for (double time : placed) {
                 moved.insert(KeyRef{param.first, param.second, time});
             }
@@ -639,12 +798,36 @@ namespace curvy {
         showKeys();
     }
 
+    void TimelineController::dragHandle(const TimelineHandleDrag& drag) {
+        if (!canMove() || !context_.document.hasNode(drag.key.node)) {
+            return;
+        }
+        SketchDocument& document = context_.document;
+        const CurveId param(drag.key.node, drag.key.param);
+        if (!dragging_) {
+            startDrag("Shape Key Handle");
+            dragOriginals_.emplace(param, document.node(drag.key.node).keyframes(drag.key.param));
+        }
+        const auto found = dragOriginals_.find(param);
+        if (found == dragOriginals_.end()) {
+            return;
+        }
+        std::vector<jitnodes::Keyframe> keys = found->second;
+        for (std::size_t i = 0; i < keys.size(); ++i) {
+            if (std::fabs(keys[i].time - drag.key.time) < 1e-9) {
+                TimelineCurves::setHandle(keys, i, drag.out, drag.to, fps(), drag.broken);
+                document.setGraphKeyframesLive(param.first, param.second, std::move(keys));
+                return;
+            }
+        }
+    }
+
     void TimelineController::endKeyDrag() {
         if (!dragging_) {
             return;
         }
         dragging_ = false;
-        context_.document.commitGraphEdit(dragBefore_, "Retime Keys");
+        context_.document.commitGraphEdit(dragBefore_, dragDescription_);
         dragOriginals_.clear();
         dragKeys_.clear();
         pruneKeys();
@@ -671,9 +854,54 @@ namespace curvy {
     void TimelineController::showRows() {
         if (!context_.model.documentOpen()) {
             view_.showRows({}, {}, "");
+            xsheet_.showColumns({}, "");
             return;
         }
-        view_.showRows(rows_.rows(), rows_.values(), rowsCaption());
+        const std::string caption = rowsCaption();
+        view_.showRows(rows_.rows(), rows_.values(), caption);
+        xsheet_.showColumns(xsheetColumns(), caption);
+    }
+
+    std::vector<XsheetColumn> TimelineController::xsheetColumns() const {
+        std::vector<XsheetColumn> columns;
+        for (const TimelineRow& row : rows_.rows()) {
+            if (row.kind != TimelineRowKind::Param || !row.expression.empty() || row.keyframes.empty()) {
+                continue;
+            }
+            XsheetColumn column;
+            const std::string object = context_.document.hasNode(row.object) ? context_.document.node(row.object).name() : std::string();
+            column.title = object.empty() ? row.label : object + " " + row.label;
+            column.colour = row.colour;
+            column.node = row.node;
+            column.param = row.param;
+            column.held = row.stepped;
+            column.keyframes = row.keyframes;
+            columns.push_back(std::move(column));
+        }
+        return columns;
+    }
+
+    bool TimelineController::exposeCells(std::size_t column, int first, int last, float value) {
+        const std::vector<XsheetColumn>& columns = xsheet_.view().columns();
+        if (column >= columns.size() || !canMove() || !context_.document.hasNode(columns[column].node)) {
+            return false;
+        }
+        const XsheetColumn target = columns[column];
+        try {
+            const bool changed = context_.document.setGraphExposure(target.node, target.param, first, last, value, target.held,
+                                                                    target.held ? "Expose" : "Key Frames");
+            if (changed) {
+                const std::string frames = first == last ? "frame " + std::to_string(first) : "frames " + std::to_string(first) + "-" + std::to_string(last);
+                char number[32];
+                std::snprintf(number, sizeof(number), "%g", double(value));
+                context_.model.say(target.title + ": " + number + " on " + frames);
+                onEdited(*this);
+            }
+            return changed;
+        } catch (const std::exception& problem) {
+            context_.model.say(problem.what());
+            return false;
+        }
     }
 
     std::string TimelineController::rowsCaption() const {
@@ -722,6 +950,7 @@ namespace curvy {
         documentOpen_ = state.documentOpen;
         view_.show(state);
         panel_.show(state);
+        xsheet_.showState(state);
     }
 
 }

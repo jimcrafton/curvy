@@ -86,6 +86,34 @@ TEST_F(SettingsControllerTest, theWindowFollowsAppliedSettings) {
     EXPECT_EQ(window().canvas().rulersVisible(), changed.rulersVisible);
 }
 
+TEST_F(SettingsControllerTest, theUiTextSizeScalesTheLoadedViewsLiveAndBack) {
+    curvy::SettingsController* controller = windows();
+    ASSERT_NE(nullptr, controller);
+    newui::View* hint = frame_.rootView().findView("hintKeys");
+    ASSERT_NE(nullptr, hint);
+    const float medium = hint->style().resolvedFont().size();
+    curvy::Settings changed = settings_;
+    changed.uiTextSize = curvy::Settings::UiTextSize::Large;
+    controller->apply(changed);
+    EXPECT_FLOAT_EQ(newui::FontManager::uiScale(), 1.15f);
+    EXPECT_GT(hint->style().resolvedFont().size(), medium);
+    changed.uiTextSize = curvy::Settings::UiTextSize::Small;
+    controller->apply(changed);
+    EXPECT_FLOAT_EQ(newui::FontManager::uiScale(), 0.9f);
+    changed.uiTextSize = curvy::Settings::UiTextSize::Medium;
+    controller->apply(changed);   // what Cancel in the dialog does: the original settings again
+    EXPECT_FLOAT_EQ(hint->style().resolvedFont().size(), medium);
+}
+
+TEST_F(SettingsControllerTest, aTextSizeAScriptSetsIsKeptInTheSettingsAndSaved) {
+    controller_->setPath(file_.u8string());
+    newui::FontManager::setUiScale(curvy::Settings::uiScale(curvy::Settings::UiTextSize::Large));   // what curvy.set_ui_text_size does
+    EXPECT_EQ(own_.uiTextSize, curvy::Settings::UiTextSize::Large);
+    EXPECT_EQ(curvy::Settings::load(file_.u8string()).uiTextSize, curvy::Settings::UiTextSize::Large);
+    newui::FontManager::setUiScale(1.0f);
+    EXPECT_EQ(own_.uiTextSize, curvy::Settings::UiTextSize::Medium);
+}
+
 TEST_F(SettingsControllerTest, savingTheWindowAsksForUnreportedStateAndKeepsThePlacement) {
     int saving = 0;
     controller_->onSavingWindow += [&saving](curvy::SettingsController&) {

@@ -36,7 +36,7 @@ TEST(SelectionModelTest, setAddToggleAndRemoveKeepThePrimary) {
     OneShape s;
     curvy::SelectionModel sel(&s.document);
     int fired = 0;
-    sel.onChanged += [&fired](curvy::SelectionModel&) {
+    sel.onChanged += [&fired](newui::Model&) {
         ++fired;
         return newui::SyncReturn::Ignored;
     };
@@ -107,7 +107,7 @@ TEST(SelectionModelTest, addAllNotifiesOnceAndTheLastNewOneIsThePrimary) {
     const NodeRef other = s.document.addLayer();
     curvy::SelectionModel sel(&s.document);
     int fired = 0;
-    sel.onChanged += [&fired](curvy::SelectionModel&) {
+    sel.onChanged += [&fired](newui::Model&) {
         ++fired;
         return newui::SyncReturn::Ignored;
     };
@@ -124,7 +124,7 @@ TEST(SelectionModelTest, deletedNodesLeaveTheSelection) {
     sel.add(s.layer);
     sel.add(s.fill);
     int fired = 0;
-    sel.onChanged += [&fired](curvy::SelectionModel&) {
+    sel.onChanged += [&fired](newui::Model&) {
         ++fired;
         return newui::SyncReturn::Ignored;
     };

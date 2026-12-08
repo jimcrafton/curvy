@@ -16,7 +16,7 @@ namespace curvy {
         const auto* style = dynamic_cast<const LabelStyle*>(&label.style());
         const float height = current_.bounds().size().height;
         if (style != nullptr) {
-            label.setDesiredSize(Size(std::ceil(style->font().measureText(text).width) + 4.0f, height));
+            label.setDesiredSize(Size(std::ceil(style->resolvedFont().measureText(text).width) + 4.0f, height));
         }
     }
 

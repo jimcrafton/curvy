@@ -3,7 +3,7 @@
 #include "curvy/assetlist.h"
 #include "curvy/assetmanagermodel.h"
 #include "curvy/panel.h"
-#include "curvy/panelsmenu.h"
+#include "curvy/popupmenu.h"
 
 #include <newui/callback.h>
 #include <newui/controls.h>
@@ -25,7 +25,6 @@ namespace curvy {
     class AssetManagerPanel : public Panel {
     public:
         explicit AssetManagerPanel(std::shared_ptr<AssetManagerModel> model);
-        ~AssetManagerPanel() override;
 
         // Reads the model again and shows it.
         void refresh();

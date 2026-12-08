@@ -69,7 +69,7 @@
                 type: "LabelStyle",
                 text: "Data",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
                 textRole: "ControlText",
                 textAlignment: "Left"
               }
@@ -88,7 +88,7 @@
                 type: "LabelStyle",
                 text: "circle1 · 96 points, 1 primitive",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textRole: "MutedText",
                 textAlignment: "Right"
               },
@@ -137,7 +137,7 @@
             {
               type: "TextField",
               placeholder: "Show attributes matching...",
-              font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
               textRole: "ControlText",
               bounds: {
                 type: "Rect",
@@ -228,7 +228,7 @@
                 type: "LabelStyle",
                 text: "Row 2, width = 2.000",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textRole: "MutedText",
                 textAlignment: "Left"
               }
@@ -244,7 +244,7 @@
               name: "pointTableCopyButton",
               style: {
                 type: "ThemedButtonStyle",
-                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
               },
             }
           ]

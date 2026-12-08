@@ -1004,10 +1004,11 @@ TEST_F(RingChoiceTest, everyRingSlotHubAndOptionBoxCommandIsRegisteredAndTheUnbu
         }
         window().menu().handleEscape();
     }
-    for (const char* command : {"tool.rect", "tool.text", "file.exportPdf", "doc.newArtboard", "object.group", "arrange.sendToBack", "dialog.shape",
-                                "timeline.curves", "timeline.fullView"}) {
+    for (const char* command : {"tool.rect", "tool.text", "file.exportPdf", "doc.newArtboard", "object.group", "arrange.sendToBack", "dialog.shape"}) {
         EXPECT_TRUE(planned.count(command) == 1) << command;
     }
+    EXPECT_EQ(planned.count("timeline.curves"), 0u) << "built in stage 5";
+    EXPECT_EQ(planned.count("timeline.fullView"), 0u);
     EXPECT_EQ(planned.count("tool.select"), 0u);
     EXPECT_EQ(planned.count("file.open"), 0u);
 }

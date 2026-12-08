@@ -1,12 +1,13 @@
 #pragma once
 
-#include "curvy/dockcontroller.h"
+#include "curvy/panelscontroller.h"
 #include "curvy/scriptmodule.h"
 #include "curvy/selectionmodel.h"
 #include "curvy/timelinepanel.h"
 #include "curvy/timelinerows.h"
 #include "curvy/timelineview.h"
 #include "curvy/workspacecontext.h"
+#include "curvy/xsheetpanel.h"
 
 #include <newui/callback.h>
 
@@ -26,18 +27,21 @@ namespace curvy {
     // GraphDocument::setTime and what depends on the time follows. The frame range, work range and frame rate are the document's. Play
     // runs on a run loop timer, by the wall clock, shows whole frames (dropping those it is late for), loops over the document's play range
     // (or stops at its end with Loop off) and stops when the bottom dock is hidden. Owned by the root view; whoever owns what `context`
-    // and `docks` refer to frees it first.
+    // and `panels` refer to frees it first.
     // @reflect ignore=true
     class TimelineController : public newui::Controller {
     public:
         // The timeline in the bottom dock and the right dock's Timeline panel, both made before this. The panel shows the settings and has
         // what is typed there applied to the document; a value the document refuses, or a work range outside the animation, is said in
         // the status bar.
-        // `selection` is what Key and Unkey work on, and what the rows follow.
-        TimelineController(WorkspaceContext& context, DockController& docks, TimelineView& view, TimelinePanel& panel, SelectionModel& selection);
+        // `selection` is what Key and Unkey work on, and what the rows follow. The Xsheet panel shows the same rows' keyed parameters as
+        // columns and has what is typed into its cells applied (exposeCells).
+        TimelineController(WorkspaceContext& context, PanelsController& panels, TimelineView& view, TimelinePanel& panel, XsheetPanel& xsheet,
+                           SelectionModel& selection);
 
         // view.timeline, the timeline.* transport commands, timeline.loop, timeline.key (K) / timeline.unkey (Shift+K), timeline.autoKey,
-        // and what the timeline ring runs (docs/command-index.md): the key verbs, Selected / All, Pin, and the planned Curves and Full view.
+        // and what the timeline ring runs (docs/command-index.md): the key verbs, Selected / All, Pin, Keys / Curves, Full view, Normalise
+        // and Fit.
         void registerCommands(CommandRegistry& commands);
 
         // Keys the transforms of the selection at the playhead (SketchDocument::keyTransforms), or removes those keys; one undo step,
@@ -69,6 +73,12 @@ namespace curvy {
         void scaleSelectedKeys(double factor);
         void deleteSelectedKeys();
         void setSelectedInterp(jitnodes::KeyInterp interp);
+        // Eases into and / or out of the selected keys (bezier, flat handles reaching kEaseInfluence of the segment); one undo step.
+        void easeSelectedKeys(bool easeIn, bool easeOut);
+        // Gives the selected keys automatic bezier tangents (the segments on both sides become bezier); one undo step.
+        void autoTangentSelectedKeys();
+        // How far an ease preset's flat handle reaches: a half of the segment, a firmer ease than Smooth (which is a third).
+        static constexpr float kEaseInfluence = 0.5f;
         // Copy keeps the selected keys (GraphDocument::copyGraphKeys); Paste puts them back on their parameters with the earliest at
         // `frame` (the playhead without one), as one undo step, and selects what it pasted. Both say what they did in the status bar.
         void copySelectedKeys();
@@ -81,14 +91,39 @@ namespace curvy {
         std::string ringTitle() const;
         // A drag of the selection, from the lanes: live while it goes, one undo step at the end.
         void dragKeys(const TimelineKeyDrag& drag);
+        // The same in Curves mode, the keys' values moving too (by each curve's offset).
+        void dragCurveKeys(const TimelineCurveDrag& drag);
+        // A drag of a tangent handle in Curves mode (TimelineCurves::setHandle): live, one undo step at the end (endKeyDrag).
+        void dragHandle(const TimelineHandleDrag& drag);
         void endKeyDrag();
         bool isDraggingKeys() const { return dragging_; }
         TimelinePanel& panel() { return panel_; }
         void choose(TimelinePanel::Setting setting, std::optional<double> value);
-        // The timeline is on show when the bottom dock is, which Settings::docks remembers.
-        bool isShown() const { return !docks_.collapsed(DockSide::Bottom); }
-        // Shows or hides the bottom dock; hiding it stops playback.
+        // The timeline is on show when the bottom dock is, which Settings::docks remembers, or in the full view.
+        bool isShown() const { return view_.isFullView() || !panels_.dockCollapsed(DockSide::Bottom); }
+        // Shows or hides the bottom dock; hiding it stops playback (and leaves the full view first, which already counts as shown).
         void setShown(bool shown);
+
+        // ---- Curves mode and the full view (docs/timeline-research.md, stage 5) ----
+        // Keys mode (rows of keys) or Curves mode (one graph of value against time); the selection is the same in both.
+        bool isCurves() const { return curves_; }
+        void setCurves(bool on);
+        // Normalise on: each curve spans the height; off: one shared scale with a value axis.
+        bool isNormalised() const { return normalise_; }
+        void setNormalised(bool on);
+        void fitCurves() { view_.fitCurves(); }
+        // The timeline over the canvas area with the "Canvas > Dope sheet" crumb (Tab over the timeline; Esc or the crumb leave). The
+        // bottom dock is collapsed meanwhile and comes back as it was. Needs an open document.
+        bool isFullView() const { return view_.isFullView(); }
+        void setFullView(bool on);
+
+        // ---- The Xsheet (docs/timeline-research.md, stage 6) ----
+        XsheetPanel& xsheet() { return xsheet_; }
+        // The Xsheet's columns: every parameter row of the timeline with keys (not an expression), titled by its object and caption.
+        std::vector<XsheetColumn> xsheetColumns() const;
+        // A number typed over frames first..last of an Xsheet column (GraphDocument::setGraphExposure: held for a held column, keys on
+        // every frame for another); one undo step, said in the status bar. False when nothing changed.
+        bool exposeCells(std::size_t column, int first, int last, float value);
 
         int frame() const;
         double fps() const;
@@ -130,6 +165,8 @@ namespace curvy {
         // The timeline ring is asked for at a point of the lanes (their coordinates): a right press there, or a tap on keys that were
         // selected already.
         newui::Delegate<TimelineController, const newui::Point&> onRingRequested;
+        // The full view came or went.
+        newui::Delegate<TimelineController> onFullViewChanged;
 
     protected:
         void beforeDestruction() override;
@@ -142,11 +179,14 @@ namespace curvy {
         std::string rowsCaption() const;
         void pruneKeys();
         void showKeys();
+        void startDrag(const std::string& description);
+        void dragSelected(double from, double to, bool scale, const std::map<CurveId, double>* valueOffset);
 
         WorkspaceContext& context_;
-        DockController& docks_;
+        PanelsController& panels_;
         TimelineView& view_;     // owned by the root view, like the panel
         TimelinePanel& panel_;
+        XsheetPanel& xsheet_;
         SelectionModel& selection_;
         TimelineRowModel rows_;
         ScriptTimelineHost scriptHost_;   // what curvy.timeline reaches
@@ -155,10 +195,14 @@ namespace curvy {
         bool tapOpensRing_ = false;   // the last press was on keys that were all selected already
         // A key drag: the graph before it, the keys as they were, and where the selection started.
         bool dragging_ = false;
+        std::string dragDescription_;
         jitnodes::GraphSnapshot dragBefore_;
         std::map<std::pair<NodeRef, std::string>, std::vector<jitnodes::Keyframe>> dragOriginals_;
         std::vector<KeyRef> dragKeys_;
         bool loop_ = true;
+        bool curves_ = false;
+        bool normalise_ = true;
+        bool dockCollapsedBeforeFullView_ = false;
         bool documentOpen_ = false;
         double position_ = -1.0;   // where playback is, in frames and fractions; only whole frames are shown
         newui::RunLoop::TimerHandle timer_ = newui::RunLoop::kInvalidTimerHandle;

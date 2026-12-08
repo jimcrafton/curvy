@@ -3,6 +3,8 @@
 #include "curvy/paletteextract.h"
 #include "curvy/swatchpalettes.h"
 
+#include <newui/models.h>
+
 #include <string>
 #include <vector>
 
@@ -10,12 +12,20 @@ namespace curvy {
 
     // The choices of "New palette from image" and what they give: the image (decoded once), how many colours to look for, the order, the two filters and the
     // palette's name. Changing a choice finds the colours again, so a dialog can show them as the controls move. Without an image, or when the image has
-    // nothing usable, found() is empty and error() says why.
+    // nothing usable, found() is empty and error() says why. Every change fires onChanged. Not copyable (copying would copy the subscribers);
+    // assign() copies the choices and what they found.
     // @reflect ignore=true
-    class PaletteImageModel {
+    class PaletteImageModel : public newui::Model {
     public:
         static constexpr int kMinCount = 4;
         static constexpr int kMaxCount = 16;
+
+        PaletteImageModel() = default;
+        PaletteImageModel(const PaletteImageModel&) = delete;
+        PaletteImageModel& operator=(const PaletteImageModel&) = delete;
+
+        // Takes everything of `other` (one onChanged).
+        void assign(const PaletteImageModel& other);
 
         // Reads the image and finds its colours with the current choices; the name becomes the file's name unless one was typed. False (error() set)
         // when the file is not an image this program can read; the previous image stays then.
@@ -42,6 +52,7 @@ namespace curvy {
         bool canCreate() const { return !found_.empty() && !name_.empty(); }
 
     private:
+        void changed();
         void recompute();
 
         std::string path_;

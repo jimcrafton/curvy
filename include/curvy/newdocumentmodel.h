@@ -3,6 +3,8 @@
 #include "curvy/colorspace.h"
 #include "curvy/units.h"
 
+#include <newui/models.h>
+
 #include <string>
 #include <vector>
 
@@ -25,11 +27,17 @@ namespace curvy {
     // The logic behind the New Document dialog, free of any UI (the dialog just mirrors it into controls):
     // the size in the unit being shown, unit conversion that keeps the physical size, orientation, "keep
     // proportions", resolution, color mode and background - and what a new document should be created with.
-    // Mirrors the JavaScript in mockup/new-document-dialog.html.
+    // Mirrors the JavaScript in mockup/new-document-dialog.html. Every change fires onChanged. Not copyable (copying would copy the
+    // subscribers); assign() copies the settings.
     // @reflect ignore=true
-    class NewDocumentModel {
+    class NewDocumentModel : public newui::Model {
     public:
         NewDocumentModel();
+        NewDocumentModel(const NewDocumentModel&) = delete;
+        NewDocumentModel& operator=(const NewDocumentModel&) = delete;
+
+        // Takes every setting of `other` (one onChanged).
+        void assign(const NewDocumentModel& other);
 
         // The starting shapes (same list as PRESETS in tools/gen_newui.py).
         static const std::vector<DocumentPreset>& presets();
@@ -49,7 +57,7 @@ namespace curvy {
         void loadPreset(const DocumentPreset& preset);
 
         const std::string& name() const { return name_; }
-        void setName(const std::string& name) { name_ = name; }
+        void setName(const std::string& name);
 
         LengthUnit unit() const { return unit_; }
         // Changing the unit converts width and height in place so the page stays the same physical size.
@@ -72,10 +80,10 @@ namespace curvy {
         void setPpi(double ppi);  // values <= 0 are ignored
 
         ColorSpace colorMode() const { return colorMode_; }
-        void setColorMode(ColorSpace mode) { colorMode_ = mode == ColorSpace::CMYK ? ColorSpace::CMYK : ColorSpace::RGB; }
+        void setColorMode(ColorSpace mode);
 
         PageBackground background() const { return background_; }
-        void setBackground(PageBackground background) { background_ = background; }
+        void setBackground(PageBackground background);
 
         // The page in points (1/72 in) - what SketchDocument stores.
         double widthPoints() const;
@@ -93,6 +101,7 @@ namespace curvy {
         static std::string format(double value);
 
     private:
+        void changed();
         double toPoints(double value, LengthUnit unit) const;
         double fromPoints(double points, LengthUnit unit) const;
         void captureRatio();

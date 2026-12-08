@@ -20,7 +20,8 @@ namespace curvy {
             if (!Bundle::instance().loadDialog(dialog)) {
                 return false;
             }
-            NewDocumentModel working = model;
+            NewDocumentModel working;
+            working.assign(model);
             newdocdialog::Session session(dialog.rootView(), working);
             session.wire([&dialog](DialogResult result) { dialog.close(result); });
             session.start();
@@ -45,7 +46,7 @@ namespace curvy {
             if (dialog.showModal(&owner) != DialogResult::Ok) {
                 return false;
             }
-            model = working;
+            model.assign(working);
             return true;
         }
     }

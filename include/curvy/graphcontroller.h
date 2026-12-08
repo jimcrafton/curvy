@@ -77,6 +77,8 @@ namespace curvy {
         newui::Delegate<GraphController> onGraphCommandDone;
         // The graph was hidden: the keyboard goes back to the canvas.
         newui::Delegate<GraphController> onFocusReleased;
+        // The graph view came up over the canvas.
+        newui::Delegate<GraphController> onShown;
 
     protected:
         // The data window frees itself once its window is gone (the main window took it down); its table goes with it.

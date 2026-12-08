@@ -1,5 +1,7 @@
 #include "curvy/assetlist.h"
 
+#include "curvy/uifont.h"
+
 #include <newui/fontmanager.h>
 #include <newui/uicolormanager.h>
 
@@ -57,13 +59,15 @@ namespace curvy {
         Item::paint(ctx, rect);
         auto* model = dynamic_cast<AssetListModel*>(controller.model());
         const AssetListRow* row = model != nullptr ? model->row(index) : nullptr;
-        newui::Font font = newui::FontManager::getSystemFont(newui::SystemUIFont::Message);
+        const newui::ControlSize size = controlSizeOf(controller);
+        const newui::Font font = uiFont(12.0f, size);
+        const newui::Font badge = uiFont(kBadgeFontSize, size);
         BLFont* base = font.blFont();
-        if (row == nullptr || base == nullptr || !base->is_valid()) {
+        const BLFont* badgeBase = badge.blFont();
+        if (row == nullptr || base == nullptr || !base->is_valid() || badgeBase == nullptr || !badgeBase->is_valid()) {
             return;
         }
-        BLFont badgeFont = *base;
-        badgeFont.set_size(kBadgeFontSize);
+        const BLFont& badgeFont = *badgeBase;
 
         const newui::Rect& bounds = clientBounds();
         const double centerY = bounds.top() + bounds.size().height * 0.5;

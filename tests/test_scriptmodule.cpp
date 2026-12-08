@@ -107,6 +107,21 @@ TEST(ScriptModule, theRendererCanBeSwitchedToTheProxyAndBack) {
     EXPECT_EQ(result.output, "False 200.0\n");
 }
 
+TEST(ScriptModule, theUiTextSizeIsReadAndSetByName) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Text", 100.0f, 100.0f);
+    newui::FontManager::setUiScale(1.0f);
+    auto result = runOn(document, "print(curvy.ui_text_size())\ncurvy.set_ui_text_size('large')\nprint(curvy.ui_text_size())");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "medium\nlarge\n");
+    EXPECT_FLOAT_EQ(newui::FontManager::uiScale(), 1.15f);
+    result = runOn(document, "curvy.set_ui_text_size('huge')");
+    EXPECT_FALSE(result.ok);
+    EXPECT_NE(result.error.find("ValueError"), std::string::npos) << result.error;
+    newui::FontManager::setUiScale(1.0f);
+}
+
 TEST(ScriptModule, documentUnits) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();
@@ -1608,8 +1623,64 @@ TEST(ScriptModule, readsRetimesDeletesAndHoldsKeysInFrames) {
               "1 constant\n"
               "2 []\n");
     EXPECT_EQ(document.undoStack().depth(), depth + 1) << "a script run is one undo step";
-    EXPECT_FALSE(runOn(document, "doc.set_key_interp([], 'bezier')").ok);
+    EXPECT_FALSE(runOn(document, "doc.set_key_interp([], 'cubic')").ok);
     EXPECT_FALSE(runOn(document, "doc.delete_keys([(1, 2)])").ok);
+}
+
+TEST(ScriptModule, setsAnExposureOverFrames) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Expose", 100.0f, 100.0f);
+    const std::size_t depth = document.undoStack().depth();
+    auto result = runOn(document,
+                        "layer = doc.add_layer('A')\n"
+                        "x = layer.network.find_node('objectXform')\n"
+                        "print(doc.set_exposure(x, 'rot', 4, 7, 30))\n"
+                        "print(doc.keys(x, 'rot'))\n"
+                        "print(doc.set_exposure(x, 'tx', 1, 2, 5, held=False), [k[0] for k in doc.keys(x, 'tx')])");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output,
+              "True\n"
+              "[(4.0, 30.0, 'constant'), (8.0, 0.0, 'constant')]\n"
+              "True [1.0, 2.0]\n");
+    EXPECT_EQ(document.undoStack().depth(), depth + 1);
+    EXPECT_FALSE(runOn(document, "doc.set_exposure(doc.layers[0].network.find_node('objectXform'), 'rot', 5, 4, 1)").ok);
+    EXPECT_FALSE(runOn(document, "doc.set_exposure(doc.layers[0].network.find_node('objectXform'), 'nothing', 1, 2, 1)").ok);
+}
+
+TEST(ScriptModule, easesKeysAndReadsAndSetsBezierHandlesInFrames) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Keys", 100.0f, 100.0f);
+    const std::size_t depth = document.undoStack().depth();
+    auto result = runOn(document,
+                        "import jitnodes\n"
+                        "layer = doc.add_layer('A')\n"
+                        "x = layer.network.find_node('objectXform')\n"
+                        "keys = []\n"
+                        "for t, v in [(0.0, 0.0), (1.0, 24.0), (2.0, 0.0)]:\n"
+                        "    k = jitnodes.Keyframe()\n    k.time = t\n    k.value = v\n    keys.append(k)\n"
+                        "x.set_keyframes('tx', keys)\n"
+                        "print(doc.ease_keys([(x, 'tx', 24)], ease_out=False, influence=0.75))\n"
+                        "print([k[2] for k in doc.keys(x, 'tx')])\n"
+                        "h = doc.key_handles(x, 'tx')\n"
+                        "print(h[0]['out_slope'], h[1]['in_slope'], h[1]['in_influence'], h[1]['tangent'])\n"
+                        "print(doc.set_key_handles([(x, 'tx', 0)], out_slope=2.0, out_influence=1.5))\n"
+                        "h = doc.key_handles(x, 'tx')\n"
+                        "print(h[0]['out_slope'], h[0]['out_influence'])\n"
+                        "print(doc.set_key_handles([(x, 'tx', 48)], tangent='auto'), doc.keys(x, 'tx')[2][2], doc.key_handles(x, 'tx')[2]['tangent'])\n"
+                        "print(doc.set_key_interp([(x, 'tx', 24)], 'bezier'), [k[2] for k in doc.keys(x, 'tx')])");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output,
+              "1\n"
+              "['bezier', 'linear', 'linear']\n"   // easing into the middle key makes the segment before it bezier
+              "1.0 0.0 0.75 free\n"                // the far end keeps the linear slope: 24 over 24 frames
+              "1\n"
+              "2.0 1.0\n"                          // influence clamped to 1
+              "1 bezier auto\n"                    // an automatic key makes the segments on both sides bezier
+              "0 ['bezier', 'bezier', 'bezier']\n");
+    EXPECT_EQ(document.undoStack().depth(), depth + 1) << "a script run is one undo step";
+    EXPECT_FALSE(runOn(document, "doc.set_key_handles([], tangent='flat')").ok);
 }
 
 TEST(ScriptModule, keysTransformsAndSwitchesAutoKey) {

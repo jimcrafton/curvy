@@ -4,6 +4,7 @@
 
 #include <newui/bundle.h>
 #include <newui/layout.h>
+#include <newui/mouse_constants.h>
 #include <newui/rootview.h>
 #include <newui/uicolormanager.h>
 #include <newui/utils.h>
@@ -61,8 +62,15 @@ namespace curvy {
         range_ = find<Label>(*view_, "timelineRange");
         loop_->setToggleButton(true);
         autoKey_->setToggleButton(true);
-        for (const char* later : {"timelineCrumb", "timelineNormalise", "timelineFit", "timelineReadout"}) {
-            find<View>(*view_, later)->setVisible(false);
+        home_ = &parent;
+        crumb_ = find<View>(*view_, "timelineCrumb");
+        normalise_ = find<Button>(*view_, "timelineNormalise");
+        fit_ = find<Button>(*view_, "timelineFit");
+        readout_ = find<Label>(*view_, "timelineReadout");
+        normalise_->setToggleButton(true);
+        readout_->setText("");
+        for (View* curvesOnly : {crumb_, static_cast<View*>(normalise_), static_cast<View*>(fit_), static_cast<View*>(readout_)}) {
+            curvesOnly->setVisible(false);
         }
         caption_ = find<Label>(*view_, "timelineSelectionCaption");
         caption_->setText("");
@@ -97,6 +105,26 @@ namespace curvy {
             }
             return SyncReturn::Handled;
         });
+        connect(headers_->onChipPressed, [this](TimelineHeaders&, std::size_t row) {
+            if (row < shown_.rows.size()) {
+                const CurveId curve = TimelineCurves::idOf(shown_.rows[row]);
+                setCurveShown(curve, !isCurveShown(curve));
+                onUsed(*this);
+            }
+            return SyncReturn::Handled;
+        });
+        connect(headers_->onCurveEditRequested, [this](TimelineHeaders&, std::size_t row) {
+            if (row < shown_.rows.size()) {
+                const CurveId curve = TimelineCurves::idOf(shown_.rows[row]);
+                setEditedCurve(shown_.edited == curve ? std::nullopt : std::optional<CurveId>(curve));
+                onUsed(*this);
+            }
+            return SyncReturn::Handled;
+        });
+        connect(lanes_->onReadout, [this](TimelineLanes&, const std::string& text) {
+            readout_->setText(text);
+            return SyncReturn::Handled;
+        });
 
         ruler_ = new TimelineRuler();
         fill(*find<View>(*view_, "timelineRuler"), *ruler_);
@@ -122,12 +150,22 @@ namespace curvy {
         for (const Binding& binding : {Binding{"timelineFirst", Action::First}, Binding{"timelinePrev", Action::Previous},
                                        Binding{"timelinePlay", Action::PlayStop}, Binding{"timelineNext", Action::Next},
                                        Binding{"timelineLast", Action::Last}, Binding{"timelineLoop", Action::Loop},
-                                       Binding{"timelineKey", Action::Key}, Binding{"timelineAutoKey", Action::AutoKey}}) {
+                                       Binding{"timelineKey", Action::Key}, Binding{"timelineAutoKey", Action::AutoKey},
+                                       Binding{"timelineNormalise", Action::Normalise}, Binding{"timelineFit", Action::Fit}}) {
             connect(find<Button>(*view_, binding.button)->onClick, [this, action = binding.action](Control&) {
                 onAction(*this, action);
                 show(state_);   // a toggle button flips itself on the click; the state says what it is
                 onUsed(*this);
                 return SyncReturn::Handled;
+            });
+        }
+        for (const char* part : {"timelineCrumbCanvas", "timelineCrumbSep", "timelineCrumbHere"}) {
+            connect(find<View>(*view_, part)->onMouseDown, [this](View&, const Point&, std::uint32_t buttons, std::uint32_t) {
+                if ((buttons & mbmLeftButton) == 0) {
+                    return SyncReturn(SyncReturn::Ignored);
+                }
+                onAction(*this, Action::LeaveFullView);
+                return SyncReturn(SyncReturn::Handled);
             });
         }
         connect(field_->onReturnPressed, [this](TextField&) {
@@ -185,8 +223,129 @@ namespace curvy {
         shown_.values = std::move(values);
         caption_->setText(caption);
         scrollBy(0.0f);
+        if (shown_.curves) {
+            frameNewCurves();
+        }
+        markRows();
+    }
+
+    void TimelineView::markRows() {
         headers_->style().markDirty();
         lanes_->style().markDirty();
+    }
+
+    void TimelineView::showCurves(bool curves, bool normalise) {
+        const bool entering = curves && !shown_.curves;
+        shown_.curves = curves;
+        shown_.normalise = normalise;
+        normalise_->setChecked(normalise);
+        for (View* part : {static_cast<View*>(normalise_), static_cast<View*>(fit_), static_cast<View*>(readout_)}) {
+            part->setVisible(curves);
+        }
+        if (!curves) {
+            readout_->setText("");
+        }
+        if (entering) {
+            fitCurves();
+        } else if (curves) {
+            frameNewCurves();
+        }
+        if (View* bar = view_->findView("timelineBar")) {
+            bar->updateLayout();
+        }
+        markRows();
+    }
+
+    void TimelineView::fitCurves() {
+        shown_.ranges.clear();
+        shown_.shared.reset();
+        frameNewCurves();
+        markRows();
+    }
+
+    void TimelineView::frameNewCurves() {
+        const double fps = shown_.state.fps > 0.0 ? shown_.state.fps : 24.0;
+        std::optional<TimelineValueRange> shared;
+        for (const TimelineRow& row : shown_.rows) {
+            const CurveId id = TimelineCurves::idOf(row);
+            if (!TimelineCurves::isCurve(row)) {
+                continue;
+            }
+            const bool missing = shown_.ranges.count(id) == 0;
+            const bool counts = !shown_.shared && shown_.hidden.count(id) == 0;
+            if (!missing && !counts) {
+                continue;
+            }
+            const std::optional<TimelineValueRange> extent = TimelineCurves::extent(row, shown_.state.range, fps);
+            if (!extent) {
+                continue;
+            }
+            if (missing) {
+                shown_.ranges[id] = *extent;
+            }
+            if (counts) {
+                shared = shared ? TimelineValueRange{(std::min)(shared->low, extent->low), (std::max)(shared->high, extent->high)} : *extent;
+            }
+        }
+        if (!shown_.shared && shared) {
+            shown_.shared = shared;
+        }
+    }
+
+    void TimelineView::setCurveShown(const CurveId& curve, bool shown) {
+        if (shown) {
+            shown_.hidden.erase(curve);
+        } else {
+            shown_.hidden.insert(curve);
+            if (shown_.edited == curve) {
+                shown_.edited.reset();
+            }
+        }
+        frameNewCurves();
+        markRows();
+    }
+
+    void TimelineView::setEditedCurve(std::optional<CurveId> curve) {
+        shown_.edited = std::move(curve);
+        if (shown_.edited) {
+            shown_.hidden.erase(*shown_.edited);
+        }
+        markRows();
+    }
+
+    std::string TimelineView::readout() const {
+        return readout_->text();
+    }
+
+    void TimelineView::setFullView(SubView* over) {
+        SubView* target = over != nullptr ? over : home_;
+        if (view_->parent() == target) {
+            return;
+        }
+        view_->setParent(target);
+        if (over != nullptr) {
+            if (sizedHost_ != over) {
+                sizedHost_ = over;
+                connect(over->onSizeChanged, [this, over](View&, const Size& size) {
+                    if (view_->parent() == over) {
+                        view_->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
+                    }
+                    return SyncReturn::Ignored;
+                });
+            }
+            const Rect client = over->getClientBounds();
+            view_->setBounds(Rect(0.0f, 0.0f, client.width(), client.height()));
+        }
+        crumb_->setVisible(over != nullptr);
+        restyle();
+        if (View* bar = view_->findView("timelineBar")) {
+            bar->updateLayout();
+        }
+        view_->style().markDirty();
+    }
+
+    bool TimelineView::isFullView() const {
+        return view_->parent() != home_;
     }
 
     void TimelineView::showSelection(std::set<KeyRef> selected) {
@@ -245,6 +404,13 @@ namespace curvy {
         const Theme& theme = Theme::current();
         field_->style().setBackgroundColor(Color(Theme::argb(theme.bgApp), true));
         field_->setTextColor(BLRgba32(Theme::argb(theme.accent)));
+        // Docked, the bar and the header strip show the dock behind them; over the canvas they would show its page and rulers.
+        if (isFullView()) {
+            view_->style().setBackgroundColor(Color(Theme::argb(theme.bgApp), true));
+        } else {
+            view_->style().backgroundFill().setKind(gfx::PaintKind::None);
+        }
+        view_->style().markDirty();
         ruler_->style().markDirty();
         headers_->style().markDirty();
         lanes_->style().markDirty();

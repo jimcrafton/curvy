@@ -15,7 +15,7 @@ namespace {
 
 TEST_F(DocumentPanelTest, LivesInTheRightDock) {
     EXPECT_EQ(&window().rightDock(), panel().parent());
-    EXPECT_EQ(window().docks().area(DockSide::Right), panel().parent()->parent()->parent());
+    EXPECT_EQ(window().panels().dockArea(DockSide::Right), panel().parent()->parent()->parent());
     EXPECT_EQ(2u, panel().tabs().tabCount());
     EXPECT_EQ("Document", panel().titleText());
 }
@@ -29,7 +29,7 @@ TEST_F(DocumentPanelTest, DocumentTabShowsTheDocument) {
 
 TEST_F(DocumentPanelTest, thePanelAsksForTheHeightOfTheTabThatShows) {
     window().newDocument("Poster", 400.0f, 300.0f);
-    window().docks().setCollapsed(DockSide::Right, false);
+    window().panels().setDockCollapsed(DockSide::Right, false);
     panel().tabs().selectTab(0);
     const float documentTab = panel().bodyHeight();
     panel().tabs().selectTab(1);
@@ -47,7 +47,7 @@ TEST_F(DocumentPanelTest, thePanelAsksForTheHeightOfTheTabThatShows) {
 
 TEST_F(DocumentPanelTest, theMemorySectionFollowsEditsToTheDocument) {
     window().newDocument("Poster", 400.0f, 300.0f);
-    window().docks().setCollapsed(DockSide::Right, false);
+    window().panels().setDockCollapsed(DockSide::Right, false);
     panel().tabs().selectTab(0);
     panel().refresh();
     curvy::SketchDocument& document = window().document();
@@ -82,7 +82,7 @@ TEST(DocumentStatsTest, bytesAreWrittenInTheLargestUnitThatFits) {
 
 TEST_F(DocumentPanelTest, expandingThePanelCountsWhatWasDrawnWhileItWasCollapsed) {
     window().newDocument("Poster", 400.0f, 300.0f);
-    window().docks().setCollapsed(DockSide::Right, false);
+    window().panels().setDockCollapsed(DockSide::Right, false);
     panel().tabs().selectTab(0);
     panel().setCollapsed(true);
     curvy::SketchDocument& document = window().document();

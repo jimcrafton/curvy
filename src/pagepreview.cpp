@@ -1,5 +1,7 @@
 #include "curvy/pagepreview.h"
 
+#include "curvy/uifont.h"
+
 #include <newui/fontmanager.h>
 
 #include <cmath>
@@ -46,7 +48,7 @@ namespace curvy {
         if (text.empty()) {
             return;
         }
-        Font font = FontManager::getSystemFont(SystemUIFont::Status);
+        const Font font = uiFont(*this);
         BLFont* blFont = font.blFont();
         if (blFont == nullptr || !blFont->is_valid()) {
             return;

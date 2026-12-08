@@ -3,7 +3,7 @@
 #include <pyPythonNode.h>
 #include "curvy/assetpropertiesdialog.h"
 #include "curvy/assetpropertiesdialogsession.h"
-#include "curvy/panelsmenu.h"
+#include "curvy/popupmenu.h"
 #include "curvy/scriptconsole.h"
 #include "curvy/selectionmodel.h"
 #include "curvy/userassetlibrary.h"
@@ -170,7 +170,7 @@ namespace curvy {
             return SyncReturn::Handled;
         });
         panel_.presentMenu.set(*this, [this](const std::vector<PanelMenuEntry>& entries, const Point& screen) {
-            PanelsMenu::popup(context_.frame, entries, screen);
+            popupMenu(context_.frame, entries, screen);
         });
         connect(panel_.onSaveToLibraryRequested, [this](AssetManagerPanel&) {
             const std::string name = model_.selected();

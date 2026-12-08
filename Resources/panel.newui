@@ -13,6 +13,7 @@
   },
   visible: true,
   name: "panel",
+  controlSize: "Small",
   childViews: [
     {
       type: "SubView",
@@ -40,6 +41,7 @@
           },
           visible: true,
           name: "panelTitleBar",
+          controlSize: "Mini",
           layout: {
             type: "FlexLayout",
             orientation: "Horizontal",
@@ -87,7 +89,7 @@
                 type: "LabelStyle",
                 text: "Panel",
                 wordWrap: true,
-                font: { type: "Font", name: "Segoe UI", size: 11, bold: false, italic: false, strikeThrough: false, underlined: false },
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textAlignment: "Left"
               },
               desiredSize: { type: "Size", width: 168, height: 20 },

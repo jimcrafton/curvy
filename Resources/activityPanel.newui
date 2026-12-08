@@ -50,12 +50,13 @@
             size: { type: "Size", width: 248, height: 14 }
           },
           name: "activityTasksTitle",
+          controlSize: "Mini",
           layoutParams: { type: "FlexLayoutParams", weight: 1 },
           style: {
             type: "LabelStyle",
             text: "TASKS",
             wordWrap: true,
-            font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
+            font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
             textRole: "MutedText",
             textAlignment: "Left"
           }
@@ -121,7 +122,7 @@
           layoutParams: { type: "FlexLayoutParams", weight: 1 },
           style: {
             type: "ThemedButtonStyle",
-            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+            font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
           }
         },
         {
@@ -136,7 +137,7 @@
           layoutParams: { type: "FlexLayoutParams", weight: 1 },
           style: {
             type: "ThemedButtonStyle",
-            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+            font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
           }
         },
         {
@@ -151,7 +152,7 @@
           layoutParams: { type: "FlexLayoutParams", weight: 1 },
           style: {
             type: "ThemedButtonStyle",
-            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+            font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
           }
         }
       ]
@@ -182,12 +183,13 @@
             size: { type: "Size", width: 248, height: 14 }
           },
           name: "activityLogTitle",
+          controlSize: "Mini",
           layoutParams: { type: "FlexLayoutParams", weight: 1 },
           style: {
             type: "LabelStyle",
             text: "MESSAGES",
             wordWrap: true,
-            font: { type: "Font", name: "Segoe UI", size: 10, bold: false, italic: false, strikeThrough: false, underlined: false },
+            font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
             textRole: "MutedText",
             textAlignment: "Left"
           }
@@ -274,7 +276,7 @@
           layoutParams: { type: "FlexLayoutParams", weight: 1 },
           style: {
             type: "ThemedButtonStyle",
-            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+            font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
           }
         }
       ]

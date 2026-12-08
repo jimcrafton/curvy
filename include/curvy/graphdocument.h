@@ -35,7 +35,8 @@ namespace curvy {
         }
     };
 
-    // A key copied from the timeline: the parameter it came from, its time after the earliest key copied, its value and interpolation.
+    // A key copied from the timeline: the parameter it came from, its time after the earliest key copied, its value, interpolation and
+    // bezier handles.
     // @reflect ignore=true
     struct KeyCopy {
         NodeRef node;
@@ -43,6 +44,22 @@ namespace curvy {
         double offset = 0.0;   // seconds after the earliest key copied
         float value = 0.0f;
         jitnodes::KeyInterp interp = jitnodes::KeyInterp::linear;
+        jitnodes::KeyTangent tangent = jitnodes::KeyTangent::free;
+        float inSlope = 0.0f;
+        float inInfluence = 1.0f / 3.0f;
+        float outSlope = 0.0f;
+        float outInfluence = 1.0f / 3.0f;
+    };
+
+    // New bezier handles for keys (GraphDocument::setGraphKeyHandles): the parts that are set change, the rest stay. Slopes in value
+    // per second, influences 0..1 of the segment.
+    // @reflect ignore=true
+    struct KeyHandleEdit {
+        std::optional<float> inSlope;
+        std::optional<float> inInfluence;
+        std::optional<float> outSlope;
+        std::optional<float> outInfluence;
+        std::optional<jitnodes::KeyTangent> tangent;
     };
 
     // A newui Document that owns a jitnodes Network and the one undo stack shared by graph and (in derived classes) other edits.
@@ -159,14 +176,31 @@ namespace curvy {
         std::vector<KeyRef> retimeGraphKeys(const std::vector<KeyRef>& keys, double offset, double factor, double pivot, const std::string& description);
         // Removes these keys as one undo step; a parameter's last key leaves it a plain number at the value it had. Returns how many went.
         std::size_t deleteGraphKeys(const std::vector<KeyRef>& keys, const std::string& description);
-        // Sets how the segment after each key is interpolated, as one undo step; returns how many keys changed.
+        // Sets how the segment after each key is interpolated, as one undo step; returns how many keys changed. Bezier keeps each
+        // segment's shape (jitnodes::makeBezier), so its handles start where the curve already was.
         std::size_t setGraphKeyInterp(const std::vector<KeyRef>& keys, jitnodes::KeyInterp interp, const std::string& description);
+        // Eases into (easeIn) and / or out of (easeOut) each key: the segments on that side become bezier and the key's handle there goes
+        // flat with this influence (jitnodes::easeKey). One undo step; returns how many keys changed.
+        std::size_t easeGraphKeys(const std::vector<KeyRef>& keys, bool easeIn, bool easeOut, float influence, const std::string& description);
+        // Sets these keys' handles (and tangent mode) as one undo step; returns how many keys changed. Making a key automatic also makes
+        // the segments on both sides of it bezier, so its worked-out slopes show.
+        std::size_t setGraphKeyHandles(const std::vector<KeyRef>& keys, const KeyHandleEdit& edit, const std::string& description);
         // The keys that exist of these, as copies timed from the earliest of them (in time order).
         std::vector<KeyCopy> copyGraphKeys(const std::vector<KeyRef>& keys) const;
         // Puts copied keys back on the parameters they came from, the earliest at `at` (seconds), each on the nearest whole frame; a
         // key already there takes the copy's value and interpolation. A parameter whose node is gone, or that an expression drives, is
         // left out. One undo step (none when nothing was pasted); returns the keys pasted.
         std::vector<KeyRef> pasteGraphKeys(const std::vector<KeyCopy>& keys, double at, const std::string& description);
+        // Gives a parameter `value` over frames first..last (both included, whole frames of the document's rate), as typing over cells of
+        // the Xsheet does; one undo step (none when nothing changed). Held: one held (constant) key at `first`, the keys inside the run go,
+        // and a key at last + 1 keeps what followed (the value and ease it had there) unless a key is there already or it would hold the
+        // same value. Not held: a key at every frame of the run (one already there keeps its ease, a new one takes the ease of the key before
+        // it, linear without one). An expression on the parameter is replaced, as any typed number replaces it. Throws
+        // std::invalid_argument for last < first or a parameter the node does not have.
+        bool setGraphExposure(const NodeRef& ref, const std::string& name, int first, int last, float value, bool held, const std::string& description);
+        // What setGraphExposure does to one parameter's keys; `plain` is the parameter's value when it has no keys.
+        static std::vector<jitnodes::Keyframe> exposeKeyframes(const std::vector<jitnodes::Keyframe>& keys, double fps, int first, int last, float value,
+                                                               bool held, float plain);
         // One step of a key drag (no undo step; the drag records it with commitGraphEdit): replaces a parameter's keys.
         void setGraphKeyframesLive(const NodeRef& ref, const std::string& name, std::vector<jitnodes::Keyframe> keys);
         // What retimeGraphKeys does to one parameter's keys: `moving` are the times (seconds) of the keys that move, `fps` the frame rate.
@@ -260,6 +294,10 @@ namespace curvy {
         newui::UndoStack undoStack_;
 
     private:
+        // Runs `edit` on each key's parameter list (with the key's index in it); the lists it reports changed are stored, all as one undo
+        // step. Returns how many keys changed.
+        std::size_t editGraphKeys(const std::vector<KeyRef>& keys, const std::string& description,
+                                  const std::function<bool(std::vector<jitnodes::Keyframe>&, std::size_t)>& edit);
         void indexUids(jitnodes::Network& net, std::vector<jitnodes::NodeId>& path);
         static bool findPath(const jitnodes::Network& from, const jitnodes::Network* target, std::vector<jitnodes::NodeId>& path);
         std::unordered_map<std::uint32_t, NodeRef> uidIndex_;

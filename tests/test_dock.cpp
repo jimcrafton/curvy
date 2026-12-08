@@ -1,4 +1,4 @@
-#include "curvy/dockcontroller.h"
+#include "curvy/panelscontroller.h"
 
 #include "testsupport.h"
 
@@ -25,14 +25,14 @@ namespace {
             WorkspaceTest::TearDown();
         }
 
-        curvy::DockController& docks() { return window().docks(); }
+        curvy::PanelsController& docks() { return window().panels(); }
         float canvasWidth() { return window().canvas().bounds().size().width; }
         float canvasHeight() { return window().canvas().bounds().size().height; }
         void layout() { frame_.rootView().updateLayout(); }
 
         // Press on a splitter's divider, drag it along the given positions (measured along the splitter), and let go.
         void drag(DockSide side, std::initializer_list<float> path) {
-            newui::Splitter* splitter = docks().splitter(side);
+            newui::Splitter* splitter = docks().dockSplitter(side);
             const bool horizontal = side == DockSide::Left || side == DockSide::Right;
             auto at = [horizontal](float along) { return horizontal ? newui::Point(along, 100.0f) : newui::Point(100.0f, along); };
             splitter->onMouseDown(*splitter, at(splitter->splitPosition() + 2.0f), newui::mbmLeftButton, 0);
@@ -50,9 +50,9 @@ namespace {
 
 TEST_F(DockTest, EveryAreaStartsHidden) {
     for (DockSide side : {DockSide::Top, DockSide::Left, DockSide::Right, DockSide::Bottom}) {
-        ASSERT_NE(nullptr, docks().splitter(side));
-        EXPECT_TRUE(docks().collapsed(side));
-        EXPECT_FALSE(docks().area(side)->isVisible());
+        ASSERT_NE(nullptr, docks().dockSplitter(side));
+        EXPECT_TRUE(docks().dockCollapsed(side));
+        EXPECT_FALSE(docks().dockArea(side)->isVisible());
     }
 }
 
@@ -60,9 +60,9 @@ TEST_F(DockTest, ShowingAnAreaGivesItsSizeAndTheCanvasTakesTheRest) {
     const float full = canvasWidth();
     docks().toggle(DockSide::Left);
     layout();
-    EXPECT_FALSE(docks().collapsed(DockSide::Left));
-    EXPECT_TRUE(docks().area(DockSide::Left)->isVisible());
-    EXPECT_EQ(220.0f, docks().splitter(DockSide::Left)->splitPosition());
+    EXPECT_FALSE(docks().dockCollapsed(DockSide::Left));
+    EXPECT_TRUE(docks().dockArea(DockSide::Left)->isVisible());
+    EXPECT_EQ(220.0f, docks().dockSplitter(DockSide::Left)->splitPosition());
     EXPECT_EQ(full - 220.0f, canvasWidth());
 }
 
@@ -70,15 +70,15 @@ TEST_F(DockTest, ADoubleClickOnTheSplitterHidesAndRestoresTheArea) {
     const float full = canvasWidth();
     docks().toggle(DockSide::Left);
     layout();
-    newui::Splitter* left = docks().splitter(DockSide::Left);
+    newui::Splitter* left = docks().dockSplitter(DockSide::Left);
     left->onMouseDblClick(*left, newui::Point(left->splitPosition() + 2.0f, 100.0f), newui::mbmLeftButton, 0);
     layout();
-    EXPECT_TRUE(docks().collapsed(DockSide::Left));
-    EXPECT_FALSE(docks().area(DockSide::Left)->isVisible());
+    EXPECT_TRUE(docks().dockCollapsed(DockSide::Left));
+    EXPECT_FALSE(docks().dockArea(DockSide::Left)->isVisible());
     EXPECT_EQ(full, canvasWidth());
     left->onMouseDblClick(*left, newui::Point(2.0f, 100.0f), newui::mbmLeftButton, 0);
     layout();
-    EXPECT_FALSE(docks().collapsed(DockSide::Left));
+    EXPECT_FALSE(docks().dockCollapsed(DockSide::Left));
     EXPECT_EQ(220.0f, left->splitPosition()) << "it comes back at the same size";
 }
 
@@ -86,22 +86,22 @@ TEST_F(DockTest, DraggingResizesAnAreaAndTheSizeComesBackAfterHiding) {
     docks().toggle(DockSide::Left);
     layout();
     drag(DockSide::Left, {250.0f, 303.0f});   // the divider centres on the cursor: 6 thick, so its near edge ends at 300
-    EXPECT_EQ(300.0f, docks().size(DockSide::Left));
+    EXPECT_EQ(300.0f, docks().dockSize(DockSide::Left));
     docks().toggle(DockSide::Left);
     docks().toggle(DockSide::Left);
-    EXPECT_EQ(300.0f, docks().splitter(DockSide::Left)->splitPosition());
+    EXPECT_EQ(300.0f, docks().dockSplitter(DockSide::Left)->splitPosition());
 }
 
 TEST_F(DockTest, DraggingTheTopOrLeftSplitterFarPastTheEdgeStopsAtTheMinimum) {
     for (DockSide side : {DockSide::Top, DockSide::Left}) {
-        docks().setCollapsed(side, false);
+        docks().setDockCollapsed(side, false);
         layout();
-        const float grab = docks().splitter(side)->splitPosition();
+        const float grab = docks().dockSplitter(side)->splitPosition();
         drag(side, {grab - 50.0f, 20.0f, -5.0f, -500.0f});
-        EXPECT_FALSE(docks().collapsed(side));
-        EXPECT_TRUE(docks().area(side)->isVisible());
-        EXPECT_EQ(Settings::minDockSize, docks().splitter(side)->splitPosition());
-        EXPECT_EQ(Settings::minDockSize, docks().size(side));
+        EXPECT_FALSE(docks().dockCollapsed(side));
+        EXPECT_TRUE(docks().dockArea(side)->isVisible());
+        EXPECT_EQ(Settings::minDockSize, docks().dockSplitter(side)->splitPosition());
+        EXPECT_EQ(Settings::minDockSize, docks().dockSize(side));
     }
     EXPECT_GT(canvasWidth(), 0.0f);
     EXPECT_GT(canvasHeight(), 0.0f);
@@ -109,36 +109,36 @@ TEST_F(DockTest, DraggingTheTopOrLeftSplitterFarPastTheEdgeStopsAtTheMinimum) {
 
 TEST_F(DockTest, DraggingTheOtherWayLeavesTheCanvasRoom) {
     for (DockSide side : {DockSide::Top, DockSide::Left}) {
-        docks().setCollapsed(side, false);
+        docks().setDockCollapsed(side, false);
         layout();
-        docks().splitter(side)->setSplitPosition(100000.0f);
+        docks().dockSplitter(side)->setSplitPosition(100000.0f);
         layout();
         EXPECT_GE(canvasWidth(), 50.0f);
         EXPECT_GE(canvasHeight(), 50.0f);
-        docks().setSize(side, 300.0f);
+        docks().setDockSize(side, 300.0f);
     }
 }
 
 TEST_F(DockTest, DraggingAHiddenAreasSplitterOpensIt) {
-    ASSERT_TRUE(docks().collapsed(DockSide::Left));
+    ASSERT_TRUE(docks().dockCollapsed(DockSide::Left));
     drag(DockSide::Left, {40.0f, 150.0f});
-    EXPECT_FALSE(docks().collapsed(DockSide::Left));
-    EXPECT_TRUE(docks().area(DockSide::Left)->isVisible()) << "the area is shown again, not just made room for";
-    EXPECT_GE(docks().area(DockSide::Left)->bounds().size().width, Settings::minDockSize);
+    EXPECT_FALSE(docks().dockCollapsed(DockSide::Left));
+    EXPECT_TRUE(docks().dockArea(DockSide::Left)->isVisible()) << "the area is shown again, not just made room for";
+    EXPECT_GE(docks().dockArea(DockSide::Left)->bounds().size().width, Settings::minDockSize);
 }
 
 TEST_F(DockTest, TheViewRingShowsTheRightArea) {
     window().runCommand("view.properties");
     layout();
-    EXPECT_FALSE(docks().collapsed(DockSide::Right));
-    EXPECT_EQ(268.0f, docks().splitter(DockSide::Right)->splitPosition());
-    EXPECT_EQ(docks().area(DockSide::Right), docks().splitter(DockSide::Right)->childViews()[1]);
-    EXPECT_EQ(268.0f, docks().area(DockSide::Right)->bounds().size().width);
+    EXPECT_FALSE(docks().dockCollapsed(DockSide::Right));
+    EXPECT_EQ(268.0f, docks().dockSplitter(DockSide::Right)->splitPosition());
+    EXPECT_EQ(docks().dockArea(DockSide::Right), docks().dockSplitter(DockSide::Right)->childViews()[1]);
+    EXPECT_EQ(268.0f, docks().dockArea(DockSide::Right)->bounds().size().width);
 }
 
 TEST_F(DockTest, SizesAndHiddenFlagsAreSavedAndReadBack) {
     docks().toggle(DockSide::Left);
-    docks().setSize(DockSide::Left, 300.0f);
+    docks().setDockSize(DockSide::Left, 300.0f);
     docks().toggle(DockSide::Right);
     const Settings back = Settings::load(store_.u8string());
     EXPECT_EQ(300.0f, back.docks[1].size);

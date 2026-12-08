@@ -118,7 +118,7 @@ TEST_F(TimelineTest, isHiddenByDefaultAndTheViewCommandShowsItInTheBottomDock) {
     window().runCommand("view.timeline");
     frame_.rootView().updateLayout();
     ASSERT_TRUE(timeline().isShown());
-    EXPECT_FALSE(window().docks().collapsed(curvy::DockSide::Bottom));
+    EXPECT_FALSE(window().panels().dockCollapsed(curvy::DockSide::Bottom));
     EXPECT_EQ(window().workspace().hintKeys(), "Timeline on");
     EXPECT_LT(window().canvas().bounds().size().height, full);
 
@@ -141,7 +141,7 @@ TEST_F(TimelineTest, isHiddenByDefaultAndTheViewCommandShowsItInTheBottomDock) {
 }
 
 TEST_F(TimelineTest, openingTheBottomDockShowsTheTimeline) {
-    window().docks().setCollapsed(curvy::DockSide::Bottom, false);
+    window().panels().setDockCollapsed(curvy::DockSide::Bottom, false);
     EXPECT_TRUE(timeline().isShown());
 }
 
@@ -539,7 +539,7 @@ TEST_F(TimelineTest, hidingTheBottomDockAnyOtherWayStopsPlayback) {
         [this]() {
             window().runCommand("timeline.play");
             EXPECT_TRUE(timeline().isPlaying());
-            window().docks().toggle(curvy::DockSide::Bottom);   // what a double-click on its splitter does
+            window().panels().toggle(curvy::DockSide::Bottom);   // what a double-click on its splitter does
         },
         std::chrono::milliseconds(150), [this]() { EXPECT_FALSE(timeline().isPlaying()); });
 }

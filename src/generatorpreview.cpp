@@ -1,6 +1,7 @@
 #include "curvy/generatorpreview.h"
 
 #include "curvy/teststrokes.h"
+#include "curvy/uifont.h"
 
 #include <newui/bundle.h>
 #include <newui/font.h>
@@ -29,8 +30,7 @@ namespace curvy {
         }
 
         void drawText(BLContext& ctx, const std::string& text, double x, double baseline, std::uint32_t color) {
-            Font font = FontManager::getSystemFont(SystemUIFont::Message);
-            font.setSize(10.0f);
+            const Font font = uiFont(12.0f, ControlSize::Mini);   // the chart captions, like the preview's Mini side bar
             const BLFont* blFont = font.blFont();
             if (blFont != nullptr && blFont->is_valid()) {
                 ctx.set_fill_style(BLRgba32(color));

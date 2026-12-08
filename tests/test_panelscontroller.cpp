@@ -77,7 +77,9 @@ TEST_F(PanelTableTest, hasThePanelsInOrderWithTheirDefaults) {
         "pyconsole | Python Console",
         "pyeditor | Python Script Editor",
         "timeline | Timeline | collapsed",
-        "activity | Activity | collapsed"};
+        "activity | Activity | collapsed",
+        "preview | Preview | collapsed",
+        "xsheet | Xsheet | collapsed"};
     EXPECT_EQ(lines(), expected);
     for (const curvy::PanelInfo& info : window().panelLayout().panels()) {
         EXPECT_EQ(info.side, curvy::DockSide::Right) << info.id;
@@ -114,6 +116,8 @@ TEST_F(PanelTableTest, savesEveryPanelAsTheUserLeftIt) {
         "assets collapsed",
         "pyconsole",
         "pyeditor",
-        "activity collapsed"};
+        "activity collapsed",
+        "preview collapsed",
+        "xsheet collapsed"};
     EXPECT_EQ(saved(), expected);
 }

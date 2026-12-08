@@ -72,7 +72,9 @@ namespace curvy {
 
         RadialRing timelineEaseRing() {
             return {"Ease", "Back", "ring.timeline", {
-                {"Linear", "L", "timeline.easeLinear"}, {"Smooth", "S", "timeline.easeSmooth"}, {"Step", "T", "timeline.easeStep"}}};
+                {"Linear", "L", "timeline.easeLinear"}, {"Smooth", "S", "timeline.easeSmooth"}, {"Step", "T", "timeline.easeStep"},
+                {"Bezier", "B", "timeline.easeBezier"}, {"Ease in", "I", "timeline.easeIn"}, {"Ease out", "O", "timeline.easeOut"},
+                {"In-out", "N", "timeline.easeInOut"}, {"Auto", "A", "timeline.autoTangents"}}};
         }
         RadialRing timelineScaleRing() {
             return {"Scale", "Back", "ring.timeline", {
@@ -81,7 +83,8 @@ namespace curvy {
         }
         RadialRing timelineRowsRing() {
             return {"Rows", "Back", "ring.timeline", {
-                {"Selected / All", "A", "timeline.scope"}, {"Pin", "P", "timeline.pin"}}};
+                {"Selected / All", "A", "timeline.scope"}, {"Pin", "P", "timeline.pin"}, {"Normalise", "N", "timeline.normalise"},
+                {"Fit", "T", "timeline.fit"}}};
         }
 
         struct RingEntry {
@@ -144,14 +147,14 @@ namespace curvy {
 
     void RingsController::openTimelineRing(const Point& at) {
         timelineAt_ = at;
-        showRing(timelineRing(timelineTitle.call(std::string("Timeline"))), at, false);
+        showRing(timelineRing(timelineTitle.call(std::string("Timeline")), timelineCurves.call(false)), at, false);
     }
 
-    RadialRing RingsController::timelineRing(const std::string& title) {
+    RadialRing RingsController::timelineRing(const std::string& title, bool curves) {
         return {title, "Rows...", "ring.timelineRows", {
             {"Ease", "E", "ring.timelineEase"}, {"Copy", "C", "timeline.copyKeys"}, {"Paste", "V", "timeline.pasteKeys"},
             {"Scale", "S", "ring.timelineScale"}, {"Delete", "X", "timeline.deleteKeys"}, {"Key", "K", "timeline.key"},
-            {"Curves", "U", "timeline.curves"}, {"Full view", "F", "timeline.fullView"}}};
+            {curves ? "Keys" : "Curves", "U", "timeline.curves"}, {"Full view", "F", "timeline.fullView"}}};
     }
 
     void RingsController::attachMenu() {

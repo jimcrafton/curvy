@@ -32,34 +32,33 @@ namespace curvy {
         static void paintGhost(BLContext& ctx, const RampModel& model, const Frame& frame, const std::vector<double>& positions);
     };
 
-    // The small picture of a ramp the Node panel's ramp row shows; a click on it asks for the editor.
+    // The small picture of a ramp the Node panel's ramp row shows (it owns the ramp it shows); a click on it asks for the editor.
     // @reflect ignore=true
     class RampThumbView : public newui::SubView {
     public:
         RampThumbView();
-        void setModel(const RampModel* model);
+        RampModel& model() { return model_; }
+        const RampModel& model() const { return model_; }
         void paint(BLContext& ctx) override;
         newui::Delegate<RampThumbView> onClicked;
 
     private:
-        const RampModel* model_ = nullptr;
+        RampModel model_;
     };
 
     // The editable curve of the ramp editor: drag a point to move it (it stays between its neighbours; Shift lets it sit on one, which makes a
-    // step), press on empty curve to add a point there and drag it, right-click a point to remove it. Every edit goes through the model; the view
-    // announces a gesture as onDragStarted, onChanged (as often as it moves) and onDragFinished, so the owner can apply it live and make the whole
-    // gesture one undo step, and onSelectionChanged when another point is picked.
+    // step), press on empty curve to add a point there and drag it, right-click a point to remove it. Every edit goes through the model, and
+    // the view repaints on the model's onChanged. It announces a user's gesture as onDragStarted, onChanged (as often as it moves) and
+    // onDragFinished, so the owner can apply it live and make the whole gesture one undo step.
     // @reflect ignore=true
     class RampCurveView : public newui::SubView {
     public:
         static constexpr double kPointRadius = 5.0;
         static constexpr double kGrabRadius = 9.0;
 
-        RampCurveView();
+        explicit RampCurveView(RampModel& model);
 
-        // The model is owned by the caller and must outlive the view.
-        void setModel(RampModel* model);
-        RampModel* model() const { return model_; }
+        RampModel& model() const { return model_; }
         bool isDragging() const { return drag_.has_value(); }
 
         // The positions (in the ramp's own 0..1 domain) of the data the ramp is working on; empty draws nothing.
@@ -73,7 +72,6 @@ namespace curvy {
         newui::Delegate<RampCurveView> onDragStarted;
         newui::Delegate<RampCurveView> onChanged;
         newui::Delegate<RampCurveView> onDragFinished;
-        newui::Delegate<RampCurveView> onSelectionChanged;
 
         void paint(BLContext& ctx) override;
 
@@ -84,7 +82,7 @@ namespace curvy {
         newui::SyncReturn handleMouseMove(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         newui::SyncReturn handleMouseUp(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
 
-        RampModel* model_ = nullptr;
+        RampModel& model_;
         std::optional<RampPainter::Frame> drag_;   // the extents the drag started with
         std::vector<double> ghost_;
     };

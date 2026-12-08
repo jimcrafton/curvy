@@ -143,7 +143,7 @@ namespace curvy {
                     return;
                 }
                 const std::uint32_t colour = model.rows_.back().colour;
-                for (TimelineRow& param : model.paramRowsOf(object, depth + 1)) {
+                for (TimelineRow& param : model.paramRowsOf(object, depth + 1, true)) {
                     param.colour = colour;
                     model.rows_.push_back(std::move(param));
                 }
@@ -161,7 +161,28 @@ namespace curvy {
         onChanged(*this);
     }
 
-    std::vector<TimelineRow> TimelineRowModel::paramRowsOf(const NodeRef& object, int depth) {
+    std::vector<std::pair<double, float>> TimelineRowModel::sampleExpression(const NodeRef& node, const std::string& param) {
+        constexpr int kMostSamples = 1000;
+        const double fps = document_.network().fps();
+        const FrameRange range = document_.frameRange();
+        const int count = range.last - range.first + 1;
+        const int step = (std::max)(1, (count + kMostSamples - 1) / kMostSamples);
+        jitnodes::Network& network = document_.networkOf(node.scope);
+        std::vector<std::pair<double, float>> samples;
+        try {
+            for (int frame = range.first; frame <= range.last; frame += step) {
+                samples.emplace_back(double(frame), network.paramValueAt(node.id, param, double(frame) / fps));
+            }
+            if (!samples.empty() && samples.back().first < double(range.last)) {
+                samples.emplace_back(double(range.last), network.paramValueAt(node.id, param, double(range.last) / fps));
+            }
+        } catch (const std::exception&) {
+            samples.clear();   // a broken expression draws nothing; its row still shows the text
+        }
+        return samples;
+    }
+
+    std::vector<TimelineRow> TimelineRowModel::paramRowsOf(const NodeRef& object, int depth, bool sample) {
         const double fps = document_.network().fps();
         std::vector<TimelineRow> rows;
         const auto addNode = [&](const NodeRef& ref, bool captionOnly) {
@@ -178,8 +199,12 @@ namespace curvy {
                 row.node = ref;
                 row.param = name;
                 row.expression = node.expression(name);
+                if (sample && !row.expression.empty()) {
+                    row.samples = sampleExpression(ref, name);
+                }
                 bool allHeld = true;
-                for (const jitnodes::Keyframe& key : node.keyframes(name)) {
+                row.keyframes = node.keyframes(name);
+                for (const jitnodes::Keyframe& key : row.keyframes) {
                     row.keys.push_back(TimelineKey{key.time * fps, key.time, key.value, key.interp});
                     row.keyFrames.push_back(key.time * fps);
                     allHeld = allHeld && key.interp == jitnodes::KeyInterp::constant;

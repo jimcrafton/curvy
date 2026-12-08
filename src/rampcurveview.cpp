@@ -113,6 +113,10 @@ namespace curvy {
     RampThumbView::RampThumbView() {
         setVisible(true);
         setCursor(Cursor(CursorKind::Hand));
+        connect(model_.onChanged, [this](Model&) {
+            style().markDirty();
+            return SyncReturn::Handled;
+        });
         onMouseDown += [this](View&, const Point&, std::uint32_t buttons, std::uint32_t) {
             if ((buttons & mbmLeftButton) == 0) {
                 return SyncReturn(SyncReturn::Ignored);
@@ -122,44 +126,33 @@ namespace curvy {
         };
     }
 
-    void RampThumbView::setModel(const RampModel* model) {
-        model_ = model;
-        style().markDirty();
-    }
-
     void RampThumbView::paint(BLContext& ctx) {
-        if (model_ == nullptr) {
-            return;
-        }
         const Rect client = getClientBounds();
         const double inset = 4.0;
-        const RampPainter::Frame frame = RampPainter::frameFor(*model_, double(client.left()) + inset, double(client.top()) + inset,
+        const RampPainter::Frame frame = RampPainter::frameFor(model_, double(client.left()) + inset, double(client.top()) + inset,
                                                                 std::max(1.0, double(client.width()) - 2.0 * inset), std::max(1.0, double(client.height()) - 2.0 * inset));
-        RampPainter::paint(ctx, *model_, frame, true, false, 2.5);
+        RampPainter::paint(ctx, model_, frame, true, false, 2.5);
     }
 
-    RampCurveView::RampCurveView() {
+    RampCurveView::RampCurveView(RampModel& model) : model_(model) {
         setVisible(true);
+        connect(model_.onChanged, [this](Model&) {
+            style().markDirty();
+            return SyncReturn::Handled;
+        });
         onMouseDown.add(this, &RampCurveView::handleMouseDown);
         onMouseMove.add(this, &RampCurveView::handleMouseMove);
         onMouseUp.add(this, &RampCurveView::handleMouseUp);
         onKeyDown += [this](View&, std::uint32_t, int, int, std::uint32_t vk) {
-            if ((vk != vkDelete && vk != vkBackSpace) || model_ == nullptr || model_->size() <= 2) {
+            if ((vk != vkDelete && vk != vkBackSpace) || model_.size() <= 2) {
                 return SyncReturn(SyncReturn::Ignored);
             }
             onDragStarted(*this);
-            model_->removePoint(model_->selected());
-            style().markDirty();
+            model_.removePoint(model_.selected());
             onChanged(*this);
-            onSelectionChanged(*this);
             onDragFinished(*this);
             return SyncReturn(SyncReturn::Handled);
         };
-    }
-
-    void RampCurveView::setModel(RampModel* model) {
-        model_ = model;
-        style().markDirty();
     }
 
     RampPainter::Frame RampCurveView::frame() const {
@@ -168,24 +161,20 @@ namespace curvy {
         }
         const Rect client = getClientBounds();
         const double inset = 14.0;
-        const RampModel empty;
-        return RampPainter::frameFor(model_ != nullptr ? *model_ : empty, double(client.left()) + inset, double(client.top()) + inset,
+        return RampPainter::frameFor(model_, double(client.left()) + inset, double(client.top()) + inset,
                                      std::max(1.0, double(client.width()) - 2.0 * inset), std::max(1.0, double(client.height()) - 2.0 * inset));
     }
 
     Point RampCurveView::pointPosition(std::size_t index) const {
         const RampPainter::Frame f = frame();
-        const jitnodes::RampPoint& point = model_->points().at(index);
+        const jitnodes::RampPoint& point = model_.points().at(index);
         return Point(float(f.x(double(point.pos))), float(f.y(double(point.value))));
     }
 
     std::optional<std::size_t> RampCurveView::pointAt(const Point& pt) const {
-        if (model_ == nullptr) {
-            return std::nullopt;
-        }
         std::optional<std::size_t> best;
         double bestDistance = kGrabRadius;
-        for (std::size_t i = 0; i < model_->size(); ++i) {
+        for (std::size_t i = 0; i < model_.size(); ++i) {
             const Point at = pointPosition(i);
             const double distance = std::hypot(double(pt.x - at.x), double(pt.y - at.y));
             if (distance <= bestDistance) {
@@ -200,15 +189,11 @@ namespace curvy {
         const RampPainter::Frame f = frame();
         const float position = float(f.position(double(pt.x)));
         const float value = float(std::clamp(f.value(double(pt.y)), f.valueLow, f.valueHigh));
-        model_->movePoint(model_->selected(), std::clamp(position, float(f.positionLow), float(f.positionHigh)), value, share);
-        style().markDirty();
+        model_.movePoint(model_.selected(), std::clamp(position, float(f.positionLow), float(f.positionHigh)), value, share);
         onChanged(*this);
     }
 
     SyncReturn RampCurveView::handleMouseDown(View&, const Point& pt, std::uint32_t buttons, std::uint32_t) {
-        if (model_ == nullptr) {
-            return SyncReturn::Ignored;
-        }
         if (RootView* root = rootView()) {
             root->setFocusedSubView(this);
         }
@@ -218,10 +203,8 @@ namespace curvy {
                 return SyncReturn::Ignored;
             }
             onDragStarted(*this);
-            if (model_->removePoint(*grabbed)) {
-                style().markDirty();
+            if (model_.removePoint(*grabbed)) {
                 onChanged(*this);
-                onSelectionChanged(*this);
             }
             onDragFinished(*this);
             return SyncReturn::Handled;
@@ -231,32 +214,25 @@ namespace curvy {
         }
         const RampPainter::Frame f = frame();
         if (grabbed) {
-            const bool changed = model_->selected() != *grabbed;
-            model_->select(*grabbed);
             drag_ = f;
-            if (changed) {
-                onSelectionChanged(*this);
-            }
+            model_.select(*grabbed);
             onDragStarted(*this);
-            style().markDirty();
             return SyncReturn::Handled;
         }
         const float position = float(f.position(double(pt.x)));
-        const double curveY = f.y(double(model_->eval(position)));
+        const double curveY = f.y(double(model_.eval(position)));
         if (std::abs(double(pt.y) - curveY) > kGrabRadius) {
             return SyncReturn::Ignored;
         }
         onDragStarted(*this);
         drag_ = f;
-        model_->addPoint(position);
-        onSelectionChanged(*this);
-        style().markDirty();
+        model_.addPoint(position);
         onChanged(*this);
         return SyncReturn::Handled;
     }
 
     SyncReturn RampCurveView::handleMouseMove(View&, const Point& pt, std::uint32_t, std::uint32_t keys) {
-        if (!drag_ || model_ == nullptr) {
+        if (!drag_) {
             return SyncReturn::Ignored;
         }
         moveTo(pt, (keys & kmShift) != 0);
@@ -274,12 +250,9 @@ namespace curvy {
     }
 
     void RampCurveView::paint(BLContext& ctx) {
-        if (model_ == nullptr) {
-            return;
-        }
         const RampPainter::Frame f = frame();
-        RampPainter::paint(ctx, *model_, f, true, true, kPointRadius);
-        RampPainter::paintGhost(ctx, *model_, f, ghost_);
+        RampPainter::paint(ctx, model_, f, true, true, kPointRadius);
+        RampPainter::paintGhost(ctx, model_, f, ghost_);
     }
 
     void RampCurveView::setGhost(std::vector<double> positions) {

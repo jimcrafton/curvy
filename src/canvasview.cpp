@@ -3,6 +3,7 @@
 #include "curvy/rendernode.h"
 #include "curvy/shapegeometry.h"
 #include "curvy/theme.h"
+#include "curvy/uifont.h"
 #include "curvy/units.h"
 
 #include <newui/font.h>
@@ -158,8 +159,7 @@ namespace curvy {
     namespace {
 
         void drawLabel(BLContext& ctx, const std::string& text, double x, double baseline, float size, BLRgba32 colour) {
-            Font font = FontManager::getSystemFont(SystemUIFont::Message);
-            font.setSize(size);
+            const Font font = uiFont(size);
             const BLFont* blFont = font.blFont();
             if (blFont != nullptr && blFont->is_valid()) {
                 ctx.set_fill_style(colour);

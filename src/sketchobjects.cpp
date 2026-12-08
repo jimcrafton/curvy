@@ -284,7 +284,7 @@ namespace curvy {
             }
             bool any = false;
             BLBox box;
-            DimensionModel::Affine above;
+            DimensionEditor::Affine above;
             bool aboveKnown = false;
             const ShapeGeometry shapeGeometry(*artwork);
             for (const jitnodes::ShapeRange& shape : artwork->shapes()) {
@@ -322,7 +322,7 @@ namespace curvy {
                         ObjectNode* object = ref.valid() && document.hasNode(ref) ? dynamic_cast<ObjectNode*>(&document.node(ref)) : nullptr;
                         if (object != nullptr && object->xformId() != jitnodes::invalidNodeId) {
                             const NodeRef xform(document.scopeOfSubnet(ref), object->xformId());
-                            above = DimensionModel::multiply(above, DimensionModel::fromNode(document.node(xform)));
+                            above = DimensionEditor::multiply(above, DimensionEditor::fromNode(document.node(xform)));
                         }
                     }
                     aboveKnown = true;
@@ -346,8 +346,8 @@ namespace curvy {
                 return std::nullopt;
             }
             double x = (box.x0 + box.x1) * 0.5, y = (box.y0 + box.y1) * 0.5;
-            DimensionModel::Affine inverse;
-            if (DimensionModel::invert(above, inverse)) {
+            DimensionEditor::Affine inverse;
+            if (DimensionEditor::invert(above, inverse)) {
                 const double lx = inverse.a * x + inverse.c * y + inverse.e;
                 y = inverse.b * x + inverse.d * y + inverse.f;
                 x = lx;

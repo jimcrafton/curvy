@@ -100,7 +100,7 @@ TEST_P(WorkspaceTeardownTest, rightAfterStartup) {
 
 TEST_P(WorkspaceTeardownTest, withEveryPanelShownAndTwoFloating) {
     startDocument();
-    window().docks().setCollapsed(curvy::DockSide::Right, false);
+    window().panels().setDockCollapsed(curvy::DockSide::Right, false);
     curvy::DockLayout& layout = window().panelLayout();
     for (const char* id : {"document", "node", "transform", "toolOptions", "select", "assets", "pyconsole", "pyeditor", "timeline"}) {
         ASSERT_NE(nullptr, layout.find(id)) << id;
@@ -109,14 +109,14 @@ TEST_P(WorkspaceTeardownTest, withEveryPanelShownAndTwoFloating) {
     layout.tearOff("document", 200.0f, 200.0f);
     layout.tearOff("node", 300.0f, 250.0f);
     frame_.rootView().updateLayout();
-    ASSERT_TRUE(window().floatingPanels().showing("document"));
-    ASSERT_TRUE(window().floatingPanels().showing("node"));
+    ASSERT_TRUE(window().panels().floatingShowing("document"));
+    ASSERT_TRUE(window().panels().floatingShowing("node"));
     close();
 }
 
 TEST_P(WorkspaceTeardownTest, afterPanelsWereClosed) {
     startDocument();
-    window().docks().setCollapsed(curvy::DockSide::Right, false);
+    window().panels().setDockCollapsed(curvy::DockSide::Right, false);
     curvy::DockLayout& layout = window().panelLayout();
     layout.tearOff("document", 200.0f, 200.0f);
     window().documentPanel().closeButton().onClick(window().documentPanel().closeButton());

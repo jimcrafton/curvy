@@ -1,6 +1,6 @@
 #include "testsupport.h"
 
-#include "curvy/scriptsmenu.h"
+#include "curvy/scriptingcontroller.h"
 
 #include <gtest/gtest.h>
 
@@ -41,18 +41,18 @@ TEST(ScriptsMenu, scriptsInListsOnlyPythonFilesByNameIgnoringCase) {
     std::filesystem::create_directories(folder / "sub.py");   // a folder called sub.py is not a script
     write(folder / "sub.py" / "inner.py", "");
 
-    const auto files = curvy::ScriptsMenu::scriptsIn(folder);
+    const auto files = curvy::scriptsIn(folder);
     ASSERT_EQ(files.size(), 2u);
     EXPECT_EQ(files[0].name, "Alpha");
     EXPECT_EQ(files[1].name, "beta");
     EXPECT_EQ(files[1].path, folder / "beta.py");
     EXPECT_FALSE(files[0].sample);
-    EXPECT_TRUE(curvy::ScriptsMenu::scriptsIn(folder, true)[0].sample);
+    EXPECT_TRUE(curvy::scriptsIn(folder, true)[0].sample);
     std::filesystem::remove_all(folder);
 }
 
 TEST(ScriptsMenu, aMissingFolderHasNoScripts) {
-    EXPECT_TRUE(curvy::ScriptsMenu::scriptsIn(curvytest::tempFile("curvy_scripts_nowhere_at_all")).empty());
+    EXPECT_TRUE(curvy::scriptsIn(curvytest::tempFile("curvy_scripts_nowhere_at_all")).empty());
 }
 
 TEST(ScriptsMenu, theMenuListsYourScriptsThenTheSamplesThenTheFolderLine) {
@@ -62,7 +62,7 @@ TEST(ScriptsMenu, theMenuListsYourScriptsThenTheSamplesThenTheFolderLine) {
     write(own / "batch.py", "");
     write(samples / "circles.py", "");
 
-    const auto entries = curvy::ScriptsMenu::entries(own, samples, nullptr, nullptr);
+    const auto entries = curvy::scriptsMenuEntries(own, samples, nullptr, nullptr);
     EXPECT_EQ(texts(entries), (std::vector<std::string>{"batch", "tidy", "-", "circles (sample)", "-", "Open scripts folder"}));
     std::filesystem::remove_all(own);
     std::filesystem::remove_all(samples);
@@ -70,7 +70,7 @@ TEST(ScriptsMenu, theMenuListsYourScriptsThenTheSamplesThenTheFolderLine) {
 
 TEST(ScriptsMenu, withoutScriptsOfYourOwnOneLineSaysSoAndDoesNothing) {
     const auto own = freshFolder("curvy_scripts_none");
-    const auto entries = curvy::ScriptsMenu::entries(own, curvytest::tempFile("curvy_scripts_no_samples"), nullptr, nullptr);
+    const auto entries = curvy::scriptsMenuEntries(own, curvytest::tempFile("curvy_scripts_no_samples"), nullptr, nullptr);
     EXPECT_EQ(texts(entries), (std::vector<std::string>{"No scripts in your scripts folder yet", "-", "Open scripts folder"}));
     EXPECT_FALSE(static_cast<bool>(entries[0].run));
     std::filesystem::remove_all(own);
@@ -85,7 +85,7 @@ TEST(ScriptsMenu, aLineRunsItsScriptAndTheFolderLineOpensTheFolder) {
     std::vector<std::string> ran;
     std::vector<bool> samplesRan;
     int opened = 0;
-    const auto entries = curvy::ScriptsMenu::entries(
+    const auto entries = curvy::scriptsMenuEntries(
         own, samples,
         [&](const curvy::ScriptFile& file) {
             ran.push_back(file.name);
@@ -107,10 +107,10 @@ TEST(ScriptsMenu, readScriptDropsAByteOrderMarkAndReportsAMissingFile) {
     write(folder / "bom.py", "\xEF\xBB\xBF" "print(1)\n");
     write(folder / "plain.py", "print(2)\n");
     std::string code;
-    ASSERT_TRUE(curvy::ScriptsMenu::readScript(folder / "bom.py", code));
+    ASSERT_TRUE(curvy::readScript(folder / "bom.py", code));
     EXPECT_EQ(code, "print(1)\n");
-    ASSERT_TRUE(curvy::ScriptsMenu::readScript(folder / "plain.py", code));
+    ASSERT_TRUE(curvy::readScript(folder / "plain.py", code));
     EXPECT_EQ(code, "print(2)\n");
-    EXPECT_FALSE(curvy::ScriptsMenu::readScript(folder / "missing.py", code));
+    EXPECT_FALSE(curvy::readScript(folder / "missing.py", code));
     std::filesystem::remove_all(folder);
 }

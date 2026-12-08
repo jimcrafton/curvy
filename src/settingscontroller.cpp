@@ -4,6 +4,7 @@
 #include "curvy/theme.h"
 #include "curvy/tracelook.h"
 
+#include <newui/fontmanager.h>
 #include <newui/themedata.h>
 #include <newui/uicolormanager.h>
 
@@ -53,6 +54,16 @@ namespace curvy {
 
     SettingsController::SettingsController(Frame& frame, Settings& settings, RunLoop& loop, const std::string& path)
         : frame_(frame), settings_(settings), loop_(loop), path_(path) {
+        // A script (curvy.set_ui_text_size) changes the scale directly: the setting follows, so the choice is saved like the dialog's.
+        connect(FontManager::instance().onUiFontChanged, [this](FontManager&) {
+            for (Settings::UiTextSize size : {Settings::UiTextSize::Small, Settings::UiTextSize::Medium, Settings::UiTextSize::Large}) {
+                if (FontManager::uiScale() == Settings::uiScale(size) && size != settings_.uiTextSize) {
+                    settings_.uiTextSize = size;
+                    save();
+                }
+            }
+            return SyncReturn(SyncReturn::Ignored);
+        });
     }
 
     void SettingsController::applyTheme(bool dark) {
@@ -100,6 +111,7 @@ namespace curvy {
         const bool themeChanged = dark != Theme::current().isDark;
         settings_ = settings;
         TraceLook::setCurrent(settings_.traceLook);
+        FontManager::setUiScale(settings_.uiScale());   // live: the open views relayout through FontManager::onUiFontChanged
         if (themeChanged) {
             applyTheme(dark);
         }
