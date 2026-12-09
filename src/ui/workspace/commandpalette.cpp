@@ -1,5 +1,7 @@
 #include "curvy/ui/workspace/commandpalette.h"
 
+#include "curvy/base/utf8.h"
+
 #ifdef CURVY_GUI_AUTOMATION
 #include <newui/automation.h>
 #endif
@@ -13,14 +15,6 @@
 namespace curvy {
 
     namespace {
-
-        std::string narrow(const std::wstring& text) {
-            std::string result;
-            for (wchar_t ch : text) {
-                result.push_back(ch < 128 ? char(ch) : '?');
-            }
-            return result;
-        }
 
         // The palette does not list itself.
         constexpr const char* kPaletteCommand = "app.commandPalette";
@@ -76,7 +70,7 @@ namespace curvy {
         }
         if (search_ != nullptr) {
             search_->onKeyUp += [this](View&, std::uint32_t, int, int, std::uint32_t) {
-                setSearch(narrow(search_->text()));
+                setSearch(wideToUtf8(search_->text()));
                 return SyncReturn::Ignored;
             };
             search_->onKeyDown += [this](View&, std::uint32_t, int, int, std::uint32_t vk) {

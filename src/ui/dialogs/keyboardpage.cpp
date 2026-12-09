@@ -1,5 +1,7 @@
 #include "curvy/ui/dialogs/keyboardpage.h"
 
+#include "curvy/base/utf8.h"
+
 #include <newui/keyboard_constants.h>
 #include <newui/models.h>
 
@@ -8,18 +10,6 @@
 namespace curvy {
 
     namespace {
-
-        std::wstring widen(const std::string& text) {
-            return std::wstring(text.begin(), text.end());
-        }
-
-        std::string narrow(const std::wstring& text) {
-            std::string result;
-            for (wchar_t ch : text) {
-                result.push_back(ch < 128 ? char(ch) : '?');
-            }
-            return result;
-        }
 
         template <typename T>
         T* findAs(newui::RootView& root, const char* name) {
@@ -83,7 +73,7 @@ namespace curvy {
         search_ = findAs<TextField>(root_, "keyboardSearch");
         if (search_ != nullptr) {
             search_->onKeyUp += [this](View&, std::uint32_t, int, int, std::uint32_t) {
-                setSearch(narrow(search_->text()));
+                setSearch(wideToUtf8(search_->text()));
                 return SyncReturn::Ignored;
             };
         }
@@ -360,7 +350,7 @@ namespace curvy {
         if (capture_ != nullptr) {
             updating_ = true;
             capture_->inputTraits().setReadOnly(false);   // read-only also stops setText
-            capture_->setText(pending_.has_value() ? widen(KeyMap::formatKey(*pending_) + (chordNext_ ? ", ..." : "")) : std::wstring());
+            capture_->setText(pending_.has_value() ? utf8ToWide(KeyMap::formatKey(*pending_) + (chordNext_ ? ", ..." : "")) : std::wstring());
             capture_->inputTraits().setReadOnly(true);
             updating_ = false;
         }

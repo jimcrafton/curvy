@@ -1,5 +1,7 @@
 #include "curvy/ui/swatches/rampeditorcard.h"
 
+#include "curvy/base/utf8.h"
+
 #include <newui/bundle.h>
 #include <newui/models.h>
 
@@ -19,19 +21,6 @@ namespace curvy {
         template <typename T>
         T* find(View& root, const std::string& name) {
             return dynamic_cast<T*>(root.findView(name));
-        }
-
-        std::wstring widen(const std::string& text) {
-            return std::wstring(text.begin(), text.end());
-        }
-
-        std::string narrow(const std::wstring& text) {
-            std::string out;
-            out.reserve(text.size());
-            for (const wchar_t c : text) {
-                out.push_back(c < 128 ? char(c) : '?');
-            }
-            return out;
         }
 
         std::string number(float value) {
@@ -138,19 +127,19 @@ namespace curvy {
         }
         if (position_ != nullptr) {
             connect(position_->onReturnPressed, [this](TextField&) {
-                setPositionText(narrow(position_->text()));
+                setPositionText(wideToUtf8(position_->text()));
                 return SyncReturn::Handled;
             });
         }
         if (value_ != nullptr) {
             connect(value_->onReturnPressed, [this](TextField&) {
-                setValueText(narrow(value_->text()));
+                setValueText(wideToUtf8(value_->text()));
                 return SyncReturn::Handled;
             });
         }
         if (text_ != nullptr) {
             connect(text_->onReturnPressed, [this](TextField&) {
-                setRampText(narrow(text_->text()));
+                setRampText(wideToUtf8(text_->text()));
                 return SyncReturn::Handled;
             });
         }
@@ -246,10 +235,10 @@ namespace curvy {
             pointLabel_->setText("Point " + std::to_string(selected + 1) + " of " + std::to_string(model_.size()));
         }
         if (position_ != nullptr && !position_->isFocused()) {
-            position_->setText(widen(number(point.pos)));
+            position_->setText(utf8ToWide(number(point.pos)));
         }
         if (value_ != nullptr && !value_->isFocused()) {
-            value_->setText(widen(number(point.value)));
+            value_->setText(utf8ToWide(number(point.value)));
         }
         if (interpolation_ != nullptr) {
             for (std::size_t i = 0; i < std::size(kInterps); ++i) {
@@ -259,7 +248,7 @@ namespace curvy {
             }
         }
         if (text_ != nullptr && !text_->isFocused()) {
-            text_->setText(widen(model_.text()));
+            text_->setText(utf8ToWide(model_.text()));
         }
         if (error_ != nullptr) {
             error_->setText("");
@@ -366,11 +355,11 @@ namespace curvy {
     }
 
     std::string RampEditorCard::positionText() const {
-        return position_ != nullptr ? narrow(position_->text()) : std::string();
+        return position_ != nullptr ? wideToUtf8(position_->text()) : std::string();
     }
 
     std::string RampEditorCard::valueText() const {
-        return value_ != nullptr ? narrow(value_->text()) : std::string();
+        return value_ != nullptr ? wideToUtf8(value_->text()) : std::string();
     }
 
     std::size_t RampEditorCard::interpolationIndex() const {

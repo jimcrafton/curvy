@@ -519,10 +519,10 @@ namespace {
         }
 
         void type(const char* field, const std::string& text) {
-            find<newui::TextField>(field)->setText(curvy::assetpropsdialog::widen(text));
+            find<newui::TextField>(field)->setText(curvy::utf8ToWide(text));
         }
 
-        std::string textOf(const char* field) { return curvy::assetpropsdialog::narrow(find<newui::TextField>(field)->text()); }
+        std::string textOf(const char* field) { return curvy::wideToUtf8(find<newui::TextField>(field)->text()); }
         void click(const char* button) { find<newui::Button>(button)->onClick(*find<newui::Button>(button)); }
 
         newui::Dialog dialog_;

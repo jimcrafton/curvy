@@ -1,5 +1,7 @@
 #include "curvy/ui/assets/assetmanagerpanel.h"
 
+#include "curvy/base/utf8.h"
+
 #include <newui/bundle.h>
 #include <newui/cursor.h>
 #include <newui/models.h>
@@ -21,14 +23,6 @@ namespace curvy {
         constexpr float kActionGap = 6.0f;
 
         const char* const kActionButtons[] = {"addInstanceButton", "editButton", "unlockButton", "reloadButton", "saveToLibraryButton", "uninstallButton"};
-
-        std::wstring widen(const std::string& text) {
-            return std::wstring(text.begin(), text.end());
-        }
-
-        std::string narrow(const std::wstring& text) {
-            return std::string(text.begin(), text.end());
-        }
 
         std::string upper(std::string text) {
             std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return char(std::toupper(c)); });
@@ -160,7 +154,7 @@ namespace curvy {
         if (search_ != nullptr) {
             search_->model().onChanged.add([this](Model&) {
                 if (!updating_) {
-                    model_.setFilterText(narrow(search_->text()));
+                    model_.setFilterText(wideToUtf8(search_->text()));
                 }
                 return SyncReturn::Ignored;
             });
@@ -233,8 +227,8 @@ namespace curvy {
         }
         const auto at = std::find(categories_.begin(), categories_.end(), model_.category());
         category_->setSelectedIndex(at == categories_.end() ? std::size_t(0) : std::size_t(at - categories_.begin()));
-        if (search_ != nullptr && narrow(search_->text()) != model_.filterText()) {
-            search_->setText(widen(model_.filterText()));
+        if (search_ != nullptr && wideToUtf8(search_->text()) != model_.filterText()) {
+            search_->setText(utf8ToWide(model_.filterText()));
         }
     }
 
@@ -436,7 +430,7 @@ namespace curvy {
 
     void AssetManagerPanel::typeSearch(const std::string& text) {
         if (search_ != nullptr) {
-            search_->setText(widen(text));
+            search_->setText(utf8ToWide(text));
         }
     }
 

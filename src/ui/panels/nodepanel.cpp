@@ -4,6 +4,7 @@
 
 #include <pyPythonNode.h>
 
+#include "curvy/base/utf8.h"
 #include "curvy/ui/scripting/pythonhighlight.h"
 #include "curvy/document/renderjob.h"
 #include "curvy/ui/workspace/theme.h"
@@ -423,14 +424,6 @@ namespace curvy {
         return dynamic_cast<TextField*>(root_.findView(name));
     }
 
-    std::string NodePanel::narrow(const std::wstring& text) {
-        return std::string(text.begin(), text.end());
-    }
-
-    std::wstring NodePanel::widen(const std::string& text) {
-        return std::wstring(text.begin(), text.end());
-    }
-
     void NodePanel::show(const NodeRef& node) {
         const bool nodeChanged = !(node == node_);
         if (nodeChanged) {
@@ -449,7 +442,7 @@ namespace curvy {
         set("graphPropsTitle", shown != nullptr ? shown->name() : "Nothing selected");
         set("graphPropsKind", shown != nullptr ? shown->typeName() : "");
         if (TextField* name = field("graphNameField")) {
-            name->setText(widen(shown != nullptr ? shown->name() : ""));
+            name->setText(utf8ToWide(shown != nullptr ? shown->name() : ""));
             name->setEnabled(shown != nullptr);
         }
         if (TextField* tags = field("graphTagsField")) {
@@ -459,7 +452,7 @@ namespace curvy {
                     text += (text.empty() ? "" : " ") + tag;
                 }
             }
-            tags->setText(widen(text));
+            tags->setText(utf8ToWide(text));
             tags->setEnabled(shown != nullptr);
         }
         const auto flag = [&](const char* id, const std::string& text) {
@@ -658,13 +651,13 @@ namespace curvy {
 
     void NodePanel::commitName() {
         if (TextField* name = field("graphNameField")) {
-            rename(narrow(name->text()));
+            rename(wideToUtf8(name->text()));
         }
     }
 
     void NodePanel::commitTags() {
         if (TextField* tags = field("graphTagsField")) {
-            retag(narrow(tags->text()));
+            retag(wideToUtf8(tags->text()));
         }
     }
 
@@ -882,7 +875,7 @@ namespace curvy {
         }
         sliderName_ = entry.name;
         graph().setGraphFloatLive(node_, entry.name, value);
-        rows_[row].field->setText(widen(displayText(entry, double(value))));
+        rows_[row].field->setText(utf8ToWide(displayText(entry, double(value))));
         onEdited(*this);
     }
 
@@ -915,7 +908,7 @@ namespace curvy {
             row.rampEdit->setEnabled(!follows);
             row.caption->setText(entries_[index].name);
             row.caption->setCursor(Cursor(CursorKind::Arrow));
-            row.field->setText(widen(text));
+            row.field->setText(utf8ToWide(text));
             row.choice->setVisible(false);
             row.slider->setVisible(false);
             return;
@@ -953,13 +946,13 @@ namespace curvy {
         row.caption->setCursor(Cursor(paramDraggable(index) ? CursorKind::SizeWE : CursorKind::Arrow));
         if (entry.isColor()) {
             const float r = shown.getFloat(entry.r), g = shown.getFloat(entry.g), b = shown.getFloat(entry.b);
-            row.field->setText(widen(entry.a.empty() ? colorText(r, g, b) : colorText(r, g, b, shown.getFloat(entry.a))));
+            row.field->setText(utf8ToWide(entry.a.empty() ? colorText(r, g, b) : colorText(r, g, b, shown.getFloat(entry.a))));
             const auto byte = [](float v) { return std::uint32_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
             row.swatch->style().setBackgroundColor(BLRgba32(0xFF000000u | (byte(r) << 16) | (byte(g) << 8) | byte(b)));
         } else if (paramDraggable(index)) {
-            row.field->setText(widen(paramFieldText(graph(), node_, entry.name, [this, &entry](double value) { return displayText(entry, value); })));
+            row.field->setText(utf8ToWide(paramFieldText(graph(), node_, entry.name, [this, &entry](double value) { return displayText(entry, value); })));
         } else {
-            row.field->setText(widen(displayText(entry, double(shown.getFloat(entry.name)))));
+            row.field->setText(utf8ToWide(displayText(entry, double(shown.getFloat(entry.name)))));
         }
         colourParamField(*row.field, paramDraggable(index) ? driveOf(graph(), node_, entry.name) : ParamDrive::Plain);
     }
@@ -1351,7 +1344,7 @@ namespace curvy {
 
     void NodePanel::setParam(std::size_t row, const std::string& text) {
         if (row < rows_.size()) {
-            rows_[row].field->setText(widen(text));
+            rows_[row].field->setText(utf8ToWide(text));
         }
         commitParam(row);
     }
@@ -1381,7 +1374,7 @@ namespace curvy {
         if (row >= rows_.size() || row >= entries_.size() || !node_.valid() || !graph().hasNode(node_)) {
             return;
         }
-        const std::string text = narrow(rows_[row].field->text());
+        const std::string text = wideToUtf8(rows_[row].field->text());
         if (entries_[row].isRamp()) {
             commitRamp(row, text);
             return;
@@ -1461,7 +1454,7 @@ namespace curvy {
 
     std::string NodePanel::name() const {
         const TextField* f = field("graphNameField");
-        return f != nullptr ? narrow(f->text()) : "";
+        return f != nullptr ? wideToUtf8(f->text()) : "";
     }
 
     std::string NodePanel::paramCaption(std::size_t row) const {
@@ -1469,7 +1462,7 @@ namespace curvy {
     }
 
     std::string NodePanel::paramValue(std::size_t row) const {
-        return row < entries_.size() && row < rows_.size() ? narrow(rows_[row].field->text()) : "";
+        return row < entries_.size() && row < rows_.size() ? wideToUtf8(rows_[row].field->text()) : "";
     }
 
     bool NodePanel::paramDraggable(std::size_t row) const {

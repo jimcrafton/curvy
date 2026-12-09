@@ -79,8 +79,6 @@ namespace curvy {
 
         static std::size_t index(Part part) { return part == Part::Object ? 0 : 1; }
         std::string numberText(const std::string& param, double stored) const;
-        static std::string narrow(const std::wstring& text);
-        static std::wstring widen(const std::string& text);
         void buildPage(Part part, const char* title);
         void layoutParts();
         void commit(Part part, std::size_t row);

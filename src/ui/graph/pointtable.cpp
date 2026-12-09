@@ -1,5 +1,6 @@
 #include "curvy/ui/graph/pointtable.h"
 
+#include "curvy/base/utf8.h"
 #include "curvy/ui/workspace/theme.h"
 
 #include <newui/clipboardmgr.h>
@@ -44,8 +45,7 @@ namespace curvy {
             return SyncReturn(SyncReturn::Handled);
         });
         connections_.add(filterField_->onReturnPressed, [this](TextField&) {
-            const std::wstring text = filterField_->text();
-            setFilter(std::string(text.begin(), text.end()));
+            setFilter(wideToUtf8(filterField_->text()));
             return SyncReturn(SyncReturn::Handled);
         });
         connections_.add(grid_->onSelectionChanged, [this](TableView&) {
@@ -179,7 +179,7 @@ namespace curvy {
             lastColumn = range->lastColumn;
         }
         const std::string text = model_->asText(firstRow, lastRow, firstColumn, lastColumn);
-        ClipboardManager::setText(std::wstring(text.begin(), text.end()));
+        ClipboardManager::setText(utf8ToWide(text));
         if (status_ != nullptr) {
             status_->setText("Copied " + std::to_string(lastRow - firstRow + 1) + " rows");
         }

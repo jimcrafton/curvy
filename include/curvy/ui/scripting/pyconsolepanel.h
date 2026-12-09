@@ -62,7 +62,6 @@ namespace curvy {
         void beforeDestruction() override;
 
     private:
-        static std::wstring widen(const std::string& text);
         void runAndShow(const std::string& code, const std::string& echo);
         void showRunning();
         void finishRun(const ScriptResult& result);

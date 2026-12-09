@@ -1,5 +1,6 @@
 #include "curvy/ui/tools/tooloptionsform.h"
 
+#include "curvy/base/utf8.h"
 #include "curvy/ui/workspace/uifont.h"
 
 #include <newui/fontmanager.h>
@@ -19,16 +20,6 @@ namespace curvy {
         // A control row and a toggle row are each one control height at the host's control size (Small in the dock panel).
         float controlHeight(const View& host) {
             return controlRowHeight(host.effectiveControlSize());
-        }
-
-        std::wstring widen(const std::string& text) { return std::wstring(text.begin(), text.end()); }
-
-        std::string narrow(const std::wstring& text) {
-            std::string out;
-            for (wchar_t ch : text) {
-                out.push_back(ch < 128 ? char(ch) : '?');
-            }
-            return out;
         }
 
         Label* makeLabel(const std::string& text) {
@@ -191,7 +182,7 @@ namespace curvy {
                     });
                     connections_.add(row.field->onReturnPressed, [this, index](TextField& field) {
                         char* end = nullptr;
-                        const std::string text = narrow(field.text());
+                        const std::string text = wideToUtf8(field.text());
                         const double parsed = std::strtod(text.c_str(), &end);
                         if (end != text.c_str()) {
                             apply(index, parsed);
@@ -226,7 +217,7 @@ namespace curvy {
     }
 
     std::string ToolOptionsForm::textOf(std::size_t row) const {
-        return row < rows_.size() && rows_[row].field != nullptr ? narrow(rows_[row].field->text()) : std::string();
+        return row < rows_.size() && rows_[row].field != nullptr ? wideToUtf8(rows_[row].field->text()) : std::string();
     }
 
     void ToolOptionsForm::commitText(std::size_t row, bool refocus) {
@@ -235,13 +226,13 @@ namespace curvy {
         }
         committing_ = true;
         const ToolOption& option = rows_[row].option;
-        const std::string typed = narrow(rows_[row].field->text());
+        const std::string typed = wideToUtf8(rows_[row].field->text());
         const bool enabled = !option.enabled || option.enabled();
         if (enabled && typed != option.text()) {
             option.setText(typed);
         }
         refresh();
-        rows_[row].field->setText(widen(option.text()));   // the field being typed in is skipped by refresh: a refused value goes back to the kept one
+        rows_[row].field->setText(utf8ToWide(option.text()));   // the field being typed in is skipped by refresh: a refused value goes back to the kept one
         committing_ = false;
         if (refocus && onToggled) {   // gives the canvas the focus back; only Enter does, because the field losing the focus commits again and must not come back here
             onToggled();
@@ -305,7 +296,7 @@ namespace curvy {
             if (row.option.kind == ToolOption::Kind::Text) {
                 if (row.field != nullptr) {
                     if (!row.field->isFocused()) {   // never rewrite what is being typed
-                        row.field->setText(widen(row.option.text()));
+                        row.field->setText(utf8ToWide(row.option.text()));
                     }
                     row.field->setEnabled(enabled);
                 }
@@ -327,7 +318,7 @@ namespace curvy {
                 row.slider->setEnabled(enabled);
             }
             if (row.field != nullptr) {
-                row.field->setText(widen(std::to_string(int(std::lround(v)))));
+                row.field->setText(utf8ToWide(std::to_string(int(std::lround(v)))));
                 row.field->setEnabled(enabled);
             }
             if (row.segments != nullptr) {

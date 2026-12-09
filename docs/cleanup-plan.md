@@ -196,7 +196,7 @@ for `RampEditorCard`): `optionsCard_` and `perspectivePicker_` (`canvasinputcont
 
 | # | Step | Size |
 |---|------|------|
-| 1 | text conversion | small, 17 files |
+| 1 | text conversion | done 2026-12-08 (typed ° and é covered by the GUI scripts, save and load by a unit test) |
 | 2 | docs and comments | small |
 | 3 | `AssetManagerModel` | small |
 | 4 | `NumberScrubber` | medium |

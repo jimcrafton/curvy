@@ -1,5 +1,6 @@
 #include "curvy/ui/tools/tracedimensiontool.h"
 
+#include "curvy/base/utf8.h"
 #include "curvy/ui/canvas/canvasview.h"
 #include "curvy/document/sketchdocument.h"
 #include "curvy/ui/workspace/theme.h"
@@ -26,10 +27,6 @@ namespace curvy {
         constexpr double kHitPixels = 4.0;
 
         BLRgba32 rgb(std::uint32_t value, std::uint32_t alpha = 255) { return BLRgba32(Theme::argb(value, alpha)); }
-
-        std::string narrowText(const std::wstring& text) {
-            return std::string(text.begin(), text.end());
-        }
 
         bool overlaps(const Rect& a, const Rect& b) {
             return a.left() < b.left() + b.width() && b.left() < a.left() + a.width() && a.top() < b.top() + b.height() && b.top() < a.top() + a.height();
@@ -172,7 +169,7 @@ namespace curvy {
             context_.canvas.addChild(field_);
             fieldConnections_.add(field_->onReturnPressed, [this](TextField&) {
                 if (editing_) {
-                    commitEdit(narrowText(field_->text()));
+                    commitEdit(wideToUtf8(field_->text()));
                 }
                 return SyncReturn::Handled;
             });
@@ -194,7 +191,7 @@ namespace curvy {
         const double ppi = double(context_.document.ppi());
         const double shown = Units::toDisplay(label.figure.value, label.figure.angle ? Quantity::Angle : Quantity::Length, units, ppi);
         const std::string typed = label.figure.angle ? Units::format(shown, units.angle, 3) : Units::format(shown, units.length, 3);
-        field_->setText(std::wstring(typed.begin(), typed.end()));
+        field_->setText(utf8ToWide(typed));
         field_->setBounds(Rect(label.rect.left() - 12.0f, label.rect.top() - 2.0f, (std::max)(label.rect.width() + 24.0f, 96.0f), 22.0f));
         field_->setVisible(true);
         editName_ = label.figure.name;
@@ -260,7 +257,7 @@ namespace curvy {
     }
 
     std::string TraceDimensionTool::editText() const {
-        return field_ != nullptr ? narrowText(field_->text()) : std::string();
+        return field_ != nullptr ? wideToUtf8(field_->text()) : std::string();
     }
 
     void TraceDimensionTool::paintOverlay(BLContext& ctx) const {

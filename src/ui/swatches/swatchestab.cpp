@@ -1,5 +1,6 @@
 #include "curvy/ui/swatches/swatchestab.h"
 
+#include "curvy/base/utf8.h"
 #include "curvy/ui/panels/nodepanel.h"
 
 #include <newui/bundle.h>
@@ -36,14 +37,6 @@ namespace curvy {
 
         BLRgba32 colorOf(const Swatch& swatch) {
             return BLRgba32(byteOf(swatch.r), byteOf(swatch.g), byteOf(swatch.b), 255u);
-        }
-
-        std::wstring widen(const std::string& text) {
-            return std::wstring(text.begin(), text.end());
-        }
-
-        std::string narrow(const std::wstring& text) {
-            return std::string(text.begin(), text.end());
         }
 
         std::string hexOf(const Swatch& swatch) {
@@ -159,25 +152,25 @@ namespace curvy {
         });
         connections_.add(detailName_->onReturnPressed, [this](TextField&) {
             if (!updating_) {
-                setName(narrow(detailName_->text()));
+                setName(wideToUtf8(detailName_->text()));
             }
             return SyncReturn::Handled;
         });
         connections_.add(detailName_->onLostFocus, [this](View&) {
             if (!updating_) {
-                setName(narrow(detailName_->text()));
+                setName(wideToUtf8(detailName_->text()));
             }
             return SyncReturn::Handled;
         });
         connections_.add(detailHex_->onReturnPressed, [this](TextField&) {
             if (!updating_) {
-                setHex(narrow(detailHex_->text()));
+                setHex(wideToUtf8(detailHex_->text()));
             }
             return SyncReturn::Handled;
         });
         connections_.add(detailHex_->onLostFocus, [this](View&) {
-            if (!updating_ && narrow(detailHex_->text()) != hexText()) {
-                setHex(narrow(detailHex_->text()));
+            if (!updating_ && wideToUtf8(detailHex_->text()) != hexText()) {
+                setHex(wideToUtf8(detailHex_->text()));
             }
             return SyncReturn::Handled;
         });
@@ -201,7 +194,7 @@ namespace curvy {
         });
         connections_.add(renameField_->onReturnPressed, [this](TextField&) {
             if (renameField_->isVisible()) {
-                const std::string name = narrow(renameField_->text());
+                const std::string name = wideToUtf8(renameField_->text());
                 renameField_->setVisible(false);
                 renameActivePalette(name);
             }
@@ -486,8 +479,8 @@ namespace curvy {
         const bool editable = !showingRecent_;
         updating_ = true;
         detailColor_->style().setBackgroundColor(colorOf(swatch));
-        detailName_->setText(widen(swatch.name));
-        detailHex_->setText(widen(hexOf(swatch)));
+        detailName_->setText(utf8ToWide(swatch.name));
+        detailHex_->setText(utf8ToWide(hexOf(swatch)));
         detailLinked_->setChecked(swatch.link != 0);
         updating_ = false;
         detailName_->setEnabled(editable);
@@ -717,7 +710,7 @@ namespace curvy {
                 });
             });
             add("Rename...", [this]() {
-                renameField_->setText(widen(document_.palettes()[document_.activePalette()].name));
+                renameField_->setText(utf8ToWide(document_.palettes()[document_.activePalette()].name));
                 renameField_->setVisible(true);
                 if (RootView* rootView = renameField_->rootView()) {
                     rootView->setFocusedSubView(renameField_);
@@ -952,11 +945,11 @@ namespace curvy {
     }
 
     std::string SwatchesTab::nameText() const {
-        return narrow(detailName_->text());
+        return wideToUtf8(detailName_->text());
     }
 
     std::string SwatchesTab::hexText() const {
-        return narrow(detailHex_->text());
+        return wideToUtf8(detailHex_->text());
     }
 
     bool SwatchesTab::linkedChecked() const {

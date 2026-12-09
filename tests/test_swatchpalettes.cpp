@@ -288,6 +288,22 @@ TEST_F(PaletteFile, palettesAndTheActiveOneSurviveASaveAndLoad) {
     EXPECT_FALSE(loaded.undoStack().canUndo());
 }
 
+TEST_F(PaletteFile, nonAsciiNamesSurviveASaveAndLoad) {
+    const std::string cafe = "Caf\xc3\xa9";
+    TestOwner owner;
+    auto& saved = *owner.make<SketchDocument>();
+    saved.addPalette(cafe);
+    saved.addSwatch(1, Swatch{0.25f, 0.5f, 0.75f, 1.0f, cafe});
+    ASSERT_TRUE(saved.save(path_.u8string()));
+    EXPECT_NE(text().find(cafe), std::string::npos) << "the file holds the name as UTF-8";
+
+    auto& loaded = *owner.make<SketchDocument>();
+    ASSERT_TRUE(loaded.load(path_.u8string())) << loaded.lastError();
+    ASSERT_EQ(loaded.palettes().size(), 2u);
+    EXPECT_EQ(loaded.palettes()[1].name, cafe);
+    EXPECT_EQ(loaded.palettes()[1].swatches[0].name, cafe);
+}
+
 TEST_F(PaletteFile, theLinkOfASwatchSurvivesASaveAndLoad) {
     TestOwner owner;
     auto& saved = *owner.make<SketchDocument>();

@@ -3,6 +3,7 @@
 // Private to the New Document dialog (newdocumentdialog.cpp) and its tests: one run of the dialog, which keeps its controls and the
 // model in step. It lives in a header so the tests can drive it without showing a window.
 
+#include "curvy/base/utf8.h"
 #include "curvy/ui/dialogs/newdocumentmodel.h"
 #include "curvy/ui/dialogs/pagepreview.h"
 
@@ -22,20 +23,8 @@ namespace curvy::newdocdialog {
 
     using namespace newui;
 
-    inline std::string narrow(const std::wstring& text) {
-        std::string result;
-        for (wchar_t ch : text) {
-            result.push_back(ch < 128 ? char(ch) : '?');
-        }
-        return result;
-    }
-
-    inline std::wstring widen(const std::string& text) {
-        return std::wstring(text.begin(), text.end());
-    }
-
     inline bool parseNumber(const std::wstring& text, double& out) {
-        std::string s = narrow(text);
+        std::string s = wideToUtf8(text);
         char* end = nullptr;
         double value = std::strtod(s.c_str(), &end);
         if (end == s.c_str()) {
@@ -203,7 +192,7 @@ namespace curvy::newdocdialog {
             if (updating_) {
                 return;
             }
-            const std::string name = nameField_ != nullptr ? narrow(nameField_->text()) : std::string();
+            const std::string name = nameField_ != nullptr ? wideToUtf8(nameField_->text()) : std::string();
             double ppi = 0.0, w = 0.0, h = 0.0;
             const bool havePpi = ppiField_ != nullptr && parseNumber(ppiField_->text(), ppi);
             const bool haveW = widthField_ != nullptr && parseNumber(widthField_->text(), w);
@@ -261,19 +250,19 @@ namespace curvy::newdocdialog {
             }
             updating_ = true;
             if (nameField_ != nullptr) {
-                nameField_->setText(widen(model_.name()));
+                nameField_->setText(utf8ToWide(model_.name()));
             }
             if (widthField_ != nullptr) {
-                widthField_->setText(widen(NewDocumentModel::format(model_.width())));
+                widthField_->setText(utf8ToWide(NewDocumentModel::format(model_.width())));
             }
             if (heightField_ != nullptr) {
-                heightField_->setText(widen(NewDocumentModel::format(model_.height())));
+                heightField_->setText(utf8ToWide(NewDocumentModel::format(model_.height())));
             }
             if (unitCombo_ != nullptr) {
                 unitCombo_->setSelectedIndex(std::size_t(model_.unit()));
             }
             if (ppiField_ != nullptr) {
-                ppiField_->setText(widen(NewDocumentModel::format(model_.ppi())));
+                ppiField_->setText(utf8ToWide(NewDocumentModel::format(model_.ppi())));
             }
             if (ppiCombo_ != nullptr) {
                 std::optional<std::size_t> match;

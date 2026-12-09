@@ -108,6 +108,50 @@ class DrawingTools(TraceDrawCase):
         self.assertEqual(300, changed[3], changed)
         self.assertAlmostEqual(height, changed[4], delta=1, msg="the height stays")
 
+    def open_the_sweep_field(self):
+        self.choose_trace_tool("a")
+        self.click_page((100, 300), (250, 150), (400, 300))       # the upper half of a circle round (250, 300), radius 150
+        self.focus_canvas_clear_of_shapes()
+        self.app.key("m")
+        self.app.wait_idle()
+        self.click_page((144, 194))                                # on the arc, 45 degrees up from its left end
+        self.app.wait_idle()
+        self.app.double_click(self.screen(250, 150))               # the sweep label sits on the middle of the arc
+        self.app.wait_until(lambda: self.present("traceDimensionField"), "the field over the sweep label")
+
+    def test_an_alt_code_on_the_number_pad_types_its_character(self):
+        self.open_the_sweep_field()
+        alt, numpad0 = 0x12, 0x60
+        for code, character in (("65", "A"), ("0176", "\N{DEGREE SIGN}")):
+            self.app.key("ctrl+a")
+            self.app.type("x")
+            keys = [self.app._key(alt)]
+            for digit in code:
+                keys += [self.app._key(numpad0 + int(digit)), self.app._key(numpad0 + int(digit), up=True)]
+            self.app._send(keys + [self.app._key(alt, up=True)])
+            self.app.wait_idle()
+            self.assertEqual("x" + character, self.app.text_of("traceDimensionField"), "Alt+" + code)
+
+    def test_an_arcs_sweep_shows_degrees_and_takes_a_typed_degree_sign(self):
+        self.choose_trace_tool("a")
+        self.click_page((100, 300), (250, 150), (400, 300))       # the upper half of a circle round (250, 300), radius 150
+        self.assertEqual(["arc"], [i[0] for i in self.items()])
+        self.focus_canvas_clear_of_shapes()
+        self.app.key("m")
+        self.app.wait_idle()
+        self.click_page((144, 194))                                # on the arc, 45 degrees up from its left end
+        self.app.wait_idle()
+        self.app.double_click(self.screen(250, 150))               # the sweep label sits on the middle of the arc
+        self.app.wait_until(lambda: self.present("traceDimensionField"), "the field over the sweep label")
+        shown = self.app.text_of("traceDimensionField")
+        self.assertRegex(shown, "^1[78]\\d(\\.\\d+)?\N{DEGREE SIGN}$", "about 180, with the degree sign")
+        self.app.key("ctrl+a")
+        self.app.type("90\N{DEGREE SIGN}")
+        self.app.key("enter")
+        self.app.wait_idle()
+        changed = self.items()[0]
+        self.assert_item(("arc", 100, 150, 150, 150), changed)
+
 
 class TraceLookSettings(TraceDrawCase):
     GREEN = (0, 255, 0)

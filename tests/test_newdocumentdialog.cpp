@@ -3,7 +3,7 @@
 #include "testsupport.h"
 
 using curvy::NewDocumentModel;
-using curvy::newdocdialog::narrow;
+using curvy::wideToUtf8;
 using curvy::newdocdialog::Session;
 
 namespace {
@@ -57,8 +57,8 @@ TEST_F(NewDocumentDialogTest, OpensOnLetter) {
     EXPECT_EQ(4u, find<newui::SegmentedControl>("categoryControl")->segments().size());
     ASSERT_NE(nullptr, find<newui::ListView>("presetList")->model());
     EXPECT_EQ(10u, find<newui::ListView>("presetList")->model()->size()) << "the Print list has ten presets";
-    EXPECT_EQ("8.5", narrow(find<newui::TextField>("widthField")->text()));
-    EXPECT_EQ("11", narrow(find<newui::TextField>("heightField")->text()));
+    EXPECT_EQ("8.5", wideToUtf8(find<newui::TextField>("widthField")->text()));
+    EXPECT_EQ("11", wideToUtf8(find<newui::TextField>("heightField")->text()));
     EXPECT_EQ(1u, find<newui::SegmentedControl>("colorModeControl")->selectedIndex()) << "Letter is a CMYK preset";
     EXPECT_TRUE(find<newui::ToolbarButton>("portraitButton")->isChecked());
     EXPECT_FALSE(find<newui::ToolbarButton>("landscapeButton")->isChecked());
@@ -66,14 +66,14 @@ TEST_F(NewDocumentDialogTest, OpensOnLetter) {
 
 TEST_F(NewDocumentDialogTest, TheFormFollowsTheModel) {
     model_.setWidth(5.0);
-    EXPECT_EQ("5", narrow(find<newui::TextField>("widthField")->text()));
+    EXPECT_EQ("5", wideToUtf8(find<newui::TextField>("widthField")->text()));
     model_.setColorMode(curvy::ColorSpace::RGB);
     EXPECT_EQ(0u, find<newui::SegmentedControl>("colorModeControl")->selectedIndex());
     NewDocumentModel other;
     other.setName("Poster");
     other.setLandscape(true);
     model_.assign(other);
-    EXPECT_EQ("Poster", narrow(find<newui::TextField>("newDocumentName")->text()));
+    EXPECT_EQ("Poster", wideToUtf8(find<newui::TextField>("newDocumentName")->text()));
     EXPECT_TRUE(find<newui::ToolbarButton>("landscapeButton")->isChecked());
 }
 
@@ -85,6 +85,16 @@ TEST_F(NewDocumentDialogTest, TypedFieldsAreAllTakenWhenTheUnitChanges) {
     EXPECT_EQ("Card", model_.name());
     EXPECT_DOUBLE_EQ(150.0, model_.ppi());
     EXPECT_DOUBLE_EQ(360.0, model_.width()) << "5 in typed, then shown in points";
+}
+
+TEST_F(NewDocumentDialogTest, ANonAsciiNameSurvivesBothWays) {
+    find<newui::TextField>("newDocumentName")->setText(L"Caf\x00e9");
+    find<newui::DropDownList>("unitCombo")->setSelectedIndex(std::size_t(curvy::LengthUnit::Points));
+    EXPECT_EQ("Caf\xc3\xa9", model_.name()) << "the typed name reaches the model as UTF-8";
+    NewDocumentModel other;
+    other.setName("\xc3\x9c" "ber");
+    model_.assign(other);
+    EXPECT_EQ(std::wstring(L"\x00dc") + L"ber", find<newui::TextField>("newDocumentName")->text()) << "a UTF-8 name is shown as its characters";
 }
 
 TEST(NewDocumentModelEvents, everyChangeFiresOnChangedAndAssignCopiesTheSettings) {
@@ -117,8 +127,8 @@ TEST_F(NewDocumentDialogTest, ChoosingAPresetLoadsIt) {
     find<newui::SegmentedControl>("categoryControl")->setSelectedIndex(1);   // Web
     auto* list = find<newui::ListView>("presetList");
     EXPECT_EQ(6u, list->model()->size());
-    EXPECT_EQ("1920", narrow(find<newui::TextField>("widthField")->text()));
-    EXPECT_EQ("1080", narrow(find<newui::TextField>("heightField")->text()));
+    EXPECT_EQ("1920", wideToUtf8(find<newui::TextField>("widthField")->text()));
+    EXPECT_EQ("1080", wideToUtf8(find<newui::TextField>("heightField")->text()));
     EXPECT_EQ(0u, find<newui::SegmentedControl>("colorModeControl")->selectedIndex()) << "Full HD is an RGB preset";
     EXPECT_TRUE(find<newui::ToolbarButton>("landscapeButton")->isChecked());
     EXPECT_FALSE(find<newui::ToolbarButton>("portraitButton")->isChecked());
@@ -127,8 +137,8 @@ TEST_F(NewDocumentDialogTest, ChoosingAPresetLoadsIt) {
     EXPECT_EQ("1920 px", preview->widthLabel());
 
     list->setSelectedIndex(std::size_t(5));   // Banner 728 x 90
-    EXPECT_EQ("728", narrow(find<newui::TextField>("widthField")->text()));
-    EXPECT_EQ("90", narrow(find<newui::TextField>("heightField")->text()));
+    EXPECT_EQ("728", wideToUtf8(find<newui::TextField>("widthField")->text()));
+    EXPECT_EQ("90", wideToUtf8(find<newui::TextField>("heightField")->text()));
 }
 
 TEST_F(NewDocumentDialogTest, UnitsOrientationAndLinkedProportionsFollowTheNumbers) {
@@ -138,25 +148,25 @@ TEST_F(NewDocumentDialogTest, UnitsOrientationAndLinkedProportionsFollowTheNumbe
     auto* heightField = find<newui::TextField>("heightField");
 
     find<newui::DropDownList>("unitCombo")->setSelectedIndex(std::size_t(4));   // inches
-    EXPECT_EQ("10.11", narrow(widthField->text())) << "px to in at 72 ppi keeps the physical size";
+    EXPECT_EQ("10.11", wideToUtf8(widthField->text())) << "px to in at 72 ppi keeps the physical size";
     EXPECT_NE(std::string::npos, find<newui::Label>("summaryLabel")->text().find("728 x 90 pt"));
 
     find<newui::ToolbarButton>("portraitButton")->setChecked(true);
-    EXPECT_EQ("1.25", narrow(widthField->text())) << "portrait swaps width and height";
-    EXPECT_EQ("10.11", narrow(heightField->text()));
+    EXPECT_EQ("1.25", wideToUtf8(widthField->text())) << "portrait swaps width and height";
+    EXPECT_EQ("10.11", wideToUtf8(heightField->text()));
     EXPECT_FALSE(find<newui::ToolbarButton>("landscapeButton")->isChecked());
 
     auto* link = find<newui::ToolbarButton>("linkProportionsButton");
     link->setChecked(true);
     widthField->setText(L"2.5");
     widthField->onReturnPressed(*widthField);
-    EXPECT_EQ("20.22", narrow(heightField->text())) << "linked proportions scale the height";
+    EXPECT_EQ("20.22", wideToUtf8(heightField->text())) << "linked proportions scale the height";
     link->setChecked(false);
 }
 
 TEST_F(NewDocumentDialogTest, ResolutionColorModeAndBackgroundChangeTheModel) {
     find<newui::DropDownList>("ppiPresetCombo")->setSelectedIndex(std::size_t(1));   // 96 ppi
-    EXPECT_EQ("96", narrow(find<newui::TextField>("ppiField")->text()));
+    EXPECT_EQ("96", wideToUtf8(find<newui::TextField>("ppiField")->text()));
     find<newui::SegmentedControl>("colorModeControl")->setSelectedIndex(1);
     EXPECT_EQ(curvy::ColorSpace::CMYK, model_.colorMode());
     find<newui::DropDownList>("backgroundCombo")->setSelectedIndex(std::size_t(1));

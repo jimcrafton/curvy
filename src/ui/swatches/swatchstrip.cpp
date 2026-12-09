@@ -1,5 +1,6 @@
 #include "curvy/ui/swatches/swatchstrip.h"
 
+#include "curvy/base/utf8.h"
 #include "curvy/ui/panels/nodepanel.h"
 #include "curvy/ui/workspace/theme.h"
 
@@ -354,8 +355,7 @@ namespace curvy {
         barCancel_->setText("Cancel");
         bar_->addChild(barCancel_);
         barOk_->onClick += [this](Control&) {
-            const std::wstring text = barField_->text();
-            answer(true, std::string(text.begin(), text.end()));
+            answer(true, wideToUtf8(barField_->text()));
             return SyncReturn::Handled;
         };
         barCancel_->onClick += [this](Control&) {
@@ -363,8 +363,7 @@ namespace curvy {
             return SyncReturn::Handled;
         };
         barField_->onReturnPressed += [this](TextField&) {
-            const std::wstring text = barField_->text();
-            answer(true, std::string(text.begin(), text.end()));
+            answer(true, wideToUtf8(barField_->text()));
             return SyncReturn::Handled;
         };
 
@@ -484,7 +483,7 @@ namespace curvy {
         askingText_ = true;
         questionText_ = title;
         barText_->setText(title);
-        barField_->setText(std::wstring(initial.begin(), initial.end()));
+        barField_->setText(utf8ToWide(initial));
         barOk_->setText("OK");
         typed_ = std::move(onOk);
         yes_ = nullptr;

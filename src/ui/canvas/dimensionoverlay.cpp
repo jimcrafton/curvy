@@ -1,5 +1,6 @@
 #include "curvy/ui/canvas/dimensionoverlay.h"
 
+#include "curvy/base/utf8.h"
 #include "curvy/ui/canvas/canvasview.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/services/settings.h"
@@ -30,10 +31,6 @@ namespace curvy {
         constexpr double kPivotRadius = 5.0;
 
         BLRgba32 rgb(std::uint32_t value, std::uint32_t alpha = 255) { return BLRgba32(Theme::argb(value, alpha)); }
-
-        std::string narrowText(const std::wstring& text) {
-            return std::string(text.begin(), text.end());
-        }
 
         // A scrub step of one displayed unit is too coarse in metres and too fine in points: the power of ten at or below one point.
         double scrubStep(double pointsPerUnit) {
@@ -244,7 +241,7 @@ namespace curvy {
             context_.canvas.addChild(field_);
             fieldConnections_.add(field_->onReturnPressed, [this](TextField&) {
                 if (editing_) {
-                    commitEdit(narrowText(field_->text()));
+                    commitEdit(wideToUtf8(field_->text()));
                 }
                 return SyncReturn::Handled;
             });
@@ -265,7 +262,7 @@ namespace curvy {
         const DocumentUnits& units = context_.document.units();
         const double shown = Units::toDisplay(label.item.value, Quantity::Length, units, double(context_.document.ppi()));
         const std::string typed = Units::format(shown, units.length, 3);
-        field_->setText(std::wstring(typed.begin(), typed.end()));
+        field_->setText(utf8ToWide(typed));
         field_->setBounds(Rect(label.rect.left() - 12.0f, label.rect.top() - 2.0f, (std::max)(label.rect.width() + 24.0f, 96.0f), 22.0f));
         field_->setVisible(true);
         editKind_ = label.item.kind;
@@ -313,7 +310,7 @@ namespace curvy {
     }
 
     std::string DimensionOverlay::editText() const {
-        return field_ != nullptr ? narrowText(field_->text()) : std::string();
+        return field_ != nullptr ? wideToUtf8(field_->text()) : std::string();
     }
 
     void DimensionOverlay::cancel() {

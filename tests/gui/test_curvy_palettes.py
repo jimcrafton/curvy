@@ -127,6 +127,14 @@ class PaletteMenus(SwatchesTabCase):
         self.app.wait_idle()
         self.assertEqual(["Skies"], self.names())
 
+    def test_rename_keeps_a_typed_accent(self):
+        self.more("Rename...")
+        self.app.wait_idle()
+        self.app.type("Caf\N{LATIN SMALL LETTER E WITH ACUTE}")
+        self.app.key("enter")
+        self.app.wait_idle()
+        self.assertEqual(["Caf\N{LATIN SMALL LETTER E WITH ACUTE}"], self.names())
+
     def test_the_name_button_switches_between_palettes_and_recent(self):
         self.more("New palette")
         self.app.wait_idle()

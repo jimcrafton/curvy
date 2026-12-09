@@ -8,7 +8,7 @@
 #include <optional>
 
 using curvy::Settings;
-using curvy::settingsdialog::narrow;
+using curvy::wideToUtf8;
 using curvy::settingsdialog::Session;
 
 namespace {
@@ -47,7 +47,7 @@ TEST_F(SettingsDialogTest, OpensOnAppearanceShowingTheSettings) {
     EXPECT_TRUE(find<newui::View>("pageAppearance")->isVisible());
     EXPECT_FALSE(find<newui::View>("pagePen")->isVisible());
     EXPECT_EQ(std::optional<std::size_t>(0), find<newui::DropDownList>("themeChoice")->selectedIndex()) << "theme shows Dark";
-    EXPECT_EQ("11", narrow(find<newui::TextField>("propertyTextSizeValue")->text()));
+    EXPECT_EQ("11", wideToUtf8(find<newui::TextField>("propertyTextSizeValue")->text()));
     EXPECT_EQ(11.0f, find<newui::Slider>("propertyTextSize")->value());
     EXPECT_FALSE(find<newui::Toggle>("rulersVisible")->isChecked());
     EXPECT_FALSE(find<newui::Toggle>("showDimensions")->isChecked());
@@ -68,7 +68,7 @@ TEST_F(SettingsDialogTest, ChangesApplyLive) {
 
     find<newui::Slider>("propertyTextSize")->setValue(14.0f);
     EXPECT_EQ(14, working_.propertyTextSize);
-    EXPECT_EQ("14", narrow(find<newui::TextField>("propertyTextSizeValue")->text()));
+    EXPECT_EQ("14", wideToUtf8(find<newui::TextField>("propertyTextSizeValue")->text()));
 
     find<newui::Toggle>("rulersVisible")->setChecked(true);
     EXPECT_TRUE(working_.rulersVisible);
@@ -117,14 +117,14 @@ TEST_F(SettingsDialogTest, TypedNumbersAreTakenOrRefused) {
     hold->setText(L"5");
     hold->onReturnPressed(*hold);
     EXPECT_EQ(650, working_.spaceTapMs) << "an out-of-range threshold is refused";
-    EXPECT_EQ(std::to_string(working_.spaceTapMs), narrow(hold->text())) << "the box goes back to the kept value";
+    EXPECT_EQ(std::to_string(working_.spaceTapMs), wideToUtf8(hold->text())) << "the box goes back to the kept value";
 }
 
 TEST_F(SettingsDialogTest, theDrawingPageSetsTheTraceLookColoursOpacityAndMarkerSize) {
     auto* navDrawing = find<newui::Button>("navDrawing");
     navDrawing->onClick(*navDrawing);
-    EXPECT_EQ("#E040FB", narrow(find<newui::TextField>("traceLineHex")->text()));
-    EXPECT_EQ("80", narrow(find<newui::TextField>("traceLineOpacity")->text()));
+    EXPECT_EQ("#E040FB", wideToUtf8(find<newui::TextField>("traceLineHex")->text()));
+    EXPECT_EQ("80", wideToUtf8(find<newui::TextField>("traceLineOpacity")->text()));
 
     auto type = [this](const char* name, const wchar_t* text) {
         auto* field = find<newui::TextField>(name);
@@ -154,7 +154,7 @@ TEST_F(SettingsDialogTest, theDrawingPageSetsTheTraceLookColoursOpacityAndMarker
     auto* reset = find<newui::Button>("settingsReset");
     reset->onClick(*reset);
     EXPECT_EQ(0xE040FBu, working_.traceLook.lineColor);
-    EXPECT_EQ("80", narrow(find<newui::TextField>("traceLineOpacity")->text()));
+    EXPECT_EQ("80", wideToUtf8(find<newui::TextField>("traceLineOpacity")->text()));
 }
 
 TEST_F(SettingsDialogTest, ResetPageResetsOnlyTheShownPage) {
@@ -182,11 +182,11 @@ TEST_F(SettingsDialogTest, theScriptEditorPageShowsTheEditorSettings) {
     EXPECT_TRUE(find<newui::View>("pageScriptEditor")->isVisible());
     EXPECT_FALSE(find<newui::View>("pageAppearance")->isVisible());
     EXPECT_EQ(std::optional<std::size_t>(0), find<newui::DropDownList>("editorFont")->selectedIndex()) << "Automatic";
-    EXPECT_EQ("14", narrow(find<newui::TextField>("editorFontSize")->text()));
-    EXPECT_EQ("4", narrow(find<newui::TextField>("editorTabWidth")->text()));
+    EXPECT_EQ("14", wideToUtf8(find<newui::TextField>("editorFontSize")->text()));
+    EXPECT_EQ("4", wideToUtf8(find<newui::TextField>("editorTabWidth")->text()));
     EXPECT_FALSE(find<newui::Toggle>("scriptTimeout")->isChecked());
-    EXPECT_EQ("60", narrow(find<newui::TextField>("scriptTimeoutSeconds")->text()));
-    EXPECT_EQ("#569CD6", narrow(find<newui::TextField>("syntaxHex_keyword")->text())) << "the dark theme's keyword colour";
+    EXPECT_EQ("60", wideToUtf8(find<newui::TextField>("scriptTimeoutSeconds")->text()));
+    EXPECT_EQ("#569CD6", wideToUtf8(find<newui::TextField>("syntaxHex_keyword")->text())) << "the dark theme's keyword colour";
     EXPECT_GT(find<newui::View>("pageScriptEditor")->bounds().height(), 100.0f);
 }
 
@@ -255,7 +255,7 @@ TEST_F(SettingsDialogTest, sizeAndTabWidthAreTakenOrRefused) {
     tab->setText(L"9");
     tab->onReturnPressed(*tab);
     EXPECT_EQ(2, working_.editorTabWidth);
-    EXPECT_EQ("2", narrow(tab->text())) << "the box goes back to the kept value";
+    EXPECT_EQ("2", wideToUtf8(tab->text())) << "the box goes back to the kept value";
 }
 
 TEST_F(SettingsDialogTest, theScriptTimeoutIsOptInAndItsSecondsAreRangeChecked) {
@@ -275,7 +275,7 @@ TEST_F(SettingsDialogTest, thePythonNodeLimitShowsItsDefaultAndAcceptsZeroForNoL
     showScriptEditorPage(dialog_);
     auto* seconds = find<newui::TextField>("pythonNodeSeconds");
     ASSERT_NE(nullptr, seconds);
-    EXPECT_EQ("10", narrow(seconds->text()));
+    EXPECT_EQ("10", wideToUtf8(seconds->text()));
     seconds->setText(L"3");
     seconds->onReturnPressed(*seconds);
     EXPECT_EQ(3, working_.pythonNodeSeconds);
@@ -299,12 +299,12 @@ TEST_F(SettingsDialogTest, aTypedColourOverridesTheThemeAndTheDefaultClearsIt) {
     keyword->setText(L"not a colour");
     keyword->onReturnPressed(*keyword);
     EXPECT_EQ(0xFF8800u, working_.editorColors["keyword"]) << "a bad colour is refused";
-    EXPECT_EQ("#FF8800", narrow(keyword->text()));
+    EXPECT_EQ("#FF8800", wideToUtf8(keyword->text()));
 
     keyword->setText(L"");
     keyword->onReturnPressed(*keyword);
     EXPECT_EQ(0u, working_.editorColors.count("keyword")) << "empty goes back to the theme's colour";
-    EXPECT_EQ("#569CD6", narrow(keyword->text()));
+    EXPECT_EQ("#569CD6", wideToUtf8(keyword->text()));
 
     keyword->setText(L"#FF8800");
     keyword->onReturnPressed(*keyword);
@@ -333,7 +333,7 @@ TEST_F(SettingsDialogTest, resetPageOnTheScriptEditorPageClearsItsChanges) {
     reset->onClick(*reset);
     EXPECT_EQ(14, working_.editorFontSize);
     EXPECT_TRUE(working_.editorColors.empty());
-    EXPECT_EQ("14", narrow(find<newui::TextField>("editorFontSize")->text()));
+    EXPECT_EQ("14", wideToUtf8(find<newui::TextField>("editorFontSize")->text()));
 }
 
 TEST_F(SettingsDialogTest, TheKeysDoWhatTheDialogSays) {

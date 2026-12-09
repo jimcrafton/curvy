@@ -3,6 +3,7 @@
 // Private to the Asset Properties dialog (assetpropertiesdialog.cpp) and its tests: one run of the dialog, which keeps its controls and an
 // AssetPropertiesSession in step. It lives in a header so the tests can drive it without showing a window.
 
+#include "curvy/base/utf8.h"
 #include "curvy/scripting/assetpropertiessession.h"
 #include "curvy/ui/scripting/codeeditorview.h"
 #include "curvy/ui/scripting/pythonhighlight.h"
@@ -26,14 +27,6 @@
 #include <vector>
 
 namespace curvy::assetpropsdialog {
-
-    inline std::string narrow(const std::wstring& text) {
-        return std::string(text.begin(), text.end());
-    }
-
-    inline std::wstring widen(const std::string& text) {
-        return std::wstring(text.begin(), text.end());
-    }
 
     // The pages are the cards of one CardLayout, in this order; each has a tab button.
     inline const char* const kPages[] = {"Basic", "Parameters", "Contents", "Python", "Help", "Files"};
@@ -196,14 +189,14 @@ namespace curvy::assetpropsdialog {
             if (auto* help = find<TextControl>("helpText")) {
                 help->model().onChanged.add([this, help](Model&) {
                     if (!updating_) {
-                        state_.setHelp(narrow(help->text()));
+                        state_.setHelp(wideToUtf8(help->text()));
                         refreshState();
                     }
                     return SyncReturn::Ignored;
                 });
                 syncs_.push_back([this, help] {
-                    if (narrow(help->text()) != state_.working().help) {
-                        help->setText(widen(state_.working().help));
+                    if (wideToUtf8(help->text()) != state_.working().help) {
+                        help->setText(utf8ToWide(state_.working().help));
                     }
                 });
             }
@@ -479,14 +472,14 @@ namespace curvy::assetpropsdialog {
             }
             field->model().onChanged.add([this, field, set](newui::Model&) {
                 if (!updating_) {
-                    set(narrow(field->text()));
+                    set(wideToUtf8(field->text()));
                     refreshState();
                 }
                 return newui::SyncReturn::Ignored;
             });
             syncs_.push_back([field, get] {
-                if (narrow(field->text()) != get()) {
-                    field->setText(widen(get()));
+                if (wideToUtf8(field->text()) != get()) {
+                    field->setText(utf8ToWide(get()));
                 }
             });
         }
@@ -504,7 +497,7 @@ namespace curvy::assetpropsdialog {
                     return;
                 }
                 jitnodes::AssetParam changed = state_.param(std::size_t(param_));
-                if (!set(narrow(field->text()), changed)) {
+                if (!set(wideToUtf8(field->text()), changed)) {
                     return;
                 }
                 const std::string error = state_.setParam(std::size_t(param_), changed);
@@ -535,8 +528,8 @@ namespace curvy::assetpropsdialog {
                 const bool has = param_ >= 0 && std::size_t(param_) < state_.paramCount();
                 field->setEnabled(has);
                 const std::string shown = has ? get(state_.param(std::size_t(param_))) : std::string();
-                if (narrow(field->text()) != shown) {
-                    field->setText(widen(shown));
+                if (wideToUtf8(field->text()) != shown) {
+                    field->setText(utf8ToWide(shown));
                 }
             });
         }

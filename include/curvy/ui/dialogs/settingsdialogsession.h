@@ -3,6 +3,7 @@
 // Private to the Settings dialog (settingsdialog.cpp) and its tests: one run of the dialog, which keeps its controls and a working copy of
 // the settings in step. It lives in a header so the tests can drive it without showing a window.
 
+#include "curvy/base/utf8.h"
 #include "curvy/ui/scripting/editorfonts.h"
 #include "curvy/ui/dialogs/keyboardpage.h"
 #include "curvy/ui/scripting/pythonhighlight.h"
@@ -27,18 +28,6 @@
 #include <vector>
 
 namespace curvy::settingsdialog {
-
-    inline std::string narrow(const std::wstring& text) {
-        std::string result;
-        for (wchar_t ch : text) {
-            result.push_back(ch < 128 ? char(ch) : '?');
-        }
-        return result;
-    }
-
-    inline std::wstring widen(const std::string& text) {
-        return std::wstring(text.begin(), text.end());
-    }
 
     // @reflect ignore=true
     struct PageInfo {
@@ -190,7 +179,7 @@ namespace curvy::settingsdialog {
             if (auto* hexField = find<TextField>("canvasBackgroundHex")) {
                 auto commit = [this, hexField] {
                     std::uint32_t rgb = 0;
-                    if (!updating_ && parseHex(narrow(hexField->text()), rgb)) {
+                    if (!updating_ && parseHex(wideToUtf8(hexField->text()), rgb)) {
                         working_.canvasBackground = rgb;
                         working_.canvasFollowsTheme = false;
                         refresh();
@@ -203,7 +192,7 @@ namespace curvy::settingsdialog {
             if (auto* folder = find<TextField>("exportFolder")) {
                 auto commit = [this, folder] {
                     if (!updating_) {
-                        working_.exportFolder = narrow(folder->text());
+                        working_.exportFolder = wideToUtf8(folder->text());
                         changed_(working_);
                     }
                 };
@@ -253,7 +242,7 @@ namespace curvy::settingsdialog {
             const bool wasUpdating = updating_;
             updating_ = true;
             if (auto* hexField = find<TextField>("canvasBackgroundHex")) {
-                hexField->setText(widen(hex(rgb)));
+                hexField->setText(utf8ToWide(hex(rgb)));
             }
             updating_ = wasUpdating;
             if (auto* well = root_.findView("canvasBackgroundWell")) {
@@ -271,7 +260,7 @@ namespace curvy::settingsdialog {
             }
             showCanvasColour();
             if (auto* folder = find<TextField>("exportFolder")) {
-                folder->setText(widen(working_.exportFolder));
+                folder->setText(utf8ToWide(working_.exportFolder));
             }
             refreshSyntaxColors();
             updating_ = false;
@@ -315,7 +304,7 @@ namespace curvy::settingsdialog {
                     if (updating_) {
                         return;
                     }
-                    const std::string typed = narrow(hex->text());
+                    const std::string typed = wideToUtf8(hex->text());
                     std::uint32_t rgb = 0;
                     if (typed.empty() || (parseHex(typed, rgb) && rgb == pythonDefaultColor(style, working_.darkTheme()))) {
                         working_.editorColors.erase(style);   // back to the theme's colour
@@ -331,7 +320,7 @@ namespace curvy::settingsdialog {
 
             if (auto* preview = find<TextControl>("editorPreview")) {
                 preview->inputTraits().setReadOnly(true);
-                preview->setText(widen(kPreviewCode));
+                preview->setText(utf8ToWide(kPreviewCode));
             }
         }
 
@@ -357,7 +346,7 @@ namespace curvy::settingsdialog {
                 const auto chosen = working_.editorColors.find(style);
                 const std::uint32_t rgb = chosen != working_.editorColors.end() ? chosen->second : pythonDefaultColor(style, dark);
                 if (auto* field = find<newui::TextField>(("syntaxHex_" + style).c_str())) {
-                    field->setText(widen(hex(rgb)));
+                    field->setText(utf8ToWide(hex(rgb)));
                 }
                 if (auto* well = root_.findView(("syntaxWell_" + style).c_str())) {
                     well->style().setBackgroundColor(newui::Color(std::uint32_t(0xFF000000u | rgb), true));
@@ -375,7 +364,7 @@ namespace curvy::settingsdialog {
             const bool dark = working_.darkTheme();
             preview->setFont(scriptEditorFont(working_.editorFont, working_.editorFontSize));
             preview->setStyleSheet(pythonStyleSheet(dark, working_.editorColors));
-            preview->setStyledRanges(pythonStyleRanges(widen(kPreviewCode)));
+            preview->setStyledRanges(pythonStyleRanges(utf8ToWide(kPreviewCode)));
             const auto colorOf = [this, dark](const char* name) {
                 const auto chosen = working_.editorColors.find(name);
                 return chosen != working_.editorColors.end() ? chosen->second : pythonDefaultColor(name, dark);
@@ -394,7 +383,7 @@ namespace curvy::settingsdialog {
             }
             auto commit = [this, hexField, &field] {
                 std::uint32_t rgb = 0;
-                if (!updating_ && parseHex(narrow(hexField->text()), rgb)) {
+                if (!updating_ && parseHex(wideToUtf8(hexField->text()), rgb)) {
                     field = rgb;
                 }
                 refresh();
@@ -404,7 +393,7 @@ namespace curvy::settingsdialog {
             hexField->onLostFocus += [commit](View&) { commit(); return SyncReturn::Handled; };
             const std::string well = wellName;
             syncs_.push_back([this, hexField, well, &field] {
-                hexField->setText(widen(hex(field)));
+                hexField->setText(utf8ToWide(hex(field)));
                 if (auto* view = root_.findView(well.c_str())) {
                     view->style().setBackgroundColor(Color(std::uint32_t(0xFF000000u | field), true));
                     view->redraw();
@@ -477,7 +466,7 @@ namespace curvy::settingsdialog {
                 if (!updating_) {
                     field = int(changed.value());
                     updating_ = true;
-                    text->setText(widen(std::to_string(field)));
+                    text->setText(utf8ToWide(std::to_string(field)));
                     updating_ = false;
                     edited();
                 }
@@ -487,7 +476,7 @@ namespace curvy::settingsdialog {
                 if (updating_) {
                     return;
                 }
-                const double value = std::atof(narrow(text->text()).c_str());
+                const double value = std::atof(wideToUtf8(text->text()).c_str());
                 if (value >= low && value <= high) {
                     field = int(value);
                 }
@@ -498,7 +487,7 @@ namespace curvy::settingsdialog {
             text->onLostFocus += [commit](View&) { commit(); return SyncReturn::Handled; };
             syncs_.push_back([bar, text, &field] {
                 bar->setValue(float(field));
-                text->setText(widen(std::to_string(field)));
+                text->setText(utf8ToWide(std::to_string(field)));
             });
         }
 
@@ -517,7 +506,7 @@ namespace curvy::settingsdialog {
                 if (updating_) {
                     return;
                 }
-                const std::string typed = narrow(text->text());
+                const std::string typed = wideToUtf8(text->text());
                 char* end = nullptr;
                 const double value = std::strtod(typed.c_str(), &end);
                 if (end != typed.c_str() && *end == '\0' && value >= low && value <= high) {
@@ -528,7 +517,7 @@ namespace curvy::settingsdialog {
             };
             text->onReturnPressed += [commit](TextField&) { commit(); return SyncReturn::Handled; };
             text->onLostFocus += [commit](View&) { commit(); return SyncReturn::Handled; };
-            syncs_.push_back([text, get, format] { text->setText(widen(format(get()))); });
+            syncs_.push_back([text, get, format] { text->setText(utf8ToWide(format(get()))); });
         }
 
         newui::RootView& root_;

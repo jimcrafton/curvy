@@ -3,6 +3,7 @@
 // Private to the "New palette from image" dialog (paletteimagedialog.cpp) and its tests: one run of the dialog, which keeps its controls and the
 // model in step. It lives in a header so the tests can drive it without showing a window.
 
+#include "curvy/base/utf8.h"
 #include "curvy/ui/dialogs/paletteimagemodel.h"
 #include "curvy/ui/workspace/theme.h"
 
@@ -21,14 +22,6 @@
 namespace curvy::paletteimagedialog {
 
     using namespace newui;
-
-    inline std::string narrow(const std::wstring& text) {
-        return std::string(text.begin(), text.end());
-    }
-
-    inline std::wstring widen(const std::string& text) {
-        return std::wstring(text.begin(), text.end());
-    }
 
     // The picture the colours were taken from, scaled to fit and centred.
     // @reflect ignore=true
@@ -234,14 +227,14 @@ namespace curvy::paletteimagedialog {
 
         void commitName() {
             if (!updating_ && nameField_ != nullptr) {
-                model_.setName(narrow(nameField_->text()));
+                model_.setName(wideToUtf8(nameField_->text()));
             }
         }
 
         void syncName() {
             if (nameField_ != nullptr) {
                 updating_ = true;
-                nameField_->setText(widen(model_.name()));
+                nameField_->setText(utf8ToWide(model_.name()));
                 updating_ = false;
             }
         }

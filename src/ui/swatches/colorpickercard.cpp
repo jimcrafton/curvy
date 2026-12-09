@@ -1,5 +1,6 @@
 #include "curvy/ui/swatches/colorpickercard.h"
 
+#include "curvy/base/utf8.h"
 #include "curvy/ui/panels/nodepanel.h"
 #include "curvy/ui/workspace/theme.h"
 #include "curvy/ui/workspace/uifont.h"
@@ -82,8 +83,7 @@ namespace curvy {
         hex_->setTextRole("ControlText");
         addChild(hex_);
         hex_->onReturnPressed += [this](TextField&) {
-            const std::wstring text = hex_->text();
-            setHex(std::string(text.begin(), text.end()));
+            setHex(wideToUtf8(hex_->text()));
             return SyncReturn::Handled;
         };
 
@@ -286,8 +286,7 @@ namespace curvy {
     }
 
     void ColorPickerCard::refreshHex() {
-        const std::string text = hexText();
-        hex_->setText(std::wstring(text.begin(), text.end()));
+        hex_->setText(utf8ToWide(hexText()));
     }
 
     void ColorPickerCard::refreshAll() {

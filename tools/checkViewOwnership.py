@@ -147,26 +147,7 @@ ALLOWED = {
         "tooloptionspanel: form_.onToggled",
         "workspacecontroller: canvas_->onKeyFilter", "workspacecontroller: canvas_->onPaintTop",
     },
-    # All of these go in one step (docs/cleanup-plan.md, step 1).
-    "text": {
-        "assetmanagerpanel: narrow()", "assetmanagerpanel: text", "assetmanagerpanel: widen()",
-        "assetpropertiesdialogsession: narrow()", "assetpropertiesdialogsession: text", "assetpropertiesdialogsession: widen()",
-        "colorpickercard: text",
-        "commandpalette: narrow()",
-        "dimensionoverlay: narrowText()", "dimensionoverlay: text", "dimensionoverlay: typed",
-        "keyboardpage: narrow()", "keyboardpage: text", "keyboardpage: widen()",
-        "newdocumentdialogsession: narrow()", "newdocumentdialogsession: text", "newdocumentdialogsession: widen()",
-        "nodepanel: text",
-        "paletteimagedialogsession: narrow()", "paletteimagedialogsession: text", "paletteimagedialogsession: widen()",
-        "pointtable: text",
-        "rampeditorcard: narrow()", "rampeditorcard: text", "rampeditorcard: widen()",
-        "settingsdialogsession: narrow()", "settingsdialogsession: text", "settingsdialogsession: widen()",
-        "swatchestab: narrow()", "swatchestab: text", "swatchestab: widen()",
-        "swatchstrip: initial", "swatchstrip: text",
-        "tooloptionsform: narrow()", "tooloptionsform: text", "tooloptionsform: widen()",
-        "tracedimensiontool: narrowText()", "tracedimensiontool: text", "tracedimensiontool: typed",
-        "transformpanel: text",
-    },
+    "text": set(),
     "layers": set(),
 }
 

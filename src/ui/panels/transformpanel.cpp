@@ -2,6 +2,7 @@
 
 #include <jitnodes/graph/network.h>
 
+#include "curvy/base/utf8.h"
 #include "curvy/ui/workspace/theme.h"
 
 #include <algorithm>
@@ -42,14 +43,6 @@ namespace curvy {
         char text[48];
         std::snprintf(text, sizeof(text), "%g", Units::toDisplay(stored, quantityOf(param), document_.units(), double(document_.ppi())));
         return text;
-    }
-
-    std::string TransformPanel::narrow(const std::wstring& text) {
-        return std::string(text.begin(), text.end());
-    }
-
-    std::wstring TransformPanel::widen(const std::string& text) {
-        return std::wstring(text.begin(), text.end());
     }
 
     TransformPanel::TransformPanel(SketchDocument& document, SelectionModel& selection) : Panel("transform", "Transform"), document_(document), selection_(selection) {
@@ -135,7 +128,7 @@ namespace curvy {
                 if (p.shown && document_.hasNode(p.node)) {
                     const double stored = value / Units::displayScale(quantityOf(p.rows[at].param), document_.units(), double(document_.ppi()));
                     document_.setGraphFloatLive(p.node, p.rows[at].param, float(stored));
-                    p.rows[at].field->setText(widen(numberText(p.rows[at].param, stored)));
+                    p.rows[at].field->setText(utf8ToWide(numberText(p.rows[at].param, stored)));
                     onEdited(*this);
                 }
                 return SyncReturn::Handled;
@@ -163,7 +156,7 @@ namespace curvy {
             page.node = page.shown ? node : NodeRef();
             for (Row& row : page.rows) {
                 if (page.shown) {
-                    row.field->setText(widen(fieldText(page.node, row.param)));
+                    row.field->setText(utf8ToWide(fieldText(page.node, row.param)));
                 }
             }
             showKeys(page);
@@ -192,7 +185,7 @@ namespace curvy {
                 if (driveOf(document_, page.node, row.param) != ParamDrive::Keyed || row.field->isFocused()) {
                     continue;   // an expression's field shows its text, which the time does not change
                 }
-                row.field->setText(widen(fieldText(page.node, row.param)));
+                row.field->setText(utf8ToWide(fieldText(page.node, row.param)));
             }
             showKeys(page);
         }
@@ -291,7 +284,7 @@ namespace curvy {
             return;
         }
         const std::string param = page.rows[row].param;
-        const std::string text = narrow(page.rows[row].field->text());
+        const std::string text = wideToUtf8(page.rows[row].field->text());
         if (text == fieldText(page.node, param)) {
             refresh();   // unchanged text: parsing it back would round the stored value
             return;
@@ -324,7 +317,7 @@ namespace curvy {
     std::string TransformPanel::value(Part part, const std::string& param) const {
         for (const Row& row : pages_[index(part)].rows) {
             if (param == row.param) {
-                return narrow(row.field->text());
+                return wideToUtf8(row.field->text());
             }
         }
         return "";
@@ -334,7 +327,7 @@ namespace curvy {
         Page& page = pages_[index(part)];
         for (std::size_t i = 0; i < page.rows.size(); ++i) {
             if (param == page.rows[i].param) {
-                page.rows[i].field->setText(widen(text));
+                page.rows[i].field->setText(utf8ToWide(text));
                 commit(part, i);
                 return;
             }

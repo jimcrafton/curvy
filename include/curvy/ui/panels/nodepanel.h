@@ -226,8 +226,6 @@ namespace curvy {
 
         newui::Label* label(const std::string& name) const;
         newui::TextField* field(const std::string& name) const;
-        static std::string narrow(const std::wstring& text);
-        static std::wstring widen(const std::string& text);
         void commitName();
         void commitTags();
         void commitParam(std::size_t row);
