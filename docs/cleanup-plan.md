@@ -198,7 +198,7 @@ for `RampEditorCard`): `optionsCard_` and `perspectivePicker_` (`canvasinputcont
 |---|------|------|
 | 1 | text conversion | done 2026-12-08 (typed ° and é covered by the GUI scripts, save and load by a unit test) |
 | 2 | docs and comments | done 2026-12-08 (the new `architecture.md` waits for the owner's review) |
-| 3 | `AssetManagerModel` | small |
+| 3 | `AssetManagerModel` | done 2026-12-08 |
 | 4 | `NumberScrubber` | medium |
 | 5 | command entries | medium |
 | 6 | `CodeEditorView` events | small |

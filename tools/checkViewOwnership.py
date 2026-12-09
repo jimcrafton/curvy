@@ -97,9 +97,7 @@ ALLOWED = {
     },
     "model": set(),
     # Added 2026-12-08 with the source rules (docs/cleanup-plan.md says which step removes each).
-    "owned": {
-        "AssetManagerModel",        # shared between WorkspaceController and AssetManagerPanel: the panel should own it
-    },
+    "owned": set(),
     # Events: become Delegates (or Callbacks) together with their listeners in "lambdas".
     "events": {
         "CanvasView::isolatedUid", "CanvasView::onKeyFilter", "CanvasView::onPaintTop",

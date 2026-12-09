@@ -31,8 +31,8 @@ namespace curvy {
 
     }
 
-    AssetManagerPanel::AssetManagerPanel(std::shared_ptr<AssetManagerModel> model)
-        : Panel("assets", "Assets"), modelHolder_(std::move(model)), model_(*modelHolder_) {
+    AssetManagerPanel::AssetManagerPanel(AssetManagerHooks hooks)
+        : Panel("assets", "Assets"), model_(*createOwned<AssetManagerModel>(std::move(hooks))) {
         View* loaded = Bundle::instance().loadView("assetManager");
         root_ = dynamic_cast<SubView*>(loaded);
         if (root_ == nullptr) {

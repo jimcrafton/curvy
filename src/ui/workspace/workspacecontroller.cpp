@@ -92,9 +92,8 @@ namespace curvy {
                 selectPanel_->refresh();   // the time may have moved while it was collapsed
             }
         });
-        auto assetModel = std::make_shared<AssetManagerModel>(AssetManagerHooks());
-        assetModel_ = assetModel.get();
-        assetPanel_ = makePanel<AssetManagerPanel>(std::move(assetModel));
+        assetPanel_ = makePanel<AssetManagerPanel>();
+        assetModel_ = &assetPanel_->model();
         if (scriptConsole_ != nullptr) {
             consolePanel_ = makePanel<PyConsolePanel>(*scriptConsole_, &document_);
             editorPanel_ = makePanel<ScriptEditorPanel>();

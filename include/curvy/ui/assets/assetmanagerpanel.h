@@ -11,7 +11,6 @@
 #include <newui/groupedlist.h>
 
 #include <functional>
-#include <memory>
 #include <string>
 #include <vector>
 
@@ -19,12 +18,14 @@ namespace curvy {
 
     // The Assets panel of the right dock (docs/asset-manager-plan.md, docs/mockups/assetManager.html, Resources/assetManager.newui): a toolbar with
     // `+` and a "..." menu, a search field and category dropdown, the library as rows grouped by category, the "N instances are older" banner, the
-    // selected asset's details and the action buttons. It shows and drives an AssetManagerModel (which must outlive it) and does nothing of its own
-    // to the document: the owner supplies the model's hooks and the callbacks below (file dialogs, the properties dialog).
+    // selected asset's details and the action buttons. It owns the AssetManagerModel it shows and drives, and does nothing of its own to the
+    // document: the owner supplies the model's hooks and answers the events below (file dialogs, the properties dialog).
     // @reflect ignore=true
     class AssetManagerPanel : public Panel {
     public:
-        explicit AssetManagerPanel(std::shared_ptr<AssetManagerModel> model);
+        explicit AssetManagerPanel(AssetManagerHooks hooks = {});
+
+        AssetManagerModel& model() { return model_; }
 
         // Reads the model again and shows it.
         void refresh();
@@ -75,8 +76,7 @@ namespace curvy {
         float actionButtonHeight() const;
         void report(const std::string& error, const std::string& done = {});
 
-        std::shared_ptr<AssetManagerModel> modelHolder_;   // the model may be gone before the window's views are
-        AssetManagerModel& model_;
+        AssetManagerModel& model_;   // owned by this panel
         newui::SubView* root_ = nullptr;
         newui::SubView* header_ = nullptr;
         newui::SubView* filter_ = nullptr;

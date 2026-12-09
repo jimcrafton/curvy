@@ -103,7 +103,7 @@ namespace curvy {
         std::string installFolder(const std::string& folder, std::size_t* loaded = nullptr);
 
         const AssetManagerHooks& hooks() const { return hooks_; }
-        // The workspace makes the model before the controller that answers the hooks, and that controller clears them as it goes.
+        // The panel makes the model before the controller that answers the hooks, and that controller clears them as it goes.
         void setHooks(AssetManagerHooks hooks) { hooks_ = std::move(hooks); }
 
     private:
