@@ -146,7 +146,7 @@ namespace curvy {
         // card is closed or there are fewer recent colours.
         bool useRecentColor(std::size_t index);
         // The card's palettes: the document's, plus the automatic Recent (the colours the card applied this session).
-        SwatchPaletteController* swatches() const { return swatches_.get(); }
+        SwatchPaletteController* swatches() const { return swatches_; }
 
         // A ramp parameter (a remap node's `ramp`) is a row of its own: the text of the ramp in the field (Enter stores it as one undo step; text that
         // is not a ramp is refused with the parser's message), a thumbnail of the curve, and the ramp editor card the thumbnail opens (a floating box at
@@ -255,7 +255,7 @@ namespace curvy {
         newui::SubView& root_;   // the loaded content, in the body
         newui::SubView& pickerHost_;
         ColorPickerCard* picker_ = nullptr;
-        std::unique_ptr<SwatchPaletteController> swatches_;
+        SwatchPaletteController* swatches_ = nullptr;   // owned by picker_
         std::size_t pickerRow_ = 0;
         std::optional<jitnodes::GraphSnapshot> pickerBefore_;
         RampEditorCard* rampCard_ = nullptr;   // a child of the picker host, which outlives the panel

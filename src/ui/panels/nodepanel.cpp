@@ -650,7 +650,6 @@ namespace curvy {
     NodePanel::~NodePanel() {
         closeColorPicker();   // the cards lie in the picker host, which outlives the panel
         closeRampEditor();
-        swatches_.reset();
     }
 
     void NodePanel::setGraphDocument(GraphDocument* graph) {
@@ -1081,15 +1080,17 @@ namespace curvy {
         });
 
         picker_->setSwatchesVisible(true);
-        swatches_ = std::make_unique<SwatchPaletteController>(document_, picker_->swatchStrip());
-        swatches_->onUse = [this](const Swatch& swatch) {
+        swatches_ = picker_->createOwned<SwatchPaletteController>(document_, picker_->swatchStrip());
+        connect(swatches_->onUse, [this](SwatchPaletteController&, const Swatch& swatch) {
             pendingLink_ = swatch.link;
             picker_->applyColor(swatch.r, swatch.g, swatch.b, swatch.a);
             pendingLink_ = 0;
-        };
-        swatches_->onMessage = [this](const std::string& message) {
+            return SyncReturn::Handled;
+        });
+        connect(swatches_->onMessage, [this](SwatchPaletteController&, const std::string& message) {
             onRefused(*this, message);
-        };
+            return SyncReturn::Handled;
+        });
     }
 
     bool NodePanel::colorPickerOpen() const {

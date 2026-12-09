@@ -90,7 +90,10 @@ namespace curvy {
         strip_ = new SwatchStrip();
         strip_->setVisible(false);
         addChild(strip_);
-        strip_->onHeightChanged = [this]() { layoutCard(); };
+        connect(strip_->onHeightChanged, [this](SwatchStrip&) {
+            layoutCard();
+            return SyncReturn::Handled;
+        });
 
         refreshAll();
     }

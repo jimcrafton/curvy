@@ -78,7 +78,9 @@ The check found ten more classes that keep views without being views. They are i
   stay as sessions owned with their window (marker `@ui role=session`).
 - `DimensionOverlay`, `TraceDimensionTool`: keep a `TextField` they put on the canvas (the typed dimension). Likely the same flaw: the
   field should be a view of its own that owns its behaviour.
-- `SwatchPaletteController`: keeps a `SwatchStrip`; a plain class acting as a controller.
+- `SwatchPaletteController`: keeps a `SwatchStrip`; a plain class acting as a controller. Decided 2026-12-09 (owner): a
+  `newui::Controller` made with `createOwned` on the colour picker card that holds the strip; it subscribes with `connect`, and
+  `NodePanel` keeps a plain pointer. Done with CQ-03 step 7.
 - `GuideDrag`: keeps the `CanvasView` it drags on (a gesture, not UI).
 - `ToolOptionsForm`: keeps the host it builds rows into (a builder).
 

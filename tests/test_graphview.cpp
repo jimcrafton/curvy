@@ -594,7 +594,7 @@ TEST_F(GraphOverlayTest, usingALinkedSwatchTiesTheColourToItAndAHandEditUntiesIt
 
     panel.toggleColorPicker(0);
     ASSERT_TRUE(panel.colorPickerOpen());
-    panel.colorPicker()->swatchStrip().onUse(5);
+    panel.colorPicker()->swatchStrip().onUse(panel.colorPicker()->swatchStrip(), 5);
     EXPECT_TRUE(document.node(fill).hasTag(tag));
     EXPECT_FLOAT_EQ(document.node(fill).getFloat("r"), document.palettes()[0].swatches[5].r);
 
@@ -611,7 +611,7 @@ TEST_F(GraphOverlayTest, usingALinkedSwatchTiesTheColourToItAndAHandEditUntiesIt
     document.undoStack().undo();
     EXPECT_TRUE(document.node(fill).hasTag(tag));
 
-    panel.colorPicker()->swatchStrip().onUse(0);   // a plain swatch: no tie
+    panel.colorPicker()->swatchStrip().onUse(panel.colorPicker()->swatchStrip(), 0);   // a plain swatch: no tie
     EXPECT_FALSE(document.node(fill).hasTag(tag));
 }
 
@@ -640,8 +640,8 @@ TEST_F(GraphOverlayTest, keysOneToEightApplyTheRecentColoursWhileTheColourCardIs
 
     panel.toggleColorPicker(0);
     ASSERT_TRUE(panel.colorPickerOpen());
-    panel.colorPicker()->swatchStrip().onUse(5);
-    panel.colorPicker()->swatchStrip().onUse(3);
+    panel.colorPicker()->swatchStrip().onUse(panel.colorPicker()->swatchStrip(), 5);
+    panel.colorPicker()->swatchStrip().onUse(panel.colorPicker()->swatchStrip(), 3);
     const curvy::Swatch newest = document.recentColors()[0], older = document.recentColors()[1];
     ASSERT_NE(newest.r, older.r);
     EXPECT_FLOAT_EQ(document.node(fill).getFloat("r"), newest.r);
@@ -684,7 +684,7 @@ TEST_F(GraphOverlayTest, theColourCardShowsThePalettesAndASwatchClickEditsTheCol
     EXPECT_EQ(strip.tiles().swatches().size(), 13u);
     EXPECT_TRUE(document.recentColors().empty());
 
-    strip.onUse(5);   // "Red"
+    strip.onUse(strip, 5);   // "Red"
     const curvy::Swatch red = document.palettes()[0].swatches[5];
     EXPECT_FLOAT_EQ(document.node(fill).getFloat("r"), red.r);
     EXPECT_FLOAT_EQ(document.node(fill).getFloat("g"), red.g);
@@ -700,7 +700,7 @@ TEST_F(GraphOverlayTest, theColourCardShowsThePalettesAndASwatchClickEditsTheCol
     document.undoStack().redo();
     EXPECT_FLOAT_EQ(document.node(fill).getFloat("r"), red.r);
     panel.swatches()->setCurrent(curvy::Swatch{0.3f, 0.3f, 0.3f, 1.0f, ""});
-    strip.onAdd();
+    strip.onAdd(strip);
     EXPECT_EQ(document.palettes()[0].swatches.size(), 14u);
     EXPECT_EQ(strip.tiles().swatches().size(), 14u);
     EXPECT_TRUE(card.bounds().height() > 0.0f);

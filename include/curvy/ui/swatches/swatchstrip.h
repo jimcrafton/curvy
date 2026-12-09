@@ -1,6 +1,7 @@
 #pragma once
 
 #include <newui/controls.h>
+#include <newui/delegate.h>
 #include <newui/subview.h>
 
 #include <cstddef>
@@ -67,11 +68,11 @@ namespace curvy {
         const std::vector<StripSwatch>& swatches() const { return swatches_; }
         int hovered() const { return hover_; }
 
-        std::function<void(int index)> onHover;                       // the swatch under the pointer, kNone when it leaves
-        std::function<void(std::size_t index)> onUse;                 // a click on a swatch
-        std::function<void()> onAdd;                                  // a click on the "+" tile
-        std::function<void(std::size_t index)> onMenu;                // a right-click on a swatch
-        std::function<void(std::size_t from, std::size_t to)> onMove; // a drag from one swatch onto another
+        newui::Delegate<SwatchTiles, int> onHover;                            // the swatch under the pointer, kNone when it leaves
+        newui::Delegate<SwatchTiles, std::size_t> onUse;                      // a click on a swatch
+        newui::Delegate<SwatchTiles> onAdd;                                   // a click on the "+" tile
+        newui::Delegate<SwatchTiles, std::size_t> onMenu;                     // a right-click on a swatch
+        newui::Delegate<SwatchTiles, std::size_t, std::size_t> onMove;        // a drag from one swatch (from) onto another (to)
 
         void paint(BLContext& ctx) override;
 
@@ -124,32 +125,32 @@ namespace curvy {
         // Lays the parts out for this width and returns the height used; the strip's own bounds follow (its top left stays).
         float layoutFor(float width);
 
-        // Requests (all optional).
-        std::function<void(std::size_t index)> onSelectPalette;
-        std::function<void()> onNewPalette;
-        std::function<void()> onDuplicatePalette;
-        std::function<void(const std::string& name)> onRenamePalette;
-        std::function<void()> onDeletePalette;
-        std::function<void(std::size_t index)> onUse;
-        std::function<void()> onAdd;
-        std::function<void(std::size_t index)> onReplace;
-        std::function<void(std::size_t index, const std::string& name)> onRenameSwatch;
-        std::function<void(std::size_t index)> onDeleteSwatch;
-        std::function<void(std::size_t index)> onSaveToPalette;
-        // "Link" or "Unlink" in a swatch's menu: `linked` is what the swatch should become.
-        std::function<void(std::size_t index, bool linked)> onSetLinked;
-        std::function<void(std::size_t from, std::size_t to)> onMove;
+        // Requests. The size_t is a swatch's index in the strip (a palette's for onSelectPalette); onMove's are from and to.
+        newui::Delegate<SwatchStrip, std::size_t> onSelectPalette;
+        newui::Delegate<SwatchStrip> onNewPalette;
+        newui::Delegate<SwatchStrip> onDuplicatePalette;
+        newui::Delegate<SwatchStrip, const std::string&> onRenamePalette;
+        newui::Delegate<SwatchStrip> onDeletePalette;
+        newui::Delegate<SwatchStrip, std::size_t> onUse;
+        newui::Delegate<SwatchStrip> onAdd;
+        newui::Delegate<SwatchStrip, std::size_t> onReplace;
+        newui::Delegate<SwatchStrip, std::size_t, const std::string&> onRenameSwatch;
+        newui::Delegate<SwatchStrip, std::size_t> onDeleteSwatch;
+        newui::Delegate<SwatchStrip, std::size_t> onSaveToPalette;
+        // "Link" or "Unlink" in a swatch's menu: the bool is what the swatch should become.
+        newui::Delegate<SwatchStrip, std::size_t, bool> onSetLinked;
+        newui::Delegate<SwatchStrip, std::size_t, std::size_t> onMove;
         // "Import palette..." (an .ase or .aco file), "New palette from image..." and "Add colours in use" in the palette menu.
-        std::function<void()> onImportPalette;
-        std::function<void()> onPaletteFromImage;
-        std::function<void()> onAddColorsInUse;
+        newui::Delegate<SwatchStrip> onImportPalette;
+        newui::Delegate<SwatchStrip> onPaletteFromImage;
+        newui::Delegate<SwatchStrip> onAddColorsInUse;
         // "Select shapes using this" in a swatch's menu.
-        std::function<void(std::size_t index)> onSelectUsers;
+        newui::Delegate<SwatchStrip, std::size_t> onSelectUsers;
         // Fired when the strip's height changed (a bar opened or closed, the swatches wrapped differently), so the owner can lay out again.
-        std::function<void()> onHeightChanged;
+        newui::Delegate<SwatchStrip> onHeightChanged;
 
         // The menus (what the buttons and a right-click show).
-        std::vector<StripMenuEntry> paletteListMenu() const;
+        std::vector<StripMenuEntry> paletteListMenu();
         std::vector<StripMenuEntry> paletteMoreMenu();
         std::vector<StripMenuEntry> swatchMenu(std::size_t index);
 
@@ -165,6 +166,12 @@ namespace curvy {
         std::string paletteButtonText() const;
 
     private:
+        // What answering the inline bar does; cleared when the bar closes.
+        struct PendingAnswer {
+            std::function<void()> yes;
+            std::function<void(const std::string&)> typed;
+        };
+
         void showMenu(const std::vector<StripMenuEntry>& entries);
         void refreshPaletteButton();
         void setHoverText(int index);
@@ -185,8 +192,7 @@ namespace curvy {
         newui::Button* barCancel_ = nullptr;
         bool asking_ = false;
         bool askingText_ = false;
-        std::function<void()> yes_;
-        std::function<void(const std::string&)> typed_;
+        PendingAnswer pending_;
         std::string questionText_;
         float lastHeight_ = 0.0f;
         float width_ = 214.0f;

@@ -88,9 +88,7 @@ namespace curvy {
         if (shown != hover_) {
             hover_ = shown;
             style().markDirty();
-            if (onHover) {
-                onHover(hover_);
-            }
+            onHover.syncCall(*this, hover_);
         }
     }
 
@@ -101,8 +99,8 @@ namespace curvy {
             return;
         }
         if (right) {
-            if (std::size_t(index) < swatches_.size() && onMenu) {
-                onMenu(std::size_t(index));
+            if (std::size_t(index) < swatches_.size()) {
+                onMenu.syncCall(*this, std::size_t(index));
             }
             return;
         }
@@ -147,8 +145,8 @@ namespace curvy {
             if (target != kNone && std::size_t(target) >= swatches_.size()) {
                 target = int(swatches_.size()) - 1;
             }
-            if (target != kNone && target != pressed && onMove) {
-                onMove(std::size_t(pressed), std::size_t(target));
+            if (target != kNone && target != pressed) {
+                onMove.syncCall(*this, std::size_t(pressed), std::size_t(target));
             }
             return;
         }
@@ -156,11 +154,9 @@ namespace curvy {
             return;
         }
         if (std::size_t(pressed) < swatches_.size()) {
-            if (onUse) {
-                onUse(std::size_t(pressed));
-            }
-        } else if (editable_ && onAdd) {
-            onAdd();
+            onUse.syncCall(*this, std::size_t(pressed));
+        } else if (editable_) {
+            onAdd.syncCall(*this);
         }
     }
 
@@ -308,23 +304,26 @@ namespace curvy {
 
         tiles_ = new SwatchTiles();
         addChild(tiles_);
-        tiles_->onHover = [this](int index) { setHoverText(index); };
-        tiles_->onUse = [this](std::size_t index) {
-            if (onUse) {
-                onUse(index);
-            }
-        };
-        tiles_->onAdd = [this]() {
-            if (onAdd) {
-                onAdd();
-            }
-        };
-        tiles_->onMenu = [this](std::size_t index) { showMenu(swatchMenu(index)); };
-        tiles_->onMove = [this](std::size_t from, std::size_t to) {
-            if (onMove) {
-                onMove(from, to);
-            }
-        };
+        connect(tiles_->onHover, [this](SwatchTiles&, int index) {
+            setHoverText(index);
+            return SyncReturn::Ignored;
+        });
+        connect(tiles_->onUse, [this](SwatchTiles&, std::size_t index) {
+            onUse.syncCall(*this, index);
+            return SyncReturn::Handled;
+        });
+        connect(tiles_->onAdd, [this](SwatchTiles&) {
+            onAdd.syncCall(*this);
+            return SyncReturn::Handled;
+        });
+        connect(tiles_->onMenu, [this](SwatchTiles&, std::size_t index) {
+            showMenu(swatchMenu(index));
+            return SyncReturn::Handled;
+        });
+        connect(tiles_->onMove, [this](SwatchTiles&, std::size_t from, std::size_t to) {
+            onMove.syncCall(*this, from, to);
+            return SyncReturn::Handled;
+        });
 
         foot_ = new Label();
         foot_->setTextAlignment(TextAlignment::Left);
@@ -452,16 +451,15 @@ namespace curvy {
     void SwatchStrip::changedHeight() {
         const float before = lastHeight_;
         layoutFor(width_);
-        if (lastHeight_ != before && onHeightChanged) {
-            onHeightChanged();
+        if (lastHeight_ != before) {
+            onHeightChanged.syncCall(*this);
         }
     }
 
     void SwatchStrip::closeBar() {
         const bool was = asking_;
         asking_ = false;
-        yes_ = nullptr;
-        typed_ = nullptr;
+        pending_ = PendingAnswer();
         if (was) {
             changedHeight();
         }
@@ -473,8 +471,7 @@ namespace curvy {
         questionText_ = question;
         barText_->setText(question);
         barOk_->setText("OK");
-        yes_ = std::move(onYes);
-        typed_ = nullptr;
+        pending_ = PendingAnswer{std::move(onYes), nullptr};
         changedHeight();
     }
 
@@ -485,8 +482,7 @@ namespace curvy {
         barText_->setText(title);
         barField_->setText(utf8ToWide(initial));
         barOk_->setText("OK");
-        typed_ = std::move(onOk);
-        yes_ = nullptr;
+        pending_ = PendingAnswer{nullptr, std::move(onOk)};
         changedHeight();
         if (RootView* root = rootView()) {
             root->setFocusedSubView(barField_);
@@ -503,30 +499,25 @@ namespace curvy {
             return;
         }
         const bool typedAnswer = askingText_;
-        std::function<void()> yes = std::move(yes_);
-        std::function<void(const std::string&)> typed = std::move(typed_);
+        const PendingAnswer pending = std::move(pending_);
         closeBar();
         if (!ok) {
             return;
         }
-        if (typedAnswer && typed) {
-            typed(text);
-        } else if (!typedAnswer && yes) {
-            yes();
+        if (typedAnswer && pending.typed) {
+            pending.typed(text);
+        } else if (!typedAnswer && pending.yes) {
+            pending.yes();
         }
     }
 
-    std::vector<StripMenuEntry> SwatchStrip::paletteListMenu() const {
+    std::vector<StripMenuEntry> SwatchStrip::paletteListMenu() {
         std::vector<StripMenuEntry> entries;
         for (std::size_t i = 0; i < palettes_.size(); ++i) {
             StripMenuEntry entry;
             entry.text = palettes_[i].name + (palettes_[i].automatic ? " (automatic)" : "");
             entry.checked = i == active_;
-            entry.run = [this, i]() {
-                if (onSelectPalette) {
-                    onSelectPalette(i);
-                }
-            };
+            entry.run = [this, i]() { onSelectPalette.syncCall(*this, i); };
             entries.push_back(entry);
         }
         return entries;
@@ -538,30 +529,18 @@ namespace curvy {
         std::vector<StripMenuEntry> entries;
         StripMenuEntry add;
         add.text = "New palette";
-        add.run = [this]() {
-            if (onNewPalette) {
-                onNewPalette();
-            }
-        };
+        add.run = [this]() { onNewPalette.syncCall(*this); };
         entries.push_back(add);
         StripMenuEntry duplicate;
         duplicate.text = "Duplicate";
         duplicate.enabled = !automatic;
-        duplicate.run = [this]() {
-            if (onDuplicatePalette) {
-                onDuplicatePalette();
-            }
-        };
+        duplicate.run = [this]() { onDuplicatePalette.syncCall(*this); };
         entries.push_back(duplicate);
         StripMenuEntry rename;
         rename.text = "Rename...";
         rename.enabled = !automatic;
         rename.run = [this]() {
-            askText("Rename the palette", active_ < palettes_.size() ? palettes_[active_].name : "", [this](const std::string& name) {
-                if (onRenamePalette) {
-                    onRenamePalette(name);
-                }
-            });
+            askText("Rename the palette", active_ < palettes_.size() ? palettes_[active_].name : "", [this](const std::string& name) { onRenamePalette.syncCall(*this, name); });
         };
         entries.push_back(rename);
         StripMenuEntry gather;
@@ -569,28 +548,16 @@ namespace curvy {
         entries.push_back(gather);
         StripMenuEntry importFile;
         importFile.text = "Import palette (.ase, .aco)...";
-        importFile.run = [this]() {
-            if (onImportPalette) {
-                onImportPalette();
-            }
-        };
+        importFile.run = [this]() { onImportPalette.syncCall(*this); };
         entries.push_back(importFile);
         StripMenuEntry fromImage;
         fromImage.text = "New palette from image...";
-        fromImage.run = [this]() {
-            if (onPaletteFromImage) {
-                onPaletteFromImage();
-            }
-        };
+        fromImage.run = [this]() { onPaletteFromImage.syncCall(*this); };
         entries.push_back(fromImage);
         StripMenuEntry inUse;
         inUse.text = "Add colours in use";
         inUse.enabled = !automatic;
-        inUse.run = [this]() {
-            if (onAddColorsInUse) {
-                onAddColorsInUse();
-            }
-        };
+        inUse.run = [this]() { onAddColorsInUse.syncCall(*this); };
         entries.push_back(inUse);
         StripMenuEntry line;
         line.separator = true;
@@ -602,11 +569,7 @@ namespace curvy {
             const std::size_t count = tiles_->swatches().size();
             askConfirm("Delete the palette \"" + paletteButtonText() + "\" and its " + std::to_string(count) + (count == 1 ? " colour" : " colours") +
                            "? You can undo this.",
-                       [this]() {
-                           if (onDeletePalette) {
-                               onDeletePalette();
-                           }
-                       });
+                       [this]() { onDeletePalette.syncCall(*this); });
         };
         entries.push_back(remove);
         return entries;
@@ -616,57 +579,33 @@ namespace curvy {
         std::vector<StripMenuEntry> entries;
         StripMenuEntry use;
         use.text = "Use";
-        use.run = [this, index]() {
-            if (onUse) {
-                onUse(index);
-            }
-        };
+        use.run = [this, index]() { onUse.syncCall(*this, index); };
         entries.push_back(use);
         StripMenuEntry select;
         select.text = "Select shapes using this";
-        select.run = [this, index]() {
-            if (onSelectUsers) {
-                onSelectUsers(index);
-            }
-        };
+        select.run = [this, index]() { onSelectUsers.syncCall(*this, index); };
         entries.push_back(select);
         if (activeIsAutomatic()) {
             StripMenuEntry save;
             save.text = "Save to palette";
-            save.run = [this, index]() {
-                if (onSaveToPalette) {
-                    onSaveToPalette(index);
-                }
-            };
+            save.run = [this, index]() { onSaveToPalette.syncCall(*this, index); };
             entries.push_back(save);
             return entries;
         }
         StripMenuEntry replace;
         replace.text = "Replace with current colour";
-        replace.run = [this, index]() {
-            if (onReplace) {
-                onReplace(index);
-            }
-        };
+        replace.run = [this, index]() { onReplace.syncCall(*this, index); };
         entries.push_back(replace);
         StripMenuEntry link;
         const bool isLinked = index < tiles_->swatches().size() && tiles_->swatches()[index].linked;
         link.text = isLinked ? "Unlink" : "Link";
-        link.run = [this, index, isLinked]() {
-            if (onSetLinked) {
-                onSetLinked(index, !isLinked);
-            }
-        };
+        link.run = [this, index, isLinked]() { onSetLinked.syncCall(*this, index, !isLinked); };
         entries.push_back(link);
         StripMenuEntry rename;
         rename.text = "Rename...";
         rename.run = [this, index]() {
             const auto& swatches = tiles_->swatches();
-            askText("Rename the swatch", index < swatches.size() ? swatches[index].name : "", [this, index](const std::string& name) {
-                if (onRenameSwatch) {
-                    onRenameSwatch(index, name);
-                }
-            });
+            askText("Rename the swatch", index < swatches.size() ? swatches[index].name : "", [this, index](const std::string& name) { onRenameSwatch.syncCall(*this, index, name); });
         };
         entries.push_back(rename);
         StripMenuEntry line;
@@ -674,11 +613,7 @@ namespace curvy {
         entries.push_back(line);
         StripMenuEntry remove;
         remove.text = "Delete";
-        remove.run = [this, index]() {
-            if (onDeleteSwatch) {
-                onDeleteSwatch(index);
-            }
-        };
+        remove.run = [this, index]() { onDeleteSwatch.syncCall(*this, index); };
         entries.push_back(remove);
         return entries;
     }

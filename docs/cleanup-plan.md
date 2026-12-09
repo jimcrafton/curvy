@@ -202,7 +202,7 @@ for `RampEditorCard`): `optionsCard_` and `perspectivePicker_` (`canvasinputcont
 | 4 | `NumberScrubber` | done 2026-12-08 (`DimensionOverlay`'s by-value one left for CQ-02) |
 | 5 | command entries | done 2026-12-08 |
 | 6 | `CodeEditorView` events | done 2026-12-08 |
-| 7 | swatch events | large; with the CQ-02 decision on `SwatchPaletteController` |
+| 7 | swatch events | done 2026-12-09 (`SwatchPaletteController` is a `newui::Controller`) |
 | 8 | remaining events | medium |
 | 9 | `newui::Callback` -> query `Delegate`; remove `Callback` from newui | medium, 42 members; any time, steps 6-8 already use the form |
 

@@ -4,13 +4,19 @@
 
 namespace curvy {
 
-    SwatchPaletteController::SwatchPaletteController(SketchDocument& document, SwatchStrip& strip) : document_(document), strip_(strip) {
-        connection_ = document_.onPalettesChanged.add([this](SketchDocument&) {
-            refresh();
-            return newui::SyncReturn::Handled;
-        });
+    using newui::SyncReturn;
 
-        strip_.onSelectPalette = [this](std::size_t index) {
+    SwatchPaletteController::SwatchPaletteController(SketchDocument& document, SwatchStrip& strip) : document_(document), strip_(strip) {
+        connect(document_.onPalettesChanged, [this](SketchDocument&) {
+            refresh();
+            return SyncReturn::Handled;
+        });
+        connectStrip();
+        refresh();
+    }
+
+    void SwatchPaletteController::connectStrip() {
+        connect(strip_.onSelectPalette, [this](SwatchStrip&, std::size_t index) {
             guarded([&]() {
                 recent_ = index == 0;
                 if (!recent_) {
@@ -18,14 +24,17 @@ namespace curvy {
                 }
                 refresh();
             });
-        };
-        strip_.onUse = [this](std::size_t index) {
+            return SyncReturn::Handled;
+        });
+        connect(strip_.onUse, [this](SwatchStrip&, std::size_t index) {
             const std::vector<Swatch>& list = shown();
-            if (index < list.size() && onUse) {
-                onUse(list[index]);
+            if (index < list.size()) {
+                const Swatch chosen = list[index];   // using it notes a recent colour, which can reorder the list
+                onUse.syncCall(*this, chosen);
             }
-        };
-        strip_.onAdd = [this]() {
+            return SyncReturn::Handled;
+        });
+        connect(strip_.onAdd, [this](SwatchStrip&) {
             guarded([&]() {
                 if (!recent_) {
                     Swatch added = current_;
@@ -33,30 +42,36 @@ namespace curvy {
                     document_.addSwatch(document_.activePalette(), added);
                 }
             });
-        };
-        strip_.onReplace = [this](std::size_t index) {
+            return SyncReturn::Handled;
+        });
+        connect(strip_.onReplace, [this](SwatchStrip&, std::size_t index) {
             guarded([&]() {
                 Swatch replacement = current_;
                 replacement.name.clear();
                 document_.replaceSwatch(document_.activePalette(), index, replacement);
             });
-        };
-        strip_.onSetLinked = [this](std::size_t index, bool linked) {
+            return SyncReturn::Handled;
+        });
+        connect(strip_.onSetLinked, [this](SwatchStrip&, std::size_t index, bool linked) {
             guarded([&]() {
                 document_.setSwatchLinked(document_.activePalette(), index, linked);
                 say(linked ? "Linked: using it on a colour ties the colour to the swatch" : "Unlinked: colours keep their values");
             });
-        };
-        strip_.onRenameSwatch =[this](std::size_t index, const std::string& name) {
+            return SyncReturn::Handled;
+        });
+        connect(strip_.onRenameSwatch, [this](SwatchStrip&, std::size_t index, const std::string& name) {
             guarded([&]() { document_.renameSwatch(document_.activePalette(), index, name); });
-        };
-        strip_.onDeleteSwatch = [this](std::size_t index) {
+            return SyncReturn::Handled;
+        });
+        connect(strip_.onDeleteSwatch, [this](SwatchStrip&, std::size_t index) {
             guarded([&]() { document_.deleteSwatch(document_.activePalette(), index); });
-        };
-        strip_.onMove = [this](std::size_t from, std::size_t to) {
+            return SyncReturn::Handled;
+        });
+        connect(strip_.onMove, [this](SwatchStrip&, std::size_t from, std::size_t to) {
             guarded([&]() { document_.moveSwatch(document_.activePalette(), from, to); });
-        };
-        strip_.onSaveToPalette = [this](std::size_t index) {
+            return SyncReturn::Handled;
+        });
+        connect(strip_.onSaveToPalette, [this](SwatchStrip&, std::size_t index) {
             guarded([&]() {
                 const std::vector<Swatch>& recent = document_.recentColors();
                 if (index < recent.size()) {
@@ -64,38 +79,45 @@ namespace curvy {
                     say("Saved to the palette " + document_.palettes()[document_.activePalette()].name);
                 }
             });
-        };
-        strip_.onNewPalette = [this]() {
+            return SyncReturn::Handled;
+        });
+        connect(strip_.onNewPalette, [this](SwatchStrip&) {
             guarded([&]() {
                 const std::size_t added = document_.addPalette("Palette");
                 recent_ = false;
                 document_.setActivePalette(added);
             });
-        };
-        strip_.onDuplicatePalette = [this]() {
+            return SyncReturn::Handled;
+        });
+        connect(strip_.onDuplicatePalette, [this](SwatchStrip&) {
             guarded([&]() {
                 const std::size_t copy = document_.duplicatePalette(document_.activePalette());
                 recent_ = false;
                 document_.setActivePalette(copy);
             });
-        };
-        strip_.onRenamePalette = [this](const std::string& name) {
+            return SyncReturn::Handled;
+        });
+        connect(strip_.onRenamePalette, [this](SwatchStrip&, const std::string& name) {
             guarded([&]() { document_.renamePalette(document_.activePalette(), name); });
-        };
-        strip_.onDeletePalette = [this]() {
+            return SyncReturn::Handled;
+        });
+        connect(strip_.onDeletePalette, [this](SwatchStrip&) {
             guarded([&]() { document_.deletePalette(document_.activePalette()); });
-        };
-        strip_.onImportPalette = [this]() {
+            return SyncReturn::Handled;
+        });
+        connect(strip_.onImportPalette, [this](SwatchStrip&) {
             if (onImportPalette) {
                 onImportPalette();
             }
-        };
-        strip_.onPaletteFromImage = [this]() {
+            return SyncReturn::Handled;
+        });
+        connect(strip_.onPaletteFromImage, [this](SwatchStrip&) {
             if (onPaletteFromImage) {
                 onPaletteFromImage();
             }
-        };
-        strip_.onAddColorsInUse = [this]() {
+            return SyncReturn::Handled;
+        });
+        connect(strip_.onAddColorsInUse, [this](SwatchStrip&) {
             guarded([&]() {
                 std::vector<Swatch> missing;
                 for (const ColorUse& use : document_.colorsInUse(true)) {
@@ -108,8 +130,9 @@ namespace curvy {
                 document_.addSwatches(document_.activePalette(), missing);
                 say("Added " + std::to_string(missing.size()) + (missing.size() == 1 ? " colour" : " colours") + " that were in use");
             });
-        };
-        strip_.onSelectUsers = [this](std::size_t index) {
+            return SyncReturn::Handled;
+        });
+        connect(strip_.onSelectUsers, [this](SwatchStrip&, std::size_t index) {
             guarded([&]() {
                 if (recent_) {
                     say("Save the colour to a palette first, then select the shapes that use it");
@@ -127,12 +150,8 @@ namespace curvy {
                 say("Selected " + std::to_string(use.rows) + (use.rows == 1 ? " colour row" : " colour rows") + " in " + std::to_string(use.groups) +
                     (use.groups == 1 ? " group" : " groups"));
             });
-        };
-        refresh();
-    }
-
-    SwatchPaletteController::~SwatchPaletteController() {
-        document_.onPalettesChanged.remove(connection_);
+            return SyncReturn::Handled;
+        });
     }
 
     void SwatchPaletteController::guarded(const std::function<void()>& edit) {
@@ -145,9 +164,7 @@ namespace curvy {
     }
 
     void SwatchPaletteController::say(const std::string& message) {
-        if (onMessage) {
-            onMessage(message);
-        }
+        onMessage.syncCall(*this, message);
     }
 
     const std::vector<Swatch>& SwatchPaletteController::shown() const {

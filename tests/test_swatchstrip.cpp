@@ -68,9 +68,18 @@ TEST(SwatchTilesTest, clickingUsesASwatchThePlusTileAddsAndARightClickAsksForThe
     tiles.setBounds(newui::Rect(0.0f, 0.0f, 214.0f, 60.0f));
     tiles.setSwatches(swatches(4));
     int used = -1, added = 0, menu = -1;
-    tiles.onUse = [&](std::size_t index) { used = int(index); };
-    tiles.onAdd = [&]() { ++added; };
-    tiles.onMenu = [&](std::size_t index) { menu = int(index); };
+    tiles.onUse += [&](SwatchTiles&, std::size_t index) {
+        used = int(index);
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    };
+    tiles.onAdd += [&](SwatchTiles&) {
+        ++added;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    };
+    tiles.onMenu += [&](SwatchTiles&, std::size_t index) {
+        menu = int(index);
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    };
 
     const newui::Point two = tiles.tileCenter(2), plus = tiles.tileCenter(4);
     tiles.pressTile(tiles.tileAt(two), false, two);
@@ -103,8 +112,15 @@ TEST(SwatchTilesTest, draggingASwatchOntoAnotherMovesItButNotInAnAutomaticPalett
     tiles.setBounds(newui::Rect(0.0f, 0.0f, 214.0f, 60.0f));
     tiles.setSwatches(swatches(5));
     int from = -1, to = -1, used = 0;
-    tiles.onMove = [&](std::size_t a, std::size_t b) { from = int(a); to = int(b); };
-    tiles.onUse = [&](std::size_t) { ++used; };
+    tiles.onMove += [&](SwatchTiles&, std::size_t a, std::size_t b) {
+        from = int(a);
+        to = int(b);
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    };
+    tiles.onUse += [&](SwatchTiles&, std::size_t) {
+        ++used;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    };
 
     const newui::Point start = tiles.tileCenter(1);
     tiles.pressTile(tiles.tileAt(start), false, start);
@@ -136,7 +152,10 @@ TEST(SwatchTilesTest, theHoverReportsTheSwatchUnderThePointer) {
     tiles.setBounds(newui::Rect(0.0f, 0.0f, 214.0f, 60.0f));
     tiles.setSwatches(swatches(3));
     int hovered = -2;
-    tiles.onHover = [&](int index) { hovered = index; };
+    tiles.onHover += [&](SwatchTiles&, int index) {
+        hovered = index;
+        return newui::SyncReturn(newui::SyncReturn::Ignored);
+    };
     tiles.moveTo(tiles.tileCenter(1), false);
     EXPECT_EQ(hovered, 1);
     tiles.moveTo(tiles.tileCenter(3), false);   // the "+" tile is not a swatch
@@ -187,7 +206,10 @@ TEST(SwatchStripTest, theInlineBarAsksToConfirmOrToTypeAndGrowsTheStrip) {
     strip.setPalettes({{"Recent", true}, {"Sunset", false}}, 1);
     strip.setSwatches(swatches(3));
     int heightChanges = 0;
-    strip.onHeightChanged = [&]() { ++heightChanges; };
+    strip.onHeightChanged += [&](SwatchStrip&) {
+        ++heightChanges;
+        return newui::SyncReturn(newui::SyncReturn::Ignored);
+    };
     const float closed = strip.layoutFor(214.0f);
 
     int yes = 0;
@@ -213,11 +235,20 @@ TEST(SwatchStripTest, theInlineBarAsksToConfirmOrToTypeAndGrowsTheStrip) {
     EXPECT_EQ(typed, "new name");
 }
 
+namespace {
+    void listenForMessage(SwatchPaletteController& controller, std::string& message) {
+        controller.onMessage += [&message](SwatchPaletteController&, const std::string& text) {
+            message = text;
+            return newui::SyncReturn(newui::SyncReturn::Handled);
+        };
+    }
+}
+
 TEST(SwatchPaletteControllerTest, theStripShowsRecentThenTheDocumentsPalettes) {
     TestOwner owner;
     auto& document = *owner.make<SketchDocument>();
     auto& strip = *owner.make<SwatchStrip>();
-    SwatchPaletteController controller(document, strip);
+    auto& controller = *owner.make<SwatchPaletteController>(document, strip);
     ASSERT_EQ(strip.palettes().size(), 2u);
     EXPECT_EQ(strip.palettes()[0].name, "Recent");
     EXPECT_TRUE(strip.palettes()[0].automatic);
@@ -225,16 +256,16 @@ TEST(SwatchPaletteControllerTest, theStripShowsRecentThenTheDocumentsPalettes) {
     EXPECT_EQ(strip.activePalette(), 1u);   // the document's active palette, not Recent
     EXPECT_EQ(strip.tiles().swatches().size(), 13u);
 
-    strip.onSelectPalette(0);
+    strip.onSelectPalette(strip, 0);
     EXPECT_TRUE(controller.showingRecent());
     EXPECT_EQ(strip.tiles().swatches().size(), 0u);
     document.noteRecentColor(Swatch{1.0f, 0.0f, 0.0f, 1.0f, ""});
     EXPECT_EQ(strip.tiles().swatches().size(), 1u);   // Recent follows what the document notes
 
-    strip.onAdd();   // nothing saves into Recent
+    strip.onAdd(strip);   // nothing saves into Recent
     EXPECT_EQ(document.palettes()[0].swatches.size(), 13u);
 
-    strip.onSelectPalette(1);
+    strip.onSelectPalette(strip, 1);
     EXPECT_FALSE(controller.showingRecent());
     EXPECT_EQ(strip.tiles().swatches().size(), 13u);
 }
@@ -243,12 +274,12 @@ TEST(SwatchPaletteControllerTest, theStripsRequestsAreDocumentEditsThatUndo) {
     TestOwner owner;
     auto& document = *owner.make<SketchDocument>();
     auto& strip = *owner.make<SwatchStrip>();
-    SwatchPaletteController controller(document, strip);
+    auto& controller = *owner.make<SwatchPaletteController>(document, strip);
     std::string message;
-    controller.onMessage = [&](const std::string& text) { message = text; };
+    listenForMessage(controller, message);
     controller.setCurrent(Swatch{0.1f, 0.2f, 0.3f, 1.0f, ""});
 
-    strip.onAdd();
+    strip.onAdd(strip);
     ASSERT_EQ(document.palettes()[0].swatches.size(), 14u);
     EXPECT_FLOAT_EQ(document.palettes()[0].swatches[13].g, 0.2f);
     EXPECT_EQ(strip.tiles().swatches().size(), 14u);
@@ -256,11 +287,11 @@ TEST(SwatchPaletteControllerTest, theStripsRequestsAreDocumentEditsThatUndo) {
     EXPECT_EQ(strip.tiles().swatches().size(), 13u);   // undo shows in the strip at once
 
     controller.setCurrent(Swatch{0.9f, 0.8f, 0.7f, 1.0f, ""});
-    strip.onReplace(0);
+    strip.onReplace(strip, 0);
     EXPECT_FLOAT_EQ(document.palettes()[0].swatches[0].r, 0.9f);
     EXPECT_EQ(document.palettes()[0].swatches[0].name, "Black");   // the name stays
 
-    strip.onMove(0, 2);
+    strip.onMove(strip, 0, 2);
     EXPECT_EQ(document.palettes()[0].swatches[2].name, "Black");
     EXPECT_EQ(strip.tiles().swatches()[2].name, "Black");
 
@@ -273,8 +304,11 @@ TEST(SwatchPaletteControllerTest, theStripsRequestsAreDocumentEditsThatUndo) {
     EXPECT_EQ(document.palettes()[0].swatches.size(), 12u);
 
     Swatch used;
-    controller.onUse = [&](const Swatch& swatch) { used = swatch; };
-    strip.onUse(0);
+    controller.onUse += [&](SwatchPaletteController&, const Swatch& swatch) {
+        used = swatch;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    };
+    strip.onUse(strip, 0);
     EXPECT_EQ(used, document.palettes()[0].swatches[0]);
     EXPECT_TRUE(message.empty());
 }
@@ -283,9 +317,9 @@ TEST(SwatchPaletteControllerTest, palettesAreMadeRenamedDuplicatedAndDeletedFrom
     TestOwner owner;
     auto& document = *owner.make<SketchDocument>();
     auto& strip = *owner.make<SwatchStrip>();
-    SwatchPaletteController controller(document, strip);
+    auto& controller = *owner.make<SwatchPaletteController>(document, strip);
     std::string message;
-    controller.onMessage = [&](const std::string& text) { message = text; };
+    listenForMessage(controller, message);
 
     choose(strip.paletteMoreMenu(), "New palette");
     ASSERT_EQ(document.palettes().size(), 2u);
@@ -320,15 +354,30 @@ TEST(SwatchPaletteControllerTest, palettesAreMadeRenamedDuplicatedAndDeletedFrom
     EXPECT_EQ(strip.palettes().size(), 4u);
 }
 
+TEST(SwatchPaletteControllerTest, aFreedControllerNoLongerHearsTheStripOrTheDocument) {
+    TestOwner owner;
+    auto& document = *owner.make<SketchDocument>();
+    auto& strip = *owner.make<SwatchStrip>();
+    auto* controller = owner.make<SwatchPaletteController>(document, strip);
+    controller->setCurrent(Swatch{0.1f, 0.2f, 0.3f, 1.0f, ""});
+
+    controller->free();
+
+    strip.onAdd(strip);
+    EXPECT_EQ(document.palettes()[0].swatches.size(), 13u) << "nothing listens to the strip now";
+    document.addPalette("Later");   // and the document's change reaches no freed controller
+    EXPECT_EQ(strip.palettes().size(), 2u) << "the strip is no longer refreshed";
+}
+
 TEST(SwatchPaletteControllerTest, aRecentColourCanBeSavedIntoTheActivePalette) {
     TestOwner owner;
     auto& document = *owner.make<SketchDocument>();
     auto& strip = *owner.make<SwatchStrip>();
-    SwatchPaletteController controller(document, strip);
+    auto& controller = *owner.make<SwatchPaletteController>(document, strip);
     std::string message;
-    controller.onMessage = [&](const std::string& text) { message = text; };
+    listenForMessage(controller, message);
     document.noteRecentColor(Swatch{0.4f, 0.5f, 0.6f, 1.0f, ""});
-    strip.onSelectPalette(0);
+    strip.onSelectPalette(strip, 0);
     choose(strip.swatchMenu(0), "Save to palette");
     ASSERT_EQ(document.palettes()[0].swatches.size(), 14u);
     EXPECT_FLOAT_EQ(document.palettes()[0].swatches[13].b, 0.6f);
