@@ -22,8 +22,8 @@
 
 namespace curvy {
 
-    // A vector document: the graph of GraphDocument plus the page it is drawn on. For now the page is the whole of it - no artboard list,
-    // objects or colour mode yet.
+    // A vector document: the graph of GraphDocument (its layers, groups and objects are nodes) plus one page (no artboards), the colour
+    // mode, units, palettes and the trace layer.
     // @reflect ignore=true
     class SketchDocument : public GraphDocument {
     public:

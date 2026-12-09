@@ -80,7 +80,8 @@ before saying a step is done. We do not use ctest
   belongs there.
 - `attic/v1-io` holds the v1 code (SVG, PDF, EPS) that is not built and not ported to v2: never use it as an example. Ported code goes
   in a new `io` layer between `document` and `services`.
-- `docs/design.md` research notes and phased plan. `docs/architecture.md` describes v1: don't design from it.
+- `docs/design.md` research notes and phased plan. `docs/architecture.md` how v2 is put together (the document, undo, drawing, tools,
+  commands, the workspace controllers); keep it current when one of those changes.
 - `.claude/skills/` project skills: `html-mockup-to-newui` (HTML mockup to newui `.newui` UI document) and
   `newui-view-json5` (the `.newui` format plus schema lookup and validator scripts).
 

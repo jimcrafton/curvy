@@ -3,7 +3,7 @@
 Status 2026-11-03 (end): **165 s -> about 9 s**, goal met; the stress test is enabled (`DISABLED_` dropped). Later changes of the day: `drivenPlace`
 updates incrementally from the touch log (refreshed when `graphChanged` sets `drivenDirty_`, not on every call, because `placeObjects` asks per
 object), `graphChanged` no longer clears `placedCache_` (it forced a full rewire per call), and `syncPathScope` skips objects untouched since
-its last run and prunes only candidates. Architecture and the remaining hot spots: `docs/architecture.md`.
+its last run and prunes only candidates. Architecture and the remaining hot spots (v1): `docs/archive/architecture-v1.md`.
 Not done: the scaling test (one edit at 100 versus 1000 objects). Earlier status, 2026-11-03 midday: **165 s -> about 15 s**. Every undoable step used to
 re-sync the whole document, so the cost of one edit grew with the number of objects and a session of n edits was quadratic.
 

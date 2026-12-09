@@ -122,7 +122,8 @@ class DrawingTools(TraceDrawCase):
     def test_an_alt_code_on_the_number_pad_types_its_character(self):
         self.open_the_sweep_field()
         alt, numpad0 = 0x12, 0x60
-        for code, character in (("65", "A"), ("0176", "\N{DEGREE SIGN}")):
+        # 0176 and 0128 are code page 1252 (the ANSI code page of an English or Western European Windows); 7 is code page 437.
+        for code, character in (("65", "A"), ("0176", "\N{DEGREE SIGN}"), ("0128", "\N{EURO SIGN}"), ("7", "\N{BULLET}")):
             self.app.key("ctrl+a")
             self.app.type("x")
             keys = [self.app._key(alt)]
