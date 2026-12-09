@@ -5,6 +5,7 @@
 #include "curvy/base/syntaxproblem.h"
 
 #include <newui/controls.h>
+#include <newui/delegate.h>
 #include <newui/runloop.h>
 #include <newui/subview.h>
 #include <newui/textfolding.h>
@@ -42,7 +43,7 @@ namespace curvy {
     // for (a file, a node's parameter) is the owner's business, told through the callbacks. The owner gives it its bounds and it lays out
     // its parts inside them.
     //
-    // Keys: Ctrl+Enter and F5 call onExecuteKey; Enter keeps (or adds to) the line's indentation; Tab inserts spaces up to the next tab
+    // Keys: Ctrl+Enter and F5 fire onExecuteKey; Enter keeps (or adds to) the line's indentation; Tab inserts spaces up to the next tab
     // stop (or indents the selected lines), Shift+Tab takes a level off; Ctrl+F opens the find bar, Ctrl+H adds the replace row, F3 and
     // Shift+F3 step through the matches, Esc closes the bar. Each edit is one undo step. Text is UTF-8 outside, wide inside.
     //
@@ -104,21 +105,22 @@ namespace curvy {
         bool wholeWord() const { return wholeWord_; }
         bool regex() const { return regex_; }
 
-        // Asks for the text's first problem. With it set, a moment after typing stops the problem is marked in the text with a squiggle and
-        // named in a line under the editor ("Line 4, col 7: invalid syntax"); without it only the language's own lexical squiggles show.
-        std::function<std::optional<SyntaxProblem>(const std::string&)> onCheckSyntax;
-        // Checks now instead of after the pause (what the timer calls); clears the problem when onCheckSyntax is not set.
+        // Asks for the text's first problem: a listener fills the last parameter (or leaves it empty) and returns Handled. With one
+        // connected, a moment after typing stops the problem is marked in the text with a squiggle and named in a line under the editor
+        // ("Line 4, col 7: invalid syntax"); without one only the language's own lexical squiggles show.
+        newui::Delegate<CodeEditorView, const std::string&, std::optional<SyntaxProblem>&> onCheckSyntax;
+        // Checks now instead of after the pause (what the timer calls); clears the problem when nobody listens to onCheckSyntax.
         void checkSyntax();
         const std::optional<SyntaxProblem>& syntaxProblem() const { return problem_; }
         std::string problemText() const { return problemLabel_->text(); }
 
         // Ctrl+Enter or F5 in the text.
-        std::function<void()> onExecuteKey;
+        newui::Delegate<CodeEditorView> onExecuteKey;
         // After an edit (or undo or redo) is in the history, so isClean() is current.
-        std::function<void()> onHistoryChanged;
+        newui::Delegate<CodeEditorView> onHistoryChanged;
         // After the selection or the problem changed.
-        std::function<void()> onSelectionChanged;
-        std::function<void()> onProblemChanged;
+        newui::Delegate<CodeEditorView> onSelectionChanged;
+        newui::Delegate<CodeEditorView> onProblemChanged;
 
         // What is on show, for tests.
         newui::TextFoldingControl* textControl() const { return text_; }

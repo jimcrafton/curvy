@@ -261,11 +261,7 @@ namespace curvy {
         text_ = new EditorTextControl();
         text_->setName(named("Text"));
         text_->setVisible(true);
-        auto* controller = new EditorController(*text_, [this]() {
-            if (onExecuteKey) {
-                onExecuteKey();
-            }
-        }, language_);
+        auto* controller = new EditorController(*text_, [this]() { onExecuteKey.syncCall(*this); }, language_);
         controller->openFind = [this]() { showFind(); };
         controller->openReplace = [this]() { showReplace(); };
         controller->stepFind = [this](bool backward) { findNext(backward); };
@@ -388,15 +384,11 @@ namespace curvy {
         });
         // After the edit is in the history: onChanged comes first and would still see the old clean state.
         text_->model().onHistoryChanged.add([this](Model&) {
-            if (onHistoryChanged) {
-                onHistoryChanged();
-            }
+            onHistoryChanged.syncCall(*this);
             return SyncReturn::Ignored;
         });
         text_->selection().onAfterSelectionChanged += [this](text::TextSelection&, const text::TextRange&) {
-            if (onSelectionChanged) {
-                onSelectionChanged();
-            }
+            onSelectionChanged.syncCall(*this);
             if (findShown_) {
                 updateFindStatus();   // which match is the current one
             }
@@ -584,7 +576,7 @@ namespace curvy {
     }
 
     void CodeEditorView::scheduleSyntaxCheck() {
-        if (!onCheckSyntax) {
+        if (onCheckSyntax.empty()) {
             return;
         }
         RunLoop& loop = RunLoop::current();
@@ -609,15 +601,11 @@ namespace curvy {
             syntaxTimer_ = RunLoop::kInvalidTimerHandle;
         }
         std::optional<SyntaxProblem> found;
-        if (onCheckSyntax) {
-            found = onCheckSyntax(text());
-        }
+        onCheckSyntax.syncCallFirst(*this, text(), found);
         problem_ = found;
         problemLabel_->setText(found ? "Line " + std::to_string(found->line) + ", col " + std::to_string(found->column) + ": " + found->message : std::string());
         problemLabel_->setVisible(found.has_value());
-        if (onProblemChanged) {
-            onProblemChanged();
-        }
+        onProblemChanged.syncCall(*this);
         layoutParts();
         applyMarks(findMarks_);
     }

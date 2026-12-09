@@ -194,16 +194,26 @@ namespace curvy {
         const auto makeEditor = [this](std::shared_ptr<const CodeLanguage> language, const char* name) {
             auto* editor = new CodeEditorView(std::move(language), name);
             editorHost_->addChild(editor);
-            editor->onExecuteKey = [this]() { commitCode(); };
-            editor->onHistoryChanged = [this]() { layoutCode(); };
+            connect(editor->onExecuteKey, [this](CodeEditorView&) {
+                commitCode();
+                return SyncReturn::Handled;
+            });
+            connect(editor->onHistoryChanged, [this](CodeEditorView&) {
+                layoutCode();
+                return SyncReturn::Ignored;
+            });
             return editor;
         };
         wrangleEditor_ = makeEditor(WrangleLanguage::instance(), "wrangleEditor");
-        wrangleEditor_->onCheckSyntax = [](const std::string& code) { return checkWrangle(code); };
+        connect(wrangleEditor_->onCheckSyntax, [](CodeEditorView&, const std::string& code, std::optional<SyntaxProblem>& problem) {
+            problem = checkWrangle(code);
+            return SyncReturn(SyncReturn::Handled);
+        });
         pythonEditor_ = makeEditor(PythonLanguage::instance(), "pythonNodeEditor");
-        pythonEditor_->onCheckSyntax = [this](const std::string& code) -> std::optional<SyntaxProblem> {
-            return onCheckPython.call(std::nullopt, code);
-        };
+        connect(pythonEditor_->onCheckSyntax, [this](CodeEditorView&, const std::string& code, std::optional<SyntaxProblem>& problem) {
+            problem = onCheckPython.call(std::nullopt, code);
+            return SyncReturn(SyncReturn::Handled);
+        });
         editor_ = wrangleEditor_;
         useEditor(wrangleEditor_);
         editorHost_->onSizeChanged += [this](View&, const Size& size) {

@@ -101,8 +101,6 @@ ALLOWED = {
     # Events: become Delegates (or Callbacks) together with their listeners in "lambdas".
     "events": {
         "CanvasView::isolatedUid", "CanvasView::onKeyFilter", "CanvasView::onPaintTop",
-        "CodeEditorView::onCheckSyntax", "CodeEditorView::onExecuteKey", "CodeEditorView::onHistoryChanged",
-        "CodeEditorView::onProblemChanged", "CodeEditorView::onSelectionChanged",
         "DocumentsController::askStopTasks", "DocumentsController::taskFinish_",
         "GraphView::getClipboard", "GraphView::setClipboard",
         "PanelsController::presentMenu",
@@ -116,19 +114,14 @@ ALLOWED = {
     # The targets that are plain classes the listener owns (guideDrag_, tools_, loop_, layout_, form_) cannot outlive it;
     # they still become Delegates so that the list can end empty (docs/cleanup-plan.md, step 8).
     "lambdas": {
-        "assetpropertiesdialogsession: editor_->onCheckSyntax", "assetpropertiesdialogsession: editor_->onHistoryChanged",
         "canvasinputcontroller: guideDrag_->onCornerClick", "canvasinputcontroller: optionsCard_->onDismissed",
         "canvasinputcontroller: optionsCard_->onToggled", "canvasinputcontroller: perspectivePicker_->onDismissed",
         "canvasinputcontroller: tools_.onCurrentChanged",
         "colorpickercard: strip_->onHeightChanged",
         "commandscontroller: loop_.onChordPending",
         "graphcontroller: crumbs_->onNavigate", "graphcontroller: pointTable_->onHidden",
-        "nodepanel: editor->onExecuteKey", "nodepanel: editor->onHistoryChanged", "nodepanel: pythonEditor_->onCheckSyntax",
         "nodepanel: swatches_->onMessage", "nodepanel: swatches_->onUse",
         "panelscontroller: layout_.onChanged",
-        "scripteditorpanel: editor_->onCheckSyntax", "scripteditorpanel: editor_->onExecuteKey",
-        "scripteditorpanel: editor_->onHistoryChanged", "scripteditorpanel: editor_->onProblemChanged",
-        "scripteditorpanel: editor_->onSelectionChanged",
         "swatchescontroller: tab_->onContentHeightChanged", "swatchescontroller: tab_->onMessage", "swatchescontroller: tab_->onUse",
         "swatchpalettecontroller: strip_.onAdd", "swatchpalettecontroller: strip_.onAddColorsInUse",
         "swatchpalettecontroller: strip_.onDeletePalette", "swatchpalettecontroller: strip_.onDeleteSwatch",

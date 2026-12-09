@@ -753,7 +753,7 @@ namespace curvy::assetpropsdialog {
                 return SyncReturn::Ignored;
             };
             fitEditor();
-            editor_->onCheckSyntax = [this](const std::string&) -> std::optional<SyntaxProblem> {
+            editor_->onCheckSyntax += [this](CodeEditorView&, const std::string&, std::optional<SyntaxProblem>& found) {
                 for (const ScriptIssue& issue : state_.scriptProblems()) {
                     if (issue.script == event_) {
                         SyntaxProblem problem;
@@ -762,17 +762,19 @@ namespace curvy::assetpropsdialog {
                         problem.endLine = issue.line;
                         problem.endColumn = issue.column;
                         problem.message = issue.message;
-                        return problem;
+                        found = problem;
+                        break;
                     }
                 }
-                return std::nullopt;
+                return SyncReturn(SyncReturn::Handled);
             };
-            editor_->onHistoryChanged = [this]() {
+            editor_->onHistoryChanged += [this](CodeEditorView&) {
                 if (!updating_ && editor_ != nullptr) {
                     state_.setScript(event_, editor_->text());
                     refreshEvents();
                     refreshState();
                 }
+                return SyncReturn(SyncReturn::Ignored);
             };
         }
 

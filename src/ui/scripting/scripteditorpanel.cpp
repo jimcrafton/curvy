@@ -59,13 +59,26 @@ namespace curvy {
         editor_ = new CodeEditorView(PythonLanguage::instance(), "pyEditor");
         editor_->setVisible(true);
         body().addChild(editor_);
-        editor_->onExecuteKey = [this]() { run(); };
-        editor_->onCheckSyntax = [this](const std::string& code) -> std::optional<SyntaxProblem> {
-            return onCheckSyntax.call(std::nullopt, code);
-        };
-        editor_->onHistoryChanged = [this]() { historyChanged(); };
-        editor_->onSelectionChanged = [this]() { updateRunLabel(); };
-        editor_->onProblemChanged = [this]() { updateRunLabel(); };
+        connect(editor_->onExecuteKey, [this](CodeEditorView&) {
+            run();
+            return SyncReturn::Handled;
+        });
+        connect(editor_->onCheckSyntax, [this](CodeEditorView&, const std::string& code, std::optional<SyntaxProblem>& problem) {
+            problem = onCheckSyntax.call(std::nullopt, code);
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(editor_->onHistoryChanged, [this](CodeEditorView&) {
+            historyChanged();
+            return SyncReturn::Ignored;
+        });
+        connect(editor_->onSelectionChanged, [this](CodeEditorView&) {
+            updateRunLabel();
+            return SyncReturn::Ignored;
+        });
+        connect(editor_->onProblemChanged, [this](CodeEditorView&) {
+            updateRunLabel();
+            return SyncReturn::Ignored;
+        });
 
         openButton_ = new Button();
         openButton_->setName("pyEditorOpen");
