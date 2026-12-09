@@ -1,10 +1,10 @@
 #pragma once
 
+#include <newui/component.h>
 #include <newui/controls.h>
 #include <newui/delegate.h>
 
 #include <cstdint>
-#include <memory>
 
 namespace curvy {
 
@@ -19,10 +19,15 @@ namespace curvy {
     // The keys can be pressed or let go in the middle of a drag; it carries on from where the value is.
     //
     // The scrubber only turns mouse movement into numbers. What the numbers do - and how a whole drag becomes one undo step - is the
-    // caller's business, through the delegates below. attach() hangs a scrubber on a view and returns it (the view's handlers keep it alive).
+    // caller's business, through the delegates below. attach() hangs a scrubber on a view, which owns it; a scrubber made on its own is
+    // driven with press(), move() and release().
     // @reflect ignore=true
-    class NumberScrubber {
+    class NumberScrubber : public newui::Component {
     public:
+        NumberScrubber() = default;
+        // Scrubs drags on `view`; use attach(), which makes the view its owner.
+        NumberScrubber(newui::View& view, double unit, double minimum, double maximum);
+
         // The mouse went down: set `value` to the field's current value and return Handled to start the drag; Ignored when there is nothing to scrub.
         newui::Delegate<NumberScrubber, double&> onBegin;
         // The value changed (only when it moves to a new value). Apply it live, without an undo step.
@@ -40,7 +45,8 @@ namespace curvy {
         void release();
 
         // Makes dragging `view` (a caption label) scrub, with `unit` as the plain step (see above) and the value kept within [minimum, maximum].
-        static std::shared_ptr<NumberScrubber> attach(newui::View& view, double unit, double minimum, double maximum);
+        // The view owns the scrubber; keep the returned pointer only as long as the view.
+        static NumberScrubber* attach(newui::View& view, double unit, double minimum, double maximum);
 
         // The step for the modifier keys held (newui::kmShift / kmCtrl bits): unit, unit / 10, unit / 100.
         static double stepFor(double unit, std::uint32_t keys);
@@ -48,6 +54,9 @@ namespace curvy {
         static double roundToStep(double value, double step);
 
     private:
+        double unit_ = 1.0;
+        double minimum_ = 0.0;
+        double maximum_ = 0.0;
         bool active_ = false;
         bool changed_ = false;
         float lastX_ = 0.0f;

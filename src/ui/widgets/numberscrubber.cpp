@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <memory>
 
 namespace curvy {
 
@@ -60,31 +59,33 @@ namespace curvy {
         onEnd(*this, changed_);
     }
 
-    std::shared_ptr<NumberScrubber> NumberScrubber::attach(newui::View& view, double unit, double minimum, double maximum) {
-        auto scrubber = std::make_shared<NumberScrubber>();
+    NumberScrubber::NumberScrubber(newui::View& view, double unit, double minimum, double maximum)
+        : unit_(unit), minimum_(minimum), maximum_(maximum) {
         view.setCursor(newui::Cursor(newui::CursorKind::SizeWE));
+        connect(view.onMouseDown, [this](newui::View&, const newui::Point& at, std::uint32_t buttons, std::uint32_t) {
+            if ((buttons & newui::mbmLeftButton) == 0 || !press(at.x)) {
+                return newui::SyncReturn::Ignored;
+            }
+            return newui::SyncReturn::Handled;
+        });
+        connect(view.onMouseMove, [this](newui::View&, const newui::Point& at, std::uint32_t, std::uint32_t keys) {
+            if (!active_) {
+                return newui::SyncReturn::Ignored;
+            }
+            move(at.x, keys, unit_, minimum_, maximum_);
+            return newui::SyncReturn::Handled;
+        });
+        connect(view.onMouseUp, [this](newui::View&, const newui::Point&, std::uint32_t, std::uint32_t) {
+            if (!active_) {
+                return newui::SyncReturn::Ignored;
+            }
+            release();
+            return newui::SyncReturn::Handled;
+        });
+    }
 
-        view.onMouseDown += [scrubber](newui::View&, const newui::Point& at, std::uint32_t buttons, std::uint32_t) {
-            if ((buttons & newui::mbmLeftButton) == 0 || !scrubber->press(at.x)) {
-                return newui::SyncReturn::Ignored;
-            }
-            return newui::SyncReturn::Handled;
-        };
-        view.onMouseMove += [scrubber, unit, minimum, maximum](newui::View&, const newui::Point& at, std::uint32_t, std::uint32_t keys) {
-            if (!scrubber->active()) {
-                return newui::SyncReturn::Ignored;
-            }
-            scrubber->move(at.x, keys, unit, minimum, maximum);
-            return newui::SyncReturn::Handled;
-        };
-        view.onMouseUp += [scrubber](newui::View&, const newui::Point&, std::uint32_t, std::uint32_t) {
-            if (!scrubber->active()) {
-                return newui::SyncReturn::Ignored;
-            }
-            scrubber->release();
-            return newui::SyncReturn::Handled;
-        };
-        return scrubber;
+    NumberScrubber* NumberScrubber::attach(newui::View& view, double unit, double minimum, double maximum) {
+        return view.createOwned<NumberScrubber>(view, unit, minimum, maximum);
     }
 
 }

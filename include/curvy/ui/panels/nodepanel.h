@@ -194,7 +194,7 @@ namespace curvy {
             newui::SubView* swatch = nullptr;
             newui::Slider* slider = nullptr;
             newui::DropDownList* choice = nullptr;
-            std::shared_ptr<NumberScrubber> scrubber;
+            NumberScrubber* scrubber = nullptr;   // owned by the caption
         };
         void buildCodeSection();
         void layoutCode();

@@ -64,7 +64,7 @@ namespace curvy {
             KeyDiamond* key = nullptr;
             newui::Label* caption = nullptr;
             newui::TextField* field = nullptr;
-            std::shared_ptr<NumberScrubber> scrubber;
+            NumberScrubber* scrubber = nullptr;   // owned by the caption
         };
         struct Page {
             newui::TabPage* tab = nullptr;

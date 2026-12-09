@@ -70,7 +70,7 @@ namespace curvy {
             newui::Slider* slider = nullptr;
             newui::TextField* field = nullptr;
             std::vector<newui::Button*> buttons;        // an Action row
-            std::shared_ptr<NumberScrubber> scrubber;   // a Text row whose option scrubs
+            NumberScrubber* scrubber = nullptr;   // a Text row whose option scrubs; owned by the label
         };
 
         void commitText(std::size_t row, bool refocus);

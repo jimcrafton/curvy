@@ -199,7 +199,7 @@ for `RampEditorCard`): `optionsCard_` and `perspectivePicker_` (`canvasinputcont
 | 1 | text conversion | done 2026-12-08 (typed ° and é covered by the GUI scripts, save and load by a unit test) |
 | 2 | docs and comments | done 2026-12-08 (the new `architecture.md` waits for the owner's review) |
 | 3 | `AssetManagerModel` | done 2026-12-08 |
-| 4 | `NumberScrubber` | medium |
+| 4 | `NumberScrubber` | done 2026-12-08 (`DimensionOverlay`'s by-value one left for CQ-02) |
 | 5 | command entries | medium |
 | 6 | `CodeEditorView` events | small |
 | 7 | swatch events | large; with the CQ-02 decision on `SwatchPaletteController` |
