@@ -1,6 +1,7 @@
 #include "curvy/ui/workspace/commandpalette.h"
 #include "curvy/ui/dialogs/settingsdialogsession.h"
 
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <newui/bundle.h>
@@ -15,10 +16,10 @@ namespace {
     protected:
         void SetUp() override {
             WorkspaceTest::SetUp();
-            registry_.add("edit.undo", "Undo", "Edit", [] {}).bindings = {{"global", newui::vkLetterZ, newui::kmCtrl}};
-            registry_.add("edit.selectAll", "Select all", "Select", [this] { ++selectAllRuns_; }).bindings = {{"canvas", newui::vkLetterA, newui::kmCtrl}};
-            registry_.add("view.fitPage", "Fit page", "View", [] {}).enabled = [this] { return documentOpen_; };
-            registry_.add("app.commandPalette", "Command palette...", "Edit", [] {});
+            registry_.add(commandOwner_.component(), "edit.undo", "Undo", "Edit", [] {}).bindings = {{"global", newui::vkLetterZ, newui::kmCtrl}};
+            registry_.add(commandOwner_.component(), "edit.selectAll", "Select all", "Select", [this] { ++selectAllRuns_; }).bindings = {{"canvas", newui::vkLetterA, newui::kmCtrl}};
+            registry_.add(commandOwner_.component(), "view.fitPage", "Fit page", "View", [] {}).enabled = [this] { return documentOpen_; };
+            registry_.add(commandOwner_.component(), "app.commandPalette", "Command palette...", "Edit", [] {});
             keys_.setDefaults(registry_);
             dialog_.setName("commandPalette");
             ASSERT_TRUE(newui::Bundle::instance().loadDialog(dialog_));
@@ -32,6 +33,7 @@ namespace {
             WorkspaceTest::TearDown();
         }
 
+        TestOwner commandOwner_;
         curvy::CommandRegistry registry_;
         curvy::KeyMap keys_;
         newui::Dialog dialog_;
@@ -79,7 +81,7 @@ TEST_F(CommandPaletteTest, enterChoosesTheCommandAndClosesUnlessItCannotRun) {
 }
 
 TEST_F(CommandPaletteTest, aPlannedCommandIsListedAsNotBuiltYetAndNeverChosen) {
-    curvy::CommandRegistry::Entry& rect = registry_.add("tool.rect", "Rectangle", "Tools", [] {});
+    curvy::CommandRegistry::Entry& rect = registry_.add(commandOwner_.component(), "tool.rect", "Rectangle", "Tools", [] {});
     rect.enabled = [] { return false; };
     rect.planned = true;
     session_->setSearch("rect");

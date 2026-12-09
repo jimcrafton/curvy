@@ -1,5 +1,8 @@
 #pragma once
 
+#include <newui/component.h>
+#include <newui/delegate.h>
+
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -12,6 +15,7 @@ namespace curvy {
     // The one list of what the editor can do. A command is a stable id ("tool.traceArc"), a title and category for menus, the palette and the
     // Keyboard settings page, and a handler. A command that is not registered does not exist: rings dim its slot and runCommand ignores it.
     // Plain values only (strings, std::function), so the Python module can list and run entries the same way (docs/actions-plan.md).
+    // Every entry has an owner, the component whose handler it is: when the owner is freed, its entries go.
     // @reflect ignore=true
     class CommandRegistry {
     public:
@@ -34,14 +38,20 @@ namespace curvy {
             bool allowedWhileBusy = false;   // runs while a background task is running (the rest are refused)
             std::vector<Binding> bindings;   // default keys
             bool planned = false;            // listed ahead of its implementation: always disabled, and the palette says it is not built yet
+            const newui::Component* owner = nullptr;
         };
 
-        // Throws std::invalid_argument for an empty or repeated id, or an empty handler. The reference stays valid while the registry lives.
-        Entry& add(std::string id, std::string title, std::string category, std::function<void()> handler);
+        CommandRegistry() = default;
+        CommandRegistry(const CommandRegistry&) = delete;
+        CommandRegistry& operator=(const CommandRegistry&) = delete;
 
-        // Starts a registered entry over with a new title, category and handler (no keys, always enabled): a script that registers its command again.
-        // Throws std::invalid_argument when the id is not registered. The Entry reference and its position stay.
-        Entry& replace(const std::string& id, std::string title, std::string category, std::function<void()> handler);
+        // Throws std::invalid_argument for an empty or repeated id, or an empty handler. The reference stays valid until an entry is removed
+        // (remove(), or an owner freed).
+        Entry& add(newui::Component& owner, std::string id, std::string title, std::string category, std::function<void()> handler);
+
+        // Starts a registered entry over with a new owner, title, category and handler (no keys, always enabled): a script that registers its
+        // command again. Throws std::invalid_argument when the id is not registered. The Entry reference and its position stay.
+        Entry& replace(newui::Component& owner, const std::string& id, std::string title, std::string category, std::function<void()> handler);
 
         // Removes an entry (a script's command); false when there is none. Invalidates every Entry reference and pointer.
         bool remove(const std::string& id);
@@ -58,8 +68,13 @@ namespace curvy {
         std::vector<const Entry*> search(const std::string& text) const;
 
     private:
+        void watch(newui::Component& owner);
+        void removeOwnedBy(const newui::Component* owner);
+        void reindex();
+
         std::deque<Entry> entries_;
         std::unordered_map<std::string, std::size_t> index_;
+        std::unordered_map<const newui::Component*, newui::ScopedConnection> owners_;   // each owner's onFreeing, until it goes or this does
     };
 
 }

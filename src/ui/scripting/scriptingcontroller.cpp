@@ -558,7 +558,7 @@ namespace curvy {
             }
             consolePanel_->runScript("import curvy.commands\ncurvy.commands._invoke('" + id + "', doc)", title);
         };
-        commands_.define(id, title, category, handler, std::move(bindings));
+        commands_.define(*this, id, title, category, handler, std::move(bindings));
         commandIds_.insert(id);
         return std::string();
     }

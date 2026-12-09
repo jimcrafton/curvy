@@ -52,14 +52,14 @@ namespace curvy {
     }
 
     void LibraryController::registerCommands(CommandsController& commands) {
-        commands.add("library.show", "Show the input asset library graph", "Library", [this] { showGraph(); });
-        commands.add("library.back", "Back to the document graph", "Library", [this] { closeGraph(); }).bindings = {{"graph", vkLeftArrow, kmAlt}};
-        commands.add("library.newAsset", "New input asset", "Library", [this] { run("new"); });
-        commands.add("library.publish", "Publish the selected input asset", "Library", [this] { run("publish"); });
-        commands.add("library.revert", "Revert the selected input asset to its published version", "Library", [this] { run("revert"); });
-        commands.add("library.duplicate", "Duplicate the selected input asset", "Library", [this] { run("duplicate"); });
-        commands.add("library.restoreDefault", "Restore the shipped version of the selected input asset", "Library", [this] { run("restore"); });
-        commands.add("library.updateStrokes", "Update strokes made with the selected input asset", "Library", [this] { updateStrokesOfSelectedAsset(); });
+        commands.add(*this, "library.show", "Show the input asset library graph", "Library", [this] { showGraph(); });
+        commands.add(*this, "library.back", "Back to the document graph", "Library", [this] { closeGraph(); }).bindings = {{"graph", vkLeftArrow, kmAlt}};
+        commands.add(*this, "library.newAsset", "New input asset", "Library", [this] { run("new"); });
+        commands.add(*this, "library.publish", "Publish the selected input asset", "Library", [this] { run("publish"); });
+        commands.add(*this, "library.revert", "Revert the selected input asset to its published version", "Library", [this] { run("revert"); });
+        commands.add(*this, "library.duplicate", "Duplicate the selected input asset", "Library", [this] { run("duplicate"); });
+        commands.add(*this, "library.restoreDefault", "Restore the shipped version of the selected input asset", "Library", [this] { run("restore"); });
+        commands.add(*this, "library.updateStrokes", "Update strokes made with the selected input asset", "Library", [this] { updateStrokesOfSelectedAsset(); });
     }
 
     void LibraryController::showBanner(bool shown) {

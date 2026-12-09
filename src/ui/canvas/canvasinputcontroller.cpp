@@ -114,14 +114,14 @@ namespace curvy {
     // ---- Commands ----
 
     void CanvasInputController::registerSelectAllCommand() {
-        CommandRegistry::Entry& selectAll = commands_.add("edit.selectAll", "Select all", "Select", [this] { selectTool_->selectAll(); });
+        CommandRegistry::Entry& selectAll = commands_.add(*this, "edit.selectAll", "Select all", "Select", [this] { selectTool_->selectAll(); });
         selectAll.enabled = [this] { return context_.model.documentOpen(); };
         selectAll.allowedWhileBusy = true;
         selectAll.bindings = {{"canvas", vkLetterA, kmCtrl}};
     }
 
     void CanvasInputController::registerRulersCommand() {
-        commands_.add("view.toggleRulers", "Show / hide rulers", "View", [this] {
+        commands_.add(*this, "view.toggleRulers", "Show / hide rulers", "View", [this] {
             context_.settings.rulersVisible = !context_.settings.rulersVisible;
             context_.canvas.setRulersVisible(context_.settings.rulersVisible);
             settingsController_.save();
@@ -132,7 +132,7 @@ namespace curvy {
     void CanvasInputController::registerGuideCommands() {
         const auto guide = [this](const char* id, const char* title) {
             const std::string command = id;
-            commands_.add(id, title, "View", [this, command] { runGuideCommand(command); });
+            commands_.add(*this, id, title, "View", [this, command] { runGuideCommand(command); });
         };
         guide("view.toggleGuides", "Show / hide guides");
         guide("view.lockGuides", "Lock / unlock guides");
@@ -142,7 +142,7 @@ namespace curvy {
 
     void CanvasInputController::registerToolCommands() {
         const auto tool = [this](const char* id, const char* title, const char* toolId, const char* message, bool sizeCard = false) -> CommandRegistry::Entry& {
-            return commands_.add(id, title, "Tools", [this, toolId, message, sizeCard] {
+            return commands_.add(*this, id, title, "Tools", [this, toolId, message, sizeCard] {
                 tools_.setCurrent(toolId);
                 context_.canvas.style().markDirty();   // the trace sheet shows while a trace tool is current
                 if (sizeCard) {
@@ -152,7 +152,7 @@ namespace curvy {
             });
         };
         const auto options = [this](const char* id, const char* title, const char* toolId) {
-            commands_.add(id, title, "Tools", [this, toolId] {
+            commands_.add(*this, id, title, "Tools", [this, toolId] {
                 tools_.setCurrent(toolId);
                 context_.canvas.style().markDirty();
                 showToolOptions(toolId, ringAnchor.call(Point()));
@@ -160,7 +160,7 @@ namespace curvy {
         };
 
         tool("tool.select", "Select tool", "select", "Select").bindings = {{"canvas", vkLetterV, kmUndefined}};
-        commands_.add("options.select", "Select tool options", "Tools", [this] { showToolOptions("select", ringAnchor.call(Point())); });
+        commands_.add(*this, "options.select", "Select tool options", "Tools", [this] { showToolOptions("select", ringAnchor.call(Point())); });
         tool("tool.pencil", "Freehand", "pencil", "Freehand: drag to draw a line, it is fitted with curves when you let go").bindings = {{"canvas", vkLetterB, kmUndefined}};
         options("options.pencil", "Freehand options", "pencil");
         tool("tool.paintbrush", "Paintbrush", "paintbrush", "Paintbrush: drag to draw a calligraphic stroke (nib size, angle and roundness are in its options)").bindings = {{"canvas", vkLetterB, kmShift}};
@@ -183,7 +183,7 @@ namespace curvy {
         tool("tool.tracePerspective", "Perspective", "tracePerspective",
              "Perspective: click to place a vanishing point (up to three), drag one to move it, Delete removes").bindings = {{"trace", vkLetterG, kmUndefined}};
         options("options.tracePerspective", "Perspective options", "tracePerspective");
-        CommandRegistry::Entry& traceImage = commands_.add("tool.traceImage", "Trace image", "Tools", [this] {
+        CommandRegistry::Entry& traceImage = commands_.add(*this, "tool.traceImage", "Trace image", "Tools", [this] {
             tools_.setCurrent("traceImage");
             context_.canvas.style().markDirty();
             showChosenSizeCard("traceImage");
@@ -198,12 +198,12 @@ namespace curvy {
     }
 
     void CanvasInputController::registerSnapCommands() {
-        commands_.add("snap.toggle", "Snapping on / off", "Trace", [this] {
+        commands_.add(*this, "snap.toggle", "Snapping on / off", "Trace", [this] {
             context_.settings.snap.enabled = !context_.settings.snap.enabled;
             settingsController_.save();
             context_.model.say(context_.settings.snap.enabled ? "Snapping on" : "Snapping off");
         });
-        commands_.add("options.snap", "Snap options", "Trace", [this] { showToolOptions("snap", ringAnchor.call(Point())); });
+        commands_.add(*this, "options.snap", "Snap options", "Trace", [this] { showToolOptions("snap", ringAnchor.call(Point())); });
     }
 
     void CanvasInputController::runGuideCommand(const std::string& command) {

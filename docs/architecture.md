@@ -75,7 +75,9 @@ design is `tools.md`.
 ## 7. Commands and keys
 
 - `CommandRegistry` (`services/commandregistry.h`) holds entries: id, title, category, handler, whether it may run while a task is
-  busy, and default key bindings. `KeyMap` is those defaults plus the user's overrides (`keymap.json5`).
+  busy, and default key bindings. Every entry has an owner, the component that registered it (a script's commands belong to the
+  scripting controller); when the owner is freed its entries go, so no handler outlives the object it calls. `KeyMap` is the defaults
+  plus the user's overrides (`keymap.json5`).
 - `CommandsController::registerActions` builds the key context tree (global, then canvas, trace, graph, text input, ring) and makes one
   `newui::Action` per entry; the run loop matches the keys and the action runs the command. `CommandsController::run` refuses a command
   while a task is busy and reports one that is unwired or still planned.

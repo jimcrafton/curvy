@@ -37,7 +37,7 @@ namespace {
 TEST_F(CommandsControllerTest, runsACommandAndSaysSoAfterwards) {
     int ran = 0;
     int after = 0;
-    commands_->add("test.one", "One", "Test", [&ran] { ++ran; });
+    commands_->add(*commands_, "test.one", "One", "Test", [&ran] { ++ran; });
     commands_->onCommandRun += [&after](curvy::CommandsController&) {
         ++after;
         return newui::SyncReturn::Handled;
@@ -66,8 +66,8 @@ TEST_F(CommandsControllerTest, saysWhatCannotRunAndStillSaysItRan) {
 TEST_F(CommandsControllerTest, aRunningTaskRefusesAllButTheAllowedCommands) {
     int refused = 0;
     int allowed = 0;
-    commands_->add("test.refused", "Refused", "Test", [&refused] { ++refused; });
-    commands_->add("test.allowed", "Allowed", "Test", [&allowed] { ++allowed; }).allowedWhileBusy = true;
+    commands_->add(*commands_, "test.refused", "Refused", "Test", [&refused] { ++refused; });
+    commands_->add(*commands_, "test.allowed", "Allowed", "Test", [&allowed] { ++allowed; }).allowedWhileBusy = true;
     commands_->busyTask.set(*commands_, [] { return std::optional<std::string>("Saving"); });
     commands_->run("test.refused");
     EXPECT_EQ(said(), "Saving - wait for it to finish, or press Esc to cancel");
@@ -77,7 +77,7 @@ TEST_F(CommandsControllerTest, aRunningTaskRefusesAllButTheAllowedCommands) {
 }
 
 TEST_F(CommandsControllerTest, plannedCommandsLeaveTheOnesAlreadyAdded) {
-    commands_->add("tool.rect", "A real rectangle", "Tools", [] {});
+    commands_->add(*commands_, "tool.rect", "A real rectangle", "Tools", [] {});
     commands_->registerPlannedCommands();
     ASSERT_NE(nullptr, commands_->registry().find("tool.rect"));
     EXPECT_FALSE(commands_->registry().find("tool.rect")->planned);
@@ -85,10 +85,10 @@ TEST_F(CommandsControllerTest, plannedCommandsLeaveTheOnesAlreadyAdded) {
 }
 
 TEST_F(CommandsControllerTest, definesRedefinesAndRemovesACommandWithItsKeys) {
-    commands_->define("test.late", "Late", "Test", [] {}, {{"global", newui::vkLetterJ, newui::kmCtrl}});
+    commands_->define(*commands_, "test.late", "Late", "Test", [] {}, {{"global", newui::vkLetterJ, newui::kmCtrl}});
     EXPECT_EQ(commands_->shortcutFor("test.late"), "Ctrl+J");
     int ran = 0;
-    commands_->define("test.late", "Later", "Test", [&ran] { ++ran; }, {{"global", newui::vkLetterK, newui::kmCtrl}});
+    commands_->define(*commands_, "test.late", "Later", "Test", [&ran] { ++ran; }, {{"global", newui::vkLetterK, newui::kmCtrl}});
     EXPECT_EQ(commands_->registry().find("test.late")->title, "Later");
     EXPECT_EQ(commands_->shortcutFor("test.late"), "Ctrl+K");
     commands_->run("test.late");
@@ -100,8 +100,25 @@ TEST_F(CommandsControllerTest, definesRedefinesAndRemovesACommandWithItsKeys) {
     commands_->undefine("test.late");
 }
 
+TEST_F(CommandsControllerTest, aFeatureThatIsFreedTakesItsCommandsAlong) {
+    auto* feature = frame_.rootView().createOwned<newui::Controller>();
+    int ran = 0;
+    commands_->add(*commands_, "test.stays", "Stays", "Test", [&ran] { ran += 1; });
+    commands_->define(*feature, "test.feature", "Feature", "Test", [&ran] { ran += 10; }, {{"global", newui::vkLetterJ, newui::kmCtrl}});
+    commands_->run("test.feature");
+    EXPECT_EQ(ran, 10);
+
+    feature->free();
+
+    EXPECT_FALSE(commands_->registry().has("test.feature"));
+    commands_->run("test.feature");
+    EXPECT_EQ(said(), "(test.feature is not wired yet)") << "its key, if pressed now, reaches nothing that is gone";
+    commands_->run("test.stays");
+    EXPECT_EQ(ran, 11);
+}
+
 TEST_F(CommandsControllerTest, theRingHintSkipsTheRingAndTextFieldKeys) {
-    commands_->define("test.keys", "Keys", "Test", [] {},
+    commands_->define(*commands_, "test.keys", "Keys", "Test", [] {},
                       {{"ring", newui::vkLetterJ, newui::kmUndefined}, {"textInput", newui::vkLetterK, newui::kmCtrl}});
     EXPECT_EQ(commands_->shortcutFor("test.keys"), "");
 }

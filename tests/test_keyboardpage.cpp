@@ -1,6 +1,7 @@
 #include "curvy/ui/dialogs/keyboardpage.h"
 #include "curvy/ui/dialogs/settingsdialogsession.h"
 
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <newui/keyboard_constants.h>
@@ -20,10 +21,10 @@ namespace {
     protected:
         void SetUp() override {
             WorkspaceTest::SetUp();
-            registry_.add("edit.undo", "Undo", "Edit", [] {}).bindings = {{"global", newui::vkLetterZ, kCtrl}};
-            registry_.add("edit.redo", "Redo", "Edit", [] {}).bindings = {{"global", newui::vkLetterY, kCtrl}};
-            registry_.add("edit.selectAll", "Select all", "Select", [] {}).bindings = {{"canvas", newui::vkLetterA, kCtrl}};
-            registry_.add("view.fitPage", "Fit page", "View", [] {});
+            registry_.add(commandOwner_.component(), "edit.undo", "Undo", "Edit", [] {}).bindings = {{"global", newui::vkLetterZ, kCtrl}};
+            registry_.add(commandOwner_.component(), "edit.redo", "Redo", "Edit", [] {}).bindings = {{"global", newui::vkLetterY, kCtrl}};
+            registry_.add(commandOwner_.component(), "edit.selectAll", "Select all", "Select", [] {}).bindings = {{"canvas", newui::vkLetterA, kCtrl}};
+            registry_.add(commandOwner_.component(), "view.fitPage", "Fit page", "View", [] {});
             keys_.setDefaults(registry_);
             tree_.setParent(newui::ActionContext("canvas"), newui::ActionContext::global());
             dialog_.setName("settings");
@@ -46,6 +47,7 @@ namespace {
             return dynamic_cast<T*>(dialog_.rootView().findView(name));
         }
 
+        TestOwner commandOwner_;
         curvy::CommandRegistry registry_;
         KeyMap keys_;
         newui::ActionContextTree tree_;

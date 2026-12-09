@@ -571,18 +571,18 @@ namespace curvy {
         documentsController_->registerPageCommands(commands_->registry());
         rings_->registerRingCommands();
 
-        commands_->add("view.fitPage", "Fit page", "View", [this] {
+        commands_->add(*this, "view.fitPage", "Fit page", "View", [this] {
             if (model_->documentOpen()) {
                 canvas_->zoomToFit();
                 model_->say("Fit page");
             }
         });
-        commands_->add("view.toolbar", "Show / hide the left dock", "View", [this] { panels_->toggle(DockSide::Left); });
-        commands_->add("view.properties", "Show / hide the right dock", "View", [this] { panels_->toggle(DockSide::Right); });
+        commands_->add(*this, "view.toolbar", "Show / hide the left dock", "View", [this] { panels_->toggle(DockSide::Left); });
+        commands_->add(*this, "view.properties", "Show / hide the right dock", "View", [this] { panels_->toggle(DockSide::Right); });
         library_->registerCommands(*commands_);
         graph_->registerShowCommand(*commands_);
         const auto history = [this](const char* id, const char* title, bool forward, std::uint32_t key, std::uint32_t mask) {
-            CommandRegistry::Entry& entry = commands_->add(id, title, "Edit", [this, forward] { stepHistory(forward); });
+            CommandRegistry::Entry& entry = commands_->add(*this, id, title, "Edit", [this, forward] { stepHistory(forward); });
             entry.allowedWhileBusy = true;
             entry.bindings.push_back({"global", key, mask});
             return &entry;
@@ -590,7 +590,7 @@ namespace curvy {
         history("edit.undo", "Undo", false, vkLetterZ, kmCtrl);
         history("edit.redo", "Redo", true, vkLetterY, kmCtrl)->bindings.push_back({"global", vkLetterZ, kmCtrl | kmShift});
         const auto textHistory = [this](const char* id, const char* title, bool forward, std::uint32_t key, std::uint32_t mask) {
-            CommandRegistry::Entry& entry = commands_->add(id, title, "Edit", [this, forward] {
+            CommandRegistry::Entry& entry = commands_->add(*this, id, title, "Edit", [this, forward] {
                 if (auto* editor = dynamic_cast<TextControl*>(frame_.rootView().focusedSubView())) {
                     if (forward) {
                         editor->redo();
@@ -606,7 +606,7 @@ namespace curvy {
         textHistory("text.undo", "Undo text", false, vkLetterZ, kmCtrl);
         textHistory("text.redo", "Redo text", true, vkLetterY, kmCtrl)->bindings.push_back({"textInput", vkLetterZ, kmCtrl | kmShift});
         input_->registerSelectAllCommand();
-        CommandRegistry::Entry& palette = commands_->add("app.commandPalette", "Command palette...", "Edit", [this] {
+        CommandRegistry::Entry& palette = commands_->add(*this, "app.commandPalette", "Command palette...", "Edit", [this] {
             const std::string chosen = CommandPalette::choose(frame_, commands(), commands_->keyMap());
             if (!chosen.empty()) {
                 runCommand(chosen);
@@ -616,7 +616,7 @@ namespace curvy {
         palette.bindings = {{"global", vkLetterP, kmCtrl | kmShift}};
         settingsController_->registerThemeCommand(*commands_, *model_);
         input_->registerRulersCommand();
-        CommandRegistry::Entry& renderer = commands_->add("view.renderer", "Switch between the Render node and the Proxy Renderer", "View", [this] {
+        CommandRegistry::Entry& renderer = commands_->add(*this, "view.renderer", "Switch between the Render node and the Proxy Renderer", "View", [this] {
             try {
                 const bool proxy = !document_.rendererIsProxy();
                 document_.setRendererProxy(proxy);
@@ -628,17 +628,17 @@ namespace curvy {
         renderer.enabled = [this] { return model_->documentOpen() && document_.rendererNode() != jitnodes::invalidNodeId; };
         input_->registerGuideCommands();
 
-        commands_->add("select.by", "Select by...", "Select", [this] { showSelectPanel(); });
-        commands_->add("panel.activity", "Activity panel: background tasks and messages", "View", [this] { showActivityPanel(); }).allowedWhileBusy = true;
-        commands_->add("panel.preview", "Preview panel: the page at the playhead", "View", [this] { showDockPanel(previewPanel_); }).allowedWhileBusy = true;
-        commands_->add("panel.xsheet", "Xsheet panel: the exposure sheet", "View", [this] { showDockPanel(xsheetPanel_); }).allowedWhileBusy = true;
-        CommandRegistry::Entry& cancelAll = commands_->add("tasks.cancelAll", "Cancel all background tasks", "File", [this] {
+        commands_->add(*this, "select.by", "Select by...", "Select", [this] { showSelectPanel(); });
+        commands_->add(*this, "panel.activity", "Activity panel: background tasks and messages", "View", [this] { showActivityPanel(); }).allowedWhileBusy = true;
+        commands_->add(*this, "panel.preview", "Preview panel: the page at the playhead", "View", [this] { showDockPanel(previewPanel_); }).allowedWhileBusy = true;
+        commands_->add(*this, "panel.xsheet", "Xsheet panel: the exposure sheet", "View", [this] { showDockPanel(xsheetPanel_); }).allowedWhileBusy = true;
+        CommandRegistry::Entry& cancelAll = commands_->add(*this, "tasks.cancelAll", "Cancel all background tasks", "File", [this] {
             const std::size_t pending = activity_->tasks().pending();
             activity_->tasks().cancelAll();
             model_->say(pending == 0 ? std::string("No background task is running") : "Cancelling " + std::to_string(pending) + (pending == 1 ? " task" : " tasks"));
         });
         cancelAll.allowedWhileBusy = true;
-        commands_->add("select.similar", "Select similar", "Select", [this] {
+        commands_->add(*this, "select.similar", "Select similar", "Select", [this] {
             if (selectPanel_ && !selectPanel_->selectSimilar()) {
                 model_->say(selectPanel_->status());
             }
@@ -646,25 +646,25 @@ namespace curvy {
 
         input_->registerToolCommands();
 
-        commands_->add("view.toggleTrace", "Show / hide the trace layer", "Trace", [this] {
+        commands_->add(*this, "view.toggleTrace", "Show / hide the trace layer", "Trace", [this] {
             if (model_->documentOpen()) {
                 document_.setTraceVisible(!document_.trace().visible());
                 model_->say(document_.trace().visible() ? "Trace layer shown" : "Trace layer hidden");
             }
         });
-        commands_->add("trace.toggleGuides", "Show / hide the perspective guides", "Trace", [this] {
+        commands_->add(*this, "trace.toggleGuides", "Show / hide the perspective guides", "Trace", [this] {
             if (model_->documentOpen()) {
                 document_.setTraceGuidesVisible(!document_.trace().guidesVisible());
                 model_->say(document_.trace().guidesVisible() ? "Perspective guides shown" : "Perspective guides hidden");
             }
         });
-        commands_->add("trace.lock", "Lock / unlock the trace layer", "Trace", [this] {
+        commands_->add(*this, "trace.lock", "Lock / unlock the trace layer", "Trace", [this] {
             if (model_->documentOpen()) {
                 document_.setTraceLocked(!document_.trace().locked());
                 model_->say(document_.trace().locked() ? "Trace layer locked" : "Trace layer unlocked");
             }
         });
-        commands_->add("trace.clear", "Delete every trace item", "Trace", [this] {
+        commands_->add(*this, "trace.clear", "Delete every trace item", "Trace", [this] {
             if (model_->documentOpen()) {
                 try {
                     model_->say(document_.clearTrace() ? "Trace layer cleared" : "The trace layer is empty");
@@ -673,7 +673,7 @@ namespace curvy {
                 }
             }
         });
-        commands_->add("trace.placeImage", "Place a reference image", "Trace", [this] { placeTraceImage(); });
+        commands_->add(*this, "trace.placeImage", "Place a reference image", "Trace", [this] { placeTraceImage(); });
         input_->registerSnapCommands();
 
         graph_->registerNodeCommands(*commands_);

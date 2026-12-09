@@ -14,24 +14,34 @@ namespace curvy {
         }
     }
 
-    CommandRegistry::Entry& CommandRegistry::add(std::string id, std::string title, std::string category, std::function<void()> handler) {
+    CommandRegistry::Entry& CommandRegistry::add(newui::Component& owner, std::string id, std::string title, std::string category,
+                                                 std::function<void()> handler) {
         if (id.empty() || !handler) {
             throw std::invalid_argument("a command needs an id and a handler");
         }
         if (index_.count(id) != 0) {
             throw std::invalid_argument("command '" + id + "' is already registered");
         }
+        watch(owner);
         index_[id] = entries_.size();
-        entries_.push_back(Entry{std::move(id), std::move(title), std::move(category), std::move(handler), nullptr, false});
-        return entries_.back();
+        Entry& entry = entries_.emplace_back();
+        entry.id = std::move(id);
+        entry.title = std::move(title);
+        entry.category = std::move(category);
+        entry.handler = std::move(handler);
+        entry.owner = &owner;
+        return entry;
     }
 
-    CommandRegistry::Entry& CommandRegistry::replace(const std::string& id, std::string title, std::string category, std::function<void()> handler) {
+    CommandRegistry::Entry& CommandRegistry::replace(newui::Component& owner, const std::string& id, std::string title, std::string category,
+                                                     std::function<void()> handler) {
         const auto found = index_.find(id);
         if (found == index_.end() || !handler) {
             throw std::invalid_argument("command '" + id + "' is not registered, or has no handler");
         }
+        watch(owner);
         Entry& entry = entries_[found->second];
+        entry.owner = &owner;
         entry.title = std::move(title);
         entry.category = std::move(category);
         entry.handler = std::move(handler);
@@ -47,11 +57,34 @@ namespace curvy {
             return false;
         }
         entries_.erase(entries_.begin() + static_cast<std::ptrdiff_t>(found->second));
+        reindex();
+        return true;
+    }
+
+    void CommandRegistry::watch(newui::Component& owner) {
+        if (owners_.count(&owner) != 0) {
+            return;
+        }
+        owners_.emplace(&owner, owner.onFreeing().add([this](newui::Component& going) {
+            removeOwnedBy(&going);
+            owners_.erase(&going);
+            return newui::SyncReturn::Ignored;
+        }));
+    }
+
+    void CommandRegistry::removeOwnedBy(const newui::Component* owner) {
+        const auto before = entries_.size();
+        entries_.erase(std::remove_if(entries_.begin(), entries_.end(), [owner](const Entry& entry) { return entry.owner == owner; }), entries_.end());
+        if (entries_.size() != before) {
+            reindex();
+        }
+    }
+
+    void CommandRegistry::reindex() {
         index_.clear();
         for (std::size_t i = 0; i < entries_.size(); ++i) {
             index_[entries_[i].id] = i;
         }
-        return true;
     }
 
     bool CommandRegistry::has(const std::string& id) const {

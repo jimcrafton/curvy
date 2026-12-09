@@ -31,8 +31,9 @@ namespace curvy {
         CommandsController(newui::Frame& frame, WorkspaceModel& model, newui::RunLoop& loop, const CanvasView& canvas, const GraphView& graph,
                            const std::string& settingsPath);
 
-        // Like CommandRegistry::add. Only for the commands there when registerActions() is called; later ones go through define().
-        CommandRegistry::Entry& add(std::string id, std::string title, std::string category, std::function<void()> handler);
+        // Like CommandRegistry::add: `owner` is the component whose handler it is, and its commands go when it is freed. Only for the
+        // commands there when registerActions() is called; later ones go through define().
+        CommandRegistry::Entry& add(newui::Component& owner, std::string id, std::string title, std::string category, std::function<void()> handler);
         // The commands the rings and docs list that are not built yet, as disabled entries (so the palette and the Keyboard page show them).
         // Ids already added are skipped, so this comes after every other command.
         void registerPlannedCommands();
@@ -40,8 +41,8 @@ namespace curvy {
         void registerActions();
 
         // Adds a command, or starts an existing one over, with its default keys and Action, while the window is up.
-        void define(const std::string& id, const std::string& title, const std::string& category, std::function<void()> handler,
-                    std::vector<CommandRegistry::Binding> bindings);
+        void define(newui::Component& owner, const std::string& id, const std::string& title, const std::string& category,
+                    std::function<void()> handler, std::vector<CommandRegistry::Binding> bindings);
         // Removes a command with its Action and default keys; nothing when there is none.
         void undefine(const std::string& id);
 

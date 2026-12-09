@@ -281,12 +281,12 @@ namespace curvy {
     }
 
     void TimelineController::registerCommands(CommandRegistry& commands) {
-        commands.add("view.timeline", "Show / hide the timeline", "View", [this] {
+        commands.add(*this, "view.timeline", "Show / hide the timeline", "View", [this] {
             setShown(!isShown());
             context_.model.say(isShown() ? "Timeline on" : "Timeline off");
         });
         const auto transport = [this, &commands](const char* id, const char* title, std::function<void(TimelineController&)> run) {
-            CommandRegistry::Entry& entry = commands.add(id, title, "Timeline", [this, run = std::move(run)] {
+            CommandRegistry::Entry& entry = commands.add(*this, id, title, "Timeline", [this, run = std::move(run)] {
                 run(*this);
             });
             entry.enabled = [this] { return context_.model.documentOpen(); };
@@ -307,7 +307,7 @@ namespace curvy {
             timeline.context_.model.say(timeline.isLooping() ? "Loop on" : "Loop off");
         });
         const auto keying = [this, &commands](const char* id, const char* title, std::uint32_t mask, std::function<void(TimelineController&)> run) {
-            CommandRegistry::Entry& entry = commands.add(id, title, "Timeline", [this, run = std::move(run)] {
+            CommandRegistry::Entry& entry = commands.add(*this, id, title, "Timeline", [this, run = std::move(run)] {
                 run(*this);
             });
             entry.enabled = [this] { return context_.model.documentOpen(); };
@@ -322,7 +322,7 @@ namespace curvy {
 
         // The timeline ring's verbs (docs/ring-menus.md, "The timeline ring").
         const auto onKeys = [this, &commands](const char* id, const char* title, std::function<void(TimelineController&)> run) {
-            CommandRegistry::Entry& entry = commands.add(id, title, "Timeline", [this, run = std::move(run)] {
+            CommandRegistry::Entry& entry = commands.add(*this, id, title, "Timeline", [this, run = std::move(run)] {
                 run(*this);
             });
             entry.enabled = [this] { return context_.model.documentOpen() && !keys_.empty(); };
@@ -363,7 +363,7 @@ namespace curvy {
             timeline.context_.model.say("Automatic tangents: " + timeline.ringTitle());
         });
         onKeys("timeline.copyKeys", "Copy the selected keys", [](TimelineController& timeline) { timeline.copySelectedKeys(); });
-        CommandRegistry::Entry& paste = commands.add("timeline.pasteKeys", "Paste keys at the playhead", "Timeline", [this] { pasteKeys(); });
+        CommandRegistry::Entry& paste = commands.add(*this, "timeline.pasteKeys", "Paste keys at the playhead", "Timeline", [this] { pasteKeys(); });
         paste.enabled = [this] { return context_.model.documentOpen() && !copied_.empty(); };
         onKeys("timeline.deleteKeys", "Delete the selected keys", [](TimelineController& timeline) { timeline.deleteSelectedKeys(); });
         struct Scale {
@@ -397,7 +397,7 @@ namespace curvy {
             timeline.setNormalised(!timeline.isNormalised());
             timeline.context_.model.say(timeline.isNormalised() ? "Normalise on: each curve spans the height" : "Normalise off: one value scale");
         });
-        CommandRegistry::Entry& fit = commands.add("timeline.fit", "Timeline curves: fit the shown curves", "Timeline", [this] { fitCurves(); });
+        CommandRegistry::Entry& fit = commands.add(*this, "timeline.fit", "Timeline curves: fit the shown curves", "Timeline", [this] { fitCurves(); });
         fit.enabled = [this] { return context_.model.documentOpen() && curves_; };
     }
 

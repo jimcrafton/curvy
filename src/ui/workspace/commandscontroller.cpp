@@ -14,8 +14,9 @@ namespace curvy {
                                            const std::string& settingsPath)
         : frame_(frame), model_(model), loop_(loop), canvas_(canvas), graph_(graph), settingsPath_(settingsPath) {}
 
-    CommandRegistry::Entry& CommandsController::add(std::string id, std::string title, std::string category, std::function<void()> handler) {
-        return registry_.add(std::move(id), std::move(title), std::move(category), std::move(handler));
+    CommandRegistry::Entry& CommandsController::add(Component& owner, std::string id, std::string title, std::string category,
+                                                    std::function<void()> handler) {
+        return registry_.add(owner, std::move(id), std::move(title), std::move(category), std::move(handler));
     }
 
     void CommandsController::registerPlannedCommands() {
@@ -41,7 +42,7 @@ namespace curvy {
                 continue;
             }
             const std::string title = entry.title;
-            CommandRegistry::Entry& added = registry_.add(entry.id, entry.title, entry.category, [this, title] { model_.say(title + " is not built yet"); });
+            CommandRegistry::Entry& added = registry_.add(*this, entry.id, entry.title, entry.category, [this, title] { model_.say(title + " is not built yet"); });
             added.enabled = [] { return false; };
             added.planned = true;
         }
@@ -81,10 +82,10 @@ namespace curvy {
         return action;
     }
 
-    void CommandsController::define(const std::string& id, const std::string& title, const std::string& category, std::function<void()> handler,
-                                    std::vector<CommandRegistry::Binding> bindings) {
-        CommandRegistry::Entry& entry = registry_.has(id) ? registry_.replace(id, title, category, std::move(handler))
-                                                          : registry_.add(id, title, category, std::move(handler));
+    void CommandsController::define(Component& owner, const std::string& id, const std::string& title, const std::string& category,
+                                    std::function<void()> handler, std::vector<CommandRegistry::Binding> bindings) {
+        CommandRegistry::Entry& entry = registry_.has(id) ? registry_.replace(owner, id, title, category, std::move(handler))
+                                                          : registry_.add(owner, id, title, category, std::move(handler));
         entry.bindings = std::move(bindings);
         keyMap_.addDefaults(entry);
         if (Action* action = actionFor(id)) {

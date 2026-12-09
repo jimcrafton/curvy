@@ -1736,10 +1736,10 @@ namespace {
     class CommandHostFixture : public curvy::ScriptCommandHost {
     public:
         CommandHostFixture() {
-            registry.add("edit.undo", "Undo", "Edit", [] {}).bindings = {{"global", newui::vkLetterZ, newui::kmCtrl}};
-            registry.add("edit.redo", "Redo", "Edit", [] {}).bindings = {{"global", newui::vkLetterY, newui::kmCtrl}, {"global", newui::vkLetterZ, newui::kmCtrl | newui::kmShift}};
-            registry.add("edit.selectAll", "Select all", "Select", [this] { ++selectAllRuns; }).bindings = {{"canvas", newui::vkLetterA, newui::kmCtrl}};
-            curvy::CommandRegistry::Entry& needsDocument = registry.add("view.fitPage", "Fit page", "View", [this] { ++fitRuns; });
+            registry.add(commandOwner.component(), "edit.undo", "Undo", "Edit", [] {}).bindings = {{"global", newui::vkLetterZ, newui::kmCtrl}};
+            registry.add(commandOwner.component(), "edit.redo", "Redo", "Edit", [] {}).bindings = {{"global", newui::vkLetterY, newui::kmCtrl}, {"global", newui::vkLetterZ, newui::kmCtrl | newui::kmShift}};
+            registry.add(commandOwner.component(), "edit.selectAll", "Select all", "Select", [this] { ++selectAllRuns; }).bindings = {{"canvas", newui::vkLetterA, newui::kmCtrl}};
+            curvy::CommandRegistry::Entry& needsDocument = registry.add(commandOwner.component(), "view.fitPage", "Fit page", "View", [this] { ++fitRuns; });
             needsDocument.enabled = [this] { return documentOpen; };
             keys.setDefaults(registry);
             curvy::setScriptCommandHost(this);
@@ -1771,6 +1771,7 @@ namespace {
             return {};
         }
 
+        TestOwner commandOwner;
         curvy::CommandRegistry registry;
         curvy::KeyMap keys;
         std::vector<std::string> added;

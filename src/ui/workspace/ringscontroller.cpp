@@ -132,14 +132,14 @@ namespace curvy {
 
     void RingsController::registerRingCommands() {
         for (const RingEntry& ring : kRings) {
-            commands_.add(ring.command, std::string("Ring: ") + (ring.command + 5), "Rings", [this, &ring] {
+            commands_.add(*this, ring.command, std::string("Ring: ") + (ring.command + 5), "Rings", [this, &ring] {
                 const RadialRing made = ring.make();
                 showRing(made, ringPoint(), false);
             }).allowedWhileBusy = true;
         }
-        commands_.add("ring.timeline", "Ring: timeline", "Rings", [this] { openTimelineRing(timelineAt_.value_or(ringPoint())); }).allowedWhileBusy = true;
+        commands_.add(*this, "ring.timeline", "Ring: timeline", "Rings", [this] { openTimelineRing(timelineAt_.value_or(ringPoint())); }).allowedWhileBusy = true;
         for (const RingEntry& ring : kTimelineRings) {
-            commands_.add(ring.command, std::string("Ring: ") + (ring.command + 5), "Rings", [this, &ring] {
+            commands_.add(*this, ring.command, std::string("Ring: ") + (ring.command + 5), "Rings", [this, &ring] {
                 showRing(ring.make(), timelineAt_.value_or(ringPoint()), false);
             }).allowedWhileBusy = true;
         }

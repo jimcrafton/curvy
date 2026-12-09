@@ -200,7 +200,7 @@ for `RampEditorCard`): `optionsCard_` and `perspectivePicker_` (`canvasinputcont
 | 2 | docs and comments | done 2026-12-08 (the new `architecture.md` waits for the owner's review) |
 | 3 | `AssetManagerModel` | done 2026-12-08 |
 | 4 | `NumberScrubber` | done 2026-12-08 (`DimensionOverlay`'s by-value one left for CQ-02) |
-| 5 | command entries | medium |
+| 5 | command entries | done 2026-12-08 |
 | 6 | `CodeEditorView` events | small |
 | 7 | swatch events | large; with the CQ-02 decision on `SwatchPaletteController` |
 | 8 | remaining events | medium |

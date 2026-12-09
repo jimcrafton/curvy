@@ -1,5 +1,7 @@
 #include "curvy/services/keymap.h"
 
+#include "testowner.h"
+
 #include <gtest/gtest.h>
 
 #include <filesystem>
@@ -19,15 +21,16 @@ namespace {
     class KeyMapTest : public ::testing::Test {
     protected:
         KeyMapTest() {
-            registry.add("edit.undo", "Undo", "Edit", [] {}).bindings = {{"global", newui::vkLetterZ, kCtrl}};
-            registry.add("edit.redo", "Redo", "Edit", [] {}).bindings = {{"global", newui::vkLetterY, kCtrl}, {"global", newui::vkLetterZ, kCtrl | kShift}};
-            registry.add("text.undo", "Undo text", "Edit", [] {}).bindings = {{"textInput", newui::vkLetterZ, kCtrl}};
-            registry.add("edit.selectAll", "Select all", "Select", [] {}).bindings = {{"canvas", newui::vkLetterA, kCtrl}};
-            registry.add("view.fitPage", "Fit page", "View", [] {});
+            registry.add(owner.component(), "edit.undo", "Undo", "Edit", [] {}).bindings = {{"global", newui::vkLetterZ, kCtrl}};
+            registry.add(owner.component(), "edit.redo", "Redo", "Edit", [] {}).bindings = {{"global", newui::vkLetterY, kCtrl}, {"global", newui::vkLetterZ, kCtrl | kShift}};
+            registry.add(owner.component(), "text.undo", "Undo text", "Edit", [] {}).bindings = {{"textInput", newui::vkLetterZ, kCtrl}};
+            registry.add(owner.component(), "edit.selectAll", "Select all", "Select", [] {}).bindings = {{"canvas", newui::vkLetterA, kCtrl}};
+            registry.add(owner.component(), "view.fitPage", "Fit page", "View", [] {});
             map.setDefaults(registry);
             tree.setParent(newui::ActionContext("canvas"), newui::ActionContext::global());
             tree.setParent(newui::ActionContext("textInput"), newui::ActionContext::global());
         }
+        TestOwner owner;
         curvy::CommandRegistry registry;
         KeyMap map;
         newui::ActionContextTree tree;
@@ -282,7 +285,7 @@ TEST_F(KeyMapTest, saveAndLoadGoThroughAFile) {
 TEST_F(KeyMapTest, anOverrideForACommandTheRegistryLostIsDropped) {
     ASSERT_TRUE(map.setKeys("edit.undo", "global", {key(newui::vkLetterU, kCtrl)}));
     curvy::CommandRegistry smaller;
-    smaller.add("edit.redo", "Redo", "Edit", [] {});
+    smaller.add(owner.component(), "edit.redo", "Redo", "Edit", [] {});
     map.setDefaults(smaller);
     EXPECT_FALSE(map.isOverridden("edit.undo"));
 }
@@ -310,7 +313,7 @@ TEST_F(KeyMapTest, anOverrideForACommandNotRegisteredYetWaitsAndIsKeptWhenSaved)
     map.setDefaults(registry);
     EXPECT_NE(std::string::npos, map.toText().find("my.mark")) << "nor must setDefaults";
 
-    curvy::CommandRegistry::Entry& entry = registry.add("my.mark", "Mark", "Script", [] {});
+    curvy::CommandRegistry::Entry& entry = registry.add(owner.component(), "my.mark", "Mark", "Script", [] {});
     entry.bindings = {{"canvas", newui::vkLetterM, 0}};
     map.addDefaults(entry);
     ASSERT_EQ(1u, map.keysFor("my.mark", "canvas").size());
@@ -322,7 +325,7 @@ TEST_F(KeyMapTest, anOverrideForACommandNotRegisteredYetWaitsAndIsKeptWhenSaved)
 }
 
 TEST_F(KeyMapTest, registeringACommandAgainReplacesItsDefaultKeys) {
-    curvy::CommandRegistry::Entry& entry = registry.add("my.mark", "Mark", "Script", [] {});
+    curvy::CommandRegistry::Entry& entry = registry.add(owner.component(), "my.mark", "Mark", "Script", [] {});
     entry.bindings = {{"canvas", newui::vkLetterM, 0}};
     map.addDefaults(entry);
     entry.bindings = {{"canvas", newui::vkLetterN, 0}};

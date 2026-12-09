@@ -72,11 +72,11 @@ namespace curvy {
     }
 
     void DocumentsController::registerFileCommands(CommandRegistry& commands) {
-        commands.add("file.open", "Open", "File", [this] { openFile(); });
-        commands.add("file.save", "Save", "File", [this] { saveFile(); });
-        commands.add("dialog.new", "New document...", "File", [this] { newDocumentDialog(); });
-        commands.add("dialog.setup", "Document setup...", "File", [this] { documentSetup(); });
-        commands.add("file.renderOutput", "Render output to disk", "File", [this] { renderOutput(); });
+        commands.add(*this, "file.open", "Open", "File", [this] { openFile(); });
+        commands.add(*this, "file.save", "Save", "File", [this] { saveFile(); });
+        commands.add(*this, "dialog.new", "New document...", "File", [this] { newDocumentDialog(); });
+        commands.add(*this, "dialog.setup", "Document setup...", "File", [this] { documentSetup(); });
+        commands.add(*this, "file.renderOutput", "Render output to disk", "File", [this] { renderOutput(); });
     }
 
     std::string DocumentsController::defaultOutputPath() {
@@ -173,7 +173,7 @@ namespace curvy {
 
     void DocumentsController::registerPageCommands(CommandRegistry& commands) {
         for (const PageSize& page : kPages) {
-            commands.add(page.command, std::string("New ") + page.name, "File", [this, &page] { newDocument(page.name, page.width, page.height); });
+            commands.add(*this, page.command, std::string("New ") + page.name, "File", [this, &page] { newDocument(page.name, page.width, page.height); });
         }
     }
 

@@ -186,7 +186,7 @@ namespace curvy {
     }
 
     void GraphController::registerShowCommand(CommandsController& commands) {
-        CommandRegistry::Entry& graphToggle = commands.add("view.graph", "Show / hide the node graph", "View", [this] { toggle(); });
+        CommandRegistry::Entry& graphToggle = commands.add(*this, "view.graph", "Show / hide the node graph", "View", [this] { toggle(); });
         graphToggle.bindings = {{"graph", vkTab, kmUndefined}};
         graphToggle.allowedWhileBusy = true;   // Tab in the graph worked during a task before it was a command
     }
@@ -194,7 +194,7 @@ namespace curvy {
     void GraphController::registerNodeCommands(CommandsController& commands) {
         const auto graph = [this, &commands](const char* id, const char* title) {
             const std::string command = id;
-            commands.add(id, title, "Node graph", [this, command] { run(command); });
+            commands.add(*this, id, title, "Node graph", [this, command] { run(command); });
         };
         graph("graph.display", "Show the node on the canvas");
         graph("graph.bypass", "Bypass / enable the node");

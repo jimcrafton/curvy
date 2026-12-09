@@ -209,11 +209,11 @@ namespace curvy {
     }
 
     void SettingsController::registerDialogCommand(CommandsController& commands, WorkspaceModel& model) {
-        commands.add("dialog.settings", "Settings...", "File", [this, &commands, &model] { runDialog(commands, model); });
+        commands.add(*this, "dialog.settings", "Settings...", "File", [this, &commands, &model] { runDialog(commands, model); });
     }
 
     void SettingsController::registerThemeCommand(CommandsController& commands, WorkspaceModel& model) {
-        commands.add("view.theme", "Toggle dark / light theme", "View", [this, &model] {
+        commands.add(*this, "view.theme", "Toggle dark / light theme", "View", [this, &model] {
             setDarkTheme(!Theme::current().isDark);
             model.say(Theme::current().isDark ? "Dark theme" : "Light theme");
         }).allowedWhileBusy = true;
