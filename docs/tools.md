@@ -15,7 +15,7 @@ controller. v2 uses one class per tool instead.
   finished gesture is one undo step (see the undo-step rule in `docs/py-curvy-module.md`).
 - `ToolOption`: one setting the tool offers for its next use (`Choice`, `Toggle`, `Number`, `Action`, `Text`; id, label, choices, range, `reset`, `get`,
   `set`, optional `enabled`). Values are doubles: a choice is an index, a toggle 0 or 1. A `Text` option is a typed value: `text()` gives what the field
-  shows and `setText(typed)` takes it (false refuses it and the field goes back); `SizeText` formats and parses a length in the document's unit.
+  shows and `setText(typed)` takes it (false refuses it and the field goes back); `sizetext` formats and parses a length in the document's unit.
   The tool draws no UI. `Tool::optionsStayOpen()` is true for a tool whose card is about what it has *chosen* (the picture tool, trace select): the
   card opens with the tool, stays open across canvas presses and is read again after every press, release, key and command
   (`CanvasInputController::syncOptionsCard`), and closes when another tool becomes current.

@@ -13,7 +13,7 @@
 namespace curvy {
 
     // One measurement of the selection, as the canvas labels it and as a script reads it. `value` is in points (the document's stored unit);
-    // the caller converts it with Units for display. `anchor` is where the label sits, in document points.
+    // the caller converts it with units for display. `anchor` is where the label sits, in document points.
     // @reflect ignore=true
     struct DimensionItem {
         enum class Kind { Width, Height, Radius, CurveLength };

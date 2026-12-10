@@ -113,7 +113,7 @@ tests in `tests/test_scriptmodule.cpp` and `docs/py-curvy-module.md` in the same
 - **Default tool keys** (agreed with the user): plain letters bound in the `canvas` context (Select V) and the `trace` context (L line, R rect, E ellipse,
   P polyline, C curve, A arc, M dimension, S trace select, I image, G perspective; `trace` inherits `canvas`, so V returns to Select). They fire only with the
   canvas focused. Create-ring tools (Rectangle, ...) get letters when they are built. `docs/tool-index.md` and `docs/command-index.md` list them.
-- **Command palette** (`app.commandPalette`, Ctrl+Shift+P, global, allowed while busy): `CommandPalette::choose` shows `Resources/commandPalette.newui` (from
+- **Command palette** (`app.commandPalette`, Ctrl+Shift+P, global, allowed while busy): `chooseCommand` shows `Resources/commandPalette.newui` (from
   `docs/mockups/commandPalette.html`) modally; `CommandPaletteSession` (`include/curvy/ui/workspace/commandpalette.h`) holds the logic: `CommandRegistry::search` filter,
   Up/Down, Enter. Rows read `Title   Category   Key`; a command that cannot run now ends in `(unavailable)` and Enter only says so. The chosen id is run by the
   controller (`runCommand`) after the dialog closed. The palette does not list itself.
@@ -164,7 +164,7 @@ tests in `tests/test_scriptmodule.cpp` and `docs/py-curvy-module.md` in the same
   The capture field takes the next key combination (Tab included); Esc, Space and bare modifiers are refused with a note.
   Since CQ-02 step 9 (2026-12-09) the page is a `SubView`: the session makes it and it takes the place of the loaded `pageKeyboard`
   (`curvy::takePlaceOf`, `ui/widgets/placeholder.h`), keeping its name, place among the cards and controls; edits raise its `onChanged`.
-- `SettingsDialog::run` takes an optional `Keyboard` (commands, the real KeyMap, the context tree, an apply callback). The page edits a working copy;
+- `settingsdialog::run` takes an optional `Keyboard` (commands, the real KeyMap, the context tree, an apply callback). The page edits a working copy;
   every edit calls `WorkspaceController::applyKeyMap` (re-binds each Action live), OK keeps it and writes `keymap.json5`, Cancel re-applies the original.
   The footer "Reset page" on the Keyboard page resets all keys. `SettingsPage::Keyboard` exists but `Settings::resetPage` does nothing for it.
 - Ring slots: `RadialSlot::shortcut` (filled by `showRing` from the key map, first key outside the ring / textInput contexts) is drawn as a small chip

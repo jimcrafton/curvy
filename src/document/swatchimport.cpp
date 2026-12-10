@@ -122,15 +122,15 @@ namespace curvy {
                 out = swatchOf(w / 65535.0f, x / 65535.0f, y / 65535.0f, name);
                 return true;
             case 1:
-                SwatchImport::hsbToRgb(w / 65535.0f * 360.0f, x / 65535.0f, y / 65535.0f, r, g, b);
+                swatchimport::hsbToRgb(w / 65535.0f * 360.0f, x / 65535.0f, y / 65535.0f, r, g, b);
                 out = swatchOf(r, g, b, name);
                 return true;
             case 2:   // CMYK is stored inverted: 0 is full ink
-                SwatchImport::cmykToRgb(1.0f - w / 65535.0f, 1.0f - x / 65535.0f, 1.0f - y / 65535.0f, 1.0f - z / 65535.0f, r, g, b);
+                swatchimport::cmykToRgb(1.0f - w / 65535.0f, 1.0f - x / 65535.0f, 1.0f - y / 65535.0f, 1.0f - z / 65535.0f, r, g, b);
                 out = swatchOf(r, g, b, name);
                 return true;
             case 7:
-                SwatchImport::labToRgb(w / 100.0f, std::int16_t(x) / 100.0f, std::int16_t(y) / 100.0f, r, g, b);
+                swatchimport::labToRgb(w / 100.0f, std::int16_t(x) / 100.0f, std::int16_t(y) / 100.0f, r, g, b);
                 out = swatchOf(r, g, b, name);
                 return true;
             case 8:
@@ -155,13 +155,13 @@ namespace curvy {
         return count;
     }
 
-    void SwatchImport::cmykToRgb(float c, float m, float y, float k, float& r, float& g, float& b) {
+    void swatchimport::cmykToRgb(float c, float m, float y, float k, float& r, float& g, float& b) {
         r = clamp01((1.0f - clamp01(c)) * (1.0f - clamp01(k)));
         g = clamp01((1.0f - clamp01(m)) * (1.0f - clamp01(k)));
         b = clamp01((1.0f - clamp01(y)) * (1.0f - clamp01(k)));
     }
 
-    void SwatchImport::hsbToRgb(float hueDegrees, float saturation, float brightness, float& r, float& g, float& b) {
+    void swatchimport::hsbToRgb(float hueDegrees, float saturation, float brightness, float& r, float& g, float& b) {
         const float hue = std::fmod(std::fmod(hueDegrees, 360.0f) + 360.0f, 360.0f) / 60.0f;
         const int sector = int(hue) % 6;
         const float fraction = hue - std::floor(hue);
@@ -204,7 +204,7 @@ namespace curvy {
         }
     }
 
-    void SwatchImport::labToRgb(float l, float a, float b, float& r, float& g, float& blue) {
+    void swatchimport::labToRgb(float l, float a, float b, float& r, float& g, float& blue) {
         const float fy = (l + 16.0f) / 116.0f;
         const float fx = a / 500.0f + fy;
         const float fz = fy - b / 200.0f;
@@ -228,7 +228,7 @@ namespace curvy {
         blue = encode(lb);
     }
 
-    SwatchImportResult SwatchImport::fromAco(const std::vector<std::uint8_t>& bytes, const std::string& fallbackName) {
+    SwatchImportResult swatchimport::fromAco(const std::vector<std::uint8_t>& bytes, const std::string& fallbackName) {
         SwatchImportResult result;
         try {
             Reader reader(bytes);
@@ -290,7 +290,7 @@ namespace curvy {
         return result;
     }
 
-    SwatchImportResult SwatchImport::fromAse(const std::vector<std::uint8_t>& bytes, const std::string& fallbackName) {
+    SwatchImportResult swatchimport::fromAse(const std::vector<std::uint8_t>& bytes, const std::string& fallbackName) {
         SwatchImportResult result;
         try {
             Reader reader(bytes);
@@ -372,7 +372,7 @@ namespace curvy {
         return result;
     }
 
-    SwatchImportResult SwatchImport::fromFile(const std::string& path) {
+    SwatchImportResult swatchimport::fromFile(const std::string& path) {
         const std::filesystem::path file = std::filesystem::u8path(path);
         std::string extension = file.extension().u8string();
         std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c) { return char(std::tolower(c)); });

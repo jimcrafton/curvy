@@ -9,7 +9,7 @@
 namespace curvy {
 
     // One measurement of a trace shape, as the Trace Dimension tool labels it and as a script reads it. `value` is in points, or in degrees when
-    // `angle` is set (the caller converts with Units for display). `anchor` is where the label sits, in document points.
+    // `angle` is set (the caller converts with units for display). `anchor` is where the label sits, in document points.
     // @reflect ignore=true
     struct TraceFigure {
         std::string name;
@@ -28,13 +28,11 @@ namespace curvy {
     //   PolyLine:       "length1", "length2", ... one per piece; changing one moves every later vertex along it, so the closing piece of a closed
     //                   shape is read-only.
     //   Curve:          "length" (read-only).
-    // @reflect ignore=true
-    class TraceDimensions {
-    public:
-        static std::vector<TraceFigure> figures(const TraceItem& item);
+    namespace tracedimensions {
+        std::vector<TraceFigure> figures(const TraceItem& item);
         // The shape with the figure `name` set to `value` (points, or degrees for an angle); nothing when the figure does not exist, is read-only
         // or the value is not usable (not finite, zero or negative where a size is meant, a sweep of 360 or more, a shape that would not be valid).
-        static std::optional<TraceItem> apply(const TraceItem& item, const std::string& name, double value);
-    };
+        std::optional<TraceItem> apply(const TraceItem& item, const std::string& name, double value);
+    }
 
 }

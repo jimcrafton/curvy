@@ -107,7 +107,7 @@ TEST(PaletteColors, aLinkedSwatchIsUsedByTheRowsTiedToIt) {
     f.document.setSwatchLinked(0, index, true);
     EXPECT_EQ(f.document.swatchUse(0, index).rows, 0u) << "linked, but nothing is tied to it yet";
 
-    f.document.node(f.tealB).addTag(curvy::SwatchLinks::tag(f.document.palettes()[0].swatches[index].link, "color"));
+    f.document.node(f.tealB).addTag(curvy::swatchlinks::tag(f.document.palettes()[0].swatches[index].link, "color"));
     std::vector<NodeRef> users;
     const ColorUse use = f.document.swatchUse(0, index, &users);
     EXPECT_EQ(use.rows, 1u);

@@ -50,13 +50,13 @@ namespace curvy {
             }
             for (const DimensionItem& item : editor_.compute()) {
                 if (item.kind == *scrubKind_) {
-                    value = Units::toDisplay(item.value, Quantity::Length, context_.document.units(), double(context_.document.ppi()));
+                    value = units::toDisplay(item.value, Quantity::Length, context_.document.units(), double(context_.document.ppi()));
                 }
             }
             return SyncReturn(SyncReturn::Handled);
         };
         scrub_.onChange += [this](NumberScrubber&, double value) {
-            const double scale = Units::displayScale(Quantity::Length, context_.document.units(), double(context_.document.ppi()));
+            const double scale = units::displayScale(Quantity::Length, context_.document.units(), double(context_.document.ppi()));
             if (!editor_.preview(value * scale, aboutPivot_)) {
                 context_.say(editor_.message());
             }
@@ -81,8 +81,8 @@ namespace curvy {
 
     std::string DimensionOverlay::textFor(const DimensionItem& item) const {
         const DocumentUnits& units = context_.document.units();
-        const double shown = Units::toDisplay(item.value, Quantity::Length, units, double(context_.document.ppi()));
-        const std::string text = Units::format(shown, units.length, 2);
+        const double shown = units::toDisplay(item.value, Quantity::Length, units, double(context_.document.ppi()));
+        const std::string text = units::format(shown, units.length, 2);
         switch (item.kind) {
             case DimensionItem::Kind::Radius:
                 return "r " + text;
@@ -207,7 +207,7 @@ namespace curvy {
             return;
         }
         aboutPivot_ = (keys & kmAlt) != 0;
-        const double step = scrubStep(Units::displayScale(Quantity::Length, context_.document.units(), double(context_.document.ppi())));
+        const double step = scrubStep(units::displayScale(Quantity::Length, context_.document.units(), double(context_.document.ppi())));
         scrub_.move(view.x, keys, step, 1e-4, 1e9);
     }
 
@@ -250,10 +250,10 @@ namespace curvy {
             });
         }
         const DocumentUnits& units = context_.document.units();
-        const double shown = Units::toDisplay(label.item.value, Quantity::Length, units, double(context_.document.ppi()));
+        const double shown = units::toDisplay(label.item.value, Quantity::Length, units, double(context_.document.ppi()));
         editKind_ = label.item.kind;
         editing_ = true;
-        field_->open(Units::format(shown, units.length, 3), label.rect);
+        field_->open(units::format(shown, units.length, 3), label.rect);
         context_.canvas.style().markDirty();
         return true;
     }
@@ -265,7 +265,7 @@ namespace curvy {
         const DimensionItem::Kind kind = *editKind_;
         closeField();
         double points = 0.0;
-        if (!Units::parseQuantity(text, Quantity::Length, context_.document.units(), double(context_.document.ppi()), points)) {
+        if (!units::parseQuantity(text, Quantity::Length, context_.document.units(), double(context_.document.ppi()), points)) {
             context_.say("'" + text + "' is not a length");
             return false;
         }

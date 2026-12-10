@@ -24,7 +24,7 @@ namespace {
             canvas_.setRulersVisible(false);
         }
 
-        jitnodes::NodeId renderId() { return curvy::ObjectTree::rootRenderOf(document_.network()); }
+        jitnodes::NodeId renderId() { return curvy::objecttree::rootRenderOf(document_.network()); }
 
         std::vector<std::uint32_t> paint() {
             BLImage image(300, 200, BL_FORMAT_PRGB32);
@@ -123,7 +123,7 @@ TEST_F(CanvasRenderTest, creatingARenderNodeBringsTheArtworkBackInOneUndoStep) {
     ASSERT_NE(made, jitnodes::invalidNodeId);
     EXPECT_EQ(document_.rendererNode(), made);
     EXPECT_EQ(document_.network().displayNode(), made);
-    EXPECT_EQ(document_.network().inputOf(made, 0), curvy::ObjectTree::rootMergeOf(document_.network()));
+    EXPECT_EQ(document_.network().inputOf(made, 0), curvy::objecttree::rootMergeOf(document_.network()));
     EXPECT_EQ(at(paint(), 90 + 40, 60 + 40) & 0xFFFFFFu, 0xFF0000u);
     EXPECT_EQ(document_.createRenderNode(), made) << "one exists, so nothing is added";
 }

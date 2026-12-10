@@ -43,6 +43,6 @@ TEST(UserFolderTest, theTestsNeverUseTheUsersDataFolder) {
     EXPECT_NE(own, curvy::Settings::dataFolder());
     EXPECT_EQ(curvy::Settings::dataFolder() + "/settings.json5", curvy::Settings::defaultPath());
     EXPECT_EQ(curvy::Settings::dataFolder() + "/keymap.json5", curvy::KeyMap::defaultPath());
-    const std::filesystem::path assets = curvy::UserAssetLibrary::userFolder(curvy::Settings::defaultPath());
+    const std::filesystem::path assets = curvy::userassetlibrary::userFolder(curvy::Settings::defaultPath());
     EXPECT_EQ(std::filesystem::u8path(curvy::Settings::dataFolder()) / "library" / "assets", assets);
 }

@@ -1951,7 +1951,7 @@ namespace {
 
     void installShippedInputAssets() {
         static const bool done = [] {
-            curvy::UserAssetLibrary::load(curvy::executableDirectory() / "Resources" / "inputassets");
+            curvy::userassetlibrary::load(curvy::executableDirectory() / "Resources" / "inputassets");
             return true;
         }();
         (void)done;
@@ -2049,7 +2049,7 @@ TEST(ScriptModule, inputAssetsCanBePublishedRevertedDuplicatedAndRestoredFromASc
     installShippedInputAssets();
     const std::filesystem::path folder = std::filesystem::temp_directory_path() / "curvyScriptLibrary";
     std::filesystem::remove_all(folder);
-    curvy::UserAssetLibrary::setFolders(folder, curvy::executableDirectory() / "Resources" / "inputassets");
+    curvy::userassetlibrary::setFolders(folder, curvy::executableDirectory() / "Resources" / "inputassets");
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Input", 612.0f, 792.0f);
@@ -2085,7 +2085,7 @@ TEST(ScriptModule, inputAssetsCanBePublishedRevertedDuplicatedAndRestoredFromASc
     jitnodes::AssetLibrary::instance().uninstall("scriptCopy");
     document.newBlank("Done", 612.0f, 792.0f);
     jitnodes::AssetLibrary::instance().uninstall("scriptPublished");
-    curvy::UserAssetLibrary::setFolders({}, {});
+    curvy::userassetlibrary::setFolders({}, {});
     std::filesystem::remove_all(folder);
 }
 

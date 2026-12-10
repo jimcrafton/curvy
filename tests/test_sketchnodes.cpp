@@ -101,8 +101,8 @@ TEST_F(SketchNodesTest, aLayerOrAGroupCannotBeGroupedAndAMovedGroupCannotBeUngro
 TEST_F(SketchNodesTest, ungroupingAGroupOfSeveralShapesFillsTheLayersMerge) {
     const curvy::NodeRef extra = document_.addGroup(layer_, "Pair");
     auto& pair = static_cast<curvy::ObjectNode&>(document_.node(extra));
-    curvy::ObjectTree::addCircle(pair.network(), pair.mergeId(), 5.0f, 5.0f, 3.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
-    curvy::ObjectTree::addCircle(pair.network(), pair.mergeId(), 9.0f, 9.0f, 3.0f, newui::Color(0.0f, 1.0f, 0.0f, 1.0f));
+    curvy::objecttree::addCircle(pair.network(), pair.mergeId(), 5.0f, 5.0f, 3.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+    curvy::objecttree::addCircle(pair.network(), pair.mergeId(), 9.0f, 9.0f, 3.0f, newui::Color(0.0f, 1.0f, 0.0f, 1.0f));
     document_.graphReplaced();
     EXPECT_EQ(circles(), 6u);
 

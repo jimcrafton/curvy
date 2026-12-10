@@ -775,7 +775,7 @@ TEST_F(TraceArcToolTest, escapeAndBackspaceDropClicksAndChangingTheModeStartsOve
 namespace {
 
     double figureValue(const TraceItem& item, const std::string& name) {
-        for (const curvy::TraceFigure& figure : curvy::TraceDimensions::figures(item)) {
+        for (const curvy::TraceFigure& figure : curvy::tracedimensions::figures(item)) {
             if (figure.name == name) {
                 return figure.value;
             }
@@ -789,15 +789,15 @@ TEST(TraceDimensions, rectsAndEllipsesResizeFromTheirTopLeftCorner) {
     const TraceItem rect = TraceItem::rect(10.0, 20.0, 110.0, 70.0);
     EXPECT_EQ(100.0, figureValue(rect, "width"));
     EXPECT_EQ(50.0, figureValue(rect, "height"));
-    const std::optional<TraceItem> wider = curvy::TraceDimensions::apply(rect, "width", 150.0);
+    const std::optional<TraceItem> wider = curvy::tracedimensions::apply(rect, "width", 150.0);
     ASSERT_TRUE(wider.has_value());
     EXPECT_EQ(10.0, wider->x);
     EXPECT_EQ(150.0, wider->width);
     EXPECT_EQ(50.0, wider->height);
-    EXPECT_FALSE(curvy::TraceDimensions::apply(rect, "width", 0.0).has_value());
-    EXPECT_FALSE(curvy::TraceDimensions::apply(rect, "width", -5.0).has_value());
-    EXPECT_FALSE(curvy::TraceDimensions::apply(rect, "radius", 5.0).has_value());
-    const std::optional<TraceItem> taller = curvy::TraceDimensions::apply(TraceItem::ellipse(0.0, 0.0, 40.0, 20.0), "height", 30.0);
+    EXPECT_FALSE(curvy::tracedimensions::apply(rect, "width", 0.0).has_value());
+    EXPECT_FALSE(curvy::tracedimensions::apply(rect, "width", -5.0).has_value());
+    EXPECT_FALSE(curvy::tracedimensions::apply(rect, "radius", 5.0).has_value());
+    const std::optional<TraceItem> taller = curvy::tracedimensions::apply(TraceItem::ellipse(0.0, 0.0, 40.0, 20.0), "height", 30.0);
     ASSERT_TRUE(taller.has_value());
     EXPECT_EQ(TraceItem::Kind::Ellipse, taller->kind);
     EXPECT_EQ(30.0, taller->height);
@@ -806,11 +806,11 @@ TEST(TraceDimensions, rectsAndEllipsesResizeFromTheirTopLeftCorner) {
 TEST(TraceDimensions, aLineKeepsItsStartAndAngleWhileItsLengthChangesAndHasNoAngleFigure) {
     const TraceItem line = TraceItem::line(10.0, 10.0, 110.0, 10.0);
     EXPECT_NEAR(100.0, figureValue(line, "length"), 1e-9);
-    EXPECT_EQ(1u, curvy::TraceDimensions::figures(line).size());
-    const std::optional<TraceItem> shorter = curvy::TraceDimensions::apply(line, "length", 40.0);
+    EXPECT_EQ(1u, curvy::tracedimensions::figures(line).size());
+    const std::optional<TraceItem> shorter = curvy::tracedimensions::apply(line, "length", 40.0);
     ASSERT_TRUE(shorter.has_value());
     EXPECT_NEAR(50.0, shorter->endX(), 1e-9);
-    EXPECT_FALSE(curvy::TraceDimensions::apply(line, "angle", 90.0).has_value());
+    EXPECT_FALSE(curvy::tracedimensions::apply(line, "angle", 90.0).has_value());
 }
 
 TEST(TraceDimensions, anArcChangesRadiusSweepAndLengthAndKeepsItsDirection) {
@@ -819,36 +819,36 @@ TEST(TraceDimensions, anArcChangesRadiusSweepAndLengthAndKeepsItsDirection) {
     EXPECT_NEAR(180.0, figureValue(half, "sweep"), 1e-9);
     EXPECT_NEAR(314.159265, figureValue(half, "length"), 1e-5);
 
-    const std::optional<TraceItem> smaller = curvy::TraceDimensions::apply(half, "radius", 50.0);
+    const std::optional<TraceItem> smaller = curvy::tracedimensions::apply(half, "radius", 50.0);
     ASSERT_TRUE(smaller.has_value());
     EXPECT_NEAR(50.0, figureValue(*smaller, "radius"), 1e-6);
     EXPECT_NEAR(180.0, figureValue(*smaller, "sweep"), 1e-6);
     EXPECT_NEAR(50.0, smaller->points[0].x, 1e-6) << "the centre and the start angle stay";
 
-    const std::optional<TraceItem> quarter = curvy::TraceDimensions::apply(half, "sweep", 90.0);
+    const std::optional<TraceItem> quarter = curvy::tracedimensions::apply(half, "sweep", 90.0);
     ASSERT_TRUE(quarter.has_value());
     EXPECT_NEAR(90.0, figureValue(*quarter, "sweep"), 1e-6);
     EXPECT_NEAR(100.0, quarter->points[0].x, 1e-6);
     EXPECT_GT(quarter->points[1].y, 0.0) << "it still goes through the lower half, where it went before";
 
-    const std::optional<TraceItem> shorter = curvy::TraceDimensions::apply(half, "length", 100.0);
+    const std::optional<TraceItem> shorter = curvy::tracedimensions::apply(half, "length", 100.0);
     ASSERT_TRUE(shorter.has_value());
     EXPECT_NEAR(100.0, figureValue(*shorter, "length"), 1e-6);
 
-    EXPECT_FALSE(curvy::TraceDimensions::apply(half, "sweep", 360.0).has_value());
-    EXPECT_FALSE(curvy::TraceDimensions::apply(half, "radius", 0.0).has_value());
-    EXPECT_FALSE(curvy::TraceDimensions::apply(half, "length", 700.0).has_value());
+    EXPECT_FALSE(curvy::tracedimensions::apply(half, "sweep", 360.0).has_value());
+    EXPECT_FALSE(curvy::tracedimensions::apply(half, "radius", 0.0).has_value());
+    EXPECT_FALSE(curvy::tracedimensions::apply(half, "length", 700.0).has_value());
 
     const TraceItem straight = TraceItem::arc(BLPoint(0.0, 0.0), BLPoint(5.0, 0.0), BLPoint(10.0, 0.0));
-    ASSERT_EQ(1u, curvy::TraceDimensions::figures(straight).size());
-    EXPECT_FALSE(curvy::TraceDimensions::figures(straight)[0].editable);
+    ASSERT_EQ(1u, curvy::tracedimensions::figures(straight).size());
+    EXPECT_FALSE(curvy::tracedimensions::figures(straight)[0].editable);
 }
 
 TEST(TraceDimensions, aPolylinePieceMovesEveryLaterVertexAndACurveIsReadOnly) {
     const TraceItem open = TraceItem::polyline({BLPoint(0.0, 0.0), BLPoint(100.0, 0.0), BLPoint(100.0, 100.0)}, false);
-    EXPECT_EQ(2u, curvy::TraceDimensions::figures(open).size());
+    EXPECT_EQ(2u, curvy::tracedimensions::figures(open).size());
     EXPECT_EQ(100.0, figureValue(open, "length1"));
-    const std::optional<TraceItem> longer = curvy::TraceDimensions::apply(open, "length1", 150.0);
+    const std::optional<TraceItem> longer = curvy::tracedimensions::apply(open, "length1", 150.0);
     ASSERT_TRUE(longer.has_value());
     EXPECT_EQ(150.0, longer->points[1].x);
     EXPECT_EQ(150.0, longer->points[2].x);
@@ -856,17 +856,17 @@ TEST(TraceDimensions, aPolylinePieceMovesEveryLaterVertexAndACurveIsReadOnly) {
     EXPECT_EQ(150.0, longer->width) << "the box follows";
 
     const TraceItem closed = TraceItem::polyline({BLPoint(0.0, 0.0), BLPoint(100.0, 0.0), BLPoint(100.0, 100.0)}, true);
-    EXPECT_EQ(3u, curvy::TraceDimensions::figures(closed).size());
-    EXPECT_TRUE(curvy::TraceDimensions::figures(closed)[1].editable);
-    EXPECT_FALSE(curvy::TraceDimensions::figures(closed)[2].editable);
-    EXPECT_FALSE(curvy::TraceDimensions::apply(closed, "length3", 10.0).has_value());
-    EXPECT_FALSE(curvy::TraceDimensions::apply(open, "length9", 10.0).has_value());
+    EXPECT_EQ(3u, curvy::tracedimensions::figures(closed).size());
+    EXPECT_TRUE(curvy::tracedimensions::figures(closed)[1].editable);
+    EXPECT_FALSE(curvy::tracedimensions::figures(closed)[2].editable);
+    EXPECT_FALSE(curvy::tracedimensions::apply(closed, "length3", 10.0).has_value());
+    EXPECT_FALSE(curvy::tracedimensions::apply(open, "length9", 10.0).has_value());
 
     const TraceItem curve = TraceItem::curve({BLPoint(0.0, 0.0), BLPoint(100.0, 0.0)}, false);
-    ASSERT_EQ(1u, curvy::TraceDimensions::figures(curve).size());
-    EXPECT_NEAR(100.0, curvy::TraceDimensions::figures(curve)[0].value, 1e-6);
-    EXPECT_FALSE(curvy::TraceDimensions::figures(curve)[0].editable);
-    EXPECT_FALSE(curvy::TraceDimensions::apply(curve, "length", 50.0).has_value());
+    ASSERT_EQ(1u, curvy::tracedimensions::figures(curve).size());
+    EXPECT_NEAR(100.0, curvy::tracedimensions::figures(curve)[0].value, 1e-6);
+    EXPECT_FALSE(curvy::tracedimensions::figures(curve)[0].editable);
+    EXPECT_FALSE(curvy::tracedimensions::apply(curve, "length", 50.0).has_value());
 }
 
 namespace {

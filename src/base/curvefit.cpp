@@ -24,7 +24,7 @@ namespace curvy {
         }
     }
 
-    std::vector<CurveFit::Anchor> CurveFit::fit(const std::vector<BLPoint>& points, double tolerance) {
+    std::vector<curvefit::Anchor> curvefit::fit(const std::vector<BLPoint>& points, double tolerance) {
         std::vector<Anchor> anchors;
         for (const jitnodes::CurveFit::Anchor& a : jitnodes::CurveFit::fit(toPoints(points), tolerance)) {
             Anchor mapped;
@@ -38,11 +38,11 @@ namespace curvy {
         return anchors;
     }
 
-    std::vector<BLPoint> CurveFit::smooth(const std::vector<BLPoint>& points, int passes) {
+    std::vector<BLPoint> curvefit::smooth(const std::vector<BLPoint>& points, int passes) {
         return toBl(jitnodes::CurveFit::smooth(toPoints(points), passes));
     }
 
-    std::vector<BLPoint> CurveFit::controlPoints(const std::vector<Anchor>& anchors) {
+    std::vector<BLPoint> curvefit::controlPoints(const std::vector<Anchor>& anchors) {
         std::vector<BLPoint> points;
         if (anchors.empty()) {
             return points;

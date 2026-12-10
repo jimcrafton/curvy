@@ -80,7 +80,7 @@ Split changes no output; tag round-trips through save, snapshot, undo, clip and 
 
 ## Opacity and blend (2026-11-16)
 
-An object has `opacity` (0 to 1) and `blend` (an index into `BlendModes`, `include/curvy/document/blendmodes.h`). They are parameters of the `curvyObject`
+An object has `opacity` (0 to 1) and `blend` (an index into `blendmodes`, `include/curvy/document/blendmodes.h`). They are parameters of the `curvyObject`
 node and affect only painting: `CanvasView::renderArtworkAtScale` reads each shape's key (the uids of the subnets around it), asks the document
 for the objects among them that have an opacity below 1 or a blend other than Normal, and paints a run of shapes of one such object into its own
 image before compositing it, so a faded group fades as one and nested objects compose. An object at the defaults is invisible to this: its shapes

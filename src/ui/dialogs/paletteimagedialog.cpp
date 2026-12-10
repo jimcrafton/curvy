@@ -13,7 +13,7 @@ namespace curvy {
 
     using namespace newui;
 
-    bool PaletteImageDialog::run(Frame& owner, PaletteImageModel& model) {
+    bool paletteimagedialog::run(Frame& owner, PaletteImageModel& model) {
         Dialog dialog;
         dialog.setName("paletteFromImage");
         if (!Bundle::instance().loadDialog(dialog)) {

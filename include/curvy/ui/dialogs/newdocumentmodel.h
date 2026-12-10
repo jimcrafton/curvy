@@ -46,8 +46,8 @@ namespace curvy {
         static std::vector<std::size_t> presetsIn(const std::string& category);
         // "Letter   8.5 x 11 in   CMYK, 300 ppi" - the list's row text.
         static std::string rowText(const DocumentPreset& preset);
-        static const char* unitName(LengthUnit unit) { return Units::name(unit); }  // "in", "px", ... for labels
-        static double pointsPer(LengthUnit unit, double ppi) { return Units::pointsPer(unit, ppi); }
+        static const char* unitName(LengthUnit unit) { return units::name(unit); }  // "in", "px", ... for labels
+        static double pointsPer(LengthUnit unit, double ppi) { return units::pointsPer(unit, ppi); }
 
         // Starts from an existing document's page (Document Setup): shown in the document's own unit, name and proportions untouched.
         void loadSetup(double widthPoints, double heightPoints, double ppi, ColorSpace colorMode, PageBackground background,

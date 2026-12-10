@@ -48,7 +48,7 @@ namespace curvy {
         }
     }
 
-    double Units::pointsPer(LengthUnit unit, double ppi) {
+    double units::pointsPer(LengthUnit unit, double ppi) {
         switch (unit) {
             case LengthUnit::Points: return 1.0;
             case LengthUnit::Pixels: return 72.0 / (ppi > 0.0 ? ppi : 72.0);
@@ -63,23 +63,23 @@ namespace curvy {
         return 1.0;
     }
 
-    double Units::toPoints(double value, LengthUnit unit, double ppi) {
+    double units::toPoints(double value, LengthUnit unit, double ppi) {
         return value * pointsPer(unit, ppi);
     }
 
-    double Units::fromPoints(double points, LengthUnit unit, double ppi) {
+    double units::fromPoints(double points, LengthUnit unit, double ppi) {
         return points / pointsPer(unit, ppi);
     }
 
-    double Units::toDegrees(double value, AngleUnit unit) {
+    double units::toDegrees(double value, AngleUnit unit) {
         return unit == AngleUnit::Radians ? value * 180.0 / kPi : value;
     }
 
-    double Units::fromDegrees(double degrees, AngleUnit unit) {
+    double units::fromDegrees(double degrees, AngleUnit unit) {
         return unit == AngleUnit::Radians ? degrees * kPi / 180.0 : degrees;
     }
 
-    const char* Units::name(LengthUnit unit) {
+    const char* units::name(LengthUnit unit) {
         switch (unit) {
             case LengthUnit::Points: return "pt";
             case LengthUnit::Pixels: return "px";
@@ -94,11 +94,11 @@ namespace curvy {
         return "px";
     }
 
-    const char* Units::name(AngleUnit unit) {
+    const char* units::name(AngleUnit unit) {
         return unit == AngleUnit::Radians ? "rad" : "deg";
     }
 
-    std::optional<LengthUnit> Units::lengthFromName(std::string_view text) {
+    std::optional<LengthUnit> units::lengthFromName(std::string_view text) {
         const std::string key = lower(trimmed(text));
         struct Entry {
             const char* name;
@@ -123,7 +123,7 @@ namespace curvy {
         return std::nullopt;
     }
 
-    std::optional<AngleUnit> Units::angleFromName(std::string_view text) {
+    std::optional<AngleUnit> units::angleFromName(std::string_view text) {
         const std::string key = lower(trimmed(text));
         if (key == "deg" || key == "degree" || key == "degrees") {
             return AngleUnit::Degrees;
@@ -134,7 +134,7 @@ namespace curvy {
         return std::nullopt;
     }
 
-    std::string Units::number(double value, int decimals) {
+    std::string units::number(double value, int decimals) {
         if (decimals < 0) {
             decimals = 0;
         }
@@ -157,15 +157,15 @@ namespace curvy {
         return text;
     }
 
-    std::string Units::format(double value, LengthUnit unit, int decimals) {
+    std::string units::format(double value, LengthUnit unit, int decimals) {
         return number(value, decimals) + " " + name(unit);
     }
 
-    std::string Units::format(double value, AngleUnit unit, int decimals) {
+    std::string units::format(double value, AngleUnit unit, int decimals) {
         return number(value, decimals) + (unit == AngleUnit::Radians ? " rad" : "\xC2\xB0");
     }
 
-    bool Units::parseLength(std::string_view text, LengthUnit fallback, double ppi, double& points) {
+    bool units::parseLength(std::string_view text, LengthUnit fallback, double ppi, double& points) {
         double value = 0.0;
         std::string suffix;
         if (!splitNumber(text, value, suffix)) {
@@ -183,7 +183,7 @@ namespace curvy {
         return true;
     }
 
-    bool Units::parseAngle(std::string_view text, AngleUnit fallback, double& degrees) {
+    bool units::parseAngle(std::string_view text, AngleUnit fallback, double& degrees) {
         double value = 0.0;
         std::string suffix;
         if (!splitNumber(text, value, suffix)) {
@@ -205,7 +205,7 @@ namespace curvy {
         return true;
     }
 
-    Quantity Units::quantityFromName(std::string_view text) {
+    Quantity units::quantityFromName(std::string_view text) {
         if (text == "length") {
             return Quantity::Length;
         }
@@ -215,7 +215,7 @@ namespace curvy {
         return Quantity::None;
     }
 
-    double Units::toDisplay(double stored, Quantity quantity, const DocumentUnits& units, double ppi) {
+    double units::toDisplay(double stored, Quantity quantity, const DocumentUnits& units, double ppi) {
         if (quantity == Quantity::Length) {
             return fromPoints(stored, units.length, ppi);
         }
@@ -225,7 +225,7 @@ namespace curvy {
         return stored;
     }
 
-    bool Units::parseQuantity(std::string_view text, Quantity quantity, const DocumentUnits& units, double ppi, double& stored) {
+    bool units::parseQuantity(std::string_view text, Quantity quantity, const DocumentUnits& units, double ppi, double& stored) {
         if (quantity == Quantity::Length) {
             return parseLength(text, units.length, ppi, stored);
         }
@@ -242,7 +242,7 @@ namespace curvy {
         return true;
     }
 
-    double Units::displayScale(Quantity quantity, const DocumentUnits& units, double ppi) {
+    double units::displayScale(Quantity quantity, const DocumentUnits& units, double ppi) {
         return toDisplay(1.0, quantity, units, ppi) - toDisplay(0.0, quantity, units, ppi);
     }
 

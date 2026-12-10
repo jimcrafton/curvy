@@ -15,7 +15,7 @@ namespace {
 
     using curvy::CurveId;
     using curvy::KeyRef;
-    using curvy::TimelineCurves;
+    namespace timelinecurves = curvy::timelinecurves;
     using jitnodes::KeyInterp;
     using jitnodes::KeyTangent;
     using jitnodes::Keyframe;
@@ -107,35 +107,35 @@ namespace {
 
 TEST(TimelineCurvesMath, handlesSitAlongTheSlopeAtTheirInfluence) {
     const std::vector<Keyframe> keys = threeKeys();
-    const curvy::TimelineKeyHandles handles = TimelineCurves::handlesOf(keys, 1, 24.0);
+    const curvy::TimelineKeyHandles handles = timelinecurves::handlesOf(keys, 1, 24.0);
     ASSERT_TRUE(handles.in && handles.out);
     EXPECT_DOUBLE_EQ(handles.out->frame, 36.0);
     EXPECT_DOUBLE_EQ(handles.out->value, 13.0);
     EXPECT_DOUBLE_EQ(handles.in->frame, 12.0);
     EXPECT_DOUBLE_EQ(handles.in->value, 7.0);
-    EXPECT_FALSE(TimelineCurves::handlesOf(keys, 2, 24.0).out) << "the last key has no segment after it";
-    EXPECT_TRUE(TimelineCurves::handlesOf(keys, 2, 24.0).in) << "the segment before it is bezier, so it has an in handle";
-    EXPECT_FALSE(TimelineCurves::handlesOf(keys, 0, 24.0).in) << "the first key has no segment before it";
+    EXPECT_FALSE(timelinecurves::handlesOf(keys, 2, 24.0).out) << "the last key has no segment after it";
+    EXPECT_TRUE(timelinecurves::handlesOf(keys, 2, 24.0).in) << "the segment before it is bezier, so it has an in handle";
+    EXPECT_FALSE(timelinecurves::handlesOf(keys, 0, 24.0).in) << "the first key has no segment before it";
 }
 
 TEST(TimelineCurvesMath, aHandleDragTurnsBothHandlesUnlessBroken) {
     std::vector<Keyframe> keys = threeKeys();
-    TimelineCurves::setHandle(keys, 1, true, curvy::TimelineCurvePoint{30.0, 12.0}, 24.0, false);
+    timelinecurves::setHandle(keys, 1, true, curvy::TimelineCurvePoint{30.0, 12.0}, 24.0, false);
     EXPECT_FLOAT_EQ(keys[1].outInfluence, 0.25f);
     EXPECT_FLOAT_EQ(keys[1].outSlope, 8.0f);
     EXPECT_FLOAT_EQ(keys[1].inSlope, 8.0f) << "the in handle turns with it";
     EXPECT_FLOAT_EQ(keys[1].inInfluence, 0.5f) << "and keeps its length";
 
-    TimelineCurves::setHandle(keys, 1, false, curvy::TimelineCurvePoint{18.0, 10.0}, 24.0, true);
+    timelinecurves::setHandle(keys, 1, false, curvy::TimelineCurvePoint{18.0, 10.0}, 24.0, true);
     EXPECT_FLOAT_EQ(keys[1].inInfluence, 0.25f);
     EXPECT_FLOAT_EQ(keys[1].inSlope, 0.0f);
     EXPECT_FLOAT_EQ(keys[1].outSlope, 8.0f) << "broken (Alt): the out handle stays";
 
-    TimelineCurves::setHandle(keys, 1, true, curvy::TimelineCurvePoint{500.0, 10.0}, 24.0, true);
+    timelinecurves::setHandle(keys, 1, true, curvy::TimelineCurvePoint{500.0, 10.0}, 24.0, true);
     EXPECT_FLOAT_EQ(keys[1].outInfluence, 1.0f) << "a handle reaches the next key at most";
 
     std::vector<Keyframe> automatic{key(0.0, 0.0f, KeyInterp::bezier), key(1.0, 10.0f, KeyInterp::bezier), key(2.0, 0.0f, KeyInterp::bezier)};
-    TimelineCurves::setHandle(automatic, 1, true, curvy::TimelineCurvePoint{30.0, 10.0}, 24.0, false);
+    timelinecurves::setHandle(automatic, 1, true, curvy::TimelineCurvePoint{30.0, 10.0}, 24.0, false);
     EXPECT_EQ(automatic[1].tangent, KeyTangent::free);
     EXPECT_FLOAT_EQ(automatic[1].outSlope, 0.0f);
     EXPECT_FLOAT_EQ(automatic[1].inSlope, 0.0f);
@@ -146,13 +146,13 @@ TEST(TimelineCurvesMath, theExtentCoversTheCurveAndAFlatOneGetsRoom) {
     curvy::TimelineRow row;
     row.kind = curvy::TimelineRowKind::Param;
     row.keyframes = {key(0.0, 0.0f, KeyInterp::linear), key(1.0, 10.0f, KeyInterp::linear), key(2.0, -4.0f, KeyInterp::linear)};
-    const std::optional<curvy::TimelineValueRange> range = TimelineCurves::extent(row, curvy::FrameRange{0, 48}, 24.0);
+    const std::optional<curvy::TimelineValueRange> range = timelinecurves::extent(row, curvy::FrameRange{0, 48}, 24.0);
     ASSERT_TRUE(range);
     EXPECT_DOUBLE_EQ(range->low, -4.0);
     EXPECT_DOUBLE_EQ(range->high, 10.0);
 
     row.keyframes = {key(0.0, 3.0f, KeyInterp::linear)};
-    const std::optional<curvy::TimelineValueRange> flat = TimelineCurves::extent(row, curvy::FrameRange{0, 48}, 24.0);
+    const std::optional<curvy::TimelineValueRange> flat = timelinecurves::extent(row, curvy::FrameRange{0, 48}, 24.0);
     ASSERT_TRUE(flat);
     EXPECT_LT(flat->low, 3.0);
     EXPECT_GT(flat->high, 3.0);
@@ -160,15 +160,15 @@ TEST(TimelineCurvesMath, theExtentCoversTheCurveAndAFlatOneGetsRoom) {
     row.keyframes.clear();
     row.expression = "frame";
     row.samples = {{0.0, 0.0f}, {10.0, 20.0f}};
-    EXPECT_DOUBLE_EQ(TimelineCurves::valueAt(row, 5.0, 24.0), 10.0) << "an expression's samples are joined by lines";
-    EXPECT_DOUBLE_EQ(TimelineCurves::valueAt(row, 40.0, 24.0), 20.0);
+    EXPECT_DOUBLE_EQ(timelinecurves::valueAt(row, 5.0, 24.0), 10.0) << "an expression's samples are joined by lines";
+    EXPECT_DOUBLE_EQ(timelinecurves::valueAt(row, 40.0, 24.0), 20.0);
 
     row.stepped = false;
     row.expression.clear();
     row.samples.clear();
     row.keyframes = {key(0.0, 3.0f, KeyInterp::constant), key(1.0, 4.0f, KeyInterp::constant)};
     row.stepped = true;
-    EXPECT_FALSE(TimelineCurves::isCurve(row)) << "a held (drawing or switch) row has no curve";
+    EXPECT_FALSE(timelinecurves::isCurve(row)) << "a held (drawing or switch) row has no curve";
 }
 
 TEST_F(TimelineCurvesTest, anExpressionRowIsSampledOverTheFrames) {
@@ -179,7 +179,7 @@ TEST_F(TimelineCurvesTest, anExpressionRowIsSampledOverTheFrames) {
     EXPECT_FLOAT_EQ(row.samples[5].second, float(row.samples[5].first * 2.0));
     EXPECT_DOUBLE_EQ(row.samples.back().first, double(document().frameRange().last));
     EXPECT_EQ(timeline().frame(), 0) << "sampling leaves the time where it was";
-    EXPECT_TRUE(TimelineCurves::isCurve(row));
+    EXPECT_TRUE(timelinecurves::isCurve(row));
 }
 
 TEST_F(TimelineCurvesTest, curvesModeShowsItsBarPartsAndFramesTheCurves) {
@@ -250,7 +250,7 @@ TEST_F(TimelineCurvesTest, draggingAHandleShapesTheEaseAsOneStep) {
     const CurveId moveX(xform_, "tx");
     timeline().setSelectedKeys({KeyRef{xform_, "tx", 0.0}});
     const curvy::TimelineValueRange range = *lanes().rangeOf(moveX);
-    const curvy::TimelineKeyHandles handles = TimelineCurves::handlesOf(document().node(xform_).keyframes("tx"), 0, 24.0);
+    const curvy::TimelineKeyHandles handles = timelinecurves::handlesOf(document().node(xform_).keyframes("tx"), 0, 24.0);
     ASSERT_TRUE(handles.out);
     const newui::Point handle(lanes().scale().x(handles.out->frame), lanes().yOf(range, handles.out->value));
     const std::optional<curvy::TimelineCurveHit> hit = lanes().curveHitAt(handle);
@@ -268,7 +268,7 @@ TEST_F(TimelineCurvesTest, draggingAHandleShapesTheEaseAsOneStep) {
     EXPECT_EQ(timeline().selectedKeys().size(), 1u) << "a handle press keeps the selection";
 
     timeline().setSelectedKeys({KeyRef{xform_, "tx", 10.0 / 24.0}});
-    const curvy::TimelineKeyHandles inHandles = TimelineCurves::handlesOf(document().node(xform_).keyframes("tx"), 1, 24.0);
+    const curvy::TimelineKeyHandles inHandles = timelinecurves::handlesOf(document().node(xform_).keyframes("tx"), 1, 24.0);
     ASSERT_TRUE(inHandles.in);
     const newui::Point in(lanes().scale().x(inHandles.in->frame), lanes().yOf(range, inHandles.in->value));
     drag(in, newui::Point(lanes().scale().x(8.0), lanes().yOf(range, 60.0)), newui::kmAlt);

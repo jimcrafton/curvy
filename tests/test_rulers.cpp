@@ -7,30 +7,30 @@
 #include <newui/pen.h>
 
 using curvy::LengthUnit;
-using curvy::Rulers;
+namespace rulers = curvy::rulers;
 
 TEST(Rulers, theMajorStepIsOneTwoOrFiveTimesAPowerOfTenAtLeastTheMinimumApart) {
-    EXPECT_DOUBLE_EQ(100.0, Rulers::majorStep(1.0));   // 64 px wanted at 1 px per unit
-    EXPECT_DOUBLE_EQ(50.0, Rulers::majorStep(1.5));    // 42.7 wanted
-    EXPECT_DOUBLE_EQ(10.0, Rulers::majorStep(8.0));    // 8 wanted
-    EXPECT_DOUBLE_EQ(5.0, Rulers::majorStep(16.0));    // 4 wanted
-    EXPECT_DOUBLE_EQ(1.0, Rulers::majorStep(64.0));    // exactly the minimum
-    EXPECT_DOUBLE_EQ(0.1, Rulers::majorStep(640.0));
-    EXPECT_DOUBLE_EQ(1.0, Rulers::majorStep(0.0)) << "a nonsense scale still gives a usable step";
+    EXPECT_DOUBLE_EQ(100.0, rulers::majorStep(1.0));   // 64 px wanted at 1 px per unit
+    EXPECT_DOUBLE_EQ(50.0, rulers::majorStep(1.5));    // 42.7 wanted
+    EXPECT_DOUBLE_EQ(10.0, rulers::majorStep(8.0));    // 8 wanted
+    EXPECT_DOUBLE_EQ(5.0, rulers::majorStep(16.0));    // 4 wanted
+    EXPECT_DOUBLE_EQ(1.0, rulers::majorStep(64.0));    // exactly the minimum
+    EXPECT_DOUBLE_EQ(0.1, rulers::majorStep(640.0));
+    EXPECT_DOUBLE_EQ(1.0, rulers::majorStep(0.0)) << "a nonsense scale still gives a usable step";
 }
 
 TEST(Rulers, subdivisionsFollowTheMantissa) {
-    EXPECT_EQ(10, Rulers::subdivisions(1.0));
-    EXPECT_EQ(10, Rulers::subdivisions(100.0));
-    EXPECT_EQ(4, Rulers::subdivisions(2.0));
-    EXPECT_EQ(4, Rulers::subdivisions(0.2));
-    EXPECT_EQ(5, Rulers::subdivisions(5.0));
-    EXPECT_EQ(5, Rulers::subdivisions(50.0));
+    EXPECT_EQ(10, rulers::subdivisions(1.0));
+    EXPECT_EQ(10, rulers::subdivisions(100.0));
+    EXPECT_EQ(4, rulers::subdivisions(2.0));
+    EXPECT_EQ(4, rulers::subdivisions(0.2));
+    EXPECT_EQ(5, rulers::subdivisions(5.0));
+    EXPECT_EQ(5, rulers::subdivisions(50.0));
 }
 
 TEST(Rulers, pixelTicksAtFullZoomAreEveryTenWithALabelEveryHundred) {
     // 72 ppi: one pixel is one point.
-    const std::vector<Rulers::Tick> ticks = Rulers::ticks(0.0, 200.0, 1.0, LengthUnit::Pixels, 72.0);
+    const std::vector<rulers::Tick> ticks = rulers::ticks(0.0, 200.0, 1.0, LengthUnit::Pixels, 72.0);
     ASSERT_EQ(21u, ticks.size());
     EXPECT_DOUBLE_EQ(0.0, ticks.front().points);
     EXPECT_TRUE(ticks[0].major);
@@ -42,10 +42,10 @@ TEST(Rulers, pixelTicksAtFullZoomAreEveryTenWithALabelEveryHundred) {
 }
 
 TEST(Rulers, millimetreTicksAreInPointsButReadInMillimetres) {
-    const std::vector<Rulers::Tick> ticks = Rulers::ticks(0.0, 72.0, 4.0, LengthUnit::Millimeters, 72.0);
+    const std::vector<rulers::Tick> ticks = rulers::ticks(0.0, 72.0, 4.0, LengthUnit::Millimeters, 72.0);
     ASSERT_FALSE(ticks.empty());
     bool foundTen = false;
-    for (const Rulers::Tick& tick : ticks) {
+    for (const rulers::Tick& tick : ticks) {
         EXPECT_NEAR(tick.value * 72.0 / 25.4, tick.points, 1e-9);
         if (tick.major && tick.value == 10.0) {
             foundTen = true;
@@ -55,27 +55,27 @@ TEST(Rulers, millimetreTicksAreInPointsButReadInMillimetres) {
 }
 
 TEST(Rulers, tooDenseMinorTicksAreLeftOut) {
-    const std::vector<Rulers::Tick> ticks = Rulers::ticks(0.0, 1000.0, 1.0, LengthUnit::Pixels, 72.0, 20.0);   // minor ticks would be 10 px apart
+    const std::vector<rulers::Tick> ticks = rulers::ticks(0.0, 1000.0, 1.0, LengthUnit::Pixels, 72.0, 20.0);   // minor ticks would be 10 px apart
     EXPECT_EQ(11u, ticks.size());
-    for (const Rulers::Tick& tick : ticks) {
+    for (const rulers::Tick& tick : ticks) {
         EXPECT_TRUE(tick.major);
     }
 }
 
 TEST(Rulers, aRangeStartingBeforeZeroCoversTheNegativeSide) {
-    const std::vector<Rulers::Tick> ticks = Rulers::ticks(-35.0, 15.0, 1.0, LengthUnit::Pixels, 72.0);
+    const std::vector<rulers::Tick> ticks = rulers::ticks(-35.0, 15.0, 1.0, LengthUnit::Pixels, 72.0);
     ASSERT_FALSE(ticks.empty());
     EXPECT_DOUBLE_EQ(-30.0, ticks.front().points);
     EXPECT_DOUBLE_EQ(10.0, ticks.back().points);
 }
 
 TEST(Rulers, regionsAreTheTwoStripsAndTheirCorner) {
-    EXPECT_EQ(Rulers::Region::Corner, Rulers::regionAt(3.0f, 3.0f, true));
-    EXPECT_EQ(Rulers::Region::Top, Rulers::regionAt(100.0f, 3.0f, true));
-    EXPECT_EQ(Rulers::Region::Left, Rulers::regionAt(3.0f, 100.0f, true));
-    EXPECT_EQ(Rulers::Region::None, Rulers::regionAt(100.0f, 100.0f, true));
-    EXPECT_EQ(Rulers::Region::None, Rulers::regionAt(3.0f, 3.0f, false));
-    EXPECT_EQ(Rulers::Region::None, Rulers::regionAt(-1.0f, 3.0f, true));
+    EXPECT_EQ(rulers::Region::Corner, rulers::regionAt(3.0f, 3.0f, true));
+    EXPECT_EQ(rulers::Region::Top, rulers::regionAt(100.0f, 3.0f, true));
+    EXPECT_EQ(rulers::Region::Left, rulers::regionAt(3.0f, 100.0f, true));
+    EXPECT_EQ(rulers::Region::None, rulers::regionAt(100.0f, 100.0f, true));
+    EXPECT_EQ(rulers::Region::None, rulers::regionAt(3.0f, 3.0f, false));
+    EXPECT_EQ(rulers::Region::None, rulers::regionAt(-1.0f, 3.0f, true));
 }
 
 namespace {
@@ -201,7 +201,7 @@ TEST_F(GuideDragTest, aLockedGuideIsNotPickedUpButAnotherCanStillBePulledOut) {
 
 TEST_F(GuideDragTest, hiddenRulersGiveNoDrag) {
     canvas().setRulersVisible(false);
-    EXPECT_EQ(Rulers::Region::None, canvas().rulerAt(onTopRuler(200.0f)));
+    EXPECT_EQ(rulers::Region::None, canvas().rulerAt(onTopRuler(200.0f)));
     EXPECT_FALSE(press(onTopRuler(200.0f)));
 }
 
@@ -231,9 +231,9 @@ TEST_F(GuideDragTest, theRulersAreChildrenOfTheCanvasAlongItsTopAndLeftEdges) {
     ASSERT_NE(nullptr, top);
     ASSERT_NE(nullptr, left);
     EXPECT_TRUE(top->isVisible());
-    EXPECT_FLOAT_EQ(Rulers::kThickness, top->bounds().height());
-    EXPECT_FLOAT_EQ(client.width() - Rulers::kThickness, top->bounds().width());
-    EXPECT_FLOAT_EQ(Rulers::kThickness, left->bounds().width());
+    EXPECT_FLOAT_EQ(rulers::kThickness, top->bounds().height());
+    EXPECT_FLOAT_EQ(client.width() - rulers::kThickness, top->bounds().width());
+    EXPECT_FLOAT_EQ(rulers::kThickness, left->bounds().width());
     canvas().setRulersVisible(false);
     EXPECT_FALSE(top->isVisible());
     EXPECT_FALSE(left->isVisible());
@@ -252,12 +252,12 @@ TEST_F(GuideDragTest, aPressOnARulerViewPullsOutAGuideAndTheDragFollowsThroughTh
 }
 
 TEST(Rulers, ticksCountFromTheOriginButStayOnThePage) {
-    const std::vector<Rulers::Tick> ticks = Rulers::ticks(0.0, 200.0, 1.0, LengthUnit::Pixels, 72.0, 5.0, 25.0);
+    const std::vector<rulers::Tick> ticks = rulers::ticks(0.0, 200.0, 1.0, LengthUnit::Pixels, 72.0, 5.0, 25.0);
     ASSERT_FALSE(ticks.empty());
     EXPECT_DOUBLE_EQ(5.0, ticks.front().points) << "the first tick on the page reads -20, 20 before the origin";
     EXPECT_DOUBLE_EQ(-20.0, ticks.front().value);
     bool zeroAtOrigin = false;
-    for (const Rulers::Tick& tick : ticks) {
+    for (const rulers::Tick& tick : ticks) {
         EXPECT_DOUBLE_EQ(tick.points - 25.0, tick.value);
         if (tick.value == 0.0) {
             zeroAtOrigin = tick.points == 25.0 && tick.major;
@@ -268,7 +268,7 @@ TEST(Rulers, ticksCountFromTheOriginButStayOnThePage) {
 
 TEST_F(GuideDragTest, draggingFromTheCornerSetsTheRulerOriginOnReleaseAndPreviewsMeanwhile) {
     const newui::Point corner = onTopRuler(4.0f);
-    ASSERT_EQ(Rulers::Region::Corner, canvas().rulerAt(corner));
+    ASSERT_EQ(rulers::Region::Corner, canvas().rulerAt(corner));
     EXPECT_TRUE(press(corner));
     drag(at(120.0, 80.0));
     EXPECT_EQ((curvy::RulerOrigin{0.0, 0.0}), doc().rulerOrigin());

@@ -99,11 +99,11 @@ namespace curvy {
     }
 
     double NewDocumentModel::toPoints(double value, LengthUnit unit) const {
-        return Units::toPoints(value, unit, ppi_);
+        return units::toPoints(value, unit, ppi_);
     }
 
     double NewDocumentModel::fromPoints(double points, LengthUnit unit) const {
-        return Units::fromPoints(points, unit, ppi_);
+        return units::fromPoints(points, unit, ppi_);
     }
 
     void NewDocumentModel::captureRatio() {

@@ -189,12 +189,12 @@ namespace curvy {
                     return std::string();
                 }
                 const TraceImage& image = context_.document.trace().images()[*index];
-                return SizeText::format(context_.document, isWidth ? image.width : image.height);
+                return sizetext::format(context_.document, isWidth ? image.width : image.height);
             };
             option.setText = [this, isWidth](const std::string& typed) {
                 const std::optional<std::size_t> index = chosen();
                 double value = 0.0;
-                if (!index.has_value() || !SizeText::parse(context_.document, typed, value)) {
+                if (!index.has_value() || !sizetext::parse(context_.document, typed, value)) {
                     context_.say("'" + typed + "' is not a length");
                     return false;
                 }

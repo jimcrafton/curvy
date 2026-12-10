@@ -328,13 +328,13 @@ namespace curvy {
         style().markDirty();
     }
 
-    Rulers::Region CanvasView::rulerAt(const Point& viewPoint) const {
+    rulers::Region CanvasView::rulerAt(const Point& viewPoint) const {
         const Rect client = getClientBounds();
-        return Rulers::regionAt(viewPoint.x - client.left(), viewPoint.y - client.top(), rulersVisible_ && document_ != nullptr);
+        return rulers::regionAt(viewPoint.x - client.left(), viewPoint.y - client.top(), rulersVisible_ && document_ != nullptr);
     }
 
     std::optional<std::size_t> CanvasView::guideAt(const Point& viewPoint, float tolerancePx) const {
-        if (document_ == nullptr || !document_->guidesVisible() || rulerAt(viewPoint) != Rulers::Region::None) {
+        if (document_ == nullptr || !document_->guidesVisible() || rulerAt(viewPoint) != rulers::Region::None) {
             return std::nullopt;
         }
         const BLPoint at = toDocument(viewPoint);
@@ -408,7 +408,7 @@ namespace curvy {
     void CanvasView::updateRulers() {
         const bool show = rulersVisible_ && document_ != nullptr;
         const Size size = bounds().size();
-        constexpr float t = Rulers::kThickness;
+        constexpr float t = rulers::kThickness;
         topRuler_->setBounds(Rect(t, 0.0f, (std::max)(0.0f, size.width - t), t));
         leftRuler_->setBounds(Rect(0.0f, t, t, (std::max)(0.0f, size.height - t)));
         topRuler_->setVisible(show);
@@ -453,7 +453,7 @@ namespace curvy {
         onPaintTop(*this, ctx);
         if (document_ != nullptr && rulersVisible_) {
             ctx.set_fill_style(BLRgba32(Theme::argb(Theme::current().slot)));
-            ctx.fill_rect(BLRect(client.left(), client.top(), Rulers::kThickness, Rulers::kThickness));
+            ctx.fill_rect(BLRect(client.left(), client.top(), rulers::kThickness, rulers::kThickness));
         }
     }
 

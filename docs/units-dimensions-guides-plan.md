@@ -46,7 +46,7 @@ Things that are **not** there and affect scope:
 
 ```cpp
 enum class LengthUnit { Pixels, DisplayPoints, Points, Millimeters, Centimeters, Meters, Inches, Feet };
-// DisplayPoints = newui::DisplayUnit::Dip (1/96 in). Units::pointsPer(DisplayPoints) is 0.75 and does not read DisplayMetrics: the
+// DisplayPoints = newui::DisplayUnit::Dip (1/96 in). units::pointsPer(DisplayPoints) is 0.75 and does not read DisplayMetrics: the
 // screen DPI scale is a view concern (it sizes UI), not a property of the artwork. The parser accepts the suffix "dip" so it is
 // compatible with newui's DisplayValue strings; Picas stays for the dialog only if wanted.
 enum class AngleUnit  { Degrees, Radians };
@@ -79,7 +79,7 @@ public:
   so converting a document between mm and inches loses nothing. A document keeps its own `ppi` for the Pixels unit.
 - **Parameter tags:** `quantity:length`, `quantity:angle`, optional `quantity:area` is **not** planned. Tag the real parameters in the
   node types that have lengths and angles (shape radius/size/position, transform translate/rotate, stroke width, brush widths). `NodePanel::Entry` gains
-  `quantity` read next to `unit`/`min`/`max`; when set the row shows `Units::fromPoints(value)` with the unit's short name and parses typed
+  `quantity` read next to `unit`/`min`/`max`; when set the row shows `units::fromPoints(value)` with the unit's short name and parses typed
   text with `parseLength` (so "5mm" works in a pixel document); min/max and the scrub step (`unit:`) are converted along with it.
   Scrubbing still steps by the displayed unit. Same change in `TransformPanel` (its rows are length and angle by construction) and
   `ToolOption` (add an optional `quantity` field next to `min`/`max`).
@@ -126,10 +126,10 @@ public:
   shows the Arc angle from its sweep parameter, at the arc's midpoint. A single open or closed curve shows CurveLength (flattened path
   length via the existing flatten code). Shape kind is read from the node type of `nodeForShapeKey`, so this is a table of node
   type -> (which parameters mean radius, sweep) kept in one place (`DimensionEditor`), not scattered through tools.
-- **D2 Display.** Value formatted with `Units::format` in the document's units; hidden when the box is smaller than ~24 px on screen (or the
+- **D2 Display.** Value formatted with `units::format` in the document's units; hidden when the box is smaller than ~24 px on screen (or the
   label would cover the box) and while a drag moves the selection. A setting `Settings::showDimensions`.
 - **D3 Edit by typing.** Double-click a label (`Tool::inputDoubleClick`, system double-click, as groups do) opens a small `TextBox` placed over the
-  label on the canvas. Enter parses with `Units::parseLength/Angle` (so "12mm" works), Esc cancels, one undo step. `apply`:
+  label on the canvas. Enter parses with `units::parseLength/Angle` (so "12mm" works), Esc cancels, one undo step. `apply`:
   - a parametric target (circle radius, arc sweep): set the node parameter (`setParam`), the same call the Node panel uses;
   - Width/Height on a general selection: scale about the box's anchor (opposite edge; Shift on commit = about centre, a setting later) by
     `new/old`, by editing the object's transform node, the same operation the Transform panel uses. Proportional constrain follows the
@@ -173,7 +173,7 @@ bool removeGuide(std::size_t);   bool clearGuides();   bool guidesLocked() const
 
 ## Status
 
-- **U1 done.** **U2 done (2026-11-18):** `Quantity` (None/Length/Angle) and `Units::toDisplay`, `parseQuantity`, `displayScale` are the one conversion
+- **U1 done.** **U2 done (2026-11-18):** `Quantity` (None/Length/Angle) and `units::toDisplay`, `parseQuantity`, `displayScale` are the one conversion
   path; `NodePanel::Entry::quantity` and `TransformPanel`'s parameter table use it. Tagged: transform `tx ty px py` (length) and `rot skew`
   (angle) and circle `radius cx cy` in jitnodes, stroke `width` in `appearancenode.cpp`. Node parameter angles are stored in degrees (audited).
   Settings: `workspace.defaultLength` / `defaultAngle` (dialog rows on the Workspace page). Not done: `ToolOption::quantity` (no tool has a
@@ -186,14 +186,14 @@ bool removeGuide(std::size_t);   bool clearGuides();   bool guidesLocked() const
   G2's drag will need one (set without an undo step, then one step at the end, like `NumberScrubber`).
 
 - **G2 done (2026-11-18):** differences from the plan: the rulers are two `RulerView` child views of the canvas (`rulerview.h`; the canvas makes and places them, the corner it paints itself) and `CanvasView`
-  paints the guides; strips are `Rulers::kThickness` = 18 px ( `setRulersVisible`, driven by `Settings::rulersVisible` and the `view.toggleRulers` command), so no
+  paints the guides; strips are `rulers::kThickness` = 18 px ( `setRulersVisible`, driven by `Settings::rulersVisible` and the `view.toggleRulers` command), so no
   layout change. `Rulers` (`rulers.h`) is the pure tick arithmetic (1, 2, 5 x 10^n step at least 64 px apart, minor ticks 10/4/5 per step, labels in the
   document unit, zero at the page's top left). `GuideDrag` (`guidedrag.h`) is the gesture, above every tool: a press in the top ruler pulls out a
   horizontal guide, in the left ruler a vertical one, a press within 4 px of an unlocked visible guide picks it up. The drag only moves
   `CanvasView::setGuidePreview` (no document call, so no undo steps while dragging); the release makes the one edit: add, move, or remove when dropped
   back on its ruler (a new guide released on the ruler is cancelled). Pulling out of a ruler turns hidden guides on. `CanvasView::guideAt` and
   `CanvasView::snap(value, vertical)` (guides only, 6 px) are the hit test and the one snapping entry point; no tool calls `snap` yet (the Select tool
-  does not drag shapes). The pointer marker is on the rulers (`CanvasView::setPointer`; only the ruler marks itself dirty). Presses, moves and releases on a ruler are forwarded to the canvas, so the guide drag is unchanged. A dirty ruler still repaints the canvas under its strip, clipped, and that includes building every shape's path: measure on a big document. **G2 leftovers finished (2026-11-18):** the canvas shows a resize cursor over an unlocked guide; a click in the rulers' corner or a right click on a ruler opens the ruler menu (`WorkspaceController::rulerMenuEntries`: length and angle units with the document's ticked, show/lock/clear guides, reset origin); the ruler origin is `SketchDocument::rulerOrigin` (saved as `document.rulerOrigin`, Python `doc.ruler_origin`, setup not an undo step), `Rulers::ticks` counts from it, and dragging out of the corner sets it with a crosshair preview (`GuideDrag`); the View ring's Rulers slot opens a Rulers ring (Rulers, Guides, Lock guides, Clear guides, Reset origin). Guide positions are still page coordinates. Settings has its own Units page (default length and angle). Not done: tools calling `snap`.
+  does not drag shapes). The pointer marker is on the rulers (`CanvasView::setPointer`; only the ruler marks itself dirty). Presses, moves and releases on a ruler are forwarded to the canvas, so the guide drag is unchanged. A dirty ruler still repaints the canvas under its strip, clipped, and that includes building every shape's path: measure on a big document. **G2 leftovers finished (2026-11-18):** the canvas shows a resize cursor over an unlocked guide; a click in the rulers' corner or a right click on a ruler opens the ruler menu (`WorkspaceController::rulerMenuEntries`: length and angle units with the document's ticked, show/lock/clear guides, reset origin); the ruler origin is `SketchDocument::rulerOrigin` (saved as `document.rulerOrigin`, Python `doc.ruler_origin`, setup not an undo step), `rulers::ticks` counts from it, and dragging out of the corner sets it with a crosshair preview (`GuideDrag`); the View ring's Rulers slot opens a Rulers ring (Rulers, Guides, Lock guides, Clear guides, Reset origin). Guide positions are still page coordinates. Settings has its own Units page (default length and angle). Not done: tools calling `snap`.
 
 - **D1-D5 done (2026-11-18):** `DimensionEditor` (`dimensions.h`) and `DimensionOverlay` (`dimensionoverlay.h`, owned by `SelectTool`). Differences from the plan:
   the kinds are Width, Height, Radius (one circle) and CurveLength (one other shape, not editable); there is no ArcAngle (no arc node exists yet) and no
@@ -204,7 +204,7 @@ bool removeGuide(std::size_t);   bool clearGuides();   bool guidesLocked() const
   circle is edited by the same transform, not its `radius` parameter, so it works for every shape. `begin / preview / commit / cancel` is the live
   session (preview always restarts from the originals; cancel is `restoreGraph`), `apply` is the three in a row. The overlay recomputes the labels
   on every paint and hit test (no cache to go stale; paintTop already walks the selected shapes). Scrub step is the power of ten at or below one point in
-  the document unit (1 px, 0.1 mm, 0.01 in); the typed field takes anything `Units::parseQuantity` does. Escape cancels a scrub or the field.
+  the document unit (1 px, 0.1 mm, 0.01 in); the typed field takes anything `units::parseQuantity` does. Escape cancels a scrub or the field.
   `Settings::showDimensions` (Settings > Workspace > Dimensions). Python: `selection.dimensions()`, `doc.set_dimension(kind, value)`. Not done: the
   proportional-resize lock, Shift = about the centre, edge length (direct select), a GUI test (ask first).
 

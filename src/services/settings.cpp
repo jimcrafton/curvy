@@ -250,8 +250,8 @@ namespace curvy {
         flag("showDimensions", showDimensions);
         flag("hintsFade", hintsFade);
         number("recentLength", recentLength);
-        text("defaultLength", Units::name(defaultUnits.length));
-        text("defaultAngle", Units::name(defaultUnits.angle));
+        text("defaultLength", units::name(defaultUnits.length));
+        text("defaultAngle", units::name(defaultUnits.angle));
         b["workspace"] = b.pop();
 
         b.push_object();
@@ -384,10 +384,10 @@ namespace curvy {
             readInt(g, "recentLength", recentLength, 0, 50);
             json5::value unitName;
             if (find(g, "defaultLength", unitName) && unitName.is_string()) {
-                defaultUnits.length = Units::lengthFromName(unitName.get_c_str()).value_or(defaultUnits.length);
+                defaultUnits.length = units::lengthFromName(unitName.get_c_str()).value_or(defaultUnits.length);
             }
             if (find(g, "defaultAngle", unitName) && unitName.is_string()) {
-                defaultUnits.angle = Units::angleFromName(unitName.get_c_str()).value_or(defaultUnits.angle);
+                defaultUnits.angle = units::angleFromName(unitName.get_c_str()).value_or(defaultUnits.angle);
             }
         }
         if (group(root, "pen", g)) {

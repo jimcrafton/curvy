@@ -11,7 +11,7 @@
 #include <filesystem>
 
 using curvy::ObjectNode;
-using curvy::ObjectTree;
+namespace objecttree = curvy::objecttree;
 using curvy::SketchDocument;
 
 namespace {
@@ -25,15 +25,15 @@ namespace {
     void buildLarge(SketchDocument& document) {
         document.newBlank("Large", 1920.0f, 1080.0f);
         jitnodes::Network& root = document.network();
-        const jitnodes::NodeId rootMerge = ObjectTree::ensureRootMerge(root);
+        const jitnodes::NodeId rootMerge = objecttree::ensureRootMerge(root);
         for (int l = 0; l < kLayers; ++l) {
-            ObjectNode& layer = *ObjectTree::objectAt(root, ObjectTree::addObject(root, rootMerge, curvy::layerTag, "Layer" + std::to_string(l + 1)));
+            ObjectNode& layer = *objecttree::objectAt(root, objecttree::addObject(root, rootMerge, curvy::layerTag, "Layer" + std::to_string(l + 1)));
             for (int g = 0; g < kGroupsPerLayer; ++g) {
-                ObjectNode& group = *ObjectTree::objectAt(layer.network(), ObjectTree::addObject(layer.network(), layer.mergeId(), curvy::groupTag, "Group" + std::to_string(g + 1)));
+                ObjectNode& group = *objecttree::objectAt(layer.network(), objecttree::addObject(layer.network(), layer.mergeId(), curvy::groupTag, "Group" + std::to_string(g + 1)));
                 for (int c = 0; c < kCirclesPerGroup; ++c) {
                     const float x = 40.0f + float((l * 61 + c * 37) % 1840);
                     const float y = 40.0f + float((g * 97 + c * 53) % 1000);
-                    ObjectTree::addCircle(group.network(), group.mergeId(), x, y, 12.0f + float(c % 9), newui::Color(0.2f + 0.01f * float(l % 40), 0.4f, 0.8f - 0.03f * float(g), 0.7f));
+                    objecttree::addCircle(group.network(), group.mergeId(), x, y, 12.0f + float(c % 9), newui::Color(0.2f + 0.01f * float(l % 40), 0.4f, 0.8f - 0.03f * float(g), 0.7f));
                 }
             }
         }

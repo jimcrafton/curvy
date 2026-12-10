@@ -28,11 +28,11 @@ namespace {
                 auto& layerObject = static_cast<curvy::ObjectNode&>(document_.node(layer));
                 layerXforms_.emplace_back(document_.scopeOfSubnet(layer), layerObject.xformId());
                 for (int g = 0; g < groups; ++g) {
-                    const jitnodes::NodeId groupId = curvy::ObjectTree::addObject(layerObject.network(), layerObject.mergeId(), curvy::groupTag, "");
-                    auto& group = *curvy::ObjectTree::objectAt(layerObject.network(), groupId);
+                    const jitnodes::NodeId groupId = curvy::objecttree::addObject(layerObject.network(), layerObject.mergeId(), curvy::groupTag, "");
+                    auto& group = *curvy::objecttree::objectAt(layerObject.network(), groupId);
                     jitnodes::NodeId first = jitnodes::invalidNodeId;
                     for (int c = 0; c < circles; ++c) {
-                        const jitnodes::NodeId fill = curvy::ObjectTree::addCircle(group.network(), group.mergeId(), float(10 + (c % 10) * 12),
+                        const jitnodes::NodeId fill = curvy::objecttree::addCircle(group.network(), group.mergeId(), float(10 + (c % 10) * 12),
                                                                                     float(10 + (c / 10) * 12), 5.0f, newui::Color(0.2f, 0.4f, 0.8f, 0.5f));
                         first = first == jitnodes::invalidNodeId ? fill : first;
                     }

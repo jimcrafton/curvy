@@ -5,11 +5,11 @@
 
 namespace curvy {
 
-    std::string SwatchLinks::tag(std::uint32_t link, const std::string& group) {
+    std::string swatchlinks::tag(std::uint32_t link, const std::string& group) {
         return "swatch:" + std::to_string(link) + ":" + group;
     }
 
-    bool SwatchLinks::parse(const std::string& tag, std::uint32_t& link, std::string& group) {
+    bool swatchlinks::parse(const std::string& tag, std::uint32_t& link, std::string& group) {
         constexpr char prefix[] = "swatch:";
         if (tag.rfind(prefix, 0) != 0) {
             return false;
@@ -27,7 +27,7 @@ namespace curvy {
         return link != 0 && !group.empty();
     }
 
-    bool SwatchLinks::channels(const jitnodes::Node& node, const std::string& group, Channels& out) {
+    bool swatchlinks::channels(const jitnodes::Node& node, const std::string& group, Channels& out) {
         out = Channels();
         for (const std::string& name : node.floatNames()) {
             if (node.paramTagValue(name, "group").value_or("") != group || node.paramTagValue(name, "kind").value_or("") != "color") {
@@ -39,7 +39,7 @@ namespace curvy {
         return !out.r.empty() && !out.g.empty() && !out.b.empty();
     }
 
-    Palette DefaultPalette::make() {
+    Palette makeDefaultPalette() {
         Palette palette;
         palette.name = "Swatches";
         const Swatch colors[] = {

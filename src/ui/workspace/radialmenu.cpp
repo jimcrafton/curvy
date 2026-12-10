@@ -19,23 +19,23 @@ namespace curvy {
         BLRgba32 rgb(std::uint32_t value) { return BLRgba32(Theme::argb(value)); }
     }
 
-    Point RadialLayout::slotCenter(int index, int count, double phase) {
+    Point radiallayout::slotCenter(int index, int count, double phase) {
         const double angle = -kPi / 2.0 + 2.0 * kPi * (double(index) / double(std::max(count, 1)) + phase);
         return Point(float(ringRadius * std::cos(angle)), float(ringRadius * std::sin(angle)));
     }
 
-    bool RadialLayout::slotOnLeft(int index, int count, double phase) {
+    bool radiallayout::slotOnLeft(int index, int count, double phase) {
         const Point at = slotCenter(index, count, phase);
         return double(at.x) < -0.2 * ringRadius;
     }
 
-    Point RadialLayout::optionBoxCenter(int index, int count, double phase) {
+    Point radiallayout::optionBoxCenter(int index, int count, double phase) {
         const Point at = slotCenter(index, count, phase);
         const double inset = slotWidth * 0.5 - 17.0;
         return Point(float(double(at.x) + (slotOnLeft(index, count, phase) ? -inset : inset)), at.y);
     }
 
-    int RadialLayout::slotAt(double dx, double dy, int count, double phase) {
+    int radiallayout::slotAt(double dx, double dy, int count, double phase) {
         const double distance = std::hypot(dx, dy);
         if (distance < hubRadius) {
             return hub;
@@ -60,11 +60,11 @@ namespace curvy {
         ring_ = ring;
         openedByPress_ = openedByPress;
         const Rect client = getClientBounds();
-        const double margin = RadialLayout::ringRadius + RadialLayout::slotWidth * 0.5 + 26.0;   // room for the option boxes past the slots
+        const double margin = radiallayout::ringRadius + radiallayout::slotWidth * 0.5 + 26.0;   // room for the option boxes past the slots
         const double x = std::clamp(double(center.x), client.left() + margin, std::max(client.left() + margin, client.left() + client.width() - margin));
         const double y = std::clamp(double(center.y), client.top() + margin, std::max(client.top() + margin, client.top() + client.height() - margin));
         center_ = Point(float(x), float(y));
-        hot_ = RadialLayout::hub;
+        hot_ = radiallayout::hub;
         open_ = true;
         setVisible(true);
         style().markDirty();
@@ -79,7 +79,7 @@ namespace curvy {
     }
 
     int RadialMenu::hitAt(const Point& pt) const {
-        return RadialLayout::slotAt(double(pt.x) - double(center_.x), double(pt.y) - double(center_.y), int(ring_.slots.size()), ring_.phase());
+        return radiallayout::slotAt(double(pt.x) - double(center_.x), double(pt.y) - double(center_.y), int(ring_.slots.size()), ring_.phase());
     }
 
     int RadialMenu::optionBoxAt(const Point& pt) const {
@@ -88,8 +88,8 @@ namespace curvy {
             if (ring_.slots[std::size_t(i)].optionsCommand.empty()) {
                 continue;
             }
-            const Point box = RadialLayout::optionBoxCenter(i, count, ring_.phase());
-            if (std::hypot(double(pt.x) - double(center_.x) - double(box.x), double(pt.y) - double(center_.y) - double(box.y)) <= RadialLayout::optionBoxReach) {
+            const Point box = radiallayout::optionBoxCenter(i, count, ring_.phase());
+            if (std::hypot(double(pt.x) - double(center_.x) - double(box.x), double(pt.y) - double(center_.y) - double(box.y)) <= radiallayout::optionBoxReach) {
                 return i;
             }
         }
@@ -98,13 +98,13 @@ namespace curvy {
 
     void RadialMenu::choose(int hit, bool options) {
         std::string command;
-        if (hit == RadialLayout::hub) {
+        if (hit == radiallayout::hub) {
             command = ring_.hubCommand;
         } else if (hit >= 0 && hit < int(ring_.slots.size())) {
             const RadialSlot& slot = ring_.slots[std::size_t(hit)];
             command = options && !slot.optionsCommand.empty() ? slot.optionsCommand : slot.command;
             if (options && !slot.optionsCommand.empty()) {
-                const Point box = RadialLayout::optionBoxCenter(hit, int(ring_.slots.size()), ring_.phase());
+                const Point box = radiallayout::optionBoxCenter(hit, int(ring_.slots.size()), ring_.phase());
                 optionAnchor_ = Point(center_.x + box.x, center_.y + box.y);
             }
         }
@@ -153,7 +153,7 @@ namespace curvy {
             return SyncReturn::Handled;
         }
         const int hit = hitAt(pt);
-        if (hit == RadialLayout::outside) {
+        if (hit == radiallayout::outside) {
             close();
         } else {
             choose(hit);
@@ -179,7 +179,7 @@ namespace curvy {
         }
         // The press that opened the ring is let go: over a slot that is a flick; on the hub or outside it stays open for a tap.
         openedByPress_ = false;
-        const int hit = optionBoxAt(pt) >= 0 ? RadialLayout::outside : hitAt(pt);   // letting go on an option box is not a flick onto the slot
+        const int hit = optionBoxAt(pt) >= 0 ? radiallayout::outside : hitAt(pt);   // letting go on an option box is not a flick onto the slot
         if (hit >= 0) {
             choose(hit);
         }
@@ -199,12 +199,12 @@ namespace curvy {
         const double cx = double(center_.x), cy = double(center_.y);
 
         ctx.set_fill_style(BLRgba32(0x30000000u));
-        ctx.fill_circle(BLCircle(cx, cy, RadialLayout::ringRadius + RadialLayout::slotHeight));
+        ctx.fill_circle(BLCircle(cx, cy, radiallayout::ringRadius + radiallayout::slotHeight));
 
         for (int i = 0; i < count; ++i) {
             const RadialSlot& slot = ring_.slots[std::size_t(i)];
-            const Point at = RadialLayout::slotCenter(i, count, ring_.phase());
-            const double w = RadialLayout::slotWidth, h = RadialLayout::slotHeight;
+            const Point at = radiallayout::slotCenter(i, count, ring_.phase());
+            const double w = radiallayout::slotWidth, h = radiallayout::slotHeight;
             const double x = cx + double(at.x) - w * 0.5, y = cy + double(at.y) - h * 0.5;
             const bool enabled = commandEnabled(slot.command);
             const bool hot = i == hot_ && enabled;   // a slot that does nothing never lights up
@@ -219,7 +219,7 @@ namespace curvy {
                 constexpr double chip = 17.0, gap = 6.0, boxZone = 26.0;
                 const bool isSubRing = slot.command.rfind("ring.", 0) == 0;
                 const bool hasBox = !slot.optionsCommand.empty() || isSubRing;
-                const bool left = RadialLayout::slotOnLeft(i, count, ring_.phase());
+                const bool left = radiallayout::slotOnLeft(i, count, ring_.phase());
                 const double labelWidth = double(font.measureText(slot.label).width);
                 const double contentWidth = (slot.key.empty() ? 0.0 : chip + gap) + labelWidth;
                 const double zoneLeft = x + h * 0.35 + (hasBox && left ? boxZone : 0.0);
@@ -262,7 +262,7 @@ namespace curvy {
                 // is not built.
                 const bool boxEnabled = commandEnabled(slot.optionsCommand);
                 const auto boxColor = [boxEnabled](std::uint32_t color) { return boxEnabled ? rgb(color) : BLRgba32(Theme::argb(color, 0x70)); };
-                const Point box = RadialLayout::optionBoxCenter(i, count, ring_.phase());
+                const Point box = radiallayout::optionBoxCenter(i, count, ring_.phase());
                 const double bx = cx + double(box.x) - 8.0, by = cy + double(box.y) - 6.75;
                 ctx.set_fill_style(hot ? BLRgba32(0x30000000u) : boxColor(theme.bgSurface));
                 ctx.fill_round_rect(BLRoundRect(bx, by, 16.0, 13.5, 2.7));
@@ -275,11 +275,11 @@ namespace curvy {
         }
 
         const bool hubEnabled = ring_.hubCommand.empty() || commandEnabled(ring_.hubCommand);
-        ctx.set_fill_style(hot_ == RadialLayout::hub && hubEnabled ? rgb(theme.slot) : rgb(theme.bgSurface));
-        ctx.fill_circle(BLCircle(cx, cy, RadialLayout::hubRadius));
+        ctx.set_fill_style(hot_ == radiallayout::hub && hubEnabled ? rgb(theme.slot) : rgb(theme.bgSurface));
+        ctx.fill_circle(BLCircle(cx, cy, radiallayout::hubRadius));
         ctx.set_stroke_style(rgb(theme.highlight));
         ctx.set_stroke_width(2.0);
-        ctx.stroke_circle(BLCircle(cx, cy, RadialLayout::hubRadius - 1.0));
+        ctx.stroke_circle(BLCircle(cx, cy, radiallayout::hubRadius - 1.0));
         if (blFont != nullptr && blFont->is_valid()) {
             const float titleWidth = font.measureText(ring_.title).width;
             ctx.set_fill_style(rgb(theme.textPrimary));

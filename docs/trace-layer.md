@@ -24,7 +24,7 @@ Guide shapes drawn over the artwork: reference outlines, and later the snap targ
   `Kind::Line` (`x`, `y` start, `width`, `height` the vector to the end, so the file entry and `translated()` are shared). More kinds
   (polygon, curve) add a `Kind` and a branch in `valid()`, `bounds()`, `path()`, `snapPoints()`, `segments()` (hit testing is `distanceTo()`, built
   on `segments()`), `paintItemAs()` and the Python wrapper.
-- `TraceDimensions` (`tracedimensions.h`): the figures of a trace shape and how one is changed, pure functions on `TraceItem` values (lengths in
+- `tracedimensions` (`tracedimensions.h`): the figures of a trace shape and how one is changed, pure functions on `TraceItem` values (lengths in
   points, angles in degrees): `figures(item)` and `apply(item, name, value)` (nothing when read-only, unknown or the value does not fit). Rect and
   ellipse: `width`, `height` (top left stays). Line: `length` (the start and direction stay; there is no angle figure, it could only move one end). Arc:
   `radius` (centre, start angle and sweep stay), `sweep` (0..360 exclusive, direction stays) and `length`; three points on a line give a read-only
@@ -121,7 +121,7 @@ and are not exported. The sheet shows while the layer has pictures too.
 - `TraceImageTool` (`traceimagetool.h`, id `traceImage`, Layer ring I): click a picture to choose it, drag to move, drag a corner handle to resize in
   proportion about the opposite corner (`TraceImage::withCornerAt`), Delete or Backspace removes, Esc drops a drag or the choice. A change is one undo
   step when the button is released. Its options card opens with the tool (and after **Place image**) and stays open while the tool is current: **Width** and
-  **Height** are typed in the document's unit ("300", "3mm", "2.5in"; `SizeText`), **Keep proportions** (on by default) makes the other side follow, and
+  **Height** are typed in the document's unit ("300", "3mm", "2.5in"; `sizetext`), **Keep proportions** (on by default) makes the other side follow, and
   **Opacity %** is a slider (0 to 100); each entry is one undo step and the top left corner stays put. A word or a size not above zero is refused and the field goes back.
   **Place image** (`trace.placeImage`, Layer ring P) opens a file dialog, places the picture and makes it the chosen one in this tool.
 - There is no calibration tool (it was removed 2026-11-21: setting a scale from two clicks was confusing). To make a picture a known real size, type its

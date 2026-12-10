@@ -10,7 +10,7 @@
 namespace curvy {
 
     // A swatch: a colour (red, green, blue and alpha in 0..1) with an optional name. A plain one (link 0) is a copy of the colour: nothing refers
-    // to it. A linked one has a number that is unique in the document; a colour row that was given it carries the node tag SwatchLinks::tag(link, group),
+    // to it. A linked one has a number that is unique in the document; a colour row that was given it carries the node tag swatchlinks::tag(link, group),
     // and changing the swatch's colour recolours every such row (see SketchDocument::replaceSwatch).
     // @reflect ignore=true
     struct Swatch {
@@ -23,17 +23,17 @@ namespace curvy {
     };
 
     // The node tags and parameters that tie a colour row to a linked swatch.
-    // @reflect ignore=true
-    struct SwatchLinks {
+    namespace swatchlinks {
         // "swatch:<link>:<group>", group being the colour row's group tag (the colour parameters tagged group:<group> and kind:color).
-        static std::string tag(std::uint32_t link, const std::string& group);
-        static bool parse(const std::string& tag, std::uint32_t& link, std::string& group);
+        std::string tag(std::uint32_t link, const std::string& group);
+        bool parse(const std::string& tag, std::uint32_t& link, std::string& group);
         // The parameter names of the colour row `group` of a node (channel:r|g|b|a tags); false without r, g and b. `a` stays empty without alpha.
+        // @reflect ignore=true
         struct Channels {
             std::string r, g, b, a;
         };
-        static bool channels(const jitnodes::Node& node, const std::string& group, Channels& out);
-    };
+        bool channels(const jitnodes::Node& node, const std::string& group, Channels& out);
+    }
 
     // How a colour is used in the graph: `rows` colour rows (a fill's or a stroke's colour) have it, in `groups` different networks (a layer's or a
     // group's contents). Colours are compared as 8-bit values.
@@ -54,9 +54,6 @@ namespace curvy {
     };
 
     // The swatches a new document starts with: black, white, three greys and the primary and secondary colours.
-    // @reflect ignore=true
-    struct DefaultPalette {
-        static Palette make();
-    };
+    Palette makeDefaultPalette();
 
 }

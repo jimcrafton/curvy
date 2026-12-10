@@ -59,11 +59,11 @@ namespace curvy {
             return combo;
         };
         std::vector<std::string> lengthNames;
-        for (int i = 0; i < Units::kLengthCount; ++i) {
-            lengthNames.push_back(Units::name(LengthUnit(i)));
+        for (int i = 0; i < units::kLengthCount; ++i) {
+            lengthNames.push_back(units::name(LengthUnit(i)));
         }
         lengthUnit_ = makeCombo("documentLengthUnit", lengthNames);
-        angleUnit_ = makeCombo("documentAngleUnit", {Units::name(AngleUnit::Degrees), Units::name(AngleUnit::Radians)});
+        angleUnit_ = makeCombo("documentAngleUnit", {units::name(AngleUnit::Degrees), units::name(AngleUnit::Radians)});
         const auto commit = [this](DropDownList&) {
             if (!refreshing_ && lengthUnit_->selectedIndex() && angleUnit_->selectedIndex()) {
                 document_.setUnits(DocumentUnits{LengthUnit(*lengthUnit_->selectedIndex()), AngleUnit(*angleUnit_->selectedIndex())});
@@ -139,8 +139,8 @@ namespace curvy {
         name_->setText(document_.name());
         const DocumentUnits& units = document_.units();
         const double ppi = double(document_.ppi());
-        page_->setText(Units::number(Units::fromPoints(double(document_.pageWidth()), units.length, ppi)) + " x " +
-                       Units::number(Units::fromPoints(double(document_.pageHeight()), units.length, ppi)) + " " + Units::name(units.length));
+        page_->setText(units::number(units::fromPoints(double(document_.pageWidth()), units.length, ppi)) + " x " +
+                       units::number(units::fromPoints(double(document_.pageHeight()), units.length, ppi)) + " " + units::name(units.length));
         refreshing_ = true;
         lengthUnit_->setSelectedIndex(std::size_t(units.length));
         angleUnit_->setSelectedIndex(std::size_t(units.angle));

@@ -817,7 +817,7 @@ namespace curvy {
         std::vector<jitnodes::Keyframe> keys = found->second;
         for (std::size_t i = 0; i < keys.size(); ++i) {
             if (std::fabs(keys[i].time - drag.key.time) < 1e-9) {
-                TimelineCurves::setHandle(keys, i, drag.out, drag.to, fps(), drag.broken);
+                timelinecurves::setHandle(keys, i, drag.out, drag.to, fps(), drag.broken);
                 document.setGraphKeyframesLive(param.first, param.second, std::move(keys));
                 return;
             }

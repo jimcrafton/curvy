@@ -296,7 +296,7 @@ namespace curvy {
 
     std::vector<std::string> GeneratorPreviewStrip::strokeChoices() const {
         std::vector<std::string> names = {"Last stroke"};
-        for (const std::string& name : TestStrokes::names()) {
+        for (const std::string& name : teststrokes::names()) {
             names.push_back(name);
         }
         return names;
@@ -338,9 +338,9 @@ namespace curvy {
 
     StrokeData GeneratorPreviewStrip::strokeFor(const std::string& name) const {
         if (name == "Last stroke") {
-            return last_.size() >= 2 ? last_ : TestStrokes::make("Slow curve");
+            return last_.size() >= 2 ? last_ : teststrokes::make("Slow curve");
         }
-        return TestStrokes::make(name);
+        return teststrokes::make(name);
     }
 
     void GeneratorPreviewStrip::refresh() {

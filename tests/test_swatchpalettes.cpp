@@ -155,7 +155,7 @@ namespace {
             fill = document.addCircle(layer, 0.0f, 0.0f, 5.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
             index = 5;   // "Red"
         }
-        void tie() { document.node(fill).addTag(curvy::SwatchLinks::tag(document.palettes()[0].swatches[index].link, "color")); }
+        void tie() { document.node(fill).addTag(curvy::swatchlinks::tag(document.palettes()[0].swatches[index].link, "color")); }
         float red() { return document.node(fill).getFloat("r"); }
         bool tied() { return std::any_of(document.node(fill).tags().begin(), document.node(fill).tags().end(), [](const std::string& tag) { return tag.rfind("swatch:", 0) == 0; }); }
 

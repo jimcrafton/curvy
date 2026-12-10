@@ -114,7 +114,7 @@ namespace curvy {
                 onChipPressed(*this, row);
                 return SyncReturn(SyncReturn::Handled);
             }
-            if (row < shown_->rows.size() && shown_->curves && TimelineCurves::isCurve(shown_->rows[row])) {
+            if (row < shown_->rows.size() && shown_->curves && timelinecurves::isCurve(shown_->rows[row])) {
                 const auto now = std::chrono::steady_clock::now();
                 if (lastPressRow_ == row && now - lastPressAt_ <= kDoublePress) {
                     lastPressRow_.reset();
@@ -134,7 +134,7 @@ namespace curvy {
     }
 
     bool TimelineHeaders::onChip(std::size_t row, float x) const {
-        if (shown_ == nullptr || !shown_->curves || row >= shown_->rows.size() || !TimelineCurves::isCurve(shown_->rows[row])) {
+        if (shown_ == nullptr || !shown_->curves || row >= shown_->rows.size() || !timelinecurves::isCurve(shown_->rows[row])) {
             return false;
         }
         const float left = chipLeft(row);
@@ -191,9 +191,9 @@ namespace curvy {
                 ctx.fill_round_rect(BLRoundRect(x, cy - 5.0, 10.0, 10.0, 2.0));
                 x += 16.0;
             } else if (row.kind == TimelineRowKind::Param) {
-                if (shown_->curves && TimelineCurves::isCurve(row)) {
-                    const CurveId id = TimelineCurves::idOf(row);
-                    const BLRgba32 ink = colour(row.expression.empty() ? TimelineCurves::colourOf(row.param) : theme.expression);
+                if (shown_->curves && timelinecurves::isCurve(row)) {
+                    const CurveId id = timelinecurves::idOf(row);
+                    const BLRgba32 ink = colour(row.expression.empty() ? timelinecurves::colourOf(row.param) : theme.expression);
                     const BLCircle chip(chipLeft(i) + 6.0, cy, 5.5);
                     if (shown_->hidden.count(id) != 0) {
                         ctx.set_stroke_style(ink);
@@ -235,11 +235,11 @@ namespace curvy {
             std::uint32_t labelAlpha = 0xFF;
             std::string label = row.label;
             if (shown_->curves && row.kind == TimelineRowKind::Param) {
-                const CurveId id = TimelineCurves::idOf(row);
+                const CurveId id = timelinecurves::idOf(row);
                 if (shown_->edited == id) {
                     label += "  (editing)";
                     labelColour = theme.textPrimary;
-                } else if (shown_->hidden.count(id) != 0 || !TimelineCurves::isCurve(row)) {
+                } else if (shown_->hidden.count(id) != 0 || !timelinecurves::isCurve(row)) {
                     labelAlpha = 0x70;
                 }
             }
@@ -417,7 +417,7 @@ namespace curvy {
 
     Point TimelineLanes::keyPoint(std::size_t row, std::size_t key) const {
         const TimelineRow& shown = shown_->rows[row];
-        const std::optional<TimelineValueRange> range = rangeOf(TimelineCurves::idOf(shown));
+        const std::optional<TimelineValueRange> range = rangeOf(timelinecurves::idOf(shown));
         const float x = scale().x(shown.keys[key].frame);
         const Rect bounds = getClientBounds();
         return Point(x, range ? yOf(*range, shown.keyframes[key].value) : bounds.top() + bounds.height() * 0.5f);
@@ -428,10 +428,10 @@ namespace curvy {
             return false;
         }
         const TimelineRow& shown = shown_->rows[row];
-        if (!TimelineCurves::isCurve(shown) || !shown.expression.empty()) {
+        if (!timelinecurves::isCurve(shown) || !shown.expression.empty()) {
             return false;
         }
-        const CurveId id = TimelineCurves::idOf(shown);
+        const CurveId id = timelinecurves::idOf(shown);
         return shown_->hidden.count(id) == 0 && (!shown_->edited || *shown_->edited == id) && rangeOf(id).has_value();
     }
 
@@ -448,12 +448,12 @@ namespace curvy {
                 continue;
             }
             const TimelineRow& row = shown_->rows[i];
-            const TimelineValueRange range = *rangeOf(TimelineCurves::idOf(row));
+            const TimelineValueRange range = *rangeOf(timelinecurves::idOf(row));
             for (std::size_t k = 0; k < row.keyframes.size(); ++k) {
                 if (shown_->selected.count(KeyRef{row.node, row.param, row.keyframes[k].time}) == 0) {
                     continue;
                 }
-                const TimelineKeyHandles handles = TimelineCurves::handlesOf(row.keyframes, k, shown_->state.fps);
+                const TimelineKeyHandles handles = timelinecurves::handlesOf(row.keyframes, k, shown_->state.fps);
                 for (const bool out : {false, true}) {
                     const std::optional<TimelineCurvePoint>& handle = out ? handles.out : handles.in;
                     if (!handle) {
@@ -582,10 +582,10 @@ namespace curvy {
         drag.scale = (keys & kmCtrl) != 0;
         const double height = (std::max)(double(getClientBounds().height()) - 2.0 * kCurvePad, 1.0);
         for (const TimelineRow& row : shown_->rows) {
-            if (drag.scale || !TimelineCurves::isCurve(row)) {
+            if (drag.scale || !timelinecurves::isCurve(row)) {
                 continue;
             }
-            const CurveId id = TimelineCurves::idOf(row);
+            const CurveId id = timelinecurves::idOf(row);
             if (const std::optional<TimelineValueRange> range = rangeOf(id)) {
                 drag.valueOffset[id] = -double(dy) * (range->high - range->low) / height;
             }
@@ -636,8 +636,8 @@ namespace curvy {
 
         for (std::size_t i = 0; i < shown_->rows.size(); ++i) {
             const TimelineRow& row = shown_->rows[i];
-            const CurveId id = TimelineCurves::idOf(row);
-            if (!TimelineCurves::isCurve(row) || shown_->hidden.count(id) != 0) {
+            const CurveId id = timelinecurves::idOf(row);
+            if (!timelinecurves::isCurve(row) || shown_->hidden.count(id) != 0) {
                 continue;
             }
             const std::optional<TimelineValueRange> range = rangeOf(id);
@@ -646,12 +646,12 @@ namespace curvy {
             }
             const bool expression = !row.expression.empty();
             const bool thin = shown_->edited && *shown_->edited != id;
-            const std::uint32_t ink = expression ? theme.expression : TimelineCurves::colourOf(row.param);
+            const std::uint32_t ink = expression ? theme.expression : timelinecurves::colourOf(row.param);
             BLPath path;
             bool penDown = false;
             for (double x = bounds.left(); x <= double(bounds.right()) + 2.0; x += 2.0) {
                 const double frame = double(at.range.first) + (x - double(at.left)) / double(at.pixelsPerFrame);
-                const double y = yOf(*range, TimelineCurves::valueAt(row, frame, fps));
+                const double y = yOf(*range, timelinecurves::valueAt(row, frame, fps));
                 const bool on = !expression || int((x - double(bounds.left())) / 6.0) % 2 == 0;
                 if (on && penDown) {
                     path.line_to(x, y);
@@ -671,7 +671,7 @@ namespace curvy {
                 const Point point = keyPoint(i, k);
                 const bool selected = !thin && shown_->selected.count(KeyRef{row.node, row.param, row.keyframes[k].time}) != 0;
                 if (selected) {
-                    const TimelineKeyHandles handles = TimelineCurves::handlesOf(row.keyframes, k, fps);
+                    const TimelineKeyHandles handles = timelinecurves::handlesOf(row.keyframes, k, fps);
                     for (const std::optional<TimelineCurvePoint>& handle : {handles.in, handles.out}) {
                         if (!handle) {
                             continue;

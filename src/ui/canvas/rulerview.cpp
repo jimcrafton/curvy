@@ -52,7 +52,7 @@ namespace curvy {
         }
         const Theme& theme = Theme::current();
         const double width = double(bounds().width()), height = double(bounds().height());
-        const double thickness = double(Rulers::kThickness);
+        const double thickness = double(rulers::kThickness);
         const BLRgba32 edge(Theme::argb(theme.border)), ink(Theme::argb(theme.textMuted));
 
         ctx.set_fill_style(BLRgba32(Theme::argb(theme.bgSurface)));
@@ -69,7 +69,7 @@ namespace curvy {
         const BLPoint page = canvas_.toView(BLPoint(0.0, 0.0));
         const double offset = horizontal_ ? page.x - double(bounds().left()) : page.y - double(bounds().top());
         const double extent = horizontal_ ? width : height;
-        const std::vector<Rulers::Tick> ticks = Rulers::ticks(-offset / zoom, (extent - offset) / zoom, zoom, document->units().length, double(document->ppi()), 5.0,
+        const std::vector<rulers::Tick> ticks = rulers::ticks(-offset / zoom, (extent - offset) / zoom, zoom, document->units().length, double(document->ppi()), 5.0,
                                                                     horizontal_ ? document->rulerOrigin().x : document->rulerOrigin().y);
 
         const Font font = uiFont(*this, 9.0f);
@@ -77,7 +77,7 @@ namespace curvy {
         const bool canWrite = blFont != nullptr && blFont->is_valid();
 
         ctx.set_stroke_style(ink);
-        for (const Rulers::Tick& tick : ticks) {
+        for (const rulers::Tick& tick : ticks) {
             const double at = std::floor(offset + tick.points * zoom) + 0.5;
             const double length = tick.major ? thickness - 2.0 : 5.0;
             if (horizontal_) {
@@ -86,7 +86,7 @@ namespace curvy {
                 ctx.stroke_line(BLPoint(thickness - length, at), BLPoint(thickness - 1.0, at));
             }
             if (tick.major && canWrite) {
-                const std::string label = Units::number(tick.value, 4);
+                const std::string label = units::number(tick.value, 4);
                 ctx.set_fill_style(ink);
                 if (horizontal_) {
                     ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(at + 3.0, 10.0)), *blFont, label.c_str(), label.size());

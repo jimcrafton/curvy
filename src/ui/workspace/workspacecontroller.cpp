@@ -623,7 +623,7 @@ namespace curvy {
         textHistory("text.redo", "Redo text", true, vkLetterY, kmCtrl)->bindings.push_back({"textInput", vkLetterZ, kmCtrl | kmShift});
         input_->registerSelectAllCommand();
         CommandRegistry::Entry& palette = commands_->add(*this, "app.commandPalette", "Command palette...", "Edit", [this] {
-            const std::string chosen = CommandPalette::choose(frame_, commands(), commands_->keyMap());
+            const std::string chosen = chooseCommand(frame_, commands(), commands_->keyMap());
             if (!chosen.empty()) {
                 runCommand(chosen);
             }

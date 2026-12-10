@@ -15,7 +15,7 @@
 
 namespace curvy {
 
-    // Shows and edits the figures of one trace shape. A click on a shape's outline chooses it and labels its figures (TraceDimensions: a rect's
+    // Shows and edits the figures of one trace shape. A click on a shape's outline chooses it and labels its figures (tracedimensions: a rect's
     // width and height, a line's length and angle, an arc's radius, sweep and length, a polyline's piece lengths); a click on empty canvas drops the
     // choice. A double-click on an editable label opens a field over it where a value is typed ("12", "3mm", "30" degrees), Enter applies it as one
     // undo step on the trace layer and Esc leaves it. Lengths and angles are shown and typed in the document's units. Nothing here touches the node

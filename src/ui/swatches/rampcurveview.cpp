@@ -20,7 +20,7 @@ namespace curvy {
 
     }
 
-    RampPainter::Frame RampPainter::frameFor(const RampModel& model, double left, double top, double width, double height) {
+    ramppainter::Frame ramppainter::frameFor(const RampModel& model, double left, double top, double width, double height) {
         Frame frame{left, top, width, height, 0.0, 1.0, 0.0, 1.0};
         for (const jitnodes::RampPoint& point : model.points()) {
             frame.positionLow = std::min(frame.positionLow, double(point.pos));
@@ -31,7 +31,7 @@ namespace curvy {
         return frame;
     }
 
-    void RampPainter::paint(BLContext& ctx, const RampModel& model, const Frame& frame, bool showPoints, bool showGrid, double pointRadius) {
+    void ramppainter::paint(BLContext& ctx, const RampModel& model, const Frame& frame, bool showPoints, bool showGrid, double pointRadius) {
         ctx.save();
         ctx.clip_to_rect(BLRect(frame.left - 1.0, frame.top - 1.0, frame.width + 2.0, frame.height + 2.0));
         if (showGrid) {
@@ -90,7 +90,7 @@ namespace curvy {
         }
     }
 
-    void RampPainter::paintGhost(BLContext& ctx, const RampModel& model, const Frame& frame, const std::vector<double>& positions) {
+    void ramppainter::paintGhost(BLContext& ctx, const RampModel& model, const Frame& frame, const std::vector<double>& positions) {
         if (positions.empty()) {
             return;
         }
@@ -129,9 +129,9 @@ namespace curvy {
     void RampThumbView::paint(BLContext& ctx) {
         const Rect client = getClientBounds();
         const double inset = 4.0;
-        const RampPainter::Frame frame = RampPainter::frameFor(model_, double(client.left()) + inset, double(client.top()) + inset,
+        const ramppainter::Frame frame = ramppainter::frameFor(model_, double(client.left()) + inset, double(client.top()) + inset,
                                                                 std::max(1.0, double(client.width()) - 2.0 * inset), std::max(1.0, double(client.height()) - 2.0 * inset));
-        RampPainter::paint(ctx, model_, frame, true, false, 2.5);
+        ramppainter::paint(ctx, model_, frame, true, false, 2.5);
     }
 
     RampCurveView::RampCurveView(RampModel& model) : model_(model) {
@@ -155,18 +155,18 @@ namespace curvy {
         };
     }
 
-    RampPainter::Frame RampCurveView::frame() const {
+    ramppainter::Frame RampCurveView::frame() const {
         if (drag_) {
             return *drag_;
         }
         const Rect client = getClientBounds();
         const double inset = 14.0;
-        return RampPainter::frameFor(model_, double(client.left()) + inset, double(client.top()) + inset,
+        return ramppainter::frameFor(model_, double(client.left()) + inset, double(client.top()) + inset,
                                      std::max(1.0, double(client.width()) - 2.0 * inset), std::max(1.0, double(client.height()) - 2.0 * inset));
     }
 
     Point RampCurveView::pointPosition(std::size_t index) const {
-        const RampPainter::Frame f = frame();
+        const ramppainter::Frame f = frame();
         const jitnodes::RampPoint& point = model_.points().at(index);
         return Point(float(f.x(double(point.pos))), float(f.y(double(point.value))));
     }
@@ -186,7 +186,7 @@ namespace curvy {
     }
 
     void RampCurveView::moveTo(const Point& pt, bool share) {
-        const RampPainter::Frame f = frame();
+        const ramppainter::Frame f = frame();
         const float position = float(f.position(double(pt.x)));
         const float value = float(std::clamp(f.value(double(pt.y)), f.valueLow, f.valueHigh));
         model_.movePoint(model_.selected(), std::clamp(position, float(f.positionLow), float(f.positionHigh)), value, share);
@@ -212,7 +212,7 @@ namespace curvy {
         if ((buttons & mbmLeftButton) == 0) {
             return SyncReturn::Ignored;
         }
-        const RampPainter::Frame f = frame();
+        const ramppainter::Frame f = frame();
         if (grabbed) {
             drag_ = f;
             model_.select(*grabbed);
@@ -250,9 +250,9 @@ namespace curvy {
     }
 
     void RampCurveView::paint(BLContext& ctx) {
-        const RampPainter::Frame f = frame();
-        RampPainter::paint(ctx, model_, f, true, true, kPointRadius);
-        RampPainter::paintGhost(ctx, model_, f, ghost_);
+        const ramppainter::Frame f = frame();
+        ramppainter::paint(ctx, model_, f, true, true, kPointRadius);
+        ramppainter::paintGhost(ctx, model_, f, ghost_);
     }
 
     void RampCurveView::setGhost(std::vector<double> positions) {

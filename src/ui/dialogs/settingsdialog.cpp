@@ -12,7 +12,7 @@ namespace curvy {
 
     using namespace newui;
 
-    bool SettingsDialog::run(Frame& owner, Settings& settings, const std::function<void(const Settings&)>& apply,
+    bool settingsdialog::run(Frame& owner, Settings& settings, const std::function<void(const Settings&)>& apply,
                              const Keyboard* keyboard) {
         Dialog dialog;
         dialog.setName("settings");

@@ -504,7 +504,7 @@ namespace curvy {
                     entry.unit = 1.0;
                 }
                 if (const auto quantity = shown->paramTagValue(n, "quantity")) {
-                    entry.quantity = Units::quantityFromName(*quantity);
+                    entry.quantity = units::quantityFromName(*quantity);
                 }
                 if (const auto low = shown->paramTagValue(n, "min")) {
                     entry.minimum = std::strtod(low->c_str(), nullptr);
@@ -808,12 +808,12 @@ namespace curvy {
                 return SyncReturn(SyncReturn::Ignored);
             }
             scrubBefore_ = graph().snapshotGraph();
-            value = Units::toDisplay(double(graph().node(node_).getFloat(entries_[index].name)), entries_[index].quantity, document_.units(), double(document_.ppi()));
+            value = units::toDisplay(double(graph().node(node_).getFloat(entries_[index].name)), entries_[index].quantity, document_.units(), double(document_.ppi()));
             return SyncReturn(SyncReturn::Handled);
         };
         row.scrubber->onChange += [this, index](NumberScrubber&, double value) {
             if (paramDraggable(index)) {
-                const double stored = value / Units::displayScale(entries_[index].quantity, document_.units(), double(document_.ppi()));
+                const double stored = value / units::displayScale(entries_[index].quantity, document_.units(), double(document_.ppi()));
                 graph().setGraphFloatLive(node_, entries_[index].name, float(clampTo(entries_[index], stored)));
                 fillRow(index);
                 onEdited(*this);
@@ -967,7 +967,7 @@ namespace curvy {
 
     std::string NodePanel::displayText(const Entry& entry, double stored) const {
         char text[48];
-        std::snprintf(text, sizeof(text), "%g", Units::toDisplay(stored, entry.quantity, document_.units(), double(document_.ppi())));
+        std::snprintf(text, sizeof(text), "%g", units::toDisplay(stored, entry.quantity, document_.units(), double(document_.ppi())));
         return text;
     }
 
@@ -1069,7 +1069,7 @@ namespace curvy {
         connect(picker_->onDragFinished, [this](ColorPickerCard&) {
             if (pickerBefore_ && pickerRow_ < entries_.size()) {
                 if (pendingLink_ != 0 && node_.valid() && graph().hasNode(node_)) {
-                    graph().node(node_).addTag(SwatchLinks::tag(pendingLink_, entries_[pickerRow_].name));
+                    graph().node(node_).addTag(swatchlinks::tag(pendingLink_, entries_[pickerRow_].name));
                 }
                 graph().commitGraphEdit(*pickerBefore_, "Change " + entries_[pickerRow_].name);
             }
@@ -1295,7 +1295,7 @@ namespace curvy {
         for (const std::string& tag : tags) {
             std::uint32_t link = 0;
             std::string tied;
-            if (SwatchLinks::parse(tag, link, tied) && tied == group) {
+            if (swatchlinks::parse(tag, link, tied) && tied == group) {
                 node.removeTag(tag);
             }
         }
@@ -1415,7 +1415,7 @@ namespace curvy {
                 return;
             }
             const auto parse = [this, &entry](const std::string& typed, double& number) {
-                if (!Units::parseQuantity(typed, entry.quantity, document_.units(), double(document_.ppi()), number)) {
+                if (!units::parseQuantity(typed, entry.quantity, document_.units(), double(document_.ppi()), number)) {
                     return false;
                 }
                 const double limited = clampTo(entry, number);
@@ -1437,7 +1437,7 @@ namespace curvy {
                 return;
             }
             double number = 0.0;
-            if (!Units::parseQuantity(text, entries_[row].quantity, document_.units(), double(document_.ppi()), number)) {
+            if (!units::parseQuantity(text, entries_[row].quantity, document_.units(), double(document_.ppi()), number)) {
                 onRefused(*this, "'" + text + "' is not a number");
                 show(node_);
                 return;

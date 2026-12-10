@@ -125,7 +125,7 @@ namespace curvy {
     }
 
     std::filesystem::path AssetsController::userInputAssetsFolder() const {
-        return UserAssetLibrary::userFolder(settings_.path().empty() ? Settings::defaultPath() : settings_.path());
+        return userassetlibrary::userFolder(settings_.path().empty() ? Settings::defaultPath() : settings_.path());
     }
 
     std::filesystem::path AssetsController::userAssetsFolder() const {
@@ -139,8 +139,8 @@ namespace curvy {
 
     void AssetsController::installFolders() {
         std::string firstError;
-        UserAssetLibrary::setFolders(userInputAssetsFolder(), executableDirectory() / "Resources" / "inputassets");
-        UserAssetLibrary::seedDefaults(executableDirectory() / "Resources" / "inputassets", userInputAssetsFolder());
+        userassetlibrary::setFolders(userInputAssetsFolder(), executableDirectory() / "Resources" / "inputassets");
+        userassetlibrary::seedDefaults(executableDirectory() / "Resources" / "inputassets", userInputAssetsFolder());
         for (const std::filesystem::path& folder : {executableDirectory() / "Resources" / "assets", userAssetsFolder(), userInputAssetsFolder()}) {
             const std::string error = model_.installFolder(folder.u8string());
             if (firstError.empty()) {
@@ -607,7 +607,7 @@ namespace curvy {
             refreshModel();
             context_.model.say("Asset library updated");
         };
-        const bool saved = AssetPropertiesDialog::run(context_.frame, session, callbacks);
+        const bool saved = assetpropsdialog::run(context_.frame, session, callbacks);
         refreshModel();
         if (saved && replaceSubnet && subnet.valid() && context_.document.hasNode(subnet) && session.kind() == AssetPropertiesSession::Kind::asset) {
             try {

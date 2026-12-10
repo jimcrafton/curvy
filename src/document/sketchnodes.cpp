@@ -207,7 +207,7 @@ namespace curvy {
             throw std::runtime_error("the group has a transform; reset it first so the contents keep their place");
         }
 
-        const std::vector<NodeId> outputs = ObjectTree::mergeInputs(inner, object.mergeId());
+        const std::vector<NodeId> outputs = objecttree::mergeInputs(inner, object.mergeId());
         const std::vector<std::pair<NodeId, int>> consumers = NodeUsers(net).of(ref.id);
         for (const auto& [consumer, index] : consumers) {
             (void)index;
@@ -247,7 +247,7 @@ namespace curvy {
                         order.push_back(from);
                     }
                 }
-                ObjectTree::setMergeInputs(net, consumer, order);
+                objecttree::setMergeInputs(net, consumer, order);
             } else if (!replacement.empty()) {
                 net.connect(replacement.front(), consumer, index);
             }

@@ -122,9 +122,9 @@ namespace curvy {
 
     bool SettingsController::runDialog(CommandsController& commands, WorkspaceModel& model) {
         const ActionContextTree contexts = UIInputManager::instance().contexts();
-        const SettingsDialog::Keyboard keyboard{commands.registry(), commands.keyMap(), contexts,
+        const settingsdialog::Keyboard keyboard{commands.registry(), commands.keyMap(), contexts,
                                                 [&commands](const KeyMap& keys) { commands.applyKeyMap(keys); }};
-        if (!SettingsDialog::run(frame_, settings_, [this](const Settings& settings) { apply(settings); }, &keyboard)) {
+        if (!settingsdialog::run(frame_, settings_, [this](const Settings& settings) { apply(settings); }, &keyboard)) {
             return false;
         }
         apply(settings_);

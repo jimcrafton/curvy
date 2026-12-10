@@ -41,7 +41,7 @@ namespace curvy {
 
     std::string TransformPanel::numberText(const std::string& param, double stored) const {
         char text[48];
-        std::snprintf(text, sizeof(text), "%g", Units::toDisplay(stored, quantityOf(param), document_.units(), double(document_.ppi())));
+        std::snprintf(text, sizeof(text), "%g", units::toDisplay(stored, quantityOf(param), document_.units(), double(document_.ppi())));
         return text;
     }
 
@@ -120,13 +120,13 @@ namespace curvy {
                     return SyncReturn(SyncReturn::Ignored);
                 }
                 scrubBefore_ = document_.snapshotGraph();
-                value = Units::toDisplay(double(document_.node(p.node).getFloat(p.rows[at].param)), quantityOf(p.rows[at].param), document_.units(), double(document_.ppi()));
+                value = units::toDisplay(double(document_.node(p.node).getFloat(p.rows[at].param)), quantityOf(p.rows[at].param), document_.units(), double(document_.ppi()));
                 return SyncReturn(SyncReturn::Handled);
             };
             row.scrubber->onChange += [this, part, at](NumberScrubber&, double value) {
                 Page& p = pages_[index(part)];
                 if (p.shown && document_.hasNode(p.node)) {
-                    const double stored = value / Units::displayScale(quantityOf(p.rows[at].param), document_.units(), double(document_.ppi()));
+                    const double stored = value / units::displayScale(quantityOf(p.rows[at].param), document_.units(), double(document_.ppi()));
                     document_.setGraphFloatLive(p.node, p.rows[at].param, float(stored));
                     p.rows[at].field->setText(utf8ToWide(numberText(p.rows[at].param, stored)));
                     onEdited(*this);
@@ -290,7 +290,7 @@ namespace curvy {
             return;
         }
         const auto parse = [this, &param](const std::string& typed, double& number) {
-            return Units::parseQuantity(typed, quantityOf(param), document_.units(), double(document_.ppi()), number);
+            return units::parseQuantity(typed, quantityOf(param), document_.units(), double(document_.ppi()), number);
         };
         try {
             const std::string refused = applyParamText(document_, page.node, param, text, parse);

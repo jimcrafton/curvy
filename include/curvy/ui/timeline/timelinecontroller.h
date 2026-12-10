@@ -93,7 +93,7 @@ namespace curvy {
         void dragKeys(const TimelineKeyDrag& drag);
         // The same in Curves mode, the keys' values moving too (by each curve's offset).
         void dragCurveKeys(const TimelineCurveDrag& drag);
-        // A drag of a tangent handle in Curves mode (TimelineCurves::setHandle): live, one undo step at the end (endKeyDrag).
+        // A drag of a tangent handle in Curves mode (timelinecurves::setHandle): live, one undo step at the end (endKeyDrag).
         void dragHandle(const TimelineHandleDrag& drag);
         void endKeyDrag();
         bool isDraggingKeys() const { return dragging_; }

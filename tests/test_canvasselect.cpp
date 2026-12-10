@@ -1079,18 +1079,18 @@ TEST_F(RingChoiceTest, aSlotThatIsNotBuiltDoesNothingAndTheRingStaysOpen) {
 TEST(RadialLayoutTest, anOptionBoxSitsInsideTheSlotAtItsOuterEnd) {
     const int count = 8;
     for (int i = 0; i < count; ++i) {
-        const newui::Point slot = curvy::RadialLayout::slotCenter(i, count);
-        const newui::Point box = curvy::RadialLayout::optionBoxCenter(i, count);
+        const newui::Point slot = curvy::radiallayout::slotCenter(i, count);
+        const newui::Point box = curvy::radiallayout::optionBoxCenter(i, count);
         EXPECT_FLOAT_EQ(box.y, slot.y);
-        EXPECT_LT(std::fabs(box.x - slot.x), curvy::RadialLayout::slotWidth * 0.5f);
-        if (curvy::RadialLayout::slotOnLeft(i, count)) {
+        EXPECT_LT(std::fabs(box.x - slot.x), curvy::radiallayout::slotWidth * 0.5f);
+        if (curvy::radiallayout::slotOnLeft(i, count)) {
             EXPECT_LT(box.x, slot.x);
         } else {
             EXPECT_GT(box.x, slot.x);
         }
     }
-    EXPECT_TRUE(curvy::RadialLayout::slotOnLeft(6, count)) << "the slot at nine o'clock is on the left";
-    EXPECT_FALSE(curvy::RadialLayout::slotOnLeft(2, count));
+    EXPECT_TRUE(curvy::radiallayout::slotOnLeft(6, count)) << "the slot at nine o'clock is on the left";
+    EXPECT_FALSE(curvy::radiallayout::slotOnLeft(2, count));
 }
 
 TEST_F(CanvasSelectTest, theBodyOfTheCardIsAsTallAsItsRowsAndFootSoNothingIsClipped) {

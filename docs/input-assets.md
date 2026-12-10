@@ -30,7 +30,7 @@ coloured "MY LIBRARY" banner (`libraryBanner` in `Resources/graphView.newui`, fr
 `inputAsset:<type>`), `library.revert` puts the registered contents back into the subnet, `library.duplicate` copies it. Edit the contents the usual
 way (enter the subnet, wire nodes). Publishing again bumps the asset's version; instances in documents then show as outdated until updated.
 
-These operations have no input-asset special handling: `UserAssetLibrary::publish/revert/duplicate` work on any asset subnet (publish keeps a registered
+These operations have no input-asset special handling: `userassetlibrary::publish/revert/duplicate` work on any asset subnet (publish keeps a registered
 asset's category, a new one gets `Input`; there is no "needs an input" check). The only difference between assets is where their nodes end up: instances
 in the document, the editable source subnet in the library graph. The Assets panel's "..." menu (with an asset selected) has **Open in library graph** (shows the library graph with the asset's subnet selected, and so the test-stroke strip),
 **Publish to library**,
@@ -49,7 +49,7 @@ While the library graph shows, a strip under it (`Resources/generatorPreview.new
 through the selected subnet, **including edits that are not published yet**, and shows the result: line plots of pressure, speed and `w` over the
 stroke's time (each scaled to its own range; a dashed grey line is the attribute before the asset, a coloured one after it) and the resulting stroke
 drawn with its width. Choose the test stroke in the drop down: *Last stroke* (the last stroke a tool drew through an input asset), or a made-up one
-(*Slow curve*, *Quick flick*, *Circle, mouse*, *Synthetic ramp*; `TestStrokes`, also `curvy.input.test_strokes()` / `test_stroke(name)` in Python). The
+(*Slow curve*, *Quick flick*, *Circle, mouse*, *Synthetic ramp*; `teststrokes`, also `curvy.input.test_strokes()` / `test_stroke(name)` in Python). The
 check boxes choose what is plotted. Any change of the library graph or of the selection recooks it. With nothing selected the stroke shows as
 recorded; a cook that fails shows no result (`GeneratorPreviewStrip::message()` holds the reason).
 
@@ -63,9 +63,9 @@ recorded; a cook that fails shows no result (`GeneratorPreviewStrip::message()` 
 | `StrokeRecorder` | `strokerecorder.h`: no document access |
 | `CookThrottle`, `StrokeSession` | `cookthrottle.h` (time-gated, stretches when cooks are slow), `strokesession.h`: records, cooks a private copy of the chain on the UI thread (throttled) for the preview, and adds the stroke at the end |
 | `SketchDocument::appendLook`, `addStroke`, `PathLook::inputAsset` | `sketchdocument.h`, `sketchobjects.cpp` |
-| `UserAssetLibrary` | `userassetlibrary.h` (user folder, seed, load, list, restore default) |
+| `userassetlibrary` | `userassetlibrary.h` (user folder, seed, load, list, restore default) |
 | `LibraryDocument` | `librarydocument.h` (a `GraphDocument`); `GraphView` now holds a `GraphDocument*` (`sketchDocument()` is null while the library shows) |
-| `TestStrokes`, `StrokePreview`, the strip | `teststrokes.h`, `strokepreview.h` (cooks a stroke through an installed asset or an unpublished subnet), `generatorpreview.h` (`StrokePlotView`, `StrokeSampleView`, `GeneratorPreviewStrip`); `LibraryController::showGraph` shows it and refreshes it from the library's `onGraphChanged` and the selection |
+| `teststrokes`, `StrokePreview`, the strip | `teststrokes.h`, `strokepreview.h` (cooks a stroke through an installed asset or an unpublished subnet), `generatorpreview.h` (`StrokePlotView`, `StrokeSampleView`, `GeneratorPreviewStrip`); `LibraryController::showGraph` shows it and refreshes it from the library's `onGraphChanged` and the selection |
 | Python | `curvy.input`, see `docs/py-curvy-module.md` |
 
 ## Known limits

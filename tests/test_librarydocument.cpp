@@ -23,7 +23,7 @@ namespace {
     }
 
     bool installed(const std::string& type) {
-        for (const auto& entry : curvy::UserAssetLibrary::list()) {
+        for (const auto& entry : curvy::userassetlibrary::list()) {
             if (entry.name == type) {
                 return true;
             }

@@ -28,7 +28,7 @@ namespace curvy {
     NodeRef SketchDocument::addLayer(const std::string& name) {
         const jitnodes::GraphSnapshot before = snapshotGraph();
         Network& root = network();
-        const NodeRef ref(0, ObjectTree::addObject(root, ensureRootMergeWithPage(), layerTag, name));
+        const NodeRef ref(0, objecttree::addObject(root, ensureRootMergeWithPage(), layerTag, name));
         commitGraphEdit(before, "Add Layer");
         return ref;
     }
@@ -39,7 +39,7 @@ namespace curvy {
             throw std::runtime_error("a group goes into a layer or another group");
         }
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        const NodeRef ref(scopeOfSubnet(parent), ObjectTree::addObject(owner->network(), owner->mergeId(), groupTag, name));
+        const NodeRef ref(scopeOfSubnet(parent), objecttree::addObject(owner->network(), owner->mergeId(), groupTag, name));
         commitGraphEdit(before, "Add Group");
         return ref;
     }
@@ -51,7 +51,7 @@ namespace curvy {
         std::uint32_t scope = 0;
         if (!parent.valid()) {
             net = &network();
-            merge = ObjectTree::rootMergeOf(*net);
+            merge = objecttree::rootMergeOf(*net);
         } else if (hasNode(parent)) {
             if (auto* owner = dynamic_cast<ObjectNode*>(&node(parent))) {
                 net = &owner->network();
@@ -62,8 +62,8 @@ namespace curvy {
         if (net == nullptr || merge == jitnodes::invalidNodeId) {
             return children;
         }
-        for (const NodeId id : ObjectTree::mergeInputs(*net, merge)) {
-            if (ObjectTree::objectAt(*net, id) != nullptr) {
+        for (const NodeId id : objecttree::mergeInputs(*net, merge)) {
+            if (objecttree::objectAt(*net, id) != nullptr) {
                 children.emplace_back(scope, id);
             }
         }
@@ -83,7 +83,7 @@ namespace curvy {
             return;
         }
         Network* net = &network();
-        NodeId merge = ObjectTree::rootMergeOf(*net);
+        NodeId merge = objecttree::rootMergeOf(*net);
         if (parent.valid()) {
             ObjectNode& owner = static_cast<ObjectNode&>(node(parent));
             net = &owner.network();
@@ -94,7 +94,7 @@ namespace curvy {
             ids.push_back(ref.id);
         }
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        ObjectTree::setMergeInputs(*net, merge, ids);
+        objecttree::setMergeInputs(*net, merge, ids);
         commitGraphEdit(before, parent.valid() ? "Reorder Groups" : "Reorder Layers");
     }
 
@@ -127,9 +127,9 @@ namespace curvy {
         Network& into = target->network();
         const NodeId pasted = jitnodes::pasteNodes(into, {jitnodes::copyNode(from, group.id)}).front();
         from.removeNode(group.id);
-        std::vector<NodeId> order = ObjectTree::mergeInputs(into, target->mergeId());
+        std::vector<NodeId> order = objecttree::mergeInputs(into, target->mergeId());
         order.insert(order.begin() + std::ptrdiff_t((std::min)(index, order.size())), pasted);
-        ObjectTree::setMergeInputs(into, target->mergeId(), order);
+        objecttree::setMergeInputs(into, target->mergeId(), order);
         commitGraphEdit(before, "Move Group");
         return NodeRef(targetScope, pasted);
     }
@@ -172,11 +172,11 @@ namespace curvy {
         const NodeId rootMerge = ensureRootMergeWithPage();
         float shift = 0.0f;
         const auto layer = [&](const char* name, std::initializer_list<const char*> groups) {
-            ObjectNode& object = *ObjectTree::objectAt(root, ObjectTree::addObject(root, rootMerge, layerTag, name));
+            ObjectNode& object = *objecttree::objectAt(root, objecttree::addObject(root, rootMerge, layerTag, name));
             for (const char* group : groups) {
-                ObjectNode& child = *ObjectTree::objectAt(object.network(), ObjectTree::addObject(object.network(), object.mergeId(), groupTag, group));
+                ObjectNode& child = *objecttree::objectAt(object.network(), objecttree::addObject(object.network(), object.mergeId(), groupTag, group));
                 const float hue = shift / 5.0f;
-                ObjectTree::addCircle(child.network(), child.mergeId(), 150.0f + shift * 60.0f, 200.0f + shift * 50.0f, 90.0f,
+                objecttree::addCircle(child.network(), child.mergeId(), 150.0f + shift * 60.0f, 200.0f + shift * 50.0f, 90.0f,
                                       newui::Color(0.9f - hue * 0.7f, 0.3f + hue * 0.4f, 0.2f + hue * 0.7f, 0.8f));
                 shift += 1.0f;
             }
@@ -193,7 +193,7 @@ namespace curvy {
             throw std::runtime_error("a circle goes into a layer or a group");
         }
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        const NodeId look = ObjectTree::addCircle(owner->network(), owner->mergeId(), cx, cy, radius, fill);
+        const NodeId look = objecttree::addCircle(owner->network(), owner->mergeId(), cx, cy, radius, fill);
         commitGraphEdit(before, "Add Circle");
         return NodeRef(scopeOfSubnet(object), look);
     }
@@ -674,7 +674,7 @@ namespace curvy {
         }
         if (look.scatter) {
             const NodeId art = net.addNode(pathGeometryType, net.uniqueName("artwork"));
-            net.node(art).setGeometryParam(pathGeometryParam, ScatterShapes::geometry(look.scatterShape));
+            net.node(art).setGeometryParam(pathGeometryParam, scattershapes::geometry(look.scatterShape));
             const NodeId scatter = net.addNode("strokeScatter", net.uniqueName("scatter"));
             jitnodes::Node& scatterNode = net.node(scatter);
             scatterNode.setFloat("size", look.scatterSize);
@@ -726,9 +726,9 @@ namespace curvy {
         keyed->setShapeKey(0, net.keyPrefix() + net.node(pathId).uidText());
         net.node(pathId).setGeometryParam(pathGeometryParam, keyed);
         const NodeId last = appendLook(net, pathId, look);
-        std::vector<NodeId> order = ObjectTree::mergeInputs(net, owner->mergeId());
+        std::vector<NodeId> order = objecttree::mergeInputs(net, owner->mergeId());
         order.push_back(last);
-        ObjectTree::setMergeInputs(net, owner->mergeId(), order);
+        objecttree::setMergeInputs(net, owner->mergeId(), order);
         commitGraphEdit(before, "Add Stroke");
         return NodeRef(scopeOfSubnet(object), last);
     }
@@ -797,9 +797,9 @@ namespace curvy {
         net.node(pathId).setGeometryParam(pathGeometryParam, makePathGeometry(points, {prim}, net.keyPrefix() + net.node(pathId).uidText()));
 
         const NodeId last = appendLook(net, pathId, look);
-        std::vector<NodeId> order = ObjectTree::mergeInputs(net, owner->mergeId());
+        std::vector<NodeId> order = objecttree::mergeInputs(net, owner->mergeId());
         order.push_back(last);
-        ObjectTree::setMergeInputs(net, owner->mergeId(), order);
+        objecttree::setMergeInputs(net, owner->mergeId(), order);
         commitGraphEdit(before, "Add Path");
         return NodeRef(scopeOfSubnet(object), last);
     }
@@ -895,7 +895,7 @@ namespace curvy {
         if (display != jitnodes::invalidNodeId && network().hasNode(display) && network().node(display).outputType() == jitnodes::PortType::image) {
             return display;
         }
-        return ObjectTree::rootRenderOf(network());
+        return objecttree::rootRenderOf(network());
     }
 
     NodeId SketchDocument::createRenderNode(bool proxy) {
@@ -905,7 +905,7 @@ namespace curvy {
         }
         const jitnodes::GraphSnapshot before = snapshotGraph();
         ensureRootMergeWithPage();
-        NodeId render = ObjectTree::rootRenderOf(network());
+        NodeId render = objecttree::rootRenderOf(network());
         if (proxy && render != jitnodes::invalidNodeId) {
             auto replacement = std::make_unique<ProxyRenderNode>();
             replacement->addTag(rootRenderTag);
@@ -920,7 +920,7 @@ namespace curvy {
     }
 
     NodeRef SketchDocument::outputNode() const {
-        const NodeId render = ObjectTree::rootRenderOf(network());
+        const NodeId render = objecttree::rootRenderOf(network());
         if (render == jitnodes::invalidNodeId) {
             return NodeRef();
         }
@@ -937,7 +937,7 @@ namespace curvy {
         if (const NodeRef existing = outputNode(); existing.valid()) {
             return existing;
         }
-        const NodeId render = ObjectTree::rootRenderOf(network());
+        const NodeId render = objecttree::rootRenderOf(network());
         if (render == jitnodes::invalidNodeId) {
             throw std::runtime_error("The document has no render node to take the output from.");
         }
@@ -958,13 +958,13 @@ namespace curvy {
     }
 
     bool SketchDocument::rendererIsProxy() const {
-        const NodeId render = ObjectTree::rootRenderOf(network());
+        const NodeId render = objecttree::rootRenderOf(network());
         return render != jitnodes::invalidNodeId && network().node(render).typeName() == proxyRenderNodeType;
     }
 
     void SketchDocument::setRendererProxy(bool proxy) {
         requireUnlocked();
-        const NodeId render = ObjectTree::rootRenderOf(network());
+        const NodeId render = objecttree::rootRenderOf(network());
         if (render == jitnodes::invalidNodeId) {
             throw std::runtime_error("the document has no render node");
         }

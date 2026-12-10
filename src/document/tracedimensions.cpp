@@ -43,7 +43,7 @@ namespace curvy {
 
     }
 
-    std::vector<TraceFigure> TraceDimensions::figures(const TraceItem& item) {
+    std::vector<TraceFigure> tracedimensions::figures(const TraceItem& item) {
         std::vector<TraceFigure> list;
         switch (item.kind) {
             case TraceItem::Kind::Rect:
@@ -87,7 +87,7 @@ namespace curvy {
         return list;
     }
 
-    std::optional<TraceItem> TraceDimensions::apply(const TraceItem& item, const std::string& name, double value) {
+    std::optional<TraceItem> tracedimensions::apply(const TraceItem& item, const std::string& name, double value) {
         if (!std::isfinite(value)) {
             return std::nullopt;
         }

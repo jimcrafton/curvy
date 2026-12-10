@@ -168,7 +168,7 @@ namespace curvy {
                         inner.translate(-box.x0, -box.y0);
                         paintRange(inner, s, end, depth + 1, box);
                         inner.end();
-                        target.set_comp_op(BlendModes::compOp(effect.blend));
+                        target.set_comp_op(blendmodes::compOp(effect.blend));
                         target.set_global_alpha(double(effect.opacity));
                         target.blit_image(BLPointI(int(box.x0), int(box.y0)), layer);
                         target.set_global_alpha(1.0);

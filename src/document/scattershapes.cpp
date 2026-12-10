@@ -10,8 +10,8 @@ namespace curvy {
 
         constexpr double kPi = 3.14159265358979323846;
 
-        const std::vector<ScatterShapes::Entry>& entries() {
-            static const std::vector<ScatterShapes::Entry> list = {
+        const std::vector<scattershapes::Entry>& entries() {
+            static const std::vector<scattershapes::Entry> list = {
                 {"Dots", 0.133f, 0.133f, 0.133f},
                 {"Stars", 0.949f, 0.722f, 0.141f},
                 {"Squares", 0.2f, 0.4f, 0.8f},
@@ -52,15 +52,15 @@ namespace curvy {
 
     }
 
-    std::size_t ScatterShapes::count() {
+    std::size_t scattershapes::count() {
         return entries().size();
     }
 
-    const ScatterShapes::Entry& ScatterShapes::entry(std::size_t index) {
+    const scattershapes::Entry& scattershapes::entry(std::size_t index) {
         return entries()[index < entries().size() ? index : 0];
     }
 
-    std::size_t ScatterShapes::find(const std::string& name) {
+    std::size_t scattershapes::find(const std::string& name) {
         for (std::size_t i = 0; i < entries().size(); ++i) {
             if (entries()[i].name == name) {
                 return i;
@@ -69,7 +69,7 @@ namespace curvy {
         return entries().size();
     }
 
-    std::shared_ptr<jitnodes::Geometry> ScatterShapes::geometry(std::size_t index) {
+    std::shared_ptr<jitnodes::Geometry> scattershapes::geometry(std::size_t index) {
         const auto points = outline(index < entries().size() ? index : 0);
         auto geometry = std::make_shared<jitnodes::Geometry>();
         geometry->resizePoints(points.size());

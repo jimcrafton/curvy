@@ -4,7 +4,7 @@
 
 namespace curvy {
 
-    double Rulers::majorStep(double pixelsPerUnit, double minPixels) {
+    double rulers::majorStep(double pixelsPerUnit, double minPixels) {
         if (!(pixelsPerUnit > 0.0)) {
             return 1.0;
         }
@@ -18,7 +18,7 @@ namespace curvy {
         return 10.0 * power;
     }
 
-    int Rulers::subdivisions(double majorStep) {
+    int rulers::subdivisions(double majorStep) {
         const double power = std::pow(10.0, std::floor(std::log10(majorStep) + 1e-9));
         const double mantissa = majorStep / power;
         if (mantissa > 4.5) {
@@ -30,9 +30,9 @@ namespace curvy {
         return 10;
     }
 
-    std::vector<Rulers::Tick> Rulers::ticks(double fromPoints, double toPoints, double zoom, LengthUnit unit, double ppi, double minMinorPixels, double originPoints) {
+    std::vector<rulers::Tick> rulers::ticks(double fromPoints, double toPoints, double zoom, LengthUnit unit, double ppi, double minMinorPixels, double originPoints) {
         std::vector<Tick> result;
-        const double perUnit = Units::pointsPer(unit, ppi);
+        const double perUnit = units::pointsPer(unit, ppi);
         if (!(perUnit > 0.0) || !(zoom > 0.0) || toPoints < fromPoints) {
             return result;
         }
@@ -59,7 +59,7 @@ namespace curvy {
         return result;
     }
 
-    Rulers::Region Rulers::regionAt(float x, float y, bool visible) {
+    rulers::Region rulers::regionAt(float x, float y, bool visible) {
         if (!visible || x < 0.0f || y < 0.0f) {
             return Region::None;
         }

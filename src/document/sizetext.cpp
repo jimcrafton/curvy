@@ -7,21 +7,21 @@
 
 namespace curvy {
 
-    std::string SizeText::format(const SketchDocument& document, double points) {
+    std::string sizetext::format(const SketchDocument& document, double points) {
         const DocumentUnits& units = document.units();
-        return Units::format(Units::toDisplay(points, Quantity::Length, units, double(document.ppi())), units.length, 2);
+        return units::format(units::toDisplay(points, Quantity::Length, units, double(document.ppi())), units.length, 2);
     }
 
-    bool SizeText::parseSigned(const SketchDocument& document, const std::string& text, double& points) {
+    bool sizetext::parseSigned(const SketchDocument& document, const std::string& text, double& points) {
         double parsed = 0.0;
-        if (!Units::parseQuantity(text, Quantity::Length, document.units(), double(document.ppi()), parsed) || !std::isfinite(parsed)) {
+        if (!units::parseQuantity(text, Quantity::Length, document.units(), double(document.ppi()), parsed) || !std::isfinite(parsed)) {
             return false;
         }
         points = parsed;
         return true;
     }
 
-    bool SizeText::parse(const SketchDocument& document, const std::string& text, double& points) {
+    bool sizetext::parse(const SketchDocument& document, const std::string& text, double& points) {
         double parsed = 0.0;
         if (!parseSigned(document, text, parsed) || parsed <= 0.0) {
             return false;

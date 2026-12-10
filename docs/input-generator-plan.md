@@ -132,7 +132,7 @@ an asset author can recompute attributes after reshaping the stroke (a `smooth` 
   `void setStrokePointsLive(const NodeRef& geometry, const StrokeData&)`, `NodeRef strokeAssetOf(const NodeRef&)`, and `reprocessStrokes(const
   std::string& assetType)` (wraps `updateInstances`).
 - **`BrushDef::inputAsset`** (`std::string`, empty: none), saved with the brush; the brush picker shows it.
-- **`UserAssetLibrary`**: `userFolder()`, `seedDefaults()` (copies `Resources/inputassets/*.asset.json` that are missing), `load(&problems)` (installs the user
+- **`userassetlibrary`**: `userFolder()`, `seedDefaults()` (copies `Resources/inputassets/*.asset.json` that are missing), `load(&problems)` (installs the user
   folder through `AssetLibrary::installDirectory`), `list()` (assets whose category is `Input`), `restoreDefault(name)`, listener hook for the brush picker.
   Convention: an asset is an input asset when its category is `Input` and input 0 is the stroke.
 - **`LibraryDocument`**: the second `GraphDocument` for `library/library.curvy`; `publish(NodeRef subnet, name)` (`AssetDefinition::fromNode`, then
@@ -163,7 +163,7 @@ an asset author can recompute attributes after reshaping the stroke (a `smooth` 
 | C | HTML mockups (section 5), converted with the `html-mockup-to-newui` skill after sign-off. | `docs/mockups/` |
 | A | `OscillatorNode` (with a `ramp` waveform), `StrokeCleanNode`, `PathMotion` + `PathMotionNode`, the `Ramp` class + ramp parameters (`declareRamp`) + `RemapNode`, gtest. Done 2026-11-22. | `3rdparty/jitnodes` |
 | B | Pipeline: newui time stamps, `ToolEvent` fields, `InputSample`, `StrokeData`, `StrokeRecorder`, calculators; tests with synthetic samples. | newui, curvy |
-| D | `SketchDocument::addStroke` and live setter, `StrokeSession`, `CookThrottle`, `BrushDef::inputAsset`, brush card row, shipped assets (`pressureCurve`, `speedToWidth`, `tiltWobble`, `smoothPressure`), `UserAssetLibrary`. | curvy, `Resources/inputassets/` |
+| D | `SketchDocument::addStroke` and live setter, `StrokeSession`, `CookThrottle`, `BrushDef::inputAsset`, brush card row, shipped assets (`pressureCurve`, `speedToWidth`, `tiltWobble`, `smoothPressure`), `userassetlibrary`. | curvy, `Resources/inputassets/` |
 | E | Library graph: `LibraryDocument`, `GraphView::setDocument`, banner, publish/revert/duplicate, load and save in the user folder. | curvy |
 | F | Python module and docs, `docs/input-assets.md`, `tool-index.md` / `command-index.md` rows (a "Show Library graph" command), tracker rows. | curvy |
 

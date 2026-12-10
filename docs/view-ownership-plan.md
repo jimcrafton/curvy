@@ -108,6 +108,18 @@ gone (folded into `PanelsController` and `ScriptingController`; `popupMenu()` is
 
 Each becomes free functions in its header (or a namespace), or members of the one class that uses it.
 
+- Dialogs: done 2026-12-10. Each `run` is a free function in the dialog's existing namespace (the one its `Session` is in):
+  `settingsdialog::run` (with `settingsdialog::Keyboard`), `newdocdialog::run` / `runSetup`, `paletteimagedialog::run`,
+  `assetpropsdialog::run`; `CommandPalette::choose` is the free function `chooseCommand`. Out of `ALLOWED['static']`.
+- The other 18: done 2026-12-10 (owner chose lowercase namespaces). Each class is a namespace of the same name in lower case:
+  `graphoverlaychrome`, `radiallayout`, `ramppainter`, `rulers`, `timelinecurves`, `blendmodes`, `curvefit`, `objecttree`,
+  `scattershapes`, `sizetext`, `strokeproxy`, `swatchimport`, `swatchlinks`, `teststrokes`, `tracedimensions`, `units`,
+  `userassetlibrary`; `DefaultPalette::make` is the free function `makeDefaultPalette`. Static constants are `constexpr` in the
+  namespace, functions defined in a header are `inline`, nested structs and enums carry `@reflect ignore=true`. Call sites,
+  the Python wrapper (`scriptmodule.cpp`) and the docs use the new names; tests that said `using curvy::X;` use a namespace
+  alias. `RampPainter` and `GraphOverlayChrome` each have more than one user class, so they became namespaces too.
+  `ALLOWED['static']` is empty. curvyTests 1504 pass, 1 skipped.
+
 ## Status
 
 - Step 0 (the check): done 2026-12-02. `tools/checkViewOwnership.py` (self-test built in, runs first) is a CMake target that
@@ -192,5 +204,5 @@ Each becomes free functions in its header (or a namespace), or members of the on
   swaps it in (none when the dialog has no `pageKeyboard`), keeps a raw pointer and subscribes with a `ScopedConnection` (the session
   is not a Component; it is declared after the dialog in `SettingsDialog::run`, so it goes first). Out of `ALLOWED['views']`. Tests:
   `KeyboardPageTest.thePageIsTheDialogsViewInThePlaceOfTheLoadedOne`, new `test_placeholder.cpp` (2). curvyTests 1503 pass, 1 skipped.
-- Steps 1-9 are done. The ten found by the check: done 2026-12-09 (see "Found by the check"). Left: the static-only classes,
-  waiting for the owner's decisions.
+- Steps 1-9 are done. The ten found by the check: done 2026-12-09 (see "Found by the check"). The static-only classes: done
+  2026-12-10 (see "Classes with only static members"). `ALLOWED['views']`, `['frame']` and `['static']` are all empty.

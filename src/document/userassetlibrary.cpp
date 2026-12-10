@@ -19,11 +19,11 @@ namespace curvy {
 
     }
 
-    fs::path UserAssetLibrary::userFolder(const std::string& settingsFile) {
+    fs::path userassetlibrary::userFolder(const std::string& settingsFile) {
         return fs::u8path(settingsFile).parent_path() / "library" / "assets";
     }
 
-    std::size_t UserAssetLibrary::seedDefaults(const fs::path& shipped, const fs::path& user) {
+    std::size_t userassetlibrary::seedDefaults(const fs::path& shipped, const fs::path& user) {
         std::error_code ignored;
         if (!fs::is_directory(shipped, ignored)) {
             return 0;
@@ -45,15 +45,15 @@ namespace curvy {
         return copied;
     }
 
-    std::string UserAssetLibrary::load(const fs::path& folder, std::size_t* installed) {
+    std::string userassetlibrary::load(const fs::path& folder, std::size_t* installed) {
         return jitnodes::AssetLibrary::instance().installDirectory(folder.u8string(), installed);
     }
 
-    bool UserAssetLibrary::isInputAsset(const jitnodes::AssetEntry& entry) {
+    bool userassetlibrary::isInputAsset(const jitnodes::AssetEntry& entry) {
         return entry.category == kCategory && entry.inputs >= 1;
     }
 
-    std::vector<jitnodes::AssetEntry> UserAssetLibrary::list() {
+    std::vector<jitnodes::AssetEntry> userassetlibrary::list() {
         std::vector<jitnodes::AssetEntry> found;
         for (const jitnodes::AssetEntry& entry : jitnodes::AssetLibrary::instance().list()) {
             if (isInputAsset(entry)) {
@@ -63,14 +63,14 @@ namespace curvy {
         return found;
     }
 
-    bool UserAssetLibrary::validType(const std::string& type) {
+    bool userassetlibrary::validType(const std::string& type) {
         if (type.empty() || std::isdigit(static_cast<unsigned char>(type[0]))) {
             return false;
         }
         return std::all_of(type.begin(), type.end(), [](unsigned char c) { return std::isalnum(c) || c == '_'; });
     }
 
-    std::string UserAssetLibrary::publish(const jitnodes::Network& net, jitnodes::NodeId id, const std::string& type, const fs::path& folder,
+    std::string userassetlibrary::publish(const jitnodes::Network& net, jitnodes::NodeId id, const std::string& type, const fs::path& folder,
                                            const std::string& newCategory) {
         if (!validType(type)) {
             return "'" + type + "' is not a valid asset name (letters, digits and underscore)";
@@ -95,7 +95,7 @@ namespace curvy {
         return {};
     }
 
-    std::string UserAssetLibrary::revert(jitnodes::Network& net, jitnodes::NodeId id, const std::string& type) {
+    std::string userassetlibrary::revert(jitnodes::Network& net, jitnodes::NodeId id, const std::string& type) {
         try {
             if (!jitnodes::AssetLibrary::instance().has(type)) {
                 return "The asset " + type + " is not installed";
@@ -107,7 +107,7 @@ namespace curvy {
         return {};
     }
 
-    std::string UserAssetLibrary::duplicate(const std::string& type, const std::string& newType, const fs::path& folder) {
+    std::string userassetlibrary::duplicate(const std::string& type, const std::string& newType, const fs::path& folder) {
         if (!validType(newType)) {
             return "'" + newType + "' is not a valid asset name (letters, digits and underscore)";
         }
@@ -145,20 +145,20 @@ namespace curvy {
 
     }
 
-    void UserAssetLibrary::setFolders(const fs::path& user, const fs::path& shipped) {
+    void userassetlibrary::setFolders(const fs::path& user, const fs::path& shipped) {
         userFolderStore() = user;
         shippedFolderStore() = shipped;
     }
 
-    const fs::path& UserAssetLibrary::activeUserFolder() {
+    const fs::path& userassetlibrary::activeUserFolder() {
         return userFolderStore();
     }
 
-    const fs::path& UserAssetLibrary::activeShippedFolder() {
+    const fs::path& userassetlibrary::activeShippedFolder() {
         return shippedFolderStore();
     }
 
-    bool UserAssetLibrary::restoreDefault(const fs::path& shipped, const fs::path& user, const std::string& name) {
+    bool userassetlibrary::restoreDefault(const fs::path& shipped, const fs::path& user, const std::string& name) {
         const std::string file = name + ".asset.json";
         std::error_code error;
         if (!fs::is_regular_file(shipped / file, error)) {

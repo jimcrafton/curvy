@@ -12,7 +12,7 @@ namespace curvy {
 
     using namespace newui;
 
-    bool AssetPropertiesDialog::run(Frame& owner, AssetPropertiesSession& session, const assetpropsdialog::Callbacks& callbacks) {
+    bool assetpropsdialog::run(Frame& owner, AssetPropertiesSession& session, const Callbacks& callbacks) {
         Dialog dialog;
         dialog.setName("assetProperties");
         if (!Bundle::instance().loadDialog(dialog)) {

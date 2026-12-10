@@ -25,32 +25,32 @@ namespace curvy {
         std::string hubCommand;
         std::vector<RadialSlot> slots;
         int bottomSlot = -1;   // turns the ring so this slot sits at the bottom; -1 leaves slot 0 at the top
-        // The ring's turn as a fraction of a full circle, for RadialLayout.
+        // The ring's turn as a fraction of a full circle, for radiallayout.
         double phase() const { return bottomSlot >= 0 && !slots.empty() ? 0.5 - double(bottomSlot) / double(slots.size()) : 0.0; }
     };
 
     // Where the pointer is relative to a ring, with no drawing involved.
-    struct RadialLayout {
-        static constexpr double hubRadius = 46.0;
-        static constexpr double ringRadius = 118.0;
-        static constexpr double reach = 200.0;     // beyond this the pointer is outside the ring
-        static constexpr double slotWidth = 132.0;
-        static constexpr double slotHeight = 34.0;
-        static constexpr int hub = -1;
-        static constexpr int outside = -2;
+    namespace radiallayout {
+        constexpr double hubRadius = 46.0;
+        constexpr double ringRadius = 118.0;
+        constexpr double reach = 200.0;     // beyond this the pointer is outside the ring
+        constexpr double slotWidth = 132.0;
+        constexpr double slotHeight = 34.0;
+        constexpr int hub = -1;
+        constexpr int outside = -2;
 
         // Slot i of n sits at the top for i = 0 and goes clockwise.
         // `phase` turns the whole ring clockwise by that fraction of a circle.
-        static newui::Point slotCenter(int index, int count, double phase = 0.0);
+        newui::Point slotCenter(int index, int count, double phase = 0.0);
         // The slot nearest to the direction of (dx, dy) from the ring's centre, the hub, or outside.
-        static int slotAt(double dx, double dy, int count, double phase = 0.0);
+        int slotAt(double dx, double dy, int count, double phase = 0.0);
         // Where a slot's option box sits relative to the ring's centre: inside the slot's pill, at its outer end (the left end for a slot on
         // the left side of the ring, the right end otherwise), as in docs/mockups/tooloptions.html.
-        static newui::Point optionBoxCenter(int index, int count, double phase = 0.0);
+        newui::Point optionBoxCenter(int index, int count, double phase = 0.0);
         // True when the slot's outer end is its left end.
-        static bool slotOnLeft(int index, int count, double phase = 0.0);
-        static constexpr double optionBoxReach = 13.0;   // the box's tap target, a pen-sized circle
-    };
+        bool slotOnLeft(int index, int count, double phase = 0.0);
+        constexpr double optionBoxReach = 13.0;   // the box's tap target, a pen-sized circle
+    }
 
     // The ring menu: opened at a point (the pen or the cursor), it names itself in the hub, runs a slot's command on a tap or on its
     // key, and runs the hub's command (the "..." dialog) on a tap of the centre. A press that opened it also works as a flick:
@@ -94,7 +94,7 @@ namespace curvy {
         newui::Point optionAnchor_;
         bool open_ = false;
         bool openedByPress_ = false;
-        int hot_ = RadialLayout::outside;
+        int hot_ = radiallayout::outside;
     };
 
 }

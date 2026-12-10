@@ -404,7 +404,7 @@ namespace curvy {
             return false;
         }
         const SketchDocument& document = context_.document;
-        const double scale = Units::displayScale(Quantity::Length, document.units(), double(document.ppi()));
+        const double scale = units::displayScale(Quantity::Length, document.units(), double(document.ppi()));
         gestureBox_ = *box;
         scrub_ = scrub;
         transform_ = TraceTransform();
@@ -425,7 +425,7 @@ namespace curvy {
         }
         constexpr double kPi = 3.14159265358979323846;
         const SketchDocument& document = context_.document;
-        const double scale = Units::displayScale(Quantity::Length, document.units(), double(document.ppi()));
+        const double scale = units::displayScale(Quantity::Length, document.units(), double(document.ppi()));
         const BLBox box = gestureBox_;
         TraceTransform next;
         const double points = scale != 0.0 ? value / scale : 0.0;
@@ -506,12 +506,12 @@ namespace curvy {
                 if (!box.has_value()) {
                     return std::string();
                 }
-                return SizeText::format(context_.document, isWidth ? box->x1 - box->x0 : box->y1 - box->y0);
+                return sizetext::format(context_.document, isWidth ? box->x1 - box->x0 : box->y1 - box->y0);
             };
             option.setText = [this, isWidth](const std::string& typed) {
                 const std::optional<BLBox> box = selectionBox();
                 double value = 0.0;
-                if (!box.has_value() || !SizeText::parse(context_.document, typed, value)) {
+                if (!box.has_value() || !sizetext::parse(context_.document, typed, value)) {
                     context_.say("'" + typed + "' is not a length");
                     return false;
                 }
@@ -548,12 +548,12 @@ namespace curvy {
             option.enabled = [this] { return selectionBox().has_value(); };
             option.text = [this, isX] {
                 const std::optional<BLBox> box = selectionBox();
-                return box.has_value() ? SizeText::format(context_.document, isX ? box->x0 : box->y0) : std::string();
+                return box.has_value() ? sizetext::format(context_.document, isX ? box->x0 : box->y0) : std::string();
             };
             option.setText = [this, isX](const std::string& typed) {
                 const std::optional<BLBox> box = selectionBox();
                 double value = 0.0;
-                if (!box.has_value() || !SizeText::parseSigned(context_.document, typed, value)) {
+                if (!box.has_value() || !sizetext::parseSigned(context_.document, typed, value)) {
                     context_.say("'" + typed + "' is not a length");
                     return false;
                 }

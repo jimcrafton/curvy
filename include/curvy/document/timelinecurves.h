@@ -40,21 +40,19 @@ namespace curvy {
     };
 
     // The arithmetic of Curves mode (docs/timeline-research.md, stage 5), apart from the drawing.
-    // @reflect ignore=true
-    class TimelineCurves {
-    public:
+    namespace timelinecurves {
         // A parameter row drawn as a curve: keys that are not all held, or an expression with samples.
-        static bool isCurve(const TimelineRow& row);
-        static CurveId idOf(const TimelineRow& row) { return {row.node, row.param}; }
+        bool isCurve(const TimelineRow& row);
+        inline CurveId idOf(const TimelineRow& row) { return {row.node, row.param}; }
         // A keyed curve's colour, 0xRRGGBB, by parameter (an expression's is the theme's expression colour).
-        static std::uint32_t colourOf(const std::string& param);
-        static double valueAt(const TimelineRow& row, double frame, double fps);
+        std::uint32_t colourOf(const std::string& param);
+        double valueAt(const TimelineRow& row, double frame, double fps);
         // The lowest and highest value the curve reaches over the frames, its keys and its handles; none for a row with no curve.
-        static std::optional<TimelineValueRange> extent(const TimelineRow& row, const FrameRange& range, double fps);
-        static TimelineKeyHandles handlesOf(const std::vector<jitnodes::Keyframe>& keys, std::size_t index, double fps);
+        std::optional<TimelineValueRange> extent(const TimelineRow& row, const FrameRange& range, double fps);
+        TimelineKeyHandles handlesOf(const std::vector<jitnodes::Keyframe>& keys, std::size_t index, double fps);
         // Moves one handle of keys[index] to `to` (an automatic key becomes free first). The handle stays between its key and the next
         // one in time. Unless `broken`, the other handle turns with it (same slope, its own length).
-        static void setHandle(std::vector<jitnodes::Keyframe>& keys, std::size_t index, bool out, TimelineCurvePoint to, double fps, bool broken);
-    };
+        void setHandle(std::vector<jitnodes::Keyframe>& keys, std::size_t index, bool out, TimelineCurvePoint to, double fps, bool broken);
+    }
 
 }

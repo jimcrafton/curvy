@@ -51,11 +51,11 @@ namespace curvy {
         }
     }
 
-    bool NewDocumentDialog::runSetup(Frame& owner, NewDocumentModel& model, bool nameEditable) {
+    bool newdocdialog::runSetup(Frame& owner, NewDocumentModel& model, bool nameEditable) {
         return showDialog(owner, model, true, nameEditable);
     }
 
-    bool NewDocumentDialog::run(Frame& owner, NewDocumentModel& model) {
+    bool newdocdialog::run(Frame& owner, NewDocumentModel& model) {
         return showDialog(owner, model, false);
     }
 

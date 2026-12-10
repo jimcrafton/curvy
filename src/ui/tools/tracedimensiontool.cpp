@@ -89,8 +89,8 @@ namespace curvy {
     std::string TraceDimensionTool::textFor(const TraceFigure& figure) const {
         const DocumentUnits& units = context_.document.units();
         const double ppi = double(context_.document.ppi());
-        const double shown = Units::toDisplay(figure.value, figure.angle ? Quantity::Angle : Quantity::Length, units, ppi);
-        return prefixFor(figure.name) + (figure.angle ? Units::format(shown, units.angle, 2) : Units::format(shown, units.length, 2));
+        const double shown = units::toDisplay(figure.value, figure.angle ? Quantity::Angle : Quantity::Length, units, ppi);
+        return prefixFor(figure.name) + (figure.angle ? units::format(shown, units.angle, 2) : units::format(shown, units.length, 2));
     }
 
     const std::vector<TraceDimensionTool::Label>& TraceDimensionTool::labels() const {
@@ -100,7 +100,7 @@ namespace curvy {
             return labels_;
         }
         const Font font = uiFont(11.0f);
-        for (const TraceFigure& figure : TraceDimensions::figures(context_.document.trace().items()[*index])) {
+        for (const TraceFigure& figure : tracedimensions::figures(context_.document.trace().items()[*index])) {
             Label label;
             label.figure = figure;
             label.text = textFor(figure);
@@ -179,8 +179,8 @@ namespace curvy {
         }
         const DocumentUnits& units = context_.document.units();
         const double ppi = double(context_.document.ppi());
-        const double shown = Units::toDisplay(label.figure.value, label.figure.angle ? Quantity::Angle : Quantity::Length, units, ppi);
-        const std::string typed = label.figure.angle ? Units::format(shown, units.angle, 3) : Units::format(shown, units.length, 3);
+        const double shown = units::toDisplay(label.figure.value, label.figure.angle ? Quantity::Angle : Quantity::Length, units, ppi);
+        const std::string typed = label.figure.angle ? units::format(shown, units.angle, 3) : units::format(shown, units.length, 3);
         editName_ = label.figure.name;
         editing_ = true;
         field_->open(typed, label.rect);
@@ -195,7 +195,7 @@ namespace curvy {
         }
         const std::string name = editName_;
         const TraceFigure* edited = nullptr;
-        const std::vector<TraceFigure> figures = TraceDimensions::figures(context_.document.trace().items()[*index]);
+        const std::vector<TraceFigure> figures = tracedimensions::figures(context_.document.trace().items()[*index]);
         for (const TraceFigure& figure : figures) {
             if (figure.name == name) {
                 edited = &figure;
@@ -206,11 +206,11 @@ namespace curvy {
             return false;
         }
         double stored = 0.0;
-        if (!Units::parseQuantity(text, edited->angle ? Quantity::Angle : Quantity::Length, context_.document.units(), double(context_.document.ppi()), stored)) {
+        if (!units::parseQuantity(text, edited->angle ? Quantity::Angle : Quantity::Length, context_.document.units(), double(context_.document.ppi()), stored)) {
             context_.say("'" + text + "' is not " + (edited->angle ? "an angle" : "a length"));
             return false;
         }
-        const std::optional<TraceItem> changed = TraceDimensions::apply(context_.document.trace().items()[*index], name, stored);
+        const std::optional<TraceItem> changed = tracedimensions::apply(context_.document.trace().items()[*index], name, stored);
         if (!changed.has_value()) {
             context_.say("That value does not fit this shape");
             return false;

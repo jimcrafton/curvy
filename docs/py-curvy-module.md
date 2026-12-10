@@ -625,7 +625,7 @@ script console is set (without a console there is no Python and no policy, so th
 
 `Object.opacity` (0..1, clamped) and `Object.blend` (a name from `curvy.blend_modes()`, case-insensitive; an unknown name raises `ValueError`)
 read and set the layer's or group's `opacity` and `blend` parameters as one undo step each. They are ordinary float parameters of the
-`curvyObject` node (`doc.set_param(layer, "blend", 1)` works too; `blend` is the index into `BlendModes::names()` in `blendmodes.h`).
+`curvyObject` node (`doc.set_param(layer, "blend", 1)` works too; `blend` is the index into `blendmodes::names()` in `blendmodes.h`).
 Test: `ScriptModule.anObjectsOpacityAndBlendAreParametersOfItsNode`.
 
 ### Units (2026-11-18)
@@ -890,22 +890,22 @@ read the process-global asset library and create nodes.
 | `process(stroke, asset="")` | Runs the raw samples through an instance of the asset on a scratch `Network` and returns a new `Stroke`; no asset: just the standard attributes. `ValueError` for an asset that is not installed or fewer than two samples. |
 | `Object.add_stroke(stroke, asset="", width=2, fill, name)` | Adds the stroke through `SketchDocument::addStroke` (one undo step, like every script call): a round nib scaled by `w`. With an asset the **raw** samples go in with an instance of it in the graph; with none, a processed stroke goes in as it came out. |
 
-`curvy.input.test_strokes()` lists the made-up strokes of the library's test strip and `curvy.input.test_stroke(name)` returns one as a `Stroke` (`TestStrokes::make`; `ValueError` for an unknown name); both are wrapped with `guarded()` like `process`.
+`curvy.input.test_strokes()` lists the made-up strokes of the library's test strip and `curvy.input.test_stroke(name)` returns one as a `Stroke` (`teststrokes::make`; `ValueError` for an unknown name); both are wrapped with `guarded()` like `process`.
 
 ### Library operations
 
 The library graph (`LibraryDocument`) is owned by the workspace window, so a script does not edit it. What scripts can do reaches the same
-files and the same registry through `UserAssetLibrary` (static functions that take the network and node, or the asset name, so no window is
-needed). They find the folders through `UserAssetLibrary::setFolders`, which the workspace calls at startup (a headless run has none and gets a
+files and the same registry through `userassetlibrary` (free functions that take the network and node, or the asset name, so no window is
+needed). They find the folders through `userassetlibrary::setFolders`, which the workspace calls at startup (a headless run has none and gets a
 `RuntimeError`); tests set it themselves.
 
 | Name | What it is |
 |---|---|
-| `doc.assets.publish_input(node, name="")` | Publishes a subnet of the document as an input asset (`UserAssetLibrary::publish`: writes `<name>.asset.json` into the library folder, registers it, version one above the registered one). Returns the name. Not undoable (the document is not changed). `ValueError` for a node that is not a subnet, a bad name or an asset without an input. |
-| `doc.assets.revert_input(node, name)` | `UserAssetLibrary::revert`: puts the registered definition back into the subnet. One undo step. |
+| `doc.assets.publish_input(node, name="")` | Publishes a subnet of the document as an input asset (`userassetlibrary::publish`: writes `<name>.asset.json` into the library folder, registers it, version one above the registered one). Returns the name. Not undoable (the document is not changed). `ValueError` for a node that is not a subnet, a bad name or an asset without an input. |
+| `doc.assets.revert_input(node, name)` | `userassetlibrary::revert`: puts the registered definition back into the subnet. One undo step. |
 | `doc.assets.stroke_asset(node)` | `SketchDocument::strokeAssetOf`: the asset a stroke's chain uses (give it any node of the chain, such as the one `add_stroke` returned or the `geometry` node a canvas selection picks), or `''`. `doc.assets.update_instances(name)` is `reprocessStrokes`: it rebuilds the strokes made with an older version, one undo step. |
 | `curvy.input.library.folder()` | The user library folder. |
-| `curvy.input.library.duplicate(asset, new_name)` | `UserAssetLibrary::duplicate`: a new asset file with version 1. `ValueError` when the asset is not installed or the new name is taken or invalid. |
+| `curvy.input.library.duplicate(asset, new_name)` | `userassetlibrary::duplicate`: a new asset file with version 1. `ValueError` when the asset is not installed or the new name is taken or invalid. |
 | `curvy.input.library.restore_default(asset)` | Copies the shipped file over the user's copy and installs it. `ValueError` when no shipped asset has that name. |
 
 `library.folder`, `duplicate` and `restore_default` are wrapped with `guarded()` like `assets` and `process`; `publish_input` and `revert_input` live

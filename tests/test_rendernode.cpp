@@ -23,9 +23,9 @@ namespace {
         }
 
         curvy::RenderNode& renderNode() {
-            return static_cast<curvy::RenderNode&>(document_.network().node(curvy::ObjectTree::rootRenderOf(document_.network())));
+            return static_cast<curvy::RenderNode&>(document_.network().node(curvy::objecttree::rootRenderOf(document_.network())));
         }
-        jitnodes::NodeId renderId() { return curvy::ObjectTree::rootRenderOf(document_.network()); }
+        jitnodes::NodeId renderId() { return curvy::objecttree::rootRenderOf(document_.network()); }
 
         jitnodes::Image render() {
             const jitnodes::ImageHandle result = document_.network().cookImage(renderId());
@@ -287,7 +287,7 @@ TEST_F(RenderNodeTest, thePageSurvivesSavingAndOpeningAndAFileWithoutTheParamete
     EXPECT_FLOAT_EQ(loaded.pageWidth(), 150.0f);
     EXPECT_FLOAT_EQ(loaded.pageHeight(), 90.0f);
     EXPECT_NEAR(loaded.pageColor().g, 0.5f, 1e-6f);
-    const jitnodes::Node& node = loaded.network().node(curvy::ObjectTree::rootRenderOf(loaded.network()));
+    const jitnodes::Node& node = loaded.network().node(curvy::objecttree::rootRenderOf(loaded.network()));
     EXPECT_FLOAT_EQ(node.getFloat("pageWidth"), 150.0f);
     std::filesystem::remove(path);
 }

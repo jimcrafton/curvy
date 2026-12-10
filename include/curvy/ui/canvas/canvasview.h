@@ -59,14 +59,14 @@ namespace curvy {
         std::optional<ShapeHit> shapeAt(const newui::Point& viewPoint, float tolerancePx = 3.0f) const;
 
         // The rulers along the top and left edge (in the document's unit, zero at the page's top left) and the document's guides, painted over
-        // the artwork. Visible rulers cover a strip of Rulers::kThickness pixels of the view.
+        // the artwork. Visible rulers cover a strip of rulers::kThickness pixels of the view.
         bool rulersVisible() const { return rulersVisible_; }
         void setRulersVisible(bool visible);
         // The pointer's place on the canvas (its own pixels), shown as a marker on both rulers; only the rulers repaint.
         // @reflect ignore=true
         void setPointer(const newui::Point& viewPoint);
         // @reflect ignore=true
-        Rulers::Region rulerAt(const newui::Point& viewPoint) const;
+        rulers::Region rulerAt(const newui::Point& viewPoint) const;
         // The guide near a view point (within `tolerancePx`; the rulers' own strips never hit one): the nearest, the last added on a tie. None
         // when there are no guides, they are hidden, or no document is open.
         // @reflect ignore=true

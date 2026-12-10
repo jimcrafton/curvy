@@ -23,11 +23,11 @@ namespace curvy {
 
     }
 
-    std::vector<std::string> TestStrokes::names() {
+    std::vector<std::string> teststrokes::names() {
         return {"Slow curve", "Quick flick", "Circle, mouse", "Synthetic ramp"};
     }
 
-    StrokeData TestStrokes::make(const std::string& name) {
+    StrokeData teststrokes::make(const std::string& name) {
         StrokeData stroke;
         if (name == "Slow curve") {
             const int count = 90;

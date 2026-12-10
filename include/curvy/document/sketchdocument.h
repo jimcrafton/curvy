@@ -163,7 +163,7 @@ namespace curvy {
         newui::Delegate<SketchDocument> onTraceChanged;
 
         // ---- Swatches and palettes ----
-        // A document keeps at least one palette (a new one starts with DefaultPalette), one of them active. Every edit below is one undo step and throws
+        // A document keeps at least one palette (a new one starts with makeDefaultPalette()), one of them active. Every edit below is one undo step and throws
         // std::runtime_error when refused (a bad index, a blank or taken palette name, deleting the last palette). Undo and redo keep the active palette
         // when it still exists. Palette names are unique.
         const std::vector<Palette>& palettes() const { return palettes_; }
@@ -176,7 +176,7 @@ namespace curvy {
         void deletePalette(std::size_t index);
         std::size_t addSwatch(std::size_t palette, const Swatch& swatch);
         // Keeps the swatch's name when `swatch` has none, and its link. Replacing a linked swatch recolours every colour row tied to it
-        // (SwatchLinks::tag) in the same undo step.
+        // (swatchlinks::tag) in the same undo step.
         void replaceSwatch(std::size_t palette, std::size_t index, const Swatch& swatch);
         void renameSwatch(std::size_t palette, std::size_t index, const std::string& name);
         // Deleting a linked swatch unlinks its colour rows (they keep their colours), in the same undo step.
@@ -323,7 +323,7 @@ namespace curvy {
             float nibWidth = 8.0f;
             float nibAngle = 45.0f;
             float nibRoundness = 25.0f;
-            // A scatter brush: an `artwork` node holding shape `scatterShape` of ScatterShapes and a `strokeScatter` node after the points stand
+            // A scatter brush: an `artwork` node holding shape `scatterShape` of scattershapes and a `strokeScatter` node after the points stand
             // copies along the path; the copies take the fill (`hasFill`, `fill`). The other values are the node's parameters of the same names.
             bool scatter = false;
             std::size_t scatterShape = 0;
@@ -478,7 +478,7 @@ namespace curvy {
 
         // Copies the page held in the members to the render node (a new node, or after a file load).
         void pushPageToRenderer();
-        // ObjectTree::ensureRootMerge, and when it had to make the render node, gives the node the page the members hold.
+        // objecttree::ensureRootMerge, and when it had to make the render node, gives the node the page the members hold.
         jitnodes::NodeId ensureRootMergeWithPage();
         const jitnodes::Node* pageRenderNode() const;
         mutable jitnodes::NodeId pageRenderId_ = jitnodes::invalidNodeId;
@@ -490,7 +490,7 @@ namespace curvy {
         DocumentUnits units_;
         ColorSpace colorMode_ = ColorSpace::RGB;
         newui::Color pageColor_{1.0f, 1.0f, 1.0f, 1.0f};
-        std::vector<Palette> palettes_ = {DefaultPalette::make()};
+        std::vector<Palette> palettes_ = {makeDefaultPalette()};
         std::size_t activePalette_ = 0;
         std::vector<Swatch> recent_;
         std::vector<Guide> guides_;

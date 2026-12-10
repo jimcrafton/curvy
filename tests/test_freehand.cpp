@@ -31,12 +31,12 @@ namespace {
 
 TEST(CurveFit, aSmoothArcBecomesAFewCurvesThroughItsEnds) {
     const std::vector<BLPoint> samples = arcSamples(120);
-    const std::vector<curvy::CurveFit::Anchor> anchors = curvy::CurveFit::fit(samples, 1.0);
+    const std::vector<curvy::curvefit::Anchor> anchors = curvy::curvefit::fit(samples, 1.0);
     ASSERT_GE(anchors.size(), 2u);
     EXPECT_LT(anchors.size(), 8u);
     EXPECT_NEAR(samples.front().x, anchors.front().point.x, 1e-9);
     EXPECT_NEAR(samples.back().y, anchors.back().point.y, 1e-9);
-    EXPECT_EQ(3u * (anchors.size() - 1) + 1u, curvy::CurveFit::controlPoints(anchors).size());
+    EXPECT_EQ(3u * (anchors.size() - 1) + 1u, curvy::curvefit::controlPoints(anchors).size());
 }
 
 TEST(CurveFit, aSharpCornerStaysAnAnchor) {
@@ -47,9 +47,9 @@ TEST(CurveFit, aSharpCornerStaysAnAnchor) {
     for (int i = 1; i <= 30; ++i) {
         samples.push_back(BLPoint(150.0, double(i) * 5.0));
     }
-    const std::vector<curvy::CurveFit::Anchor> anchors = curvy::CurveFit::fit(samples, 1.0);
+    const std::vector<curvy::curvefit::Anchor> anchors = curvy::curvefit::fit(samples, 1.0);
     bool atCorner = false;
-    for (const curvy::CurveFit::Anchor& anchor : anchors) {
+    for (const curvy::curvefit::Anchor& anchor : anchors) {
         if (std::hypot(anchor.point.x - 150.0, anchor.point.y) < 6.0) {
             atCorner = true;
         }
@@ -58,14 +58,14 @@ TEST(CurveFit, aSharpCornerStaysAnAnchor) {
 }
 
 TEST(CurveFit, tooFewPointsGiveWhatThereIs) {
-    EXPECT_TRUE(curvy::CurveFit::fit({}, 1.0).empty());
-    EXPECT_EQ(1u, curvy::CurveFit::fit({BLPoint(1.0, 1.0), BLPoint(1.0, 1.0)}, 1.0).size());
-    EXPECT_EQ(2u, curvy::CurveFit::fit({BLPoint(0.0, 0.0), BLPoint(5.0, 5.0)}, 1.0).size());
+    EXPECT_TRUE(curvy::curvefit::fit({}, 1.0).empty());
+    EXPECT_EQ(1u, curvy::curvefit::fit({BLPoint(1.0, 1.0), BLPoint(1.0, 1.0)}, 1.0).size());
+    EXPECT_EQ(2u, curvy::curvefit::fit({BLPoint(0.0, 0.0), BLPoint(5.0, 5.0)}, 1.0).size());
 }
 
 TEST(CurveFit, smoothingKeepsTheEnds) {
     const std::vector<BLPoint> zigzag = {BLPoint(0.0, 0.0), BLPoint(10.0, 10.0), BLPoint(20.0, 0.0), BLPoint(30.0, 10.0)};
-    const std::vector<BLPoint> smoothed = curvy::CurveFit::smooth(zigzag, 2);
+    const std::vector<BLPoint> smoothed = curvy::curvefit::smooth(zigzag, 2);
     EXPECT_EQ(0.0, smoothed.front().x);
     EXPECT_EQ(30.0, smoothed.back().x);
     EXPECT_LT(smoothed[1].y, 10.0);
@@ -381,7 +381,7 @@ TEST_F(FreehandToolTest, theScatterOptionsChangeTheCopiesAndStayInRange) {
     EXPECT_EQ(10.0, tool->scatterSpacing());
     EXPECT_GT(tool->scatterSize(), 0.0);
     EXPECT_EQ(180.0, tool->scatterRotation());
-    EXPECT_EQ(curvy::ScatterShapes::count() - 1, tool->scatterShape());
+    EXPECT_EQ(curvy::scattershapes::count() - 1, tool->scatterShape());
     EXPECT_EQ(10u, tool->options().size());
 
     tool->setScatterShape(0);

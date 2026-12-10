@@ -899,7 +899,7 @@ namespace curvy {
         for (const char* overlay : {"graphPreview", "graphMiniMap"}) {
             if (const View* box = findView(overlay); box != nullptr && box->isVisible()) {
                 const Rect b = box->bounds();
-                GraphOverlayChrome::paintShadow(ctx, BLRect(double(b.left()), double(b.top()), double(b.width()), double(b.height())));
+                graphoverlaychrome::paintShadow(ctx, BLRect(double(b.left()), double(b.top()), double(b.width()), double(b.height())));
             }
         }
         ctx.restore();

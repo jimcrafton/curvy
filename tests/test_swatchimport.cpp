@@ -7,7 +7,7 @@
 #include <fstream>
 
 using curvy::Swatch;
-using curvy::SwatchImport;
+namespace swatchimport = curvy::swatchimport;
 using curvy::SwatchImportResult;
 
 namespace {
@@ -61,11 +61,11 @@ namespace {
 
 TEST(SwatchImportTest, cmykInksCombineWithTheBlack) {
     float r = 0.0f, g = 0.0f, b = 0.0f;
-    SwatchImport::cmykToRgb(0.0f, 0.0f, 0.0f, 0.0f, r, g, b);
+    swatchimport::cmykToRgb(0.0f, 0.0f, 0.0f, 0.0f, r, g, b);
     EXPECT_EQ(r + g + b, 3.0f);
-    SwatchImport::cmykToRgb(0.0f, 0.0f, 0.0f, 1.0f, r, g, b);
+    swatchimport::cmykToRgb(0.0f, 0.0f, 0.0f, 1.0f, r, g, b);
     EXPECT_EQ(r + g + b, 0.0f);
-    SwatchImport::cmykToRgb(1.0f, 0.0f, 0.0f, 0.0f, r, g, b);
+    swatchimport::cmykToRgb(1.0f, 0.0f, 0.0f, 0.0f, r, g, b);
     EXPECT_EQ(r, 0.0f);
     EXPECT_EQ(g, 1.0f);
     EXPECT_EQ(b, 1.0f);
@@ -73,27 +73,27 @@ TEST(SwatchImportTest, cmykInksCombineWithTheBlack) {
 
 TEST(SwatchImportTest, hsbGivesThePrimaries) {
     float r = 0.0f, g = 0.0f, b = 0.0f;
-    SwatchImport::hsbToRgb(0.0f, 1.0f, 1.0f, r, g, b);
+    swatchimport::hsbToRgb(0.0f, 1.0f, 1.0f, r, g, b);
     EXPECT_NEAR(r, 1.0f, 1e-5f);
     EXPECT_NEAR(g + b, 0.0f, 1e-5f);
-    SwatchImport::hsbToRgb(120.0f, 1.0f, 1.0f, r, g, b);
+    swatchimport::hsbToRgb(120.0f, 1.0f, 1.0f, r, g, b);
     EXPECT_NEAR(g, 1.0f, 1e-5f);
     EXPECT_NEAR(r + b, 0.0f, 1e-5f);
-    SwatchImport::hsbToRgb(240.0f, 1.0f, 0.5f, r, g, b);
+    swatchimport::hsbToRgb(240.0f, 1.0f, 0.5f, r, g, b);
     EXPECT_NEAR(b, 0.5f, 1e-5f);
-    SwatchImport::hsbToRgb(-120.0f, 1.0f, 1.0f, r, g, b);   // a negative hue wraps round
+    swatchimport::hsbToRgb(-120.0f, 1.0f, 1.0f, r, g, b);   // a negative hue wraps round
     EXPECT_NEAR(b, 1.0f, 1e-5f);
 }
 
 TEST(SwatchImportTest, labGivesWhiteBlackAndARecognisableRed) {
     float r = 0.0f, g = 0.0f, b = 0.0f;
-    SwatchImport::labToRgb(100.0f, 0.0f, 0.0f, r, g, b);
+    swatchimport::labToRgb(100.0f, 0.0f, 0.0f, r, g, b);
     EXPECT_NEAR(r, 1.0f, 0.01f);
     EXPECT_NEAR(g, 1.0f, 0.01f);
     EXPECT_NEAR(b, 1.0f, 0.01f);
-    SwatchImport::labToRgb(0.0f, 0.0f, 0.0f, r, g, b);
+    swatchimport::labToRgb(0.0f, 0.0f, 0.0f, r, g, b);
     EXPECT_NEAR(r + g + b, 0.0f, 0.01f);
-    SwatchImport::labToRgb(53.2f, 80.1f, 67.2f, r, g, b);   // sRGB red in Lab
+    swatchimport::labToRgb(53.2f, 80.1f, 67.2f, r, g, b);   // sRGB red in Lab
     EXPECT_NEAR(r, 1.0f, 0.05f);
     EXPECT_NEAR(g, 0.0f, 0.08f);
     EXPECT_NEAR(b, 0.0f, 0.08f);
@@ -105,7 +105,7 @@ TEST(SwatchImportTest, anAcoFileOfTheFirstVersionGivesUnnamedSwatches) {
     file.u16(0).u16(65535).u16(0).u16(0).u16(0);                 // RGB red
     file.u16(2).u16(0).u16(65535).u16(65535).u16(65535);         // CMYK stored inverted: full cyan
     file.u16(8).u16(5000).u16(0).u16(0).u16(0);                  // Gray, 0..10000
-    const SwatchImportResult result = SwatchImport::fromAco(file.get(), "Mine");
+    const SwatchImportResult result = swatchimport::fromAco(file.get(), "Mine");
     ASSERT_EQ(result.error, "");
     ASSERT_EQ(result.palettes.size(), 1u);
     EXPECT_EQ(result.palettes[0].name, "Mine");
@@ -122,7 +122,7 @@ TEST(SwatchImportTest, theSecondVersionSectionBringsTheNames) {
     file.u16(1).u16(1).u16(0).u16(65535).u16(0).u16(0).u16(0);
     file.u16(2).u16(1);
     file.u16(0).u16(65535).u16(0).u16(0).u16(0).u32(4).units(kRed);
-    const SwatchImportResult result = SwatchImport::fromAco(file.get(), "Mine");
+    const SwatchImportResult result = swatchimport::fromAco(file.get(), "Mine");
     ASSERT_EQ(result.error, "");
     ASSERT_EQ(result.palettes[0].swatches.size(), 1u);
     EXPECT_EQ(result.palettes[0].swatches[0].name, "Red");
@@ -132,7 +132,7 @@ TEST(SwatchImportTest, namesKeepNonAsciiLettersAsUtf8) {
     Bytes file;
     file.u16(2).u16(1);
     file.u16(0).u16(0).u16(65535).u16(0).u16(0).u32(2).units({0x00FC});   // "ü"
-    const SwatchImportResult result = SwatchImport::fromAco(file.get(), "Mine");
+    const SwatchImportResult result = swatchimport::fromAco(file.get(), "Mine");
     ASSERT_EQ(result.error, "");
     EXPECT_EQ(result.palettes[0].swatches[0].name, "\xC3\xBC");
 }
@@ -140,13 +140,13 @@ TEST(SwatchImportTest, namesKeepNonAsciiLettersAsUtf8) {
 TEST(SwatchImportTest, anAcoFileThatIsCutShortIsRefusedWithAMessage) {
     Bytes file;
     file.u16(1).u16(2).u16(0).u16(65535).u16(0).u16(0).u16(0);   // says two colours, holds one
-    const SwatchImportResult result = SwatchImport::fromAco(file.get(), "Mine");
+    const SwatchImportResult result = swatchimport::fromAco(file.get(), "Mine");
     EXPECT_NE(result.error, "");
     EXPECT_TRUE(result.palettes.empty());
-    EXPECT_NE(SwatchImport::fromAco({}, "x").error, "");
+    EXPECT_NE(swatchimport::fromAco({}, "x").error, "");
     Bytes wrong;
     wrong.u16(7).u16(0);
-    EXPECT_NE(SwatchImport::fromAco(wrong.get(), "x").error, "");
+    EXPECT_NE(swatchimport::fromAco(wrong.get(), "x").error, "");
 }
 
 TEST(SwatchImportTest, anAseFileGivesOnePalettePerGroupAndOneForLooseColours) {
@@ -159,7 +159,7 @@ TEST(SwatchImportTest, anAseFileGivesOnePalettePerGroupAndOneForLooseColours) {
     file.u16(0x0001).u32(2 + 8 + 4 + 4 + 2).u16(4).units(kRed).tag("Gray").f32(0.25f).u16(0);
     file.u16(0xC002).u32(0);
     file.u16(0x0001).u32(2 + 8 + 4 + 16 + 2).u16(4).units(kRed).tag("CMYK").f32(0.0f).f32(1.0f).f32(1.0f).f32(0.0f).u16(1);   // a loose red in CMYK
-    const SwatchImportResult result = SwatchImport::fromAse(file.get(), "Loose");
+    const SwatchImportResult result = swatchimport::fromAse(file.get(), "Loose");
     ASSERT_EQ(result.error, "");
     ASSERT_EQ(result.palettes.size(), 2u);
     EXPECT_EQ(result.palettes[0].name, "Loose");
@@ -177,7 +177,7 @@ TEST(SwatchImportTest, anAseBlockOfAKindThatIsNotUnderstoodIsSkippedByItsLength)
     file.tag("ASEF").u16(1).u16(0).u32(2);
     file.u16(0x7777).u32(6).u16(1).u16(2).u16(3);
     file.u16(0x0001).u32(2 + 8 + 4 + 12 + 2).u16(4).units(kRed).tag("RGB ").f32(0.0f).f32(1.0f).f32(0.0f).u16(2);
-    const SwatchImportResult result = SwatchImport::fromAse(file.get(), "Loose");
+    const SwatchImportResult result = swatchimport::fromAse(file.get(), "Loose");
     ASSERT_EQ(result.error, "");
     expectColor(result.palettes[0].swatches[0], 0.0f, 1.0f, 0.0f);
 }
@@ -185,10 +185,10 @@ TEST(SwatchImportTest, anAseBlockOfAKindThatIsNotUnderstoodIsSkippedByItsLength)
 TEST(SwatchImportTest, anAseFileWithTheWrongMagicOrNoColoursIsRefused) {
     Bytes wrong;
     wrong.tag("NOPE").u16(1).u16(0).u32(0);
-    EXPECT_NE(SwatchImport::fromAse(wrong.get(), "x").error, "");
+    EXPECT_NE(swatchimport::fromAse(wrong.get(), "x").error, "");
     Bytes empty;
     empty.tag("ASEF").u16(1).u16(0).u32(0);
-    EXPECT_NE(SwatchImport::fromAse(empty.get(), "x").error, "");
+    EXPECT_NE(swatchimport::fromAse(empty.get(), "x").error, "");
 }
 
 TEST(SwatchImportTest, aFileIsChosenByItsExtensionAndNamedAfterItsStem) {
@@ -200,12 +200,12 @@ TEST(SwatchImportTest, aFileIsChosenByItsExtensionAndNamedAfterItsStem) {
         std::ofstream out(aco, std::ios::binary);
         out.write(reinterpret_cast<const char*>(file.get().data()), std::streamsize(file.get().size()));
     }
-    const SwatchImportResult result = SwatchImport::fromFile(aco.u8string());
+    const SwatchImportResult result = swatchimport::fromFile(aco.u8string());
     EXPECT_EQ(result.error, "");
     ASSERT_EQ(result.palettes.size(), 1u);
     EXPECT_EQ(result.palettes[0].name, "curvyImportTest");
     std::filesystem::remove(aco);
 
-    EXPECT_NE(SwatchImport::fromFile((dir / "notes.txt").u8string()).error, "");
-    EXPECT_NE(SwatchImport::fromFile((dir / "missing.ase").u8string()).error, "");
+    EXPECT_NE(swatchimport::fromFile((dir / "notes.txt").u8string()).error, "");
+    EXPECT_NE(swatchimport::fromFile((dir / "missing.ase").u8string()).error, "");
 }

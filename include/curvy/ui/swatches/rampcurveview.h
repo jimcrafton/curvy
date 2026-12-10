@@ -12,9 +12,9 @@ namespace curvy {
 
     // Draws a ramp curve with a grid, the straight line y = x for reference, the curve and (when asked) its points; the selected one is amber. The
     // positions and values it shows run from 0 to 1, wider when a point lies outside, and stay fixed while a point is being dragged.
-    // @reflect ignore=true
-    class RampPainter {
-    public:
+    namespace ramppainter {
+
+        // @reflect ignore=true
         struct Frame {
             double left, top, width, height;       // the plot area in view coordinates
             double positionLow, positionHigh;      // what the left and right edges mean
@@ -26,11 +26,12 @@ namespace curvy {
         };
 
         // The extents that show the whole ramp: 0..1 on both axes, widened to hold every point.
-        static Frame frameFor(const RampModel& model, double left, double top, double width, double height);
-        static void paint(BLContext& ctx, const RampModel& model, const Frame& frame, bool showPoints, bool showGrid, double pointRadius);
+        Frame frameFor(const RampModel& model, double left, double top, double width, double height);
+        void paint(BLContext& ctx, const RampModel& model, const Frame& frame, bool showPoints, bool showGrid, double pointRadius);
         // Faint marks for live data: a dot on the curve for each input position and a vertical line at the last one.
-        static void paintGhost(BLContext& ctx, const RampModel& model, const Frame& frame, const std::vector<double>& positions);
-    };
+        void paintGhost(BLContext& ctx, const RampModel& model, const Frame& frame, const std::vector<double>& positions);
+
+    }
 
     // The small picture of a ramp the Node panel's ramp row shows (it owns the ramp it shows); a click on it asks for the editor.
     // @reflect ignore=true
@@ -76,14 +77,14 @@ namespace curvy {
         void paint(BLContext& ctx) override;
 
     private:
-        RampPainter::Frame frame() const;
+        ramppainter::Frame frame() const;
         void moveTo(const newui::Point& pt, bool share);
         newui::SyncReturn handleMouseDown(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         newui::SyncReturn handleMouseMove(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         newui::SyncReturn handleMouseUp(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
 
         RampModel& model_;
-        std::optional<RampPainter::Frame> drag_;   // the extents the drag started with
+        std::optional<ramppainter::Frame> drag_;   // the extents the drag started with
         std::vector<double> ghost_;
     };
 

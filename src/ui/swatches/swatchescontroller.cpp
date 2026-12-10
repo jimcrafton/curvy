@@ -114,7 +114,7 @@ namespace curvy {
         if (!Dialog::showOpenFile(context_.frame.frameHandle(), options, file) || file.empty()) {
             return;
         }
-        const SwatchImportResult result = SwatchImport::fromFile(file);
+        const SwatchImportResult result = swatchimport::fromFile(file);
         if (!result.error.empty()) {
             context_.model.say("Could not import " + DocumentsController::fileNameOf(file) + ": " + result.error);
             return;
@@ -146,7 +146,7 @@ namespace curvy {
             context_.model.say("Could not make a palette from " + DocumentsController::fileNameOf(file) + ": " + choices.error());
             return;
         }
-        if (!PaletteImageDialog::run(context_.frame, choices)) {
+        if (!paletteimagedialog::run(context_.frame, choices)) {
             return;
         }
         try {

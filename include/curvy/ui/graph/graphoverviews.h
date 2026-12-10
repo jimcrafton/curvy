@@ -11,12 +11,10 @@ namespace curvy {
 
     // The look the two boxes share: a drop shadow under them (drawn by the GraphView, since a child cannot paint outside its own bounds) and a
     // crisp outline with a faint top highlight (drawn by the box on top of its fill).
-    // @reflect ignore=true
-    class GraphOverlayChrome {
-    public:
-        static void paintShadow(BLContext& ctx, const BLRect& box);
-        static void paintOutline(BLContext& ctx, const newui::Rect& client);
-    };
+    namespace graphoverlaychrome {
+        void paintShadow(BLContext& ctx, const BLRect& box);
+        void paintOutline(BLContext& ctx, const newui::Rect& client);
+    }
 
     // The two small boxes laid over the graph view: GraphPreview shows the document's page and artwork at the top left, GraphMiniMap shows
     // every node of the shown network with the part in view outlined, at the lower right. Both read from the GraphView they sit in.

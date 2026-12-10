@@ -53,7 +53,7 @@ namespace curvy {
     }
 
     void FreehandTool::setScatterShape(std::size_t index) {
-        scatterShape_ = std::min(index, ScatterShapes::count() - 1);
+        scatterShape_ = std::min(index, scattershapes::count() - 1);
     }
 
     void FreehandTool::setScatterSize(double value) {
@@ -158,7 +158,7 @@ namespace curvy {
 
     // The pressure at each anchor (anchors sit on samples, so the nearest sample gives it, averaged with its neighbours against jitter); empty
     // when the pressure hardly changed.
-    std::vector<float> FreehandTool::anchorWidths(const std::vector<BLPoint>& points, const std::vector<float>& pressure, const std::vector<CurveFit::Anchor>& anchors) {
+    std::vector<float> FreehandTool::anchorWidths(const std::vector<BLPoint>& points, const std::vector<float>& pressure, const std::vector<curvefit::Anchor>& anchors) {
         std::vector<float> widths;
         if (pressure.size() != points.size() || pressure.empty()) {
             return widths;
@@ -167,7 +167,7 @@ namespace curvy {
         if (*range.second - *range.first < 0.05f) {
             return widths;
         }
-        for (const CurveFit::Anchor& anchor : anchors) {
+        for (const curvefit::Anchor& anchor : anchors) {
             std::size_t nearest = 0;
             double best = 1e300;
             for (std::size_t i = 0; i < points.size(); ++i) {
@@ -191,7 +191,7 @@ namespace curvy {
     SketchDocument::PathLook FreehandTool::currentLook(bool pressureWidths) const {
         SketchDocument::PathLook look;
         if (mode_ == Mode::Scatter) {
-            const ScatterShapes::Entry& shape = ScatterShapes::entry(scatterShape_);
+            const scattershapes::Entry& shape = scattershapes::entry(scatterShape_);
             look.hasFill = true;
             look.hasStroke = false;
             look.fill = newui::Color(shape.r, shape.g, shape.b, 1.0f);
@@ -270,14 +270,14 @@ namespace curvy {
         }
         // A hand shakes: smooth the samples lightly first (the ends stay put) so the fit follows the stroke rather than the tremor. The option
         // moves the fit tolerance from 0.5 to 5.5 screen pixels.
-        points = CurveFit::smooth(points, 2);
-        const std::vector<CurveFit::Anchor> anchors = CurveFit::fit(points, (0.5 + 0.05 * double(smoothing_)) / zoom);
+        points = curvefit::smooth(points, 2);
+        const std::vector<curvefit::Anchor> anchors = curvefit::fit(points, (0.5 + 0.05 * double(smoothing_)) / zoom);
         if (anchors.size() < 2) {
             return false;
         }
         const std::vector<float> widths = anchorWidths(points, pressure, anchors);
         std::vector<SketchDocument::PathPoint> controls;
-        const std::vector<BLPoint> controlPoints = CurveFit::controlPoints(anchors);
+        const std::vector<BLPoint> controlPoints = curvefit::controlPoints(anchors);
         for (std::size_t k = 0; k < controlPoints.size(); ++k) {
             // Control points run anchor, out, in, anchor, ...: a handle takes the width of the anchor it belongs to.
             const std::size_t anchor = (k + 1) / 3;
@@ -325,8 +325,8 @@ namespace curvy {
             shape.id = "scatterShape";
             shape.label = "Shape";
             shape.kind = ToolOption::Kind::Choice;
-            for (std::size_t i = 0; i < ScatterShapes::count(); ++i) {
-                shape.choices.push_back(ScatterShapes::entry(i).name);
+            for (std::size_t i = 0; i < scattershapes::count(); ++i) {
+                shape.choices.push_back(scattershapes::entry(i).name);
             }
             shape.reset = 0.0;
             shape.get = [this]() { return double(scatterShape_); };
@@ -368,12 +368,12 @@ namespace curvy {
         asset.label = "Input asset";
         asset.kind = ToolOption::Kind::Choice;
         asset.choices.push_back("None");
-        for (const jitnodes::AssetEntry& entry : UserAssetLibrary::list()) {
+        for (const jitnodes::AssetEntry& entry : userassetlibrary::list()) {
             asset.choices.push_back(entry.label.empty() ? entry.name : entry.label);
         }
         asset.reset = 0.0;
         asset.get = [this]() {
-            const std::vector<jitnodes::AssetEntry> entries = UserAssetLibrary::list();
+            const std::vector<jitnodes::AssetEntry> entries = userassetlibrary::list();
             for (std::size_t i = 0; i < entries.size(); ++i) {
                 if (entries[i].name == inputAsset_) {
                     return double(i + 1);
@@ -382,7 +382,7 @@ namespace curvy {
             return 0.0;
         };
         asset.set = [this](double value) {
-            const std::vector<jitnodes::AssetEntry> entries = UserAssetLibrary::list();
+            const std::vector<jitnodes::AssetEntry> entries = userassetlibrary::list();
             const std::size_t index = std::size_t(std::max(0.0, value));
             inputAsset_ = index >= 1 && index <= entries.size() ? entries[index - 1].name : std::string();
             savedInputAsset() = inputAsset_;
@@ -427,7 +427,7 @@ namespace curvy {
                 }
                 scales = pressures_;
             }
-            StrokeProxy::paint(ctx, view, scales, StrokeProxy::nibBandWidth(nibWidth_, nibRoundness_) * double(context_.canvas.zoom()));
+            strokeproxy::paint(ctx, view, scales, strokeproxy::nibBandWidth(nibWidth_, nibRoundness_) * double(context_.canvas.zoom()));
             return;
         }
         if (session_ && session_->preview() && session_->preview()->primitiveCount() > 0) {

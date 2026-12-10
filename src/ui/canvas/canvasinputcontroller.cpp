@@ -341,7 +341,7 @@ namespace curvy {
             }
             return true;
         }
-        if ((buttons & mbmRightButton) != 0 && context_.model.documentOpen() && context_.canvas.rulerAt(pt) != Rulers::Region::None) {
+        if ((buttons & mbmRightButton) != 0 && context_.model.documentOpen() && context_.canvas.rulerAt(pt) != rulers::Region::None) {
             onRulerMenuRequested(*this, pt);   // a right click on a ruler is its unit menu, not the ring
             return true;
         }

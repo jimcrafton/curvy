@@ -286,7 +286,7 @@ namespace curvy {
     const jitnodes::Node* SketchDocument::pageRenderNode() const {
         const jitnodes::Network& net = network();
         if (pageRenderId_ == jitnodes::invalidNodeId || !net.hasNode(pageRenderId_) || !net.node(pageRenderId_).hasTag(rootRenderTag)) {
-            pageRenderId_ = ObjectTree::rootRenderOf(net);
+            pageRenderId_ = objecttree::rootRenderOf(net);
         }
         return pageRenderId_ != jitnodes::invalidNodeId ? &net.node(pageRenderId_) : nullptr;
     }
@@ -310,8 +310,8 @@ namespace curvy {
     }
 
     jitnodes::NodeId SketchDocument::ensureRootMergeWithPage() {
-        const bool hadRender = ObjectTree::rootRenderOf(network()) != jitnodes::invalidNodeId;
-        const jitnodes::NodeId merge = ObjectTree::ensureRootMerge(network());
+        const bool hadRender = objecttree::rootRenderOf(network()) != jitnodes::invalidNodeId;
+        const jitnodes::NodeId merge = objecttree::ensureRootMerge(network());
         if (!hadRender) {
             pushPageToRenderer();
         }
@@ -319,7 +319,7 @@ namespace curvy {
     }
 
     void SketchDocument::pushPageToRenderer() {
-        const jitnodes::NodeId id = ObjectTree::rootRenderOf(network());
+        const jitnodes::NodeId id = objecttree::rootRenderOf(network());
         if (id == jitnodes::invalidNodeId) {
             return;
         }
@@ -987,15 +987,15 @@ namespace curvy {
             for (const std::string& tag : tags) {
                 std::uint32_t tied = 0;
                 std::string group;
-                if (!SwatchLinks::parse(tag, tied, group) || tied != link) {
+                if (!swatchlinks::parse(tag, tied, group) || tied != link) {
                     continue;
                 }
                 if (color == nullptr) {
                     node.removeTag(tag);
                     continue;
                 }
-                SwatchLinks::Channels channels;
-                if (!SwatchLinks::channels(node, group, channels)) {
+                swatchlinks::Channels channels;
+                if (!swatchlinks::channels(node, group, channels)) {
                     continue;
                 }
                 node.setFloat(channels.r, color->r);
@@ -1120,8 +1120,8 @@ namespace curvy {
                     }
                 }
                 for (const std::string& group : groups) {
-                    SwatchLinks::Channels channels;
-                    if (!SwatchLinks::channels(node, group, channels)) {
+                    swatchlinks::Channels channels;
+                    if (!swatchlinks::channels(node, group, channels)) {
                         continue;
                     }
                     ColorRow row;
@@ -1133,7 +1133,7 @@ namespace curvy {
                     for (const std::string& tag : node.tags()) {
                         std::uint32_t tied = 0;
                         std::string tagGroup;
-                        if (SwatchLinks::parse(tag, tied, tagGroup) && tagGroup == group) {
+                        if (swatchlinks::parse(tag, tied, tagGroup) && tagGroup == group) {
                             row.link = tied;
                         }
                     }
@@ -1370,7 +1370,7 @@ namespace curvy {
         units_ = units;
         colorMode_ = colorMode == ColorSpace::CMYK ? ColorSpace::CMYK : ColorSpace::RGB;
         pageColor_ = pageColor;
-        palettes_ = {DefaultPalette::make()};
+        palettes_ = {makeDefaultPalette()};
         activePalette_ = 0;
         recent_.clear();
         guides_.clear();
@@ -1424,8 +1424,8 @@ namespace curvy {
             b["page"] = b.pop();
 
             b.push_object();
-            b["length"] = b.new_string(Units::name(units_.length));
-            b["angle"] = b.new_string(Units::name(units_.angle));
+            b["length"] = b.new_string(units::name(units_.length));
+            b["angle"] = b.new_string(units::name(units_.angle));
             b["units"] = b.pop();
 
             b.push_object();
@@ -1642,10 +1642,10 @@ namespace curvy {
             DocumentUnits units;
             json5::value unitsPart;
             if (find(info, "units", unitsPart)) {
-                if (const std::optional<LengthUnit> length = Units::lengthFromName(stringOr(unitsPart, "length", "", "units"))) {
+                if (const std::optional<LengthUnit> length = units::lengthFromName(stringOr(unitsPart, "length", "", "units"))) {
                     units.length = *length;
                 }
-                if (const std::optional<AngleUnit> angle = Units::angleFromName(stringOr(unitsPart, "angle", "", "units"))) {
+                if (const std::optional<AngleUnit> angle = units::angleFromName(stringOr(unitsPart, "angle", "", "units"))) {
                     units.angle = *angle;
                 }
             }
@@ -1834,7 +1834,7 @@ namespace curvy {
                 }
             }
             // The palettes are optional (files from before swatches have none and get the default palette).
-            std::vector<Palette> palettes = {DefaultPalette::make()};
+            std::vector<Palette> palettes = {makeDefaultPalette()};
             std::size_t active = 0;
             json5::value palettePart;
             if (find(info, "palettes", palettePart)) {

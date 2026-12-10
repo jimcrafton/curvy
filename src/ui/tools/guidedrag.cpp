@@ -14,18 +14,18 @@ namespace curvy {
 
     bool GuideDrag::begin(CanvasView& canvas, const newui::Point& viewPoint, bool grabExisting) {
         active_ = false;
-        const Rulers::Region region = canvas.rulerAt(viewPoint);
+        const rulers::Region region = canvas.rulerAt(viewPoint);
         origin_ = false;
         pressedAt_ = viewPoint;
-        if (region == Rulers::Region::Corner) {
+        if (region == rulers::Region::Corner) {
             origin_ = true;
             active_ = true;
             follow(canvas, viewPoint);
             return true;
         }
-        if (region != Rulers::Region::None) {
+        if (region != rulers::Region::None) {
             // The top ruler makes a horizontal guide (a y), the left one a vertical guide (an x).
-            guide_ = Guide{region == Rulers::Region::Left, 0.0};
+            guide_ = Guide{region == rulers::Region::Left, 0.0};
             index_.reset();
         } else {
             const std::optional<std::size_t> hit = canvas.guideAt(viewPoint);
@@ -64,8 +64,8 @@ namespace curvy {
     }
 
     bool GuideDrag::overOwnRuler(const CanvasView& canvas, const newui::Point& viewPoint) const {
-        const Rulers::Region region = canvas.rulerAt(viewPoint);
-        return region == (guide_.vertical ? Rulers::Region::Left : Rulers::Region::Top);
+        const rulers::Region region = canvas.rulerAt(viewPoint);
+        return region == (guide_.vertical ? rulers::Region::Left : rulers::Region::Top);
     }
 
     bool GuideDrag::end(CanvasView& canvas, const newui::Point& viewPoint) {
@@ -80,7 +80,7 @@ namespace curvy {
             canvas.setOriginPreview(std::nullopt);
             if (std::abs(viewPoint.x - pressedAt_.x) + std::abs(viewPoint.y - pressedAt_.y) < kClickSlop) {
                 onCornerClick(*this);
-            } else if (canvas.rulerAt(viewPoint) == Rulers::Region::None) {
+            } else if (canvas.rulerAt(viewPoint) == rulers::Region::None) {
                 const BLPoint at = canvas.toDocument(viewPoint);
                 try {
                     document_.setRulerOrigin(RulerOrigin{at.x, at.y});

@@ -148,8 +148,8 @@ namespace curvy::settingsdialog {
             dropDown("eraserEnd", {"Erase", "Undo", "Nothing"},
                 [this] { return int(working_.eraserEnd); }, [this](int v) { working_.eraserEnd = Settings::EraserAction(v); });
             std::vector<std::string> lengthNames;
-            for (int i = 0; i < Units::kLengthCount; ++i) {
-                lengthNames.push_back(Units::name(LengthUnit(i)));
+            for (int i = 0; i < units::kLengthCount; ++i) {
+                lengthNames.push_back(units::name(LengthUnit(i)));
             }
             dropDown("defaultLength", lengthNames,
                 [this] { return int(working_.defaultUnits.length); }, [this](int v) { working_.defaultUnits.length = LengthUnit(v); });

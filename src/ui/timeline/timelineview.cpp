@@ -109,7 +109,7 @@ namespace curvy {
         });
         connect(headers_->onChipPressed, [this](TimelineHeaders&, std::size_t row) {
             if (row < shown_.rows.size()) {
-                const CurveId curve = TimelineCurves::idOf(shown_.rows[row]);
+                const CurveId curve = timelinecurves::idOf(shown_.rows[row]);
                 setCurveShown(curve, !isCurveShown(curve));
                 onUsed(*this);
             }
@@ -117,7 +117,7 @@ namespace curvy {
         });
         connect(headers_->onCurveEditRequested, [this](TimelineHeaders&, std::size_t row) {
             if (row < shown_.rows.size()) {
-                const CurveId curve = TimelineCurves::idOf(shown_.rows[row]);
+                const CurveId curve = timelinecurves::idOf(shown_.rows[row]);
                 setEditedCurve(shown_.edited == curve ? std::nullopt : std::optional<CurveId>(curve));
                 onUsed(*this);
             }
@@ -269,8 +269,8 @@ namespace curvy {
         const double fps = shown_.state.fps > 0.0 ? shown_.state.fps : 24.0;
         std::optional<TimelineValueRange> shared;
         for (const TimelineRow& row : shown_.rows) {
-            const CurveId id = TimelineCurves::idOf(row);
-            if (!TimelineCurves::isCurve(row)) {
+            const CurveId id = timelinecurves::idOf(row);
+            if (!timelinecurves::isCurve(row)) {
                 continue;
             }
             const bool missing = shown_.ranges.count(id) == 0;
@@ -278,7 +278,7 @@ namespace curvy {
             if (!missing && !counts) {
                 continue;
             }
-            const std::optional<TimelineValueRange> extent = TimelineCurves::extent(row, shown_.state.range, fps);
+            const std::optional<TimelineValueRange> extent = timelinecurves::extent(row, shown_.state.range, fps);
             if (!extent) {
                 continue;
             }

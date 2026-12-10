@@ -461,7 +461,7 @@ namespace curvy {
 
     bool DocumentsController::newDocumentDialog() {
         NewDocumentModel settings;
-        if (!NewDocumentDialog::run(context_.frame, settings)) {
+        if (!newdocdialog::run(context_.frame, settings)) {
             return false;
         }
         startDocument(settings);
@@ -485,7 +485,7 @@ namespace curvy {
         settings.loadSetup(double(document.pageWidth()), double(document.pageHeight()), double(document.ppi()), document.colorMode(), background,
                            document.units().length);
         settings.setName(document.name());
-        if (!NewDocumentDialog::runSetup(context_.frame, settings, true)) {
+        if (!newdocdialog::runSetup(context_.frame, settings, true)) {
             return false;
         }
         if (!settings.name().empty()) {

@@ -166,12 +166,12 @@ namespace curvy {
                 if (!doc.hasNode(ref) || doc.node(ref).childNetwork() == nullptr) {
                     throw std::invalid_argument("the node is not a subnet");
                 }
-                const std::filesystem::path& folder = UserAssetLibrary::activeUserFolder();
+                const std::filesystem::path& folder = userassetlibrary::activeUserFolder();
                 if (folder.empty()) {
                     throw std::runtime_error("the input asset library folder is not known (no editor window)");
                 }
                 const std::string type = name.empty() ? doc.node(ref).name() : name;
-                const std::string problem = UserAssetLibrary::publish(doc.networkOf(ref.scope), ref.id, type, folder);
+                const std::string problem = userassetlibrary::publish(doc.networkOf(ref.scope), ref.id, type, folder);
                 if (!problem.empty()) {
                     throw std::invalid_argument(problem);
                 }
@@ -186,7 +186,7 @@ namespace curvy {
                     throw std::invalid_argument("the node is not a subnet");
                 }
                 const jitnodes::GraphSnapshot before = doc.snapshotGraph();
-                const std::string problem = UserAssetLibrary::revert(doc.networkOf(ref.scope), ref.id, name);
+                const std::string problem = userassetlibrary::revert(doc.networkOf(ref.scope), ref.id, name);
                 if (!problem.empty()) {
                     throw std::invalid_argument(problem);
                 }
@@ -379,14 +379,14 @@ namespace curvy {
         }
 
         LengthUnit lengthUnitFrom(const std::string& name) {
-            if (const std::optional<LengthUnit> unit = Units::lengthFromName(name)) {
+            if (const std::optional<LengthUnit> unit = units::lengthFromName(name)) {
                 return *unit;
             }
             throw std::invalid_argument("unit is 'px', 'pt', 'mm', 'cm', 'in', 'pc', 'm', 'ft' or 'dip'");
         }
 
         AngleUnit angleUnitFrom(const std::string& name) {
-            if (const std::optional<AngleUnit> unit = Units::angleFromName(name)) {
+            if (const std::optional<AngleUnit> unit = units::angleFromName(name)) {
                 return *unit;
             }
             throw std::invalid_argument("angle_unit is 'deg' or 'rad'");
@@ -480,13 +480,13 @@ namespace curvy {
                             "The arc about `centre` from `start` round to the direction of `end`, counterclockwise as seen on the page unless clockwise; stored as three points like arc().")
                 .def("figures", [](const TraceItem& t) {
                          std::vector<std::pair<std::string, double>> out;
-                         for (const TraceFigure& figure : TraceDimensions::figures(t)) {
+                         for (const TraceFigure& figure : tracedimensions::figures(t)) {
                              out.emplace_back(figure.name, figure.value);
                          }
                          return out;
                      }, "The shape's measurements as (name, value) pairs: lengths in points, angles ('angle', 'sweep') in degrees. rect/ellipse: width, height; line: length, angle; arc: radius, sweep, length; polyline: length1, length2, ...; curve: length.")
                 .def("with_figure", [](const TraceItem& t, const std::string& name, double value) {
-                         const std::optional<TraceItem> changed = TraceDimensions::apply(t, name, value);
+                         const std::optional<TraceItem> changed = tracedimensions::apply(t, name, value);
                          if (!changed.has_value()) {
                              throw std::runtime_error("cannot set '" + name + "' to that value on this shape");
                          }
@@ -854,12 +854,12 @@ namespace curvy {
                               [](const ScriptObject& o, float opacity) { o.document().setGraphParam(o.ref(), "opacity", std::clamp(opacity, 0.0f, 1.0f)); },
                               "0 to 1; the object's shapes fade together.")
                 .def_property("blend", [](const ScriptObject& o) {
-                                  const auto& names = BlendModes::names();
+                                  const auto& names = blendmodes::names();
                                   const long index = std::lround(o.node().getFloat("blend"));
                                   return names[std::size_t(std::clamp<long>(index, 0, long(names.size()) - 1))];
                               },
                               [](const ScriptObject& o, const std::string& name) {
-                                  const auto& names = BlendModes::names();
+                                  const auto& names = blendmodes::names();
                                   const auto found = std::find_if(names.begin(), names.end(), [&](const std::string& candidate) {
                                       return candidate.size() == name.size() &&
                                              std::equal(candidate.begin(), candidate.end(), name.begin(), [](char a, char b) { return std::tolower(a) == std::tolower(b); });
@@ -1078,13 +1078,13 @@ namespace curvy {
                 .def_property_readonly("page_height", [](const ScriptDocument& d) { return d.get().pageHeight(); })
                 .def_property("ppi", [](const ScriptDocument& d) { return d.get().ppi(); },
                               [](const ScriptDocument& d, float ppi) { d.get().setPpi(ppi); })
-                .def_property("unit", [](const ScriptDocument& d) { return std::string(Units::name(d.get().units().length)); },
+                .def_property("unit", [](const ScriptDocument& d) { return std::string(units::name(d.get().units().length)); },
                               [](const ScriptDocument& d, const std::string& unit) {
                                   d.get().setUnits(DocumentUnits{lengthUnitFrom(unit), d.get().units().angle});
                               },
                               "The unit the document is worked in ('px', 'mm', 'in', ...), saved with the file. Geometry and every script number stay in points; "
                               "this only changes how the app shows numbers. Not undoable.")
-                .def_property("angle_unit", [](const ScriptDocument& d) { return std::string(Units::name(d.get().units().angle)); },
+                .def_property("angle_unit", [](const ScriptDocument& d) { return std::string(units::name(d.get().units().angle)); },
                               [](const ScriptDocument& d, const std::string& unit) {
                                   d.get().setUnits(DocumentUnits{d.get().units().length, angleUnitFrom(unit)});
                               }, "'deg' or 'rad'; shown angles only, stored angles stay in degrees.")
@@ -2079,7 +2079,7 @@ namespace curvy {
             }, "The attributes a recorded stroke carries, as (name, unit, description).");
             input.def("assets", []() {
                 std::vector<ScriptInputAsset> found;
-                for (const jitnodes::AssetEntry& entry : UserAssetLibrary::list()) {
+                for (const jitnodes::AssetEntry& entry : userassetlibrary::list()) {
                     found.push_back({entry.name, entry.label, entry.version, entry.source});
                 }
                 return found;
@@ -2088,31 +2088,31 @@ namespace curvy {
             library.attr("__doc__") = "The user's input asset library folder: copy and restore assets. Publishing a subnet and reverting one are doc.assets.publish_input and revert_input.";
             py::module_::import("sys").attr("modules")["curvy.input.library"] = library;
             input.attr("library") = library;
-            library.def("folder", []() { return UserAssetLibrary::activeUserFolder().u8string(); },
+            library.def("folder", []() { return userassetlibrary::activeUserFolder().u8string(); },
                         "The folder the input assets are kept in ('' when there is no editor window).");
             library.def("duplicate", [](const std::string& asset, const std::string& newName) {
-                const std::filesystem::path& folder = UserAssetLibrary::activeUserFolder();
+                const std::filesystem::path& folder = userassetlibrary::activeUserFolder();
                 if (folder.empty()) {
                     throw std::runtime_error("the input asset library folder is not known (no editor window)");
                 }
-                const std::string problem = UserAssetLibrary::duplicate(asset, newName, folder);
+                const std::string problem = userassetlibrary::duplicate(asset, newName, folder);
                 if (!problem.empty()) {
                     throw std::invalid_argument(problem);
                 }
             }, py::arg("asset"), py::arg("new_name"),
                "Copies the installed input asset as a new one (its own file in the library folder, version 1) and installs it. ValueError when the asset is not installed or the new name is taken or invalid.");
             library.def("restore_default", [](const std::string& asset) {
-                if (UserAssetLibrary::activeUserFolder().empty() ||
-                    !UserAssetLibrary::restoreDefault(UserAssetLibrary::activeShippedFolder(), UserAssetLibrary::activeUserFolder(), asset)) {
+                if (userassetlibrary::activeUserFolder().empty() ||
+                    !userassetlibrary::restoreDefault(userassetlibrary::activeShippedFolder(), userassetlibrary::activeUserFolder(), asset)) {
                     throw std::invalid_argument("there is no shipped input asset called '" + asset + "'");
                 }
             }, py::arg("asset"), "Puts the shipped version of a built-in input asset back over the user's copy and installs it. ValueError when no shipped one has that name.");
 
-            input.def("test_strokes", []() { return TestStrokes::names(); },
+            input.def("test_strokes", []() { return teststrokes::names(); },
                       "The names of the made-up strokes the library's test strip uses ('Slow curve', 'Quick flick', 'Circle, mouse', 'Synthetic ramp').");
             input.def("test_stroke", [](const std::string& name) {
                 ScriptStroke result;
-                result.data = TestStrokes::make(name);
+                result.data = teststrokes::make(name);
                 if (result.data.empty()) {
                     throw std::invalid_argument("there is no test stroke called '" + name + "'");
                 }
@@ -2594,12 +2594,12 @@ namespace curvy {
             return py::make_tuple(problem->line, problem->column, problem->message);
         }, py::arg("code"),
            "Compiles wrangle code without running it: None when it parses, else (line, column, message), 1-based. What the Node panel's Code editor shows.");
-        module.def("to_points", [](double value, const std::string& unit, double ppi) { return Units::toPoints(value, lengthUnitFrom(unit), ppi); },
+        module.def("to_points", [](double value, const std::string& unit, double ppi) { return units::toPoints(value, lengthUnitFrom(unit), ppi); },
                    py::arg("value"), py::arg("unit"), py::arg("ppi") = 72.0,
                    "A length in 'px', 'pt', 'mm', 'cm', 'in', 'pc', 'm', 'ft' or 'dip' as points (1/72 in), the unit geometry is stored in. 'px' needs the ppi.");
-        module.def("from_points", [](double points, const std::string& unit, double ppi) { return Units::fromPoints(points, lengthUnitFrom(unit), ppi); },
+        module.def("from_points", [](double points, const std::string& unit, double ppi) { return units::fromPoints(points, lengthUnitFrom(unit), ppi); },
                    py::arg("points"), py::arg("unit"), py::arg("ppi") = 72.0, "The inverse of to_points.");
-        module.def("blend_modes", []() { return BlendModes::names(); }, "The blend modes an object offers, as names (Normal first).");
+        module.def("blend_modes", []() { return blendmodes::names(); }, "The blend modes an object offers, as names (Normal first).");
         module.def("wrangle_functions", []() {
             std::vector<std::tuple<std::string, int>> functions;
             for (const WrangleFunction& function : wrangleFunctions()) {

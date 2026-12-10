@@ -16,13 +16,9 @@ namespace curvy {
 
     // The command palette (Resources/commandPalette.newui, from docs/mockups/commandPalette.html): a search field over the list of every command with its
     // key, opened by Ctrl+Shift+P. Choosing a row closes it and hands back the command id; the caller runs it, so the palette itself stays out of the way of
-    // whatever the command does (a dialog, a tool change).
-    // @reflect ignore=true
-    class CommandPalette {
-    public:
-        // The id of the command the user chose, or "" when they closed it (Esc) or the file cannot be loaded.
-        static std::string choose(newui::Frame& owner, const CommandRegistry& commands, const KeyMap& keys);
-    };
+    // whatever the command does (a dialog, a tool change). The id of the command the user chose, or "" when they closed it (Esc) or the file
+    // cannot be loaded.
+    std::string chooseCommand(newui::Frame& owner, const CommandRegistry& commands, const KeyMap& keys);
 
     // One open palette: the controls and the rows, in a class of its own so the tests can drive it without showing a window.
     // @reflect ignore=true

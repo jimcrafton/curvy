@@ -122,7 +122,7 @@ Build stages (each built and tested before the next):
    presets and automatic tangents exist since AN-04).
    **Done 2026-12-02:**
    - Curves mode (`timeline.curves`, ring U, "Keys" there while on). The lanes become one graph of value against time over the same
-     ruler: every parameter row with keys that are not all held is a curve in its parameter's colour (`TimelineCurves::colourOf`), an
+     ruler: every parameter row with keys that are not all held is a curve in its parameter's colour (`timelinecurves::colourOf`), an
      expression is drawn violet and dashed from samples taken over the frame range when the rows are built
      (`jitnodes::Network::paramValueAt`, which leaves the network's time and dirty flags alone), held (switch / drawing) rows have none.
    - Headers: a curve's row has a chip (hollow while hidden); a press on it shows / hides the curve, a double press on the name edits
@@ -132,7 +132,7 @@ Build stages (each built and tested before the next):
      frames the shown curves again; entering Curves mode fits, and a curve seen for the first time is framed on its own.
    - Editing: a drag from a key moves the selection in time (whole frames) and value (each curve by its own scale), Shift keeps to the
      axis moved most, Ctrl scales the timing about the playhead as in Keys mode; one undo step "Move Keys". A selected bezier key shows
-     its handles; dragging one sets its slope and reach (`TimelineCurves::setHandle`: an automatic key becomes free, the reach stays
+     its handles; dragging one sets its slope and reach (`timelinecurves::setHandle`: an automatic key becomes free, the reach stays
      between the key and its neighbour), the other handle turns with it unless Alt is held; one undo step "Shape Key Handle". A box
      selects the keys inside it, Shift adds. The readout says "Move Y, frame 24: 120.0" for the key under the pointer (or whose handle
      is dragged).

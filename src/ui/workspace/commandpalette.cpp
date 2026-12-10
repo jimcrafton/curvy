@@ -21,7 +21,7 @@ namespace curvy {
 
     }
 
-    std::string CommandPalette::choose(newui::Frame& owner, const CommandRegistry& commands, const KeyMap& keys) {
+    std::string chooseCommand(newui::Frame& owner, const CommandRegistry& commands, const KeyMap& keys) {
         newui::Dialog dialog;
         dialog.setName("commandPalette");
         if (!newui::Bundle::instance().loadDialog(dialog)) {

@@ -232,7 +232,7 @@ The cost test of section 8 is not written yet.
 - **`AssetManagerPanel`** (`assetmanagerpanel.h`): a `Panel` in the right dock (id `assets`, collapsed until opened, because it is long). Rows are
   pooled views in a scroll view; the action buttons are placed in two rows of three by hand. Callbacks: new, edit, save to library, load file,
   load folder, message, menu.
-- **Dialog:** `assetpropertiesdialogsession.h` (`assetpropsdialog::Session`) binds the controls to the session; `AssetPropertiesDialog::run` shows it
+- **Dialog:** `assetpropertiesdialogsession.h` (`assetpropsdialog::Session`) binds the controls to the session; `assetpropsdialog::run` shows it
   modal. Pages are the cards of a `CardLayout` (tab buttons), the parameter list and event list are rows built in code, the Python page puts a
   `CodeEditorView` inside the mockup's placeholder and feeds its problem line from the commit check, Apply and Save are disabled while the
   working copy does not validate. The "runs when" sentences are in the header (`kEvents`), copied from the mockup.

@@ -163,7 +163,7 @@ namespace curvy {
             return message_ = "Select a subnet first";
         }
         const std::string type = typeName.empty() ? (assetOf(subnet).empty() ? sanitize(node(subnet).name()) : assetOf(subnet)) : typeName;
-        const std::string problem = UserAssetLibrary::publish(networkOf(subnet.scope), subnet.id, type, assetFolder_);
+        const std::string problem = userassetlibrary::publish(networkOf(subnet.scope), subnet.id, type, assetFolder_);
         if (!problem.empty()) {
             return message_ = problem;
         }
@@ -246,7 +246,7 @@ namespace curvy {
     }
 
     std::string LibraryDocument::restoreDefault(const std::filesystem::path& shippedFolder, const std::string& type) {
-        if (!UserAssetLibrary::restoreDefault(shippedFolder, assetFolder_, type)) {
+        if (!userassetlibrary::restoreDefault(shippedFolder, assetFolder_, type)) {
             return message_ = "There is no shipped asset called " + type;
         }
         const NodeRef subnet = subnetOf(type);

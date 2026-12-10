@@ -39,25 +39,23 @@ namespace curvy {
 
     // Helpers for the z-ordered merges that layers and groups hang off, so the document operations and tests share one way of reading and
     // writing them.
-    // @reflect ignore=true
-    class ObjectTree {
-    public:
-        static ObjectNode* objectAt(jitnodes::Network& network, jitnodes::NodeId id);
+    namespace objecttree {
+        ObjectNode* objectAt(jitnodes::Network& network, jitnodes::NodeId id);
         // The wired inputs of a merge, bottom first (gaps skipped).
-        static std::vector<jitnodes::NodeId> mergeInputs(const jitnodes::Network& network, jitnodes::NodeId merge);
+        std::vector<jitnodes::NodeId> mergeInputs(const jitnodes::Network& network, jitnodes::NodeId merge);
         // Wires `order` into inputs 0.. of the merge, in that order, unwiring everything else.
-        static void setMergeInputs(jitnodes::Network& network, jitnodes::NodeId merge, const std::vector<jitnodes::NodeId>& order);
+        void setMergeInputs(jitnodes::Network& network, jitnodes::NodeId merge, const std::vector<jitnodes::NodeId>& order);
         // The root network's layer merge; invalidNodeId before the first layer.
-        static jitnodes::NodeId rootMergeOf(const jitnodes::Network& network);
+        jitnodes::NodeId rootMergeOf(const jitnodes::Network& network);
         // The root network's render node, the display node after the merge; invalidNodeId in a file made before it existed.
-        static jitnodes::NodeId rootRenderOf(const jitnodes::Network& network);
+        jitnodes::NodeId rootRenderOf(const jitnodes::Network& network);
         // Makes the root merge and the render node that follows it (and shows it) when missing; returns the merge.
-        static jitnodes::NodeId ensureRootMerge(jitnodes::Network& network);
-        // Adds an object tagged `role` (layerTag or groupTag) on top of `merge`'s inputs. A blank name gets the next free "Layer1" / "Group1".
+        jitnodes::NodeId ensureRootMerge(jitnodes::Network& network);
         // Adds a circle node feeding a fill node and wires the fill on top of `merge`'s inputs; returns the fill.
-        static jitnodes::NodeId addCircle(jitnodes::Network& network, jitnodes::NodeId merge, float cx, float cy, float radius, const newui::Color& fill);
-        static jitnodes::NodeId addObject(jitnodes::Network& network, jitnodes::NodeId merge, const char* role, const std::string& name);
-    };
+        jitnodes::NodeId addCircle(jitnodes::Network& network, jitnodes::NodeId merge, float cx, float cy, float radius, const newui::Color& fill);
+        // Adds an object tagged `role` (layerTag or groupTag) on top of `merge`'s inputs. A blank name gets the next free "Layer1" / "Group1".
+        jitnodes::NodeId addObject(jitnodes::Network& network, jitnodes::NodeId merge, const char* role, const std::string& name);
+    }
 
     void registerObjectNodes();
 

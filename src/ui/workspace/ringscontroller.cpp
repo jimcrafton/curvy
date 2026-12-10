@@ -283,16 +283,16 @@ namespace curvy {
         std::vector<PanelMenuEntry> entries;
         SketchDocument& document = context_.document;
         const DocumentUnits units = document.units();
-        for (int i = 0; i < Units::kLengthCount; ++i) {
+        for (int i = 0; i < units::kLengthCount; ++i) {
             const LengthUnit unit = LengthUnit(i);
-            entries.push_back({Units::name(unit), unit == units.length, false, [this, unit]() {
+            entries.push_back({units::name(unit), unit == units.length, false, [this, unit]() {
                 context_.document.setUnits(DocumentUnits{unit, context_.document.units().angle});
                 onUnitsChanged(*this);
             }});
         }
         entries.push_back({"", false, true, nullptr});
         for (const AngleUnit angle : {AngleUnit::Degrees, AngleUnit::Radians}) {
-            entries.push_back({Units::name(angle), angle == units.angle, false, [this, angle]() {
+            entries.push_back({units::name(angle), angle == units.angle, false, [this, angle]() {
                 context_.document.setUnits(DocumentUnits{context_.document.units().length, angle});
                 onUnitsChanged(*this);
             }});

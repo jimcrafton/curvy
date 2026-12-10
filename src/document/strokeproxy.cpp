@@ -4,11 +4,11 @@
 
 namespace curvy {
 
-    double StrokeProxy::nibBandWidth(double nibWidth, double nibRoundnessPercent) {
+    double strokeproxy::nibBandWidth(double nibWidth, double nibRoundnessPercent) {
         return nibWidth * (1.0 + nibRoundnessPercent / 100.0) * 0.5;
     }
 
-    void StrokeProxy::paint(BLContext& ctx, const std::vector<BLPoint>& viewPoints, const std::vector<float>& scales, double viewWidth) {
+    void strokeproxy::paint(BLContext& ctx, const std::vector<BLPoint>& viewPoints, const std::vector<float>& scales, double viewWidth) {
         if (viewPoints.size() < 2) {
             return;
         }

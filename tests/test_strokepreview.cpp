@@ -14,7 +14,7 @@ namespace {
 
     void installShipped() {
         static const bool done = [] {
-            curvy::UserAssetLibrary::load(curvy::executableDirectory() / "Resources" / "inputassets");
+            curvy::userassetlibrary::load(curvy::executableDirectory() / "Resources" / "inputassets");
             return true;
         }();
         (void)done;
@@ -23,19 +23,19 @@ namespace {
 }
 
 TEST(TestStrokes, everyNamedStrokeHasTimeAndOnlyTheMouseOneLacksPressure) {
-    for (const std::string& name : curvy::TestStrokes::names()) {
-        const curvy::StrokeData stroke = curvy::TestStrokes::make(name);
+    for (const std::string& name : curvy::teststrokes::names()) {
+        const curvy::StrokeData stroke = curvy::teststrokes::make(name);
         EXPECT_GE(stroke.size(), 20u) << name;
         EXPECT_GT(stroke.duration(), 0.1) << name;
         EXPECT_GT(stroke.length(), 50.0) << name;
         EXPECT_EQ(name != "Circle, mouse", stroke.pen()) << name;
     }
-    EXPECT_TRUE(curvy::TestStrokes::make("no such stroke").empty());
+    EXPECT_TRUE(curvy::teststrokes::make("no such stroke").empty());
 }
 
 TEST(StrokePreview, aStrokeWithNoAssetIsTheSameBeforeAndAfter) {
     curvy::StrokePreview preview;
-    preview.setStroke(curvy::TestStrokes::make("Slow curve"));
+    preview.setStroke(curvy::teststrokes::make("Slow curve"));
     ASSERT_TRUE(preview.before());
     preview.computeAsset("");
     EXPECT_EQ(preview.before(), preview.after());
@@ -48,7 +48,7 @@ TEST(StrokePreview, aStrokeWithNoAssetIsTheSameBeforeAndAfter) {
 TEST(StrokePreview, anInstalledAssetChangesTheWidthAttribute) {
     installShipped();
     curvy::StrokePreview preview;
-    preview.setStroke(curvy::TestStrokes::make("Synthetic ramp"));
+    preview.setStroke(curvy::teststrokes::make("Synthetic ramp"));
     preview.computeAsset("inputSpeedToWidth");
     ASSERT_EQ("", preview.error());
     ASSERT_TRUE(preview.after());
@@ -65,7 +65,7 @@ TEST(StrokePreview, anUnpublishedSubnetIsCookedWithItsCurrentEdits) {
     const curvy::NodeRef subnet = library.openAsset("inputPressureCurve");
     ASSERT_TRUE(subnet.valid());
     curvy::StrokePreview preview;
-    preview.setStroke(curvy::TestStrokes::make("Slow curve"));
+    preview.setStroke(curvy::teststrokes::make("Slow curve"));
     preview.compute(library.network(), subnet.id);
     ASSERT_EQ("", preview.error());
     ASSERT_TRUE(preview.after());

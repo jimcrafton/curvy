@@ -39,35 +39,7 @@ import sys
 ALLOWED = {
     "views": set(),
     "frame": set(),
-    # Found when the rule was added (2026-12-02), not yet decided (docs/view-ownership-plan.md, "Classes with only static members").
-    "static": {
-        # dialogs: a static run() that shows the window
-        "AssetPropertiesDialog",
-        "CommandPalette",
-        "NewDocumentDialog",
-        "PaletteImageDialog",
-        "SettingsDialog",
-        # painters and layout helpers
-        "GraphOverlayChrome",
-        "RadialLayout",
-        "RampPainter",
-        "Rulers",
-        "TimelineCurves",
-        # geometry, units and data helpers
-        "BlendModes",
-        "CurveFit",
-        "DefaultPalette",
-        "ObjectTree",
-        "ScatterShapes",
-        "SizeText",
-        "StrokeProxy",
-        "SwatchImport",
-        "SwatchLinks",
-        "TestStrokes",
-        "TraceDimensions",
-        "Units",
-        "UserAssetLibrary",
-    },
+    "static": set(),
     "model": set(),
     # Added 2026-12-08 with the source rules (docs/cleanup-plan.md says which step removes each).
     "owned": set(),

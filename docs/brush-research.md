@@ -184,7 +184,7 @@ Answers to the open questions above, from `docs/brush-redesign-plan.md` steps 0 
 3. Fit error must also be checked at segment middles, and long straight border edges densified before fitting, or a cubic bows between far samples.
 4. A global fit re-splits the whole run on every new sample, so the start of the stroke wobbles while drawing. Growing each cubic forward from the previous join and freezing it (trajectory and each border) fixes it; the seam of the outline belongs in the start cap.
 5. Self-overlap and figure-of-eight outlines work with non-zero fill; `ShapeGeometry` hit test and marquee cope.
-6. Live echo: fitting while drawing is not needed. The old `tmp/` code painted a proxy band straight on the overlay and added the real stroke on release; `StrokeProxy` does the same, not through the node renderer.
+6. Live echo: fitting while drawing is not needed. The old `tmp/` code painted a proxy band straight on the overlay and added the real stroke on release; `strokeproxy` does the same, not through the node renderer.
 7. Speed: the cost of `addStroke` was the JSON undo snapshot, not the cook; `Node::clone` removed it (0.1 ms).
 
 ## Sources

@@ -371,7 +371,7 @@ TEST_F(TraceImageToolTest, theWidthAndHeightRowsAreDimmedWithNothingChosenAndSho
     EXPECT_TRUE(options[0].text().empty());
     click(300.0, 400.0);
     EXPECT_TRUE(options[0].enabled());
-    EXPECT_NE(std::string::npos, options[0].text().find(curvy::Units::name(window().document().units().length))) << options[0].text();
+    EXPECT_NE(std::string::npos, options[0].text().find(curvy::units::name(window().document().units().length))) << options[0].text();
 }
 
 TEST_F(TraceImageToolTest, aSizeTypedInTheCardFieldIsAppliedWithEnterAndARefusedOneGoesBack) {
@@ -385,12 +385,12 @@ TEST_F(TraceImageToolTest, aSizeTypedInTheCardFieldIsAppliedWithEnterAndARefused
     field->setText(L"300pt");
     (*field).onReturnPressed(*field);
     EXPECT_NEAR(300.0, image().width, 1e-6);
-    EXPECT_EQ(card.textOf(0), curvy::SizeText::format(window().document(), image().width)) << "the field shows the stored size";
+    EXPECT_EQ(card.textOf(0), curvy::sizetext::format(window().document(), image().width)) << "the field shows the stored size";
     const double width = image().width;
     field->setText(L"wide");
     (*field).onReturnPressed(*field);
     EXPECT_EQ(width, image().width);
-    EXPECT_EQ(card.textOf(0), curvy::SizeText::format(window().document(), width)) << "a refused text goes back to the kept value";
+    EXPECT_EQ(card.textOf(0), curvy::sizetext::format(window().document(), width)) << "a refused text goes back to the kept value";
     (void)before;
 }
 
@@ -404,7 +404,7 @@ TEST_F(TraceImageToolTest, theCardStaysOpenAndShowsTheSizeOfWhatIsChosen) {
     EXPECT_EQ(image().width > 0.0, !card.textOf(0).empty());
     drag(image().x + image().width, image().y + image().height, image().x + image().width + 80.0, image().y + image().height + 10.0);
     EXPECT_TRUE(card.isOpen());
-    EXPECT_NE(std::string::npos, card.textOf(0).find(curvy::SizeText::format(window().document(), image().width))) << "the field follows a drag";
+    EXPECT_NE(std::string::npos, card.textOf(0).find(curvy::sizetext::format(window().document(), image().width))) << "the field follows a drag";
     window().runCommand("tool.traceSelect");
     EXPECT_EQ("traceSelect", card.toolId()) << "the other tool opens its own card";
     window().runCommand("tool.traceLine");

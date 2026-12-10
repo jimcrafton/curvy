@@ -622,7 +622,7 @@ TEST_F(GraphOverlayTest, usingALinkedSwatchTiesTheColourToItAndAHandEditUntiesIt
     window().graph().select(fill);
     curvy::NodePanel& panel = window().nodePanel();
     document.setSwatchLinked(0, 5, true);
-    const std::string tag = curvy::SwatchLinks::tag(document.palettes()[0].swatches[5].link, "color");
+    const std::string tag = curvy::swatchlinks::tag(document.palettes()[0].swatches[5].link, "color");
 
     panel.toggleColorPicker(0);
     ASSERT_TRUE(panel.colorPickerOpen());

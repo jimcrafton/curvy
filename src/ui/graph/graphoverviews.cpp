@@ -18,7 +18,7 @@ namespace curvy {
     }
 
     // Layered rounded rectangles, each a little larger and fainter, offset downward: a soft shadow without blurring.
-    void GraphOverlayChrome::paintShadow(BLContext& ctx, const BLRect& box) {
+    void graphoverlaychrome::paintShadow(BLContext& ctx, const BLRect& box) {
         constexpr int layers = 7;
         for (int i = layers; i >= 1; --i) {
             const double grow = double(i) * 1.6;
@@ -27,7 +27,7 @@ namespace curvy {
         }
     }
 
-    void GraphOverlayChrome::paintOutline(BLContext& ctx, const Rect& client) {
+    void graphoverlaychrome::paintOutline(BLContext& ctx, const Rect& client) {
         const Theme& theme = Theme::current();
         const double x = double(client.left()), y = double(client.top()), w = double(client.width()), h = double(client.height());
         ctx.set_stroke_style(BLRgba32(Theme::argb(theme.textMuted, 150)));
@@ -96,7 +96,7 @@ namespace curvy {
                 }
             }
         }
-        GraphOverlayChrome::paintOutline(ctx, client);
+        graphoverlaychrome::paintOutline(ctx, client);
     }
 
     GraphMiniMap::GraphMiniMap() {
@@ -163,7 +163,7 @@ namespace curvy {
         ctx.set_stroke_width(1.0);
         ctx.stroke_rect(BLRect(f.offsetX + seen.x * f.scale, f.offsetY + seen.y * f.scale, seen.w * f.scale, seen.h * f.scale));
         ctx.restore();
-        GraphOverlayChrome::paintOutline(ctx, client);
+        graphoverlaychrome::paintOutline(ctx, client);
     }
 
     void GraphMiniMap::recentre(const Point& pt) {

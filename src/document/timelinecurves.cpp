@@ -17,7 +17,7 @@ namespace curvy {
         }
     }
 
-    bool TimelineCurves::isCurve(const TimelineRow& row) {
+    bool timelinecurves::isCurve(const TimelineRow& row) {
         if (row.kind != TimelineRowKind::Param) {
             return false;
         }
@@ -27,7 +27,7 @@ namespace curvy {
         return !row.keyframes.empty() && !row.stepped;
     }
 
-    std::uint32_t TimelineCurves::colourOf(const std::string& param) {
+    std::uint32_t timelinecurves::colourOf(const std::string& param) {
         static const std::pair<const char*, std::uint32_t> known[] = {{"tx", 0x6FA8DC}, {"ty", 0xFFB454}, {"rot", 0xE8604C}, {"sx", 0x46B07A},
                                                                       {"sy", 0x7FD1B9}, {"skew", 0xF2C14E}, {"px", 0xC9A27A}, {"py", 0xD98EBF},
                                                                       {"opacity", 0xD8D8D8}};
@@ -40,7 +40,7 @@ namespace curvy {
         return others[std::hash<std::string>()(param) % std::size(others)];
     }
 
-    double TimelineCurves::valueAt(const TimelineRow& row, double frame, double fps) {
+    double timelinecurves::valueAt(const TimelineRow& row, double frame, double fps) {
         if (!row.keyframes.empty()) {
             return jitnodes::evaluateKeyframes(row.keyframes, frame / fps);
         }
@@ -61,7 +61,7 @@ namespace curvy {
         return before->second + (after->second - before->second) * u;
     }
 
-    std::optional<TimelineValueRange> TimelineCurves::extent(const TimelineRow& row, const FrameRange& range, double fps) {
+    std::optional<TimelineValueRange> timelinecurves::extent(const TimelineRow& row, const FrameRange& range, double fps) {
         if (!isCurve(row)) {
             return std::nullopt;
         }
@@ -93,7 +93,7 @@ namespace curvy {
         return TimelineValueRange{low, high};
     }
 
-    TimelineKeyHandles TimelineCurves::handlesOf(const std::vector<jitnodes::Keyframe>& keys, std::size_t index, double fps) {
+    TimelineKeyHandles timelinecurves::handlesOf(const std::vector<jitnodes::Keyframe>& keys, std::size_t index, double fps) {
         TimelineKeyHandles handles;
         if (index >= keys.size()) {
             return handles;
@@ -111,7 +111,7 @@ namespace curvy {
         return handles;
     }
 
-    void TimelineCurves::setHandle(std::vector<jitnodes::Keyframe>& keys, std::size_t index, bool out, TimelineCurvePoint to, double fps, bool broken) {
+    void timelinecurves::setHandle(std::vector<jitnodes::Keyframe>& keys, std::size_t index, bool out, TimelineCurvePoint to, double fps, bool broken) {
         if (index >= keys.size() || (out && index + 1 >= keys.size()) || (!out && index == 0)) {
             return;
         }

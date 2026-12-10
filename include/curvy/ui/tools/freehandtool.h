@@ -11,14 +11,14 @@
 namespace curvy {
 
     // Draws a line by dragging: the samples are kept while the button is down, and on release a few cubic Beziers are fitted to them (see
-    // CurveFit) and added to the document as one path with a stroke, in one undo step. A pen's pressure goes in as the width of each anchor
+    // curvefit) and added to the document as one path with a stroke, in one undo step. A pen's pressure goes in as the width of each anchor
     // (the point attribute `w`, a multiple of the stroke width); a stroke whose pressure hardly changes (a mouse) stays an even line. It goes into the layer (or group) being isolated, else
     // the top layer, which is made when the document has none. Escape drops the stroke.
     // @reflect ignore=true
     class FreehandTool : public Tool {
     public:
         // Pencil: the plain line. Paintbrush: the same stroke drawn with a calligraphic nib (a `calligraphy` node) and filled instead of
-        // stroked. Scatter: copies of a small shape (ScatterShapes) stand along the stroke (a `strokeScatter` node), filled.
+        // stroked. Scatter: copies of a small shape (scattershapes) stand along the stroke (a `strokeScatter` node), filled.
         enum class Mode { Pencil, Paintbrush, Scatter };
 
         explicit FreehandTool(ToolContext context, Mode mode = Mode::Pencil);
@@ -43,7 +43,7 @@ namespace curvy {
         // The Paintbrush's nib: long diameter, tilt in degrees, thickness as a percentage of its length.
         bool isBrush() const { return mode_ == Mode::Paintbrush; }
         Mode mode() const { return mode_; }
-        // The Scatter brush: the shape (an index into ScatterShapes), the artwork's size (1 = its own size), the distance between copies in
+        // The Scatter brush: the shape (an index into scattershapes), the artwork's size (1 = its own size), the distance between copies in
         // percent of its width, how far a copy strays across the stroke in percent of its height, the size variation in percent, the random
         // turn in degrees either way, and whether the copies turn with the stroke.
         std::size_t scatterShape() const { return scatterShape_; }
@@ -67,7 +67,7 @@ namespace curvy {
         double nibRoundness() const { return nibRoundness_; }
         void setNibRoundness(double percent);
 
-        // The input asset (a node type of UserAssetLibrary) every stroke goes through; empty: none, and the stroke is fitted with curves as
+        // The input asset (a node type of userassetlibrary) every stroke goes through; empty: none, and the stroke is fitted with curves as
         // before. With one, the raw samples (with time, pressure, tilt and motion attributes) are processed by the asset and the result is shown
         // while the pen moves.
         const std::string& inputAsset() const { return inputAsset_; }
@@ -84,7 +84,7 @@ namespace curvy {
         bool finish();
 
     private:
-        static std::vector<float> anchorWidths(const std::vector<BLPoint>& points, const std::vector<float>& pressure, const std::vector<CurveFit::Anchor>& anchors);
+        static std::vector<float> anchorWidths(const std::vector<BLPoint>& points, const std::vector<float>& pressure, const std::vector<curvefit::Anchor>& anchors);
         NodeRef targetObject();
         SketchDocument::PathLook currentLook(bool pressureWidths) const;
         std::vector<ToolOption> modeOptions();

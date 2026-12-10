@@ -39,7 +39,7 @@ TEST_F(SketchObjectsTest, theStructuralNodesCannotBeDeletedOrRewired) {
     const std::uint32_t inside = document_.scopeOfSubnet(layer);
     const NodeRef xform(inside, object->xformId());
     const NodeRef merge(inside, object->mergeId());
-    const NodeRef rootMerge(curvy::ObjectTree::rootMergeOf(document_.network()));
+    const NodeRef rootMerge(curvy::objecttree::rootMergeOf(document_.network()));
     const NodeRef render(document_.network().displayNode());
     const std::string lastStep = document_.undoStack().undoDescription();
     const std::string graph = document_.graphToText();
@@ -86,10 +86,10 @@ TEST_F(SketchObjectsTest, layersGetNumberedNamesAndStackInOrder) {
 TEST_F(SketchObjectsTest, addingIsOneUndoStepAndUndoRemovesTheRootMergeAndRenderToo) {
     document_.addLayer();
     EXPECT_EQ(document_.network().nodeCount(), 3u);
-    const jitnodes::NodeId render = curvy::ObjectTree::rootRenderOf(document_.network());
+    const jitnodes::NodeId render = curvy::objecttree::rootRenderOf(document_.network());
     ASSERT_NE(render, jitnodes::invalidNodeId);
     EXPECT_EQ(document_.network().displayNode(), render);
-    EXPECT_EQ(document_.network().inputOf(render, 0), curvy::ObjectTree::rootMergeOf(document_.network()));
+    EXPECT_EQ(document_.network().inputOf(render, 0), curvy::objecttree::rootMergeOf(document_.network()));
     document_.undoStack().undo();
     EXPECT_EQ(document_.network().nodeCount(), 0u);
     document_.undoStack().redo();

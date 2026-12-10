@@ -145,7 +145,7 @@ The card the graph panel's colour swatch opens (`ColorPickerCard`) shows the act
   colour row ties the row to it (node tag `swatch:<link>:<group>`, saved with the graph; the swatch's number is saved as `link` in the palette). "Replace with current colour" on a linked swatch recolours
   every tied row, in the same undo step as the swatch. Changing the row's colour any other way (wheel, sliders, hex, a plain swatch, a Recent colour) unties it. Unlinking or deleting the swatch (or its
   palette) unties its rows, which keep their colours. Duplicated palettes, "+" and Save to palette make plain swatches. A keyed colour channel is overwritten, not keyed.
-- Built 2026-11-15 (menu lines, not tried live): the strip's "..." menu has **Import palette (.ase, .aco)...** (`SwatchImport`: ACO v1 and v2, ASE with groups
+- Built 2026-11-15 (menu lines, not tried live): the strip's "..." menu has **Import palette (.ase, .aco)...** (`swatchimport`: ACO v1 and v2, ASE with groups
   becoming one palette each; RGB, CMYK, Gray, Lab and ACO's HSB turned into RGB by textbook formulas, no colour profile; one undo step, the last palette
   becomes active), **New palette from image...** (`PaletteExtract::fromFile`: PNG, JPEG, BMP and the other Blend2D codecs, median cut with the defaults: 8
   colours, most used first, merge near-duplicates, ignore near white and black; the palette is named after the file) and **Add colours in use** (every colour of

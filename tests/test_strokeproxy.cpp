@@ -16,7 +16,7 @@ namespace {
         BLImage image(100, 60, BL_FORMAT_PRGB32);
         BLContext ctx(image);
         ctx.clear_all();
-        curvy::StrokeProxy::paint(ctx, {BLPoint(10, 30.5), BLPoint(50, 30.5), BLPoint(90, 30.5)}, scales, 20.0);   // the middle of pixel row 30
+        curvy::strokeproxy::paint(ctx, {BLPoint(10, 30.5), BLPoint(50, 30.5), BLPoint(90, 30.5)}, scales, 20.0);   // the middle of pixel row 30
         ctx.end();
         return image;
     }
@@ -45,15 +45,15 @@ TEST(StrokeProxy, thePressureNarrowsAndWidensTheBand) {
 }
 
 TEST(StrokeProxy, theNibBandIsItsMeanDiameter) {
-    EXPECT_DOUBLE_EQ(8.0, curvy::StrokeProxy::nibBandWidth(8.0, 100.0));
-    EXPECT_DOUBLE_EQ(5.0, curvy::StrokeProxy::nibBandWidth(8.0, 25.0));
+    EXPECT_DOUBLE_EQ(8.0, curvy::strokeproxy::nibBandWidth(8.0, 100.0));
+    EXPECT_DOUBLE_EQ(5.0, curvy::strokeproxy::nibBandWidth(8.0, 25.0));
 }
 
 TEST(StrokeProxy, fewerThanTwoPointsPaintNothing) {
     BLImage image(20, 20, BL_FORMAT_PRGB32);
     BLContext ctx(image);
     ctx.clear_all();
-    curvy::StrokeProxy::paint(ctx, {BLPoint(5, 5)}, {}, 10.0);
+    curvy::strokeproxy::paint(ctx, {BLPoint(5, 5)}, {}, 10.0);
     ctx.end();
     EXPECT_EQ(0u, pixelAt(image, 5, 5) >> 24);
 }

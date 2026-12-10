@@ -21,8 +21,8 @@ namespace curvy {
         tagParam("opacity", "min:0");
         tagParam("opacity", "max:1");
         tagParam("blend", "min:0");
-        tagParam("blend", "max:" + std::to_string(BlendModes::names().size() - 1));
-        tagParam("blend", "choices:" + BlendModes::choicesText());
+        tagParam("blend", "max:" + std::to_string(blendmodes::names().size() - 1));
+        tagParam("blend", "choices:" + blendmodes::choicesText());
         repair();
     }
 
@@ -91,11 +91,11 @@ namespace curvy {
         return true;
     }
 
-    ObjectNode* ObjectTree::objectAt(jitnodes::Network& network, NodeId id) {
+    ObjectNode* objecttree::objectAt(jitnodes::Network& network, NodeId id) {
         return network.hasNode(id) ? dynamic_cast<ObjectNode*>(&network.node(id)) : nullptr;
     }
 
-    std::vector<NodeId> ObjectTree::mergeInputs(const jitnodes::Network& network, NodeId merge) {
+    std::vector<NodeId> objecttree::mergeInputs(const jitnodes::Network& network, NodeId merge) {
         std::vector<NodeId> inputs;
         const int count = network.node(merge).inputCount();
         for (int i = 0; i < count; ++i) {
@@ -107,7 +107,7 @@ namespace curvy {
         return inputs;
     }
 
-    void ObjectTree::setMergeInputs(jitnodes::Network& network, NodeId merge, const std::vector<NodeId>& order) {
+    void objecttree::setMergeInputs(jitnodes::Network& network, NodeId merge, const std::vector<NodeId>& order) {
         for (int i = network.node(merge).inputCount() - 1; i >= 0; --i) {
             if (network.inputOf(merge, i) != jitnodes::invalidNodeId) {
                 network.disconnect(merge, i);
@@ -118,7 +118,7 @@ namespace curvy {
         }
     }
 
-    NodeId ObjectTree::rootMergeOf(const jitnodes::Network& network) {
+    NodeId objecttree::rootMergeOf(const jitnodes::Network& network) {
         for (const NodeId id : network.nodeIds()) {
             if (network.node(id).hasTag(rootMergeTag)) {
                 return id;
@@ -127,7 +127,7 @@ namespace curvy {
         return jitnodes::invalidNodeId;
     }
 
-    NodeId ObjectTree::rootRenderOf(const jitnodes::Network& network) {
+    NodeId objecttree::rootRenderOf(const jitnodes::Network& network) {
         for (const NodeId id : network.nodeIds()) {
             if (network.node(id).hasTag(rootRenderTag)) {
                 return id;
@@ -136,7 +136,7 @@ namespace curvy {
         return jitnodes::invalidNodeId;
     }
 
-    NodeId ObjectTree::ensureRootMerge(jitnodes::Network& network) {
+    NodeId objecttree::ensureRootMerge(jitnodes::Network& network) {
         NodeId merge = rootMergeOf(network);
         if (merge == jitnodes::invalidNodeId) {
             merge = network.addNode("merge", "layers");
@@ -151,7 +151,7 @@ namespace curvy {
         return merge;
     }
 
-    NodeId ObjectTree::addObject(jitnodes::Network& network, NodeId merge, const char* role, const std::string& name) {
+    NodeId objecttree::addObject(jitnodes::Network& network, NodeId merge, const char* role, const std::string& name) {
         const std::string fallback = std::string(role) == layerTag ? "Layer1" : "Group1";
         const NodeId id = network.addNode(objectNodeType, network.uniqueName(name.empty() ? fallback : name));
         network.node(id).addTag(role);
@@ -161,7 +161,7 @@ namespace curvy {
         return id;
     }
 
-    NodeId ObjectTree::addCircle(jitnodes::Network& network, NodeId merge, float cx, float cy, float radius, const newui::Color& fill) {
+    NodeId objecttree::addCircle(jitnodes::Network& network, NodeId merge, float cx, float cy, float radius, const newui::Color& fill) {
         const NodeId circle = network.addNode("circle", network.uniqueName("circle"));
         jitnodes::Node& circleNode = network.node(circle);
         circleNode.setFloat("count", 96.0f);
