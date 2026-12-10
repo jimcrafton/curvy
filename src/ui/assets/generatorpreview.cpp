@@ -163,37 +163,45 @@ namespace curvy {
         ctx.restore();
     }
 
-    GeneratorPreviewStrip::GeneratorPreviewStrip(SubView& parent) : parent_(parent) {
-        strip_ = dynamic_cast<SubView*>(Bundle::instance().loadView("generatorPreview"));
-        if (strip_ == nullptr) {
+    GeneratorPreviewStrip::GeneratorPreviewStrip() {
+        setName("generatorPreview");
+        setVisible(false);   // shown by setShown()
+        View* loaded = Bundle::instance().loadView("generatorPreview");
+        content_ = dynamic_cast<SubView*>(loaded);
+        if (content_ == nullptr) {
+            if (loaded != nullptr) {
+                loaded->free();
+            }
             return;
         }
-        strip_->setVisible(false);
-        parent_.addChild(strip_);
+        content_->setName("generatorPreviewContent");   // the strip itself is generatorPreview, which automation finds by name
+        content_->setVisible(true);
+        addChild(content_);
+        const Size size = content_->bounds().size();
+        content_->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
+        setBounds(Rect(0.0f, 0.0f, size.width, size.height));
 
-        if (auto* holder = find<SubView>(*strip_, "strokePlots")) {
+        if (auto* holder = find<SubView>(*content_, "strokePlots")) {
             plots_ = new StrokePlotView();
             plots_->setBounds(Rect(0.0f, 0.0f, holder->bounds().width(), holder->bounds().height()));
             holder->addChild(plots_);
         }
-        if (auto* holder = find<SubView>(*strip_, "strokeSample")) {
+        if (auto* holder = find<SubView>(*content_, "strokeSample")) {
             sample_ = new StrokeSampleView();
             sample_->setBounds(Rect(0.0f, 0.0f, holder->bounds().width(), holder->bounds().height()));
             holder->addChild(sample_);
         }
-        for (View* watched : {static_cast<View*>(&parent_), static_cast<View*>(strip_)}) {
-            connections_.add(watched->onSizeChanged, [this](View&, const Size&) {
-                fit();
-                return SyncReturn::Handled;
-            });
-        }
-        pressure_ = find<Toggle>(*strip_, "previewShowPressure");
-        speed_ = find<Toggle>(*strip_, "previewShowSpeed");
-        width_ = find<Toggle>(*strip_, "previewShowW");
-        before_ = find<Toggle>(*strip_, "previewBefore");
+        connect(onSizeChanged, [this](View&, const Size&) {
+            fit();
+            return SyncReturn::Handled;
+        });
+        pressure_ = find<Toggle>(*content_, "previewShowPressure");
+        speed_ = find<Toggle>(*content_, "previewShowSpeed");
+        width_ = find<Toggle>(*content_, "previewShowW");
+        before_ = find<Toggle>(*content_, "previewBefore");
         for (Toggle* toggle : {pressure_, speed_, width_, before_}) {
             if (toggle != nullptr) {
-                connections_.add(toggle->onCheckedChanged, [this](Toggle&) {
+                connect(toggle->onCheckedChanged, [this](Toggle&) {
                     if (!updating_) {
                         refresh();
                     }
@@ -201,7 +209,7 @@ namespace curvy {
                 });
             }
         }
-        choice_ = find<DropDownList>(*strip_, "previewStrokeChoice");
+        choice_ = find<DropDownList>(*content_, "previewStrokeChoice");
         if (choice_ != nullptr) {
             auto* model = new StringListModel();
             for (const std::string& name : strokeChoices()) {
@@ -209,7 +217,7 @@ namespace curvy {
             }
             choice_->setModel(model);
             choice_->setSelectedIndex(1);
-            connections_.add(choice_->onSelectionChanged, [this](DropDownList& list) {
+            connect(choice_->onSelectionChanged, [this](DropDownList& list) {
                 if (!updating_ && list.selectedIndex().has_value()) {
                     chooseStroke(strokeChoices().at(*list.selectedIndex()));
                 }
@@ -218,24 +226,35 @@ namespace curvy {
         }
     }
 
-    void GeneratorPreviewStrip::setVisible(bool visible) {
-        if (strip_ != nullptr && strip_->isVisible() != visible) {
-            strip_->setVisible(visible);
-            parent_.updateLayout();
-            parent_.style().markDirty();
+    void GeneratorPreviewStrip::setShown(bool shown) {
+        auto* host = dynamic_cast<SubView*>(parent());
+        if (host != nullptr && host != watchedParent_) {
+            watchedParent_ = host;
+            connect(host->onSizeChanged, [this](View&, const Size&) {
+                fit();
+                return SyncReturn::Handled;
+            });
         }
-        if (visible) {
+        if (isVisible() != shown) {
+            setVisible(shown);
+            if (host != nullptr) {
+                host->updateLayout();
+                host->style().markDirty();
+            }
+        }
+        if (shown) {
             refresh();
         }
     }
 
     void GeneratorPreviewStrip::fit() {
-        if (strip_ == nullptr || fitting_ || !strip_->isVisible() || parent_.getClientBounds().width() <= 0.0f) {
+        auto* host = dynamic_cast<SubView*>(parent());
+        if (content_ == nullptr || host == nullptr || fitting_ || !isVisible() || host->getClientBounds().width() <= 0.0f) {
             return;
         }
         // The strip is as wide as the graph area; the plots take what the side column and the stroke sample leave.
-        float width = parent_.getClientBounds().width();
-        if (View* nodes = parent_.findView("graphNodes")) {
+        float width = host->getClientBounds().width();
+        if (View* nodes = host->findView("graphNodes")) {
             if (nodes->bounds().width() > 300.0f) {
                 width = std::min(width, nodes->bounds().width());   // the graph area's own width: the parent may not have been laid out to the window yet
             }
@@ -244,12 +263,13 @@ namespace curvy {
             return;
         }
         fitting_ = true;
-        const float height = strip_->bounds().height();
-        strip_->setBounds(Rect(strip_->bounds().left(), strip_->bounds().top(), width, height));
-        if (View* inner = strip_->findView("previewStrip")) {
+        const float height = bounds().height();
+        setBounds(Rect(bounds().left(), bounds().top(), width, height));
+        content_->setBounds(Rect(0.0f, 0.0f, width, height));
+        if (View* inner = content_->findView("previewStrip")) {
             inner->setBounds(Rect(0.0f, 0.0f, width, height));
         }
-        strip_->updateLayout();
+        content_->updateLayout();
         for (View* child : {static_cast<View*>(plots_), static_cast<View*>(sample_)}) {
             if (child != nullptr && child->parent() != nullptr) {
                 const Rect holder = child->parent()->bounds();
@@ -257,10 +277,6 @@ namespace curvy {
             }
         }
         fitting_ = false;
-    }
-
-    bool GeneratorPreviewStrip::isVisible() const {
-        return strip_ != nullptr && strip_->isVisible();
     }
 
     void GeneratorPreviewStrip::setSubject(const jitnodes::Network* network, jitnodes::NodeId subnet) {
@@ -328,7 +344,7 @@ namespace curvy {
     }
 
     void GeneratorPreviewStrip::refresh() {
-        if (strip_ == nullptr || !isVisible()) {
+        if (content_ == nullptr || !isVisible()) {
             return;
         }
         fit();

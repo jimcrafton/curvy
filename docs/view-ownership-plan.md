@@ -145,4 +145,11 @@ Each becomes free functions in its header (or a namespace), or members of the on
   `['frame']` and its three `lambdas` entries. The teardown test (`aTabThatGoesTakesItsHandlersOffTheViewsItLeavesBehind`, about
   views it did not own) is replaced by `theTabIsAViewThatHoldsItsOwnContent` and
   `aTabThatIsFreedStopsFollowingTheDocumentsPalettes`. curvyTests 1496 pass, 1 skipped.
-- Steps 6-9, the ten found by the check and the static-only classes: not started.
+- Step 6 (`GeneratorPreviewStrip`): done 2026-12-09. A `SubView` named `generatorPreview` (what the GUI script finds) that loads
+  `generatorPreview.newui` as its own child (renamed `generatorPreviewContent`), hidden until shown, sized to the content so the
+  graph area's vertical layout keeps its height. `setVisible` / `isVisible` of its own would have hidden View's, so showing it is
+  `setShown(bool)` (lays the parent out again and cooks the test stroke) and `isVisible()` is View's. It follows its own and its
+  parent's size with `connect` (the parent subscribed to on the first `setShown`); the `Connections` member and `view()` are gone.
+  `LibraryController` makes it once with `new` + `graphMain->addChild` and keeps a raw pointer. Out of `ALLOWED['views']` and
+  `['frame']`. New test `LibraryWorkspaceTest.theStripIsAViewOfTheGraphAreaThatHoldsItsOwnContent`. curvyTests 1497 pass, 1 skipped.
+- Steps 7-9, the ten found by the check and the static-only classes: not started.

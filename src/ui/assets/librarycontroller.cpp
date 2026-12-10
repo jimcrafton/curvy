@@ -94,7 +94,8 @@ namespace curvy {
         graph_.nodePanel().setGraphDocument(library_);
         if (previewStrip_ == nullptr) {
             if (auto* main = dynamic_cast<SubView*>(graph_.overlay().findView("graphMain"))) {
-                previewStrip_ = std::make_unique<GeneratorPreviewStrip>(*main);
+                previewStrip_ = new GeneratorPreviewStrip();
+                main->addChild(previewStrip_);
             }
         }
         libraryChanged_ = library_->onGraphChanged.add([this](GraphDocument&) {
@@ -109,7 +110,7 @@ namespace curvy {
         });
         if (previewStrip_ != nullptr) {
             previewStrip_->setLastStroke(lastStroke_);
-            previewStrip_->setVisible(true);
+            previewStrip_->setShown(true);
         }
         refreshPreviewStrip();
         graph_.show(true);
@@ -130,7 +131,7 @@ namespace curvy {
         libraryChanged_.disconnect();
         selectionChanged_.disconnect();
         if (previewStrip_ != nullptr) {
-            previewStrip_->setVisible(false);
+            previewStrip_->setShown(false);
         }
         graph_.view().setDocument(&context_.document);
         graph_.nodePanel().setGraphDocument(nullptr);

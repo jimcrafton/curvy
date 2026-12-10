@@ -52,14 +52,15 @@ namespace curvy {
     // The strip under the library graph (content in Resources/generatorPreview.newui, from docs/mockups/inputGeneratorPreview.html): pick a test
     // stroke (the last one drawn, or a made-up one), choose which attributes are plotted, and see them before and after the asset being edited, with
     // the resulting stroke drawn. The owner says which subnet is the subject and calls refresh() after the library graph changed.
+    //
+    // The strip is a view: it loads its content as its own child and belongs to the view it is added to (the graph area), starting hidden.
     // @reflect ignore=true
-    class GeneratorPreviewStrip {
+    class GeneratorPreviewStrip : public newui::SubView {
     public:
-        explicit GeneratorPreviewStrip(newui::SubView& parent);
+        GeneratorPreviewStrip();
 
-        newui::SubView* view() const { return strip_; }
-        void setVisible(bool visible);
-        bool isVisible() const;
+        // Shows or hides the strip, lays its parent out again and, when shown, cooks the test stroke.
+        void setShown(bool shown);
 
         // The subnet of `network` that is the asset being edited; an invalid id shows no asset (the stroke as recorded).
         void setSubject(const jitnodes::Network* network, jitnodes::NodeId subnet);
@@ -83,8 +84,8 @@ namespace curvy {
         StrokeData strokeFor(const std::string& name) const;
         bool attributeShown(const std::string& name) const;
 
-        newui::SubView& parent_;
-        newui::SubView* strip_ = nullptr;
+        newui::SubView* content_ = nullptr;
+        newui::View* watchedParent_ = nullptr;   // the parent whose size changes fit() follows
         StrokePlotView* plots_ = nullptr;
         StrokeSampleView* sample_ = nullptr;
         newui::DropDownList* choice_ = nullptr;
@@ -100,8 +101,6 @@ namespace curvy {
         jitnodes::NodeId subnet_ = jitnodes::invalidNodeId;
         bool updating_ = false;
         bool fitting_ = false;
-        // Last, so that it goes first: the strip and its parent outlive it (it goes with its controller).
-        newui::Connections connections_;
     };
 
 }

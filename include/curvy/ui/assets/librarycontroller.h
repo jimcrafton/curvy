@@ -36,7 +36,7 @@ namespace curvy {
         bool graphShown() const { return shown_; }
         // Null until ensureDocument() or something that calls it.
         LibraryDocument* document() { return library_; }
-        GeneratorPreviewStrip* previewStrip() { return previewStrip_.get(); }
+        GeneratorPreviewStrip* previewStrip() { return previewStrip_; }
         void ensureDocument();
         // `what` is new, publish, revert, duplicate or restore. With an asset name (the Assets panel) it acts on that asset's subnet in the
         // library graph, made from the installed definition when there is none; without one on the subnet selected in the library graph.
@@ -71,7 +71,7 @@ namespace curvy {
         newui::SubView* banner_ = nullptr;   // in the graph overlay, which owns it
         newui::Label* unpublished_ = nullptr;   // the banner's marker and button
         newui::Button* publish_ = nullptr;
-        std::unique_ptr<GeneratorPreviewStrip> previewStrip_;   // the test-stroke strip under the library graph
+        GeneratorPreviewStrip* previewStrip_ = nullptr;         // the test-stroke strip under the library graph, which owns it
         StrokeData lastStroke_;                                 // the last stroke a tool recorded, for the strip's "Last stroke"
         newui::ScopedConnection libraryChanged_;     // disconnected in beforeDestruction(), before the library is freed
         newui::ScopedConnection selectionChanged_;

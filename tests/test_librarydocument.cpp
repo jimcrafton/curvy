@@ -301,6 +301,23 @@ TEST_F(LibraryWorkspaceTest, theTestStrokeStripShowsTheSelectedAssetOnATestStrok
     EXPECT_FALSE(strip->isVisible());
 }
 
+TEST_F(LibraryWorkspaceTest, theStripIsAViewOfTheGraphAreaThatHoldsItsOwnContent) {
+    window().runCommand("library.show");
+    curvy::GeneratorPreviewStrip* strip = window().previewStrip();
+    ASSERT_NE(nullptr, strip);
+    EXPECT_EQ("generatorPreview", strip->name());
+    ASSERT_NE(nullptr, strip->parent());
+    EXPECT_EQ("graphMain", strip->parent()->name());
+    EXPECT_NE(nullptr, strip->findView("generatorPreviewContent"));
+    EXPECT_NE(nullptr, strip->findView("previewStrokeChoice"));
+    EXPECT_GT(strip->bounds().height(), 100.0f) << "the graph area's layout keeps the strip's own height";
+
+    window().runCommand("library.back");
+    window().runCommand("library.show");
+    EXPECT_EQ(strip, window().previewStrip()) << "the strip is made once and shown again";
+    EXPECT_TRUE(strip->isVisible());
+}
+
 TEST_F(LibraryWorkspaceTest, theStripFollowsEditsWhileANodeInsideTheSubnetIsSelected) {
     window().runCommand("library.show");
     curvy::GeneratorPreviewStrip* strip = window().previewStrip();

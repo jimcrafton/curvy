@@ -37,7 +37,6 @@ import sys
 
 ALLOWED = {
     "views": {
-        "GeneratorPreviewStrip",
         "PointTable",
         "GraphCrumbs",
         "KeyboardPage",
@@ -52,7 +51,6 @@ ALLOWED = {
     # The same classes as above (a Connections member); each comes out with its step.
     "frame": {
         "DimensionOverlay",
-        "GeneratorPreviewStrip",
         "GraphCrumbs",
         "PointTable",
         "ToolOptionsForm",
