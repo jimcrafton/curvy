@@ -94,6 +94,9 @@ before saying a step is done: `python tools/runTests.py` runs the tests the work
   content as its own child; the view it sits in owns it, others keep a plain pointer. Subscriptions go through `connect`, never raw
   `+=` or a `Connections` member. Only newui `Controller` / `FrameController` subclasses, dialogs and their sessions, and stateless
   builders/painters may drive views they do not derive from. No wrapper classes (`Component` or plain) owned from outside the tree.
+  Such a dialog, session, builder or painter says so on the line directly above its class, with why:
+  `// @ui role=session: holds the Settings dialog's controls while the dialog is open` (roles: dialog, session, builder, painter).
+  The check refuses a marker without a reason, and a marker only covers holding views: not a `Connections` or `Frame` member.
 - Before writing any new class, state its base class and owner in one line; ask first if a UI class is not a `SubView` / `Panel`.
 - A class whose state views show is a model: it **derives from `newui::Model`** and fires `onChanged` on every change; views subscribe
   instead of being refreshed by hand. A model is not copyable (copying a `Delegate` copies its subscribers): give it `assign(other)`.

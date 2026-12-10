@@ -2,7 +2,8 @@
 
 A class in include/curvy that keeps a view as a member (a pointer, a reference or a unique_ptr to a type derived from newui::View, also
 inside a container member or a nested struct) must itself derive from a view, or from newui::Controller (controllers are owned by their
-frame), or carry a marker on the line directly above it naming why it may:   // @ui role=dialog | session | builder | painter
+frame), or carry a marker on the line directly above it naming why it may, with a reason after a colon (refused without one):
+    // @ui role=dialog | session | builder | painter: <why this class may hold views>
 Which types are views is worked out from the headers: every class that derives, directly or not, from newui's View.
 
 Also refused, with no marker to exempt them:
@@ -107,7 +108,7 @@ CURVY_INCLUDE = re.compile(r'^\s*#\s*include\s*"curvy/(\w+)/[\w/]+\.h"')
 NEWUI_INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]newui/(\w+)\.h[>"]')
 
 HEAD = re.compile(r"\b(class|struct)\s+(?:[A-Z_]+\s+)?(\w+)\s*(?:final\s*)?(?::\s*([^{;()]+))?\{")
-MARKER = re.compile(r"//\s*@ui\s+role=(\w+)")
+MARKER = re.compile(r"//\s*@ui\s+role=(\w+)(?:\s*:\s*(.*\S))?")
 MEMBER = re.compile(r"(?:\b(?:\w+::)*)(\w+)\s*(?:<[^;{}()]*>)?\s*[*&]\s*(\w+_)\s*(?:=[^;]*)?;")
 OWNED = re.compile(r"unique_ptr\s*<\s*(?:\w+::)*(\w+)\s*>\s*(\w+_)")
 # A plain struct's fields have bare names (CLAUDE.md), so inside a nested struct any name counts.
@@ -162,6 +163,7 @@ def parse(path, text):
         above = raw_lines[line - 2] if line >= 2 else ""
         marker = MARKER.search(above)
         cls["role"] = marker.group(1) if marker else None
+        cls["reason"] = (marker.group(2) or "").strip() if marker else ""
         cls["own"] = ownBody(code, cls, found)
     for cls in found:
         own = cls["own"]
@@ -368,6 +370,9 @@ def check(newui_classes, curvy_classes, allowed, files=(), sources_read=True):
             if cls["role"] is not None:
                 if cls["role"] not in ROLES:
                     problems.append(f"{cls['file']}:{cls['line']}: {cls['name']}: unknown @ui role '{cls['role']}' (one of {sorted(ROLES)})")
+                elif len(cls["reason"].split()) < 3:
+                    problems.append(f"{cls['file']}:{cls['line']}: {cls['name']}: the @ui role={cls['role']} marker needs a reason after a "
+                                    f"colon, at least a few words: // @ui role={cls['role']}: <why this class may hold views>")
             else:
                 report("views", cls, f"keeps views ({', '.join(held)}) but is not a view: derive it from newui::SubView (or Panel) and load "
                                      f"its content as its own child (docs/view-ownership-plan.md)")
@@ -414,7 +419,10 @@ def selfTest():
         "a view": ("class Panel : public newui::SubView {\n  newui::Label* title_ = nullptr;\n};\n", []),
         "a view through a curvy base": ("class P : public newui::SubView {};\nclass Q : public P {\n  Label* l_;\n};\n", []),
         "a controller": ("class Ctl : public newui::Controller {\n  newui::SubView* v_;\n};\n", []),
-        "a marked dialog": ("// @ui role=dialog\nclass Dlg {\n  newui::Label* l_;\n};\n", []),
+        "a marked dialog": ("// @ui role=dialog: runs the dialog on the stack and keeps its controls while open\nclass Dlg {\n"
+                            "  newui::Label* l_;\n};\n", []),
+        "a marker without a reason": ("// @ui role=session\nclass S {\n  newui::Label* l_;\n};\n", ["needs a reason"]),
+        "a marker with too short a reason": ("// @ui role=builder: ok\nclass B {\n  newui::Label* l_;\n};\n", ["needs a reason"]),
         "an unknown role": ("// @ui role=helper\nclass H {\n  newui::Label* l_;\n};\n", ["unknown"]),
         "locals and parameters": ("class Free {\n  void f(newui::SubView& parent) { newui::View* found = nullptr; }\n};\n", []),
         "a nested struct's members are its own": ("class Outer {\n  struct In {\n    int x;\n  };\n  int y_;\n};\n", []),

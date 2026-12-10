@@ -61,8 +61,8 @@ remembered loses to the concrete example in the code. So the rule becomes someth
 
 1. **A build check** (step 0, before the fixes): `tools/checkViewOwnership.py`, run by CMake before `curvy_core` builds, fails the build
    when a class in `include/curvy/` holds pointers to newui view types or calls `loadView` in its `.cpp` without deriving from a view,
-   `Controller` / `FrameController`, or being marked as a dialog, session or builder (`// @ui role=dialog|session|builder`, each needing
-   a one-line reason). It starts with the nine classes above in an allow list, which each step shrinks; the list must be empty when
+   `Controller` / `FrameController`, or being marked as a dialog, session, builder or painter (`// @ui role=session: <reason>`; since
+   2026-12-09 the check refuses a marker without a reason of at least a few words). It starts with the nine classes above in an allow list, which each step shrinks; the list must be empty when
    CQ-02 is done. A self-test against small sample sources runs before every check, so a broken checker fails the build too.
 2. **CLAUDE.md** states the rule (CLAUDE.md is read at the start of every session; memory is not always).
 3. **A design line before a new UI class**: before writing one, Claude states its base class and its owner in one line and waits for
