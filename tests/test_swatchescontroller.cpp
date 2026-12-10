@@ -39,7 +39,7 @@ TEST_F(SwatchesControllerTest, importingNeedsADocument) {
 
 TEST_F(SwatchesControllerTest, usingASwatchNeedsASelectedShape) {
     window().newDocument("Swatches", 612.0f, 792.0f);
-    controller().tab().onUse(curvy::Swatch());
+    controller().tab().onUse(controller().tab(), curvy::Swatch());
     EXPECT_EQ(said(), "Select a shape first, then use the swatch on its fill");
 }
 

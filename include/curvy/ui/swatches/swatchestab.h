@@ -5,7 +5,6 @@
 #include "curvy/document/sketchdocument.h"
 #include "curvy/document/swatchpalettes.h"
 
-#include <newui/delegate.h>
 #include <newui/controls.h>
 #include <newui/delegate.h>
 #include <newui/subview.h>
@@ -21,14 +20,15 @@ namespace curvy {
     // many shapes in how many groups use it, Select them, Use as fill) and the colours in use that are in no palette (+ to add one, Add all). It is a view
     // of the document's palettes: every edit goes through the document (one undo step) and it reads them again when they change. The details and the
     // colours in use read the graph, so they are worked out when something is selected or when refresh() is called (the owner calls it when the tab is
-    // shown), not while the graph changes. The tab needs `parent` to outlive it and the document to outlive it.
+    // shown), not while the graph changes. The document must outlive it.
+    //
+    // The tab is a view: it loads its content into a scroll view that is its own child, and belongs to the view it is added to (the
+    // Document panel's Swatches page).
     // @reflect ignore=true
-    class SwatchesTab {
+    class SwatchesTab : public newui::SubView {
     public:
-        // Loads the content into a scroll view that fills `parent`; the owner sizes it with layoutFor().
-        SwatchesTab(SketchDocument& document, newui::SubView& parent);
-        SwatchesTab(const SwatchesTab&) = delete;
-        SwatchesTab& operator=(const SwatchesTab&) = delete;
+        // The owner adds it to the page and sizes it with layoutFor().
+        explicit SwatchesTab(SketchDocument& document);
 
         // Reads the palettes and the graph again.
         void refresh();
@@ -40,17 +40,17 @@ namespace curvy {
         void layoutFor(float width, float height);
 
         // The swatch's colour was asked for ("Use as fill", "Use" in the menu): the owner applies it.
-        std::function<void(const Swatch& swatch)> onUse;
+        newui::Delegate<SwatchesTab, const Swatch&> onUse;
         // What needs a file dialog or the selection, which the owner has.
         newui::Delegate<SwatchesTab> onImportPalette;
         newui::Delegate<SwatchesTab> onPaletteFromImage;
         newui::Delegate<SwatchesTab, const std::vector<NodeRef>&> onSelectUsers;
         // Something to tell the user (a refused edit, what was added).
-        std::function<void(const std::string& message)> onMessage;
+        newui::Delegate<SwatchesTab, const std::string&> onMessage;
         // The content became taller or shorter (a palette grew, a document opened): the owner can ask its panel for the height it needs.
-        std::function<void()> onContentHeightChanged;
-        // Shows a menu at a screen point and returns when it is done (the owner's popup; a test runs the entries itself).
-        std::function<void(const std::vector<PanelMenuEntry>& entries, const newui::Point& screen)> presentMenu;
+        newui::Delegate<SwatchesTab> onContentHeightChanged;
+        // A menu to show at a screen point (the owner's popup; a test runs the entries itself).
+        newui::Delegate<SwatchesTab, const std::vector<PanelMenuEntry>&, const newui::Point&> onShowMenu;
 
         // The menus (what the palette button, the "..." button and a right-click on a tile show), as data.
         std::vector<PanelMenuEntry> paletteListMenu();
@@ -60,7 +60,7 @@ namespace curvy {
         // What a click or a typed entry does.
         void selectPalette(std::size_t row);   // 0 is the first of the document's palettes; palettes().size() is Recent
         void selectSwatch(std::size_t index);
-        void setName(const std::string& text);
+        void setSwatchName(const std::string& text);
         void setHex(const std::string& text);
         void setLinked(bool linked);
         void selectUsers();
@@ -146,7 +146,6 @@ namespace curvy {
         UseRow& useRowAt(std::size_t index);
 
         SketchDocument& document_;
-        newui::SubView& parent_;
         newui::ScrollView* scroll_ = nullptr;
         newui::SubView* root_ = nullptr;
         newui::Button* paletteButton_ = nullptr;
@@ -187,8 +186,6 @@ namespace curvy {
         float contentHeight_ = 0.0f;
         float detailsHeight_ = 0.0f;
         float lastWidth_ = 268.0f;
-        // Its handlers on its views and the document. Last, so that they go first: the views outlive the tab (it goes with its controller).
-        newui::Connections connections_;
     };
 
 }

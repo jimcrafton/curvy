@@ -9,7 +9,6 @@
 
 #include <newui/controllers.h>
 
-#include <memory>
 #include <vector>
 
 namespace curvy {
@@ -37,7 +36,7 @@ namespace curvy {
         GraphController& graph_;
         PanelsController& panels_;
         DocumentPanel& documentPanel_;
-        std::unique_ptr<SwatchesTab> tab_;   // its views belong to the Document panel; it listens to the document
+        SwatchesTab* tab_ = nullptr;   // the Document panel's Swatches page owns it
     };
 
 }

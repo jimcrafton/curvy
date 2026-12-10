@@ -141,7 +141,7 @@ TEST_F(SwatchesTabTest, textThatIsNotAColourIsRefusedAndChangesNothing) {
 TEST_F(SwatchesTabTest, aTypedNameRenamesTheSwatchAndUndoPutsItBack) {
     tab().selectSwatch(3);
     const std::string before = document().palettes()[0].swatches[3].name;
-    tab().setName("Dusk");
+    tab().setSwatchName("Dusk");
     EXPECT_EQ(document().palettes()[0].swatches[3].name, "Dusk");
     document().undoStack().undo();
     EXPECT_EQ(document().palettes()[0].swatches[3].name, before);
@@ -215,7 +215,10 @@ TEST_F(SwatchesTabTest, thePaletteListMenuTicksTheOpenPaletteAndSwitches) {
 
 TEST_F(SwatchesTabTest, useAsFillReportsTheSwatchToTheOwner) {
     curvy::Swatch used;
-    tab().onUse = [&](const curvy::Swatch& swatch) { used = swatch; };
+    const newui::ScopedConnection use = tab().onUse.add([&used](curvy::SwatchesTab&, const curvy::Swatch& swatch) {
+        used = swatch;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
     tab().selectSwatch(2);
     tab().useSelected();
     EXPECT_TRUE(used.sameColor(document().palettes()[0].swatches[2]));
@@ -366,16 +369,26 @@ TEST_F(SwatchesTabTest, aDragReleasedOffTheTilesOrInRecentChangesNothing) {
     EXPECT_EQ(document().palettes()[0].swatches[0].name, before[0].name);
 }
 
-// The tab goes with its controller, before the views it fills: it must leave none of its handlers on them.
-TEST_F(SwatchesTabTest, aTabThatGoesTakesItsHandlersOffTheViewsItLeavesBehind) {
+TEST_F(SwatchesTabTest, theTabIsAViewThatHoldsItsOwnContent) {
+    EXPECT_EQ(tab().name(), "swatchesTab");
+    EXPECT_EQ(window().documentPanel().findView("swatchesTab"), &tab());
+    newui::View* content = tab().findView("swatchesTabContent");
+    ASSERT_NE(content, nullptr);
+    EXPECT_NE(tab().findView("detailHex"), nullptr);
+    EXPECT_EQ(&window().documentPanel().swatchPage(), tab().parent());
+}
+
+TEST_F(SwatchesTabTest, aTabThatIsFreedStopsFollowingTheDocumentsPalettes) {
     TestOwner owner;
-    auto* parent = owner.make<newui::SubView>();
-    auto tab = std::make_unique<curvy::SwatchesTab>(document(), *parent);
-    auto* hex = dynamic_cast<newui::TextField*>(parent->findView("detailHex"));
-    ASSERT_NE(hex, nullptr);
-    ASSERT_FALSE(hex->onReturnPressed.empty()) << "only the tab listens to this one";
+    auto* page = owner.make<newui::SubView>();
+    auto* tab = new curvy::SwatchesTab(document());
+    page->addChild(tab);
+    tab->setDocumentOpen(true);
+    document().addPalette("Second");
+    EXPECT_EQ(tab->paletteRowCount(), document().palettes().size() + 1) << "it reads the palettes again when they change";
 
-    tab.reset();
+    tab->free();
 
-    EXPECT_TRUE(hex->onReturnPressed.empty());
+    document().addPalette("Third");   // nothing may reach the freed tab
+    EXPECT_EQ(window().swatchesTab().paletteRowCount(), document().palettes().size() + 1);
 }

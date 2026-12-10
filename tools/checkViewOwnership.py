@@ -37,7 +37,6 @@ import sys
 
 ALLOWED = {
     "views": {
-        "SwatchesTab",
         "GeneratorPreviewStrip",
         "PointTable",
         "GraphCrumbs",
@@ -56,7 +55,6 @@ ALLOWED = {
         "GeneratorPreviewStrip",
         "GraphCrumbs",
         "PointTable",
-        "SwatchesTab",
         "ToolOptionsForm",
         "TraceDimensionTool",
     },
@@ -97,7 +95,6 @@ ALLOWED = {
     # The classes CQ-02 converts (docs/cleanup-plan.md, "Left with CQ-02").
     "lambdas": {
         "graphcontroller: crumbs_->onNavigate", "graphcontroller: pointTable_->onHidden",
-        "swatchescontroller: tab_->onContentHeightChanged", "swatchescontroller: tab_->onMessage", "swatchescontroller: tab_->onUse",
     },
     "text": set(),
     "layers": set(),

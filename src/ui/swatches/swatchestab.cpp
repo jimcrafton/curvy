@@ -71,9 +71,9 @@ namespace curvy {
         }
     }
 
-    SwatchesTab::SwatchesTab(SketchDocument& document, SubView& parent) : document_(document), parent_(parent) {
-        scroll_ = new ScrollView();
-        parent_.addChild(scroll_);
+    SwatchesTab::SwatchesTab(SketchDocument& document) : document_(document) {
+        setName("swatchesTab");
+        setVisible(true);
         View* loaded = Bundle::instance().loadView("swatchesTab");
         root_ = dynamic_cast<SubView*>(loaded);
         if (root_ == nullptr) {
@@ -82,6 +82,9 @@ namespace curvy {
             }
             throw std::runtime_error("SwatchesTab: Resources/swatchesTab.newui did not load");
         }
+        root_->setName("swatchesTabContent");   // the tab itself is swatchesTab
+        scroll_ = new ScrollView();
+        addChild(scroll_);
         scroll_->addChild(root_);
         root_->setLayout(nullptr);   // the sections are stacked by hand: their heights come from what the palettes hold
 
@@ -125,7 +128,7 @@ namespace curvy {
         root_->addChild(renameField_);
 
         wire();
-        connections_.add(document_.onPalettesChanged, [this](SketchDocument&) {
+        connect(document_.onPalettesChanged, [this](SketchDocument&) {
             refresh();
             return SyncReturn::Handled;
         });
@@ -142,57 +145,57 @@ namespace curvy {
     }
 
     void SwatchesTab::wire() {
-        connections_.add(paletteButton_->onClick, [this](Control&) {
+        connect(paletteButton_->onClick, [this](Control&) {
             popup(paletteListMenu(), *paletteButton_, Point(0.0f, paletteButton_->bounds().height()));
             return SyncReturn::Handled;
         });
-        connections_.add(moreButton_->onClick, [this](Control&) {
+        connect(moreButton_->onClick, [this](Control&) {
             popup(paletteMoreMenu(), *moreButton_, Point(0.0f, moreButton_->bounds().height()));
             return SyncReturn::Handled;
         });
-        connections_.add(detailName_->onReturnPressed, [this](TextField&) {
+        connect(detailName_->onReturnPressed, [this](TextField&) {
             if (!updating_) {
-                setName(wideToUtf8(detailName_->text()));
+                setSwatchName(wideToUtf8(detailName_->text()));
             }
             return SyncReturn::Handled;
         });
-        connections_.add(detailName_->onLostFocus, [this](View&) {
+        connect(detailName_->onLostFocus, [this](View&) {
             if (!updating_) {
-                setName(wideToUtf8(detailName_->text()));
+                setSwatchName(wideToUtf8(detailName_->text()));
             }
             return SyncReturn::Handled;
         });
-        connections_.add(detailHex_->onReturnPressed, [this](TextField&) {
+        connect(detailHex_->onReturnPressed, [this](TextField&) {
             if (!updating_) {
                 setHex(wideToUtf8(detailHex_->text()));
             }
             return SyncReturn::Handled;
         });
-        connections_.add(detailHex_->onLostFocus, [this](View&) {
+        connect(detailHex_->onLostFocus, [this](View&) {
             if (!updating_ && wideToUtf8(detailHex_->text()) != hexText()) {
                 setHex(wideToUtf8(detailHex_->text()));
             }
             return SyncReturn::Handled;
         });
-        connections_.add(detailLinked_->onCheckedChanged, [this](Toggle& changed) {
+        connect(detailLinked_->onCheckedChanged, [this](Toggle& changed) {
             if (!updating_) {
                 setLinked(changed.isChecked());
             }
             return SyncReturn::Handled;
         });
-        connections_.add(selectThem_->onClick, [this](Control&) {
+        connect(selectThem_->onClick, [this](Control&) {
             selectUsers();
             return SyncReturn::Handled;
         });
-        connections_.add(useAsFill_->onClick, [this](Control&) {
+        connect(useAsFill_->onClick, [this](Control&) {
             useSelected();
             return SyncReturn::Handled;
         });
-        connections_.add(addAll_->onClick, [this](Control&) {
+        connect(addAll_->onClick, [this](Control&) {
             addAllInUse();
             return SyncReturn::Handled;
         });
-        connections_.add(renameField_->onReturnPressed, [this](TextField&) {
+        connect(renameField_->onReturnPressed, [this](TextField&) {
             if (renameField_->isVisible()) {
                 const std::string name = wideToUtf8(renameField_->text());
                 renameField_->setVisible(false);
@@ -200,7 +203,7 @@ namespace curvy {
             }
             return SyncReturn::Handled;
         });
-        connections_.add(renameField_->onLostFocus, [this](View&) {
+        connect(renameField_->onLostFocus, [this](View&) {
             renameField_->setVisible(false);
             return SyncReturn::Handled;
         });
@@ -216,9 +219,7 @@ namespace curvy {
         if (status_ != nullptr) {
             status_->setText(message);
         }
-        if (onMessage) {
-            onMessage(message);
-        }
+        onMessage.syncCall(*this, message);
     }
 
     void SwatchesTab::guarded(const std::function<void()>& edit) {
@@ -284,10 +285,10 @@ namespace curvy {
                 }
                 return SyncReturn(SyncReturn::Ignored);
             };
-            row.view->onMouseDown += choose;
-            row.name->onMouseDown += choose;
-            row.count->onMouseDown += choose;
-            row.strip->onMouseDown += choose;
+            connect(row.view->onMouseDown, choose);
+            connect(row.name->onMouseDown, choose);
+            connect(row.count->onMouseDown, choose);
+            connect(row.strip->onMouseDown, choose);
             paletteViews_.push_back(row);
         }
         return paletteViews_[index];
@@ -358,12 +359,12 @@ namespace curvy {
                 releaseTileAt(toGrid(at, local));
                 return SyncReturn(SyncReturn::Handled);
             };
-            tile.view->onMouseDown += act;
-            tile.chip->onMouseDown += act;
-            tile.view->onMouseMove += move;
-            tile.chip->onMouseMove += move;
-            tile.view->onMouseUp += up;
-            tile.chip->onMouseUp += up;
+            connect(tile.view->onMouseDown, act);
+            connect(tile.chip->onMouseDown, act);
+            connect(tile.view->onMouseMove, move);
+            connect(tile.chip->onMouseMove, move);
+            connect(tile.view->onMouseUp, up);
+            connect(tile.chip->onMouseUp, up);
             tiles_.push_back(tile);
         }
         return tiles_[index];
@@ -514,7 +515,7 @@ namespace curvy {
             row.info = makeLabel(*row.view, true);
             row.add = new Button();
             row.add->setText("+");
-            connections_.add(row.add->onClick, [this, at](Control&) {
+            connect(row.add->onClick, [this, at](Control&) {
                 addInUse(at);
                 return SyncReturn::Handled;
             });
@@ -549,6 +550,7 @@ namespace curvy {
     void SwatchesTab::layoutFor(float width, float height) {
         lastWidth_ = (std::max)(width, 120.0f);
         layoutAll(lastWidth_);
+        setBounds(Rect(0.0f, 0.0f, width, height));
         scroll_->setBounds(Rect(0.0f, 0.0f, width, height));
         scroll_->setContentSize(Size(width, (std::max)(contentHeight_, height)));
     }
@@ -560,8 +562,8 @@ namespace curvy {
         const auto heightChanged = [this, heightBefore]() {
             // refresh() reaches here without layoutFor(), and a capped panel does not resize to trigger it
             scroll_->setContentSize(Size(scroll_->bounds().width(), (std::max)(contentHeight_, scroll_->bounds().height())));
-            if (contentHeight_ != heightBefore && onContentHeightChanged) {
-                onContentHeightChanged();
+            if (contentHeight_ != heightBefore) {
+                onContentHeightChanged.syncCall(*this);
             }
         };
         for (const char* name : {"head", "palettesTitle", "bottomRow"}) {
@@ -654,8 +656,8 @@ namespace curvy {
     // ---- Menus ----
 
     void SwatchesTab::popup(const std::vector<PanelMenuEntry>& entries, View& at, const Point& local) {
-        if (presentMenu && !entries.empty()) {
-            presentMenu(entries, at.localToScreen(local));
+        if (!entries.empty()) {
+            onShowMenu.syncCall(*this, entries, at.localToScreen(local));
         }
     }
 
@@ -816,7 +818,7 @@ namespace curvy {
         layoutAll(lastWidth_);
     }
 
-    void SwatchesTab::setName(const std::string& text) {
+    void SwatchesTab::setSwatchName(const std::string& text) {
         if (showingRecent_ || selected_ < 0 || selected_ >= int(shown().size())) {
             return;
         }
@@ -882,8 +884,8 @@ namespace curvy {
     }
 
     void SwatchesTab::useSelected() {
-        if (selected_ >= 0 && selected_ < int(shown().size()) && onUse) {
-            onUse(shown()[std::size_t(selected_)]);
+        if (selected_ >= 0 && selected_ < int(shown().size())) {
+            onUse.syncCall(*this, shown()[std::size_t(selected_)]);
         }
     }
 

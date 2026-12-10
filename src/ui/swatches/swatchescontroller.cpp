@@ -17,7 +17,8 @@ namespace curvy {
 
     SwatchesController::SwatchesController(WorkspaceContext& context, GraphController& graph, PanelsController& panels, DocumentPanel& documentPanel)
         : context_(context), graph_(graph), panels_(panels), documentPanel_(documentPanel) {
-        tab_ = std::make_unique<SwatchesTab>(context_.document, documentPanel.swatchPage());
+        tab_ = new SwatchesTab(context_.document);
+        documentPanel.swatchPage().addChild(tab_);
         wireTab();
         connect(documentPanel.layoutSwatches, [this](DocumentPanel&, float width, float height) {
             tab_->layoutFor(width, height);
@@ -38,10 +39,14 @@ namespace curvy {
     }
 
     void SwatchesController::wireTab() {
-        tab_->onMessage = [this](const std::string& message) { context_.model.say(message); };
-        tab_->presentMenu = [this](const std::vector<PanelMenuEntry>& entries, const Point& screen) {
+        connect(tab_->onMessage, [this](SwatchesTab&, const std::string& message) {
+            context_.model.say(message);
+            return SyncReturn::Handled;
+        });
+        connect(tab_->onShowMenu, [this](SwatchesTab&, const std::vector<PanelMenuEntry>& entries, const Point& screen) {
             panels_.presentMenu(entries, screen);
-        };
+            return SyncReturn::Handled;
+        });
         connect(tab_->onImportPalette, [this](SwatchesTab&) {
             importPalette();
             return SyncReturn::Handled;
@@ -54,8 +59,14 @@ namespace curvy {
             selectColorUsers(users);
             return SyncReturn::Handled;
         });
-        tab_->onUse = [this](const Swatch& swatch) { applyToSelection(swatch); };
-        tab_->onContentHeightChanged = [this]() { documentPanel_.fitHeight(); };
+        connect(tab_->onUse, [this](SwatchesTab&, const Swatch& swatch) {
+            applyToSelection(swatch);
+            return SyncReturn::Handled;
+        });
+        connect(tab_->onContentHeightChanged, [this](SwatchesTab&) {
+            documentPanel_.fitHeight();
+            return SyncReturn::Handled;
+        });
     }
 
     void SwatchesController::wireActions(SwatchPaletteController& swatches) {

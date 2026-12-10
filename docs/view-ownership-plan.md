@@ -136,4 +136,13 @@ Each becomes free functions in its header (or a namespace), or members of the on
   (`new` + `addChild`), the controller keeps a raw pointer. Its own `bounds()` is gone. Out of `ALLOWED['views']`, `['frame']` and
   `['lambdas']`. New test `PerspectiveToolTest.thePickerIsAViewOfTheCanvasCentredThereAndItsCloseButtonGivesTheKeysBack`.
   curvyTests 1495 pass, 1 skipped.
-- Steps 5-9, the ten found by the check and the static-only classes: not started.
+- Step 5 (`SwatchesTab`): done 2026-12-09. A `SubView` named `swatchesTab` whose own child is the scroll view holding
+  `swatchesTab.newui` (renamed `swatchesTabContent`); the constructor takes only the document, and `layoutFor` sizes the tab and its
+  scroll view. `onUse`, `onMessage`, `onContentHeightChanged` and `onShowMenu` (was `presentMenu`) are `Delegate`s; the tab subscribes
+  to its views and the document with `connect` (its `Connections` member and the raw `+=` on its rows and tiles are gone).
+  `SwatchesController` makes it with `new` + `swatchPage().addChild`, keeps a raw pointer and subscribes with `connect`. Its
+  `setName(text)` (renames the selected swatch) hid `View::setName`, so it is `setSwatchName` now. Out of `ALLOWED['views']`,
+  `['frame']` and its three `lambdas` entries. The teardown test (`aTabThatGoesTakesItsHandlersOffTheViewsItLeavesBehind`, about
+  views it did not own) is replaced by `theTabIsAViewThatHoldsItsOwnContent` and
+  `aTabThatIsFreedStopsFollowingTheDocumentsPalettes`. curvyTests 1496 pass, 1 skipped.
+- Steps 6-9, the ten found by the check and the static-only classes: not started.
