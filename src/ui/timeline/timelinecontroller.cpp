@@ -14,7 +14,8 @@ namespace curvy {
 
     TimelineController::TimelineController(WorkspaceContext& context, PanelsController& panels, TimelineView& view, TimelinePanel& panel,
                                            XsheetPanel& xsheet, SelectionModel& selection)
-        : context_(context), panels_(panels), view_(view), panel_(panel), xsheet_(xsheet), selection_(selection), rows_(context.document, selection) {
+        : context_(context), panels_(panels), view_(view), panel_(panel), xsheet_(xsheet), selection_(selection) {
+        rows_ = createOwned<TimelineRowModel>(context.document, selection);
         connect(xsheet_.view().onFrameChosen, [this](XsheetView&, int frame) {
             setFrame(frame);
             return SyncReturn::Handled;
@@ -27,13 +28,13 @@ namespace curvy {
             onControlUsed(*this);
             return SyncReturn::Handled;
         });
-        connect(rows_.onChanged, [this](Model&) {
+        connect(rows_->onChanged, [this](Model&) {
             showRows();
             return SyncReturn::Handled;
         });
         connect(view_.onRowToggled, [this](TimelineView&, const TimelineRow& row) {
             if (row.object.valid()) {
-                rows_.setOpen(row.object, !row.open);
+                rows_->setOpen(row.object, !row.open);
             }
             return SyncReturn::Handled;
         });
@@ -95,7 +96,7 @@ namespace curvy {
         });
         connect(selection_.onChanged, [this](Model&) {
             if (!context_.document.isLocked()) {
-                rows_.rebuild();
+                rows_->rebuild();
             }
             return SyncReturn::Handled;
         });
@@ -147,7 +148,7 @@ namespace curvy {
         });
         connect(context_.document.onTimeMoved, [this](GraphDocument&) {
             refresh();   // a script moves the time too
-            view_.showValues(rows_.values());
+            view_.showValues(rows_->values());
             return SyncReturn::Handled;
         });
         connect(context_.document.onTimelineChanged, [this](SketchDocument&) {
@@ -160,7 +161,7 @@ namespace curvy {
             canMoveTime.syncCall(*this, can);
             if (!context_.document.isLocked() && can) {
                 refresh();
-                rows_.rebuild();
+                rows_->rebuild();
                 pruneKeys();
             }
             return SyncReturn::Handled;
@@ -193,7 +194,7 @@ namespace curvy {
             return SyncReturn::Ignored;
         });
         refresh();
-        rows_.rebuild();
+        rows_->rebuild();
         scriptHost_.timeline = this;
         scriptHost_.document = &context_.document;
         setScriptTimelineHost(&scriptHost_);
@@ -578,8 +579,8 @@ namespace curvy {
         refresh();
         keys_.clear();
         copied_.clear();   // they name nodes of the other document
-        rows_.setPinned(false);
-        rows_.rebuild();
+        rows_->setPinned(false);
+        rows_->rebuild();
         showKeys();
     }
 
@@ -588,7 +589,7 @@ namespace curvy {
     void TimelineController::setSelectedKeys(const std::vector<KeyRef>& keys) {
         keys_.clear();
         for (const KeyRef& key : keys) {
-            if (rows_.hasKey(key)) {
+            if (rows_->hasKey(key)) {
                 keys_.insert(key);
             }
         }
@@ -596,10 +597,10 @@ namespace curvy {
     }
 
     bool TimelineController::pickKeys(std::size_t row, double frame, bool additive) {
-        if (row >= rows_.rows().size()) {
+        if (row >= rows_->rows().size()) {
             return false;
         }
-        const std::vector<KeyRef> keys = rows_.keysOf(rows_.rows()[row], frame);
+        const std::vector<KeyRef> keys = rows_->keysOf(rows_->rows()[row], frame);
         if (keys.empty()) {
             return false;
         }
@@ -624,9 +625,9 @@ namespace curvy {
             keys_.clear();
         }
         const double fps = this->fps();
-        const std::vector<TimelineRow>& rows = rows_.rows();
+        const std::vector<TimelineRow>& rows = rows_->rows();
         for (std::size_t row = firstRow; row <= lastRow && row < rows.size(); ++row) {
-            for (const KeyRef& key : rows_.keysOf(rows[row])) {
+            for (const KeyRef& key : rows_->keysOf(rows[row])) {
                 const double frame = key.time * fps;
                 if (frame >= firstFrame - 1e-6 && frame <= lastFrame + 1e-6) {
                     keys_.insert(key);
@@ -716,14 +717,14 @@ namespace curvy {
     }
 
     void TimelineController::toggleScope() {
-        const bool all = rows_.scope() != TimelineScope::All;
-        rows_.setScope(all ? TimelineScope::All : TimelineScope::Selected);
+        const bool all = rows_->scope() != TimelineScope::All;
+        rows_->setScope(all ? TimelineScope::All : TimelineScope::Selected);
         context_.model.say(all ? "Timeline: all layers" : "Timeline: the selection's layers");
     }
 
     void TimelineController::togglePinned() {
-        rows_.setPinned(!rows_.isPinned());
-        context_.model.say(rows_.isPinned() ? "Timeline rows pinned" : "Timeline rows follow the selection");
+        rows_->setPinned(!rows_->isPinned());
+        context_.model.say(rows_->isPinned() ? "Timeline rows pinned" : "Timeline rows follow the selection");
     }
 
     std::string TimelineController::ringTitle() const {
@@ -840,7 +841,7 @@ namespace curvy {
             return;   // the keys are on their way; the drag keeps the selection
         }
         for (auto it = keys_.begin(); it != keys_.end();) {
-            if (rows_.hasKey(*it)) {
+            if (rows_->hasKey(*it)) {
                 ++it;
             } else {
                 it = keys_.erase(it);
@@ -860,13 +861,13 @@ namespace curvy {
             return;
         }
         const std::string caption = rowsCaption();
-        view_.showRows(rows_.rows(), rows_.values(), caption);
+        view_.showRows(rows_->rows(), rows_->values(), caption);
         xsheet_.showColumns(xsheetColumns(), caption);
     }
 
     std::vector<XsheetColumn> TimelineController::xsheetColumns() const {
         std::vector<XsheetColumn> columns;
-        for (const TimelineRow& row : rows_.rows()) {
+        for (const TimelineRow& row : rows_->rows()) {
             if (row.kind != TimelineRowKind::Param || !row.expression.empty() || row.keyframes.empty()) {
                 continue;
             }
@@ -907,19 +908,19 @@ namespace curvy {
     }
 
     std::string TimelineController::rowsCaption() const {
-        if (rows_.scope() == TimelineScope::Selected && rows_.isPinned()) {
-            const std::set<NodeRef> pinned = rows_.pinnedObjects();
-            for (const TimelineRow& row : rows_.rows()) {
+        if (rows_->scope() == TimelineScope::Selected && rows_->isPinned()) {
+            const std::set<NodeRef> pinned = rows_->pinnedObjects();
+            for (const TimelineRow& row : rows_->rows()) {
                 if (row.kind != TimelineRowKind::Param && pinned.count(row.object) != 0) {
                     return pinned.size() == 1 ? row.label + " pinned" : row.label + " and " + std::to_string(pinned.size() - 1) + " more pinned";
                 }
             }
             return "All layers (pinned)";
         }
-        if (rows_.scope() == TimelineScope::All || selection_.empty()) {
+        if (rows_->scope() == TimelineScope::All || selection_.empty()) {
             return "All layers";
         }
-        for (const TimelineRow& row : rows_.rows()) {
+        for (const TimelineRow& row : rows_->rows()) {
             if (row.kind != TimelineRowKind::Param && row.object.valid() &&
                 (row.object == selection_.primary() || row.object == selection_.enclosing(selection_.primary()))) {
                 return selection_.items().size() == 1 ? row.label + " selected" : row.label + " and " + std::to_string(selection_.items().size() - 1) + " more";

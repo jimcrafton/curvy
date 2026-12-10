@@ -111,9 +111,10 @@ namespace curvy {
     }
 
     RampThumbView::RampThumbView() {
+        model_ = createOwned<RampModel>();
         setVisible(true);
         setCursor(Cursor(CursorKind::Hand));
-        connect(model_.onChanged, [this](Model&) {
+        connect(model_->onChanged, [this](Model&) {
             style().markDirty();
             return SyncReturn::Handled;
         });
@@ -129,9 +130,9 @@ namespace curvy {
     void RampThumbView::paint(BLContext& ctx) {
         const Rect client = getClientBounds();
         const double inset = 4.0;
-        const ramppainter::Frame frame = ramppainter::frameFor(model_, double(client.left()) + inset, double(client.top()) + inset,
+        const ramppainter::Frame frame = ramppainter::frameFor(*model_, double(client.left()) + inset, double(client.top()) + inset,
                                                                 std::max(1.0, double(client.width()) - 2.0 * inset), std::max(1.0, double(client.height()) - 2.0 * inset));
-        ramppainter::paint(ctx, model_, frame, true, false, 2.5);
+        ramppainter::paint(ctx, *model_, frame, true, false, 2.5);
     }
 
     RampCurveView::RampCurveView(RampModel& model) : model_(model) {

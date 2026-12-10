@@ -47,10 +47,6 @@ ALLOWED = {
     # Components held by value (2026-12-10, when the rule started looking for them):
     "owned": {
         "DimensionOverlay::scrub_",        # NumberScrubber used for its drag arithmetic only: a plain class instead (CQ-07)
-        "GraphView::ownModel_",            # models held by the one view or controller that uses them: owner to decide whether
-        "RampThumbView::model_",           # that is allowed (then the rule exempts it and CLAUDE.md says so) or they become
-        "RampEditorCard::model_",          # owned through createOwned like AssetManagerModel
-        "TimelineController::rows_",
     },
     # Events: become Delegates (query Delegates when they return a value) together with their listeners in "lambdas".
     "events": set(),

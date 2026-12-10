@@ -58,12 +58,13 @@ namespace curvy {
             throw std::runtime_error("RampEditorCard: Resources/rampEditor.newui did not load");
         }
         const Size size = content_->bounds().size();
+        model_ = createOwned<RampModel>();   // before the content, so the curve view that keeps a reference to it is freed first
         addChild(content_);
         content_->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
         setBounds(Rect(0.0f, 0.0f, size.width, size.height));
         setVisible(false);   // shown by open()
 
-        connect(model_.onChanged, [this](Model&) {
+        connect(model_->onChanged, [this](Model&) {
             refreshAll();
             return SyncReturn::Handled;
         });
@@ -78,7 +79,7 @@ namespace curvy {
         preset_ = find<DropDownList>(*content_, "rampPreset");
 
         if (auto* holder = find<SubView>(*content_, "rampCurve")) {
-            curve_ = new RampCurveView(model_);
+            curve_ = new RampCurveView(*model_);
             curve_->setBounds(Rect(0.0f, 0.0f, holder->bounds().width(), holder->bounds().height()));
             holder->addChild(curve_);
             connect(curve_->onDragStarted, [this](RampCurveView&) {
@@ -174,8 +175,8 @@ namespace curvy {
 
     void RampEditorCard::open(const std::string& target, const std::string& text) {
         std::string problem;
-        model_.load(text, &problem);
-        opening_ = model_.text();
+        model_->load(text, &problem);
+        opening_ = model_->text();
         if (title_ != nullptr) {
             title_->setText(target);
         }
@@ -224,15 +225,15 @@ namespace curvy {
         if (!open_ || (curve_ != nullptr && curve_->isDragging())) {
             return;
         }
-        model_.setText(text);
+        model_->setText(text);
     }
 
     void RampEditorCard::refreshAll() {
         updating_ = true;
-        const std::size_t selected = model_.selected();
-        const jitnodes::RampPoint& point = model_.points()[selected];
+        const std::size_t selected = model_->selected();
+        const jitnodes::RampPoint& point = model_->points()[selected];
         if (pointLabel_ != nullptr) {
-            pointLabel_->setText("Point " + std::to_string(selected + 1) + " of " + std::to_string(model_.size()));
+            pointLabel_->setText("Point " + std::to_string(selected + 1) + " of " + std::to_string(model_->size()));
         }
         if (position_ != nullptr && !position_->isFocused()) {
             position_->setText(utf8ToWide(number(point.pos)));
@@ -248,7 +249,7 @@ namespace curvy {
             }
         }
         if (text_ != nullptr && !text_->isFocused()) {
-            text_->setText(utf8ToWide(model_.text()));
+            text_->setText(utf8ToWide(model_->text()));
         }
         if (error_ != nullptr) {
             error_->setText("");
@@ -258,7 +259,7 @@ namespace curvy {
     }
 
     void RampEditorCard::announce() {
-        onChanged(*this, model_.text());
+        onChanged(*this, model_->text());
     }
 
     void RampEditorCard::applyAsGesture(const std::function<void()>& change) {
@@ -270,23 +271,23 @@ namespace curvy {
 
     void RampEditorCard::addPoint() {
         applyAsGesture([this]() {
-            const std::size_t at = model_.selected();
-            const auto& points = model_.points();
+            const std::size_t at = model_->selected();
+            const auto& points = model_->points();
             float position = 0.5f;
             if (at + 1 < points.size()) {
                 position = 0.5f * (points[at].pos + points[at + 1].pos);
             } else if (at > 0) {
                 position = 0.5f * (points[at - 1].pos + points[at].pos);
             }
-            model_.addPoint(position);
+            model_->addPoint(position);
         });
     }
 
     void RampEditorCard::deleteSelected() {
-        if (model_.size() <= 2) {
+        if (model_->size() <= 2) {
             return;
         }
-        applyAsGesture([this]() { model_.removePoint(model_.selected()); });
+        applyAsGesture([this]() { model_->removePoint(model_->selected()); });
     }
 
     bool RampEditorCard::setPositionText(const std::string& text) {
@@ -295,7 +296,7 @@ namespace curvy {
             refreshAll();
             return false;
         }
-        applyAsGesture([this, value]() { model_.setPosition(model_.selected(), value); });
+        applyAsGesture([this, value]() { model_->setPosition(model_->selected(), value); });
         return true;
     }
 
@@ -305,7 +306,7 @@ namespace curvy {
             refreshAll();
             return false;
         }
-        applyAsGesture([this, value]() { model_.setValue(model_.selected(), value); });
+        applyAsGesture([this, value]() { model_->setValue(model_->selected(), value); });
         return true;
     }
 
@@ -317,7 +318,7 @@ namespace curvy {
             }
             return false;
         }
-        applyAsGesture([this, &text]() { model_.setText(text); });
+        applyAsGesture([this, &text]() { model_->setText(text); });
         return true;
     }
 
@@ -325,7 +326,7 @@ namespace curvy {
         if (index >= std::size(kInterps)) {
             return;
         }
-        applyAsGesture([this, index]() { model_.setInterp(model_.selected(), kInterps[index]); });
+        applyAsGesture([this, index]() { model_->setInterp(model_->selected(), kInterps[index]); });
     }
 
     bool RampEditorCard::choosePreset(const std::string& name) {
@@ -333,7 +334,7 @@ namespace curvy {
         if (std::find(names.begin(), names.end(), name) == names.end()) {
             return false;
         }
-        applyAsGesture([this, &name]() { model_.applyPreset(name); });
+        applyAsGesture([this, &name]() { model_->applyPreset(name); });
         if (preset_ != nullptr) {
             updating_ = true;
             preset_->setSelectedIndex(0);
@@ -343,7 +344,7 @@ namespace curvy {
     }
 
     void RampEditorCard::reset() {
-        applyAsGesture([this]() { model_.setText(opening_); });
+        applyAsGesture([this]() { model_->setText(opening_); });
     }
 
     std::string RampEditorCard::errorText() const {

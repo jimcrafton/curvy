@@ -41,6 +41,8 @@ namespace curvy {
         onMouseWheel.add(this, &GraphView::handleMouseWheel);
         onKeyDown.add(this, &GraphView::handleKeyDown);
         onSizeChanged.add(this, &GraphView::handleSizeChanged);
+        ownModel_ = createOwned<SelectionModel>();
+        model_ = ownModel_;
         modelConnection_ = model_->onChanged.add([this](Model&) {
             selectionChanged();
             return SyncReturn::Ignored;
@@ -48,11 +50,11 @@ namespace curvy {
     }
 
     GraphView::~GraphView() {
-        model_->onChanged.remove(modelConnection_);
+        modelConnection_.disconnect();   // the own model is freed before this runs; a gone delegate has already cleared the handle
     }
 
     void GraphView::setSelectionModel(SelectionModel* model) {
-        SelectionModel* next = model != nullptr ? model : &ownModel_;
+        SelectionModel* next = model != nullptr ? model : ownModel_;
         if (next == model_) {
             return;
         }
@@ -82,8 +84,8 @@ namespace curvy {
     void GraphView::setDocument(GraphDocument* document) {
         document_ = document;
         scope_ = 0;
-        if (model_ == &ownModel_) {
-            ownModel_.setDocument(document);
+        if (model_ == ownModel_) {
+            ownModel_->setDocument(document);
         }
         fitted_ = false;
         style().markDirty();

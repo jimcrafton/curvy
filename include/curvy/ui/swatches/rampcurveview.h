@@ -38,13 +38,13 @@ namespace curvy {
     class RampThumbView : public newui::SubView {
     public:
         RampThumbView();
-        RampModel& model() { return model_; }
-        const RampModel& model() const { return model_; }
+        RampModel& model() { return *model_; }
+        const RampModel& model() const { return *model_; }
         void paint(BLContext& ctx) override;
         newui::Delegate<RampThumbView> onClicked;
 
     private:
-        RampModel model_;
+        RampModel* model_ = nullptr;   // owned by this view, made in the constructor
     };
 
     // The editable curve of the ramp editor: drag a point to move it (it stays between its neighbours; Shift lets it sit on one, which makes a

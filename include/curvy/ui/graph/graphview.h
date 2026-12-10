@@ -156,8 +156,8 @@ namespace curvy {
 
         GraphDocument* document_ = nullptr;
         std::uint32_t scope_ = 0;
-        SelectionModel ownModel_;
-        SelectionModel* model_ = &ownModel_;
+        SelectionModel* ownModel_ = nullptr;   // owned by this view, made in the constructor; used when no selection model is set
+        SelectionModel* model_ = nullptr;
         newui::Connection modelConnection_;
         double zoom_ = 1.0, panX_ = 0.0, panY_ = 0.0;
         bool fitted_ = false;

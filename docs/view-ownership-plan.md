@@ -207,3 +207,9 @@ Each becomes free functions in its header (or a namespace), or members of the on
 - Steps 1-9 are done. The ten found by the check: done 2026-12-09 (see "Found by the check"). The static-only classes: done
   2026-12-10 (see "Classes with only static members"). `ALLOWED['views']`, `['frame']` and `['static']` are all empty.
 - CQ-02 closed 2026-12-10 (owner): Done in the tracker.
+- Follow-up 2026-12-10 (owner: no Component is held by value, models included; every model lives on the heap, owned through the
+  component tree): `RampThumbView::model_`, `RampEditorCard::model_`, `TimelineController::rows_` and `GraphView::ownModel_` are
+  pointers to models made with `createOwned` in the constructor; `model()` / `rows()` still return references. `RampEditorCard`
+  makes its model before it adds its content, so the `RampCurveView` holding a `RampModel&` is freed first. `~GraphView` calls
+  `modelConnection_.disconnect()` instead of `model_->onChanged.remove(...)`, because the own model is freed before the destructor
+  runs. Out of `ALLOWED['owned']`; `DimensionOverlay::scrub_` stays for CQ-07.

@@ -42,9 +42,9 @@ namespace curvy {
 
         // Shows a text the owner changed elsewhere (undo, a script) without announcing anything.
         void showText(const std::string& text);
-        std::string text() const { return model_.text(); }
-        RampModel& model() { return model_; }
-        const RampModel& model() const { return model_; }
+        std::string text() const { return model_->text(); }
+        RampModel& model() { return *model_; }
+        const RampModel& model() const { return *model_; }
 
         // What the card does, for tests and the owner (the buttons call these).
         void addPoint();
@@ -84,7 +84,7 @@ namespace curvy {
         newui::TextField* text_ = nullptr;
         newui::DropDownList* interpolation_ = nullptr;
         newui::DropDownList* preset_ = nullptr;
-        RampModel model_;
+        RampModel* model_ = nullptr;   // owned by this card, made in the constructor
         std::string opening_;
         bool open_ = false;
         bool updating_ = false;

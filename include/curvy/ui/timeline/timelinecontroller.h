@@ -52,7 +52,7 @@ namespace curvy {
 
         TimelineView& view() { return view_; }
         // The timeline's rows: rebuilt after every graph change, selection change and new document, and when a row is opened or closed.
-        TimelineRowModel& rows() override { return rows_; }
+        TimelineRowModel& rows() override { return *rows_; }
 
         // ---- Selected keys ----
         // The keys picked in the timeline (not the canvas selection). Keys that an edit or undo removed drop out; a key that was moved is
@@ -194,7 +194,7 @@ namespace curvy {
         TimelinePanel& panel_;
         XsheetPanel& xsheet_;
         SelectionModel& selection_;
-        TimelineRowModel rows_;
+        TimelineRowModel* rows_ = nullptr;   // owned by this controller, made first in the constructor
         ScriptTimelineHost scriptHost_;   // what curvy.timeline reaches
         std::set<KeyRef> keys_;
         std::vector<KeyCopy> copied_;
