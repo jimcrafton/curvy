@@ -121,9 +121,16 @@ namespace curvy {
         });
         perspectivePicker_ = std::make_unique<PerspectivePicker>(context_.canvas);
         perspectivePicker_->onDismissed = [this]() { onFocusReleased(*this); };
-        optionsCard_ = std::make_unique<ToolOptionsCard>(context_.canvas);
-        optionsCard_->onDismissed = [this]() { onFocusReleased(*this); };
-        optionsCard_->onToggled = [this]() { onFocusReleased(*this); };   // the check box keeps the key focus otherwise and Escape never reaches the key filter
+        optionsCard_ = new ToolOptionsCard();
+        context_.canvas.addChild(optionsCard_);
+        connect(optionsCard_->onDismissed, [this](ToolOptionsCard&) {
+            onFocusReleased(*this);
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(optionsCard_->onToggled, [this](ToolOptionsCard&) {   // the check box keeps the key focus otherwise and Escape never reaches the key filter
+            onFocusReleased(*this);
+            return SyncReturn(SyncReturn::Handled);
+        });
     }
 
     // ---- Commands ----

@@ -28,27 +28,32 @@ namespace curvy {
         }
     }
 
-    ToolOptionsCard::ToolOptionsCard(SubView& parent) : parent_(parent) {
-        form_.onToggled += [this](ToolOptionsForm&) {
-            if (onToggled) {
-                onToggled();
-            }
+    ToolOptionsCard::ToolOptionsCard() {
+        setName("toolOptionsCard");
+        setVisible(false);   // shown by show()
+        connect(form_.onToggled, [this](ToolOptionsForm&) {
+            onToggled.syncCall(*this);
             return SyncReturn(SyncReturn::Handled);
-        };
-        card_ = dynamic_cast<SubView*>(Bundle::instance().loadView("toolOptionsCard"));
-        if (card_ == nullptr) {
+        });
+        View* loaded = Bundle::instance().loadView("toolOptionsCard");
+        content_ = dynamic_cast<SubView*>(loaded);
+        if (content_ == nullptr) {
+            if (loaded != nullptr) {
+                loaded->free();
+            }
             return;
         }
-        card_->setVisible(false);
-        parent_.addChild(card_);
-        inner_ = find<SubView>(*card_, "optionsCard");
-        body_ = find<SubView>(*card_, "optionsBody");
-        foot_ = find<SubView>(*card_, "optionsFoot");
-        title_ = find<Label>(*card_, "optionsTitle");
-        note_ = find<Label>(*card_, "optionsNote");
-        reset_ = find<Button>(*card_, "optionsReset");
-        close_ = find<ToolbarButton>(*card_, "optionsClose");
-        if (View* info = card_->findView("optionsInfo")) {
+        content_->setName("toolOptionsCardContent");   // the card itself is toolOptionsCard, which automation finds by name
+        content_->setVisible(true);
+        addChild(content_);
+        inner_ = find<SubView>(*content_, "optionsCard");
+        body_ = find<SubView>(*content_, "optionsBody");
+        foot_ = find<SubView>(*content_, "optionsFoot");
+        title_ = find<Label>(*content_, "optionsTitle");
+        note_ = find<Label>(*content_, "optionsNote");
+        reset_ = find<Button>(*content_, "optionsReset");
+        close_ = find<ToolbarButton>(*content_, "optionsClose");
+        if (View* info = content_->findView("optionsInfo")) {
             info->setVisible(false);
         }
         if (body_ != nullptr) {
@@ -61,27 +66,26 @@ namespace curvy {
         if (close_ != nullptr) {
             close_->setIcon("icons/close.svg");
             close_->setIconSize(14.0f);
-            connections_.add(close_->onClick, [this](Control&) {
+            connect(close_->onClick, [this](Control&) {
                 close();
-                if (onDismissed) {
-                    onDismissed();
-                }
-                return SyncReturn::Handled;
+                onDismissed.syncCall(*this);
+                return SyncReturn(SyncReturn::Handled);
             });
         }
         if (reset_ != nullptr) {
-            connections_.add(reset_->onClick, [this](Control&) {
+            connect(reset_->onClick, [this](Control&) {
                 form_.resetAll();
-                return SyncReturn::Handled;
+                return SyncReturn(SyncReturn::Handled);
             });
         }
-        card_->themeChanged();
+        content_->themeChanged();
     }
 
     bool ToolOptionsCard::show(Tool& tool, const Point& at) {
         close();
         std::vector<ToolOption> options = tool.options();
-        if (card_ == nullptr || body_ == nullptr || foot_ == nullptr || options.empty()) {
+        auto* host = dynamic_cast<SubView*>(parent());
+        if (host == nullptr || content_ == nullptr || body_ == nullptr || foot_ == nullptr || options.empty()) {
             return false;
         }
         toolId_ = tool.id();
@@ -105,12 +109,12 @@ namespace curvy {
         foot_->setDesiredSize(Size(inside, footHeight));
 
         open_ = true;
-        card_->themeChanged();   // the rows are new: they take the theme's colours
+        content_->themeChanged();   // the rows are new: they take the theme's colours
         form_.refresh();
 
         const float bodyHeight = 2.0f * ToolOptionsForm::kPadding + rowsHeight + footHeight;
         const float height = controlHeight(*body_) + bodyHeight;
-        const Rect client = parent_.getClientBounds();
+        const Rect client = host->getClientBounds();
         // Beside the anchor, never over it: to its right and a little above, or to its left when there is no room on the right; then pulled
         // back inside the parent (a tall card near the bottom slides up).
         constexpr float gap = 14.0f;
@@ -120,22 +124,23 @@ namespace curvy {
         }
         x = std::clamp(x, 0.0f, std::max(0.0f, client.width() - width));
         const float y = std::clamp(at.y - 18.0f, 0.0f, std::max(0.0f, client.height() - height));
-        card_->setBounds(Rect(x, y, width, height));
+        setBounds(Rect(x, y, width, height));
+        content_->setBounds(Rect(0.0f, 0.0f, width, height));
         if (inner_ != nullptr) {
             inner_->setBounds(Rect(0.0f, 0.0f, width, height));
             // The head and body are placed by hand: the frame's vertical layout keeps the body at the mockup's height, which clips the rows.
             inner_->setLayout(nullptr);
         }
-        if (View* head = card_->findView("optionsHead")) {
+        if (View* head = content_->findView("optionsHead")) {
             head->setBounds(Rect(0.0f, 0.0f, width, controlHeight(*body_)));
             head->setDesiredSize(Size(width, controlHeight(*body_)));
         }
         body_->setBounds(Rect(0.0f, controlHeight(*body_), width, bodyHeight));
         body_->setDesiredSize(Size(width, bodyHeight));
-        card_->setVisible(true);
-        card_->updateLayout();
+        setVisible(true);
+        content_->updateLayout();
         body_->updateLayout();
-        parent_.style().markDirty();
+        host->style().markDirty();
         return true;
     }
 
@@ -146,12 +151,14 @@ namespace curvy {
         open_ = false;
         toolId_.clear();
         form_.clear();
-        card_->setVisible(false);
-        parent_.style().markDirty();
+        setVisible(false);
+        if (auto* host = dynamic_cast<SubView*>(parent())) {
+            host->style().markDirty();
+        }
     }
 
     bool ToolOptionsCard::contains(const Point& pt) const {
-        return open_ && card_->bounds().contains(pt);
+        return open_ && bounds().contains(pt);
     }
 
 }

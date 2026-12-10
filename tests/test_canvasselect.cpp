@@ -6,6 +6,8 @@
 #include <newui/keyboard_constants.h>
 #include <newui/mouse_constants.h>
 #include <newui/pen.h>
+#include <newui/rootview.h>
+#include <newui/uiinputmanager.h>
 
 #include <chrono>
 #include <cmath>
@@ -733,6 +735,26 @@ TEST_F(CanvasSelectTest, theOptionsCardIsBuiltFromTheOptionsAndChangesTheSetting
     card.apply(1, 1.0);
     card.apply(2, 0.0);
     EXPECT_EQ(settings_.selectContainment, curvy::Settings::SelectContainment::Touches) << "greyed while the two buttons decide";
+}
+
+TEST_F(CanvasSelectTest, theCardIsAViewOfTheCanvasAndItsCloseButtonGivesTheKeysBackToTheCanvas) {
+    curvy::ToolOptionsCard& card = window().optionsCard();
+    EXPECT_EQ(card.parent(), &canvas());
+    EXPECT_EQ(canvas().findView("toolOptionsCard"), &card);
+    EXPECT_FALSE(card.isVisible());
+
+    ASSERT_TRUE(window().showToolOptions("select", newui::Point(10.0f, 10.0f)));
+    EXPECT_TRUE(card.isVisible());
+    auto* close = dynamic_cast<newui::ToolbarButton*>(card.findView("optionsClose"));
+    ASSERT_NE(close, nullptr);
+    newui::RootView* root = canvas().rootView();
+    ASSERT_NE(root, nullptr);
+    root->setFocusedSubView(close);
+    close->onClick(*close);
+    EXPECT_FALSE(card.isOpen());
+    EXPECT_FALSE(card.isVisible());
+    EXPECT_EQ(root->focusedSubView(), newui::UIInputManager::instance().resolveClickFocusTarget(&canvas()));
+    EXPECT_NE(root->focusedSubView(), close);
 }
 
 TEST_F(CanvasSelectTest, theCardsSelectByRowHasTwoButtonsAndResetLeavesItAlone) {

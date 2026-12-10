@@ -121,4 +121,11 @@ Each becomes free functions in its header (or a namespace), or members of the on
   `ALLOWED['views']`. Tests: the full-view test checks it is back in `bottomAreaBody`; new
   `TimelineCurvesTest.theWindowClosesWithTheTimelineInTheFullView`; the teardown order test now expects the timeline view among the
   views freed after the controllers. curvyTests 1491 pass, 1 skipped.
-- Steps 3-9, the ten found by the check and the static-only classes: not started.
+- Step 3 (`ToolOptionsCard`): done 2026-12-09. A `SubView` named `toolOptionsCard` (what the GUI scripts find) that loads
+  `toolOptionsCard.newui` as its own child (renamed `toolOptionsCardContent`), hidden until `show()`; it places itself in its parent
+  (the canvas) and takes no parent in the constructor. `onDismissed` / `onToggled` are `Delegate`s; the card subscribes to its
+  buttons and the form with `connect` (its `Connections` member is gone). `CanvasInputController` makes it with `new` +
+  `canvas.addChild`, keeps a raw pointer and subscribes with `connect`. Its own `bounds()` is gone (View's). Out of
+  `ALLOWED['views']` and `['frame']`, and its two `lambdas` entries. New test
+  `CanvasSelectTest.theCardIsAViewOfTheCanvasAndItsCloseButtonGivesTheKeysBackToTheCanvas`. curvyTests 1494 pass, 1 skipped.
+- Steps 4-9, the ten found by the check and the static-only classes: not started.
