@@ -5,29 +5,35 @@
 #include <newui/subview.h>
 
 #include <cstddef>
-#include <functional>
 #include <string>
 #include <vector>
 
 namespace curvy {
 
     // The breadcrumb of the graph view: "root > Layer1 > Group1". Every level above the current one is a hot link (hand cursor, amber on hover);
-    // the current level is the plain label that already sits in the container. Labels are pooled, never destroyed, so show() is cheap.
+    // the current level is the plain label graphView.newui puts last in the row. Labels are pooled, never destroyed, so show() is cheap.
+    //
+    // The crumbs are the row itself: a view that takes the place of the row graphView.newui lays out (named graphCrumbs, holding the current
+    // label graphCrumb), keeping its size, layout and label, and belongs to that row's parent.
     // @reflect ignore=true
-    class GraphCrumbs {
+    class GraphCrumbs : public newui::SubView {
     public:
-        // The container lays its children out in a row; `current` is one of them and stays the last.
-        GraphCrumbs(newui::SubView& container, newui::Label& current);
+        GraphCrumbs();
+
+        // Stands in for `placeholder` (the loaded row): takes its bounds, desired size, layout settings and its graphCrumb label, goes where it was
+        // among its parent's children and frees it. Returns false, changing nothing, when the placeholder has no parent or no graphCrumb label.
+        bool takePlaceOf(newui::SubView& placeholder);
 
         // names: the levels from the root to the current one (GraphView::levelNames()).
         void show(const std::vector<std::string>& names);
 
         // A link was clicked: the level index (0 is the root).
-        std::function<void(std::size_t level)> onNavigate;
+        newui::Delegate<GraphCrumbs, std::size_t> onNavigate;
 
-        // For tests: the link labels in use, root first.
+        // For tests: the link labels in use, root first, and the current level's label.
         std::size_t linkCount() const { return used_; }
         newui::Label* link(std::size_t level) const { return level < used_ ? segments_[level].name : nullptr; }
+        newui::Label* current() const { return current_; }
 
     private:
         struct Segment {
@@ -38,12 +44,9 @@ namespace curvy {
         void addSegment();
         void fit(newui::Label& label, const std::string& text) const;
 
-        newui::SubView& container_;
-        newui::Label& current_;
+        newui::Label* current_ = nullptr;
         std::vector<Segment> segments_;
         std::size_t used_ = 0;
-        // Last, so that it goes first: the labels outlive the crumbs, which go with their controller.
-        newui::Connections connections_;
     };
 
 }

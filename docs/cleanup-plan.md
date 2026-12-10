@@ -1,7 +1,8 @@
 # Events, text and the rest of the ownership cleanup (CQ-03)
 
 Status: done 2026-12-09 (owner's decision; tracker CQ-03 Done). Planned 2026-12-08 against curvy `v2` at `dedf166`. All nine steps
-are built and committed. What is left is listed under "Left with CQ-02" and "Optional" below, with the reason each is not done here.
+are built and committed. What is left is listed under "Optional" below, with the reason each is not done here ("Left with CQ-02" was
+finished by CQ-02 steps 3-8).
 
 `docs/view-ownership-plan.md` (CQ-02) fixes the classes that drive views without being views. This plan is what that one does not
 cover. Do `docs/reorganize-plan.md` (CQ-04) first if it is not done yet: its move rewrites the paths here.
@@ -187,14 +188,10 @@ connect(panel.onCheckPython, [this](NodePanel&, const std::string& code, std::op
 
 ### Left with CQ-02
 
-These `lambdas` entries belong to classes CQ-02 converts; they go in its steps, which make the class's events `Delegate`s (as step 1 did
-for `RampEditorCard`): `crumbs_` (`graphcontroller.cpp:97`, step 8). The `canvasinputcontroller` ones (`optionsCard_`,
-`perspectivePicker_`) went with steps 3 and 4, the `swatchescontroller` ones (`tab_`) with step 5 and `pointTable_` with step 7,
-2026-12-09.
-
-**Why it is left (2026-12-09):** it is an event of a class that is not yet a view (`GraphCrumbs`). The plan gave them to the CQ-02 step that makes that class a `SubView`, so its events and
-their listeners change once, together with the class. They are the only entries left in `ALLOWED["lambdas"]`; the checker keeps them
-from growing (a new stored lambda fails the build) and reports each one as soon as its step fixes it.
+Done 2026-12-09: every `lambdas` entry left here went with the CQ-02 step that made its class a `SubView` and its events `Delegate`s:
+`optionsCard_` and `perspectivePicker_` (`canvasinputcontroller`) with steps 3 and 4, `tab_` (`swatchescontroller`) with step 5,
+`pointTable_` with step 7 and `crumbs_` (`graphcontroller`) with step 8. `ALLOWED["lambdas"]` is empty; a new stored lambda fails the
+build.
 
 ## Optional
 

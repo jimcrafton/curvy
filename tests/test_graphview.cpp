@@ -339,6 +339,25 @@ TEST_F(GraphOverlayTest, theBreadcrumbLinksGoBackUpToThatLevel) {
     EXPECT_EQ(crumbs.linkCount(), 0u);
 }
 
+TEST_F(GraphOverlayTest, theBreadcrumbIsTheRowItselfWithTheCurrentLevelLast) {
+    window().newDocument("Graph", 612.0f, 792.0f);
+    window().document().buildSampleLayers();
+    frame_.rootView().updateLayout();
+    window().toggleGraph();
+    curvy::GraphCrumbs& crumbs = window().graphCrumbs();
+    EXPECT_EQ(frame_.rootView().findView("graphCrumbs"), &crumbs) << "the loaded row is gone; the crumbs took its place and name";
+    ASSERT_NE(crumbs.current(), nullptr);
+    EXPECT_EQ(crumbs.current()->name(), "graphCrumb");
+    EXPECT_EQ(crumbs.current()->parent(), &crumbs);
+    EXPECT_FLOAT_EQ(crumbs.desiredSize().height, 22.0f);
+
+    const curvy::NodeRef layer = window().document().childrenOf()[0];
+    ASSERT_TRUE(window().graph().enter(layer));
+    ASSERT_EQ(crumbs.linkCount(), 1u);
+    EXPECT_EQ(crumbs.childViews().back(), crumbs.current()) << "the links go before the current level";
+    EXPECT_EQ(crumbs.current()->text(), "Layer1");
+}
+
 TEST_F(GraphOverlayTest, thePanelRenamesANodeAndEditsItsNumbersAsUndoSteps) {
     window().newDocument("Graph", 612.0f, 792.0f);
     window().document().buildSampleLayers();

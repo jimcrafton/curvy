@@ -2,19 +2,55 @@
 
 #include "curvy/ui/workspace/theme.h"
 
+#include <newui/layout.h>
 #include <newui/viewstyle.h>
 
+#include <algorithm>
 #include <cmath>
+#include <memory>
 
 namespace curvy {
 
     using namespace newui;
 
-    GraphCrumbs::GraphCrumbs(SubView& container, Label& current) : container_(container), current_(current) {}
+    GraphCrumbs::GraphCrumbs() {
+        setName("graphCrumbs");
+        setVisible(true);
+    }
+
+    bool GraphCrumbs::takePlaceOf(SubView& placeholder) {
+        auto* host = dynamic_cast<SubView*>(placeholder.parent());
+        auto* label = dynamic_cast<Label*>(placeholder.findView("graphCrumb"));
+        if (host == nullptr || label == nullptr || label->parent() != &placeholder) {
+            return false;
+        }
+        const std::vector<SubView*>& siblings = host->childViews();
+        const std::size_t index = std::size_t(std::find(siblings.begin(), siblings.end(), &placeholder) - siblings.begin());
+
+        auto layout = std::make_unique<FlexLayout>(Orientation::Horizontal);
+        if (const auto* loaded = dynamic_cast<const FlexLayout*>(placeholder.layout())) {
+            layout->setOrientation(loaded->orientation());
+            layout->setMainAxisAlignment(loaded->mainAxisAlignment());
+            layout->setCrossAxisAlignment(loaded->crossAxisAlignment());
+            layout->setSpacing(loaded->spacing());
+            layout->setPadding(loaded->padding());
+        }
+        setLayout(std::move(layout));
+        setBounds(placeholder.bounds());
+        setDesiredSize(placeholder.desiredSize());
+
+        label->setParent(this);
+        current_ = label;
+        placeholder.free();   // its name goes with it, before this one takes it again in the window's names
+        setName("graphCrumbs");
+        host->addChild(this);
+        host->reorderChild(this, index);
+        return true;
+    }
 
     void GraphCrumbs::fit(Label& label, const std::string& text) const {
         const auto* style = dynamic_cast<const LabelStyle*>(&label.style());
-        const float height = current_.bounds().size().height;
+        const float height = current_->bounds().size().height;
         if (style != nullptr) {
             label.setDesiredSize(Size(std::ceil(style->resolvedFont().measureText(text).width) + 4.0f, height));
         }
@@ -22,7 +58,7 @@ namespace curvy {
 
     void GraphCrumbs::addSegment() {
         const Theme& theme = Theme::current();
-        const auto* currentStyle = dynamic_cast<const LabelStyle*>(&current_.style());
+        const auto* currentStyle = dynamic_cast<const LabelStyle*>(&current_->style());
         Segment segment;
         segment.name = new Label();
         segment.separator = new Label();
@@ -41,20 +77,21 @@ namespace curvy {
         segment.name->setHoveredLinkColor(BLRgba32(Theme::argb(theme.accent)));
 
         const std::size_t level = segments_.size();
-        connections_.add(segment.name->onLinkClicked, [this, level](Label&) {
-            if (onNavigate) {
-                onNavigate(level);
-            }
+        connect(segment.name->onLinkClicked, [this, level](Label&) {
+            onNavigate.syncCall(*this, level);
             return SyncReturn(SyncReturn::Handled);
         });
-        container_.addChild(segment.name);
-        container_.addChild(segment.separator);
-        container_.reorderChild(segment.name, level * 2);
-        container_.reorderChild(segment.separator, level * 2 + 1);
+        addChild(segment.name);
+        addChild(segment.separator);
+        reorderChild(segment.name, level * 2);
+        reorderChild(segment.separator, level * 2 + 1);
         segments_.push_back(segment);
     }
 
     void GraphCrumbs::show(const std::vector<std::string>& names) {
+        if (current_ == nullptr) {
+            return;
+        }
         const std::size_t links = names.empty() ? 0 : names.size() - 1;
         while (segments_.size() < links) {
             addSegment();
@@ -70,9 +107,9 @@ namespace curvy {
         }
         used_ = links;
         const std::string last = names.empty() ? std::string() : names.back();
-        current_.setText(last);
-        fit(current_, last);
-        container_.updateLayout();
+        current_->setText(last);
+        fit(*current_, last);
+        updateLayout();
     }
 
 }

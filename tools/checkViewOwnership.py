@@ -37,7 +37,6 @@ import sys
 
 ALLOWED = {
     "views": {
-        "GraphCrumbs",
         "KeyboardPage",
         # Found by this check (2026-12-02), not yet decided (docs/view-ownership-plan.md, "Found by the check").
         "Session",                  # the asset properties, new document, palette from image and settings dialog sessions
@@ -50,7 +49,6 @@ ALLOWED = {
     # The same classes as above (a Connections member); each comes out with its step.
     "frame": {
         "DimensionOverlay",
-        "GraphCrumbs",
         "ToolOptionsForm",
         "TraceDimensionTool",
     },
@@ -88,10 +86,7 @@ ALLOWED = {
     "owned": set(),
     # Events: become Delegates (query Delegates when they return a value) together with their listeners in "lambdas".
     "events": set(),
-    # The classes CQ-02 converts (docs/cleanup-plan.md, "Left with CQ-02").
-    "lambdas": {
-        "graphcontroller: crumbs_->onNavigate",
-    },
+    "lambdas": set(),
     "text": set(),
     "layers": set(),
 }

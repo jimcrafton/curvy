@@ -159,4 +159,14 @@ Each becomes free functions in its header (or a namespace), or members of the on
   (cleared when the data window goes) and subscribes with `connect`, also to the window's size and close (were raw `+=`). `root()`
   is gone (tests use the table). Out of `ALLOWED['views']`, `['frame']` and its `lambdas` entry. Tests: the data-window tests check
   the table's name, content and parent, and that it fills itself when resized. curvyTests 1497 pass, 1 skipped.
-- Steps 8-9, the ten found by the check and the static-only classes: not started.
+- Step 8 (`GraphCrumbs`): done 2026-12-09. The crumbs load no `.newui` of their own: they fill the `graphCrumbs` row of
+  `graphView.newui`, which holds the current level's label `graphCrumb`. So the class is that row: a `SubView` named `graphCrumbs`
+  whose `takePlaceOf(placeholder)` takes the loaded row's bounds, desired size and FlexLayout settings and its `graphCrumb` label, goes
+  where the row was among its parent's children and frees it (it refuses, changing nothing, a row without that label). The links and
+  separators are its own children before the current label. `onNavigate` is a `Delegate`; it subscribes to its links with `connect`
+  (the `Connections` member is gone). `GraphController` makes it with `new`, keeps a raw pointer (the overlay owns it) and subscribes
+  with `connect`. New `current()` for tests. Out of `ALLOWED['views']`, `['frame']` and its `lambdas` entry, which leaves
+  `ALLOWED['lambdas']` empty. Tests: `test_graphcrumbs.cpp` rewritten (takes the row's place, refuses a row without the label, a
+  link raises its level) and `GraphOverlayTest.theBreadcrumbIsTheRowItselfWithTheCurrentLevelLast`; the old handler-teardown test
+  (links the crumbs did not own) is gone. curvyTests 1500 pass, 1 skipped.
+- Step 9, the ten found by the check and the static-only classes: not started.

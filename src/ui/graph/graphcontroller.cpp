@@ -88,16 +88,18 @@ namespace curvy {
             return SyncReturn::Handled;
         });
 
-        auto* crumbBox = dynamic_cast<SubView*>(overlay_->findView("graphCrumbs"));
-        auto* crumbCurrent = dynamic_cast<Label*>(overlay_->findView("graphCrumb"));
-        if (crumbBox == nullptr || crumbCurrent == nullptr) {
-            throw std::runtime_error("GraphController: graphView.newui has no graphCrumbs / graphCrumb");
+        auto* crumbRow = dynamic_cast<SubView*>(overlay_->findView("graphCrumbs"));
+        crumbs_ = new GraphCrumbs();
+        if (crumbRow == nullptr || !crumbs_->takePlaceOf(*crumbRow)) {
+            crumbs_->free();
+            crumbs_ = nullptr;
+            throw std::runtime_error("GraphController: graphView.newui has no graphCrumbs row holding a graphCrumb label");
         }
-        crumbs_ = std::make_unique<GraphCrumbs>(*crumbBox, *crumbCurrent);
-        crumbs_->onNavigate = [this](std::size_t level) {
+        connect(crumbs_->onNavigate, [this](GraphCrumbs&, std::size_t level) {
             view_->goToLevel(level);
             focus();
-        };
+            return SyncReturn::Handled;
+        });
         if (auto* fit = dynamic_cast<Button*>(overlay_->findView("graphFitButton"))) {
             connect(fit->onClick, [this](Control&) {
                 view_->fit();
