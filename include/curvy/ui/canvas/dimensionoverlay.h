@@ -21,7 +21,7 @@ namespace curvy {
     // offers it presses and moves first. Labels are hidden while the box is too small on screen to hold them, and when Settings::showDimensions
     // is off. The measuring and editing is DimensionEditor's, so a script reaches the same numbers.
     // @reflect ignore=true
-    // @ui role=painter: paints the size labels on the canvas and opens the canvas's DimensionField over the one being typed
+    // @ui role=tool: the Select tool's size labels: paints them, scrubs them and opens the canvas's DimensionField over the one being typed
     class DimensionOverlay {
     public:
         explicit DimensionOverlay(ToolContext context);

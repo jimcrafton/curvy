@@ -3,7 +3,8 @@
 A class in include/curvy that keeps a view as a member (a pointer, a reference or a unique_ptr to a type derived from newui::View, also
 inside a container member or a nested struct) must itself derive from a view, or from newui::Controller (controllers are owned by their
 frame), or carry a marker on the line directly above it naming why it may, with a reason after a colon (refused without one):
-    // @ui role=dialog | session | builder | painter: <why this class may hold views>
+    // @ui role=dialog | session | builder | painter | tool: <why this class may hold views>
+(tool: part of a tool, handling its input and drawing its overlay on the canvas.)
 Which types are views is worked out from the headers: every class that derives, directly or not, from newui's View.
 
 Also refused, with no marker to exempt them:
@@ -12,8 +13,9 @@ Also refused, with no marker to exempt them:
 - a class named *Model that does not derive from newui::Model.
 
 With --sources it also reads src/ (headers and sources alike):
-- owned:   a newui::Component (a view, controller, model, frame ...) in std::unique_ptr / shared_ptr, or made with make_unique /
-           make_shared: it gets an owner (addChild, createOwned) and others keep a plain pointer.
+- owned:   a newui::Component (a view, controller, model, frame ...) in std::unique_ptr / shared_ptr, made with make_unique /
+           make_shared, or held by value as a data member: it gets an owner (addChild, createOwned) and others keep a plain pointer.
+           A clashing name resolves as the compiler would (KeyMap's own Binding is not newui's Binding).
 - events:  a std::function member of a Component: an event is a newui::Delegate (a query Delegate when it asks for a value:
            the result is its last parameter, a reference), so listeners subscribe with connect and are dropped when either side goes.
 - lambdas: a lambda capturing this (or [&] / [=]) stored in another object's onX: nothing removes it when this is freed.
@@ -42,7 +44,14 @@ ALLOWED = {
     "static": set(),
     "model": set(),
     # Added 2026-12-08 with the source rules (docs/cleanup-plan.md says which step removes each).
-    "owned": set(),
+    # Components held by value (2026-12-10, when the rule started looking for them):
+    "owned": {
+        "DimensionOverlay::scrub_",        # NumberScrubber used for its drag arithmetic only: a plain class instead (CQ-07)
+        "GraphView::ownModel_",            # models held by the one view or controller that uses them: owner to decide whether
+        "RampThumbView::model_",           # that is allowed (then the rule exempts it and CLAUDE.md says so) or they become
+        "RampEditorCard::model_",          # owned through createOwned like AssetManagerModel
+        "TimelineController::rows_",
+    },
     # Events: become Delegates (query Delegates when they return a value) together with their listeners in "lambdas".
     "events": set(),
     "lambdas": set(),
@@ -50,7 +59,7 @@ ALLOWED = {
     "layers": set(),
 }
 
-ROLES = {"dialog", "session", "builder", "painter"}
+ROLES = {"dialog", "session", "builder", "painter", "tool"}
 LAYERS = ("base", "document", "io", "services", "scripting", "ui", "app")
 NEWUI_VIEW_HEADERS = {"view", "subview", "controls", "frame", "rootview", "controllers", "dialog", "textfield", "listview",
                       "scrollview", "menus", "toolframe", "popup", "tabview", "treeview", "tableview", "splitview",
@@ -58,6 +67,7 @@ NEWUI_VIEW_HEADERS = {"view", "subview", "controls", "frame", "rootview", "contr
 SKIPPED = set()   # folders under include/curvy and src not checked; the unported v1 code is in attic/, outside both
 
 EVENT = re.compile(r"^(?:mutable\s+)?std::function\s*<.*>\s+(\w+)\s*(?:=.*|\{\})?$")
+VALUE = re.compile(r"^(?:mutable\s+)?(?:const\s+)?((?:\w+::)*\w+)\s+(\w+)\s*(?:=.*|\{\})?$")
 SMART = re.compile(r"\b(?:std::)?(unique_ptr|shared_ptr|make_unique|make_shared)\s*<\s*(?:const\s+)?((?:\w+::)*\w+)\s*>")
 FOREIGN_LAMBDA = re.compile(r"(?<![\w>.])((?!this\b)[A-Za-z_]\w*(?:\(\))?(?:(?:->|\.)[A-Za-z_]\w*(?:\(\))?)*(?:->|\.)(on[A-Z]\w*))"
                             r"\s*=\s*\[([^\]]*)\]")
@@ -138,7 +148,38 @@ def parse(path, text):
         cls["connections"] = [m.group(1) for m in CONNECTIONS.finditer(own)]
         cls["staticOnly"] = staticOnly(cls["name"], own)
         cls["events"] = events(code, cls, own)
+        cls["values"] = valueMembers(code, cls, own)
     return found
+
+
+def valueMembers(code, cls, own):
+    """(type, name, line) of the class's own data members held by value (no pointer, reference or template); the check keeps the
+    ones whose type is a Component."""
+    out = []
+    for statement in statements(own):
+        while LABEL.match(statement):
+            statement = LABEL.sub("", statement)
+        match = VALUE.match(statement)
+        if match:
+            full, name = match.group(1), match.group(2)
+            kind = full.split("::")[-1]
+            where = re.search(r"\b" + re.escape(kind) + r"\s+" + re.escape(name) + r"\b", code[cls["start"]:cls["end"]])
+            out.append((full, name, code.count("\n", 0, cls["start"] + (where.start() if where else 0)) + 1))
+    return out
+
+
+def componentType(full, file, newui_components, curvy_components, curvy_by_name):
+    """Whether a member type names a Component, resolved as the compiler would for the names that clash: `newui::X` is newui's X; a type
+    qualified by anything else (PaletteExtract::Image), or named like a class declared in the same header (KeyMap's own Binding), is
+    curvy's; otherwise curvy's class of that name if there is one, else newui's."""
+    parts = full.split("::")
+    kind = parts[-1]
+    if parts[0] == "newui":
+        return kind in newui_components
+    local = [c for c in curvy_by_name.get(kind, ()) if c["file"] == file]
+    if len(parts) > 1 or local or kind in curvy_by_name:
+        return kind in curvy_components
+    return kind in newui_components
 
 
 def events(code, cls, own):
@@ -321,6 +362,18 @@ def check(newui_classes, curvy_classes, allowed, files=(), sources_read=True):
                 reportKey("events", f"{cls['name']}::{name}", f"{cls['file']}:{line}",
                           f"{cls['name']}::{name} is a std::function event: make it a newui::Delegate (a query Delegate, the "
                           f"result a reference last parameter, when it returns a value) so listeners subscribe with connect")
+    newui_components = descendants(newui_classes, {"Component"})
+    reachable = descendants(curvy_classes, newui_components)
+    curvy_components = {c["name"] for c in curvy_classes if any(b in reachable for b in c["bases"])}
+    curvy_by_name = {}
+    for c in curvy_classes:
+        curvy_by_name.setdefault(c["name"], []).append(c)
+    for cls in curvy_classes:
+        for full, name, line in cls["values"]:
+            if componentType(full, cls["file"], newui_components, curvy_components, curvy_by_name):
+                reportKey("owned", f"{cls['name']}::{name}", f"{cls['file']}:{line}",
+                          f"{cls['name']}::{name} holds the newui::Component {full} by value: give it an owner (addChild, createOwned) "
+                          f"and keep a plain pointer, or use a plain class if it only needs the arithmetic")
 
     for cls in curvy_classes:
         isView = cls["name"] in views or cls["name"] in controllers
@@ -354,7 +407,8 @@ def check(newui_classes, curvy_classes, allowed, files=(), sources_read=True):
 
 def selfTest():
     newui = parse("newui.h", "class View : public Component {};\nclass SubView : public View {};\nclass Label : public SubView {};\nclass Controller {};\n"
-                             "class Component {};\nclass Frame : public Component {};\nclass Model : public Component {};\n")
+                             "class Component {};\nclass Frame : public Component {};\nclass Model : public Component {};\n"
+                             "class Binding : public Component {};\nclass Image : public Component {};\n")
     cases = {
         "views in a nested struct": ("class Docks {\n  struct Part {\n    newui::Label* label = nullptr;\n  };\n  Part parts_[4];\n};\n",
                                      ["Docks"]),
@@ -382,6 +436,13 @@ def selfTest():
                             "  newui::Label* l_;\n};\n", []),
         "a marker without a reason": ("// @ui role=session\nclass S {\n  newui::Label* l_;\n};\n", ["needs a reason"]),
         "a marker with too short a reason": ("// @ui role=builder: ok\nclass B {\n  newui::Label* l_;\n};\n", ["needs a reason"]),
+        "a tool marker": ("// @ui role=tool: the trace tool's figure labels and their field\nclass T {\n  newui::Label* l_;\n};\n", []),
+        "a model held by value": ("class M : public newui::Model {\n};\nclass Owner {\n  M model_;\n  M* other_ = nullptr;\n"
+                                  "  M make() const;\n  void f() { M local; }\n};\n", ["Owner::model_"]),
+        "a newui Component held by value": ("class Q {\n  newui::Binding binding_;\n};\n", ["Q::binding_"]),
+        "a plain struct named like a newui Component, in the same header": (
+            "class Keys {\n  struct Binding {\n    int key;\n  };\n  struct Conflict {\n    Binding first;\n  };\n};\n", []),
+        "a plain type qualified by a curvy class": ("class P {\n  Extract::Image image_;\n};\n", []),
         "an unknown role": ("// @ui role=helper\nclass H {\n  newui::Label* l_;\n};\n", ["unknown"]),
         "locals and parameters": ("class Free {\n  void f(newui::SubView& parent) { newui::View* found = nullptr; }\n};\n", []),
         "a nested struct's members are its own": ("class Outer {\n  struct In {\n    int x;\n  };\n  int y_;\n};\n", []),

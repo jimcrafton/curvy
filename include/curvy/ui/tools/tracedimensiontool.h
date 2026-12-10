@@ -21,7 +21,7 @@ namespace curvy {
     // undo step on the trace layer and Esc leaves it. Lengths and angles are shown and typed in the document's units. Nothing here touches the node
     // graph or the canvas selection.
     // @reflect ignore=true
-    // @ui role=painter: paints the chosen trace shape's figure labels and opens the canvas's DimensionField over the one being typed
+    // @ui role=tool: the trace dimension tool: paints the chosen shape's figure labels and opens the canvas's DimensionField over the one being typed
     class TraceDimensionTool : public Tool {
     public:
         explicit TraceDimensionTool(ToolContext context) : context_(std::move(context)) {}
