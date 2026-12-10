@@ -9,18 +9,18 @@ namespace {
 
 namespace curvy {
 
-    GuideDrag::GuideDrag(SketchDocument& document, CanvasView& canvas) : document_(document), canvas_(canvas) {
+    GuideDrag::GuideDrag(SketchDocument& document) : document_(document) {
     }
 
-    bool GuideDrag::begin(const newui::Point& viewPoint, bool grabExisting) {
+    bool GuideDrag::begin(CanvasView& canvas, const newui::Point& viewPoint, bool grabExisting) {
         active_ = false;
-        const Rulers::Region region = canvas_.rulerAt(viewPoint);
+        const Rulers::Region region = canvas.rulerAt(viewPoint);
         origin_ = false;
         pressedAt_ = viewPoint;
         if (region == Rulers::Region::Corner) {
             origin_ = true;
             active_ = true;
-            follow(viewPoint);
+            follow(canvas, viewPoint);
             return true;
         }
         if (region != Rulers::Region::None) {
@@ -28,7 +28,7 @@ namespace curvy {
             guide_ = Guide{region == Rulers::Region::Left, 0.0};
             index_.reset();
         } else {
-            const std::optional<std::size_t> hit = canvas_.guideAt(viewPoint);
+            const std::optional<std::size_t> hit = canvas.guideAt(viewPoint);
             if (!grabExisting || !hit || document_.guidesLocked()) {
                 return false;
             }
@@ -36,15 +36,15 @@ namespace curvy {
             index_ = hit;
         }
         active_ = true;
-        follow(viewPoint);
+        follow(canvas, viewPoint);
         return true;
     }
 
-    void GuideDrag::follow(const newui::Point& viewPoint) {
-        const BLPoint at = canvas_.toDocument(viewPoint);
+    void GuideDrag::follow(CanvasView& canvas, const newui::Point& viewPoint) {
+        const BLPoint at = canvas.toDocument(viewPoint);
         if (origin_) {
             if (std::abs(viewPoint.x - pressedAt_.x) + std::abs(viewPoint.y - pressedAt_.y) >= kClickSlop) {
-                canvas_.setOriginPreview(at);
+                canvas.setOriginPreview(at);
             }
             return;
         }
@@ -52,36 +52,36 @@ namespace curvy {
         CanvasView::GuidePreview preview;
         preview.replaces = index_;
         preview.guide = guide_;
-        canvas_.setGuidePreview(preview);
+        canvas.setGuidePreview(preview);
     }
 
-    bool GuideDrag::move(const newui::Point& viewPoint) {
+    bool GuideDrag::move(CanvasView& canvas, const newui::Point& viewPoint) {
         if (!active_) {
             return false;
         }
-        follow(viewPoint);
+        follow(canvas, viewPoint);
         return true;
     }
 
-    bool GuideDrag::overOwnRuler(const newui::Point& viewPoint) const {
-        const Rulers::Region region = canvas_.rulerAt(viewPoint);
+    bool GuideDrag::overOwnRuler(const CanvasView& canvas, const newui::Point& viewPoint) const {
+        const Rulers::Region region = canvas.rulerAt(viewPoint);
         return region == (guide_.vertical ? Rulers::Region::Left : Rulers::Region::Top);
     }
 
-    bool GuideDrag::end(const newui::Point& viewPoint) {
+    bool GuideDrag::end(CanvasView& canvas, const newui::Point& viewPoint) {
         if (!active_) {
             return false;
         }
-        follow(viewPoint);
+        follow(canvas, viewPoint);
         active_ = false;
-        canvas_.setGuidePreview(std::nullopt);
+        canvas.setGuidePreview(std::nullopt);
         if (origin_) {
             origin_ = false;
-            canvas_.setOriginPreview(std::nullopt);
+            canvas.setOriginPreview(std::nullopt);
             if (std::abs(viewPoint.x - pressedAt_.x) + std::abs(viewPoint.y - pressedAt_.y) < kClickSlop) {
                 onCornerClick(*this);
-            } else if (canvas_.rulerAt(viewPoint) == Rulers::Region::None) {
-                const BLPoint at = canvas_.toDocument(viewPoint);
+            } else if (canvas.rulerAt(viewPoint) == Rulers::Region::None) {
+                const BLPoint at = canvas.toDocument(viewPoint);
                 try {
                     document_.setRulerOrigin(RulerOrigin{at.x, at.y});
                 } catch (const std::runtime_error&) {
@@ -92,12 +92,12 @@ namespace curvy {
         }
         try {
             if (index_) {
-                if (overOwnRuler(viewPoint)) {
+                if (overOwnRuler(canvas, viewPoint)) {
                     document_.removeGuide(*index_);
                 } else {
                     document_.moveGuide(*index_, guide_.position);
                 }
-            } else if (!overOwnRuler(viewPoint)) {
+            } else if (!overOwnRuler(canvas, viewPoint)) {
                 document_.setGuidesVisible(true);   // pulling one out of a ruler shows the guides, as in Illustrator
                 document_.addGuide(guide_.vertical, guide_.position);
             }
@@ -108,13 +108,13 @@ namespace curvy {
         return true;
     }
 
-    void GuideDrag::cancel() {
+    void GuideDrag::cancel(CanvasView& canvas) {
         if (active_) {
             active_ = false;
             origin_ = false;
             index_.reset();
-            canvas_.setGuidePreview(std::nullopt);
-            canvas_.setOriginPreview(std::nullopt);
+            canvas.setGuidePreview(std::nullopt);
+            canvas.setOriginPreview(std::nullopt);
         }
     }
 

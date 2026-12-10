@@ -1,6 +1,7 @@
 #pragma once
 
 #include "curvy/document/dimensions.h"
+#include "curvy/ui/canvas/dimensionfield.h"
 #include "curvy/ui/widgets/numberscrubber.h"
 #include "curvy/ui/tools/tool.h"
 
@@ -20,6 +21,7 @@ namespace curvy {
     // offers it presses and moves first. Labels are hidden while the box is too small on screen to hold them, and when Settings::showDimensions
     // is off. The measuring and editing is DimensionEditor's, so a script reaches the same numbers.
     // @reflect ignore=true
+    // @ui role=painter: paints the size labels on the canvas and opens the canvas's DimensionField over the one being typed
     class DimensionOverlay {
     public:
         explicit DimensionOverlay(ToolContext context);
@@ -79,10 +81,11 @@ namespace curvy {
         NumberScrubber scrub_;
         std::optional<DimensionItem::Kind> scrubKind_;
         bool abandon_ = false;
-        newui::TextField* field_ = nullptr;   // a child of the canvas, made on first use and kept (hidden) for as long as the canvas lives
+        DimensionField* field_ = nullptr;   // a child of the canvas, made on first use and kept (hidden) for as long as the canvas lives
         std::optional<DimensionItem::Kind> editKind_;
         bool editing_ = false;
-        newui::Connections fieldConnections_;   // the field outlives this, so its handlers are removed as this goes
+        newui::ScopedConnection fieldCommit_;
+        newui::ScopedConnection fieldClosed_;
     };
 
 }

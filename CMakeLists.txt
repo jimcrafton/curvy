@@ -179,6 +179,7 @@ add_library(curvy_core STATIC
     src/ui/tools/traceselecttool.cpp
     src/ui/tools/snaptool.cpp
     src/document/dimensions.cpp
+    src/ui/canvas/dimensionfield.cpp
     src/ui/canvas/dimensionoverlay.cpp
     src/ui/tools/tooloptionscard.cpp
     src/ui/tools/tooloptionsform.cpp

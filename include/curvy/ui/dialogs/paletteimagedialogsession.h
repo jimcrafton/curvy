@@ -57,6 +57,7 @@ namespace curvy::paletteimagedialog {
     };
 
     // @reflect ignore=true
+    // @ui role=session: holds the palette-from-image dialog's controls for one run of the modal dialog, on the stack beside it
     class Session {
     public:
         static constexpr std::size_t kMaxChips = PaletteImageModel::kMaxCount;

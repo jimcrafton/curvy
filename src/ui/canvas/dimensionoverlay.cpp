@@ -234,43 +234,26 @@ namespace curvy {
         }
         const Label label = labels_[*hit];
         if (field_ == nullptr) {
-            field_ = new TextField();
-            field_->setTextRole("ControlText");
-            field_->setName("dimensionField");
-            field_->setVisible(false);
+            field_ = new DimensionField("dimensionField");
             context_.canvas.addChild(field_);
-            fieldConnections_.add(field_->onReturnPressed, [this](TextField&) {
+            fieldCommit_ = field_->onCommit.add([this](DimensionField&, const std::string& text) {
                 if (editing_) {
-                    commitEdit(wideToUtf8(field_->text()));
+                    commitEdit(text);
                 }
-                return SyncReturn::Handled;
+                return SyncReturn(SyncReturn::Handled);
             });
-            fieldConnections_.add(field_->onLostFocus, [this](View&) {
+            fieldClosed_ = field_->onClosed.add([this](DimensionField&) {
                 if (editing_) {
                     closeField();
                 }
-                return SyncReturn::Handled;
-            });
-            fieldConnections_.add(field_->onKeyDown, [this](View&, std::uint32_t, int, int, std::uint32_t vk) {
-                if (editing_ && vk == vkEscape) {
-                    closeField();
-                    return SyncReturn::Handled;
-                }
-                return SyncReturn::Ignored;
+                return SyncReturn(SyncReturn::Handled);
             });
         }
         const DocumentUnits& units = context_.document.units();
         const double shown = Units::toDisplay(label.item.value, Quantity::Length, units, double(context_.document.ppi()));
-        const std::string typed = Units::format(shown, units.length, 3);
-        field_->setText(utf8ToWide(typed));
-        field_->setBounds(Rect(label.rect.left() - 12.0f, label.rect.top() - 2.0f, (std::max)(label.rect.width() + 24.0f, 96.0f), 22.0f));
-        field_->setVisible(true);
         editKind_ = label.item.kind;
         editing_ = true;
-        if (RootView* root = field_->rootView()) {
-            root->setFocusedSubView(field_);
-        }
-        field_->selectAll();
+        field_->open(Units::format(shown, units.length, 3), label.rect);
         context_.canvas.style().markDirty();
         return true;
     }
@@ -298,7 +281,7 @@ namespace curvy {
         editing_ = false;
         editKind_.reset();
         if (field_ != nullptr) {
-            field_->setVisible(false);
+            field_->close();
         }
         context_.canvas.style().markDirty();
     }

@@ -26,6 +26,7 @@ namespace curvy {
 
     // One open palette: the controls and the rows, in a class of its own so the tests can drive it without showing a window.
     // @reflect ignore=true
+    // @ui role=session: holds the command palette's list and search field for one opening of its window, on the stack beside it
     class CommandPaletteSession {
     public:
         // `close` is called when a command was chosen.

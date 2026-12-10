@@ -40,7 +40,7 @@ namespace curvy {
 
     void CanvasInputController::bindViews() {
         CanvasView& canvas = context_.canvas;
-        guideDrag_ = std::make_unique<GuideDrag>(context_.document, canvas);
+        guideDrag_ = std::make_unique<GuideDrag>(context_.document);
         connect(guideDrag_->onCornerClick, [this](GuideDrag&) {
             onRulerMenuRequested(*this, pointer_);
             return SyncReturn(SyncReturn::Handled);
@@ -375,7 +375,7 @@ namespace curvy {
             return false;
         }
         // A trace tool snaps to guides, so a press on one must start the tool's stroke, not move the guide.
-        if (!isGraphShown() && !isRingOpen() && guideDrag_->begin(pt, !traceToolCurrent())) {
+        if (!isGraphShown() && !isRingOpen() && guideDrag_->begin(context_.canvas, pt, !traceToolCurrent())) {
             return true;
         }
         return tools_.current()->inputDown(toolEvent(pt, buttons, keys, false));
@@ -431,9 +431,9 @@ namespace curvy {
         }
         if (guideDrag_->active()) {
             if ((buttons & mbmLeftButton) != 0) {
-                guideDrag_->move(pt);
+                guideDrag_->move(canvas, pt);
             } else {
-                guideDrag_->cancel();
+                guideDrag_->cancel(canvas);
             }
         } else if (tools_.current() != nullptr && !panning_ && !zooming_) {
             tools_.current()->inputMove(toolEvent(pt, buttons, keys, false));
@@ -446,7 +446,7 @@ namespace curvy {
     SyncReturn CanvasInputController::mouseReleased(const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
         panning_ = false;
         zooming_ = false;
-        if (guideDrag_->end(pt)) {
+        if (guideDrag_->end(context_.canvas, pt)) {
             return SyncReturn::Handled;
         }
         if (tools_.current() != nullptr) {

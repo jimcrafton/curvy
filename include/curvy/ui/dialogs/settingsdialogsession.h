@@ -68,6 +68,7 @@ namespace curvy::settingsdialog {
 
     // Finds the controls once, keeps them and the working settings in step, and reports every change.
     // @reflect ignore=true
+    // @ui role=session: holds the Settings dialog's controls for one run of the modal dialog, on the stack beside it
     class Session {
     public:
         Session(newui::RootView& root, Settings& working, std::function<void(const Settings&)> changed)

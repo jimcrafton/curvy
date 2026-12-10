@@ -12,20 +12,21 @@ namespace curvy {
     // in the corner where the rulers meet drags the ruler origin out (crosshair preview, set on release; a corner press that hardly moves is a click and
     // calls onCornerClick instead, which the owner uses for the unit menu). While
     // the pointer moves only the canvas's preview changes; the document gets one edit (and so one undo step) when the button is released:
-    // add or move the guide, or delete a picked-up one that was dropped back on a ruler.
+    // add or move the guide, or delete a picked-up one that was dropped back on a ruler. Each call is given the canvas the drag runs on (its
+    // rulers, guides and preview); the drag keeps no view.
     // @reflect ignore=true
     class GuideDrag {
     public:
-        GuideDrag(SketchDocument& document, CanvasView& canvas);
+        explicit GuideDrag(SketchDocument& document);
 
         // True when this press starts a drag (the caller then does not give it to the tool).
-        bool begin(const newui::Point& viewPoint, bool grabExisting = true);
+        bool begin(CanvasView& canvas, const newui::Point& viewPoint, bool grabExisting = true);
         // Follows the pointer; false when no drag is running.
-        bool move(const newui::Point& viewPoint);
+        bool move(CanvasView& canvas, const newui::Point& viewPoint);
         // Ends the drag and makes the edit; false when no drag was running.
-        bool end(const newui::Point& viewPoint);
+        bool end(CanvasView& canvas, const newui::Point& viewPoint);
         // Drops the drag without an edit.
-        void cancel();
+        void cancel(CanvasView& canvas);
 
         bool active() const { return active_; }
         // Called when a press in the rulers' corner was released without a drag (a click).
@@ -34,11 +35,10 @@ namespace curvy {
         const Guide& guide() const { return guide_; }
 
     private:
-        bool overOwnRuler(const newui::Point& viewPoint) const;
-        void follow(const newui::Point& viewPoint);
+        bool overOwnRuler(const CanvasView& canvas, const newui::Point& viewPoint) const;
+        void follow(CanvasView& canvas, const newui::Point& viewPoint);
 
         SketchDocument& document_;
-        CanvasView& canvas_;
         bool active_ = false;
         bool origin_ = false;                 // dragging the ruler origin out of the corner
         newui::Point pressedAt_;

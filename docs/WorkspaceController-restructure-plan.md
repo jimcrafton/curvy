@@ -381,7 +381,8 @@ done: items 2 and 3, and the picker / console-poster / status-timer cases, which
 
 **Items 2 and 3 done 2026-11-29 (awaiting the owner's commit).** Item 2: `DimensionOverlay` and `TraceDimensionTool` (not components) keep
 their text field's handlers in a `newui::Connections` (`fieldConnections_`), so they are removed as the owner goes. The field is a child of
-the canvas and outlives both, because the tools go before the views. The `alive_` tokens are gone. Item 3: `CodeEditorView`, `PanelDock`,
+the canvas and outlives both, because the tools go before the views. The `alive_` tokens are gone. (Since CQ-02, 2026-12-09, the field
+is a `DimensionField` view that handles its own keys and raises `onCommit` / `onClosed`; the two owners subscribe with `ScopedConnection`s.) Item 3: `CodeEditorView`, `PanelDock`,
 `PyConsolePanel` and `ScriptEditorPanel` queue their timers under themselves (`postDelayed(this, ...)`) and withdraw them in
 `beforeDestruction()` with `cancelPosts(this)` on the loop they used. Their destructors are gone. `PyConsolePanel` aborts a running script
 there first. `ScriptEditorPanel` writes a pending scratch copy there, while its editor is still whole: from the destructor it read the editor

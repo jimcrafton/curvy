@@ -38,6 +38,7 @@ namespace curvy::newdocdialog {
 
     // Finds the controls once, then keeps them and the model in step.
     // @reflect ignore=true
+    // @ui role=session: holds the New Document dialog's controls for one run of the modal dialog, on the stack beside it
     class Session {
     public:
         Session(RootView& root, NewDocumentModel& model) : root_(root), model_(model) {

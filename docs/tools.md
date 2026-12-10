@@ -65,7 +65,9 @@ Clicking the selected thing again changes nothing (the old click-again-goes-up r
 ## The Tool Options panel (`tooloptionspanel.h`, `tooloptionsform.h`; 2026-11-26)
 
 The rows of an options card are built by `ToolOptionsForm` (`tooloptionsform.h/.cpp`), which the floating card and the **Tool Options panel**
-of the right dock both use, so the two show the same controls. `CanvasInputController::optionsInPanel()` is true while the right dock is open and
+of the right dock both use, so the two show the same controls. Since CQ-02 (2026-12-09) the form is a `SubView` named `toolOptionsForm`
+whose rows are its own children, stacked `kSpacing` apart: the card keeps one in its body above the foot, the panel one in its root at
+`kPadding`, each made with `new` in its constructor. `CanvasInputController::optionsInPanel()` is true while the right dock is open and
 the panel is not hidden (Panels menu / the panel's Hide). Then:
 
 - `showToolOptions(toolId, at)` fills the panel with that tool's options (and expands it) instead of opening the card; false, as before, for an

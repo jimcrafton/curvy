@@ -37,21 +37,8 @@ import re
 import sys
 
 ALLOWED = {
-    "views": {
-        # Found by this check (2026-12-02), not yet decided (docs/view-ownership-plan.md, "Found by the check").
-        "Session",                  # the asset properties, new document, palette from image and settings dialog sessions
-        "CommandPaletteSession",
-        "DimensionOverlay",
-        "TraceDimensionTool",
-        "GuideDrag",
-        "ToolOptionsForm",
-    },
-    # The same classes as above (a Connections member); each comes out with its step.
-    "frame": {
-        "DimensionOverlay",
-        "ToolOptionsForm",
-        "TraceDimensionTool",
-    },
+    "views": set(),
+    "frame": set(),
     # Found when the rule was added (2026-12-02), not yet decided (docs/view-ownership-plan.md, "Classes with only static members").
     "static": {
         # dialogs: a static run() that shows the window

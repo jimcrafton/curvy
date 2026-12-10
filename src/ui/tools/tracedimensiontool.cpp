@@ -162,44 +162,28 @@ namespace curvy {
         }
         const Label label = labels_[*hit];
         if (field_ == nullptr) {
-            field_ = new TextField();
-            field_->setTextRole("ControlText");
-            field_->setName("traceDimensionField");
-            field_->setVisible(false);
+            field_ = new DimensionField("traceDimensionField");
             context_.canvas.addChild(field_);
-            fieldConnections_.add(field_->onReturnPressed, [this](TextField&) {
+            fieldCommit_ = field_->onCommit.add([this](DimensionField&, const std::string& text) {
                 if (editing_) {
-                    commitEdit(wideToUtf8(field_->text()));
+                    commitEdit(text);
                 }
-                return SyncReturn::Handled;
+                return SyncReturn(SyncReturn::Handled);
             });
-            fieldConnections_.add(field_->onLostFocus, [this](View&) {
+            fieldClosed_ = field_->onClosed.add([this](DimensionField&) {
                 if (editing_) {
                     closeField();
                 }
-                return SyncReturn::Handled;
-            });
-            fieldConnections_.add(field_->onKeyDown, [this](View&, std::uint32_t, int, int, std::uint32_t vk) {
-                if (editing_ && vk == vkEscape) {
-                    closeField();
-                    return SyncReturn::Handled;
-                }
-                return SyncReturn::Ignored;
+                return SyncReturn(SyncReturn::Handled);
             });
         }
         const DocumentUnits& units = context_.document.units();
         const double ppi = double(context_.document.ppi());
         const double shown = Units::toDisplay(label.figure.value, label.figure.angle ? Quantity::Angle : Quantity::Length, units, ppi);
         const std::string typed = label.figure.angle ? Units::format(shown, units.angle, 3) : Units::format(shown, units.length, 3);
-        field_->setText(utf8ToWide(typed));
-        field_->setBounds(Rect(label.rect.left() - 12.0f, label.rect.top() - 2.0f, (std::max)(label.rect.width() + 24.0f, 96.0f), 22.0f));
-        field_->setVisible(true);
         editName_ = label.figure.name;
         editing_ = true;
-        if (RootView* root = field_->rootView()) {
-            root->setFocusedSubView(field_);
-        }
-        field_->selectAll();
+        field_->open(typed, label.rect);
         context_.canvas.style().markDirty();
         return true;
     }
@@ -245,7 +229,7 @@ namespace curvy {
         editing_ = false;
         editName_.clear();
         if (field_ != nullptr) {
-            field_->setVisible(false);
+            field_->close();
         }
         context_.canvas.style().markDirty();
     }

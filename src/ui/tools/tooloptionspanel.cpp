@@ -26,6 +26,9 @@ namespace curvy {
         root_->setVisible(true);
         body().addChild(root_);
         root_->setLayout(nullptr);
+        form_ = new ToolOptionsForm();
+        form_->setBounds(Rect(ToolOptionsForm::kPadding, ToolOptionsForm::kPadding, 0.0f, 0.0f));
+        root_->addChild(form_);
         note_ = new Label();
         note_->setTextAlignment(TextAlignment::Left);
         note_->setVisible(false);
@@ -35,11 +38,11 @@ namespace curvy {
         reset_->setName("toolOptionsReset");
         reset_->setVisible(false);
         root_->addChild(reset_);
-        reset_->onClick += [this](Control&) {
-            form_.resetAll();
-            return SyncReturn::Handled;
-        };
-        connect(form_.onToggled, [this](ToolOptionsForm&) {
+        connect(reset_->onClick, [this](Control&) {
+            form_->resetAll();
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(form_->onToggled, [this](ToolOptionsForm&) {
             onToggled(*this);
             return SyncReturn(SyncReturn::Handled);
         });
@@ -52,7 +55,7 @@ namespace curvy {
     }
 
     void ToolOptionsPanel::rebuild() {
-        form_.clear();
+        form_->clear();
         std::vector<ToolOption> options;
         if (tool_ != nullptr) {
             options = tool_->options();
@@ -72,14 +75,11 @@ namespace curvy {
         noteText_ = tool_->optionsNote();
         // A fixed width, like the card's: rebuilding the rows when the panel's width changes deleted the control under a press (the first click
         // on a row was lost), and a wider choice scrolls sideways instead.
-        const ToolOptionsForm::Built built = form_.build(*root_, std::move(options), kMinWidth);
+        const ToolOptionsForm::Built built = form_->build(std::move(options), kMinWidth);
         const float width = built.width;
         const float inside = width - 2.0f * ToolOptionsForm::kPadding;
-        float y = ToolOptionsForm::kPadding;
-        for (std::size_t row = 0; row < form_.rowCount(); ++row) {
-            form_.holder(row)->setBounds(Rect(ToolOptionsForm::kPadding, y, inside, form_.height(row)));
-            y += form_.height(row) + ToolOptionsForm::kSpacing;
-        }
+        form_->setBounds(Rect(ToolOptionsForm::kPadding, ToolOptionsForm::kPadding, inside, built.rowsHeight));
+        float y = ToolOptionsForm::kPadding + built.rowsHeight + ToolOptionsForm::kSpacing;
         const std::size_t noteLines = noteText_.empty() ? 0 : std::max<std::size_t>(1, std::size_t(std::ceil(double(noteText_.size()) * 6.4 / double(inside))));
         const float noteHeight = float(noteLines) * kLineHeight;
         note_->setText(noteText_);
@@ -92,7 +92,7 @@ namespace curvy {
         root_->setBounds(Rect(0.0f, 0.0f, width, height));
         body().setContentSize(Size(width, height));
         setPreferredBodyHeight(std::max(kMinBodyHeight, height));
-        form_.refresh();
+        form_->refresh();
         style().markDirty();
     }
 

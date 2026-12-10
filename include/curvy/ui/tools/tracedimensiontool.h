@@ -1,5 +1,6 @@
 #pragma once
 
+#include "curvy/ui/canvas/dimensionfield.h"
 #include "curvy/ui/tools/tool.h"
 #include "curvy/document/tracedimensions.h"
 #include "curvy/document/tracelayer.h"
@@ -20,6 +21,7 @@ namespace curvy {
     // undo step on the trace layer and Esc leaves it. Lengths and angles are shown and typed in the document's units. Nothing here touches the node
     // graph or the canvas selection.
     // @reflect ignore=true
+    // @ui role=painter: paints the chosen trace shape's figure labels and opens the canvas's DimensionField over the one being typed
     class TraceDimensionTool : public Tool {
     public:
         explicit TraceDimensionTool(ToolContext context) : context_(std::move(context)) {}
@@ -66,10 +68,11 @@ namespace curvy {
         ToolContext context_;
         std::optional<std::size_t> chosen_;
         mutable std::vector<Label> labels_;
-        newui::TextField* field_ = nullptr;   // a child of the canvas, made on first use and kept (hidden) for as long as the canvas lives
+        DimensionField* field_ = nullptr;   // a child of the canvas, made on first use and kept (hidden) for as long as the canvas lives
         std::string editName_;
         bool editing_ = false;
-        newui::Connections fieldConnections_;   // the field outlives this, so its handlers are removed as this goes
+        newui::ScopedConnection fieldCommit_;
+        newui::ScopedConnection fieldClosed_;
     };
 
 }

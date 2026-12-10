@@ -75,14 +75,26 @@ The check found ten more classes that keep views without being views. They are i
 
 - Dialog sessions: the `Session` classes of the asset properties, new document, palette from image and settings dialogs, and
   `CommandPaletteSession`. Each keeps its dialog window's root view and controls. Either they are the window's content view, or they
-  stay as sessions owned with their window (marker `@ui role=session`).
+  stay as sessions owned with their window (marker `@ui role=session`). Done 2026-12-09: all five stay sessions (one run of a modal
+  window, on the stack beside it) with a `// @ui role=session: <reason>` marker directly above the class; `// @reflect ignore=true`
+  moved one line up (reflectgen reads the whole comment block, so it still skips them). Out of `ALLOWED['views']`.
 - `DimensionOverlay`, `TraceDimensionTool`: keep a `TextField` they put on the canvas (the typed dimension). Likely the same flaw: the
-  field should be a view of its own that owns its behaviour.
+  field should be a view of its own that owns its behaviour. Done 2026-12-09 (owner's choice): `DimensionField : newui::TextField`
+  (`ui/canvas/dimensionfield.h`), a child of the canvas made on first use, opens over a label with the value selected, handles its own
+  Enter / Esc / focus loss and raises `onCommit(text)` / `onClosed`. Both classes keep a raw pointer under `@ui role=painter: <reason>`
+  (they paint the labels) and subscribe with two `ScopedConnection`s; the `Connections` members are gone. The field names
+  (`dimensionField`, `traceDimensionField`) are kept for the GUI tests.
 - `SwatchPaletteController`: keeps a `SwatchStrip`; a plain class acting as a controller. Decided 2026-12-09 (owner): a
   `newui::Controller` made with `createOwned` on the colour picker card that holds the strip; it subscribes with `connect`, and
   `NodePanel` keeps a plain pointer. Done with CQ-03 step 7.
-- `GuideDrag`: keeps the `CanvasView` it drags on (a gesture, not UI).
-- `ToolOptionsForm`: keeps the host it builds rows into (a builder).
+- `GuideDrag`: keeps the `CanvasView` it drags on (a gesture, not UI). Done 2026-12-09: `begin` / `move` / `end` / `cancel` take the
+  canvas from `CanvasInputController`; the drag keeps no view.
+- `ToolOptionsForm`: keeps the host it builds rows into (a builder). Done 2026-12-09: a `SubView` (`toolOptionsForm`) whose rows are
+  its own children, subscribing with `connect`; `ToolOptionsCard` and `ToolOptionsPanel` make it with `new` in their constructors
+  and place the one form (`build` no longer takes a host; `holder()` / `height()` are gone). `ToolOptionsPanel`'s Reset `+=` is now
+  `connect`. Test `ToolOptionsPanelTest.theRowsAreTheFormsOwnViewsInTheCardAndInThePanel`.
+
+All ten are out of `ALLOWED`: `ALLOWED['views']` and `ALLOWED['frame']` are empty. curvyTests 1504 pass, 1 skipped.
 
 ## Classes with only static members (found 2026-12-02, to decide with the owner)
 
@@ -180,5 +192,5 @@ Each becomes free functions in its header (or a namespace), or members of the on
   swaps it in (none when the dialog has no `pageKeyboard`), keeps a raw pointer and subscribes with a `ScopedConnection` (the session
   is not a Component; it is declared after the dialog in `SettingsDialog::run`, so it goes first). Out of `ALLOWED['views']`. Tests:
   `KeyboardPageTest.thePageIsTheDialogsViewInThePlaceOfTheLoadedOne`, new `test_placeholder.cpp` (2). curvyTests 1503 pass, 1 skipped.
-- Steps 1-9 are done. Left: the ten found by the check ("Found by the check") and the static-only classes, both waiting for the
-  owner's decisions.
+- Steps 1-9 are done. The ten found by the check: done 2026-12-09 (see "Found by the check"). Left: the static-only classes,
+  waiting for the owner's decisions.

@@ -26,12 +26,12 @@ namespace curvy {
         const std::string& toolId() const { return toolId_; }
 
         // Reads every row's value from the tool again (a Text row being typed in keeps its text).
-        void refresh() { form_.refresh(); }
-        std::size_t rowCount() const { return form_.rowCount(); }
-        double value(std::size_t row) const { return form_.value(row); }
-        std::string textOf(std::size_t row) const { return form_.textOf(row); }
-        void apply(std::size_t row, double value) { form_.apply(row, value); }
-        newui::View* controlOf(std::size_t row) const { return form_.controlOf(row); }
+        void refresh() { form_->refresh(); }
+        std::size_t rowCount() const { return form_->rowCount(); }
+        double value(std::size_t row) const { return form_->value(row); }
+        std::string textOf(std::size_t row) const { return form_->textOf(row); }
+        void apply(std::size_t row, double value) { form_->apply(row, value); }
+        newui::View* controlOf(std::size_t row) const { return form_->controlOf(row); }
         const std::string& note() const { return noteText_; }
 
         // A check box was toggled or a typed value committed with Enter: the host puts the key focus back on the canvas.
@@ -43,7 +43,7 @@ namespace curvy {
         newui::SubView* root_ = nullptr;
         newui::Label* note_ = nullptr;
         newui::Button* reset_ = nullptr;
-        ToolOptionsForm form_;
+        ToolOptionsForm* form_ = nullptr;   // a child of root_, made in the constructor
         Tool* tool_ = nullptr;
         std::string toolId_;
         std::string noteText_;

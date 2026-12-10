@@ -84,6 +84,7 @@ namespace curvy::assetpropsdialog {
 
     // Finds the controls once, keeps them and the session in step, and reports every change.
     // @reflect ignore=true
+    // @ui role=session: holds the Asset Properties dialog's controls for one run of the modal dialog, on the stack beside it
     class Session {
     public:
         Session(newui::RootView& root, AssetPropertiesSession& state, Callbacks callbacks)

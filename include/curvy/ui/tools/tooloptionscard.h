@@ -38,17 +38,17 @@ namespace curvy {
         bool contains(const newui::Point& pt) const;
         const std::string& toolId() const { return toolId_; }
         // What row `row` holds now, for the checks.
-        double value(std::size_t row) const { return form_.value(row); }
+        double value(std::size_t row) const { return form_->value(row); }
         // What a Text row's field shows now.
-        std::string textOf(std::size_t row) const { return form_.textOf(row); }
-        std::size_t rowCount() const { return form_.rowCount(); }
+        std::string textOf(std::size_t row) const { return form_->textOf(row); }
+        std::size_t rowCount() const { return form_->rowCount(); }
         // Reads every row's value from the tool again (a Text row being typed in keeps its text). The host calls it after the tool or the
         // document changed something the open card shows.
-        void refresh() { form_.refresh(); }
+        void refresh() { form_->refresh(); }
         // Sets row `row` as the user would (a click on the segment, the check box, a typed number); the tool's setter runs.
-        void apply(std::size_t row, double value) { form_.apply(row, value); }
+        void apply(std::size_t row, double value) { form_->apply(row, value); }
         // The control of a row, for automation and tests.
-        newui::View* controlOf(std::size_t row) const { return form_.controlOf(row); }
+        newui::View* controlOf(std::size_t row) const { return form_->controlOf(row); }
 
         // The card's x was pressed: the host puts focus back on the canvas so Space still opens the ring.
         newui::Delegate<ToolOptionsCard> onDismissed;
@@ -64,7 +64,7 @@ namespace curvy {
         newui::Label* note_ = nullptr;
         newui::Button* reset_ = nullptr;
         newui::ToolbarButton* close_ = nullptr;
-        ToolOptionsForm form_;
+        ToolOptionsForm* form_ = nullptr;   // a child of the card (of its body when the content loaded), made in the constructor
         std::string toolId_;
         bool open_ = false;
     };

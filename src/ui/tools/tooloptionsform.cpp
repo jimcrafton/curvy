@@ -30,23 +30,26 @@ namespace curvy {
         }
     }
 
+    ToolOptionsForm::ToolOptionsForm() {
+        setName("toolOptionsForm");
+        setLayout(nullptr);
+        setVisible(true);
+    }
+
     void ToolOptionsForm::clear() {
         updating_ = true;   // a field losing the focus as it goes must not commit
-        connections_.clear();
-        if (host_ != nullptr) {
-            for (Row& row : rows_) {
-                if (row.holder != nullptr) {
-                    row.holder->free();
-                }
+        for (Row& row : rows_) {
+            if (row.holder != nullptr) {
+                row.holder->free();
             }
         }
         rows_.clear();
+        setDesiredSize(Size(0.0f, 0.0f));
         updating_ = false;
     }
 
-    ToolOptionsForm::Built ToolOptionsForm::build(SubView& host, std::vector<ToolOption> options, float minWidth) {
+    ToolOptionsForm::Built ToolOptionsForm::build(std::vector<ToolOption> options, float minWidth) {
         clear();
-        host_ = &host;
         Built built;
         built.width = minWidth;
         for (ToolOption& option : options) {
@@ -65,17 +68,17 @@ namespace curvy {
         for (std::size_t index = 0; index < rows_.size(); ++index) {
             Row& row = rows_[index];
             auto* holder = new SubView();
-            float height = controlHeight(host);
+            float height = controlHeight(*this);
             row.label = makeLabel(row.option.label);
             switch (row.option.kind) {
                 case ToolOption::Kind::Choice: {
-                    height = kLineHeight + 3.0f + controlHeight(host);
+                    height = kLineHeight + 3.0f + controlHeight(*this);
                     row.label->setBounds(Rect(0.0f, 0.0f, inside, kLineHeight));
                     const Size natural = row.segments->naturalSize();
-                    row.segments->setBounds(Rect(0.0f, kLineHeight + 3.0f, natural.width, controlHeight(host)));
+                    row.segments->setBounds(Rect(0.0f, kLineHeight + 3.0f, natural.width, controlHeight(*this)));
                     holder->addChild(row.label);
                     holder->addChild(row.segments);
-                    connections_.add(row.segments->onSelectionChanged, [this, index](SegmentedControl& changed) {
+                    connect(row.segments->onSelectionChanged, [this, index](SegmentedControl& changed) {
                         if (!updating_) {
                             apply(index, double(changed.selectedIndex()));
                         }
@@ -84,13 +87,13 @@ namespace curvy {
                     break;
                 }
                 case ToolOption::Kind::Toggle: {
-                    height = controlHeight(host);
+                    height = controlHeight(*this);
                     row.toggle = new Toggle();
-                    row.toggle->setBounds(Rect(0.0f, (controlHeight(host) - kToggleSize) * 0.5f, kToggleSize, kToggleSize));
-                    row.label->setBounds(Rect(kToggleSize + 6.0f, 0.0f, inside - kToggleSize - 6.0f, controlHeight(host)));
+                    row.toggle->setBounds(Rect(0.0f, (controlHeight(*this) - kToggleSize) * 0.5f, kToggleSize, kToggleSize));
+                    row.label->setBounds(Rect(kToggleSize + 6.0f, 0.0f, inside - kToggleSize - 6.0f, controlHeight(*this)));
                     holder->addChild(row.toggle);
                     holder->addChild(row.label);
-                    connections_.add(row.toggle->onCheckedChanged, [this, index](Toggle& changed) {
+                    connect(row.toggle->onCheckedChanged, [this, index](Toggle& changed) {
                         if (!updating_) {
                             apply(index, changed.isChecked() ? 1.0 : 0.0);
                             onToggled(*this);
@@ -100,7 +103,7 @@ namespace curvy {
                     break;
                 }
                 case ToolOption::Kind::Action: {
-                    height = kLineHeight + 3.0f + controlHeight(host);
+                    height = kLineHeight + 3.0f + controlHeight(*this);
                     row.label->setBounds(Rect(0.0f, 0.0f, inside, kLineHeight));
                     holder->addChild(row.label);
                     const std::size_t count = std::max<std::size_t>(1, row.option.choices.size());
@@ -110,9 +113,9 @@ namespace curvy {
                         auto* button = new Button();
                         button->setText(row.option.choices[i]);
                         button->setName("option_" + row.option.id + "_" + std::to_string(i));
-                        button->setBounds(Rect(float(i) * (each + gap), kLineHeight + 3.0f, each, controlHeight(host)));
+                        button->setBounds(Rect(float(i) * (each + gap), kLineHeight + 3.0f, each, controlHeight(*this)));
                         button->setVisible(true);
-                        connections_.add(button->onClick, [this, index, i](Control&) {
+                        connect(button->onClick, [this, index, i](Control&) {
                             const ToolOption& option = rows_[index].option;
                             if (option.set) {
                                 option.set(double(i));
@@ -130,29 +133,29 @@ namespace curvy {
                     row.field->setBounds(Rect(96.0f, 2.0f, inside - 96.0f, 20.0f));
                     holder->addChild(row.label);
                     holder->addChild(row.field);
-                    connections_.add(row.field->onReturnPressed, [this, index](TextField&) {
+                    connect(row.field->onReturnPressed, [this, index](TextField&) {
                         commitText(index, true);
                         return SyncReturn::Handled;
                     });
-                    connections_.add(row.field->onLostFocus, [this, index](View&) {
+                    connect(row.field->onLostFocus, [this, index](View&) {
                         commitText(index, false);
                         return SyncReturn::Handled;
                     });
                     if (row.option.scrubUnit > 0.0 && row.option.scrubBegin && row.option.scrubChange) {
                         row.scrubber = NumberScrubber::attach(*row.label, row.option.scrubUnit, -1e9, 1e9);
-                        connections_.add(row.scrubber->onBegin, [this, index](NumberScrubber&, double& value) {
+                        connect(row.scrubber->onBegin, [this, index](NumberScrubber&, double& value) {
                             const ToolOption& option = rows_[index].option;
                             if ((option.enabled && !option.enabled()) || !option.scrubBegin(value)) {
                                 return SyncReturn(SyncReturn::Ignored);
                             }
                             return SyncReturn(SyncReturn::Handled);
                         });
-                        connections_.add(row.scrubber->onChange, [this, index](NumberScrubber&, double value) {
+                        connect(row.scrubber->onChange, [this, index](NumberScrubber&, double value) {
                             rows_[index].option.scrubChange(value);
                             refresh();
                             return SyncReturn::Handled;
                         });
-                        connections_.add(row.scrubber->onEnd, [this, index](NumberScrubber&, bool changed) {
+                        connect(row.scrubber->onEnd, [this, index](NumberScrubber&, bool changed) {
                             if (rows_[index].option.scrubEnd) {
                                 rows_[index].option.scrubEnd(changed);
                             }
@@ -166,19 +169,19 @@ namespace curvy {
                     row.label->setBounds(Rect(0.0f, 3.0f, 90.0f, kLineHeight));
                     row.slider = new Slider();
                     row.slider->setRange(float(row.option.min), float(row.option.max));
-                    row.slider->setBounds(Rect(96.0f, 0.0f, std::max(40.0f, inside - 96.0f - 50.0f), controlHeight(host)));
+                    row.slider->setBounds(Rect(96.0f, 0.0f, std::max(40.0f, inside - 96.0f - 50.0f), controlHeight(*this)));
                     row.field = new TextField();
                     row.field->setBounds(Rect(inside - 44.0f, 2.0f, 44.0f, 20.0f));
                     holder->addChild(row.label);
                     holder->addChild(row.slider);
                     holder->addChild(row.field);
-                    connections_.add(row.slider->onValueChanged, [this, index](Slider& changed) {
+                    connect(row.slider->onValueChanged, [this, index](Slider& changed) {
                         if (!updating_) {
                             apply(index, double(changed.value()));
                         }
                         return SyncReturn::Handled;
                     });
-                    connections_.add(row.field->onReturnPressed, [this, index](TextField& field) {
+                    connect(row.field->onReturnPressed, [this, index](TextField& field) {
                         char* end = nullptr;
                         const std::string text = wideToUtf8(field.text());
                         const double parsed = std::strtod(text.c_str(), &end);
@@ -194,18 +197,22 @@ namespace curvy {
             if (View* control = controlOf(index)) {
                 control->setName("option_" + row.option.id);   // a GUI test finds the control by it
             }
+            if (index > 0) {
+                built.rowsHeight += kSpacing;
+            }
             holder->setDesiredSize(Size(inside, height));
-            holder->setBounds(Rect(kPadding, kPadding, inside, height));
+            holder->setBounds(Rect(0.0f, built.rowsHeight, inside, height));
             for (View* view : std::initializer_list<View*>{holder, row.label, row.segments, row.toggle, row.slider, row.field}) {
                 if (view != nullptr) {
                     view->setVisible(true);   // a view made in code starts hidden
                 }
             }
             row.holder = holder;
-            row.height = height;
-            host.addChild(holder);
-            built.rowsHeight += height + kSpacing;
+            addChild(holder);
+            built.rowsHeight += height;
         }
+        setDesiredSize(Size(inside, built.rowsHeight));
+        setBounds(Rect(bounds().left(), bounds().top(), inside, built.rowsHeight));
         refresh();
         return built;
     }

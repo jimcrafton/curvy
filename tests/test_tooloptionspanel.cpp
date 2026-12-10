@@ -6,6 +6,15 @@
 
 namespace {
 
+    bool holds(const newui::View& ancestor, const newui::View* view) {
+        for (; view != nullptr; view = view->parent()) {
+            if (view == &ancestor) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     class ToolOptionsPanelTest : public curvytest::WorkspaceTest {
     protected:
         void SetUp() override {
@@ -113,4 +122,26 @@ TEST_F(ToolOptionsPanelTest, openingTheDockShowsTheCurrentToolsOptionsAndHidingT
     EXPECT_FALSE(window().optionsInPanel());
     ASSERT_TRUE(window().showToolOptions("select", newui::Point(10.0f, 10.0f)));
     EXPECT_TRUE(window().optionsCard().isOpen());
+}
+
+TEST_F(ToolOptionsPanelTest, theRowsAreTheFormsOwnViewsInTheCardAndInThePanel) {
+    const std::size_t rows = window().tools().find("select")->options().size();
+    ASSERT_GE(rows, 1u);
+    closeDock();
+    ASSERT_TRUE(window().showToolOptions("select", newui::Point(10.0f, 10.0f)));
+    auto* cardForm = dynamic_cast<curvy::ToolOptionsForm*>(window().optionsCard().findView("toolOptionsForm"));
+    ASSERT_NE(cardForm, nullptr);
+    EXPECT_EQ(cardForm->childViews().size(), rows);
+    EXPECT_TRUE(holds(*cardForm, window().optionsCard().controlOf(0)));
+    EXPECT_GT(cardForm->bounds().height(), 0.0f);
+    window().optionsCard().close();
+    EXPECT_TRUE(cardForm->childViews().empty());
+
+    openDock();
+    ASSERT_TRUE(window().showToolOptions("select", newui::Point(10.0f, 10.0f)));
+    auto* panelForm = dynamic_cast<curvy::ToolOptionsForm*>(window().toolOptionsPanel().findView("toolOptionsForm"));
+    ASSERT_NE(panelForm, nullptr);
+    EXPECT_NE(panelForm, cardForm);
+    EXPECT_EQ(panelForm->childViews().size(), rows);
+    EXPECT_TRUE(holds(*panelForm, window().toolOptionsPanel().controlOf(0)));
 }

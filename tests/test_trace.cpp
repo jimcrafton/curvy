@@ -911,11 +911,13 @@ TEST_F(TraceDimensionToolTest, theFieldOutlivesAToolThatGoesWhileEditingAndNoLon
     ASSERT_FALSE(other->labels().empty());
     const newui::Rect& r = other->labels().front().rect;
     ASSERT_TRUE(other->beginEdit(newui::Point(r.left() + r.width() * 0.5f, r.top() + r.height() * 0.5f)));
-    auto* field = dynamic_cast<newui::TextField*>(canvas().findView("traceDimensionField"));
+    auto* field = dynamic_cast<curvy::DimensionField*>(canvas().findView("traceDimensionField"));
     ASSERT_NE(nullptr, field);
-    EXPECT_FALSE(field->onReturnPressed.empty());
+    EXPECT_FALSE(field->onCommit.empty());
+    EXPECT_FALSE(field->onClosed.empty());
     other.reset();
-    EXPECT_TRUE(field->onReturnPressed.empty());
+    EXPECT_TRUE(field->onCommit.empty());
+    EXPECT_TRUE(field->onClosed.empty());
     field->setText(L"150pt");
     field->onReturnPressed(*field);
     field->onLostFocus(*field);

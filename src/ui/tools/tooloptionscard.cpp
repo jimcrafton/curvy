@@ -31,7 +31,8 @@ namespace curvy {
     ToolOptionsCard::ToolOptionsCard() {
         setName("toolOptionsCard");
         setVisible(false);   // shown by show()
-        connect(form_.onToggled, [this](ToolOptionsForm&) {
+        form_ = new ToolOptionsForm();
+        connect(form_->onToggled, [this](ToolOptionsForm&) {
             onToggled.syncCall(*this);
             return SyncReturn(SyncReturn::Handled);
         });
@@ -41,6 +42,7 @@ namespace curvy {
             if (loaded != nullptr) {
                 loaded->free();
             }
+            addChild(form_);
             return;
         }
         content_->setName("toolOptionsCardContent");   // the card itself is toolOptionsCard, which automation finds by name
@@ -63,6 +65,13 @@ namespace curvy {
                 }
             }
         }
+        if (body_ != nullptr && foot_ != nullptr) {
+            body_->removeChild(foot_);   // the rows stand above the foot
+            body_->addChild(form_);
+            body_->addChild(foot_);
+        } else {
+            addChild(form_);
+        }
         if (close_ != nullptr) {
             close_->setIcon("icons/close.svg");
             close_->setIconSize(14.0f);
@@ -74,7 +83,7 @@ namespace curvy {
         }
         if (reset_ != nullptr) {
             connect(reset_->onClick, [this](Control&) {
-                form_.resetAll();
+                form_->resetAll();
                 return SyncReturn(SyncReturn::Handled);
             });
         }
@@ -96,12 +105,10 @@ namespace curvy {
             note_->setText(tool.optionsNote());
         }
 
-        body_->removeChild(foot_);   // the rows go in before it
-        const ToolOptionsForm::Built built = form_.build(*body_, std::move(options), kMinWidth);
+        const ToolOptionsForm::Built built = form_->build(std::move(options), kMinWidth);
         const float width = built.width;
-        const float rowsHeight = built.rowsHeight;
+        const float rowsHeight = built.rowsHeight + ToolOptionsForm::kSpacing;   // the body's spacing between the form and the foot
         const float inside = width - 2.0f * ToolOptionsForm::kPadding;
-        body_->addChild(foot_);
         // A long note wraps beside the Reset button, so the foot grows by a line for each extra line instead of clipping it.
         const float noteWidth = std::max(40.0f, inside - 60.0f - 20.0f);
         const std::size_t noteLines = std::max<std::size_t>(1, std::size_t(std::ceil(double(tool.optionsNote().size()) * 6.4 / double(noteWidth))));
@@ -110,7 +117,7 @@ namespace curvy {
 
         open_ = true;
         content_->themeChanged();   // the rows are new: they take the theme's colours
-        form_.refresh();
+        form_->refresh();
 
         const float bodyHeight = 2.0f * ToolOptionsForm::kPadding + rowsHeight + footHeight;
         const float height = controlHeight(*body_) + bodyHeight;
@@ -150,7 +157,7 @@ namespace curvy {
         }
         open_ = false;
         toolId_.clear();
-        form_.clear();
+        form_->clear();
         setVisible(false);
         if (auto* host = dynamic_cast<SubView*>(parent())) {
             host->style().markDirty();
