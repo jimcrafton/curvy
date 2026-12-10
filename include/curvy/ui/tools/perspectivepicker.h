@@ -5,7 +5,6 @@
 #include <newui/geometry.h>
 #include <newui/subview.h>
 
-#include <functional>
 #include <vector>
 
 namespace curvy {
@@ -31,36 +30,34 @@ namespace curvy {
     // The card the Perspective tool shows while the rig has no points, and again from its options ("Choose type..."): nine setups, a column per
     // point count and a row per variant (docs/perspective-setup.md). The frame is Resources/perspectivePicker.newui (from
     // docs/mockups/perspectivePicker.html); the cells are PerspectiveThumb views put into its pick_<kind>_<variant> placeholders. A press on a cell
-    // closes the card and calls the callback given to show(); Esc or a press outside closes it too (WorkspaceController).
+    // closes the card and raises onPicked; Esc or a press outside closes it too (CanvasInputController).
+    //
+    // The card is a view: it loads its content as its own child and belongs to the view it is added to (the canvas), starting hidden.
     // @reflect ignore=true
-    class PerspectivePicker {
+    class PerspectivePicker : public newui::SubView {
     public:
-        // `parent` is the view the card floats in (the canvas); it is centred there.
-        explicit PerspectivePicker(newui::SubView& parent);
-        PerspectivePicker(const PerspectivePicker&) = delete;
-        PerspectivePicker& operator=(const PerspectivePicker&) = delete;
+        PerspectivePicker();
 
-        void show(std::function<void(int kind, int variant)> onPick);
+        // Opens the card centred in its parent; nothing happens without a parent.
+        void show();
         void close();
         bool isOpen() const { return open_; }
+        // Whether a point of the parent's coordinates lies on the open card.
         bool contains(const newui::Point& pt) const;
-        newui::Rect bounds() const { return card_ != nullptr ? card_->bounds() : newui::Rect(); }
         // The cell of a setup, for the checks and automation.
         newui::View* cell(int kind, int variant) const;
         // Chooses a setup as a press on its cell would.
         void pick(int kind, int variant);
 
+        // A setup was chosen (the card is already closed): the kind (1..3 points) and the variant (1..3).
+        newui::Delegate<PerspectivePicker, int, int> onPicked;
         // The close button was pressed: the host puts focus back on the canvas.
-        std::function<void()> onDismissed;
+        newui::Delegate<PerspectivePicker> onDismissed;
 
     private:
-        newui::SubView& parent_;
-        newui::SubView* card_ = nullptr;
+        newui::SubView* content_ = nullptr;
         std::vector<PerspectiveThumb*> cells_;
-        std::function<void(int, int)> onPick_;
         bool open_ = false;
-        // Last, so that it goes first: the card's views outlive the picker, which goes with its controller.
-        newui::Connections connections_;
     };
 
 }

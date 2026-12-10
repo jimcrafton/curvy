@@ -79,7 +79,7 @@ namespace curvy {
 
     void TracePerspectiveTool::choose() {
         if (context_.pickPerspective) {
-            context_.pickPerspective([this](int kind, int variant) { setUp(kind, variant); });
+            context_.pickPerspective();
         }
     }
 

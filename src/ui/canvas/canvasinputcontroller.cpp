@@ -85,18 +85,18 @@ namespace curvy {
         context.selectSimilar = [this]() { commands_.run("select.similar"); };
         context.editInputAsset = [this](const std::string& type) { onEditInputAsset(*this, type); };
         context.strokeRecorded = [this](const StrokeData& stroke) { onStrokeRecorded(*this, stroke); };
-        context.pickPerspective = [this](std::function<void(int, int)> onPick) {
+        context.pickPerspective = [this]() {
             // Called from the Setup button of the options card, whose close deletes that button, so while the run loop is pumping the work
             // waits until the click handler has returned.
-            const auto open = [this](std::function<void(int, int)> onPicked) {
+            const auto open = [this]() {
                 closeOptionsCard();
-                perspectivePicker_->show(std::move(onPicked));
+                perspectivePicker_->show();
             };
             RunLoop& loop = RunLoop::current();
             if (loop.isRunning()) {
-                loop.post([open, onPick = std::move(onPick)]() { open(onPick); });
+                loop.post(open);
             } else {
-                open(std::move(onPick));
+                open();
             }
         };
         selectTool_ = static_cast<SelectTool*>(&tools_.add(std::make_unique<SelectTool>(context)));
@@ -119,8 +119,18 @@ namespace curvy {
             syncToolOptionsPanel();
             return SyncReturn(SyncReturn::Handled);
         });
-        perspectivePicker_ = std::make_unique<PerspectivePicker>(context_.canvas);
-        perspectivePicker_->onDismissed = [this]() { onFocusReleased(*this); };
+        perspectivePicker_ = new PerspectivePicker();
+        context_.canvas.addChild(perspectivePicker_);
+        connect(perspectivePicker_->onPicked, [this](PerspectivePicker&, int kind, int variant) {
+            if (auto* perspective = dynamic_cast<TracePerspectiveTool*>(tools_.find("tracePerspective"))) {
+                perspective->setUp(kind, variant);
+            }
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(perspectivePicker_->onDismissed, [this](PerspectivePicker&) {
+            onFocusReleased(*this);
+            return SyncReturn(SyncReturn::Handled);
+        });
         optionsCard_ = new ToolOptionsCard();
         context_.canvas.addChild(optionsCard_);
         connect(optionsCard_->onDismissed, [this](ToolOptionsCard&) {

@@ -37,7 +37,6 @@ import sys
 
 ALLOWED = {
     "views": {
-        "PerspectivePicker",
         "SwatchesTab",
         "GeneratorPreviewStrip",
         "PointTable",
@@ -56,7 +55,6 @@ ALLOWED = {
         "DimensionOverlay",
         "GeneratorPreviewStrip",
         "GraphCrumbs",
-        "PerspectivePicker",
         "PointTable",
         "SwatchesTab",
         "ToolOptionsForm",
@@ -98,7 +96,6 @@ ALLOWED = {
     "events": set(),
     # The classes CQ-02 converts (docs/cleanup-plan.md, "Left with CQ-02").
     "lambdas": {
-        "canvasinputcontroller: perspectivePicker_->onDismissed",
         "graphcontroller: crumbs_->onNavigate", "graphcontroller: pointTable_->onHidden",
         "swatchescontroller: tab_->onContentHeightChanged", "swatchescontroller: tab_->onMessage", "swatchescontroller: tab_->onUse",
     },

@@ -136,7 +136,7 @@ namespace curvy {
         ToolRegistry tools_;
         SelectTool* selectTool_ = nullptr;   // owned by tools_
         ToolOptionsCard* optionsCard_ = nullptr;   // owned by the canvas
-        std::unique_ptr<PerspectivePicker> perspectivePicker_;
+        PerspectivePicker* perspectivePicker_ = nullptr;   // owned by the canvas
         std::unique_ptr<GuideDrag> guideDrag_;   // above the tools: a press in a ruler or on a guide is its drag
     };
 

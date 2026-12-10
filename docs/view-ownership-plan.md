@@ -128,4 +128,12 @@ Each becomes free functions in its header (or a namespace), or members of the on
   `canvas.addChild`, keeps a raw pointer and subscribes with `connect`. Its own `bounds()` is gone (View's). Out of
   `ALLOWED['views']` and `['frame']`, and its two `lambdas` entries. New test
   `CanvasSelectTest.theCardIsAViewOfTheCanvasAndItsCloseButtonGivesTheKeysBackToTheCanvas`. curvyTests 1494 pass, 1 skipped.
-- Steps 4-9, the ten found by the check and the static-only classes: not started.
+- Step 4 (`PerspectivePicker`): done 2026-12-09. A `SubView` named `perspectivePicker` that loads `perspectivePicker.newui` as its
+  own child (renamed `perspectivePickerContent`), hidden until `show()`, which centres it in its parent. The card no longer keeps the
+  tool's callback: it raises `onPicked(kind, variant)` and `onDismissed` (`Delegate`s), and `CanvasInputController` (which owns the
+  tools) hands the choice to the Perspective tool's `setUp`; `ToolContext::pickPerspective` takes no callback any more.
+  `PerspectiveThumb` subscribes to its own mouse events with `connect`; the `Connections` member is gone. The canvas owns the picker
+  (`new` + `addChild`), the controller keeps a raw pointer. Its own `bounds()` is gone. Out of `ALLOWED['views']`, `['frame']` and
+  `['lambdas']`. New test `PerspectiveToolTest.thePickerIsAViewOfTheCanvasCentredThereAndItsCloseButtonGivesTheKeysBack`.
+  curvyTests 1495 pass, 1 skipped.
+- Steps 5-9, the ten found by the check and the static-only classes: not started.

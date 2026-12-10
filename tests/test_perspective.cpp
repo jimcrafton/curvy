@@ -12,6 +12,8 @@
 
 #include <newui/mouse_constants.h>
 #include <newui/pen.h>
+#include <newui/rootview.h>
+#include <newui/uiinputmanager.h>
 
 #include <filesystem>
 
@@ -470,6 +472,34 @@ TEST_F(PerspectiveToolTest, theToolOffersThePickerWhenThereIsNoRigAndThePickMake
     window().runCommand("tool.tracePerspective");
     EXPECT_TRUE(window().perspectivePicker().isOpen());
     window().perspectivePicker().close();
+}
+
+TEST_F(PerspectiveToolTest, thePickerIsAViewOfTheCanvasCentredThereAndItsCloseButtonGivesTheKeysBack) {
+    curvy::PerspectivePicker& picker = window().perspectivePicker();
+    EXPECT_EQ(picker.parent(), &canvas());
+    EXPECT_EQ(canvas().findView("perspectivePicker"), &picker);
+    EXPECT_FALSE(picker.isVisible());
+
+    window().runCommand("tool.tracePerspective");
+    ASSERT_TRUE(picker.isOpen());
+    EXPECT_TRUE(picker.isVisible());
+    const newui::Rect client = canvas().getClientBounds();
+    const newui::Rect card = picker.bounds();
+    EXPECT_GT(card.width(), 100.0f);
+    EXPECT_NEAR(card.left() + card.width() * 0.5f, client.width() * 0.5f, 1.0f) << "centred across";
+    EXPECT_TRUE(picker.contains(newui::Point(card.left() + 5.0f, card.top() + 5.0f)));
+    EXPECT_FALSE(picker.contains(newui::Point(card.left() - 5.0f, card.top() - 5.0f)));
+
+    auto* close = dynamic_cast<newui::ToolbarButton*>(picker.findView("pickerClose"));
+    ASSERT_NE(close, nullptr);
+    newui::RootView* root = canvas().rootView();
+    ASSERT_NE(root, nullptr);
+    root->setFocusedSubView(close);
+    close->onClick(*close);
+    EXPECT_FALSE(picker.isOpen());
+    EXPECT_FALSE(picker.isVisible());
+    EXPECT_TRUE(rig().empty()) << "closing chooses nothing";
+    EXPECT_EQ(root->focusedSubView(), newui::UIInputManager::instance().resolveClickFocusTarget(&canvas()));
 }
 
 TEST_F(PerspectiveToolTest, draggingAFaceOfTheBoxMovesThePointItHeadsFor) {
