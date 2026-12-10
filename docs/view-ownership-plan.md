@@ -152,4 +152,11 @@ Each becomes free functions in its header (or a namespace), or members of the on
   parent's size with `connect` (the parent subscribed to on the first `setShown`); the `Connections` member and `view()` are gone.
   `LibraryController` makes it once with `new` + `graphMain->addChild` and keeps a raw pointer. Out of `ALLOWED['views']` and
   `['frame']`. New test `LibraryWorkspaceTest.theStripIsAViewOfTheGraphAreaThatHoldsItsOwnContent`. curvyTests 1497 pass, 1 skipped.
-- Steps 7-9, the ten found by the check and the static-only classes: not started.
+- Step 7 (`PointTable`): done 2026-12-09. A `SubView` named `pointTable` that loads `pointTable.newui` itself as its own child
+  (renamed `pointTableContent`; `GraphController` no longer loads it) and fills itself with it on `onSizeChanged`, hidden until
+  `show()`. `onHidden` is a `Delegate`; it subscribes to its tabs, source list, filter, grid and copy button with `connect` (the
+  `Connections` member is gone). `GraphController` makes it with `new` + `pointFrame_->rootView().addChild`, keeps a raw pointer
+  (cleared when the data window goes) and subscribes with `connect`, also to the window's size and close (were raw `+=`). `root()`
+  is gone (tests use the table). Out of `ALLOWED['views']`, `['frame']` and its `lambdas` entry. Tests: the data-window tests check
+  the table's name, content and parent, and that it fills itself when resized. curvyTests 1497 pass, 1 skipped.
+- Steps 8-9, the ten found by the check and the static-only classes: not started.

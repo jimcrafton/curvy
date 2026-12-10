@@ -37,7 +37,6 @@ import sys
 
 ALLOWED = {
     "views": {
-        "PointTable",
         "GraphCrumbs",
         "KeyboardPage",
         # Found by this check (2026-12-02), not yet decided (docs/view-ownership-plan.md, "Found by the check").
@@ -52,7 +51,6 @@ ALLOWED = {
     "frame": {
         "DimensionOverlay",
         "GraphCrumbs",
-        "PointTable",
         "ToolOptionsForm",
         "TraceDimensionTool",
     },
@@ -92,7 +90,7 @@ ALLOWED = {
     "events": set(),
     # The classes CQ-02 converts (docs/cleanup-plan.md, "Left with CQ-02").
     "lambdas": {
-        "graphcontroller: crumbs_->onNavigate", "graphcontroller: pointTable_->onHidden",
+        "graphcontroller: crumbs_->onNavigate",
     },
     "text": set(),
     "layers": set(),

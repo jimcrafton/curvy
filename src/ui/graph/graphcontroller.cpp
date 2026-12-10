@@ -108,14 +108,6 @@ namespace curvy {
     }
 
     void GraphController::buildPointTable() {
-        View* popup = Bundle::instance().loadView("pointTable");
-        auto* popupView = dynamic_cast<SubView*>(popup);
-        if (popupView == nullptr) {
-            if (popup != nullptr) {
-                popup->free();
-            }
-            throw std::runtime_error("GraphController: Resources/pointTable.newui did not load");
-        }
         pointFrame_ = createOwned<ToolFrame>();
         pointFrame_->setTitle("Data");
         pointFrame_->setBounds(Rect(0.0f, 0.0f, 660.0f, 500.0f));
@@ -128,30 +120,26 @@ namespace curvy {
         pointFrame_->rootView().setName("dataRoot");   // the workspace's own root is "rootview" too, and the driver finds the first
         Automation::expose(pointFrame_->rootView());
 #endif
-        pointFrame_->rootView().addChild(popupView);
-        pointFrame_->rootView().onSizeChanged += [popupView](View&, const Size& size) {
-            const Rect all(0.0f, 0.0f, size.width, size.height);
-            popupView->setBounds(all);
-            if (View* box = popupView->findView("pointTableBox")) {
-                box->setBounds(all);
-            }
-            popupView->updateLayout();
+        pointTable_ = new PointTable(document_);
+        pointFrame_->rootView().addChild(pointTable_);
+        connect(pointFrame_->rootView().onSizeChanged, [this](View&, const Size& size) {
+            pointTable_->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
             return SyncReturn::Handled;
-        };
-        pointFrame_->onClosed += [this](ToolFrame&) {
+        });
+        connect(pointFrame_->onClosed, [this](ToolFrame&) {
             pointTable_->hide();
             return SyncReturn::Handled;
-        };
-        pointTable_ = std::make_unique<PointTable>(*popupView, document_);
-        pointTable_->onHidden = [this]() {
+        });
+        connect(pointTable_->onHidden, [this](PointTable&) {
             pointFrame_->hide();
             focus();
-        };
+            return SyncReturn::Handled;
+        });
     }
 
     void GraphController::notification(Component& component, Operation operation) {
         if (operation == Operation::Removing && &component == pointFrame_) {
-            pointTable_.reset();
+            pointTable_ = nullptr;   // it went with the window's views
             pointFrame_ = nullptr;
         }
         Controller::notification(component, operation);
@@ -345,7 +333,7 @@ namespace curvy {
         }
         pointTable_->show(view_->selected());
         pointFrame_->show();
-        pointTable_->root()->updateLayout();
+        pointTable_->updateLayout();
     }
 
     bool GraphController::recentColorKey(std::uint32_t vk, bool shift) {

@@ -3,18 +3,42 @@
 #include "curvy/base/utf8.h"
 #include "curvy/ui/workspace/theme.h"
 
+#include <newui/bundle.h>
 #include <newui/clipboardmgr.h>
 #include <newui/models.h>
 
 #include <jitnodes/graph/network.h>
 
 #include <memory>
+#include <stdexcept>
 
 namespace curvy {
 
     using namespace newui;
 
-    PointTable::PointTable(View& root, SketchDocument& document) : root_(root), document_(document) {
+    PointTable::PointTable(SketchDocument& document) : document_(document) {
+        setName("pointTable");
+        setVisible(false);   // shown by show()
+        View* loaded = Bundle::instance().loadView("pointTable");
+        content_ = dynamic_cast<SubView*>(loaded);
+        if (content_ == nullptr) {
+            if (loaded != nullptr) {
+                loaded->free();
+            }
+            throw std::runtime_error("PointTable: Resources/pointTable.newui did not load");
+        }
+        content_->setName("pointTableContent");   // the table itself is pointTable
+        content_->setVisible(true);
+        addChild(content_);
+        connect(onSizeChanged, [this](View&, const Size& size) {
+            const Rect all(0.0f, 0.0f, size.width, size.height);
+            content_->setBounds(all);
+            if (View* box = content_->findView("pointTableBox")) {
+                box->setBounds(all);
+            }
+            content_->updateLayout();
+            return SyncReturn::Handled;
+        });
         tabs_ = dynamic_cast<SegmentedControl*>(find("pointTableTabs"));
         sourceList_ = dynamic_cast<DropDownList*>(find("pointTableSource"));
         filterField_ = dynamic_cast<TextField*>(find("pointTableFilter"));
@@ -31,38 +55,37 @@ namespace curvy {
         updating_ = true;
         tabs_->setSegments({"Points", "Primitives", "Detail"});
         updating_ = false;
-        connections_.add(tabs_->onSelectionChanged, [this](SegmentedControl&) {
+        connect(tabs_->onSelectionChanged, [this](SegmentedControl&) {
             if (!updating_) {
                 refresh();
             }
             return SyncReturn(SyncReturn::Handled);
         });
-        connections_.add(sourceList_->onSelectionChanged, [this](DropDownList&) {
+        connect(sourceList_->onSelectionChanged, [this](DropDownList&) {
             if (!updating_ && sourceList_->selectedIndex().has_value()) {
                 source_ = *sourceList_->selectedIndex();
                 refresh();
             }
             return SyncReturn(SyncReturn::Handled);
         });
-        connections_.add(filterField_->onReturnPressed, [this](TextField&) {
+        connect(filterField_->onReturnPressed, [this](TextField&) {
             setFilter(wideToUtf8(filterField_->text()));
             return SyncReturn(SyncReturn::Handled);
         });
-        connections_.add(grid_->onSelectionChanged, [this](TableView&) {
+        connect(grid_->onSelectionChanged, [this](TableView&) {
             showStatus();
             return SyncReturn(SyncReturn::Handled);
         });
         if (auto* copy = dynamic_cast<Button*>(find("pointTableCopyButton"))) {
-            connections_.add(copy->onClick, [this](Control&) {
+            connect(copy->onClick, [this](Control&) {
                 copySelection();
                 return SyncReturn(SyncReturn::Handled);
             });
         }
-        root_.setVisible(false);
     }
 
     View* PointTable::find(const char* name) const {
-        return root_.findView(name);
+        return content_->findView(name);
     }
 
     std::size_t PointTable::sourceCount() const {
@@ -88,15 +111,13 @@ namespace curvy {
         sourceList_->setModel(sources);
         sourceList_->setSelectedIndex(0);
         updating_ = false;
-        root_.setVisible(true);
+        setVisible(true);
         refresh();
     }
 
     void PointTable::hide() {
-        root_.setVisible(false);
-        if (onHidden) {
-            onHidden();
-        }
+        setVisible(false);
+        onHidden.syncCall(*this);
     }
 
     void PointTable::setKind(GeometryTableModel::Kind kind) {

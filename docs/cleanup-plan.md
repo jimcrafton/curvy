@@ -188,10 +188,11 @@ connect(panel.onCheckPython, [this](NodePanel&, const std::string& code, std::op
 ### Left with CQ-02
 
 These `lambdas` entries belong to classes CQ-02 converts; they go in its steps, which make the class's events `Delegate`s (as step 1 did
-for `RampEditorCard`): `pointTable_` and `crumbs_` (`graphcontroller.cpp:97,146`, steps 7-8). The `canvasinputcontroller` ones
-(`optionsCard_`, `perspectivePicker_`) went with steps 3 and 4, and the `swatchescontroller` ones (`tab_`) with step 5, 2026-12-09.
+for `RampEditorCard`): `crumbs_` (`graphcontroller.cpp:97`, step 8). The `canvasinputcontroller` ones (`optionsCard_`,
+`perspectivePicker_`) went with steps 3 and 4, the `swatchescontroller` ones (`tab_`) with step 5 and `pointTable_` with step 7,
+2026-12-09.
 
-**Why they are left (2026-12-09):** each is an event of a class that is not yet a view (`PointTable`, `GraphCrumbs`). The plan gave them to the CQ-02 step that makes that class a `SubView`, so its events and
+**Why it is left (2026-12-09):** it is an event of a class that is not yet a view (`GraphCrumbs`). The plan gave them to the CQ-02 step that makes that class a `SubView`, so its events and
 their listeners change once, together with the class. They are the only entries left in `ALLOWED["lambdas"]`; the checker keeps them
 from growing (a new stored lambda fails the build) and reports each one as soon as its step fixes it.
 

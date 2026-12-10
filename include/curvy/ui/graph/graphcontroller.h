@@ -99,7 +99,7 @@ namespace curvy {
         newui::SubView* overlay_ = nullptr;    // owned by the canvas
         std::unique_ptr<GraphCrumbs> crumbs_;
         newui::ToolFrame* pointFrame_ = nullptr;   // owned by this
-        std::unique_ptr<PointTable> pointTable_;   // in the data window's views: dropped with it
+        PointTable* pointTable_ = nullptr;         // the data window's root view owns it
         NodePanel& nodePanel_;   // owned by the root view, made before this
     };
 

@@ -235,8 +235,11 @@ TEST_F(GraphOverlayTest, theGraphViewReplacesTheCanvasUntilToggledBack) {
 }
 
 TEST_F(GraphOverlayTest, theDataWindowIsOwnedByTheGraphController) {
-    newui::RootView* root = window().pointTable().root()->rootView();
+    EXPECT_EQ("pointTable", window().pointTable().name());
+    EXPECT_NE(nullptr, window().pointTable().findView("pointTableContent"));
+    newui::RootView* root = window().pointTable().rootView();
     ASSERT_NE(nullptr, root);
+    EXPECT_EQ(root, window().pointTable().parent()) << "the table is the data window's view";
     auto* frame = dynamic_cast<newui::ToolFrame*>(root->owner());
     ASSERT_NE(nullptr, frame);
     EXPECT_NE(nullptr, dynamic_cast<curvy::GraphController*>(frame->owner()));
@@ -816,15 +819,14 @@ TEST_F(GraphOverlayTest, theDataWindowShowsAVerticalScrollBarForManyRowsAndKeeps
     ASSERT_TRUE(window().pointTable().shown());
     ASSERT_GT(window().pointTable().model()->rowCount(), 100u);
 
-    newui::View* root = window().pointTable().root();
-    auto* scroll = dynamic_cast<newui::ScrollView*>(root->findView("pointTableScroll"));
+    curvy::PointTable& table = window().pointTable();
+    auto* scroll = dynamic_cast<newui::ScrollView*>(table.findView("pointTableScroll"));
     ASSERT_NE(scroll, nullptr);
     EXPECT_TRUE(scroll->vBar()->isVisible());
 
     const newui::Rect big(0.0f, 0.0f, 900.0f, 700.0f);
-    root->setBounds(big);
-    root->findView("pointTableBox")->setBounds(big);
-    root->updateLayout();
+    table.setBounds(big);   // the table fills itself with its content
+    EXPECT_FLOAT_EQ(table.findView("pointTableBox")->bounds().width(), 900.0f);
     EXPECT_TRUE(scroll->vBar()->isVisible());
     EXPECT_GT(scroll->contentSize().height, scroll->getClientBounds().height());
 }
