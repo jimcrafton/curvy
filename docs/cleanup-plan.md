@@ -1,6 +1,7 @@
 # Events, text and the rest of the ownership cleanup (CQ-03)
 
-Status: plan, 2026-12-08, against curvy `v2` at `dedf166`. A working brief for Claude. The owner makes all commits.
+Status: done 2026-12-09 (owner's decision; tracker CQ-03 Done). Planned 2026-12-08 against curvy `v2` at `dedf166`. All nine steps
+are built and committed. What is left is listed under "Left with CQ-02" and "Optional" below, with the reason each is not done here.
 
 `docs/view-ownership-plan.md` (CQ-02) fixes the classes that drive views without being views. This plan is what that one does not
 cover. Do `docs/reorganize-plan.md` (CQ-04) first if it is not done yet: its move rewrites the paths here.
@@ -187,15 +188,24 @@ connect(panel.onCheckPython, [this](NodePanel&, const std::string& code, std::op
 ### Left with CQ-02
 
 These `lambdas` entries belong to classes CQ-02 converts; they go in its steps, which make the class's events `Delegate`s (as step 1 did
-for `RampEditorCard`): `optionsCard_` and `perspectivePicker_` (`canvasinputcontroller.cpp:108-111`, CQ-02 steps 3-4), `tab_`
-(`swatchescontroller.cpp:32,41,42`, step 5), `pointTable_` and `crumbs_` (`graphcontroller.cpp:87,136`, steps 7-8).
+for `RampEditorCard`): `optionsCard_` and `perspectivePicker_` (`canvasinputcontroller.cpp:123-126`, CQ-02 steps 3-4), `tab_`
+(`swatchescontroller.cpp:41,57,58`, step 5), `pointTable_` and `crumbs_` (`graphcontroller.cpp:97,146`, steps 7-8).
+
+**Why they are left (2026-12-09):** each is an event of a class that is not yet a view (`ToolOptionsCard`, `PerspectivePicker`,
+`SwatchesTab`, `PointTable`, `GraphCrumbs`). The plan gave them to the CQ-02 step that makes that class a `SubView`, so its events and
+their listeners change once, together with the class. They are the only entries left in `ALLOWED["lambdas"]`; the checker keeps them
+from growing (a new stored lambda fails the build) and reports each one as soon as its step fixes it.
 
 ## Optional
 
-- The dialog `Session` headers hold about 2,000 lines of inline code (`assetpropertiesdialogsession.h` alone is about 800): move the
-  bodies to `.cpp` files and keep the classes in headers for the tests.
-- `ToolContext`'s callbacks (`canvasinputcontroller.cpp:63-73`) are safe only because `CanvasInputController` is created after
-  `PanelsController` and `CommandsController`. Say so where they are created.
+Neither is needed by a rule in `CLAUDE.md` or by `tools/checkViewOwnership.py`, and neither changes behaviour, so they were not part
+of the plan's done condition; they wait until the owner asks for them (status 2026-12-09: not started).
+
+- The dialog `Session` headers hold about 2,000 lines of inline code (`assetpropertiesdialogsession.h` alone is about 800; 2,171
+  lines across the session headers on 2026-12-09): move the bodies to `.cpp` files and keep the classes in headers for the tests.
+- `ToolContext`'s callbacks (`CanvasInputController::makeTools`, `canvasinputcontroller.cpp:74`) are safe only because
+  `CanvasInputController` is created after `PanelsController`, `CommandsController` and `SettingsController`. Say so where they are
+  created.
 
 ## Order
 
@@ -212,4 +222,5 @@ for `RampEditorCard`): `optionsCard_` and `perspectivePicker_` (`canvasinputcont
 | 9 | `newui::Callback` -> query `Delegate`; remove `Callback` from newui | done 2026-12-09 (44 members; `canMoveTime` and `busyTask` ask every listener with `syncCall`, a listener only narrows the answer) |
 
 Steps 1-6 are independent of CQ-02 and of each other. The plan is done when `ALLOWED["events"]`, `["lambdas"]`, `["text"]` and
-`["owned"]` are empty.
+`["owned"]` are empty. On 2026-12-09 `events`, `text` and `owned` are empty and `lambdas` holds only the eight CQ-02 entries above;
+the owner closed CQ-03 there, and those eight go with CQ-02.
