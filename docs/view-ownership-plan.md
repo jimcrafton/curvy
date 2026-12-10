@@ -206,3 +206,4 @@ Each becomes free functions in its header (or a namespace), or members of the on
   `KeyboardPageTest.thePageIsTheDialogsViewInThePlaceOfTheLoadedOne`, new `test_placeholder.cpp` (2). curvyTests 1503 pass, 1 skipped.
 - Steps 1-9 are done. The ten found by the check: done 2026-12-09 (see "Found by the check"). The static-only classes: done
   2026-12-10 (see "Classes with only static members"). `ALLOWED['views']`, `['frame']` and `['static']` are all empty.
+- CQ-02 closed 2026-12-10 (owner): Done in the tracker.
