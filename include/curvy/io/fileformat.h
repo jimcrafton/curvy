@@ -1,0 +1,155 @@
+#pragma once
+
+// The interface every file format other than the native .curvy file goes through (docs/io-plan.md, agreed 2026-12-08). Options are a
+// key-value map the format describes; an import always fills a new, empty document.
+
+#include "curvy/base/backgroundtask.h"
+
+#include <map>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <variant>
+#include <vector>
+
+namespace curvy {
+    class SketchDocument;
+
+    // What a format is called and which files are its: the dialogs' filters, the CLI's --format and Python's curvy.formats() all come
+    // from here, so no list of formats is written out anywhere else.
+    // @reflect ignore=true
+    struct FormatInfo {
+        std::string id;                       // "svg", "pdf", "eps": what the CLI and scripts name it by
+        std::string name;                     // "SVG", "PDF / Illustrator": what the dialogs show
+        std::vector<std::string> extensions;  // ".svg"; the first is the one Export adds
+    };
+
+    // A value a format's option can take. A page or artboard list is 1-based numbers.
+    using OptionValue = std::variant<bool, int, double, std::string, std::vector<int>>;
+
+    // One option a format takes, described so that the options dialog, the CLI (--option key=value) and Python (keyword arguments)
+    // can offer it without knowing the format.
+    // @reflect ignore=true
+    struct FormatOption {
+        std::string key;                      // "textAsOutlines"
+        std::string label;                    // "Text as outlines"
+        std::string help;                     // one sentence for the dialog's tooltip and --help
+        OptionValue defaultValue;
+        std::vector<std::string> choices;     // a string option limited to these; empty when free
+    };
+
+    // The options one import or export was given. A key not given reads as the format's default.
+    // @reflect ignore=true
+    class FormatOptions {
+    public:
+        void set(const std::string& key, OptionValue value) { values_[key] = std::move(value); }
+        bool has(const std::string& key) const { return values_.count(key) != 0; }
+        template <typename T>
+        T get(const std::string& key, const T& fallback) const {
+            auto found = values_.find(key);
+            if (found == values_.end()) {
+                return fallback;
+            }
+            const T* value = std::get_if<T>(&found->second);
+            return value ? *value : fallback;
+        }
+        const std::map<std::string, OptionValue>& values() const { return values_; }
+
+    private:
+        std::map<std::string, OptionValue> values_;
+    };
+
+    // What every import and export reports.
+    // @reflect ignore=true
+    struct IoResult {
+        bool ok = false;
+        bool cancelled = false;
+        std::string problem;                  // when !ok: a reason the user can act on ("needs a password to open")
+        std::vector<std::string> warnings;    // what was skipped or approximated ("2 Type 3 fonts skipped")
+    };
+
+    // Reads a format into a document. Works on bytes, never on files: FormatRegistry does the file, the extension and the
+    // cancelling, so a format can be tested from a string.
+    // @reflect ignore=true
+    class Importer {
+    public:
+        virtual ~Importer() = default;
+        // True when the file's first bytes (up to 1 KB) look like this format: how a file with a missing or wrong extension is read.
+        virtual bool recognises(std::string_view head) const = 0;
+        virtual std::vector<FormatOption> importOptions() const { return {}; }
+        // Fills `document`, which is new and empty. Calls progress.set() as it goes and progress.check() between steps (which throws
+        // TaskCancelled). Leaves `document` as it found it when it returns !ok.
+        virtual IoResult read(std::string_view data, SketchDocument& document, const FormatOptions& options, TaskProgress& progress) = 0;
+    };
+
+    // Writes a document in a format.
+    // @reflect ignore=true
+    class Exporter {
+    public:
+        virtual ~Exporter() = default;
+        virtual std::vector<FormatOption> exportOptions() const { return {}; }
+        // Writes `document` into `out`. Progress and cancelling as for Importer::read().
+        virtual IoResult write(const SketchDocument& document, const FormatOptions& options, std::string& out, TaskProgress& progress) = 0;
+    };
+
+    // One file format: its description, and the reader and writer it has. SVG has both, PDF both, EPS only a writer.
+    // @reflect ignore=true
+    class FileFormat {
+    public:
+        virtual ~FileFormat() = default;
+        virtual const FormatInfo& info() const = 0;
+        virtual Importer* importer() { return nullptr; }  // null: files of this format can't be read
+        virtual Exporter* exporter() { return nullptr; }  // null: documents can't be written in it
+    };
+
+    // A file dialog filter, newui-free so the io layer stays below ui: DocumentsController turns it into the dialog's own.
+    // @reflect ignore=true
+    struct FileFilter {
+        std::string name;                     // "SVG"
+        std::string patterns;                 // "*.svg"
+    };
+
+    // The formats the application knows. One is made by whoever needs it (WorkspaceController keeps one and hands it on through
+    // WorkspaceContext and the scripting host; the CLI makes its own), filled by addStandardFormats(). Not a singleton.
+    // @reflect ignore=true
+    class FormatRegistry {
+    public:
+        void add(std::unique_ptr<FileFormat> format);
+
+        const std::vector<std::unique_ptr<FileFormat>>& formats() const { return formats_; }
+        FileFormat* format(const std::string& id) const;
+
+        // The format to read `path` with: by its extension, else by its first bytes. Null when no format can read it.
+        FileFormat* readerFor(const std::string& path, std::string_view head) const;
+        // The format to write `path` in, by its extension. Null when none can.
+        FileFormat* writerFor(const std::string& path) const;
+
+        // Open: every readable format, then "All readable files" first. Export: every writable format.
+        std::vector<FileFilter> openFilters() const;
+        std::vector<FileFilter> exportFilters() const;
+
+        // Reads `path` into `document` (new and empty) with the format readerFor() picks, or `formatId` when given. Unknown option keys
+        // and values of the wrong type are refused before the format runs. TaskCancelled becomes a result with `cancelled`.
+        IoResult importFile(const std::string& path, SketchDocument& document, const FormatOptions& options, TaskProgress& progress,
+                            const std::string& formatId = std::string()) const;
+        // Writes `document` to `path` in the format writerFor() picks, or `formatId`; written to a temporary file next to `path` and
+        // renamed over it, so a failed or cancelled export never leaves half a file.
+        IoResult exportFile(const SketchDocument& document, const std::string& path, const FormatOptions& options, TaskProgress& progress,
+                            const std::string& formatId = std::string()) const;
+
+    private:
+        std::vector<std::unique_ptr<FileFormat>> formats_;
+    };
+
+    // SVG, PDF / Illustrator and EPS (and, later, the PNG / EXR frame writers RenderJob has now).
+    void addStandardFormats(FormatRegistry& registry);
+
+    // Reads `text` as a value of the option's type (the type of its default): "true" / "false", a number, a string (one of `choices`
+    // when it has them) or a page list. How the CLI's --option key=value and the options dialog's text fields become values. False,
+    // with `problem` saying why, when it doesn't parse.
+    bool parseOptionValue(const FormatOption& option, const std::string& text, OptionValue& value, std::string& problem);
+
+    // Reads a list of pages such as "1,5,10" or "2-4, 9" (commas, semicolons or spaces between) into sorted, unique 1-based numbers.
+    // False, with `problem` saying why, when it is empty, malformed or names a page beyond `pageCount` (0: no limit known yet).
+    bool parsePageList(const std::string& text, std::size_t pageCount, std::vector<int>& pages, std::string& problem);
+}

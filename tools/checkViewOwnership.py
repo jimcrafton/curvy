@@ -18,7 +18,7 @@ With --sources it also reads src/ (headers and sources alike):
 - lambdas: a lambda capturing this (or [&] / [=]) stored in another object's onX: nothing removes it when this is freed.
 - text:    a byte-by-byte std::string <-> std::wstring copy, or a local widen / narrow helper: use utf8ToWide / wideToUtf8.
 - layers:  once headers and sources are in layer folders (docs/reorganize-plan.md), an include that goes up the layers
-           (base < document < services < scripting < ui < app), or a newui view header below ui.
+           (base < document < io < services < scripting < ui < app), or a newui view header below ui.
 ALLOWED keys for these: the held type (owned), Class::member (events), "<file stem>: <expression>" (lambdas, text, layers).
 
     python tools/checkViewOwnership.py --newui <newui include/newui> --headers <include/curvy> [--sources <src>] [--stamp <file>]
@@ -111,11 +111,11 @@ ALLOWED = {
 }
 
 ROLES = {"dialog", "session", "builder", "painter"}
-LAYERS = ("base", "document", "services", "scripting", "ui", "app")
+LAYERS = ("base", "document", "io", "services", "scripting", "ui", "app")
 NEWUI_VIEW_HEADERS = {"view", "subview", "controls", "frame", "rootview", "controllers", "dialog", "textfield", "listview",
                       "scrollview", "menus", "toolframe", "popup", "tabview", "treeview", "tableview", "splitview",
                       "application", "automation"}
-SKIPPED = {"io"}
+SKIPPED = set()   # folders under include/curvy and src not checked; the unported v1 code is in attic/, outside both
 
 EVENT = re.compile(r"^(?:mutable\s+)?std::function\s*<.*>\s+(\w+)\s*(?:=.*|\{\})?$")
 SMART = re.compile(r"\b(?:std::)?(unique_ptr|shared_ptr|make_unique|make_shared)\s*<\s*(?:const\s+)?((?:\w+::)*\w+)\s*>")
@@ -475,6 +475,9 @@ def selfTest():
         ("an include up the layers", "include/curvy/document/t.h",
          '#include "curvy/base/units.h"\n#include "curvy/ui/canvas/canvasview.h"\n#include <newui/subview.h>\n#include <newui/delegate.h>\n',
          "document", ["curvy/ui/canvas/canvasview.h", "newui/subview.h"]),
+        ("io sits between document and services", "src/io/svg/t.cpp",
+         '#include "curvy/document/sketchdocument.h"\n#include "curvy/io/fileformat.h"\n#include "curvy/services/settings.h"\n', "io",
+         ["curvy/services/settings.h"]),
         ("ui may include views, not app", "src/ui/t.cpp", '#include "curvy/app/x.h"\n#include <newui/subview.h>\n', "ui", ["curvy/app/x.h"]),
         ("flat files have no layer", "t.cpp", '#include "curvy/ui/canvas/canvasview.h"\n', None, []),
     ]

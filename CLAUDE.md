@@ -49,7 +49,10 @@ Running it from the tool (PowerShell), the way that works:
 
 ## Testing
 - Unit tests are GoogleTest only: the `curvyTests` executable, sources in `tests/`. Run affected tests while working, the full parallel run once 
-before saying a step is done. We do not use ctest
+before saying a step is done: `python tools/runTests.py` runs the tests the working tree's changes can affect (`--list` shows which);
+`python tools/runTests.py --all` runs every test split across processes, and is the run whose counts go in the tracker.
+`--times` lists the slowest suites of the last full run. A failure names the test, its message and the worker log to read
+(`out/testResults/worker-<n>.log`). Both run the built `curvyTests.exe`, so build first. We do not use ctest
   (no `add_test` / `gtest_discover_tests`), and no test or check code goes into the app: no `--check-*` flags in `main.cpp`, no `check()`
   methods in `src/`.
 - `curvyTests` links the same `curvy_core` library as `curvy.exe`. Code that tests need to reach (such as a dialog's session class)
@@ -65,12 +68,13 @@ before saying a step is done. We do not use ctest
 ## Layout
 - Headers go under `include/curvy/<layer>/` (every header, none under `src/`), sources under `src/<layer>/`, in the same folder;
   includes are `#include "curvy/<layer>/<stem>.h"`. `tests/` is flat.
-- The layers, lowest first: `base < document < services < scripting < ui < app`. A file includes its own layer and the ones before
+- The layers, lowest first: `base < document < io < services < scripting < ui < app`. A file includes its own layer and the ones before
   it, never one after; below `ui`, only newui's core (Delegate, Model, UndoStack, Color, geometry, actions), never a view.
   `tools/checkViewOwnership.py` (rule `layers`) fails the build on an include that goes up.
   - `base`: plain values and arithmetic, no newui (units, colour spaces, curve fitting, rulers, UTF-8).
   - `document`: the document and what it is made of (graph, objects, nodes, render, selection, swatches, trace layer, snapping,
     strokes, the timeline's rows and curves).
+  - `io`: file formats other than `.curvy` (SVG, PDF, EPS), all behind `fileformat.h`'s `Importer` / `Exporter` / `FormatRegistry`.
   - `services`: what the editor keeps besides the document (commands, key map, settings, tasks, messages).
   - `scripting`: the `curvy` Python module and script checks; reaches the editor only through its hosts in `scriptmodule.h`.
   - `ui/<feature>`: views and controllers, one folder per feature (`workspace`, `canvas`, `widgets`, `tools`, `graph`, `panels`,
@@ -78,8 +82,8 @@ before saying a step is done. We do not use ctest
   - `app`: `main`, `curvyCli`.
 - A new file goes in the folder of its layer; a UI file in the folder of its feature. Each layer's `src/<layer>/CLAUDE.md` says what
   belongs there.
-- `attic/v1-io` holds the v1 code (SVG, PDF, EPS) that is not built and not ported to v2: never use it as an example. Ported code goes
-  in a new `io` layer between `document` and `services`.
+- `attic/v1-io` holds the v1 code (SVG, PDF, EPS) that is not built and not yet ported to v2: never use it as an example of how to
+  write curvy code. It is ported onto the `io` layer's interface step by step (`docs/io-plan.md`, FF-02).
 - `docs/design.md` research notes and phased plan. `docs/architecture.md` how v2 is put together (the document, undo, drawing, tools,
   commands, the workspace controllers); keep it current when one of those changes.
 - `.claude/skills/` project skills: `html-mockup-to-newui` (HTML mockup to newui `.newui` UI document) and
