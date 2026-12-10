@@ -77,11 +77,25 @@ namespace curvy::settingsdialog {
 
         newui::RootView& root() { return root_; }
 
-        // Gives the Keyboard page the commands and a working copy of the key map; `changed` is called after each edit. Call before wire().
+        // Puts the Keyboard page in place of the loaded pageKeyboard with the commands and a working copy of the key map; `changed` is called after
+        // each edit. A dialog without the page gets none.
         void setKeyboard(const CommandRegistry& commands, KeyMap& keys, const newui::ActionContextTree& tree, std::function<void()> changed) {
-            keyboard_ = std::make_unique<KeyboardPage>(root_, commands, keys, tree, std::move(changed));
+            auto* placeholder = find<newui::SubView>("pageKeyboard");
+            if (placeholder == nullptr) {
+                return;
+            }
+            auto* page = new KeyboardPage(commands, keys, tree);
+            if (!page->takePlaceOf(*placeholder)) {
+                page->free();
+                return;
+            }
+            keyboard_ = page;
+            keyboardChanged_ = keyboard_->onChanged.add([changed = std::move(changed)](KeyboardPage&) {
+                changed();
+                return newui::SyncReturn(newui::SyncReturn::Handled);
+            });
         }
-        KeyboardPage* keyboard() { return keyboard_.get(); }
+        KeyboardPage* keyboard() { return keyboard_; }
 
         void wire(const std::function<void(newui::DialogResult)>& closeWith) {
             using namespace newui;
@@ -172,9 +186,6 @@ namespace curvy::settingsdialog {
                    [this] { return working_.traceLook.snapSize; });
 
             wireScriptEditor();
-            if (keyboard_ != nullptr) {
-                keyboard_->wire();
-            }
 
             if (auto* hexField = find<TextField>("canvasBackgroundHex")) {
                 auto commit = [this, hexField] {
@@ -524,7 +535,8 @@ namespace curvy::settingsdialog {
         Settings& working_;
         std::function<void(const Settings&)> changed_;
         std::vector<std::function<void()>> syncs_;
-        std::unique_ptr<KeyboardPage> keyboard_;
+        KeyboardPage* keyboard_ = nullptr;   // the dialog's view tree owns it
+        newui::ScopedConnection keyboardChanged_;
         std::size_t page_ = 0;
         bool updating_ = false;
     };

@@ -78,6 +78,7 @@ add_library(curvy_core STATIC
     src/document/shapegeometry.cpp
     src/ui/graph/graphoverviews.cpp
     src/ui/widgets/numberscrubber.cpp
+    src/ui/widgets/placeholder.cpp
     src/ui/graph/graphview.cpp
     src/ui/graph/pointtable.cpp
     src/document/sketchnodes.cpp

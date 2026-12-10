@@ -1,13 +1,11 @@
 #include "curvy/ui/graph/graphcrumbs.h"
 
+#include "curvy/ui/widgets/placeholder.h"
 #include "curvy/ui/workspace/theme.h"
 
-#include <newui/layout.h>
 #include <newui/viewstyle.h>
 
-#include <algorithm>
 #include <cmath>
-#include <memory>
 
 namespace curvy {
 
@@ -19,32 +17,11 @@ namespace curvy {
     }
 
     bool GraphCrumbs::takePlaceOf(SubView& placeholder) {
-        auto* host = dynamic_cast<SubView*>(placeholder.parent());
         auto* label = dynamic_cast<Label*>(placeholder.findView("graphCrumb"));
-        if (host == nullptr || label == nullptr || label->parent() != &placeholder) {
+        if (label == nullptr || label->parent() != &placeholder || !curvy::takePlaceOf(placeholder, *this)) {
             return false;
         }
-        const std::vector<SubView*>& siblings = host->childViews();
-        const std::size_t index = std::size_t(std::find(siblings.begin(), siblings.end(), &placeholder) - siblings.begin());
-
-        auto layout = std::make_unique<FlexLayout>(Orientation::Horizontal);
-        if (const auto* loaded = dynamic_cast<const FlexLayout*>(placeholder.layout())) {
-            layout->setOrientation(loaded->orientation());
-            layout->setMainAxisAlignment(loaded->mainAxisAlignment());
-            layout->setCrossAxisAlignment(loaded->crossAxisAlignment());
-            layout->setSpacing(loaded->spacing());
-            layout->setPadding(loaded->padding());
-        }
-        setLayout(std::move(layout));
-        setBounds(placeholder.bounds());
-        setDesiredSize(placeholder.desiredSize());
-
-        label->setParent(this);
         current_ = label;
-        placeholder.free();   // its name goes with it, before this one takes it again in the window's names
-        setName("graphCrumbs");
-        host->addChild(this);
-        host->reorderChild(this, index);
         return true;
     }
 

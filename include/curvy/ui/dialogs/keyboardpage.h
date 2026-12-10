@@ -5,9 +5,9 @@
 
 #include <newui/actioncontext.h>
 #include <newui/controls.h>
-#include <newui/rootview.h>
+#include <newui/delegate.h>
+#include <newui/subview.h>
 
-#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -15,15 +15,21 @@
 namespace curvy {
 
     // The Keyboard page of the Settings dialog (docs/mockups/settingsKeyboard.html, pageKeyboard in Resources/settings.newui): the command list with each
-    // command's keys, and the editor for the selected command. It edits the KeyMap it is given (the dialog's working copy) and calls `changed` after
+    // command's keys, and the editor for the selected command. It edits the KeyMap it is given (the dialog's working copy) and raises onChanged after
     // every edit so the app can re-bind its Actions live, like the rest of the dialog.
+    //
+    // The page is a view: it takes the place of the loaded pageKeyboard (takePlaceOf) and belongs to the dialog's view tree.
     // @reflect ignore=true
-    class KeyboardPage {
+    class KeyboardPage : public newui::SubView {
     public:
-        KeyboardPage(newui::RootView& root, const CommandRegistry& commands, KeyMap& keys, const newui::ActionContextTree& tree, std::function<void()> changed);
+        KeyboardPage(const CommandRegistry& commands, KeyMap& keys, const newui::ActionContextTree& tree);
 
-        // Finds the page's controls and hooks their events; a dialog without the page is left alone.
-        void wire();
+        // Stands in for the loaded page (curvy::takePlaceOf), then finds its controls and hooks their events. False, changing nothing, when the
+        // placeholder has no parent.
+        bool takePlaceOf(newui::SubView& placeholder);
+
+        // After every edit of the key map.
+        newui::Delegate<KeyboardPage> onChanged;
         // Rebuilds the list (search text and context filter applied) and the editor from the key map.
         void refresh();
 
@@ -60,15 +66,16 @@ namespace curvy {
         static std::string contextTitle(const std::string& context);
 
     private:
+        void wire();
         void rebuildList();
         void refreshDetail();
         void edited();
+        void setLabel(const char* name, const std::string& text);
+        void setButtonEnabled(const char* name, bool enabled);
 
-        newui::RootView& root_;
         const CommandRegistry& commands_;
         KeyMap& keys_;
         const newui::ActionContextTree& tree_;
-        std::function<void()> changed_;
 
         newui::ListView* list_ = nullptr;
         newui::TextField* search_ = nullptr;

@@ -37,7 +37,6 @@ import sys
 
 ALLOWED = {
     "views": {
-        "KeyboardPage",
         # Found by this check (2026-12-02), not yet decided (docs/view-ownership-plan.md, "Found by the check").
         "Session",                  # the asset properties, new document, palette from image and settings dialog sessions
         "CommandPaletteSession",

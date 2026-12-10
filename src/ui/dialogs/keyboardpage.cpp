@@ -1,33 +1,36 @@
 #include "curvy/ui/dialogs/keyboardpage.h"
 
 #include "curvy/base/utf8.h"
+#include "curvy/ui/widgets/placeholder.h"
 
 #include <newui/keyboard_constants.h>
 #include <newui/models.h>
+#include <newui/rootview.h>
 
 #include <algorithm>
+#include <functional>
 
 namespace curvy {
 
     namespace {
 
         template <typename T>
-        T* findAs(newui::RootView& root, const char* name) {
-            return dynamic_cast<T*>(root.findView(name));
+        T* findAs(newui::View& page, const char* name) {
+            return dynamic_cast<T*>(page.findView(name));
         }
 
-        void setLabel(newui::RootView& root, const char* name, const std::string& text) {
-            if (auto* label = findAs<newui::Label>(root, name)) {
-                label->setText(text);
-            }
-        }
+    }
 
-        void setEnabled(newui::RootView& root, const char* name, bool enabled) {
-            if (auto* button = findAs<newui::Button>(root, name)) {
-                button->setEnabled(enabled);
-            }
+    void KeyboardPage::setLabel(const char* name, const std::string& text) {
+        if (auto* label = findAs<newui::Label>(*this, name)) {
+            label->setText(text);
         }
+    }
 
+    void KeyboardPage::setButtonEnabled(const char* name, bool enabled) {
+        if (auto* button = findAs<newui::Button>(*this, name)) {
+            button->setEnabled(enabled);
+        }
     }
 
     std::string KeyboardPage::contextTitle(const std::string& context) {
@@ -52,34 +55,44 @@ namespace curvy {
         return context;
     }
 
-    KeyboardPage::KeyboardPage(newui::RootView& root, const CommandRegistry& commands, KeyMap& keys, const newui::ActionContextTree& tree,
-                               std::function<void()> changed)
-        : root_(root), commands_(commands), keys_(keys), tree_(tree), changed_(std::move(changed)) {}
+    KeyboardPage::KeyboardPage(const CommandRegistry& commands, KeyMap& keys, const newui::ActionContextTree& tree)
+        : commands_(commands), keys_(keys), tree_(tree) {
+        setName("pageKeyboard");
+        setVisible(true);
+    }
+
+    bool KeyboardPage::takePlaceOf(newui::SubView& placeholder) {
+        if (!curvy::takePlaceOf(placeholder, *this)) {
+            return false;
+        }
+        wire();
+        return true;
+    }
 
     void KeyboardPage::wire() {
         using namespace newui;
-        list_ = findAs<ListView>(root_, "keyboardList");
+        list_ = findAs<ListView>(*this, "keyboardList");
         if (list_ == nullptr) {
             return;
         }
-        list_->onSelectionChanged += [this](ListView& changed) {
+        connect(list_->onSelectionChanged, [this](ListView& changed) {
             const std::optional<std::size_t> index = changed.selectedIndex();
             if (!updating_ && index.has_value() && *index < listed_.size()) {
                 select(listed_[*index]);
             }
             return SyncReturn::Handled;
-        };
+        });
 
-        search_ = findAs<TextField>(root_, "keyboardSearch");
+        search_ = findAs<TextField>(*this, "keyboardSearch");
         if (search_ != nullptr) {
-            search_->onKeyUp += [this](View&, std::uint32_t, int, int, std::uint32_t) {
+            connect(search_->onKeyUp, [this](View&, std::uint32_t, int, int, std::uint32_t) {
                 setSearch(wideToUtf8(search_->text()));
                 return SyncReturn::Ignored;
-            };
+            });
         }
 
         auto fillDropDown = [this](const char* name, bool withAll) {
-            auto* box = findAs<DropDownList>(root_, name);
+            auto* box = findAs<DropDownList>(*this, name);
             if (box == nullptr) {
                 return static_cast<DropDownList*>(nullptr);
             }
@@ -96,42 +109,42 @@ namespace curvy {
         };
         filter_ = fillDropDown("keyboardContextFilter", true);
         if (filter_ != nullptr) {
-            filter_->onSelectionChanged += [this](DropDownList& changed) {
+            connect(filter_->onSelectionChanged, [this](DropDownList& changed) {
                 const std::optional<std::size_t> index = changed.selectedIndex();
                 if (!updating_ && index.has_value()) {
                     setFilterContext(*index == 0 ? std::string() : KeyMap::contexts()[*index - 1]);
                 }
                 return SyncReturn::Handled;
-            };
+            });
         }
         contextBox_ = fillDropDown("keyboardContext", false);
         if (contextBox_ != nullptr) {
-            contextBox_->onSelectionChanged += [this](DropDownList& changed) {
+            connect(contextBox_->onSelectionChanged, [this](DropDownList& changed) {
                 const std::optional<std::size_t> index = changed.selectedIndex();
                 if (!updating_ && index.has_value()) {
                     setContext(KeyMap::contexts()[*index]);
                 }
                 return SyncReturn::Handled;
-            };
+            });
         }
 
-        capture_ = findAs<TextField>(root_, "keyboardCapture");
+        capture_ = findAs<TextField>(*this, "keyboardCapture");
         if (capture_ != nullptr) {
             capture_->setWantsTabKey(true);
             capture_->inputTraits().setReadOnly(true);   // the field shows the chosen key; typed characters never edit it
-            capture_->onKeyDown += [this](View&, std::uint32_t mask, int, int, std::uint32_t vk) {
+            connect(capture_->onKeyDown, [this](View&, std::uint32_t mask, int, int, std::uint32_t vk) {
                 capture(vk, mask);
                 return SyncReturn::Handled;
-            };
-            capture_->onKeyPress += [](View&, std::uint32_t, int, int, std::uint32_t) { return SyncReturn::Handled; };   // no typed characters
+            });
+            connect(capture_->onKeyPress, [this](View&, std::uint32_t, int, int, std::uint32_t) { return SyncReturn::Handled; });   // no typed characters
         }
 
         const auto click = [this](const char* name, std::function<void()> action) {
-            if (auto* button = findAs<Button>(root_, name)) {
-                button->onClick += [action](Control&) {
+            if (auto* button = findAs<Button>(*this, name)) {
+                connect(button->onClick, [action](Control&) {
                     action();
                     return SyncReturn::Handled;
-                };
+                });
             }
         };
         click("keyboardAdd", [this] { addPending(); });
@@ -223,7 +236,9 @@ namespace curvy {
         note_ = "Press the second key of the key sequence.";
         refreshDetail();
         if (capture_ != nullptr) {
-            root_.setFocusedSubView(capture_);
+            if (newui::RootView* root = rootView()) {
+                root->setFocusedSubView(capture_);
+            }
         }
         return true;
     }
@@ -337,16 +352,16 @@ namespace curvy {
             waitingForSecondKey_ = false;
         }
         const CommandRegistry::Entry* entry = selected_.empty() ? nullptr : commands_.find(selected_);
-        setLabel(root_, "keyboardCommandTitle", entry != nullptr ? entry->title : "No command selected");
-        setLabel(root_, "keyboardCommandInfo", entry != nullptr ? entry->id + " - " + entry->category : "");
+        setLabel("keyboardCommandTitle", entry != nullptr ? entry->title : "No command selected");
+        setLabel("keyboardCommandInfo", entry != nullptr ? entry->id + " - " + entry->category : "");
         std::string keys;
         const std::vector<KeyMap::Key> current = entry != nullptr ? keys_.keysFor(selected_, context_) : std::vector<KeyMap::Key>();
         for (const KeyMap::Key& key : current) {
             keys += (keys.empty() ? "" : ", ") + KeyMap::formatKey(key);
         }
-        setLabel(root_, "keyboardKeys", keys.empty() ? "none" : keys);
-        setLabel(root_, "keyboardConflict", conflictText());
-        setLabel(root_, "keyboardNote", note_.empty() ? "Esc, Space and bare modifier keys cannot be assigned." : note_);
+        setLabel("keyboardKeys", keys.empty() ? "none" : keys);
+        setLabel("keyboardConflict", conflictText());
+        setLabel("keyboardNote", note_.empty() ? "Esc, Space and bare modifier keys cannot be assigned." : note_);
         if (capture_ != nullptr) {
             updating_ = true;
             capture_->inputTraits().setReadOnly(false);   // read-only also stops setText
@@ -360,17 +375,15 @@ namespace curvy {
             contextBox_->setSelectedIndex(std::size_t(found - KeyMap::contexts().begin()));
             updating_ = false;
         }
-        setEnabled(root_, "keyboardAdd", entry != nullptr && pending_.has_value() && !waitingForSecondKey_);
-        setEnabled(root_, "keyboardSecondKey", pending_.has_value() && !pending_->isSequence() && !waitingForSecondKey_);
-        setEnabled(root_, "keyboardRemove", !current.empty());
-        setEnabled(root_, "keyboardResetCommand", entry != nullptr && keys_.isOverridden(selected_));
+        setButtonEnabled("keyboardAdd", entry != nullptr && pending_.has_value() && !waitingForSecondKey_);
+        setButtonEnabled("keyboardSecondKey", pending_.has_value() && !pending_->isSequence() && !waitingForSecondKey_);
+        setButtonEnabled("keyboardRemove", !current.empty());
+        setButtonEnabled("keyboardResetCommand", entry != nullptr && keys_.isOverridden(selected_));
     }
 
     void KeyboardPage::edited() {
         refresh();
-        if (changed_) {
-            changed_();
-        }
+        onChanged.syncCall(*this);
     }
 
 }

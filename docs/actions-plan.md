@@ -162,6 +162,8 @@ tests in `tests/test_scriptmodule.cpp` and `docs/py-curvy-module.md` in the same
   (only commands with a key in that context), the selected command's editor (context dropdown, keys, capture field, Add / Unbind / Reset command /
   Reset all keys), and a conflict line (same context: "already used by"; overlapping context: "also used by ...; the more specific context wins").
   The capture field takes the next key combination (Tab included); Esc, Space and bare modifiers are refused with a note.
+  Since CQ-02 step 9 (2026-12-09) the page is a `SubView`: the session makes it and it takes the place of the loaded `pageKeyboard`
+  (`curvy::takePlaceOf`, `ui/widgets/placeholder.h`), keeping its name, place among the cards and controls; edits raise its `onChanged`.
 - `SettingsDialog::run` takes an optional `Keyboard` (commands, the real KeyMap, the context tree, an apply callback). The page edits a working copy;
   every edit calls `WorkspaceController::applyKeyMap` (re-binds each Action live), OK keeps it and writes `keymap.json5`, Cancel re-applies the original.
   The footer "Reset page" on the Keyboard page resets all keys. `SettingsPage::Keyboard` exists but `Settings::resetPage` does nothing for it.

@@ -22,6 +22,7 @@ namespace {
         made.host = owner.make<newui::SubView>();
         made.host->addChild(new newui::SubView());
         made.row = new newui::SubView();
+        made.row->setName("graphCrumbs");
         made.host->addChild(made.row);
         made.host->addChild(new newui::SubView());
         auto layout = std::make_unique<newui::FlexLayout>(newui::Orientation::Horizontal);

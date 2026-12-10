@@ -20,8 +20,8 @@ namespace curvy {
     public:
         GraphCrumbs();
 
-        // Stands in for `placeholder` (the loaded row): takes its bounds, desired size, layout settings and its graphCrumb label, goes where it was
-        // among its parent's children and frees it. Returns false, changing nothing, when the placeholder has no parent or no graphCrumb label.
+        // Stands in for `placeholder` (the loaded row) with curvy::takePlaceOf (placeholder.h), its graphCrumb label becoming the current level's.
+        // Returns false, changing nothing, when the placeholder has no parent or no graphCrumb label of its own.
         bool takePlaceOf(newui::SubView& placeholder);
 
         // names: the levels from the root to the current one (GraphView::levelNames()).

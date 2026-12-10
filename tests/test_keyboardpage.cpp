@@ -67,6 +67,16 @@ TEST_F(KeyboardPageTest, theNavButtonShowsTheKeyboardPage) {
     EXPECT_TRUE(find<newui::View>("pageKeyboard")->isVisible());
 }
 
+TEST_F(KeyboardPageTest, thePageIsTheDialogsViewInThePlaceOfTheLoadedOne) {
+    ASSERT_NE(nullptr, page_);
+    EXPECT_EQ(find<newui::View>("pageKeyboard"), page_) << "the loaded page is gone; the KeyboardPage took its name";
+    newui::View* pages = find<newui::View>("settingsPages");
+    ASSERT_NE(nullptr, pages);
+    ASSERT_EQ(pages->childViews().size(), std::size(curvy::settingsdialog::kPages));
+    EXPECT_EQ(pages->childViews().back(), page_) << "the cards are shown by index: it keeps the loaded page's place";
+    EXPECT_NE(nullptr, page_->findView("keyboardCapture")) << "the loaded page's controls are the page's own";
+}
+
 TEST_F(KeyboardPageTest, listsEveryCommandWithItsKeys) {
     ASSERT_EQ(4u, page_->listedCommands().size());
     EXPECT_EQ("Undo   [Ctrl+Z]", page_->rowText("edit.undo"));
