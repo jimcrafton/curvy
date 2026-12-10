@@ -209,8 +209,14 @@ TEST_F(AssetPanelTest, pastingAnInstanceRunsItsOnCreatedWithReasonPastedInsideTh
         "    { id: 2, type: 'transform', name: 'xf', inputs: [1] } ] } }"));
     names_.push_back("evtCopy");
     std::string clipboard;
-    window().graph().setClipboard = [&](const std::string& text) { clipboard = text; };
-    window().graph().getClipboard = [&]() { return clipboard; };
+    const newui::ScopedConnection setting = window().graph().setClipboard.add([&](curvy::GraphView&, const std::string& text) {
+        clipboard = text;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
+    const newui::ScopedConnection getting = window().graph().getClipboard.add([&](curvy::GraphView&, std::string& text) {
+        text = clipboard;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
 
     const curvy::NodeRef instance = document().addGraphNode("evtCopy");   // added with the API: no event
     selection().set(instance);

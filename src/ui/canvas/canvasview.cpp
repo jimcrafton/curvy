@@ -226,7 +226,9 @@ namespace curvy {
         }
 
         if (auto* full = dynamic_cast<RenderNode*>(renderer)) {
-            full->setIsolated(isolatedUid ? isolatedUid() : 0u);
+            std::uint32_t isolated = 0u;
+            isolatedUid.syncCallFirst(*this, isolated);
+            full->setIsolated(isolated);
             // A node shown on purpose (Display Node on a layer) goes through the document's renderer as if it were wired in.
             const jitnodes::NodeId shown = document_->network().displayNode();
             const bool geometryShown = shown != jitnodes::invalidNodeId && document_->network().hasNode(shown) &&
@@ -288,7 +290,11 @@ namespace curvy {
     }
 
     SyncReturn CanvasView::handleKeyDown(View&, std::uint32_t keyMask, int, int, std::uint32_t vkCode) {
-        return onKeyFilter && onKeyFilter(keyMask, vkCode) ? SyncReturn::Handled : SyncReturn::Ignored;
+        return filterKey(keyMask, vkCode) ? SyncReturn::Handled : SyncReturn::Ignored;
+    }
+
+    bool CanvasView::filterKey(std::uint32_t keyMask, std::uint32_t vkCode) {
+        return onKeyFilter.syncCallFirst(*this, keyMask, vkCode).handled();
     }
 
     void CanvasView::setRulersVisible(bool visible) {
@@ -428,9 +434,7 @@ namespace curvy {
             trace.paint(ctx, toView(BLPoint(0.0, 0.0)), double(zoom_), !traceRigByTool.call(false));
             paintGuides(ctx, client);
         }
-        if (onPaintTop) {
-            onPaintTop(ctx);
-        }
+        onPaintTop(*this, ctx);
         if (document_ != nullptr && rulersVisible_) {
             ctx.set_fill_style(BLRgba32(Theme::argb(Theme::current().slot)));
             ctx.fill_rect(BLRect(client.left(), client.top(), Rulers::kThickness, Rulers::kThickness));

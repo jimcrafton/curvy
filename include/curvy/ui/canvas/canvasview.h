@@ -97,11 +97,14 @@ namespace curvy {
         // Return true when the press / key was used.
         newui::Callback<bool(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys)> onPressFilter;
         newui::Callback<bool(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys)> onDoubleClickFilter;
-        std::function<bool(std::uint32_t keyMask, std::uint32_t vkCode)> onKeyFilter;
+        // A listener that used the key returns Handled.
+        newui::Delegate<CanvasView, std::uint32_t, std::uint32_t> onKeyFilter;
         // Painted over everything the canvas draws.
-        std::function<void(BLContext& ctx)> onPaintTop;
+        newui::Delegate<CanvasView, BLContext&> onPaintTop;
         // The uid of the layer or group being isolated (the rest is shown faded), or 0; handed to the render node on every paint.
-        std::function<std::uint32_t()> isolatedUid;
+        newui::Delegate<CanvasView, std::uint32_t&> isolatedUid;
+        // Calls onKeyFilter; true when a listener used the key.
+        bool filterKey(std::uint32_t keyMask, std::uint32_t vkCode);
         // True while the trace sheet should show although the trace layer has no shapes yet (a trace tool is the current tool).
         newui::Callback<bool()> traceSheetActive;
         // True while the current tool paints the perspective rig itself (the Perspective tool), so the trace layer leaves it out.

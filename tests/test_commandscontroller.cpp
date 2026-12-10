@@ -9,14 +9,14 @@
 
 namespace {
 
-    // A second CommandsController beside the window's own, over the window's views. It never registers actions with the loop's
-    // contexts, so the window's stay as they are.
+    // A second CommandsController beside the window's own, over the window's views. It never calls registerActions, so the window's
+    // contexts stay as they are; the actions of commands it define()s are unregistered when it is freed.
     class CommandsControllerTest : public curvytest::WorkspaceTest {
     protected:
         void SetUp() override {
             WorkspaceTest::SetUp();
-            commands_ = frame_.rootView().createOwned<curvy::CommandsController>(frame_, window().workspace(), newui::RunLoop::current(),
-                                                                                 window().canvas(), window().graph(), noSettings_);
+            commands_ = frame_.rootView().createOwned<curvy::CommandsController>(frame_, window().workspace(), window().canvas(),
+                                                                                 window().graph(), noSettings_);
         }
 
         void TearDown() override {

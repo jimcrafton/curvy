@@ -11,7 +11,10 @@ namespace {
     protected:
         void SetUp() override {
             curvytest::WorkspaceTest::SetUp();
-            window().panels().presentMenu =[this](const std::vector<PanelMenuEntry>& entries, const newui::Point&) { shown_ = entries; };
+            window().panels().onPresentMenu += [this](curvy::PanelsController&, const std::vector<PanelMenuEntry>& entries, const newui::Point&) {
+                shown_ = entries;
+                return newui::SyncReturn(newui::SyncReturn::Handled);
+            };
         }
 
         std::vector<PanelMenuEntry> shown_;   // what the last menu would have shown

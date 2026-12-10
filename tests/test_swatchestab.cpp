@@ -311,7 +311,11 @@ TEST_F(SwatchesTabTest, renamingASwatchFromTheMenuSelectsItsNameReadyToTypeOver)
 
 TEST_F(SwatchesTabTest, theMenusAskTheOwnerToShowThemWhereTheButtonsAre) {
     std::size_t shown = 0;
-    window().panels().presentMenu =[&](const std::vector<curvy::PanelMenuEntry>& entries, const newui::Point&) { shown = entries.size(); };
+    const newui::ScopedConnection menu = window().panels().onPresentMenu.add(
+        [&shown](curvy::PanelsController&, const std::vector<curvy::PanelMenuEntry>& entries, const newui::Point&) {
+            shown = entries.size();
+            return newui::SyncReturn(newui::SyncReturn::Handled);
+        });
     auto* more = dynamic_cast<newui::Button*>(window().documentPanel().findView("moreButton"));
     ASSERT_NE(more, nullptr);
     more->onClick(*more);

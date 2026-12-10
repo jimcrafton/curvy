@@ -135,7 +135,7 @@ namespace curvy {
             }
         };
         click("keyboardAdd", [this] { addPending(); });
-        click("keyboardChord", [this] { startChord(); });
+        click("keyboardSecondKey", [this] { startSequence(); });
         click("keyboardRemove", [this] { unbind(); });
         click("keyboardResetCommand", [this] { resetCommand(); });
         click("keyboardResetAll", [this] { resetAll(); });
@@ -184,23 +184,23 @@ namespace curvy {
     bool KeyboardPage::capture(std::uint32_t key, std::uint32_t mask) {
         const KeyMap::Key pressed{key, mask};
         if (KeyMap::formatKey(KeyMap::Key{key, 0}).empty()) {
-            return false;   // a modifier on its way to a chord, or a key with no name
+            return false;   // a modifier on its way to a key combination, or a key with no name
         }
-        if (chordNext_ && pending_.has_value()) {
-            chordNext_ = false;
-            KeyMap::Key chord = *pending_;
-            chord.key2 = key;
-            chord.mask2 = mask;
-            if (KeyMap::isReserved(chord)) {
+        if (waitingForSecondKey_ && pending_.has_value()) {
+            waitingForSecondKey_ = false;
+            KeyMap::Key sequence = *pending_;
+            sequence.secondKey = key;
+            sequence.secondMask = mask;
+            if (KeyMap::isReserved(sequence)) {
                 note_ = KeyMap::formatKey(pressed) + " cannot be the second key: Esc and Space belong to the rings and the pan.";
             } else {
-                pending_ = chord;
+                pending_ = sequence;
                 note_.clear();
             }
             refreshDetail();
-            return !KeyMap::isReserved(chord);
+            return !KeyMap::isReserved(sequence);
         }
-        chordNext_ = false;
+        waitingForSecondKey_ = false;
         if (KeyMap::isReserved(pressed)) {
             pending_.reset();
             note_ = KeyMap::formatKey(pressed) + " cannot be assigned: Esc and Space belong to the rings and the pan.";
@@ -215,12 +215,12 @@ namespace curvy {
         return pending_.has_value();
     }
 
-    bool KeyboardPage::startChord() {
-        if (!pending_.has_value() || pending_->isChord()) {
+    bool KeyboardPage::startSequence() {
+        if (!pending_.has_value() || pending_->isSequence()) {
             return false;
         }
-        chordNext_ = true;
-        note_ = "Press the second key of the chord.";
+        waitingForSecondKey_ = true;
+        note_ = "Press the second key of the key sequence.";
         refreshDetail();
         if (capture_ != nullptr) {
             root_.setFocusedSubView(capture_);
@@ -232,7 +232,7 @@ namespace curvy {
         if (!pending_.has_value() || selected_.empty()) {
             return false;
         }
-        chordNext_ = false;
+        waitingForSecondKey_ = false;
         std::vector<KeyMap::Key> keys = keys_.keysFor(selected_, context_);
         if (std::find(keys.begin(), keys.end(), *pending_) == keys.end()) {
             keys.push_back(*pending_);
@@ -334,7 +334,7 @@ namespace curvy {
 
     void KeyboardPage::refreshDetail() {
         if (!pending_.has_value()) {
-            chordNext_ = false;
+            waitingForSecondKey_ = false;
         }
         const CommandRegistry::Entry* entry = selected_.empty() ? nullptr : commands_.find(selected_);
         setLabel(root_, "keyboardCommandTitle", entry != nullptr ? entry->title : "No command selected");
@@ -350,7 +350,7 @@ namespace curvy {
         if (capture_ != nullptr) {
             updating_ = true;
             capture_->inputTraits().setReadOnly(false);   // read-only also stops setText
-            capture_->setText(pending_.has_value() ? utf8ToWide(KeyMap::formatKey(*pending_) + (chordNext_ ? ", ..." : "")) : std::wstring());
+            capture_->setText(pending_.has_value() ? utf8ToWide(KeyMap::formatKey(*pending_) + (waitingForSecondKey_ ? ", ..." : "")) : std::wstring());
             capture_->inputTraits().setReadOnly(true);
             updating_ = false;
         }
@@ -360,8 +360,8 @@ namespace curvy {
             contextBox_->setSelectedIndex(std::size_t(found - KeyMap::contexts().begin()));
             updating_ = false;
         }
-        setEnabled(root_, "keyboardAdd", entry != nullptr && pending_.has_value() && !chordNext_);
-        setEnabled(root_, "keyboardChord", pending_.has_value() && !pending_->isChord() && !chordNext_);
+        setEnabled(root_, "keyboardAdd", entry != nullptr && pending_.has_value() && !waitingForSecondKey_);
+        setEnabled(root_, "keyboardSecondKey", pending_.has_value() && !pending_->isSequence() && !waitingForSecondKey_);
         setEnabled(root_, "keyboardRemove", !current.empty());
         setEnabled(root_, "keyboardResetCommand", entry != nullptr && keys_.isOverridden(selected_));
     }

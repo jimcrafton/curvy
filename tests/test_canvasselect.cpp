@@ -101,7 +101,7 @@ namespace {
             window().document().addCircle(group_, 520.0f, 400.0f, 30.0f, newui::Color(0.0f, 1.0f, 1.0f, 1.0f));
         }
 
-        bool escape() { return canvas().onKeyFilter(0, newui::vkEscape); }
+        bool escape() { return canvas().filterKey(0, newui::vkEscape); }
         bool dimmed(double x, double y) {
             const auto hit = canvas().shapeAt(at(x, y));
             return hit.has_value() && selection().isShapeKeyDimmed(hit->key);
@@ -193,7 +193,7 @@ TEST_F(CanvasSelectTest, theSelectionIsSharedWithTheGraphView) {
 }
 
 TEST_F(CanvasSelectTest, spaceHeldStillPansInsteadOfSelecting) {
-    canvas().onKeyFilter(0, newui::vkSpaceBar);
+    canvas().filterKey(0, newui::vkSpaceBar);
     EXPECT_TRUE(press(100.0, 100.0));
     EXPECT_TRUE(selection().empty());
     canvas().onMouseUp(canvas(), at(100.0, 100.0), newui::mbmLeftButton, 0);
@@ -453,7 +453,7 @@ TEST_F(MarqueeTest, aPolygonTakesOnePressPerCornerAndClosesWithEnter) {
     drag({{50.0, 150.0}, {50.0, 150.0}});
     EXPECT_TRUE(window().marquee().polygonOpen());
     EXPECT_TRUE(window().marquee().canClose());
-    EXPECT_TRUE(canvas().onKeyFilter(0, newui::vkReturn));
+    EXPECT_TRUE(canvas().filterKey(0, newui::vkReturn));
     EXPECT_FALSE(window().marquee().active());
     EXPECT_EQ(selection().items().size(), 1u);
 }
@@ -473,18 +473,18 @@ TEST_F(MarqueeTest, aPolygonClosesOnAPressNearItsFirstCorner) {
 TEST_F(MarqueeTest, escapeCancelsAPolygon) {
     settings_.selectRegion = curvy::Settings::SelectRegion::Polygon;
     drag({{50.0, 50.0}, {50.0, 50.0}});
-    EXPECT_TRUE(canvas().onKeyFilter(0, newui::vkEscape));
+    EXPECT_TRUE(canvas().filterKey(0, newui::vkEscape));
     EXPECT_FALSE(window().marquee().active());
     EXPECT_TRUE(selection().empty());
 }
 
 TEST_F(MarqueeTest, theMKeyCyclesTheRegionShape) {
     EXPECT_EQ(settings_.selectRegion, curvy::Settings::SelectRegion::Rectangle);
-    EXPECT_TRUE(canvas().onKeyFilter(0, newui::vkLetterM));
+    EXPECT_TRUE(canvas().filterKey(0, newui::vkLetterM));
     EXPECT_EQ(settings_.selectRegion, curvy::Settings::SelectRegion::Ellipse);
-    canvas().onKeyFilter(0, newui::vkLetterM);
-    canvas().onKeyFilter(0, newui::vkLetterM);
-    canvas().onKeyFilter(0, newui::vkLetterM);
+    canvas().filterKey(0, newui::vkLetterM);
+    canvas().filterKey(0, newui::vkLetterM);
+    canvas().filterKey(0, newui::vkLetterM);
     EXPECT_EQ(settings_.selectRegion, curvy::Settings::SelectRegion::Rectangle);
 }
 
@@ -589,27 +589,27 @@ TEST_F(MarqueeTest, aScriptCanRegisterACommandWithAKeyAndRegisteringAgainReplace
 TEST_F(MarqueeTest, escapeClearsTheSelectionAndLeavesAnEmptyOneAlone) {
     press(100.0, 100.0);
     ASSERT_FALSE(selection().empty());
-    EXPECT_TRUE(canvas().onKeyFilter(0, newui::vkEscape));
+    EXPECT_TRUE(canvas().filterKey(0, newui::vkEscape));
     EXPECT_TRUE(selection().empty());
-    EXPECT_FALSE(canvas().onKeyFilter(0, newui::vkEscape)) << "nothing to clear: Escape is not used";
+    EXPECT_FALSE(canvas().filterKey(0, newui::vkEscape)) << "nothing to clear: Escape is not used";
 }
 
 TEST_F(MarqueeTest, tabStepsToTheNextShapeAndShiftTabBackWrappingRound) {
     press(100.0, 100.0);
     ASSERT_EQ(selection().fill(), look_);
-    EXPECT_TRUE(canvas().onKeyFilter(0, newui::vkTab));
+    EXPECT_TRUE(canvas().filterKey(0, newui::vkTab));
     EXPECT_EQ(selection().items().size(), 1u);
     EXPECT_EQ(selection().fill(), second_);
-    EXPECT_TRUE(canvas().onKeyFilter(0, newui::vkTab));
+    EXPECT_TRUE(canvas().filterKey(0, newui::vkTab));
     EXPECT_EQ(selection().fill(), look_) << "after the last shape it comes round to the first";
-    EXPECT_TRUE(canvas().onKeyFilter(newui::kmShift, newui::vkTab));
+    EXPECT_TRUE(canvas().filterKey(newui::kmShift, newui::vkTab));
     EXPECT_EQ(selection().fill(), second_) << "Shift+Tab goes back, wrapping the other way";
 }
 
 TEST_F(MarqueeTest, tabWithNothingSelectedStillTogglesTheGraph) {
     ASSERT_TRUE(selection().empty());
     const bool before = window().graphShown();
-    EXPECT_TRUE(canvas().onKeyFilter(0, newui::vkTab));
+    EXPECT_TRUE(canvas().filterKey(0, newui::vkTab));
     EXPECT_NE(window().graphShown(), before);
     EXPECT_TRUE(selection().empty());
 }
@@ -801,7 +801,7 @@ TEST_F(CanvasSelectTest, theCardOpensBesideTheAnchorAndFlipsOrSlidesToStayInside
 
 TEST_F(CanvasSelectTest, escapeAndAPressOutsideCloseTheOptionsCard) {
     ASSERT_TRUE(window().showToolOptions("select", newui::Point(10.0f, 10.0f)));
-    EXPECT_TRUE(canvas().onKeyFilter(0, newui::vkEscape));
+    EXPECT_TRUE(canvas().filterKey(0, newui::vkEscape));
     EXPECT_FALSE(window().optionsCard().isOpen());
 
     ASSERT_TRUE(window().showToolOptions("select", newui::Point(10.0f, 10.0f)));

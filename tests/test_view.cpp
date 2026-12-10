@@ -66,7 +66,7 @@ TEST_F(ViewTest, APlainPressIsLeftToTheToolsButSpaceHeldPansOnDrag) {
     const newui::Point at(300.0f, 300.0f);
     EXPECT_FALSE(window().pressed(mouse, at, newui::mbmLeftButton, 0));
 
-    canvas().onKeyFilter(0, newui::vkSpaceBar);   // Space goes down
+    canvas().filterKey(0, newui::vkSpaceBar);   // Space goes down
     const float x0 = canvas().panX(), y0 = canvas().panY();
     EXPECT_TRUE(window().pressed(mouse, at, newui::mbmLeftButton, 0)) << "with Space held a press is taken";
     canvas().onMouseMove(canvas(), newui::Point(325.0f, 310.0f), newui::mbmLeftButton, 0);
@@ -84,7 +84,7 @@ TEST_F(ViewTest, CtrlSpaceAndADragZoomsAroundThePress) {
     const float z0 = canvas().zoom();
     const BLPoint under = canvas().toDocument(at);
 
-    canvas().onKeyFilter(newui::kmCtrl, newui::vkSpaceBar);   // Ctrl+Space goes down
+    canvas().filterKey(newui::kmCtrl, newui::vkSpaceBar);   // Ctrl+Space goes down
     EXPECT_TRUE(window().pressed(pen, at, newui::mbmLeftButton, newui::kmCtrl));
     canvas().onMouseMove(canvas(), newui::Point(300.0f, 100.0f), newui::mbmLeftButton, 0);   // 200 pixels up: one doubling
     EXPECT_NEAR(z0 * 2.0f, canvas().zoom(), 1e-3f);
@@ -104,11 +104,11 @@ TEST_F(ViewTest, CtrlSpaceAndADragZoomsAroundThePress) {
 }
 
 TEST_F(ViewTest, CtrlSpaceWithoutADragDoesNotOpenTheRingsButASpaceTapDoes) {
-    canvas().onKeyFilter(newui::kmCtrl, newui::vkSpaceBar);
+    canvas().filterKey(newui::kmCtrl, newui::vkSpaceBar);
     canvas().onKeyUp(canvas(), 0, 0, 1, newui::vkSpaceBar);
     EXPECT_FALSE(window().menu().isOpen());
 
-    canvas().onKeyFilter(0, newui::vkSpaceBar);
+    canvas().filterKey(0, newui::vkSpaceBar);
     canvas().onKeyUp(canvas(), 0, 0, 1, newui::vkSpaceBar);
     EXPECT_TRUE(window().menu().isOpen());
 }

@@ -79,9 +79,7 @@ namespace curvy {
             origin_ = false;
             canvas_.setOriginPreview(std::nullopt);
             if (std::abs(viewPoint.x - pressedAt_.x) + std::abs(viewPoint.y - pressedAt_.y) < kClickSlop) {
-                if (onCornerClick) {
-                    onCornerClick();
-                }
+                onCornerClick(*this);
             } else if (canvas_.rulerAt(viewPoint) == Rulers::Region::None) {
                 const BLPoint at = canvas_.toDocument(viewPoint);
                 try {

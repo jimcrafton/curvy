@@ -29,10 +29,11 @@ namespace curvy {
     }
 
     ToolOptionsCard::ToolOptionsCard(SubView& parent) : parent_(parent) {
-        form_.onToggled = [this]() {
+        form_.onToggled += [this](ToolOptionsForm&) {
             if (onToggled) {
                 onToggled();
             }
+            return SyncReturn(SyncReturn::Handled);
         };
         card_ = dynamic_cast<SubView*>(Bundle::instance().loadView("toolOptionsCard"));
         if (card_ == nullptr) {

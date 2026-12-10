@@ -41,9 +41,10 @@ namespace curvy {
         bool capture(std::uint32_t key, std::uint32_t mask);
         // The captured key, or none.
         const std::optional<KeyMap::Key>& pending() const { return pending_; }
-        // Makes the next captured key the second stroke of a chord that starts with the captured key. False when no one-stroke key is captured.
-        bool startChord();
-        bool waitingForSecondKey() const { return chordNext_; }
+        // Makes the next captured key the second key of a key sequence that starts with the captured key. False when no key combination is
+        // captured.
+        bool startSequence();
+        bool waitingForSecondKey() const { return waitingForSecondKey_; }
         // Adds the captured key to the selected command in the editor's context.
         bool addPending();
         // Removes every key of the selected command in the editor's context.
@@ -81,7 +82,7 @@ namespace curvy {
         std::string filterContext_;
         std::string searchText_;
         std::optional<KeyMap::Key> pending_;
-        bool chordNext_ = false;
+        bool waitingForSecondKey_ = false;
         std::string note_;
         bool updating_ = false;
     };

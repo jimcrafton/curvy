@@ -5,6 +5,7 @@
 #include "curvy/document/toolevent.h"
 
 #include <blend2d/blend2d.h>
+#include <newui/delegate.h>
 #include <newui/geometry.h>
 
 #include <cstdint>
@@ -126,7 +127,7 @@ namespace curvy {
         bool setCurrent(const std::string& id);
         const std::vector<std::string>& ids() const { return order_; }
         // Called after the current tool changed (not when the same one is chosen again), so the hint bar can name it.
-        std::function<void(const Tool&)> onCurrentChanged;
+        newui::Delegate<ToolRegistry, const Tool&> onCurrentChanged;
 
     private:
         std::map<std::string, std::unique_ptr<Tool>> tools_;

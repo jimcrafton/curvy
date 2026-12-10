@@ -31,9 +31,7 @@ namespace curvy {
     void SwatchesController::wireTab() {
         tab_->onMessage = [this](const std::string& message) { context_.model.say(message); };
         tab_->presentMenu = [this](const std::vector<PanelMenuEntry>& entries, const Point& screen) {
-            if (panels_.presentMenu) {
-                panels_.presentMenu(entries, screen);
-            }
+            panels_.presentMenu(entries, screen);
         };
         tab_->onImportPalette.set(*this, [this]() { importPalette(); });
         tab_->onPaletteFromImage.set(*this, [this]() { paletteFromImage(); });

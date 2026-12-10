@@ -8,7 +8,7 @@ between the states). Status: proposal, nothing built.
 ## Premise
 
 Primary hand: pen on a tablet or pen display. Secondary hand: left side of the keyboard (modifiers, letters, number row), never the mouse.
-So the rule is: **the pen never travels to a toolbar, and the keyboard never needs the pointer.** Everything reachable by pen and chord,
+So the rule is: **the pen never travels to a toolbar, and the keyboard never needs the pointer.** Everything reachable by pen and key combination,
 and the canvas is almost the whole window.
 
 ## What the research says

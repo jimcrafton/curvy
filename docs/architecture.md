@@ -79,7 +79,11 @@ design is `tools.md`.
   scripting controller); when the owner is freed its entries go, so no handler outlives the object it calls. `KeyMap` is the defaults
   plus the user's overrides (`keymap.json5`).
 - `CommandsController::registerActions` builds the key context tree (global, then canvas, trace, graph, text input, ring) and makes one
-  `newui::Action` per entry; the run loop matches the keys and the action runs the command. `CommandsController::run` refuses a command
+  `newui::Action` per entry, registered with newui's `UIInputManager` with the window's root view as its scope; the run loop hands every
+  key-down, with the window it was sent to, to `UIInputManager::routeHotkeyDown`. That matches only the Actions of that window (its own
+  windows: the frame and the windows it owns) in the contexts that window's `CommandsController` names (its `activeContexts` query, which
+  ignores keys sent to other windows; `UIInputManager::inWindowOf`) and runs the action, which runs the command. So a second workspace
+  window keeps its own hotkeys, and a key sequence started in one window never completes in another. A key sequence (Ctrl+K, then C) shows "Ctrl+K, ..." in the hint bar through `onWaitingForSecondKey`. `CommandsController::run` refuses a command
   while a task is busy and reports one that is unwired or still planned.
 - Rings, the command palette, menus and scripts all run commands by id. The list is `command-index.md`; the design `actions-plan.md`.
 

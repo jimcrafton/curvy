@@ -287,7 +287,7 @@ namespace curvy {
     }
 
     void RingsController::showRulerMenu(const Point& at) {
-        if (context_.model.documentOpen() && panels_.presentMenu) {
+        if (context_.model.documentOpen()) {
             panels_.presentMenu(rulerMenuEntries(), context_.canvas.localToScreen(at));
         }
     }

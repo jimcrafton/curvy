@@ -587,9 +587,7 @@ namespace curvy {
             }
             return false;
         }
-        if (setClipboard) {
-            setClipboard(text);
-        } else {
+        if (!setClipboard.syncCallFirst(*this, text).handled()) {
             writeSystemClipboard(text);
         }
         const std::size_t copied = ids.size() - skipped;
@@ -606,7 +604,10 @@ namespace curvy {
         if (document_ == nullptr) {
             return false;
         }
-        const std::string text = getClipboard ? getClipboard() : readSystemClipboard();
+        std::string text;
+        if (!getClipboard.syncCallFirst(*this, text).handled()) {
+            text = readSystemClipboard();
+        }
         if (text.empty()) {
             return false;
         }

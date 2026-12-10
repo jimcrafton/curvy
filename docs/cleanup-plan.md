@@ -124,10 +124,15 @@ Do this with the CQ-02 decision on `SwatchPaletteController` ("Found by the chec
   `DocumentsController::askStopTasks` / `taskFinish_` (`documentscontroller.h:61,114`): `Delegate`s, query `Delegate`s for those
   that return something.
 - Targets the listener owns, safe by lifetime but converted so the list ends empty: `guideDrag_->onCornerClick` and
-  `tools_.onCurrentChanged` (`canvasinputcontroller.cpp:41,103`), `loop_.onChordPending` (`commandscontroller.cpp:61`),
+  `tools_.onCurrentChanged` (`canvasinputcontroller.cpp:41,103`), the run loop's key sequence callback (`commandscontroller.cpp:61`),
   `layout_.onChanged` (`panelscontroller.cpp:49,67`), `form_.onToggled` (`tooloptionscard.cpp:32`, `tooloptionspanel.cpp:42`).
 - GUI scripts: `test_curvy_dock.py`, `test_curvy_panels.py`, `test_curvy_panelmenus.py`, `test_curvy_graphview.py`,
   `test_curvy_canvasselect.py`.
+- Done 2026-12-09. `CanvasView::filterKey()` calls `onKeyFilter` (tests use it). `PanelsController::presentMenu()` is a method that
+  shows `popupMenu` unless an `onPresentMenu` listener returns Handled. `DocumentsController::taskFinish_` is gone: the finish
+  function travels with the task to the UI thread. `PanelsController` has one `DockLayout::onChanged` listener; `restored_` turns
+  saving on. The key sequence callback was newui's `RunLoop`'s: the owner decided (2026-12-09) that hotkey handling moves to
+  `UIInputManager` (CQ-06), where it is the `onWaitingForSecondKey` `Delegate`; CQ-06 took the entry out of `ALLOWED["lambdas"]`.
 
 ### Step 9: `newui::Callback` becomes a query `Delegate`
 
@@ -203,7 +208,7 @@ for `RampEditorCard`): `optionsCard_` and `perspectivePicker_` (`canvasinputcont
 | 5 | command entries | done 2026-12-08 |
 | 6 | `CodeEditorView` events | done 2026-12-08 |
 | 7 | swatch events | done 2026-12-09 (`SwatchPaletteController` is a `newui::Controller`) |
-| 8 | remaining events | medium |
+| 8 | remaining events | done 2026-12-09 (the key sequence callback went with the hotkeys' move from `RunLoop` to `UIInputManager`, CQ-06) |
 | 9 | `newui::Callback` -> query `Delegate`; remove `Callback` from newui | medium, 42 members; any time, steps 6-8 already use the form |
 
 Steps 1-6 are independent of CQ-02 and of each other. The plan is done when `ALLOWED["events"]`, `["lambdas"]`, `["text"]` and

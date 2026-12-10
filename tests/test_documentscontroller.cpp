@@ -199,10 +199,11 @@ TEST_F(DocumentsControllerTest, closingWithARenderGoingAsksAndCancelsOnYes) {
     makeRenderable(folder, 0.0f);
     std::vector<std::string> asked;
     bool answer = false;
-    controller().askStopTasks = [&asked, &answer](const std::string& question) {
+    newui::Connection asking = controller().askStopTasks.add([&asked, &answer](curvy::DocumentsController&, const std::string& question, bool& stop) {
         asked.push_back(question);
-        return answer;
-    };
+        stop = answer;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
     bool keptOnNo = false;
     bool closedOnYes = false;
     // confirmStopTasks, not canClose: the new document has unsaved edits, and that question would come first as a real dialog.
@@ -213,7 +214,7 @@ TEST_F(DocumentsControllerTest, closingWithARenderGoingAsksAndCancelsOnYes) {
         answer = true;
         closedOnYes = controller().confirmStopTasks();
     });
-    controller().askStopTasks = nullptr;
+    asking.disconnect();
     EXPECT_TRUE(keptOnNo);
     EXPECT_TRUE(closedOnYes);
     ASSERT_EQ(asked.size(), 2u);

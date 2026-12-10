@@ -1,7 +1,8 @@
 #pragma once
 
+#include <newui/delegate.h>
+
 #include <cstddef>
-#include <functional>
 #include <string>
 #include <vector>
 
@@ -79,14 +80,12 @@ namespace curvy {
         static std::size_t dropIndex(const std::vector<float>& middles, float y);
 
         // Called after a change that altered something.
-        std::function<void()> onChanged;
+        newui::Delegate<DockLayout> onChanged;
 
     private:
         PanelInfo& at(const std::string& id);
         void changed() {
-            if (onChanged) {
-                onChanged();
-            }
+            onChanged(*this);
         }
         // Takes the panel out of the list and puts it back so it is the `index`th shown docked panel of its dock.
         void place(const std::string& id, std::size_t index);

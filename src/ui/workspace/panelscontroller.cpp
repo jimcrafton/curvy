@@ -15,9 +15,6 @@ namespace curvy {
 
     PanelsController::PanelsController(Frame& frame, Settings& settings, WorkspaceModel& model)
         : frame_(frame), settings_(settings), model_(model) {
-        presentMenu = [this](const std::vector<PanelMenuEntry>& entries, const Point& screen) {
-            popupMenu(frame_, entries, screen);
-        };
         for (int i = 0; i < Settings::dockCount; ++i) {
             const std::string prefix = Settings::dockName(i);
             dockParts_[i].splitter = dynamic_cast<Splitter*>(frame.rootView().findView(prefix + "Splitter"));
@@ -46,10 +43,16 @@ namespace curvy {
         rightDock_ = new PanelDock(layout_, DockSide::Right);
         rightDock_->setLayoutParams(std::make_unique<FlexLayoutParams>(1.0f));
         body->addChild(rightDock_);
-        layout_.onChanged = [this]() {
+        connect(layout_.onChanged, [this](DockLayout&) {
             syncFloating();   // panels leave and enter their frames first, then the dock stacks what it has
             rightDock_->sync();
-        };
+            if (restored_) {
+                onVisibilityChanged(*this);
+                capture();
+                onSettingsChanged(*this);
+            }
+            return SyncReturn(SyncReturn::Handled);
+        });
         for (const PanelSpec& spec : specs_) {
             rightDock_->addPanel(spec.panel);
         }
@@ -64,13 +67,7 @@ namespace curvy {
         applySaved();
         onVisibilityChanged(*this);
         // Saving starts after the saved state is applied, so applying it does not write the half-built state back.
-        layout_.onChanged = [this]() {
-            syncFloating();
-            rightDock_->sync();
-            onVisibilityChanged(*this);
-            capture();
-            onSettingsChanged(*this);
-        };
+        restored_ = true;
         connect(rightDock_->onPanelResized, [this](PanelDock&, Panel&) {
             capture();
             onSettingsChanged(*this);
@@ -444,6 +441,12 @@ namespace curvy {
         hide.run = [this, id = panel.id()]() { layout_.setUserHidden(id, true); };
         entries.push_back(hide);
         return entries;
+    }
+
+    void PanelsController::presentMenu(const std::vector<PanelMenuEntry>& entries, const Point& screen) {
+        if (!onPresentMenu.syncCallFirst(*this, entries, screen).handled()) {
+            popupMenu(frame_, entries, screen);
+        }
     }
 
     void PanelsController::showPanelsMenu(const Point& screen) {

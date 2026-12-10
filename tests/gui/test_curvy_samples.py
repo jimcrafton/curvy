@@ -37,11 +37,11 @@ class Samples(CurvyCase):
         return newui_guitest.App(newui_guitest.testing.Settings.exe or self.exe, ("--settings", self.settings_file),
                                  cwd=newui_guitest.testing.Settings.cwd)
 
-    def key_on_canvas(self, chord, raw=False):
+    def key_on_canvas(self, keys, raw=False):
         canvas = self.app.find("canvas")
         self.app.click_at((canvas.x + canvas.w - 40, canvas.y + canvas.h - 40))
         self.tap_space()
-        (self.app.key_raw if raw else self.app.key)(chord)
+        (self.app.key_raw if raw else self.app.key)(keys)
 
     def open_sample(self):
         """Starts the open and leaves it there: the repair question is modal, so nothing may wait for idle."""

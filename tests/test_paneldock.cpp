@@ -12,7 +12,9 @@ namespace {
     protected:
         void SetUp() override {
             curvytest::WorkspaceTest::SetUp();
-            window().panels().presentMenu =[](const std::vector<curvy::PanelMenuEntry>&, const Point&) {};   // the native popup would block
+            window().panels().onPresentMenu += [](curvy::PanelsController&, const std::vector<curvy::PanelMenuEntry>&, const Point&) {
+                return newui::SyncReturn(newui::SyncReturn::Handled);   // the native popup would block
+            };
             layout().setUserHidden("node", true);   // these tests are about two panels: Document and the sample
             layout().setUserHidden("transform", true);
             layout().setUserHidden("toolOptions", true);

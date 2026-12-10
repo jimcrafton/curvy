@@ -11,7 +11,6 @@
 #include <newui/controllers.h>
 #include <newui/delegate.h>
 #include <newui/frame.h>
-#include <newui/runloop.h>
 
 #include <functional>
 #include <list>
@@ -21,15 +20,15 @@
 
 namespace curvy {
 
-    // The workspace's commands: the registry, the key map, one Action per command on the run loop, and running a command by id. It does not
+    // The workspace's commands: the registry, the key map, one Action per command registered with newui's UIInputManager for this
+    // window only (its keys and contexts never reach another window's), and running a command by id. It does not
     // know what the commands do; whoever runs a feature adds its commands. Owned by the root view; whoever owns what it is given frees it
     // first. It is built before the WorkspaceContext, which refers to its registry.
     // @reflect ignore=true
     class CommandsController : public newui::Controller {
     public:
         // `settingsPath` is read at the time of use; keymap.json5 sits beside that file, and with an empty path there is no key map file.
-        CommandsController(newui::Frame& frame, WorkspaceModel& model, newui::RunLoop& loop, const CanvasView& canvas, const GraphView& graph,
-                           const std::string& settingsPath);
+        CommandsController(newui::Frame& frame, WorkspaceModel& model, const CanvasView& canvas, const GraphView& graph, const std::string& settingsPath);
 
         // Like CommandRegistry::add: `owner` is the component whose handler it is, and its commands go when it is freed. Only for the
         // commands there when registerActions() is called; later ones go through define().
@@ -78,14 +77,12 @@ namespace curvy {
 
         newui::Frame& frame_;
         WorkspaceModel& model_;
-        newui::RunLoop& loop_;
         const CanvasView& canvas_;
         const GraphView& graph_;
         const std::string& settingsPath_;
         CommandRegistry registry_;
         KeyMap keyMap_;
-        std::list<newui::Action> actions_;   // one per registry entry (a list: removing one leaves the others where the run loop points)
-        bool actionsRegistered_ = false;
+        std::list<newui::Action> actions_;   // one per registry entry (a list: removing one leaves the others where UIInputManager points)
     };
 
 }

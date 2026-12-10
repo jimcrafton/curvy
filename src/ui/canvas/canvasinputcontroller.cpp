@@ -38,7 +38,10 @@ namespace curvy {
     void CanvasInputController::bindViews() {
         CanvasView& canvas = context_.canvas;
         guideDrag_ = std::make_unique<GuideDrag>(context_.document, canvas);
-        guideDrag_->onCornerClick = [this]() { onRulerMenuRequested(*this, pointer_); };
+        connect(guideDrag_->onCornerClick, [this](GuideDrag&) {
+            onRulerMenuRequested(*this, pointer_);
+            return SyncReturn(SyncReturn::Handled);
+        });
         canvas.setRulersVisible(context_.settings.rulersVisible);
         canvas.traceSheetActive.set(*this, [this]() { return traceToolCurrent(); });
         canvas.traceRigByTool.set(*this, [this]() { return tools_.current() != nullptr && tools_.current()->id() == "tracePerspective"; });
@@ -100,10 +103,11 @@ namespace curvy {
         tools_.add(std::make_unique<TracePerspectiveTool>(context));
         tools_.add(std::make_unique<TraceImageTool>(context));
         tools_.add(std::make_unique<SnapTool>(context));
-        tools_.onCurrentChanged = [this](const Tool& tool) {
+        connect(tools_.onCurrentChanged, [this](ToolRegistry&, const Tool& tool) {
             context_.model.setTool(tool.title());
             syncToolOptionsPanel();
-        };
+            return SyncReturn(SyncReturn::Handled);
+        });
         perspectivePicker_ = std::make_unique<PerspectivePicker>(context_.canvas);
         perspectivePicker_->onDismissed = [this]() { onFocusReleased(*this); };
         optionsCard_ = std::make_unique<ToolOptionsCard>(context_.canvas);

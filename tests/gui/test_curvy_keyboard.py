@@ -254,9 +254,9 @@ class KeyboardPage(KeyboardCase):
     def keys_label(self):
         return self.app.prop("keyboardKeys", "text")
 
-    def capture(self, chord):
+    def capture(self, keys):
         self.app.click("keyboardCapture")
-        self.app.key(chord)
+        self.app.key(keys)
         self.app.wait_idle()
 
     def close_with(self, button):
@@ -300,16 +300,16 @@ class KeyboardPage(KeyboardCase):
         self.assertEqual("", self.app.prop("keyboardCapture", "text"))
         self.close_with("settingsCancel")
 
-    def test_then_key_builds_a_chord_that_then_works(self):
+    def test_then_key_builds_a_key_sequence_that_then_works(self):
         self.open_keyboard_page()
         self.choose_command("fit page", "Fit page")
         self.capture("ctrl+k")
-        self.app.click("keyboardChord")
+        self.app.click("keyboardSecondKey")
         self.app.wait_until(lambda: self.app.prop("keyboardCapture", "text") == "Ctrl+K, ...", "the field to wait for the second key")
         self.app.key("q")
-        self.app.wait_until(lambda: self.app.prop("keyboardCapture", "text") == "Ctrl+K, Q", "the chord to be captured")
+        self.app.wait_until(lambda: self.app.prop("keyboardCapture", "text") == "Ctrl+K, Q", "the key sequence to be captured")
         self.app.click("keyboardAdd")
-        self.app.wait_until(lambda: "Ctrl+K, Q" in self.keys_label(), "the chord to be added")
+        self.app.wait_until(lambda: "Ctrl+K, Q" in self.keys_label(), "the key sequence to be added")
         self.close_with("settingsOk")
         self.assertEqual("['Ctrl+K, Q']", self.read("curvy.commands.shortcut('view.fitPage')"))
         with open(self.keymap_file) as f:
@@ -317,7 +317,7 @@ class KeyboardPage(KeyboardCase):
         self.focus_pasteboard()
         self.app.key("ctrl+k")
         self.app.key("q")
-        self.expect_hint("Fit page", "the chord to run Fit page")
+        self.expect_hint("Fit page", "the key sequence to run Fit page")
 
     def test_cancel_throws_the_edit_away_and_ok_keeps_it_and_writes_the_file(self):
         self.open_keyboard_page()
@@ -371,19 +371,19 @@ class ScriptShortcuts(KeyboardCase):
         self.app.wait_until(lambda: "hello from the palette" in self.transcript(), "the callback's output")
 
 
-class Chords(KeyboardCase):
+class KeySequences(KeyboardCase):
     def setUp(self):
         super().setUp()
         self.open_document()
-        self.run_line("curvy.commands.register('my.hello', 'Say hello', lambda d: print('chord ran', 40 + 2), shortcut='Ctrl+K, Q')")
+        self.run_line("curvy.commands.register('my.hello', 'Say hello', lambda d: print('sequence ran', 40 + 2), shortcut='Ctrl+K, Q')")
 
-    def test_the_second_stroke_runs_the_command_and_the_wait_shows_in_the_hint(self):
+    def test_the_second_key_runs_the_command_and_the_wait_shows_in_the_hint(self):
         self.focus_pasteboard()
         self.app.key("ctrl+k")
-        self.expect_hint("Ctrl+K, ...", "the hint to show the pending chord")
-        self.assertNotIn("chord ran 42", self.transcript())
+        self.expect_hint("Ctrl+K, ...", "the hint to show the wait for the second key")
+        self.assertNotIn("sequence ran 42", self.transcript())
         self.app.key("q")
-        self.app.wait_until(lambda: "chord ran 42" in self.transcript(), "the callback's output")
+        self.app.wait_until(lambda: "sequence ran 42" in self.transcript(), "the callback's output")
         self.assertFalse(self.hint_starts_with("Ctrl+K, ..."), self.hint_keys())
 
     def test_a_wrong_second_key_cancels_and_is_swallowed(self):
@@ -394,11 +394,11 @@ class Chords(KeyboardCase):
         self.app.key("r")                                          # a tool letter in the trace context: it must not switch the tool
         self.app.wait_idle()
         self.assertFalse(self.hint_starts_with("Trace rectangle"), self.hint_keys())
-        self.assertNotIn("chord ran 42", self.transcript())
+        self.assertNotIn("sequence ran 42", self.transcript())
         self.app.key("r")                                          # and the wait is over, so now it does
         self.expect_hint("Trace rectangle")
 
-    def test_escape_cancels_the_chord(self):
+    def test_escape_cancels_the_key_sequence(self):
         self.focus_pasteboard()
         self.app.key("ctrl+k")
         self.expect_hint("Ctrl+K, ...")
@@ -407,9 +407,9 @@ class Chords(KeyboardCase):
         self.assertFalse(self.hint_starts_with("Ctrl+K, ..."), self.hint_keys())
         self.app.key("q")
         self.app.wait_idle()
-        self.assertNotIn("chord ran 42", self.transcript())
+        self.assertNotIn("sequence ran 42", self.transcript())
 
-    def test_the_chord_is_not_started_while_typing_in_a_text_field(self):
+    def test_the_key_sequence_is_not_started_while_typing_in_a_text_field(self):
         self.app.click("pyConsoleInput")
         self.app.key("ctrl+k")
         self.app.wait_idle()
@@ -417,7 +417,7 @@ class Chords(KeyboardCase):
         self.app.key("ctrl+a")
         self.app.key("delete")
 
-    def test_a_chord_shows_as_one_string(self):
+    def test_a_key_sequence_shows_as_one_string(self):
         self.assertEqual("['Ctrl+K, Q']", self.read("curvy.commands.shortcut('my.hello', 'canvas')"))
 
 

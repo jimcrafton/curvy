@@ -340,7 +340,7 @@ The newui results are in its plan under N1. Not run: the GUI suite (last run bef
 | Subscriber | Publisher | Dies first | Action |
 |---|---|---|---|
 | `WorkspaceController` | graph view, canvas, its selection model, dock buttons, the document | publisher (the workspace outlives the views and frees the document itself) | none |
-| `CommandsController` | its own `Action`s; the key loop (`onChordPending`, context provider, registered actions) | actions: with it; loop: outlives it | none: `beforeDestruction()` clears the loop's hooks and unregisters the actions |
+| `CommandsController` | its own `Action`s; the hotkeys (`UIInputManager`'s `onWaitingForSecondKey` and `activeContexts`, registered actions; the run loop's until CQ-06) | actions: with it; `UIInputManager`: outlives it | none: its `connect`s end with it and `beforeDestruction()` unregisters the actions |
 | `DockController` (member of `PanelsController`) | the four splitters | **subscriber** (root-owned components go before the views) | **fixed**: handlers kept in a `Connections`, removed as it goes |
 | `FloatingPanels` | the panel frames it owns | publisher | none |
 | `GraphController` | the data window it owns, its crumbs and point table | publisher | none |

@@ -798,11 +798,11 @@ The editor's commands (`CommandRegistry`, docs/actions-plan.md, docs/command-ind
   (`'global'` when it has none). `commands.set_shortcut(id, keys, context=None)` replaces the keys of that command in that context (one name or a list;
   `''` or `[]` unbinds); ValueError for an unknown command or context or a key `KeyMap::parseKey` refuses (Esc, Space, a bare modifier). `commands.reset(id)`
   restores the defaults in every context. `commands.contexts()` lists the context names (`KeyMap::contexts()`).
-- Key names are the ones `KeyMap::formatKey` writes (`Ctrl+Shift+Z`, `F5`, `[`). A **chord** is two strokes in a row, written `"Ctrl+K, Ctrl+C"` (comma and a
-  space between the strokes; the comma key itself is `"Ctrl+,"`). It works anywhere a key name does (`set_shortcut`, `register(shortcut=...)`, `shortcut()` returns
-  it as one string). Only the first stroke has to follow `KeyMap::allowedIn` (Ctrl or Alt in `global` / `textInput`); the second may be a bare letter. Esc and Space
-  are refused in either stroke. While the editor waits for the second stroke the status bar shows `Ctrl+K, ... (Esc cancels)`; any other key ends the wait and
-  is swallowed. A one-stroke key that equals a chord's first stroke wins, so the chord could never start (the Keyboard page and `KeyMap::conflicts` report it).
+- Key names are the ones `KeyMap::formatKey` writes (`Ctrl+Shift+Z`, `F5`, `[`). A **key sequence** is two keys pressed one after the other, written `"Ctrl+K, Ctrl+C"`
+  (comma and a space between the keys; the comma key itself is `"Ctrl+,"`). It works anywhere a key name does (`set_shortcut`, `register(shortcut=...)`, `shortcut()`
+  returns it as one string). Only the first key has to follow `KeyMap::allowedIn` (Ctrl or Alt in `global` / `textInput`); the second may be a bare letter. Esc and
+  Space are refused as either key. While the editor waits for the second key the status bar shows `Ctrl+K, ... (Esc cancels)`; any other key ends the wait and
+  is swallowed. A key combination that equals a key sequence's first key wins, so the sequence could never start (the Keyboard page and `KeyMap::conflicts` report it).
 
 How it reaches the window: `ScriptCommandHost` (in `scriptmodule.h`) is an interface: `commandRegistry()`, `keyMap()`, `runCommand(id)`,
 `keyMapChanged()`, `addScriptCommand(...)` and `removeScriptCommand(id)`. `ScriptingController` implements it (registry and key map are the
@@ -845,7 +845,7 @@ window without a settings path (the unit tests) never reads it. Trust: the folde
 
 `ScriptCommandHost::addScriptCommand` is the hook (`ScriptingController`'s: `CommandRegistry::add` or `replace`, `KeyMap::addDefaults`, one Action).
 Tests: `ScriptModule.aScriptRegistersItsOwnCommandAndTheEditorRunsItsCallbackWithTheDocument`, `registeringRefusesBadIdsCallbacksKeysAndBuiltInCommands`, and
-`MarqueeTest.aScriptCanRegisterACommandWithAKeyAndRegisteringAgainReplacesIt` (the real window). Chords and unregister: `commandsTakeChordShortcuts`,
+`MarqueeTest.aScriptCanRegisterACommandWithAKeyAndRegisteringAgainReplacesIt` (the real window). Key sequences and unregister: `commandsTakeKeySequenceShortcuts`,
 `aScriptUnregistersItsOwnCommandButNotABuiltInOne`. The startup runner and `removeScriptCommand` are controller code with no unit test (private members); a GUI
 check is still to do.
 

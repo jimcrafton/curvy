@@ -20,14 +20,17 @@ namespace curvy {
     // @reflect ignore=true
     class KeyMap {
     public:
-        // One stroke, or a chord: key2 is the second stroke ("Ctrl+K, Ctrl+C") and 0 for an ordinary key.
+        // A key combination (a key and its modifiers, pressed together), or a key sequence: two key combinations pressed one after the
+        // other ("Ctrl+K, Ctrl+C"). secondKey is 0 for a key combination.
         struct Key {
             std::uint32_t key = 0;
             std::uint32_t mask = 0;
-            std::uint32_t key2 = 0;
-            std::uint32_t mask2 = 0;
-            bool isChord() const { return key2 != 0; }
-            bool operator==(const Key& other) const { return key == other.key && mask == other.mask && key2 == other.key2 && mask2 == other.mask2; }
+            std::uint32_t secondKey = 0;
+            std::uint32_t secondMask = 0;
+            bool isSequence() const { return secondKey != 0; }
+            bool operator==(const Key& other) const {
+                return key == other.key && mask == other.mask && secondKey == other.secondKey && secondMask == other.secondMask;
+            }
         };
 
         struct Binding {
@@ -44,20 +47,22 @@ namespace curvy {
             bool shadows = false;
         };
 
-        // "Ctrl+Shift+Z", "Tab", "F5", "[": modifiers in any order and case, then one key. A chord is two of those after each other, "Ctrl+K, Ctrl+C".
-        // False for anything else, including keys that cannot be assigned (see isReserved), a modifier with no key and more than two strokes.
+        // "Ctrl+Shift+Z", "Tab", "F5", "[": modifiers in any order and case, then one key. A key sequence is two of those after each other,
+        // "Ctrl+K, Ctrl+C". False for anything else, including keys that cannot be assigned (see isReserved), a modifier with no key and more
+        // than two key combinations.
         static bool parseKey(const std::string& text, Key& out);
-        // The canonical spelling parseKey accepts: Ctrl, Alt, Shift in that order, then the key; a chord's strokes joined by ", ". Empty for a key with no name.
+        // The canonical spelling parseKey accepts: Ctrl, Alt, Shift in that order, then the key; a key sequence's two keys joined by ", ".
+        // Empty for a key with no name.
         static std::string formatKey(const Key& key);
-        // Esc and Space belong to the rings and the pan, and a modifier alone is not a shortcut. Either stroke of a chord counts.
+        // Esc and Space belong to the rings and the pan, and a modifier alone is not a shortcut. Either key of a key sequence counts.
         static bool isReserved(const Key& key);
 
-        // Two keys of the same kind that are equal, or a one-stroke key and a chord that starts with it.
+        // Two keys of the same kind that are equal, or a key combination and a key sequence that starts with it.
         static bool clashes(const Key& a, const Key& b);
 
         // Whether a key may be bound in a context. In "global" and "textInput" a key needs Ctrl or Alt (or is an F key): a bare letter, digit,
-        // arrow or Delete would fire while the user types in a field. Only the first stroke of a chord is checked: the second one is read after
-        // the first, so a bare letter is fine there.
+        // arrow or Delete would fire while the user types in a field. Only the first key of a key sequence is checked: the second one is read
+        // after the first, so a bare letter is fine there.
         static bool allowedIn(const std::string& context, const Key& key);
 
         // The contexts a key can belong to, outermost first.
@@ -88,8 +93,8 @@ namespace curvy {
         void resetAll();
         bool isOverridden(const std::string& command) const;
 
-        // Pairs of bindings with the same key whose contexts can be active at the same time (one is the other or its ancestor). A one-stroke key
-        // that is also the first stroke of a chord counts too: the one-stroke key wins, so the chord could never start.
+        // Pairs of bindings with the same key whose contexts can be active at the same time (one is the other or its ancestor). A key
+        // combination that is also the first key of a key sequence counts too: the key combination wins, so the sequence could never start.
         std::vector<Conflict> conflicts(const newui::ActionContextTree& tree) const;
 
         // Gives an Action the effective bindings of its command; the Action's hotkey is left alone.

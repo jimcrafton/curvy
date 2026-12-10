@@ -1863,7 +1863,7 @@ TEST(ScriptModule, commandsRejectBadShortcuts) {
     EXPECT_FALSE(fixture.keys.isOverridden("edit.redo"));
 }
 
-TEST(ScriptModule, commandsTakeChordShortcuts) {
+TEST(ScriptModule, commandsTakeKeySequenceShortcuts) {
     CommandHostFixture fixture;
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

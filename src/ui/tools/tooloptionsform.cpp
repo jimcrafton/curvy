@@ -93,9 +93,7 @@ namespace curvy {
                     connections_.add(row.toggle->onCheckedChanged, [this, index](Toggle& changed) {
                         if (!updating_) {
                             apply(index, changed.isChecked() ? 1.0 : 0.0);
-                            if (onToggled) {
-                                onToggled();
-                            }
+                            onToggled(*this);
                         }
                         return SyncReturn::Handled;
                     });
@@ -234,8 +232,8 @@ namespace curvy {
         refresh();
         rows_[row].field->setText(utf8ToWide(option.text()));   // the field being typed in is skipped by refresh: a refused value goes back to the kept one
         committing_ = false;
-        if (refocus && onToggled) {   // gives the canvas the focus back; only Enter does, because the field losing the focus commits again and must not come back here
-            onToggled();
+        if (refocus) {   // gives the canvas the focus back; only Enter does, because the field losing the focus commits again and must not come back here
+            onToggled(*this);
         }
     }
 

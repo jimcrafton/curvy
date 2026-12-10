@@ -1,7 +1,17 @@
 # Actions, command registry and hotkeys: plan
 
-Status: planned 2026-11-20. **Phases 1-8 done 2026-11-22**, plus chords, the startup folder and `unregister` (only tool gesture keys as bindings left) (inventory = `docs/command-index.md`; `CommandRegistry` built and the `runCommand`
+Status: planned 2026-11-20. **Phases 1-8 done 2026-11-22**, plus key sequences, the startup folder and `unregister` (only tool gesture keys as bindings left) (inventory = `docs/command-index.md`; `CommandRegistry` built and the `runCommand`
 chain migrated, `commandWired` removed, curvyTests 1007; newui contexts built, newui_tests 1757; Actions per command + contexts in curvy; KeyMap, curvyTests 1022). Settings Keyboard page + ring hints (curvyTests 1030). Python `curvy.commands` (curvyTests 1035). Phase 8: default tool letters, command palette, script-registered commands (curvyTests 1046). Tracker row AC-01.
+
+**2026-12-09 (CQ-06):** the hotkey handling this plan put in `RunLoop` (registered Actions, `contexts()`, the active-contexts provider,
+key sequences and their callback) moved to `newui::UIInputManager` (`registerAction`, `contexts()` / `setContextParent`, the
+`activeContexts` query Delegate, the `onWaitingForSecondKey` Delegate, `routeHotkeyDown`). The same day "chord" was renamed
+everywhere: a **key sequence** is two keys pressed one after the other (Ctrl+K, then C), a **key combination** a key with its
+modifiers pressed together. Also the same day: every key now comes with the window it was sent to (`routeHotkeyDown(window, ...)`),
+an Action is registered with an optional scope view (`registerAction(action, scope)`; curvy passes the window's root view),
+`activeContexts` gets the window and each listener answers only for its own (`UIInputManager::inWindowOf`), and a key sequence
+started in one top-level window is ended, not completed, by a key sent to another. Before, with two windows open, one window's
+Actions and contexts answered for both. The sections below describe the code as it was built, in the new names.
 
 **Decisions (user, 2026-11-22):** the key map is a separate `keymap.json5`; default single-key tool shortcuts ARE shipped (choose them with the
 user before binding); the command palette and script-registered commands are part of this effort (phase 8 is no longer optional/later).
@@ -18,7 +28,7 @@ per context. The keyboard is supplementary: the pen and the Space / pen rings st
 - Only Undo and Redo are `newui::Action`s (`historyActions_`, `registerHistoryActions`, registered with the `RunLoop`).
 - Everything else is hard-coded in `filterKey` / `filterGraphKey` (Ctrl+A, Tab, Space, the recent-colour digits, `Tool::keyDown`). Ring letters
   ("R", "E", ...) are ring-local.
-- `RunLoop` hotkeys: one key plus a modifier mask per Action, first match wins, no scopes, no chords, and they are matched before any view sees the key
+- `RunLoop` hotkeys: one key plus a modifier mask per Action, first match wins, no scopes, no key sequences, and they are matched before any view sees the key
   (which is why the Undo handler has to check whether a text editor has focus).
 
 ## Design
@@ -81,8 +91,8 @@ tests in `tests/test_scriptmodule.cpp` and `docs/py-curvy-module.md` in the same
 5. **KeyMap**: parser, formatter, conflicts, persistence, default bindings table; apply to the Actions.
 6. **Settings Keyboard page** (mockup first) and ring hints.
 7. **Python API**, docs, tracker.
-8. Optional, later: command palette (Ctrl+Shift+P, almost free from the registry), scripts that register their own commands with a hotkey, chords
-   (possible because we own the matcher), tool gesture keys as context bindings.
+8. Optional, later: command palette (Ctrl+Shift+P, almost free from the registry), scripts that register their own commands with a hotkey, key
+   sequences (possible because we own the matcher), tool gesture keys as context bindings.
 
 ## Risks and limits
 
@@ -118,21 +128,23 @@ tests in `tests/test_scriptmodule.cpp` and `docs/py-curvy-module.md` in the same
 
 ## What the phase 8 leftovers built (2026-11-22)
 
-- **Chords** (two strokes, "Ctrl+K, Ctrl+C"). newui: `ActionBinding::key2` / `mask2` (`isChord()`), `ActionMatcher::findChord` and `startsChord`
-  (`find` ignores chord bindings), and `RunLoop` keeps one pending first stroke: a stroke that matches no one-stroke binding but starts an active chord is
-  swallowed and waits; the next non-modifier stroke completes the chord or just cancels (swallowed either way, so Esc cancels and a wrong key does not leak into
-  the view); `RunLoop::onChordPending(bool, key, mask)` lets the app show "Ctrl+K, ..." (curvy puts it in the status bar). A one-stroke binding that matches always wins
-  over a chord with the same first stroke. curvy: `KeyMap::Key` has `key2` / `mask2` (`isChord()`), `parseKey` / `formatKey` read and write `"Ctrl+K, Ctrl+C"` (the
-  comma key is `"Ctrl+,"`, a separator is a `", "` not directly after a `+`), `isReserved` checks both strokes, `allowedIn` only the first, `KeyMap::clashes` (equal keys, or
-  a one-stroke key against a chord's first stroke) drives `conflicts` and the Keyboard page, `CommandRegistry::Binding` carries the second stroke so defaults
-  and `register(shortcut="Ctrl+K, Q")` work, `keymap.json5` stores the text form. Keyboard page: a **Then key** button next to Add turns the captured key into a
-  chord's first stroke and the capture field takes the second (`KeyboardPage::startChord`, `waitingForSecondKey`; the field shows `Ctrl+K, ...` meanwhile). Two strokes
-  at most.
+- **Key sequences** (two keys one after the other, "Ctrl+K, Ctrl+C"). newui: `ActionBinding::secondKey` / `secondMask` (`isSequence()`),
+  `ActionMatcher::findSequence` and `startsSequence` (`find` ignores key sequence bindings), and the hotkey router (then `RunLoop`, now `UIInputManager`)
+  keeps one first key: a key that matches no key combination binding but starts an active key sequence is swallowed and waits; the next non-modifier key
+  completes the sequence or just cancels (swallowed either way, so Esc cancels and a wrong key does not leak into the view); `onWaitingForSecondKey(bool,
+  key, mask)` lets the app show "Ctrl+K, ..." (curvy puts it in the status bar). A key combination binding that matches always wins over a key sequence
+  with the same first key. curvy: `KeyMap::Key` has `secondKey` / `secondMask` (`isSequence()`), `parseKey` / `formatKey` read and write
+  `"Ctrl+K, Ctrl+C"` (the comma key is `"Ctrl+,"`, a separator is a `", "` not directly after a `+`), `isReserved` checks both keys, `allowedIn` only the
+  first, `KeyMap::clashes` (equal keys, or a key combination against a key sequence's first key) drives `conflicts` and the Keyboard page,
+  `CommandRegistry::Binding` carries the second key so defaults and `register(shortcut="Ctrl+K, Q")` work, `keymap.json5` stores the text form.
+  Keyboard page: a **Then key** button (`keyboardSecondKey`) next to Add turns the captured key into a key sequence's first key and the capture field
+  takes the second (`KeyboardPage::startSequence`, `waitingForSecondKey`; the field shows `Ctrl+K, ...` meanwhile). Two keys at most.
 - **Startup scripts**: `startup/*.py` next to `settings.json5`, run in name order at launch (`ScriptingController::runStartupScripts`; see docs/py-curvy-module.md).
 - **`commands.unregister(id)`**: removes a script's command (`CommandRegistry::remove`, `KeyMap::removeDefaults`, `ScriptingController::removeScriptCommand`; the
   Actions are a `std::list` now). Built-in commands are refused.
-- Tests: curvyTests 1062 (keymap 7, registry 1, Keyboard page 3, Python 2), newui_tests 1760 (3 chord matcher tests). The chord dispatch in `RunLoop::run` (the Win32
-  message pump) and the startup runner have no unit test; a GUI check (a chord through the real keyboard, a startup folder) is still to do, ask first.
+- Tests: curvyTests 1062 (keymap 7, registry 1, Keyboard page 3, Python 2), newui_tests 1760 (3 key sequence matcher tests). The key sequence dispatch (then in
+  `RunLoop::run`; since CQ-06 `UIInputManager::routeHotkeyDown`, unit tested in newui `test_hotkeys.cpp`) and the startup runner had no unit test; the
+  GUI script `test_curvy_keyboard.py` drives a key sequence through the real keyboard.
 
 ## What phase 7 built (2026-11-22)
 

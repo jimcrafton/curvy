@@ -29,15 +29,15 @@ class NativeFile(CurvyCase):
         return newui_guitest.App(newui_guitest.testing.Settings.exe or self.exe, ("--settings", self.settings_file),
                                  cwd=newui_guitest.testing.Settings.cwd)
 
-    def key_on_canvas(self, chord, raw=False):
+    def key_on_canvas(self, keys, raw=False):
         """Space off the page opens the Document ring, whose slots are the file commands (S Save, O Open)."""
         canvas = self.app.find("canvas")
         self.app.click_at((canvas.x + canvas.w - 40, canvas.y + canvas.h - 40))
         self.tap_space()
-        (self.app.key_raw if raw else self.app.key)(chord)       # a key that opens a modal dialog must not wait for idle
+        (self.app.key_raw if raw else self.app.key)(keys)        # a key that opens a modal dialog must not wait for idle
 
-    def dialog_path(self, chord, path):
-        self.key_on_canvas(chord, raw=True)
+    def dialog_path(self, keys, path):
+        self.key_on_canvas(keys, raw=True)
         self.app.wait_for_dialog()
         time.sleep(1.0)                                          # typing at once loses the first characters of the path
         self.app.type_raw(path)

@@ -87,8 +87,10 @@ namespace curvy {
         std::vector<PanelMenuEntry> panelMenuEntries(Panel& panel, const newui::Point& floatAt);
         void showPanelsMenu(const newui::Point& screen);
 
-        // How a menu is shown (screen point); popupMenu() unless a test replaces it, because that one blocks until the user picks.
-        std::function<void(const std::vector<PanelMenuEntry>&, const newui::Point&)> presentMenu;
+        // Shows a menu at a screen point: popupMenu() unless an onPresentMenu listener returns Handled (tests do, because popupMenu blocks
+        // until the user picks).
+        void presentMenu(const std::vector<PanelMenuEntry>& entries, const newui::Point& screen);
+        newui::Delegate<PanelsController, const std::vector<PanelMenuEntry>&, const newui::Point&> onPresentMenu;
         // Something to be saved changed.
         newui::Delegate<PanelsController> onSettingsChanged;
         // A dock area or a panel may have been shown or hidden.
@@ -125,6 +127,7 @@ namespace curvy {
         std::map<std::string, PanelFrame*> floatingFrames_;   // owned by this; null once a frame freed itself
         std::vector<PanelSpec> specs_;
         float widthBeforeWidening_ = 0.0f;
+        bool restored_ = false;   // restore() ran: layout changes are saved from then on
     };
 
 }

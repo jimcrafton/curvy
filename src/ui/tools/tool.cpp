@@ -40,9 +40,7 @@ namespace curvy {
         }
         current_ = next;
         current_->activate();
-        if (onCurrentChanged) {
-            onCurrentChanged(*current_);
-        }
+        onCurrentChanged(*this, *current_);
         return true;
     }
 

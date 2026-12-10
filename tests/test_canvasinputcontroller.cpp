@@ -35,7 +35,7 @@ namespace {
 
         // A key as the canvas hands it to the window.
         bool key(std::uint32_t vk, std::uint32_t mask = newui::kmUndefined) {
-            return window().canvas().onKeyFilter(mask, vk);
+            return window().canvas().filterKey(mask, vk);
         }
 
         newui::Point middle() {

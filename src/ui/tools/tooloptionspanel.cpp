@@ -39,9 +39,10 @@ namespace curvy {
             form_.resetAll();
             return SyncReturn::Handled;
         };
-        form_.onToggled = [this]() {
+        connect(form_.onToggled, [this](ToolOptionsForm&) {
             onToggled(*this);
-        };
+            return SyncReturn(SyncReturn::Handled);
+        });
         setPreferredBodyHeight(kMinBodyHeight);
     }
 

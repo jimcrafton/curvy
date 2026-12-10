@@ -57,8 +57,8 @@ namespace curvy {
         bool canClose();
         // True when no background task runs or is queued, or the user agreed to stop them (they are cancelled then).
         bool confirmStopTasks();
-        // Asks the question confirmStopTasks puts; a Yes/No message box unless a test replaces it.
-        std::function<bool(const std::string&)> askStopTasks;
+        // Asks the question confirmStopTasks puts (the answer: stop them); a Yes/No message box unless a listener (a test) returns Handled.
+        newui::Delegate<DocumentsController, const std::string&, bool&> askStopTasks;
         void showTitle();
 
         bool busy() const { return busy_; }
@@ -100,7 +100,7 @@ namespace curvy {
         // thread with whether it succeeded.
         void runTask(const std::string& label, std::function<bool()> work, std::function<void(bool)> finish);
         bool tickTask();
-        void finishTask(bool ok);
+        void finishTask(bool ok, const std::function<void(bool)>& finish);
         void cancelTimer();
 
         WorkspaceContext& context_;
@@ -111,7 +111,6 @@ namespace curvy {
         bool busy_ = false;
         std::string busyLabel_;
         int taskPercent_ = -1;
-        std::function<void(bool)> taskFinish_;
     };
 
 }

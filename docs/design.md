@@ -292,7 +292,7 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
   - Still in the workspace: `registerCommands` (adds through the controller; later stages take its blocks), `stepHistory`, key routing
     (stage 6) and the script commands with `scriptCommandIds_` (stage 8). Those use `define` / `undefine`, which keep the entry, its
     default keys and its Action together.
-  - Closing the window now also takes the active-context provider and the chord callback off the run loop; they stayed set before.
+  - Closing the window now also takes the active-context provider and the key sequence callback off the run loop; they stayed set before.
   - `curvyTests` 1294 pass, 1 skipped (release, debug, AddressSanitizer with no reports; the sanitizer build needs `/bigobj`). GUI suite
     not run for this stage.
 - **Stage 4 (2026-11-28): `PanelsController`.** `src/ui/workspace/workspacecontroller.cpp` is now 3,413 lines.

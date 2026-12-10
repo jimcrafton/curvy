@@ -97,37 +97,37 @@ TEST_F(KeyboardPageTest, capturingAndAddingAKeyBindsItAndTellsTheApp) {
     EXPECT_EQ("F5", find<newui::Label>("keyboardKeys")->text());
 }
 
-TEST_F(KeyboardPageTest, thenKeyTurnsTheCapturedKeyIntoAChord) {
+TEST_F(KeyboardPageTest, thenKeyTurnsTheCapturedKeyIntoAKeySequence) {
     page_->select("view.fitPage");
-    EXPECT_FALSE(find<newui::Button>("keyboardChord")->isEnabled()) << "nothing captured yet";
+    EXPECT_FALSE(find<newui::Button>("keyboardSecondKey")->isEnabled()) << "nothing captured yet";
     ASSERT_TRUE(page_->capture(newui::vkLetterK, kCtrl));
-    EXPECT_TRUE(find<newui::Button>("keyboardChord")->isEnabled());
-    ASSERT_TRUE(page_->startChord());
+    EXPECT_TRUE(find<newui::Button>("keyboardSecondKey")->isEnabled());
+    ASSERT_TRUE(page_->startSequence());
     EXPECT_TRUE(page_->waitingForSecondKey());
     EXPECT_EQ("Ctrl+K, ...", wideToUtf8(find<newui::TextField>("keyboardCapture")->text()));
-    EXPECT_FALSE(find<newui::Button>("keyboardAdd")->isEnabled()) << "the chord is not finished";
+    EXPECT_FALSE(find<newui::Button>("keyboardAdd")->isEnabled()) << "the key sequence is not finished";
     ASSERT_TRUE(page_->capture(newui::vkLetterC, 0));
     EXPECT_FALSE(page_->waitingForSecondKey());
     EXPECT_EQ("Ctrl+K, C", wideToUtf8(find<newui::TextField>("keyboardCapture")->text()));
-    EXPECT_FALSE(find<newui::Button>("keyboardChord")->isEnabled()) << "a chord has two strokes at most";
+    EXPECT_FALSE(find<newui::Button>("keyboardSecondKey")->isEnabled()) << "a key sequence has two keys at most";
     ASSERT_TRUE(page_->addPending());
     EXPECT_EQ("Fit page   [Ctrl+K, C]", page_->rowText("view.fitPage"));
 }
 
-TEST_F(KeyboardPageTest, theSecondKeyOfAChordCannotBeReserved) {
+TEST_F(KeyboardPageTest, theSecondKeyOfAKeySequenceCannotBeReserved) {
     page_->select("view.fitPage");
     ASSERT_TRUE(page_->capture(newui::vkLetterK, kCtrl));
-    ASSERT_TRUE(page_->startChord());
+    ASSERT_TRUE(page_->startSequence());
     EXPECT_FALSE(page_->capture(newui::vkEscape, 0));
     EXPECT_FALSE(page_->waitingForSecondKey());
     ASSERT_TRUE(page_->pending().has_value());
-    EXPECT_FALSE(page_->pending()->isChord()) << "the first key stays captured";
+    EXPECT_FALSE(page_->pending()->isSequence()) << "the first key stays captured";
 }
 
-TEST_F(KeyboardPageTest, aChordConflictsWithItsFirstStrokeUsedAlone) {
+TEST_F(KeyboardPageTest, aKeySequenceConflictsWithItsFirstKeyUsedAlone) {
     page_->select("view.fitPage");
     ASSERT_TRUE(page_->capture(newui::vkLetterZ, kCtrl));
-    ASSERT_TRUE(page_->startChord());
+    ASSERT_TRUE(page_->startSequence());
     ASSERT_TRUE(page_->capture(newui::vkLetterC, 0));
     EXPECT_NE(std::string::npos, page_->conflictText().find("Undo"));
 }

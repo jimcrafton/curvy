@@ -91,8 +91,14 @@ namespace {
         ClipboardFixture() {
             document.newBlank("Clip", 612.0f, 792.0f);
             view.setDocument(&document);
-            view.setClipboard = [this](const std::string& text) { clipboard = text; };
-            view.getClipboard = [this]() { return clipboard; };
+            view.setClipboard += [this](curvy::GraphView&, const std::string& text) {
+                clipboard = text;
+                return newui::SyncReturn(newui::SyncReturn::Handled);
+            };
+            view.getClipboard += [this](curvy::GraphView&, std::string& text) {
+                text = clipboard;
+                return newui::SyncReturn(newui::SyncReturn::Handled);
+            };
             view.onMessage.set(owner.component(),[this](const std::string& text) { messages.push_back(text); });
         }
 

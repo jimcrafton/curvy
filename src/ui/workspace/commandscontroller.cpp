@@ -2,6 +2,7 @@
 
 #include <newui/controls.h>
 #include <newui/rootview.h>
+#include <newui/uiinputmanager.h>
 
 #include <filesystem>
 #include <utility>
@@ -10,9 +11,9 @@ namespace curvy {
 
     using namespace newui;
 
-    CommandsController::CommandsController(Frame& frame, WorkspaceModel& model, RunLoop& loop, const CanvasView& canvas, const GraphView& graph,
+    CommandsController::CommandsController(Frame& frame, WorkspaceModel& model, const CanvasView& canvas, const GraphView& graph,
                                            const std::string& settingsPath)
-        : frame_(frame), model_(model), loop_(loop), canvas_(canvas), graph_(graph), settingsPath_(settingsPath) {}
+        : frame_(frame), model_(model), canvas_(canvas), graph_(graph), settingsPath_(settingsPath) {}
 
     CommandRegistry::Entry& CommandsController::add(Component& owner, std::string id, std::string title, std::string category,
                                                     std::function<void()> handler) {
@@ -48,20 +49,26 @@ namespace curvy {
         }
     }
 
-    // One Action per command; the run loop matches the ones with keys, per context, before any view sees the key.
+    // One Action per command, scoped to this window; UIInputManager matches the ones with keys, per context, before any view sees the key.
     void CommandsController::registerActions() {
-        ActionContextTree& tree = loop_.contexts();
+        UIInputManager& input = UIInputManager::instance();
         const ActionContext global = ActionContext::global();
-        tree.setParent(ActionContext("canvas"), global);
-        tree.setParent(ActionContext("graph"), global);
-        tree.setParent(ActionContext("trace"), ActionContext("canvas"));
-        tree.setParent(ActionContext("textInput"), global);
-        tree.setParent(ActionContext("ring"), global);
-        actionsRegistered_ = true;
-        loop_.setActiveContextsProvider([this] { return activeContexts(); });
-        loop_.onChordPending = [this](bool pending, std::uint32_t key, std::uint32_t mask) {
-            model_.say(pending ? KeyMap::formatKey(KeyMap::Key{key, mask}) + ", ... (Esc cancels)" : std::string());
-        };
+        input.setContextParent(ActionContext("canvas"), global);
+        input.setContextParent(ActionContext("graph"), global);
+        input.setContextParent(ActionContext("trace"), ActionContext("canvas"));
+        input.setContextParent(ActionContext("textInput"), global);
+        input.setContextParent(ActionContext("ring"), global);
+        connect(input.activeContexts, [this](UIInputManager&, HWND window, std::vector<ActionContext>& contexts) {
+            if (!UIInputManager::inWindowOf(window, frame_.rootView())) {
+                return SyncReturn(SyncReturn::Ignored);
+            }
+            contexts = activeContexts();
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(input.onWaitingForSecondKey, [this](UIInputManager&, bool waiting, std::uint32_t key, std::uint32_t mask) {
+            model_.say(waiting ?KeyMap::formatKey(KeyMap::Key{key, mask}) + ", ... (Esc cancels)" : std::string());
+            return SyncReturn(SyncReturn::Handled);
+        });
         keyMap_.setDefaults(registry_);
         if (!settingsPath_.empty()) {   // a window without a settings file (the tests) never reads the user's keymap
             keyMap_.load(keyMapPath());
@@ -78,7 +85,7 @@ namespace curvy {
             run(id);
             return SyncReturn::Handled;
         });
-        loop_.registerAction(&action);   // a user key can be added to any command later
+        UIInputManager::instance().registerAction(&action, &frame_.rootView());   // a user key can be added to any command later
         return action;
     }
 
@@ -102,7 +109,7 @@ namespace curvy {
         }
         for (auto it = actions_.begin(); it != actions_.end(); ++it) {
             if (it->commandId().has_value() && it->commandId()->toString() == id) {
-                loop_.unregisterAction(&*it);
+                UIInputManager::instance().unregisterAction(&*it);
                 actions_.erase(it);
                 break;
             }
@@ -191,12 +198,8 @@ namespace curvy {
     }
 
     void CommandsController::beforeDestruction() {
-        if (actionsRegistered_) {
-            loop_.setActiveContextsProvider(nullptr);
-            loop_.onChordPending = nullptr;
-        }
         for (Action& action : actions_) {
-            loop_.unregisterAction(&action);
+            UIInputManager::instance().unregisterAction(&action);
         }
     }
 

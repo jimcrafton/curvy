@@ -332,7 +332,7 @@ TEST_F(TimelineCurvesTest, theFullViewTakesTheCanvasAreaUntilEscOrTheCrumb) {
     EXPECT_EQ(fill.kind(), newui::gfx::PaintKind::Color) << "over the canvas the timeline hides the page and rulers under it";
     EXPECT_FLOAT_EQ(fill.color().a, 1.0f);
 
-    EXPECT_TRUE(window().canvas().onKeyFilter(0, newui::vkEscape));
+    EXPECT_TRUE(window().canvas().filterKey(0, newui::vkEscape));
     EXPECT_FALSE(timeline().isFullView());
     EXPECT_FALSE(visible("timelineCrumb"));
     EXPECT_EQ(timeline().view().view().style().backgroundFill().kind(), newui::gfx::PaintKind::None) << "docked, the dock shows behind it";

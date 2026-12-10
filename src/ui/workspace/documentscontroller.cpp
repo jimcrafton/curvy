@@ -208,9 +208,11 @@ namespace curvy {
             question += " and " + std::to_string(pending - 1) + (pending == 2 ? " more is queued" : " more are queued");
         }
         question += ". Stop and close anyway?";
-        const bool stop = askStopTasks ? askStopTasks(question)
-                                       : Dialog::showMessageBox(context_.frame.frameHandle(), question, "Background work", MessageBoxButtons::YesNo,
-                                                                MessageBoxIcon::Warning) == DialogResult::Yes;
+        bool stop = false;
+        if (!askStopTasks.syncCallFirst(*this, question, stop).handled()) {
+            stop = Dialog::showMessageBox(context_.frame.frameHandle(), question, "Background work", MessageBoxButtons::YesNo,
+                                          MessageBoxIcon::Warning) == DialogResult::Yes;
+        }
         if (stop) {
             context_.tasks.cancelAll();
         }
@@ -235,17 +237,16 @@ namespace curvy {
         busy_ = true;
         busyLabel_ = label;
         taskPercent_ = -1;
-        taskFinish_ = std::move(finish);
         context_.document.setTaskProgress(&task_.progress());
         context_.model.say(label + " - Esc cancels");
-        const bool started = task_.start([this, work = std::move(work)](TaskProgress&) {
+        const bool started = task_.start([this, work = std::move(work), finish = std::move(finish)](TaskProgress&) {
             bool ok = false;
             try {
                 ok = work();
             } catch (...) {
             }
-            context_.loop.post(this, [this, ok]() {
-                finishTask(ok);
+            context_.loop.post(this, [this, ok, finish]() {
+                finishTask(ok, finish);
             });
         });
         if (!started) {
@@ -270,13 +271,11 @@ namespace curvy {
         return false;
     }
 
-    void DocumentsController::finishTask(bool ok) {
+    void DocumentsController::finishTask(bool ok, const std::function<void(bool)>& finish) {
         task_.waitFor(std::chrono::seconds(10));   // the worker posted this as its last act: it is ending
         cancelTimer();
         busy_ = false;
         context_.document.setTaskProgress(nullptr);
-        std::function<void(bool)> finish = std::move(taskFinish_);
-        taskFinish_ = nullptr;
         if (finish) {
             finish(ok);
         }

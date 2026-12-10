@@ -118,7 +118,7 @@ namespace curvy {
         }
 
         bool usable(const KeyMap::Key& key) {
-            return !KeyMap::isReserved(key) && !keyName(key.key).empty() && (!key.isChord() || !keyName(key.key2).empty());
+            return !KeyMap::isReserved(key) && !keyName(key.key).empty() && (!key.isSequence() || !keyName(key.secondKey).empty());
         }
 
         bool strokeReserved(std::uint32_t key) {
@@ -176,8 +176,8 @@ namespace curvy {
             return text + name;
         }
 
-        // Where a chord's two strokes are split: the first ", " whose comma is not the key name after a "+" ("Ctrl+," is the comma key).
-        std::size_t chordSplit(const std::string& text) {
+        // Where a key sequence's two keys are split: the first ", " whose comma is not the key name after a "+" ("Ctrl+," is the comma key).
+        std::size_t sequenceSplit(const std::string& text) {
             for (std::size_t i = 1; i + 1 < text.size(); ++i) {
                 if (text[i] == ',' && text[i + 1] == ' ' && text[i - 1] != '+') {
                     return i;
@@ -194,7 +194,7 @@ namespace curvy {
     }
 
     bool KeyMap::clashes(const Key& a, const Key& b) {
-        if (a.isChord() == b.isChord()) {
+        if (a.isSequence() == b.isSequence()) {
             return a == b;
         }
         return a.key == b.key && a.mask == b.mask;
@@ -202,13 +202,13 @@ namespace curvy {
 
     bool KeyMap::parseKey(const std::string& text, Key& out) {
         Key result;
-        const std::size_t split = chordSplit(text);
+        const std::size_t split = sequenceSplit(text);
         if (split != std::string::npos) {
             std::size_t secondStart = split + 1;
             while (secondStart < text.size() && text[secondStart] == ' ') {
                 ++secondStart;
             }
-            if (!parseStroke(text.substr(0, split), result.key, result.mask) || !parseStroke(text.substr(secondStart), result.key2, result.mask2)) {
+            if (!parseStroke(text.substr(0, split), result.key, result.mask) || !parseStroke(text.substr(secondStart), result.secondKey, result.secondMask)) {
                 return false;
             }
             out = result;
@@ -223,15 +223,15 @@ namespace curvy {
 
     std::string KeyMap::formatKey(const Key& key) {
         const std::string first = formatStroke(key.key, key.mask);
-        if (first.empty() || !key.isChord()) {
+        if (first.empty() || !key.isSequence()) {
             return first;
         }
-        const std::string second = formatStroke(key.key2, key.mask2);
+        const std::string second = formatStroke(key.secondKey, key.secondMask);
         return second.empty() ? std::string() : first + ", " + second;
     }
 
     bool KeyMap::isReserved(const Key& key) {
-        return strokeReserved(key.key) || (key.isChord() && strokeReserved(key.key2));
+        return strokeReserved(key.key) || (key.isSequence() && strokeReserved(key.secondKey));
     }
 
     bool KeyMap::allowedIn(const std::string& context, const Key& key) {
@@ -254,7 +254,7 @@ namespace curvy {
         for (const CommandRegistry::Entry& entry : registry.all()) {
             order_.push_back(entry.id);
             for (const CommandRegistry::Binding& binding : entry.bindings) {
-                defaults_[{entry.id, binding.context}].push_back(Key{binding.key, binding.mask, binding.key2, binding.mask2});
+                defaults_[{entry.id, binding.context}].push_back(Key{binding.key, binding.mask, binding.secondKey, binding.secondMask});
             }
         }
         // An override for a command the registry does not have (yet) waits in pending_: a script registers its commands after the key file was read.
@@ -284,7 +284,7 @@ namespace curvy {
             it = it->first.first == entry.id ? defaults_.erase(it) : std::next(it);
         }
         for (const CommandRegistry::Binding& binding : entry.bindings) {
-            defaults_[{entry.id, binding.context}].push_back(Key{binding.key, binding.mask, binding.key2, binding.mask2});
+            defaults_[{entry.id, binding.context}].push_back(Key{binding.key, binding.mask, binding.secondKey, binding.secondMask});
         }
         for (auto it = pending_.begin(); it != pending_.end();) {
             if (it->first.first == entry.id) {
@@ -414,7 +414,7 @@ namespace curvy {
         action.clearBindings();
         for (const Binding& binding : bindingsFor(command)) {
             action.addBinding({newui::ActionContext(binding.context), static_cast<newui::VirtualKeyCode>(binding.key.key), binding.key.mask,
-                               static_cast<newui::VirtualKeyCode>(binding.key.key2), binding.key.mask2});
+                               static_cast<newui::VirtualKeyCode>(binding.key.secondKey), binding.key.secondMask});
         }
     }
 

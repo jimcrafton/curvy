@@ -3798,7 +3798,7 @@
                                   pos: { type: "Point", x: 310, y: -2 },
                                   size: { type: "Size", width: 88, height: 28 }
                                 },
-                                name: "keyboardChord",
+                                name: "keyboardSecondKey",
                                 style: {
                                   type: "ThemedButtonStyle",
                                   font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }

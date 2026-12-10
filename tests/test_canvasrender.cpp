@@ -142,10 +142,13 @@ TEST_F(CanvasRenderTest, isolatingAGroupFadesTheRestOnTheCanvas) {
     const curvy::NodeRef group = document_.addGroup(layer_);
     document_.addCircle(group, 10.0f, 10.0f, 8.0f, newui::Color(0.0f, 0.0f, 0.0f, 1.0f));
     const std::uint32_t uid = document_.node(group).uid();
-    canvas_.isolatedUid = [uid]() { return uid; };
+    newui::Connection isolating = canvas_.isolatedUid.add([uid](curvy::CanvasView&, std::uint32_t& isolated) {
+        isolated = uid;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
     const std::vector<std::uint32_t> pixels = paint();
     EXPECT_EQ(at(pixels, 90 + 10, 60 + 10) & 0xFFFFFFu, 0x000000u);
     EXPECT_NEAR(int((at(pixels, 90 + 40, 60 + 40) >> 8) & 0xFFu), int(0.7 * 255.0), 4);
-    canvas_.isolatedUid = nullptr;
+    isolating.disconnect();
     EXPECT_EQ(at(paint(), 90 + 40, 60 + 40) & 0xFFFFFFu, 0xFF0000u);
 }

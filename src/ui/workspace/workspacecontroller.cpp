@@ -315,7 +315,7 @@ namespace curvy {
         graphView_ = dynamic_cast<GraphView*>(graphOverlay.findView("graphNodes"));   // loadOverlay checked it is there
         makePanels();
         createGraphController(graphOverlay);
-        commands_ = frame_.rootView().createOwned<CommandsController>(frame_, *model_, *loop_, *canvas_, *graphView_, settingsPath());
+        commands_ = frame_.rootView().createOwned<CommandsController>(frame_, *model_, *canvas_, *graphView_, settingsPath());
         commands_->busyTask.set(*this, [this]() {
             return busy() ? std::optional<std::string>(documentsController_->busyLabel()) : std::nullopt;
         });
@@ -469,12 +469,18 @@ namespace curvy {
             }
             return SyncReturn::Ignored;
         };
-        canvas_->onKeyFilter = [this](std::uint32_t mask, std::uint32_t vk) { return filterKey(mask, vk); };
-        canvas_->onPaintTop = [this](BLContext& ctx) { paintTop(ctx); };
-        canvas_->isolatedUid = [this]() -> std::uint32_t {
+        connect(canvas_->onKeyFilter, [this](CanvasView&, std::uint32_t mask, std::uint32_t vk) {
+            return SyncReturn(filterKey(mask, vk) ? SyncReturn::Handled : SyncReturn::Ignored);
+        });
+        connect(canvas_->onPaintTop, [this](CanvasView&, BLContext& ctx) {
+            paintTop(ctx);
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(canvas_->isolatedUid, [this](CanvasView&, std::uint32_t& uid) {
             const NodeRef& isolated = graphView_->selectionModel().isolation();
-            return isolated.valid() && document_.hasNode(isolated) ? document_.node(isolated).uid() : 0u;
-        };
+            uid = isolated.valid() && document_.hasNode(isolated) ? document_.node(isolated).uid() : 0u;
+            return SyncReturn(SyncReturn::Handled);
+        });
         graphView_->selectionModel().onChanged += [this](Model&) {
             if (canvas_ != nullptr) {
                 canvas_->style().markDirty();   // the outline of the selected shapes

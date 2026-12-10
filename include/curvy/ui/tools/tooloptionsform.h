@@ -57,7 +57,7 @@ namespace curvy {
         newui::View* controlOf(std::size_t row) const;
 
         // A check box was toggled or a typed value committed with Enter: the host gives the canvas the key focus back.
-        std::function<void()> onToggled;
+        newui::Delegate<ToolOptionsForm> onToggled;
 
     private:
         struct Row {

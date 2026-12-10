@@ -548,7 +548,7 @@ namespace curvy {
             if (!KeyMap::parseKey(key, parsed) || !KeyMap::allowedIn(context, parsed)) {
                 return "'" + key + "' cannot be used in the '" + context + "' context";
             }
-            bindings.push_back({context, parsed.key, parsed.mask, parsed.key2, parsed.mask2});
+            bindings.push_back({context, parsed.key, parsed.mask, parsed.secondKey, parsed.secondMask});
         }
         // The handler runs the callback as a script run, so it gets the document, one undo step, the console's output and its time limit.
         const auto handler = [this, id, title] {

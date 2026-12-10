@@ -29,7 +29,7 @@ namespace curvy {
 
         bool active() const { return active_; }
         // Called when a press in the rulers' corner was released without a drag (a click).
-        std::function<void()> onCornerClick;
+        newui::Delegate<GuideDrag> onCornerClick;
         // The guide as it would be dropped now (only while active).
         const Guide& guide() const { return guide_; }
 

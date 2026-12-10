@@ -98,25 +98,13 @@ ALLOWED = {
     # Added 2026-12-08 with the source rules (docs/cleanup-plan.md says which step removes each).
     "owned": set(),
     # Events: become Delegates (or Callbacks) together with their listeners in "lambdas".
-    "events": {
-        "CanvasView::isolatedUid", "CanvasView::onKeyFilter", "CanvasView::onPaintTop",
-        "DocumentsController::askStopTasks", "DocumentsController::taskFinish_",
-        "GraphView::getClipboard", "GraphView::setClipboard",
-        "PanelsController::presentMenu",
-    },
-    # The targets that are plain classes the listener owns (guideDrag_, tools_, loop_, layout_, form_) cannot outlive it;
-    # they still become Delegates so that the list can end empty (docs/cleanup-plan.md, step 8).
+    "events": set(),
+    # The classes CQ-02 converts (docs/cleanup-plan.md, "Left with CQ-02").
     "lambdas": {
-        "canvasinputcontroller: guideDrag_->onCornerClick", "canvasinputcontroller: optionsCard_->onDismissed",
+        "canvasinputcontroller: optionsCard_->onDismissed",
         "canvasinputcontroller: optionsCard_->onToggled", "canvasinputcontroller: perspectivePicker_->onDismissed",
-        "canvasinputcontroller: tools_.onCurrentChanged",
-        "commandscontroller: loop_.onChordPending",
         "graphcontroller: crumbs_->onNavigate", "graphcontroller: pointTable_->onHidden",
-        "panelscontroller: layout_.onChanged",
         "swatchescontroller: tab_->onContentHeightChanged", "swatchescontroller: tab_->onMessage", "swatchescontroller: tab_->onUse",
-        "tooloptionscard: form_.onToggled",
-        "tooloptionspanel: form_.onToggled",
-        "workspacecontroller: canvas_->onKeyFilter", "workspacecontroller: canvas_->onPaintTop",
     },
     "text": set(),
     "layers": set(),

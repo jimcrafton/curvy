@@ -82,18 +82,18 @@ TEST(KeyMapKeys, formatIsCanonicalAndRoundTrips) {
     }
 }
 
-TEST(KeyMapKeys, aChordIsTwoStrokesAndRoundTrips) {
+TEST(KeyMapKeys, aKeySequenceIsTwoKeysAndRoundTrips) {
     KeyMap::Key parsed;
     ASSERT_TRUE(KeyMap::parseKey("ctrl+k,  shift+C", parsed));
-    EXPECT_TRUE(parsed.isChord());
+    EXPECT_TRUE(parsed.isSequence());
     EXPECT_EQ(parsed, (KeyMap::Key{newui::vkLetterK, kCtrl, newui::vkLetterC, kShift}));
     EXPECT_EQ(KeyMap::formatKey(parsed), "Ctrl+K, Shift+C");
     ASSERT_TRUE(KeyMap::parseKey("Ctrl+K, Q", parsed));
     EXPECT_EQ(parsed, (KeyMap::Key{newui::vkLetterK, kCtrl, newui::vkLetterQ, 0}));
-    EXPECT_FALSE(key(newui::vkLetterK, kCtrl) == parsed) << "a chord is not its first stroke";
+    EXPECT_FALSE(key(newui::vkLetterK, kCtrl) == parsed) << "a key sequence is not its first key";
 }
 
-TEST(KeyMapKeys, theCommaKeyIsNotAChordSeparator) {
+TEST(KeyMapKeys, theCommaKeyIsNotAKeySequenceSeparator) {
     KeyMap::Key parsed;
     ASSERT_TRUE(KeyMap::parseKey("Ctrl+,", parsed));
     EXPECT_EQ(parsed, key(newui::vkComma, kCtrl));
@@ -104,7 +104,7 @@ TEST(KeyMapKeys, theCommaKeyIsNotAChordSeparator) {
     EXPECT_EQ(KeyMap::formatKey(parsed), "Ctrl+K, ,");
 }
 
-TEST(KeyMapKeys, aChordNeedsTwoUsableStrokes) {
+TEST(KeyMapKeys, aKeySequenceNeedsTwoUsableKeys) {
     KeyMap::Key parsed;
     EXPECT_FALSE(KeyMap::parseKey("Ctrl+K, Esc", parsed));
     EXPECT_FALSE(KeyMap::parseKey("Ctrl+K, Space", parsed));
@@ -115,41 +115,41 @@ TEST(KeyMapKeys, aChordNeedsTwoUsableStrokes) {
     EXPECT_TRUE(KeyMap::isReserved(KeyMap::Key{newui::vkLetterK, kCtrl, newui::vkEscape, 0}));
 }
 
-TEST(KeyMapKeys, onlyTheFirstStrokeOfAChordNeedsCtrlOrAltInGlobal) {
+TEST(KeyMapKeys, onlyTheFirstKeyOfAKeySequenceNeedsCtrlOrAltInGlobal) {
     EXPECT_TRUE(KeyMap::allowedIn("global", KeyMap::Key{newui::vkLetterK, kCtrl, newui::vkLetterC, 0}));
     EXPECT_FALSE(KeyMap::allowedIn("global", KeyMap::Key{newui::vkLetterK, 0, newui::vkLetterC, kCtrl}));
     EXPECT_TRUE(KeyMap::allowedIn("canvas", KeyMap::Key{newui::vkLetterK, 0, newui::vkLetterC, 0}));
 }
 
-TEST_F(KeyMapTest, aChordIsBoundAppliedSavedAndLoadedLikeAKey) {
-    const KeyMap::Key chord{newui::vkLetterK, kCtrl, newui::vkLetterC, kCtrl};
-    ASSERT_TRUE(map.setKeys("view.fitPage", "global", {chord}));
+TEST_F(KeyMapTest, aKeySequenceIsBoundAppliedSavedAndLoadedLikeAKey) {
+    const KeyMap::Key sequence{newui::vkLetterK, kCtrl, newui::vkLetterC, kCtrl};
+    ASSERT_TRUE(map.setKeys("view.fitPage", "global", {sequence}));
     newui::Action action;
     map.applyTo(action, "view.fitPage");
     ASSERT_EQ(action.bindings().size(), 1u);
-    EXPECT_TRUE(action.bindings()[0].isChord());
-    EXPECT_EQ(static_cast<std::uint32_t>(action.bindings()[0].key2), newui::vkLetterC);
-    EXPECT_EQ(action.bindings()[0].mask2, kCtrl);
+    EXPECT_TRUE(action.bindings()[0].isSequence());
+    EXPECT_EQ(static_cast<std::uint32_t>(action.bindings()[0].secondKey), newui::vkLetterC);
+    EXPECT_EQ(action.bindings()[0].secondMask, kCtrl);
 
     KeyMap loaded;
     loaded.setDefaults(registry);
     loaded.fromText(map.toText());
-    EXPECT_EQ(loaded.keysFor("view.fitPage", "global"), std::vector<KeyMap::Key>{chord});
+    EXPECT_EQ(loaded.keysFor("view.fitPage", "global"), std::vector<KeyMap::Key>{sequence});
 }
 
-TEST_F(KeyMapTest, aChordClashesWithItsFirstStrokeAndWithTheSameChord) {
+TEST_F(KeyMapTest, aKeySequenceClashesWithItsFirstKeyAndWithTheSameSequence) {
     ASSERT_TRUE(map.setKeys("view.fitPage", "global", {KeyMap::Key{newui::vkLetterZ, kCtrl, newui::vkLetterC, 0}}));
     bool prefix = false;
     for (const auto& conflict : map.conflicts(tree)) {
         prefix = prefix || (conflict.first.command == "edit.undo" && conflict.second.command == "view.fitPage");
     }
-    EXPECT_TRUE(prefix) << "Ctrl+Z alone wins, so the chord could never start";
+    EXPECT_TRUE(prefix) << "Ctrl+Z alone wins, so the key sequence could never start";
 
     ASSERT_TRUE(map.setKeys("edit.undo", "global", {KeyMap::Key{newui::vkLetterY, kCtrl, newui::vkLetterC, 0}}));
     ASSERT_TRUE(map.setKeys("view.fitPage", "global", {KeyMap::Key{newui::vkLetterY, kCtrl, newui::vkLetterC, 0}}));
     EXPECT_TRUE(KeyMap::clashes(KeyMap::Key{newui::vkLetterY, kCtrl, newui::vkLetterC, 0}, KeyMap::Key{newui::vkLetterY, kCtrl, newui::vkLetterC, 0}));
     EXPECT_FALSE(KeyMap::clashes(KeyMap::Key{newui::vkLetterY, kCtrl, newui::vkLetterC, 0}, KeyMap::Key{newui::vkLetterY, kCtrl, newui::vkLetterV, 0}))
-        << "two chords that share only the first stroke can coexist";
+        << "two key sequences that share only the first key can coexist";
 }
 
 TEST_F(KeyMapTest, removingACommandKeepsWhatTheUserSetForItAside) {

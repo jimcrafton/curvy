@@ -20,13 +20,13 @@ namespace curvy {
     class CommandRegistry {
     public:
         // A default key: the context name ("global", "canvas", "graph", "trace", "textInput", "ring"), a virtual-key code and a newui key mask.
-        // key2 / mask2 are the second stroke of a chord (key2 0 = an ordinary one-stroke key).
+        // secondKey / secondMask are the second key of a key sequence (secondKey 0 = a key combination).
         struct Binding {
             std::string context;
             std::uint32_t key = 0;
             std::uint32_t mask = 0;
-            std::uint32_t key2 = 0;
-            std::uint32_t mask2 = 0;
+            std::uint32_t secondKey = 0;
+            std::uint32_t secondMask = 0;
         };
 
         struct Entry {

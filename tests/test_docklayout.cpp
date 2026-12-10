@@ -28,7 +28,10 @@ namespace {
             }
             dock.add(panel("tools", DockSide::Left, false));
             dock.add(panel("timeline", DockSide::Bottom, false));
-            dock.onChanged = [this]() { ++changes; };
+            dock.onChanged += [this](DockLayout&) {
+                ++changes;
+                return newui::SyncReturn(newui::SyncReturn::Handled);
+            };
         }
         std::vector<std::string> right() const { return dock.docked(DockSide::Right); }
 
