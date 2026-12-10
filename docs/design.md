@@ -211,7 +211,8 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
 - **Stage 1, the rest (2026-11-28): panel delegates and ownership.** `src/ui/workspace/workspacecontroller.cpp` is now 3,609 lines.
   - The callback fields of the eight dock panels and the document hooks `afterEdit`, `beforeRemove`, `afterRemove` and `onTimeMoved` are
     `newui::Delegate`s; those that return a value (and `presentMenu`, `layoutSwatches`, `swatchesShown`) are `newui::Callback`s. The
-    panels' `onDestroyed` fields are gone.
+    panels' `onDestroyed` fields are gone. (2026-12-09, `cleanup-plan.md` step 9: every `newui::Callback` here and below is now a
+    plain `Delegate`, or a query `Delegate` when it returns a value, and `Callback` is gone from newui.)
   - The root view owns the panels (`addDockPanel`), so moving one between the dock and a floating frame never deletes it, and closing
     the window frees them before any view. The controller, `PanelDock` and `FloatingPanels` hold `newui::ComponentRef`s (gone since
     stage 9b and 9d: plain pointers, told by `onFreeing()`; see `architecture.md` section 8).

@@ -209,7 +209,7 @@ for `RampEditorCard`): `optionsCard_` and `perspectivePicker_` (`canvasinputcont
 | 6 | `CodeEditorView` events | done 2026-12-08 |
 | 7 | swatch events | done 2026-12-09 (`SwatchPaletteController` is a `newui::Controller`) |
 | 8 | remaining events | done 2026-12-09 (the key sequence callback went with the hotkeys' move from `RunLoop` to `UIInputManager`, CQ-06) |
-| 9 | `newui::Callback` -> query `Delegate`; remove `Callback` from newui | medium, 42 members; any time, steps 6-8 already use the form |
+| 9 | `newui::Callback` -> query `Delegate`; remove `Callback` from newui | done 2026-12-09 (44 members; `canMoveTime` and `busyTask` ask every listener with `syncCall`, a listener only narrows the answer) |
 
 Steps 1-6 are independent of CQ-02 and of each other. The plan is done when `ALLOWED["events"]`, `["lambdas"]`, `["text"]` and
 `["owned"]` are empty.

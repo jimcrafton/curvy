@@ -12,7 +12,6 @@
 #include "curvy/ui/tools/tooloptionspanel.h"
 #include "curvy/ui/workspace/workspacecontext.h"
 
-#include <newui/callback.h>
 #include <newui/controllers.h>
 #include <newui/delegate.h>
 #include <newui/pen.h>
@@ -93,11 +92,11 @@ namespace curvy {
         // Shows the current tool's options in the Tool Options panel when it is on show (an empty panel for a tool without options).
         void syncToolOptionsPanel();
 
-        // Whether the node graph lies over the canvas, and whether a ring is open. Unset: no.
-        newui::Callback<bool()> graphShown;
-        newui::Callback<bool()> ringOpen;
-        // Where a card opened by a ring slot's option box belongs. Unset: the canvas's corner.
-        newui::Callback<newui::Point()> ringAnchor;
+        // Whether the node graph lies over the canvas, and whether a ring is open. Nobody answers: no.
+        newui::Delegate<CanvasInputController, bool&> graphShown;
+        newui::Delegate<CanvasInputController, bool&> ringOpen;
+        // Where a card opened by a ring slot's option box belongs. Nobody answers: the canvas's corner.
+        newui::Delegate<CanvasInputController, newui::Point&> ringAnchor;
 
         // The rings are asked for at the pointer; true when a press asks, so the release over a slot chooses it.
         newui::Delegate<CanvasInputController, bool> onRingRequested;
@@ -114,8 +113,9 @@ namespace curvy {
     private:
         bool pressedOnCanvas(const newui::PenState& pen, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         ToolEvent toolEvent(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys, bool secondary) const;
-        bool isGraphShown() const { return graphShown.call(false); }
-        bool isRingOpen() const { return ringOpen.call(false); }
+        bool isGraphShown();
+        bool isRingOpen();
+        newui::Point ringAnchorPoint();
 
         WorkspaceContext& context_;
         GraphView& graph_;

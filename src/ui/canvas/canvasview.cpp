@@ -282,11 +282,25 @@ namespace curvy {
                 return SyncReturn::Handled;
             }
         }
-        return onPressFilter.call(false, pt, buttons, keys) ? SyncReturn::Handled : SyncReturn::Ignored;
+        return filterPress(pt, buttons, keys) ? SyncReturn::Handled : SyncReturn::Ignored;
     }
 
     SyncReturn CanvasView::handleMouseDoubleClick(View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
-        return onDoubleClickFilter.call(false, pt, buttons, keys) ? SyncReturn::Handled : SyncReturn::Ignored;
+        return filterDoubleClick(pt, buttons, keys) ? SyncReturn::Handled : SyncReturn::Ignored;
+    }
+
+    bool CanvasView::filterPress(const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
+        return onPressFilter.syncCallFirst(*this, pt, buttons, keys).handled();
+    }
+
+    bool CanvasView::filterDoubleClick(const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
+        return onDoubleClickFilter.syncCallFirst(*this, pt, buttons, keys).handled();
+    }
+
+    bool CanvasView::isTraceSheetActive() {
+        bool active = false;
+        traceSheetActive.syncCallFirst(*this, active);
+        return active;
     }
 
     SyncReturn CanvasView::handleKeyDown(View&, std::uint32_t keyMask, int, int, std::uint32_t vkCode) {
@@ -427,11 +441,13 @@ namespace curvy {
             paintPage(ctx, client);
             paintRender(ctx, client);
             const TraceLayer& trace = document_->trace();
-            if (!trace.empty() || !trace.images().empty() || traceSheetActive.call(false)) {
+            if (!trace.empty() || !trace.images().empty() || isTraceSheetActive()) {
                 trace.paintSheet(ctx, BLRect(client.left(), client.top(), client.width(), client.height()));
             }
             trace.paintImages(ctx, toView(BLPoint(0.0, 0.0)), double(zoom_));
-            trace.paint(ctx, toView(BLPoint(0.0, 0.0)), double(zoom_), !traceRigByTool.call(false));
+            bool rigByTool = false;
+            traceRigByTool.syncCallFirst(*this, rigByTool);
+            trace.paint(ctx, toView(BLPoint(0.0, 0.0)), double(zoom_), !rigByTool);
             paintGuides(ctx, client);
         }
         onPaintTop(*this, ctx);

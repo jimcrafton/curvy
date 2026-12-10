@@ -30,10 +30,10 @@ TEST_F(SwatchesControllerTest, theTabIsTheOneInTheDocumentPanel) {
 }
 
 TEST_F(SwatchesControllerTest, importingNeedsADocument) {
-    ASSERT_TRUE(static_cast<bool>(controller().tab().onImportPalette));
-    controller().tab().onImportPalette();
+    ASSERT_FALSE(controller().tab().onImportPalette.empty());
+    controller().tab().onImportPalette.syncCall(controller().tab());
     EXPECT_EQ(said(), "Nothing is open to import into");
-    controller().tab().onPaletteFromImage();
+    controller().tab().onPaletteFromImage.syncCall(controller().tab());
     EXPECT_EQ(said(), "Nothing is open to add a palette to");
 }
 

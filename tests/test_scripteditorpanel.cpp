@@ -31,6 +31,14 @@ namespace {
             WorkspaceTest::TearDown();
         }
 
+        // The panel's syntax check is the test console's, as the window's is the real console's.
+        void checkWithTheConsole() {
+            panel_->onCheckSyntax += [](curvy::ScriptEditorPanel&, const std::string& code, std::optional<curvy::SyntaxProblem>& problem) {
+                problem = curvytest::sharedConsole().checkSyntax(code);
+                return newui::SyncReturn(newui::SyncReturn::Handled);
+            };
+        }
+
         curvy::ScriptEditorPanel* panel_ = nullptr;
         std::filesystem::path file_;
     };
@@ -440,18 +448,18 @@ TEST_F(ScriptEditorPanelTest, unsavedTextOfARememberedFileComesBackAsThatFileSti
 }
 
 TEST_F(ScriptEditorPanelTest, aSyntaxErrorIsNamedUnderTheEditorAndMarkedInTheText) {
-    panel_->onCheckSyntax.set(*panel_, [](const std::string& code) -> std::optional<curvy::SyntaxProblem> {
-        if (code.find("oops") == std::string::npos) {
-            return std::nullopt;
+    panel_->onCheckSyntax += [](curvy::ScriptEditorPanel&, const std::string& code, std::optional<curvy::SyntaxProblem>& found) {
+        if (code.find("oops") != std::string::npos) {
+            curvy::SyntaxProblem problem;
+            problem.line = 2;
+            problem.column = 3;
+            problem.endLine = 2;
+            problem.endColumn = 7;
+            problem.message = "invalid syntax";
+            found = problem;
         }
-        curvy::SyntaxProblem problem;
-        problem.line = 2;
-        problem.column = 3;
-        problem.endLine = 2;
-        problem.endColumn = 7;
-        problem.message = "invalid syntax";
-        return problem;
-    });
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    };
     panel_->setScript("a = 1\nb oops\n");
     ASSERT_TRUE(panel_->syntaxProblem().has_value());
     EXPECT_EQ(panel_->problemText(), "Line 2, col 3: invalid syntax");
@@ -479,7 +487,7 @@ TEST_F(ScriptEditorPanelTest, aSyntaxErrorIsNamedUnderTheEditorAndMarkedInTheTex
 }
 
 TEST_F(ScriptEditorPanelTest, theRealConsoleChecksTheScriptWithPythonItself) {
-    panel_->onCheckSyntax.set(*panel_, [](const std::string& code) { return curvytest::sharedConsole().checkSyntax(code); });
+    checkWithTheConsole();
     panel_->setScript("x = 1\nprint(x)\n");
     EXPECT_FALSE(panel_->syntaxProblem().has_value());
     panel_->setScript("def f(:\n    pass\n");
@@ -493,7 +501,7 @@ TEST_F(ScriptEditorPanelTest, theRealConsoleChecksTheScriptWithPythonItself) {
 }
 
 TEST_F(ScriptEditorPanelTest, runRefusesCodeThatDoesNotCompileAndSaysWhere) {
-    panel_->onCheckSyntax.set(*panel_, [](const std::string& code) { return curvytest::sharedConsole().checkSyntax(code); });
+    checkWithTheConsole();
     std::vector<std::string> ran;
     std::vector<std::string> said;
     panel_->onRun += [&ran](curvy::ScriptEditorPanel&, const std::string& code, const std::string&) {
@@ -756,16 +764,23 @@ TEST_F(ScriptEditorPanelTest, aPanelFreedWhileItsScratchCopyWaitsForAPauseWrites
 
 TEST_F(ScriptEditorPanelTest, openAndSaveUseTheChosenPaths) {
     panel_->setScript("saved text");
-    panel_->onChooseSave.set(*panel_, [this](const std::filesystem::path&) { return file_; });
+    panel_->onChooseSave += [this](curvy::ScriptEditorPanel&, const std::filesystem::path&, std::filesystem::path& chosen) {
+        chosen = file_;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    };
     panel_->saveToFile();
     EXPECT_TRUE(std::filesystem::exists(file_));
 
     panel_->setScript("");
-    panel_->onChooseOpen.set(*panel_, [this]() { return file_; });
+    std::filesystem::path toOpen = file_;
+    newui::ScopedConnection choosing = panel_->onChooseOpen.add([&toOpen](curvy::ScriptEditorPanel&, std::filesystem::path& chosen) {
+        chosen = toOpen;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
     panel_->open();
     EXPECT_EQ(panel_->script(), "saved text");
 
-    panel_->onChooseOpen.set(*panel_, []() { return std::filesystem::path(); });
+    toOpen.clear();   // the user cancelled
     panel_->setScript("untouched");
     panel_->open();
     EXPECT_EQ(panel_->script(), "untouched");

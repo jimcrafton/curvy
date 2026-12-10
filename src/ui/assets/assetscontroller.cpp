@@ -35,9 +35,9 @@ namespace curvy {
         hooks.unlockSelected = [this]() { return unlockSelectedInstance(); };
         model_.setHooks(std::move(hooks));
         connectPanel();
-        graph_.onPasted.set(*this, [this](std::uint32_t scope, const std::vector<NodeRef>& pasted) {
+        connect(graph_.onPasted, [this](GraphView&, std::uint32_t scope, const std::vector<NodeRef>& pasted) {
             if (!events_) {
-                return;
+                return SyncReturn::Handled;
             }
             std::vector<jitnodes::NodeId> ids;
             for (const NodeRef& ref : pasted) {
@@ -47,6 +47,7 @@ namespace curvy {
             if (!errors.empty()) {
                 context_.model.say(errors);
             }
+            return SyncReturn::Handled;
         });
         wireAssetEvents();
     }
@@ -169,8 +170,9 @@ namespace curvy {
             onLibraryActionRequested(*this, what, name);
             return SyncReturn::Handled;
         });
-        panel_.presentMenu.set(*this, [this](const std::vector<PanelMenuEntry>& entries, const Point& screen) {
+        connect(panel_.presentMenu, [this](AssetManagerPanel&, const std::vector<PanelMenuEntry>& entries, const Point& screen) {
             popupMenu(context_.frame, entries, screen);
+            return SyncReturn::Handled;
         });
         connect(panel_.onSaveToLibraryRequested, [this](AssetManagerPanel&) {
             const std::string name = model_.selected();
@@ -364,7 +366,9 @@ namespace curvy {
             SketchDocument& moved = context_.document;
             const std::size_t mark = moved.undoStack().depth();
             const int frame = int(std::lround(moved.time() * moved.network().fps()));
-            const std::string errors = events_->fireFrameChanged(moved, &graph_.selectionModel(), frame, timelinePlaying.call(false));
+            bool playing = false;
+            timelinePlaying.syncCallFirst(*this, playing);
+            const std::string errors = events_->fireFrameChanged(moved, &graph_.selectionModel(), frame, playing);
             moved.undoStack().mergeSince(mark, "Asset events");
             if (!errors.empty()) {
                 context_.model.say(errors);

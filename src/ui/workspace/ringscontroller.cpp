@@ -104,10 +104,22 @@ namespace curvy {
     RingsController::RingsController(WorkspaceContext& context, GraphView& graph, PanelsController& panels, CommandsController& commands,
                                      CanvasInputController& input)
         : context_(context), graph_(graph), panels_(panels), commands_(commands), input_(input), menu_(createOwned<RadialMenu>()) {
-        menu_->isEnabled.set(*this, [this](const std::string& command) { return context_.commands.enabled(command); });
-        commands_.ringOpen.set(*this, [this]() { return menu_->isOpen(); });
-        input_.ringOpen.set(*this, [this]() { return menu_->isOpen(); });
-        input_.ringAnchor.set(*this, [this]() { return menu_->optionAnchor(); });
+        connect(menu_->isEnabled, [this](RadialMenu&, const std::string& command, bool& enabled) {
+            enabled = context_.commands.enabled(command);
+            return SyncReturn::Handled;
+        });
+        connect(commands_.ringOpen, [this](CommandsController&, bool& open) {
+            open = menu_->isOpen();
+            return SyncReturn::Handled;
+        });
+        connect(input_.ringOpen, [this](CanvasInputController&, bool& open) {
+            open = menu_->isOpen();
+            return SyncReturn::Handled;
+        });
+        connect(input_.ringAnchor, [this](CanvasInputController&, Point& anchor) {
+            anchor = menu_->optionAnchor();
+            return SyncReturn::Handled;
+        });
         connect(input_.onRingRequested, [this](CanvasInputController&, bool byPress) {
             openRing(byPress);
             return SyncReturn::Handled;
@@ -147,7 +159,11 @@ namespace curvy {
 
     void RingsController::openTimelineRing(const Point& at) {
         timelineAt_ = at;
-        showRing(timelineRing(timelineTitle.call(std::string("Timeline")), timelineCurves.call(false)), at, false);
+        std::string title = "Timeline";
+        timelineTitle.syncCallFirst(*this, title);
+        bool curves = false;
+        timelineCurves.syncCallFirst(*this, curves);
+        showRing(timelineRing(title, curves), at, false);
     }
 
     RadialRing RingsController::timelineRing(const std::string& title, bool curves) {
@@ -194,11 +210,15 @@ namespace curvy {
 
     void RingsController::openRing(bool byPress) {
         SketchDocument& document = context_.document;
-        if (const std::optional<Point> overTimeline = timelinePointer.call(std::nullopt); overTimeline && context_.model.documentOpen()) {
+        std::optional<Point> overTimeline;
+        timelinePointer.syncCallFirst(*this, overTimeline);
+        if (overTimeline && context_.model.documentOpen()) {
             openTimelineRing(*overTimeline);   // never a flick: the press, if any, went to the timeline
             return;
         }
-        if (graphShown.call(false)) {
+        bool graph = false;
+        graphShown.syncCallFirst(*this, graph);
+        if (graph) {
             const NodeRef selected = graph_.selected();
             if (!selected.valid() || !document.hasNode(selected)) {
                 context_.model.say("Select a node first");

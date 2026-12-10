@@ -64,8 +64,7 @@ namespace curvy {
             return SyncReturn::Handled;
         });
         connect(editor_->onCheckSyntax, [this](CodeEditorView&, const std::string& code, std::optional<SyntaxProblem>& problem) {
-            problem = onCheckSyntax.call(std::nullopt, code);
-            return SyncReturn(SyncReturn::Handled);
+            return onCheckSyntax.syncCallFirst(*this, code, problem);
         });
         connect(editor_->onHistoryChanged, [this](CodeEditorView&) {
             historyChanged();
@@ -332,21 +331,19 @@ namespace curvy {
         std::string name;
         codeToRun(code, name);
         // Python would only print the error in the console; saying it here, before anything runs, keeps the console's history for real runs.
-        if (onCheckSyntax) {
-            if (const std::optional<SyntaxProblem> problem = onCheckSyntax(code)) {
-                onMessage(*this, "Not run - " + std::string(hasSelection() ? "selection " : "") + "line " + std::to_string(problem->line) + ", col " +
-                                     std::to_string(problem->column) + ": " + problem->message);
-                return;
-            }
+        std::optional<SyntaxProblem> problem;
+        onCheckSyntax.syncCallFirst(*this, code, problem);
+        if (problem) {
+            onMessage(*this, "Not run - " + std::string(hasSelection() ? "selection " : "") + "line " + std::to_string(problem->line) + ", col " +
+                                 std::to_string(problem->column) + ": " + problem->message);
+            return;
         }
         onRun(*this, code, name);
     }
 
     void ScriptEditorPanel::open() {
-        if (!onChooseOpen) {
-            return;
-        }
-        const std::filesystem::path path = onChooseOpen();
+        std::filesystem::path path;
+        onChooseOpen.syncCallFirst(*this, path);
         if (path.empty()) {
             return;
         }
@@ -357,10 +354,8 @@ namespace curvy {
     }
 
     void ScriptEditorPanel::saveToFile() {
-        if (!onChooseSave) {
-            return;
-        }
-        const std::filesystem::path path = onChooseSave(file_);
+        std::filesystem::path path;
+        onChooseSave.syncCallFirst(*this, file_, path);
         if (path.empty()) {
             return;
         }

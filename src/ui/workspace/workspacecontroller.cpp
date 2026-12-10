@@ -165,7 +165,7 @@ namespace curvy {
 
     void WorkspaceController::createAssetsController() {
         assets_ = frame_.rootView().createOwned<AssetsController>(*context_, *graphView_, *settingsController_, *assetPanel_, *assetModel_);
-        assets_->timelinePlaying.set(*this, [this]() { return timeline_ && timeline_->isPlaying(); });
+        listen(assets_->timelinePlaying, [this](bool& playing) { playing = timeline_ && timeline_->isPlaying(); });
         listen(assets_->onLibraryActionRequested, [this](const std::string& what, const std::string& name) {
             if (what == "edit") {
                 editInputAsset(name);
@@ -177,8 +177,10 @@ namespace curvy {
 
     void WorkspaceController::createLibraryController() {
         library_ = frame_.rootView().createOwned<LibraryController>(*context_, *graph_, *input_, *documentsController_);
-        library_->inputAssetsFolder.set(*this, [this]() { return userInputAssetsFolder(); });
-        library_->updateInstances.set(*this, [this](const std::string& type, std::size_t& count) { return assets_->updateInstances(type, count); });
+        listen(library_->inputAssetsFolder, [this](std::filesystem::path& folder) { folder = userInputAssetsFolder(); });
+        listen(library_->updateInstances, [this](const std::string& type, std::size_t& count, std::string& errors) {
+            errors = assets_->updateInstances(type, count);
+        });
         listen(library_->onAssetsChanged, [this]() {
             if (assets_) {
                 assets_->refreshModel();
@@ -201,15 +203,16 @@ namespace curvy {
     void WorkspaceController::createInputControllers() {
         input_ = frame_.rootView().createOwned<CanvasInputController>(*context_, *graphView_, *panels_, *commands_, *settingsController_, *toolOptionsPanel_);
         rings_ = frame_.rootView().createOwned<RingsController>(*context_, *graphView_, *panels_, *commands_, *input_);
-        input_->graphShown.set(*this, [this]() { return graphShown() || (timeline_ != nullptr && timeline_->isFullView()); });
-        rings_->graphShown.set(*this, [this]() { return graphShown(); });
+        listen(input_->graphShown, [this](bool& shown) { shown = graphShown() || (timeline_ != nullptr && timeline_->isFullView()); });
+        listen(rings_->graphShown, [this](bool& shown) { shown = graphShown(); });
         // What the graph view takes from the canvas input and the rings.
-        graph_->ringKey.set(*this, [this](std::uint32_t vk, bool shift) {
+        listen(graph_->ringKey, [this](std::uint32_t vk, bool shift, bool& used) {
             if (!menu().isOpen()) {
-                return false;
+                used = false;
+                return;
             }
             rings_->handleKey(vk, shift, [this]() { graph_->focus(); });
-            return true;
+            used = true;
         });
         listen(graph_->onSpacePressed, [this](std::uint32_t mask) { input_->holdSpace(mask); });
         listen(graph_->onRingRequested, [this](const Point& at) {
@@ -233,8 +236,8 @@ namespace curvy {
 
     void WorkspaceController::createDocumentsController() {
         documentsController_ = frame_.rootView().createOwned<DocumentsController>(*context_, *graphView_, *timeline_);
-        documentsController_->graphShown.set(*this, [this]() { return graphShown(); });
-        documentsController_->showGraph.set(*this, [this](bool show) { showGraph(show); });
+        listen(documentsController_->graphShown, [this](bool& shown) { shown = graphShown(); });
+        listen(documentsController_->showGraph, [this](bool show) { showGraph(show); });
         listen(documentsController_->onShown, [this]() { assets_->rememberDocument(); });
         listen(nodePanel_->onRenderOutput, [this](const NodeRef& node) { documentsController_->renderOutput(node); });
         listen(documentsController_->onPageChanged, [this]() {
@@ -316,8 +319,10 @@ namespace curvy {
         makePanels();
         createGraphController(graphOverlay);
         commands_ = frame_.rootView().createOwned<CommandsController>(frame_, *model_, *canvas_, *graphView_, settingsPath());
-        commands_->busyTask.set(*this, [this]() {
-            return busy() ? std::optional<std::string>(documentsController_->busyLabel()) : std::nullopt;
+        listen(commands_->busyTask, [this](std::optional<std::string>& task) {
+            if (busy()) {
+                task = documentsController_->busyLabel();
+            }
         });
         listen(commands_->onCommandRun, [this]() { syncOptionsCard(); });
         context_.emplace(WorkspaceContext{frame_, settings_, document_, *documents_, *model_, *canvas_, commands_->registry(), panels_->layout(), *loop_,
@@ -326,13 +331,17 @@ namespace curvy {
         createInputControllers();
         timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, *panels_,*timelineView_, *timelinePanel_, *xsheetPanel_,
                                                                        graphView_->selectionModel());
-        timeline_->canMoveTime.set(*this, [this]() { return !busy(); });
-        rings_->timelinePointer.set(*this, [this]() -> std::optional<Point> {
-            const std::optional<Point> over = timeline_->isShown() ? timelineView_->pointer() : std::nullopt;
-            return over ? std::optional<Point>(timelineView_->view().mapTo(*canvas_, *over)) : std::nullopt;
+        listen(timeline_->canMoveTime, [this](bool& can) {
+            if (busy()) {
+                can = false;
+            }
         });
-        rings_->timelineTitle.set(*this, [this]() { return timeline_->ringTitle(); });
-        rings_->timelineCurves.set(*this, [this]() { return timeline_->isCurves(); });
+        listen(rings_->timelinePointer, [this](std::optional<Point>& at) {
+            const std::optional<Point> over = timeline_->isShown() ? timelineView_->pointer() : std::nullopt;
+            at = over ? std::optional<Point>(timelineView_->view().mapTo(*canvas_, *over)) : std::nullopt;
+        });
+        listen(rings_->timelineTitle, [this](std::string& title) { title = timeline_->ringTitle(); });
+        listen(rings_->timelineCurves, [this](bool& curves) { curves = timeline_->isCurves(); });
         listen(timeline_->onFullViewChanged, [this]() {
             if (timeline_->isFullView()) {
                 showGraph(false);

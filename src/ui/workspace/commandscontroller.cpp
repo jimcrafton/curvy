@@ -58,8 +58,8 @@ namespace curvy {
         input.setContextParent(ActionContext("trace"), ActionContext("canvas"));
         input.setContextParent(ActionContext("textInput"), global);
         input.setContextParent(ActionContext("ring"), global);
-        connect(input.activeContexts, [this](UIInputManager&, HWND window, std::vector<ActionContext>& contexts) {
-            if (!UIInputManager::inWindowOf(window, frame_.rootView())) {
+        connect(input.activeContexts, [this](UIInputManager&, const View* target, std::vector<ActionContext>& contexts) {
+            if (!UIInputManager::inWindowOf(target, frame_.rootView())) {
                 return SyncReturn(SyncReturn::Ignored);
             }
             contexts = activeContexts();
@@ -124,7 +124,8 @@ namespace curvy {
             ~Ran() { self.onCommandRun(self); }
         } ran{*this};
         const CommandRegistry::Entry* entry = registry_.find(command);
-        const std::optional<std::string> task = busyTask.call(std::nullopt);
+        std::optional<std::string> task;
+        busyTask.syncCall(*this, task);
         if (task.has_value() && (entry == nullptr || !entry->allowedWhileBusy)) {
             model_.say(*task + " - wait for it to finish, or press Esc to cancel");
             return;
@@ -180,8 +181,10 @@ namespace curvy {
 
     // The most specific contexts the key goes to. A text control with the focus gets its own undo (single-line panel fields commit to the document as
     // they change, but they are text controls too and keep their own undo); the canvas and graph only count while they have the focus.
-    std::vector<ActionContext> CommandsController::activeContexts() const {
-        if (ringOpen.call(false)) {
+    std::vector<ActionContext> CommandsController::activeContexts() {
+        bool ring = false;
+        ringOpen.syncCallFirst(*this, ring);
+        if (ring) {
             return {ActionContext("ring")};
         }
         const View* focused = frame_.rootView().focusedSubView();
@@ -189,7 +192,9 @@ namespace curvy {
             return {ActionContext("textInput")};
         }
         if (focused == static_cast<const View*>(&canvas_)) {
-            return {ActionContext(traceActive.call(false) ? "trace" : "canvas")};
+            bool trace = false;
+            traceActive.syncCallFirst(*this, trace);
+            return {ActionContext(trace ? "trace" : "canvas")};
         }
         if (focused == static_cast<const View*>(&graph_)) {
             return {ActionContext("graph")};

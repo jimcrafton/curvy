@@ -8,7 +8,6 @@
 #include "curvy/document/librarydocument.h"
 #include "curvy/ui/workspace/workspacecontext.h"
 
-#include <newui/callback.h>
 #include <newui/controllers.h>
 #include <newui/controls.h>
 #include <newui/delegate.h>
@@ -47,10 +46,11 @@ namespace curvy {
         void editInputAsset(const std::string& type);
         void showInputAsset(const std::string& type);
 
-        // The folder of the user's input assets. Set it before the library is first used.
-        newui::Callback<std::filesystem::path()> inputAssetsFolder;
-        // Brings the document's instances of an asset up to the installed version (one undo step); an error message or "".
-        newui::Callback<std::string(const std::string& type, std::size_t& count)> updateInstances;
+        // The folder of the user's input assets. Answer it before the library is first used.
+        newui::Delegate<LibraryController, std::filesystem::path&> inputAssetsFolder;
+        // Brings the document's instances of an asset up to the installed version (one undo step) and counts them; the last parameter
+        // is the error message, left "" when it worked.
+        newui::Delegate<LibraryController, const std::string&, std::size_t&, std::string&> updateInstances;
         // A library command may have changed the installed assets.
         newui::Delegate<LibraryController> onAssetsChanged;
 

@@ -79,7 +79,7 @@ TEST_F(CanvasInputControllerTest, aRightPressAsksForTheRingsByPressWhereThePoint
 
 TEST_F(CanvasInputControllerTest, theCanvasPressFilterIsTheControllers) {
     recordRingRequests();
-    EXPECT_TRUE(window().canvas().onPressFilter.call(false, middle(), newui::mbmRightButton, 0));
+    EXPECT_TRUE(window().canvas().filterPress(middle(), newui::mbmRightButton, 0));
     EXPECT_EQ(requests_.size(), 1u);
 }
 
@@ -110,7 +110,7 @@ TEST_F(CanvasInputControllerTest, theTraceToolsAreToldApart) {
     EXPECT_FALSE(controller().traceToolCurrent());
     window().runCommand("tool.traceRect");
     EXPECT_TRUE(controller().traceToolCurrent());
-    EXPECT_TRUE(window().canvas().traceSheetActive.call(false));
+    EXPECT_TRUE(window().canvas().isTraceSheetActive());
     window().runCommand("tool.select");
     EXPECT_FALSE(controller().traceToolCurrent());
 }

@@ -30,7 +30,7 @@ namespace {
 
         // A key as the graph view hands it to the window.
         bool key(std::uint32_t vk, std::uint32_t mask = newui::kmUndefined) {
-            return window().graph().onKeyFilter.call(false, mask, vk);
+            return window().graph().filterKey(mask, vk);
         }
 
         std::string said() {

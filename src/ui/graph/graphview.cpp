@@ -67,9 +67,7 @@ namespace curvy {
 
     void GraphView::selectionChanged() {
         style().markDirty();
-        if (onSelectionChanged) {
-            onSelectionChanged();
-        }
+        onSelectionChanged.syncCall(*this);
     }
 
     // The document preview stays at the top left (where it was made) and the minimap goes to the lower right.
@@ -170,9 +168,7 @@ namespace curvy {
         if (!model_->replace(picked)) {
             selectionChanged();
         }
-        if (onViewChanged) {
-            onViewChanged();
-        }
+        onViewChanged.syncCall(*this);
     }
 
     std::vector<std::string> GraphView::levelNames() const {
@@ -356,9 +352,7 @@ namespace curvy {
     void GraphView::fit() {
         fitView();
         style().markDirty();
-        if (onViewChanged) {
-            onViewChanged();
-        }
+        onViewChanged.syncCall(*this);
     }
 
     void GraphView::fitView() {
@@ -403,10 +397,8 @@ namespace curvy {
         return Port{};
     }
 
-    void GraphView::say(const std::string& text) const {
-        if (onMessage) {
-            onMessage(text);
-        }
+    void GraphView::say(const std::string& text) {
+        onMessage.syncCall(*this, text);
     }
 
     SyncReturn GraphView::handleMouseDown(View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
@@ -618,9 +610,7 @@ namespace curvy {
             if (pasted.empty()) {
                 return false;   // the clipboard holds something else
             }
-            if (onPasted) {
-                onPasted(scope_, pasted);
-            }
+            onPasted.syncCall(*this, scope_, pasted);
             document_->undoStack().mergeSince(mark, pasted.size() == 1 ? "Paste Node" : "Paste Nodes");
         } catch (const std::exception& e) {
             say(std::string("Cannot paste: ") + e.what());
@@ -731,14 +721,16 @@ namespace curvy {
         panY_ += double(pt.y) - after.y;
         fitted_ = true;
         style().markDirty();
-        if (onViewChanged) {
-            onViewChanged();
-        }
+        onViewChanged.syncCall(*this);
         return SyncReturn::Handled;
     }
 
+    bool GraphView::filterKey(std::uint32_t keyMask, std::uint32_t vkCode) {
+        return onKeyFilter.syncCallFirst(*this, keyMask, vkCode).handled();
+    }
+
     SyncReturn GraphView::handleKeyDown(View&, std::uint32_t keyMask, int, int, std::uint32_t vkCode) {
-        if (onKeyFilter && onKeyFilter(keyMask, vkCode)) {
+        if (filterKey(keyMask, vkCode)) {
             return SyncReturn::Handled;
         }
         if ((keyMask & kmCtrl) != 0 && (keyMask & (kmAlt | kmShift)) == 0) {
@@ -755,8 +747,7 @@ namespace curvy {
                 return SyncReturn::Handled;
             }
         }
-        if (vkCode == vkTab && onCloseRequested) {
-            onCloseRequested();
+        if (vkCode == vkTab && onCloseRequested.syncCallFirst(*this).handled()) {
             return SyncReturn::Handled;
         }
         if (vkCode == vkBackSpace) {

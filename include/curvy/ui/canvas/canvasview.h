@@ -6,7 +6,6 @@
 #include "curvy/document/shapegeometry.h"
 #include "curvy/document/sketchdocument.h"
 
-#include <newui/callback.h>
 #include <newui/subview.h>
 
 #include <cstdint>
@@ -94,9 +93,12 @@ namespace curvy {
         typedef newui::Delegate<CanvasView> ViewChangedDelegate;
         ViewChangedDelegate onZoomChanged;
 
-        // Return true when the press / key was used.
-        newui::Callback<bool(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys)> onPressFilter;
-        newui::Callback<bool(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys)> onDoubleClickFilter;
+        // A press or double click (point, buttons, keys); a listener that used it returns Handled.
+        newui::Delegate<CanvasView, const newui::Point&, std::uint32_t, std::uint32_t> onPressFilter;
+        newui::Delegate<CanvasView, const newui::Point&, std::uint32_t, std::uint32_t> onDoubleClickFilter;
+        // Call onPressFilter / onDoubleClickFilter; true when a listener used it.
+        bool filterPress(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
+        bool filterDoubleClick(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         // A listener that used the key returns Handled.
         newui::Delegate<CanvasView, std::uint32_t, std::uint32_t> onKeyFilter;
         // Painted over everything the canvas draws.
@@ -106,9 +108,12 @@ namespace curvy {
         // Calls onKeyFilter; true when a listener used the key.
         bool filterKey(std::uint32_t keyMask, std::uint32_t vkCode);
         // True while the trace sheet should show although the trace layer has no shapes yet (a trace tool is the current tool).
-        newui::Callback<bool()> traceSheetActive;
+        // Nobody answers: no.
+        newui::Delegate<CanvasView, bool&> traceSheetActive;
+        bool isTraceSheetActive();
         // True while the current tool paints the perspective rig itself (the Perspective tool), so the trace layer leaves it out.
-        newui::Callback<bool()> traceRigByTool;
+        // Nobody answers: no.
+        newui::Delegate<CanvasView, bool&> traceRigByTool;
 
         void paint(BLContext& ctx) override;
 

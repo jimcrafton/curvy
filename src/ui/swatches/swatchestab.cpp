@@ -719,16 +719,8 @@ namespace curvy {
             });
         }
         line();
-        add("Import palette (.ase, .aco)...", [this]() {
-            if (onImportPalette) {
-                onImportPalette();
-            }
-        });
-        add("New palette from image...", [this]() {
-            if (onPaletteFromImage) {
-                onPaletteFromImage();
-            }
-        });
+        add("Import palette (.ase, .aco)...", [this]() { onImportPalette.syncCall(*this); });
+        add("New palette from image...", [this]() { onPaletteFromImage.syncCall(*this); });
         if (!showingRecent_) {
             add("Add colours in use", [this]() { addAllInUse(); });
             if (document_.palettes().size() >= 2) {
@@ -884,9 +876,7 @@ namespace curvy {
                 say("No shape uses this colour");
                 return;
             }
-            if (onSelectUsers) {
-                onSelectUsers(users);
-            }
+            onSelectUsers.syncCall(*this, users);
             say("Selected " + plural(use.rows, "colour row", "colour rows") + " in " + plural(use.groups, "group", "groups"));
         });
     }

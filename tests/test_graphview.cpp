@@ -82,7 +82,7 @@ TEST(GraphViewTest, describesTheSelectedNode) {
 namespace {
 
     struct ClipboardFixture {
-        TestOwner owner;   // also of the view's callbacks
+        TestOwner owner;
         curvy::SketchDocument& document = *owner.make<curvy::SketchDocument>();
         curvy::GraphView& view = *owner.make<curvy::GraphView>();
         std::string clipboard;
@@ -99,7 +99,10 @@ namespace {
                 text = clipboard;
                 return newui::SyncReturn(newui::SyncReturn::Handled);
             };
-            view.onMessage.set(owner.component(),[this](const std::string& text) { messages.push_back(text); });
+            view.onMessage += [this](curvy::GraphView&, const std::string& text) {
+                messages.push_back(text);
+                return newui::SyncReturn(newui::SyncReturn::Handled);
+            };
         }
 
         std::size_t countOf(const std::string& type) {
@@ -198,10 +201,11 @@ TEST(GraphViewTest, whatReactsToPastedNodesJoinsThePasteUndoStep) {
     f.view.selectionModel().set(line);
     ASSERT_TRUE(f.view.copySelected());
     std::size_t seen = 0;
-    f.view.onPasted.set(f.owner.component(),[&](std::uint32_t scope, const std::vector<curvy::NodeRef>& pasted) {
+    f.view.onPasted += [&](curvy::GraphView&, std::uint32_t scope, const std::vector<curvy::NodeRef>& pasted) {
         seen = pasted.size();
         f.document.addGraphNode("null", "reaction", scope);
-    });
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    };
     const std::size_t depth = f.document.undoStack().depth();
     ASSERT_TRUE(f.view.pasteClipboard());
     EXPECT_EQ(seen, 1u);

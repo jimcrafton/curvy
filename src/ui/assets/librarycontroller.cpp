@@ -74,7 +74,8 @@ namespace curvy {
 
     void LibraryController::ensureDocument() {
         if (!library_) {
-            const std::filesystem::path folder = inputAssetsFolder.call(std::filesystem::path());
+            std::filesystem::path folder;
+            inputAssetsFolder.syncCallFirst(*this, folder);
             library_ = createOwned<LibraryDocument>(folder, folder.parent_path() / "library.curvy");
             if (!library_->loadGraph()) {
                 context_.model.say("The library graph did not load");
@@ -281,7 +282,8 @@ namespace curvy {
             return;
         }
         std::size_t count = 0;
-        const std::string problem = updateInstances.call(std::string(), type, count);
+        std::string problem;
+        updateInstances.syncCallFirst(*this, type, count, problem);
         context_.model.say(!problem.empty() ? problem : std::to_string(count) + " strokes updated to the current " + type);
     }
 

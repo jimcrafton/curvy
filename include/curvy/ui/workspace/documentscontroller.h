@@ -7,7 +7,6 @@
 #include "curvy/document/viewstate.h"
 #include "curvy/ui/workspace/workspacecontext.h"
 
-#include <newui/callback.h>
 #include <newui/delegate.h>
 
 #include <functional>
@@ -72,10 +71,10 @@ namespace curvy {
 
         static std::string fileNameOf(const std::string& path);
 
-        // Whether the graph view is on show, which the saved view remembers. Unset: no.
-        newui::Callback<bool()> graphShown;
+        // Whether the graph view is on show, which the saved view remembers. Nobody answers: no.
+        newui::Delegate<DocumentsController, bool&> graphShown;
         // Shows or hides the graph view as a saved view says.
-        newui::Callback<void(bool)> showGraph;
+        newui::Delegate<DocumentsController, bool> showGraph;
         // The document is about to be shown.
         newui::Delegate<DocumentsController> onShowing;
         // The canvas and graph view show the document that is there now (a load, or a script that replaced it).
@@ -94,7 +93,7 @@ namespace curvy {
         std::string defaultOutputPath();
         // The canvas and graph view as they are now, for the file's "view" section; applyView puts a saved one back (no canvas part: fitted;
         // no graph part: the canvas shows). Both need a document to be open.
-        ViewState captureView() const;
+        ViewState captureView();
         void applyView(const ViewState& view);
         // Runs `work` (a load or save of the document) on the worker, ticking the progress into the hint bar; `finish` runs on the UI
         // thread with whether it succeeded.

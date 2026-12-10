@@ -7,7 +7,6 @@
 #include "curvy/ui/workspace/workspacemodel.h"
 
 #include <newui/action.h>
-#include <newui/callback.h>
 #include <newui/controllers.h>
 #include <newui/delegate.h>
 #include <newui/frame.h>
@@ -58,11 +57,12 @@ namespace curvy {
         void applyKeyMap(const KeyMap& keys);
         void saveKeyMap() const;
 
-        // The label of the task that is running, nothing when idle. Unset: idle.
-        newui::Callback<std::optional<std::string>()> busyTask;
-        // Which keys are live: the ring's own while one is open, the trace tools' on the canvas while one is current. Unset: no.
-        newui::Callback<bool()> ringOpen;
-        newui::Callback<bool()> traceActive;
+        // The label of the task that is running. Every listener is asked; one that knows of a running task sets it, the others leave it.
+        // Left empty: idle.
+        newui::Delegate<CommandsController, std::optional<std::string>&> busyTask;
+        // Which keys are live: the ring's own while one is open, the trace tools' on the canvas while one is current. Nobody answers: no.
+        newui::Delegate<CommandsController, bool&> ringOpen;
+        newui::Delegate<CommandsController, bool&> traceActive;
         newui::Delegate<CommandsController> onCommandRun;
 
     protected:
@@ -73,7 +73,7 @@ namespace curvy {
         // The Action of a command, null when there is none.
         newui::Action* actionFor(const std::string& command);
         std::string keyMapPath() const;
-        std::vector<newui::ActionContext> activeContexts() const;
+        std::vector<newui::ActionContext> activeContexts();
 
         newui::Frame& frame_;
         WorkspaceModel& model_;

@@ -20,7 +20,7 @@ namespace curvy {
         setName(horizontal ? "TopRuler" : "LeftRuler");
         setVisible(true);
         onMouseDown += [this](View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
-            return canvas_.onPressFilter.call(false, toCanvas(pt), buttons, keys) ? SyncReturn::Handled : SyncReturn::Ignored;
+            return canvas_.filterPress(toCanvas(pt), buttons, keys) ? SyncReturn::Handled : SyncReturn::Ignored;
         };
         onMouseMove += [this](View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
             const Point at = toCanvas(pt);

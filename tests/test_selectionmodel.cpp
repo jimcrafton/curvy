@@ -213,7 +213,10 @@ TEST(SelectionModelTest, theGraphViewAndAnotherViewShareOneSelection) {
     view.setSelectionModel(&shared);
     view.setDocument(&s.document);
     int fired = 0;
-    view.onSelectionChanged.set(owner.component(),[&fired]() { ++fired; });
+    view.onSelectionChanged += [&fired](curvy::GraphView&) {
+        ++fired;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    };
 
     shared.set(s.layer);   // another view picked it
     EXPECT_EQ(view.selected(), s.layer);

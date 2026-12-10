@@ -11,7 +11,6 @@
 #include "curvy/ui/swatches/swatchpalettecontroller.h"
 #include "curvy/base/units.h"
 
-#include <newui/callback.h>
 #include <newui/controls.h>
 #include <newui/delegate.h>
 #include <newui/view.h>
@@ -125,7 +124,7 @@ namespace curvy {
         // The same section edits the code of a `python` node (the editor then colours Python and class button is hidden). The owner supplies
         // Python's syntax check, and is told the text the user commits before the node gets it: code the user typed is trusted, so the
         // node's first cook does not ask whether it may run (PythonNodeTrust::trust).
-        newui::Callback<std::optional<SyntaxProblem>(const std::string& code)> onCheckPython;
+        newui::Delegate<NodePanel, const std::string&, std::optional<SyntaxProblem>&> onCheckPython;
         newui::Delegate<NodePanel, const std::string&> onPythonCodeCommitted;
         // The Allow button on the error line, shown when the cook of a python node was refused because its code is not allowed: the owner allows
         // this text (the node's own, not what the editor holds); the panel then shows the node again.

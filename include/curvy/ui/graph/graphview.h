@@ -5,7 +5,6 @@
 #include "curvy/document/sketchdocument.h"
 #include "curvy/document/viewstate.h"
 
-#include <newui/callback.h>
 #include <newui/subview.h>
 
 #include <cstdint>
@@ -69,7 +68,7 @@ namespace curvy {
         newui::Delegate<GraphView, const std::string&> setClipboard;
         newui::Delegate<GraphView, std::string&> getClipboard;
         // Called inside the paste's undo step with the new nodes, so what reacts to new nodes (asset scripts) is part of the step.
-        newui::Callback<void(std::uint32_t scope, const std::vector<NodeRef>& pasted)> onPasted;
+        newui::Delegate<GraphView, std::uint32_t, const std::vector<NodeRef>&> onPasted;
         // "root > Layer1 > Group1" for the shown network.
         std::string path() const;
         // The names that make up path(): "root" first, the shown subnet last; empty without a document.
@@ -84,15 +83,17 @@ namespace curvy {
         std::string hint() const;
 
         // Fired when the selection changes or a subnet is entered or left.
-        newui::Callback<void()> onSelectionChanged;
+        newui::Delegate<GraphView> onSelectionChanged;
         // A short sentence for the status line, such as why an edit was refused.
-        newui::Callback<void(const std::string&)> onMessage;
-        // Asked first with every key; true when it was used (the owner handles the ring keys and Tab here).
-        newui::Callback<bool(std::uint32_t keyMask, std::uint32_t vkCode)> onKeyFilter;
+        newui::Delegate<GraphView, const std::string&> onMessage;
+        // Asked first with every key (keyMask, vkCode); a listener that used it returns Handled (the owner handles the ring keys and Tab here).
+        newui::Delegate<GraphView, std::uint32_t, std::uint32_t> onKeyFilter;
+        // Calls onKeyFilter; true when a listener used the key.
+        bool filterKey(std::uint32_t keyMask, std::uint32_t vkCode);
         // Tab asks to go back to the canvas.
-        newui::Callback<void()> onCloseRequested;
+        newui::Delegate<GraphView> onCloseRequested;
         // Fired when the zoom or pan changed, so the toolbar's zoom label can follow.
-        newui::Callback<void()> onViewChanged;
+        newui::Delegate<GraphView> onViewChanged;
         double zoom() const { return zoom_; }
 
         // The level shown, the zoom and pan, and the selection, for the file's "view" section (open is the owner's to fill in). restore() puts them
@@ -140,7 +141,7 @@ namespace curvy {
         Port portAt(const std::vector<Box>& all, const BLPoint& graphPoint, bool inputsOnly) const;
         void endWire(const newui::Point& pt);
         void endMarquee();
-        void say(const std::string& text) const;
+        void say(const std::string& text);
         // The selection changed (or the level did): repaint and tell the owner.
         void selectionChanged();
         newui::SyncReturn handleMouseDown(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);

@@ -49,19 +49,29 @@ namespace curvy {
             return SyncReturn::Handled;
         });
 
-        view_->onSelectionChanged.set(*this, [this]() {
+        connect(view_->onSelectionChanged, [this](GraphView&) {
             model_.say(view_->hint());
             crumbs_->show(view_->levelNames());
             onSelectionShown(*this);   // also how entering or leaving a subnet is told
+            return SyncReturn::Handled;
         });
-        view_->onViewChanged.set(*this, [this]() {
+        connect(view_->onViewChanged, [this](GraphView&) {
             if (auto* zoom = dynamic_cast<Label*>(frame_.rootView().findView("graphZoom"))) {
                 zoom->setText(std::to_string(int(std::lround(view_->zoom() * 100.0))) + "%");
             }
+            return SyncReturn::Handled;
         });
-        view_->onCloseRequested.set(*this, [this]() { show(false); });
-        view_->onMessage.set(*this, [this](const std::string& text) { model_.say(text); });
-        view_->onKeyFilter.set(*this, [this](std::uint32_t mask, std::uint32_t vk) { return filterKey(mask, vk); });
+        connect(view_->onCloseRequested, [this](GraphView&) {
+            show(false);
+            return SyncReturn::Handled;
+        });
+        connect(view_->onMessage, [this](GraphView&, const std::string& text) {
+            model_.say(text);
+            return SyncReturn::Handled;
+        });
+        connect(view_->onKeyFilter, [this](GraphView&, std::uint32_t mask, std::uint32_t vk) {
+            return SyncReturn(filterKey(mask, vk) ? SyncReturn::Handled : SyncReturn::Ignored);
+        });
         connect(view_->onMouseDown, [this](View&, const Point& pt, std::uint32_t buttons, std::uint32_t) {
             nodePanel_.closeColorPicker();
             if ((buttons & mbmRightButton) != 0) {
@@ -236,7 +246,7 @@ namespace curvy {
         overlay_->setVisible(show);
         if (show) {
             focus();
-            view_->onSelectionChanged();
+            view_->onSelectionChanged.syncCall(*view_);
         } else {
             onFocusReleased(*this);
         }
@@ -358,7 +368,9 @@ namespace curvy {
             return false;
         }
         const bool shift = (mask & kmShift) != 0;
-        if (ringKey.call(false, vk, shift)) {
+        bool ringTookIt = false;
+        ringKey.syncCallFirst(*this, vk, shift, ringTookIt);
+        if (ringTookIt) {
             return true;
         }
         if (vk == vkSpaceBar) {

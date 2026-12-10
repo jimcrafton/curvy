@@ -546,7 +546,10 @@ TEST_F(TimelineTest, hidingTheBottomDockAnyOtherWayStopsPlayback) {
 
 TEST_F(TimelineTest, thePlayheadStaysWhileTheTimeCannotMove) {
     timeline().setFrame(5);
-    timeline().canMoveTime.set(window(), []() { return false; });
+    timeline().canMoveTime += [](curvy::TimelineController&, bool& can) {
+        can = false;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    };
     timeline().setFrame(20);
     EXPECT_FALSE(timeline().advance(1.0));
     EXPECT_EQ(timeline().frame(), 5);

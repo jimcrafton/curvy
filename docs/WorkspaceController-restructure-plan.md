@@ -2,6 +2,9 @@
 
 Status: plan, 2026-11-27 (revised the same day for the newui ownership model, then for the commit rule and the current test steps), against curvy `v2` at commit `3c2d8a9`. Written as a working brief for Claude. **The owner makes all commits: Claude never commits or pushes.**
 
+**2026-12-09:** `newui::Callback`, named throughout this plan, was removed by `cleanup-plan.md` step 9; each one is now a plain
+`Delegate`, or a query `Delegate` (the result a reference last parameter, called with `syncCallFirst`) when it returns a value.
+
 **Depends on `newui-component-ownership-plan.md`.** The lifetime machinery (component owners, freeing order, `ComponentRef`, safe `Connections`, `ScopedConnection`, `Callback<R(Args...)>`, `release()`) is built in **newui, not curvy**. This plan only uses it. Do not add lifetime helpers to curvy; if something is missing, it goes into the newui plan. Background: `code-review-pass1.md` (measurements) and `code-review-pass2.md` (seam 1); neither is in `docs/` yet. Nothing here has been built or run yet; every file, function and line number below was read from the code at that commit and must be re-checked before editing, because the code moves.
 
 ---

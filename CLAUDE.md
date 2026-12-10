@@ -100,7 +100,7 @@ before saying a step is done. We do not use ctest
   one (`free()` it). Stop work and cancel posts in `beforeDestruction()`, not in the destructor.
 - An event a view or controller raises is a `newui::Delegate`, and listeners subscribe with `connect`. One that asks for a value is a
   query `Delegate`: the result is its last parameter, a reference the caller fills with its fallback, called with `syncCallFirst`
-  (`docs/cleanup-plan.md`, step 9). No new `newui::Callback`; the existing ones go in that step. No `std::function` event members, and never store a lambda in another object's event
+  (`docs/cleanup-plan.md`, step 9). Never `postCall` a query. No `std::function` event members, and never store a lambda in another object's event
   (`strip_->onUse = [this] ...`): nothing removes it when `this` is freed. `std::function` is fine as a parameter called before the
   function returns, and in plain data (a tool option's get/set).
 - Never invent a design reason in a code comment (for splitting a class, for a pattern): a comment states what the code does, and a

@@ -156,7 +156,9 @@ namespace curvy {
         });
         connect(context_.document.onGraphChanged, [this](GraphDocument&) {
             // The frame rate is the graph's, so an undo of it arrives here. A load does too, on its worker thread: documentShown follows it.
-            if (!context_.document.isLocked() && canMoveTime.call(true)) {
+            bool can = true;
+            canMoveTime.syncCall(*this, can);
+            if (!context_.document.isLocked() && can) {
                 refresh();
                 rows_.rebuild();
                 pruneKeys();
@@ -931,8 +933,13 @@ namespace curvy {
         cancelTimer();
     }
 
-    bool TimelineController::canMove() const {
-        return context_.model.documentOpen() && !context_.document.isLocked() && canMoveTime.call(true);
+    bool TimelineController::canMove() {
+        if (!context_.model.documentOpen() || context_.document.isLocked()) {
+            return false;
+        }
+        bool can = true;
+        canMoveTime.syncCall(*this, can);
+        return can;
     }
 
     void TimelineController::cancelTimer() {

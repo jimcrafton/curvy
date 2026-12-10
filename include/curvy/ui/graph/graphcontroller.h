@@ -10,7 +10,6 @@
 #include "curvy/document/sketchdocument.h"
 #include "curvy/ui/workspace/workspacemodel.h"
 
-#include <newui/callback.h>
 #include <newui/controllers.h>
 #include <newui/delegate.h>
 #include <newui/frame.h>
@@ -63,8 +62,8 @@ namespace curvy {
         PointTable& pointTable() { return *pointTable_; }
         NodePanel& nodePanel() const { return nodePanel_; }
 
-        // A key on the graph while a ring may be open; true when the ring took it. Unset: no ring.
-        newui::Callback<bool(std::uint32_t vk, bool shift)> ringKey;
+        // A key on the graph while a ring may be open; the answer is true when the ring took it. Nobody answers: no ring.
+        newui::Delegate<GraphController, std::uint32_t, bool, bool&> ringKey;
 
         newui::Delegate<GraphController, std::uint32_t> onSpacePressed;   // with the key modifiers
         // A right press on the graph, in the canvas's pixels: the rings are asked for there.

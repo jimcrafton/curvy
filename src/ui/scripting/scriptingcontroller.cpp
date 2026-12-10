@@ -313,8 +313,11 @@ namespace curvy {
     }
 
     void ScriptingController::attachNodePanel(NodePanel& panel) {
-        panel.onCheckPython.set(*this, [this](const std::string& code) -> std::optional<SyntaxProblem> {
-            return console_ != nullptr ? console_->checkSyntax(code) : std::nullopt;
+        connect(panel.onCheckPython, [this](NodePanel&, const std::string& code, std::optional<SyntaxProblem>& problem) {
+            if (console_ != nullptr) {
+                problem = console_->checkSyntax(code);
+            }
+            return SyncReturn::Handled;
         });
         const auto trustCode = [this](auto&&, const std::string& code) {
             assets_.trustNodeCode(code);
@@ -387,22 +390,28 @@ namespace curvy {
             }
             return SyncReturn::Handled;
         });
-        editorPanel_->onChooseOpen.set(*this, [this]() {
+        connect(editorPanel_->onChooseOpen, [this](ScriptEditorPanel&, std::filesystem::path& chosen) {
             FileDialogOptions options;
             options.title = "Open script";
             options.filters.push_back({"Python scripts", "*.py"});
             options.filters.push_back({"All Files", "*.*"});
             std::string file;
-            return Dialog::showOpenFile(context_.frame.frameHandle(), options, file) ? std::filesystem::path(file) : std::filesystem::path();
+            if (Dialog::showOpenFile(context_.frame.frameHandle(), options, file)) {
+                chosen = std::filesystem::path(file);
+            }
+            return SyncReturn::Handled;
         });
-        editorPanel_->onChooseSave.set(*this, [this](const std::filesystem::path& current) {
+        connect(editorPanel_->onChooseSave, [this](ScriptEditorPanel&, const std::filesystem::path& current, std::filesystem::path& chosen) {
             FileDialogOptions options;
             options.title = "Save script";
             options.filters.push_back({"Python scripts", "*.py"});
             options.defaultExtension = "py";
             options.defaultFileName = current.empty() ? std::string("script.py") : current.filename().string();
             std::string file;
-            return Dialog::showSaveFile(context_.frame.frameHandle(), options, file) ? std::filesystem::path(file) : std::filesystem::path();
+            if (Dialog::showSaveFile(context_.frame.frameHandle(), options, file)) {
+                chosen = std::filesystem::path(file);
+            }
+            return SyncReturn::Handled;
         });
         connect(editorPanel_->onMessage, [this](ScriptEditorPanel&, const std::string& message) {
             context_.model.say(message);
@@ -412,7 +421,10 @@ namespace curvy {
             // Next to the settings file, so a run with another --settings file keeps its own script.
             editorPanel_->setScratchFile(std::filesystem::path(settings_.path()).parent_path() / "scratch.py");
         }
-        editorPanel_->onCheckSyntax.set(*this, [this](const std::string& code) { return console_->checkSyntax(code); });
+        connect(editorPanel_->onCheckSyntax, [this](ScriptEditorPanel&, const std::string& code, std::optional<SyntaxProblem>& problem) {
+            problem = console_->checkSyntax(code);
+            return SyncReturn::Handled;
+        });
         editorPanel_->restoreFile(std::filesystem::u8path(context_.settings.editorFile));
         connect(editorPanel_->onFileChanged, [this](ScriptEditorPanel&, const std::filesystem::path& file) {
             context_.settings.editorFile = file.u8string();

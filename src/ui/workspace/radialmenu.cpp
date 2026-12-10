@@ -117,8 +117,10 @@ namespace curvy {
         }
     }
 
-    bool RadialMenu::commandEnabled(const std::string& command) const {
-        return isEnabled.call(true, command);
+    bool RadialMenu::commandEnabled(const std::string& command) {
+        bool enabled = true;
+        isEnabled.syncCallFirst(*this, command, enabled);
+        return enabled;
     }
 
     bool RadialMenu::handleKey(const std::string& key, bool options) {

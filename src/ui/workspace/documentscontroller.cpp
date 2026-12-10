@@ -301,7 +301,7 @@ namespace curvy {
         context_.canvas.style().markDirty();
     }
 
-    ViewState DocumentsController::captureView() const {
+    ViewState DocumentsController::captureView() {
         ViewState view;
         if (!context_.model.documentOpen()) {
             return view;
@@ -311,7 +311,9 @@ namespace curvy {
             view.canvas = CanvasViewState{canvas.zoom(), canvas.panX(), canvas.panY()};
         }
         view.graph = graph_.state();
-        view.graph->open = graphShown.call(false);
+        bool shown = false;
+        graphShown.syncCallFirst(*this, shown);
+        view.graph->open = shown;
         return view;
     }
 
@@ -325,9 +327,7 @@ namespace curvy {
         if (view.graph) {
             graph_.restore(*view.graph);
         }
-        if (showGraph) {
-            showGraph(view.graph && view.graph->open);
-        }
+        showGraph.syncCall(*this, view.graph && view.graph->open);
     }
 
     void DocumentsController::openFile(const std::string& path) {

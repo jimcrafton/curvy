@@ -13,8 +13,8 @@ Also refused, with no marker to exempt them:
 With --sources it also reads src/ (headers and sources alike):
 - owned:   a newui::Component (a view, controller, model, frame ...) in std::unique_ptr / shared_ptr, or made with make_unique /
            make_shared: it gets an owner (addChild, createOwned) and others keep a plain pointer.
-- events:  a std::function member of a Component: an event is a newui::Delegate (or a Callback when one handler returns a value),
-           so listeners subscribe with connect and are dropped when either side goes.
+- events:  a std::function member of a Component: an event is a newui::Delegate (a query Delegate when it asks for a value:
+           the result is its last parameter, a reference), so listeners subscribe with connect and are dropped when either side goes.
 - lambdas: a lambda capturing this (or [&] / [=]) stored in another object's onX: nothing removes it when this is freed.
 - text:    a byte-by-byte std::string <-> std::wstring copy, or a local widen / narrow helper: use utf8ToWide / wideToUtf8.
 - layers:  once headers and sources are in layer folders (docs/reorganize-plan.md), an include that goes up the layers
@@ -97,7 +97,7 @@ ALLOWED = {
     "model": set(),
     # Added 2026-12-08 with the source rules (docs/cleanup-plan.md says which step removes each).
     "owned": set(),
-    # Events: become Delegates (or Callbacks) together with their listeners in "lambdas".
+    # Events: become Delegates (query Delegates when they return a value) together with their listeners in "lambdas".
     "events": set(),
     # The classes CQ-02 converts (docs/cleanup-plan.md, "Left with CQ-02").
     "lambdas": {
@@ -378,8 +378,8 @@ def check(newui_classes, curvy_classes, allowed, files=(), sources_read=True):
         if cls["name"] in components:
             for name, line in cls["events"]:
                 reportKey("events", f"{cls['name']}::{name}", f"{cls['file']}:{line}",
-                          f"{cls['name']}::{name} is a std::function event: make it a newui::Delegate (or a Callback when one handler "
-                          f"returns a value) so listeners subscribe with connect")
+                          f"{cls['name']}::{name} is a std::function event: make it a newui::Delegate (a query Delegate, the "
+                          f"result a reference last parameter, when it returns a value) so listeners subscribe with connect")
 
     for cls in curvy_classes:
         isView = cls["name"] in views or cls["name"] in controllers

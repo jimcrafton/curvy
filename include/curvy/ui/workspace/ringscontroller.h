@@ -7,7 +7,6 @@
 #include "curvy/ui/workspace/radialmenu.h"
 #include "curvy/ui/workspace/workspacecontext.h"
 
-#include <newui/callback.h>
 #include <newui/controllers.h>
 #include <newui/delegate.h>
 
@@ -55,15 +54,15 @@ namespace curvy {
         std::vector<PanelMenuEntry> rulerMenuEntries();
         void showRulerMenu(const newui::Point& at);
 
-        // Whether the node graph lies over the canvas. Unset: no.
-        newui::Callback<bool()> graphShown;
+        // Whether the node graph lies over the canvas. Nobody answers: no.
+        newui::Delegate<RingsController, bool&> graphShown;
         // Where the pointer is over the timeline, in the canvas's coordinates, or nothing when it is not over it: openRing then opens
-        // the timeline ring. Unset: never.
-        newui::Callback<std::optional<newui::Point>()> timelinePointer;
-        // The timeline ring's hub title. Unset: "Timeline".
-        newui::Callback<std::string()> timelineTitle;
-        // The timeline is in Curves mode, so its ring's Curves slot reads "Keys". Unset: no.
-        newui::Callback<bool()> timelineCurves;
+        // the timeline ring. Nobody answers: never.
+        newui::Delegate<RingsController, std::optional<newui::Point>&> timelinePointer;
+        // The timeline ring's hub title. Nobody answers: "Timeline".
+        newui::Delegate<RingsController, std::string&> timelineTitle;
+        // The timeline is in Curves mode, so its ring's Curves slot reads "Keys". Nobody answers: no.
+        newui::Delegate<RingsController, bool&> timelineCurves;
         // A slot's command ran and nothing else claimed the keyboard.
         newui::Delegate<RingsController> onCommandDone;
         newui::Delegate<RingsController> onUnitsChanged;

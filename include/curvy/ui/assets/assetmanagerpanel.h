@@ -5,7 +5,6 @@
 #include "curvy/ui/workspace/panel.h"
 #include "curvy/ui/workspace/popupmenu.h"
 
-#include <newui/callback.h>
 #include <newui/controls.h>
 #include <newui/delegate.h>
 #include <newui/groupedlist.h>
@@ -42,8 +41,8 @@ namespace curvy {
         newui::Delegate<AssetManagerPanel, const std::string& /*what*/, const std::string& /*name*/> onAssetActionRequested;
         // A command failed or finished: the text for the status line of the window.
         newui::Delegate<AssetManagerPanel, const std::string&> onMessage;
-        // Shows a menu at a screen point (the "..." button); without it the menu is not shown.
-        newui::Callback<void(const std::vector<PanelMenuEntry>&, const newui::Point&)> presentMenu;
+        // Shows a menu at a screen point (the "..." button); with nobody listening the menu is not shown.
+        newui::Delegate<AssetManagerPanel, const std::vector<PanelMenuEntry>&, const newui::Point&> presentMenu;
 
         // What is on show, for tests. Rows are the assets in list order, titles the group headings.
         std::vector<std::string> shownNames() const;

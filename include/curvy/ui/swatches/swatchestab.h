@@ -5,7 +5,7 @@
 #include "curvy/document/sketchdocument.h"
 #include "curvy/document/swatchpalettes.h"
 
-#include <newui/callback.h>
+#include <newui/delegate.h>
 #include <newui/controls.h>
 #include <newui/delegate.h>
 #include <newui/subview.h>
@@ -42,9 +42,9 @@ namespace curvy {
         // The swatch's colour was asked for ("Use as fill", "Use" in the menu): the owner applies it.
         std::function<void(const Swatch& swatch)> onUse;
         // What needs a file dialog or the selection, which the owner has.
-        newui::Callback<void()> onImportPalette;
-        newui::Callback<void()> onPaletteFromImage;
-        newui::Callback<void(const std::vector<NodeRef>& users)> onSelectUsers;
+        newui::Delegate<SwatchesTab> onImportPalette;
+        newui::Delegate<SwatchesTab> onPaletteFromImage;
+        newui::Delegate<SwatchesTab, const std::vector<NodeRef>&> onSelectUsers;
         // Something to tell the user (a refused edit, what was added).
         std::function<void(const std::string& message)> onMessage;
         // The content became taller or shorter (a palette grew, a document opened): the owner can ask its panel for the height it needs.

@@ -68,7 +68,10 @@ TEST_F(CommandsControllerTest, aRunningTaskRefusesAllButTheAllowedCommands) {
     int allowed = 0;
     commands_->add(*commands_, "test.refused", "Refused", "Test", [&refused] { ++refused; });
     commands_->add(*commands_, "test.allowed", "Allowed", "Test", [&allowed] { ++allowed; }).allowedWhileBusy = true;
-    commands_->busyTask.set(*commands_, [] { return std::optional<std::string>("Saving"); });
+    commands_->busyTask += [](curvy::CommandsController&, std::optional<std::string>& task) {
+        task = "Saving";
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    };
     commands_->run("test.refused");
     EXPECT_EQ(said(), "Saving - wait for it to finish, or press Esc to cancel");
     commands_->run("test.allowed");

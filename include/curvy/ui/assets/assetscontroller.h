@@ -10,7 +10,6 @@
 #include "curvy/ui/workspace/settingscontroller.h"
 #include "curvy/ui/workspace/workspacecontext.h"
 
-#include <newui/callback.h>
 #include <newui/controllers.h>
 #include <newui/delegate.h>
 
@@ -72,8 +71,8 @@ namespace curvy {
         // The Edit... button: opens it on the selected asset.
         void editAsset();
 
-        // Whether the timeline is playing, which onFrameChanged is told. Unset: no.
-        newui::Callback<bool()> timelinePlaying;
+        // Whether the timeline is playing, which onFrameChanged is told. Nobody answers: no.
+        newui::Delegate<AssetsController, bool&> timelinePlaying;
         // The panel asked for something only the input asset library does ("edit", or a LibraryController::run command) on an asset.
         newui::Delegate<AssetsController, const std::string&, const std::string&> onLibraryActionRequested;
 

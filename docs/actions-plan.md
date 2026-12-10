@@ -7,9 +7,10 @@ chain migrated, `commandWired` removed, curvyTests 1007; newui contexts built, n
 key sequences and their callback) moved to `newui::UIInputManager` (`registerAction`, `contexts()` / `setContextParent`, the
 `activeContexts` query Delegate, the `onWaitingForSecondKey` Delegate, `routeHotkeyDown`). The same day "chord" was renamed
 everywhere: a **key sequence** is two keys pressed one after the other (Ctrl+K, then C), a **key combination** a key with its
-modifiers pressed together. Also the same day: every key now comes with the window it was sent to (`routeHotkeyDown(window, ...)`),
-an Action is registered with an optional scope view (`registerAction(action, scope)`; curvy passes the window's root view),
-`activeContexts` gets the window and each listener answers only for its own (`UIInputManager::inWindowOf`), and a key sequence
+modifiers pressed together. Also the same day: every key now comes with the view it was sent to (`routeHotkeyDown(target, ...)`, the root
+view of the window that got it; the public API names no `HWND`), an Action is registered with an optional scope view
+(`registerAction(action, scope)`; curvy passes the window's root view), `activeContexts` gets that view and each listener answers only
+for its own window (`UIInputManager::inWindowOf(target, scope)`), and a key sequence
 started in one top-level window is ended, not completed, by a key sent to another. Before, with two windows open, one window's
 Actions and contexts answered for both. The sections below describe the code as it was built, in the new names.
 

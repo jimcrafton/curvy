@@ -28,7 +28,10 @@ namespace curvy {
     CanvasInputController::CanvasInputController(WorkspaceContext& context, GraphView& graph, PanelsController& panels,
                                                  CommandsController& commands, SettingsController& settings, ToolOptionsPanel& toolOptionsPanel)
         : context_(context), graph_(graph), panels_(panels), commands_(commands), settingsController_(settings), toolOptionsPanel_(toolOptionsPanel) {
-        commands_.traceActive.set(*this, [this]() { return traceToolCurrent(); });
+        connect(commands_.traceActive, [this](CommandsController&, bool& trace) {
+            trace = traceToolCurrent();
+            return SyncReturn::Handled;
+        });
         connect(toolOptionsPanel_.onToggled, [this](auto&&...) {
             onFocusReleased(*this);
             return SyncReturn::Handled;
@@ -43,15 +46,23 @@ namespace curvy {
             return SyncReturn(SyncReturn::Handled);
         });
         canvas.setRulersVisible(context_.settings.rulersVisible);
-        canvas.traceSheetActive.set(*this, [this]() { return traceToolCurrent(); });
-        canvas.traceRigByTool.set(*this, [this]() { return tools_.current() != nullptr && tools_.current()->id() == "tracePerspective"; });
-        canvas.onPressFilter.set(*this, [this](const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
-            const RootView* root = context_.canvas.rootView();
-            return pressed(root != nullptr ? root->penState() : PenState(), pt, buttons, keys);
+        connect(canvas.traceSheetActive, [this](CanvasView&, bool& active) {
+            active = traceToolCurrent();
+            return SyncReturn::Handled;
         });
-        canvas.onDoubleClickFilter.set(*this, [this](const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
+        connect(canvas.traceRigByTool, [this](CanvasView&, bool& byTool) {
+            byTool = tools_.current() != nullptr && tools_.current()->id() == "tracePerspective";
+            return SyncReturn::Handled;
+        });
+        connect(canvas.onPressFilter, [this](CanvasView&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
             const RootView* root = context_.canvas.rootView();
-            return doubleClicked(root != nullptr ? root->penState() : PenState(), pt, buttons, keys);
+            const bool used = pressed(root != nullptr ? root->penState() : PenState(), pt, buttons, keys);
+            return SyncReturn(used ? SyncReturn::Handled : SyncReturn::Ignored);
+        });
+        connect(canvas.onDoubleClickFilter, [this](CanvasView&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
+            const RootView* root = context_.canvas.rootView();
+            const bool used = doubleClicked(root != nullptr ? root->penState() : PenState(), pt, buttons, keys);
+            return SyncReturn(used ? SyncReturn::Handled : SyncReturn::Ignored);
         });
         connect(canvas.onMouseMove, [this](View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
             return mouseMoved(pt, buttons, keys);
@@ -159,12 +170,12 @@ namespace curvy {
             commands_.add(*this, id, title, "Tools", [this, toolId] {
                 tools_.setCurrent(toolId);
                 context_.canvas.style().markDirty();
-                showToolOptions(toolId, ringAnchor.call(Point()));
+                showToolOptions(toolId, ringAnchorPoint());
             });
         };
 
         tool("tool.select", "Select tool", "select", "Select").bindings = {{"canvas", vkLetterV, kmUndefined}};
-        commands_.add(*this, "options.select", "Select tool options", "Tools", [this] { showToolOptions("select", ringAnchor.call(Point())); });
+        commands_.add(*this, "options.select", "Select tool options", "Tools", [this] { showToolOptions("select", ringAnchorPoint()); });
         tool("tool.pencil", "Freehand", "pencil", "Freehand: drag to draw a line, it is fitted with curves when you let go").bindings = {{"canvas", vkLetterB, kmUndefined}};
         options("options.pencil", "Freehand options", "pencil");
         tool("tool.paintbrush", "Paintbrush", "paintbrush", "Paintbrush: drag to draw a calligraphic stroke (nib size, angle and roundness are in its options)").bindings = {{"canvas", vkLetterB, kmShift}};
@@ -207,7 +218,7 @@ namespace curvy {
             settingsController_.save();
             context_.model.say(context_.settings.snap.enabled ? "Snapping on" : "Snapping off");
         });
-        commands_.add(*this, "options.snap", "Snap options", "Trace", [this] { showToolOptions("snap", ringAnchor.call(Point())); });
+        commands_.add(*this, "options.snap", "Snap options", "Trace", [this] { showToolOptions("snap", ringAnchorPoint()); });
     }
 
     void CanvasInputController::runGuideCommand(const std::string& command) {
@@ -242,6 +253,24 @@ namespace curvy {
     void CanvasInputController::setPointer(const Point& pt) {
         pointer_ = pt;
         pointerKnown_ = true;
+    }
+
+    bool CanvasInputController::isGraphShown() {
+        bool shown = false;
+        graphShown.syncCallFirst(*this, shown);
+        return shown;
+    }
+
+    bool CanvasInputController::isRingOpen() {
+        bool open = false;
+        ringOpen.syncCallFirst(*this, open);
+        return open;
+    }
+
+    Point CanvasInputController::ringAnchorPoint() {
+        Point anchor;
+        ringAnchor.syncCallFirst(*this, anchor);
+        return anchor;
     }
 
     bool CanvasInputController::traceToolCurrent() const {

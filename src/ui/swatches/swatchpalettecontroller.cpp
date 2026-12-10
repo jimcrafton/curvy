@@ -106,15 +106,11 @@ namespace curvy {
             return SyncReturn::Handled;
         });
         connect(strip_.onImportPalette, [this](SwatchStrip&) {
-            if (onImportPalette) {
-                onImportPalette();
-            }
+            onImportPalette.syncCall(*this);
             return SyncReturn::Handled;
         });
         connect(strip_.onPaletteFromImage, [this](SwatchStrip&) {
-            if (onPaletteFromImage) {
-                onPaletteFromImage();
-            }
+            onPaletteFromImage.syncCall(*this);
             return SyncReturn::Handled;
         });
         connect(strip_.onAddColorsInUse, [this](SwatchStrip&) {
@@ -144,9 +140,7 @@ namespace curvy {
                     say("No shape uses this colour");
                     return;
                 }
-                if (onSelectUsers) {
-                    onSelectUsers(users);
-                }
+                onSelectUsers.syncCall(*this, users);
                 say("Selected " + std::to_string(use.rows) + (use.rows == 1 ? " colour row" : " colour rows") + " in " + std::to_string(use.groups) +
                     (use.groups == 1 ? " group" : " groups"));
             });

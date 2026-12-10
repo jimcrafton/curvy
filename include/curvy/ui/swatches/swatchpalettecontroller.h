@@ -4,7 +4,6 @@
 #include "curvy/document/swatchpalettes.h"
 #include "curvy/ui/swatches/swatchstrip.h"
 
-#include <newui/callback.h>
 #include <newui/controllers.h>
 #include <newui/delegate.h>
 
@@ -37,9 +36,9 @@ namespace curvy {
         newui::Delegate<SwatchPaletteController, const std::string&> onMessage;
         // What needs a file dialog or the selection, which the strip's owner has: the palette menu's "Import palette..." and "New palette from image...",
         // and "Select shapes using this" (the nodes of the colour rows that use the swatch).
-        newui::Callback<void()> onImportPalette;
-        newui::Callback<void()> onPaletteFromImage;
-        newui::Callback<void(const std::vector<NodeRef>& users)> onSelectUsers;
+        newui::Delegate<SwatchPaletteController> onImportPalette;
+        newui::Delegate<SwatchPaletteController> onPaletteFromImage;
+        newui::Delegate<SwatchPaletteController, const std::vector<NodeRef>&> onSelectUsers;
 
     private:
         void connectStrip();

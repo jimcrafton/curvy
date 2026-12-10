@@ -98,9 +98,7 @@ namespace curvy {
             }
             if (index == 1) {
                 layoutParts();   // the page gets its size as it is shown, after the panel last laid out, so it is laid out again now
-                if (swatchesShown) {
-                    swatchesShown();
-                }
+                swatchesShown.syncCall(*this);
             }
             fitHeight();
             return SyncReturn::Handled;
@@ -124,8 +122,9 @@ namespace curvy {
         constexpr float kDocumentTab = 400.0f;   // the name, the page, the colour mode, the units and the memory figures
         constexpr float kMostSwatches = 560.0f;   // beyond this the page scrolls
         float content = kDocumentTab;
-        if (tabs_->selectedIndex() == 1 && swatchesContentHeight) {
-            content = (std::min)(swatchesContentHeight(), kMostSwatches);
+        float swatches = 0.0f;
+        if (tabs_->selectedIndex() == 1 && swatchesContentHeight.syncCallFirst(*this, swatches).handled()) {
+            content = (std::min)(swatches, kMostSwatches);
         }
         setPreferredBodyHeight(kTabStripHeight + content);
     }
@@ -185,9 +184,9 @@ namespace curvy {
         body().setContentSize(Size(own.width(), own.height()));   // the tab control fills the body: nothing to scroll
         tabs_->setBounds(Rect(0.0f, 0.0f, own.width(), own.height()));
         const float width = (std::max)(40.0f, own.width() - 2.0f * kPad);
-        if (layoutSwatches && swatchPage_ != nullptr) {
+        if (swatchPage_ != nullptr) {
             const Rect page = swatchPage_->bounds();
-            layoutSwatches(page.width(), page.height());
+            layoutSwatches.syncCall(*this, page.width(), page.height());
         }
         fitHeight();
         float y = kPad;

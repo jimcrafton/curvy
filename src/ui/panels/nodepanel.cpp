@@ -211,8 +211,7 @@ namespace curvy {
         });
         pythonEditor_ = makeEditor(PythonLanguage::instance(), "pythonNodeEditor");
         connect(pythonEditor_->onCheckSyntax, [this](CodeEditorView&, const std::string& code, std::optional<SyntaxProblem>& problem) {
-            problem = onCheckPython.call(std::nullopt, code);
-            return SyncReturn(SyncReturn::Handled);
+            return onCheckPython.syncCallFirst(*this, code, problem);
         });
         editor_ = wrangleEditor_;
         useEditor(wrangleEditor_);

@@ -80,7 +80,7 @@ design is `tools.md`.
   plus the user's overrides (`keymap.json5`).
 - `CommandsController::registerActions` builds the key context tree (global, then canvas, trace, graph, text input, ring) and makes one
   `newui::Action` per entry, registered with newui's `UIInputManager` with the window's root view as its scope; the run loop hands every
-  key-down, with the window it was sent to, to `UIInputManager::routeHotkeyDown`. That matches only the Actions of that window (its own
+  key-down, with the root view of the window it was sent to, to `UIInputManager::routeHotkeyDown`. That matches only the Actions of that window (its own
   windows: the frame and the windows it owns) in the contexts that window's `CommandsController` names (its `activeContexts` query, which
   ignores keys sent to other windows; `UIInputManager::inWindowOf`) and runs the action, which runs the command. So a second workspace
   window keeps its own hotkeys, and a key sequence started in one window never completes in another. A key sequence (Ctrl+K, then C) shows "Ctrl+K, ..." in the hint bar through `onWaitingForSecondKey`. `CommandsController::run` refuses a command

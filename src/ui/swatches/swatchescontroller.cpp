@@ -19,10 +19,19 @@ namespace curvy {
         : context_(context), graph_(graph), panels_(panels), documentPanel_(documentPanel) {
         tab_ = std::make_unique<SwatchesTab>(context_.document, documentPanel.swatchPage());
         wireTab();
-        documentPanel.layoutSwatches.set(*this, [this](float width, float height) { tab_->layoutFor(width, height); });
+        connect(documentPanel.layoutSwatches, [this](DocumentPanel&, float width, float height) {
+            tab_->layoutFor(width, height);
+            return SyncReturn::Handled;
+        });
         // What is in use changes while shapes are drawn: it is read again when the tab is shown.
-        documentPanel.swatchesShown.set(*this, [this]() { tab_->refresh(); });
-        documentPanel.swatchesContentHeight.set(*this, [this]() { return tab_->contentHeight(); });
+        connect(documentPanel.swatchesShown, [this](DocumentPanel&) {
+            tab_->refresh();
+            return SyncReturn::Handled;
+        });
+        connect(documentPanel.swatchesContentHeight, [this](DocumentPanel&, float& height) {
+            height = tab_->contentHeight();
+            return SyncReturn::Handled;
+        });
         if (SwatchPaletteController* cardSwatches = graph_.nodePanel().swatches()) {
             wireActions(*cardSwatches);
         }
@@ -33,17 +42,35 @@ namespace curvy {
         tab_->presentMenu = [this](const std::vector<PanelMenuEntry>& entries, const Point& screen) {
             panels_.presentMenu(entries, screen);
         };
-        tab_->onImportPalette.set(*this, [this]() { importPalette(); });
-        tab_->onPaletteFromImage.set(*this, [this]() { paletteFromImage(); });
-        tab_->onSelectUsers.set(*this, [this](const std::vector<NodeRef>& users) { selectColorUsers(users); });
+        connect(tab_->onImportPalette, [this](SwatchesTab&) {
+            importPalette();
+            return SyncReturn::Handled;
+        });
+        connect(tab_->onPaletteFromImage, [this](SwatchesTab&) {
+            paletteFromImage();
+            return SyncReturn::Handled;
+        });
+        connect(tab_->onSelectUsers, [this](SwatchesTab&, const std::vector<NodeRef>& users) {
+            selectColorUsers(users);
+            return SyncReturn::Handled;
+        });
         tab_->onUse = [this](const Swatch& swatch) { applyToSelection(swatch); };
         tab_->onContentHeightChanged = [this]() { documentPanel_.fitHeight(); };
     }
 
     void SwatchesController::wireActions(SwatchPaletteController& swatches) {
-        swatches.onImportPalette.set(*this, [this]() { importPalette(); });
-        swatches.onPaletteFromImage.set(*this, [this]() { paletteFromImage(); });
-        swatches.onSelectUsers.set(*this, [this](const std::vector<NodeRef>& users) { selectColorUsers(users); });
+        connect(swatches.onImportPalette, [this](SwatchPaletteController&) {
+            importPalette();
+            return SyncReturn::Handled;
+        });
+        connect(swatches.onPaletteFromImage, [this](SwatchPaletteController&) {
+            paletteFromImage();
+            return SyncReturn::Handled;
+        });
+        connect(swatches.onSelectUsers, [this](SwatchPaletteController&, const std::vector<NodeRef>& users) {
+            selectColorUsers(users);
+            return SyncReturn::Handled;
+        });
     }
 
     void SwatchesController::applyToSelection(const Swatch& swatch) {

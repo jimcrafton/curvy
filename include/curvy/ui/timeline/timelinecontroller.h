@@ -9,7 +9,7 @@
 #include "curvy/ui/workspace/workspacecontext.h"
 #include "curvy/ui/timeline/xsheetpanel.h"
 
-#include <newui/callback.h>
+#include <newui/delegate.h>
 
 
 #include <chrono>
@@ -161,8 +161,9 @@ namespace curvy {
         // Another document is on show (New or an open): playback stops and the strip reads it.
         void documentShown();
 
-        // Asked before every move, besides there being an open, unlocked document. Unset: yes.
-        newui::Callback<bool()> canMoveTime;
+        // Asked before every move, besides there being an open, unlocked document. The answer starts true and every listener is asked;
+        // any of them may set it false, none sets it back to true.
+        newui::Delegate<TimelineController, bool&> canMoveTime;
         // A click or Return in the strip or the panel is done, so the keyboard can go back to where it belongs.
         newui::Delegate<TimelineController> onControlUsed;
         // Key or Unkey changed the document, so the panels show it again.
@@ -177,7 +178,7 @@ namespace curvy {
         void beforeDestruction() override;
 
     private:
-        bool canMove() const;
+        bool canMove();
         void cancelTimer();
         void refresh();   // the strip and the panel show the document as it is
         void showRows();

@@ -5,7 +5,6 @@
 #include "curvy/scripting/scriptconsole.h"
 #include "curvy/services/settings.h"
 
-#include <newui/callback.h>
 #include <newui/controls.h>
 #include <newui/delegate.h>
 #include <newui/runloop.h>
@@ -89,15 +88,16 @@ namespace curvy {
         void setRunning(bool running);
         bool running() const { return running_; }
         newui::Delegate<ScriptEditorPanel> onStop;
-        // Return an empty path when the user cancels.
-        newui::Callback<std::filesystem::path()> onChooseOpen;
-        newui::Callback<std::filesystem::path(const std::filesystem::path& current)> onChooseSave;
-        // Asks the owner for the script's first syntax error (the console compiles it without running it). With it set, a moment after
+        // The file to open, and to save to (given the current one); the answer stays empty when the user cancels. Nobody answers: nothing
+        // happens.
+        newui::Delegate<ScriptEditorPanel, std::filesystem::path&> onChooseOpen;
+        newui::Delegate<ScriptEditorPanel, const std::filesystem::path&, std::filesystem::path&> onChooseSave;
+        // Asks the owner for the script's first syntax error (the console compiles it without running it). With an answer, a moment after
         // typing stops the problem is marked in the text with a squiggle and named in a line under the editor ("Line 4: invalid syntax");
-        // without it only lexical problems (an unterminated string, a bad number) show. The squiggle of the find marks and the problem do
+        // without one only lexical problems (an unterminated string, a bad number) show. The squiggle of the find marks and the problem do
         // not hide each other.
-        newui::Callback<std::optional<SyntaxProblem>(const std::string&)> onCheckSyntax;
-        // Checks now instead of after the pause (what the timer calls); clears the problem when onCheckSyntax is not set.
+        newui::Delegate<ScriptEditorPanel, const std::string&, std::optional<SyntaxProblem>&> onCheckSyntax;
+        // Checks now instead of after the pause (what the timer calls); clears the problem when nobody answers onCheckSyntax.
         void checkSyntax() { editor_->checkSyntax(); }
         const std::optional<SyntaxProblem>& syntaxProblem() const { return editor_->syntaxProblem(); }
         // The text under the editor: "Line 4, col 7: invalid syntax", or empty when the script compiles. Run (button, Ctrl+Enter, F5) asks

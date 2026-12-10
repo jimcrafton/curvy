@@ -310,6 +310,9 @@ Each stage is one change, with tests, keeping newui's existing unit tests (`unit
 - `freeNotification`, `notification(other, Removing)`, `onFreeing`, `Callback<Sig>`.
 - Tests: mutual notification in both orders; a `Callback` whose owner is freed reports unset and returns the fallback; setting a `Callback` again replaces the owner.
 
+**2026-12-09:** `Callback` was removed (curvy `cleanup-plan.md` step 9): a value is asked through a query `Delegate` subscribed with
+`connect`, and `callback.h` and its tests are deleted (replaced by `QueryDelegate.*` in `test_freenotification.cpp`).
+
 **Done 2026-11-27 (awaiting the owner's commit).** `component.h` / `component.cpp` and new `include/newui/callback.h`, tests in `unittests/test_freenotification.cpp`. Notes:
 
 - `a.freeNotification(b)` means `a` is told when `b` goes. There is no call to withdraw a registration (section 4.3 lists none); it ends when either goes.

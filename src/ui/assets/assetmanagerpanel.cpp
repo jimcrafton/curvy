@@ -118,7 +118,7 @@ namespace curvy {
         click("assetNewButton", [this]() { onNewRequested(*this); });
         click("assetFolderButton", [this]() {
             auto* more = find<Button>("assetFolderButton");
-            if (!presentMenu || more == nullptr) {
+            if (presentMenu.empty() || more == nullptr) {
                 return;
             }
             std::vector<PanelMenuEntry> entries;
@@ -135,7 +135,7 @@ namespace curvy {
                     entries.push_back({title, false, false, [this, what = std::string(what)]() { onAssetActionRequested(*this, what, model_.selected()); }});
                 }
             }
-            presentMenu(entries, more->localToScreen(Point(0.0f, more->bounds().height())));
+            presentMenu.syncCall(*this, entries, more->localToScreen(Point(0.0f, more->bounds().height())));
         });
         click("addInstanceButton", [this]() {
             const std::string name = model_.selected();
