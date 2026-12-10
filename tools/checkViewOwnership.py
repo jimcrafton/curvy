@@ -44,10 +44,7 @@ ALLOWED = {
     "static": set(),
     "model": set(),
     # Added 2026-12-08 with the source rules (docs/cleanup-plan.md says which step removes each).
-    # Components held by value (2026-12-10, when the rule started looking for them):
-    "owned": {
-        "DimensionOverlay::scrub_",        # NumberScrubber used for its drag arithmetic only: a plain class instead (CQ-07)
-    },
+    "owned": set(),
     # Events: become Delegates (query Delegates when they return a value) together with their listeners in "lambdas".
     "events": set(),
     "lambdas": set(),

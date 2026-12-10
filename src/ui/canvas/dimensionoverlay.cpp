@@ -41,38 +41,33 @@ namespace curvy {
 
     DimensionOverlay::DimensionOverlay(ToolContext context)
         : context_(std::move(context)), editor_(context_.document, context_.selection) {
-        scrub_.onBegin += [this](NumberScrubber&, double& value) {
-            if (!scrubKind_.has_value() || !editor_.begin(*scrubKind_)) {
-                if (scrubKind_.has_value()) {
-                    context_.say(editor_.message());
-                }
-                return SyncReturn(SyncReturn::Ignored);
-            }
-            for (const DimensionItem& item : editor_.compute()) {
-                if (item.kind == *scrubKind_) {
-                    value = units::toDisplay(item.value, Quantity::Length, context_.document.units(), double(context_.document.ppi()));
-                }
-            }
-            return SyncReturn(SyncReturn::Handled);
-        };
-        scrub_.onChange += [this](NumberScrubber&, double value) {
-            const double scale = units::displayScale(Quantity::Length, context_.document.units(), double(context_.document.ppi()));
-            if (!editor_.preview(value * scale, aboutPivot_)) {
+    }
+
+    void DimensionOverlay::beginScrub(float x) {
+        if (!scrubKind_.has_value() || !editor_.begin(*scrubKind_)) {
+            if (scrubKind_.has_value()) {
                 context_.say(editor_.message());
             }
-            context_.canvas.style().markDirty();
-            return SyncReturn::Handled;
-        };
-        scrub_.onEnd += [this](NumberScrubber&, bool changed) {
-            if (changed && !abandon_) {
-                editor_.commit();
-            } else {
-                editor_.cancel();
+            return;
+        }
+        double value = 0.0;
+        for (const DimensionItem& item : editor_.compute()) {
+            if (item.kind == *scrubKind_) {
+                value = units::toDisplay(item.value, Quantity::Length, context_.document.units(), double(context_.document.ppi()));
             }
-            scrubKind_.reset();
-            context_.canvas.style().markDirty();
-            return SyncReturn::Handled;
-        };
+        }
+        scrub_.start(x, value);
+    }
+
+    void DimensionOverlay::endScrub() {
+        const bool changed = scrub_.stop();
+        if (changed && !abandon_) {
+            editor_.commit();
+        } else {
+            editor_.cancel();
+        }
+        scrubKind_.reset();
+        context_.canvas.style().markDirty();
     }
 
     bool DimensionOverlay::shown() const {
@@ -192,7 +187,7 @@ namespace curvy {
         const Label& label = labels_[*hit];
         if (label.item.editable) {
             scrubKind_ = label.item.kind;
-            scrub_.press(view.x);
+            beginScrub(view.x);
         }
         return true;
     }
@@ -207,8 +202,15 @@ namespace curvy {
             return;
         }
         aboutPivot_ = (keys & kmAlt) != 0;
-        const double step = scrubStep(units::displayScale(Quantity::Length, context_.document.units(), double(context_.document.ppi())));
-        scrub_.move(view.x, keys, step, 1e-4, 1e9);
+        const double scale = units::displayScale(Quantity::Length, context_.document.units(), double(context_.document.ppi()));
+        const std::optional<double> value = scrub_.move(view.x, keys, scrubStep(scale), 1e-4, 1e9);
+        if (!value.has_value()) {
+            return;
+        }
+        if (!editor_.preview(*value * scale, aboutPivot_)) {
+            context_.say(editor_.message());
+        }
+        context_.canvas.style().markDirty();
     }
 
     void DimensionOverlay::release() {
@@ -223,7 +225,7 @@ namespace curvy {
             return;
         }
         if (scrub_.active()) {
-            scrub_.release();
+            endScrub();
         }
     }
 
@@ -299,7 +301,7 @@ namespace curvy {
     void DimensionOverlay::cancel() {
         if (scrub_.active() || pivotDrag_) {
             abandon_ = true;   // the release below puts the graph back instead of making the undo step
-            scrub_.release();
+            endScrub();
             abandon_ = false;
         }
         cancelEdit();

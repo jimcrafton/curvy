@@ -84,7 +84,10 @@ callers keep another copy.
   `connect`. It goes with the view.
 - Holders keep a plain pointer: `nodepanel.h:197`, `tooloptionsform.h:73`, `transformpanel.h:67` (rows), set at `nodepanel.cpp:804`,
   `transformpanel.cpp:123`, `tooloptionsform.cpp:153`.
-- `DimensionOverlay` holds one by value (`dimensionoverlay.h:79`): leave it for the CQ-02 decision on `DimensionOverlay`.
+- `DimensionOverlay` held one by value: done in CQ-07 (2026-12-10). The drag arithmetic is the plain class `ScrubDrag`
+  (`numberscrubber.h`: `start`, `move` giving the new value or nothing, `stop` saying whether it changed); `NumberScrubber` keeps one
+  and raises its delegates around it, `DimensionOverlay` keeps one and does the begin / change / end work itself. `ALLOWED['owned']`
+  is empty.
 - GUI scripts: `test_curvy_tooloptionspanel.py`, `test_curvy_selectoptions.py`, `test_curvy_canvasselect.py`.
 
 ### Step 5: command entries go with their owner

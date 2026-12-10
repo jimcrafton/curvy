@@ -70,6 +70,8 @@ namespace curvy {
         void rebuild();
         std::string textFor(const DimensionItem& item) const;
         void closeField();
+        void beginScrub(float x);
+        void endScrub();
         void paintPivots(BLContext& ctx);
 
         ToolContext context_;
@@ -78,7 +80,7 @@ namespace curvy {
         std::vector<DimensionEditor::PivotMark> marks_;
         bool pivotDrag_ = false;
         bool aboutPivot_ = false;
-        NumberScrubber scrub_;
+        ScrubDrag scrub_;
         std::optional<DimensionItem::Kind> scrubKind_;
         bool abandon_ = false;
         DimensionField* field_ = nullptr;   // a child of the canvas, made on first use and kept (hidden) for as long as the canvas lives

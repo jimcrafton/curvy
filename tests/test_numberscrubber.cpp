@@ -8,6 +8,7 @@
 
 #include <gtest/gtest.h>
 
+#include <optional>
 #include <vector>
 
 using curvy::NumberScrubber;
@@ -75,4 +76,26 @@ TEST(NumberScrubber, aMoveWithoutAStartedDragIsLeftToTheView) {
     caption->onMouseMove(*caption, at(40.0f), newui::mbmLeftButton, 0);
     EXPECT_EQ(0, changes);
     EXPECT_FALSE(scrubber->active());
+}
+
+TEST(ScrubDrag, eachPixelIsOneStepAndShiftAndCtrlShiftAreFiner) {
+    curvy::ScrubDrag drag;
+    drag.start(10.0f, 5.0);
+    EXPECT_EQ(std::optional<double>(8.0), drag.move(13.0f, 0, 1.0, 0.0, 100.0));
+    EXPECT_EQ(std::optional<double>(8.2), drag.move(15.0f, newui::kmShift, 1.0, 0.0, 100.0));
+    EXPECT_EQ(std::optional<double>(8.21), drag.move(16.0f, newui::kmShift | newui::kmCtrl, 1.0, 0.0, 100.0));
+    EXPECT_TRUE(drag.stop());
+    EXPECT_FALSE(drag.active());
+}
+
+TEST(ScrubDrag, theValueStaysInItsRangeAndAMoveThatChangesNothingGivesNothing) {
+    curvy::ScrubDrag drag;
+    EXPECT_FALSE(drag.move(20.0f, 0, 1.0, 0.0, 10.0).has_value());   // no drag started
+    drag.start(0.0f, 9.0);
+    EXPECT_EQ(std::optional<double>(10.0), drag.move(5.0f, 0, 1.0, 0.0, 10.0));
+    EXPECT_FALSE(drag.move(8.0f, 0, 1.0, 0.0, 10.0).has_value());
+    drag.stop();
+    drag.start(0.0f, 3.0);
+    EXPECT_FALSE(drag.move(0.0f, 0, 1.0, 0.0, 10.0).has_value());
+    EXPECT_FALSE(drag.stop());
 }
