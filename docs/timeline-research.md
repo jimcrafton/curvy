@@ -142,6 +142,9 @@ Build stages (each built and tested before the next):
      leaves it, and hiding the timeline (`view.timeline`) leaves it first. Works in Keys and Curves mode. In the full view the timeline paints
      its own background (the app colour); docked it has none, so the dock shows behind its bar and header strip as before (without it,
      the canvas's rulers and page showed through, found in the app 2026-12-02).
+     Since 2026-12-09 (CQ-02 step 2) `TimelineView` is itself a `SubView` (it loads `timeline.newui` as its own child): the workspace
+     adds it to the bottom dock, which frees it with the dock, and the full view moves the whole `TimelineView`, wiring and all, onto
+     the canvas and back to the parent it had.
    - Python: `curvy.timeline.mode` / `set_mode`, `normalised` / `set_normalised`, `fit_curves`, `full_view` / `set_full_view`,
      `curve_shown` / `set_curve_shown`, `edited_curve` / `set_edited_curve` (`docs/py-curvy-module.md`).
    - Found on the way: jitnodes `Node::hasSameStateAs` ignored key handles, so an edit that only changed handles left no undo step;

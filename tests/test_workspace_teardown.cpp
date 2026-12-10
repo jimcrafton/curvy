@@ -220,7 +220,7 @@ TEST_P(WorkspaceTeardownTest, theRootViewFreesWhatItOwnsLastMadeFirstThenTheView
     EXPECT_LT(position(&window().panels()), position(&window().documentPanel()));
     EXPECT_LT(position(&window().timeline().panel()), position(&window().timeline()));
     EXPECT_LT(position(&window().nodePanel()), position(&window().timeline()));
-    EXPECT_LT(position(&window().timeline().view()), position(&window().timeline()));
+    EXPECT_EQ(position(&window().timeline().view()), std::ptrdiff_t(owned.size())) << "the timeline goes with the view it sits in";
     EXPECT_LT(position(&window().assetPanel()), position(&window().timeline()));
 
     std::vector<newui::Component*> freed;
@@ -234,15 +234,19 @@ TEST_P(WorkspaceTeardownTest, theRootViewFreesWhatItOwnsLastMadeFirstThenTheView
         record(*component);
     }
     newui::Component* canvas = &window().canvas();
+    newui::Component* timelineView = &window().timeline().view();
     newui::Component* controller = window_;
     record(*canvas);
+    record(*timelineView);
     record(*controller);
     close();
 
-    ASSERT_EQ(owned.size() + 2, freed.size());
+    ASSERT_EQ(owned.size() + 3, freed.size());
     const std::vector<newui::Component*> lastMadeFirst(owned.rbegin(), owned.rend());
     EXPECT_TRUE(std::equal(lastMadeFirst.begin(), lastMadeFirst.end(), freed.begin()));
-    EXPECT_EQ(canvas, freed[owned.size()]);
+    const std::vector<newui::Component*> views(freed.begin() + std::ptrdiff_t(owned.size()), freed.end() - 1);
+    EXPECT_NE(std::find(views.begin(), views.end(), canvas), views.end());
+    EXPECT_NE(std::find(views.begin(), views.end(), timelineView), views.end()) << "after its controller, with the views";
     EXPECT_EQ(controller, freed.back());
 }
 

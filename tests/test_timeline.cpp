@@ -46,7 +46,7 @@ namespace {
 
         template <typename T>
         T& part(const char* name) {
-            T* found = dynamic_cast<T*>(timeline().view().view().findView(name));
+            T* found = dynamic_cast<T*>(timeline().view().findView(name));
             EXPECT_NE(nullptr, found) << name;
             return *found;
         }
@@ -122,7 +122,7 @@ TEST_F(TimelineTest, isHiddenByDefaultAndTheViewCommandShowsItInTheBottomDock) {
     EXPECT_EQ(window().workspace().hintKeys(), "Timeline on");
     EXPECT_LT(window().canvas().bounds().size().height, full);
 
-    newui::SubView& strip = timeline().view().view();
+    newui::SubView& strip = timeline().view();
     ASSERT_EQ(strip.parent(), frame_.rootView().findView("bottomAreaBody"));
     const newui::Size body = strip.parent()->bounds().size();
     EXPECT_GT(strip.bounds().width(), body.width * 0.9f);

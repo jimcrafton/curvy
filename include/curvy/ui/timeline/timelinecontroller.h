@@ -190,7 +190,7 @@ namespace curvy {
 
         WorkspaceContext& context_;
         PanelsController& panels_;
-        TimelineView& view_;     // owned by the root view, like the panel
+        TimelineView& view_;     // owned by the view it sits in (the bottom dock, or the canvas in the full view)
         TimelinePanel& panel_;
         XsheetPanel& xsheet_;
         SelectionModel& selection_;

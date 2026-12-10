@@ -83,7 +83,7 @@ namespace {
         }
 
         bool visible(const char* name) {
-            newui::View* found = timeline().view().view().findView(name);
+            newui::View* found = timeline().view().findView(name);
             return found != nullptr && found->isVisible();
         }
 
@@ -323,23 +323,25 @@ TEST_F(TimelineCurvesTest, theFullViewTakesTheCanvasAreaUntilEscOrTheCrumb) {
     const bool collapsedBefore = window().panels().dockCollapsed(curvy::DockSide::Bottom);
     window().runCommand("timeline.fullView");
     ASSERT_TRUE(timeline().isFullView());
-    EXPECT_EQ(timeline().view().view().parent(), &window().canvas());
+    EXPECT_EQ(timeline().view().parent(), &window().canvas());
     EXPECT_TRUE(visible("timelineCrumb"));
     EXPECT_TRUE(window().panels().dockCollapsed(curvy::DockSide::Bottom));
     EXPECT_TRUE(timeline().isShown());
-    EXPECT_FLOAT_EQ(timeline().view().view().bounds().width(), window().canvas().getClientBounds().width());
-    const newui::gfx::Fill& fill = timeline().view().view().style().backgroundFill();
+    EXPECT_FLOAT_EQ(timeline().view().bounds().width(), window().canvas().getClientBounds().width());
+    const newui::gfx::Fill& fill = timeline().view().style().backgroundFill();
     EXPECT_EQ(fill.kind(), newui::gfx::PaintKind::Color) << "over the canvas the timeline hides the page and rulers under it";
     EXPECT_FLOAT_EQ(fill.color().a, 1.0f);
 
     EXPECT_TRUE(window().canvas().filterKey(0, newui::vkEscape));
     EXPECT_FALSE(timeline().isFullView());
+    ASSERT_NE(timeline().view().parent(), nullptr);
+    EXPECT_EQ(timeline().view().parent()->name(), "bottomAreaBody") << "back in the bottom dock";
     EXPECT_FALSE(visible("timelineCrumb"));
-    EXPECT_EQ(timeline().view().view().style().backgroundFill().kind(), newui::gfx::PaintKind::None) << "docked, the dock shows behind it";
+    EXPECT_EQ(timeline().view().style().backgroundFill().kind(), newui::gfx::PaintKind::None) << "docked, the dock shows behind it";
     EXPECT_EQ(window().panels().dockCollapsed(curvy::DockSide::Bottom), collapsedBefore);
 
     window().runCommand("timeline.fullView");
-    newui::View* crumb = timeline().view().view().findView("timelineCrumbCanvas");
+    newui::View* crumb = timeline().view().findView("timelineCrumbCanvas");
     ASSERT_NE(crumb, nullptr);
     crumb->onMouseDown(*crumb, newui::Point(2.0f, 2.0f), newui::mbmLeftButton, 0);
     EXPECT_FALSE(timeline().isFullView());
@@ -352,6 +354,13 @@ TEST_F(TimelineCurvesTest, theFullViewTakesTheCanvasAreaUntilEscOrTheCrumb) {
     EXPECT_FALSE(window().graphShown());
     window().runCommand("view.timeline");
     EXPECT_FALSE(timeline().isFullView()) << "hiding the timeline leaves the full view";
+}
+
+TEST_F(TimelineCurvesTest, theWindowClosesWithTheTimelineInTheFullView) {
+    window().runCommand("timeline.fullView");
+    ASSERT_TRUE(timeline().isFullView());
+    EXPECT_EQ(timeline().view().parent(), &window().canvas());
+    // The fixture closes the window here: the canvas frees the timeline with its other children, once.
 }
 
 TEST_F(TimelineCurvesTest, scriptsSwitchModesAndPickCurves) {

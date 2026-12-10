@@ -106,7 +106,8 @@ namespace curvy {
         if (bottom == nullptr) {
             throw std::runtime_error("WorkspaceController: the window has no view named \"bottomAreaBody\"");
         }
-        timelineView_ = frame_.rootView().createOwned<TimelineView>(*bottom);
+        timelineView_ = new TimelineView();
+        bottom->addChild(timelineView_);
     }
 
     void WorkspaceController::forgetRootOwned() {
@@ -338,7 +339,7 @@ namespace curvy {
         });
         listen(rings_->timelinePointer, [this](std::optional<Point>& at) {
             const std::optional<Point> over = timeline_->isShown() ? timelineView_->pointer() : std::nullopt;
-            at = over ? std::optional<Point>(timelineView_->view().mapTo(*canvas_, *over)) : std::nullopt;
+            at = over ? std::optional<Point>(timelineView_->mapTo(*canvas_, *over)) : std::nullopt;
         });
         listen(rings_->timelineTitle, [this](std::string& title) { title = timeline_->ringTitle(); });
         listen(rings_->timelineCurves, [this](bool& curves) { curves = timeline_->isCurves(); });

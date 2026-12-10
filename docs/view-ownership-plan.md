@@ -114,4 +114,11 @@ Each becomes free functions in its header (or a namespace), or members of the on
   - The check also refuses views in nested structs and containers, `Frame` / `Connections` members, static-only classes and `*Model`
     classes that are not `newui::Model`s; `ALLOWED` is per rule. CLAUDE.md states the rules.
   - `NodePanel` subscribes to the colour picker (which lives in the picker host and outlives the panel) with `connect`.
-- Steps 2-9, the ten found by the check and the static-only classes: not started.
+- Step 2 (`TimelineView`): done 2026-12-09. A `SubView` that loads `timeline.newui` as its own child (`content_`) and sizes it;
+  the workspace makes it with `new` + `bottomAreaBody->addChild`, so the view tree frees it (after every root-owned controller,
+  TimelineController included); `setFullView` moves the whole view onto the canvas and back to the parent it left (`home_`, set
+  only while in the full view), so the constructor takes no parent. `view()` is gone (tests use the timeline itself). Out of
+  `ALLOWED['views']`. Tests: the full-view test checks it is back in `bottomAreaBody`; new
+  `TimelineCurvesTest.theWindowClosesWithTheTimelineInTheFullView`; the teardown order test now expects the timeline view among the
+  views freed after the controllers. curvyTests 1491 pass, 1 skipped.
+- Steps 3-9, the ten found by the check and the static-only classes: not started.

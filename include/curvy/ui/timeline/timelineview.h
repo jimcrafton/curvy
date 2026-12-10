@@ -18,16 +18,15 @@ namespace curvy {
     // the rows. In Curves mode the bar also has Normalise, Fit and the readout; in the full view (the timeline over the canvas area) it
     // starts with the "Canvas > Dope sheet" crumb. Which curves show, the edited curve and the value ranges are the view's own.
     // @reflect ignore=true
-    class TimelineView : public newui::Component {
+    class TimelineView : public newui::SubView {
     public:
         // @reflect ignore=true
         enum class Action { First, Previous, PlayStop, Next, Last, Loop, Key, AutoKey, Normalise, Fit, LeaveFullView };
 
-        // Loads the timeline as a child of `parent`, which owns the view, gives it its size and lets it fill the space. Throws
-        // std::runtime_error when the resource does not load.
-        explicit TimelineView(newui::SubView& parent);
+        // Loads timeline.newui as its own child and fills the space its parent's layout gives it. Throws std::runtime_error when the
+        // resource does not load.
+        TimelineView();
 
-        newui::SubView& view() { return *view_; }
         TimelineRuler& ruler() { return *ruler_; }
         TimelineHeaders& headers() { return *headers_; }
         TimelineLanes& lanes() { return *lanes_; }
@@ -42,7 +41,7 @@ namespace curvy {
         // Scrolls the rows by `pixels` (down positive), within what there is.
         void scrollBy(float pixels);
         void restyle();
-        // Where the pointer is over the ruler or the rows (view() coordinates), when the mouse is over the timeline; for Space there.
+        // Where the pointer is over the ruler or the rows (this view's coordinates), when the mouse is over the timeline; for Space there.
         std::optional<newui::Point> pointer() const;
 
         // Curves mode, Normalise on or off. Entering Curves frames the curves (fitCurves).
@@ -56,7 +55,7 @@ namespace curvy {
         void setEditedCurve(std::optional<CurveId> curve);
         std::string readout() const;
 
-        // Moves the timeline over `over` (filling it) for the full view, or back into its dock with nullptr.
+        // Moves the timeline over `over` (filling it) for the full view, or back to the parent it had before with nullptr.
         void setFullView(newui::SubView* over);
         bool isFullView() const;
 
@@ -75,8 +74,8 @@ namespace curvy {
         void frameNewCurves();
         void markRows();
 
-        newui::SubView* view_ = nullptr;
-        newui::SubView* home_ = nullptr;
+        newui::SubView* content_ = nullptr;
+        newui::View* home_ = nullptr;       // the parent to go back to; set while in the full view
         newui::SubView* sizedHost_ = nullptr;
         newui::View* crumb_ = nullptr;
         newui::Button* normalise_ = nullptr;

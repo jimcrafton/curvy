@@ -38,43 +38,45 @@ namespace curvy {
         }
     }
 
-    TimelineView::TimelineView(SubView& parent) {
+    TimelineView::TimelineView() {
+        setVisible(true);
+        setLayoutParams(std::make_unique<FlexLayoutParams>(1.0f));
         View* loaded = Bundle::instance().loadView("timeline");
-        view_ = dynamic_cast<SubView*>(loaded);
-        if (view_ == nullptr) {
+        content_ = dynamic_cast<SubView*>(loaded);
+        if (content_ == nullptr) {
             if (loaded != nullptr) {
                 loaded->free();
             }
             throw std::runtime_error("TimelineView: Resources/timeline.newui did not load");
         }
-        view_->setLayoutParams(std::make_unique<FlexLayoutParams>(1.0f));
-        View* box = find<View>(*view_, "timelineBox");
-        connect(view_->onSizeChanged, [box](View&, const Size& size) {
+        addChild(content_);
+        content_->style().backgroundFill().setKind(gfx::PaintKind::None);
+        View* box = find<View>(*content_, "timelineBox");
+        connect(onSizeChanged, [this, box](View&, const Size& size) {
+            content_->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
             box->setDesiredSize(size);
             box->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
             return SyncReturn::Ignored;
         });
-        parent.addChild(view_);
-        play_ = find<Button>(*view_, "timelinePlay");
-        loop_ = find<Button>(*view_, "timelineLoop");
-        autoKey_ = find<Button>(*view_, "timelineAutoKey");
-        field_ = find<TextField>(*view_, "timelineFrame");
-        range_ = find<Label>(*view_, "timelineRange");
+        play_ = find<Button>(*content_, "timelinePlay");
+        loop_ = find<Button>(*content_, "timelineLoop");
+        autoKey_ = find<Button>(*content_, "timelineAutoKey");
+        field_ = find<TextField>(*content_, "timelineFrame");
+        range_ = find<Label>(*content_, "timelineRange");
         loop_->setToggleButton(true);
         autoKey_->setToggleButton(true);
-        home_ = &parent;
-        crumb_ = find<View>(*view_, "timelineCrumb");
-        normalise_ = find<Button>(*view_, "timelineNormalise");
-        fit_ = find<Button>(*view_, "timelineFit");
-        readout_ = find<Label>(*view_, "timelineReadout");
+        crumb_ = find<View>(*content_, "timelineCrumb");
+        normalise_ = find<Button>(*content_, "timelineNormalise");
+        fit_ = find<Button>(*content_, "timelineFit");
+        readout_ = find<Label>(*content_, "timelineReadout");
         normalise_->setToggleButton(true);
         readout_->setText("");
         for (View* curvesOnly : {crumb_, static_cast<View*>(normalise_), static_cast<View*>(fit_), static_cast<View*>(readout_)}) {
             curvesOnly->setVisible(false);
         }
-        caption_ = find<Label>(*view_, "timelineSelectionCaption");
+        caption_ = find<Label>(*content_,"timelineSelectionCaption");
         caption_->setText("");
-        for (SubView* child : find<View>(*view_, "timelineBar")->childViews()) {
+        for (SubView* child : find<View>(*content_,"timelineBar")->childViews()) {
             if (auto* control = dynamic_cast<Control*>(child)) {
                 barControls_.push_back(control);
             }
@@ -83,8 +85,8 @@ namespace curvy {
 
         headers_ = new TimelineHeaders();
         lanes_ = new TimelineLanes();
-        fill(*find<View>(*view_, "timelineHeaders"), *headers_);
-        fill(*find<View>(*view_, "timelineRows"), *lanes_);
+        fill(*find<View>(*content_,"timelineHeaders"), *headers_);
+        fill(*find<View>(*content_,"timelineRows"), *lanes_);
         headers_->show(&shown_);
         lanes_->show(&shown_);
         for (TimelineRowsBase* part : {static_cast<TimelineRowsBase*>(headers_), static_cast<TimelineRowsBase*>(lanes_)}) {
@@ -127,7 +129,7 @@ namespace curvy {
         });
 
         ruler_ = new TimelineRuler();
-        fill(*find<View>(*view_, "timelineRuler"), *ruler_);
+        fill(*find<View>(*content_,"timelineRuler"), *ruler_);
         connect(ruler_->onFrameChosen, [this](TimelineRuler&, int frame) {
             onFrameChosen(*this, frame);
             return SyncReturn::Handled;
@@ -138,7 +140,7 @@ namespace curvy {
         });
         for (View* part : {static_cast<View*>(ruler_), static_cast<View*>(headers_), static_cast<View*>(lanes_)}) {
             connect(part->onMouseMove, [this, part](View&, const Point& pt, std::uint32_t, std::uint32_t) {
-                pointer_ = part->mapTo(*view_, pt);
+                pointer_ = part->mapTo(*this, pt);
                 return SyncReturn(SyncReturn::Ignored);
             });
         }
@@ -152,7 +154,7 @@ namespace curvy {
                                        Binding{"timelineLast", Action::Last}, Binding{"timelineLoop", Action::Loop},
                                        Binding{"timelineKey", Action::Key}, Binding{"timelineAutoKey", Action::AutoKey},
                                        Binding{"timelineNormalise", Action::Normalise}, Binding{"timelineFit", Action::Fit}}) {
-            connect(find<Button>(*view_, binding.button)->onClick, [this, action = binding.action](Control&) {
+            connect(find<Button>(*content_,binding.button)->onClick, [this, action = binding.action](Control&) {
                 onAction(*this, action);
                 show(state_);   // a toggle button flips itself on the click; the state says what it is
                 onUsed(*this);
@@ -160,7 +162,7 @@ namespace curvy {
             });
         }
         for (const char* part : {"timelineCrumbCanvas", "timelineCrumbSep", "timelineCrumbHere"}) {
-            connect(find<View>(*view_, part)->onMouseDown, [this](View&, const Point&, std::uint32_t buttons, std::uint32_t) {
+            connect(find<View>(*content_,part)->onMouseDown, [this](View&, const Point&, std::uint32_t buttons, std::uint32_t) {
                 if ((buttons & mbmLeftButton) == 0) {
                     return SyncReturn(SyncReturn::Ignored);
                 }
@@ -250,7 +252,7 @@ namespace curvy {
         } else if (curves) {
             frameNewCurves();
         }
-        if (View* bar = view_->findView("timelineBar")) {
+        if (View* bar = content_->findView("timelineBar")) {
             bar->updateLayout();
         }
         markRows();
@@ -318,34 +320,39 @@ namespace curvy {
     }
 
     void TimelineView::setFullView(SubView* over) {
-        SubView* target = over != nullptr ? over : home_;
-        if (view_->parent() == target) {
+        View* target = over != nullptr ? over : home_;
+        if (target == nullptr || parent() == target) {
             return;
         }
-        view_->setParent(target);
+        if (home_ == nullptr) {
+            home_ = parent();
+        }
+        setParent(target);
         if (over != nullptr) {
             if (sizedHost_ != over) {
                 sizedHost_ = over;
                 connect(over->onSizeChanged, [this, over](View&, const Size& size) {
-                    if (view_->parent() == over) {
-                        view_->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
+                    if (parent() == over) {
+                        setBounds(Rect(0.0f, 0.0f, size.width, size.height));
                     }
                     return SyncReturn::Ignored;
                 });
             }
             const Rect client = over->getClientBounds();
-            view_->setBounds(Rect(0.0f, 0.0f, client.width(), client.height()));
+            setBounds(Rect(0.0f, 0.0f, client.width(), client.height()));
+        } else {
+            home_ = nullptr;
         }
         crumb_->setVisible(over != nullptr);
         restyle();
-        if (View* bar = view_->findView("timelineBar")) {
+        if (View* bar = content_->findView("timelineBar")) {
             bar->updateLayout();
         }
-        view_->style().markDirty();
+        style().markDirty();
     }
 
     bool TimelineView::isFullView() const {
-        return view_->parent() != home_;
+        return home_ != nullptr;
     }
 
     void TimelineView::showSelection(std::set<KeyRef> selected) {
@@ -388,12 +395,12 @@ namespace curvy {
     }
 
     std::optional<Point> TimelineView::pointer() const {
-        const RootView* root = view_->rootView();
+        const RootView* root = rootView();
         if (!pointer_ || root == nullptr) {
             return std::nullopt;
         }
         for (const View* at = root->hoveredSubView(); at != nullptr; at = at->parent()) {
-            if (at == view_) {
+            if (at == this) {
                 return pointer_;
             }
         }
@@ -406,11 +413,11 @@ namespace curvy {
         field_->setTextColor(BLRgba32(Theme::argb(theme.accent)));
         // Docked, the bar and the header strip show the dock behind them; over the canvas they would show its page and rulers.
         if (isFullView()) {
-            view_->style().setBackgroundColor(Color(Theme::argb(theme.bgApp), true));
+            style().setBackgroundColor(Color(Theme::argb(theme.bgApp), true));
         } else {
-            view_->style().backgroundFill().setKind(gfx::PaintKind::None);
+            style().backgroundFill().setKind(gfx::PaintKind::None);
         }
-        view_->style().markDirty();
+        style().markDirty();
         ruler_->style().markDirty();
         headers_->style().markDirty();
         lanes_->style().markDirty();

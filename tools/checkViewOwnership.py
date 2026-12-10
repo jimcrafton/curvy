@@ -37,7 +37,6 @@ import sys
 
 ALLOWED = {
     "views": {
-        "TimelineView",
         "ToolOptionsCard",
         "PerspectivePicker",
         "SwatchesTab",
