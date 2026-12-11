@@ -1,0 +1,204 @@
+// The ring menus (docs/ring-menus.md, docs/ring-menu-designer-plan.md). Every slot and hub names a command id; a slot or hub whose
+// command is ring.x opens ring x. A null slot is an empty position: removing a slot that way moves no other slot.
+{
+  version: 1,
+  contexts: {
+    timeline: "ring.timeline", node: "ring.node", noDocument: "ring.new", tracing: "ring.trace",
+    overShape: "ring.object", page: "ring.create", workspace: "ring.document",
+  },
+  rings: [
+    {
+      id: "ring.new", title: "New", caption: "Create...", hub: "dialog.new", bottomSlot: 3,
+      slots: [
+        { label: "Letter", key: "1", command: "new.letter" },
+        { label: "A4", key: "2", command: "new.a4" },
+        { label: "Full HD", key: "3", command: "new.fullhd" },
+        { label: "Square", key: "4", command: "new.square" },
+        { label: "Open", key: "O", command: "file.open" },
+        { label: "Import", key: "I", command: "file.importPdf" },
+        { label: "Settings", key: "S", command: "dialog.settings" },
+      ],
+    },
+    {
+      id: "ring.create", title: "Create", caption: "Shape options...", hub: "dialog.shape",
+      slots: [
+        { label: "Rectangle", key: "R", command: "tool.rect" },
+        { label: "Ellipse", key: "E", command: "tool.ellipse" },
+        { label: "Polygon", key: "P", command: "tool.polygon", options: "options.polygon" },
+        { label: "Star", key: "S", command: "tool.star", options: "options.star" },
+        { label: "Line", key: "L", command: "tool.line" },
+        { label: "Freehand", key: "B", command: "tool.pencil", options: "options.pencil" },
+        { label: "Text", key: "T", command: "tool.text" },
+        { label: "Select", key: "V", command: "tool.select", options: "options.select" },
+        { label: "Dimension", key: "M", command: "tool.dimension" },
+      ],
+    },
+    {
+      id: "ring.document", title: "Document", caption: "Setup...", hub: "dialog.setup",
+      slots: [
+        { label: "New artboard", key: "A", command: "doc.newArtboard" },
+        { label: "New document", key: "N", command: "ring.new" },
+        { label: "Open", key: "O", command: "file.open" },
+        { label: "Save", key: "S", command: "file.save" },
+        { label: "Export", key: "E", command: "ring.export" },
+        { label: "Import", key: "I", command: "ring.import" },
+        { label: "View", key: "V", command: "ring.view" },
+        { label: "Trace", key: "T", command: "tool.traceLine" },
+      ],
+    },
+    {
+      id: "ring.export", title: "Export", caption: "Back", hub: "ring.document",
+      slots: [
+        { label: "Image", key: "I", command: "file.exportImage" },
+        { label: "PDF", key: "P", command: "file.exportPdf" },
+        { label: "EPS", key: "E", command: "file.exportEps" },
+        { label: "Artboards", key: "A", command: "file.exportArtboards" },
+        { label: "Render", key: "R", command: "file.renderOutput" },
+      ],
+    },
+    {
+      id: "ring.import", title: "Import", caption: "Back", hub: "ring.document",
+      slots: [
+        { label: "Picture", key: "P", command: "file.placeImage" },
+        { label: "Trace", key: "T", command: "file.traceImage" },
+        { label: "PDF / AI", key: "F", command: "file.importPdf" },
+      ],
+    },
+    {
+      id: "ring.view", title: "View", caption: "Back", hub: "ring.document",
+      slots: [
+        { label: "Toolbar", key: "T", command: "view.toolbar" },
+        { label: "Properties", key: "P", command: "view.properties" },
+        { label: "Rulers", key: "G", command: "ring.rulers" },
+        { label: "Fit page", key: "0", command: "view.fitPage" },
+        { label: "Theme", key: "L", command: "view.theme" },
+        { label: "Graph", key: "N", command: "view.graph" },
+        { label: "Timeline", key: "M", command: "view.timeline" },
+        { label: "Settings", key: "S", command: "dialog.settings" },
+        { label: "Dimensions", key: "D", command: "view.toggleDimensions" },
+      ],
+    },
+    {
+      id: "ring.object", title: "Object", caption: "Properties...", hub: "dialog.object",
+      slots: [
+        { label: "Arrange", key: "1", command: "ring.arrange" },
+        { label: "Group", key: "2", command: "object.group" },
+        { label: "Color", key: "3", command: "card.color" },
+        { label: "Stroke", key: "4", command: "card.stroke" },
+        { label: "Duplicate", key: "D", command: "edit.duplicate" },
+        { label: "Delete", key: "X", command: "edit.delete" },
+        { label: "Flip", key: "F", command: "object.flipHorizontal" },
+        { label: "Lock", key: "K", command: "object.lock" },
+      ],
+    },
+    {
+      id: "ring.arrange", title: "Arrange", caption: "Back", hub: "ring.object",
+      slots: [
+        { label: "To front", key: "F", command: "arrange.bringToFront" },
+        { label: "Forward", key: "W", command: "arrange.bringForward" },
+        { label: "Backward", key: "B", command: "arrange.sendBackward" },
+        { label: "To back", key: "K", command: "arrange.sendToBack" },
+      ],
+    },
+    {
+      id: "ring.rulers", title: "Rulers", caption: "Back", hub: "ring.view",
+      slots: [
+        { label: "Rulers", key: "R", command: "view.toggleRulers" },
+        { label: "Guides", key: "G", command: "view.toggleGuides" },
+        { label: "Lock guides", key: "L", command: "view.lockGuides" },
+        { label: "Clear guides", key: "C", command: "view.clearGuides" },
+        { label: "Reset origin", key: "O", command: "view.resetRulerOrigin" },
+      ],
+    },
+    {
+      id: "ring.trace", title: "Trace", caption: "Layer...", hub: "ring.traceLayer",
+      slots: [
+        { label: "Draw", key: "D", command: "ring.traceDraw" },
+        { label: "Select", key: "S", command: "tool.traceSelect" },
+        { label: "Dimension", key: "M", command: "tool.traceDimension" },
+        { label: "Snap", key: "N", command: "snap.toggle", options: "options.snap" },
+        { label: "Perspective", key: "P", command: "tool.tracePerspective", options: "options.tracePerspective" },
+        { label: "Done", key: "X", command: "tool.select" },
+      ],
+    },
+    {
+      id: "ring.traceDraw", title: "Draw", caption: "Back", hub: "ring.trace",
+      slots: [
+        { label: "Line", key: "L", command: "tool.traceLine" },
+        { label: "Rect", key: "R", command: "tool.traceRect" },
+        { label: "Ellipse", key: "E", command: "tool.traceEllipse" },
+        { label: "Curve", key: "C", command: "tool.traceCurve", options: "options.traceCurve" },
+        { label: "Arc", key: "A", command: "tool.traceArc", options: "options.traceArc" },
+        { label: "PolyLine", key: "P", command: "tool.tracePolyline", options: "options.tracePolyline" },
+      ],
+    },
+    {
+      id: "ring.traceLayer", title: "Layer", caption: "Back", hub: "ring.trace",
+      slots: [
+        { label: "Show / hide", key: "H", command: "view.toggleTrace" },
+        { label: "Lock", key: "K", command: "trace.lock" },
+        { label: "Delete all", key: "X", command: "trace.clear" },
+        { label: "Place image", key: "P", command: "trace.placeImage" },
+        { label: "Image tool", key: "I", command: "tool.traceImage", options: "options.traceImage" },
+        { label: "Guides", key: "G", command: "trace.toggleGuides" },
+      ],
+    },
+    {
+      id: "ring.node", title: "{node}", caption: "Data...", hub: "graph.data",
+      slots: [
+        { label: "Display", key: "D", command: "graph.display" },
+        { label: "Bypass", key: "B", command: "graph.bypass" },
+        { label: "Freeze", key: "F", command: "graph.freeze" },
+        { label: "Rename", key: "R", command: "graph.rename" },
+        { label: "Group", key: "G", command: "graph.group" },
+        { label: "Ungroup", key: "U", command: "graph.ungroup" },
+        { label: "Enter", key: "E", command: "graph.enter" },
+        { label: "Exit", key: "X", command: "graph.exit" },
+      ],
+    },
+    {
+      id: "ring.timeline", title: "{timeline}", caption: "Rows...", hub: "ring.timelineRows", openAt: "parent",
+      slots: [
+        { label: "Ease", key: "E", command: "ring.timelineEase" },
+        { label: "Copy", key: "C", command: "timeline.copyKeys" },
+        { label: "Paste", key: "V", command: "timeline.pasteKeys" },
+        { label: "Scale", key: "S", command: "ring.timelineScale" },
+        { label: "Delete", key: "X", command: "timeline.deleteKeys" },
+        { label: "Key", key: "K", command: "timeline.key" },
+        { label: "Curves", key: "U", command: "timeline.curves" },
+        { label: "Full view", key: "F", command: "timeline.fullView" },
+      ],
+    },
+    {
+      id: "ring.timelineEase", title: "Ease", caption: "Back", hub: "ring.timeline", openAt: "parent",
+      slots: [
+        { label: "Linear", key: "L", command: "timeline.easeLinear" },
+        { label: "Smooth", key: "S", command: "timeline.easeSmooth" },
+        { label: "Step", key: "T", command: "timeline.easeStep" },
+        { label: "Bezier", key: "B", command: "timeline.easeBezier" },
+        { label: "Ease in", key: "I", command: "timeline.easeIn" },
+        { label: "Ease out", key: "O", command: "timeline.easeOut" },
+        { label: "In-out", key: "N", command: "timeline.easeInOut" },
+        { label: "Auto", key: "A", command: "timeline.autoTangents" },
+      ],
+    },
+    {
+      id: "ring.timelineScale", title: "Scale", caption: "Back", hub: "ring.timeline", openAt: "parent",
+      slots: [
+        { label: "50%", key: "1", command: "timeline.scaleKeys50" },
+        { label: "80%", key: "2", command: "timeline.scaleKeys80" },
+        { label: "125%", key: "3", command: "timeline.scaleKeys125" },
+        { label: "200%", key: "4", command: "timeline.scaleKeys200" },
+      ],
+    },
+    {
+      id: "ring.timelineRows", title: "Rows", caption: "Back", hub: "ring.timeline", openAt: "parent",
+      slots: [
+        { label: "Selected / All", key: "A", command: "timeline.scope" },
+        { label: "Pin", key: "P", command: "timeline.pin" },
+        { label: "Normalise", key: "N", command: "timeline.normalise" },
+        { label: "Fit", key: "T", command: "timeline.fit" },
+      ],
+    },
+  ],
+}
