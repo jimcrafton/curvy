@@ -239,11 +239,11 @@ class CanvasSelect(CanvasSelectBase):
         self.app.wait_until(self.ring_open, "the ring to open on release")
         self.app.key("escape")
 
-    def test_the_m_key_cycles_the_region_and_a_polygon_closes_with_enter(self):
+    def test_shift_m_cycles_the_region_and_a_polygon_closes_with_enter(self):
         self.scene()
         self.app.click_at(self.empty_point())
         for _ in range(3):
-            self.app.key("m")
+            self.app.key("shift+m")
         for corner in ((90, 80), (230, 80), (230, 200), (90, 200)):
             self.app.click_at(self.screen(*corner))
         self.app.key("enter")

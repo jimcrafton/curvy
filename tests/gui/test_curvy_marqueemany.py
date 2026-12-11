@@ -84,7 +84,7 @@ class ManyStrokes(CurvyCase):
         for _ in range(4):
             if self.hint_keys().startswith("Select region: " + name):
                 return
-            self.app.key("m")
+            self.app.key("shift+m")
         self.app.wait_until(lambda: self.hint_keys().startswith("Select region: " + name), "the region " + name)
 
     def selected(self):

@@ -1,6 +1,5 @@
 #pragma once
 
-#include "curvy/ui/canvas/dimensionoverlay.h"
 #include "curvy/ui/tools/marquee.h"
 #include "curvy/document/noderef.h"
 #include "curvy/document/shapegeometry.h"
@@ -12,22 +11,28 @@
 
 namespace curvy {
 
+    // The shape under a canvas point, leaving out what is dimmed (outside the group being edited).
+    std::optional<ShapeHit> pickableShapeAt(const ToolContext& context, const newui::Point& pt);
+    // Selects the shape (the node that made it) under a canvas point, or clears the selection on empty canvas; `additive` adds instead.
+    // True when the press did something.
+    bool selectShapeAt(const ToolContext& context, const newui::Point& pt, bool additive);
+
     // The default tool: a click selects what is under the pointer at the current level (a whole group, or a shape that is in no group; see
     // SelectionModel::pickShapeKey), a double-click on a group enters it (Illustrator's isolation: the rest is dimmed and not pickable),
     // Escape or a double-click on empty canvas leaves it, and a drag on empty canvas is a marquee. Settings::selectRegion, selectTwoButton and selectContainment are its options. Primary button
     // = takes what the region fully contains, secondary = what it touches (selectTwoButton; off: both use selectContainment). Shift/Ctrl add,
     // Alt subtracts. The polygon takes one press per corner and closes with Enter or a press on its first corner; Escape cancels a region.
-    // Also here, because they are selection commands of this tool: Ctrl+A / Tab cycling (selectAll, cycle), M cycles the region, Escape clears.
+    // Also here, because they are selection commands of this tool: Ctrl+A / Tab cycling (selectAll, cycle), Shift+M cycles the region, Escape clears.
     // @reflect ignore=true
     class SelectTool : public Tool {
     public:
-        explicit SelectTool(ToolContext context) : context_(std::move(context)), dimensions_(context_) {}
+        explicit SelectTool(ToolContext context) : context_(std::move(context)) {}
 
         std::string id() const override { return "select"; }
         std::string title() const override { return "Select"; }
 
         void cancel() override;
-        bool busy() const override { return marquee_.active() || dimensions_.scrubbing() || dimensions_.editing(); }
+        bool busy() const override { return marquee_.active(); }
         bool inputDown(const ToolEvent& event) override;
         // On a group enters it; on empty canvas inside a group leaves it; anything else is not used (an ordinary press follows).
         bool inputDoubleClick(const ToolEvent& event) override;
@@ -39,13 +44,10 @@ namespace curvy {
         std::string optionsNote() const override { return "Applies to the next selection"; }
 
         const Marquee& marquee() const { return marquee_; }
-        // The size labels around the selection (Settings::showDimensions): a press on one scrubs it, a double-click types a value.
-        DimensionOverlay& dimensions() { return dimensions_; }
         // The keys of the shapes the marquee would take now (what the canvas outlines while the region is being drawn).
         const std::vector<std::string>& marqueeHits() const { return marqueeHits_; }
-        // Selects the shape (the node that made it) under a canvas point, or clears the selection on empty canvas; `additive` adds instead.
-        // True when the press did something.
-        bool selectAt(const newui::Point& pt, bool additive);
+        // selectShapeAt with this tool's context.
+        bool selectAt(const newui::Point& pt, bool additive) { return selectShapeAt(context_, pt, additive); }
         // Cycles the region shape (Rectangle, Ellipse, Freehand, Polygon) and says which.
         void cycleRegion();
         // Every shape of the document (its nodes) replaces the selection.
@@ -54,8 +56,7 @@ namespace curvy {
         bool cycle(int step);
 
     private:
-        // The shape under a canvas point, leaving out what is dimmed (outside the group being edited).
-        std::optional<ShapeHit> hitAt(const newui::Point& pt) const;
+        std::optional<ShapeHit> hitAt(const newui::Point& pt) const { return pickableShapeAt(context_, pt); }
         std::vector<NodeRef> picked(const std::vector<std::string>& keys) const;
         bool marqueeMayStart(const newui::Point& pt) const;
         void beginMarquee(const newui::Point& pt, bool secondary, std::uint32_t keys);
@@ -63,8 +64,6 @@ namespace curvy {
         void finishMarquee();
 
         ToolContext context_;
-        // Mutable because painting measures the selection, which is what the labels show.
-        mutable DimensionOverlay dimensions_;
         Marquee marquee_;
         std::vector<std::string> marqueeHits_;
     };

@@ -18,7 +18,8 @@ namespace curvy {
         RadialRing createRing() {
             return {"Create", "Shape options...", "dialog.shape", {
                 {"Rectangle", "R", "tool.rect"}, {"Ellipse", "E", "tool.ellipse"}, {"Polygon", "P", "tool.polygon", "options.polygon"}, {"Star", "S", "tool.star", "options.star"},
-                {"Line", "L", "tool.line"}, {"Freehand", "B", "tool.pencil", "options.pencil"}, {"Text", "T", "tool.text"}, {"Select", "V", "tool.select", "options.select"}}};
+                {"Line", "L", "tool.line"}, {"Freehand", "B", "tool.pencil", "options.pencil"}, {"Text", "T", "tool.text"}, {"Select", "V", "tool.select", "options.select"},
+                {"Dimension", "M", "tool.dimension"}}};
         }
         RadialRing documentRing() {
             return {"Document", "Setup...", "dialog.setup", {
@@ -53,7 +54,8 @@ namespace curvy {
         RadialRing viewRing() {
             return {"View", "Back", "ring.document", {
                 {"Toolbar", "T", "view.toolbar"}, {"Properties", "P", "view.properties"}, {"Rulers", "G", "ring.rulers"}, {"Fit page", "0", "view.fitPage"},
-                {"Theme", "L", "view.theme"}, {"Graph", "N", "view.graph"}, {"Timeline", "M", "view.timeline"}, {"Settings", "S", "dialog.settings"}}};
+                {"Theme", "L", "view.theme"}, {"Graph", "N", "view.graph"}, {"Timeline", "M", "view.timeline"}, {"Settings", "S", "dialog.settings"},
+                {"Dimensions", "D", "view.toggleDimensions"}}};
         }
         RadialRing rulersRing() {
             return {"Rulers", "Back", "ring.view", {

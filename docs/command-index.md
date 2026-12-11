@@ -4,7 +4,7 @@ The master list of editor commands (the strings `WorkspaceController::runCommand
 renamed, rebound, wired or removed.** Tools are described in `docs/tool-index.md`, the rings in `docs/ring-menus.md`, the planned command
 registry and Keyboard settings page in `docs/actions-plan.md` (tracker AC-01).
 
-Last updated 2026-11-22. Since 2026-11-22 a command is **wired** when it is registered in `CommandRegistry`
+Last updated 2026-12-10 (`tool.dimension`, `view.toggleDimensions`). Since 2026-11-22 a command is **wired** when it is registered in `CommandRegistry`
 (`include/curvy/services/commandregistry.h`, filled by `WorkspaceController::registerCommands`, which has each feature controller add its own block);
 the `runCommand` if-chain is gone. This file is the inventory (plan phase 1) the registry's ids, titles and categories were taken from.
 
@@ -67,6 +67,7 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | --- | --- | --- | --- |
 | `tool.select` | Select tool | V (canvas); Create ring V; Trace ring X (Done) | wired |
 | `options.select` | Select tool options card | Create ring Shift+V | wired |
+| `tool.dimension` | Dimension tool (shows and edits the selection's sizes) | M (canvas); Create ring M | wired |
 | `tool.traceLine` | Trace line | L (trace); Document ring T; Trace Draw ring L | wired |
 | `tool.traceRect` | Trace rectangle | R (trace); Trace Draw ring R | wired |
 | `tool.traceEllipse` | Trace ellipse | E (trace); Trace Draw ring E | wired |
@@ -124,6 +125,7 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `view.theme` | Toggle dark / light theme (allowed while busy) | View ring L | wired |
 | `view.graph` | Show / hide the node graph (allowed while busy) | View ring N; Tab (graph context; in the canvas the key filter still handles it) | wired |
 | `view.timeline` | Show / hide the timeline, in the bottom dock (hidden by default, saved with the docks; hiding it stops playback) | View ring M | wired |
+| `view.toggleDimensions` | Dimensions while drawing on / off (`Settings::showDimensions`, saved; also the Settings dialog toggle). Shape-making tools are to show and offer the new shape's sizes while it is on; none reads it yet (Rectangle / Ellipse will). The Dimension tool shows sizes either way | View ring D | wired |
 | `timeline.play` | Play / stop the animation by the wall clock, whole frames, looping over the work range (the frame range without one), or stopping on its last frame with Loop off; shows the timeline (needs a document, like the other `timeline.*` commands); also the timeline's Play button | none (command palette; bindable on the Keyboard page) | wired |
 | `timeline.loop` | Loop playback on / off (on by default, not saved); also the timeline's Loop button | none (command palette; bindable on the Keyboard page) | wired |
 | `timeline.previousFrame` | Previous frame | none (command palette; bindable on the Keyboard page) | wired |

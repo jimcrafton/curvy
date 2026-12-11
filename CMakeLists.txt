@@ -149,6 +149,7 @@ add_library(curvy_core STATIC
     src/ui/tools/marquee.cpp
     src/ui/tools/tool.cpp
     src/ui/tools/selecttool.cpp
+    src/ui/tools/dimensiontool.cpp
     src/document/tracelayer.cpp
     src/document/snapper.cpp
     src/document/perspectiverig.cpp

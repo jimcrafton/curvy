@@ -40,6 +40,7 @@ The trace layer takes no part in this: its tools return `false` for a right pres
 
 page, no shape -> CREATE .... Rectangle, Ellipse, Polygon*, Star*, Line, Freehand*, Text -> tools
                               Select* -> tool.select          (* = has an option box)
+                              Dimension -> tool.dimension     (M; added 2026-12-10, nine slots)
                               hub: Shape options... -> dialog.shape
 
 on a shape ----> OBJECT ..... Arrange -> ARRANGE (front, forward, backward, back; hub Back -> OBJECT)
@@ -54,7 +55,8 @@ grey workspace -> DOCUMENT .. New artboard, Open, Save
                               Select -> SELECT (By..., Similar)
                               hub: Setup... -> dialog.setup
 
-VIEW ........................ Toolbar, Properties, Fit page, Theme, Graph, Timeline, Settings
+VIEW ........................ Toolbar, Properties, Fit page, Theme, Graph, Timeline, Settings,
+                              Dimensions -> view.toggleDimensions (D; added 2026-12-10, nine slots)
                               Rulers -> RULERS
                               hub: Back -> DOCUMENT
 
@@ -114,7 +116,7 @@ layer card.)
 
 - **Document ring**: replace the `Select` slot (a sub-ring of two items, By... and Similar) with `Trace` -> `tool.traceLine`, and move By... / Similar
   to the Select tool's own options card (they are selection things). Then grey area -> Document -> Trace is one hop.
-- **Create ring**: no change (it is full at eight). Alternative if one hop from the page is wanted: swap the `Select` slot for `Trace` since Select is
+- **Create ring**: no change (it is full at eight; since 2026-12-10 it has a ninth, Dimension M, which the owner approved). Alternative if one hop from the page is wanted: swap the `Select` slot for `Trace` since Select is
   also reachable by the V key and the Select tool's card.
 - Keyboard: a global key (suggest `T` when no text is being edited) runs `tool.traceLine` directly.
 

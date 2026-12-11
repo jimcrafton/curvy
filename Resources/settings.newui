@@ -834,7 +834,7 @@
                           },
                           {
                             type: "Label",
-                            text: "Show size labels around the selection",
+                            text: "Show dimensions while drawing shapes",
                             textAlignment: "Left",
                             bounds: {
                               type: "Rect",
@@ -843,7 +843,7 @@
                             },
                             style: {
                               type: "LabelStyle",
-                              text: "Show size labels around the selection",
+                              text: "Show dimensions while drawing shapes",
                               wordWrap: true,
                               font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },                              textAlignment: "Left"
                             }

@@ -1,5 +1,6 @@
 #include "curvy/ui/canvas/canvasinputcontroller.h"
 
+#include "curvy/ui/tools/dimensiontool.h"
 #include "curvy/ui/tools/freehandtool.h"
 #include "curvy/ui/tools/snaptool.h"
 #include "curvy/ui/tools/tracearctool.h"
@@ -103,6 +104,7 @@ namespace curvy {
         tools_.add(std::make_unique<FreehandTool>(context));
         tools_.add(std::make_unique<FreehandTool>(context, FreehandTool::Mode::Paintbrush));
         tools_.add(std::make_unique<FreehandTool>(context, FreehandTool::Mode::Scatter));
+        tools_.add(std::make_unique<DimensionTool>(context));
         tools_.add(std::make_unique<TraceRectTool>(context));
         tools_.add(std::make_unique<TraceEllipseTool>(context));
         tools_.add(std::make_unique<TracePolyLineTool>(context));
@@ -161,6 +163,14 @@ namespace curvy {
         });
     }
 
+    void CanvasInputController::registerDimensionsCommand() {
+        commands_.add(*this, "view.toggleDimensions", "Dimensions while drawing on / off", "View", [this] {
+            context_.settings.showDimensions = !context_.settings.showDimensions;
+            settingsController_.save();
+            context_.model.say(context_.settings.showDimensions ? "Dimensions while drawing: on" : "Dimensions while drawing: off");
+        });
+    }
+
     void CanvasInputController::registerGuideCommands() {
         const auto guide = [this](const char* id, const char* title) {
             const std::string command = id;
@@ -199,6 +209,8 @@ namespace curvy {
         options("options.paintbrush", "Paintbrush options", "paintbrush");
         tool("tool.scatter", "Scatter Brush", "scatter", "Scatter brush: drag to stand copies of a small shape along a stroke (shape, size, spacing and scatter are in its options)");
         options("options.scatter", "Scatter Brush options", "scatter");
+        tool("tool.dimension", "Dimension", "dimension",
+             "Dimension: click a shape to show its sizes, drag a size to change it, double-click one to type a value").bindings = {{"canvas", vkLetterM, kmUndefined}};
         tool("tool.traceRect", "Trace rectangle", "traceRect", "Trace rectangle: drag on the canvas (Shift square, Alt from the centre)").bindings = {{"trace", vkLetterR, kmUndefined}};
         tool("tool.traceEllipse", "Trace ellipse", "traceEllipse", "Trace ellipse: drag on the canvas (Shift circle, Alt from the centre)").bindings = {{"trace", vkLetterE, kmUndefined}};
         tool("tool.tracePolyline", "Trace polyline", "tracePolyline",

@@ -19,8 +19,39 @@ namespace curvy {
         BLRgba32 rgb(std::uint32_t value) { return BLRgba32(Theme::argb(value)); }
     }
 
+    std::optional<ShapeHit> pickableShapeAt(const ToolContext& context, const Point& pt) {
+        std::optional<ShapeHit> hit = context.canvas.shapeAt(pt);
+        if (hit.has_value() && context.selection.isShapeKeyDimmed(hit->key)) {
+            return std::nullopt;
+        }
+        return hit;
+    }
+
+    bool selectShapeAt(const ToolContext& context, const Point& pt, bool additive) {
+        SelectionModel& selection = context.selection;
+        const std::optional<ShapeHit> hit = pickableShapeAt(context, pt);
+        if (!hit.has_value() || hit->key.empty()) {   // an anonymous shape has no node to name
+            if (additive || selection.empty()) {
+                return false;
+            }
+            selection.clear();
+            return true;
+        }
+        const NodeRef pick = selection.pickShapeKey(hit->key);
+        bool changed = false;
+        if (additive) {
+            changed = pick.valid() && (selection.contains(pick) ? selection.setPrimary(pick) : selection.add(pick));
+        } else {
+            changed = selection.set(pick);
+        }
+        if (changed && selection.primary().valid()) {
+            context.showSelection();
+            context.say(context.document.node(selection.primary()).name());
+        }
+        return true;
+    }
+
     void SelectTool::cancel() {
-        dimensions_.cancel();
         marquee_.cancel();
         marqueeHits_.clear();
         context_.canvas.style().markDirty();
@@ -31,14 +62,6 @@ namespace curvy {
             return false;
         }
         return marquee_.polygonOpen() || !hitAt(pt).has_value();
-    }
-
-    std::optional<ShapeHit> SelectTool::hitAt(const Point& pt) const {
-        std::optional<ShapeHit> hit = context_.canvas.shapeAt(pt);
-        if (hit.has_value() && context_.selection.isShapeKeyDimmed(hit->key)) {
-            return std::nullopt;
-        }
-        return hit;
     }
 
     std::vector<NodeRef> SelectTool::picked(const std::vector<std::string>& keys) const {
@@ -56,9 +79,6 @@ namespace curvy {
         }
         SelectionModel& selection = context_.selection;
         const Point& pt = event.view;
-        if (dimensions_.beginEdit(pt)) {
-            return true;
-        }
         const std::optional<ShapeHit> hit = hitAt(pt);
         if (hit.has_value() && !hit->key.empty()) {
             if (!selection.enterGroupAt(hit->key)) {
@@ -88,9 +108,6 @@ namespace curvy {
             beginMarquee(pt, false, event.keys);
             return true;
         }
-        if (dimensions_.press(pt)) {
-            return true;
-        }
         const bool mayStart = marqueeMayStart(pt);
         const bool subtract = (event.keys & kmAlt) != 0;
         const bool used = selectAt(pt, (event.keys & (kmShift | kmCtrl)) != 0 || (subtract && mayStart));
@@ -101,10 +118,6 @@ namespace curvy {
     }
 
     void SelectTool::inputMove(const ToolEvent& event) {
-        if (dimensions_.scrubbing()) {
-            dimensions_.move(event.view, event.keys);
-            return;
-        }
         if (!marquee_.active()) {
             return;
         }
@@ -116,10 +129,6 @@ namespace curvy {
     }
 
     void SelectTool::inputUp(const ToolEvent&) {
-        if (dimensions_.scrubbing()) {
-            dimensions_.release();
-            return;
-        }
         if (!marquee_.active() || marquee_.polygonOpen()) {
             return;
         }
@@ -136,11 +145,6 @@ namespace curvy {
 
     bool SelectTool::keyDown(const ToolKeyEvent& event) {
         const bool shift = (event.mask & kmShift) != 0;
-        if (dimensions_.scrubbing() && event.vk == vkEscape) {
-            dimensions_.cancel();
-            context_.say("Resize cancelled");
-            return true;
-        }
         if (marquee_.active()) {
             if (event.vk == vkEscape) {
                 cancel();
@@ -161,7 +165,7 @@ namespace curvy {
             context_.say("Selection cleared");
             return true;
         }
-        if (event.vk == vkLetterM && !shift && !marquee_.active() && context_.documentOpen()) {
+        if (event.vk == vkLetterM && shift && !marquee_.active() && context_.documentOpen()) {
             cycleRegion();
             return true;
         }
@@ -236,30 +240,6 @@ namespace curvy {
         context_.saveSettings();
     }
 
-    bool SelectTool::selectAt(const Point& pt, bool additive) {
-        SelectionModel& selection = context_.selection;
-        const std::optional<ShapeHit> hit = hitAt(pt);
-        if (!hit.has_value() || hit->key.empty()) {   // an anonymous shape has no node to name
-            if (additive || selection.empty()) {
-                return false;
-            }
-            selection.clear();
-            return true;
-        }
-        const NodeRef pick = selection.pickShapeKey(hit->key);
-        bool changed = false;
-        if (additive) {
-            changed = pick.valid() && (selection.contains(pick) ? selection.setPrimary(pick) : selection.add(pick));
-        } else {
-            changed = selection.set(pick);
-        }
-        if (changed && selection.primary().valid()) {
-            context_.showSelection();
-            context_.say(context_.document.node(selection.primary()).name());
-        }
-        return true;
-    }
-
     void SelectTool::selectAll() {
         const jitnodes::GeometryHandle artwork = context_.documentOpen() ? context_.document.artwork() : nullptr;
         std::vector<std::string> keys;
@@ -308,7 +288,6 @@ namespace curvy {
     }
 
     void SelectTool::paintOverlay(BLContext& ctx) const {
-        dimensions_.paint(ctx);
         if (!marquee_.active() || !(marquee_.moved() || marquee_.polygonOpen())) {
             return;
         }

@@ -66,7 +66,8 @@ namespace curvy {
 
         // Workspace
         bool rulersVisible = false;
-        // Size labels and a bracket around the selection on the canvas (Select tool; see DimensionOverlay).
+        // Tools that make shapes show and offer the new shape's dimensions while drawing (view.toggleDimensions). The Dimension tool shows
+        // them whatever this says.
         bool showDimensions = false;
         bool hintsFade = true;
         int recentLength = 10;

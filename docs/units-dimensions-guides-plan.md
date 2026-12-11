@@ -211,6 +211,12 @@ bool removeGuide(std::size_t);   bool clearGuides();   bool guidesLocked() const
 - **Off by default (2026-11-27):** `Settings::rulersVisible`, `Settings::showDimensions` and `SketchDocument::guidesVisible` all start false. Rulers
   turn on with `view.toggleRulers`, guides with `view.toggleGuides` (or by pulling one out of a ruler), dimension labels in Settings > Workspace. A
   settings file or document that stored them as on keeps them on.
+- **Dimension tool (CQ-07, 2026-12-10, owner's rule):** dimensions show only in a tool that makes shapes (as it draws, when
+  `Settings::showDimensions` is on) or in the Dimension tool (`dimension`, `DimensionTool`, Create ring M, canvas key M), which now owns
+  `DimensionOverlay` instead of `SelectTool` and shows the labels whatever the setting; a click there selects a shape. `showDimensions` is the
+  "while drawing" switch: `view.toggleDimensions` (View ring D) and Settings > Workspace. No tool reads it yet (Rectangle / Ellipse will, with
+  the labels open for typing as the shape is made). Select's region cycle moved from M to Shift+M. Points (two or more anchor points) wait for a
+  point-editing tool.
 
 ## Order of work (each one finishes with tests, tracker rows, docs, Python wrapper)
 

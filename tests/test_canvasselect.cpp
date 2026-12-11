@@ -480,13 +480,15 @@ TEST_F(MarqueeTest, escapeCancelsAPolygon) {
     EXPECT_TRUE(selection().empty());
 }
 
-TEST_F(MarqueeTest, theMKeyCyclesTheRegionShape) {
+TEST_F(MarqueeTest, shiftMCyclesTheRegionShapeAndPlainMIsLeftToTheDimensionTool) {
     EXPECT_EQ(settings_.selectRegion, curvy::Settings::SelectRegion::Rectangle);
-    EXPECT_TRUE(canvas().filterKey(0, newui::vkLetterM));
+    EXPECT_FALSE(canvas().filterKey(0, newui::vkLetterM));
+    EXPECT_EQ(settings_.selectRegion, curvy::Settings::SelectRegion::Rectangle);
+    EXPECT_TRUE(canvas().filterKey(newui::kmShift, newui::vkLetterM));
     EXPECT_EQ(settings_.selectRegion, curvy::Settings::SelectRegion::Ellipse);
-    canvas().filterKey(0, newui::vkLetterM);
-    canvas().filterKey(0, newui::vkLetterM);
-    canvas().filterKey(0, newui::vkLetterM);
+    canvas().filterKey(newui::kmShift, newui::vkLetterM);
+    canvas().filterKey(newui::kmShift, newui::vkLetterM);
+    canvas().filterKey(newui::kmShift, newui::vkLetterM);
     EXPECT_EQ(settings_.selectRegion, curvy::Settings::SelectRegion::Rectangle);
 }
 
@@ -535,7 +537,7 @@ TEST_F(MarqueeTest, undoAndRedoAreBoundGloballyAndTheTextVersionsInTheTextInputC
 
 TEST_F(MarqueeTest, theToolLettersAreBoundInTheCanvasAndTraceContextsAndNothingClashes) {
     const std::pair<const char*, std::pair<const char*, std::uint32_t>> letters[] = {
-        {"tool.select", {"canvas", newui::vkLetterV}}, {"tool.traceLine", {"trace", newui::vkLetterL}}, {"tool.traceRect", {"trace", newui::vkLetterR}},
+        {"tool.select", {"canvas", newui::vkLetterV}}, {"tool.dimension", {"canvas", newui::vkLetterM}}, {"tool.traceLine", {"trace", newui::vkLetterL}}, {"tool.traceRect", {"trace", newui::vkLetterR}},
         {"tool.traceEllipse", {"trace", newui::vkLetterE}}, {"tool.tracePolyline", {"trace", newui::vkLetterP}}, {"tool.traceCurve", {"trace", newui::vkLetterC}},
         {"tool.traceArc", {"trace", newui::vkLetterA}}, {"tool.traceDimension", {"trace", newui::vkLetterM}}, {"tool.traceSelect", {"trace", newui::vkLetterS}},
         {"tool.traceImage", {"trace", newui::vkLetterI}}, {"tool.tracePerspective", {"trace", newui::vkLetterG}}};

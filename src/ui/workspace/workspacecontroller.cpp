@@ -632,6 +632,7 @@ namespace curvy {
         palette.bindings = {{"global", vkLetterP, kmCtrl | kmShift}};
         settingsController_->registerThemeCommand(*commands_, *model_);
         input_->registerRulersCommand();
+        input_->registerDimensionsCommand();
         CommandRegistry::Entry& renderer = commands_->add(*this, "view.renderer", "Switch between the Render node and the Proxy Renderer", "View", [this] {
             try {
                 const bool proxy = !document_.rendererIsProxy();

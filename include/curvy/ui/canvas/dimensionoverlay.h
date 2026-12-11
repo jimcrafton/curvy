@@ -17,11 +17,11 @@ namespace curvy {
     // The selection's measurements on the canvas: the bracket of its box and one size label per measurement (width at the bottom, height at the
     // right, a circle's radius at its centre, a curve's length at its corner), in the document's units. Dragging a label sideways changes the
     // measurement live and ends as one undo step (the Transform panel's scrub: Shift and Ctrl+Shift give finer steps); a double-click on one
-    // opens a field over it where a value is typed ("12", "3mm", "1 in"), Enter applies it and Esc leaves it. Owned by the Select tool, which
-    // offers it presses and moves first. Labels are hidden while the box is too small on screen to hold them, and when Settings::showDimensions
-    // is off. The measuring and editing is DimensionEditor's, so a script reaches the same numbers.
+    // opens a field over it where a value is typed ("12", "3mm", "1 in"), Enter applies it and Esc leaves it. Owned by the Dimension tool, which
+    // offers it presses and moves first. Labels are hidden while the box is too small on screen to hold them. The measuring and editing is
+    // DimensionEditor's, so a script reaches the same numbers.
     // @reflect ignore=true
-    // @ui role=tool: the Select tool's size labels: paints them, scrubs them and opens the canvas's DimensionField over the one being typed
+    // @ui role=tool: the Dimension tool's size labels: paints them, scrubs them and opens the canvas's DimensionField over the one being typed
     class DimensionOverlay {
     public:
         explicit DimensionOverlay(ToolContext context);

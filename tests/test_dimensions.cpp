@@ -1,6 +1,7 @@
 #include "curvy/ui/canvas/dimensionoverlay.h"
 #include "curvy/document/dimensions.h"
-#include "curvy/ui/tools/selecttool.h"
+#include "curvy/ui/tools/dimensiontool.h"
+#include "curvy/services/commandregistry.h"
 
 #include "testowner.h"
 #include "testsupport.h"
@@ -293,18 +294,20 @@ namespace {
     protected:
         void SetUp() override {
             WorkspaceTest::SetUp();
-            window().settings().showDimensions = true;
             window().newDocument("Dimensions", 612.0f, 792.0f);
             frame_.rootView().updateLayout();
             canvas().zoomToFit(1.0f);
             layer_ = window().document().addLayer();
             window().document().addCircle(layer_, 200.0f, 200.0f, 60.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+            window().runCommand("tool.dimension");
             window().pressed(pen_, at(200.0, 200.0), newui::mbmLeftButton, 0);
+            canvas().onMouseUp(canvas(), at(200.0, 200.0), newui::mbmLeftButton, 0);
         }
 
         curvy::CanvasView& canvas() { return window().canvas(); }
         curvy::SelectionModel& selection() { return window().graph().selectionModel(); }
-        curvy::DimensionOverlay& overlay() { return static_cast<curvy::SelectTool&>(*window().tools().find("select")).dimensions(); }
+        curvy::DimensionTool& tool() { return static_cast<curvy::DimensionTool&>(*window().tools().find("dimension")); }
+        curvy::DimensionOverlay& overlay() { return tool().dimensions(); }
         newui::Point at(double x, double y) {
             const BLPoint p = canvas().toView(BLPoint(x, y));
             return newui::Point(float(p.x), float(p.y));
@@ -343,13 +346,56 @@ TEST_F(DimensionOverlayTest, theSelectionGetsWidthHeightAndRadiusLabelsInTheDocu
     EXPECT_EQ(label(Kind::Width)->text, "42.33 mm");
 }
 
-TEST_F(DimensionOverlayTest, labelsHideWithTheSettingAndWhenNothingIsSelected) {
+TEST_F(DimensionOverlayTest, theToolShowsLabelsWhateverTheDrawingSettingAndNoneWhenNothingIsSelected) {
+    ASSERT_EQ(window().tools().current()->id(), "dimension");
+    EXPECT_EQ(selection().items().size(), 1u) << "the press selected the circle";
     window().settings().showDimensions = false;
-    EXPECT_TRUE(overlay().labels().empty());
-    window().settings().showDimensions = true;
     EXPECT_EQ(overlay().labels().size(), 3u);
     selection().clear();
     EXPECT_TRUE(overlay().labels().empty());
+}
+
+TEST_F(DimensionOverlayTest, aPressOnEmptyCanvasClearsAndShiftAddsAShape) {
+    window().document().addCircle(layer_, 450.0f, 450.0f, 30.0f, newui::Color(0.0f, 0.0f, 1.0f, 1.0f));
+    window().pressed(pen_, at(450.0, 450.0), newui::mbmLeftButton, newui::kmShift);
+    canvas().onMouseUp(canvas(), at(450.0, 450.0), newui::mbmLeftButton, newui::kmShift);
+    EXPECT_EQ(selection().items().size(), 2u);
+    window().pressed(pen_, at(580.0, 50.0), newui::mbmLeftButton, 0);
+    canvas().onMouseUp(canvas(), at(580.0, 50.0), newui::mbmLeftButton, 0);
+    EXPECT_TRUE(selection().empty());
+}
+
+TEST_F(DimensionOverlayTest, escapeClearsTheSelection) {
+    ASSERT_FALSE(selection().empty());
+    EXPECT_TRUE(canvas().filterKey(0, newui::vkEscape));
+    EXPECT_TRUE(selection().empty());
+}
+
+TEST_F(DimensionOverlayTest, theSelectToolShowsNoLabelsAndAPressWhereOneWouldBeIsAnOrdinaryPress) {
+    const newui::Point onLabel = centreOf(label(Kind::Width)->rect);
+    window().runCommand("tool.select");
+    const std::string before = window().document().undoStack().undoDescription();
+    window().pressed(pen_, onLabel, newui::mbmLeftButton, 0);
+    canvas().onMouseMove(canvas(), newui::Point(onLabel.x + 10.0f, onLabel.y), newui::mbmLeftButton, 0);
+    canvas().onMouseUp(canvas(), newui::Point(onLabel.x + 10.0f, onLabel.y), newui::mbmLeftButton, 0);
+    EXPECT_TRUE(selection().empty()) << "a press on empty canvas, which clears the selection";
+    EXPECT_EQ(window().document().undoStack().undoDescription(), before);
+    window().pressed(pen_, at(200.0, 200.0), newui::mbmLeftButton, 0);
+    canvas().onMouseUp(canvas(), at(200.0, 200.0), newui::mbmLeftButton, 0);
+    EXPECT_NEAR(width(), 120.0, 1e-3);
+}
+
+TEST_F(DimensionOverlayTest, theDimensionToolIsBoundToMAndTheToggleFlipsTheDrawingSetting) {
+    const curvy::CommandRegistry::Entry* entry = window().commands().find("tool.dimension");
+    ASSERT_NE(entry, nullptr);
+    ASSERT_EQ(entry->bindings.size(), 1u);
+    EXPECT_EQ(entry->bindings[0].context, "canvas");
+    EXPECT_EQ(entry->bindings[0].key, std::uint32_t(newui::vkLetterM));
+    const bool was = window().settings().showDimensions;
+    window().runCommand("view.toggleDimensions");
+    EXPECT_NE(window().settings().showDimensions, was);
+    window().runCommand("view.toggleDimensions");
+    EXPECT_EQ(window().settings().showDimensions, was);
 }
 
 TEST_F(DimensionOverlayTest, aSmallSelectionOnScreenShowsNoLabels) {

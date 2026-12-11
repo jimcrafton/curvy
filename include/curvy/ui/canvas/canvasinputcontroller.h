@@ -42,6 +42,7 @@ namespace curvy {
         // The command list keeps its order, so each block is registered by itself.
         void registerSelectAllCommand();   // edit.selectAll
         void registerRulersCommand();      // view.toggleRulers
+        void registerDimensionsCommand();  // view.toggleDimensions
         void registerGuideCommands();      // view.toggleGuides, view.lockGuides, view.clearGuides, view.resetRulerOrigin
         void registerToolCommands();       // tool.* and options.*
         void registerSnapCommands();       // snap.toggle, options.snap
