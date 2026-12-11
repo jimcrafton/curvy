@@ -64,6 +64,8 @@ namespace curvy {
 
         // A key on the graph while a ring may be open; the answer is true when the ring took it. Nobody answers: no ring.
         newui::Delegate<GraphController, std::uint32_t, bool, bool&> ringKey;
+        // The command a letter or digit on the graph runs (the node ring's slot with that key). Nobody answers: none.
+        newui::Delegate<GraphController, const std::string&, std::string&> nodeKeyCommand;
 
         newui::Delegate<GraphController, std::uint32_t> onSpacePressed;   // with the key modifiers
         // A right press on the graph, in the canvas's pixels: the rings are asked for there.

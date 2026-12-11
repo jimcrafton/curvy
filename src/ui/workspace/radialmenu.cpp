@@ -102,6 +102,9 @@ namespace curvy {
             command = ring_.hubCommand;
         } else if (hit >= 0 && hit < int(ring_.slots.size())) {
             const RadialSlot& slot = ring_.slots[std::size_t(hit)];
+            if (slot.isGap()) {
+                return;
+            }
             command = options && !slot.optionsCommand.empty() ? slot.optionsCommand : slot.command;
             if (options && !slot.optionsCommand.empty()) {
                 const Point box = radiallayout::optionBoxCenter(hit, int(ring_.slots.size()), ring_.phase());
@@ -203,6 +206,9 @@ namespace curvy {
 
         for (int i = 0; i < count; ++i) {
             const RadialSlot& slot = ring_.slots[std::size_t(i)];
+            if (slot.isGap()) {
+                continue;
+            }
             const Point at = radiallayout::slotCenter(i, count, ring_.phase());
             const double w = radiallayout::slotWidth, h = radiallayout::slotHeight;
             const double x = cx + double(at.x) - w * 0.5, y = cy + double(at.y) - h * 0.5;

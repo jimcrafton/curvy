@@ -20,15 +20,24 @@ namespace curvy {
 
     // The pop-up menus of the canvas: the ring menu (which ring opens where, what its slots show and run, the ring.* commands) and the
     // ruler menu. It gives the canvas input and the commands what they need to know of an open ring. Owned by the root view; whoever
-    // owns what it is given frees it first.
+    // owns what it is given frees it first. The rings themselves are data: a RingSet read from Resources/rings.json5.
     // @reflect ignore=true
     class RingsController : public newui::Controller {
     public:
         RingsController(WorkspaceContext& context, GraphView& graph, PanelsController& panels, CommandsController& commands,
                         CanvasInputController& input);
 
-        // The ring.* commands.
+        // Reads the ring file (Resources/rings.json5 next to the exe unless `path` is given) and logs what it could not use.
+        void loadRings(const std::string& path = std::string());
+        // A ring.* command for every ring of the set that has none yet, and rings.reload.
         void registerRingCommands();
+        // Logs what the rings ask of the commands that are not there (RingSet::check). Run once every command is registered.
+        void checkRings();
+        const RingSet& rings() const { return rings_; }
+        // The command of the slot that `key` picks in the ring `context` opens; "" for none.
+        std::string contextKeyCommand(const std::string& context, const std::string& key) const;
+        // Opens a ring of the set: at the point the last ring opened when it opens there (RadialRing::openAtParent), else at the pointer.
+        void openRingById(const std::string& id);
         // Puts the menu over the canvas's views that are there by now. The controller owns it: it leaves the canvas when the controller goes.
         void attachMenu();
         // Keeps the menu the canvas's size and runs what its slots name.
@@ -40,11 +49,8 @@ namespace curvy {
         void handleKey(std::uint32_t vk, bool shift, const std::function<void()>& refocus);
         RadialMenu& menu() { return *menu_; }
 
-        // The ring of a node picked in the graph view, and what its slots and the keys on the graph do.
-        static RadialRing nodeRing(const std::string& name);
-        // The timeline ring (docs/ring-menus.md, "The timeline ring") titled `title`, and opening it at a point of the canvas (the menu
-        // keeps it inside the canvas, so over the bottom dock it sits just above the timeline). Its sub-rings open at the same point.
-        static RadialRing timelineRing(const std::string& title, bool curves = false);
+        // The timeline ring (docs/ring-menus.md, "The timeline ring") at a point of the canvas (the menu keeps it inside the canvas, so over
+        // the bottom dock it sits just above the timeline). Its sub-rings open at the same point.
         void openTimelineRing(const newui::Point& at);
         // The letter or digit of a key as the ring slots name it, "" for any other key.
         static std::string keyName(std::uint32_t vk);
@@ -59,10 +65,8 @@ namespace curvy {
         // Where the pointer is over the timeline, in the canvas's coordinates, or nothing when it is not over it: openRing then opens
         // the timeline ring. Nobody answers: never.
         newui::Delegate<RingsController, std::optional<newui::Point>&> timelinePointer;
-        // The timeline ring's hub title. Nobody answers: "Timeline".
+        // What "{timeline}" in a ring's title reads. Nobody answers: "Timeline".
         newui::Delegate<RingsController, std::string&> timelineTitle;
-        // The timeline is in Curves mode, so its ring's Curves slot reads "Keys". Nobody answers: no.
-        newui::Delegate<RingsController, bool&> timelineCurves;
         // A slot's command ran and nothing else claimed the keyboard.
         newui::Delegate<RingsController> onCommandDone;
         newui::Delegate<RingsController> onUnitsChanged;
@@ -70,6 +74,9 @@ namespace curvy {
     private:
         newui::Point ringPoint() const;
         void showRing(const RadialRing& ring, const newui::Point& at, bool byPress);
+        // Shows the ring `context` opens; says so when the ring file sets none.
+        void showContext(const std::string& context, const newui::Point& at, bool byPress);
+        std::string fillTitle(const std::string& title);
 
         WorkspaceContext& context_;
         GraphView& graph_;
@@ -77,7 +84,8 @@ namespace curvy {
         CommandsController& commands_;
         CanvasInputController& input_;
         RadialMenu* menu_ = nullptr;
-        std::optional<newui::Point> timelineAt_;   // where the timeline ring last opened
+        RingSet rings_;
+        std::optional<newui::Point> openedAt_;   // where the last ring opened
     };
 
 }

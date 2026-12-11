@@ -215,6 +215,7 @@ namespace curvy {
             rings_->handleKey(vk, shift, [this]() { graph_->focus(); });
             used = true;
         });
+        listen(graph_->nodeKeyCommand, [this](const std::string& key, std::string& command) { command = rings_->contextKeyCommand("node", key); });
         listen(graph_->onSpacePressed, [this](std::uint32_t mask) { input_->holdSpace(mask); });
         listen(graph_->onRingRequested, [this](const Point& at) {
             input_->setPointer(at);
@@ -342,7 +343,6 @@ namespace curvy {
             at = over ? std::optional<Point>(timelineView_->mapTo(*canvas_, *over)) : std::nullopt;
         });
         listen(rings_->timelineTitle, [this](std::string& title) { title = timeline_->ringTitle(); });
-        listen(rings_->timelineCurves, [this](bool& curves) { curves = timeline_->isCurves(); });
         listen(timeline_->onFullViewChanged, [this]() {
             if (timeline_->isFullView()) {
                 showGraph(false);
@@ -585,6 +585,7 @@ namespace curvy {
         documentsController_->registerFileCommands(commands_->registry());
         settingsController_->registerDialogCommand(*commands_, *model_);
         documentsController_->registerPageCommands(commands_->registry());
+        rings_->loadRings();
         rings_->registerRingCommands();
 
         commands_->add(*this, "view.fitPage", "Fit page", "View", [this] {
@@ -697,6 +698,7 @@ namespace curvy {
 
         timeline_->registerCommands(commands_->registry());
         commands_->registerPlannedCommands();
+        rings_->checkRings();
     }
 
     void WorkspaceController::showActivityPanel() {

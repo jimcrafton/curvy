@@ -417,6 +417,26 @@ TEST_F(TimelineKeysTest, aRightPressOrATapOnSelectedKeysOpensTheTimelineRing) {
     window().menu().handleEscape();
 }
 
+TEST_F(TimelineKeysTest, theCurvesSlotSaysKeysInCurvesMode) {
+    const auto curvesLabel = [this]() {
+        curvy::TimelineLanes& lanes = timeline().view().lanes();
+        lanes.onMouseDown(lanes, at(rowOf("Move X"), 30.0), newui::mbmRightButton, 0);
+        EXPECT_TRUE(window().menu().isOpen());
+        std::string label;
+        for (const curvy::RadialSlot& slot : window().menu().ring().slots) {
+            if (slot.command == "timeline.curves") {
+                label = slot.label;
+            }
+        }
+        window().menu().handleEscape();
+        return label;
+    };
+    EXPECT_EQ(curvesLabel(), "Curves");
+    window().runCommand("timeline.curves");
+    ASSERT_TRUE(timeline().isCurves());
+    EXPECT_EQ(curvesLabel(), "Keys");
+}
+
 TEST_F(TimelineKeysTest, pinnedRowsKeepTheirObjectsWhileTheSelectionMoves) {
     const curvy::NodeRef other = document().addLayer("Other");
     const curvy::NodeRef otherXform = window().graph().selectionModel().find(curvy::SelectionModel::Role::ObjectXform, other);

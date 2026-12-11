@@ -2,8 +2,10 @@
 
 The ring (`RadialMenu`, `include/curvy/ui/workspace/radialmenu.h`) is the editor's only menu. Right press (pen barrel or mouse), a Space tap, or a click that the Select
 tool treats as a "ring click" opens it at the pointer. Which ring opens depends only on context; it is decided in one place,
-`RingsController::openRing` (`src/ui/workspace/ringscontroller.cpp`). Ring contents are the `*Ring()` functions at the top of that file (the node ring is
-`RingsController::nodeRing`).
+`RingsController::openRing` (`src/ui/workspace/ringscontroller.cpp`), which names a context (`timeline`, `node`, `noDocument`, `tracing`,
+`overShape`, `page`, `workspace`); `contexts` in `Resources/rings.json5` says which ring each one opens. Ring contents are data in that same file
+(`RingSet`, `include/curvy/services/ringset.h`; plan and schema in `docs/ring-menu-designer-plan.md`): edit the file, not C++, and run
+`rings.reload` to see a change without restarting. A `null` slot is an empty position. Problems in the file go to the message log (source `rings`).
 
 How a ring works, the same for every ring:
 
@@ -210,8 +212,8 @@ are dragged in Curves mode (stage 5). In the full view the whole canvas area is 
 
 ## 6. Implementation notes (when decided)
 
-- `traceRing()` next to the other `*Ring()` functions in `src/ui/workspace/ringscontroller.cpp`; register `ring.trace` in `kRings`; register the new commands
-  with the controller that runs them.
+- (Historical: rings were `*Ring()` functions in `ringscontroller.cpp` then; they are now entries in `Resources/rings.json5`.) `traceRing()` next to
+  the other `*Ring()` functions; register `ring.trace` in `kRings`; register the new commands with the controller that runs them.
 - `openRing`: one new branch before the shape hit test, using the tool id check already used for `traceSheetActive`.
 - `rulersRing()` loses the four trace slots; `documentRing()` swaps `Select` for `Trace`; the By... / Similar commands (`select.by`, `select.similar`) get a
   home in the Select tool's options card (`docs/tools.md`).

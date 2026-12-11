@@ -1,5 +1,7 @@
 #pragma once
 
+#include "curvy/services/ringset.h"
+
 #include <newui/delegate.h>
 #include <newui/geometry.h>
 #include <newui/subview.h>
@@ -8,26 +10,6 @@
 #include <vector>
 
 namespace curvy {
-
-    // @reflect ignore=true
-    struct RadialSlot {
-        std::string label;
-        std::string key;       // shown on the slot and picked with the same key while the ring is open
-        std::string command;
-        std::string optionsCommand;   // when set the slot carries an option box at its outer end; tapping the box (or Shift + the key) runs this instead
-        std::string shortcut;         // the command's key from the key map ("Ctrl+Z"), shown under the slot while the pointer is on it; filled in by showRing
-    };
-
-    // @reflect ignore=true
-    struct RadialRing {
-        std::string title;     // the hub's name
-        std::string caption;   // under the hub's "...": what tapping the hub opens
-        std::string hubCommand;
-        std::vector<RadialSlot> slots;
-        int bottomSlot = -1;   // turns the ring so this slot sits at the bottom; -1 leaves slot 0 at the top
-        // The ring's turn as a fraction of a full circle, for radiallayout.
-        double phase() const { return bottomSlot >= 0 && !slots.empty() ? 0.5 - double(bottomSlot) / double(slots.size()) : 0.0; }
-    };
 
     // Where the pointer is relative to a ring, with no drawing involved.
     namespace radiallayout {

@@ -48,6 +48,7 @@ add_library(curvy_core STATIC
     src/ui/dialogs/keyboardpage.cpp
     src/ui/workspace/commandpalette.cpp
     src/services/keymap.cpp
+    src/services/ringset.cpp
     src/ui/graph/geometrytable.cpp
     src/ui/swatches/colorpickercard.cpp
     src/ui/swatches/rampmodel.cpp

@@ -293,6 +293,7 @@ namespace curvy {
                 run(*this);
             });
             entry.enabled = [this] { return context_.model.documentOpen(); };
+            return &entry;
         };
         transport("timeline.play", "Play / stop the animation", [](TimelineController& timeline) {
             timeline.setShown(true);
@@ -392,7 +393,7 @@ namespace curvy {
             timeline.setCurves(!timeline.isCurves());
             timeline.context_.model.say(timeline.isCurves() ? "Curves: drag a key in time and value, Shift one axis, a handle to ease, Alt breaks it"
                                                             : "Keys");
-        });
+        })->label = [this] { return isCurves() ? std::string("Keys") : std::string("Curves"); };
         transport("timeline.fullView", "Timeline: full view in the canvas area", [](TimelineController& timeline) {
             timeline.setFullView(!timeline.isFullView());
         });

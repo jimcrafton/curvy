@@ -46,6 +46,7 @@ namespace curvy {
         entry.category = std::move(category);
         entry.handler = std::move(handler);
         entry.enabled = nullptr;
+        entry.label = nullptr;
         entry.allowedWhileBusy = false;
         entry.bindings.clear();
         return entry;

@@ -372,11 +372,11 @@ namespace curvy {
         }
         const std::string key = RingsController::keyName(vk);
         if (!key.empty() && !shift) {
-            for (const RadialSlot& slot : RingsController::nodeRing("").slots) {
-                if (slot.key == key) {
-                    run(slot.command);
-                    return true;
-                }
+            std::string command;
+            nodeKeyCommand.syncCallFirst(*this, key, command);
+            if (!command.empty()) {
+                run(command);
+                return true;
             }
         }
         return false;

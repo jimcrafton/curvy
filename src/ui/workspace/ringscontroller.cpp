@@ -1,107 +1,13 @@
 #include "curvy/ui/workspace/ringscontroller.h"
 
 #include "curvy/base/units.h"
+#include "curvy/scripting/scriptconsole.h"
 
 #include <newui/keyboard_constants.h>
 
 namespace curvy {
 
     using namespace newui;
-
-    namespace {
-
-        RadialRing newRing() {
-            return {"New", "Create...", "dialog.new", {
-                {"Letter", "1", "new.letter"}, {"A4", "2", "new.a4"}, {"Full HD", "3", "new.fullhd"}, {"Square", "4", "new.square"},
-                {"Open", "O", "file.open"}, {"Import", "I", "file.importPdf"}, {"Settings", "S", "dialog.settings"}}, 3};
-        }
-        RadialRing createRing() {
-            return {"Create", "Shape options...", "dialog.shape", {
-                {"Rectangle", "R", "tool.rect"}, {"Ellipse", "E", "tool.ellipse"}, {"Polygon", "P", "tool.polygon", "options.polygon"}, {"Star", "S", "tool.star", "options.star"},
-                {"Line", "L", "tool.line"}, {"Freehand", "B", "tool.pencil", "options.pencil"}, {"Text", "T", "tool.text"}, {"Select", "V", "tool.select", "options.select"},
-                {"Dimension", "M", "tool.dimension"}}};
-        }
-        RadialRing documentRing() {
-            return {"Document", "Setup...", "dialog.setup", {
-                {"New artboard", "A", "doc.newArtboard"}, {"New document", "N", "ring.new"}, {"Open", "O", "file.open"}, {"Save", "S", "file.save"},
-                {"Export", "E", "ring.export"}, {"Import", "I", "ring.import"}, {"View", "V", "ring.view"}, {"Trace", "T", "tool.traceLine"}}};
-        }
-        RadialRing traceRing() {
-            return {"Trace", "Layer...", "ring.traceLayer", {
-                {"Draw", "D", "ring.traceDraw"}, {"Select", "S", "tool.traceSelect"}, {"Dimension", "M", "tool.traceDimension"}, {"Snap", "N", "snap.toggle", "options.snap"},
-                {"Perspective", "P", "tool.tracePerspective", "options.tracePerspective"}, {"Done", "X", "tool.select"}}};
-        }
-        RadialRing traceDrawRing() {
-            return {"Draw", "Back", "ring.trace", {
-                {"Line", "L", "tool.traceLine"}, {"Rect", "R", "tool.traceRect"}, {"Ellipse", "E", "tool.traceEllipse"}, {"Curve", "C", "tool.traceCurve", "options.traceCurve"},
-                {"Arc", "A", "tool.traceArc", "options.traceArc"}, {"PolyLine", "P", "tool.tracePolyline", "options.tracePolyline"}}};
-        }
-        RadialRing traceLayerRing() {
-            return {"Layer", "Back", "ring.trace", {
-                {"Show / hide", "H", "view.toggleTrace"}, {"Lock", "K", "trace.lock"}, {"Delete all", "X", "trace.clear"},
-                {"Place image", "P", "trace.placeImage"}, {"Image tool", "I", "tool.traceImage", "options.traceImage"},
-                {"Guides", "G", "trace.toggleGuides"}}};
-        }
-        RadialRing exportRing() {
-            return {"Export", "Back", "ring.document", {
-                {"Image", "I", "file.exportImage"}, {"PDF", "P", "file.exportPdf"}, {"EPS", "E", "file.exportEps"}, {"Artboards", "A", "file.exportArtboards"},
-                {"Render", "R", "file.renderOutput"}}};
-        }
-        RadialRing importRing() {
-            return {"Import", "Back", "ring.document", {
-                {"Picture", "P", "file.placeImage"}, {"Trace", "T", "file.traceImage"}, {"PDF / AI", "F", "file.importPdf"}}};
-        }
-        RadialRing viewRing() {
-            return {"View", "Back", "ring.document", {
-                {"Toolbar", "T", "view.toolbar"}, {"Properties", "P", "view.properties"}, {"Rulers", "G", "ring.rulers"}, {"Fit page", "0", "view.fitPage"},
-                {"Theme", "L", "view.theme"}, {"Graph", "N", "view.graph"}, {"Timeline", "M", "view.timeline"}, {"Settings", "S", "dialog.settings"},
-                {"Dimensions", "D", "view.toggleDimensions"}}};
-        }
-        RadialRing rulersRing() {
-            return {"Rulers", "Back", "ring.view", {
-                {"Rulers", "R", "view.toggleRulers"}, {"Guides", "G", "view.toggleGuides"}, {"Lock guides", "L", "view.lockGuides"},
-                {"Clear guides", "C", "view.clearGuides"}, {"Reset origin", "O", "view.resetRulerOrigin"}}};
-        }
-        RadialRing objectRing() {
-            return {"Object", "Properties...", "dialog.object", {
-                {"Arrange", "1", "ring.arrange"}, {"Group", "2", "object.group"}, {"Color", "3", "card.color"}, {"Stroke", "4", "card.stroke"},
-                {"Duplicate", "D", "edit.duplicate"}, {"Delete", "X", "edit.delete"}, {"Flip", "F", "object.flipHorizontal"}, {"Lock", "K", "object.lock"}}};
-        }
-        RadialRing arrangeRing() {
-            return {"Arrange", "Back", "ring.object", {
-                {"To front", "F", "arrange.bringToFront"}, {"Forward", "W", "arrange.bringForward"}, {"Backward", "B", "arrange.sendBackward"}, {"To back", "K", "arrange.sendToBack"}}};
-        }
-
-        RadialRing timelineEaseRing() {
-            return {"Ease", "Back", "ring.timeline", {
-                {"Linear", "L", "timeline.easeLinear"}, {"Smooth", "S", "timeline.easeSmooth"}, {"Step", "T", "timeline.easeStep"},
-                {"Bezier", "B", "timeline.easeBezier"}, {"Ease in", "I", "timeline.easeIn"}, {"Ease out", "O", "timeline.easeOut"},
-                {"In-out", "N", "timeline.easeInOut"}, {"Auto", "A", "timeline.autoTangents"}}};
-        }
-        RadialRing timelineScaleRing() {
-            return {"Scale", "Back", "ring.timeline", {
-                {"50%", "1", "timeline.scaleKeys50"}, {"80%", "2", "timeline.scaleKeys80"}, {"125%", "3", "timeline.scaleKeys125"},
-                {"200%", "4", "timeline.scaleKeys200"}}};
-        }
-        RadialRing timelineRowsRing() {
-            return {"Rows", "Back", "ring.timeline", {
-                {"Selected / All", "A", "timeline.scope"}, {"Pin", "P", "timeline.pin"}, {"Normalise", "N", "timeline.normalise"},
-                {"Fit", "T", "timeline.fit"}}};
-        }
-
-        struct RingEntry {
-            const char* command;
-            RadialRing (*make)();
-        };
-        // The timeline's sub-rings open where the timeline ring was.
-        const RingEntry kTimelineRings[] = {
-            {"ring.timelineEase", timelineEaseRing}, {"ring.timelineScale", timelineScaleRing}, {"ring.timelineRows", timelineRowsRing}};
-        const RingEntry kRings[] = {
-            {"ring.new", newRing}, {"ring.create", createRing}, {"ring.document", documentRing}, {"ring.export", exportRing},
-            {"ring.import", importRing}, {"ring.view", viewRing}, {"ring.object", objectRing}, {"ring.arrange", arrangeRing},
-            {"ring.rulers", rulersRing}, {"ring.trace", traceRing}, {"ring.traceDraw", traceDrawRing},
-            {"ring.traceLayer", traceLayerRing}};
-    }
 
     RingsController::RingsController(WorkspaceContext& context, GraphView& graph, PanelsController& panels, CommandsController& commands,
                                      CanvasInputController& input)
@@ -144,35 +50,71 @@ namespace curvy {
         });
     }
 
-    void RingsController::registerRingCommands() {
-        for (const RingEntry& ring : kRings) {
-            commands_.add(*this, ring.command, std::string("Ring: ") + (ring.command + 5), "Rings", [this, &ring] {
-                const RadialRing made = ring.make();
-                showRing(made, ringPoint(), false);
-            }).allowedWhileBusy = true;
+    void RingsController::loadRings(const std::string& path) {
+        const std::string file = path.empty() ? (executableDirectory() / "Resources" / "rings.json5").u8string() : path;
+        rings_.load(file);
+        for (const RingSet::Problem& problem : rings_.problems()) {
+            context_.log.add(problem.warning ? Severity::warning : Severity::error, "rings",
+                             problem.ring.empty() ? problem.message : problem.ring + ": " + problem.message);
         }
-        commands_.add(*this, "ring.timeline", "Ring: timeline", "Rings", [this] { openTimelineRing(timelineAt_.value_or(ringPoint())); }).allowedWhileBusy = true;
-        for (const RingEntry& ring : kTimelineRings) {
-            commands_.add(*this, ring.command, std::string("Ring: ") + (ring.command + 5), "Rings", [this, &ring] {
-                showRing(ring.make(), timelineAt_.value_or(ringPoint()), false);
-            }).allowedWhileBusy = true;
+    }
+
+    void RingsController::registerRingCommands() {
+        for (const RadialRing& ring : rings_.rings()) {
+            if (!context_.commands.has(ring.id)) {
+                commands_.add(*this, ring.id, "Ring: " + ring.id.substr(5), "Rings", [this, id = ring.id] { openRingById(id); }).allowedWhileBusy = true;
+            }
+        }
+        if (!context_.commands.has("rings.reload")) {
+            commands_.add(*this, "rings.reload", "Read the ring menus again", "Rings", [this] {
+                loadRings();
+                registerRingCommands();
+                checkRings();
+                context_.model.say("Rings read again");
+            });
+        }
+    }
+
+    void RingsController::checkRings() {
+        for (const RingSet::Problem& problem : rings_.check(context_.commands)) {
+            context_.log.add(problem.warning ? Severity::warning : Severity::error, "rings", problem.ring + ": " + problem.message);
+        }
+    }
+
+    std::string RingsController::contextKeyCommand(const std::string& context, const std::string& key) const {
+        const RadialRing* ring = rings_.ringFor(context);
+        return ring == nullptr ? std::string() : rings_.commandForKey(ring->id, key);
+    }
+
+    void RingsController::openRingById(const std::string& id) {
+        if (const RadialRing* ring = rings_.find(id); ring != nullptr) {
+            showRing(*ring, ring->openAtParent && openedAt_ ? *openedAt_ : ringPoint(), false);
         }
     }
 
     void RingsController::openTimelineRing(const Point& at) {
-        timelineAt_ = at;
-        std::string title = "Timeline";
-        timelineTitle.syncCallFirst(*this, title);
-        bool curves = false;
-        timelineCurves.syncCallFirst(*this, curves);
-        showRing(timelineRing(title, curves), at, false);
+        showContext("timeline", at, false);
     }
 
-    RadialRing RingsController::timelineRing(const std::string& title, bool curves) {
-        return {title, "Rows...", "ring.timelineRows", {
-            {"Ease", "E", "ring.timelineEase"}, {"Copy", "C", "timeline.copyKeys"}, {"Paste", "V", "timeline.pasteKeys"},
-            {"Scale", "S", "ring.timelineScale"}, {"Delete", "X", "timeline.deleteKeys"}, {"Key", "K", "timeline.key"},
-            {curves ? "Keys" : "Curves", "U", "timeline.curves"}, {"Full view", "F", "timeline.fullView"}}};
+    void RingsController::showContext(const std::string& context, const Point& at, bool byPress) {
+        if (const RadialRing* ring = rings_.ringFor(context); ring != nullptr) {
+            showRing(*ring, at, byPress);
+        } else {
+            context_.model.say("No ring is set for " + context);
+        }
+    }
+
+    std::string RingsController::fillTitle(const std::string& title) {
+        if (title == "{timeline}") {
+            std::string filled = "Timeline";
+            timelineTitle.syncCallFirst(*this, filled);
+            return filled;
+        }
+        if (title == "{node}") {
+            const NodeRef selected = graph_.selected();
+            return selected.valid() && context_.document.hasNode(selected) ? context_.document.node(selected).name() : std::string();
+        }
+        return title;
     }
 
     void RingsController::attachMenu() {
@@ -203,11 +145,22 @@ namespace curvy {
 
     void RingsController::showRing(const RadialRing& ring, const Point& at, bool byPress) {
         RadialRing shown = ring;
+        shown.title = fillTitle(ring.title);
         for (RadialSlot& slot : shown.slots) {
+            if (slot.isGap()) {
+                continue;
+            }
             slot.shortcut = commands_.shortcutFor(slot.command);
+            const CommandRegistry::Entry* entry = context_.commands.find(slot.command);
+            if (entry != nullptr && entry->label) {
+                if (std::string label = entry->label(); !label.empty()) {
+                    slot.label = label;
+                }
+            }
         }
+        openedAt_ = at;
         menu_->open(shown, at, byPress);
-        context_.model.setRing(ring.title);
+        context_.model.setRing(shown.title);
     }
 
     void RingsController::openRing(bool byPress) {
@@ -226,15 +179,15 @@ namespace curvy {
                 context_.model.say("Select a node first");
                 return;
             }
-            showRing(nodeRing(document.node(selected).name()), ringPoint(), byPress);
+            showContext("node", ringPoint(), byPress);
             return;
         }
         if (!context_.model.documentOpen()) {
-            showRing(newRing(), ringPoint(), byPress);
+            showContext("noDocument", ringPoint(), byPress);
             return;
         }
         if (input_.traceToolCurrent()) {
-            showRing(traceRing(), ringPoint(), byPress);
+            showContext("tracing", ringPoint(), byPress);
             return;
         }
         // Over a shape: the object ring (the shape is selected first, unless it already is, so Group and Arrange act on the whole selection).
@@ -246,12 +199,12 @@ namespace curvy {
             if (!selection.isShapeKeySelected(hit->key)) {
                 selection.set(selection.pickShapeKey(hit->key));
             }
-            showRing(objectRing(), at, byPress);
+            showContext("overShape", at, byPress);
             return;
         }
         const BLPoint world = context_.canvas.toDocument(at);
         const bool onPage = world.x >= 0.0 && world.y >= 0.0 && world.x <= double(document.pageWidth()) && world.y <= double(document.pageHeight());
-        showRing(onPage ? createRing() : documentRing(), at, byPress);
+        showContext(onPage ? "page" : "workspace", at, byPress);
     }
 
     void RingsController::handleKey(std::uint32_t vk, bool shift, const std::function<void()>& refocus) {
@@ -263,12 +216,6 @@ namespace curvy {
         } else {
             menu_->handleKey(keyName(vk), shift);
         }
-    }
-
-    RadialRing RingsController::nodeRing(const std::string& name) {
-        return {name, "Data...", "graph.data", {
-            {"Display", "D", "graph.display"}, {"Bypass", "B", "graph.bypass"}, {"Freeze", "F", "graph.freeze"}, {"Rename", "R", "graph.rename"},
-            {"Group", "G", "graph.group"}, {"Ungroup", "U", "graph.ungroup"}, {"Enter", "E", "graph.enter"}, {"Exit", "X", "graph.exit"}}};
     }
 
     std::string RingsController::keyName(std::uint32_t vk) {
