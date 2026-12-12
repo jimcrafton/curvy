@@ -12,13 +12,15 @@ Also refused, with no marker to exempt them:
 - a class whose members are all static (make them free functions, or members of the class that uses them);
 - a class named *Model that does not derive from newui::Model.
 
-With --sources it also reads src/ (headers and sources alike):
+With --sources it also reads src/ (headers and sources alike; the classes in a .cpp are judged by the rules above too):
 - owned:   a newui::Component (a view, controller, model, frame ...) in std::unique_ptr / shared_ptr, made with make_unique /
            make_shared, or held by value as a data member: it gets an owner (addChild, createOwned) and others keep a plain pointer.
            A clashing name resolves as the compiler would (KeyMap's own Binding is not newui's Binding).
 - events:  a std::function member of a Component: an event is a newui::Delegate (a query Delegate when it asks for a value:
            the result is its last parameter, a reference), so listeners subscribe with connect and are dropped when either side goes.
-- lambdas: a lambda capturing this (or [&] / [=]) stored in another object's onX: nothing removes it when this is freed.
+- lambdas: a lambda capturing this (or [&] / [=]) stored in another object's onX, or in any member that is a std::function data
+           member of a Component class (newui's or curvy's): nothing removes it when this is freed. A std::function field of a
+           plain struct (a command's run, a tool option's get/set) is plain data and is not matched.
 - text:    a byte-by-byte std::string <-> std::wstring copy, or a local widen / narrow helper: use utf8ToWide / wideToUtf8.
 - layers:  once headers and sources are in layer folders (docs/reorganize-plan.md), an include that goes up the layers
            (base < document < io < services < scripting < ui < app), or a newui view header below ui.
@@ -62,8 +64,9 @@ SKIPPED = set()   # folders under include/curvy and src not checked; the unporte
 EVENT = re.compile(r"^(?:mutable\s+)?std::function\s*<.*>\s+(\w+)\s*(?:=.*|\{\})?$")
 VALUE = re.compile(r"^(?:mutable\s+)?(?:const\s+)?((?:\w+::)*\w+)\s+(\w+)\s*(?:=.*|\{\})?$")
 SMART = re.compile(r"\b(?:std::)?(unique_ptr|shared_ptr|make_unique|make_shared)\s*<\s*(?:const\s+)?((?:\w+::)*\w+)\s*>")
-FOREIGN_LAMBDA = re.compile(r"(?<![\w>.])((?!this\b)[A-Za-z_]\w*(?:\(\))?(?:(?:->|\.)[A-Za-z_]\w*(?:\(\))?)*(?:->|\.)(on[A-Z]\w*))"
+FOREIGN_LAMBDA = re.compile(r"(?<![\w>.])((?!this\b)[A-Za-z_]\w*(?:\(\))?(?:(?:->|\.)[A-Za-z_]\w*(?:\(\))?)*(?:->|\.)([A-Za-z_]\w*))"
                             r"\s*=\s*\[([^\]]*)\]")
+EVENT_NAME = re.compile(r"on[A-Z]\w*")
 BYTEWISE = re.compile(r"std::w?string\s*[({]\s*([A-Za-z_][\w.\->()]*)\.begin\(\)\s*,\s*\1\.end\(\)\s*[)}]")
 LOCAL_CONVERSION = re.compile(r"^\s*(?:static\s+|inline\s+)*std::w?string\s+(widen|narrow|narrowText|widenText|toWide|toNarrow)\s*\(")
 CURVY_INCLUDE = re.compile(r'^\s*#\s*include\s*"curvy/(\w+)/[\w/]+\.h"')
@@ -201,8 +204,9 @@ def layerOf(path, roots):
     return None
 
 
-def scan(path, text, layer):
-    """The source-level findings of one header or source file: (rule, key, line, message)."""
+def scan(path, text, layer, callbacks=frozenset()):
+    """The source-level findings of one header or source file: (rule, key, line, message). `callbacks`: the names of the std::function
+    data members of Component classes; a lambda stored in one is reported as an onX is."""
     code = stripCode(text)
     stem = os.path.splitext(os.path.basename(path))[0]
     raw = text.splitlines()
@@ -211,6 +215,8 @@ def scan(path, text, layer):
         for match in SMART.finditer(line):
             out.append(("owned?", match.group(2).split("::")[-1], n, match.group(1)))
         for match in FOREIGN_LAMBDA.finditer(line):
+            if not EVENT_NAME.fullmatch(match.group(2)) and match.group(2) not in callbacks:
+                continue
             if re.search(r"\bthis\b|^\s*[&=]", match.group(3)):
                 out.append(("lambdas", f"{stem}: {match.group(1)}", n,
                             f"`{match.group(1)} = [{match.group(3).strip()}]` stores a lambda that can outlive what it captures: make "
@@ -341,8 +347,9 @@ def check(newui_classes, curvy_classes, allowed, files=(), sources_read=True):
         if key not in allowed.get(rule, set()):
             problems.append(f"{where}: {text}")
 
+    callbacks = {name for cls in everything if cls["name"] in components for name, _ in cls["events"]}
     for path, text, layer in files:
-        for rule, key, line, message in scan(path, text, layer):
+        for rule, key, line, message in scan(path, text, layer, callbacks):
             if rule == "owned?":
                 if key in components:
                     reportKey("owned", key, f"{path}:{line}", f"{key} is a newui::Component in std::{message}: give it an owner "
@@ -481,10 +488,19 @@ def selfTest():
          ["curvy/services/settings.h"]),
         ("ui may include views, not app", "src/ui/t.cpp", '#include "curvy/app/x.h"\n#include <newui/subview.h>\n', "ui", ["curvy/app/x.h"]),
         ("flat files have no layer", "t.cpp", '#include "curvy/ui/canvas/canvasview.h"\n', None, []),
+        ("an event on a Component defined in a .cpp", "t.cpp",
+         "namespace {\n  class Keys : public newui::SubView {\n  public:\n    std::function<void(bool)> step_;\n  };\n}\n", None, ["Keys::step_"]),
+        ("a .cpp class of only static members", "t.cpp", "namespace {\n  struct Maths {\n    static double grayOf(double r);\n  };\n}\n",
+         None, ["Maths"]),
+        ("a lambda stored in a Component's std::function member", "t.cpp",
+         "class Ed : public newui::SubView {\npublic:\n  std::function<void()> doThing;\n};\n"
+         "void f() {\n  obj->doThing = [this]() {};\n}\n", None, ["obj->doThing", "Ed::doThing"]),
+        ("a lambda stored in a plain struct's std::function field", "t.cpp",
+         "struct Entry {\n  std::function<void()> doThing;\n};\nvoid f() {\n  entry.doThing = [this]() {};\n}\n", None, []),
     ]
     model = parse("m.h", "class GoodModel : public newui::Model {};\n")
     for title, path, source, layer, expected in files:
-        classes = (parse(path, source) if path.endswith(".h") else []) + model
+        classes = parse(path, source) + model
         problems = check(newui, classes, {}, [(path, source, layer)])
         if len(problems) != len(expected) or any(e not in p for e, p in zip(expected, problems)):
             print(f"self-test FAILED: {title}: {problems}")
@@ -540,7 +556,9 @@ def main():
     if args.sources:
         for path in headers(args.sources, True, (".cpp", ".h")):
             with open(path, encoding="utf-8", errors="replace") as f:
-                files.append((path, f.read(), layerOf(path, (args.headers, args.sources))))
+                text = f.read()
+            curvy_classes += parse(path, text)
+            files.append((path, text, layerOf(path, (args.headers, args.sources))))
     problems = check(newui_classes, curvy_classes, ALLOWED, files, bool(args.sources))
     out = sys.stderr if args.hook else sys.stdout
     for problem in problems:

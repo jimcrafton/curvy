@@ -89,4 +89,71 @@ TEST_F(CodeEditorViewTest, anEditFiresHistoryChangedAndTheExecuteKeyFiresExecute
 
     EXPECT_EQ(editor_->textControl()->controller().handleKeyDown(0, 0, 1, newui::vkF5), newui::SyncReturn::Handled);
     EXPECT_EQ(executed, 1);
+    EXPECT_EQ(editor_->textControl()->controller().handleKeyDown(newui::kmCtrl, 0, 1, newui::vkReturn), newui::SyncReturn::Handled);
+    EXPECT_EQ(executed, 2);
+}
+
+TEST_F(CodeEditorViewTest, theExecuteKeyIsTakenWithNobodyListening) {
+    editor_->setText("x");
+    EXPECT_EQ(editor_->textControl()->controller().handleKeyDown(0, 0, 1, newui::vkF5), newui::SyncReturn::Handled);
+    EXPECT_EQ(editor_->text(), "x");
+}
+
+TEST_F(CodeEditorViewTest, ctrlFOpensTheFindBarAndCtrlHAddsTheReplaceRow) {
+    auto* replace = frame_.rootView().findView<newui::TextField>("testEditorReplace");
+    ASSERT_NE(replace, nullptr);
+    newui::TextController& keys = editor_->textControl()->controller();
+
+    EXPECT_EQ(keys.handleKeyDown(newui::kmCtrl, 0, 1, newui::vkLetterF), newui::SyncReturn::Handled);
+    EXPECT_TRUE(editor_->findVisible());
+    EXPECT_FALSE(replace->isVisible());
+
+    EXPECT_EQ(keys.handleKeyDown(newui::kmCtrl, 0, 1, newui::vkLetterH), newui::SyncReturn::Handled);
+    EXPECT_TRUE(editor_->findVisible());
+    EXPECT_TRUE(replace->isVisible());
+}
+
+TEST_F(CodeEditorViewTest, f3StepsForwardAndShiftF3Back) {
+    editor_->setText("ab ab ab");
+    editor_->showFind();
+    editor_->setFindText("ab");
+    newui::TextController& keys = editor_->textControl()->controller();
+    const auto selectedStart = [this]() { return editor_->textControl()->selection().ranges()[0].start(); };
+
+    ASSERT_TRUE(editor_->hasSelection());
+    const std::size_t first = selectedStart();
+    EXPECT_EQ(keys.handleKeyDown(0, 0, 1, newui::vkF3), newui::SyncReturn::Handled);
+    EXPECT_EQ(selectedStart(), first + 3);
+    EXPECT_EQ(keys.handleKeyDown(newui::kmShift, 0, 1, newui::vkF3), newui::SyncReturn::Handled);
+    EXPECT_EQ(selectedStart(), first);
+}
+
+TEST_F(CodeEditorViewTest, escClosesAnOpenFindBarAndOtherwiseGoesOnToTheText) {
+    newui::TextController& keys = editor_->textControl()->controller();
+    editor_->showFind();
+    EXPECT_EQ(keys.handleKeyDown(0, 0, 1, newui::vkEscape), newui::SyncReturn::Handled);
+    EXPECT_FALSE(editor_->findVisible());
+
+    const newui::SyncReturn base = keys.handleKeyDown(0, 0, 1, newui::vkEscape);
+    EXPECT_FALSE(editor_->findVisible());
+    EXPECT_FALSE(base.handled()) << "with no find bar open Esc is left to the text control, which does not take it";
+}
+
+TEST_F(CodeEditorViewTest, theFindFieldsStepWithF3AndCloseWithEsc) {
+    editor_->setText("ab ab ab");
+    editor_->showReplace();
+    editor_->setFindText("ab");
+    const auto selectedStart = [this]() { return editor_->textControl()->selection().ranges()[0].start(); };
+    for (const char* name : {"testEditorFind", "testEditorReplace"}) {
+        auto* field = frame_.rootView().findView<newui::TextField>(name);
+        ASSERT_NE(field, nullptr) << name;
+        editor_->showReplace();
+        const std::size_t before = selectedStart();
+        EXPECT_EQ(field->controller().handleKeyDown(0, 0, 1, newui::vkF3), newui::SyncReturn::Handled) << name;
+        EXPECT_EQ(selectedStart(), (before + 3) % 9) << name;
+        EXPECT_EQ(field->controller().handleKeyDown(newui::kmShift, 0, 1, newui::vkF3), newui::SyncReturn::Handled) << name;
+        EXPECT_EQ(selectedStart(), before) << name;
+        EXPECT_EQ(field->controller().handleKeyDown(0, 0, 1, newui::vkEscape), newui::SyncReturn::Handled) << name;
+        EXPECT_FALSE(editor_->findVisible()) << name;
+    }
 }

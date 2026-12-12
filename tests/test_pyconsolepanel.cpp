@@ -5,6 +5,8 @@
 #include "curvy/ui/scripting/pyconsolepanel.h"
 #include "curvy/document/sketchdocument.h"
 
+#include <newui/keyboard_constants.h>
+
 #include <chrono>
 #include <deque>
 #include <functional>
@@ -123,6 +125,22 @@ TEST_F(PyConsolePanelTest, upAndDownWalkTheHistory) {
     EXPECT_EQ(panel_->input(), "b = 2");
     panel_->recall(1);
     EXPECT_EQ(panel_->input(), "");
+}
+
+TEST_F(PyConsolePanelTest, theUpAndDownKeysOfTheInputRecallTheHistory) {
+    auto* input = panel_->findView<newui::TextField>("pyConsoleInput");
+    ASSERT_NE(input, nullptr);
+    panel_->execute("a = 1");
+    panel_->execute("b = 2");
+    newui::TextController& keys = input->controller();
+    EXPECT_EQ(keys.handleKeyDown(0, 0, 1, newui::vkUpArrow), newui::SyncReturn::Handled);
+    EXPECT_EQ(panel_->input(), "b = 2");
+    EXPECT_EQ(keys.handleKeyDown(0, 0, 1, newui::vkUpArrow), newui::SyncReturn::Handled);
+    EXPECT_EQ(panel_->input(), "a = 1");
+    EXPECT_EQ(keys.handleKeyDown(0, 0, 1, newui::vkDownArrow), newui::SyncReturn::Handled);
+    EXPECT_EQ(panel_->input(), "b = 2");
+    keys.handleKeyDown(newui::kmShift, 0, 1, newui::vkUpArrow);
+    EXPECT_EQ(panel_->input(), "b = 2") << "Shift+Up selects; it does not recall";
 }
 
 TEST_F(PyConsolePanelTest, theTranscriptStaysScrolledToItsLastLine) {

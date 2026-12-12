@@ -196,6 +196,21 @@ Done 2026-12-09: every `lambdas` entry left here went with the CQ-02 step that m
 `pointTable_` with step 7 and `crumbs_` (`graphcontroller`) with step 8. `ALLOWED["lambdas"]` is empty; a new stored lambda fails the
 build.
 
+### Checker gaps, closed 2026-12-11 (CQ-08)
+
+Two gaps let the rules above miss code (`docs/callback-and-checker-fixes-plan.md`, A and B):
+
+- Classes defined in `.cpp` files were never parsed, so the class rules (`events`, `static`, `views`, `frame`, `model`, `owned` by
+  value) did not see them. `main()` now parses every source too. It found three text controllers with `std::function` callbacks
+  (`EditorController`, `FindFieldController` in `codeeditorview.cpp`, `HistoryController` in `pyconsolepanel.cpp`; now `Delegate`s
+  their views `connect` to, `closeFind` a query `Delegate`) and two static-only classes (`ViewFile` in `sketchdocument.cpp`,
+  `ColorMath` in `colorpickercard.cpp`; now free functions).
+- The stored-lambda rule matched only members named `on…`. It now also matches any member that is a `std::function` data member of
+  a Component class (newui's or curvy's), so `controller->openFind = [this] ...` is caught. Plain-data callbacks on non-Component
+  structs (command entries, tool options, `settingsdialog::Rings`) are still allowed.
+
+The self-test has a case for each. Every `ALLOWED` list stayed empty.
+
 ## Optional
 
 Neither is needed by a rule in `CLAUDE.md` or by `tools/checkViewOwnership.py`, and neither changes behaviour, so they were not part

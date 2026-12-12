@@ -124,125 +124,121 @@ namespace curvy {
             return newui::Color(c[0], c[1], c[2], c[3]);
         }
 
-        // The optional "view" section. Reading is lenient: a view is a convenience, so a part that is missing or malformed is dropped and the
-        // file still opens (the page is then fitted as for any file without a view).
-        class ViewFile {
-        public:
-            static void write(json5::builder& b, const ViewState& view) {
-                b.push_object();
-                if (view.canvas) {
-                    b.push_object();
-                    b["zoom"] = real(view.canvas->zoom);
-                    b.push_array();
-                    b += real(view.canvas->panX);
-                    b += real(view.canvas->panY);
-                    b["pan"] = b.pop();
-                    b["canvas"] = b.pop();
-                }
-                if (view.graph) {
-                    const GraphViewState& graph = *view.graph;
-                    b.push_object();
-                    b["open"] = json5::value(graph.open ? 1.0 : 0.0);
-                    writeIds(b, "level", graph.level);
-                    if (graph.placed) {
-                        b["zoom"] = json5::value(graph.zoom);
-                        b.push_array();
-                        b += json5::value(graph.panX);
-                        b += json5::value(graph.panY);
-                        b["pan"] = b.pop();
-                    }
-                    writeIds(b, "selected", graph.selected);
-                    b["graph"] = b.pop();
-                }
-                b["view"] = b.pop();
+        void writeViewIds(json5::builder& b, const char* key, const std::vector<jitnodes::NodeId>& ids) {
+            if (ids.empty()) {
+                return;
             }
-
-            static ViewState read(const json5::value& root) {
-                ViewState view;
-                json5::value part;
-                if (!find(root, "view", part) || !part.is_object()) {
-                    return view;
-                }
-                json5::value canvasPart;
-                if (find(part, "canvas", canvasPart)) {
-                    double zoom = 0.0;
-                    double pan[2] = {0.0, 0.0};
-                    if (readNumber(canvasPart, "zoom", zoom) && zoom > 0.0 && readPair(canvasPart, "pan", pan)) {
-                        view.canvas = CanvasViewState{float(zoom), float(pan[0]), float(pan[1])};
-                    }
-                }
-                json5::value graphPart;
-                if (find(part, "graph", graphPart) && graphPart.is_object()) {
-                    GraphViewState graph;
-                    double open = 0.0;
-                    graph.open = readNumber(graphPart, "open", open) && open != 0.0;
-                    graph.level = readIds(graphPart, "level");
-                    graph.selected = readIds(graphPart, "selected");
-                    double pan[2] = {0.0, 0.0};
-                    if (readNumber(graphPart, "zoom", graph.zoom) && graph.zoom > 0.0 && readPair(graphPart, "pan", pan)) {
-                        graph.placed = true;
-                        graph.panX = pan[0];
-                        graph.panY = pan[1];
-                    }
-                    view.graph = std::move(graph);
-                }
-                return view;
+            b.push_array();
+            for (jitnodes::NodeId id : ids) {
+                b += json5::value(double(id));
             }
+            b[key] = b.pop();
+        }
 
-        private:
-            static void writeIds(json5::builder& b, const char* key, const std::vector<jitnodes::NodeId>& ids) {
-                if (ids.empty()) {
-                    return;
-                }
-                b.push_array();
-                for (jitnodes::NodeId id : ids) {
-                    b += json5::value(double(id));
-                }
-                b[key] = b.pop();
+        bool readViewNumber(const json5::value& object, const char* key, double& out) {
+            json5::value v;
+            if (!find(object, key, v) || !v.is_number() || !std::isfinite(v.get<double>())) {
+                return false;
             }
+            out = v.get<double>();
+            return true;
+        }
 
-            static bool readNumber(const json5::value& object, const char* key, double& out) {
-                json5::value v;
-                if (!find(object, key, v) || !v.is_number() || !std::isfinite(v.get<double>())) {
-                    return false;
-                }
-                out = v.get<double>();
-                return true;
+        bool readViewPair(const json5::value& object, const char* key, double (&out)[2]) {
+            json5::value v;
+            if (!find(object, key, v)) {
+                return false;
             }
-
-            static bool readPair(const json5::value& object, const char* key, double (&out)[2]) {
-                json5::value v;
-                if (!find(object, key, v)) {
-                    return false;
-                }
-                const json5::array_view list(v);
-                if (!list.is_valid() || list.size() != 2 || !list[0].is_number() || !list[1].is_number()) {
-                    return false;
-                }
-                out[0] = list[0].get<double>();
-                out[1] = list[1].get<double>();
-                return std::isfinite(out[0]) && std::isfinite(out[1]);
+            const json5::array_view list(v);
+            if (!list.is_valid() || list.size() != 2 || !list[0].is_number() || !list[1].is_number()) {
+                return false;
             }
+            out[0] = list[0].get<double>();
+            out[1] = list[1].get<double>();
+            return std::isfinite(out[0]) && std::isfinite(out[1]);
+        }
 
-            static std::vector<jitnodes::NodeId> readIds(const json5::value& object, const char* key) {
-                std::vector<jitnodes::NodeId> ids;
-                json5::value v;
-                if (!find(object, key, v)) {
-                    return ids;
-                }
-                const json5::array_view list(v);
-                if (!list.is_valid()) {
-                    return ids;
-                }
-                for (std::size_t i = 0; i < list.size(); ++i) {
-                    if (!list[i].is_number() || !(list[i].get<double>() >= 0.0 && list[i].get<double>() < 4e9)) {
-                        return {};
-                    }
-                    ids.push_back(jitnodes::NodeId(list[i].get<double>()));
-                }
+        std::vector<jitnodes::NodeId> readViewIds(const json5::value& object, const char* key) {
+            std::vector<jitnodes::NodeId> ids;
+            json5::value v;
+            if (!find(object, key, v)) {
                 return ids;
             }
-        };
+            const json5::array_view list(v);
+            if (!list.is_valid()) {
+                return ids;
+            }
+            for (std::size_t i = 0; i < list.size(); ++i) {
+                if (!list[i].is_number() || !(list[i].get<double>() >= 0.0 && list[i].get<double>() < 4e9)) {
+                    return {};
+                }
+                ids.push_back(jitnodes::NodeId(list[i].get<double>()));
+            }
+            return ids;
+        }
+
+        // The optional "view" section. Reading is lenient: a view is a convenience, so a part that is missing or malformed is dropped and the
+        // file still opens (the page is then fitted as for any file without a view).
+        void writeViewSection(json5::builder& b, const ViewState& view) {
+            b.push_object();
+            if (view.canvas) {
+                b.push_object();
+                b["zoom"] = real(view.canvas->zoom);
+                b.push_array();
+                b += real(view.canvas->panX);
+                b += real(view.canvas->panY);
+                b["pan"] = b.pop();
+                b["canvas"] = b.pop();
+            }
+            if (view.graph) {
+                const GraphViewState& graph = *view.graph;
+                b.push_object();
+                b["open"] = json5::value(graph.open ? 1.0 : 0.0);
+                writeViewIds(b, "level", graph.level);
+                if (graph.placed) {
+                    b["zoom"] = json5::value(graph.zoom);
+                    b.push_array();
+                    b += json5::value(graph.panX);
+                    b += json5::value(graph.panY);
+                    b["pan"] = b.pop();
+                }
+                writeViewIds(b, "selected", graph.selected);
+                b["graph"] = b.pop();
+            }
+            b["view"] = b.pop();
+        }
+
+        ViewState readViewSection(const json5::value& root) {
+            ViewState view;
+            json5::value part;
+            if (!find(root, "view", part) || !part.is_object()) {
+                return view;
+            }
+            json5::value canvasPart;
+            if (find(part, "canvas", canvasPart)) {
+                double zoom = 0.0;
+                double pan[2] = {0.0, 0.0};
+                if (readViewNumber(canvasPart, "zoom", zoom) && zoom > 0.0 && readViewPair(canvasPart, "pan", pan)) {
+                    view.canvas = CanvasViewState{float(zoom), float(pan[0]), float(pan[1])};
+                }
+            }
+            json5::value graphPart;
+            if (find(part, "graph", graphPart) && graphPart.is_object()) {
+                GraphViewState graph;
+                double open = 0.0;
+                graph.open = readViewNumber(graphPart, "open", open) && open != 0.0;
+                graph.level = readViewIds(graphPart, "level");
+                graph.selected = readViewIds(graphPart, "selected");
+                double pan[2] = {0.0, 0.0};
+                if (readViewNumber(graphPart, "zoom", graph.zoom) && graph.zoom > 0.0 && readViewPair(graphPart, "pan", pan)) {
+                    graph.placed = true;
+                    graph.panX = pan[0];
+                    graph.panY = pan[1];
+                }
+                view.graph = std::move(graph);
+            }
+            return view;
+        }
 
         // Written beside the target and renamed over it, so a crash or a full disk leaves the previous version whole.
         bool writeAtomically(const std::string& path, const std::string& text) {
@@ -1560,7 +1556,7 @@ namespace curvy {
             }
             b["document"] = b.pop();
             if (viewState_.canvas || viewState_.graph) {
-                ViewFile::write(b, viewState_);
+                writeViewSection(b, viewState_);
             }
             step(taskProgress_, 0.05f);
 
@@ -1897,7 +1893,7 @@ namespace curvy {
             workRange_ = workRange;
             guidesLocked_ = guidesLocked;
             guidesVisible_ = guidesVisible;
-            viewState_ = ViewFile::read(root);
+            viewState_ = readViewSection(root);
             jitnodes::loadNetworkValue(network(), graph);
             pushPageToRenderer();   // the file header holds the page; a file from before the render node held it has none in the node
             std::vector<jitnodes::NodeId> path;

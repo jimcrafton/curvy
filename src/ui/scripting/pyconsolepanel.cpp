@@ -21,18 +21,17 @@ namespace curvy {
         // so the history keys are taken here.
         class HistoryController : public TextController {
         public:
-            HistoryController(Control& owner, std::function<void(int)> recall) : TextController(owner), recall_(std::move(recall)) {}
+            explicit HistoryController(Control& owner) : TextController(owner) {}
+
+            newui::Delegate<HistoryController, int> onRecall;   // Up -1, Down +1
 
             SyncReturn handleKeyDown(std::uint32_t keyMask, int keyCharVal, int repeatCount, std::uint32_t vkCode) override {
                 if ((vkCode == vkUpArrow || vkCode == vkDownArrow) && (keyMask & (kmCtrl | kmAlt | kmShift)) == 0) {
-                    recall_(vkCode == vkUpArrow ? -1 : 1);
+                    onRecall.syncCall(*this, vkCode == vkUpArrow ? -1 : 1);
                     return SyncReturn::Handled;
                 }
                 return TextController::handleKeyDown(keyMask, keyCharVal, repeatCount, vkCode);
             }
-
-        private:
-            std::function<void(int)> recall_;
         };
     }
 
@@ -49,7 +48,12 @@ namespace curvy {
 
         input_ = new TextField();
         input_->setName("pyConsoleInput");
-        input_->setController(new HistoryController(*input_,[this](int direction) { recall(direction); }));
+        auto* history = new HistoryController(*input_);
+        connect(history->onRecall, [this](HistoryController&, int direction) {
+            recall(direction);
+            return SyncReturn::Handled;
+        });
+        input_->setController(history);
         input_->caret().setColor(theme.textColor());
         body().addChild(input_);
 

@@ -18,22 +18,24 @@ namespace curvy {
     namespace {
         constexpr float kWidth = 230.0f, kMargin = 8.0f, kWheel = 190.0f;
 
-        struct ColorMath {
-            static double grayOf(double r, double g, double b) { return 0.299 * r + 0.587 * g + 0.114 * b; }
-            static void toCmyk(double r, double g, double b, double out[4]) {
-                const double k = 1.0 - std::max({r, g, b});
-                const double rest = 1.0 - k;
-                out[0] = rest > 1e-9 ? (1.0 - r - k) / rest : 0.0;
-                out[1] = rest > 1e-9 ? (1.0 - g - k) / rest : 0.0;
-                out[2] = rest > 1e-9 ? (1.0 - b - k) / rest : 0.0;
-                out[3] = k;
-            }
-            static void fromCmyk(const double in[4], double& r, double& g, double& b) {
-                r = (1.0 - in[0]) * (1.0 - in[3]);
-                g = (1.0 - in[1]) * (1.0 - in[3]);
-                b = (1.0 - in[2]) * (1.0 - in[3]);
-            }
-        };
+        double grayOf(double r, double g, double b) {
+            return 0.299 * r + 0.587 * g + 0.114 * b;
+        }
+
+        void toCmyk(double r, double g, double b, double out[4]) {
+            const double k = 1.0 - std::max({r, g, b});
+            const double rest = 1.0 - k;
+            out[0] = rest > 1e-9 ? (1.0 - r - k) / rest : 0.0;
+            out[1] = rest > 1e-9 ? (1.0 - g - k) / rest : 0.0;
+            out[2] = rest > 1e-9 ? (1.0 - b - k) / rest : 0.0;
+            out[3] = k;
+        }
+
+        void fromCmyk(const double in[4], double& r, double& g, double& b) {
+            r = (1.0 - in[0]) * (1.0 - in[3]);
+            g = (1.0 - in[1]) * (1.0 - in[3]);
+            b = (1.0 - in[2]) * (1.0 - in[3]);
+        }
     }
 
     ColorPickerCard::ColorPickerCard() {
@@ -245,12 +247,12 @@ namespace curvy {
             values[1] = saturation * 100.0;
             values[2] = brightness * 100.0;
         } else if (mode_ == Mode::Cmyk) {
-            ColorMath::toCmyk(r_, g_, b_, values);
+            toCmyk(r_, g_, b_, values);
             for (double& v : values) {
                 v *= 100.0;
             }
         } else {
-            values[0] = ColorMath::grayOf(r_, g_, b_) * 100.0;
+            values[0] = grayOf(r_, g_, b_) * 100.0;
         }
         for (std::size_t i = 0; i < rows_.size(); ++i) {
             rows_[i].slider->setValue(float(values[i]));
@@ -275,7 +277,7 @@ namespace curvy {
             ColorWheel::hsbToRgb(hue_, value(1) / 100.0, value(2) / 100.0, r_, g_, b_);
         } else if (mode_ == Mode::Cmyk) {
             const double cmyk[4] = {value(0) / 100.0, value(1) / 100.0, value(2) / 100.0, value(3) / 100.0};
-            ColorMath::fromCmyk(cmyk, r_, g_, b_);
+            fromCmyk(cmyk, r_, g_, b_);
         } else {
             r_ = g_ = b_ = value(0) / 100.0;
         }

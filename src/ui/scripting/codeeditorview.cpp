@@ -29,8 +29,8 @@ namespace curvy {
         // the selected lines. Each is one edit, so one undo step. An indent level and a tab stop are indentWidth() spaces.
         class EditorController : public TextFoldingController {
         public:
-            EditorController(Control& owner, std::function<void()> execute, std::shared_ptr<const CodeLanguage> language) :
-                TextFoldingController(owner), execute_(std::move(execute)), language_(std::move(language)) {}
+            EditorController(Control& owner, std::shared_ptr<const CodeLanguage> language) :
+                TextFoldingController(owner), language_(std::move(language)) {}
 
             void setIndentWidth(std::size_t width) {
                 indentWidth_ = width;
@@ -38,35 +38,39 @@ namespace curvy {
             }
             std::size_t indentWidth() const { return indentWidth_; }
 
-            std::function<void()> openFind;
-            std::function<void()> openReplace;
-            std::function<void(bool)> stepFind;
-            std::function<bool()> closeFind;   // true when a find bar was open and is closed now
+            newui::Delegate<EditorController> onExecute;
+            newui::Delegate<EditorController> onOpenFind;
+            newui::Delegate<EditorController> onOpenReplace;
+            newui::Delegate<EditorController, bool> onStepFind;   // true: backward
+            // Query: true when a find bar was open and is closed now; with no answer Esc goes on to the editor.
+            newui::Delegate<EditorController, bool&> closeFind;
 
             SyncReturn handleKeyDown(std::uint32_t keyMask, int keyCharVal, int repeatCount, std::uint32_t vkCode) override {
                 const bool ctrl = (keyMask & kmCtrl) != 0;
                 const bool alt = (keyMask & kmAlt) != 0;
                 const bool shift = (keyMask & kmShift) != 0;
                 if ((vkCode == vkReturn && ctrl && !alt && !shift) || vkCode == vkF5) {
-                    if (execute_) {
-                        execute_();
-                    }
+                    onExecute.syncCall(*this);
                     return SyncReturn::Handled;
                 }
                 if (vkCode == vkLetterF && ctrl && !alt && !shift) {
-                    openFind();
+                    onOpenFind.syncCall(*this);
                     return SyncReturn::Handled;
                 }
                 if (vkCode == vkLetterH && ctrl && !alt && !shift) {
-                    openReplace();
+                    onOpenReplace.syncCall(*this);
                     return SyncReturn::Handled;
                 }
                 if (vkCode == vkF3 && !ctrl && !alt) {
-                    stepFind(shift);
+                    onStepFind.syncCall(*this, shift);
                     return SyncReturn::Handled;
                 }
-                if (vkCode == vkEscape && closeFind()) {
-                    return SyncReturn::Handled;
+                if (vkCode == vkEscape) {
+                    bool closed = false;
+                    closeFind.syncCallFirst(*this, closed);
+                    if (closed) {
+                        return SyncReturn::Handled;
+                    }
                 }
                 if (vkCode == vkReturn && !ctrl && !alt && !shift) {
                     return newLine();
@@ -190,7 +194,6 @@ namespace curvy {
                 return SyncReturn::Handled;
             }
 
-            std::function<void()> execute_;
             std::shared_ptr<const CodeLanguage> language_;
             std::size_t indentWidth_ = 4;
         };
@@ -198,25 +201,23 @@ namespace curvy {
         // The find field's keys that a single-line field does not give the editor: F3 and Shift+F3 (next, previous) and Esc.
         class FindFieldController : public TextController {
         public:
-            FindFieldController(Control& owner, std::function<void(bool)> step, std::function<void()> close) :
-                TextController(owner), step_(std::move(step)), close_(std::move(close)) {}
+            explicit FindFieldController(Control& owner) : TextController(owner) {}
+
+            newui::Delegate<FindFieldController, bool> onStep;   // true: backward
+            newui::Delegate<FindFieldController> onClose;
 
             SyncReturn handleKeyDown(std::uint32_t keyMask, int keyCharVal, int repeatCount, std::uint32_t vkCode) override {
                 const bool shift = (keyMask & kmShift) != 0;
                 if (vkCode == vkEscape) {
-                    close_();
+                    onClose.syncCall(*this);
                     return SyncReturn::Handled;
                 }
                 if (vkCode == vkF3) {
-                    step_(shift);
+                    onStep.syncCall(*this, shift);
                     return SyncReturn::Handled;
                 }
                 return TextController::handleKeyDown(keyMask, keyCharVal, repeatCount, vkCode);
             }
-
-        private:
-            std::function<void(bool)> step_;
-            std::function<void()> close_;
         };
 
         std::wstring lowered(std::wstring text) {
@@ -261,15 +262,28 @@ namespace curvy {
         text_ = new EditorTextControl();
         text_->setName(named("Text"));
         text_->setVisible(true);
-        auto* controller = new EditorController(*text_, [this]() { onExecuteKey.syncCall(*this); }, language_);
-        controller->openFind = [this]() { showFind(); };
-        controller->openReplace = [this]() { showReplace(); };
-        controller->stepFind = [this](bool backward) { findNext(backward); };
-        controller->closeFind = [this]() {
-            const bool wasShown = findShown_;
+        auto* controller = new EditorController(*text_, language_);
+        connect(controller->onExecute, [this](EditorController&) {
+            onExecuteKey.syncCall(*this);
+            return SyncReturn::Handled;
+        });
+        connect(controller->onOpenFind, [this](EditorController&) {
+            showFind();
+            return SyncReturn::Handled;
+        });
+        connect(controller->onOpenReplace, [this](EditorController&) {
+            showReplace();
+            return SyncReturn::Handled;
+        });
+        connect(controller->onStepFind, [this](EditorController&, bool backward) {
+            findNext(backward);
+            return SyncReturn::Handled;
+        });
+        connect(controller->closeFind, [this](EditorController&, bool& closed) {
+            closed = findShown_;
             hideFind();
-            return wasShown;
-        };
+            return SyncReturn::Handled;
+        });
         text_->setController(controller);
         history_ = new text::HistoryTextModel();
         text_->setModel(history_);
@@ -281,7 +295,19 @@ namespace curvy {
 
         findField_ = new TextField();
         findField_->setName(named("Find"));
-        findField_->setController(new FindFieldController(*findField_,[this](bool backward) { findNext(backward); }, [this]() { hideFind(); }));
+        const auto makeFindController = [this](TextField& field) {
+            auto* fieldController = new FindFieldController(field);
+            connect(fieldController->onStep, [this](FindFieldController&, bool backward) {
+                findNext(backward);
+                return SyncReturn::Handled;
+            });
+            connect(fieldController->onClose, [this](FindFieldController&) {
+                hideFind();
+                return SyncReturn::Handled;
+            });
+            field.setController(fieldController);
+        };
+        makeFindController(*findField_);
         findField_->setTextColor(theme.textColor());
         findField_->caret().setColor(theme.textColor());
         findField_->setPlaceholder("Find");
@@ -324,7 +350,7 @@ namespace curvy {
         regexButton_ = makeSwitch(named("Regex"), ".*");
         replaceField_ = new TextField();
         replaceField_->setName(named("Replace"));
-        replaceField_->setController(new FindFieldController(*replaceField_,[this](bool backward) { findNext(backward); }, [this]() { hideFind(); }));
+        makeFindController(*replaceField_);
         replaceField_->setTextColor(theme.textColor());
         replaceField_->caret().setColor(theme.textColor());
         replaceField_->setPlaceholder("Replace with");
