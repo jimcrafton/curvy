@@ -109,7 +109,8 @@ Each step: mockup approved, `.newui` regenerated from it where it has one (`html
 - `toolButton` (a `ToolbarButton` before `viewButton`, from `docs/mockups/shellTopBar.html`) shows the tool's icon (`toolIcon()`, the toolbox's
   table; the trace tools have none) and title; `WorkspaceController::showCurrentTool` sizes it to the name. No caret.
 - `Settings::toolUsage` (the `toolUsage` group, tool id to count), `useTool(id)` (counts every `onCurrentChanged`, whatever chose the tool:
-  a key, a ring, the toolbox, a script) and `mostUsedTools(n)`. A count below 0.01 is dropped.
+  a key, a ring, the toolbox, a script) and `mostUsedTools(n)`. A count below 0.01 is dropped. A tool change writes nothing to disk: the next
+  settings save carries the counts, at the latest the one when the window closes.
 - The drop-down lists 5 to 8 tools (`kToolMenuLeast`, `kToolMenuMost`): the most used that are built, filled up from the toolbox's order
   while there is no habit yet; the current one ticked, each with its key. "All tools..." opens the palette with "tools" already typed
   (`chooseCommand`'s new `search` argument), which lists the commands of the Tools category.

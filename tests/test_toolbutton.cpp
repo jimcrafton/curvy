@@ -8,6 +8,11 @@
 
 #include <gtest/gtest.h>
 
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+
 namespace {
 
     class ToolButtonTest : public curvytest::WorkspaceTest {
@@ -38,6 +43,32 @@ namespace {
         std::vector<curvy::PanelMenuEntry> entries_;
     };
 
+    class ToolUsageFileTest : public curvytest::WorkspaceTest {
+    protected:
+        std::string settingsPath() const override { return file_.u8string(); }
+        void TearDown() override {
+            WorkspaceTest::TearDown();
+            std::filesystem::remove(file_);
+        }
+
+        std::string fileText() const {
+            std::ifstream in(file_, std::ios::binary);
+            return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+        }
+
+        const std::filesystem::path file_ = curvytest::tempFile("curvyToolUsage.json5");
+    };
+
+}
+
+TEST_F(ToolUsageFileTest, aToolChangeWritesNothingAndTheNextSettingsSaveHasTheCount) {
+    window().newDocument("Usage", 612.0f, 792.0f);
+    std::filesystem::remove(file_);
+    window().tools().setCurrent("paintbrush");
+    window().tools().setCurrent("select");
+    EXPECT_FALSE(std::filesystem::exists(file_)) << "no disk write per tool change";
+    window().saveSettings();
+    EXPECT_NE(std::string::npos, fileText().find("paintbrush")) << fileText();
 }
 
 TEST_F(ToolButtonTest, itShowsTheCurrentToolsIconAndNameAndIsAsWideAsTheName) {

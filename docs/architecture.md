@@ -126,7 +126,7 @@ Scripts button is the `ScriptingController`'s. Each drop-down is a list of `Pane
 `PanelsController::presentMenu`. So every line is a registered command, and the key map, the palette and the rings reach the same things;
 only the Scripts menu's script files are not, and the tool button's "All tools..." (the palette opened with "tools" typed). The tool button
 (S2) shows the current tool and lists the tools used most: every `ToolRegistry::onCurrentChanged` counts in `Settings::toolUsage`
-(`useTool`, which fades the other counts) and saves the settings. The logo's `AboutCard` (a `SubView` owned by the canvas, as the options card is) shows
+(`useTool`, which fades the other counts) in memory; the next settings save writes them, at the latest the one when the window closes. The logo's `AboutCard` (a `SubView` owned by the canvas, as the options card is) shows
 `SystemStats` (`services/systemstats.h`: free functions for the versions, process memory and threads, plus the document's counts and the
 canvas's last paint time), refreshed once a second while it is open (a run loop timer; it asks through `statsWanted`).
 

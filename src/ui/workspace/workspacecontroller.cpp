@@ -601,9 +601,9 @@ namespace curvy {
                 return SyncReturn(SyncReturn::Handled);
             });
         }
+        // Counted in memory only: the next settings save writes it, at the latest the one when the window closes.
         listen(tools().onCurrentChanged, [this](const Tool& tool) {
             settings_.useTool(tool.id());
-            saveSettings();
             showCurrentTool();
         });
         if (auto* button = find<ToolbarButton>(frame_, "viewButton")) {
