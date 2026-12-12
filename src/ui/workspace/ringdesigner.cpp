@@ -64,14 +64,6 @@ namespace curvy {
             }
             throw std::runtime_error("RingDesigner: Resources/ringDesigner.newui did not load");
         }
-        content_->setVisible(true);
-        addChild(content_);
-        connect(onSizeChanged, [this](View&, const Size& size) {
-            content_->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
-            content_->updateLayout();
-            refreshPreview();
-            return SyncReturn::Handled;
-        });
         ringList_ = control<ListView>("ringList");
         contextList_ = control<ListView>("contextList");
         commandList_ = control<ListView>("commandList");
@@ -82,8 +74,18 @@ namespace curvy {
         SubView* previewHost = control<SubView>("ringPreview");
         if (ringList_ == nullptr || contextList_ == nullptr || commandList_ == nullptr || coverageList_ == nullptr || problemList_ == nullptr ||
             category_ == nullptr || contextRing_ == nullptr || previewHost == nullptr) {
+            content_->free();   // not a child yet, so nothing else frees it
+            content_ = nullptr;
             throw std::runtime_error("RingDesigner: ringDesigner.newui is missing a list, a drop-down or the ring preview");
         }
+        content_->setVisible(true);
+        addChild(content_);
+        connect(onSizeChanged, [this](View&, const Size& size) {
+            content_->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
+            content_->updateLayout();
+            refreshPreview();
+            return SyncReturn::Handled;
+        });
         if (View* sample = find("sampleState")) {
             sample->setVisible(false);
         }
