@@ -21,7 +21,7 @@ namespace curvy {
 
     }
 
-    std::string chooseCommand(newui::Frame& owner, const CommandRegistry& commands, const KeyMap& keys) {
+    std::string chooseCommand(newui::Frame& owner, const CommandRegistry& commands, const KeyMap& keys, const std::string& search) {
         newui::Dialog dialog;
         dialog.setName("commandPalette");
         if (!newui::Bundle::instance().loadDialog(dialog)) {
@@ -29,6 +29,12 @@ namespace curvy {
         }
         CommandPaletteSession session(dialog.rootView(), commands, keys, [&dialog] { dialog.close(newui::DialogResult::Ok); });
         session.wire();
+        if (!search.empty()) {
+            if (auto* field = dynamic_cast<newui::TextField*>(dialog.rootView().findView("paletteSearch"))) {
+                field->setText(utf8ToWide(search));
+            }
+            session.setSearch(search);
+        }
 #ifdef CURVY_GUI_AUTOMATION
         dialog.rootView().setName("paletteRoot");   // the workspace's own root is "rootview" too, and the driver finds the first
         newui::Automation::expose(dialog.rootView());   // so a GUI test can reach the palette's views while it is open

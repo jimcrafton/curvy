@@ -124,7 +124,9 @@ the document name, and icon buttons on the right. `bindTopBar()` wires the logo 
 Scripts button is the `ScriptingController`'s. Each drop-down is a list of `PanelMenuEntry` lines made by `CommandsController::menuEntry`
 (the command's title or a given text, its key, a tick when the command is a switch that is on), shown under the button through
 `PanelsController::presentMenu`. So every line is a registered command, and the key map, the palette and the rings reach the same things;
-only the Scripts menu's script files are not. The logo's `AboutCard` (a `SubView` owned by the canvas, as the options card is) shows
+only the Scripts menu's script files are not, and the tool button's "All tools..." (the palette opened with "tools" typed). The tool button
+(S2) shows the current tool and lists the tools used most: every `ToolRegistry::onCurrentChanged` counts in `Settings::toolUsage`
+(`useTool`, which fades the other counts) and saves the settings. The logo's `AboutCard` (a `SubView` owned by the canvas, as the options card is) shows
 `SystemStats` (`services/systemstats.h`: free functions for the versions, process memory and threads, plus the document's counts and the
 canvas's last paint time), refreshed on every graph change while it is open.
 

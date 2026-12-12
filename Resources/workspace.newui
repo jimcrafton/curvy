@@ -124,6 +124,19 @@
             type: "ToolbarButton",
             bounds: {
               type: "Rect",
+              pos: { type: "Point", x: 1132, y: 2 },
+              size: { type: "Size", width: 96, height: 28 }
+            },
+            name: "toolButton",
+            desiredSize: { type: "Size", width: 96, height: 28 },
+            desiredSizeOverride: true,
+            iconSize: 20,
+            textAlignment: "Left"
+          },
+          {
+            type: "ToolbarButton",
+            bounds: {
+              type: "Rect",
               pos: { type: "Point", x: 1236, y: 2 },
               size: { type: "Size", width: 34, height: 28 }
             },

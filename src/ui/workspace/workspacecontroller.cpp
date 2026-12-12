@@ -157,6 +157,7 @@ namespace curvy {
         documentName_ = nullptr;
         aboutCard_ = nullptr;
         toolbox_ = nullptr;
+        toolButton_ = nullptr;
     }
 
     void WorkspaceController::createGraphController(SubView& overlay) {
@@ -576,6 +577,18 @@ namespace curvy {
                 return SyncReturn(SyncReturn::Handled);
             });
         }
+        toolButton_ = find<ToolbarButton>(frame_, "toolButton");
+        if (toolButton_ != nullptr) {
+            connect(toolButton_->onClick, [this](Control&) {
+                showTopBarMenu(*toolButton_, toolMenuEntries());
+                return SyncReturn(SyncReturn::Handled);
+            });
+        }
+        listen(tools().onCurrentChanged, [this](const Tool& tool) {
+            settings_.useTool(tool.id());
+            saveSettings();
+            showCurrentTool();
+        });
         if (auto* button = find<ToolbarButton>(frame_, "viewButton")) {
             connect(button->onClick, [this, button](Control&) {
                 showTopBarMenu(*button, viewMenuEntries());
@@ -587,6 +600,68 @@ namespace curvy {
                 showTopBarMenu(*button, panelsMenuEntries());
                 return SyncReturn(SyncReturn::Handled);
             });
+        }
+    }
+
+    void WorkspaceController::openPalette(const std::string& search) {
+        const std::string chosen = chooseCommand(frame_, commands(), commands_->keyMap(), search);
+        if (!chosen.empty()) {
+            runCommand(chosen);
+        }
+    }
+
+    std::vector<std::string> WorkspaceController::toolMenuTools() {
+        std::vector<std::string> ids;
+        const auto offer = [this, &ids](const std::string& id) {
+            if (ids.size() < kToolMenuMost && tools().find(id) != nullptr && commandWired("tool." + id) &&
+                std::find(ids.begin(), ids.end(), id) == ids.end()) {
+                ids.push_back(id);
+            }
+        };
+        for (const std::string& id : settings_.mostUsedTools(kToolMenuMost)) {
+            offer(id);
+        }
+        // Before there is a habit to follow, the built tools in the toolbox's order fill the list up.
+        for (std::size_t i = 0; ids.size() < kToolMenuLeast && toolbox_ != nullptr && i < toolbox_->commands().size(); ++i) {
+            offer(toolbox_->commands()[i].substr(std::string("tool.").size()));
+        }
+        return ids;
+    }
+
+    std::vector<PanelMenuEntry> WorkspaceController::toolMenuEntries() {
+        std::vector<PanelMenuEntry> entries;
+        const Tool* current = tools().current();
+        for (const std::string& id : toolMenuTools()) {
+            PanelMenuEntry entry = commands_->menuEntry("tool." + id, tools().find(id)->title());
+            entry.checked = current != nullptr && current->id() == id;
+            entries.push_back(entry);
+        }
+        PanelMenuEntry line;
+        line.separator = true;
+        entries.push_back(line);
+        PanelMenuEntry all;
+        all.text = "All tools...";   // the palette opened on the tools: not quite app.commandPalette, so the line names no command
+        all.shortcut = commands_->shortcutFor("app.commandPalette");
+        all.run = [this] { openPalette("tools"); };
+        entries.push_back(all);
+        return entries;
+    }
+
+    void WorkspaceController::showCurrentTool() {
+        const Tool* tool = tools().current();
+        if (toolButton_ == nullptr || tool == nullptr) {
+            return;
+        }
+        const std::string command = "tool." + tool->id();
+        toolButton_->setIcon(toolIcon(command));
+        toolButton_->setText(tool->title());
+        // The button is as wide as the name: the inset and icon on the left, a little room on the right.
+        constexpr float kEdges = 6.0f + 10.0f;
+        const float icon = toolButton_->icon().empty() ? 0.0f : toolButton_->iconSize() + ToolbarButton::kIconGap;
+        const float text = std::ceil(toolButton_->style().resolvedFont().measureText(tool->title()).width);
+        toolButton_->setDesiredSize(Size(kEdges + icon + text, toolButton_->bounds().height()));
+        if (toolButton_->parent() != nullptr) {
+            toolButton_->parent()->updateLayout();
         }
     }
 
@@ -644,6 +719,7 @@ namespace curvy {
         if (toolbox_ != nullptr && tools().current() != nullptr) {
             toolbox_->setCurrent("tool." + tools().current()->id());   // the first tool became current without onCurrentChanged
         }
+        showCurrentTool();
         focusCanvas();
     }
 
@@ -725,12 +801,7 @@ namespace curvy {
         textHistory("text.undo", "Undo text", false, vkLetterZ, kmCtrl);
         textHistory("text.redo", "Redo text", true, vkLetterY, kmCtrl)->bindings.push_back({"textInput", vkLetterZ, kmCtrl | kmShift});
         input_->registerSelectAllCommand();
-        CommandRegistry::Entry& palette = commands_->add(*this, "app.commandPalette", "Command palette...", "Edit", [this] {
-            const std::string chosen = chooseCommand(frame_, commands(), commands_->keyMap());
-            if (!chosen.empty()) {
-                runCommand(chosen);
-            }
-        });
+        CommandRegistry::Entry& palette = commands_->add(*this, "app.commandPalette", "Command palette...", "Edit", [this] { openPalette(std::string()); });
         palette.allowedWhileBusy = true;
         palette.bindings = {{"global", vkLetterP, kmCtrl | kmShift}};
         settingsController_->registerThemeCommand(*commands_, *model_);

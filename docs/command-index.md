@@ -237,7 +237,7 @@ These work in the graph view; `D B F R G U E X` are also bare hotkeys there (no 
 | `text.undo` | Undo in the focused text control | Ctrl+Z (textInput) | wired |
 | `text.redo` | Redo in the focused text control | Ctrl+Y, Ctrl+Shift+Z (textInput) | wired |
 | `edit.selectAll` | Select all shapes (allowed while busy) | Ctrl+A (canvas) | wired |
-| `app.commandPalette` | Command palette: search every command, Enter runs it (allowed while busy) | Ctrl+Shift+P (global) | wired |
+| `app.commandPalette` | Command palette: search every command, Enter runs it (allowed while busy). The tool button's "All tools..." opens it with "tools" typed | Ctrl+Shift+P (global) | wired |
 
 ## Object and edit (ring slots only)
 

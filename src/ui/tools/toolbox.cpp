@@ -42,6 +42,15 @@ namespace curvy {
         constexpr float kIconSize = 18.0f;
     }
 
+    std::string toolIcon(const std::string& command) {
+        for (const ToolButton& entry : kButtons) {
+            if (command == entry.command) {
+                return std::string("icons/") + entry.icon + ".svg";
+            }
+        }
+        return std::string();
+    }
+
     Toolbox::Toolbox() {
         setName("toolbox");
         setVisible(true);
@@ -62,7 +71,7 @@ namespace curvy {
             }
             const std::string command = entry.command;
             slots_.push_back({command, button});
-            button->setIcon(std::string("icons/") + entry.icon + ".svg");
+            button->setIcon(toolIcon(command));
             button->setIconSize(kIconSize);
             button->setToggleButton(true);   // for the checked look of the current tool
             connect(button->onClick, [this, command](Control&) {

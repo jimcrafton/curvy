@@ -161,6 +161,45 @@ TEST(SettingsFile, TheDockAreasRoundTrip) {
     EXPECT_FALSE(back.docks[2].collapsed);
 }
 
+TEST(SettingsFile, aToolChoiceAddsOneAndTheOthersFadeSoTheListFollowsRecentHabits) {
+    Settings settings;
+    EXPECT_TRUE(settings.mostUsedTools(8).empty());
+    settings.useTool("select");
+    settings.useTool("select");
+    settings.useTool("pencil");
+    EXPECT_DOUBLE_EQ(2.0 * Settings::kToolUsageDecay, settings.toolUsage["select"]);
+    EXPECT_DOUBLE_EQ(1.0, settings.toolUsage["pencil"]);
+    EXPECT_EQ((std::vector<std::string>{"select", "pencil"}), settings.mostUsedTools(8));
+    EXPECT_EQ((std::vector<std::string>{"select"}), settings.mostUsedTools(1));
+
+    for (int i = 0; i < 3; ++i) {
+        settings.useTool("pencil");
+    }
+    EXPECT_EQ("pencil", settings.mostUsedTools(8).front()) << "recent use wins over older";
+
+    settings.useTool("dimension");
+    for (int i = 0; i < 300; ++i) {
+        settings.useTool("select");
+    }
+    EXPECT_EQ(0u, settings.toolUsage.count("dimension")) << "a tool not used for long is forgotten";
+}
+
+TEST(SettingsFile, theToolUsageRoundTripsAndBadValuesAreSkipped) {
+    const auto file = curvytest::tempFile("curvy_test_toolusage.json5");
+    std::filesystem::remove(file);
+    Settings settings;
+    settings.useTool("select");
+    settings.useTool("paintbrush");
+    ASSERT_TRUE(settings.save(file.u8string()));
+    const Settings back = Settings::load(file.u8string());
+    std::filesystem::remove(file);
+    EXPECT_EQ(settings.toolUsage, back.toolUsage);
+
+    Settings bad;
+    bad.fromText("{ toolUsage: { select: 3, pencil: 'lots', zoom: -1 } }");
+    EXPECT_EQ((std::map<std::string, double>{{"select", 3.0}}), bad.toolUsage);
+}
+
 TEST(SettingsFile, UnknownAndOutOfRangeValuesAreSkipped) {
     Settings bad;
     bad.fromText("{ appearance: { theme: 'neon', canvasBackground: 'red', propertyTextSize: 99, uiTextSize: 'huge' }, pen: { spaceTapMs: 5 }, "

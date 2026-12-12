@@ -131,6 +131,13 @@ namespace curvy {
         std::vector<std::string> recentScripts;
         // Puts `path` first in recentScripts (once), dropping the oldest past kRecentScripts.
         void addRecentScript(const std::string& path);
+        // How often each tool (by id) was chosen, leaning on recent use: the current tool button's list of the most used (docs/shell-plan.md S2).
+        std::map<std::string, double> toolUsage;
+        static constexpr double kToolUsageDecay = 0.98;
+        // A choice of a tool: it gets 1 more and every other tool's count is multiplied by kToolUsageDecay (a count too small to matter goes).
+        void useTool(const std::string& toolId);
+        // The ids with the highest counts, the most used first (equal counts by id), at most `count` of them.
+        std::vector<std::string> mostUsedTools(std::size_t count) const;
         WindowPlacement window;
         DockArea docks[dockCount];
         std::vector<PanelState> panels;

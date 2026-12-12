@@ -9,6 +9,9 @@
 
 namespace curvy {
 
+    // The icon of a tool command ("tool.select": "icons/tool-select.svg"), "" for a tool without one (the trace tools).
+    std::string toolIcon(const std::string& command);
+
     // The toolbox in the left dock (docs/shell-plan.md S4, docs/mockups/toolDock.html): one button per tool command, in two columns. A view: it
     // loads toolDock.newui as its own child and belongs to the view it is added to (the left dock's body). It runs nothing itself: a click
     // fires onChosen with the button's command.

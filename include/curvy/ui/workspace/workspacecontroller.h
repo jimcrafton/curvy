@@ -300,6 +300,13 @@ namespace curvy {
         // The logo's card (app.about) and the figures it shows, gathered now.
         AboutCard& aboutCard() { return *aboutCard_; }
         SystemStats aboutStats();
+        // The current tool button's drop-down (docs/shell-plan.md S2): the tools used most (Settings::toolUsage), at least kToolMenuLeast
+        // (the built tools in the toolbox's order fill it up) and at most kToolMenuMost, then "All tools...", the palette opened on "tools".
+        static constexpr std::size_t kToolMenuLeast = 5;
+        static constexpr std::size_t kToolMenuMost = 8;
+        std::vector<std::string> toolMenuTools();
+        std::vector<PanelMenuEntry> toolMenuEntries();
+        newui::ToolbarButton& toolButton() { return *toolButton_; }
         // The left dock's tool buttons, and the hint bar line a button shows while the pointer is on it.
         Toolbox& toolbox() { return *toolbox_; }
         std::string toolboxHint(const std::string& command) const;
@@ -403,6 +410,10 @@ namespace curvy {
         void showTopBarMenu(newui::View& button, const std::vector<PanelMenuEntry>& entries);
         // The toolbox in the left dock, which is made exactly as wide as it.
         void bindToolbox();
+        // The current tool's icon and name on the top bar's tool button, which is sized to the name.
+        void showCurrentTool();
+        // The command palette, with `search` already typed; runs what is chosen.
+        void openPalette(const std::string& search);
         void toggleAbout();
         void focusCanvas();
         void paintTop(BLContext& ctx) const;
@@ -459,6 +470,7 @@ namespace curvy {
         newui::Label* documentName_ = nullptr;
         AboutCard* aboutCard_ = nullptr;   // owned by the canvas
         Toolbox* toolbox_ = nullptr;       // owned by the left dock's body
+        newui::ToolbarButton* toolButton_ = nullptr;   // the top bar's current tool button
         std::string toolboxHintShown_;     // the hint a toolbox button put in the hint bar, taken away when the pointer leaves it
         WorkspaceModel* model_ = nullptr;   // owned by the Controller base (setModel)
         newui::Connections connections_;

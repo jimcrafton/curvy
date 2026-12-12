@@ -72,7 +72,7 @@ Each step: mockup approved, `.newui` regenerated from it where it has one (`html
 **Built 2026-12-12** (not committed). What differs from the list below:
 - The converter input is `docs/mockups/shellTopBar.html` (and `aboutCard.html` for the card), excerpts of `shell.html`; `topBar` and
   `Resources/aboutCard.newui` come from them, with the icons, the logo's text and theme roles in place of the mockup's fixed colours added
-  by hand. `toolButton` and `colorButton` are not in the bar yet: S2 and S3 add them.
+  by hand. `toolButton` and `colorButton` are not in the bar yet: S2 and S3 add them (S2 is built).
 - Commands added so each line is one: `panels.<id>` (a switch per panel), `panels.resetLayout`, `app.about`, `script.run`,
   `script.openFolder`; `view.toolbar`, `view.graph`, `view.timeline` became switches. Recent and folder scripts are files, not commands (the
   registry takes no argument). The View menu has no Full-screen line (not built).
@@ -98,6 +98,16 @@ Each step: mockup approved, `.newui` regenerated from it where it has one (`html
 - Tests: a GUI script per drop-down (opens, a check entry toggles its panel, Esc closes); unit test of the About numbers source.
 
 ### S2. Current tool button (WR-15)
+
+**Built 2026-12-12** (not committed). What differs from the list below:
+- `toolButton` (a `ToolbarButton` before `viewButton`, from `docs/mockups/shellTopBar.html`) shows the tool's icon (`toolIcon()`, the toolbox's
+  table; the trace tools have none) and title; `WorkspaceController::showCurrentTool` sizes it to the name. No caret.
+- `Settings::toolUsage` (the `toolUsage` group, tool id to count), `useTool(id)` (counts every `onCurrentChanged`, whatever chose the tool:
+  a key, a ring, the toolbox, a script) and `mostUsedTools(n)`. A count below 0.01 is dropped.
+- The drop-down lists 5 to 8 tools (`kToolMenuLeast`, `kToolMenuMost`): the most used that are built, filled up from the toolbox's order
+  while there is no habit yet; the current one ticked, each with its key. "All tools..." opens the palette with "tools" already typed
+  (`chooseCommand`'s new `search` argument), which lists the commands of the Tools category.
+- Not in the `curvy` Python module.
 
 - Shows the current tool's icon and name; follows `ToolRegistry::onCurrentChanged`.
 - Usage counts per tool in the settings file (`Settings`, saved like the snap flags); each choice adds 1 and multiplies the others by 0.98, so the

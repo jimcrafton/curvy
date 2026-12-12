@@ -162,6 +162,36 @@ namespace curvy {
         }
     }
 
+    void Settings::useTool(const std::string& toolId) {
+        if (toolId.empty()) {
+            return;
+        }
+        constexpr double kForgotten = 0.01;   // about 230 choices of other tools after a single use
+        for (auto it = toolUsage.begin(); it != toolUsage.end();) {
+            if (it->first == toolId) {
+                ++it;
+                continue;
+            }
+            it->second *= kToolUsageDecay;
+            if (it->second < kForgotten) {
+                it = toolUsage.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        toolUsage[toolId] += 1.0;
+    }
+
+    std::vector<std::string> Settings::mostUsedTools(std::size_t count) const {
+        std::vector<std::pair<std::string, double>> ranked(toolUsage.begin(), toolUsage.end());
+        std::stable_sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+        std::vector<std::string> ids;
+        for (std::size_t i = 0; i < ranked.size() && ids.size() < count; ++i) {
+            ids.push_back(ranked[i].first);
+        }
+        return ids;
+    }
+
     void Settings::resetPage(SettingsPage page) {
         const Settings defaults;
         switch (page) {
@@ -332,6 +362,12 @@ namespace curvy {
         }
         b["recentScripts"] = b.pop();
         b["scriptEditor"] = b.pop();
+
+        b.push_object();
+        for (const auto& [tool, uses] : toolUsage) {
+            number(tool.c_str(), uses);
+        }
+        b["toolUsage"] = b.pop();
 
         if (window.known()) {
             b.push_object();
@@ -504,6 +540,16 @@ namespace curvy {
                             editorColors[std::string(std::string_view(name))] = rgb;
                         }
                     }
+                }
+            }
+        }
+        json5::value usage;
+        if (group(root, "toolUsage", usage)) {
+            toolUsage.clear();
+            for (auto [tool, uses] : json5::object_view(usage)) {
+                const double value = uses.is_number() ? uses.get<double>() : 0.0;
+                if (!std::string_view(tool).empty() && std::isfinite(value) && value > 0.0) {
+                    toolUsage[std::string(std::string_view(tool))] = value;
                 }
             }
         }
