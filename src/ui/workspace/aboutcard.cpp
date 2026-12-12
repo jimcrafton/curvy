@@ -16,7 +16,7 @@ namespace curvy {
         constexpr float kHeight = 330.0f;
         constexpr const char* kValueNames[AboutCard::kRows] = {
             "versionValue", "librariesValue", "pythonValue", "appMemoryValue", "artworkMemoryValue",
-            "shapesValue", "cookValue", "frameValue", "threadsValue",
+            "shapesValue", "cookValue", "paintValue", "threadsValue",
         };
     }
 
@@ -70,6 +70,21 @@ namespace curvy {
             content_->setBounds(Rect(0.0f, 0.0f, kWidth, kHeight));
         }
         setVisible(true);
+        stopRefreshing();
+        RunLoop& loop = RunLoop::current();
+        if (loop) {   // a test has no run loop: it calls refresh() itself
+            loop_ = &loop;
+            timer_ = loop.postDelayed(this, kRefresh, [this]() {
+                refresh();
+                return false;   // again, until close() stops it
+            });
+        }
+    }
+
+    void AboutCard::refresh() {
+        SystemStats stats = stats_;
+        statsWanted.syncCallFirst(*this, stats);
+        setStats(stats);
     }
 
     void AboutCard::setStats(const SystemStats& stats) {
@@ -83,7 +98,23 @@ namespace curvy {
     }
 
     void AboutCard::close() {
+        stopRefreshing();
         setVisible(false);
+    }
+
+    void AboutCard::stopRefreshing() {
+        if (loop_ != nullptr && timer_ != RunLoop::kInvalidTimerHandle) {
+            loop_->cancelDelayed(timer_);
+        }
+        timer_ = RunLoop::kInvalidTimerHandle;
+    }
+
+    void AboutCard::beforeDestruction() {
+        stopRefreshing();
+        if (loop_ != nullptr) {
+            loop_->cancelPosts(this);
+        }
+        SubView::beforeDestruction();
     }
 
     bool AboutCard::contains(const Point& pt) const {

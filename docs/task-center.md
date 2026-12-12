@@ -68,7 +68,8 @@ in by hand, with theme `textRole`s (`ControlText`, `MutedText`) in place of the 
 
 `ActivityPanel` (`include/curvy/ui/workspace/activitypanel.h`, `Resources/activityPanel.newui` from `docs/mockups/activityPanel.html`), panel id
 `activity`, the last row of the panel table (so saved layouts keep the other panels where they were), collapsed by default. Shown by
-`panel.activity` and by the badge (`WorkspaceController::showActivityPanel`: right dock shown, not user-hidden, expanded).
+`panels.activity` (which expands a panel it shows) and by the badge (`WorkspaceController::showActivityPanel`: right dock shown, not
+user-hidden, expanded).
 
 - **Tasks**: one row per `TaskCenter::tasks()` entry (`ActivityTaskItem`: label, state or "running 42%" at the right, a thin accent bar
   along the bottom while it runs; failed in red, cancelled in amber). Buttons: **Cancel** (the selected task; the running one when none is

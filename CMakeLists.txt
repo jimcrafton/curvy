@@ -200,20 +200,17 @@ add_library(curvy_core STATIC
 target_include_directories(curvy_core PUBLIC include)
 target_include_directories(curvy_core PRIVATE src)
 target_compile_definitions(curvy_core PUBLIC CURVY_VERSION="${PROJECT_VERSION}")
-# The About card's commits, read at configure time (only systemstats.cpp sees them, so a new hash rebuilds one file).
-function(curvyShortCommit folder result)
-    set(hash "")
-    if(GIT_FOUND)
-        execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse --short HEAD WORKING_DIRECTORY "${folder}"
-                        OUTPUT_VARIABLE hash OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-    endif()
-    set(${result} "${hash}" PARENT_SCOPE)
-endfunction()
-curvyShortCommit("${CMAKE_SOURCE_DIR}" CURVY_COMMIT)
-curvyShortCommit("${CMAKE_SOURCE_DIR}/3rdparty/newui" CURVY_NEWUI_COMMIT)
-curvyShortCommit("${CMAKE_SOURCE_DIR}/3rdparty/jitnodes" CURVY_JITNODES_COMMIT)
-set_source_files_properties(src/services/systemstats.cpp PROPERTIES COMPILE_DEFINITIONS
-    "CURVY_COMMIT=\"${CURVY_COMMIT}\";CURVY_NEWUI_COMMIT=\"${CURVY_NEWUI_COMMIT}\";CURVY_JITNODES_COMMIT=\"${CURVY_JITNODES_COMMIT}\";CURVY_BUILD_CONFIG=\"$<LOWER_CASE:$<CONFIG>>\"")
+# The About card's commits, read on every build into a header only systemstats.cpp includes (rewritten only when a commit changed, so
+# then only that file rebuilds).
+set(CURVY_BUILDINFO_DIR "${CMAKE_BINARY_DIR}/generated/buildinfo")
+add_custom_target(curvyBuildInfo ALL
+    COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}" "-DOUTPUT=${CURVY_BUILDINFO_DIR}/curvyBuildInfo.h" "-DCONFIG=$<CONFIG>"
+            "-DGIT_EXECUTABLE=${GIT_EXECUTABLE}" -P "${CMAKE_SOURCE_DIR}/cmake/curvyBuildInfo.cmake"
+    BYPRODUCTS "${CURVY_BUILDINFO_DIR}/curvyBuildInfo.h"
+    COMMENT "Reading the commits for the About card"
+    VERBATIM)
+add_dependencies(curvy_core curvyBuildInfo)
+target_include_directories(curvy_core PRIVATE "${CURVY_BUILDINFO_DIR}")
 # Save as default in the ring designer writes the shipped Resources/rings.json5 here (developer builds only).
 target_compile_definitions(curvy_core PRIVATE CURVY_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 target_link_libraries(curvy_core PUBLIC newui lex jitnodes::jitnodes jitnodesPython pybind11::embed zlib_static windowscodecs ole32)

@@ -155,6 +155,7 @@ namespace curvy {
         hintKeys_ = nullptr;
         hintInfo_ = nullptr;
         documentName_ = nullptr;
+        documentUnsaved_ = nullptr;
         aboutCard_ = nullptr;
         toolbox_ = nullptr;
         toolButton_ = nullptr;
@@ -281,6 +282,7 @@ namespace curvy {
         hintKeys_ = find<Label>(frame_, "hintKeys");
         hintInfo_ = find<Label>(frame_, "hintInfo");
         documentName_ = find<Label>(frame_, "documentName");
+        documentUnsaved_ = find<Label>(frame_, "documentUnsaved");
 
         model_ = new WorkspaceModel();
         setModel(model_);
@@ -409,7 +411,7 @@ namespace curvy {
             panels_->add({"pyeditor", "Python Script Editor", DockSide::Right, false, editorPanel_});
         }
         // Set now and then; last, so it moves no other panel.
-        panels_->add({"timeline", "Timeline", DockSide::Right, true, timelinePanel_});
+        panels_->add({"timeline", "Frame range", DockSide::Right, true, timelinePanel_});   // the id from when it was called Timeline: saved layouts match it
         // Added after the timeline, so a saved layout from before keeps every other panel where it was.
         panels_->add({"activity", "Activity", DockSide::Right, true, activityPanel_});
         // The timeline's panels (stage 6), after Activity for the same reason. The Preview is collapsed while the canvas shows the page.
@@ -518,10 +520,13 @@ namespace curvy {
         toolbox_ = new Toolbox();
         toolbox_->setLayoutParams(std::make_unique<FlexLayoutParams>(1.0f));
         body->addChild(toolbox_);
-        panels_->setDockFixedSize(DockSide::Left, toolbox_->preferredWidth());
-        for (const std::string& command : toolbox_->commands()) {
-            toolbox_->setBuilt(command, commandWired(command));
+        if (toolbox_->loaded()) {
+            panels_->setDockFixedSize(DockSide::Left, toolbox_->preferredWidth());
+        } else {
+            activity_->log().error("toolbox", "Resources/toolDock.newui did not load: the toolbox is empty");
         }
+        showToolsBuilt();
+        listen(commands_->registry().onChanged, [this]() { showToolsBuilt(); });
         connect(toolbox_->onChosen, [this](Toolbox&, const std::string& command) {
             runCommand(command);
             focusCanvas();   // the button would keep the focus, and the next key belongs to the canvas
@@ -544,6 +549,15 @@ namespace curvy {
         });
     }
 
+    void WorkspaceController::showToolsBuilt() {
+        if (toolbox_ == nullptr) {
+            return;
+        }
+        for (const std::string& command : toolbox_->commands()) {
+            toolbox_->setBuilt(command, commandWired(command));
+        }
+    }
+
     std::string WorkspaceController::toolboxHint(const std::string& command) const {
         const CommandRegistry::Entry* entry = commands().find(command);
         if (entry == nullptr) {
@@ -559,15 +573,18 @@ namespace curvy {
 
     void WorkspaceController::bindTopBar() {
         aboutCard_ = new AboutCard();
-        canvas_->addChild(aboutCard_);
+        canvas_->addChild(aboutCard_);   // after the graph overlay, so it draws and takes presses above it
+        input_->setAboutCard(aboutCard_);
+        if (!aboutCard_->loaded()) {
+            activity_->log().error("about", "Resources/aboutCard.newui did not load: the About card is empty");
+        }
         connect(aboutCard_->onDismissed, [this](AboutCard&) {
             focusCanvas();
             return SyncReturn(SyncReturn::Handled);
         });
-        listen(document_.onGraphChanged, [this]() {
-            if (aboutCard_ != nullptr && aboutCard_->isOpen()) {
-                aboutCard_->setStats(aboutStats());
-            }
+        connect(aboutCard_->statsWanted, [this](AboutCard&, SystemStats& stats) {
+            stats = aboutStats();
+            return SyncReturn(SyncReturn::Handled);
         });
         // A button that was clicked keeps the keyboard focus and would take the next Space, which belongs to the canvas.
         if (auto* logo = find<ToolbarButton>(frame_, "appLogo")) {
@@ -751,6 +768,7 @@ namespace curvy {
         show(hintKeys_, model_->hintKeys(), false);
         show(hintInfo_, model_->hintInfo(), false);
         show(documentName_, model_->documentName(), true);
+        show(documentUnsaved_, model_->documentUnsaved() ? "\xE2\x80\xA2" : "", true);   // the amber dot, U+2022
         for (View* bar : bars) {
             bar->updateLayout();
         }
@@ -823,9 +841,6 @@ namespace curvy {
         commands_->add(*this, "app.about", "About curvy: versions, memory and timings", "View", [this] { toggleAbout(); }).allowedWhileBusy = true;
         scripting_->registerCommands();
         commands_->add(*this, "select.by", "Select by...", "Select", [this] { showSelectPanel(); });
-        commands_->add(*this, "panel.activity", "Activity panel: background tasks and messages", "View", [this] { showActivityPanel(); }).allowedWhileBusy = true;
-        commands_->add(*this, "panel.preview", "Preview panel: the page at the playhead", "View", [this] { showDockPanel(previewPanel_); }).allowedWhileBusy = true;
-        commands_->add(*this, "panel.xsheet", "Xsheet panel: the exposure sheet", "View", [this] { showDockPanel(xsheetPanel_); }).allowedWhileBusy = true;
         CommandRegistry::Entry& cancelAll = commands_->add(*this, "tasks.cancelAll", "Cancel all background tasks", "File", [this] {
             const std::size_t pending = activity_->tasks().pending();
             activity_->tasks().cancelAll();

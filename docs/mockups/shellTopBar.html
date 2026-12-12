@@ -5,7 +5,7 @@
 <title>curvy top bar (converter input, shell plan S1)</title>
 <!-- The top bar of docs/mockups/shell.html as html2newui.py reads it: the logo, the name, the document name, the space and the View /
      Panels / Scripts buttons, and the current tool button (S2: its icon and the tool's name; WorkspaceController sizes it to the name).
-     The colour button and the middle come with S3 and S8.
+     The colour button and the middle come with S3 and S8. documentUnsaved, the amber dot, shows while the document has unsaved changes.
      python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/shellTopBar.html -o <scratch>/topBar.newui --fragment
      The result is the topBar of Resources/workspace.newui; the buttons' icon, iconSize and the logo's text are added there by hand
      (the converter writes a canvas as a placeholder with neither). -->
@@ -14,6 +14,7 @@
   #topBar { height: 32px; display: flex; align-items: center; gap: 8px; padding: 6px; }
   #appLogo { width: 26px; height: 26px; }
   #appName { font-size: 13px; font-weight: bold; }
+  #documentUnsaved { color: #FFB454; }
   #topBarSpace { flex-grow: 1; }
   .tb { width: 34px; height: 28px; }
   #toolButton { width: 96px; height: 28px; }
@@ -24,6 +25,7 @@
     <canvas id="appLogo" data-newui-type="ToolbarButton" title="About curvy"></canvas>
     <span id="appName">curvy</span>
     <span id="documentName">skyDreamer.curvy</span>
+    <span id="documentUnsaved">&bull;</span>
     <span id="topBarSpace"></span>
     <canvas id="toolButton" data-newui-type="ToolbarButton" title="Current tool: click for the tools you use most"></canvas>
     <canvas class="tb" id="viewButton" data-newui-type="ToolbarButton" title="Toolbox, Graph, Timeline"></canvas>

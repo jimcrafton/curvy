@@ -176,10 +176,10 @@ namespace curvy {
         // The background tasks and the message log; valid from frameDidLoad until the root view is freed.
         ActivityController& activity() { return *activity_; }
         ActivityPanel& activityPanel() { return *activityPanel_; }
-        // panel.activity: shows the right dock and the Activity panel, expanded (the hint bar's badge does it too).
+        // Shows the right dock and the Activity panel, expanded: the hint bar's badge (panels.activity does it from the menus).
         void showActivityPanel();
-        // The timeline's panels in the right dock (stage 6); panel.preview / panel.xsheet show them expanded. The Preview panel also opens
-        // while the timeline's full view has the canvas area, and goes back to how it was afterwards.
+        // The timeline's panels in the right dock (stage 6). The Preview panel also opens while the timeline's full view has the canvas area,
+        // and goes back to how it was afterwards. showDockPanel shows the dock and the panel, expanded.
         // @reflect ignore=true
         PreviewPanel& previewPanel() { return *previewPanel_; }
         // @reflect ignore=true
@@ -347,6 +347,7 @@ namespace curvy {
             return entry != nullptr && !entry->planned;
         }
         const CommandRegistry& commands() const { return commands_->registry(); }
+        CommandsController& commandsController() { return *commands_; }
 
         // One step back or forward in the document's history (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z); the graph panel is shown again so it follows.
         // False when there was nothing to do.
@@ -410,6 +411,8 @@ namespace curvy {
         void showTopBarMenu(newui::View& button, const std::vector<PanelMenuEntry>& entries);
         // The toolbox in the left dock, which is made exactly as wide as it.
         void bindToolbox();
+        // Lights the toolbox's buttons whose command is registered and not only planned; again whenever the registry changes.
+        void showToolsBuilt();
         // The current tool's icon and name on the top bar's tool button, which is sized to the name.
         void showCurrentTool();
         // The command palette, with `search` already typed; runs what is chosen.
@@ -468,6 +471,7 @@ namespace curvy {
         newui::Label* hintKeys_ = nullptr;
         newui::Label* hintInfo_ = nullptr;
         newui::Label* documentName_ = nullptr;
+        newui::Label* documentUnsaved_ = nullptr;   // the amber dot after the name
         AboutCard* aboutCard_ = nullptr;   // owned by the canvas
         Toolbox* toolbox_ = nullptr;       // owned by the left dock's body
         newui::ToolbarButton* toolButton_ = nullptr;   // the top bar's current tool button

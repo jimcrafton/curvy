@@ -126,6 +126,31 @@ TEST_F(CommandRegistryTest, replaceMovesAnEntryToItsNewOwner) {
     EXPECT_EQ(registry.find("my.mark")->owner, &second.component());
 }
 
+TEST_F(CommandRegistryTest, everyAddReplaceAndRemoveIsToldAndAReplacedPlannedCommandIsBuilt) {
+    int changes = 0;
+    auto connection = registry.onChanged.add([&changes](curvy::CommandRegistry&) {
+        ++changes;
+        return newui::SyncReturn::Ignored;
+    });
+    add("tool.rect", "Rectangle", "Tools", [] {}).planned = true;
+    EXPECT_EQ(changes, 1);
+    TestOwner builder;
+    registry.replace(builder.component(), "tool.rect", "Rectangle", "Tools", [] {});
+    EXPECT_EQ(changes, 2);
+    EXPECT_FALSE(registry.find("tool.rect")->planned);
+    EXPECT_TRUE(registry.remove("tool.rect"));
+    EXPECT_EQ(changes, 3);
+    EXPECT_FALSE(registry.remove("tool.rect"));
+    EXPECT_EQ(changes, 3) << "nothing removed, nothing told";
+
+    {
+        TestOwner script;
+        registry.add(script.component(), "my.mark", "Mark", "Script", [] {});
+        EXPECT_EQ(changes, 4);
+    }
+    EXPECT_EQ(changes, 5) << "the owner went, and its command";
+}
+
 TEST(CommandRegistryLifetime, aRegistryThatGoesFirstLeavesItsOwnersAlone) {
     TestOwner owner;
     {

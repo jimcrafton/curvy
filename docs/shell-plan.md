@@ -77,8 +77,14 @@ Each step: mockup approved, `.newui` regenerated from it where it has one (`html
   `script.openFolder`; `view.toolbar`, `view.graph`, `view.timeline` became switches. Recent and folder scripts are files, not commands (the
   registry takes no argument). The View menu has no Full-screen line (not built).
 - Reset panel layout docks, shows, reorders and re-collapses every panel; heights the user dragged are kept.
-- About card: the commits are read when CMake configures. It closes with Escape, its x, or the logo; a press elsewhere does not close it.
-  Frame time is the canvas's last `paint()`. Not in the `curvy` Python module yet (`SystemStats` is plain data, ready for it).
+- About card: the commits are read on every build (`cmake/curvyBuildInfo.cmake` writes `curvyBuildInfo.h`, rewritten only when a commit
+  changed). It closes with Escape, its x, the logo, or a press on the canvas outside it (a press on the graph view does not, as for the
+  options card). It sits on the canvas after the graph overlay, so it shows and takes clicks above the graph. "Canvas paint" is the
+  canvas's last `paint()`. While open it refreshes once a second (`AboutCard::statsWanted`), not on edits. Not in the `curvy` Python module
+  yet (`SystemStats` is plain data, ready for it).
+- Review fix-up (2026-12-12, after S2): the Timeline panel is titled "Frame range"; `panel.activity` / `panel.preview` / `panel.xsheet`
+  removed, `panels.<id>` expands what it shows; the top bar's amber dot after the document name while there are unsaved changes; the
+  toolbox's buttons follow `CommandRegistry::onChanged`; a missing `aboutCard.newui` / `toolDock.newui` is an Activity log error.
 - The Document panel's Memory section is gone; `DocumentStats` keeps the document's counts, the process memory moved to `processMemoryBytes()`.
 
 - `Resources/workspace.newui` `topBar`: replace the five text toggles (`toolbarToggle`, `propertiesToggle`, `scriptsToggle`, `graphToggle`,

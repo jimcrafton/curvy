@@ -1,8 +1,10 @@
 #include "curvy/ui/tools/toolbox.h"
 
 #include "curvy/ui/tools/tool.h"
+#include "curvy/ui/workspace/commandscontroller.h"
 #include "curvy/ui/workspace/panelscontroller.h"
 #include "curvy/ui/workspace/workspacecontroller.h"
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <newui/rootview.h>
@@ -104,6 +106,29 @@ TEST_F(ToolboxTest, aPlannedToolTakesNoClickAndItsHintSaysItIsNotBuilt) {
     EXPECT_EQ(window().toolboxHint("tool.rect"), "Rectangle: not built yet");
     EXPECT_EQ(window().toolboxHint("tool.select"), "Select tool (V)");
     EXPECT_EQ(window().toolboxHint("tool.paintbrush"), "Paintbrush (Shift+B)");
+}
+
+TEST_F(ToolboxTest, aRealPointerOnAPlannedToolSaysItIsNotBuilt) {
+    open();
+    newui::ToolbarButton& rect = *window().toolbox().button("tool.rect");
+    ASSERT_FALSE(rect.isEnabled());
+    const newui::Rect box = rect.getClientBounds();
+    const newui::Point at = rect.mapTo(frame_.rootView(), newui::Point(box.left() + box.width() * 0.5f, box.top() + box.height() * 0.5f));
+    ::SendMessage(frame_.rootView().windowHandle(), WM_MOUSEMOVE, 0, MAKELPARAM(int(at.x), int(at.y)));
+    EXPECT_EQ(window().workspace().hintKeys(), "Rectangle: not built yet");
+}
+
+TEST_F(ToolboxTest, aToolRegisteredLaterLightsUpAndGoesDarkWhenItGoes) {
+    open();
+    newui::ToolbarButton& rect = *window().toolbox().button("tool.rect");
+    ASSERT_FALSE(rect.isEnabled());
+    {
+        TestOwner owner;
+        window().commandsController().registry().replace(owner.component(), "tool.rect", "Rectangle", "Tools", [] {});
+        EXPECT_TRUE(rect.isEnabled()) << "built where the planned one stood";
+        EXPECT_EQ(window().toolboxHint("tool.rect"), "Rectangle");
+    }
+    EXPECT_FALSE(rect.isEnabled()) << "its owner went, and the command with it";
 }
 
 TEST_F(ToolboxTest, theHoverLineGoesWhenThePointerLeavesUnlessSomethingElseWasSaidSince) {

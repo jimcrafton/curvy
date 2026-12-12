@@ -3,8 +3,8 @@ r"""GUI check of the timeline strip, with real mouse and keyboard.
     python tests\gui\test_curvy_timeline.py --exe out\build\x64-release\curvy.exe
 
 The View ring's Timeline slot (M) and the top bar's Timeline button show and hide the bottom dock, which holds the timeline. Its buttons, frame
-field and ruler move the playhead, Play runs it, and after a click or Return the keyboard is back with the canvas. The right dock's Timeline
-panel sets the frame range, the frame rate and the work range.
+field and ruler move the playhead, Play runs it, and after a click or Return the keyboard is back with the canvas. The right dock's Frame range
+panel (id "timeline") sets the frame range, the frame rate and the work range.
 """
 import os
 import sys
@@ -17,7 +17,7 @@ from curvyCase import CurvyCase
 
 
 class TimelineGui(CurvyCase):
-    # The Timeline panel at the top of the right dock, open, and nothing under it that would push it out of the window.
+    # The Frame range panel at the top of the right dock, open, and nothing under it that would push it out of the window.
     SETTINGS = ("{ panels: { timeline: { collapsed: false }, document: { collapsed: true }, node: { collapsed: true }, transform: { collapsed: true }, "
                 "toolOptions: { hidden: true }, select: { hidden: true }, assets: { collapsed: true }, pyconsole: { collapsed: true }, "
                 "pyeditor: { collapsed: true } } }")

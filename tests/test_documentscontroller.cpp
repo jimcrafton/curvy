@@ -109,6 +109,23 @@ TEST_F(DocumentsControllerTest, anOpenSaysEachStepInOrderAndBringsTheSavedGraphV
     EXPECT_EQ(said(), "Opened " + file_.filename().u8string());
 }
 
+TEST_F(DocumentsControllerTest, theTopBarShowsTheUnsavedDotWhileThereAreChangesAndASaveTakesItAway) {
+    auto* dot = dynamic_cast<newui::Label*>(frame_.rootView().findView("documentUnsaved"));
+    ASSERT_NE(nullptr, dot);
+    window().newDocument("Dot", 612.0f, 792.0f);
+    EXPECT_EQ("", dot->text()) << "a new document has nothing to save";
+    window().document().addLayer();
+    EXPECT_TRUE(window().document().isModified());
+    EXPECT_EQ("\xE2\x80\xA2", dot->text());
+    EXPECT_TRUE(window().workspace().documentUnsaved());
+    std::filesystem::remove(file_);
+    runUntilIdle([this]() { window().saveFile(file_.u8string()); });
+    ASSERT_TRUE(std::filesystem::exists(file_));
+    EXPECT_EQ("", dot->text());
+    window().document().addLayer();
+    EXPECT_EQ("\xE2\x80\xA2", dot->text()) << "and comes back with the next change";
+}
+
 TEST_F(DocumentsControllerTest, whileBusyNothingElseOpensOrSavesOrCloses) {
     window().newDocument("Busy", 612.0f, 792.0f);
     controller().setBusy(true, "A script is running");
@@ -369,7 +386,7 @@ TEST_F(DocumentsControllerTest, theCommandAndTheBadgeOpenTheActivityPanel) {
     curvy::ActivityPanel& panel = window().activityPanel();
     layout.setUserHidden("activity", true);
     EXPECT_FALSE(layout.shown("activity"));
-    window().runCommand("panel.activity");
+    window().runCommand("panels.activity");
     EXPECT_TRUE(layout.shown("activity"));
     EXPECT_FALSE(panel.collapsed());
 

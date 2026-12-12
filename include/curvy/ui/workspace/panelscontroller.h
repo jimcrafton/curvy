@@ -87,7 +87,7 @@ namespace curvy {
         const std::vector<PanelSpec>& specs() const { return specs_; }
         // Not put away (it may still be out of context, or in a collapsed dock).
         bool panelShown(const std::string& id) const;
-        // Puts a shown panel away, or shows a hidden one (opening the right dock when it is docked there).
+        // Puts a shown panel away, or shows a hidden one expanded (opening the right dock when it is docked there): the panels.<id> commands.
         void togglePanel(const std::string& id);
         // Every panel back as the table has it: docked in the table's order, shown, collapsed as its row says; the right dock open.
         void resetLayout();

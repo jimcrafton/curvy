@@ -52,7 +52,8 @@ namespace curvy {
         Entry& add(newui::Component& owner, std::string id, std::string title, std::string category, std::function<void()> handler);
 
         // Starts a registered entry over with a new owner, title, category and handler (no keys, always enabled): a script that registers its
-        // command again. Throws std::invalid_argument when the id is not registered. The Entry reference and its position stay.
+        // command again, or one built where a planned one stood (it is no longer planned). Throws std::invalid_argument when the id is not
+        // registered. The Entry reference and its position stay.
         Entry& replace(newui::Component& owner, const std::string& id, std::string title, std::string category, std::function<void()> handler);
 
         // Removes an entry (a script's command); false when there is none. Invalidates every Entry reference and pointer.
@@ -66,6 +67,10 @@ namespace curvy {
         bool run(const std::string& id) const;
 
         const std::deque<Entry>& all() const { return entries_; }
+
+        // After an entry was added, replaced or removed (also when its owner went). For add() and replace() it fires before they return, so
+        // fields the caller sets on the returned Entry (planned, enabled, keys) are not there yet.
+        newui::Delegate<CommandRegistry> onChanged;
         // Entries whose id, title or category contains every word of `text` (case-insensitive), in registration order; all of them for empty text.
         std::vector<const Entry*> search(const std::string& text) const;
 

@@ -64,7 +64,7 @@ Ordered roughly by dependency. Items marked (jit) are changes in jitnodes.
 ### A. Finish the basic timeline (foundation)
 - [x] Port `TimelineBar` from `main` onto `GraphDocument::setTime`; wire `view.timeline` (M), enable the dimmed command (2026-11-28; a top-bar Timeline button instead of a menu item)
 - [x] Play/Stop on a wall-clock timer, loop; set `playing=true` in `fireFrameChanged` (2026-11-28; no default key, by the owner's choice)
-- [x] Document settings, saved: frame range (start/end), work range, fps, edited in the Timeline panel (2026-11-28)
+- [x] Document settings, saved: frame range (start/end), work range, fps, edited in the Timeline panel, titled Frame range since 2026-12-12 (2026-11-28)
 - [x] Frame-drop behaviour on slow cooks (skip frames, never queue: done 2026-11-28); cancelling an in-flight cook is not needed, cooks are synchronous on the main thread (owner, 2026-11-29)
 - [ ] Per-frame result cache so replay of a cooked range is instant (invalidate on graph edit)
 - [ ] Ruler/time axis with ticks, current-frame marker, snapping

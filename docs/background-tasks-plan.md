@@ -45,7 +45,7 @@ can reuse. Planned 2026-11-30 (animation phase 1, "render without holding the do
   errors. Clicking opens the Activity panel.
 - Activity panel: tasks (progress bar, cancel button each), then the log (severity filter, Clear). HTML mockup first, converted with
   `html-mockup-to-newui`.
-- Commands: `tasks.cancelAll`, `panel.activity` (see `docs/command-index.md`).
+- Commands: `tasks.cancelAll`, `panels.activity` (was `panel.activity` until 2026-12-12; see `docs/command-index.md`).
 
 ### Python
 

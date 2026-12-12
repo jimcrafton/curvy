@@ -128,11 +128,11 @@ only the Scripts menu's script files are not, and the tool button's "All tools..
 (S2) shows the current tool and lists the tools used most: every `ToolRegistry::onCurrentChanged` counts in `Settings::toolUsage`
 (`useTool`, which fades the other counts) and saves the settings. The logo's `AboutCard` (a `SubView` owned by the canvas, as the options card is) shows
 `SystemStats` (`services/systemstats.h`: free functions for the versions, process memory and threads, plus the document's counts and the
-canvas's last paint time), refreshed on every graph change while it is open.
+canvas's last paint time), refreshed once a second while it is open (a run loop timer; it asks through `statsWanted`).
 
 **The toolbox** (shell plan S4): a `Toolbox` (`ui/tools/toolbox.h`, a `SubView` loading `Resources/toolDock.newui`) in the left dock's
 `leftAreaBody`, which owns it. Its buttons only fire `onChosen` with their `tool.*` command and `onHover`; `bindToolbox()` runs the command,
-puts the hint in the hint bar, dims the planned tools and marks the current one from `ToolRegistry::onCurrentChanged` (and in `start()`,
+puts the hint in the hint bar, dims the planned tools (again on every `CommandRegistry::onChanged`) and marks the current one from `ToolRegistry::onCurrentChanged` (and in `start()`,
 since the first tool becomes current without that event). The left dock is fixed to the toolbox's width (`PanelsController::setDockFixedSize`).
 
 **Free order.** The root view frees what it owns in the reverse of the order it was made, before any view goes; then the views go; the

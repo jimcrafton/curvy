@@ -22,7 +22,7 @@ namespace curvy {
                                              "timelineWorkEndCaption"};
     }
 
-    TimelinePanel::TimelinePanel() : Panel("timeline", "Timeline") {
+    TimelinePanel::TimelinePanel() : Panel("timeline", "Frame range") {
         View* loaded = Bundle::instance().loadView("timelinePanel");
         auto* content = dynamic_cast<SubView*>(loaded);
         if (content == nullptr) {

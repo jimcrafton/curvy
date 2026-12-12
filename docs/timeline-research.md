@@ -153,12 +153,12 @@ Build stages (each built and tested before the next):
      view came in stage 6). Tests: `TimelineCurvesMath.*`, `TimelineCurvesTest.*` (8), jitnodes `paramValueAtReadsAnotherTimeAndKeepsTheCurrentOne`.
 6. Preview panel and Xsheet panel in the right dock.
    **Done (2026-12-02).** Two right-dock panels after Activity, both collapsed by default, both tear off like the others.
-   - Preview (`PreviewPanel` / `PreviewView`, `Resources/previewPanel.newui`, `panel.preview`): the page at the playhead, drawn by the
+   - Preview (`PreviewPanel` / `PreviewView`, `Resources/previewPanel.newui`, `panels.preview`): the page at the playhead, drawn by the
      document's renderer through its second render view (`RenderNode::renderAt`, cached on geometry, scale, origin, size and renderer
      revision), so the canvas's picture is untouched. Fit, or 100% centred on the selection and panned by dragging. The selected shapes
      are outlined in the accent; a click on a shape selects it (Shift adds), a click on nothing clears. "frame N" follows the time.
      Entering the full view shows the right dock and opens the Preview; leaving puts the panel, its hidden state and the dock back.
-   - Xsheet (`XsheetPanel` / `XsheetView`, `Resources/xsheetPanel.newui`, `panel.xsheet`): a frame column and a column per keyed
+   - Xsheet (`XsheetPanel` / `XsheetView`, `Resources/xsheetPanel.newui`, `panels.xsheet`): a frame column and a column per keyed
      parameter of the timeline's rows (expressions left out), headed by the object's colour chip and "object parameter"; the caption is
      the rows' caption. A held column (every key holds: drawings, switches) writes the value where it changes and a bar while it holds;
      another writes the value on its keys. The playhead's row is highlighted, each second has a stronger line; Follow scrolls to it.

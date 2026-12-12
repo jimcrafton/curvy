@@ -10,7 +10,7 @@ namespace curvy {
     class SketchDocument;
     class TaskCenter;
 
-    // What the app was built from. The commits are read when CMake configures, so they are those of the last configure.
+    // What the app was built from. The commits are read on every build (cmake/curvyBuildInfo.cmake), so they are those of the last build.
     // @reflect ignore=true
     struct BuildVersions {
         std::string curvy;            // "0.1.0"
@@ -31,7 +31,7 @@ namespace curvy {
         std::size_t primitives = 0;
         std::size_t points = 0;
         double lastCookMs = 0.0;
-        double frameMs = 0.0;           // the canvas's last paint; 0 before the first
+        double canvasPaintMs = 0.0;     // how long the canvas's last paint took; 0 before the first
         unsigned threads = 0;           // the process's threads
         std::size_t runningTasks = 0;
         std::size_t queuedTasks = 0;
@@ -42,10 +42,11 @@ namespace curvy {
     unsigned processThreadCount();
 
     // Gathers the figures; a null document or task center leaves its part zero. Cooks the artwork if it needs it.
-    SystemStats systemStats(SketchDocument* document, const TaskCenter* tasks, double frameMs);
+    // processThreadCount() walks every process on the system: keep this out of anything that runs per edit.
+    SystemStats systemStats(SketchDocument* document, const TaskCenter* tasks, double canvasPaintMs);
 
     // The figures as the card's rows, caption and value, in the card's order: version, newui / jitnodes, Python, app memory, artwork
-    // memory, shapes / points, last cook pass, frame time, threads / tasks.
+    // memory, shapes / points, last cook pass, canvas paint, threads / tasks.
     std::vector<std::pair<std::string, std::string>> systemStatsRows(const SystemStats& stats);
     // The rows as text, one "caption: value" a line, for the clipboard.
     std::string systemStatsText(const SystemStats& stats);

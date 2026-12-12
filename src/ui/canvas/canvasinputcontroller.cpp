@@ -1,5 +1,6 @@
 #include "curvy/ui/canvas/canvasinputcontroller.h"
 
+#include "curvy/ui/workspace/aboutcard.h"
 #include "curvy/ui/tools/dimensiontool.h"
 #include "curvy/ui/tools/freehandtool.h"
 #include "curvy/ui/tools/snaptool.h"
@@ -332,6 +333,9 @@ namespace curvy {
         zooming_ = false;
         if (perspectivePicker_ != nullptr && perspectivePicker_->isOpen() && !perspectivePicker_->contains(pt)) {
             perspectivePicker_->close();
+        }
+        if (aboutCard_ != nullptr && aboutCard_->isOpen() && !aboutCard_->contains(pt)) {
+            aboutCard_->close();
         }
         if (optionsCard_ != nullptr && optionsCard_->isOpen() && !optionsCard_->contains(pt)) {
             const Tool* cardTool = tools_.find(optionsCard_->toolId());

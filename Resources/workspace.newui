@@ -107,6 +107,24 @@
             textAlignment: "Left",
             bounds: {
               type: "Rect",
+              pos: { type: "Point", x: 89, y: 7 },
+              size: { type: "Size", width: 2, height: 17 }
+            },
+            name: "documentUnsaved",
+            style: {
+              type: "LabelStyle",
+              text: "",
+              wordWrap: false,
+              textColor: "#ffb454",
+              textAlignment: "Left"
+            }
+          },
+          {
+            type: "Label",
+            text: "",
+            textAlignment: "Left",
+            bounds: {
+              type: "Rect",
               pos: { type: "Point", x: 91, y: 7 },
               size: { type: "Size", width: 1008, height: 17 }
             },

@@ -14,6 +14,9 @@ namespace curvy {
         bool documentOpen() const { return documentOpen_; }
         const std::string& documentName() const { return documentName_; }
         void setDocument(bool open, const std::string& name);
+        // Unsaved changes: the top bar's amber dot after the name. Follows what the window title shows.
+        bool documentUnsaved() const { return documentOpen_ && documentUnsaved_; }
+        void setDocumentUnsaved(bool unsaved);
 
         void setRing(const std::string& title);   // "" when no ring is open
         void setSpaceDown(bool down);
@@ -30,6 +33,7 @@ namespace curvy {
 
         bool documentOpen_ = false;
         std::string documentName_;
+        bool documentUnsaved_ = false;
         std::string tool_ = "Select";
         std::string ring_;
         bool spaceDown_ = false;

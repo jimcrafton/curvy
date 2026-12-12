@@ -18,6 +18,13 @@ namespace curvy {
         touch();
     }
 
+    void WorkspaceModel::setDocumentUnsaved(bool unsaved) {
+        if (unsaved != documentUnsaved_) {
+            documentUnsaved_ = unsaved;
+            touch();
+        }
+    }
+
     void WorkspaceModel::setRing(const std::string& title) {
         ring_ = title;
         touch();

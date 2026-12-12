@@ -184,6 +184,7 @@ namespace curvy {
     void DocumentsController::showTitle() {
         const bool open = context_.model.documentOpen();
         context_.frame.setTitle(open ? "curvy - " + context_.document.name() + (context_.document.isModified() ? " *" : "") : "curvy");
+        context_.model.setDocumentUnsaved(open && context_.document.isModified());
     }
 
     bool DocumentsController::confirmDiscard() {

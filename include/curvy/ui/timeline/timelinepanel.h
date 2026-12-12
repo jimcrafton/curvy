@@ -11,7 +11,7 @@
 
 namespace curvy {
 
-    // The Timeline panel of the right dock (mockup docs/mockups/timelinePanel.html, Resources/timelinePanel.newui): fields for the animation's
+    // The Frame range panel of the right dock (id "timeline"; mockup docs/mockups/timelinePanel.html, Resources/timelinePanel.newui): fields for the animation's
     // start and end frame, its frame rate and the work range. It only shows a TimelineState and says what was typed; TimelineController
     // applies it. Return, or leaving a changed field, counts as typed.
     // @reflect ignore=true

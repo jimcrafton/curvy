@@ -24,13 +24,15 @@ namespace curvy {
         std::vector<std::string> commands() const;
         // The button of a command, null when the toolbox has none for it.
         newui::ToolbarButton* button(const std::string& command) const;
-        // A tool that is not built is dimmed and takes no click.
+        // A tool that is not built is dimmed and takes no click; the pointer over it still fires onHover.
         void setBuilt(const std::string& command, bool built);
         // Marks the button of this command as the current tool, and no other; a command without a button marks none.
         void setCurrent(const std::string& command);
         const std::string& current() const { return current_; }
-        // The width the buttons need: the dock is made exactly this wide.
+        // The width the buttons need: the dock is made exactly this wide. 0 when toolDock.newui did not load.
         float preferredWidth() const;
+        // Whether toolDock.newui loaded (without it the toolbox is empty).
+        bool loaded() const { return content_ != nullptr; }
 
         // A button was clicked: its command.
         newui::Delegate<Toolbox, const std::string&> onChosen;

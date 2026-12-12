@@ -76,7 +76,7 @@ TEST_F(PanelTableTest, hasThePanelsInOrderWithTheirDefaults) {
         "assets | Assets | collapsed",
         "pyconsole | Python Console",
         "pyeditor | Python Script Editor",
-        "timeline | Timeline | collapsed",
+        "timeline | Frame range | collapsed",
         "activity | Activity | collapsed",
         "preview | Preview | collapsed",
         "xsheet | Xsheet | collapsed"};

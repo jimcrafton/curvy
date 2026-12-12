@@ -1,3 +1,5 @@
+#include "curvy/ui/timeline/xsheetpanel.h"
+#include "curvy/ui/workspace/panel.h"
 #include "curvy/ui/workspace/panelscontroller.h"
 
 #include "testsupport.h"
@@ -156,6 +158,57 @@ TEST_F(PanelsMenuTest, ThePanelCommandTicksAndTogglesItsPanel) {
     EXPECT_FALSE(line(window().panelsMenuEntries(), "Document")->checked);
     window().runCommand("panels.document");
     EXPECT_FALSE(layout().find("document")->userHidden);
+}
+
+// The palette and the ring designer list the registry as it is, so one command per panel there is one line per panel in both.
+TEST_F(PanelsMenuTest, EveryPanelHasOneCommandAndNoOther) {
+    for (const curvy::PanelSpec& spec : window().panels().specs()) {
+        int naming = 0;
+        for (const curvy::CommandRegistry::Entry& entry : window().commands().all()) {
+            if (entry.id.rfind("panel", 0) == 0 && entry.id != "panels.resetLayout" && entry.id.find(spec.id) != std::string::npos) {
+                ++naming;
+            }
+        }
+        EXPECT_EQ(1, naming) << spec.id;
+        EXPECT_TRUE(window().commands().has("panels." + spec.id)) << spec.id;
+    }
+    for (const char* gone : {"panel.activity", "panel.preview", "panel.xsheet"}) {
+        EXPECT_FALSE(window().commands().has(gone)) << gone;
+    }
+}
+
+TEST_F(PanelsMenuTest, ShowingAPanelFromItsCommandExpandsIt) {
+    curvy::Panel& panel = window().xsheetPanel();
+    ASSERT_TRUE(panel.collapsed()) << "the Xsheet starts collapsed";
+    window().runCommand("panels.xsheet");
+    EXPECT_TRUE(layout().find("xsheet")->userHidden) << "shown, so the command puts it away";
+    window().runCommand("panels.xsheet");
+    EXPECT_FALSE(layout().find("xsheet")->userHidden);
+    EXPECT_FALSE(panel.collapsed()) << "and brings it back open";
+    EXPECT_FALSE(window().panels().dockCollapsed(DockSide::Right));
+}
+
+TEST_F(PanelsMenuTest, TheTimelinesSidePanelIsFrameRangeSoTimelineNamesOnlyTheBottomTimeline) {
+    EXPECT_NE(nullptr, line(window().panelsMenuEntries(), "Frame range"));
+    EXPECT_EQ(nullptr, line(window().panelsMenuEntries(), "Timeline"));
+    EXPECT_EQ("panels.timeline", line(window().panelsMenuEntries(), "Frame range")->command) << "the id stays, so saved layouts match";
+    for (const curvy::PanelSpec& spec : window().panels().specs()) {
+        if (spec.id == "timeline") {
+            ASSERT_NE(nullptr, spec.panel);
+            EXPECT_EQ("Frame range", spec.panel->title());
+        }
+    }
+    EXPECT_EQ("view.timeline", line(window().viewMenuEntries(), "Timeline")->command);
+}
+
+TEST_F(PanelsMenuTest, TheConsoleAndTheEditorAreInBothThePanelsAndTheScriptsMenusWithOneCommand) {
+    if (!window().commands().has("panels.pyconsole")) {
+        GTEST_SKIP() << "no Python";
+    }
+    EXPECT_EQ("panels.pyconsole", line(window().panelsMenuEntries(), "Python Console")->command);
+    EXPECT_EQ("panels.pyconsole", line(window().scriptsMenuEntries(), "Console")->command);
+    EXPECT_EQ("panels.pyeditor", line(window().panelsMenuEntries(), "Python Script Editor")->command);
+    EXPECT_EQ("panels.pyeditor", line(window().scriptsMenuEntries(), "Script editor")->command);
 }
 
 TEST_F(PanelsMenuTest, ResetPanelLayoutDocksShowsAndReordersEveryPanel) {

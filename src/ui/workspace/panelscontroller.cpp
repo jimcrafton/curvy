@@ -419,6 +419,13 @@ namespace curvy {
         if (show && now != nullptr && !now->floating && dockCollapsed(DockSide::Right)) {
             toggle(DockSide::Right);
         }
+        if (show) {
+            for (const PanelSpec& spec : specs_) {
+                if (spec.id == id && spec.panel != nullptr) {
+                    spec.panel->setCollapsed(false);
+                }
+            }
+        }
     }
 
     void PanelsController::resetLayout() {

@@ -51,7 +51,7 @@ namespace {
             document().setGraphKey(xform_, "tx", 100.0f);
             timeline().setFrame(0);
             window().runCommand("view.timeline");
-            window().runCommand("panel.xsheet");
+            window().showDockPanel(&window().xsheetPanel());
             frame_.rootView().updateLayout();
         }
 
@@ -207,7 +207,7 @@ TEST_F(XsheetTest, theFrameColumnMovesThePlayheadAndFollowKeepsItInView) {
 }
 
 TEST_F(XsheetTest, thePreviewFollowsTheFrameAndPicksShapes) {
-    window().runCommand("panel.preview");
+    window().showDockPanel(&window().previewPanel());
     frame_.rootView().updateLayout();
     curvy::PreviewPanel& panel = window().previewPanel();
     EXPECT_FALSE(panel.collapsed());

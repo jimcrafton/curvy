@@ -30,6 +30,7 @@ namespace curvy {
         entry.category = std::move(category);
         entry.handler = std::move(handler);
         entry.owner = &owner;
+        onChanged.syncCall(*this);
         return entry;
     }
 
@@ -49,6 +50,8 @@ namespace curvy {
         entry.label = nullptr;
         entry.allowedWhileBusy = false;
         entry.bindings.clear();
+        entry.planned = false;
+        onChanged.syncCall(*this);
         return entry;
     }
 
@@ -59,6 +62,7 @@ namespace curvy {
         }
         entries_.erase(entries_.begin() + static_cast<std::ptrdiff_t>(found->second));
         reindex();
+        onChanged.syncCall(*this);
         return true;
     }
 
@@ -78,6 +82,7 @@ namespace curvy {
         entries_.erase(std::remove_if(entries_.begin(), entries_.end(), [owner](const Entry& entry) { return entry.owner == owner; }), entries_.end());
         if (entries_.size() != before) {
             reindex();
+            onChanged.syncCall(*this);
         }
     }
 

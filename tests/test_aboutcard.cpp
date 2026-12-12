@@ -5,6 +5,9 @@
 #include "testsupport.h"
 
 #include <newui/keyboard_constants.h>
+#include <newui/runloop.h>
+
+#include <algorithm>
 
 namespace {
 
@@ -17,6 +20,16 @@ namespace {
             const curvy::NodeRef layer = document.childrenOf().empty() ? document.addLayer() : document.childrenOf().front();
             document.addCircle(layer, 100.0f, 100.0f, 30.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
         }
+
+        // A real click: the window's own messages, as the mouse sends them.
+        void clickRoot(const newui::Point& at) {
+            const HWND target = frame_.rootView().windowHandle();
+            const LPARAM where = MAKELPARAM(int(at.x), int(at.y));
+            ::SendMessage(target, WM_LBUTTONDOWN, MK_LBUTTON, where);
+            ::SendMessage(target, WM_LBUTTONUP, 0, where);
+        }
+
+        void clickCanvas(const newui::Point& at) { clickRoot(window().canvas().mapTo(frame_.rootView(), at)); }
 
         static constexpr std::size_t kShapesRow = 5;
         static constexpr std::size_t kCookRow = 6;
@@ -38,6 +51,8 @@ TEST(SystemStatsTest, theProcessFiguresAreThere) {
     EXPECT_EQ(CURVY_VERSION, versions.curvy);
     EXPECT_FALSE(versions.python.empty());
     EXPECT_EQ('3', versions.python[0]);
+    EXPECT_TRUE(versions.configuration == "release" || versions.configuration == "debug") << "from the header the build writes: "
+                                                                                            << versions.configuration;
 }
 
 TEST(SystemStatsTest, withoutADocumentOrTasksTheirPartsAreZero) {
@@ -59,7 +74,7 @@ TEST(SystemStatsTest, theRowsAreTheCardsInItsOrder) {
     stats.shapes = 341;
     stats.points = 52180;
     stats.lastCookMs = 4.2;
-    stats.frameMs = 8.0;
+    stats.canvasPaintMs = 8.0;
     stats.threads = 16;
     stats.queuedTasks = 2;
     const auto rows = curvy::systemStatsRows(stats);
@@ -71,10 +86,11 @@ TEST(SystemStatsTest, theRowsAreTheCardsInItsOrder) {
     EXPECT_EQ("412.0 MB", rows[3].second);
     EXPECT_EQ("341 / 52,180", rows[5].second);
     EXPECT_EQ("4.2 ms", rows[6].second);
-    EXPECT_EQ("8.0 ms (125 fps)", rows[7].second);
+    EXPECT_EQ("Canvas paint", rows[7].first);
+    EXPECT_EQ("8.0 ms", rows[7].second) << "a paint time, not a frame rate";
     EXPECT_EQ("16 / 0 running, 2 queued", rows[8].second);
 
-    stats.frameMs = 0.0;
+    stats.canvasPaintMs = 0.0;
     EXPECT_EQ("-", curvy::systemStatsRows(stats)[7].second) << "nothing painted yet";
 }
 
@@ -105,14 +121,50 @@ TEST_F(AboutCardTest, theAboutCommandOpensAndClosesTheCard) {
     EXPECT_FALSE(card().isOpen());
 }
 
-TEST_F(AboutCardTest, theOpenCardFollowsEditsToTheDocument) {
+TEST_F(AboutCardTest, theOpenCardRefreshesOnItsTimerNotOnEveryEdit) {
     window().newDocument("Poster", 400.0f, 300.0f);
     window().runCommand("app.about");
+    EXPECT_EQ(static_cast<bool>(newui::RunLoop::current()), card().refreshing()) << "a timer while open, where there is a run loop";
     const std::size_t before = card().stats().shapes;
     addCircle();
-    EXPECT_EQ(before + 1, card().stats().shapes) << "the card listens to the graph, no refresh call";
+    EXPECT_EQ(before, card().stats().shapes) << "an edit does not gather the figures";
+    card().refresh();   // what the timer does
+    EXPECT_EQ(before + 1, card().stats().shapes);
     const curvy::DocumentStats counts = curvy::DocumentStats::of(window().document());
     EXPECT_EQ(grouped(counts.shapes) + " / " + grouped(counts.points), card().valueText(kShapesRow));
+    card().close();
+    EXPECT_FALSE(card().refreshing());
+}
+
+TEST_F(AboutCardTest, aPressOnTheCanvasOutsideTheCardClosesIt) {
+    window().newDocument("Poster", 400.0f, 300.0f);
+    frame_.rootView().updateLayout();
+    window().runCommand("app.about");
+    ASSERT_TRUE(card().isOpen());
+    const newui::Rect canvas = window().canvas().getClientBounds();
+    ASSERT_GT(canvas.width(), card().bounds().right() + 20.0f) << "room beside the card";
+    const newui::Point inside(card().bounds().left() + 40.0f, card().bounds().bottom() - 20.0f);
+    clickCanvas(inside);
+    EXPECT_TRUE(card().isOpen()) << "a press on the card keeps it";
+    clickCanvas(newui::Point(card().bounds().right() + 10.0f, card().bounds().top() + 10.0f));
+    EXPECT_FALSE(card().isOpen());
+}
+
+TEST_F(AboutCardTest, theCardIsAboveTheGraphView) {
+    window().newDocument("Poster", 400.0f, 300.0f);
+    window().runCommand("view.graph");
+    ASSERT_TRUE(window().graphShown());
+    frame_.rootView().updateLayout();
+    const auto& children = window().canvas().childViews();
+    const auto at = [&children](const newui::View* view) { return std::find(children.begin(), children.end(), view) - children.begin(); };
+    EXPECT_GT(at(&card()), at(frame_.rootView().findView("graphView"))) << "added after the overlay, so drawn and hit above it";
+    window().runCommand("app.about");
+    ASSERT_TRUE(card().isOpen());
+    newui::View* close = card().findView("aboutClose");
+    ASSERT_NE(nullptr, close);
+    const newui::Rect box = close->getClientBounds();
+    clickRoot(close->mapTo(frame_.rootView(), newui::Point(box.width() * 0.5f, box.height() * 0.5f)));
+    EXPECT_FALSE(card().isOpen()) << "the card's own button takes the click over the graph";
 }
 
 TEST_F(AboutCardTest, escapeClosesTheCard) {

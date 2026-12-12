@@ -4,7 +4,8 @@ The master list of editor commands (the strings `WorkspaceController::runCommand
 renamed, rebound, wired or removed.** Tools are described in `docs/tool-index.md`, the rings in `docs/ring-menus.md`, the planned command
 registry and Keyboard settings page in `docs/actions-plan.md` (tracker AC-01).
 
-Last updated 2026-12-12 (the toolbox, shell plan S4: planned `tool.directSelect`, `tool.pen`, `tool.scissors`, `tool.eraser`, `tool.shapeBuilder`,
+Last updated 2026-12-12 (shell S1/S4 review: `panel.activity`, `panel.preview`, `panel.xsheet` removed, `panels.<id>` expands the panel it shows,
+the Timeline panel is titled "Frame range"; before that the toolbox, shell plan S4: planned `tool.directSelect`, `tool.pen`, `tool.scissors`, `tool.eraser`, `tool.shapeBuilder`,
 `tool.eyedropper`, `tool.lasso`, `tool.artboard`, `tool.rotate`, `tool.scale`, `tool.reflect`, `tool.hand`, `tool.zoom`; before that the top bar, shell plan S1: `app.about`, `panels.<id>`, `panels.resetLayout`, `script.run`, `script.openFolder`; `view.toolbar`, `view.graph`, `view.timeline` are switches now; before that 2026-12-11: `rings.import`, `rings.export` and the Settings dialog's Rings page; `rings.designer`, the user's own `ring.*`, switch commands report on / off to the rings; `rings.resetAll`; before that 2026-12-10: `ring.node`, `rings.reload`, rings from `Resources/rings.json5`, `tool.dimension`, `view.toggleDimensions`). Since 2026-11-22 a command is **wired** when it is registered in `CommandRegistry`
 (`include/curvy/services/commandregistry.h`, filled by `WorkspaceController::registerCommands`, which has each feature controller add its own block);
 the `runCommand` if-chain is gone. This file is the inventory (plan phase 1) the registry's ids, titles and categories were taken from.
@@ -143,15 +144,12 @@ button is dimmed and takes no click.
 | Command | Description | Hotkey | Status |
 | --- | --- | --- | --- |
 | `view.fitPage` | Zoom to fit the page | View ring 0 | wired |
-| `panel.activity` | Show the Activity panel (background tasks and the message log), expanded, in the right dock (allowed while busy) | - (the hint bar's problems badge) | wired |
-| `panel.preview` | Show the Preview panel (the page at the playhead; a click selects a shape), expanded, in the right dock (allowed while busy; the timeline's full view opens it too) | - | wired |
-| `panel.xsheet` | Show the Xsheet panel (the exposure sheet of the timeline's rows; typed numbers set frames), expanded, in the right dock (allowed while busy) | - | wired |
 | `view.toolbar` | Show / hide the left dock, which holds the toolbox and shows by default; a switch (ticked while the dock shows). The top bar's View menu, "Toolbox" | View ring T | wired |
 | `view.properties` | Show / hide the right dock | View ring P | wired |
 | `view.theme` | Toggle dark / light theme (allowed while busy) | View ring L | wired |
 | `view.graph` | Show / hide the node graph (allowed while busy); a switch. The top bar's View menu, "Graph" | View ring N; Tab (graph context; in the canvas the key filter still handles it) | wired |
 | `view.timeline` | Show / hide the timeline, in the bottom dock (hidden by default, saved with the docks; hiding it stops playback); a switch. The top bar's View menu, "Timeline" | View ring M | wired |
-| `panels.<id>` | Show / hide one panel (`document`, `node`, `transform`, `toolOptions`, `select`, `assets`, `pyconsole`, `pyeditor`, `timeline`, `activity`, `preview`, `xsheet`; the Python two only with Python); a switch, ticked while the panel is not put away. A shown docked panel opens the right dock (allowed while busy). The top bar's Panels menu; `pyeditor` and `pyconsole` are also the Scripts menu's "Script editor" and "Console" | none (command palette; bindable on the Keyboard page) | wired |
+| `panels.<id>` | Show / hide one panel (`document`, `node`, `transform`, `toolOptions`, `select`, `assets`, `pyconsole`, `pyeditor`, `timeline` (titled "Frame range"), `activity`, `preview`, `xsheet`; the Python two only with Python); a switch, ticked while the panel is not put away. A panel it shows is expanded, and a docked one opens the right dock (allowed while busy). The only command per panel: `panel.activity`, `panel.preview`, `panel.xsheet` were removed 2026-12-12. The top bar's Panels menu; `pyeditor` and `pyconsole` are also the Scripts menu's "Script editor" and "Console" | none (command palette; bindable on the Keyboard page) | wired |
 | `panels.resetLayout` | Every panel back as the panel table has it: docked in the table's order, shown, collapsed as its row says, the right dock open (heights the user dragged stay). The Panels menu's last line (allowed while busy) | none | wired |
 | `app.about` | Open / close the About card (versions, app and artwork memory, shapes / points, last cook pass, frame time, threads and tasks; Copy to clipboard). The top bar's logo; Escape or the card's x closes it (allowed while busy) | none | wired |
 | `view.toggleDimensions` | Dimensions while drawing on / off (`Settings::showDimensions`, saved; also the Settings dialog toggle). Shape-making tools are to show and offer the new shape's sizes while it is on; none reads it yet (Rectangle / Ellipse will). The Dimension tool shows sizes either way | View ring D | wired |

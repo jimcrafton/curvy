@@ -248,7 +248,7 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
     undo steps; the work range, a choice of what to work on, is not. The file keeps them in `document.timeline` (`{ first, last, work }`,
     written only when not the default; the rate stays in `graph`). A new document resets all of them, and the rate and time, which
     clearing the graph kept. Changing the rate keeps keys at their times, so their frame numbers change.
-  - **Editing them.** The right dock's Timeline panel (`TimelinePanel`, id `timeline`, last in the dock and collapsed at first); the
+  - **Editing them.** The right dock's Frame range panel (`TimelinePanel`, id `timeline`, titled Timeline until 2026-12-12; last in the dock and collapsed at first); the
     strip keeps the transport, the frame and the scrubber. `TimelineController::choose` applies what is typed. A work range is a frame
     run inside the animation that playback repeats, as in Blender's preview range and After Effects' work area; the commands
     `timeline.setWorkStart` / `setWorkEnd` / `clearWorkRange` set it at the playhead.
@@ -264,7 +264,7 @@ Plan and rules: `docs/WorkspaceController-restructure-plan.md`.
   - `timeline.key` (K, canvas) and `timeline.unkey` (Shift+K) key or unkey `tx ty rot sx sy skew` of the selection at the playhead
     (`SketchDocument::keyTransforms` / `unkeyTransforms`, one undo step): a layer's or group's transform, or a shape's local transform,
     which a shape without one is given in the same step. The pivot is not keyed. `TimelineController` takes the graph view's selection.
-  - **Auto-key** (`GraphDocument::setAutoKey`, the Timeline panel's switch, `timeline.autoKey`): an edit of an unkeyed float parameter
+  - **Auto-key** (`GraphDocument::setAutoKey`, the Frame range panel's switch, `timeline.autoKey`): an edit of an unkeyed float parameter
     through `setGraphParam`, `setGraphFloats` or `setGraphFloatLive` makes a key; expression-driven parameters are changed as before. A
     working choice: not saved, not undoable, kept across documents.
   - **Fixed:** `setGraphFloats` (so `setObjectTransform` and scripts' `set_transform`) wrote a keyed parameter's hidden base value, so the

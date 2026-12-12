@@ -560,7 +560,7 @@
               childViews: [
                 {
                   type: "Label",
-                  text: "Frame time",
+                  text: "Canvas paint",
                   textAlignment: "Left",
                   bounds: {
                     type: "Rect",
@@ -569,7 +569,7 @@
                   },
                   style: {
                     type: "LabelStyle",
-                    text: "Frame time",
+                    text: "Canvas paint",
                     wordWrap: true,
                     textRole: "MutedText",
                     textAlignment: "Left"
@@ -579,18 +579,18 @@
                 },
                 {
                   type: "Label",
-                  text: "7.9 ms (126 fps)",
+                  text: "7.9 ms",
                   textAlignment: "Right",
                   bounds: {
                     type: "Rect",
                     pos: { type: "Point", x: 128, y: 1 },
                     size: { type: "Size", width: 150, height: 17 }
                   },
-                  name: "frameValue",
+                  name: "paintValue",
                   layoutParams: { type: "FlexLayoutParams", weight: 1 },
                   style: {
                     type: "LabelStyle",
-                    text: "7.9 ms (126 fps)",
+                    text: "7.9 ms",
                     wordWrap: true,
                     textRole: "ControlText",
                     textAlignment: "Right"

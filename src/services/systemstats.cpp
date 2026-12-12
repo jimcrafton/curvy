@@ -5,8 +5,6 @@
 
 #include <patchlevel.h>
 
-#include <cstdio>
-
 #ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>
@@ -14,18 +12,8 @@
 #include <tlhelp32.h>
 #endif
 
-#ifndef CURVY_COMMIT
-#define CURVY_COMMIT ""
-#endif
-#ifndef CURVY_NEWUI_COMMIT
-#define CURVY_NEWUI_COMMIT ""
-#endif
-#ifndef CURVY_JITNODES_COMMIT
-#define CURVY_JITNODES_COMMIT ""
-#endif
-#ifndef CURVY_BUILD_CONFIG
-#define CURVY_BUILD_CONFIG ""
-#endif
+// Written on every build by cmake/curvyBuildInfo.cmake, and only when a commit changed, so only this file rebuilds then.
+#include "curvyBuildInfo.h"
 
 namespace curvy {
 
@@ -88,12 +76,12 @@ namespace curvy {
 #endif
     }
 
-    SystemStats systemStats(SketchDocument* document, const TaskCenter* tasks, double frameMs) {
+    SystemStats systemStats(SketchDocument* document, const TaskCenter* tasks, double canvasPaintMs) {
         SystemStats stats;
         stats.versions = buildVersions();
         stats.processBytes = processMemoryBytes();
         stats.threads = processThreadCount();
-        stats.frameMs = frameMs;
+        stats.canvasPaintMs = canvasPaintMs;
         if (document != nullptr) {
             const DocumentStats counts = DocumentStats::of(*document);
             stats.shapes = counts.shapes;
@@ -119,12 +107,7 @@ namespace curvy {
         if (!v.configuration.empty()) {
             version += " (" + v.configuration + ")";
         }
-        std::string frame = "-";
-        if (stats.frameMs > 0.0) {
-            char text[48];
-            std::snprintf(text, sizeof(text), " (%.0f fps)", 1000.0 / stats.frameMs);
-            frame = DocumentStats::millisText(stats.frameMs) + text;
-        }
+        const std::string paint = stats.canvasPaintMs > 0.0 ? DocumentStats::millisText(stats.canvasPaintMs) : std::string("-");
         std::string tasks = std::to_string(stats.threads) + " / " + std::to_string(stats.runningTasks) + " running";
         if (stats.queuedTasks > 0) {
             tasks += ", " + std::to_string(stats.queuedTasks) + " queued";
@@ -137,7 +120,7 @@ namespace curvy {
             {"Artwork memory", DocumentStats::bytesText(stats.artworkBytes)},
             {"Shapes / points", grouped(stats.shapes) + " / " + grouped(stats.points)},
             {"Last cook pass", DocumentStats::millisText(stats.lastCookMs)},
-            {"Frame time", frame},
+            {"Canvas paint", paint},
             {"Threads / tasks", tasks},
         };
     }
