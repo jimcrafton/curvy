@@ -90,7 +90,7 @@ namespace curvy {
         newui::Delegate<GraphView, std::uint32_t, std::uint32_t> onKeyFilter;
         // Calls onKeyFilter; true when a listener used the key.
         bool filterKey(std::uint32_t keyMask, std::uint32_t vkCode);
-        // Tab asks to go back to the canvas.
+        // Tab, or a double-click on the preview, asks to go back to the canvas.
         newui::Delegate<GraphView> onCloseRequested;
         // Fired when the zoom or pan changed, so the toolbar's zoom label can follow.
         newui::Delegate<GraphView> onViewChanged;

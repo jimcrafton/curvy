@@ -287,7 +287,7 @@ namespace curvy {
         commands.add(*this, "view.timeline", "Show / hide the timeline", "View", [this] {
             setShown(!isShown());
             context_.model.say(isShown() ? "Timeline on" : "Timeline off");
-        });
+        }).checked = [this] { return isShown(); };
         const auto transport = [this, &commands](const char* id, const char* title, std::function<void(TimelineController&)> run) {
             CommandRegistry::Entry& entry = commands.add(*this, id, title, "Timeline", [this, run = std::move(run)] {
                 run(*this);

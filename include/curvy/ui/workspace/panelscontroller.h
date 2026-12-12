@@ -80,12 +80,18 @@ namespace curvy {
         // Where the window is on screen now; false when it is not showing.
         bool floatingPosition(const std::string& id, float& x, float& y) const;
 
-        // Menus (docs/mockups/dockPanels.html). The Panels button's menu lists every panel with a tick on the shown ones (clicking one shows or
-        // hides it, and a shown docked panel needs its dock open); the last line shows or hides the dock.
-        std::vector<PanelMenuEntry> panelsMenuEntries(bool dockShown);
-        // A panel's own "..." menu: Collapse / Expand, Float or Dock, and Hide. floatAt: where a torn-off window opens (screen coordinates).
+        // Panels (the top bar's Panels menu runs these through the panels.<id> and panels.resetLayout commands). The rows as added.
+        const std::vector<PanelSpec>& specs() const { return specs_; }
+        // Not put away (it may still be out of context, or in a collapsed dock).
+        bool panelShown(const std::string& id) const;
+        // Puts a shown panel away, or shows a hidden one (opening the right dock when it is docked there).
+        void togglePanel(const std::string& id);
+        // Every panel back as the table has it: docked in the table's order, shown, collapsed as its row says; the right dock open.
+        void resetLayout();
+
+        // Menus (docs/mockups/dockPanels.html). A panel's own "..." menu: Collapse / Expand, Float or Dock, and Hide. floatAt: where a
+        // torn-off window opens (screen coordinates).
         std::vector<PanelMenuEntry> panelMenuEntries(Panel& panel, const newui::Point& floatAt);
-        void showPanelsMenu(const newui::Point& screen);
 
         // Shows a menu at a screen point: popupMenu() unless an onPresentMenu listener returns Handled (tests do, because popupMenu blocks
         // until the user picks).

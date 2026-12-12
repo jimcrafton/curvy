@@ -322,12 +322,21 @@ TEST_F(TimelineTest, aFieldShowsAnExpressionInItsOwnColourAndAKeyedValueInTheAcc
     EXPECT_FLOAT_EQ(document.node(node).getFloat("ty"), 5.0f);
 }
 
-TEST_F(TimelineTest, theTopBarButtonShowsAndHidesTheTimeline) {
-    auto* button = dynamic_cast<newui::Button*>(frame_.rootView().findView("timelineToggle"));
-    ASSERT_NE(nullptr, button);
-    button->onClick(*button);
+TEST_F(TimelineTest, theViewMenusTimelineLineShowsAndHidesTheTimeline) {
+    const auto timelineLine = [this]() {
+        for (const curvy::PanelMenuEntry& entry : window().viewMenuEntries()) {
+            if (entry.text == "Timeline") {
+                return entry;
+            }
+        }
+        return curvy::PanelMenuEntry();
+    };
+    ASSERT_TRUE(static_cast<bool>(timelineLine().run));
+    EXPECT_FALSE(timelineLine().checked);
+    timelineLine().run();
     EXPECT_TRUE(timeline().isShown());
-    button->onClick(*button);
+    EXPECT_TRUE(timelineLine().checked);
+    timelineLine().run();
     EXPECT_FALSE(timeline().isShown());
 }
 

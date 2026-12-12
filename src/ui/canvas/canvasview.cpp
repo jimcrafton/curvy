@@ -13,6 +13,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <functional>
 #include <map>
@@ -431,6 +432,7 @@ namespace curvy {
     }
 
     void CanvasView::paint(BLContext& ctx) {
+        const auto started = std::chrono::steady_clock::now();
         const Rect client = getClientBounds();
         ctx.set_fill_style(newui::UIColorManager::colorFor(newui::UIColorRole::ContentBackground).toBLRgba32());
         ctx.fill_rect(BLRect(client.left(), client.top(), client.width(), client.height()));
@@ -455,6 +457,7 @@ namespace curvy {
             ctx.set_fill_style(BLRgba32(Theme::argb(Theme::current().slot)));
             ctx.fill_rect(BLRect(client.left(), client.top(), rulers::kThickness, rulers::kThickness));
         }
+        lastPaintMillis_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
     }
 
 }

@@ -69,6 +69,18 @@ Each step: mockup approved, `.newui` regenerated from it where it has one (`html
 
 ### S1. Top bar (WR-14)
 
+**Built 2026-12-12** (not committed). What differs from the list below:
+- The converter input is `docs/mockups/shellTopBar.html` (and `aboutCard.html` for the card), excerpts of `shell.html`; `topBar` and
+  `Resources/aboutCard.newui` come from them, with the icons, the logo's text and theme roles in place of the mockup's fixed colours added
+  by hand. `toolButton` and `colorButton` are not in the bar yet: S2 and S3 add them.
+- Commands added so each line is one: `panels.<id>` (a switch per panel), `panels.resetLayout`, `app.about`, `script.run`,
+  `script.openFolder`; `view.toolbar`, `view.graph`, `view.timeline` became switches. Recent and folder scripts are files, not commands (the
+  registry takes no argument). The View menu has no Full-screen line (not built).
+- Reset panel layout docks, shows, reorders and re-collapses every panel; heights the user dragged are kept.
+- About card: the commits are read when CMake configures. It closes with Escape, its x, or the logo; a press elsewhere does not close it.
+  Frame time is the canvas's last `paint()`. Not in the `curvy` Python module yet (`SystemStats` is plain data, ready for it).
+- The Document panel's Memory section is gone; `DocumentStats` keeps the document's counts, the process memory moved to `processMemoryBytes()`.
+
 - `Resources/workspace.newui` `topBar`: replace the five text toggles (`toolbarToggle`, `propertiesToggle`, `scriptsToggle`, `graphToggle`,
   `timelineToggle`) with `ToolbarButton`s: `toolButton`, `colorButton`, `viewButton`, `panelsButton`, `scriptsButton`. Keep `appLogo`, `appName`,
   `documentName` (add the unsaved mark), `topBarSpace`. The old names are looked up in `workspacecontroller.cpp` (around line 507:
@@ -149,6 +161,11 @@ Port of main's `HoldScrub` onto v2's graph, with the changes the owner chose.
 - Tests: rows follow add / delete / undo (unit); visibility and lock toggle, click selects (GUI).
 
 ### S7. Graph preview double-click (WR-20)
+
+**Built 2026-12-12** (not committed). `GraphPreview` handles the double-click itself (the preview is a child, so the event never reaches
+`GraphView`) and raises `GraphView::onCloseRequested`, the request Tab makes; `GraphController` answers it by hiding the graph, which is what
+`view.graph` does while the graph shows. Tests: `GraphOverlayTest.aRealDoubleClickOnThePreviewHidesTheGraph` (real window messages; a single
+click does nothing) and `test_double_click_on_the_preview_returns_to_the_artwork` in `tests/gui/test_curvy_graphview.py`.
 
 - In `GraphView`, a double-click on the `graphPreview` overlay runs `view.graph` (hide the graph, back to the artwork).
 - Test: GUI double-click returns to the canvas.

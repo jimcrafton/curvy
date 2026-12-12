@@ -1,6 +1,5 @@
 #include "curvy/ui/panels/documentpanel.h"
 
-#include "curvy/document/documentstats.h"
 #include "curvy/ui/workspace/theme.h"
 #include "curvy/base/units.h"
 
@@ -74,40 +73,15 @@ namespace curvy {
         lengthUnit_->onSelectionChanged += commit;
         angleUnit_->onSelectionChanged += commit;
 
-        memoryTitle_ = makeLabel(*documentPage, true);
-        memoryTitle_->setText("Memory");
-        for (const char* caption : {"Shapes", "Primitives", "Points", "Artwork memory", "App memory", "Cook pass"}) {
-            Label* title = makeLabel(*documentPage, true);
-            title->setText(caption);
-            memoryCaptions_.push_back(title);
-            memoryValues_.push_back(makeLabel(*documentPage, false));
-        }
-        graphChanged_ = document_.onGraphChanged.add([this](GraphDocument&) {
-            if (!collapsed() && tabs_->selectedIndex() == 0) {
-                refreshMemory();
-            }
-            return SyncReturn::Ignored;
-        });
-
         auto* swatchTab = new TabPage();
         swatchTab->setTitle("Swatches");
         swatchPage_ = tabs_->addTab("Swatches", swatchTab);
         tabs_->onTabChanged += [this](TabControl&, std::size_t index) {
-            if (index == 0) {
-                refreshMemory();
-            }
             if (index == 1) {
                 layoutParts();   // the page gets its size as it is shown, after the panel last laid out, so it is laid out again now
                 swatchesShown.syncCall(*this);
             }
             fitHeight();
-            return SyncReturn::Handled;
-        };
-
-        onCollapsedChanged += [this](Panel&) {
-            if (!collapsed() && tabs_->selectedIndex() == 0) {   // edits made while it was collapsed were not counted
-                refreshMemory();
-            }
             return SyncReturn::Handled;
         };
 
@@ -119,7 +93,7 @@ namespace curvy {
     }
 
     void DocumentPanel::fitHeight() {
-        constexpr float kDocumentTab = 400.0f;   // the name, the page, the colour mode, the units and the memory figures
+        constexpr float kDocumentTab = 250.0f;   // the name, the page, the colour mode and the units
         constexpr float kMostSwatches = 560.0f;   // beyond this the page scrolls
         float content = kDocumentTab;
         float swatches = 0.0f;
@@ -127,12 +101,6 @@ namespace curvy {
             content = (std::min)(swatches, kMostSwatches);
         }
         setPreferredBodyHeight(kTabStripHeight + content);
-    }
-
-    DocumentPanel::~DocumentPanel() {
-        if (graphChanged_) {
-            document_.onGraphChanged.remove(graphChanged_);
-        }
     }
 
     void DocumentPanel::refresh() {
@@ -146,29 +114,7 @@ namespace curvy {
         angleUnit_->setSelectedIndex(std::size_t(units.angle));
         refreshing_ = false;
         mode_->setText(document_.colorMode() == ColorSpace::CMYK ? "CMYK" : document_.colorMode() == ColorSpace::Gray ? "Gray" : "RGB");
-        refreshMemory();
         layoutParts();
-    }
-
-    void DocumentPanel::refreshMemory() {
-        const DocumentStats stats = DocumentStats::of(document_);
-        const auto count = [](std::size_t n) {
-            std::string digits = std::to_string(n);
-            for (int i = int(digits.size()) - 3; i > 0; i -= 3) {
-                digits.insert(std::size_t(i), ",");
-            }
-            return digits;
-        };
-        const std::string values[kMemoryRows] = {count(stats.shapes), count(stats.primitives), count(stats.points),
-                                                 DocumentStats::bytesText(stats.artworkBytes), DocumentStats::bytesText(stats.processBytes),
-                                                 DocumentStats::millisText(stats.lastCookMs)};
-        for (std::size_t i = 0; i < kMemoryRows; ++i) {
-            memoryValues_[i]->setText(values[i]);
-        }
-    }
-
-    std::string DocumentPanel::memoryText(std::size_t row) const {
-        return row < memoryValues_.size() ? memoryValues_[row]->text() : std::string();
     }
 
     std::string DocumentPanel::nameText() const {
@@ -199,15 +145,6 @@ namespace curvy {
         const float lengthWidth = std::floor(width * 0.58f);
         lengthUnit_->setBounds(Rect(kPad, y, lengthWidth, kLine + 4.0f));
         angleUnit_->setBounds(Rect(kPad + lengthWidth + 6.0f, y, (std::max)(20.0f, width - lengthWidth - 6.0f), kLine + 4.0f));
-        y += kLine + 4.0f + 14.0f;
-        memoryTitle_->setBounds(Rect(kPad, y, width, kLine));
-        y += kLine;
-        const float captionWidth = std::floor(width * 0.55f);
-        for (std::size_t i = 0; i < memoryCaptions_.size(); ++i) {
-            memoryCaptions_[i]->setBounds(Rect(kPad, y, captionWidth, kLine));
-            memoryValues_[i]->setBounds(Rect(kPad + captionWidth, y, (std::max)(20.0f, width - captionWidth), kLine));
-            y += kLine - 2.0f;
-        }
         style().markDirty();
     }
 

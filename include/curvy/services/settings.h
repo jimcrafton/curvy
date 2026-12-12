@@ -126,6 +126,11 @@ namespace curvy {
         // State
         // The script the editor had open when the app closed (a full path; empty when it was untitled). Not a preference, so a page reset keeps it.
         std::string editorFile;
+        // The scripts run from the Scripts menu or Run script..., newest first (full paths, at most kRecentScripts).
+        static constexpr std::size_t kRecentScripts = 5;
+        std::vector<std::string> recentScripts;
+        // Puts `path` first in recentScripts (once), dropping the oldest past kRecentScripts.
+        void addRecentScript(const std::string& path);
         WindowPlacement window;
         DockArea docks[dockCount];
         std::vector<PanelState> panels;

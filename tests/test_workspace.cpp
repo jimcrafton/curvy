@@ -84,7 +84,10 @@ TEST_F(WorkspaceTest, TheBarsAndLabelsFollowTheThemeWithoutAnyRestyleCall) {
         EXPECT_EQ(background("hintBar"), newui::Color(theme.bgSurface, false)) << dark;
         EXPECT_EQ(frame_.rootView().style().backgroundFill().color(), newui::Color(theme.bgApp, false)) << dark;
         EXPECT_EQ(text("hintKeys"), newui::Color(theme.textMuted, false)) << dark;
-        EXPECT_EQ(text("appLogo"), newui::Color(theme.accent, false)) << dark;
+        EXPECT_EQ(text("documentName"), newui::Color(theme.textMuted, false)) << dark;
+        auto* logo = dynamic_cast<newui::ToolbarButton*>(frame_.rootView().findView("appLogo"));
+        ASSERT_NE(nullptr, logo);
+        EXPECT_EQ("HighlightBackground", logo->textRole()) << "the accent colour, from the theme";
         EXPECT_EQ(newui::UIColorManager::colorFor(newui::UIColorRole::ContentBackground), newui::Color(theme.bgCanvas, false)) << dark;
     }
 }

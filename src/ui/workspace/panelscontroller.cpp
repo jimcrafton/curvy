@@ -391,29 +391,42 @@ namespace curvy {
         }
     }
 
-    std::vector<PanelMenuEntry> PanelsController::panelsMenuEntries(bool dockShown) {
-        std::vector<PanelMenuEntry> entries;
-        for (const PanelInfo& info : layout_.panels()) {
-            PanelMenuEntry entry;
-            entry.text = info.title;
-            entry.checked = !info.userHidden;
-            entry.run = [this, id = info.id, show = info.userHidden]() {
-                layout_.setUserHidden(id, !show);
-                const PanelInfo* now = layout_.find(id);
-                if (show && now != nullptr && !now->floating && dockCollapsed(DockSide::Right)) {
-                    toggle(DockSide::Right);
-                }
-            };
-            entries.push_back(entry);
+    bool PanelsController::panelShown(const std::string& id) const {
+        const PanelInfo* info = layout_.find(id);
+        return info != nullptr && !info->userHidden;
+    }
+
+    void PanelsController::togglePanel(const std::string& id) {
+        const PanelInfo* info = layout_.find(id);
+        if (info == nullptr) {
+            return;
         }
-        PanelMenuEntry line;
-        line.separator = true;
-        entries.push_back(line);
-        PanelMenuEntry dock;
-        dock.text = dockShown ? "Hide panel dock" : "Show panel dock";
-        dock.run = [this]() { toggle(DockSide::Right); };
-        entries.push_back(dock);
-        return entries;
+        const bool show = info->userHidden;
+        layout_.setUserHidden(id, !show);
+        const PanelInfo* now = layout_.find(id);
+        if (show && now != nullptr && !now->floating && dockCollapsed(DockSide::Right)) {
+            toggle(DockSide::Right);
+        }
+    }
+
+    void PanelsController::resetLayout() {
+        for (const PanelSpec& spec : specs_) {
+            const PanelInfo* info = layout_.find(spec.id);
+            if (info == nullptr) {
+                continue;
+            }
+            if (info->floating) {
+                layout_.dock(spec.id);
+            }
+            layout_.setUserHidden(spec.id, false);
+            if (layout_.find(spec.id)->canTearOff) {
+                layout_.move(spec.id, DockLayout::kEnd);   // one after another, in the table's order
+            }
+            if (spec.panel != nullptr) {
+                spec.panel->setCollapsed(spec.collapsed);
+            }
+        }
+        ensureShown(DockSide::Right);
     }
 
     std::vector<PanelMenuEntry> PanelsController::panelMenuEntries(Panel& panel, const Point& floatAt) {
@@ -450,10 +463,6 @@ namespace curvy {
         if (!onPresentMenu.syncCallFirst(*this, entries, screen).handled()) {
             popupMenu(frame_, entries, screen);
         }
-    }
-
-    void PanelsController::showPanelsMenu(const Point& screen) {
-        presentMenu(panelsMenuEntries(!dockCollapsed(DockSide::Right)), screen);
     }
 
     void PanelsController::showPanelMenu(Panel& panel, const Point& screen) {

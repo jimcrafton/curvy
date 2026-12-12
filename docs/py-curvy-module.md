@@ -212,19 +212,22 @@ export to scripts therefore means porting the exporters to read the v2 graph doc
 
 ## The Scripts menu
 
-The top bar's **Scripts** button (`scriptsToggle`, next to Panels) runs a script without opening the editor. It lists, as `PanelMenuEntry` lines
-built by `ScriptsMenu::entries` (the same data-then-popup pattern as the Panels menu, shown through `PanelsController::presentMenu`):
+The top bar's **Scripts** button (`scriptsButton`, the right-most icon button, shell plan S1) runs a script without opening the editor. It lists, as
+`PanelMenuEntry` lines built by `ScriptingController::menuEntries` (data, then the popup through `PanelsController::presentMenu`):
 
-1. Your scripts: the `.py` files directly in the `scripts` folder next to the settings file (`ScriptingController::userScriptsFolder`, so a
+1. The recent scripts (`Settings::recentScripts`, newest first, five kept, saved in the settings file's `scriptEditor` group), each marked
+   "(recent)". A script picked from the menu or with Run script... goes first.
+2. Your scripts: the `.py` files directly in the `scripts` folder next to the settings file (`ScriptingController::userScriptsFolder`, so a
    `--settings` file brings its own folder), ordered by name without regard to case. An empty or missing folder shows a line that says so.
-2. The samples that come with the app (`Resources/samples/scripts` next to the exe), each marked "(sample)".
-3. **Open scripts folder**: creates the folder if needed and opens it in Explorer.
+   (`scriptsMenuEntries`, a free function the unit tests call.)
+3. The samples that come with the app (`Resources/samples/scripts` next to the exe), each marked "(sample)".
+4. Commands: **Run script...** (`script.run`, a file dialog), **Script editor** and **Console** (`panels.pyeditor`, `panels.pyconsole`, ticked while
+   shown; only with Python), **Open scripts folder** (`script.openFolder`, creates the folder if needed and opens it in Explorer).
 
 A picked script runs like Run in the editor (`runMenuScript`: console panel, status bar, Cancel, time limit; refused with the usual message while another
-script or a file task is busy). The menu is built each time it opens, so a new file shows at once. `ScriptsMenu::readScript` (shared with `--run`) drops a
-UTF-8 byte order mark. Subfolders are not listed. The button's `.newui` entry was added by hand next to Panels (the file has hand-made parts that a
-regeneration from `workspace.html` would lose); the mockup has the button too. Tests: `ScriptsMenu.*` (unit). The popup itself is native and blocks, so
-it is checked by hand, not by a GUI test.
+script or a file task is busy). The menu is built each time it opens, so a new file shows at once. `readScript` (shared with `--run`) drops a UTF-8 byte
+order mark. Subfolders are not listed. Tests: `ScriptsMenu.*`, `ScriptsMenuWindow.*` (unit); `tests/gui/test_curvy_scriptsmenu.py` and
+`test_curvy_topbar.py` (GUI: the popup reports its lines to the automation pipe while it is open).
 
 ## Selection
 

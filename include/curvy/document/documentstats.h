@@ -7,15 +7,14 @@ namespace curvy {
 
     class SketchDocument;
 
-    // What the document holds right now, for debugging: counts over the cooked artwork and the memory it and the app use. Plain data, so a script
-    // or a test can read the same figures the Document panel shows.
+    // What the document holds right now, for debugging: counts over the cooked artwork and the memory it uses. Plain data, so a script
+    // or a test can read the same figures the About card shows (with the app's own, systemStats in services/systemstats.h).
     // @reflect ignore=true
     struct DocumentStats {
         std::size_t shapes = 0;
         std::size_t primitives = 0;
         std::size_t points = 0;
         std::size_t artworkBytes = 0;   // the artwork geometry's attribute columns, primitives and string tables
-        std::size_t processBytes = 0;   // the app's working set; 0 where the system cannot say
         double lastCookMs = 0.0;        // wall time of the latest cook pass that had work to do (Network::lastCookMillis)
 
         // Cooks the artwork if needed; all zero for a document with none (or one that does not cook).

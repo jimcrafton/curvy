@@ -52,23 +52,17 @@
         desiredSizeOverride: true,
         childViews: [
           {
-            type: "Label",
+            type: "ToolbarButton",
             text: "~",
-            textAlignment: "Left",
+            textRole: "HighlightBackground",
             bounds: {
               type: "Rect",
-              pos: { type: "Point", x: 6, y: 4 },
-              size: { type: "Size", width: 12, height: 23 }
+              pos: { type: "Point", x: 6, y: 3 },
+              size: { type: "Size", width: 26, height: 26 }
             },
             name: "appLogo",
-            textRole: "HighlightBackground",
-            style: {
-              type: "LabelStyle",
-              text: "~",
-              wordWrap: false,
-              font: { type: "Font", name: "", size: 16, bold: true, italic: false, strikeThrough: false, underlined: false },
-              textAlignment: "Left"
-            }
+            desiredSize: { type: "Size", width: 26, height: 26 },
+            desiredSizeOverride: true
           },
           {
             type: "Label",
@@ -127,74 +121,43 @@
             }
           },
           {
-            type: "Button",
-            text: "Tools",
+            type: "ToolbarButton",
             bounds: {
               type: "Rect",
-              pos: { type: "Point", x: 1109, y: 5 },
-              size: { type: "Size", width: 75, height: 22 }
+              pos: { type: "Point", x: 1236, y: 2 },
+              size: { type: "Size", width: 34, height: 28 }
             },
-            name: "toolbarToggle",
-            style: {
-              type: "ThemedButtonStyle",
-              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
-            },
+            name: "viewButton",
+            desiredSize: { type: "Size", width: 34, height: 28 },
+            desiredSizeOverride: true,
+            icon: "icons/layout-view.svg",
+            iconSize: 20
           },
           {
-            type: "Button",
-            text: "Panels",
+            type: "ToolbarButton",
             bounds: {
               type: "Rect",
-              pos: { type: "Point", x: 1194, y: 5 },
-              size: { type: "Size", width: 75, height: 22 }
+              pos: { type: "Point", x: 1278, y: 2 },
+              size: { type: "Size", width: 34, height: 28 }
             },
-            name: "propertiesToggle",
-            style: {
-              type: "ThemedButtonStyle",
-              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
-            },
+            name: "panelsButton",
+            desiredSize: { type: "Size", width: 34, height: 28 },
+            desiredSizeOverride: true,
+            icon: "icons/layout-panels.svg",
+            iconSize: 20
           },
           {
-            type: "Button",
-            text: "Scripts",
+            type: "ToolbarButton",
             bounds: {
               type: "Rect",
-              pos: { type: "Point", x: 1279, y: 5 },
-              size: { type: "Size", width: 75, height: 22 }
+              pos: { type: "Point", x: 1320, y: 2 },
+              size: { type: "Size", width: 34, height: 28 }
             },
-            name: "scriptsToggle",
-            style: {
-              type: "ThemedButtonStyle",
-              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
-            },
-          },
-          {
-            type: "Button",
-            text: "Graph",
-            bounds: {
-              type: "Rect",
-              pos: { type: "Point", x: 1279, y: 5 },
-              size: { type: "Size", width: 75, height: 22 }
-            },
-            name: "graphToggle",
-            style: {
-              type: "ThemedButtonStyle",
-              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
-            },
-          },
-          {
-            type: "Button",
-            text: "Timeline",
-            bounds: {
-              type: "Rect",
-              pos: { type: "Point", x: 1279, y: 5 },
-              size: { type: "Size", width: 75, height: 22 }
-            },
-            name: "timelineToggle",
-            style: {
-              type: "ThemedButtonStyle",
-              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
-            },
+            name: "scriptsButton",
+            desiredSize: { type: "Size", width: 34, height: 28 },
+            desiredSizeOverride: true,
+            icon: "icons/fx.svg",
+            iconSize: 20
           }
         ]
       },

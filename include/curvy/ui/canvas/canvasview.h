@@ -116,10 +116,13 @@ namespace curvy {
         newui::Delegate<CanvasView, bool&> traceRigByTool;
 
         void paint(BLContext& ctx) override;
+        // How long the last paint() took (the About card's frame time); 0 before the first.
+        double lastPaintMillis() const { return lastPaintMillis_; }
 
         // @reflect ignore=true
 
     private:
+        double lastPaintMillis_ = 0.0;
         void paintPage(BLContext& ctx, const newui::Rect& client) const;
         void paintGuides(BLContext& ctx, const newui::Rect& client) const;
         void updateRulers();

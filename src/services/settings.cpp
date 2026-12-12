@@ -149,6 +149,17 @@ namespace curvy {
         return false;
     }
 
+    void Settings::addRecentScript(const std::string& path) {
+        if (path.empty()) {
+            return;
+        }
+        recentScripts.erase(std::remove(recentScripts.begin(), recentScripts.end(), path), recentScripts.end());
+        recentScripts.insert(recentScripts.begin(), path);
+        if (recentScripts.size() > kRecentScripts) {
+            recentScripts.resize(kRecentScripts);
+        }
+    }
+
     void Settings::resetPage(SettingsPage page) {
         const Settings defaults;
         switch (page) {
@@ -313,6 +324,11 @@ namespace curvy {
         }
         b["colors"] = b.pop();
         text("file", editorFile);
+        b.push_array();
+        for (const std::string& path : recentScripts) {
+            b += b.new_string(path);
+        }
+        b["recentScripts"] = b.pop();
         b["scriptEditor"] = b.pop();
 
         if (window.known()) {
@@ -463,6 +479,16 @@ namespace curvy {
             json5::value file;
             if (find(g, "file", file) && file.is_string()) {
                 editorFile = file.get_c_str();
+            }
+            json5::value recent;
+            if (find(g, "recentScripts", recent)) {
+                recentScripts.clear();
+                const json5::array_view list(recent);
+                for (std::size_t i = 0; list.is_valid() && i < list.size() && recentScripts.size() < kRecentScripts; ++i) {
+                    if (list[i].is_string() && *list[i].get_c_str() != '\0') {
+                        recentScripts.push_back(list[i].get_c_str());
+                    }
+                }
             }
             json5::value colors;
             if (group(g, "colors", colors)) {

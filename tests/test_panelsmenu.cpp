@@ -33,24 +33,25 @@ namespace {
 }
 
 TEST_F(PanelsMenuTest, ThePanelsButtonListsEveryPanelWithATickOnTheShownOnes) {
-    const auto entries = window().panelsMenuEntries(false);
+    const auto entries = window().panelsMenuEntries();
     const PanelMenuEntry* document = line(entries, "Document");
     ASSERT_NE(nullptr, document);
     EXPECT_TRUE(document->checked);
     layout().setUserHidden("document", true);
-    EXPECT_FALSE(line(window().panelsMenuEntries(false), "Document")->checked);
+    EXPECT_FALSE(line(window().panelsMenuEntries(), "Document")->checked);
 }
 
-TEST_F(PanelsMenuTest, TheLastLineShowsOrHidesTheDock) {
-    EXPECT_NE(nullptr, line(window().panelsMenuEntries(false), "Show panel dock"));
-    EXPECT_NE(nullptr, line(window().panelsMenuEntries(true), "Hide panel dock"));
+TEST_F(PanelsMenuTest, TheDockLineShowsOrHidesTheDock) {
     EXPECT_TRUE(window().panels().dockCollapsed(DockSide::Right));
-    line(window().panelsMenuEntries(false), "Show panel dock")->run();
+    EXPECT_EQ(nullptr, line(window().panelsMenuEntries(), "Hide panel dock"));
+    line(window().panelsMenuEntries(), "Show panel dock")->run();
     EXPECT_FALSE(window().panels().dockCollapsed(DockSide::Right));
+    line(window().panelsMenuEntries(), "Hide panel dock")->run();
+    EXPECT_TRUE(window().panels().dockCollapsed(DockSide::Right));
 }
 
 TEST_F(PanelsMenuTest, ClickingAShownPanelHidesIt) {
-    line(window().panelsMenuEntries(true), "Document")->run();
+    line(window().panelsMenuEntries(), "Document")->run();
     EXPECT_TRUE(layout().find("document")->userHidden);
     EXPECT_FALSE(window().documentPanel().isVisible());
 }
@@ -58,7 +59,7 @@ TEST_F(PanelsMenuTest, ClickingAShownPanelHidesIt) {
 TEST_F(PanelsMenuTest, ClickingAHiddenPanelShowsItAndOpensTheDock) {
     layout().setUserHidden("document", true);
     ASSERT_TRUE(window().panels().dockCollapsed(DockSide::Right));
-    line(window().panelsMenuEntries(false), "Document")->run();
+    line(window().panelsMenuEntries(), "Document")->run();
     EXPECT_FALSE(layout().find("document")->userHidden);
     EXPECT_TRUE(window().documentPanel().isVisible());
     EXPECT_FALSE(window().panels().dockCollapsed(DockSide::Right));
@@ -68,7 +69,7 @@ TEST_F(PanelsMenuTest, AFloatingPanelShownFromTheMenuLeavesTheDockAlone) {
     layout().tearOff("document", 200.0f, 200.0f);
     layout().setUserHidden("document", true);
     EXPECT_FALSE(window().panels().floatingShowing("document"));
-    line(window().panelsMenuEntries(false), "Document")->run();
+    line(window().panelsMenuEntries(), "Document")->run();
     EXPECT_TRUE(window().panels().floatingShowing("document"));
     EXPECT_TRUE(window().panels().dockCollapsed(DockSide::Right));
 }
@@ -129,4 +130,87 @@ TEST_F(PanelsMenuTest, AFloatingPanelCannotCollapseOrBeResized) {
     layout().dock("document");
     EXPECT_TRUE(panel.caret().isEnabled());
     EXPECT_TRUE(panel.resizeHandleVisible());
+}
+
+TEST_F(PanelsMenuTest, EveryLineOfTheTopBarMenusIsARegisteredCommand) {
+    for (const auto& entries : {window().viewMenuEntries(), window().panelsMenuEntries(), window().scriptsMenuEntries()}) {
+        for (const PanelMenuEntry& entry : entries) {
+            if (entry.separator || entry.command.empty()) {
+                continue;   // a script file of the Scripts menu
+            }
+            EXPECT_TRUE(window().commandWired(entry.command)) << entry.text << " runs " << entry.command;
+        }
+    }
+    for (const PanelMenuEntry& entry : window().panelsMenuEntries()) {
+        EXPECT_TRUE(entry.separator || !entry.command.empty()) << entry.text;
+    }
+    for (const PanelMenuEntry& entry : window().viewMenuEntries()) {
+        EXPECT_FALSE(entry.command.empty()) << entry.text;
+    }
+}
+
+TEST_F(PanelsMenuTest, ThePanelCommandTicksAndTogglesItsPanel) {
+    EXPECT_EQ("panels.document", line(window().panelsMenuEntries(), "Document")->command);
+    window().runCommand("panels.document");
+    EXPECT_TRUE(layout().find("document")->userHidden);
+    EXPECT_FALSE(line(window().panelsMenuEntries(), "Document")->checked);
+    window().runCommand("panels.document");
+    EXPECT_FALSE(layout().find("document")->userHidden);
+}
+
+TEST_F(PanelsMenuTest, ResetPanelLayoutDocksShowsAndReordersEveryPanel) {
+    layout().tearOff("node", 200.0f, 200.0f);
+    layout().setUserHidden("document", true);
+    layout().move("transform", 0);
+    window().documentPanel().setCollapsed(true);
+    line(window().panelsMenuEntries(), "Reset panel layout")->run();
+    EXPECT_FALSE(layout().find("node")->floating);
+    EXPECT_FALSE(layout().find("document")->userHidden);
+    EXPECT_FALSE(window().documentPanel().collapsed());
+    EXPECT_FALSE(window().panels().dockCollapsed(DockSide::Right));
+    std::vector<std::string> order;
+    for (const curvy::PanelInfo& info : layout().panels()) {
+        order.push_back(info.id);
+    }
+    std::vector<std::string> table;
+    for (const curvy::PanelSpec& spec : window().panels().specs()) {
+        table.push_back(spec.id);
+    }
+    EXPECT_EQ(table, order);
+}
+
+TEST_F(PanelsMenuTest, TheViewMenuTicksWhatIsShown) {
+    window().newDocument("Poster", 400.0f, 300.0f);   // the graph shows only with a document
+    const std::vector<PanelMenuEntry> view = window().viewMenuEntries();
+    const PanelMenuEntry* graph = line(view, "Graph");
+    ASSERT_NE(nullptr, graph);
+    EXPECT_EQ("view.graph", graph->command);
+    EXPECT_FALSE(graph->checked);
+    graph->run();
+    EXPECT_TRUE(window().graphShown());
+    EXPECT_TRUE(line(window().viewMenuEntries(), "Graph")->checked);
+    const bool timeline = window().timeline().isShown();
+    EXPECT_EQ(timeline, line(window().viewMenuEntries(), "Timeline")->checked);
+    line(window().viewMenuEntries(), "Timeline")->run();
+    EXPECT_NE(timeline, window().timeline().isShown());
+    const bool toolbox = !window().panels().dockCollapsed(DockSide::Left);
+    EXPECT_EQ(toolbox, line(window().viewMenuEntries(), "Toolbox")->checked);
+}
+
+TEST_F(PanelsMenuTest, TheTopBarButtonsShowTheirMenusUnderThemselves) {
+    for (const char* name : {"viewButton", "panelsButton", "scriptsButton"}) {
+        auto* button = dynamic_cast<newui::ToolbarButton*>(frame_.rootView().findView(name));
+        ASSERT_NE(nullptr, button) << name;
+        EXPECT_FALSE(button->icon().empty()) << name;
+    }
+    auto* view = dynamic_cast<newui::ToolbarButton*>(frame_.rootView().findView("viewButton"));
+    view->onClick(*view);
+    EXPECT_NE(nullptr, line(shown_, "Graph"));
+    auto* panels = dynamic_cast<newui::ToolbarButton*>(frame_.rootView().findView("panelsButton"));
+    panels->onClick(*panels);
+    EXPECT_NE(nullptr, line(shown_, "Document"));
+    EXPECT_NE(nullptr, line(shown_, "Reset panel layout"));
+    for (const char* gone : {"toolbarToggle", "propertiesToggle", "scriptsToggle", "graphToggle", "timelineToggle"}) {
+        EXPECT_EQ(nullptr, frame_.rootView().findView(gone)) << gone;
+    }
 }

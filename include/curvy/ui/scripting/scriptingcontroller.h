@@ -43,10 +43,10 @@ namespace curvy {
     // The text of a script file as Python should get it: a UTF-8 byte order mark dropped. False when the file cannot be read.
     bool readScript(const std::filesystem::path& path, std::string& code);
 
-    // The Scripts button's menu: the scripts in `userFolder`, then those in `samplesFolder`, then "Open scripts folder". `run` gets the file
-    // of the line that was picked, `openFolder` is the last line. A user folder with no scripts shows one line that says so and does nothing.
+    // The script lines of the Scripts button's menu: the scripts in `userFolder`, then (after a separator) those in `samplesFolder`. `run`
+    // gets the file of the line that was picked. A user folder with no scripts shows one line that says so and does nothing.
     std::vector<PanelMenuEntry> scriptsMenuEntries(const std::filesystem::path& userFolder, const std::filesystem::path& samplesFolder,
-                                                   std::function<void(const ScriptFile&)> run, std::function<void()> openFolder);
+                                                   std::function<void(const ScriptFile&)> run);
 
     // Running Python in the window: the console it is given and what that reaches, the console and editor panels, the status line of a running
     // script, the Scripts menu, the startup and command-line scripts and the commands scripts register. Owned by the root view; whoever owns
@@ -65,6 +65,8 @@ namespace curvy {
         void attachNodePanel(NodePanel& panel);
         // The top bar's Scripts button.
         void bindViews(PanelsController& panels);
+        // script.run (Run script...) and script.openFolder; before the commands get their Actions.
+        void registerCommands();
         // Sets this as what curvy.commands reaches; after the commands have their Actions.
         void wireCommands();
 
@@ -97,9 +99,12 @@ namespace curvy {
         void runStartupScripts();
         std::filesystem::path startupScriptsFolder() const;
         std::filesystem::path userScriptsFolder() const;
-        // The lines of the Scripts button's menu as they are now: the user's scripts folder (next to the settings file), the samples, and
-        // "Open scripts folder". A picked script runs like Run in the editor, shown in the console panel.
+        // The lines of the Scripts button's menu as they are now: the recent scripts (Settings::recentScripts), the user's scripts folder
+        // (next to the settings file) and the samples, then Run script..., Script editor and Console (ticked while shown) and Open scripts
+        // folder, which are commands. A picked script runs like Run in the editor, shown in the console panel, and becomes the most recent.
         std::vector<PanelMenuEntry> menuEntries();
+        // Asks for a .py file and runs it as a menu script does (script.run).
+        void chooseAndRunScript();
 
         newui::Delegate<ScriptingController, int> onExitCode;
         // A script ran: whatever shows the selected node's values reads them again.
@@ -115,6 +120,7 @@ namespace curvy {
         void connectPythonPanels();   // each one's events reach the other
         void showMenu(PanelsController& panels, const newui::Point& screen);
         void runMenuScript(const ScriptFile& file);
+        void openScriptsFolder();
         void runNextStartupScript();
         // The status bar line of a running script: how long it has run (and its progress), refreshed every few seconds.
         void startStatus();

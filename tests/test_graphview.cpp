@@ -957,3 +957,28 @@ TEST_F(GraphOverlayTest, aRealDoubleClickOnALayerBoxEntersIt) {
     }
     EXPECT_TRUE(entered);
 }
+
+TEST_F(GraphOverlayTest, aRealDoubleClickOnThePreviewHidesTheGraph) {
+    window().newDocument("Graph", 612.0f, 792.0f);
+    window().document().buildSampleLayers();
+    frame_.rootView().updateLayout();
+    window().toggleGraph();
+    frame_.rootView().updateLayout();
+    curvy::GraphView& graph = window().graph();
+    newui::View* preview = graph.findView("graphPreview");
+    ASSERT_NE(preview, nullptr);
+    ASSERT_TRUE(preview->isVisible());
+
+    const newui::Rect box = preview->getClientBounds();
+    const newui::Point centre(box.left() + box.width() * 0.5f, box.top() + box.height() * 0.5f);
+    const newui::Point inRoot = preview->mapTo(frame_.rootView(), centre);
+    const HWND target = frame_.rootView().windowHandle();
+    const LPARAM at = MAKELPARAM(int(inRoot.x), int(inRoot.y));
+    ::SendMessage(target, WM_LBUTTONDOWN, MK_LBUTTON, at);
+    ::SendMessage(target, WM_LBUTTONUP, 0, at);
+    EXPECT_TRUE(window().graphShown()) << "a single click does nothing";
+    ::SendMessage(target, WM_LBUTTONDBLCLK, MK_LBUTTON, at);
+    ::SendMessage(target, WM_LBUTTONUP, 0, at);
+    EXPECT_FALSE(window().graphShown());
+    EXPECT_EQ(graph.scope(), 0u);
+}

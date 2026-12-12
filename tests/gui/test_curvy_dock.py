@@ -38,7 +38,7 @@ class Docks(CurvyCase):
         self.toggle_properties()
         top = self.app.find("topSplitter")
         self.app.double_click((top.x + 600, top.y + 3))
-        self.app.click("toolbarToggle")
+        self.choose_from("viewButton", "Toolbox")
 
     def test_dragging_the_top_splitter_off_the_window_keeps_everything(self):
         self.open_all()

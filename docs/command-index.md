@@ -4,7 +4,7 @@ The master list of editor commands (the strings `WorkspaceController::runCommand
 renamed, rebound, wired or removed.** Tools are described in `docs/tool-index.md`, the rings in `docs/ring-menus.md`, the planned command
 registry and Keyboard settings page in `docs/actions-plan.md` (tracker AC-01).
 
-Last updated 2026-12-11 (`rings.import`, `rings.export` and the Settings dialog's Rings page; `rings.designer`, the user's own `ring.*`, switch commands report on / off to the rings; `rings.resetAll`; before that 2026-12-10: `ring.node`, `rings.reload`, rings from `Resources/rings.json5`, `tool.dimension`, `view.toggleDimensions`). Since 2026-11-22 a command is **wired** when it is registered in `CommandRegistry`
+Last updated 2026-12-12 (the top bar, shell plan S1: `app.about`, `panels.<id>`, `panels.resetLayout`, `script.run`, `script.openFolder`; `view.toolbar`, `view.graph`, `view.timeline` are switches now; before that 2026-12-11: `rings.import`, `rings.export` and the Settings dialog's Rings page; `rings.designer`, the user's own `ring.*`, switch commands report on / off to the rings; `rings.resetAll`; before that 2026-12-10: `ring.node`, `rings.reload`, rings from `Resources/rings.json5`, `tool.dimension`, `view.toggleDimensions`). Since 2026-11-22 a command is **wired** when it is registered in `CommandRegistry`
 (`include/curvy/services/commandregistry.h`, filled by `WorkspaceController::registerCommands`, which has each feature controller add its own block);
 the `runCommand` if-chain is gone. This file is the inventory (plan phase 1) the registry's ids, titles and categories were taken from.
 
@@ -129,11 +129,14 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `panel.activity` | Show the Activity panel (background tasks and the message log), expanded, in the right dock (allowed while busy) | - (the hint bar's problems badge) | wired |
 | `panel.preview` | Show the Preview panel (the page at the playhead; a click selects a shape), expanded, in the right dock (allowed while busy; the timeline's full view opens it too) | - | wired |
 | `panel.xsheet` | Show the Xsheet panel (the exposure sheet of the timeline's rows; typed numbers set frames), expanded, in the right dock (allowed while busy) | - | wired |
-| `view.toolbar` | Show / hide the left dock | View ring T | wired |
+| `view.toolbar` | Show / hide the left dock; a switch (ticked while the dock shows). The top bar's View menu, "Toolbox" | View ring T | wired |
 | `view.properties` | Show / hide the right dock | View ring P | wired |
 | `view.theme` | Toggle dark / light theme (allowed while busy) | View ring L | wired |
-| `view.graph` | Show / hide the node graph (allowed while busy) | View ring N; Tab (graph context; in the canvas the key filter still handles it) | wired |
-| `view.timeline` | Show / hide the timeline, in the bottom dock (hidden by default, saved with the docks; hiding it stops playback) | View ring M | wired |
+| `view.graph` | Show / hide the node graph (allowed while busy); a switch. The top bar's View menu, "Graph" | View ring N; Tab (graph context; in the canvas the key filter still handles it) | wired |
+| `view.timeline` | Show / hide the timeline, in the bottom dock (hidden by default, saved with the docks; hiding it stops playback); a switch. The top bar's View menu, "Timeline" | View ring M | wired |
+| `panels.<id>` | Show / hide one panel (`document`, `node`, `transform`, `toolOptions`, `select`, `assets`, `pyconsole`, `pyeditor`, `timeline`, `activity`, `preview`, `xsheet`; the Python two only with Python); a switch, ticked while the panel is not put away. A shown docked panel opens the right dock (allowed while busy). The top bar's Panels menu; `pyeditor` and `pyconsole` are also the Scripts menu's "Script editor" and "Console" | none (command palette; bindable on the Keyboard page) | wired |
+| `panels.resetLayout` | Every panel back as the panel table has it: docked in the table's order, shown, collapsed as its row says, the right dock open (heights the user dragged stay). The Panels menu's last line (allowed while busy) | none | wired |
+| `app.about` | Open / close the About card (versions, app and artwork memory, shapes / points, last cook pass, frame time, threads and tasks; Copy to clipboard). The top bar's logo; Escape or the card's x closes it (allowed while busy) | none | wired |
 | `view.toggleDimensions` | Dimensions while drawing on / off (`Settings::showDimensions`, saved; also the Settings dialog toggle). Shape-making tools are to show and offer the new shape's sizes while it is on; none reads it yet (Rectangle / Ellipse will). The Dimension tool shows sizes either way | View ring D | wired |
 | `timeline.play` | Play / stop the animation by the wall clock, whole frames, looping over the work range (the frame range without one), or stopping on its last frame with Loop off; shows the timeline (needs a document, like the other `timeline.*` commands); also the timeline's Play button | none (command palette; bindable on the Keyboard page) | wired |
 | `timeline.loop` | Loop playback on / off (on by default, not saved); also the timeline's Loop button | none (command palette; bindable on the Keyboard page) | wired |
@@ -167,6 +170,16 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `view.lockGuides` | Lock / unlock guides | Rulers ring L | wired |
 | `view.clearGuides` | Delete all guides | Rulers ring C | wired |
 | `view.resetRulerOrigin` | Ruler origin back to the page corner | Rulers ring O | wired |
+
+## Scripts
+
+| Command | Description | Hotkey | Status |
+| --- | --- | --- | --- |
+| `script.run` | Run script...: choose a `.py` file and run it in the console panel, as a Scripts menu line does; it becomes the first recent script (`Settings::recentScripts`, five kept) | none (command palette; bindable on the Keyboard page) | wired |
+| `script.openFolder` | Open the user's scripts folder (beside the settings file) in Explorer, making it first | none | wired |
+
+The top bar's Scripts menu lists the recent scripts, the scripts folder and the samples (each runs its file; these lines are files, not
+commands), then `script.run`, `panels.pyeditor` ("Script editor"), `panels.pyconsole` ("Console") and `script.openFolder`.
 
 ## Trace layer and snapping
 

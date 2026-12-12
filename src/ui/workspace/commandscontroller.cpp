@@ -161,6 +161,17 @@ namespace curvy {
         return std::string();
     }
 
+    PanelMenuEntry CommandsController::menuEntry(const std::string& command, const std::string& text) {
+        PanelMenuEntry entry;
+        const CommandRegistry::Entry* found = registry_.find(command);
+        entry.text = !text.empty() ? text : found != nullptr ? found->title : command;
+        entry.command = command;
+        entry.shortcut = shortcutFor(command);
+        entry.checked = found != nullptr && found->checked && found->checked();
+        entry.run = [this, command]() { run(command); };
+        return entry;
+    }
+
     void CommandsController::applyKeyMap(const KeyMap& keys) {
         keyMap_ = keys;
         for (Action& action : actions_) {

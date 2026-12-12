@@ -1,4 +1,6 @@
 #include "curvy/ui/workspace/workspacecontroller.h"
+
+#include "curvy/ui/workspace/aboutcard.h"
 #include "curvy/ui/workspace/activitypanel.h"
 #include "curvy/ui/assets/assetmanagermodel.h"
 #include "curvy/ui/assets/assetmanagerpanel.h"
@@ -152,6 +154,7 @@ namespace curvy {
         hintKeys_ = nullptr;
         hintInfo_ = nullptr;
         documentName_ = nullptr;
+        aboutCard_ = nullptr;
     }
 
     void WorkspaceController::createGraphController(SubView& overlay) {
@@ -378,6 +381,7 @@ namespace curvy {
             transformPanel_->refresh();
             selectPanel_->refresh();
         });
+        addPanelSpecs();   // before the commands: each panel has one
         registerCommands();
         commands_->registerActions();
         scripting_->wireCommands();
@@ -411,7 +415,6 @@ namespace curvy {
     }
 
     void WorkspaceController::createPanels() {
-        addPanelSpecs();
         assets_->installFolders();
         if (!panels_->build()) {
             return;
@@ -499,37 +502,81 @@ namespace curvy {
         };
         canvas_->onKeyUp.add(this, &WorkspaceController::handleKeyUp);
 
-        // A button that was clicked keeps the keyboard focus and would take the next Space, which belongs to the canvas.
-        struct Toggle {
-            const char* button;
-            DockSide side;
-        };
-        for (const Toggle& toggle : {Toggle{"toolbarToggle", DockSide::Left}}) {
-            if (auto* button = dynamic_cast<Button*>(frame_.rootView().findView(toggle.button))) {
-                button->onClick += [this, side = toggle.side](Control&) {
-                    panels_->toggle(side);
-                    focusCanvas();
-                    return SyncReturn::Handled;
-                };
-            }
-        }
-        // The Panels button lists the panels; the dock itself is the menu's last line.
-        if (auto* button = dynamic_cast<Button*>(frame_.rootView().findView("propertiesToggle"))) {
-            button->onClick += [this, button](Control&) {
-                panels_->showPanelsMenu(button->localToScreen(Point(0.0f, button->bounds().height())));
-                focusCanvas();
-                return SyncReturn::Handled;
-            };
-        }
+        bindTopBar();
         scripting_->bindViews(*panels_);
-        graph_->bindViews();
-        if (auto* button = dynamic_cast<Button*>(frame_.rootView().findView("timelineToggle"))) {
-            button->onClick += [this](Control&) {
-                runCommand("view.timeline");
-                focusSurface();
-                return SyncReturn::Handled;
-            };
+    }
+
+    void WorkspaceController::bindTopBar() {
+        aboutCard_ = new AboutCard();
+        canvas_->addChild(aboutCard_);
+        connect(aboutCard_->onDismissed, [this](AboutCard&) {
+            focusCanvas();
+            return SyncReturn(SyncReturn::Handled);
+        });
+        listen(document_.onGraphChanged, [this]() {
+            if (aboutCard_ != nullptr && aboutCard_->isOpen()) {
+                aboutCard_->setStats(aboutStats());
+            }
+        });
+        // A button that was clicked keeps the keyboard focus and would take the next Space, which belongs to the canvas.
+        if (auto* logo = find<ToolbarButton>(frame_, "appLogo")) {
+            connect(logo->onClick, [this](Control&) {
+                runCommand("app.about");
+                focusCanvas();
+                return SyncReturn(SyncReturn::Handled);
+            });
         }
+        if (auto* button = find<ToolbarButton>(frame_, "viewButton")) {
+            connect(button->onClick, [this, button](Control&) {
+                showTopBarMenu(*button, viewMenuEntries());
+                return SyncReturn(SyncReturn::Handled);
+            });
+        }
+        if (auto* button = find<ToolbarButton>(frame_, "panelsButton")) {
+            connect(button->onClick, [this, button](Control&) {
+                showTopBarMenu(*button, panelsMenuEntries());
+                return SyncReturn(SyncReturn::Handled);
+            });
+        }
+    }
+
+    void WorkspaceController::showTopBarMenu(View& button, const std::vector<PanelMenuEntry>& entries) {
+        panels_->presentMenu(entries, button.localToScreen(Point(0.0f, button.bounds().height())));
+        focusSurface();
+    }
+
+    std::vector<PanelMenuEntry> WorkspaceController::viewMenuEntries() {
+        return {commands_->menuEntry("view.toolbar", "Toolbox"), commands_->menuEntry("view.graph", "Graph"),
+                commands_->menuEntry("view.timeline", "Timeline")};
+    }
+
+    std::vector<PanelMenuEntry> WorkspaceController::panelsMenuEntries() {
+        std::vector<PanelMenuEntry> entries;
+        for (const PanelSpec& spec : panels_->specs()) {
+            entries.push_back(commands_->menuEntry("panels." + spec.id, spec.title));
+        }
+        PanelMenuEntry line;
+        line.separator = true;
+        entries.push_back(line);
+        entries.push_back(commands_->menuEntry("view.properties", panels_->dockCollapsed(DockSide::Right) ? "Show panel dock" : "Hide panel dock"));
+        entries.push_back(commands_->menuEntry("panels.resetLayout", "Reset panel layout"));
+        return entries;
+    }
+
+    SystemStats WorkspaceController::aboutStats() {
+        return systemStats(model_->documentOpen() ? &document_ : nullptr, &activity_->tasks(), canvas_->lastPaintMillis());
+    }
+
+    void WorkspaceController::toggleAbout() {
+        if (aboutCard_ == nullptr) {
+            return;
+        }
+        if (aboutCard_->isOpen()) {
+            aboutCard_->close();
+            return;
+        }
+        constexpr float kInset = 8.0f;   // under the logo, at the canvas's top left
+        aboutCard_->show(aboutStats(), Point(kInset, kInset));
     }
 
     // The Node panel is what shows the selection, so whatever selects something or shows the graph makes sure the dock it lives in is open.
@@ -594,7 +641,9 @@ namespace curvy {
                 model_->say("Fit page");
             }
         });
-        commands_->add(*this, "view.toolbar", "Show / hide the left dock", "View", [this] { panels_->toggle(DockSide::Left); });
+        commands_->add(*this, "view.toolbar", "Show / hide the left dock", "View", [this] { panels_->toggle(DockSide::Left); }).checked = [this] {
+            return panels_ != nullptr && !panels_->dockCollapsed(DockSide::Left);
+        };
         commands_->add(*this, "view.properties", "Show / hide the right dock", "View", [this] { panels_->toggle(DockSide::Right); });
         library_->registerCommands(*commands_);
         graph_->registerShowCommand(*commands_);
@@ -646,6 +695,9 @@ namespace curvy {
         renderer.enabled = [this] { return model_->documentOpen() && document_.rendererNode() != jitnodes::invalidNodeId; };
         input_->registerGuideCommands();
 
+        registerPanelCommands();
+        commands_->add(*this, "app.about", "About curvy: versions, memory and timings", "View", [this] { toggleAbout(); }).allowedWhileBusy = true;
+        scripting_->registerCommands();
         commands_->add(*this, "select.by", "Select by...", "Select", [this] { showSelectPanel(); });
         commands_->add(*this, "panel.activity", "Activity panel: background tasks and messages", "View", [this] { showActivityPanel(); }).allowedWhileBusy = true;
         commands_->add(*this, "panel.preview", "Preview panel: the page at the playhead", "View", [this] { showDockPanel(previewPanel_); }).allowedWhileBusy = true;
@@ -699,6 +751,22 @@ namespace curvy {
         timeline_->registerCommands(commands_->registry());
         commands_->registerPlannedCommands();
         rings_->checkRings();
+    }
+
+    void WorkspaceController::registerPanelCommands() {
+        for (const PanelSpec& spec : panels_->specs()) {
+            const std::string id = spec.id;
+            CommandRegistry::Entry& entry = commands_->add(*this, "panels." + id, spec.title + " panel: show / hide", "View", [this, id] {
+                panels_->togglePanel(id);
+            });
+            entry.checked = [this, id] { return panels_ != nullptr && panels_->panelShown(id); };
+            entry.allowedWhileBusy = true;
+        }
+        CommandRegistry::Entry& reset = commands_->add(*this, "panels.resetLayout", "Reset panel layout", "View", [this] {
+            panels_->resetLayout();
+            model_->say("Panels back in their first layout");
+        });
+        reset.allowedWhileBusy = true;
     }
 
     void WorkspaceController::showActivityPanel() {
@@ -776,6 +844,10 @@ namespace curvy {
         }
         if (menu().isOpen()) {
             rings_->handleKey(vk, shift, [this]() { focusCanvas(); });
+            return true;
+        }
+        if (vk == vkEscape && aboutCard_ != nullptr && aboutCard_->isOpen()) {
+            aboutCard_->close();
             return true;
         }
         if (input_->closeOnEscape(vk)) {

@@ -116,7 +116,17 @@ is owned by the root view:
 | 14 | `ScriptingController` | the console and editor panels, the Scripts menu, script commands |
 | 15 | `SwatchesController` | made by `createPanels()` after the commands, actions and menus are wired |
 
+The panel table's rows are added (`addPanelSpecs`) before the commands are registered, because each panel has a `panels.<id>` command.
 It ends with `bindViews()`, `makeTools()` and `start()`.
+
+**The top bar** (`Resources/workspace.newui` `topBar`, from `docs/mockups/shellTopBar.html`; `docs/shell-plan.md`): the logo, the name,
+the document name, and icon buttons on the right. `bindTopBar()` wires the logo (`app.about`) and the View and Panels buttons; the
+Scripts button is the `ScriptingController`'s. Each drop-down is a list of `PanelMenuEntry` lines made by `CommandsController::menuEntry`
+(the command's title or a given text, its key, a tick when the command is a switch that is on), shown under the button through
+`PanelsController::presentMenu`. So every line is a registered command, and the key map, the palette and the rings reach the same things;
+only the Scripts menu's script files are not. The logo's `AboutCard` (a `SubView` owned by the canvas, as the options card is) shows
+`SystemStats` (`services/systemstats.h`: free functions for the versions, process memory and threads, plus the document's counts and the
+canvas's last paint time), refreshed on every graph change while it is open.
 
 **Free order.** The root view frees what it owns in the reverse of the order it was made, before any view goes; then the views go; the
 `WorkspaceController`, with the document, goes last. Closing the window and freeing the frame take the same path.

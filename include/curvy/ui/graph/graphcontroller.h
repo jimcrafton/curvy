@@ -35,8 +35,6 @@ namespace curvy {
         GraphController(newui::Frame& frame, CanvasView& canvas, newui::SubView& overlay, SketchDocument& document, WorkspaceModel& model,
                         PanelsController& panels, NodePanel& nodePanel);
 
-        // The top bar's Graph button.
-        void bindViews();
         // The command list keeps its order, so each block is registered by itself.
         void registerShowCommand(CommandsController& commands);    // view.graph
         void registerNodeCommands(CommandsController& commands);   // graph.*

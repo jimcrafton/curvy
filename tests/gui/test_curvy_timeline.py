@@ -99,10 +99,10 @@ class TimelineGui(CurvyCase):
         self.app.click("timelineFirst")
         self.app.wait_until(lambda: self.frame() == 20, "its start")
 
-    def test_the_top_bar_button_hides_and_shows_the_timeline(self):
-        self.app.click("timelineToggle")
+    def test_the_view_menu_hides_and_shows_the_timeline(self):
+        self.toggle_timeline()
         self.app.wait_until(lambda: not self.app.find("bottomArea").visible, "the bottom dock to hide")
-        self.app.click("timelineToggle")
+        self.toggle_timeline()
         self.app.wait_until(lambda: self.app.find("bottomArea").visible, "the bottom dock to show")
 
     def test_play_runs_until_stopped(self):

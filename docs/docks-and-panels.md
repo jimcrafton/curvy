@@ -36,8 +36,10 @@ One `PanelFrame` (a `ToolFrame`) for every panel `DockLayout` says is floating, 
 Menus are built as `PanelMenuEntry` lists and shown with `presentMenu`, which is `popupMenu()` (`include/curvy/ui/workspace/popupmenu.h`, a native
 popup that blocks until the user picks) unless a test replaces it.
 
-- `panelsMenuEntries(dockShown)`: the top bar's Panels button. Every panel with a tick on the shown ones; clicking one shows or hides it,
-  and a docked panel shown from it opens the dock. The last line shows or hides the dock.
+- The top bar's Panels button (`WorkspaceController::panelsMenuEntries`, shell plan S1): every panel with a tick on the shown ones, each line
+  the panel's `panels.<id>` command (`togglePanel`: a docked panel shown from it opens the dock); then Show / Hide panel dock
+  (`view.properties`) and Reset panel layout (`panels.resetLayout`, `resetLayout()`: docked in the table's order, shown, collapsed as its row
+  says). The lines come from `CommandsController::menuEntry`, so the key map, the palette and the rings reach the same things.
 - `panelMenuEntries(panel, floatAt)`: a panel's own "..." button. Collapse / Expand (not while floating), Float or Dock, Hide.
 
 ## Saved state

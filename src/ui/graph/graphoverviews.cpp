@@ -40,10 +40,18 @@ namespace curvy {
     GraphPreview::GraphPreview() {
         setName("GraphPreview");
         setVisible(true);
+        onMouseDblClick.add(this, &GraphPreview::handleMouseDoubleClick);
     }
 
     GraphView* GraphPreview::graph() const {
         return dynamic_cast<GraphView*>(parent());
+    }
+
+    SyncReturn GraphPreview::handleMouseDoubleClick(View&, const Point&, std::uint32_t buttons, std::uint32_t) {
+        if (GraphView* view = graph(); view != nullptr && (buttons & mbmLeftButton) != 0) {
+            view->onCloseRequested.syncCallFirst(*view);
+        }
+        return SyncReturn::Handled;
     }
 
     void GraphPreview::paint(BLContext& ctx) {

@@ -2,6 +2,7 @@ r"""The vocabulary shared by curvy's GUI test suites (real mouse and keyboard th
 import os
 import sys
 import tempfile
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -79,3 +80,33 @@ class CurvyCase(AppTestCase):
         self.app.wait_until(lambda: self.hint_keys() == "Ring: View", "the View ring")
         self.app.key("p")
         self.app.wait_until(lambda: not self.ring_open(), "the ring to close")
+
+    # The top bar's drop-downs (viewButton, panelsButton, scriptsButton) are native popup menus: the app reports their lines while one is
+    # up. A line's text may carry its key after a tab ("Graph\tTab"); these match on the text before it.
+    @staticmethod
+    def menu_label(entry):
+        return entry.text.split("\t")[0]
+
+    def open_top_menu(self, button):
+        """Opens a top bar drop-down and returns its lines; close it with Escape or by choosing a line."""
+        self.app.click(button, settle=False)
+        return self.app.wait_until(self.app._popup_entries, "the %s menu to open" % button)
+
+    def choose_in_menu(self, label):
+        """Clicks a line of the popup menu that is open now."""
+        entry = self.app.wait_until(lambda: next((e for e in (self.app._popup_entries() or []) if self.menu_label(e) == label), None),
+                                    "the menu to offer " + label)
+        self.app.click_at(entry.box.center, False, False)
+        time.sleep(0.4)
+        self.app.wait_idle()
+
+    def choose_from(self, button, label):
+        """Opens a top bar drop-down and picks one of its lines."""
+        self.app.click(button, settle=False)
+        self.choose_in_menu(label)
+
+    def toggle_graph(self):
+        self.choose_from("viewButton", "Graph")
+
+    def toggle_timeline(self):
+        self.choose_from("viewButton", "Timeline")

@@ -91,7 +91,7 @@ class SoundSample(Samples):
 
     def save(self):
         self.app.wait_idle()
-        self.app.click("graphToggle")    # this sample opens with the graph over the canvas, where the node ring ignores S
+        self.toggle_graph()    # this sample opens with the graph over the canvas, where the node ring ignores S
         self.app.wait_idle()
         super().save()
 

@@ -258,3 +258,21 @@ TEST(Settings, theUnitsPageResetsOnlyTheDefaultUnits) {
     EXPECT_EQ(curvy::DocumentUnits(), changed.defaultUnits);
     EXPECT_TRUE(changed.rulersVisible) << "the rulers toggle belongs to the Workspace page";
 }
+
+TEST(SettingsFile, recentScriptsKeepTheNewestFirstOnceEachAndRoundTrip) {
+    Settings settings;
+    for (int i = 0; i < 7; ++i) {
+        settings.addRecentScript("C:/scripts/s" + std::to_string(i) + ".py");
+    }
+    settings.addRecentScript("C:/scripts/s3.py");
+    settings.addRecentScript("");
+    const std::vector<std::string> expected = {"C:/scripts/s3.py", "C:/scripts/s6.py", "C:/scripts/s5.py", "C:/scripts/s4.py", "C:/scripts/s2.py"};
+    EXPECT_EQ(expected, settings.recentScripts) << "s3 moved to the front, not repeated; the oldest fell off past five";
+
+    const auto file = curvytest::tempFile("curvy_test_recent_scripts.json5");
+    std::filesystem::remove(file);
+    ASSERT_TRUE(settings.save(file.u8string()));
+    const Settings back = Settings::load(file.u8string());
+    std::filesystem::remove(file);
+    EXPECT_EQ(expected, back.recentScripts);
+}

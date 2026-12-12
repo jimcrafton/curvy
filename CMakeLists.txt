@@ -135,6 +135,8 @@ add_library(curvy_core STATIC
     src/base/backgroundtask.cpp
     src/services/taskcenter.cpp
     src/services/messagelog.cpp
+    src/services/systemstats.cpp
+    src/ui/workspace/aboutcard.cpp
     src/ui/workspace/activitycontroller.cpp
     src/ui/workspace/activitypanel.cpp
     src/scripting/scriptconsole.cpp
@@ -197,6 +199,20 @@ add_library(curvy_core STATIC
 target_include_directories(curvy_core PUBLIC include)
 target_include_directories(curvy_core PRIVATE src)
 target_compile_definitions(curvy_core PUBLIC CURVY_VERSION="${PROJECT_VERSION}")
+# The About card's commits, read at configure time (only systemstats.cpp sees them, so a new hash rebuilds one file).
+function(curvyShortCommit folder result)
+    set(hash "")
+    if(GIT_FOUND)
+        execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse --short HEAD WORKING_DIRECTORY "${folder}"
+                        OUTPUT_VARIABLE hash OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    endif()
+    set(${result} "${hash}" PARENT_SCOPE)
+endfunction()
+curvyShortCommit("${CMAKE_SOURCE_DIR}" CURVY_COMMIT)
+curvyShortCommit("${CMAKE_SOURCE_DIR}/3rdparty/newui" CURVY_NEWUI_COMMIT)
+curvyShortCommit("${CMAKE_SOURCE_DIR}/3rdparty/jitnodes" CURVY_JITNODES_COMMIT)
+set_source_files_properties(src/services/systemstats.cpp PROPERTIES COMPILE_DEFINITIONS
+    "CURVY_COMMIT=\"${CURVY_COMMIT}\";CURVY_NEWUI_COMMIT=\"${CURVY_NEWUI_COMMIT}\";CURVY_JITNODES_COMMIT=\"${CURVY_JITNODES_COMMIT}\";CURVY_BUILD_CONFIG=\"$<LOWER_CASE:$<CONFIG>>\"")
 # Save as default in the ring designer writes the shipped Resources/rings.json5 here (developer builds only).
 target_compile_definitions(curvy_core PRIVATE CURVY_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 target_link_libraries(curvy_core PUBLIC newui lex jitnodes::jitnodes jitnodesPython pybind11::embed zlib_static windowscodecs ole32)

@@ -74,7 +74,7 @@ class PanelMenus(CurvyCase):
         self.app.wait_idle()
 
     def panels_menu(self, label):
-        self.app.click("propertiesToggle", settle=False)           # the top bar's "Panels" button
+        self.app.click("panelsButton", settle=False)                # the top bar's Panels button
         self.choose(label)
 
     def open_panel_menu(self, panel):
@@ -86,7 +86,7 @@ class PanelMenus(CurvyCase):
         return [w for w in windows_of_the_foreground_process() if (w[4] - w[2]) < main.w * 0.8 and (w[4] - w[2]) > 100]
 
     def test_the_panels_menu_ticks_what_is_shown(self):
-        self.app.click("propertiesToggle", settle=False)
+        self.app.click("panelsButton", settle=False)
         entries = {e.text: e.checked for e in self.menu_entries() if not e.separator}
         self.app.key_raw("escape")
         self.assertTrue(entries["Node"], entries)

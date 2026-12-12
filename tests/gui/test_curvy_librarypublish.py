@@ -82,7 +82,7 @@ class LibraryPublishCase(KeyboardCase):
         self.app.wait_until(lambda: not self.app.find("libraryBanner").visible, "the library to close")
         self.app.wait_idle()
         if self.app.find("canvas").w <= 0 or self.app.find("graphNodes").visible:
-            self.app.click("graphToggle")
+            self.toggle_graph()
             self.app.wait_idle()
 
     def fast_stroke(self):
@@ -96,9 +96,9 @@ class LibraryPublishCase(KeyboardCase):
     def keys_to_the_canvas(self):
         """A measurement leaves the keys in the console. A click on the canvas would add a dot while a drawing tool is current; showing and
         hiding the graph gives the canvas the keys without a press on it."""
-        self.app.click("graphToggle")
+        self.toggle_graph()
         self.app.wait_idle()
-        self.app.click("graphToggle")
+        self.toggle_graph()
         self.app.wait_idle()
 
 

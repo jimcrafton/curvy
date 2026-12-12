@@ -123,7 +123,7 @@ class UnsavedChanges(Samples):
 
     def test_closing_is_refused_while_a_save_runs_and_works_after_it(self):
         self.rename_layer()
-        self.app.click("graphToggle")                      # with the graph up the Space ring is the node ring and swallows S
+        self.toggle_graph()                      # with the graph up the Space ring is the node ring and swallows S
         self.app.wait_idle()
         self.key_on_canvas("s", raw=True)
         self.app.wait_until(lambda: "Saving" in self.app.prop("hintKeys", "text"), "the save to start", timeout=10, interval=0.01)

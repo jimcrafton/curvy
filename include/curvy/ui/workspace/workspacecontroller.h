@@ -13,6 +13,7 @@
 #include "curvy/ui/scripting/scriptingcontroller.h"
 #include "curvy/ui/tools/selecttool.h"
 #include "curvy/ui/workspace/settingscontroller.h"
+#include "curvy/services/systemstats.h"
 #include "curvy/ui/swatches/swatchescontroller.h"
 #include "curvy/ui/workspace/workspacecontext.h"
 
@@ -32,6 +33,7 @@ namespace newui {
 
 namespace curvy {
 
+    class AboutCard;
     class ActivityPanel;
     class AssetEvents;
     class AssetManagerModel;
@@ -285,13 +287,18 @@ namespace curvy {
         // The dock areas, the panel table and the panel menus; presentMenu there is how every menu of the window is shown.
         PanelsController& panels() { return *panels_; }
         DockLayout& panelLayout() { return panels_->layout(); }
-        // The lines of the Panels button's menu as they are now (the popup itself blocks, so tests read the lines instead).
-        std::vector<PanelMenuEntry> panelsMenuEntries(bool dockShown) { return panels_->panelsMenuEntries(dockShown); }
+        // The lines of the top bar's View, Panels and Scripts menus as they are now (the popup itself blocks, so tests read the lines
+        // instead). Each line but a script file runs a registered command.
+        std::vector<PanelMenuEntry> viewMenuEntries();
+        std::vector<PanelMenuEntry> panelsMenuEntries();
         std::vector<PanelMenuEntry> scriptsMenuEntries() { return scripting_ ? scripting_->menuEntries() : std::vector<PanelMenuEntry>(); }
         std::vector<PanelMenuEntry> rulerMenuEntries() { return rings_ ? rings_->rulerMenuEntries() : std::vector<PanelMenuEntry>(); }
         std::filesystem::path userScriptsFolder() const { return scripting_ ? scripting_->userScriptsFolder() : std::filesystem::path(); }
         PanelDock& rightDock() { return panels_->rightDock(); }
         DocumentPanel& documentPanel() { return *documentPanel_; }
+        // The logo's card (app.about) and the figures it shows, gathered now.
+        AboutCard& aboutCard() { return *aboutCard_; }
+        SystemStats aboutStats();
 
         // What follows forwards to the CanvasInputController and the RingsController, which say what each one does.
         bool pressed(const newui::PenState& pen, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys) {
@@ -387,6 +394,10 @@ namespace curvy {
         void placeTraceImage();
 
         void bindViews();
+        // The logo and the View and Panels buttons (the Scripts button is the ScriptingController's).
+        void bindTopBar();
+        void showTopBarMenu(newui::View& button, const std::vector<PanelMenuEntry>& entries);
+        void toggleAbout();
         void focusCanvas();
         void paintTop(BLContext& ctx) const;
 
@@ -440,6 +451,7 @@ namespace curvy {
         newui::Label* hintKeys_ = nullptr;
         newui::Label* hintInfo_ = nullptr;
         newui::Label* documentName_ = nullptr;
+        AboutCard* aboutCard_ = nullptr;   // owned by the canvas
         WorkspaceModel* model_ = nullptr;   // owned by the Controller base (setModel)
         newui::Connections connections_;
 
@@ -450,6 +462,8 @@ namespace curvy {
         // Shows the right dock and the Select by panel (the ring's "By..." slot).
         void showSelectPanel();
         void registerCommands();
+        // panels.<id> for each row of the panel table, and panels.resetLayout.
+        void registerPanelCommands();
         CommandsController* commands_ = nullptr;   // built before context_, which refers to its registry
     };
 

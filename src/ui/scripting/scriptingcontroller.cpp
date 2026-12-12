@@ -61,7 +61,7 @@ namespace curvy {
     }
 
     std::vector<PanelMenuEntry> scriptsMenuEntries(const std::filesystem::path& userFolder, const std::filesystem::path& samplesFolder,
-                                                   std::function<void(const ScriptFile&)> run, std::function<void()> openFolder) {
+                                                   std::function<void(const ScriptFile&)> run) {
         std::vector<PanelMenuEntry> lines;
         const auto addScripts = [&](const std::vector<ScriptFile>& files) {
             for (const ScriptFile& file : files) {
@@ -92,18 +92,6 @@ namespace curvy {
             lines.push_back(std::move(separator));
             addScripts(samples);
         }
-
-        PanelMenuEntry separator;
-        separator.separator = true;
-        lines.push_back(std::move(separator));
-        PanelMenuEntry open;
-        open.text = "Open scripts folder";
-        open.run = [openFolder]() {
-            if (openFolder) {
-                openFolder();
-            }
-        };
-        lines.push_back(std::move(open));
         return lines;
     }
 
@@ -434,7 +422,7 @@ namespace curvy {
     }
 
     void ScriptingController::bindViews(PanelsController& panels) {
-        if (auto* button = dynamic_cast<Button*>(context_.frame.rootView().findView("scriptsToggle"))) {
+        if (auto* button = dynamic_cast<ToolbarButton*>(context_.frame.rootView().findView("scriptsButton"))) {
             connect(button->onClick, [this, button, &panels](Control&) {
                 showMenu(panels, button->localToScreen(Point(0.0f, button->bounds().height())));
                 onFocusReleased(*this);
@@ -448,16 +436,65 @@ namespace curvy {
         return std::filesystem::u8path(settingsFile).parent_path() / "scripts";
     }
 
+    void ScriptingController::registerCommands() {
+        commands_.add(*this, "script.run", "Run script...", "Scripts", [this] { chooseAndRunScript(); });
+        commands_.add(*this, "script.openFolder", "Open scripts folder", "Scripts", [this] { openScriptsFolder(); });
+    }
+
+    void ScriptingController::openScriptsFolder() {
+        const std::filesystem::path folder = userScriptsFolder();
+        std::error_code ignored;
+        std::filesystem::create_directories(folder, ignored);
+        ::ShellExecuteW(nullptr, L"open", folder.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    }
+
     std::vector<PanelMenuEntry> ScriptingController::menuEntries() {
-        return scriptsMenuEntries(
-            userScriptsFolder(), executableDirectory() / "Resources" / "samples" / "scripts",
-            [this](const ScriptFile& file) { runMenuScript(file); },
-            [this]() {
-                const std::filesystem::path folder = userScriptsFolder();
-                std::error_code ignored;
-                std::filesystem::create_directories(folder, ignored);
-                ::ShellExecuteW(nullptr, L"open", folder.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-            });
+        const auto run = [this](const ScriptFile& file) { runMenuScript(file); };
+        PanelMenuEntry separator;
+        separator.separator = true;
+        std::vector<PanelMenuEntry> lines;
+        for (const std::string& recent : context_.settings.recentScripts) {
+            ScriptFile file;
+            file.path = std::filesystem::u8path(recent);
+            file.name = file.path.stem().u8string();
+            PanelMenuEntry line;
+            line.text = file.name + " (recent)";
+            line.run = [run, file]() { run(file); };
+            lines.push_back(std::move(line));
+        }
+        if (!lines.empty()) {
+            lines.push_back(separator);
+        }
+        for (PanelMenuEntry& line : scriptsMenuEntries(userScriptsFolder(), executableDirectory() / "Resources" / "samples" / "scripts", run)) {
+            lines.push_back(std::move(line));
+        }
+        lines.push_back(separator);
+        lines.push_back(commands_.menuEntry("script.run"));
+        if (commands_.registry().has("panels.pyeditor")) {
+            lines.push_back(commands_.menuEntry("panels.pyeditor", "Script editor"));
+            lines.push_back(commands_.menuEntry("panels.pyconsole", "Console"));
+        }
+        lines.push_back(commands_.menuEntry("script.openFolder"));
+        return lines;
+    }
+
+    void ScriptingController::chooseAndRunScript() {
+        if (console_ == nullptr || !consolePanel_) {
+            context_.model.say("Python is not available, so scripts cannot run");
+            return;
+        }
+        FileDialogOptions options;
+        options.title = "Run script";
+        options.filters.push_back({"Python scripts", "*.py"});
+        options.filters.push_back({"All Files", "*.*"});
+        std::string chosen;
+        if (!Dialog::showOpenFile(context_.frame.frameHandle(), options, chosen) || chosen.empty()) {
+            return;
+        }
+        ScriptFile file;
+        file.path = std::filesystem::u8path(chosen);
+        file.name = file.path.stem().u8string();
+        runMenuScript(file);
     }
 
     void ScriptingController::showMenu(PanelsController& panels, const Point& screen) {
@@ -481,6 +518,8 @@ namespace curvy {
             context_.model.say(file.name + ".py is empty");
             return;
         }
+        context_.settings.addRecentScript(file.path.u8string());
+        settings_.save();
         consolePanel_->runScript(code, file.name + ".py");
     }
 

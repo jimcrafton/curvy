@@ -30,7 +30,7 @@ class ScriptsMenu(KeyboardCase):
         self.open_document()
 
     def open_scripts_menu(self):
-        self.app.click("scriptsToggle", settle=False)
+        self.app.click("scriptsButton", settle=False)
         return self.app.wait_until(self.app._popup_entries, "the Scripts menu to open")
 
     def labels(self, entries):

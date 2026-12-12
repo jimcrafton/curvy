@@ -55,28 +55,28 @@ TEST(ScriptsMenu, aMissingFolderHasNoScripts) {
     EXPECT_TRUE(curvy::scriptsIn(curvytest::tempFile("curvy_scripts_nowhere_at_all")).empty());
 }
 
-TEST(ScriptsMenu, theMenuListsYourScriptsThenTheSamplesThenTheFolderLine) {
+TEST(ScriptsMenu, theMenuListsYourScriptsThenTheSamples) {
     const auto own = freshFolder("curvy_scripts_own");
     const auto samples = freshFolder("curvy_scripts_samples");
     write(own / "tidy.py", "");
     write(own / "batch.py", "");
     write(samples / "circles.py", "");
 
-    const auto entries = curvy::scriptsMenuEntries(own, samples, nullptr, nullptr);
-    EXPECT_EQ(texts(entries), (std::vector<std::string>{"batch", "tidy", "-", "circles (sample)", "-", "Open scripts folder"}));
+    const auto entries = curvy::scriptsMenuEntries(own, samples, nullptr);
+    EXPECT_EQ(texts(entries), (std::vector<std::string>{"batch", "tidy", "-", "circles (sample)"}));
     std::filesystem::remove_all(own);
     std::filesystem::remove_all(samples);
 }
 
 TEST(ScriptsMenu, withoutScriptsOfYourOwnOneLineSaysSoAndDoesNothing) {
     const auto own = freshFolder("curvy_scripts_none");
-    const auto entries = curvy::scriptsMenuEntries(own, curvytest::tempFile("curvy_scripts_no_samples"), nullptr, nullptr);
-    EXPECT_EQ(texts(entries), (std::vector<std::string>{"No scripts in your scripts folder yet", "-", "Open scripts folder"}));
+    const auto entries = curvy::scriptsMenuEntries(own, curvytest::tempFile("curvy_scripts_no_samples"), nullptr);
+    EXPECT_EQ(texts(entries), (std::vector<std::string>{"No scripts in your scripts folder yet"}));
     EXPECT_FALSE(static_cast<bool>(entries[0].run));
     std::filesystem::remove_all(own);
 }
 
-TEST(ScriptsMenu, aLineRunsItsScriptAndTheFolderLineOpensTheFolder) {
+TEST(ScriptsMenu, aLineRunsItsScript) {
     const auto own = freshFolder("curvy_scripts_run");
     const auto samples = freshFolder("curvy_scripts_run_samples");
     write(own / "mine.py", "");
@@ -84,20 +84,14 @@ TEST(ScriptsMenu, aLineRunsItsScriptAndTheFolderLineOpensTheFolder) {
 
     std::vector<std::string> ran;
     std::vector<bool> samplesRan;
-    int opened = 0;
-    const auto entries = curvy::scriptsMenuEntries(
-        own, samples,
-        [&](const curvy::ScriptFile& file) {
-            ran.push_back(file.name);
-            samplesRan.push_back(file.sample);
-        },
-        [&opened]() { ++opened; });
+    const auto entries = curvy::scriptsMenuEntries(own, samples, [&](const curvy::ScriptFile& file) {
+        ran.push_back(file.name);
+        samplesRan.push_back(file.sample);
+    });
     entries[0].run();
     entries[2].run();
-    entries.back().run();
     EXPECT_EQ(ran, (std::vector<std::string>{"mine", "demo"}));
     EXPECT_EQ(samplesRan, (std::vector<bool>{false, true}));
-    EXPECT_EQ(opened, 1);
     std::filesystem::remove_all(own);
     std::filesystem::remove_all(samples);
 }
@@ -113,4 +107,49 @@ TEST(ScriptsMenu, readScriptDropsAByteOrderMarkAndReportsAMissingFile) {
     EXPECT_EQ(code, "print(2)\n");
     EXPECT_FALSE(curvy::readScript(folder / "missing.py", code));
     std::filesystem::remove_all(folder);
+}
+
+namespace {
+
+    class ScriptsMenuWindow : public curvytest::WorkspaceTest {
+    protected:
+        const curvy::PanelMenuEntry* line(const std::vector<curvy::PanelMenuEntry>& entries, const std::string& text) {
+            for (const curvy::PanelMenuEntry& entry : entries) {
+                if (entry.text == text) {
+                    return &entry;
+                }
+            }
+            return nullptr;
+        }
+    };
+
+}
+
+TEST_F(ScriptsMenuWindow, theMenuEndsWithTheScriptCommands) {
+    const auto entries = window().scriptsMenuEntries();
+    ASSERT_GE(entries.size(), 3u);
+    EXPECT_EQ("Open scripts folder", entries.back().text);
+    EXPECT_EQ("script.openFolder", entries.back().command);
+    const curvy::PanelMenuEntry* run = line(entries, "Run script...");
+    ASSERT_NE(nullptr, run);
+    EXPECT_EQ("script.run", run->command);
+    if (window().commandWired("panels.pyeditor")) {
+        const curvy::PanelMenuEntry* editor = line(entries, "Script editor");
+        const curvy::PanelMenuEntry* console = line(entries, "Console");
+        ASSERT_NE(nullptr, editor);
+        ASSERT_NE(nullptr, console);
+        EXPECT_EQ(window().panels().panelShown("pyeditor"), editor->checked);
+        window().runCommand("panels.pyconsole");
+        EXPECT_EQ(window().panels().panelShown("pyconsole"), line(window().scriptsMenuEntries(), "Console")->checked);
+    }
+}
+
+TEST_F(ScriptsMenuWindow, theRecentScriptsComeFirst) {
+    settings_.recentScripts = {"C:/nowhere/newer.py", "C:/nowhere/older.py"};
+    const auto entries = window().scriptsMenuEntries();
+    ASSERT_GE(entries.size(), 3u);
+    EXPECT_EQ("newer (recent)", entries[0].text);
+    EXPECT_EQ("older (recent)", entries[1].text);
+    EXPECT_TRUE(entries[2].separator);
+    EXPECT_TRUE(entries[0].command.empty()) << "a script file, not a command";
 }

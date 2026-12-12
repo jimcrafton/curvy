@@ -4,11 +4,6 @@
 
 #include <cstdio>
 
-#ifdef _WIN32
-#define NOMINMAX
-#include <windows.h>
-#include <psapi.h>
-#endif
 
 namespace curvy {
 
@@ -22,13 +17,6 @@ namespace curvy {
             stats.artworkBytes = artwork->memoryBytes();
         }
         stats.lastCookMs = document.network().lastCookMillis();
-#ifdef _WIN32
-        PROCESS_MEMORY_COUNTERS counters = {};
-        counters.cb = sizeof(counters);
-        if (GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters))) {
-            stats.processBytes = std::size_t(counters.WorkingSetSize);
-        }
-#endif
         return stats;
     }
 

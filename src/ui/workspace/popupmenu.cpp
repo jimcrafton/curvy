@@ -20,6 +20,9 @@ namespace curvy {
             }
             MenuItem* item = menu->addChild(new MenuItem(entry.text));
             item->setChecked(entry.checked);
+            if (!entry.shortcut.empty()) {
+                item->setShortcutText(entry.shortcut);
+            }
             item->onClick += [run = entry.run](MenuItem&) {
                 if (run) {
                     run();

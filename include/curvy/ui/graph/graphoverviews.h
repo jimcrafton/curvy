@@ -19,6 +19,7 @@ namespace curvy {
     // The two small boxes laid over the graph view: GraphPreview shows the document's page and artwork at the top left, GraphMiniMap shows
     // every node of the shown network with the part in view outlined, at the lower right. Both read from the GraphView they sit in.
 
+    // A double-click asks the graph view to close (back to the artwork).
     // @reflect category=basic
     class GraphPreview : public newui::SubView {
     public:
@@ -30,6 +31,7 @@ namespace curvy {
 
     private:
         GraphView* graph() const;
+        newui::SyncReturn handleMouseDoubleClick(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
 
         // The picture the document's renderer made for this box (RenderNode::renderAt at the box's own scale), kept until the artwork, the box's
         // scale or the render node changes.

@@ -40,14 +40,14 @@ class GraphViewCase(Samples):
 
     def save(self):
         """With the graph up the canvas is covered and the ring that Space opens is the node ring, which swallows S."""
-        self.app.click("graphToggle")                    # hiding the graph gives the canvas the keyboard
+        self.toggle_graph()                    # hiding the graph gives the canvas the keyboard
         self.app.wait_idle()
         canvas = self.app.find("canvas")
         self.app._move_to((canvas.x + 40, canvas.y + canvas.h - 40))   # only a move: a press on empty canvas would clear the selection the save keeps; on the pasteboard Space opens the Document ring
         self.tap_space()
         self.app.key("s")
         self.wait_until_saved()
-        self.app.click("graphToggle")
+        self.toggle_graph()
         self.app.wait_idle()
 
     def graph_shown(self):
@@ -56,7 +56,7 @@ class GraphViewCase(Samples):
     def show_graph(self):
         """Shows the graph whatever state it is in (the button flips it). Showing it opens the right dock, which holds the Node panel."""
         if not self.graph_shown():
-            self.app.click("graphToggle")
+            self.toggle_graph()
         self.app.wait_until(self.graph_shown, "the graph to show")
         self.app.wait_idle()
         self.assertTrue(self.app.find("rightArea").visible, "the dock opens with the graph, it holds the node properties")
@@ -165,13 +165,13 @@ class GraphEditing(GraphViewCase):
         self.save()
         with open(self.path, encoding="utf-8") as f:
             self.assertIn("view", f.read())
-        self.app.click("graphToggle")                       # off: the Open below goes through the canvas
+        self.toggle_graph()                       # off: the Open below goes through the canvas
         self.app.wait_idle()
         self.open_sample()
         self.app.wait_until(lambda: not self.question_is_up(), "the Open dialog to close")
         time.sleep(1.0)                                     # the load runs as a task after the dialog closes
         self.app.wait_idle()
-        self.app.click("graphToggle")
+        self.toggle_graph()
         self.app.wait_idle()
         self.assertEqual("Group1", self.crumb(), "the level")
         self.assertEqual(zoom, self.app.prop("graphZoom", "text"), "the zoom")
@@ -380,6 +380,16 @@ class GraphView(GraphViewCase):
         self.shot("afterDoubleClick")
         print("crumb after: %r" % self.crumb())
         self.assertNotEqual("root", self.crumb())
+
+    def test_double_click_on_the_preview_returns_to_the_artwork(self):
+        self.open_graph()
+        overlay = lambda: self.app.find("graphView").visible    # graphNodes keeps its own flag while the overlay hides
+        self.assertTrue(overlay())
+        self.app.double_click(self.app.find("graphPreview").center)
+        self.app.wait_until(lambda: not overlay(), "the graph to hide")
+        self.app.wait_idle()
+        self.assertTrue(self.app.find("canvas").visible)
+        self.assertEqual("root", self.crumb(), "the double-click did not enter a box under the preview")
 
     def test_dragging_a_node_is_one_undo_step(self):
         layer = self.open_graph()

@@ -176,19 +176,11 @@ namespace curvy {
         }
     }
 
-    void GraphController::bindViews() {
-        if (auto* button = dynamic_cast<Button*>(frame_.rootView().findView("graphToggle"))) {
-            connect(button->onClick, [this](Control&) {
-                toggle();
-                return SyncReturn::Handled;
-            });
-        }
-    }
-
     void GraphController::registerShowCommand(CommandsController& commands) {
         CommandRegistry::Entry& graphToggle = commands.add(*this, "view.graph", "Show / hide the node graph", "View", [this] { toggle(); });
         graphToggle.bindings = {{"graph", vkTab, kmUndefined}};
         graphToggle.allowedWhileBusy = true;   // Tab in the graph worked during a task before it was a command
+        graphToggle.checked = [this] { return shown(); };
     }
 
     void GraphController::registerNodeCommands(CommandsController& commands) {
