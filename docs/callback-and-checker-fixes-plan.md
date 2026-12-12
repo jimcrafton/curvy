@@ -2,7 +2,7 @@
 
 Status: plan, 2026-12-11, rechecked against curvy `v2` at `214541f` (ring menu stage 4, the designer's final step) with newui at `b06869f`. Ready to do. Nothing here has been built or run. The checker changes were prototyped on a scratch copy of `tools/checkViewOwnership.py`, and the findings listed are what that copy reported.
 
-Progress: A + B done 2026-12-11 (CQ-08; curvyTests 1582 pass, 1 skipped; GUI pyeditor 5/5, pyconsole 4/4, scripteditorsettings 4/4 OK). C and D not started.
+Progress: A + B done 2026-12-11 (CQ-08; curvyTests 1582 pass, 1 skipped; GUI pyeditor 5/5, pyconsole 4/4, scripteditorsettings 4/4 OK). C: newui part done 2026-12-12 (CQ-09: `Frame::windowRect()`, `unittests/test_framewindowrect.cpp`; newui has no Mac port yet, so only Win32), curvy part waits for the submodule update. D not started.
 
 Order: A and B go in one change (B would fail the build until A is done, and `ALLOWED` must not grow). C is a newui change followed by a small curvy change. D is a small standalone fix.
 
