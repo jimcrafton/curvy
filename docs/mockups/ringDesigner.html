@@ -1,0 +1,679 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>curvy - Ring designer</title>
+<!-- The ring designer (docs/ring-menu-designer-plan.md, stage 3, WR-12): a window of its own, opened by a command (debug builds first), that
+     edits the ring set (RingSet) through RingsController. Drawn in the style of settingsKeyboard.html (dark fields, small caps section labels,
+     amber selection) and the ring look of ringMenus.html. 1180 x 760.
+     Playable in a browser: every list, the ring and the inspector are filled by the script from the real Resources/rings.json5 and the commands
+     of docs/command-index.md (2026-12-11). The static HTML holds only the empty containers, so the converter sees the layout:
+       ringList, contextList, commandList, coverageList, problemList: ListView, filled in code
+       ringPreview: an empty SubView the real RadialMenu goes into (never a second renderer)
+     Elements marked data-newui-skip exist only to play the mockup (the sample-state switches stand in for the editor's real state).
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/ringDesigner.html -o tmp/ringDesigner.newui --name ringDesigner -->
+<style>
+  :root { --bg:#1E1E1E; --field:#121212; --card:#181818; --line:#4A4A4A; --text:#F0F0F0; --muted:#A0A0A0; --amber:#FFB454; --green:#4CAF50; --red:#FF8A80; }
+  body { margin:0; padding:0; width:1180px; height:760px; display:flex; flex-direction:column; background:var(--bg); color:var(--text); font-family:"Segoe UI", sans-serif; font-size:12px; overflow:hidden; }
+  #designerTitleBar { display:flex; flex-direction:row; align-items:center; gap:10px; height:34px; padding:0 12px; background:#252526; border-bottom:1px solid var(--line); }
+  #designerTitle { font-size:14px; font-weight:700; }
+  .muted { color:var(--muted); }
+  .grow { flex-grow:1; }
+  #designerBody { display:flex; flex-direction:row; flex-grow:1; gap:8px; padding:8px; min-height:0; }
+  * { box-sizing:border-box; }
+  .column { display:flex; flex-direction:column; gap:6px; min-height:0; min-width:0; }
+  #leftColumn { width:250px; flex:none; }
+  #centerColumn { flex:1 1 0; }
+  #rightColumn { width:300px; flex:none; }
+  .list, #ringPreview, #commandsPage, #coveragePage, #problemsPage { min-height:0; }
+  #sampleState { gap:10px; white-space:nowrap; font-size:11px; }
+  #sampleState label { display:inline-flex; align-items:center; gap:3px; }
+  .sectionLabel { height:16px; font-size:10px; letter-spacing:0.05em; color:var(--muted); }
+  .row { display:flex; flex-direction:row; align-items:center; gap:6px; }
+  .list { background:var(--field); border:1px solid var(--line); overflow:auto; }
+  #ringList { flex-grow:1; }
+  #contextList { height:184px; flex:none; }
+  .pill { height:24px; padding:0 10px; background:#2A2A2A; color:var(--text); border:1px solid var(--line); border-radius:12px; font:inherit; cursor:pointer; }
+  .pill:disabled { opacity:.4; cursor:default; }
+  .pill.on { background:var(--amber); border-color:var(--amber); color:#1B1B1B; }
+  .field { height:22px; background:var(--field); color:var(--text); border:1px solid var(--line); border-radius:3px; padding:0 6px; font:inherit; }
+  select.field { padding:0 2px; }
+  #previewBar { display:flex; flex-direction:row; align-items:center; gap:6px; height:28px; }
+  #previewCrumb { flex-grow:1; color:var(--muted); }
+  #previewCrumb b { color:var(--text); }
+  #ringPreview { position:relative; flex-grow:1; background:#2B2D31; border:1px solid var(--line); overflow:hidden; min-height:330px; }
+  #inspector { display:flex; flex-direction:row; gap:8px; height:196px; }
+  .card { display:flex; flex-direction:column; gap:5px; padding:8px; background:var(--card); border:1px solid var(--line); }
+  #hubCard { width:250px; }
+  #slotCard { flex-grow:1; }
+  .cap { width:62px; color:var(--muted); }
+  .cardTitle { font-weight:700; height:18px; display:flex; align-items:center; gap:6px; }
+  .state { font-weight:400; font-size:11px; padding:0 6px; border-radius:8px; border:1px solid var(--line); color:var(--muted); }
+  .state.changed { color:#1B1B1B; background:var(--amber); border-color:var(--amber); }
+  .state.yours { color:#1B1B1B; background:#8AB4F8; border-color:#8AB4F8; }
+  .help { color:var(--muted); height:16px; }
+  .warning { color:var(--amber); min-height:16px; }
+  #rightTabs { display:flex; flex-direction:row; gap:4px; }
+  #commandList, #coverageList, #problemList { flex-grow:1; }
+  #designerFooter { display:flex; flex-direction:row; align-items:center; gap:8px; height:40px; padding:0 12px; background:#252526; border-top:1px solid var(--line); }
+  #saveStatus { flex-grow:1; color:var(--muted); }
+  /* rows the script makes */
+  .item { display:flex; align-items:center; gap:6px; padding:3px 8px; white-space:nowrap; cursor:pointer; border-left:3px solid transparent; }
+  .item:hover { background:#232323; }
+  .item.sel { background:#3A2E1A; border-left-color:var(--amber); }
+  .item .id { color:var(--muted); font-size:11px; }
+  .group { padding:6px 8px 2px; font-size:10px; letter-spacing:0.05em; color:var(--muted); }
+  .dot { width:7px; height:7px; border-radius:50%; background:var(--amber); flex:none; }
+  .dot.none { background:transparent; }
+  .badge { font-size:10px; padding:0 5px; border-radius:7px; border:1px solid var(--line); color:var(--muted); }
+  .badge.planned { border-style:dashed; }
+  .badge.warn { color:var(--red); border-color:#7a3b37; }
+  .badge.key { color:var(--text); }
+  .cmd { cursor:grab; }
+  .cmd .title { overflow:hidden; text-overflow:ellipsis; }
+  .ctxrow { display:flex; align-items:center; gap:5px; padding:2px 6px; }
+  .ctxrow .name { width:86px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:11px; }
+  .ctxrow select { flex:1 1 0; min-width:0; height:20px; font-size:11px; }
+  .ctxrow .pill { height:20px; padding:0 6px; font-size:11px; }
+  .problem { padding:4px 8px; border-bottom:1px solid #262626; }
+  .problem.err b { color:var(--red); }
+  .problem.wrn b { color:var(--amber); }
+  .covhead { padding:8px 8px 2px; font-weight:700; }
+  .covnote { padding:0 8px 4px; color:var(--muted); }
+  /* the ring, as ringMenus.html draws it */
+  #ringLayer { position:absolute; left:50%; top:50%; width:0; height:0; }
+  .hub { position:absolute; left:-44px; top:-44px; width:88px; height:88px; border-radius:50%; background:#17181bf0; border:1px solid #5a5d66; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:12px; color:var(--amber); line-height:1.25; text-align:center; cursor:pointer; }
+  .hub small { color:var(--muted); font-size:10px; }
+  .hub.sel { border:2px solid var(--amber); }
+  .slot { position:absolute; transform:translate(-50%,-50%); min-width:118px; height:30px; display:flex; align-items:center; gap:6px; padding:0 8px; border-radius:15px; background:#17181bf0; border:1px solid #5a5d66; color:var(--text); cursor:pointer; font-size:12px; white-space:nowrap; }
+  .slot:hover { border-color:var(--amber); }
+  .slot.sel { border:2px solid var(--amber); }
+  .slot.sub { padding-right:20px; }
+  .slot.sub::after { content:"\203A"; position:absolute; right:8px; color:var(--amber); font-weight:700; }
+  .slot.planned { border-style:dashed; color:var(--muted); }
+  .slot.unknown { border-color:var(--red); color:var(--red); }
+  .slot.off { opacity:.45; }
+  .slot.checked { background:#1d3a2c; border-color:var(--green); }
+  .slot.gap { min-width:72px; justify-content:center; background:transparent; border:1px dashed #5a5d66; color:#6c707a; }
+  .slot.drop { border-color:#8AB4F8; box-shadow:0 0 0 2px #8AB4F855; }
+  .slot .changed { position:absolute; right:-3px; top:-3px; width:8px; height:8px; border-radius:50%; background:var(--amber); }
+  .slot .index { position:absolute; left:-18px; color:#6c707a; font-size:10px; }
+  .check { color:var(--green); font-weight:700; }
+  .key { display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 4px; border-radius:6px; background:#3a3d43; border:1px solid #5a5d66; font:600 11px "Segoe UI"; }
+  .obox { display:inline-block; width:14px; height:12px; border:1.3px solid var(--amber); border-top-width:3.2px; border-radius:2.5px; margin-left:auto; flex:none; }
+  .shortcut { position:absolute; top:31px; left:50%; transform:translateX(-50%); font-size:10px; color:var(--muted); }
+  #tryBanner { position:absolute; left:8px; top:8px; right:8px; padding:4px 8px; background:#3A2E1A; border:1px solid var(--amber); color:var(--amber); display:none; }
+  #modal { position:fixed; inset:0; background:#000a; display:none; align-items:center; justify-content:center; }
+  #modal pre { width:620px; max-height:560px; overflow:auto; background:var(--field); border:1px solid var(--line); padding:12px; margin:0; font:12px Consolas, monospace; color:#d8d8d8; }
+  #modal .box { display:flex; flex-direction:column; gap:8px; background:var(--card); border:1px solid var(--line); padding:12px; }
+</style>
+</head>
+<body>
+  <div id="designerTitleBar">
+    <span id="designerTitle">Ring designer</span>
+    <span class="muted grow">Resources/rings.json5 with your rings.json5 on top</span>
+    <div id="sampleState" class="row muted" data-newui-skip>
+      <span>Sample state (mockup only):</span>
+      <label><input id="sDoc" type="checkbox" checked>document</label>
+      <label><input id="sSel" type="checkbox" checked>selection</label>
+      <label><input id="sCurves" type="checkbox">Curves mode</label>
+      <label><input id="sRulers" type="checkbox" checked>rulers</label>
+      <label><input id="sSnap" type="checkbox" checked>snapping</label>
+    </div>
+    <button id="designerUndo" class="pill">Undo</button>
+    <button id="designerRedo" class="pill">Redo</button>
+  </div>
+
+  <div id="designerBody">
+    <div id="leftColumn" class="column">
+      <span class="sectionLabel">RINGS, BY THE CONTEXT THAT OPENS THEM</span>
+      <div id="ringList" class="list" data-newui-type="ListView"></div>
+      <div class="row">
+        <button id="ringNew" class="pill">New</button>
+        <button id="ringDuplicate" class="pill">Duplicate</button>
+        <button id="ringDelete" class="pill">Delete</button>
+      </div>
+      <span class="sectionLabel">WHICH RING EACH CONTEXT OPENS</span>
+      <div id="contextList" class="list" data-newui-type="ListView"></div>
+    </div>
+
+    <div id="centerColumn" class="column">
+      <div id="previewBar">
+        <span id="previewCrumb">Ring</span>
+        <button id="slotAdd" class="pill">Add slot</button>
+        <button id="liveState" class="pill">Live state</button>
+        <button id="tryIt" class="pill">Try it</button>
+      </div>
+      <div id="ringPreview"></div>
+      <div id="inspector">
+        <div id="hubCard" class="card">
+          <span class="cardTitle">Hub <span id="hubState" class="state">shipped</span></span>
+          <div class="row"><span class="cap">Title</span><input id="hubTitle" class="field grow" type="text"></div>
+          <div class="row"><span class="cap">Caption</span><input id="hubCaption" class="field grow" type="text"></div>
+          <div class="row"><span class="cap">Command</span><input id="hubCommand" class="field grow" type="text"></div>
+          <span id="hubInfo" class="help">Opens at the pointer.</span>
+          <div class="row"><span class="grow"></span><button id="ringReset" class="pill">Reset ring</button></div>
+        </div>
+        <div id="slotCard" class="card">
+          <span class="cardTitle"><span id="slotHeading">Slot</span> <span id="slotState" class="state">shipped</span></span>
+          <div class="row"><span class="cap">Label</span><input id="slotLabel" class="field grow" type="text"><span class="cap">Key</span><input id="slotKey" class="field" style="width:36px" type="text" maxlength="1"></div>
+          <div class="row"><span class="cap">Command</span><input id="slotCommand" class="field grow" type="text" placeholder="drop a command here, or type its id"></div>
+          <div class="row"><span class="cap">Option box</span><input id="slotOptions" class="field grow" type="text" placeholder="none"></div>
+          <span id="slotWarning" class="warning"></span>
+          <div class="row"><span id="slotLive" class="help grow"></span><button id="slotGap" class="pill">Make gap</button><button id="slotReset" class="pill">Reset slot</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="rightColumn" class="column">
+      <div id="rightTabs">
+        <button id="tabCommands" class="pill on">Commands</button>
+        <button id="tabCoverage" class="pill">Coverage</button>
+        <button id="tabProblems" class="pill">Problems</button>
+      </div>
+      <div id="commandsPage" class="column grow">
+        <div class="row">
+          <input id="commandSearch" class="field grow" type="text" placeholder="Search commands">
+          <select id="commandCategory" class="field" style="width:110px"><option>All</option></select>
+        </div>
+        <div id="commandList" class="list" data-newui-type="ListView"></div>
+        <span class="help" style="font-size:11px">Drag onto a slot or gap; double-click fills the selected slot.</span>
+      </div>
+      <div id="coveragePage" class="column grow">
+        <div id="coverageList" class="list" data-newui-type="ListView"></div>
+      </div>
+      <div id="problemsPage" class="column grow">
+        <div id="problemList" class="list" data-newui-type="ListView"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="designerFooter">
+    <span id="saveStatus">No changes.</span>
+    <button id="showFile" class="pill">Show file</button>
+    <button id="revert" class="pill">Revert</button>
+    <button id="saveDefault" class="pill">Save as default</button>
+    <button id="save" class="pill on">Save</button>
+  </div>
+
+  <div id="modal" data-newui-skip><div class="box"><b id="modalTitle">rings.json5</b><pre id="modalText"></pre><div class="row"><span class="grow"></span><button id="modalClose" class="pill">Close</button></div></div></div>
+
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+
+// ---------- data: Resources/rings.json5 and docs/command-index.md as of 2026-12-11 ----------
+const SHIPPED = {"contexts":{"timeline":"ring.timeline","node":"ring.node","noDocument":"ring.new","tracing":"ring.trace","overShape":"ring.object","page":"ring.create","workspace":"ring.document"},"rings":[{"id":"ring.new","title":"New","caption":"Create...","hub":"dialog.new","bottomSlot":3,"slots":[{"label":"Letter","key":"1","command":"new.letter"},{"label":"A4","key":"2","command":"new.a4"},{"label":"Full HD","key":"3","command":"new.fullhd"},{"label":"Square","key":"4","command":"new.square"},{"label":"Open","key":"O","command":"file.open"},{"label":"Import","key":"I","command":"file.importPdf"},{"label":"Settings","key":"S","command":"dialog.settings"}]},{"id":"ring.create","title":"Create","caption":"Shape options...","hub":"dialog.shape","slots":[{"label":"Rectangle","key":"R","command":"tool.rect"},{"label":"Ellipse","key":"E","command":"tool.ellipse"},{"label":"Polygon","key":"P","command":"tool.polygon","options":"options.polygon"},{"label":"Star","key":"S","command":"tool.star","options":"options.star"},{"label":"Line","key":"L","command":"tool.line"},{"label":"Freehand","key":"B","command":"tool.pencil","options":"options.pencil"},{"label":"Text","key":"T","command":"tool.text"},{"label":"Select","key":"V","command":"tool.select","options":"options.select"},{"label":"Dimension","key":"M","command":"tool.dimension"}]},{"id":"ring.document","title":"Document","caption":"Setup...","hub":"dialog.setup","slots":[{"label":"New artboard","key":"A","command":"doc.newArtboard"},{"label":"New document","key":"N","command":"ring.new"},{"label":"Open","key":"O","command":"file.open"},{"label":"Save","key":"S","command":"file.save"},{"label":"Export","key":"E","command":"ring.export"},{"label":"Import","key":"I","command":"ring.import"},{"label":"View","key":"V","command":"ring.view"},{"label":"Trace","key":"T","command":"tool.traceLine"}]},{"id":"ring.export","title":"Export","caption":"Back","hub":"ring.document","slots":[{"label":"Image","key":"I","command":"file.exportImage"},{"label":"PDF","key":"P","command":"file.exportPdf"},{"label":"EPS","key":"E","command":"file.exportEps"},{"label":"Artboards","key":"A","command":"file.exportArtboards"},{"label":"Render","key":"R","command":"file.renderOutput"}]},{"id":"ring.import","title":"Import","caption":"Back","hub":"ring.document","slots":[{"label":"Picture","key":"P","command":"file.placeImage"},{"label":"Trace","key":"T","command":"file.traceImage"},{"label":"PDF / AI","key":"F","command":"file.importPdf"}]},{"id":"ring.view","title":"View","caption":"Back","hub":"ring.document","slots":[{"label":"Toolbar","key":"T","command":"view.toolbar"},{"label":"Properties","key":"P","command":"view.properties"},{"label":"Rulers","key":"G","command":"ring.rulers"},{"label":"Fit page","key":"0","command":"view.fitPage"},{"label":"Theme","key":"L","command":"view.theme"},{"label":"Graph","key":"N","command":"view.graph"},{"label":"Timeline","key":"M","command":"view.timeline"},{"label":"Settings","key":"S","command":"dialog.settings"},{"label":"Dimensions","key":"D","command":"view.toggleDimensions"}]},{"id":"ring.object","title":"Object","caption":"Properties...","hub":"dialog.object","slots":[{"label":"Arrange","key":"1","command":"ring.arrange"},{"label":"Group","key":"2","command":"object.group"},{"label":"Color","key":"3","command":"card.color"},{"label":"Stroke","key":"4","command":"card.stroke"},{"label":"Duplicate","key":"D","command":"edit.duplicate"},{"label":"Delete","key":"X","command":"edit.delete"},{"label":"Flip","key":"F","command":"object.flipHorizontal"},{"label":"Lock","key":"K","command":"object.lock"}]},{"id":"ring.arrange","title":"Arrange","caption":"Back","hub":"ring.object","slots":[{"label":"To front","key":"F","command":"arrange.bringToFront"},{"label":"Forward","key":"W","command":"arrange.bringForward"},{"label":"Backward","key":"B","command":"arrange.sendBackward"},{"label":"To back","key":"K","command":"arrange.sendToBack"}]},{"id":"ring.rulers","title":"Rulers","caption":"Back","hub":"ring.view","slots":[{"label":"Rulers","key":"R","command":"view.toggleRulers"},{"label":"Guides","key":"G","command":"view.toggleGuides"},{"label":"Lock guides","key":"L","command":"view.lockGuides"},{"label":"Clear guides","key":"C","command":"view.clearGuides"},{"label":"Reset origin","key":"O","command":"view.resetRulerOrigin"}]},{"id":"ring.trace","title":"Trace","caption":"Layer...","hub":"ring.traceLayer","slots":[{"label":"Draw","key":"D","command":"ring.traceDraw"},{"label":"Select","key":"S","command":"tool.traceSelect"},{"label":"Dimension","key":"M","command":"tool.traceDimension"},{"label":"Snap","key":"N","command":"snap.toggle","options":"options.snap"},{"label":"Perspective","key":"P","command":"tool.tracePerspective","options":"options.tracePerspective"},{"label":"Done","key":"X","command":"tool.select"}]},{"id":"ring.traceDraw","title":"Draw","caption":"Back","hub":"ring.trace","slots":[{"label":"Line","key":"L","command":"tool.traceLine"},{"label":"Rect","key":"R","command":"tool.traceRect"},{"label":"Ellipse","key":"E","command":"tool.traceEllipse"},{"label":"Curve","key":"C","command":"tool.traceCurve","options":"options.traceCurve"},{"label":"Arc","key":"A","command":"tool.traceArc","options":"options.traceArc"},{"label":"PolyLine","key":"P","command":"tool.tracePolyline","options":"options.tracePolyline"}]},{"id":"ring.traceLayer","title":"Layer","caption":"Back","hub":"ring.trace","slots":[{"label":"Show / hide","key":"H","command":"view.toggleTrace"},{"label":"Lock","key":"K","command":"trace.lock"},{"label":"Delete all","key":"X","command":"trace.clear"},{"label":"Place image","key":"P","command":"trace.placeImage"},{"label":"Image tool","key":"I","command":"tool.traceImage","options":"options.traceImage"},{"label":"Guides","key":"G","command":"trace.toggleGuides"}]},{"id":"ring.node","title":"{node}","caption":"Data...","hub":"graph.data","slots":[{"label":"Display","key":"D","command":"graph.display"},{"label":"Bypass","key":"B","command":"graph.bypass"},{"label":"Freeze","key":"F","command":"graph.freeze"},{"label":"Rename","key":"R","command":"graph.rename"},{"label":"Group","key":"G","command":"graph.group"},{"label":"Ungroup","key":"U","command":"graph.ungroup"},{"label":"Enter","key":"E","command":"graph.enter"},{"label":"Exit","key":"X","command":"graph.exit"}]},{"id":"ring.timeline","title":"{timeline}","caption":"Rows...","hub":"ring.timelineRows","openAt":"parent","slots":[{"label":"Ease","key":"E","command":"ring.timelineEase"},{"label":"Copy","key":"C","command":"timeline.copyKeys"},{"label":"Paste","key":"V","command":"timeline.pasteKeys"},{"label":"Scale","key":"S","command":"ring.timelineScale"},{"label":"Delete","key":"X","command":"timeline.deleteKeys"},{"label":"Key","key":"K","command":"timeline.key"},{"label":"Curves","key":"U","command":"timeline.curves"},{"label":"Full view","key":"F","command":"timeline.fullView"}]},{"id":"ring.timelineEase","title":"Ease","caption":"Back","hub":"ring.timeline","openAt":"parent","slots":[{"label":"Linear","key":"L","command":"timeline.easeLinear"},{"label":"Smooth","key":"S","command":"timeline.easeSmooth"},{"label":"Step","key":"T","command":"timeline.easeStep"},{"label":"Bezier","key":"B","command":"timeline.easeBezier"},{"label":"Ease in","key":"I","command":"timeline.easeIn"},{"label":"Ease out","key":"O","command":"timeline.easeOut"},{"label":"In-out","key":"N","command":"timeline.easeInOut"},{"label":"Auto","key":"A","command":"timeline.autoTangents"}]},{"id":"ring.timelineScale","title":"Scale","caption":"Back","hub":"ring.timeline","openAt":"parent","slots":[{"label":"50%","key":"1","command":"timeline.scaleKeys50"},{"label":"80%","key":"2","command":"timeline.scaleKeys80"},{"label":"125%","key":"3","command":"timeline.scaleKeys125"},{"label":"200%","key":"4","command":"timeline.scaleKeys200"}]},{"id":"ring.timelineRows","title":"Rows","caption":"Back","hub":"ring.timeline","openAt":"parent","slots":[{"label":"Selected / All","key":"A","command":"timeline.scope"},{"label":"Pin","key":"P","command":"timeline.pin"},{"label":"Normalise","key":"N","command":"timeline.normalise"},{"label":"Fit","key":"T","command":"timeline.fit"}]}]};
+// [id, title, category, planned]
+const COMMANDS = [["file.open","Open a document (file dialog)","Files and documents",0],["file.save","Save the document","Files and documents",0],["dialog.new","New document dialog","Files and documents",0],["dialog.setup","Document setup dialog","Files and documents",0],["dialog.settings","Settings dialog","Files and documents",0],["new.letter","New document, Letter (612 x 792)","Files and documents",0],["new.a4","New document, A4 (595 x 842)","Files and documents",0],["new.fullhd","New document, Full HD (1920 x 1080)","Files and documents",0],["new.square","New document, Square 1080","Files and documents",0],["file.importPdf","Import PDF / AI","Files and documents",1],["file.placeImage","Place a picture","Files and documents",1],["file.traceImage","Trace a picture","Files and documents",1],["file.exportImage","Export image","Files and documents",1],["file.exportPdf","Export PDF","Files and documents",1],["file.exportEps","Export EPS","Files and documents",1],["file.exportArtboards","Export artboards","Files and documents",1],["file.renderOutput","Render output to disk","Files and documents",0],["tasks.cancelAll","Cancel all background tasks","Files and documents",0],["doc.newArtboard","New artboard","Files and documents",1],["ring.new","New ring","Rings",0],["ring.create","Create ring","Rings",0],["ring.document","Document ring","Rings",0],["ring.export","Export sub-ring","Rings",0],["ring.import","Import sub-ring","Rings",0],["ring.view","View sub-ring","Rings",0],["ring.rulers","Rulers / guides sub-ring","Rings",0],["ring.object","Object ring","Rings",0],["ring.arrange","Arrange sub-ring","Rings",0],["ring.trace","Trace ring","Rings",0],["ring.traceDraw","Trace Draw sub-ring","Rings",0],["ring.traceLayer","Trace Layer sub-ring","Rings",0],["ring.timeline","Timeline ring","Rings",0],["ring.timelineEase","Timeline Ease sub-ring","Rings",0],["ring.timelineScale","Timeline Scale sub-ring","Rings",0],["ring.timelineRows","Timeline Rows sub-ring","Rings",0],["ring.node","Node ring","Rings",0],["rings.reload","Read the ring menus again","Rings",0],["rings.resetAll","Put every ring menu back as shipped","Rings",0],["tool.select","Select tool","Tools",0],["options.select","Select tool options card","Tools",0],["tool.dimension","Dimension tool","Tools",0],["tool.traceLine","Trace line","Tools",0],["tool.traceRect","Trace rectangle","Tools",0],["tool.traceEllipse","Trace ellipse","Tools",0],["tool.tracePolyline","Trace polyline","Tools",0],["options.tracePolyline","Polyline options card","Tools",0],["tool.traceCurve","Trace curve","Tools",0],["options.traceCurve","Curve options card","Tools",0],["tool.traceArc","Trace arc","Tools",0],["options.traceArc","Arc options card","Tools",0],["tool.traceDimension","Trace dimension","Tools",0],["tool.traceSelect","Trace select","Tools",0],["tool.tracePerspective","Perspective rig","Tools",0],["options.tracePerspective","Perspective options card","Tools",0],["tool.rect","Rectangle","Tools",1],["tool.ellipse","Ellipse","Tools",1],["tool.polygon","Polygon","Tools",1],["options.polygon","Polygon options","Tools",1],["tool.star","Star","Tools",1],["options.star","Star options","Tools",1],["tool.line","Line","Tools",1],["tool.pencil","Freehand","Tools",0],["options.pencil","Freehand options","Tools",0],["tool.paintbrush","Paintbrush (calligraphic nib)","Tools",0],["options.paintbrush","Paintbrush options","Tools",0],["tool.scatter","Scatter Brush","Tools",0],["options.scatter","Scatter Brush options","Tools",0],["library.show","Show the input asset library graph","Tools",0],["library.back","Back to the document graph","Tools",0],["library.newAsset","New input asset","Tools",0],["library.publish","Publish an asset subnet","Tools",0],["library.revert","Revert the selected asset subnet","Tools",0],["library.duplicate","Duplicate the selected asset subnet","Tools",0],["library.restoreDefault","Restore the shipped version of the selected asset","Tools",0],["library.updateStrokes","Update strokes made with the selected input asset","Tools",0],["tool.text","Text","Tools",1],["dialog.shape","Shape options","Tools",1],["select.by","Show the Select by panel","Select",0],["select.similar","Select shapes sharing the selection's value","Select",0],["view.fitPage","Zoom to fit the page","View",0],["panel.activity","Show the Activity panel","View",0],["panel.preview","Show the Preview panel","View",0],["panel.xsheet","Show the Xsheet panel","View",0],["view.toolbar","Show / hide the left dock","View",0],["view.properties","Show / hide the right dock","View",0],["view.theme","Toggle dark / light theme","View",0],["view.graph","Show / hide the node graph","View",0],["view.timeline","Show / hide the timeline","View",0],["view.toggleDimensions","Dimensions while drawing on / off","View",0],["view.renderer","Switch Render node / Proxy Renderer","View",0],["view.toggleRulers","Show / hide rulers","View",0],["view.toggleGuides","Show / hide guides","View",0],["view.lockGuides","Lock / unlock guides","View",0],["view.clearGuides","Delete all guides","View",0],["view.resetRulerOrigin","Ruler origin back to the page corner","View",0],["timeline.play","Play / stop","Timeline",0],["timeline.loop","Loop playback on / off","Timeline",0],["timeline.previousFrame","Previous frame","Timeline",0],["timeline.nextFrame","Next frame","Timeline",0],["timeline.firstFrame","First frame of the work range","Timeline",0],["timeline.lastFrame","Last frame of the work range","Timeline",0],["timeline.setWorkStart","Start the work range here","Timeline",0],["timeline.setWorkEnd","End the work range here","Timeline",0],["timeline.clearWorkRange","Clear the work range","Timeline",0],["timeline.key","Key the selection here","Timeline",0],["timeline.unkey","Remove the selection's keys here","Timeline",0],["timeline.autoKey","Auto-key on / off","Timeline",0],["timeline.easeLinear","Ease: linear","Timeline",0],["timeline.easeSmooth","Ease: smooth","Timeline",0],["timeline.easeStep","Ease: step","Timeline",0],["timeline.easeBezier","Ease: bezier","Timeline",0],["timeline.easeIn","Ease in","Timeline",0],["timeline.easeOut","Ease out","Timeline",0],["timeline.easeInOut","Ease in-out","Timeline",0],["timeline.autoTangents","Automatic tangents","Timeline",0],["timeline.scaleKeys50","Scale keys 50%","Timeline",0],["timeline.scaleKeys80","Scale keys 80%","Timeline",0],["timeline.scaleKeys125","Scale keys 125%","Timeline",0],["timeline.scaleKeys200","Scale keys 200%","Timeline",0],["timeline.copyKeys","Copy the selected keys","Timeline",0],["timeline.pasteKeys","Paste the copied keys","Timeline",0],["timeline.deleteKeys","Delete the selected keys","Timeline",0],["timeline.scope","Rows: selection's layers / all","Timeline",0],["timeline.pin","Pin the rows","Timeline",0],["timeline.curves","Keys / Curves mode","Timeline",0],["timeline.fullView","Timeline over the canvas","Timeline",0],["timeline.normalise","Curves: normalise","Timeline",0],["timeline.fit","Curves: frame the curves","Timeline",0],["view.toggleTrace","Show / hide the trace layer","Trace",0],["trace.toggleGuides","Show / hide the perspective guides","Trace",0],["trace.lock","Lock / unlock the trace layer","Trace",0],["trace.clear","Delete every trace item","Trace",0],["trace.placeImage","Place an image on the trace layer","Trace",0],["tool.traceImage","Trace image tool","Trace",0],["options.traceImage","Trace image options card","Trace",0],["snap.toggle","Snapping on / off","Trace",0],["options.snap","Snap options card","Trace",0],["graph.display","Show the selected node on the canvas","Node graph",0],["graph.bypass","Bypass / enable the node","Node graph",0],["graph.freeze","Freeze / unfreeze the node","Node graph",0],["graph.rename","Rename the node","Node graph",0],["graph.group","Group the node","Node graph",0],["graph.ungroup","Ungroup","Node graph",0],["graph.enter","Enter the layer or group","Node graph",0],["graph.exit","Leave the network","Node graph",0],["graph.data","Point table for the node","Node graph",0],["edit.undo","Undo","Edit",0],["edit.redo","Redo","Edit",0],["text.undo","Undo in a text field","Edit",0],["text.redo","Redo in a text field","Edit",0],["edit.selectAll","Select all shapes","Edit",0],["app.commandPalette","Command palette","Edit",0],["dialog.object","Object properties","Object",1],["object.group","Group the selected shapes","Object",1],["object.flipHorizontal","Flip horizontally","Object",1],["object.lock","Lock the selection","Object",1],["card.color","Colour card","Object",1],["card.stroke","Stroke card","Object",1],["edit.duplicate","Duplicate","Object",1],["edit.delete","Delete","Object",1],["arrange.bringToFront","Bring to front","Object",1],["arrange.bringForward","Bring forward","Object",1],["arrange.sendBackward","Send backward","Object",1],["arrange.sendToBack","Send to back","Object",1]];
+const KEYS = { "edit.undo":"Ctrl+Z", "edit.redo":"Ctrl+Y", "edit.selectAll":"Ctrl+A", "app.commandPalette":"Ctrl+Shift+P", "file.save":"Ctrl+S", "file.open":"Ctrl+O",
+  "text.undo":"Ctrl+Z", "text.redo":"Ctrl+Y", "tool.select":"V", "view.fitPage":"Ctrl+0", "timeline.play":"Enter", "timeline.previousFrame":",", "timeline.nextFrame":".",
+  "timeline.key":"K", "snap.toggle":"Ctrl+;", "view.toggleRulers":"Ctrl+R", "select.similar":"Ctrl+Shift+A" };
+const CONTEXTS = [["timeline","Over the timeline"],["node","Graph, a node"],["noDocument","No document"],["tracing","Tracing"],["overShape","Over a shape"],["page","On the page"],["workspace","Grey workspace"]];
+const COMMAND = Object.fromEntries(COMMANDS.map(c => [c[0], { id:c[0], title:c[1], category:c[2], planned:!!c[3] }]));
+const TOGGLES = { "view.toggleRulers":"rulers", "view.toggleGuides":"rulers", "snap.toggle":"snap", "view.toggleDimensions":true, "view.toggleTrace":true, "view.graph":false, "view.timeline":true };
+const NEEDS_SELECTION = /^(object\.|card\.|arrange\.|edit\.(duplicate|delete)|timeline\.(copyKeys|deleteKeys|ease|autoTangents|scaleKeys|unkey))/;
+const WITHOUT_DOCUMENT = /^(file\.open|file\.importPdf|new\.|dialog\.(new|settings)|view\.(theme|toolbar|properties)|ring\.|app\.)/;
+
+// ---------- state ----------
+const clone = o => JSON.parse(JSON.stringify(o));
+let cur = clone(SHIPPED);
+let saved = clone(SHIPPED);
+let undoStack = [], redoStack = [];
+let ringId = "ring.create", selected = { kind:"slot", index:0 };
+let live = false, trying = false, tryTrail = [], rightTab = "commands";
+
+const ringOf = id => cur.rings.find(r => r.id === id);
+const shippedRing = id => SHIPPED.rings.find(r => r.id === id);
+const sameSlot = (a, b) => (!a && !b) || (!!a && !!b && a.label === b.label && a.key === b.key && a.command === b.command && (a.options || "") === (b.options || ""));
+const known = id => !!COMMAND[id] || !!ringOf(id);
+function edit(change) {
+  undoStack.push(clone(cur)); redoStack = [];
+  change();
+  renderAll();
+}
+function slotChanged(ring, i) {
+  const ship = shippedRing(ring.id);
+  if (!ship) { return true; }
+  return !sameSlot(ring.slots[i], ship.slots[i] || null);
+}
+function ringChanged(ring) {
+  const ship = shippedRing(ring.id);
+  if (!ship) { return true; }
+  return ring.title !== ship.title || ring.caption !== ship.caption || ring.hub !== ship.hub || ring.slots.length !== ship.slots.length || ring.slots.some((s, i) => slotChanged(ring, i));
+}
+function changeCount() {
+  let n = cur.rings.filter(ringChanged).length + SHIPPED.rings.filter(r => !ringOf(r.id)).length;
+  n += CONTEXTS.filter(([c]) => cur.contexts[c] !== SHIPPED.contexts[c]).length;
+  return n;
+}
+
+// ---------- the ring list, grouped by context ----------
+function ringTree() {
+  const order = [], parent = {};
+  const visit = (id, depth, via) => {
+    const ring = ringOf(id);
+    if (!ring || order.some(o => o.id === id)) { return; }
+    order.push({ id, depth, via });
+    const targets = [[ring.hub, "hub"]].concat(ring.slots.flatMap((s, i) => s ? [[s.command, "slot " + i], [s.options || "", "slot " + i]] : []));
+    targets.forEach(([cmd, where]) => { if (ringOf(cmd) && !order.some(o => o.id === cmd)) { parent[cmd] = id; visit(cmd, depth + 1, where); } });
+  };
+  const groups = [];
+  CONTEXTS.forEach(([c, label]) => {
+    const start = order.length;
+    visit(cur.contexts[c], 0);
+    groups.push({ label:label.toUpperCase(), items:order.slice(start) });
+  });
+  const start = order.length;
+  cur.rings.forEach(r => visit(r.id, 0));
+  groups.push({ label:"NOTHING OPENS THESE", items:order.slice(start) });
+  return groups;
+}
+function renderRingList() {
+  const list = el("ringList");
+  list.innerHTML = "";
+  ringTree().forEach(g => {
+    if (!g.items.length) { return; }
+    const head = document.createElement("div"); head.className = "group"; head.textContent = g.label; list.appendChild(head);
+    g.items.forEach(o => {
+      const ring = ringOf(o.id);
+      const row = document.createElement("div");
+      row.className = "item" + (o.id === ringId ? " sel" : "");
+      row.style.paddingLeft = (8 + o.depth * 16) + "px";
+      row.innerHTML = '<span class="dot' + (ringChanged(ring) ? "" : " none") + '"></span>' + (o.depth ? "&rsaquo; " : "") + ring.title + ' <span class="id">' + o.id + "</span>" +
+        (shippedRing(o.id) ? "" : ' <span class="badge">yours</span>');
+      row.onclick = () => { ringId = o.id; selected = { kind:"hub" }; trying = false; renderAll(); };
+      list.appendChild(row);
+    });
+  });
+}
+function renderContexts() {
+  const list = el("contextList");
+  list.innerHTML = "";
+  CONTEXTS.forEach(([c, label]) => {
+    const row = document.createElement("div"); row.className = "ctxrow";
+    const changed = cur.contexts[c] !== SHIPPED.contexts[c];
+    row.innerHTML = '<span class="dot' + (changed ? "" : " none") + '"></span><span class="name" title="' + c + '">' + label + "</span>";
+    const pick = document.createElement("select"); pick.className = "field";
+    cur.rings.forEach(r => { const o = document.createElement("option"); o.value = r.id; o.textContent = r.id; pick.appendChild(o); });
+    pick.value = cur.contexts[c];
+    pick.onchange = () => edit(() => { cur.contexts[c] = pick.value; });
+    row.appendChild(pick);
+    const reset = document.createElement("button"); reset.className = "pill"; reset.textContent = "↺"; reset.title = "Back to " + SHIPPED.contexts[c]; reset.disabled = !changed;
+    reset.onclick = () => edit(() => { cur.contexts[c] = SHIPPED.contexts[c]; });
+    row.appendChild(reset);
+    list.appendChild(row);
+  });
+}
+
+// ---------- the preview: the ring as RadialMenu draws it, plus what only the designer shows ----------
+function sample() {
+  return { doc:el("sDoc").checked, sel:el("sSel").checked, curves:el("sCurves").checked, rulers:el("sRulers").checked, snap:el("sSnap").checked };
+}
+function enabled(cmd) {
+  const c = COMMAND[cmd], s = sample();
+  if (!c && !ringOf(cmd)) { return false; }
+  if (c && c.planned) { return false; }
+  if (!s.doc && !WITHOUT_DOCUMENT.test(cmd)) { return false; }
+  if (!s.sel && NEEDS_SELECTION.test(cmd)) { return false; }
+  return true;
+}
+function checked(cmd) {
+  const t = TOGGLES[cmd], s = sample();
+  if (t === undefined) { return undefined; }
+  return t === true || t === false ? t : !!s[t];
+}
+function liveLabel(cmd) {
+  return cmd === "timeline.curves" ? (sample().curves ? "Keys" : "Curves") : "";
+}
+function liveTitle(title) {
+  if (title === "{timeline}") { return sample().sel ? "3 keys" : "Timeline"; }
+  if (title === "{node}") { return "circle1"; }
+  return title;
+}
+// Wider than tall so nine to twelve 118-pixel slots clear each other in the preview box; the real RadialMenu keeps its own layout.
+function slotAt(i, n, phase) {
+  const a = (i / n + phase) * Math.PI * 2;
+  const rx = Math.max(160, n * 24), ry = Math.min(175, Math.max(130, n * 15));
+  return { x:Math.sin(a) * rx, y:-Math.cos(a) * ry };
+}
+function renderPreview() {
+  const ring = ringOf(ringId);
+  const box = el("ringPreview");
+  box.innerHTML = '<div id="tryBanner"></div><div id="ringLayer"></div>';
+  const layer = el("ringLayer");
+  const n = ring.slots.length;
+  const phase = ring.bottomSlot != null && ring.bottomSlot >= 0 ? 0.5 - ring.bottomSlot / n : 0;
+  const hub = document.createElement("div");
+  hub.className = "hub" + (selected.kind === "hub" && !trying ? " sel" : "");
+  hub.innerHTML = (live || trying ? liveTitle(ring.title) : ring.title) + "<small>" + ring.caption + "</small>";
+  hub.onclick = e => { e.stopPropagation(); if (trying) { tryRun(ring.hub, ring.caption); return; } selected = { kind:"hub" }; renderAll(); };
+  layer.appendChild(hub);
+  ring.slots.forEach((slot, i) => {
+    const p = slotAt(i, n, phase);
+    const d = document.createElement("div");
+    d.style.left = p.x + "px"; d.style.top = p.y + "px";
+    if (!slot) {
+      d.className = "slot gap" + (selected.kind === "slot" && selected.index === i && !trying ? " sel" : "");
+      d.innerHTML = '<span class="index">' + i + "</span>gap" + (slotChanged(ring, i) ? '<span class="changed"></span>' : "");
+      if (trying) { d.style.visibility = "hidden"; }
+    } else {
+      const showLive = live || trying;
+      const isRing = !!ringOf(slot.command);
+      const c = COMMAND[slot.command];
+      let cls = "slot";
+      if (isRing) { cls += " sub"; }
+      if (!known(slot.command)) { cls += " unknown"; }
+      else if (c && c.planned) { cls += " planned"; }
+      if (showLive && !enabled(slot.command)) { cls += " off"; }
+      const isChecked = showLive ? checked(slot.command) : undefined;
+      if (isChecked) { cls += " checked"; }
+      if (selected.kind === "slot" && selected.index === i && !trying) { cls += " sel"; }
+      d.className = cls;
+      const label = showLive && liveLabel(slot.command) ? liveLabel(slot.command) : slot.label;
+      d.innerHTML = (trying ? "" : '<span class="index">' + i + "</span>") + '<span class="key">' + (slot.key || "&nbsp;") + "</span>" +
+        (isChecked ? '<span class="check">&#10003;</span>' : "") + label + (slot.options ? '<span class="obox" title="' + slot.options + '"></span>' : "") +
+        (!trying && slotChanged(ring, i) ? '<span class="changed" title="changed from the shipped ring"></span>' : "") +
+        (showLive && KEYS[slot.command] ? '<span class="shortcut">' + KEYS[slot.command] + "</span>" : "");
+      d.draggable = !trying;
+      d.ondragstart = e => { e.dataTransfer.setData("text/slot", String(i)); };
+    }
+    d.onclick = e => {
+      e.stopPropagation();
+      if (trying) { if (slot) { tryRun(slot.command, slot.label, e.target.classList.contains("obox") ? slot.options : null); } return; }
+      selected = { kind:"slot", index:i }; renderAll();
+    };
+    d.ondblclick = e => { e.stopPropagation(); if (!trying && slot && ringOf(slot.command)) { ringId = slot.command; selected = { kind:"hub" }; renderAll(); } };
+    d.ondragover = e => { if (!trying) { e.preventDefault(); d.classList.add("drop"); } };
+    d.ondragleave = () => d.classList.remove("drop");
+    d.ondrop = e => { e.preventDefault(); e.stopPropagation(); dropOnSlot(i, e.dataTransfer); };
+    layer.appendChild(d);
+  });
+  box.ondragover = e => { if (!trying && e.dataTransfer.types.includes("text/slot")) { e.preventDefault(); } };
+  box.ondrop = e => {
+    e.preventDefault();
+    const from = e.dataTransfer.getData("text/slot");
+    if (from !== "") { const i = +from; edit(() => { ringOf(ringId).slots[i] = null; trimGaps(ringOf(ringId)); }); }
+  };
+  if (trying) {
+    const banner = el("tryBanner");
+    banner.style.display = "block";
+    banner.innerHTML = "Trying: " + tryTrail.concat([ring.title]).join(" &rsaquo; ") + ". Tap a slot or press its key; nothing runs, the footer says what would. Esc stops.";
+  }
+  const shipped = shippedRing(ring.id);
+  el("previewCrumb").innerHTML = "<b>" + ring.title + "</b> " + ring.id + " &nbsp; " + n + " slot" + (n === 1 ? "" : "s") +
+    (shipped && shipped.slots.length !== n ? ' <span style="color:var(--amber)">(shipped: ' + shipped.slots.length + ", so every slot's direction moved)</span>" : "") +
+    (ring.openAt === "parent" ? " &nbsp; opens where its parent opened" : "");
+  el("slotAdd").disabled = n >= 12 || trying;
+}
+function trimGaps(ring) {
+  const ship = shippedRing(ring.id), min = ship ? ship.slots.length : 1;
+  while (ring.slots.length > min && !ring.slots[ring.slots.length - 1]) { ring.slots.pop(); }
+}
+function dropOnSlot(i, data) {
+  const ring = ringOf(ringId);
+  const from = data.getData("text/slot"), cmd = data.getData("text/command");
+  if (from !== "") {
+    const j = +from;
+    if (j === i) { return; }
+    selected = { kind:"slot", index:i };
+    edit(() => { const t = ring.slots[i]; ring.slots[i] = ring.slots[j]; ring.slots[j] = t; });
+  } else if (cmd) {
+    putCommand(i, cmd);
+  }
+}
+function putCommand(i, cmd) {
+  const ring = ringOf(ringId), c = COMMAND[cmd], r = ringOf(cmd);
+  const old = ring.slots[i];
+  const label = r ? r.title.replace(/[{}]/g, "") : c ? shortTitle(c.title) : cmd;
+  const used = new Set(ring.slots.filter((s, k) => s && k !== i).map(s => s.key));
+  const key = old && old.key && !used.has(old.key) ? old.key : freeKey(label, used);
+  selected = { kind:"slot", index:i };
+  edit(() => { ring.slots[i] = { label, key, command:cmd }; });
+}
+function shortTitle(t) { return t.length > 16 ? t.split(/[ ,(]/).slice(0, 2).join(" ") : t; }
+function freeKey(label, used) {
+  for (const ch of (label + "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789").toUpperCase()) { if (/[A-Z0-9]/.test(ch) && !used.has(ch)) { return ch; } }
+  return "";
+}
+
+// ---------- the inspector ----------
+function renderInspector() {
+  const ring = ringOf(ringId), ship = shippedRing(ringId);
+  el("hubTitle").value = ring.title; el("hubCaption").value = ring.caption; el("hubCommand").value = ring.hub;
+  const hubChanged = !ship || ring.title !== ship.title || ring.caption !== ship.caption || ring.hub !== ship.hub;
+  setState(el("hubState"), !ship ? "yours" : hubChanged ? "changed" : "shipped");
+  el("hubInfo").textContent = (ring.openAt === "parent" ? "Opens where its parent opened." : "Opens at the pointer.") +
+    (ring.title.startsWith("{") ? " The title is filled in when it opens." : "") + (known(ring.hub) ? "" : " Unknown hub command.");
+  el("ringReset").disabled = !ship || !ringChanged(ring);
+  el("ringReset").textContent = ship ? "Reset ring" : "Delete ring";
+  const slotOn = selected.kind === "slot" && selected.index < ring.slots.length;
+  const slot = slotOn ? ring.slots[selected.index] : null;
+  ["slotLabel", "slotKey", "slotCommand", "slotOptions", "slotGap", "slotReset"].forEach(id => { el(id).disabled = !slotOn || trying; });
+  el("slotHeading").textContent = slotOn ? "Slot " + selected.index + (slot ? "" : " (gap)") : "Slot (click one in the ring)";
+  el("slotLabel").value = slot ? slot.label : ""; el("slotKey").value = slot ? slot.key : "";
+  el("slotCommand").value = slot ? slot.command : ""; el("slotOptions").value = slot ? slot.options || "" : "";
+  const changed = slotOn && slotChanged(ring, selected.index);
+  setState(el("slotState"), !ship ? "yours" : changed ? "changed" : "shipped");
+  el("slotReset").disabled = !slotOn || !ship || !changed;
+  el("slotGap").disabled = !slotOn || !slot;
+  let warning = "", liveText = "";
+  if (slot) {
+    if (!known(slot.command)) { warning = "No command " + slot.command + ": the slot shows dimmed until something registers it."; }
+    else if (COMMAND[slot.command] && COMMAND[slot.command].planned) { warning = "Planned: " + slot.command + " is not built yet, so the slot stays dimmed."; }
+    if (slot.options && !known(slot.options)) { warning = "No command " + slot.options + " for the option box."; }
+    if (ship && changed && ship.slots[selected.index]) { liveText = "Shipped: " + ship.slots[selected.index].label + " (" + ship.slots[selected.index].command + ")."; }
+    else if (ship && changed) { liveText = "Shipped: a gap."; }
+    if (liveLabel(slot.command)) { liveText += " The command gives its own label now: " + liveLabel(slot.command) + "."; }
+    if (checked(slot.command) !== undefined) { liveText += " Shows a check while on."; }
+  }
+  el("slotWarning").textContent = warning;
+  el("slotLive").textContent = liveText;
+}
+function setState(node, state) {
+  node.className = "state" + (state === "shipped" ? "" : " " + state);
+  node.textContent = state;
+}
+function slotField(field, value) {
+  const ring = ringOf(ringId), i = selected.index;
+  const slot = Object.assign({ label:"", key:"", command:"" }, ring.slots[i] || {});
+  if (field === "key") {
+    value = value.toUpperCase();
+    const taken = ring.slots.find((s, k) => s && k !== i && s.key === value);
+    if (value && !/^[A-Z0-9]$/.test(value)) { el("slotWarning").textContent = "A key is one capital letter or digit."; el("slotKey").value = slot.key; return; }
+    if (taken) { el("slotWarning").textContent = "Key " + value + " is already used by " + taken.label + " in this ring."; el("slotKey").value = slot.key; return; }
+  }
+  slot[field] = value;
+  if (field === "options" && !value) { delete slot.options; }
+  edit(() => { ring.slots[i] = slot.command ? slot : null; });
+}
+
+// ---------- the command list, coverage and problems ----------
+function usage() {
+  const where = {};
+  cur.rings.forEach(r => {
+    const add = (cmd, what) => { if (cmd) { (where[cmd] = where[cmd] || []).push(r.id + " " + what); } };
+    add(r.hub, "hub");
+    r.slots.forEach((s, i) => { if (s) { add(s.command, "slot " + i); add(s.options, "slot " + i + " box"); } });
+  });
+  return where;
+}
+function renderCommands() {
+  const search = el("commandSearch").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const cat = el("commandCategory").value;
+  const where = usage();
+  const list = el("commandList");
+  list.innerHTML = "";
+  COMMANDS.forEach(([id, title, category, planned]) => {
+    const text = (id + " " + title + " " + category).toLowerCase();
+    if ((cat !== "All" && cat !== category) || !search.every(w => text.includes(w))) { return; }
+    const row = document.createElement("div");
+    row.className = "item cmd";
+    row.title = id + (where[id] ? "\nin " + where[id].join(", ") : "\nin no ring");
+    row.innerHTML = '<span class="title">' + title + '</span><span class="grow"></span>' + (planned ? '<span class="badge planned">planned</span>' : "") +
+      (KEYS[id] ? '<span class="badge key">' + KEYS[id] + "</span>" : "") + '<span class="badge">' + (where[id] ? where[id].length : 0) + "</span>";
+    row.draggable = true;
+    row.ondragstart = e => { e.dataTransfer.setData("text/command", id); };
+    row.ondblclick = () => { if (selected.kind === "slot") { putCommand(selected.index, id); } };
+    list.appendChild(row);
+  });
+}
+function renderCoverage() {
+  const where = usage();
+  const unreached = COMMANDS.filter(c => !where[c[0]] && !KEYS[c[0]] && !c[3] && !c[0].startsWith("ring."));
+  const several = COMMANDS.filter(c => where[c[0]] && where[c[0]].length > 1);
+  const planned = COMMANDS.filter(c => c[3] && where[c[0]]);
+  const section = (title, note, rows, text) => '<div class="covhead">' + title + " (" + rows.length + ')</div><div class="covnote">' + note + "</div>" +
+    rows.map(c => '<div class="item cmd" draggable="true" data-id="' + c[0] + '">' + c[1] + '<span class="grow"></span><span class="id">' + text(c) + "</span></div>").join("");
+  el("coverageList").innerHTML =
+    section("Reached by nothing", "Not in a ring, no key. The command palette still has them.", unreached, c => c[0]) +
+    section("In several rings", "Fine for Open or Settings; worth a look otherwise.", several, c => where[c[0]].join("; ")) +
+    section("Planned, in a ring", "Held features: the slot shows dimmed until the command is built.", planned, c => where[c[0]].join("; "));
+  el("coverageList").querySelectorAll("[data-id]").forEach(row => {
+    row.ondragstart = e => e.dataTransfer.setData("text/command", row.dataset.id);
+    row.ondblclick = () => { if (selected.kind === "slot") { putCommand(selected.index, row.dataset.id); } };
+  });
+}
+function problems() {
+  const found = [];
+  const reached = new Set(ringTree().slice(0, -1).flatMap(g => g.items.map(o => o.id)));
+  cur.rings.forEach(r => {
+    if (!known(r.hub)) { found.push(["err", r.id, "hub: unknown command " + r.hub]); }
+    const keys = {};
+    let usable = false;
+    r.slots.forEach((s, i) => {
+      if (!s) { return; }
+      if (!known(s.command)) { found.push(["err", r.id, "slot " + i + ": unknown command " + s.command]); }
+      if (s.options && !known(s.options)) { found.push(["err", r.id, "slot " + i + " option box: unknown command " + s.options]); }
+      if (s.key && keys[s.key] !== undefined) { found.push(["err", r.id, "key " + s.key + " is on slots " + keys[s.key] + " and " + i]); }
+      keys[s.key] = i;
+      if (known(s.command) && !(COMMAND[s.command] && COMMAND[s.command].planned)) { usable = true; }
+    });
+    if (!usable) { found.push(["wrn", r.id, "no slot runs a built command"]); }
+    if (!reached.has(r.id)) { found.push(["err", r.id, "no context and no other ring opens it"]); }
+  });
+  return found;
+}
+function renderProblems() {
+  const found = problems();
+  el("tabProblems").textContent = "Problems" + (found.length ? " (" + found.length + ")" : "");
+  el("problemList").innerHTML = found.length ? found.map(([kind, ring, text]) => '<div class="problem ' + kind + '"><b>' + ring + "</b> " + text + "</div>").join("") :
+    '<div class="problem">Nothing to report.</div>';
+}
+
+// ---------- try it ----------
+function tryRun(cmd, label, options) {
+  if (options) { say("Would open the option box: " + options); return; }
+  if (ringOf(cmd)) {
+    const back = ringOf(ringId).hub === cmd && tryTrail.length;
+    if (back) { tryTrail.pop(); } else { tryTrail.push(ringOf(ringId).title); }
+    ringId = cmd; renderAll(); return;
+  }
+  if (!enabled(cmd)) { say(label + " would be refused: " + (COMMAND[cmd] && COMMAND[cmd].planned ? "not built yet" : known(cmd) ? "disabled now" : "unknown command")); return; }
+  say("Would run " + cmd + " (" + label + ") and close the ring.");
+}
+function say(text) { el("saveStatus").textContent = text; }
+function setTrying(on) {
+  trying = on; tryTrail = [];
+  el("tryIt").classList.toggle("on", on);
+  renderAll();
+  if (!on) { renderStatus(); }
+}
+window.addEventListener("keydown", e => {
+  if (!trying || e.target.tagName === "INPUT") { return; }
+  if (e.key === "Escape") { setTrying(false); return; }
+  const ring = ringOf(ringId), k = e.key.toUpperCase();
+  const i = ring.slots.findIndex(s => s && s.key === k);
+  if (i >= 0) { e.preventDefault(); tryRun(ring.slots[i].command, ring.slots[i].label, e.shiftKey ? ring.slots[i].options : null); }
+});
+
+// ---------- the file ----------
+function overrides() {
+  const out = { version:1, contexts:{}, rings:[] };
+  CONTEXTS.forEach(([c]) => { if (cur.contexts[c] !== SHIPPED.contexts[c]) { out.contexts[c] = cur.contexts[c]; } });
+  cur.rings.forEach(r => {
+    const ship = shippedRing(r.id);
+    if (ship && !ringChanged(r)) { return; }
+    const entry = { id:r.id };
+    if (!ship) { Object.assign(entry, { title:r.title, caption:r.caption, hub:r.hub, slots:r.slots }); out.rings.push(entry); return; }
+    ["title", "caption", "hub"].forEach(f => { if (r[f] !== ship[f]) { entry[f] = r[f]; } });
+    entry.slots = [];
+    r.slots.forEach((s, i) => { if (slotChanged(r, i)) { entry.slots.push(s ? Object.assign({ index:i }, s) : { index:i }); } });
+    out.rings.push(entry);
+  });
+  return out;
+}
+function renderStatus() {
+  const n = changeCount(), unsaved = JSON.stringify(cur) !== JSON.stringify(saved);
+  say(n === 0 ? "No changes from the shipped rings." : n + " change" + (n === 1 ? "" : "s") + " from the shipped rings" + (unsaved ? ", not saved yet." : ", saved in rings.json5."));
+  el("save").disabled = !unsaved;
+  el("revert").disabled = !unsaved;
+  el("designerUndo").disabled = !undoStack.length;
+  el("designerRedo").disabled = !redoStack.length;
+}
+
+// ---------- wiring ----------
+function renderAll() {
+  if (!ringOf(ringId)) { ringId = cur.contexts.page; }
+  renderRingList(); renderContexts(); renderPreview(); renderInspector(); renderCommands(); renderCoverage(); renderProblems();
+  el("liveState").classList.toggle("on", live);
+  ["ringDuplicate", "ringDelete", "ringNew"].forEach(id => { el(id).disabled = trying; });
+  el("ringDelete").disabled = trying || !!shippedRing(ringId);
+  if (!trying) { renderStatus(); }
+}
+el("hubTitle").onchange = () => edit(() => { ringOf(ringId).title = el("hubTitle").value; });
+el("hubCaption").onchange = () => edit(() => { ringOf(ringId).caption = el("hubCaption").value; });
+el("hubCommand").onchange = () => edit(() => { ringOf(ringId).hub = el("hubCommand").value.trim(); });
+el("slotLabel").onchange = () => slotField("label", el("slotLabel").value);
+el("slotKey").onchange = () => slotField("key", el("slotKey").value.trim());
+el("slotCommand").onchange = () => slotField("command", el("slotCommand").value.trim());
+el("slotOptions").onchange = () => slotField("options", el("slotOptions").value.trim());
+el("slotGap").onclick = () => edit(() => { ringOf(ringId).slots[selected.index] = null; });
+el("slotReset").onclick = () => edit(() => { const r = ringOf(ringId); r.slots[selected.index] = clone(shippedRing(ringId).slots[selected.index] || null); trimGaps(r); });
+el("ringReset").onclick = () => edit(() => { const i = cur.rings.findIndex(r => r.id === ringId); cur.rings[i] = clone(shippedRing(ringId)); });
+el("slotAdd").onclick = () => edit(() => { const r = ringOf(ringId); r.slots.push(null); selected = { kind:"slot", index:r.slots.length - 1 }; });
+el("liveState").onclick = () => { live = !live; renderAll(); };
+el("tryIt").onclick = () => setTrying(!trying);
+["sDoc", "sSel", "sCurves", "sRulers", "sSnap"].forEach(id => { el(id).onchange = renderAll; });
+el("ringNew").onclick = () => edit(() => {
+  let n = 1; while (ringOf("ring.mine" + n)) { n++; }
+  cur.rings.push({ id:"ring.mine" + n, title:"Mine " + n, caption:"Back", hub:ringId, slots:[null, null, null, null] });
+  ringId = "ring.mine" + n; selected = { kind:"slot", index:0 };
+});
+el("ringDuplicate").onclick = () => edit(() => {
+  const copy = clone(ringOf(ringId)); let n = 2; while (ringOf(ringId + n)) { n++; }
+  copy.id = ringId + n; copy.title += " " + n; delete copy.openAt; cur.rings.push(copy); ringId = copy.id;
+});
+el("ringDelete").onclick = () => edit(() => {
+  const gone = ringId;
+  cur.rings = cur.rings.filter(r => r.id !== gone);
+  cur.rings.forEach(r => { r.slots = r.slots.map(s => s && s.command === gone ? null : s); });
+  ringId = cur.contexts.page;
+});
+el("designerUndo").onclick = () => { if (undoStack.length) { redoStack.push(clone(cur)); cur = undoStack.pop(); renderAll(); } };
+el("designerRedo").onclick = () => { if (redoStack.length) { undoStack.push(clone(cur)); cur = redoStack.pop(); renderAll(); } };
+el("save").onclick = () => { saved = clone(cur); renderAll(); say("Saved rings.json5 next to the settings: " + overrides().rings.length + " ring(s), " + Object.keys(overrides().contexts).length + " context(s)."); };
+el("revert").onclick = () => edit(() => { cur = clone(saved); });
+el("saveDefault").onclick = () => { showFile("Resources/rings.json5 (debug builds: Save as default)", cur); };
+el("showFile").onclick = () => showFile("rings.json5 next to the settings: only what you changed", overrides());
+el("modalClose").onclick = () => { el("modal").style.display = "none"; };
+function showFile(title, data) { el("modalTitle").textContent = title; el("modalText").textContent = JSON.stringify(data, null, 2); el("modal").style.display = "flex"; }
+el("commandSearch").oninput = renderCommands;
+el("commandCategory").onchange = renderCommands;
+[...new Set(COMMANDS.map(c => c[2]))].forEach(c => { const o = document.createElement("option"); o.textContent = c; el("commandCategory").appendChild(o); });
+const tabs = { commands:["tabCommands", "commandsPage"], coverage:["tabCoverage", "coveragePage"], problems:["tabProblems", "problemsPage"] };
+Object.entries(tabs).forEach(([name, [button, page]]) => {
+  el(button).onclick = () => { Object.values(tabs).forEach(([b, p]) => { el(b).classList.remove("on"); el(p).style.display = "none"; }); el(button).classList.add("on"); el(page).style.display = "flex"; };
+});
+el("coveragePage").style.display = "none";   // hidden here, not in the markup, so the newui converter keeps both pages
+el("problemsPage").style.display = "none";
+// ringDesigner.html#ring=ring.view&live opens on that ring with the live state shown (&try starts Try it).
+const hash = new URLSearchParams(location.hash.slice(1));
+if (hash.get("ring") && ringOf(hash.get("ring"))) { ringId = hash.get("ring"); selected = { kind:"hub" }; }
+live = hash.has("live");
+trying = hash.has("try");
+el("tryIt").classList.toggle("on", trying);
+renderAll();
+</script>
+</body>
+</html>
