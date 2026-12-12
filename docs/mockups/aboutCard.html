@@ -1,0 +1,50 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy About card (converter input, shell plan S1)</title>
+<!-- The About card of docs/mockups/shell.html (state 8) as html2newui.py reads it. Opened by a click on the top bar's logo.
+     python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/aboutCard.html -o Resources/aboutCard.newui --fragment --name aboutCard
+     The value labels (ids ending in Value) are filled by AboutCard; aboutClose gets its icon in code. -->
+<style>
+  body { margin: 0; width: 300px; height: 330px; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
+  #aboutPanel { width: 300px; height: 330px; display: flex; flex-direction: column; background: #252525; border: 1px solid #5A5A5A; border-radius: 6px; }
+  #aboutHead { height: 28px; display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: #2E2E2E; }
+  #aboutTitle { flex-grow: 1; font-weight: bold; }
+  #aboutClose { width: 20px; height: 20px; }
+  #aboutBody { flex-grow: 1; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; }
+  #aboutWordmark { color: #3A86FF; font-size: 22px; font-weight: bold; }
+  .r { height: 20px; display: flex; align-items: center; gap: 8px; }
+  .r .c { width: 120px; color: #A0A0A0; }
+  .r .v { flex-grow: 1; text-align: right; }
+  .line { height: 1px; background: #3A3A3A; }
+  #aboutFoot { height: 30px; display: flex; align-items: center; gap: 8px; padding: 4px 12px; }
+  #aboutFootSpace { flex-grow: 1; }
+</style>
+</head>
+<body>
+  <div id="aboutPanel">
+    <div id="aboutHead">
+      <span id="aboutTitle">About curvy</span>
+      <canvas id="aboutClose" data-newui-type="ToolbarButton"></canvas>
+    </div>
+    <div id="aboutBody">
+      <span id="aboutWordmark">~ curvy</span>
+      <div class="r"><span class="c">Version</span><span class="v" id="versionValue">v2, 6fb7330</span></div>
+      <div class="r"><span class="c">newui / jitnodes</span><span class="v" id="librariesValue">d4e1a09 / 77c2f10</span></div>
+      <div class="r"><span class="c">Python</span><span class="v" id="pythonValue">3.13.1</span></div>
+      <div class="line"></div>
+      <div class="r"><span class="c">App memory</span><span class="v" id="appMemoryValue">412 MB</span></div>
+      <div class="r"><span class="c">Artwork memory</span><span class="v" id="artworkMemoryValue">38 MB</span></div>
+      <div class="r"><span class="c">Shapes / points</span><span class="v" id="shapesValue">341 / 52,180</span></div>
+      <div class="r"><span class="c">Last cook pass</span><span class="v" id="cookValue">4.2 ms</span></div>
+      <div class="r"><span class="c">Frame time</span><span class="v" id="frameValue">7.9 ms (126 fps)</span></div>
+      <div class="r"><span class="c">Threads / tasks</span><span class="v" id="threadsValue">16 / 0 running</span></div>
+    </div>
+    <div id="aboutFoot">
+      <span id="aboutFootSpace"></span>
+      <button id="aboutCopy">Copy to clipboard</button>
+    </div>
+  </div>
+</body>
+</html>

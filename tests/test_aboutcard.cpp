@@ -1,0 +1,135 @@
+#include "curvy/document/documentstats.h"
+#include "curvy/services/systemstats.h"
+#include "curvy/ui/workspace/aboutcard.h"
+
+#include "testsupport.h"
+
+#include <newui/keyboard_constants.h>
+
+namespace {
+
+    class AboutCardTest : public curvytest::WorkspaceTest {
+    protected:
+        curvy::AboutCard& card() { return window().aboutCard(); }
+
+        void addCircle() {
+            curvy::SketchDocument& document = window().document();
+            const curvy::NodeRef layer = document.childrenOf().empty() ? document.addLayer() : document.childrenOf().front();
+            document.addCircle(layer, 100.0f, 100.0f, 30.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+        }
+
+        static constexpr std::size_t kShapesRow = 5;
+        static constexpr std::size_t kCookRow = 6;
+    };
+
+    std::string grouped(std::size_t n) {
+        std::string digits = std::to_string(n);
+        for (int i = int(digits.size()) - 3; i > 0; i -= 3) {
+            digits.insert(std::size_t(i), ",");
+        }
+        return digits;
+    }
+}
+
+TEST(SystemStatsTest, theProcessFiguresAreThere) {
+    EXPECT_GT(curvy::processMemoryBytes(), 0u);
+    EXPECT_GE(curvy::processThreadCount(), 1u);
+    const curvy::BuildVersions versions = curvy::buildVersions();
+    EXPECT_EQ(CURVY_VERSION, versions.curvy);
+    EXPECT_FALSE(versions.python.empty());
+    EXPECT_EQ('3', versions.python[0]);
+}
+
+TEST(SystemStatsTest, withoutADocumentOrTasksTheirPartsAreZero) {
+    const curvy::SystemStats stats = curvy::systemStats(nullptr, nullptr, 0.0);
+    EXPECT_EQ(0u, stats.shapes);
+    EXPECT_EQ(0u, stats.artworkBytes);
+    EXPECT_EQ(0u, stats.runningTasks);
+    EXPECT_GT(stats.processBytes, 0u);
+}
+
+TEST(SystemStatsTest, theRowsAreTheCardsInItsOrder) {
+    curvy::SystemStats stats;
+    stats.versions.curvy = "0.1.0";
+    stats.versions.curvyCommit = "abc1234";
+    stats.versions.configuration = "release";
+    stats.versions.newuiCommit = "d4e1a09";
+    stats.versions.python = "3.13.1";
+    stats.processBytes = std::size_t(412) * 1024 * 1024;
+    stats.shapes = 341;
+    stats.points = 52180;
+    stats.lastCookMs = 4.2;
+    stats.frameMs = 8.0;
+    stats.threads = 16;
+    stats.queuedTasks = 2;
+    const auto rows = curvy::systemStatsRows(stats);
+    ASSERT_EQ(curvy::AboutCard::kRows, rows.size());
+    EXPECT_EQ("Version", rows[0].first);
+    EXPECT_EQ("0.1.0, abc1234 (release)", rows[0].second);
+    EXPECT_EQ("d4e1a09 / ?", rows[1].second) << "a commit git could not give shows as ?";
+    EXPECT_EQ("3.13.1", rows[2].second);
+    EXPECT_EQ("412.0 MB", rows[3].second);
+    EXPECT_EQ("341 / 52,180", rows[5].second);
+    EXPECT_EQ("4.2 ms", rows[6].second);
+    EXPECT_EQ("8.0 ms (125 fps)", rows[7].second);
+    EXPECT_EQ("16 / 0 running, 2 queued", rows[8].second);
+
+    stats.frameMs = 0.0;
+    EXPECT_EQ("-", curvy::systemStatsRows(stats)[7].second) << "nothing painted yet";
+}
+
+TEST(SystemStatsTest, theClipboardTextHasEveryRow) {
+    const curvy::SystemStats stats = curvy::systemStats(nullptr, nullptr, 5.0);
+    const std::string text = curvy::systemStatsText(stats);
+    for (const auto& row : curvy::systemStatsRows(stats)) {
+        EXPECT_NE(std::string::npos, text.find(row.first + ": " + row.second + "\n")) << row.first;
+    }
+}
+
+TEST_F(AboutCardTest, theCardStartsHiddenOnTheCanvas) {
+    EXPECT_EQ(&window().canvas(), card().parent());
+    EXPECT_FALSE(card().isOpen());
+}
+
+TEST_F(AboutCardTest, theAboutCommandOpensAndClosesTheCard) {
+    window().newDocument("Poster", 400.0f, 300.0f);
+    addCircle();
+    window().runCommand("app.about");
+    ASSERT_TRUE(card().isOpen());
+    const curvy::DocumentStats counts = curvy::DocumentStats::of(window().document());
+    EXPECT_EQ(grouped(counts.shapes) + " / " + grouped(counts.points), card().valueText(kShapesRow));
+    EXPECT_EQ(curvy::DocumentStats::millisText(counts.lastCookMs), card().valueText(kCookRow));
+    EXPECT_FALSE(card().valueText(0).empty());
+    EXPECT_GT(card().stats().processBytes, 0u);
+    window().runCommand("app.about");
+    EXPECT_FALSE(card().isOpen());
+}
+
+TEST_F(AboutCardTest, theOpenCardFollowsEditsToTheDocument) {
+    window().newDocument("Poster", 400.0f, 300.0f);
+    window().runCommand("app.about");
+    const std::size_t before = card().stats().shapes;
+    addCircle();
+    EXPECT_EQ(before + 1, card().stats().shapes) << "the card listens to the graph, no refresh call";
+    const curvy::DocumentStats counts = curvy::DocumentStats::of(window().document());
+    EXPECT_EQ(grouped(counts.shapes) + " / " + grouped(counts.points), card().valueText(kShapesRow));
+}
+
+TEST_F(AboutCardTest, escapeClosesTheCard) {
+    window().runCommand("app.about");
+    ASSERT_TRUE(card().isOpen());
+    EXPECT_TRUE(window().canvas().filterKey(0, newui::vkEscape));
+    EXPECT_FALSE(card().isOpen());
+}
+
+TEST_F(AboutCardTest, theLogoRunsTheAboutCommand) {
+    auto* logo = dynamic_cast<newui::ToolbarButton*>(frame_.rootView().findView("appLogo"));
+    ASSERT_NE(nullptr, logo);
+    logo->onClick(*logo);
+    EXPECT_TRUE(card().isOpen());
+}
+
+TEST_F(AboutCardTest, withoutADocumentTheCardShowsNoShapes) {
+    window().runCommand("app.about");
+    EXPECT_EQ("0 / 0", card().valueText(kShapesRow));
+}

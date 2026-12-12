@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy top bar (converter input, shell plan S1)</title>
+<!-- The top bar of docs/mockups/shell.html as html2newui.py reads it: the logo, the name, the document name, the space and the View /
+     Panels / Scripts buttons. The current tool button, the colour button and the middle come with S2, S3 and S8.
+     python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/shellTopBar.html -o <scratch>/topBar.newui --fragment
+     The result is the topBar of Resources/workspace.newui; the buttons' icon, iconSize and the logo's text are added there by hand
+     (the converter writes a canvas as a placeholder with neither). -->
+<style>
+  body { margin: 0; width: 1360px; height: 32px; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
+  #topBar { height: 32px; display: flex; align-items: center; gap: 8px; padding: 6px; }
+  #appLogo { width: 26px; height: 26px; }
+  #appName { font-size: 13px; font-weight: bold; }
+  #topBarSpace { flex-grow: 1; }
+  .tb { width: 34px; height: 28px; }
+</style>
+</head>
+<body>
+  <div id="topBar">
+    <canvas id="appLogo" data-newui-type="ToolbarButton" title="About curvy"></canvas>
+    <span id="appName">curvy</span>
+    <span id="documentName">skyDreamer.curvy</span>
+    <span id="topBarSpace"></span>
+    <canvas class="tb" id="viewButton" data-newui-type="ToolbarButton" title="Toolbox, Graph, Timeline"></canvas>
+    <canvas class="tb" id="panelsButton" data-newui-type="ToolbarButton" title="Panels in the right dock"></canvas>
+    <canvas class="tb" id="scriptsButton" data-newui-type="ToolbarButton" title="Scripts"></canvas>
+  </div>
+</body>
+</html>

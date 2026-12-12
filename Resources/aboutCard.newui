@@ -1,0 +1,713 @@
+{
+  meta: {
+    author: "",
+    date: "2026-12-12",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 300, height: 330 }
+  },
+  visible: true,
+  name: "aboutCard",
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 300, height: 330 }
+      },
+      visible: true,
+      name: "aboutPanel",
+      layout: { type: "FlexLayout", orientation: "Vertical" },
+      style: {
+        type: "ViewStyle",
+        backgroundRole: "ControlBackground",
+        borderWidth: 1,
+        borderRole: "ControlBorder",
+        rectRadius: 6
+      },
+      desiredSize: { type: "Size", width: 300, height: 330 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 0 },
+            size: { type: "Size", width: 300, height: 28 }
+          },
+          visible: true,
+          name: "aboutHead",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6,
+            padding: 6
+          },
+          style: {
+            type: "ViewStyle",
+            backgroundRole: "TitleBackground"
+          },
+          desiredSize: { type: "Size", width: 300, height: 28 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "About curvy",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 6, y: 5 },
+                size: { type: "Size", width: 262, height: 17 }
+              },
+              name: "aboutTitle",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              style: {
+                type: "LabelStyle",
+                text: "About curvy",
+                wordWrap: true,
+                font: { type: "Font", name: "", bold: true },
+                textRole: "ControlText",
+                textAlignment: "Left"
+              }
+            },
+            {
+              type: "ToolbarButton",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 274, y: 4 },
+                size: { type: "Size", width: 20, height: 20 }
+              },
+              name: "aboutClose",
+              desiredSize: { type: "Size", width: 20, height: 20 },
+              desiredSizeOverride: true
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 28 },
+            size: { type: "Size", width: 300, height: 272 }
+          },
+          visible: true,
+          name: "aboutBody",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Vertical",
+            spacing: 2,
+            padding: 11
+          },
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          childViews: [
+            {
+              type: "Label",
+              text: "~ curvy",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 11, y: 11 },
+                size: { type: "Size", width: 278, height: 32 }
+              },
+              name: "aboutWordmark",
+              style: {
+                type: "LabelStyle",
+                text: "~ curvy",
+                wordWrap: true,
+                font: { type: "Font", name: "", size: 22, bold: true },
+                textRole: "HighlightBackground",
+                textAlignment: "Left"
+              }
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 11, y: 45 },
+                size: { type: "Size", width: 278, height: 20 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 8
+              },
+              desiredSize: { type: "Size", width: 278, height: 20 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Label",
+                  text: "Version",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 1 },
+                    size: { type: "Size", width: 120, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "Version",
+                    wordWrap: true,
+                    textRole: "MutedText",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 120, height: 17 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Label",
+                  text: "v2, 6fb7330",
+                  textAlignment: "Right",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 128, y: 1 },
+                    size: { type: "Size", width: 150, height: 17 }
+                  },
+                  name: "versionValue",
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  style: {
+                    type: "LabelStyle",
+                    text: "v2, 6fb7330",
+                    wordWrap: true,
+                    textRole: "ControlText",
+                    textAlignment: "Right"
+                  }
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 11, y: 67 },
+                size: { type: "Size", width: 278, height: 20 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 8
+              },
+              desiredSize: { type: "Size", width: 278, height: 20 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Label",
+                  text: "newui / jitnodes",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 1 },
+                    size: { type: "Size", width: 120, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "newui / jitnodes",
+                    wordWrap: true,
+                    textRole: "MutedText",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 120, height: 17 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Label",
+                  text: "d4e1a09 / 77c2f10",
+                  textAlignment: "Right",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 128, y: 1 },
+                    size: { type: "Size", width: 150, height: 17 }
+                  },
+                  name: "librariesValue",
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  style: {
+                    type: "LabelStyle",
+                    text: "d4e1a09 / 77c2f10",
+                    wordWrap: true,
+                    textRole: "ControlText",
+                    textAlignment: "Right"
+                  }
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 11, y: 89 },
+                size: { type: "Size", width: 278, height: 20 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 8
+              },
+              desiredSize: { type: "Size", width: 278, height: 20 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Label",
+                  text: "Python",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 1 },
+                    size: { type: "Size", width: 120, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "Python",
+                    wordWrap: true,
+                    textRole: "MutedText",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 120, height: 17 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Label",
+                  text: "3.13.1",
+                  textAlignment: "Right",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 128, y: 1 },
+                    size: { type: "Size", width: 150, height: 17 }
+                  },
+                  name: "pythonValue",
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  style: {
+                    type: "LabelStyle",
+                    text: "3.13.1",
+                    wordWrap: true,
+                    textRole: "ControlText",
+                    textAlignment: "Right"
+                  }
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 11, y: 111 },
+                size: { type: "Size", width: 278, height: 1 }
+              },
+              visible: true,
+              style: {
+                type: "ViewStyle",
+                backgroundRole: "ControlBorder"
+              },
+              desiredSize: { type: "Size", width: 278, height: 1 },
+              desiredSizeOverride: true,
+              childViews: []
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 11, y: 114 },
+                size: { type: "Size", width: 278, height: 20 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 8
+              },
+              desiredSize: { type: "Size", width: 278, height: 20 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Label",
+                  text: "App memory",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 1 },
+                    size: { type: "Size", width: 120, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "App memory",
+                    wordWrap: true,
+                    textRole: "MutedText",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 120, height: 17 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Label",
+                  text: "412 MB",
+                  textAlignment: "Right",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 128, y: 1 },
+                    size: { type: "Size", width: 150, height: 17 }
+                  },
+                  name: "appMemoryValue",
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  style: {
+                    type: "LabelStyle",
+                    text: "412 MB",
+                    wordWrap: true,
+                    textRole: "ControlText",
+                    textAlignment: "Right"
+                  }
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 11, y: 136 },
+                size: { type: "Size", width: 278, height: 20 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 8
+              },
+              desiredSize: { type: "Size", width: 278, height: 20 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Label",
+                  text: "Artwork memory",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 1 },
+                    size: { type: "Size", width: 120, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "Artwork memory",
+                    wordWrap: true,
+                    textRole: "MutedText",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 120, height: 17 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Label",
+                  text: "38 MB",
+                  textAlignment: "Right",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 128, y: 1 },
+                    size: { type: "Size", width: 150, height: 17 }
+                  },
+                  name: "artworkMemoryValue",
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  style: {
+                    type: "LabelStyle",
+                    text: "38 MB",
+                    wordWrap: true,
+                    textRole: "ControlText",
+                    textAlignment: "Right"
+                  }
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 11, y: 158 },
+                size: { type: "Size", width: 278, height: 20 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 8
+              },
+              desiredSize: { type: "Size", width: 278, height: 20 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Label",
+                  text: "Shapes / points",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 1 },
+                    size: { type: "Size", width: 120, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "Shapes / points",
+                    wordWrap: true,
+                    textRole: "MutedText",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 120, height: 17 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Label",
+                  text: "341 / 52,180",
+                  textAlignment: "Right",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 128, y: 1 },
+                    size: { type: "Size", width: 150, height: 17 }
+                  },
+                  name: "shapesValue",
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  style: {
+                    type: "LabelStyle",
+                    text: "341 / 52,180",
+                    wordWrap: true,
+                    textRole: "ControlText",
+                    textAlignment: "Right"
+                  }
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 11, y: 180 },
+                size: { type: "Size", width: 278, height: 20 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 8
+              },
+              desiredSize: { type: "Size", width: 278, height: 20 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Label",
+                  text: "Last cook pass",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 1 },
+                    size: { type: "Size", width: 120, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "Last cook pass",
+                    wordWrap: true,
+                    textRole: "MutedText",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 120, height: 17 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Label",
+                  text: "4.2 ms",
+                  textAlignment: "Right",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 128, y: 1 },
+                    size: { type: "Size", width: 150, height: 17 }
+                  },
+                  name: "cookValue",
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  style: {
+                    type: "LabelStyle",
+                    text: "4.2 ms",
+                    wordWrap: true,
+                    textRole: "ControlText",
+                    textAlignment: "Right"
+                  }
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 11, y: 202 },
+                size: { type: "Size", width: 278, height: 20 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 8
+              },
+              desiredSize: { type: "Size", width: 278, height: 20 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Label",
+                  text: "Frame time",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 1 },
+                    size: { type: "Size", width: 120, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "Frame time",
+                    wordWrap: true,
+                    textRole: "MutedText",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 120, height: 17 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Label",
+                  text: "7.9 ms (126 fps)",
+                  textAlignment: "Right",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 128, y: 1 },
+                    size: { type: "Size", width: 150, height: 17 }
+                  },
+                  name: "frameValue",
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  style: {
+                    type: "LabelStyle",
+                    text: "7.9 ms (126 fps)",
+                    wordWrap: true,
+                    textRole: "ControlText",
+                    textAlignment: "Right"
+                  }
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 11, y: 224 },
+                size: { type: "Size", width: 278, height: 20 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 8
+              },
+              desiredSize: { type: "Size", width: 278, height: 20 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Label",
+                  text: "Threads / tasks",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 1 },
+                    size: { type: "Size", width: 120, height: 17 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "Threads / tasks",
+                    wordWrap: true,
+                    textRole: "MutedText",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 120, height: 17 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Label",
+                  text: "16 / 0 running",
+                  textAlignment: "Right",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 128, y: 1 },
+                    size: { type: "Size", width: 150, height: 17 }
+                  },
+                  name: "threadsValue",
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  style: {
+                    type: "LabelStyle",
+                    text: "16 / 0 running",
+                    wordWrap: true,
+                    textRole: "ControlText",
+                    textAlignment: "Right"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 300 },
+            size: { type: "Size", width: 300, height: 30 }
+          },
+          visible: true,
+          name: "aboutFoot",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 8,
+            padding: 8
+          },
+          desiredSize: { type: "Size", width: 300, height: 30 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 8, y: 6 },
+                size: { type: "Size", width: 132, height: 17 }
+              },
+              name: "aboutFootSpace",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              style: {
+                type: "LabelStyle",
+                text: "",
+                wordWrap: true,
+                textRole: "ControlText",
+                textAlignment: "Left"
+              }
+            },
+            {
+              type: "Button",
+              text: "Copy to clipboard",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 148, y: 2 },
+                size: { type: "Size", width: 144, height: 26 }
+              },
+              name: "aboutCopy"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
