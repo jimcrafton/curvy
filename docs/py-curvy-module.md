@@ -872,6 +872,10 @@ The ring menus (`RingSet`, `include/curvy/services/ringset.h`; docs/ring-menus.m
   shipped ring again. ValueError for an id that is not `ring.*` or is taken, and for removing a shipped ring. `Ring.user` is True for one of yours.
   They are kept whole in `rings.json5` under `userRings`.
 - `rings.problems()` lists what reading the two files found, as `(ring id or '', message, 'error' or 'warning')`.
+- Ring files (2026-12-11, WR-13): `rings.export_file(path)` writes your changes and own rings (`RingSet::exportOverrides`, the shape of `rings.json5`);
+  `rings.import_file(path)` replaces them with a file's (`RingSet::importOverrides`; what it skips is in `problems()`; ValueError for a file that
+  cannot be read or is not a json5 object). `rings.differences()` lists what differs from the shipped rings as `(kind, id, what changed)`, kind
+  `'ring'`, `'yours'` or `'context'` (`RingSet::differences`, what Settings > Rings lists).
 
 How it reaches the window: `ScriptRings` (in `scriptmodule.h`) is an interface, `ringSet()` and `ringsChanged()`. `RingsController` implements it, sets itself
 with `setScriptRingsHost(this)` in its constructor and clears itself in `beforeDestruction`. `ringsChanged` saves the overrides (`RingSet::saveOverrides`,
@@ -880,7 +884,7 @@ with `setScriptRingsHost(this)` in its constructor and clears itself in `beforeD
 
 Tests (`tests/test_scriptmodule.cpp`, `RingsHostFixture`, a `ScriptRings` with three rings): `ScriptModule.ringsListAndGetDescribeTheRings`,
 `ringsSetSlotChangesOneSlotAndKeepsTheShippedOne`, `ringsSetRingChangesTheHub`, `ringsSetContextMakesAPlaceOpenAnotherRing`, `ringsResetPutsOneRingOrAllBack`,
-`ringsProblemsListWhatReadingFound`, `ringsAddAndRemoveRingsOfYourOwn`, `ringsWithoutAWindowSaySo`.
+`ringsProblemsListWhatReadingFound`, `ringsAddAndRemoveRingsOfYourOwn`, `ringsExportAndImportARingFileAndListTheDifferences`, `ringsWithoutAWindowSaySo`.
 
 ### Message log and background tasks: `curvy.log`, `curvy.messages`, `curvy.tasks` (2026-11-30)
 

@@ -122,6 +122,24 @@ namespace curvy {
         // A missing file means no overrides.
         void loadOverrides(const std::string& path);
         bool saveOverrides(const std::string& path) const;
+        // A ring file moved by hand (Settings > Rings, rings.import / rings.export): the overrides and the user's rings, in the override file's
+        // shape. Import replaces the overrides with the file's; it returns "" when done, else why not (the file cannot be read or is not a json5
+        // object), and changes nothing then; what it skipped is in problems(). Export writes the file even with no overrides.
+        std::string importOverrides(const std::string& path);
+        std::string exportOverrides(const std::string& path) const;
+
+        // One thing that differs from the shipped rings: a ring with overrides, a ring of the user's own, a context that opens another ring.
+        struct Difference {
+            enum class Kind { Ring, UserRing, Context };
+            Kind kind = Kind::Ring;
+            std::string id;        // the ring's id, or the context's name
+            std::string summary;   // one line: what and how much ("2 slots, the title")
+            std::string detail;    // what changed, slot by slot
+        };
+        // In the order: rings changed, the user's rings, contexts; each by id.
+        std::vector<Difference> differences() const;
+        // Undoes one difference: a ring is reset, a user ring removed, a context reset. "" when done, else why not.
+        std::string resetDifference(const Difference& difference);
 
         // What reading the files and applying the overrides found.
         const std::vector<Problem>& problems() const { return problems_; }

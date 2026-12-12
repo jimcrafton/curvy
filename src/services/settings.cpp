@@ -212,6 +212,8 @@ namespace curvy {
                 break;
             case SettingsPage::Keyboard:
                 break;   // the keys live in keymap.json5, not in the settings; the page resets them itself
+            case SettingsPage::Rings:
+                break;   // the rings live in rings.json5; the page resets them itself
         }
     }
 

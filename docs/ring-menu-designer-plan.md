@@ -295,6 +295,40 @@ no click.
 
 A "Rings" page in the Settings dialog next to Keyboard, without "Save as default"; import and export of a ring set.
 
+Mockup `docs/mockups/settingsRings.html` (2026-12-11; converts with 0 errors, the usual warnings). The dialog's page is 538 x 570 and the
+designer needs 1180 x 760, so the page does not hold the designer: it lists what differs from the shipped rings (rings changed, rings of
+your own, contexts that open another ring), resets one or all, imports and exports a ring file, and has an "Open designer" button. Edits
+apply as made and Cancel puts the rings back, as on the Keyboard page.
+
+Owner decisions 2026-12-11 ("yes to all four"): **1** Settings holds the summary, resets and file buttons, the editing stays in the designer
+window; **2** Export writes only the user's changes and own rings (the override file's shape), so a file keeps working when the shipped rings
+change; **3** Import replaces the user's changes with the file's and lists what it skipped; **4** "Open designer" closes Settings as OK does,
+then opens the designer. Also `rings.import` / `rings.export` commands and Python.
+
+**Stage 4 as built (2026-12-11, WR-13).**
+
+- `RingSet::importOverrides` / `exportOverrides` (a file that cannot be read or is not a json5 object is refused and changes nothing; export
+  writes even with no changes), `differences()` (one `Difference` per changed ring, own ring and context, with a one-line summary and a slot by
+  slot detail) and `resetDifference`.
+- `RingsPage` (`ui/dialogs`, a `SubView`): loads `Resources/settingsRings.newui` (converted from the mockup with `--fragment`, colours mapped to
+  theme roles as on the Keyboard page) in place of the `pageRings` placeholder that `settings.newui` now has, with the `navRings` button under
+  Keyboard. It edits the dialog's working copy of the rings; `settingsdialog::Rings` applies it live (`RingsController::useRings`, which runs
+  `ringsChanged`), Cancel applies the original, Reset page resets all rings. Import / Export ask through the page's `choosePath` query.
+  An import says how many changes it brought, what it skipped, and how many slots name a command this editor does not have.
+- `SettingsController::runDialog` and `registerDialogCommand` take the `RingsController` (none: no Rings page).
+- Commands `rings.import` and `rings.export` (palette); Python `rings.import_file`, `rings.export_file`, `rings.differences`.
+
+Tests: `RingSetFile.*` (3), `RingsPageTest.*` (5), `ScriptModule.ringsExportAndImportARingFileAndListTheDifferences`;
+`KeyboardPageTest.thePageIsTheDialogsViewInThePlaceOfTheLoadedOne` now finds the Keyboard page by index (the Rings page comes after it).
+GUI script `tests/gui/test_curvy_ringspage.py` (2026-12-11, OK): starts with a user ring file that makes the no-document context open the
+View ring, exports it through the page and the native save dialog, resets and cancels (Space still opens View), resets and presses OK (New
+again, the user's ring file gone), imports the exported file and presses OK (View again, saved). The Import / Export clicks use `settle=False`:
+the file dialog's own loop does not answer the driver's idle check.
+
+Storage, asked by the owner with the build ("maybe in the application settings we store the complete ring set, and a separate file that has
+their custom settings?"): that is the arrangement already, except that the complete set ships with the program (`Resources/rings.json5`), and
+only the user's own changes live in the settings folder (`rings.json5` beside `settings.json5`). Owner 2026-12-11: keep the storage as it is.
+
 ## 6. Decisions for the owner
 
 Decided 2026-12-10: **1 = (c)** (even spacing, `null` gaps); **2 = allowed**, restorable per context; **3 = general live titles**: any command

@@ -696,6 +696,118 @@ namespace curvy {
         return !problem;
     }
 
+    std::string RingSet::importOverrides(const std::string& path) {
+        std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
+        if (path.empty() || !in) {
+            return "cannot read " + path;
+        }
+        std::ostringstream buffer;
+        buffer << in.rdbuf();
+        json5::document parsed;
+        if (json5::from_string(buffer.str(), parsed) || !json5::object_view(json5::value(parsed)).is_valid()) {
+            return path + " is not a ring file (not a json5 object)";
+        }
+        overridesFromText(buffer.str());
+        return std::string();
+    }
+
+    std::string RingSet::exportOverrides(const std::string& path) const {
+        if (path.empty()) {
+            return "no file named";
+        }
+        std::ofstream out(std::filesystem::u8path(path), std::ios::binary | std::ios::trunc);
+        out << overridesToText();
+        return out ? std::string() : "cannot write " + path;
+    }
+
+    namespace {
+
+        std::string slotText(const RadialSlot& slot) {
+            if (slot.isGap()) {
+                return "a gap";
+            }
+            return (slot.label.empty() ? slot.command : slot.label) + " (" + slot.command + (slot.key.empty() ? "" : ", key " + slot.key) + ")";
+        }
+
+        std::string join(const std::vector<std::string>& parts, const char* separator) {
+            std::string out;
+            for (const std::string& part : parts) {
+                out += (out.empty() ? "" : separator) + part;
+            }
+            return out;
+        }
+
+        std::string plural(std::size_t count, const char* one) {
+            return std::to_string(count) + " " + one + (count == 1 ? "" : "s");
+        }
+
+    }
+
+    std::vector<RingSet::Difference> RingSet::differences() const {
+        std::vector<Difference> found;
+        for (const auto& [id, override] : overrides_) {
+            Difference difference;
+            difference.kind = Difference::Kind::Ring;
+            difference.id = id;
+            const RadialRing* shipped = findDefault(id);
+            std::vector<std::string> parts, details;
+            if (!override.slots.empty()) {
+                parts.push_back(plural(override.slots.size(), "slot"));
+            }
+            for (const auto& [field, value] : {std::pair<const char*, const std::optional<std::string>*>{"the title", &override.title},
+                                               {"the caption", &override.caption}, {"the hub", &override.hub}}) {
+                if (value->has_value()) {
+                    parts.push_back(field);
+                    details.push_back(std::string(field) + " \"" + **value + "\"");
+                }
+            }
+            for (const auto& [index, slot] : override.slots) {
+                const RadialSlot none{};
+                const RadialSlot& was = shipped != nullptr && index < int(shipped->slots.size()) ? shipped->slots[std::size_t(index)] : none;
+                details.push_back("slot " + std::to_string(index) + ": " + slotText(slot) + " instead of " + slotText(was));
+            }
+            const RadialRing* ring = find(id);
+            const std::string title = ring != nullptr && !ring->title.empty() ? ring->title : id;
+            difference.summary = title + "   " + id + "   " + (shipped == nullptr ? "no such ring" : join(parts, ", "));
+            difference.detail = title + " (" + id + "): " + join(details, "; ");
+            found.push_back(difference);
+        }
+        for (const RadialRing& ring : userRings_) {
+            Difference difference;
+            difference.kind = Difference::Kind::UserRing;
+            difference.id = ring.id;
+            const std::string title = ring.title.empty() ? ring.id : ring.title;
+            difference.summary = title + "   " + ring.id + "   " + plural(ring.slots.size(), "slot");
+            difference.detail = title + " (" + ring.id + "): a ring of your own with " + plural(ring.slots.size(), "slot");
+            found.push_back(difference);
+        }
+        for (const auto& [context, ring] : contextOverrides_) {
+            Difference difference;
+            difference.kind = Difference::Kind::Context;
+            difference.id = context;
+            const auto shipped = defaultContexts_.find(context);
+            const std::string was = shipped == defaultContexts_.end() ? std::string("none") : shipped->second;
+            difference.summary = context + "   opens " + ring + " (shipped: " + was + ")";
+            difference.detail = "The " + context + " context opens " + ring + " instead of " + was + ".";
+            found.push_back(difference);
+        }
+        return found;
+    }
+
+    std::string RingSet::resetDifference(const Difference& difference) {
+        switch (difference.kind) {
+            case Difference::Kind::Ring:
+                reset(difference.id);
+                return std::string();
+            case Difference::Kind::UserRing:
+                return removeRing(difference.id);
+            case Difference::Kind::Context:
+                resetContext(difference.id);
+                return std::string();
+        }
+        return std::string();
+    }
+
     const RadialRing* RingSet::ringFor(const std::string& context) const {
         const auto found = contexts_.find(context);
         return found == contexts_.end() ? nullptr : find(found->second);

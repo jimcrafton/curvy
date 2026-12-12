@@ -2474,7 +2474,29 @@ namespace curvy {
                 }
                 return result;
             }, "What reading the ring files found, as (ring id or '', message, 'error' or 'warning').");
-            for (const char* name : {"list", "get", "set_slot", "set_ring", "add_ring", "remove_ring", "contexts", "set_context", "reset", "reset_context", "reset_all", "problems"}) {
+            rings.def("import_file", [](const std::string& path) {
+                ScriptRings& host = requireRings();
+                requireDone(host.ringSet().importOverrides(path));
+                host.ringsChanged();
+            }, py::arg("path"),
+               "Replaces your ring changes and your own rings with a ring file's (what rings.import and Settings > Rings do); what it skipped is in "
+               "problems(). ValueError for a file that cannot be read or is not a json5 object.");
+            rings.def("export_file", [](const std::string& path) {
+                requireDone(requireRings().ringSet().exportOverrides(path));
+            }, py::arg("path"), "Writes your ring changes and your own rings to a ring file (what rings.export does). ValueError when it cannot be written.");
+            rings.def("differences", []() {
+                std::vector<std::tuple<std::string, std::string, std::string>> result;
+                for (const RingSet::Difference& difference : requireRings().ringSet().differences()) {
+                    const char* kind = difference.kind == RingSet::Difference::Kind::Ring       ? "ring"
+                                       : difference.kind == RingSet::Difference::Kind::UserRing ? "yours"
+                                                                                                : "context";
+                    result.emplace_back(kind, difference.id, difference.detail);
+                }
+                return result;
+            }, "What differs from the shipped rings, as (kind, id, what changed): kind 'ring' (a ring changed), 'yours' (a ring of your own) or "
+               "'context' (a context opening another ring), id the ring's id or the context's name.");
+            for (const char* name : {"list", "get", "set_slot", "set_ring", "add_ring", "remove_ring", "contexts", "set_context", "reset", "reset_context", "reset_all", "problems",
+                                     "import_file", "export_file", "differences"}) {
                 rings.attr(name) = guarded(rings.attr(name));
             }
         }

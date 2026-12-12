@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -447,4 +448,70 @@ TEST(RingSet, toTextWritesTheRingsInUseAsAShippedFile) {
         EXPECT_EQ(back->bottomSlot, ring.bottomSlot) << ring.id;
         EXPECT_EQ(back->slots.size(), ring.slots.size()) << ring.id;
     }
+}
+
+TEST(RingSetFile, differencesListChangedRingsYourRingsAndContextsAndEachCanBeReset) {
+    curvy::RingSet set = parsed(twoSlots, R"(page: "ring.a")");
+    EXPECT_TRUE(set.differences().empty());
+    ASSERT_EQ(set.setSlot("ring.a", 1, slot("Arc", "R", "a.arc")), "");
+    ASSERT_EQ(set.setRing("ring.a", std::string("Ay"), std::nullopt, std::nullopt), "");
+    ASSERT_EQ(set.addRing(ownRing("ring.mine")), "");
+    ASSERT_EQ(set.setContext("page", "ring.b"), "");
+
+    const std::vector<curvy::RingSet::Difference> found = set.differences();
+    ASSERT_EQ(found.size(), 3u);
+    EXPECT_EQ(found[0].kind, curvy::RingSet::Difference::Kind::Ring);
+    EXPECT_EQ(found[0].id, "ring.a");
+    EXPECT_NE(found[0].summary.find("1 slot, the title"), std::string::npos) << found[0].summary;
+    EXPECT_NE(found[0].detail.find("slot 1: Arc (a.arc, key R) instead of Two (a.two, key T)"), std::string::npos) << found[0].detail;
+    EXPECT_EQ(found[1].kind, curvy::RingSet::Difference::Kind::UserRing);
+    EXPECT_EQ(found[1].id, "ring.mine");
+    EXPECT_EQ(found[2].kind, curvy::RingSet::Difference::Kind::Context);
+    EXPECT_EQ(found[2].id, "page");
+    EXPECT_NE(found[2].summary.find("opens ring.b (shipped: ring.a)"), std::string::npos) << found[2].summary;
+
+    EXPECT_EQ(set.resetDifference(found[2]), "");
+    EXPECT_EQ(set.ringFor("page")->id, "ring.a");
+    EXPECT_EQ(set.resetDifference(found[1]), "");
+    EXPECT_EQ(set.find("ring.mine"), nullptr);
+    EXPECT_EQ(set.resetDifference(found[0]), "");
+    EXPECT_EQ(set.find("ring.a")->slots[1].command, "a.two");
+    EXPECT_TRUE(set.differences().empty());
+    EXPECT_FALSE(set.hasOverrides());
+}
+
+TEST(RingSetFile, anExportedFileImportsIntoAnotherSetAndReplacesItsChanges) {
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "curvyTests_ringFileRoundTrip.json5";
+    curvy::RingSet set = parsed(twoSlots, R"(page: "ring.a")");
+    ASSERT_EQ(set.setSlot("ring.a", 0, slot("Arc", "R", "a.arc")), "");
+    ASSERT_EQ(set.addRing(ownRing("ring.mine")), "");
+    ASSERT_EQ(set.exportOverrides(file.u8string()), "");
+
+    curvy::RingSet other = parsed(twoSlots, R"(page: "ring.a")");
+    ASSERT_EQ(other.setContext("page", "ring.b"), "");
+    ASSERT_EQ(other.importOverrides(file.u8string()), "");
+    EXPECT_EQ(other.find("ring.a")->slots[0].command, "a.arc");
+    EXPECT_TRUE(other.isUserRing("ring.mine"));
+    EXPECT_EQ(other.ringFor("page")->id, "ring.a") << "import replaces the changes, it does not merge them";
+    EXPECT_EQ(other.overridesToText(), set.overridesToText());
+
+    curvy::RingSet empty = parsed(twoSlots);
+    ASSERT_EQ(empty.exportOverrides(file.u8string()), "");
+    EXPECT_TRUE(std::filesystem::exists(file)) << "export writes a file even with no changes";
+    std::filesystem::remove(file);
+}
+
+TEST(RingSetFile, importRefusesAMissingOrBrokenFileAndChangesNothing) {
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "curvyTests_ringFileBroken.json5";
+    curvy::RingSet set = parsed(twoSlots);
+    ASSERT_EQ(set.setSlot("ring.a", 0, slot("Arc", "R", "a.arc")), "");
+    const std::string before = set.overridesToText();
+    EXPECT_NE(set.importOverrides((std::filesystem::temp_directory_path() / "curvyTests_noSuchRingFile.json5").u8string()), "");
+    {
+        std::ofstream out(file, std::ios::binary | std::ios::trunc);
+        out << "[ 1, 2, 3 ]";
+    }
+    EXPECT_NE(set.importOverrides(file.u8string()), "");
+    EXPECT_EQ(set.overridesToText(), before);
+    std::filesystem::remove(file);
 }

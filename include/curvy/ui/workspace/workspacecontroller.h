@@ -138,7 +138,7 @@ namespace curvy {
                 settingsController_->saveWindow();
             }
         }
-        bool settingsDialog() { return settingsController_ && commands_ && settingsController_->runDialog(*commands_, *model_); }
+        bool settingsDialog() { return settingsController_ && commands_ && settingsController_->runDialog(*commands_, *model_, rings_); }
 
         void newDocument(const std::string& name, float width, float height) {
             if (documentsController_) {

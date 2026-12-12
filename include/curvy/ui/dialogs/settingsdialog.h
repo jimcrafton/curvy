@@ -2,6 +2,7 @@
 
 #include "curvy/services/commandregistry.h"
 #include "curvy/services/keymap.h"
+#include "curvy/services/ringset.h"
 #include "curvy/services/settings.h"
 
 #include <newui/frame.h>
@@ -23,7 +24,19 @@ namespace curvy::settingsdialog {
         std::function<void(const KeyMap&)> apply;
     };
 
+    // What the Rings page edits: the rings in use (changed only when the user presses OK), `apply`, called with the working copy after each
+    // edit (and with the original on Cancel) so the rings follow live, and `openDesigner`, called after the dialog closed with OK when the
+    // page's "Open designer" closed it.
+    // @reflect ignore=true
+    struct Rings {
+        const CommandRegistry& commands;
+        RingSet& rings;
+        std::function<void(const RingSet&)> apply;
+        std::function<void()> openDesigner;
+    };
+
     // True when the user pressed OK (settings then holds the choices); false on Cancel/close or if the file cannot be loaded.
-    bool run(newui::Frame& owner, Settings& settings, const std::function<void(const Settings&)>& apply, const Keyboard* keyboard = nullptr);
+    bool run(newui::Frame& owner, Settings& settings, const std::function<void(const Settings&)>& apply, const Keyboard* keyboard = nullptr,
+             const Rings* rings = nullptr);
 
 }

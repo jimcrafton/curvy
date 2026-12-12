@@ -45,6 +45,8 @@ namespace curvy {
         // Logs what the rings ask of the commands that are not there (RingSet::check). Run once every command is registered.
         void checkRings();
         const RingSet& rings() const { return rings_; }
+        // `rings` become the rings in use (Settings > Rings, live), through ringsChanged.
+        void useRings(const RingSet& rings);
         // The command of the slot that `key` picks in the ring `context` opens; "" for none.
         std::string contextKeyCommand(const std::string& context, const std::string& key) const;
         // Opens a ring of the set: at the point the last ring opened when it opens there (RadialRing::openAtParent), else at the pointer.

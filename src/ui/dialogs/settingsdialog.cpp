@@ -13,7 +13,7 @@ namespace curvy {
     using namespace newui;
 
     bool settingsdialog::run(Frame& owner, Settings& settings, const std::function<void(const Settings&)>& apply,
-                             const Keyboard* keyboard) {
+                             const Keyboard* keyboard, const Rings* rings) {
         Dialog dialog;
         dialog.setName("settings");
         if (!Bundle::instance().loadDialog(dialog)) {
@@ -27,6 +27,28 @@ namespace curvy {
         if (keyboard != nullptr) {
             session.setKeyboard(keyboard->commands, workingKeys, keyboard->tree, [&] { keyboard->apply(workingKeys); });
         }
+        const RingSet originalRings = rings != nullptr ? rings->rings : RingSet();
+        RingSet workingRings = originalRings;
+        bool openDesigner = false;
+        if (rings != nullptr) {
+            session.setRings(
+                rings->commands, workingRings, [&] { rings->apply(workingRings); },
+                [&] {
+                    openDesigner = true;
+                    dialog.close(DialogResult::Ok);
+                },
+                [&dialog](bool save, std::string& path) {
+                    FileDialogOptions options;
+                    options.title = save ? "Export ring file" : "Import ring file";
+                    options.defaultFileName = "rings.json5";
+                    options.defaultExtension = "json5";
+                    options.filters.push_back({"Ring files", "*.json5"});
+                    options.filters.push_back({"All Files", "*.*"});
+                    if (!(save ? Dialog::showSaveFile(dialog.dialogHandle(), options, path) : Dialog::showOpenFile(dialog.dialogHandle(), options, path))) {
+                        path.clear();
+                    }
+                });
+        }
         session.wire([&dialog](DialogResult result) { dialog.close(result); });
         session.start();
 #ifdef CURVY_GUI_AUTOMATION
@@ -38,11 +60,20 @@ namespace curvy {
             if (keyboard != nullptr) {
                 keyboard->apply(originalKeys);
             }
+            if (rings != nullptr) {
+                rings->apply(originalRings);
+            }
             return false;
         }
         settings = working;
         if (keyboard != nullptr) {
             keyboard->keys = workingKeys;
+        }
+        if (rings != nullptr) {
+            rings->rings = workingRings;
+            if (openDesigner) {
+                rings->openDesigner();
+            }
         }
         return true;
     }

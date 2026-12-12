@@ -4,6 +4,7 @@
 #include "curvy/scripting/scriptconsole.h"
 
 #include <newui/automation.h>
+#include <newui/dialogs.h>
 #include <newui/keyboard_constants.h>
 #include <newui/rootview.h>
 
@@ -88,6 +89,51 @@ namespace curvy {
         if (!context_.commands.has("rings.designer")) {
             commands_.add(*this, "rings.designer", "Design the ring menus", "Rings", [this] { openDesigner(); });
         }
+        const auto choose = [this](bool save, std::string& path) {
+            FileDialogOptions options;
+            options.title = save ? "Export ring file" : "Import ring file";
+            options.defaultFileName = "rings.json5";
+            options.defaultExtension = "json5";
+            options.filters.push_back({"Ring files", "*.json5"});
+            options.filters.push_back({"All Files", "*.*"});
+            HWND owner = context_.frame.frameHandle();
+            return (save ? Dialog::showSaveFile(owner, options, path) : Dialog::showOpenFile(owner, options, path)) && !path.empty();
+        };
+        if (!context_.commands.has("rings.import")) {
+            commands_.add(*this, "rings.import", "Import a ring file...", "Rings", [this, choose] {
+                std::string path;
+                if (!choose(false, path)) {
+                    return;
+                }
+                const std::string why = rings_.importOverrides(path);
+                if (!why.empty()) {
+                    context_.log.add(Severity::error, "rings", why);
+                    context_.model.say("Ring file not imported");
+                    return;
+                }
+                for (const RingSet::Problem& problem : rings_.problems()) {
+                    if (problem.message.rfind("your ring file", 0) == 0) {
+                        context_.log.add(Severity::warning, "rings", problem.message);
+                    }
+                }
+                ringsChanged();
+                checkRings();
+                context_.model.say("Ring file imported");
+            });
+        }
+        if (!context_.commands.has("rings.export")) {
+            commands_.add(*this, "rings.export", "Export your ring changes to a file...", "Rings", [this, choose] {
+                std::string path;
+                if (!choose(true, path)) {
+                    return;
+                }
+                const std::string why = rings_.exportOverrides(path);
+                if (!why.empty()) {
+                    context_.log.add(Severity::error, "rings", why);
+                }
+                context_.model.say(why.empty() ? "Ring changes exported" : "Ring file not written");
+            });
+        }
         if (!context_.commands.has("rings.resetAll")) {
             commands_.add(*this, "rings.resetAll", "Put every ring menu back as shipped", "Rings", [this] {
                 rings_.resetAll();
@@ -124,6 +170,11 @@ namespace curvy {
             designer_->model().start(rings_);   // a script or rings.resetAll changed them: the designer follows unless it holds unsaved work
         }
         onRingsChanged(*this);
+    }
+
+    void RingsController::useRings(const RingSet& rings) {
+        rings_ = rings;
+        ringsChanged();
     }
 
     void RingsController::checkRings() {

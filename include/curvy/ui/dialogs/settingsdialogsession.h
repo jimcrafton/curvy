@@ -6,6 +6,7 @@
 #include "curvy/base/utf8.h"
 #include "curvy/ui/scripting/editorfonts.h"
 #include "curvy/ui/dialogs/keyboardpage.h"
+#include "curvy/ui/dialogs/ringspage.h"
 #include "curvy/ui/scripting/pythonhighlight.h"
 #include "curvy/services/settings.h"
 #include "curvy/ui/workspace/theme.h"
@@ -43,7 +44,8 @@ namespace curvy::settingsdialog {
         {"navDrawing", "pageDrawing", SettingsPage::Drawing},
         {"navFiles", "pageFiles", SettingsPage::Files},
         {"navScriptEditor", "pageScriptEditor", SettingsPage::ScriptEditor},
-        {"navKeyboard", "pageKeyboard", SettingsPage::Keyboard}};
+        {"navKeyboard", "pageKeyboard", SettingsPage::Keyboard},
+        {"navRings", "pageRings", SettingsPage::Rings}};
 
     constexpr int leftDock = 1, rightDock = 2;   // Settings::docks indexes: top, left, right, bottom
 
@@ -98,6 +100,35 @@ namespace curvy::settingsdialog {
         }
         KeyboardPage* keyboard() { return keyboard_; }
 
+        // Puts the Rings page in place of the loaded pageRings with a working copy of the rings; `changed` is called after each edit,
+        // `openDesigner` when its "Open designer" button is pressed, `choosePath` (save, path) to ask for a ring file.
+        void setRings(const CommandRegistry& commands, RingSet& rings, std::function<void()> changed, std::function<void()> openDesigner,
+                      std::function<void(bool, std::string&)> choosePath) {
+            auto* placeholder = find<newui::SubView>("pageRings");
+            if (placeholder == nullptr) {
+                return;
+            }
+            auto* page = new RingsPage(commands, rings);
+            if (!page->takePlaceOf(*placeholder)) {
+                page->free();
+                return;
+            }
+            rings_ = page;
+            ringsChanged_ = rings_->onChanged.add([changed = std::move(changed)](RingsPage&) {
+                changed();
+                return newui::SyncReturn(newui::SyncReturn::Handled);
+            });
+            ringsDesigner_ = rings_->onOpenDesigner.add([openDesigner = std::move(openDesigner)](RingsPage&) {
+                openDesigner();
+                return newui::SyncReturn(newui::SyncReturn::Handled);
+            });
+            ringsPath_ = rings_->choosePath.add([choosePath = std::move(choosePath)](RingsPage&, bool save, std::string& path) {
+                choosePath(save, path);
+                return newui::SyncReturn(newui::SyncReturn::Handled);
+            });
+        }
+        RingsPage* rings() { return rings_; }
+
         void wire(const std::function<void(newui::DialogResult)>& closeWith) {
             using namespace newui;
             for (std::size_t i = 0; i < std::size(kPages); ++i) {
@@ -110,6 +141,9 @@ namespace curvy::settingsdialog {
                     working_.resetPage(kPages[page_].id);
                     if (keyboard_ != nullptr && kPages[page_].id == SettingsPage::Keyboard) {
                         keyboard_->resetAll();
+                    }
+                    if (rings_ != nullptr && kPages[page_].id == SettingsPage::Rings) {
+                        rings_->resetAll();
                     }
                     refresh();
                     changed_(working_);
@@ -538,6 +572,10 @@ namespace curvy::settingsdialog {
         std::vector<std::function<void()>> syncs_;
         KeyboardPage* keyboard_ = nullptr;   // the dialog's view tree owns it
         newui::ScopedConnection keyboardChanged_;
+        RingsPage* rings_ = nullptr;   // the dialog's view tree owns it
+        newui::ScopedConnection ringsChanged_;
+        newui::ScopedConnection ringsDesigner_;
+        newui::ScopedConnection ringsPath_;
         std::size_t page_ = 0;
         bool updating_ = false;
     };

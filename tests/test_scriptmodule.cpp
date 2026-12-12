@@ -2053,6 +2053,33 @@ TEST(ScriptModule, ringsAddAndRemoveRingsOfYourOwn) {
     EXPECT_EQ(fixture.changes, 6);
 }
 
+TEST(ScriptModule, ringsExportAndImportARingFileAndListTheDifferences) {
+    RingsHostFixture fixture;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Rings", 100.0f, 100.0f);
+    const std::string file = (std::filesystem::temp_directory_path() / "curvyTests_scriptRingFile.json5").generic_u8string();
+    auto result = runOn(document,
+                        "import curvy.rings as rings\n"
+                        "rings.set_context('page', 'ring.document')\n"
+                        "rings.add_ring('ring.mine')\n"
+                        "print([(k, i) for k, i, _ in rings.differences()])\n"
+                        "rings.export_file('" + file + "')\n"
+                        "rings.reset_all()\n"
+                        "print(rings.differences())\n"
+                        "rings.import_file('" + file + "')\n"
+                        "print([(k, i) for k, i, _ in rings.differences()])\n");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output,
+              "[('yours', 'ring.mine'), ('context', 'page')]\n"
+              "[]\n"
+              "[('yours', 'ring.mine'), ('context', 'page')]\n");
+    EXPECT_EQ(fixture.changes, 4);
+    std::filesystem::remove(std::filesystem::u8path(file));
+    EXPECT_FALSE(runOn(document, "curvy.rings.import_file('" + file + "')").ok) << "the file is gone";
+    EXPECT_EQ(fixture.changes, 4);
+}
+
 TEST(ScriptModule, aSwitchCommandSaysWhetherItIsOn) {
     CommandHostFixture fixture;
     bool on = true;

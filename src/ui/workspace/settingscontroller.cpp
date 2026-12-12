@@ -1,6 +1,7 @@
 #include "curvy/ui/workspace/settingscontroller.h"
 
 #include "curvy/ui/dialogs/settingsdialog.h"
+#include "curvy/ui/workspace/ringscontroller.h"
 #include "curvy/ui/workspace/theme.h"
 #include "curvy/document/tracelook.h"
 
@@ -120,11 +121,15 @@ namespace curvy {
         onApplied(*this);
     }
 
-    bool SettingsController::runDialog(CommandsController& commands, WorkspaceModel& model) {
+    bool SettingsController::runDialog(CommandsController& commands, WorkspaceModel& model, RingsController* rings) {
         const ActionContextTree contexts = UIInputManager::instance().contexts();
         const settingsdialog::Keyboard keyboard{commands.registry(), commands.keyMap(), contexts,
                                                 [&commands](const KeyMap& keys) { commands.applyKeyMap(keys); }};
-        if (!settingsdialog::run(frame_, settings_, [this](const Settings& settings) { apply(settings); }, &keyboard)) {
+        RingSet ringsInUse = rings != nullptr ? rings->rings() : RingSet();
+        const settingsdialog::Rings ringPage{commands.registry(), ringsInUse, [rings](const RingSet& set) { rings->useRings(set); },
+                                             [rings] { rings->openDesigner(); }};
+        if (!settingsdialog::run(frame_, settings_, [this](const Settings& settings) { apply(settings); }, &keyboard,
+                                 rings != nullptr ? &ringPage : nullptr)) {
             return false;
         }
         apply(settings_);
@@ -210,8 +215,8 @@ namespace curvy {
         }
     }
 
-    void SettingsController::registerDialogCommand(CommandsController& commands, WorkspaceModel& model) {
-        commands.add(*this, "dialog.settings", "Settings...", "File", [this, &commands, &model] { runDialog(commands, model); });
+    void SettingsController::registerDialogCommand(CommandsController& commands, WorkspaceModel& model, RingsController* rings) {
+        commands.add(*this, "dialog.settings", "Settings...", "File", [this, &commands, &model, rings] { runDialog(commands, model, rings); });
     }
 
     void SettingsController::registerThemeCommand(CommandsController& commands, WorkspaceModel& model) {

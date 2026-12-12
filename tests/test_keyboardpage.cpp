@@ -73,7 +73,7 @@ TEST_F(KeyboardPageTest, thePageIsTheDialogsViewInThePlaceOfTheLoadedOne) {
     newui::View* pages = find<newui::View>("settingsPages");
     ASSERT_NE(nullptr, pages);
     ASSERT_EQ(pages->childViews().size(), std::size(curvy::settingsdialog::kPages));
-    EXPECT_EQ(pages->childViews().back(), page_) << "the cards are shown by index: it keeps the loaded page's place";
+    EXPECT_EQ(pages->childViews()[7], page_) << "the cards are shown by index: it keeps the loaded page's place";
     EXPECT_NE(nullptr, page_->findView("keyboardCapture")) << "the loaded page's controls are the page's own";
 }
 

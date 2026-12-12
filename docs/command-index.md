@@ -4,7 +4,7 @@ The master list of editor commands (the strings `WorkspaceController::runCommand
 renamed, rebound, wired or removed.** Tools are described in `docs/tool-index.md`, the rings in `docs/ring-menus.md`, the planned command
 registry and Keyboard settings page in `docs/actions-plan.md` (tracker AC-01).
 
-Last updated 2026-12-11 (`rings.designer`, the user's own `ring.*`, switch commands report on / off to the rings; `rings.resetAll`; before that 2026-12-10: `ring.node`, `rings.reload`, rings from `Resources/rings.json5`, `tool.dimension`, `view.toggleDimensions`). Since 2026-11-22 a command is **wired** when it is registered in `CommandRegistry`
+Last updated 2026-12-11 (`rings.import`, `rings.export` and the Settings dialog's Rings page; `rings.designer`, the user's own `ring.*`, switch commands report on / off to the rings; `rings.resetAll`; before that 2026-12-10: `ring.node`, `rings.reload`, rings from `Resources/rings.json5`, `tool.dimension`, `view.toggleDimensions`). Since 2026-11-22 a command is **wired** when it is registered in `CommandRegistry`
 (`include/curvy/services/commandregistry.h`, filled by `WorkspaceController::registerCommands`, which has each feature controller add its own block);
 the `runCommand` if-chain is gone. This file is the inventory (plan phase 1) the registry's ids, titles and categories were taken from.
 
@@ -61,7 +61,9 @@ disabled). A dimmed command is registered as a disabled `planned` entry, so the 
 | `ring.node` | Node ring (hub titled with the selected node's name) | Space or a right press over the graph with a node selected | wired |
 | `rings.reload` | Read the ring menus again (`Resources/rings.json5` and the user's `rings.json5` beside the settings), register a command for a new ring and log what the files get wrong | - (palette) | wired |
 | `rings.resetAll` | Put every ring menu back as shipped: drops the user's ring overrides and own rings, and removes their `rings.json5` | - (palette) | wired |
-| `rings.designer` | Design the ring menus: opens the ring designer window (a draft of the rings, made live by Save) | - (palette) | wired |
+| `rings.designer` | Design the ring menus: opens the ring designer window (a draft of the rings, made live by Save); also Settings > Rings, Open designer | - (palette) | wired |
+| `rings.import` | Import a ring file: replaces your ring changes and own rings with the file's (asks for the file; what it skips goes to the message log) | - (palette); Settings > Rings | wired |
+| `rings.export` | Export your ring changes and own rings to a ring file (asks where) | - (palette); Settings > Rings | wired |
 | `ring.<yours>` | Opens a ring of the user's own (made in the designer or with `curvy.rings.add_ring`); registered when the ring is made and removed with it | - (a slot, a context or the palette) | wired |
 
 Every `ring.*` command is registered from `Resources/rings.json5` (one per ring of the file); adding a ring there adds its command.

@@ -195,6 +195,20 @@
                       type: "ThemedButtonStyle",
                       font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                     },
+                  },
+                  {
+                    type: "Button",
+                    text: "Rings",
+                    bounds: {
+                      type: "Rect",
+                      pos: { type: "Point", x: 9, y: 245 },
+                      size: { type: "Size", width: 132, height: 28 }
+                    },
+                    name: "navRings",
+                    style: {
+                      type: "ThemedButtonStyle",
+                      font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                    },
                   }
                 ]
               },
@@ -3925,6 +3939,18 @@
                         ]
                       }
                     ]
+                  },
+                  {
+                    type: "SubView",
+                    bounds: {
+                      type: "Rect",
+                      pos: { type: "Point", x: 0, y: 0 },
+                      size: { type: "Size", width: 538, height: 570 }
+                    },
+                    visible: true,
+                    name: "pageRings",
+                    layout: { type: "FlexLayout", orientation: "Vertical" },
+                    layoutParams: { type: "FlexLayoutParams", weight: 1 }
                   }
                 ]
               }
