@@ -1,0 +1,628 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy shell: top bar, toolbox, HUD, Layers panel</title>
+<!-- Proposal, 2026-12-10, for approval before any code or .newui conversion. The owner's brief (chat, 2026-12-10):
+     top bar = logo (About + system stats) at the far left; at the far right, icon buttons: current tool (drop-down of the most used tools),
+     fill/stroke colour button (Procreate-style circles, follows the selected shape, opens the colour card), one button for Toolbox/Graph/Timeline
+     (drop-down), Panels (drop-down), Scripts (drop-down). Also: the toolbox back in the left dock, the HUD back, a Layers panel in the right dock,
+     and a double-click on the graph view's preview returns to the artwork.
+     Icons are the real ones from Resources/icons, embedded so the file works anywhere. Everything is clickable; the state
+     buttons above the frame jump to each state. Dashed outlines mark suggestions that were not in the brief. -->
+<style>/* preview.css, inlined so the file works anywhere */
+/* Browser preview only: html2newui.py skips <link>, so none of this reaches the generated .newui.
+   It approximates the app theme (include/curvy/theme.h) and lets boxes grow to fit rows that the app shows and hides by mode. */
+html { background: #2A2A2A; }
+body { height: auto !important; min-height: 0; background: #1E1E1E; }
+.box, #transformPanel { height: auto !important; }
+.row { min-height: 24px; height: auto; }
+input[type=text], select { box-sizing: border-box; background: #121212; color: #F0F0F0; border: 1px solid #4A4A4A; border-radius: 3px; padding: 0 4px; font: inherit; }
+input[type=text]:focus, select:focus { outline: 1px solid #FFA94D; }
+canvas[data-newui-type=ToolbarButton] { box-sizing: border-box; background: #2E2E2E; border: 1px solid #4A4A4A; border-radius: 3px; display: inline-block; }
+canvas[data-newui-type=SubView] { box-sizing: border-box; background: #121212; border: 1px solid #4A4A4A; display: inline-block; }
+canvas[data-newui-type=SegmentedControl] { box-sizing: border-box; background: #2E2E2E; border: 1px solid #4A4A4A; border-radius: 3px; display: block; }
+button { box-sizing: border-box; background: #2E2E2E; color: #F0F0F0; border: 1px solid #4A4A4A; border-radius: 3px; font: inherit; }
+input[type=range] { accent-color: #FFA94D; }
+
+</style>
+<style>
+  body { margin: 0; padding: 16px 20px; width: 1760px; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; background: #161616 !important; }
+  #states { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; width: 1360px; }
+  #states button { height: 24px; padding: 0 10px; cursor: pointer; }
+  #states button.on { border-color: #FFB454; color: #FFB454; }
+  #wrap { display: flex; flex-direction: row; gap: 20px; align-items: flex-start; }
+  #stage { position: relative; width: 1360px; height: 820px; background: #2A2A2A; border: 1px solid #4A4A4A; overflow: hidden; flex: none; user-select: none; }
+
+  /* top bar */
+  #topBar { position: absolute; left: 0; right: 0; top: 0; height: 36px; background: #1E1E1E; border-bottom: 1px solid #4A4A4A; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; z-index: 5; }
+  #appLogo { width: 26px; height: 26px; border-radius: 4px; display: flex; align-items: center; justify-content: center; color: #3A86FF; font-size: 18px; font-weight: 700; cursor: pointer; }
+  #appLogo:hover, .tb:hover { background: #2E2E2E; }
+  #appName { font-size: 13px; font-weight: 600; }
+  #documentName { color: #A0A0A0; }
+  #documentName i { color: #FFB454; font-style: normal; }
+  #topBarSpace { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 12px; overflow: hidden; }
+  .ctx { display: flex; align-items: center; gap: 10px; white-space: nowrap; margin: 0 auto; }
+  .ctx .who { color: #FFB454; font-weight: 600; }
+  .ctx .sep { width: 1px; height: 16px; background: #3A3A3A; }
+  .num { display: inline-flex; align-items: center; gap: 4px; }
+  .num label { color: #A0A0A0; cursor: ew-resize; }
+  .num b { display: inline-block; min-width: 34px; height: 20px; line-height: 20px; padding: 0 5px; background: #2A2A2A; border: 1px solid #3A3A3A; border-radius: 3px; font-weight: 400; text-align: right; cursor: ew-resize; }
+  .num b:hover { border-color: #6A6A6A; }
+  .tog { padding: 1px 6px; border: 1px solid #3A3A3A; border-radius: 3px; color: #A0A0A0; cursor: pointer; }
+  .tog.on { color: #F0F0F0; border-color: #6A6A6A; background: #2E2E2E; }
+  .crumbs { display: flex; align-items: center; gap: 4px; color: #A0A0A0; white-space: nowrap; }
+  .crumbs a { color: #D0D0D0; cursor: pointer; padding: 1px 4px; border-radius: 3px; } .crumbs a:hover { background: #2E2E2E; }
+  .crumbs a.here { color: #FFB454; }
+  .search { margin: 0 auto; width: 340px; height: 24px; border: 1px solid #3A3A3A; border-radius: 12px; background: #2A2A2A; display: flex; align-items: center; gap: 6px; padding: 0 10px; color: #6A6A6A; cursor: text; }
+  .search .k { margin-left: auto; font-size: 10px; }
+  .tabs2 { display: flex; align-items: flex-end; align-self: stretch; gap: 1px; }
+  .tabs2 .t { padding: 0 10px; height: 28px; line-height: 28px; margin-top: 8px; background: #252525; border: 1px solid #3A3A3A; border-bottom: 0; border-radius: 5px 5px 0 0; color: #A0A0A0; cursor: pointer; white-space: nowrap; }
+  .tabs2 .t.on { background: #2A2A2A; color: #F0F0F0; }
+  .tabs2 .t i { color: #FFB454; font-style: normal; } .tabs2 .t span { margin-left: 8px; color: #6A6A6A; }
+  .recent { display: flex; align-items: flex-start; gap: 6px; height: 28px; overflow: visible; }
+  #topBarSpace.dock { overflow: visible; align-self: flex-start; height: 36px; padding-top: 4px; box-sizing: border-box; align-items: flex-start; }
+  .recent .doc { position: relative; width: 44px; height: 28px; box-sizing: border-box; border: 1px solid #3A3A3A; border-radius: 3px; overflow: hidden; cursor: pointer; background: #fff; flex: none; transition: width .08s ease-out, height .08s ease-out; box-shadow: 0 4px 12px #0000; z-index: 1; }
+  .recent .doc.big { box-shadow: 0 6px 16px #000A; z-index: 2; }
+  .recent .doc:hover { border-color: #A0A0A0; }
+  .recent .doc.on { border: 2px solid #FFB454; }
+  .recent .doc.open::after { content: ""; position: absolute; left: 50%; bottom: 1px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: #3A86FF; }
+  .recent .doc svg { width: 100%; height: 100%; display: block; }
+  .recent .doc .dirty { position: absolute; right: 1px; top: -2px; color: #FFB454; font-size: 12px; }
+  .recent .add, .recent .more { margin-top: 0; }
+  #dockLabel { position: absolute; z-index: 31; pointer-events: none; display: none; background: #17181BF0; border: 1px solid #5A5D66; border-radius: 5px; padding: 2px 8px; white-space: nowrap; }
+  #dockLabel small { color: #A0A0A0; margin-left: 6px; }
+  .recent .more { color: #A0A0A0; padding: 0 4px; cursor: pointer; } .recent .add { width: 28px; height: 28px; border: 1px dashed #4A4A4A; border-radius: 3px; display: flex; align-items: center; justify-content: center; color: #A0A0A0; cursor: pointer; }
+  .recentTip { position: absolute; top: 36px; z-index: 30; background: #252525; border: 1px solid #5A5A5A; padding: 6px; display: none; box-shadow: 0 8px 24px #000000C0; }
+  .recentTip svg { width: 200px; height: 140px; background: #fff; display: block; } .recentTip div { margin-top: 4px; } .recentTip small { color: #A0A0A0; }
+  .transport { margin-left: auto; display: flex; align-items: center; gap: 6px; color: #D0D0D0; }
+  .transport .btn { width: 22px; height: 20px; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; } .transport .btn:hover { background: #2E2E2E; }
+  .tb { height: 28px; min-width: 28px; padding: 0 4px; display: flex; align-items: center; gap: 2px; border: 1px solid transparent; border-radius: 4px; cursor: pointer; box-sizing: border-box; }
+  .tb img { width: 20px; height: 20px; }
+  .tb .caret { color: #A0A0A0; font-size: 8px; }
+  .tb.open { background: #2E2E2E; border-color: #4A4A4A; }
+  .tb.suggest { border: 1px dashed #6A6A6A; }
+  .tb.on img { filter: drop-shadow(0 0 2px #FFB454); }
+  .sepV { width: 1px; height: 20px; background: #3A3A3A; margin: 0 2px; }
+  #toolButton { padding: 0 6px; }
+  #toolButton .tname { color: #D0D0D0; margin-left: 4px; }
+  /* Procreate-style colour button: fill disc in front, stroke ring behind it */
+  #colorButton { width: 46px; position: relative; }
+  #strokeChip, #fillChip { position: absolute; width: 20px; height: 20px; border-radius: 50%; box-sizing: border-box; }
+  #strokeChip { left: 19px; top: 2px; border: 4px solid #E5484D; background: transparent; }
+  #fillChip { left: 5px; top: 5px; background: #3A86FF; border: 2px solid #1E1E1E; box-shadow: 0 0 0 1px #6A6A6A; }
+  #fillChip.none, #strokeChip.none { background: linear-gradient(135deg, transparent 45%, #E5484D 45%, #E5484D 55%, transparent 55%), #F0F0F0; }
+  #strokeChip.none { border-color: #F0F0F0; }
+  #colorButton .who { position: absolute; left: 2px; bottom: -1px; font-size: 8px; color: #6A6A6A; }
+
+  /* drop-downs and cards */
+  .menu { position: absolute; top: 34px; background: #252525; border: 1px solid #5A5A5A; box-shadow: 0 8px 24px #000000C0; padding: 4px 0; z-index: 20; display: none; min-width: 200px; }
+  .menu .item { height: 24px; display: flex; align-items: center; gap: 8px; padding: 0 10px; cursor: pointer; }
+  .menu .item:hover { background: #3A86FF33; }
+  .menu .item img { width: 18px; height: 18px; }
+  .menu .item .k { margin-left: auto; color: #6A6A6A; }
+  .menu .item .check { width: 12px; color: #FFB454; }
+  .menu .item .count { margin-left: auto; color: #6A6A6A; font-size: 10px; }
+  .menu .item.dim { color: #6A6A6A; }
+  .menu .head { color: #6A6A6A; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; padding: 4px 10px 2px; }
+  .menu hr { border: 0; border-top: 1px solid #3A3A3A; margin: 4px 0; }
+  .card { position: absolute; background: #252525; border: 1px solid #5A5A5A; box-shadow: 0 8px 24px #000000C0; z-index: 20; display: none; }
+  .card .ctitle { height: 24px; display: flex; align-items: center; padding: 0 8px; background: #2E2E2E; font-weight: 600; }
+  .card .ctitle span { margin-left: auto; color: #A0A0A0; font-weight: 400; cursor: pointer; }
+  #colorCard { width: 250px; top: 38px; }
+  #colorCard .tabs { display: flex; gap: 4px; padding: 6px 8px 0; }
+  #colorCard .tabs b { padding: 2px 8px; border: 1px solid #4A4A4A; border-radius: 3px; font-weight: 400; cursor: pointer; }
+  #colorCard .tabs b.on { border-color: #FFB454; color: #FFB454; }
+  #wheel { width: 170px; height: 170px; margin: 10px auto 6px; border-radius: 50%; background: radial-gradient(circle, #fff 0, transparent 70%), conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }
+  #swatchRow { display: flex; gap: 3px; padding: 4px 8px 8px; flex-wrap: wrap; }
+  #swatchRow i { width: 18px; height: 18px; border: 1px solid #4A4A4A; cursor: pointer; }
+  #aboutCard { width: 300px; left: 8px; top: 38px; }
+  #aboutCard .body { padding: 10px 12px; line-height: 1.7; }
+  #aboutCard .body .r { display: flex; } #aboutCard .body .r span { margin-left: auto; color: #A0A0A0; }
+
+  /* docks */
+  #leftDock { position: absolute; left: 0; top: 37px; bottom: 24px; width: 72px; background: #1E1E1E; border-right: 1px solid #4A4A4A; display: flex; gap: 4px; padding: 6px; box-sizing: border-box; }
+  #leftDock .col { display: flex; flex-direction: column; gap: 2px; }
+  #leftDock .tool { width: 28px; height: 28px; box-sizing: border-box; background: #2E2E2E; border: 1px solid #4A4A4A; border-radius: 3px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  #leftDock .tool img { width: 18px; height: 18px; }
+  #leftDock .tool.planned { opacity: .5; } #leftDock .tool.planned img { filter: grayscale(1) brightness(.7); }
+  #leftDock .tool.on { border-color: #FFB454; background: #3A3A3A; }
+  #leftDock .sep { width: 24px; height: 1px; background: #4A4A4A; margin: 2px auto; }
+  #rightDock { position: absolute; right: 0; top: 37px; bottom: 24px; width: 290px; background: #1E1E1E; border-left: 1px solid #4A4A4A; padding: 6px; box-sizing: border-box; overflow: hidden; }
+  .panel { background: #252525; border: 1px solid #3A3A3A; margin-bottom: 6px; }
+  .ptitle { height: 20px; display: flex; align-items: center; gap: 5px; padding: 0 4px; background: #2E2E2E; font-size: 11px; color: #D0D0D0; }
+  .ptitle .caret { width: 12px; text-align: center; color: #A0A0A0; font-size: 9px; }
+  .ptitle .pt { flex: 1; }
+  .ptitle .pm { color: #A0A0A0; }
+  .pbody { padding: 4px 0; }
+  /* Layers panel */
+  #layersTools { display: flex; gap: 4px; padding: 2px 6px 4px; border-bottom: 1px solid #333; }
+  #layersTools img { width: 16px; height: 16px; cursor: pointer; opacity: .8; }
+  #layersTools input { flex: 1; height: 18px; font-size: 11px; }
+  .lrow { height: 22px; display: flex; align-items: center; gap: 4px; padding-right: 6px; cursor: pointer; }
+  .lrow:hover { background: #2E2E2E; }
+  .lrow.sel { background: #3A86FF33; }
+  .lrow.active .lname { color: #FFB454; }
+  .lrow .tag { width: 3px; height: 16px; }
+  .lrow .tw { width: 10px; color: #A0A0A0; font-size: 8px; text-align: center; }
+  .lrow .thumb { width: 18px; height: 14px; background: #121212; border: 1px solid #3A3A3A; display: flex; align-items: center; justify-content: center; }
+  .lrow .lname { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lrow img { width: 14px; height: 14px; opacity: .7; }
+  .lrow img.off { opacity: .15; }
+  .lrow .n { color: #6A6A6A; font-size: 10px; margin-right: 4px; }
+
+  #canvas { position: absolute; left: 73px; right: 291px; top: 37px; bottom: 24px; overflow: hidden; }
+  #page { position: absolute; left: 90px; top: 50px; width: 760px; height: 560px; background: #FFFFFF; box-shadow: 0 2px 12px #00000080; }
+  #art { position: absolute; inset: 0; }
+  #art .shape { cursor: pointer; }
+  #selBox { position: absolute; border: 1px solid #3A86FF; display: none; pointer-events: none; }
+  #selBox i { position: absolute; width: 6px; height: 6px; background: #fff; border: 1px solid #3A86FF; }
+  /* HUD: hold-key scrubbing (scrub2.html, main's HoldScrub) */
+  #scrubChip { position: absolute; display: none; z-index: 9; pointer-events: none; color: #F0F0F0; background: #17181BF0; border: 1px solid #5A5D66; border-radius: 6px; padding: 2px 8px; font-size: 12px; white-space: nowrap; align-items: center; gap: 6px; }
+  #scrubChip b { color: #FFB454; font-weight: 600; }
+  .key { display: inline-flex; align-items: center; gap: 4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; background: #3A3D43; border: 1px solid #5A5D66; font: 600 11px/18px "Segoe UI"; }
+  .key.lit { background: #FFB454; color: #1B1B1B; border-color: #FFB454; }
+  .key i { font-style: normal; font-weight: 400; opacity: .85; }
+  .hueDot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }
+  #scrubCard { position: absolute; display: none; z-index: 9; pointer-events: none; width: 220px; background: #17181BF0; border: 1px solid #5A5D66; border-radius: 10px; padding: 8px 12px 14px; box-shadow: 0 3px 10px #0007; }
+  #scrubCard .head { display: flex; justify-content: space-between; margin-bottom: 10px; }
+  #scrubCard .head b { color: #FFB454; }
+  #scrubCard .track { position: relative; height: 6px; border-radius: 3px; background: #3A3D43; }
+  #scrubCard .fill { height: 100%; border-radius: 3px; background: #FFB454; }
+  #scrubCard .thumb { position: absolute; top: -5px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #FFB454; border: 2px solid #17181B; }
+  #hoverLine { position: absolute; inset: 0; pointer-events: none; }
+
+  /* graph view (stand-in) */
+  #graphView { position: absolute; left: 73px; right: 291px; top: 37px; bottom: 24px; background: #181818; display: none; }
+  #graphView .node { position: absolute; width: 110px; height: 26px; background: #2E2E2E; border: 1px solid #4A4A4A; border-radius: 4px; line-height: 26px; text-align: center; color: #D0D0D0; }
+  #graphView svg { position: absolute; inset: 0; }
+  #graphPreview { position: absolute; right: 12px; top: 12px; width: 240px; height: 180px; background: #fff; border: 1px solid #5A5A5A; cursor: zoom-in; }
+  #graphPreview .tip { position: absolute; left: 0; right: 0; bottom: -18px; text-align: center; color: #A0A0A0; font-size: 10px; }
+
+  #hintBar { position: absolute; left: 0; right: 0; bottom: 0; height: 24px; background: #1E1E1E; border-top: 1px solid #4A4A4A; display: flex; align-items: center; gap: 16px; padding: 0 12px; color: #A0A0A0; }
+  #hintBar #hintTool { color: #FFB454; font-weight: 600; }
+  #hintBar .info { margin-left: auto; }
+
+  #notes { width: 360px; line-height: 1.55; color: #D0D0D0; }
+  #notes h2 { font-size: 14px; margin: 0 0 6px; } #notes h3 { font-size: 12px; margin: 14px 0 4px; color: #FFB454; }
+  #notes p, #notes li { margin: 0 0 6px; } #notes ul { padding-left: 16px; margin: 0; }
+  #notes code { color: #A0D0FF; }
+</style>
+</head>
+<body>
+<div id="states">
+  <button data-state="idle">1 Nothing selected</button>
+  <button data-state="selected">2 Shape selected</button>
+  <button data-state="mid">3a Middle drop-down</button><button data-state="tools">3 Tool drop-down</button>
+  <button data-state="color">4 Colour card</button>
+  <button data-state="view">5 Toolbox / Graph / Timeline</button>
+  <button data-state="panels">6 Panels</button>
+  <button data-state="scripts">7 Scripts</button>
+  <button data-state="about">8 About</button>
+  <button data-state="graph">9 Graph view</button>
+</div>
+
+<div id="wrap">
+<div id="stage">
+  <div id="topBar">
+    <div id="appLogo" title="About curvy">~</div>
+    <span id="appName">curvy</span>
+    <span id="documentName">skyDreamer.curvy <i>&bull;</i></span>
+    <div class="tb" id="midButton" title="What the middle of the bar shows"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#A0A0A0" stroke-width="1.3"><rect x="1.5" y="4.5" width="13" height="7" rx="1.5"/><path d="M4.5 8h7" stroke-linecap="round"/></svg><span class="caret">&#9662;</span></div>
+    <div id="topBarSpace"></div>
+    <div class="tb suggest" id="undoButton" title="Undo (suggestion)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cGF0aCBkPSJNOSA3IDQgMTJsNSA1Ii8+PHBhdGggZD0iTTQgMTJoMTBhNiA2IDAgMCAxIDAgOCIvPjwvZz48cGF0aCBkPSJNOSA3IDQgMTJsNSA1Ii8+PHBhdGggZD0iTTQgMTJoMTBhNiA2IDAgMCAxIDAgOCIvPjwvc3ZnPgo="></div>
+    <div class="tb suggest" id="redoButton" title="Redo (suggestion)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cGF0aCBkPSJtMTUgNyA1IDUtNSA1Ii8+PHBhdGggZD0iTTIwIDEySDEwYTYgNiAwIDAgMCAwIDgiLz48L2c+PHBhdGggZD0ibTE1IDcgNSA1LTUgNSIvPjxwYXRoIGQ9Ik0yMCAxMkgxMGE2IDYgMCAwIDAgMCA4Ii8+PC9zdmc+Cg=="></div>
+    <div class="tb suggest on" id="snapButton" title="Snapping on / off; the caret opens the Snap card (suggestion)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cGF0aCBkPSJNNCA0aDE2djE2SDR6TTQgMTJoMTZNMTIgNHYxNiIvPjwvZz48cGF0aCBkPSJNNCA0aDE2djE2SDR6TTQgMTJoMTZNMTIgNHYxNiIvPjwvc3ZnPgo="><span class="caret">&#9662;</span></div>
+    <div class="sepV"></div>
+    <div class="tb" id="toolButton" title="Current tool: click for the tools you use most"><img id="toolIcon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cGF0aCBkPSJNNiAzdjE3bDQuMi0zLjkgMi45IDYuMSAyLjYtMS4yLTIuOS02SDE5eiIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjZmZmZmZmIi8+PC9nPjxwYXRoIGQ9Ik02IDN2MTdsNC4yLTMuOSAyLjkgNi4xIDIuNi0xLjItMi45LTZIMTl6IiBmaWxsPSIjM2EzYTNhIiBzdHJva2U9Im5vbmUiLz48L3N2Zz4K"><span class="tname" id="toolName">Select</span><span class="caret">&#9662;</span></div>
+    <div class="tb" id="colorButton" title="Fill and stroke of the selection (or of the next shape): click to open the colour card"><span id="strokeChip"></span><span id="fillChip"></span></div>
+    <div class="sepV"></div>
+    <div class="tb" id="viewButton" title="Toolbox, Graph, Timeline"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#F0F0F0" stroke-width="1.4"><rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><path d="M6.5 3.5v9M2.5 12.5h15"/><path d="M4 6h1M4 8.5h1" stroke-linecap="round"/></svg><span class="caret">&#9662;</span></div>
+    <div class="tb" id="panelsButton" title="Panels in the right dock"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#F0F0F0" stroke-width="1.4"><rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><path d="M11.5 3.5v13"/><path d="M13.5 7h2M13.5 10h2M13.5 13h2" stroke-linecap="round"/></svg><span class="caret">&#9662;</span></div>
+    <div class="tb" id="scriptsButton" title="Scripts"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cGF0aCBkPSJNNCA2aDdNNCAxMmg1TTQgNnYxMiIvPjxwYXRoIGQ9Ik0xNCAxOGw2LTEyTTE0IDZsNiAxMiIvPjwvZz48cGF0aCBkPSJNNCA2aDdNNCAxMmg1TTQgNnYxMiIvPjxwYXRoIGQ9Ik0xNCAxOGw2LTEyTTE0IDZsNiAxMiIvPjwvc3ZnPgo="><span class="caret">&#9662;</span></div>
+  </div>
+
+  <div id="dockLabel"></div>
+  <div class="card" id="aboutCard"><div class="ctitle">About curvy <span data-close>&times;</span></div>
+    <div class="body">
+      <div style="color:#3A86FF;font-size:22px;font-weight:700">~ curvy</div>
+      <div class="r">Version<span>v2, 6fb7330 (x64-release)</span></div>
+      <div class="r">newui / jitnodes<span>d4e1a09 / 77c2f10</span></div>
+      <div class="r">Python<span>3.12.4</span></div>
+      <hr style="border:0;border-top:1px solid #3A3A3A">
+      <div class="r">App memory<span>412 MB</span></div>
+      <div class="r">Artwork memory<span>38 MB</span></div>
+      <div class="r">Shapes / points<span>341 / 52,180</span></div>
+      <div class="r">Last cook pass<span>4.2 ms</span></div>
+      <div class="r">Frame time<span>7.9 ms (126 fps)</span></div>
+      <div class="r">Threads / tasks<span>16 / 0 running</span></div>
+      <div style="color:#6A6A6A;margin-top:6px">Copy to clipboard &middot; Licences...</div>
+    </div></div>
+
+  <div class="menu" id="midMenu">
+    <div class="head">Middle of the bar shows</div>
+    <div class="item" data-mid="auto"><span class="check"></span>Automatic<span class="k">strip while editing, else recent</span></div>
+    <hr>
+    <div class="item" data-mid="A"><span class="check"></span>Context strip</div>
+    <div class="item" data-mid="B"><span class="check"></span>Path and search</div>
+    <div class="item" data-mid="D"><span class="check"></span>Recent documents</div>
+  </div>
+  <div class="menu" id="toolsMenu">
+    <div class="head">Most used</div>
+    <div id="toolsList"></div>
+    <hr><div class="item" data-palette>All tools...<span class="k">Ctrl+Shift+P</span></div>
+  </div>
+  <div class="card" id="colorCard"><div class="ctitle">Colour <span data-close>&times;</span></div>
+    <div class="tabs"><b class="on" id="tabFill">Fill</b><b id="tabStroke">Stroke</b><b style="margin-left:auto">&#8646; Swap</b></div>
+    <div id="wheel"></div>
+    <div style="padding:0 8px;color:#6A6A6A">The existing ColorPickerCard: wheel, sliders, hex, swatches.</div>
+    <div id="swatchRow"></div></div>
+  <div class="menu" id="viewMenu">
+    <div class="item" data-toggle="toolbox"><span class="check">&#10003;</span>Toolbox<span class="k">Tab</span></div>
+    <div class="item" data-toggle="graph"><span class="check"></span>Graph<span class="k">N</span></div>
+    <div class="item" data-toggle="timeline"><span class="check"></span>Timeline<span class="k">M</span></div>
+    <hr><div class="item"><span class="check"></span>Full-screen canvas<span class="k">F11</span></div>
+  </div>
+  <div class="menu" id="panelsMenu">
+    <div class="item"><span class="check">&#10003;</span>Layers<span class="k">L</span></div>
+    <div class="item"><span class="check">&#10003;</span>Transform</div>
+    <div class="item"><span class="check"></span>Node</div>
+    <div class="item"><span class="check"></span>Document</div>
+    <div class="item"><span class="check"></span>Select by</div>
+    <div class="item"><span class="check"></span>Preview</div>
+    <div class="item"><span class="check"></span>Activity</div>
+    <hr><div class="item">Reset panel layout</div>
+  </div>
+  <div class="menu" id="scriptsMenu">
+    <div class="head">Recent</div>
+    <div class="item">brushCorners.py</div><div class="item">shapes.py</div><div class="item">exportFrames.py</div>
+    <hr><div class="item">Run script...<span class="k">Ctrl+R</span></div>
+    <div class="item"><span class="check"></span>Script editor</div>
+    <div class="item"><span class="check"></span>Console</div>
+    <div class="item">Open scripts folder</div>
+  </div>
+
+  <div id="leftDock"><div class="col" id="col1"></div><div class="col" id="col2"></div></div>
+
+  <div id="canvas">
+    <div id="page"><svg id="art" viewBox="0 0 760 560"></svg></div>
+    <div id="selBox"><i style="left:-4px;top:-4px"></i><i style="right:-4px;top:-4px"></i><i style="left:-4px;bottom:-4px"></i><i style="right:-4px;bottom:-4px"></i></div>
+    <svg id="hoverLine" viewBox="0 0 996 759"></svg>
+  </div>
+  <div id="scrubChip"></div>
+  <div id="scrubCard"><div class="head"><span id="scName">Width</span><b id="scVal">4 pt</b></div><div class="track"><div class="fill" id="scFill"></div><div class="thumb" id="scThumb"></div></div></div>
+
+  <div id="graphView">
+    <svg viewBox="0 0 996 759"><path d="M175 120 C 260 120, 240 200, 330 200 M175 280 C 260 280, 240 200, 330 200 M440 200 L 520 200" stroke="#5A5A5A" fill="none" stroke-width="2"/></svg>
+    <div class="node" style="left:60px;top:107px">star</div><div class="node" style="left:60px;top:267px">shapeTransform</div>
+    <div class="node" style="left:330px;top:187px">curvyFill</div><div class="node" style="left:520px;top:187px;border-color:#FFB454">curvyObject</div>
+    <div id="graphPreview" title="Double-click: back to the artwork"><svg viewBox="0 0 760 560" width="240" height="180" id="miniArt"></svg><div class="tip">double-click: back to the artwork</div></div>
+  </div>
+
+  <div id="rightDock">
+    <div class="panel"><div class="ptitle"><span class="caret">&#9662;</span><span class="pt">Layers</span><span class="pm">&#8942;</span></div>
+      <div class="pbody">
+        <div id="layersTools"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cGF0aCBkPSJNMTIgNXYxNE01IDEyaDE0Ii8+PC9nPjxwYXRoIGQ9Ik0xMiA1djE0TTUgMTJoMTQiLz48L3N2Zz4K" title="New layer"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cGF0aCBkPSJNNSA0djEwaDZNMTUgMTRoNU0xNy41IDExLjV2NSIvPjwvZz48cGF0aCBkPSJNNSA0djEwaDZNMTUgMTRoNU0xNy41IDExLjV2NSIvPjwvc3ZnPgo=" title="New group"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cGF0aCBkPSJNNSA3aDE0TTEwIDdWNGg0djNNNyA3bDEgMTNoOGwxLTEzIi8+PC9nPjxwYXRoIGQ9Ik01IDdoMTRNMTAgN1Y0aDR2M003IDdsMSAxM2g4bDEtMTMiLz48L3N2Zz4K" title="Delete"><input placeholder="Filter"></div>
+        <div id="layerRows"></div>
+      </div></div>
+    <div class="panel"><div class="ptitle"><span class="caret">&#9656;</span><span class="pt">Transform</span><span class="pm">&#8942;</span></div></div>
+  </div>
+
+  <div id="hintBar"><span id="hintTool">Select</span><span id="hintKeys">Click a shape &middot; Space: ring &middot; Shift: add &middot; Alt: copy</span><span class="info">Layer: Sky &middot; 100% &middot; px</span></div>
+</div>
+
+<div id="notes">
+  <h2>Shell proposal</h2>
+  <p>From the owner's brief, 2026-12-10. Dashed buttons are suggestions, not in the brief.</p>
+  <h3>Top bar, left</h3>
+  <ul><li><b>Logo</b>: opens About with system stats (versions, memory, counts, cook and frame time, tasks). The Document panel's debugging Memory section could move here.</li>
+  <li>App name and document name, with an amber dot while there are unsaved changes.</li></ul>
+  <h3>Top bar, right</h3>
+  <ul>
+  <li><b>Current tool</b>: its icon and name. The drop-down lists the 5 to 10 tools used most, counted per tool in the settings file (decay old use so it adapts), with each tool's key. "All tools..." opens the command palette on the Tools category.</li>
+  <li><b>Colour</b>: Procreate-style: the fill disc in front, the stroke ring behind. Shows the selection's colours, or the next shape's with nothing selected; a mixed selection shows a split disc. Click opens the existing ColorPickerCard under the button (Fill/Stroke tabs, Swap). Suggest X swaps fill and stroke, as in Illustrator.</li>
+  <li><b>Toolbox / Graph / Timeline</b>: one drop-down of check items, each with its key.</li>
+  <li><b>Panels</b>: the right dock's panels as check items, plus Reset layout. Replaces today's Panels toggle.</li>
+  <li><b>Scripts</b>: recent scripts, Run..., the script editor and console as check items, the scripts folder.</li></ul>
+  <h3>Middle of the top bar</h3>
+  <p>The small button after the document name chooses what the middle shows (owner, 2026-12-11); the choice is saved in the settings file. Try state 3a.</p>
+  <ul><li><b>Context strip:</b> what the current tool or the selection is about, as scrubbable numbers and toggles, one line. Select + a shape: name, X/Y/W/H, angle and its <code>scrub:</code>-tagged parameters (the scrub chip's list). Freehand: smoothing, width, pressure, taper. Nothing selected: the next shape's look. Drag a number sideways to scrub it; click to type.</li>
+  <li><b>Path and search:</b> where you are (document &rsaquo; layer &rsaquo; group, when a group is entered or the graph is inside a subnet; click a step to go up) and a search field for commands, layers and shapes.</li>
+  <li><b>Recent documents:</b> snapshots, newest first; the current one amber, open ones a blue dot, unsaved an amber dot. Hover magnifies them like the macOS dock and names the one under the pointer; a click switches or opens; + is New / Open; the caret lists all. The snapshot is a small PNG saved in the .curvy file at save time; the list is in the settings file.</li>
+  <li><b>Automatic</b> (the default): the strip while something is selected or a drawing tool is current, the recent documents otherwise.</li></ul>
+  <p>Not offered: tabs with a transport (C) and the combinations (too crowded).</p>
+  <h3>Suggestions for the "couple more buttons"</h3>
+  <ul><li><b>Snap</b>: on/off, the caret opens the Snap card. Snapping is switched constantly while drawing, and today it is only in the Trace ring and a key.</li>
+  <li><b>Undo / Redo</b>: Procreate keeps them on screen for the pen hand; for pen-only moments they save a trip to the keyboard.</li>
+  <li>Not shown, also candidates: zoom percentage (click: fit), the active layer chip (L), the command palette.</li></ul>
+  <h3>Left dock: toolbox</h3>
+  <p>The tool set from <code>toolDock.html</code>, two columns, real icons. Tools that are not built yet (held behind the graph core) are dimmed and say "not built yet", like the planned commands.</p>
+  <h3>HUD: hold-key scrubbing</h3>
+  <p>From <code>scrub2.html</code> and main's <code>HoldScrub</code> (v1, not in v2). With the <b>Select</b> tool, hover a shape for 150 ms: the part under the pointer is outlined and a chip names it with its keys. Hold a key and move sideways: the slider stays where the key went down, Shift snaps, release keeps the value as one undo step, Esc puts it back. Try it in state 1 (click the canvas first so it has the keyboard).</p>
+  <p><b>Key rule (owner, 2026-12-10):</b> while the chip shows, its keys scrub; while it does not, every key does its usual job (B is Freehand, H is Hand). Try B with and without the chip.</p>
+  <p><b>Which numbers:</b> a node parameter tagged <code>scrub:&lt;key&gt;</code>. Node types declare the defaults; a person adds more with the Node panel's tag field. The hovered part picks the nodes: the outline shows the stroke nodes' tagged parameters, the fill the fill nodes', and the shape's own nodes (a Star's P points, R inner radius) show on both. See <code>docs/shell-plan.md</code>.</p>
+  <h3>Right dock: Layers panel</h3>
+  <p>Layers, groups and shapes as one tree (as main's LayersPanel and <code>structure.html</code> view 1): colour tag, thumbnail, eye, lock, count, filter. Rows are ObjectNode subnets and shape nodes, so it is a view of the graph. Click selects; the active layer is amber; new shapes go into it.</p>
+  <h3>Graph view</h3>
+  <p>State 9: a double-click on the preview hides the graph and returns to the artwork, as Graph in the drop-down would.</p>
+</div>
+</div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const ICONS = {"eye": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cGF0aCBkPSJNMiAxMnM0LTcgMTAtNyAxMCA3IDEwIDctNCA3LTEwIDdTMiAxMiAyIDEyeiIvPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjMiLz48L2c+PHBhdGggZD0iTTIgMTJzNC03IDEwLTcgMTAgNyAxMCA3LTQgNy0xMCA3UzIgMTIgMiAxMnoiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIzIi8+PC9zdmc+Cg==", "lock": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cmVjdCB4PSI1IiB5PSIxMSIgd2lkdGg9IjE0IiBoZWlnaHQ9IjEwIiByeD0iMSIvPjxwYXRoIGQ9Ik04IDExVjhhNCA0IDAgMCAxIDggMHYzIi8+PC9nPjxyZWN0IHg9IjUiIHk9IjExIiB3aWR0aD0iMTQiIGhlaWdodD0iMTAiIHJ4PSIxIi8+PHBhdGggZD0iTTggMTFWOGE0IDQgMCAwIDEgOCAwdjMiLz48L3N2Zz4K", "node-group": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRTBFMEUwIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMS41IDQuNVYxM2gxM1Y1LjVIOEw2LjUgMy41aC01WiIvPjxwYXRoIGQ9Ik0xLjUgNi41aDEzIi8+PC9zdmc+Cg==", "node-layer": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRTBFMEUwIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNOCAyIDE0LjUgNS41IDggOSAxLjUgNS41WiIvPjxwYXRoIGQ9Ik0xLjUgOC41IDggMTJsNi41LTMuNU0xLjUgMTEuMiA4IDE0LjdsNi41LTMuNSIgLz48L3N2Zz4K", "tool-artboard": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNyAzdjE0aDE0Ii8+PHBhdGggZD0iTTMgN2gxNHYxNCIvPjwvc3ZnPgo=", "tool-direct-select": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cGF0aCBkPSJNNiAzdjE3bDQuMi0zLjkgMi45IDYuMSAyLjYtMS4yLTIuOS02SDE5eiIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjMuNiIvPjwvZz48cGF0aCBkPSJNNiAzdjE3bDQuMi0zLjkgMi45IDYuMSAyLjYtMS4yLTIuOS02SDE5eiIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNiIvPjwvc3ZnPgo=", "tool-ellipse": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48ZWxsaXBzZSBjeD0iMTIiIGN5PSIxMiIgcng9IjkiIHJ5PSI2LjUiIGZpbGw9IiNmZmZmZmYiIHN0cm9rZT0iI2ZmZmZmZiIvPjwvZz48ZWxsaXBzZSBjeD0iMTIiIGN5PSIxMiIgcng9IjkiIHJ5PSI2LjUiIGZpbGw9IiMzYTNhM2EiIHN0cm9rZT0ibm9uZSIvPjwvc3ZnPgo=", "tool-eraser": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy42Ij48cGF0aCBkPSJNMy44IDE0LjQgMTIgNS42IDE4LjYgMTEuNiAxMS44IDE4LjhINy4yeiIgZmlsbD0iI2ZmZmZmZiIvPjwvZz48cGF0aCBkPSJNMy44IDE0LjQgMTIgNS42IDE4LjYgMTEuNiAxMS44IDE4LjhINy4yeiIgZmlsbD0iI2ZmZmZmZiIvPjxwYXRoIGQ9Ik04LjQgMTAuMiAxNS40IDE2LjQiIC8+PHBhdGggZD0iTTEzIDIwLjRIMjEiLz48L3N2Zz4K", "tool-eyedropper": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTYuNSAzLjVhMi4xIDIuMSAwIDAgMSAzIDNMOSAxN2wtNCAxIDEtNHoiLz48cGF0aCBkPSJNMTMgN2w0IDQiLz48L3N2Zz4K", "tool-hand": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cGF0aCBkPSJNOCAxMi41VjUuMmExLjUgMS41IDAgMCAxIDMgMFYxMW0wLTFWNC4yYTEuNSAxLjUgMCAwIDEgMyAwVjEwbTAtMy4yYTEuNSAxLjUgMCAwIDEgMyAwVjE2YTYuMiA2LjIgMCAwIDEtNi4yIDYuMmgtLjhhNiA2IDAgMCAxLTUtMi43bC0zLTQuOGExLjUgMS41IDAgMCAxIDIuNS0xLjZMOCAxNS4zeiIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjZmZmZmZmIi8+PC9nPjxwYXRoIGQ9Ik04IDEyLjVWNS4yYTEuNSAxLjUgMCAwIDEgMyAwVjExbTAtMVY0LjJhMS41IDEuNSAwIDAgMSAzIDBWMTBtMC0zLjJhMS41IDEuNSAwIDAgMSAzIDBWMTZhNi4yIDYuMiAwIDAgMS02LjIgNi4yaC0uOGE2IDYgMCAwIDEtNS0yLjdsLTMtNC44YTEuNSAxLjUgMCAwIDEgMi41LTEuNkw4IDE1LjN6IiBmaWxsPSIjM2EzYTNhIiBzdHJva2U9Im5vbmUiLz48L3N2Zz4K", "tool-lasso": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgNEM2LjUgNCAzIDYuNiAzIDkuNnMzLjUgNS42IDkgNS42IDktMi42IDktNS42UzE3LjUwMCA0IDEyIDR6Ii8+PHBhdGggZD0iTTggMTVjLTEgMS41MDAtLjUgMy41MDAgMSA0LjUwMHMzIC41IDMuNTAwLTEiLz48L3N2Zz4K", "tool-line": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cGF0aCBkPSJNNSAxOSAxOSA1IiBzdHJva2Utd2lkdGg9IjQuNCIvPjxjaXJjbGUgY3g9IjUiIGN5PSIxOSIgcj0iMS44IiBmaWxsPSIjZmZmZmZmIiBzdHJva2U9IiNmZmZmZmYiLz48Y2lyY2xlIGN4PSIxOSIgY3k9IjUiIHI9IjEuOCIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjZmZmZmZmIi8+PC9nPjxwYXRoIGQ9Ik01IDE5IDE5IDUiIHN0cm9rZS13aWR0aD0iMi40Ii8+PGNpcmNsZSBjeD0iNSIgY3k9IjE5IiByPSIxLjgiIGZpbGw9IiMzYTNhM2EiIHN0cm9rZT0ibm9uZSIvPjxjaXJjbGUgY3g9IjE5IiBjeT0iNSIgcj0iMS44IiBmaWxsPSIjM2EzYTNhIiBzdHJva2U9Im5vbmUiLz48L3N2Zz4K", "tool-paintbrush": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cGF0aCBkPSJNMjAuNTAwIDMuNTAwYy0yIDAtOCA1LjUwMC05IDhsMi41MDAgMi41MDBjMi41MDAtMSA4LTcgNi41MDAtMTAuNTAweiIvPjxwYXRoIGQ9Ik0xMC41MDAgMTIuNTAwQzggMTIuNTAwIDcgMTQgNyAxNS41MDBjMCAxLjUwMC0xIDIuNTAwLTMgMyAxLjUwMCAxLjgwMCA1IDIuNTAwIDcgMC41MDAgMS4yMDAtMS4yMDAgMS44MDAtMi41MDAgMi41MDAtMi41MDAiLz48L2c+PHBhdGggZD0iTTIwLjUwMCAzLjUwMGMtMiAwLTggNS41MDAtOSA4bDIuNTAwIDIuNTAwYzIuNTAwLTEgOC03IDYuNTAwLTEwLjUwMHoiLz48cGF0aCBkPSJNMTAuNTAwIDEyLjUwMEM4IDEyLjUwMCA3IDE0IDcgMTUuNTAwYzAgMS41MDAtMSAyLjUwMC0zIDMgMS41MDAgMS44MDAgNSAyLjUwMCA3IDAuNTAwIDEuMjAwLTEuMjAwIDEuODAwLTIuNTAwIDIuNTAwLTIuNTAwIi8+PC9zdmc+Cg==", "tool-pen": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cGF0aCBkPSJNMTIgMi41IDE3LjUgMTAgMTQuOCAxNS41SDkuMkw2LjUgMTB6IiBmaWxsPSIjZmZmZmZmIiBzdHJva2U9IiNmZmZmZmYiLz48cGF0aCBkPSJNMTIgOXY2IiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy40Ii8+PGNpcmNsZSBjeD0iMTIiIGN5PSI4LjIiIHI9IjEuMyIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjZmZmZmZmIi8+PHJlY3QgeD0iOCIgeT0iMTcuNSIgd2lkdGg9IjgiIGhlaWdodD0iMy41IiByeD0iMSIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjZmZmZmZmIi8+PC9nPjxwYXRoIGQ9Ik0xMiAyLjUgMTcuNSAxMCAxNC44IDE1LjVIOS4yTDYuNSAxMHoiIGZpbGw9IiMzYTNhM2EiIHN0cm9rZT0ibm9uZSIvPjxwYXRoIGQ9Ik0xMiA5djYiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIxLjQiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjguMiIgcj0iMS4zIiBmaWxsPSIjZmZmZmZmIiBzdHJva2U9Im5vbmUiLz48cmVjdCB4PSI4IiB5PSIxNy41IiB3aWR0aD0iOCIgaGVpZ2h0PSIzLjUiIHJ4PSIxIiBmaWxsPSIjM2EzYTNhIiBzdHJva2U9Im5vbmUiLz48L3N2Zz4K", "tool-pencil": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cGF0aCBkPSJNNCAyMCA1LjIgMTUuMiAxNi42IDMuOGExLjggMS44IDAgMCAxIDIuNiAwbDEgMWExLjggMS44IDAgMCAxIDAgMi42TDguOCAxOC44eiIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjZmZmZmZmIi8+PHBhdGggZD0iTTE0LjUgNiAxOCA5LjUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIzLjMiLz48L2c+PHBhdGggZD0iTTQgMjAgNS4yIDE1LjIgMTYuNiAzLjhhMS44IDEuOCAwIDAgMSAyLjYgMGwxIDFhMS44IDEuOCAwIDAgMSAwIDIuNkw4LjggMTguOHoiIGZpbGw9IiMzYTNhM2EiIHN0cm9rZT0ibm9uZSIvPjxwYXRoIGQ9Ik0xNC41IDYgMTggOS41IiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMS4zIi8+PC9zdmc+Cg==", "tool-polygon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cGF0aCBkPSJNMTIuMDAgMy4wMCAxOS43OSA3LjUwIDE5Ljc5IDE2LjUwIDEyLjAwIDIxLjAwIDQuMjEgMTYuNTAgNC4yMSA3LjUweiIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjZmZmZmZmIi8+PC9nPjxwYXRoIGQ9Ik0xMi4wMCAzLjAwIDE5Ljc5IDcuNTAgMTkuNzkgMTYuNTAgMTIuMDAgMjEuMDAgNC4yMSAxNi41MCA0LjIxIDcuNTB6IiBmaWxsPSIjM2EzYTNhIiBzdHJva2U9Im5vbmUiLz48L3N2Zz4K", "tool-rectangle": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cmVjdCB4PSIzIiB5PSI2IiB3aWR0aD0iMTgiIGhlaWdodD0iMTIiIHJ4PSIxIiBmaWxsPSIjZmZmZmZmIiBzdHJva2U9IiNmZmZmZmYiLz48L2c+PHJlY3QgeD0iMyIgeT0iNiIgd2lkdGg9IjE4IiBoZWlnaHQ9IjEyIiByeD0iMSIgZmlsbD0iIzNhM2EzYSIgc3Ryb2tlPSJub25lIi8+PC9zdmc+Cg==", "tool-reflect": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgM3YxOCIgc3Ryb2tlLWRhc2hhcnJheT0iMiAyIi8+PHBhdGggZD0iTTkgN0wzIDE3aDZ6Ii8+PHBhdGggZD0iTTE1IDdsNiAxMGgtNnoiLz48L3N2Zz4K", "tool-rotate": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTkuNTAwIDEyYTcuNTAwIDcuNTAwIDAgMSAxLTIuMjAwLTUuMzAwIi8+PHBhdGggZD0iTTE5LjUwMCA0djQuNTAwSDE1Ii8+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMS41MDAiLz48L3N2Zz4K", "tool-scale": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSIzIiB5PSIxMiIgd2lkdGg9IjkiIGhlaWdodD0iOSIvPjxwYXRoIGQ9Ik0xMiAxMkwyMSAzTTE1IDNoNnY2Ii8+PC9zdmc+Cg==", "tool-scissors": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy42Ij48cGF0aCBkPSJNOC42IDE1LjYgMTcuNiAzLjYiLz48cGF0aCBkPSJNMTUuNCAxNS42IDYuNCAzLjYiLz48Y2lyY2xlIGN4PSI3IiBjeT0iMTguNCIgcj0iMi42Ii8+PGNpcmNsZSBjeD0iMTciIGN5PSIxOC40IiByPSIyLjYiLz48L2c+PHBhdGggZD0iTTguNiAxNS42IDE3LjYgMy42Ii8+PHBhdGggZD0iTTE1LjQgMTUuNiA2LjQgMy42Ii8+PGNpcmNsZSBjeD0iNyIgY3k9IjE4LjQiIHI9IjIuNiIvPjxjaXJjbGUgY3g9IjE3IiBjeT0iMTguNCIgcj0iMi42Ii8+PC9zdmc+Cg==", "tool-select": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cGF0aCBkPSJNNiAzdjE3bDQuMi0zLjkgMi45IDYuMSAyLjYtMS4yLTIuOS02SDE5eiIgZmlsbD0iI2ZmZmZmZiIgc3Ryb2tlPSIjZmZmZmZmIi8+PC9nPjxwYXRoIGQ9Ik02IDN2MTdsNC4yLTMuOSAyLjkgNi4xIDIuNi0xLjItMi45LTZIMTl6IiBmaWxsPSIjM2EzYTNhIiBzdHJva2U9Im5vbmUiLz48L3N2Zz4K", "tool-shapebuilder": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSI5IiBjeT0iMTIiIHI9IjYiLz48Y2lyY2xlIGN4PSIxNSIgY3k9IjEyIiByPSI2Ii8+PHBhdGggZD0iTTEyIDcuMkE2IDYgMCAwIDEgMTIgMTYuOCA2IDYgMCAwIDEgMTIgNy4yeiIgZmlsbD0iIzNhM2EzYSIgc3Ryb2tlPSJub25lIi8+PC9zdmc+Cg==", "tool-star": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cGF0aCBkPSJNMTIuMDAgMi42MCAxNC41OSA5LjA0IDIxLjUxIDkuNTEgMTYuMTggMTMuOTYgMTcuODggMjAuNjkgMTIuMDAgMTcuMDAgNi4xMiAyMC42OSA3LjgyIDEzLjk2IDIuNDkgOS41MSA5LjQxIDkuMDR6IiBmaWxsPSIjZmZmZmZmIiBzdHJva2U9IiNmZmZmZmYiLz48L2c+PHBhdGggZD0iTTEyLjAwIDIuNjAgMTQuNTkgOS4wNCAyMS41MSA5LjUxIDE2LjE4IDEzLjk2IDE3Ljg4IDIwLjY5IDEyLjAwIDE3LjAwIDYuMTIgMjAuNjkgNy44MiAxMy45NiAyLjQ5IDkuNTEgOS40MSA5LjA0eiIgZmlsbD0iIzNhM2EzYSIgc3Ryb2tlPSJub25lIi8+PC9zdmc+Cg==", "tool-text": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48cGF0aCBkPSJNNSA0aDE0djQuMmgtMS44VjZIMTN2MTJoMi42VjIwSDguNHYtMkgxMVY2SDYuOHYyLjJINXoiIGZpbGw9IiNmZmZmZmYiIHN0cm9rZT0iI2ZmZmZmZiIvPjwvZz48cGF0aCBkPSJNNSA0aDE0djQuMmgtMS44VjZIMTN2MTJoMi42VjIwSDguNHYtMkgxMVY2SDYuOHYyLjJINXoiIGZpbGw9IiMzYTNhM2EiIHN0cm9rZT0ibm9uZSIvPjwvc3ZnPgo=", "tool-zoom": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAyMiAyMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM2EzYTNhIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48ZyBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMy41Ij48Y2lyY2xlIGN4PSIxMCIgY3k9IjEwIiByPSI2LjIiIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iNC4yIi8+PHBhdGggZD0ibTE1IDE1IDYgNiIgc3Ryb2tlLXdpZHRoPSI1Ii8+PHBhdGggZD0iTTEwIDcuMnY1LjZNNy4yIDEwaDUuNiIgc3Ryb2tlLXdpZHRoPSIzLjYiLz48L2c+PGNpcmNsZSBjeD0iMTAiIGN5PSIxMCIgcj0iNi4yIiBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjIuMiIvPjxwYXRoIGQ9Im0xNSAxNSA2IDYiIHN0cm9rZS13aWR0aD0iMyIvPjxwYXRoIGQ9Ik0xMCA3LjJ2NS42TTcuMiAxMGg1LjYiIHN0cm9rZS13aWR0aD0iMS42Ii8+PC9zdmc+Cg=="};
+const icon = n => ICONS[n] || '';
+const TOOLS = [
+  ['select', 'Select', 'V', 1, 412], ['direct-select', 'Direct select', 'A', 0], null,
+  ['rectangle', 'Rectangle', 'R', 0], ['ellipse', 'Ellipse', 'E', 0], ['polygon', 'Polygon', 'P', 0], ['star', 'Star', 'S', 0], ['line', 'Line', 'L', 0], null,
+  ['pen', 'Pen', 'P', 0], ['pencil', 'Freehand', 'B', 1, 288], ['paintbrush', 'Paintbrush', 'Shift+B', 1, 141], ['text', 'Text', 'T', 0],
+  '|',
+  ['scissors', 'Scissors', 'C', 0], ['eraser', 'Eraser', 'Shift+E', 0], ['shapebuilder', 'Shape builder', 'Shift+M', 0], null,
+  ['eyedropper', 'Eyedropper', 'I', 0], ['lasso', 'Lasso', 'Q', 0], ['artboard', 'Artboard', 'Shift+O', 0], null,
+  ['rotate', 'Rotate', 'R', 0], ['scale', 'Scale', 'S', 0], ['reflect', 'Reflect', 'O', 0], null,
+  ['hand', 'Hand', 'H', 1, 37], ['zoom', 'Zoom', 'Z', 1, 22]];
+const USED = [['select', 'Select', 'V', 412], ['pencil', 'Freehand', 'B', 288], ['paintbrush', 'Paintbrush', 'Shift+B', 141], ['rectangle', 'Dimension', 'M', 64], ['hand', 'Hand', 'H', 37], ['zoom', 'Zoom', 'Z', 22]];
+let currentTool = 'select', hoverTimer = 0;
+let col = $('#col1');
+for (const t of TOOLS) {
+  if (t === '|') { col = $('#col2'); continue; }
+  if (!t) { col.insertAdjacentHTML('beforeend', '<div class="sep"></div>'); continue; }
+  const d = document.createElement('div'); d.className = 'tool' + (t[3] ? '' : ' planned'); d.title = t[1] + ' (' + t[2] + ')' + (t[3] ? '' : ': not built yet');
+  d.innerHTML = `<img src="${icon('tool-' + t[0])}">`; d.dataset.tool = t[0]; d.dataset.name = t[1];
+  d.onclick = () => t[3] ? setTool(t[0], t[1]) : say(t[1] + ' is not built yet');
+  col.appendChild(d);
+}
+$('#toolsList').innerHTML = USED.map(u => `<div class="item" data-tool="${u[0]}" data-name="${u[1]}"><img src="${icon('tool-' + u[0])}">${u[1]}<span class="count">${u[2]}</span></div>`).join('');
+$$('#toolsList .item').forEach(e => e.onclick = () => { setTool(e.dataset.tool, e.dataset.name); closeAll(); });
+function setTool(id, name) {
+  currentTool = id; if (window.scReady) { sc.hover = null; showHover(); } if (window.midReady) renderMiddle();
+  $('#toolIcon').src = icon('tool-' + id); $('#toolName').textContent = name; $('#hintTool').textContent = name;
+  $$('#leftDock .tool').forEach(t => t.classList.toggle('on', t.dataset.tool === id));
+}
+function say(t) { $('#hintKeys').textContent = t; }
+setTool('select', 'Select');
+
+// artwork
+const SHAPES = [
+  {id: 'sky', layer: 'Sky', name: 'Sky gradient', kind: 'Rectangle', fill: '#9FD3FF', stroke: null, svg: '<rect x="0" y="0" width="760" height="330"/>', box: [0, 0, 760, 330]},
+  {id: 'sun', layer: 'Sky', name: 'Sun', kind: 'Star', fill: '#FFC94D', stroke: '#E5484D', svg: '<polygon points="600,60 616,104 662,104 625,131 639,175 600,148 561,175 575,131 538,104 584,104"/>', box: [538, 60, 124, 115], params: [['Points', 5], ['Inner radius', 48]]},
+  {id: 'cloud', layer: 'Sky', group: 'Clouds', name: 'Cloud', kind: 'Ellipse', fill: '#FFFFFF', stroke: '#B0C4DE', svg: '<ellipse cx="230" cy="120" rx="110" ry="40"/>', box: [120, 80, 220, 80], params: [['Start angle', 0]]},
+  {id: 'hill', layer: 'Ground', name: 'Hill', kind: 'Path', fill: '#6BBF59', stroke: '#2E7D32', svg: '<path d="M0 420 C 160 300, 360 300, 500 390 S 700 380, 760 360 L 760 560 L 0 560 Z"/>', box: [0, 310, 760, 250]},
+  {id: 'girl', layer: 'Figure', name: 'Stroke 14', kind: 'Freehand', fill: null, stroke: '#3A3A3A', svg: '<path d="M300 470 C 320 400, 360 380, 380 330 C 395 300, 420 300, 430 330" fill="none" stroke-width="6"/>', box: [300, 300, 130, 170]}];
+const art = $('#art');
+art.innerHTML = SHAPES.map(s => `<g class="shape" data-id="${s.id}" fill="${s.fill || 'none'}" stroke="${s.stroke || 'none'}" stroke-width="3">${s.svg}</g>`).join('');
+$('#miniArt').innerHTML = art.innerHTML;
+$$('#art .shape').forEach(g => g.onclick = e => { e.stopPropagation(); select(g.dataset.id); });
+$('#page').onclick = () => select(null);
+const DEFAULT = {fill: '#3A86FF', stroke: '#E5484D'};
+let selected = null;
+function chip(el, c, ring) { el.classList.toggle('none', !c); if (c) { if (ring) el.style.borderColor = c; else el.style.background = c; } else { el.style.background = ''; } }
+function select(id) {
+  selected = SHAPES.find(s => s.id === id) || null; window.selected = selected; if (window.midReady) renderMiddle();
+  const s = selected || DEFAULT;
+  chip($('#fillChip'), s.fill, false); chip($('#strokeChip'), s.stroke, true);
+  $$('.lrow').forEach(r => r.classList.toggle('sel', !!selected && r.dataset.id === selected.id));
+  const box = $('#selBox');
+  if (!selected) { box.style.display = 'none'; say('Click a shape · hover an outline or a fill and hold W, O, H or B to scrub · Space: ring'); return; }
+  const [x, y, w, h] = selected.box, ox = 90, oy = 50;
+  Object.assign(box.style, {display: 'block', left: ox + x + 'px', top: oy + y + 'px', width: w + 'px', height: h + 'px'});
+  say(selected.name + ' selected · hold W, O, H or B over its outline or fill to scrub · Space: object ring');
+}
+
+
+// HUD: hold-key scrubbing, as main's HoldScrub (Stroke: W width, O opacity, H hue; Fill: O opacity, H hue, B brightness) and scrub2.html variant 1
+const PROPS = {
+  stroke: [['W', 'Width', 'sw', 0.5, 40, 0.08, ' pt', 1, [1, 2, 4, 8, 16, 32]], ['O', 'Opacity', 'sop', 0, 100, 0.4, '%', 0, [0, 25, 50, 75, 100]], ['H', 'Hue', 'sh', 0, 360, 1, '°', 0, [0, 60, 120, 180, 240, 300, 360]]],
+  fill: [['O', 'Opacity', 'fop', 0, 100, 0.4, '%', 0, [0, 25, 50, 75, 100]], ['H', 'Hue', 'fh', 0, 360, 1, '°', 0, [0, 60, 120, 180, 240, 300, 360]], ['B', 'Brightness', 'fl', 0, 100, 0.3, '%', 0, [25, 50, 75, 90]]]};
+const KICON = {W: '↔', O: '◐', H: '<span class="hueDot"></span>', B: '☀'};
+function hsl(hex) { const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  let h = 0, sa = 0; if (d) { sa = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; } return [h, sa * 100, l * 100]; }
+for (const sh of SHAPES) {
+  sh.sw = 3; sh.sop = 100; sh.fop = 100;
+  if (sh.fill) [sh.fh, sh.fs, sh.fl] = hsl(sh.fill); if (sh.stroke) [sh.sh, sh.ss, sh.sl] = hsl(sh.stroke);
+}
+function paint(sh) {
+  const g = $(`#art .shape[data-id=${sh.id}]`);
+  if (sh.fill) { sh.fill = `hsl(${sh.fh} ${sh.fs}% ${sh.fl}%)`; g.setAttribute('fill', sh.fill); g.setAttribute('fill-opacity', sh.fop / 100); }
+  if (sh.stroke) { sh.stroke = `hsl(${sh.sh} ${sh.ss}% ${sh.sl}%)`; g.setAttribute('stroke', sh.stroke); g.setAttribute('stroke-opacity', sh.sop / 100); }
+  g.setAttribute('stroke-width', sh.sw);
+  if (selected === sh) { chip($('#fillChip'), sh.fill, false); chip($('#strokeChip'), sh.stroke, true); }
+  $('#miniArt').innerHTML = art.innerHTML;
+}
+const sc = {x: 0, y: 0, hover: null, part: null, key: null, prop: null, x0: 0, v0: 0, shift: false}; window.scReady = true;
+function partAt(px, py) {   // px, py in page (SVG) coordinates; topmost first
+  const pt = new DOMPoint(px, py);
+  for (const sh of [...SHAPES].reverse()) {
+    const el = $(`#art .shape[data-id=${sh.id}]`).firstElementChild;
+    el.style.strokeWidth = sh.sw + 10;
+    const onStroke = sh.stroke && el.isPointInStroke(pt); el.style.strokeWidth = '';
+    if (onStroke) return [sh, 'stroke'];
+    if (sh.fill && el.isPointInFill(pt)) return [sh, 'fill'];
+  }
+  return [null, null];
+}
+function showHover() {
+  const chipEl = $('#scrubChip'), hl = $('#hoverLine');
+  if (sc.key || !sc.hover) { chipEl.style.display = 'none'; if (!sc.key) hl.innerHTML = ''; return; }
+  const props = PROPS[sc.part];
+  chipEl.innerHTML = `<b>${sc.part === 'stroke' ? 'Outline' : 'Fill'}</b> ${sc.hover.name} ` + props.map(p => `<span class="key">${p[0]} <i>${KICON[p[0]]}</i></span>`).join('');
+  Object.assign(chipEl.style, {display: 'flex', left: sc.x + 22 + 'px', top: sc.y + 22 + 'px'});
+  const el = $(`#art .shape[data-id=${sc.hover.id}]`).firstElementChild;
+  hl.innerHTML = `<g transform="translate(90 50)" fill="none" stroke="#FFB454" stroke-width="2" stroke-dasharray="5 4">${el.outerHTML.replace(/fill="[^"]*"/, '')}</g>`;
+  hl.firstElementChild.firstElementChild.setAttribute('fill', 'none');
+}
+$('#stage').addEventListener('mousemove', e => {
+  const r = $('#stage').getBoundingClientRect(); sc.x = e.clientX - r.left; sc.y = e.clientY - r.top; sc.shift = e.shiftKey;
+  if (sc.key) { scrubMove(); return; }
+  if ($('#canvas').style.display === 'none') return;
+  if (currentTool !== 'select') { if (sc.hover) { sc.hover = null; showHover(); } return; }
+  const [sh, part] = partAt(sc.x - 163, sc.y - 87);
+  if (sh !== sc.hover || part !== sc.part) { sc.hover = null; showHover(); clearTimeout(hoverTimer); if (sh) hoverTimer = setTimeout(() => { sc.hover = sh; sc.part = part; showHover(); }, 150); }
+  else showHover();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && sc.key) { sc.hover[sc.prop[2]] = sc.v0; paint(sc.hover); sc.key = null; $('#scrubCard').style.display = 'none'; say(sc.prop[1] + ' put back'); return; }
+  if (e.repeat || sc.key) return;
+  const k = e.key.toUpperCase(), prop = sc.hover && PROPS[sc.part].find(p => p[0] === k);
+  if (!prop) { const t = TOOLS.find(t => t && t !== '|' && t[3] && t[2] === (e.shiftKey ? 'Shift+' + k : k)); if (t && !e.ctrlKey) setTool(t[0], t[1]); return; }
+  e.preventDefault(); sc.key = k; sc.prop = prop; sc.x0 = sc.x; sc.v0 = sc.hover[prop[2]];
+  if (selected !== sc.hover) select(sc.hover.id);
+  $('#scrubChip').style.display = 'none';
+  Object.assign($('#scrubCard').style, {display: 'block', left: Math.min(sc.x - 110, 1130) + 'px', top: sc.y - 70 + 'px'});
+  scrubMove();
+});
+document.addEventListener('keyup', e => { if (sc.key && e.key.toUpperCase() === sc.key) { sc.key = null; $('#scrubCard').style.display = 'none'; say(sc.prop[1] + ' kept: one undo step'); showHover(); } });
+function scrubMove() {
+  const [k, name, f, mn, mx, rate, unit, dig, snaps] = sc.prop, sh = sc.hover;
+  let v = Math.max(mn, Math.min(mx, sc.v0 + (sc.x - sc.x0) * rate));
+  if (sc.shift) v = snaps.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a);
+  sh[f] = v; paint(sh);
+  const t = (v - mn) / (mx - mn) * 100;
+  $('#scName').textContent = `${sc.part === 'stroke' ? 'Outline' : 'Fill'} ${name}`; $('#scVal').textContent = v.toFixed(dig) + unit;
+  $('#scFill').style.width = t + '%'; $('#scThumb').style.left = t + '%';
+  say(`Scrubbing ${name}: move sideways · Shift snaps · release keeps · Esc puts it back`);
+}
+
+// layers
+const LAYERS = [
+  {name: 'Figure', tag: '#E5484D', rows: ['girl']},
+  {name: 'Ground', tag: '#6BBF59', rows: ['hill']},
+  {name: 'Sky', tag: '#3A86FF', active: true, rows: ['sun', {group: 'Clouds', rows: ['cloud']}, 'sky']}];
+function row(depth, html, cls = '', id = '') { return `<div class="lrow ${cls}" data-id="${id}" style="padding-left:${4 + depth * 12}px">${html}</div>`; }
+function eyeLock() { return `<img src="${icon('eye')}"><img class="off" src="${icon('lock')}">`; }
+function shapeRow(id, depth) { const s = SHAPES.find(x => x.id === id); return row(depth, `<span class="tw"></span><span class="thumb"><svg viewBox="${s.box.join(' ')}" width="16" height="12" fill="${s.fill || 'none'}" stroke="${s.stroke || 'none'}" stroke-width="6">${s.svg}</svg></span><span class="lname">${s.name}</span>${eyeLock()}`, '', id); }
+let html = '';
+for (const L of LAYERS) {
+  const n = L.rows.length;
+  html += row(0, `<span class="tag" style="background:${L.tag}"></span><span class="tw">&#9662;</span><img src="${icon('node-layer')}"><span class="lname">${L.name}</span><span class="n">${n}</span>${eyeLock()}`, L.active ? 'active' : '');
+  for (const r of L.rows) {
+    if (typeof r === 'string') html += shapeRow(r, 1);
+    else { html += row(1, `<span class="tw">&#9662;</span><img src="${icon('node-group')}"><span class="lname">${r.group}</span><span class="n">${r.rows.length}</span>${eyeLock()}`); r.rows.forEach(x => html += shapeRow(x, 2)); }
+  }
+}
+$('#layerRows').innerHTML = html;
+$$('.lrow[data-id]').forEach(r => { if (r.dataset.id) r.onclick = () => select(r.dataset.id); });
+
+// swatches
+$('#swatchRow').innerHTML = ['#000', '#fff', '#E5484D', '#FFC94D', '#6BBF59', '#3A86FF', '#9FD3FF', '#8E4EC6', '#2E7D32', '#B0C4DE', '#3A3A3A', '#FFB454'].map(c => `<i style="background:${c}" data-c="${c}"></i>`).join('');
+let colorTarget = 'fill';
+$('#tabFill').onclick = () => { colorTarget = 'fill'; $('#tabFill').classList.add('on'); $('#tabStroke').classList.remove('on'); };
+$('#tabStroke').onclick = () => { colorTarget = 'stroke'; $('#tabStroke').classList.add('on'); $('#tabFill').classList.remove('on'); };
+$$('#swatchRow i').forEach(i => i.onclick = () => {
+  const t = selected || DEFAULT; t[colorTarget] = i.dataset.c;
+  if (selected) { const g = $(`#art .shape[data-id=${selected.id}]`); g.setAttribute(colorTarget, i.dataset.c); }
+  select(selected && selected.id);
+});
+
+// drop-downs
+const MENUS = {midButton: 'midMenu', toolButton: 'toolsMenu', colorButton: 'colorCard', viewButton: 'viewMenu', panelsButton: 'panelsMenu', scriptsButton: 'scriptsMenu', appLogo: 'aboutCard'};
+function closeAll() { Object.values(MENUS).forEach(m => $('#' + m).style.display = 'none'); $$('.tb').forEach(b => b.classList.remove('open')); }
+function openMenu(btn) {
+  closeAll(); const b = $('#' + btn), m = $('#' + MENUS[btn]);
+  m.style.display = 'block';
+  if (btn !== 'appLogo') { const r = b.getBoundingClientRect(), s = $('#stage').getBoundingClientRect(); m.style.left = Math.min(r.left - s.left, 1358 - m.offsetWidth) + 'px'; b.classList.add('open'); }
+}
+for (const b of Object.keys(MENUS)) $('#' + b).onclick = e => { e.stopPropagation(); const open = $('#' + MENUS[b]).style.display === 'block'; closeAll(); if (!open) openMenu(b); };
+$$('.menu, .card').forEach(m => m.onclick = e => e.stopPropagation());
+$$('[data-close]').forEach(x => x.onclick = closeAll);
+$('#stage').addEventListener('click', closeAll);
+$('#snapButton').onclick = e => { e.stopPropagation(); $('#snapButton').classList.toggle('on'); say('Snapping ' + ($('#snapButton').classList.contains('on') ? 'on' : 'off')); };
+$$('#viewMenu .item[data-toggle]').forEach(i => i.onclick = () => {
+  const c = $('.check', i), on = !c.textContent; c.textContent = on ? '✓' : '';
+  if (i.dataset.toggle === 'graph') showGraph(on);
+  if (i.dataset.toggle === 'toolbox') { $('#leftDock').style.display = on ? 'flex' : 'none'; $('#canvas').style.left = $('#graphView').style.left = on ? '73px' : '0'; }
+  closeAll();
+});
+$$('#panelsMenu .item, #scriptsMenu .item').forEach(i => i.onclick = () => { const c = $('.check', i); if (c) c.textContent = c.textContent ? '' : '✓'; });
+function showGraph(on) {
+  $('#graphView').style.display = on ? 'block' : 'none'; $('#canvas').style.display = on ? 'none' : 'block';
+  $('.check', $('#viewMenu [data-toggle=graph]')).textContent = on ? '✓' : '';
+  say(on ? 'Graph · double-click the preview to go back to the artwork' : 'Back to the artwork');
+}
+$('#graphPreview').ondblclick = () => showGraph(false);
+
+
+
+const DOCS = [
+  {name: 'skyDreamer.curvy', open: true, dirty: true, when: 'now', art: null},
+  {name: 'logo.curvy', open: true, when: 'today 09:12', art: '<rect width="760" height="560" fill="#1E1E1E"/><circle cx="380" cy="280" r="170" fill="none" stroke="#3A86FF" stroke-width="40"/><path d="M300 280 q80 -120 160 0" stroke="#FFB454" stroke-width="40" fill="none"/>'},
+  {name: 'poster-draft.curvy', when: 'yesterday', art: '<rect width="760" height="560" fill="#F5E6C8"/><rect x="80" y="80" width="600" height="220" fill="#E5484D"/><rect x="80" y="340" width="380" height="40" fill="#3A3A3A"/><rect x="80" y="400" width="260" height="24" fill="#6A6A6A"/>'},
+  {name: 'characterRig.curvy', when: 'Dec 8', art: '<rect width="760" height="560" fill="#DDEBF7"/><circle cx="380" cy="160" r="70" fill="#FFC9A8"/><rect x="320" y="240" width="120" height="180" rx="40" fill="#8E4EC6"/><path d="M330 420 l-40 120 M430 420 l40 120" stroke="#3A3A3A" stroke-width="22"/>'},
+  {name: 'pattern-tiles.curvy', when: 'Dec 5', art: '<rect width="760" height="560" fill="#2E7D32"/>' + [...Array(24)].map((_, i) => `<circle cx="${60 + (i % 6) * 128}" cy="${70 + Math.floor(i / 6) * 140}" r="40" fill="${i % 2 ? '#FFC94D' : '#9FD3FF'}"/>`).join('')},
+  {name: 'trace-study.curvy', when: 'Dec 2', art: '<rect width="760" height="560" fill="#fff"/><path d="M0 420 L380 200 L760 420 M380 200 L380 560" stroke="#A0A0A0" stroke-width="4" fill="none"/><rect x="250" y="300" width="260" height="160" fill="none" stroke="#3A3A3A" stroke-width="6"/>'}];
+function docArt(d) { return d.art || art.innerHTML; }
+function recent() {
+  return `<span class="recent">` + DOCS.map((d, i) => `<span class="doc${i === 0 ? ' on' : ''}${d.open ? ' open' : ''}" data-doc="${i}"><svg viewBox="0 0 760 560" preserveAspectRatio="xMidYMid slice">${docArt(d)}</svg>${d.dirty ? '<span class="dirty">&bull;</span>' : ''}</span>`).join('') +
+    `<span class="add" title="New or open...">+</span><span class="more" title="All recent documents...">&#9662;</span></span>`;
+}
+function wireRecent() {
+  // macOS dock magnification: each snapshot grows with the pointer's distance, up to 2x, pushing its neighbours aside and hanging below the bar
+  const row = $('#topBarSpace .recent'); $('#topBarSpace').classList.toggle('dock', !!row); if (!row) return;
+  const docs = $$('.doc', row), W = 44, H = 28, MAX = 2.0, REACH = 110;
+  const label = $('#dockLabel'), st = $('#stage');
+  function reset() { docs.forEach(e => { e.style.width = W + 'px'; e.style.height = H + 'px'; e.classList.remove('big'); }); label.style.display = 'none'; }
+  row.onmousemove = ev => {
+    let best = null, bestD = 1e9;
+    for (const e of docs) {
+      const r = e.getBoundingClientRect(), d = Math.abs(ev.clientX - (r.left + r.width / 2));
+      const k = 1 + (MAX - 1) * Math.max(0, Math.cos(Math.min(1, d / REACH) * Math.PI / 2));
+      e.style.width = W * k + 'px'; e.style.height = H * k + 'px'; e.classList.toggle('big', k > 1.3);
+      if (d < bestD) { bestD = d; best = e; }
+    }
+    if (best && bestD < 40) {
+      const d = DOCS[best.dataset.doc], r = best.getBoundingClientRect(), sr = st.getBoundingClientRect();
+      label.innerHTML = d.name + (d.dirty ? ' <span style="color:#FFB454">&bull;</span>' : '') + `<small>${d.open ? 'open · ' : ''}${d.when}</small>`;
+      label.style.display = 'block'; label.style.left = (r.left - sr.left + r.width / 2 - label.offsetWidth / 2) + 'px'; label.style.top = (r.bottom - sr.top + 6) + 'px';
+    } else label.style.display = 'none';
+  };
+  row.onmouseleave = reset; reset();
+  docs.forEach(e => e.onclick = ev => { ev.stopPropagation(); const d = DOCS[e.dataset.doc]; say(e.dataset.doc === '0' ? d.name + ' is the current document' : (d.open ? 'Switch to ' : 'Open ') + d.name); });
+}
+
+// middle of the top bar
+let midMode = 'auto', mid = 'A';
+function n(label, val, unit) { return `<span class="num"><label>${label}</label><b data-scrub>${val}${unit || ''}</b></span>`; }
+function renderMiddle() {
+  const sp = $('#topBarSpace'), sel = window.selected || null;
+  mid = midMode !== 'auto' ? midMode : (sel || currentTool === 'pencil' || currentTool === 'paintbrush') ? 'A' : 'D';
+  $$('#midMenu .item').forEach(i => $('.check', i).textContent = i.dataset.mid === midMode ? '✓' : '');
+  const crumbs = () => `<span class="crumbs"><span>&rsaquo;</span><a>Sky</a><span>&rsaquo;</span><a class="here">Clouds</a></span>`;
+  const strip = () => {
+    if (currentTool === 'pencil' || currentTool === 'paintbrush') return `<span class="ctx"><span class="who">${currentTool === 'pencil' ? 'Freehand' : 'Paintbrush'}</span>${n('Smoothing', 40, '%')}${n('Width', 4, ' pt')}<span class="tog on">Pressure</span><span class="tog">Taper</span><span class="tog">Close</span></span>`;
+    if (!sel) return `<span class="ctx"><span class="who">Next shape</span><span style="color:#A0A0A0">fill and stroke as the colour button</span>${n('Stroke', 2, ' pt')}<span class="tog on">Into: Sky</span></span>`;
+    const [x, y, w, h] = sel.box;
+    return `<span class="ctx"><span class="who">${sel.name}</span><span style="color:#A0A0A0">${sel.kind}</span><span class="sep"></span>${n('X', x)}${n('Y', y)}${n('W', w)}${n('H', h)}${n('&ang;', 0, '&deg;')}` +
+      (sel.params ? '<span class="sep"></span>' + sel.params.map(p => n(p[0], p[1])).join('') : '') + `</span>`;
+  };
+  if (mid === 'A') sp.innerHTML = strip();
+  else if (mid === 'B') sp.innerHTML = crumbs() + `<span class="search">&#9906; Search commands, layers, shapes<span class="k">Ctrl+K</span></span>`;
+  else sp.innerHTML = recent();
+  wireRecent();
+  $$('#topBarSpace [data-scrub]').forEach(b => {
+    b.onmousedown = e => { e.stopPropagation(); const x0 = e.clientX, v0 = parseFloat(b.textContent), unit = b.textContent.replace(/^[-\d.]+/, '');
+      const mv = ev => { b.textContent = Math.round(v0 + (ev.clientX - x0) * 0.5) + unit; }; const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); };
+      addEventListener('mousemove', mv); addEventListener('mouseup', up); };
+  });
+}
+$$('#midMenu .item').forEach(i => i.onclick = () => { midMode = i.dataset.mid; closeAll(); renderMiddle(); say('Middle of the bar: ' + i.textContent.replace('strip while editing, else recent', '').trim() + ' (saved in the settings)'); });
+
+// states
+const STATES = {
+  idle: () => { select(null); },
+  selected: () => { select('sun'); },
+  mid: () => { select(null); openMenu('midButton'); },
+  tools: () => { select(null); openMenu('toolButton'); },
+  color: () => { select('sun'); openMenu('colorButton'); },
+  view: () => { openMenu('viewButton'); },
+  panels: () => { openMenu('panelsButton'); },
+  scripts: () => { openMenu('scriptsButton'); },
+  about: () => { openMenu('appLogo'); },
+  graph: () => { select('sun'); showGraph(true); }};
+$$('#states button').forEach(b => b.onclick = () => {
+  closeAll(); showGraph(false); $$('#states button').forEach(x => x.classList.toggle('on', x === b)); STATES[b.dataset.state]();
+});
+window.midReady = true; renderMiddle();
+$('#states button').click();
+</script>
+</body>
+</html>

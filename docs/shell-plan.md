@@ -1,0 +1,191 @@
+# Shell plan: top bar, toolbox, scrub HUD, Layers panel
+
+Status: **approved by the owner, 2026-12-11.** Written against curvy `v2` at `6fb7330`; rechecked 2026-12-12 against `e1c1b22` (ring designer stages 1-4, and the fixes of
+`docs/callback-and-checker-fixes-plan.md`: CQ-08 to CQ-10). Mockup: `docs/mockups/shell.html` (self-contained:
+icons and styles are embedded, so it opens anywhere; the buttons above the frame switch states). Supersedes parts of `docs/ui-design.md`
+(marked there). A working brief for Claude. **The owner makes all commits: Claude never commits or pushes.** One step per session.
+
+**Order:** now (the ring designer, WR-10 to WR-13, and the callback / checker fixes are done), before TC-01 (shape tools). Within the plan: S1, S7 (small),
+S4, S2, S3, S6, S5, then S8 (its context strip reuses S5's parameter list and S1's bar).
+
+## Why
+
+The top bar is mostly empty, the left dock is empty, v1's hold-key scrubbing and Layers panel were not brought into v2, and colour has no
+permanent place on screen. Shape editing and colour picking depend on all of these, so the shell is finished before the shape tools.
+
+## Owner's decisions (chat, 2026-12-10 and 2026-12-11)
+
+- **Top bar, far left:** the logo stays; a click opens an About card with system stats.
+- **Top bar, far right, icon buttons, left to right:** current tool (drop-down of the most used tools), the colour button (Procreate-style,
+  fill and stroke), one button for Toolbox / Graph / Timeline (drop-down), Panels (drop-down), Scripts (drop-down).
+- **Left dock:** the toolbox.
+- **HUD:** the hold-key scrubbing of `docs/mockups/scrub2.html` (main's `HoldScrub`), not a floating property box.
+- **Scrub keys:** while the scrub chip is showing, its keys scrub; while it is not, every key does its usual job (B is Freehand).
+- **Which numbers scrub:** node parameters tagged `scrub:<key>`.
+- **Right dock:** a Layers panel.
+- **Graph view:** a double-click on the document preview hides the graph and returns to the artwork.
+- **Layout button icons (2026-12-11):** Toolbox / Graph / Timeline is a window with a left column and a bottom strip; Panels is a window with a
+  right column of three lines (the old `panel-menu.svg` "..." read as "more options"). Both are drawn in the mockup; they become new files in
+  `Resources/icons`.
+- **Middle of the top bar (2026-12-11):** a small drop-down after the document name chooses what the middle shows: Automatic, the context strip,
+  path and search, or the recent documents (snapshots that magnify like the macOS dock). Not tabs, and no combinations (too crowded). The
+  default is Automatic.
+
+## Still open (decide at the step that needs it)
+
+1. Suggested extra top-bar buttons (dashed in the mockup): Snap (on/off, caret opens the Snap card), Undo / Redo. Also possible: zoom %, the active
+   layer chip, the command palette.
+2. Scrub display: `scrub2.html` variant 1 (fixed slider, mocked) or 2-4 (nib, nib + slider, quick strip).
+3. Hints: Full or Keys only (with the key rule, "Off" would switch scrubbing off; a separate on/off setting if wanted).
+4. Icons still to draw for `Resources/icons`: the two layout buttons (shapes as in the mockup), Dimension tool, Scripts (the mockup borrows
+   `fx.svg`), the middle-mode button.
+
+## Rules for every step
+
+From `CLAUDE.md` ("UI classes are views"), which `tools/checkViewOwnership.py` enforces at build time. Since CQ-08 it also parses classes
+defined in `.cpp` files and catches a lambda stored in any `std::function` member of a Component, so nothing below can hide in a source file.
+
+- A class that loads a `.newui` tree or wires views is a `newui::SubView` (or `Panel`), owned by the view it sits in. Its events are
+  `newui::Delegate`s; listeners subscribe with `connect`. Questions ("is this key mine?") are query Delegates called with `syncCallFirst`.
+- No `std::function` event members, no lambda stored in another object's event, no class of only static members, no Component in a smart
+  pointer or by value. A class named `*Model` derives from `newui::Model`.
+- State each new class's base and owner before writing it (the list below is the proposal; ask if one must differ).
+- Window placement goes through newui (`Frame::windowRect()`, added in CQ-09), not Win32 calls.
+
+| Step | New class | Base | Owner |
+|---|---|---|---|
+| S1 | `AboutCard` (versions, memory, counts, timings) | `SubView` loading `aboutCard.newui` | the canvas area, as the floating cards are |
+| S1 | system stats (memory, threads, cook and frame time) | free functions in `services/` | none |
+| S3 | `ColorButton` (fill disc, stroke ring) | `newui::Control`, painted; a placeholder in `workspace.newui` replaced with `takePlaceOf` | the top bar |
+| S5 | `SelectScrub` (hover part, chip, held-key scrub) | plain class with `// @ui role=tool:` (part of the Select tool: handles its input, draws its overlay), as `DimensionOverlay` | `SelectTool` |
+| S6 | `LayersPanel` | `Panel` | the right dock |
+| S8 | `TopBarMiddle` (mode, and one of the three below) | `SubView` | the top bar |
+| S8 | `ContextStrip`, `PathAndSearch` | `SubView` | `TopBarMiddle` |
+| S8 | `RecentDocumentsView` (dock-style snapshots) | `newui::Control`, painted | `TopBarMiddle` |
+
+## Steps
+
+Each step: mockup approved, `.newui` regenerated from it where it has one (`html-mockup-to-newui` skill), tests, tracker row closed.
+
+### S1. Top bar (WR-14)
+
+- `Resources/workspace.newui` `topBar`: replace the five text toggles (`toolbarToggle`, `propertiesToggle`, `scriptsToggle`, `graphToggle`,
+  `timelineToggle`) with `ToolbarButton`s: `toolButton`, `colorButton`, `viewButton`, `panelsButton`, `scriptsButton`. Keep `appLogo`, `appName`,
+  `documentName` (add the unsaved mark), `topBarSpace`. The old names are looked up in `workspacecontroller.cpp` (around line 507:
+  `toolbarToggle`, `propertiesToggle`, `timelineToggle`), `graphcontroller.cpp:180` (`graphToggle`) and `scriptingcontroller.cpp:437`
+  (`scriptsToggle`); they subscribe with `onClick += [this]...`, so the new buttons use `connect` instead.
+- **Drop-downs** are the existing popup menu (`PanelsController::presentMenu`, `PanelMenuEntry`; today's Panels button already uses
+  `showPanelsMenu` this way) anchored under the button. Every entry runs a
+  registered command (`view.toolbar`, `view.graph`, `view.timeline`, the panel toggles, script commands), so the key map, the palette and the rings
+  reach the same things.
+- **View button:** Toolbox / Graph / Timeline as check entries with their keys.
+- **Panels button:** each right-dock panel as a check entry (the list `PanelsController` already builds for today's Panels button), plus Reset layout.
+- **Scripts button:** recent scripts (new: a short list in the settings file), Run..., Script editor and Console as check entries, Open scripts folder.
+- **Logo:** an About card: versions (curvy, newui, jitnodes commits; Python), app and artwork memory, shapes / points, last cook, frame time,
+  threads and running tasks, Copy to clipboard. The Document panel's debugging Memory section moves here.
+- Tests: a GUI script per drop-down (opens, a check entry toggles its panel, Esc closes); unit test of the About numbers source.
+
+### S2. Current tool button (WR-15)
+
+- Shows the current tool's icon and name; follows `ToolRegistry::onCurrentChanged`.
+- Usage counts per tool in the settings file (`Settings`, saved like the snap flags); each choice adds 1 and multiplies the others by 0.98, so the
+  list follows recent habits. The drop-down lists the top 5-10 with their keys; "All tools..." opens the command palette on the Tools category.
+- Tests: counting and decay (unit), the drop-down picks a tool (GUI).
+
+### S3. Colour button (WR-16)
+
+- Two circles: the fill disc in front, the stroke ring behind; "none" drawn crossed out; a mixed selection split.
+- Shows the selection's fill and stroke, read from the fill and stroke nodes of the selected shapes; with nothing selected, the colours the next
+  shape gets (where those defaults live today: check `FreehandTool` / settings).
+- Click opens the existing `ColorPickerCard` anchored under the button, with Fill / Stroke tabs and Swap. Suggested key X swaps fill and stroke.
+- Replaces the `card.color` / `card.stroke` placeholder commands: register them for real here, so the Object ring's Color and Stroke slots
+  (now data in `Resources/rings.json5`) work too (part of WR-03).
+- Tests: the chips follow selection and undo (unit); the card edits the fill (GUI).
+
+### S4. Toolbox (WR-17)
+
+- Convert `docs/mockups/toolDock.html` (already a converter-ready mockup; `Resources/toolDock.newui` exists and is unused) into the left dock.
+- Each button is its tool's command; built tools enabled, planned ones disabled with the "not built yet" tooltip, as the planned commands do. The
+  current tool is highlighted.
+- Tests: GUI click selects the tool; a planned tool says it is not built.
+
+### S5. Scrub HUD (WR-18; corrects WR-02)
+
+Port of main's `HoldScrub` onto v2's graph, with the changes the owner chose.
+
+- **When the chip shows:** the Select tool only, after the pointer rests 150 ms on a part. The part is the outline (within half the stroke width
+  plus a tolerance) or the fill of the shape under the pointer. `CanvasView::shapeAt` gives the shape; it needs a part (outline / fill) test next
+  to it. The part is outlined dashed in amber; the chip, beside the pointer, names the part and shows its keys.
+- **Key rule:** while the chip shows, a key that is one of its keys starts a scrub and does nothing else. Otherwise the key goes to the key map as
+  usual. So the chip must be hidden whenever its keys should not scrub (another tool, a text field focused, a ring open, the pointer off the shape).
+- **Scrubbing:** hold the key and move sideways; the control is placed where the key went down and does not follow the pointer; the value comes
+  from `ScrubDrag` (the plain class CQ-07 split out of `NumberScrubber`). Shift snaps. Release: one undo step. Esc: the value goes back. A
+  keyframed parameter gets a key at the current frame (as the panels do); a parameter driven by an expression is skipped and the chip says why.
+- **Which numbers: parameter tags.** jitnodes parameters already carry tags (declared by the node type, or added by a person and saved as `ptags`),
+  and editors already read `group:`, `kind:color`, `channel:` and `unit:<step>`. Add:
+  - `scrub:<key>` on a float parameter: scrub it with that key. Range from `floatMinimum` / `floatMaximum`, speed from `unit:<step>`, optional
+    `snaps:1,2,4,8` for Shift.
+  - On a `kind:color` group: `scrub:H` hue, `scrub:S` saturation, `scrub:B` brightness (the channels are converted together); `scrub:O` on the alpha
+    channel.
+  - Declared defaults: stroke width W, stroke opacity O, stroke colour H; fill opacity O, fill colour H and B (main's set); live shapes their own
+    (Star: P points, R inner radius). A person adds more with the Node panel's tag field.
+- **Which nodes:** the hovered part picks them from the shape's chain: the outline shows the stroke nodes' tagged parameters, the fill the fill
+  nodes'; the shape's own nodes (generator, transform) show on both. Two parameters with one key in one context: the one later in the chain wins,
+  and the Node panel warns.
+- **Check first:** DG-24's leftover says user-added parameter tags are not saved, but jitnodes writes `ptags`. Find out whether curvy drops them,
+  because person-added scrubs depend on it.
+- Tests: tag parsing and the part's parameter list (unit); a scrub is one undo step, Esc restores, Shift snaps, B with and without the chip (GUI).
+
+### S6. Layers panel (WR-19)
+
+- A right-dock `Panel` (as `DocumentPanel`, `TransformPanel`): layers, groups and shapes as one tree, each row with a colour tag, thumbnail,
+  visibility, lock and child count; a filter field; New layer / New group / Delete buttons. Design: `shell.html` and `structure.html` view 1;
+  main's `LayersPanel` / `LayerTree` for behaviour (visibility, lock, expand, colour tag, rename).
+- It is a view of the graph: a layer or group row is an ObjectNode subnet (tag layer / group), a shape row is its node. Rows follow graph changes
+  and undo; a click selects through the `SelectionModel`; selecting on the canvas highlights the row. The active layer (where new shapes go) is
+  amber; a click on a layer row makes it active.
+- The tree is newui's `TreeView` / `TreeController` (`newui/controls.h`, around line 2683); anything it lacks (drag to reorder, per-row
+  icons for eye and lock) is added in newui, not around it.
+- Tests: rows follow add / delete / undo (unit); visibility and lock toggle, click selects (GUI).
+
+### S7. Graph preview double-click (WR-20)
+
+- In `GraphView`, a double-click on the `graphPreview` overlay runs `view.graph` (hide the graph, back to the artwork).
+- Test: GUI double-click returns to the canvas.
+
+### S8. Middle of the top bar (WR-21)
+
+- A mode button after `documentName` with a drop-down: Automatic (the default: the strip while something is selected or a drawing tool is
+  current, the recent documents otherwise), Context strip, Path and search, Recent documents. The choice is saved in the settings file.
+- **Context strip:** one line for the current tool or the selection, as `NumberScrubber`s and toggles. With a selection: name, kind, X/Y/W/H,
+  angle, then the parameters tagged `scrub:` (the same list S5's chip uses, so build that list once). A drawing tool: its main options (the same
+  `ToolOption`s as its options card). Nothing selected: the next shape's look. Fields that do not fit are dropped from the right, never wrapped.
+- **Path and search:** the isolation path (document > layer > group; in the graph, the subnet path), each step clickable to go up; a search field
+  that opens the command palette and also finds layers and shapes by name.
+- **Recent documents:** a custom view (not standard buttons) that paints snapshots newest first and magnifies them like the macOS dock while the
+  pointer moves over it (up to 2x, falling off with distance, neighbours pushed aside), drawing below the bar; the one under the pointer is named
+  with when it was last saved. Current: amber outline; unsaved: amber dot. A click opens that document; + is New / Open; the caret lists all
+  recent documents. Needs: a small PNG snapshot saved in the `.curvy` file at save time (FF-01's
+  writer). The settings have only the list's length (`Settings::recentLength`, 10), not the list: add the list (paths, newest first, saved in
+  the settings file and filled by Open and Save As), which also gives the caret's "all recent documents". The workspace holds one document at a time
+  (`WorkspaceController::document_`), so a click opens the document in place of the current one (asking to save first); the blue "open" dot
+  only matters if several open documents come later.
+- Tests: the mode is saved and restored; the strip follows selection and tool (unit); magnification and click-to-open (GUI).
+
+## Tracker
+
+Run from the repo root. The ring designer's rows are WR-10 to WR-13 (stages 1 and 2 done 2026-12-11), so `projectTracker.py nextId WR`
+should say WR-14; renumber if it does not.
+
+```
+python tools/projectTracker.py set WR-02 --appendNotes "2026-12-10: correction to the audit: hold-key scrubbing is v1 only (main's HoldScrub); v2 has the rings and the hint bar. Porting it is the shell plan's scrub step (docs/shell-plan.md S5)."
+python tools/projectTracker.py add --id WR-14 --area "Workspace & rings" --item "Shell top bar: icon buttons (View, Panels, Scripts drop-downs), logo About card with system stats (docs/shell-plan.md S1)" --status "Not Started" --notes "2026-12-10: planned." 
+python tools/projectTracker.py add --id WR-15 --area "Workspace & rings" --item "Current tool button with the most used tools (usage counts in settings) (S2)" --status "Not Started" --notes "2026-12-10: planned." 
+python tools/projectTracker.py add --id WR-16 --area "Workspace & rings" --item "Colour button: fill / stroke circles following the selection, opens the ColorPickerCard; card.color / card.stroke built (S3)" --status "Not Started" --notes "2026-12-10: planned." 
+python tools/projectTracker.py add --id WR-17 --area "Workspace & rings" --item "Toolbox in the left dock from toolDock.html (S4)" --status "Not Started" --notes "2026-12-10: planned." 
+python tools/projectTracker.py add --id WR-18 --area "Workspace & rings" --item "Scrub HUD: hold-key scrubbing of parameters tagged scrub:<key>, chip in the Select tool, chip keys win (S5)" --status "Not Started" --notes "2026-12-10: planned." 
+python tools/projectTracker.py add --id WR-19 --area "Workspace & rings" --item "Layers panel in the right dock: layers, groups and shapes as a tree of the graph (S6)" --status "Not Started" --notes "2026-12-10: planned." 
+python tools/projectTracker.py add --id WR-20 --area "Workspace & rings" --item "Graph view: double-click the preview returns to the artwork (S7)" --status "Not Started" --notes "2026-12-10: planned." 
+python tools/projectTracker.py add --id WR-21 --area "Workspace & rings" --item "Top bar middle: mode drop-down (context strip, path and search, recent documents with dock-style snapshots) (S8)" --status "Not Started" --notes "2026-12-11: planned." 
+```
+
