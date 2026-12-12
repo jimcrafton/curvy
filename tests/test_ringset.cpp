@@ -311,3 +311,140 @@ TEST(RingSetOverrides, savingNoOverridesRemovesTheFile) {
     EXPECT_FALSE(loaded.hasOverrides());
     std::filesystem::remove_all(file.parent_path());
 }
+
+namespace {
+
+    curvy::RadialRing ownRing(const std::string& id) {
+        curvy::RadialRing ring;
+        ring.id = id;
+        ring.title = "Mine";
+        ring.slots = {slot("One", "O", "a.one"), curvy::RadialSlot(), slot("Bee", "B", "b.bee"), curvy::RadialSlot()};
+        return ring;
+    }
+
+}
+
+TEST(RingSetUserRings, aRingOfYourOwnIsAddedEditedSavedAndReadBack) {
+    curvy::RingSet set = parsed(twoSlots);
+    EXPECT_EQ(set.addRing(ownRing("ring.mine")), "");
+    ASSERT_NE(set.find("ring.mine"), nullptr);
+    EXPECT_TRUE(set.isUserRing("ring.mine"));
+    EXPECT_FALSE(set.isUserRing("ring.a"));
+    EXPECT_EQ(set.find("ring.mine")->slots.size(), 3u);   // the trailing gap goes
+    EXPECT_TRUE(set.find("ring.mine")->slots[1].isGap());
+    EXPECT_EQ(set.setSlot("ring.mine", 1, slot("Two", "T", "a.two")), "");
+    EXPECT_EQ(set.setSlot("ring.mine", 2, slot("Twice", "T", "a.x")), "key T is already used by slot 1 (Two)");
+    EXPECT_EQ(set.setRing("ring.mine", std::string("Own"), std::string("Back"), std::string("a.hub")), "");
+    EXPECT_EQ(set.setContext("tracing", "ring.mine"), "");
+    EXPECT_TRUE(set.hasOverrides());
+    EXPECT_FALSE(set.isOverridden("ring.mine"));
+
+    curvy::RingSet loaded = parsed(twoSlots);
+    loaded.overridesFromText(set.overridesToText());
+    EXPECT_TRUE(loaded.problems().empty()) << loaded.problems().front().message;
+    const curvy::RadialRing* ring = loaded.find("ring.mine");
+    ASSERT_NE(ring, nullptr);
+    EXPECT_TRUE(loaded.isUserRing("ring.mine"));
+    EXPECT_EQ(ring->title, "Own");
+    EXPECT_EQ(ring->caption, "Back");
+    EXPECT_EQ(ring->hubCommand, "a.hub");
+    ASSERT_EQ(ring->slots.size(), 3u);
+    EXPECT_EQ(ring->slots[1].command, "a.two");
+    EXPECT_EQ(ring->slots[2].key, "B");
+    EXPECT_EQ(loaded.ringFor("tracing"), ring);
+}
+
+TEST(RingSetUserRings, addRingRefusesABadIdATakenIdAndBadKeys) {
+    curvy::RingSet set = parsed(twoSlots);
+    EXPECT_EQ(set.addRing(ownRing("mine")), "a ring's id starts with 'ring.' ('ring.mine')");
+    EXPECT_EQ(set.addRing(ownRing("ring.a")), "there is a ring 'ring.a' already");
+    curvy::RadialRing twice = ownRing("ring.twice");
+    twice.slots[2].key = "O";
+    EXPECT_EQ(set.addRing(twice), "key O is used twice");
+    curvy::RadialRing bad = ownRing("ring.bad");
+    bad.slots[0].key = "ab";
+    EXPECT_NE(set.addRing(bad), "");
+    curvy::RadialRing many = ownRing("ring.many");
+    many.slots.resize(curvy::RingSet::maxSlots + 1);
+    EXPECT_NE(set.addRing(many), "");
+    EXPECT_EQ(set.addRing(ownRing("ring.mine")), "");
+    EXPECT_EQ(set.addRing(ownRing("ring.mine")), "there is a ring 'ring.mine' already");
+    EXPECT_EQ(set.rings().size(), 3u);
+}
+
+TEST(RingSetUserRings, removingARingClearsWhatOpenedIt) {
+    curvy::RingSet set = parsed(twoSlots, R"(page: "ring.a")");
+    ASSERT_EQ(set.addRing(ownRing("ring.mine")), "");
+    curvy::RadialRing other = ownRing("ring.other");
+    other.slots[1] = slot("Mine", "M", "ring.mine");
+    ASSERT_EQ(set.addRing(other), "");
+    ASSERT_EQ(set.setSlot("ring.a", 0, slot("Mine", "M", "ring.mine")), "");
+    ASSERT_EQ(set.setContext("tracing", "ring.mine"), "");
+
+    EXPECT_EQ(set.removeRing("ring.a"), "'ring.a' is a shipped ring: reset it instead");
+    EXPECT_EQ(set.removeRing("ring.none"), "there is no ring of yours called 'ring.none'");
+    EXPECT_EQ(set.removeRing("ring.mine"), "");
+    EXPECT_EQ(set.find("ring.mine"), nullptr);
+    EXPECT_EQ(set.ringFor("tracing"), nullptr);
+    EXPECT_TRUE(set.find("ring.other")->slots[1].isGap());
+    EXPECT_TRUE(set.find("ring.a")->slots[0].isGap());
+    EXPECT_TRUE(set.problems().empty()) << set.problems().front().message;
+}
+
+TEST(RingSetUserRings, aUserRingWithAShippedIdIsIgnoredAndResetAllRemovesYourRings) {
+    curvy::RingSet set = parsed(twoSlots);
+    set.overridesFromText(R"({ version: 1, userRings: [ { id: "ring.a", title: "Clash", slots: [ { label: "X", command: "x.x" } ] },
+        { id: "ring.mine", title: "Mine", slots: [ { label: "X", command: "x.x" }, null, { label: "Y", command: "y.y" } ] }, { title: "No id" } ] })");
+    EXPECT_EQ(set.find("ring.a")->title, "A");
+    EXPECT_TRUE(mentions(set.problems(), "id of a shipped one"));
+    EXPECT_TRUE(mentions(set.problems(), "your ring file: ring 3 has no ring.* id"));
+    ASSERT_NE(set.find("ring.mine"), nullptr);
+    EXPECT_EQ(set.find("ring.mine")->slots.size(), 3u);
+    EXPECT_TRUE(set.find("ring.mine")->slots[1].isGap());
+    set.resetAll();
+    EXPECT_EQ(set.find("ring.mine"), nullptr);
+    EXPECT_FALSE(set.hasOverrides());
+}
+
+TEST(RingSetCoverage, coverageListsUnreachedSharedAndPlannedCommands) {
+    TestOwner owner;
+    curvy::CommandRegistry registry;
+    registry.add(owner.component(), "a.one", "One", "Test", [] {});
+    registry.add(owner.component(), "a.two", "Two", "Test", [] {});
+    registry.add(owner.component(), "a.keyed", "Keyed", "Test", [] {});
+    registry.add(owner.component(), "a.lost", "Lost", "Test", [] {});
+    registry.add(owner.component(), "a.hub", "Hub", "Test", [] {});
+    registry.add(owner.component(), "ring.a", "Ring a", "Test", [] {});
+    registry.add(owner.component(), "a.planned", "Planned", "Test", [] {}).planned = true;
+    registry.add(owner.component(), "a.plannedElsewhere", "Planned", "Test", [] {}).planned = true;
+    const curvy::RingSet set = parsed(R"(
+        { id: "ring.a", hub: "a.hub", slots: [ { label: "One", command: "a.one", options: "a.two" }, { label: "Two", command: "a.two" }, { label: "Later", command: "a.planned" } ] })");
+    const curvy::RingSet::Coverage coverage = set.coverage(registry, [](const std::string& id) { return id == "a.keyed"; });
+    EXPECT_EQ(coverage.unreached, std::vector<std::string>{"a.lost"});
+    ASSERT_EQ(coverage.several.count("a.two"), 1u);
+    EXPECT_EQ(coverage.several.at("a.two"), (std::vector<std::string>{"ring.a slot 0 options", "ring.a slot 1"}));
+    EXPECT_EQ(coverage.plannedInRings, std::vector<std::string>{"a.planned"});
+    EXPECT_EQ(set.uses().at("a.hub"), std::vector<std::string>{"ring.a hub"});
+}
+
+TEST(RingSet, toTextWritesTheRingsInUseAsAShippedFile) {
+    curvy::RingSet set = shipped();
+    ASSERT_EQ(set.setSlot("ring.create", 0, slot("Fit", "", "view.fitPage")), "");
+    curvy::RadialRing own;
+    own.id = "ring.mine";
+    own.slots = {slot("Fit", "", "view.fitPage")};
+    ASSERT_EQ(set.addRing(own), "");
+    curvy::RingSet reread;
+    reread.fromText(set.toText());
+    EXPECT_TRUE(reread.problems().empty()) << reread.problems().front().message;
+    EXPECT_EQ(reread.rings().size(), shipped().rings().size()) << "your own rings are left out";
+    EXPECT_EQ(reread.find("ring.create")->slots[0].command, "view.fitPage");
+    EXPECT_EQ(reread.contextRings(), shipped().contextRings());
+    for (const curvy::RadialRing& ring : shipped().rings()) {
+        const curvy::RadialRing* back = reread.find(ring.id);
+        ASSERT_NE(back, nullptr) << ring.id;
+        EXPECT_EQ(back->openAtParent, ring.openAtParent) << ring.id;
+        EXPECT_EQ(back->bottomSlot, ring.bottomSlot) << ring.id;
+        EXPECT_EQ(back->slots.size(), ring.slots.size()) << ring.id;
+    }
+}

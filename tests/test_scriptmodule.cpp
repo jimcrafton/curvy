@@ -2022,6 +2022,52 @@ TEST(ScriptModule, ringsProblemsListWhatReadingFound) {
     EXPECT_EQ(result.output, "1 error True\n");
 }
 
+TEST(ScriptModule, ringsAddAndRemoveRingsOfYourOwn) {
+    RingsHostFixture fixture;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Rings", 100.0f, 100.0f);
+    auto result = runOn(document,
+                        "import curvy.rings as rings\n"
+                        "rings.add_ring('ring.mine')\n"
+                        "m = rings.get('ring.mine')\n"
+                        "print(m.title, m.slots, m.user, rings.get('ring.create').user)\n"
+                        "rings.set_slot('ring.mine', 0, 'tool.star', label='Star', key='S')\n"
+                        "rings.add_ring('ring.copy', copy_of='ring.create', caption='More')\n"
+                        "c = rings.get('ring.copy')\n"
+                        "print(c.title, c.caption, c.hub, c.slots)\n"
+                        "rings.set_slot('ring.document', 0, 'ring.mine', label='Mine')\n"
+                        "rings.set_context('tracing', 'ring.mine')\n"
+                        "rings.remove_ring('ring.mine')\n"
+                        "print([r.id for r in rings.list()], rings.get('ring.document').slots, 'tracing' in rings.contexts())");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output,
+              "mine [] True False\n"
+              "Create More dialog.shape [Slot('Rect', 'tool.rect'), None, Slot('Line', 'tool.line')]\n"
+              "['ring.create', 'ring.document', 'ring.timeline', 'ring.copy'] [None] False\n");
+    EXPECT_EQ(fixture.changes, 6);
+    for (const char* code : {"curvy.rings.add_ring('mine')", "curvy.rings.add_ring('ring.create')", "curvy.rings.add_ring('ring.x', copy_of='ring.nope')",
+                             "curvy.rings.remove_ring('ring.create')", "curvy.rings.remove_ring('ring.nope')"}) {
+        EXPECT_FALSE(runOn(document, code).ok) << code;
+    }
+    EXPECT_EQ(fixture.changes, 6);
+}
+
+TEST(ScriptModule, aSwitchCommandSaysWhetherItIsOn) {
+    CommandHostFixture fixture;
+    bool on = true;
+    fixture.registry.add(fixture.commandOwner.component(), "snap.toggle", "Snapping on / off", "Trace", [] {}).checked = [&on] { return on; };
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Commands", 100.0f, 100.0f);
+    auto result = runOn(document, "print(curvy.commands.get('snap.toggle').checked, curvy.commands.get('edit.redo').checked)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "True None\n");
+    on = false;
+    result = runOn(document, "print(curvy.commands.get('snap.toggle').checked)");
+    EXPECT_EQ(result.output, "False\n");
+}
+
 TEST(ScriptModule, ringsWithoutAWindowSaySo) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

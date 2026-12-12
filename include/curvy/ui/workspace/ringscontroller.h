@@ -6,10 +6,12 @@
 #include "curvy/ui/graph/graphview.h"
 #include "curvy/ui/workspace/panelscontroller.h"
 #include "curvy/ui/workspace/radialmenu.h"
+#include "curvy/ui/workspace/ringdesigner.h"
 #include "curvy/ui/workspace/workspacecontext.h"
 
 #include <newui/controllers.h>
 #include <newui/delegate.h>
+#include <newui/toolframe.h>
 
 #include <cstdint>
 #include <functional>
@@ -35,8 +37,11 @@ namespace curvy {
         // A ring.* command for every ring of the set that has none yet, rings.reload and rings.resetAll.
         void registerRingCommands();
         RingSet& ringSet() override { return rings_; }
-        // Saves the overrides (nothing for a window without a settings file).
+        // Gives a ring added since startup its ring.* command and takes the command of one removed, saves the overrides (nothing for a
+        // window without a settings file) and fires onRingsChanged.
         void ringsChanged() override;
+        // The ring.* commands after startup (through CommandsController::define): added for new rings, removed for rings gone.
+        void defineRingCommands();
         // Logs what the rings ask of the commands that are not there (RingSet::check). Run once every command is registered.
         void checkRings();
         const RingSet& rings() const { return rings_; }
@@ -76,9 +81,24 @@ namespace curvy {
         // A slot's command ran and nothing else claimed the keyboard.
         newui::Delegate<RingsController> onCommandDone;
         newui::Delegate<RingsController> onUnitsChanged;
+        // The rings changed (ringsChanged ran: a script, the designer, rings.resetAll).
+        newui::Delegate<RingsController> onRingsChanged;
+
+        // The ring designer (rings.designer): a window of its own over the main one, made the first time. It edits a draft of the rings
+        // that becomes the rings in use on Save; it starts from them again each time it is shown.
+        void openDesigner();
+        // The designer, or nullptr before it was first opened.
+        RingDesigner* designer() { return designer_; }
+        newui::ToolFrame* designerFrame() { return designerFrame_; }
+        // The designer's draft becomes the rings in use, and is saved.
+        void saveDesign();
+        // A ring as it shows now: each slot's key from the key map, its label from its command when the command reports one, its switch state.
+        void fillSlots(RadialRing& ring) const;
 
     protected:
         void beforeDestruction() override;
+        // The designer frees itself once its window is gone (the main window took it down); its view goes with it.
+        void notification(newui::Component& component, Operation operation) override;
 
     private:
         newui::Point ringPoint() const;
@@ -86,6 +106,9 @@ namespace curvy {
         // Shows the ring `context` opens; says so when the ring file sets none.
         void showContext(const std::string& context, const newui::Point& at, bool byPress);
         std::string fillTitle(const std::string& title);
+        void buildDesigner();
+        // Developer builds: writes the draft over the shipped Resources/rings.json5 in the source folder. Says what it did.
+        std::string saveDefaultRings();
 
         WorkspaceContext& context_;
         GraphView& graph_;
@@ -95,6 +118,8 @@ namespace curvy {
         RadialMenu* menu_ = nullptr;
         RingSet rings_;
         std::optional<newui::Point> openedAt_;   // where the last ring opened
+        newui::ToolFrame* designerFrame_ = nullptr;   // owned by this
+        RingDesigner* designer_ = nullptr;            // the designer window's root view owns it
     };
 
 }

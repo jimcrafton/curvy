@@ -2,6 +2,7 @@
 
 #include "curvy/services/commandregistry.h"
 
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -16,6 +17,7 @@ namespace curvy {
         std::string command;          // empty: an empty position, drawn as nothing, so removing a slot moves no other slot
         std::string optionsCommand;   // when set the slot carries an option box at its outer end; tapping the box (or Shift + the key) runs this instead
         std::string shortcut;         // the command's key from the key map ("Ctrl+Z"), shown under the slot while the pointer is on it; filled in by showRing
+        bool checked = false;         // the command is a switch that is on; filled in by showRing
         bool isGap() const { return command.empty(); }
     };
 
@@ -84,15 +86,36 @@ namespace curvy {
         std::string setRing(const std::string& ring, const std::optional<std::string>& title, const std::optional<std::string>& caption,
                             const std::optional<std::string>& hub);
         std::string setContext(const std::string& context, const std::string& ring);
-        // Back to the defaults: one ring, one context, or everything.
+        // Back to the defaults: one ring, one context, or everything (everything also removes the user's own rings).
         void reset(const std::string& ring);
         void resetContext(const std::string& context);
         void resetAll();
         bool isOverridden(const std::string& ring) const;
-        bool hasOverrides() const { return !overrides_.empty() || !contextOverrides_.empty(); }
+        bool hasOverrides() const { return !overrides_.empty() || !contextOverrides_.empty() || !userRings_.empty(); }
+
+        // The rings in use as a shipped ring file (what fromText reads), the user's own rings left out: Save as default in a developer build.
+        std::string toText() const;
+
+        // The user's own rings: kept whole in the override file (`userRings`), edited with setSlot and setRing like any other. addRing refuses
+        // an id that is not ring.* or is taken, more than maxSlots slots, and a bad or repeated key. removeRing takes only a user ring: slots
+        // that opened it become gaps and a context that opened it goes back to its default.
+        std::string addRing(const RadialRing& ring);
+        std::string removeRing(const std::string& id);
+        bool isUserRing(const std::string& id) const;
+
+        // Command -> where the rings use it ("ring.create slot 3", "ring.create slot 3 options", "ring.view hub").
+        std::map<std::string, std::vector<std::string>> uses() const;
+        struct Coverage {
+            std::vector<std::string> unreached;                           // built commands no ring and no key reach (ring.* ones left out)
+            std::map<std::string, std::vector<std::string>> several;      // commands more than one place uses
+            std::vector<std::string> plannedInRings;                      // planned commands a ring shows
+        };
+        // `hasKey` says whether the key map gives a command a key.
+        Coverage coverage(const CommandRegistry& registry, const std::function<bool(const std::string&)>& hasKey) const;
 
         // The overrides as json5: { version: 1, contexts: { page: "ring.document" }, rings: [ { id: "ring.create", title: "Make",
-        // slots: [ { index: 2, label: "Arc", key: "A", command: "tool.arc" }, { index: 5 } ] } ] }. overridesFromText replaces the overrides
+        // slots: [ { index: 2, label: "Arc", key: "A", command: "tool.arc" }, { index: 5 } ] } ], userRings: [ whole rings, as the shipped file
+        // has them ] }. overridesFromText replaces the overrides
         // and skips what it cannot use (listed in problems()); an override for a ring or context the defaults lack is kept, so saving keeps it.
         std::string overridesToText() const;
         void overridesFromText(const std::string& text);
@@ -113,6 +136,7 @@ namespace curvy {
         std::map<std::string, std::string> defaultContexts_;
         std::map<std::string, Override> overrides_;              // ring id -> what the user changed
         std::map<std::string, std::string> contextOverrides_;    // context name -> ring id
+        std::vector<RadialRing> userRings_;
         std::vector<Problem> defaultProblems_;
         std::vector<Problem> overrideProblems_;
 

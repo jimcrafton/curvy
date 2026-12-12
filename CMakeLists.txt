@@ -49,6 +49,8 @@ add_library(curvy_core STATIC
     src/ui/workspace/commandpalette.cpp
     src/services/keymap.cpp
     src/services/ringset.cpp
+    src/services/ringdesignmodel.cpp
+    src/ui/workspace/ringdesigner.cpp
     src/ui/graph/geometrytable.cpp
     src/ui/swatches/colorpickercard.cpp
     src/ui/swatches/rampmodel.cpp
@@ -194,6 +196,8 @@ add_library(curvy_core STATIC
 target_include_directories(curvy_core PUBLIC include)
 target_include_directories(curvy_core PRIVATE src)
 target_compile_definitions(curvy_core PUBLIC CURVY_VERSION="${PROJECT_VERSION}")
+# Save as default in the ring designer writes the shipped Resources/rings.json5 here (developer builds only).
+target_compile_definitions(curvy_core PRIVATE CURVY_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 target_link_libraries(curvy_core PUBLIC newui lex jitnodes::jitnodes jitnodesPython pybind11::embed zlib_static windowscodecs ole32)
 
 if(CURVY_GUI_AUTOMATION)

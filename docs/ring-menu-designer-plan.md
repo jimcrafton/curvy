@@ -196,6 +196,89 @@ panel or window, opened by a command (debug builds at first).
 Acceptance: a GUI script that drags a command into a slot, saves, reloads, opens the ring on the canvas and checks the slot; a coverage test
 against a known registry.
 
+**Stage 3 mockup (2026-12-11, WR-12): `docs/mockups/ringDesigner.html`.** A new file rather than an extension of `ringMenus.html`: that page is
+the 2026-11 trace-ring study with its own drawing simulation, and links to the new one. Playable in a browser with the real `Resources/rings.json5`
+and the commands of `docs/command-index.md`; `#ring=ring.view&live` opens a ring with the live state shown, `&try` starts Try it.
+
+- **A window of its own**, 1180 x 760: title bar (Undo / Redo of the designer's own history), three columns, footer (status, Show file, Revert,
+  Save as default, Save).
+- **Left**: the rings grouped by the context that opens them, sub-rings nested under the ring whose slot or hub opens them, then "nothing opens
+  these"; an amber dot marks a changed ring, a "yours" badge a ring the user made. New / Duplicate / Delete (Delete only for the user's own rings;
+  a shipped ring is reset instead). Below it the seven contexts, each with a drop-down of rings and a reset button.
+- **Centre**: the ring as `RadialMenu` draws it (`ringPreview` is an empty view the real menu goes into). Click a slot or the hub to inspect it;
+  drag a slot onto another to swap, out of the ring to make it a gap; drop a command on a slot or gap; double-click a sub-ring slot to go to that
+  ring. Gaps show as dashed outlines here only. Planned commands are dashed, unknown ones red, changed slots carry an amber dot, and the slot
+  index is beside each slot. The bar above says the slot count and warns when it differs from the shipped ring (every direction moved).
+  **Add slot** appends a gap. **Live state** shows what the editor would: dimmed when disabled, the command's own label (Curves / Keys), the
+  filled-in title, the key map's shortcut under the slot, and a **checked state: green fill and a tick** for toggles that are on (rulers,
+  snapping, dimensions, ...). **Try it** makes the preview behave like the real ring (tap or key; Shift + key or the box for the option box;
+  sub-rings and Back navigate) and the footer says which command would run instead of running it; Esc ends it.
+- **Inspector** under the ring: Hub (title, caption, command; where it opens, read-only; Reset ring) and Slot (label, key, command, option box;
+  "shipped" / "changed" / "yours"; what the shipped slot was; Make gap, Reset slot). A key already used in the ring is refused with a message.
+- **Right**, three tabs: **Commands** (search, category, planned badge, the key, how many slots use it; drag or double-click), **Coverage**
+  (reached by nothing, in several rings, planned and in a ring), **Problems** (the `RingSet::check` rules, live).
+- **Show file** shows the override file a save would write (`RingSet::overridesToText`'s shape); Save as default (debug builds) would write the
+  whole set to `Resources/rings.json5`.
+
+Owner decisions 2026-12-11: **1** user rings (New / Duplicate / Delete) are built in stage 3; **2** a window; **3** the checked look is
+approved (green fill and a tick); **4** `openAt` and `bottomSlot` stay read-only.
+
+The questions as asked:
+
+1. **New / Duplicate / Delete rings.** Stage 2 overrides cannot add a ring: an override for an id the defaults lack is kept but not applied.
+   Building these needs user rings in `RingSet` (a whole ring in the override file, its `ring.*` command registered on load). In stage 3, or
+   leave the three buttons out until stage 4?
+2. **Window or dock panel.** The mockup is a window (the ring needs room). A panel in the right dock would be narrower than the inspector needs.
+3. **The checked state look** (green fill and a tick, as `ringMenus.html` drew the snap toggles) is what every ring would show once commands
+   report it. Approve, or another look?
+4. **Overridable fields.** `openAt` and `bottomSlot` cannot be overridden (stage 2); the inspector shows them read-only. Keep it so?
+
+The owner added while it was being built: it could be a non-modal dialog. It is one: a `newui::ToolFrame` (non-modal, owned by the main window,
+always above it, no taskbar button, its close button hides it so the draft is kept), the kind of window the graph's Data table uses.
+
+**Stage 3 as built (2026-12-11, WR-12).**
+
+- **User rings in `RingSet`**: `addRing` / `removeRing` / `isUserRing`, kept whole in `rings.json5` under `userRings` (`readRing` / `writeRing`,
+  the shipped file's shape). setSlot and setRing edit them in place (no override). A user ring with a shipped ring's id is ignored with a warning.
+  removeRing turns slots that opened it into gaps (an override for a shipped ring) and drops a context that named it. `resetAll` removes them.
+  `RingSet::uses()` and `coverage(registry, hasKey)` (built commands no ring and no key reach, commands in several places, planned commands a
+  ring shows) are plain functions with tests. `toText()` writes the rings in use as a shipped file (Save as default).
+- **Checked state**: `CommandRegistry::Entry::checked`; `showRing` fills `RadialSlot::checked`; `RadialMenu` draws a checked slot in the new
+  `Theme::on` green with a tick before its label. The seven switches report it (`snap.toggle`, `view.toggleRulers`, `view.toggleGuides`,
+  `view.lockGuides`, `view.toggleDimensions`, `view.toggleTrace`, `trace.toggleGuides`). Python `Command.checked`.
+- **Commands for late rings**: `RingsController::defineRingCommands` (through `CommandsController::define`, which now returns the entry) adds a
+  `ring.*` command for a ring made after startup and removes the command of one removed; `ringsChanged` runs it and fires `onRingsChanged`.
+  `rings.reload` uses it too (it called `add` after `registerActions`, which only works before).
+- **`RingDesignModel`** (`services`, a `newui::Model`): the draft (a `RingSet` copy), the ring and slot picked, `shownRing()` (with the gaps Add
+  slot made, which the draft drops until a command fills one), every edit one undo step (a whole `RingSet` copy, small), `unsaved()` against the
+  last `start` / `markSaved`.
+- **`RingDesigner`** (`ui/workspace`, a `SubView`): loads `Resources/ringDesigner.newui` (converted from the mockup with `--fragment`; the
+  Coverage and Problems pages are now hidden by the mockup's script, because the converter drops `display:none`). The preview is the real
+  `RadialMenu` in a new **design mode** (`design(ring, picked)`: stays open, gaps drawn as outlines with a +, the picked slot lit, a press picks
+  (`onPicked`), a drag from one slot onto another swaps them (`onMoved`), `setDropTarget` lights the slot under a dragged command).
+  **Try it** opens it as the real ring; `onCommand` says what would run, a sub-ring of the draft opens in its place.
+- **`RingsController`** owns the window (`openDesigner`, command `rings.designer`): Save copies the draft into the rings in use and runs
+  `ringsChanged`; Revert starts the draft again; a change made elsewhere (a script, `rings.resetAll`) reaches the designer when it holds
+  nothing unsaved. Show file puts the draft's override text in the message log. Save as default writes `Resources/rings.json5` in the source
+  folder (`CURVY_SOURCE_DIR`), only in a build without `NDEBUG`; the button is hidden otherwise.
+
+Differences from the mockup, to look at in the real window:
+
+- The ring list is flat (title, id, "(changed)" / "(yours)"), not grouped by context.
+- A context's ring is changed by picking the ring and double-clicking the context row (no drop-down per row).
+- A dragged slot dropped outside the ring does not make a gap (Make gap does); a double click on a sub-ring slot does not navigate (Try it does).
+- No changed-slot dots, slot numbers or a slot-count warning in the preview yet.
+
+Tests: `RingSetUserRings.*` (4), `RingSetCoverage.*`, `RingSet.toTextWritesTheRingsInUseAsAShippedFile`, `RingDesignModel.*` (8),
+`RingsOverridesTest.aRingOfYourOwnGetsItsCommandAndLosesItWhenRemoved`, `RingsOverridesTest.theDesignerEditsADraftThatSaveMakesTheRingsInUse`,
+`RingsControllerTest.aSwitchThatIsOnIsCheckedInTheRing`, `ScriptModule.ringsAddAndRemoveRingsOfYourOwn`, `ScriptModule.aSwitchCommandSaysWhetherItIsOn`.
+Acceptance GUI script `tests/gui/test_curvy_ringdesigner.py` (2026-12-11, OK): opens the designer from the palette, types "hide rulers" in the
+command search, drags the first row onto the New ring's bottom slot (slot 3, key 4), checks Undo / Redo, saves, starts the editor again and
+presses Space then 4 on the canvas: the rulers toggle instead of a square document starting. Writing it found two bugs the unit test missed
+(the designer view was never made visible, and it and its preview had no size until the window was resized); the unit test checks both now.
+
+**How to open it:** the command palette (Ctrl+Shift+P), "Design the ring menus" (`rings.designer`). No key and no ring slot yet.
+
 ### Stage 4 (optional): user-facing
 
 A "Rings" page in the Settings dialog next to Keyboard, without "Save as default"; import and export of a ring set.

@@ -791,7 +791,9 @@ The editor's commands (`CommandRegistry`, docs/actions-plan.md, docs/command-ind
 - `commands.list(search=None)` returns `Command` snapshots in registration order (`id`, `title`, `category`, `enabled`, `shortcuts`: context to key names);
   `search` is `CommandRegistry::search` (every word, case-insensitive). `commands.get(id)` returns one (ValueError for an unknown id).
   `label` (2026-12-11) is what `CommandRegistry::Entry::label` reports now, the text a ring slot running the command shows (the timeline's Curves / Keys),
-  `''` for a command that reports none. Test: `ScriptModule.aCommandGivesTheLabelItReportsNow`.
+  `''` for a command that reports none. Test: `ScriptModule.aCommandGivesTheLabelItReportsNow`. `checked` (2026-12-11, WR-12) is, for a switch
+  (`CommandRegistry::Entry::checked`: Snapping, Rulers, Guides, Lock guides, Dimensions, Trace layer, Perspective guides), whether it is on now, the
+  state a ring draws as a green slot with a tick; None for a command that is not a switch. Test: `ScriptModule.aSwitchCommandSaysWhetherItIsOn`.
 - `commands.run(id)` runs the command as if its key had been pressed. ValueError for an unknown id, RuntimeError when it is disabled (a command with no
   document open, for example). It skips the busy gate that the UI applies (a running script is the busy task), and `edit.undo` / `edit.redo` are refused
   (ValueError): use `doc.undo()` / `doc.redo()`, which end and restart the script's one undo step. A command that replaces the document (`file.open`, the
@@ -863,7 +865,12 @@ The ring menus (`RingSet`, `include/curvy/services/ringset.h`; docs/ring-menus.m
   the last adds slots (gaps between), a key is one capital letter or digit not used by another slot of the ring. Setting what the shipped ring has drops
   the override. `rings.set_ring(ring, title=None, caption=None, hub=None)` changes the hub; None leaves a field.
 - `rings.contexts()` is `{context: ring id}`; `rings.set_context(context, ring)` makes a context open another ring.
-- `rings.reset(ring)`, `rings.reset_context(context)` and `rings.reset_all()` put things back as shipped.
+- `rings.reset(ring)`, `rings.reset_context(context)` and `rings.reset_all()` put things back as shipped (`reset_all` also removes your own rings).
+- Rings of your own (2026-12-11, WR-12): `rings.add_ring(id, title=None, caption='', hub='', copy_of=None)` adds one (`RingSet::addRing`), empty or
+  with `copy_of` a copy of another ring's slots and hub; its id (`'ring.mine'`) is also the command that opens it, registered at once
+  (`RingsController::defineRingCommands`). `rings.remove_ring(id)` removes one: slots that opened it become gaps and a context that opened it opens its
+  shipped ring again. ValueError for an id that is not `ring.*` or is taken, and for removing a shipped ring. `Ring.user` is True for one of yours.
+  They are kept whole in `rings.json5` under `userRings`.
 - `rings.problems()` lists what reading the two files found, as `(ring id or '', message, 'error' or 'warning')`.
 
 How it reaches the window: `ScriptRings` (in `scriptmodule.h`) is an interface, `ringSet()` and `ringsChanged()`. `RingsController` implements it, sets itself
@@ -873,7 +880,7 @@ with `setScriptRingsHost(this)` in its constructor and clears itself in `beforeD
 
 Tests (`tests/test_scriptmodule.cpp`, `RingsHostFixture`, a `ScriptRings` with three rings): `ScriptModule.ringsListAndGetDescribeTheRings`,
 `ringsSetSlotChangesOneSlotAndKeepsTheShippedOne`, `ringsSetRingChangesTheHub`, `ringsSetContextMakesAPlaceOpenAnotherRing`, `ringsResetPutsOneRingOrAllBack`,
-`ringsProblemsListWhatReadingFound`, `ringsWithoutAWindowSaySo`.
+`ringsProblemsListWhatReadingFound`, `ringsAddAndRemoveRingsOfYourOwn`, `ringsWithoutAWindowSaySo`.
 
 ### Message log and background tasks: `curvy.log`, `curvy.messages`, `curvy.tasks` (2026-11-30)
 

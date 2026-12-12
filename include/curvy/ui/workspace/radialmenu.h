@@ -57,6 +57,18 @@ namespace curvy {
         // stays open); the answer starts true. Nobody answers: every command is enabled.
         newui::Delegate<RadialMenu, const std::string&, bool&> isEnabled;
         bool commandEnabled(const std::string& command);
+
+        // Design mode (the ring designer's preview): the ring stays open in the middle of the view, gaps are drawn as outlines and the slot
+        // `picked` (radiallayout::hub for the hub) is lit. A press picks a slot or the hub (onPicked), a drag from one slot to another moves
+        // it (onMoved), and nothing runs.
+        void design(const RadialRing& ring, int picked);
+        bool designing() const { return designing_; }
+        // The slot a command dragged from elsewhere would land on, lit while it is over it; radiallayout::outside for none.
+        void setDropTarget(int slot);
+        // The slot, the hub or outside at a point of this view.
+        int slotAtPoint(const newui::Point& pt) const { return hitAt(pt); }
+        newui::Delegate<RadialMenu, int> onPicked;
+        newui::Delegate<RadialMenu, int, int> onMoved;
         // Where the option box of the slot last chosen through its options command sat (the menu's own pixels, the ring's centre included):
         // the point a card opened by that command should sit beside, so the pointer has no distance to travel.
         const newui::Point& optionAnchor() const { return optionAnchor_; }
@@ -77,6 +89,10 @@ namespace curvy {
         bool open_ = false;
         bool openedByPress_ = false;
         int hot_ = radiallayout::outside;
+        bool designing_ = false;
+        int picked_ = radiallayout::outside;
+        int pressed_ = radiallayout::outside;   // design mode: the slot a press started on
+        int dropTarget_ = radiallayout::outside;
     };
 
 }

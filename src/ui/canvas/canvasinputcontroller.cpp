@@ -160,7 +160,7 @@ namespace curvy {
             context_.canvas.setRulersVisible(context_.settings.rulersVisible);
             settingsController_.save();
             context_.model.say(context_.settings.rulersVisible ? "Rulers shown" : "Rulers hidden");
-        });
+        }).checked = [this] { return context_.settings.rulersVisible; };
     }
 
     void CanvasInputController::registerDimensionsCommand() {
@@ -168,16 +168,20 @@ namespace curvy {
             context_.settings.showDimensions = !context_.settings.showDimensions;
             settingsController_.save();
             context_.model.say(context_.settings.showDimensions ? "Dimensions while drawing: on" : "Dimensions while drawing: off");
-        });
+        }).checked = [this] { return context_.settings.showDimensions; };
     }
 
     void CanvasInputController::registerGuideCommands() {
-        const auto guide = [this](const char* id, const char* title) {
+        const auto guide = [this](const char* id, const char* title) -> CommandRegistry::Entry& {
             const std::string command = id;
-            commands_.add(*this, id, title, "View", [this, command] { runGuideCommand(command); });
+            return commands_.add(*this, id, title, "View", [this, command] { runGuideCommand(command); });
         };
-        guide("view.toggleGuides", "Show / hide guides");
-        guide("view.lockGuides", "Lock / unlock guides");
+        guide("view.toggleGuides", "Show / hide guides").checked = [this] {
+            return context_.model.documentOpen() && context_.document.guidesVisible();
+        };
+        guide("view.lockGuides", "Lock / unlock guides").checked = [this] {
+            return context_.model.documentOpen() && context_.document.guidesLocked();
+        };
         guide("view.clearGuides", "Delete all guides");
         guide("view.resetRulerOrigin", "Reset the ruler origin");
     }
@@ -246,7 +250,7 @@ namespace curvy {
             context_.settings.snap.enabled = !context_.settings.snap.enabled;
             settingsController_.save();
             context_.model.say(context_.settings.snap.enabled ? "Snapping on" : "Snapping off");
-        });
+        }).checked = [this] { return context_.settings.snap.enabled; };
         commands_.add(*this, "options.snap", "Snap options", "Trace", [this] { showToolOptions("snap", ringAnchorPoint()); });
     }
 

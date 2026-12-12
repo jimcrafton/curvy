@@ -39,7 +39,7 @@ namespace curvy {
         void registerActions();
 
         // Adds a command, or starts an existing one over, with its default keys and Action, while the window is up.
-        void define(newui::Component& owner, const std::string& id, const std::string& title, const std::string& category,
+        CommandRegistry::Entry& define(newui::Component& owner, const std::string& id, const std::string& title, const std::string& category,
                     std::function<void()> handler, std::vector<CommandRegistry::Binding> bindings);
         // Removes a command with its Action and default keys; nothing when there is none.
         void undefine(const std::string& id);

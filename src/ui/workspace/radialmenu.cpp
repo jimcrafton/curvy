@@ -66,12 +66,33 @@ namespace curvy {
         center_ = Point(float(x), float(y));
         hot_ = radiallayout::hub;
         open_ = true;
+        designing_ = false;
         setVisible(true);
         style().markDirty();
     }
 
+    void RadialMenu::design(const RadialRing& ring, int picked) {
+        ring_ = ring;
+        picked_ = picked;
+        designing_ = true;
+        open_ = true;
+        openedByPress_ = false;
+        pressed_ = radiallayout::outside;
+        const Rect client = getClientBounds();
+        center_ = Point(client.left() + client.width() * 0.5f, client.top() + client.height() * 0.5f);
+        setVisible(true);
+        style().markDirty();
+    }
+
+    void RadialMenu::setDropTarget(int slot) {
+        if (slot != dropTarget_) {
+            dropTarget_ = slot;
+            style().markDirty();
+        }
+    }
+
     void RadialMenu::close() {
-        if (!open_) {
+        if (!open_ || designing_) {
             return;
         }
         open_ = false;
@@ -151,6 +172,14 @@ namespace curvy {
         if (!open_) {
             return SyncReturn::Ignored;
         }
+        if (designing_) {
+            const int hit = hitAt(pt);
+            pressed_ = hit;
+            if (hit != radiallayout::outside) {
+                onPicked(*this, hit);
+            }
+            return SyncReturn::Handled;
+        }
         if (const int box = optionBoxAt(pt); box >= 0) {
             choose(box, true);
             return SyncReturn::Handled;
@@ -177,6 +206,15 @@ namespace curvy {
     }
 
     SyncReturn RadialMenu::handleMouseUp(View&, const Point& pt, std::uint32_t, std::uint32_t) {
+        if (open_ && designing_) {
+            const int from = pressed_;
+            pressed_ = radiallayout::outside;
+            const int to = hitAt(pt);
+            if (from >= 0 && to >= 0 && to != from) {
+                onMoved(*this, from, to);
+            }
+            return SyncReturn::Handled;
+        }
         if (!open_ || !openedByPress_) {
             return SyncReturn::Ignored;
         }
@@ -206,28 +244,42 @@ namespace curvy {
 
         for (int i = 0; i < count; ++i) {
             const RadialSlot& slot = ring_.slots[std::size_t(i)];
-            if (slot.isGap()) {
-                continue;
-            }
             const Point at = radiallayout::slotCenter(i, count, ring_.phase());
             const double w = radiallayout::slotWidth, h = radiallayout::slotHeight;
             const double x = cx + double(at.x) - w * 0.5, y = cy + double(at.y) - h * 0.5;
+            if (slot.isGap()) {
+                if (designing_) {
+                    // An empty position the designer can pick and fill: a faint outline, lit when picked or under a dragged command.
+                    const bool lit = i == picked_ || i == dropTarget_;
+                    ctx.set_stroke_style(lit ? rgb(theme.accent) : BLRgba32(Theme::argb(theme.border, 0xA0)));
+                    ctx.set_stroke_width(lit ? 2.0 : 1.0);
+                    ctx.stroke_round_rect(BLRoundRect(x + 0.5, y + 0.5, w - 1.0, h - 1.0, h * 0.5));
+                    if (blFont != nullptr && blFont->is_valid()) {
+                        const double plus = double(font.measureText("+").width);
+                        ctx.set_fill_style(BLRgba32(Theme::argb(theme.textMuted, 0xA0)));
+                        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(x + (w - plus) * 0.5, y + h * 0.5 + 4.0)), *blFont, "+", 1);
+                    }
+                }
+                continue;
+            }
             const bool enabled = commandEnabled(slot.command);
-            const bool hot = i == hot_ && enabled;   // a slot that does nothing never lights up
+            // A slot that does nothing never lights up; in design mode the slot picked, or the one a dragged command is over, does.
+            const bool hot = designing_ ? (i == picked_ || i == dropTarget_) : (i == hot_ && enabled);
             const auto faded = [enabled](std::uint32_t color) { return enabled ? rgb(color) : BLRgba32(Theme::argb(color, 0x70)); };
-            ctx.set_fill_style(hot ? rgb(theme.accent) : faded(theme.slot));
+            const bool on = slot.checked && !hot;
+            ctx.set_fill_style(hot ? rgb(theme.accent) : on ? faded(theme.on) : faded(theme.slot));
             ctx.fill_round_rect(BLRoundRect(x, y, w, h, h * 0.5));
-            ctx.set_stroke_style(hot ? rgb(theme.accent) : faded(theme.border));
+            ctx.set_stroke_style(hot ? rgb(theme.accent) : on ? faded(theme.on) : faded(theme.border));
             ctx.set_stroke_width(1.0);
             ctx.stroke_round_rect(BLRoundRect(x + 0.5, y + 0.5, w - 1.0, h - 1.0, h * 0.5));
             if (blFont != nullptr && blFont->is_valid()) {
                 // A small key chip, then the label; the content sits in the part of the pill the option box (at the outer end) leaves free.
-                constexpr double chip = 17.0, gap = 6.0, boxZone = 26.0;
+                constexpr double chip = 17.0, gap = 6.0, boxZone = 26.0, tick = 10.0;
                 const bool isSubRing = slot.command.rfind("ring.", 0) == 0;
                 const bool hasBox = !slot.optionsCommand.empty() || isSubRing;
                 const bool left = radiallayout::slotOnLeft(i, count, ring_.phase());
                 const double labelWidth = double(font.measureText(slot.label).width);
-                const double contentWidth = (slot.key.empty() ? 0.0 : chip + gap) + labelWidth;
+                const double contentWidth = (slot.key.empty() ? 0.0 : chip + gap) + (slot.checked ? tick + gap : 0.0) + labelWidth;
                 const double zoneLeft = x + h * 0.35 + (hasBox && left ? boxZone : 0.0);
                 const double zoneRight = x + w - h * 0.35 - (hasBox && !left ? boxZone : 0.0);
                 double tx = zoneLeft + (zoneRight - zoneLeft - contentWidth) * 0.5;
@@ -239,7 +291,18 @@ namespace curvy {
                     ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(tx + (chip - keyWidth) * 0.5, y + h * 0.5 + 3.5)), *blSmall, slot.key.c_str(), slot.key.size());
                     tx += chip + gap;
                 }
-                ctx.set_fill_style(hot ? rgb(theme.onAccent) : faded(enabled ? theme.textPrimary : theme.textMuted));
+                if (slot.checked) {
+                    const double ty = y + h * 0.5;
+                    BLPath mark;
+                    mark.move_to(tx, ty);
+                    mark.line_to(tx + tick * 0.38, ty + tick * 0.36);
+                    mark.line_to(tx + tick, ty - tick * 0.42);
+                    ctx.set_stroke_style(on || hot ? rgb(theme.onAccent) : faded(theme.on));
+                    ctx.set_stroke_width(2.0);
+                    ctx.stroke_path(mark);
+                    tx += tick + gap;
+                }
+                ctx.set_fill_style(hot || on ? rgb(theme.onAccent) : faded(enabled ? theme.textPrimary : theme.textMuted));
                 ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(tx, y + h * 0.5 + 4.0)), *blFont, slot.label.c_str(), slot.label.size());
                 if (isSubRing && slot.optionsCommand.empty()) {
                     // Right-pointing arrow at the outer end marks a slot that opens another ring.
@@ -281,10 +344,11 @@ namespace curvy {
         }
 
         const bool hubEnabled = ring_.hubCommand.empty() || commandEnabled(ring_.hubCommand);
-        ctx.set_fill_style(hot_ == radiallayout::hub && hubEnabled ? rgb(theme.slot) : rgb(theme.bgSurface));
+        const bool hubLit = designing_ ? picked_ == radiallayout::hub : hot_ == radiallayout::hub && hubEnabled;
+        ctx.set_fill_style(hubLit ? rgb(theme.slot) : rgb(theme.bgSurface));
         ctx.fill_circle(BLCircle(cx, cy, radiallayout::hubRadius));
         ctx.set_stroke_style(rgb(theme.highlight));
-        ctx.set_stroke_width(2.0);
+        ctx.set_stroke_width(designing_ && hubLit ? 4.0 : 2.0);
         ctx.stroke_circle(BLCircle(cx, cy, radiallayout::hubRadius - 1.0));
         if (blFont != nullptr && blFont->is_valid()) {
             const float titleWidth = font.measureText(ring_.title).width;

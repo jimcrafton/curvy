@@ -170,6 +170,91 @@ TEST_F(RingsOverridesTest, aChangeIsSavedAndResetAllRemovesTheFile) {
     EXPECT_EQ(controller().rings().find("ring.new")->title, controller().rings().findDefault("ring.new")->title);
 }
 
+TEST_F(RingsOverridesTest, aRingOfYourOwnGetsItsCommandAndLosesItWhenRemoved) {
+    curvy::RadialRing ring;
+    ring.id = "ring.mine";
+    ring.title = "Mine";
+    ring.slots = {curvy::RadialSlot{"Fit", "F", "view.fitPage"}};
+    ASSERT_EQ(controller().ringSet().addRing(ring), "");
+    int heard = 0;
+    const newui::ScopedConnection watch = controller().onRingsChanged.add([&heard](curvy::RingsController&) {
+        ++heard;
+        return newui::SyncReturn::Handled;
+    });
+    controller().ringsChanged();
+    EXPECT_EQ(heard, 1);
+    ASSERT_TRUE(window().commands().has("ring.mine"));
+    window().runCommand("ring.mine");
+    EXPECT_TRUE(controller().menu().isOpen());
+    EXPECT_EQ(controller().menu().ring().title, "Mine");
+    controller().menu().close();
+    ASSERT_EQ(controller().ringSet().removeRing("ring.mine"), "");
+    controller().ringsChanged();
+    EXPECT_FALSE(window().commands().has("ring.mine"));
+    EXPECT_TRUE(window().commands().has("ring.new"));
+}
+
+TEST_F(RingsOverridesTest, theDesignerEditsADraftThatSaveMakesTheRingsInUse) {
+    window().runCommand("rings.designer");
+    curvy::RingDesigner* designer = controller().designer();
+    ASSERT_NE(designer, nullptr);
+    ASSERT_NE(controller().designerFrame(), nullptr);
+    EXPECT_TRUE(controller().designerFrame()->isVisible());
+    EXPECT_TRUE(designer->isVisible()) << "a SubView starts hidden";
+    EXPECT_GT(designer->bounds().size().width, 0.0f) << "it fills the window from the start";
+    EXPECT_GT(designer->preview().bounds().size().width, 0.0f) << "the ring preview fills its place from the start";
+    curvy::RingDesignModel& model = designer->model();
+    model.selectRing("ring.create");
+    ASSERT_EQ(model.selectedRing(), "ring.create");
+    EXPECT_TRUE(designer->preview().designing());
+
+    designer->setSearch("fit page");
+    model.selectSlot(0);
+    const std::vector<std::string>& listed = designer->listedCommands();
+    const auto fit = std::find(listed.begin(), listed.end(), "view.fitPage");
+    ASSERT_NE(fit, listed.end());
+    ASSERT_EQ(designer->putListedCommand(std::size_t(fit - listed.begin())), "");
+    EXPECT_EQ(model.ring()->slots[0].command, "view.fitPage");
+    EXPECT_NE(controller().rings().find("ring.create")->slots[0].command, "view.fitPage") << "nothing is live before Save";
+    EXPECT_TRUE(model.unsaved());
+
+    controller().saveDesign();
+    EXPECT_FALSE(model.unsaved());
+    EXPECT_EQ(controller().rings().find("ring.create")->slots[0].command, "view.fitPage");
+    curvy::RingSet reread;
+    reread.load((curvy::executableDirectory() / "Resources" / "rings.json5").u8string());
+    reread.loadOverrides((folder_ / "rings.json5").u8string());
+    EXPECT_EQ(reread.find("ring.create")->slots[0].command, "view.fitPage");
+
+    ASSERT_EQ(model.newRing(model.freeId("ring.mine"), "Mine"), "");
+    controller().saveDesign();
+    EXPECT_TRUE(window().commands().has("ring.mine"));
+    window().runCommand("rings.resetAll");
+    EXPECT_FALSE(window().commands().has("ring.mine"));
+    EXPECT_EQ(model.draft().find("ring.mine"), nullptr) << "the designer follows a change made elsewhere when it holds nothing unsaved";
+}
+
+TEST_F(RingsControllerTest, aSwitchThatIsOnIsCheckedInTheRing) {
+    window().newDocument("Rings", 612.0f, 792.0f);
+    window().runCommand("ring.view");
+    ASSERT_TRUE(controller().menu().isOpen());
+    const auto slotFor = [this](const std::string& command) {
+        for (const curvy::RadialSlot& slot : controller().menu().ring().slots) {
+            if (slot.command == command) {
+                return slot;
+            }
+        }
+        return curvy::RadialSlot();
+    };
+    const bool shown = window().settings().showDimensions;
+    EXPECT_EQ(slotFor("view.toggleDimensions").checked, shown);
+    controller().menu().close();
+    window().runCommand("view.toggleDimensions");
+    window().runCommand("ring.view");
+    EXPECT_EQ(slotFor("view.toggleDimensions").checked, !shown);
+    EXPECT_FALSE(slotFor("view.fitPage").checked);
+}
+
 // The command palette and the Keyboard page list the commands in the order they were added, whoever adds them.
 TEST_F(RingsControllerTest, theCommandsKeepTheirOrder) {
     const std::vector<std::string> expected = {

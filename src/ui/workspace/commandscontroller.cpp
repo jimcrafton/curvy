@@ -89,8 +89,8 @@ namespace curvy {
         return action;
     }
 
-    void CommandsController::define(Component& owner, const std::string& id, const std::string& title, const std::string& category,
-                                    std::function<void()> handler, std::vector<CommandRegistry::Binding> bindings) {
+    CommandRegistry::Entry& CommandsController::define(Component& owner, const std::string& id, const std::string& title, const std::string& category,
+                                                       std::function<void()> handler, std::vector<CommandRegistry::Binding> bindings) {
         CommandRegistry::Entry& entry = registry_.has(id) ? registry_.replace(owner, id, title, category, std::move(handler))
                                                           : registry_.add(owner, id, title, category, std::move(handler));
         entry.bindings = std::move(bindings);
@@ -101,6 +101,7 @@ namespace curvy {
         } else {
             makeCommandAction(entry);
         }
+        return entry;
     }
 
     void CommandsController::undefine(const std::string& id) {

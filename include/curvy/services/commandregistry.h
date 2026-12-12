@@ -36,6 +36,7 @@ namespace curvy {
             std::function<void()> handler;
             std::function<bool()> enabled;   // empty = always enabled
             std::function<std::string()> label;   // the command's short name as it is now ("Keys" / "Curves"); empty = each place's own
+            std::function<bool()> checked;        // a switch: whether it is on now (a ring draws it green with a tick); empty = not a switch
             bool allowedWhileBusy = false;   // runs while a background task is running (the rest are refused)
             std::vector<Binding> bindings;   // default keys
             bool planned = false;            // listed ahead of its implementation: always disabled, and the palette says it is not built yet

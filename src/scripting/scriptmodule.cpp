@@ -1957,6 +1957,7 @@ namespace curvy {
         struct ScriptCommand {
             std::string id, title, category, label;
             bool enabled = true;
+            std::optional<bool> checked;   // None: not a switch
             std::map<std::string, std::vector<std::string>> shortcuts;   // context -> keys
         };
 
@@ -1966,6 +1967,9 @@ namespace curvy {
             command.title = entry.title;
             command.category = entry.category;
             command.label = entry.label ? entry.label() : std::string();
+            if (entry.checked) {
+                command.checked = entry.checked();
+            }
             command.enabled = host.commandRegistry().enabled(entry.id);
             for (const KeyMap::Binding& binding : host.keyMap().bindingsFor(entry.id)) {
                 command.shortcuts[binding.context].push_back(KeyMap::formatKey(binding.key));
@@ -2160,6 +2164,8 @@ namespace curvy {
                 .def_readonly("label", &ScriptCommand::label,
                               "What a ring slot running this command shows now, when the command reports it (the timeline's Curves / Keys); '' when it does not.")
                 .def_readonly("enabled", &ScriptCommand::enabled)
+                .def_readonly("checked", &ScriptCommand::checked,
+                              "For a switch (Snapping on / off), whether it is on now: a ring shows it green with a tick. None for a command that is not a switch.")
                 .def_readonly("shortcuts", &ScriptCommand::shortcuts)
                 .def("__repr__", [](const ScriptCommand& c) { return "Command('" + c.id + "')"; });
 
@@ -2305,6 +2311,7 @@ namespace curvy {
             std::string id, title, caption, hub, openAt;
             int bottomSlot = -1;
             bool overridden = false;
+            bool user = false;
             py::list slots;
         };
 
@@ -2317,6 +2324,7 @@ namespace curvy {
             result.openAt = ring.openAtParent ? "parent" : "pointer";
             result.bottomSlot = ring.bottomSlot;
             result.overridden = set.isOverridden(ring.id);
+            result.user = set.isUserRing(ring.id);
             for (const RadialSlot& slot : ring.slots) {
                 if (slot.isGap()) {
                     result.slots.append(py::none());
@@ -2355,6 +2363,7 @@ namespace curvy {
                 .def_readonly("open_at", &ScriptRing::openAt, "'pointer', or 'parent': where the ring that opened it opened.")
                 .def_readonly("bottom_slot", &ScriptRing::bottomSlot, "The slot turned to the bottom; -1 leaves slot 0 at the top.")
                 .def_readonly("overridden", &ScriptRing::overridden)
+                .def_readonly("user", &ScriptRing::user, "True for a ring of your own (add_ring), False for one the editor ships.")
                 .def_readonly("slots", &ScriptRing::slots)
                 .def("__repr__", [](const ScriptRing& r) { return "Ring('" + r.id + "')"; });
 
@@ -2395,6 +2404,39 @@ namespace curvy {
                 host.ringsChanged();
             }, py::arg("ring"), py::arg("title") = py::none(), py::arg("caption") = py::none(), py::arg("hub") = py::none(),
                "Changes a ring's hub: its title, caption and the command tapping it runs. Arguments left None are left as they are. ValueError for an unknown ring.");
+            rings.def("add_ring", [](const std::string& id, const std::optional<std::string>& title, const std::string& caption, const std::string& hub,
+                                     const std::optional<std::string>& copyOf) {
+                ScriptRings& host = requireRings();
+                RadialRing ring;
+                if (copyOf) {
+                    const RadialRing* original = host.ringSet().find(*copyOf);
+                    if (original == nullptr) {
+                        throw std::invalid_argument("there is no ring '" + *copyOf + "'");
+                    }
+                    ring = *original;
+                    ring.openAtParent = false;
+                    ring.bottomSlot = -1;
+                }
+                ring.id = id;
+                ring.title = title.value_or(copyOf ? ring.title : id.substr(std::min<std::size_t>(5, id.size())));
+                if (!copyOf || !caption.empty()) {
+                    ring.caption = caption;
+                }
+                if (!copyOf || !hub.empty()) {
+                    ring.hubCommand = hub;
+                }
+                requireDone(host.ringSet().addRing(ring));
+                host.ringsChanged();
+            }, py::arg("id"), py::arg("title") = py::none(), py::arg("caption") = "", py::arg("hub") = "", py::arg("copy_of") = py::none(),
+               "Adds a ring of your own, with no slots, or with copy_of a copy of that ring's slots and hub. Its id ('ring.mine') is also the command "
+               "that opens it; put that command in a slot or a context to reach it. ValueError for an id that is not ring.* or is taken.");
+            rings.def("remove_ring", [](const std::string& id) {
+                ScriptRings& host = requireRings();
+                requireDone(host.ringSet().removeRing(id));
+                host.ringsChanged();
+            }, py::arg("id"),
+               "Removes a ring of your own; slots that opened it become gaps and a context that opened it opens its shipped ring again. "
+               "ValueError for a shipped ring (use reset) or an unknown one.");
             rings.def("contexts", []() { return requireRings().ringSet().contextRings(); },
                       "Which ring each place opens: {context: ring id}. The contexts, in the order the editor checks them: 'timeline', 'node', "
                       "'noDocument', 'tracing', 'overShape', 'page', 'workspace'.");
@@ -2432,7 +2474,7 @@ namespace curvy {
                 }
                 return result;
             }, "What reading the ring files found, as (ring id or '', message, 'error' or 'warning').");
-            for (const char* name : {"list", "get", "set_slot", "set_ring", "contexts", "set_context", "reset", "reset_context", "reset_all", "problems"}) {
+            for (const char* name : {"list", "get", "set_slot", "set_ring", "add_ring", "remove_ring", "contexts", "set_context", "reset", "reset_context", "reset_all", "problems"}) {
                 rings.attr(name) = guarded(rings.attr(name));
             }
         }

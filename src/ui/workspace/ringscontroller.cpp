@@ -3,7 +3,13 @@
 #include "curvy/base/units.h"
 #include "curvy/scripting/scriptconsole.h"
 
+#include <newui/automation.h>
 #include <newui/keyboard_constants.h>
+#include <newui/rootview.h>
+
+#include <filesystem>
+#include <fstream>
+#include <stdexcept>
 
 namespace curvy {
 
@@ -74,10 +80,13 @@ namespace curvy {
         if (!context_.commands.has("rings.reload")) {
             commands_.add(*this, "rings.reload", "Read the ring menus again", "Rings", [this] {
                 loadRings();
-                registerRingCommands();
+                defineRingCommands();
                 checkRings();
                 context_.model.say("Rings read again");
             });
+        }
+        if (!context_.commands.has("rings.designer")) {
+            commands_.add(*this, "rings.designer", "Design the ring menus", "Rings", [this] { openDesigner(); });
         }
         if (!context_.commands.has("rings.resetAll")) {
             commands_.add(*this, "rings.resetAll", "Put every ring menu back as shipped", "Rings", [this] {
@@ -88,11 +97,33 @@ namespace curvy {
         }
     }
 
+    void RingsController::defineRingCommands() {
+        std::vector<std::string> gone;
+        for (const CommandRegistry::Entry& entry : context_.commands.all()) {
+            if (entry.owner == this && entry.id.rfind("ring.", 0) == 0 && rings_.find(entry.id) == nullptr) {
+                gone.push_back(entry.id);
+            }
+        }
+        for (const std::string& id : gone) {
+            commands_.undefine(id);
+        }
+        for (const RadialRing& ring : rings_.rings()) {
+            if (!context_.commands.has(ring.id)) {
+                commands_.define(*this, ring.id, "Ring: " + ring.id.substr(5), "Rings", [this, id = ring.id] { openRingById(id); }, {}).allowedWhileBusy = true;
+            }
+        }
+    }
+
     void RingsController::ringsChanged() {
+        defineRingCommands();
         const std::string path = commands_.userFilePath("rings.json5");
         if (!path.empty() && !rings_.saveOverrides(path)) {
             context_.log.add(Severity::error, "rings", "cannot save " + path);
         }
+        if (designer_ != nullptr && !designer_->model().unsaved()) {
+            designer_->model().start(rings_);   // a script or rings.resetAll changed them: the designer follows unless it holds unsaved work
+        }
+        onRingsChanged(*this);
     }
 
     void RingsController::checkRings() {
@@ -166,6 +197,13 @@ namespace curvy {
     void RingsController::showRing(const RadialRing& ring, const Point& at, bool byPress) {
         RadialRing shown = ring;
         shown.title = fillTitle(ring.title);
+        fillSlots(shown);
+        openedAt_ = at;
+        menu_->open(shown, at, byPress);
+        context_.model.setRing(shown.title);
+    }
+
+    void RingsController::fillSlots(RadialRing& shown) const {
         for (RadialSlot& slot : shown.slots) {
             if (slot.isGap()) {
                 continue;
@@ -177,10 +215,102 @@ namespace curvy {
                     slot.label = label;
                 }
             }
+            slot.checked = entry != nullptr && entry->checked && entry->checked();
         }
-        openedAt_ = at;
-        menu_->open(shown, at, byPress);
-        context_.model.setRing(shown.title);
+    }
+
+    void RingsController::openDesigner() {
+        if (designerFrame_ == nullptr) {
+            buildDesigner();
+        }
+        if (!designerFrame_->isVisible()) {
+            designer_->model().start(rings_);
+            RECT owner{};
+            if (context_.frame.frameHandle() != nullptr && ::GetWindowRect(context_.frame.frameHandle(), &owner)) {
+                designerFrame_->moveTo(Rect(float(owner.left) + 60.0f, float(owner.top) + 60.0f, 1180.0f, 760.0f));
+            }
+        }
+        designerFrame_->show();
+    }
+
+    void RingsController::buildDesigner() {
+        designerFrame_ = createOwned<ToolFrame>();
+        designerFrame_->setTitle("Ring menus");
+        designerFrame_->setBounds(Rect(0.0f, 0.0f, 1180.0f, 760.0f));
+        designerFrame_->setMinimumSize(Size(900.0f, 600.0f));
+        designerFrame_->setActivatesOnClick(true);   // its fields take keystrokes
+        if (context_.frame.frameHandle() == nullptr || !designerFrame_->initialize(context_.frame.frameHandle())) {
+            throw std::runtime_error("RingsController: the ring designer window could not be created (the main window does not exist yet)");
+        }
+#ifdef CURVY_GUI_AUTOMATION
+        designerFrame_->rootView().setName("ringDesignerRoot");   // the workspace's own root is "rootview" too, and the driver finds the first
+        Automation::expose(designerFrame_->rootView());
+#endif
+        designer_ = new RingDesigner(context_.commands);
+        designerFrame_->rootView().addChild(designer_);
+        connect(designerFrame_->rootView().onSizeChanged, [this](View&, const Size& size) {
+            designer_->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
+            return SyncReturn::Handled;
+        });
+        const Rect client = designerFrame_->rootView().getClientBounds();
+        designer_->setBounds(Rect(0.0f, 0.0f, client.width(), client.height()));
+        connect(designer_->fillLive, [this](RingDesigner&, RadialRing& ring) {
+            fillSlots(ring);
+            return SyncReturn::Handled;
+        });
+        connect(designer_->hasKey, [this](RingDesigner&, const std::string& command, bool& keyed) {
+            keyed = !commands_.shortcutFor(command).empty();
+            return SyncReturn::Handled;
+        });
+        connect(designer_->onSave, [this](RingDesigner&) {
+            saveDesign();
+            return SyncReturn::Handled;
+        });
+        connect(designer_->onRevert, [this](RingDesigner&) {
+            designer_->model().start(rings_);
+            designer_->say("Back to the rings in use");
+            return SyncReturn::Handled;
+        });
+        connect(designer_->onShowFile, [this](RingDesigner&) {
+            const std::string path = commands_.userFilePath("rings.json5");
+            context_.log.add(Severity::info, "rings", (path.empty() ? std::string("your ring file") : path) + ":\n" +
+                                                         designer_->model().draft().overridesToText());
+            designer_->say(path.empty() ? "This window keeps no ring file; the draft is in the message log" : "The draft's file is in the message log");
+            return SyncReturn::Handled;
+        });
+        connect(designer_->onSaveDefault, [this](RingDesigner&) {
+            designer_->say(saveDefaultRings());
+            return SyncReturn::Handled;
+        });
+    }
+
+    void RingsController::saveDesign() {
+        if (designer_ == nullptr) {
+            return;
+        }
+        rings_ = designer_->model().draft();
+        ringsChanged();
+        designer_->model().markSaved();
+        designer_->say("Saved");
+    }
+
+    std::string RingsController::saveDefaultRings() {
+#if defined(CURVY_SOURCE_DIR) && !defined(NDEBUG)
+        const std::filesystem::path file = std::filesystem::u8path(CURVY_SOURCE_DIR) / "Resources" / "rings.json5";
+        std::ofstream out(file, std::ios::binary | std::ios::trunc);
+        out << designer_->model().draft().toText();
+        return out ? "Wrote " + file.u8string() + "; your own rings were left out" : "cannot write " + file.u8string();
+#else
+        return "Save as default is only in a developer build";
+#endif
+    }
+
+    void RingsController::notification(Component& component, Operation operation) {
+        if (operation == Operation::Removing && &component == designerFrame_) {
+            designer_ = nullptr;   // it went with the window's views
+            designerFrame_ = nullptr;
+        }
+        Controller::notification(component, operation);
     }
 
     void RingsController::openRing(bool byPress) {

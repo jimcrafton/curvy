@@ -57,6 +57,90 @@ namespace curvy {
             return std::find(RingSet::contexts().begin(), RingSet::contexts().end(), name) != RingSet::contexts().end();
         }
 
+        // One whole ring, as the shipped file and the user's own rings hold it. False when the entry has no ring.* id.
+        bool readRing(const json5::value& value, std::size_t r, RadialRing& ring, std::vector<RingSet::Problem>& problems) {
+            const json5::object_view entry(value);
+            const std::string id = text(entry["id"]);
+            if (!entry.is_valid() || !isRingCommand(id) || id.size() <= 5) {
+                problems.push_back({"", "ring " + std::to_string(r + 1) + " has no ring.* id"});
+                return false;
+            }
+            ring = RadialRing();
+            ring.id = id;
+            ring.title = text(entry["title"]);
+            ring.caption = text(entry["caption"]);
+            ring.hubCommand = text(entry["hub"]);
+            ring.openAtParent = text(entry["openAt"]) == "parent";
+            if (entry.find("bottomSlot") != entry.end() && entry["bottomSlot"].is_number()) {
+                ring.bottomSlot = entry["bottomSlot"].get<int>(-1);
+            }
+            const json5::array_view slots(entry["slots"]);
+            std::set<std::string> keys;
+            for (std::size_t s = 0; s < slots.size(); ++s) {
+                if (int(ring.slots.size()) == RingSet::maxSlots) {
+                    problems.push_back({id, "has more than " + std::to_string(RingSet::maxSlots) + " slots; the rest are left out"});
+                    break;
+                }
+                RadialSlot slot;
+                const json5::object_view fields(slots[s]);
+                if (fields.is_valid()) {
+                    slot = readSlot(fields);
+                    if (slot.isGap()) {
+                        problems.push_back({id, "slot " + std::to_string(s + 1) + " has no command; it is left empty"});
+                    }
+                } else if (!slots[s].is_null() && !slots[s].is_number()) {   // the json5 reader reads null as the number 0
+                    problems.push_back({id, "slot " + std::to_string(s + 1) + " is neither a slot nor null; it is left empty"});
+                }
+                if (!slot.key.empty() && !validKey(slot.key)) {
+                    problems.push_back({id, "slot " + slot.label + ": key \"" + slot.key + "\" is not one capital letter or digit"});
+                    slot.key.clear();
+                } else if (!slot.key.empty() && !keys.insert(slot.key).second) {
+                    problems.push_back({id, "slot " + slot.label + ": key " + slot.key + " is already used in this ring"});
+                    slot.key.clear();
+                }
+                ring.slots.push_back(slot);
+            }
+            if (ring.bottomSlot >= int(ring.slots.size())) {
+                problems.push_back({id, "bottomSlot is past the last slot"});
+                ring.bottomSlot = -1;
+            }
+            return true;
+        }
+
+        // A whole ring for the user's file: what readRing reads back. A gap is written as null.
+        void writeRing(json5::builder& b, const RadialRing& ring) {
+            b.push_object();
+            b["id"] = b.new_string(ring.id);
+            b["title"] = b.new_string(ring.title);
+            b["caption"] = b.new_string(ring.caption);
+            b["hub"] = b.new_string(ring.hubCommand);
+            if (ring.openAtParent) {
+                b["openAt"] = b.new_string("parent");
+            }
+            if (ring.bottomSlot >= 0) {
+                b["bottomSlot"] = json5::value(ring.bottomSlot);
+            }
+            b.push_array();
+            for (const RadialSlot& slot : ring.slots) {
+                if (slot.isGap()) {
+                    b += json5::value(nullptr);
+                    continue;
+                }
+                b.push_object();
+                b["label"] = b.new_string(slot.label);
+                if (!slot.key.empty()) {
+                    b["key"] = b.new_string(slot.key);
+                }
+                b["command"] = b.new_string(slot.command);
+                if (!slot.optionsCommand.empty()) {
+                    b["options"] = b.new_string(slot.optionsCommand);
+                }
+                b += b.pop();
+            }
+            b["slots"] = b.pop();
+            b += b.pop();
+        }
+
     }
 
     const std::vector<std::string>& RingSet::contexts() {
@@ -84,54 +168,13 @@ namespace curvy {
         }
         const json5::array_view rings(object["rings"]);
         for (std::size_t r = 0; r < rings.size(); ++r) {
-            const json5::object_view entry(rings[r]);
-            const std::string id = text(entry["id"]);
-            if (!entry.is_valid() || !isRingCommand(id) || id.size() <= 5) {
-                problems.push_back({"", "ring " + std::to_string(r + 1) + " has no ring.* id"});
-                continue;
-            }
-            if (findDefault(id) != nullptr) {
-                problems.push_back({id, "is defined twice; the first is kept"});
-                continue;
-            }
             RadialRing ring;
-            ring.id = id;
-            ring.title = text(entry["title"]);
-            ring.caption = text(entry["caption"]);
-            ring.hubCommand = text(entry["hub"]);
-            ring.openAtParent = text(entry["openAt"]) == "parent";
-            if (entry.find("bottomSlot") != entry.end() && entry["bottomSlot"].is_number()) {
-                ring.bottomSlot = entry["bottomSlot"].get<int>(-1);
+            if (!readRing(rings[r], r, ring, problems)) {
+                continue;
             }
-            const json5::array_view slots(entry["slots"]);
-            std::set<std::string> keys;
-            for (std::size_t s = 0; s < slots.size(); ++s) {
-                if (int(ring.slots.size()) == maxSlots) {
-                    problems.push_back({id, "has more than " + std::to_string(maxSlots) + " slots; the rest are left out"});
-                    break;
-                }
-                RadialSlot slot;
-                const json5::object_view fields(slots[s]);
-                if (fields.is_valid()) {
-                    slot = readSlot(fields);
-                    if (slot.isGap()) {
-                        problems.push_back({id, "slot " + std::to_string(s + 1) + " has no command; it is left empty"});
-                    }
-                } else if (!slots[s].is_null() && !slots[s].is_number()) {   // the json5 reader reads null as the number 0
-                    problems.push_back({id, "slot " + std::to_string(s + 1) + " is neither a slot nor null; it is left empty"});
-                }
-                if (!slot.key.empty() && !validKey(slot.key)) {
-                    problems.push_back({id, "slot " + slot.label + ": key \"" + slot.key + "\" is not one capital letter or digit"});
-                    slot.key.clear();
-                } else if (!slot.key.empty() && !keys.insert(slot.key).second) {
-                    problems.push_back({id, "slot " + slot.label + ": key " + slot.key + " is already used in this ring"});
-                    slot.key.clear();
-                }
-                ring.slots.push_back(slot);
-            }
-            if (ring.bottomSlot >= int(ring.slots.size())) {
-                problems.push_back({id, "bottomSlot is past the last slot"});
-                ring.bottomSlot = -1;
+            if (findDefault(ring.id) != nullptr) {
+                problems.push_back({ring.id, "is defined twice; the first is kept"});
+                continue;
             }
             defaults_.push_back(ring);
         }
@@ -202,6 +245,13 @@ namespace curvy {
             }
             rings_.push_back(ring);
         }
+        for (const RadialRing& ring : userRings_) {
+            if (findDefault(ring.id) != nullptr) {
+                problems_.push_back({ring.id, "your own ring has the id of a shipped one; the shipped one is used", true});
+                continue;
+            }
+            rings_.push_back(ring);
+        }
         contexts_ = defaultContexts_;
         for (const auto& [context, ring] : contextOverrides_) {
             if (find(ring) != nullptr) {
@@ -223,7 +273,7 @@ namespace curvy {
     std::string RingSet::setSlot(const std::string& ringId, int index, const RadialSlot& given) {
         const RadialRing* original = findDefault(ringId);
         const RadialRing* effective = find(ringId);
-        if (original == nullptr || effective == nullptr) {
+        if (effective == nullptr) {
             return "there is no ring '" + ringId + "'";
         }
         if (index < 0 || index >= maxSlots) {
@@ -238,6 +288,21 @@ namespace curvy {
             if (int(i) != index && !slot.key.empty() && effective->slots[i].key == slot.key) {
                 return "key " + slot.key + " is already used by slot " + std::to_string(i) + " (" + effective->slots[i].label + ")";
             }
+        }
+        if (original == nullptr) {
+            RadialRing& own = *std::find_if(userRings_.begin(), userRings_.end(), [&ringId](const RadialRing& ring) { return ring.id == ringId; });
+            if (index >= int(own.slots.size())) {
+                own.slots.resize(std::size_t(index) + 1);
+            }
+            own.slots[std::size_t(index)] = slot;
+            while (!own.slots.empty() && own.slots.back().isGap()) {
+                own.slots.pop_back();
+            }
+            if (own.bottomSlot >= int(own.slots.size())) {
+                own.bottomSlot = -1;
+            }
+            rebuild();
+            return std::string();
         }
         Override& override = overrides_[ringId];
         const bool asDefault = index < int(original->slots.size()) ? sameSlot(original->slots[std::size_t(index)], slot) : slot.isGap();
@@ -257,10 +322,18 @@ namespace curvy {
                                  const std::optional<std::string>& hub) {
         const RadialRing* original = findDefault(ringId);
         if (original == nullptr) {
-            return "there is no ring '" + ringId + "'";
+            const auto own = std::find_if(userRings_.begin(), userRings_.end(), [&ringId](const RadialRing& ring) { return ring.id == ringId; });
+            if (own == userRings_.end()) {
+                return "there is no ring '" + ringId + "'";
+            }
+            own->title = title.value_or(own->title);
+            own->caption = caption.value_or(own->caption);
+            own->hubCommand = hub.value_or(own->hubCommand);
+            rebuild();
+            return std::string();
         }
         Override& override = overrides_[ringId];
-        const auto apply = [](std::optional<std::string>& field, const std::optional<std::string>& value, const std::string& fallback) {
+        const auto apply =[](std::optional<std::string>& field, const std::optional<std::string>& value, const std::string& fallback) {
             if (value) {
                 field = *value == fallback ? std::nullopt : value;
             }
@@ -305,12 +378,126 @@ namespace curvy {
     void RingSet::resetAll() {
         overrides_.clear();
         contextOverrides_.clear();
+        userRings_.clear();
         overrideProblems_.clear();
         rebuild();
     }
 
     bool RingSet::isOverridden(const std::string& ring) const {
         return overrides_.count(ring) != 0;
+    }
+
+    bool RingSet::isUserRing(const std::string& id) const {
+        return findDefault(id) == nullptr &&
+               std::any_of(userRings_.begin(), userRings_.end(), [&id](const RadialRing& ring) { return ring.id == id; });
+    }
+
+    std::string RingSet::addRing(const RadialRing& given) {
+        if (!isRingCommand(given.id) || given.id.size() <= 5) {
+            return "a ring's id starts with 'ring.' ('ring.mine')";
+        }
+        if (find(given.id) != nullptr || findDefault(given.id) != nullptr ||
+            std::any_of(userRings_.begin(), userRings_.end(), [&given](const RadialRing& ring) { return ring.id == given.id; })) {
+            return "there is a ring '" + given.id + "' already";
+        }
+        if (int(given.slots.size()) > maxSlots) {
+            return "a ring has at most " + std::to_string(maxSlots) + " slots";
+        }
+        RadialRing ring = given;
+        std::set<std::string> keys;
+        for (RadialSlot& slot : ring.slots) {
+            if (slot.isGap()) {
+                slot = RadialSlot();
+                continue;
+            }
+            slot.shortcut.clear();
+            if (!slot.key.empty() && !validKey(slot.key)) {
+                return "a slot key is one capital letter or digit, not '" + slot.key + "'";
+            }
+            if (!slot.key.empty() && !keys.insert(slot.key).second) {
+                return "key " + slot.key + " is used twice";
+            }
+        }
+        while (!ring.slots.empty() && ring.slots.back().isGap()) {
+            ring.slots.pop_back();
+        }
+        if (ring.bottomSlot >= int(ring.slots.size())) {
+            ring.bottomSlot = -1;
+        }
+        userRings_.push_back(ring);
+        rebuild();
+        return std::string();
+    }
+
+    std::string RingSet::removeRing(const std::string& id) {
+        if (!isUserRing(id)) {
+            return findDefault(id) != nullptr ? "'" + id + "' is a shipped ring: reset it instead" : "there is no ring of yours called '" + id + "'";
+        }
+        userRings_.erase(std::remove_if(userRings_.begin(), userRings_.end(), [&id](const RadialRing& ring) { return ring.id == id; }), userRings_.end());
+        for (auto it = contextOverrides_.begin(); it != contextOverrides_.end();) {
+            it = it->second == id ? contextOverrides_.erase(it) : std::next(it);
+        }
+        for (RadialRing& ring : userRings_) {
+            for (RadialSlot& slot : ring.slots) {
+                if (slot.command == id) {
+                    slot = RadialSlot();
+                }
+            }
+            while (!ring.slots.empty() && ring.slots.back().isGap()) {
+                ring.slots.pop_back();
+            }
+        }
+        rebuild();
+        for (const RadialRing& ring : defaults_) {   // a shipped ring can only name it through an override: setSlot drops what equals the default
+            const RadialRing* effective = find(ring.id);
+            for (std::size_t i = 0; effective != nullptr && i < effective->slots.size(); ++i) {
+                if (effective->slots[i].command == id) {
+                    setSlot(ring.id, int(i), RadialSlot());
+                    effective = find(ring.id);
+                }
+            }
+        }
+        return std::string();
+    }
+
+    std::map<std::string, std::vector<std::string>> RingSet::uses() const {
+        std::map<std::string, std::vector<std::string>> found;
+        for (const RadialRing& ring : rings_) {
+            if (!ring.hubCommand.empty()) {
+                found[ring.hubCommand].push_back(ring.id + " hub");
+            }
+            for (std::size_t i = 0; i < ring.slots.size(); ++i) {
+                const RadialSlot& slot = ring.slots[i];
+                if (!slot.isGap()) {
+                    found[slot.command].push_back(ring.id + " slot " + std::to_string(i));
+                }
+                if (!slot.optionsCommand.empty()) {
+                    found[slot.optionsCommand].push_back(ring.id + " slot " + std::to_string(i) + " options");
+                }
+            }
+        }
+        return found;
+    }
+
+    RingSet::Coverage RingSet::coverage(const CommandRegistry& registry, const std::function<bool(const std::string&)>& hasKey) const {
+        const std::map<std::string, std::vector<std::string>> used = uses();
+        Coverage result;
+        for (const CommandRegistry::Entry& entry : registry.all()) {
+            const auto found = used.find(entry.id);
+            if (found == used.end()) {
+                if (!entry.planned && !isRingCommand(entry.id) && !(hasKey && hasKey(entry.id))) {
+                    result.unreached.push_back(entry.id);
+                }
+                continue;
+            }
+            if (found->second.size() > 1) {
+                result.several[entry.id] = found->second;
+            }
+            if (entry.planned) {
+                result.plannedInRings.push_back(entry.id);
+            }
+        }
+        return result;
     }
 
     std::string RingSet::overridesToText() const {
@@ -356,6 +543,39 @@ namespace curvy {
             b += b.pop();
         }
         b["rings"] = b.pop();
+        if (!userRings_.empty()) {
+            b.push_array();
+            for (const RadialRing& ring : userRings_) {
+                writeRing(b, ring);
+            }
+            b["userRings"] = b.pop();
+        }
+        b.pop();
+        json5::writer_params params;
+        std::ostringstream os;
+        json5::to_stream(os, out, params);
+        return os.str();
+    }
+
+    std::string RingSet::toText() const {
+        json5::document out;
+        json5::builder b(out);
+        b.push_object();
+        b["version"] = json5::value(1);
+        b.push_object();
+        for (const auto& [context, ring] : contexts_) {
+            if (findDefault(ring) != nullptr) {
+                b[context] = b.new_string(ring);
+            }
+        }
+        b["contexts"] = b.pop();
+        b.push_array();
+        for (const RadialRing& ring : rings_) {
+            if (findDefault(ring.id) != nullptr) {
+                writeRing(b, ring);
+            }
+        }
+        b["rings"] = b.pop();
         b.pop();
         json5::writer_params params;
         std::ostringstream os;
@@ -366,6 +586,7 @@ namespace curvy {
     void RingSet::overridesFromText(const std::string& source) {
         overrides_.clear();
         contextOverrides_.clear();
+        userRings_.clear();
         overrideProblems_.clear();
         std::vector<Problem>& problems = overrideProblems_;
         json5::document parsed;
@@ -416,6 +637,24 @@ namespace curvy {
                 overrides_[id] = override;
             }
         }
+        const json5::array_view own(object["userRings"]);
+        for (std::size_t r = 0; r < own.size(); ++r) {
+            RadialRing ring;
+            std::vector<Problem> found;
+            const bool read = readRing(own[r], r, ring, found);
+            for (Problem& problem : found) {
+                problem.message = "your ring file: " + problem.message;
+                problems.push_back(problem);
+            }
+            if (!read) {
+                continue;
+            }
+            if (std::any_of(userRings_.begin(), userRings_.end(), [&ring](const RadialRing& other) { return other.id == ring.id; })) {
+                problems.push_back({ring.id, "your ring file: is defined twice; the first is kept"});
+                continue;
+            }
+            userRings_.push_back(ring);
+        }
         rebuild();
     }
 
@@ -424,6 +663,7 @@ namespace curvy {
         if (path.empty() || !in) {
             overrides_.clear();
             contextOverrides_.clear();
+            userRings_.clear();
             overrideProblems_.clear();
             rebuild();
             return;

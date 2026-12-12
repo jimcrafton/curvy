@@ -669,13 +669,13 @@ namespace curvy {
                 document_.setTraceVisible(!document_.trace().visible());
                 model_->say(document_.trace().visible() ? "Trace layer shown" : "Trace layer hidden");
             }
-        });
+        }).checked = [this] { return model_->documentOpen() && document_.trace().visible(); };
         commands_->add(*this, "trace.toggleGuides", "Show / hide the perspective guides", "Trace", [this] {
             if (model_->documentOpen()) {
                 document_.setTraceGuidesVisible(!document_.trace().guidesVisible());
                 model_->say(document_.trace().guidesVisible() ? "Perspective guides shown" : "Perspective guides hidden");
             }
-        });
+        }).checked = [this] { return model_->documentOpen() && document_.trace().guidesVisible(); };
         commands_->add(*this, "trace.lock", "Lock / unlock the trace layer", "Trace", [this] {
             if (model_->documentOpen()) {
                 document_.setTraceLocked(!document_.trace().locked());
