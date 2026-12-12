@@ -1,7 +1,13 @@
 # Main screen: pen in one hand, keyboard in the other
 
 Design notes for curvy's main window, with the mockup in `mockups/main.html` (open it in a browser; the buttons above the frame switch
-between the states). Status: proposal, nothing built.
+between the states). Status: largely built (rings, hint bar, docks, panels, swatches, trace, timeline); the parts below that the shell plan
+replaces are marked **Superseded**.
+
+> **2026-12-11: the shell plan (`docs/shell-plan.md`, mockup `docs/mockups/shell.html`) replaces "Do we need a toolbar?", "The top row", the
+> Context HUD (surface 3) and "No command palette".** The top row gets a tool button, a colour button, layout drop-downs and a choosable middle;
+> the toolbox is in the left dock; the HUD is the hold-key scrubbing below ("Property scrubbing"), driven by `scrub:` parameter tags; a Layers
+> panel joins the right dock. Selection numbers are in the top bar's context strip and the Transform panel rather than a floating box.
 
 *Workflow storyboard:* `docs/mockups/flow.html` is a static, scrolling walk-through of the whole flow (empty window, New ring, document, creation, styling, transform, booleans and masks, text, guides, structure, artboards, animation, rig, export, close) with one drawn screen per step and links to the interactive benches.
 
@@ -27,12 +33,12 @@ Not verified: how Illustrator's contextual task bar behaves; treat the "floating
 
 ## Proposal
 
-### Do we need a toolbar? Not by default.
+### Do we need a toolbar? Not by default. (Superseded: the toolbox is in the left dock, shell plan S4.)
 Tools are chosen by single keys (V select, A direct, P pen, B brush, T text, ...) and by the pen-button menu. The current tool is shown in the
 hint bar. Hold-to-switch (Space = hand, Z = zoom, Ctrl = select) so the pen hand never leaves the drawing. A toolbar exists as an option, off by
 default (see "Optional docked toolbar and property boxes").
 
-### The top row
+### The top row (Superseded: shell plan S1 and S8)
 A thin row (32 px) across the top holds the app logo and name at the far left, then the document name, then empty space. It sits inside the window, in the place of today's `menuBar` and `mainToolbar` views (which the Classic workspace keeps). It is deliberately empty: reserved
 for later (switching views or workspaces, collaboration status, other features). It is the only addition to the permanent chrome besides the hint bar
 and rulers.
@@ -41,7 +47,7 @@ and rulers.
 1. **Canvas** fills the window. No menu bar, toolbar, tool palette or sidebar by default.
 2. **Hint bar** (one line, bottom): current tool, what is under the pen, zoom, and the keys that do something *right now*. Holding Ctrl, Shift
    or Alt swaps it to what that modifier changes (a "which key" strip). This is how the hidden UI stays discoverable.
-3. **Context HUD**, a small panel next to the selection, only when something is selected. It replaces the Transform and Live Shape panels:
+3. **Context HUD** (Superseded: the HUD is the hold-key scrubbing, shell plan S5; the numbers are in the context strip, S8), a small panel next to the selection, only when something is selected. It replaces the Transform and Live Shape panels:
    X/Y/W/H, fill and stroke, and the parameters of a live shape (radius, points). Tab pins it to the right edge; Esc dismisses it.
 4. **Pen menu**: barrel button (arrives as right click) opens a radial menu at the pen tip. Its eight slots depend on what is under the tip:
 
@@ -70,7 +76,7 @@ The centre of every ring is a hub that names the ring (Create, Document, or the 
 Tapping the hub opens the full dialog for that context: shape options for Create, Document Setup for Document, the properties/appearance panel for an
 object. So rings stay at eight direct commands and nothing needs a "More" slot; the rare and the detailed live one tap behind the hub.
 
-### No command palette
+### No command palette (Superseded: the command palette was built with the command registry, AC-01)
 Considered and dropped: nobody drawing wants to put the pen down and type. Rare commands (export, document setup, preferences, workspace) live in
 the hub dialogs and the File slot, and Alt still opens the classic menu bar for anyone who wants it. The command table in
 `sketchwindow.cpp` stays the single list of commands behind both.
