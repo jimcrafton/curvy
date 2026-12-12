@@ -4,7 +4,7 @@ The master list of editor commands (the strings `WorkspaceController::runCommand
 renamed, rebound, wired or removed.** Tools are described in `docs/tool-index.md`, the rings in `docs/ring-menus.md`, the planned command
 registry and Keyboard settings page in `docs/actions-plan.md` (tracker AC-01).
 
-Last updated 2026-12-10 (`ring.node`, `rings.reload`, rings from `Resources/rings.json5`; before that `tool.dimension`, `view.toggleDimensions`). Since 2026-11-22 a command is **wired** when it is registered in `CommandRegistry`
+Last updated 2026-12-11 (`rings.resetAll`; before that 2026-12-10: `ring.node`, `rings.reload`, rings from `Resources/rings.json5`, `tool.dimension`, `view.toggleDimensions`). Since 2026-11-22 a command is **wired** when it is registered in `CommandRegistry`
 (`include/curvy/services/commandregistry.h`, filled by `WorkspaceController::registerCommands`, which has each feature controller add its own block);
 the `runCommand` if-chain is gone. This file is the inventory (plan phase 1) the registry's ids, titles and categories were taken from.
 
@@ -59,7 +59,8 @@ disabled). A dimmed command is registered as a disabled `planned` entry, so the 
 | `ring.timelineScale` | Timeline Scale sub-ring (50%, 80%, 125%, 200%) | Timeline ring S | wired |
 | `ring.timelineRows` | Timeline Rows sub-ring (Selected / All, Pin) | Timeline ring hub "Rows..." | wired |
 | `ring.node` | Node ring (hub titled with the selected node's name) | Space or a right press over the graph with a node selected | wired |
-| `rings.reload` | Read the ring menus again (`Resources/rings.json5`), register a command for a new ring and log what the file gets wrong | - (palette) | wired |
+| `rings.reload` | Read the ring menus again (`Resources/rings.json5` and the user's `rings.json5` beside the settings), register a command for a new ring and log what the files get wrong | - (palette) | wired |
+| `rings.resetAll` | Put every ring menu back as shipped: drops the user's ring overrides and removes their `rings.json5` | - (palette) | wired |
 
 Every `ring.*` command is registered from `Resources/rings.json5` (one per ring of the file); adding a ring there adds its command.
 

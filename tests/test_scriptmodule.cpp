@@ -7,6 +7,7 @@
 #include "curvy/scripting/scriptconsole.h"
 #include "curvy/services/keymap.h"
 #include "curvy/services/messagelog.h"
+#include "curvy/services/ringset.h"
 #include "curvy/services/taskcenter.h"
 #include "curvy/document/perspectiverig.h"
 #include "curvy/scripting/scriptmodule.h"
@@ -1861,6 +1862,173 @@ TEST(ScriptModule, commandsRejectBadShortcuts) {
     }
     EXPECT_EQ(fixture.keyChanges, 0);
     EXPECT_FALSE(fixture.keys.isOverridden("edit.redo"));
+}
+
+TEST(ScriptModule, aCommandGivesTheLabelItReportsNow) {
+    CommandHostFixture fixture;
+    std::string reported = "Keys";
+    fixture.registry.add(fixture.commandOwner.component(), "timeline.curves", "Curves / keys", "Timeline", [] {}).label = [&reported] { return reported; };
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Commands", 100.0f, 100.0f);
+    auto result = runOn(document, "print(repr(curvy.commands.get('timeline.curves').label), repr(curvy.commands.get('edit.redo').label))");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "'Keys' ''\n");
+    reported = "Curves";
+    result = runOn(document, "print(curvy.commands.get('timeline.curves').label)");
+    EXPECT_EQ(result.output, "Curves\n");
+}
+
+namespace {
+
+    // A ring set like the editor's, wired into curvy.rings for one test.
+    class RingsHostFixture : public curvy::ScriptRings {
+    public:
+        RingsHostFixture() {
+            rings.fromText(R"({ version: 1, contexts: { page: "ring.create", workspace: "ring.document" }, rings: [
+                { id: "ring.create", title: "Create", caption: "Options...", hub: "dialog.shape", slots: [
+                    { label: "Rect", key: "R", command: "tool.rect" }, null, { label: "Line", key: "L", command: "tool.line", options: "options.line" } ] },
+                { id: "ring.document", title: "Document", slots: [ { label: "Open", key: "O", command: "file.open" } ] },
+                { id: "ring.timeline", title: "{timeline}", openAt: "parent", bottomSlot: 0, slots: [ { label: "Key", key: "K", command: "timeline.key" } ] } ] })");
+            curvy::setScriptRingsHost(this);
+        }
+        ~RingsHostFixture() override { curvy::clearScriptRingsHost(this); }
+
+        curvy::RingSet& ringSet() override { return rings; }
+        void ringsChanged() override { ++changes; }
+
+        curvy::RingSet rings;
+        int changes = 0;
+    };
+
+}
+
+TEST(ScriptModule, ringsListAndGetDescribeTheRings) {
+    RingsHostFixture fixture;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Rings", 100.0f, 100.0f);
+    auto result = runOn(document,
+                        "import curvy.rings as rings\n"
+                        "print([r.id for r in rings.list()])\n"
+                        "r = rings.get('ring.create')\n"
+                        "print(r.title, r.caption, r.hub, r.open_at, r.bottom_slot, r.overridden)\n"
+                        "print(r.slots)\n"
+                        "s = r.slots[2]\n"
+                        "print(s.label, s.key, s.command, s.options)\n"
+                        "t = rings.get('ring.timeline')\n"
+                        "print(t.title, t.open_at, t.bottom_slot)\n"
+                        "print(rings.contexts())");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output,
+              "['ring.create', 'ring.document', 'ring.timeline']\n"
+              "Create Options... dialog.shape pointer -1 False\n"
+              "[Slot('Rect', 'tool.rect'), None, Slot('Line', 'tool.line')]\n"
+              "Line L tool.line options.line\n"
+              "{timeline} parent 0\n"
+              "{'page': 'ring.create', 'workspace': 'ring.document'}\n");
+    EXPECT_FALSE(runOn(document, "curvy.rings.get('ring.nope')").ok);
+    EXPECT_EQ(fixture.changes, 0);
+}
+
+TEST(ScriptModule, ringsSetSlotChangesOneSlotAndKeepsTheShippedOne) {
+    RingsHostFixture fixture;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Rings", 100.0f, 100.0f);
+    auto result = runOn(document,
+                        "import curvy.rings as rings\n"
+                        "rings.set_slot('ring.create', 1, 'tool.ellipse', label='Ellipse', key='E')\n"
+                        "rings.set_slot('ring.create', 0)\n"
+                        "r = rings.get('ring.create')\n"
+                        "print(r.slots, r.overridden)\n"
+                        "print(rings.get('ring.create', shipped=True).slots)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output,
+              "[None, Slot('Ellipse', 'tool.ellipse'), Slot('Line', 'tool.line')] True\n"
+              "[Slot('Rect', 'tool.rect'), None, Slot('Line', 'tool.line')]\n");
+    EXPECT_EQ(fixture.changes, 2);
+    EXPECT_EQ(fixture.rings.find("ring.create")->slots[1].key, "E");
+    for (const char* code : {"curvy.rings.set_slot('ring.nope', 0, 'a.b')", "curvy.rings.set_slot('ring.create', 12, 'a.b')",
+                             "curvy.rings.set_slot('ring.create', 1, 'a.b', key='L')", "curvy.rings.set_slot('ring.create', 1, 'a.b', key='ab')"}) {
+        EXPECT_FALSE(runOn(document, code).ok) << code;
+    }
+    EXPECT_EQ(fixture.changes, 2);
+}
+
+TEST(ScriptModule, ringsSetRingChangesTheHub) {
+    RingsHostFixture fixture;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Rings", 100.0f, 100.0f);
+    auto result = runOn(document,
+                        "import curvy.rings as rings\n"
+                        "rings.set_ring('ring.create', title='Make', hub='dialog.other')\n"
+                        "r = rings.get('ring.create')\n"
+                        "print(r.title, r.caption, r.hub)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "Make Options... dialog.other\n");
+    EXPECT_EQ(fixture.changes, 1);
+    EXPECT_FALSE(runOn(document, "curvy.rings.set_ring('ring.nope', title='X')").ok);
+}
+
+TEST(ScriptModule, ringsSetContextMakesAPlaceOpenAnotherRing) {
+    RingsHostFixture fixture;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Rings", 100.0f, 100.0f);
+    auto result = runOn(document,
+                        "import curvy.rings as rings\n"
+                        "rings.set_context('page', 'ring.document')\n"
+                        "print(rings.contexts()['page'])\n"
+                        "rings.reset_context('page')\n"
+                        "print(rings.contexts()['page'])");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "ring.document\nring.create\n");
+    EXPECT_EQ(fixture.changes, 2);
+    for (const char* code : {"curvy.rings.set_context('nowhere', 'ring.create')", "curvy.rings.set_context('page', 'ring.nope')",
+                             "curvy.rings.reset_context('nowhere')"}) {
+        EXPECT_FALSE(runOn(document, code).ok) << code;
+    }
+}
+
+TEST(ScriptModule, ringsResetPutsOneRingOrAllBack) {
+    RingsHostFixture fixture;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Rings", 100.0f, 100.0f);
+    auto result = runOn(document,
+                        "import curvy.rings as rings\n"
+                        "rings.set_slot('ring.create', 0, 'tool.star', label='Star')\n"
+                        "rings.set_slot('ring.document', 0, 'file.save', label='Save')\n"
+                        "rings.reset('ring.create')\n"
+                        "print(rings.get('ring.create').overridden, rings.get('ring.document').overridden)\n"
+                        "rings.reset_all()\n"
+                        "print(rings.get('ring.document').overridden)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "False True\nFalse\n");
+    EXPECT_EQ(fixture.changes, 4);
+    EXPECT_FALSE(runOn(document, "curvy.rings.reset('ring.nope')").ok);
+}
+
+TEST(ScriptModule, ringsProblemsListWhatReadingFound) {
+    RingsHostFixture fixture;
+    fixture.rings.overridesFromText(R"({ contexts: { nowhere: "ring.create" } })");
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Rings", 100.0f, 100.0f);
+    auto result = runOn(document, "p = curvy.rings.problems()\nprint(len(p), p[0][2], 'nowhere' in p[0][1])");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "1 error True\n");
+}
+
+TEST(ScriptModule, ringsWithoutAWindowSaySo) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Rings", 100.0f, 100.0f);
+    const auto result = runOn(document, "curvy.rings.list()");
+    EXPECT_FALSE(result.ok);
+    EXPECT_NE(result.error.find("ring menus are not available"), std::string::npos) << result.error;
 }
 
 TEST(ScriptModule, commandsTakeKeySequenceShortcuts) {

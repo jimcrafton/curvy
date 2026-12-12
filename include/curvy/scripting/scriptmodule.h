@@ -20,6 +20,7 @@ namespace curvy {
     class CommandRegistry;
     class KeyMap;
     class MessageLog;
+    class RingSet;
     class TaskCenter;
     class SketchDocument;
     class SelectionModel;
@@ -51,6 +52,20 @@ namespace curvy {
     void setScriptCommandHost(ScriptCommandHost* host);
     // Clears the host only if it is still `host` (a window that closes after a newer one opened leaves the newer one alone).
     void clearScriptCommandHost(const ScriptCommandHost* host);
+
+    // What `curvy.rings` works on: the window's ring menus (defaults plus the user's overrides). RingsController implements it and sets it on the
+    // main thread; calls from scripts reach it through the main thread.
+    // @reflect ignore=true
+    class ScriptRings {
+    public:
+        virtual ~ScriptRings() = default;
+        virtual RingSet& ringSet() = 0;
+        // The overrides changed: the window saves rings.json5.
+        virtual void ringsChanged() = 0;
+    };
+    void setScriptRingsHost(ScriptRings* host);
+    // Clears the host only if it is still `host`.
+    void clearScriptRingsHost(const ScriptRings* host);
 
     // What curvy.log, curvy.messages and curvy.tasks reach: the window's message log and background tasks. Set by the window on the main
     // thread; calls from scripts reach it through the main thread.

@@ -48,11 +48,17 @@ namespace curvy {
             }
             return SyncReturn::Handled;
         });
+        setScriptRingsHost(this);
+    }
+
+    void RingsController::beforeDestruction() {
+        clearScriptRingsHost(this);
     }
 
     void RingsController::loadRings(const std::string& path) {
         const std::string file = path.empty() ? (executableDirectory() / "Resources" / "rings.json5").u8string() : path;
         rings_.load(file);
+        rings_.loadOverrides(commands_.userFilePath("rings.json5"));
         for (const RingSet::Problem& problem : rings_.problems()) {
             context_.log.add(problem.warning ? Severity::warning : Severity::error, "rings",
                              problem.ring.empty() ? problem.message : problem.ring + ": " + problem.message);
@@ -72,6 +78,20 @@ namespace curvy {
                 checkRings();
                 context_.model.say("Rings read again");
             });
+        }
+        if (!context_.commands.has("rings.resetAll")) {
+            commands_.add(*this, "rings.resetAll", "Put every ring menu back as shipped", "Rings", [this] {
+                rings_.resetAll();
+                ringsChanged();
+                context_.model.say("Ring menus reset");
+            });
+        }
+    }
+
+    void RingsController::ringsChanged() {
+        const std::string path = commands_.userFilePath("rings.json5");
+        if (!path.empty() && !rings_.saveOverrides(path)) {
+            context_.log.add(Severity::error, "rings", "cannot save " + path);
         }
     }
 

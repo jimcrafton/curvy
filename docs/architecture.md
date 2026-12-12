@@ -78,6 +78,9 @@ design is `tools.md`.
   busy, and default key bindings. Every entry has an owner, the component that registered it (a script's commands belong to the
   scripting controller); when the owner is freed its entries go, so no handler outlives the object it calls. `KeyMap` is the defaults
   plus the user's overrides (`keymap.json5`).
+- The ring menus are data the same way: `RingSet` (`services/ringset.h`) is `Resources/rings.json5` plus the user's overrides (`rings.json5`
+  beside the settings), owned by `RingsController`, which registers a `ring.*` command per ring and is the `curvy.rings` host
+  (`docs/ring-menus.md`, `docs/ring-menu-designer-plan.md`).
 - `CommandsController::registerActions` builds the key context tree (global, then canvas, trace, graph, text input, ring) and makes one
   `newui::Action` per entry, registered with newui's `UIInputManager` with the window's root view as its scope; the run loop hands every
   key-down, with the root view of the window it was sent to, to `UIInputManager::routeHotkeyDown`. That matches only the Actions of that window (its own

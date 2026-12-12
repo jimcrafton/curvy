@@ -176,7 +176,14 @@ namespace curvy {
     }
 
     std::string CommandsController::keyMapPath() const {
-        return (std::filesystem::u8path(settingsPath_).parent_path() / "keymap.json5").u8string();
+        return userFilePath("keymap.json5");
+    }
+
+    std::string CommandsController::userFilePath(const std::string& name) const {
+        if (settingsPath_.empty()) {
+            return std::string();
+        }
+        return (std::filesystem::u8path(settingsPath_).parent_path() / std::filesystem::u8path(name)).u8string();
     }
 
     // The most specific contexts the key goes to. A text control with the focus gets its own undo (single-line panel fields commit to the document as

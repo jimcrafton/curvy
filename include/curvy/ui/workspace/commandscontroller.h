@@ -56,6 +56,8 @@ namespace curvy {
         // Makes `keys` the key map and gives every command Action its bindings; the Settings Keyboard page calls it after each edit.
         void applyKeyMap(const KeyMap& keys);
         void saveKeyMap() const;
+        // A file of the user's beside settings.json5 (keymap.json5, rings.json5); "" for a window without a settings file (the tests).
+        std::string userFilePath(const std::string& name) const;
 
         // The label of the task that is running. Every listener is asked; one that knows of a running task sets it, the others leave it.
         // Left empty: idle.

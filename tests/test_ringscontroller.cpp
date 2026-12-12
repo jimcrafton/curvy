@@ -3,6 +3,9 @@
 #include <newui/keyboard_constants.h>
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -116,6 +119,55 @@ TEST_F(RingsControllerTest, readingTheRingsAgainKeepsThem) {
     window().runCommand("rings.reload");
     EXPECT_EQ(controller().rings().rings().size(), count);
     EXPECT_EQ(said(), "Rings read again");
+}
+
+namespace {
+
+    // A window with a settings file, so the user's rings.json5 beside it is read and written. It starts with an override of the New ring.
+    class RingsOverridesTest : public RingsControllerTest {
+    protected:
+        void SetUp() override {
+            std::filesystem::remove_all(folder_);
+            std::filesystem::create_directories(folder_);
+            std::ofstream(folder_ / "rings.json5") << R"({ version: 1, rings: [ { id: "ring.new", title: "Fresh", slots: [ { index: 0, label: "Mine", key: "M", command: "view.fitPage" } ] } ] })";
+            RingsControllerTest::SetUp();
+        }
+
+        void TearDown() override {
+            RingsControllerTest::TearDown();
+            std::filesystem::remove_all(folder_);
+        }
+
+        std::string settingsPath() const override {
+            return (folder_ / "settings.json5").u8string();
+        }
+
+        const std::filesystem::path folder_ = curvytest::tempFile("curvyRingsOverrides");
+    };
+
+}
+
+TEST_F(RingsOverridesTest, theUsersRingFileIsReadOverTheShippedOne) {
+    const curvy::RadialRing* ring = controller().rings().find("ring.new");
+    ASSERT_NE(ring, nullptr);
+    EXPECT_EQ(ring->title, "Fresh");
+    EXPECT_EQ(ring->slots[0].command, "view.fitPage");
+    EXPECT_EQ(ring->slots[1].command, controller().rings().findDefault("ring.new")->slots[1].command);
+    EXPECT_EQ(openedRing(), "Fresh");
+}
+
+TEST_F(RingsOverridesTest, aChangeIsSavedAndResetAllRemovesTheFile) {
+    EXPECT_EQ(controller().ringSet().setSlot("ring.create", 0, curvy::RadialSlot{"Fit", "F", "view.fitPage"}), "");
+    controller().ringsChanged();
+    std::ifstream saved(folder_ / "rings.json5");
+    const std::string text((std::istreambuf_iterator<char>(saved)), std::istreambuf_iterator<char>());
+    saved.close();
+    EXPECT_NE(text.find("ring.create"), std::string::npos);
+    EXPECT_NE(text.find("ring.new"), std::string::npos);
+    window().runCommand("rings.resetAll");
+    EXPECT_EQ(said(), "Ring menus reset");
+    EXPECT_FALSE(std::filesystem::exists(folder_ / "rings.json5"));
+    EXPECT_EQ(controller().rings().find("ring.new")->title, controller().rings().findDefault("ring.new")->title);
 }
 
 // The command palette and the Keyboard page list the commands in the order they were added, whoever adds them.

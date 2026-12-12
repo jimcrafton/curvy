@@ -1,5 +1,6 @@
 #pragma once
 
+#include "curvy/scripting/scriptmodule.h"
 #include "curvy/ui/canvas/canvasinputcontroller.h"
 #include "curvy/ui/workspace/commandscontroller.h"
 #include "curvy/ui/graph/graphview.h"
@@ -20,17 +21,22 @@ namespace curvy {
 
     // The pop-up menus of the canvas: the ring menu (which ring opens where, what its slots show and run, the ring.* commands) and the
     // ruler menu. It gives the canvas input and the commands what they need to know of an open ring. Owned by the root view; whoever
-    // owns what it is given frees it first. The rings themselves are data: a RingSet read from Resources/rings.json5.
+    // owns what it is given frees it first. The rings themselves are data: a RingSet read from Resources/rings.json5 with the user's
+    // rings.json5 on top; it is what curvy.rings works on.
     // @reflect ignore=true
-    class RingsController : public newui::Controller {
+    class RingsController : public newui::Controller, public ScriptRings {
     public:
         RingsController(WorkspaceContext& context, GraphView& graph, PanelsController& panels, CommandsController& commands,
                         CanvasInputController& input);
 
-        // Reads the ring file (Resources/rings.json5 next to the exe unless `path` is given) and logs what it could not use.
+        // Reads the ring file (Resources/rings.json5 next to the exe unless `path` is given) and the user's overrides beside the settings,
+        // and logs what it could not use.
         void loadRings(const std::string& path = std::string());
-        // A ring.* command for every ring of the set that has none yet, and rings.reload.
+        // A ring.* command for every ring of the set that has none yet, rings.reload and rings.resetAll.
         void registerRingCommands();
+        RingSet& ringSet() override { return rings_; }
+        // Saves the overrides (nothing for a window without a settings file).
+        void ringsChanged() override;
         // Logs what the rings ask of the commands that are not there (RingSet::check). Run once every command is registered.
         void checkRings();
         const RingSet& rings() const { return rings_; }
@@ -70,6 +76,9 @@ namespace curvy {
         // A slot's command ran and nothing else claimed the keyboard.
         newui::Delegate<RingsController> onCommandDone;
         newui::Delegate<RingsController> onUnitsChanged;
+
+    protected:
+        void beforeDestruction() override;
 
     private:
         newui::Point ringPoint() const;

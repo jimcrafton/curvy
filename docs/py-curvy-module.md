@@ -7,7 +7,7 @@ jitnodes bindings) and `docs/py_scripting_plan.md` (the whole feature). User-fac
 
 | File | Role |
 |---|---|
-| `src/scripting/scriptmodule.cpp`, `include/curvy/scripting/scriptmodule.h` | The `curvy` module: `Document`, `Object`, `Selection`, `Swatch`, `Palette`, and the `curvy.commands` submodule. Hand-written pybind11. |
+| `src/scripting/scriptmodule.cpp`, `include/curvy/scripting/scriptmodule.h` | The `curvy` module: `Document`, `Object`, `Selection`, `Swatch`, `Palette`, and the `curvy.commands` and `curvy.rings` submodules. Hand-written pybind11. |
 | `src/scripting/scriptconsole.cpp`, `include/curvy/scripting/scriptconsole.h` | `ScriptConsole`: starts the interpreter, owns the one scope console input runs in, runs code with `doc` and `network` bound. |
 | `src/ui/scripting/pyconsolepanel.cpp`, `include/curvy/ui/scripting/pyconsolepanel.h` | The right-dock panel that feeds `ScriptConsole::run`. |
 | `src/ui/scripting/scripteditorpanel.cpp`, `include/curvy/ui/scripting/scripteditorpanel.h` | The script editor panel (open, save, run through the console, scratch file, title); the editor itself is a `CodeEditorView`. |
@@ -790,6 +790,8 @@ The editor's commands (`CommandRegistry`, docs/actions-plan.md, docs/command-ind
 
 - `commands.list(search=None)` returns `Command` snapshots in registration order (`id`, `title`, `category`, `enabled`, `shortcuts`: context to key names);
   `search` is `CommandRegistry::search` (every word, case-insensitive). `commands.get(id)` returns one (ValueError for an unknown id).
+  `label` (2026-12-11) is what `CommandRegistry::Entry::label` reports now, the text a ring slot running the command shows (the timeline's Curves / Keys),
+  `''` for a command that reports none. Test: `ScriptModule.aCommandGivesTheLabelItReportsNow`.
 - `commands.run(id)` runs the command as if its key had been pressed. ValueError for an unknown id, RuntimeError when it is disabled (a command with no
   document open, for example). It skips the busy gate that the UI applies (a running script is the busy task), and `edit.undo` / `edit.redo` are refused
   (ValueError): use `doc.undo()` / `doc.redo()`, which end and restart the script's one undo step. A command that replaces the document (`file.open`, the
@@ -848,6 +850,30 @@ Tests: `ScriptModule.aScriptRegistersItsOwnCommandAndTheEditorRunsItsCallbackWit
 `MarqueeTest.aScriptCanRegisterACommandWithAKeyAndRegisteringAgainReplacesIt` (the real window). Key sequences and unregister: `commandsTakeKeySequenceShortcuts`,
 `aScriptUnregistersItsOwnCommandButNotABuiltInOne`. The startup runner and `removeScriptCommand` are controller code with no unit test (private members); a GUI
 check is still to do.
+
+### Ring menus: `curvy.rings` (2026-12-11, WR-11)
+
+The ring menus (`RingSet`, `include/curvy/services/ringset.h`; docs/ring-menus.md, docs/ring-menu-designer-plan.md stage 2): the shipped rings from
+`Resources/rings.json5` with the user's overrides on top. A submodule made by `bindRings` and put in `sys.modules["curvy.rings"]`, like `curvy.commands`.
+
+- `rings.list()` returns `Ring` snapshots (`id`, `title`, `caption`, `hub`, `open_at` `'pointer'` / `'parent'`, `bottom_slot`, `overridden`, `slots`:
+  `Slot` (`label`, `key`, `command`, `options`) or None for a gap, clockwise from the top). `rings.get(id, shipped=False)` returns one; `shipped=True` gives it
+  as the file has it, without the user's changes. ValueError for an unknown id.
+- `rings.set_slot(ring, index, command=None, label='', key='', options='')` replaces one slot (`RingSet::setSlot`): no command makes a gap, an index past
+  the last adds slots (gaps between), a key is one capital letter or digit not used by another slot of the ring. Setting what the shipped ring has drops
+  the override. `rings.set_ring(ring, title=None, caption=None, hub=None)` changes the hub; None leaves a field.
+- `rings.contexts()` is `{context: ring id}`; `rings.set_context(context, ring)` makes a context open another ring.
+- `rings.reset(ring)`, `rings.reset_context(context)` and `rings.reset_all()` put things back as shipped.
+- `rings.problems()` lists what reading the two files found, as `(ring id or '', message, 'error' or 'warning')`.
+
+How it reaches the window: `ScriptRings` (in `scriptmodule.h`) is an interface, `ringSet()` and `ringsChanged()`. `RingsController` implements it, sets itself
+with `setScriptRingsHost(this)` in its constructor and clears itself in `beforeDestruction`. `ringsChanged` saves the overrides (`RingSet::saveOverrides`,
+`rings.json5` beside `settings.json5`; a window without a settings path saves nothing). A changed ring shows the next time it opens. Every function is
+`guarded(...)`. Without a host every call raises RuntimeError "not available".
+
+Tests (`tests/test_scriptmodule.cpp`, `RingsHostFixture`, a `ScriptRings` with three rings): `ScriptModule.ringsListAndGetDescribeTheRings`,
+`ringsSetSlotChangesOneSlotAndKeepsTheShippedOne`, `ringsSetRingChangesTheHub`, `ringsSetContextMakesAPlaceOpenAnotherRing`, `ringsResetPutsOneRingOrAllBack`,
+`ringsProblemsListWhatReadingFound`, `ringsWithoutAWindowSaySo`.
 
 ### Message log and background tasks: `curvy.log`, `curvy.messages`, `curvy.tasks` (2026-11-30)
 

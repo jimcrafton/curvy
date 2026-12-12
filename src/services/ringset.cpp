@@ -1,7 +1,9 @@
 #include "curvy/services/ringset.h"
 
 #include <json5/json5.hpp>
+#include <json5/json5_builder.hpp>
 #include <json5/json5_input.hpp>
+#include <json5/json5_output.hpp>
 
 #include <algorithm>
 #include <filesystem>
@@ -25,6 +27,36 @@ namespace curvy {
             return command.rfind("ring.", 0) == 0;
         }
 
+        bool sameSlot(const RadialSlot& a, const RadialSlot& b) {
+            if (a.isGap() && b.isGap()) {
+                return true;
+            }
+            return a.label == b.label && a.key == b.key && a.command == b.command && a.optionsCommand == b.optionsCommand;
+        }
+
+        RadialSlot readSlot(const json5::object_view& fields) {
+            RadialSlot slot;
+            slot.label = text(fields["label"]);
+            slot.key = text(fields["key"]);
+            slot.command = text(fields["command"]);
+            slot.optionsCommand = text(fields["options"]);
+            if (slot.command.empty()) {
+                return RadialSlot();
+            }
+            return slot;
+        }
+
+        std::optional<std::string> optionalText(const json5::object_view& object, const char* name) {
+            if (object.find(name) == object.end() || !object[name].is_string()) {
+                return std::nullopt;
+            }
+            return std::string(object[name].get_c_str());
+        }
+
+        bool knownContext(const std::string& name) {
+            return std::find(RingSet::contexts().begin(), RingSet::contexts().end(), name) != RingSet::contexts().end();
+        }
+
     }
 
     const std::vector<std::string>& RingSet::contexts() {
@@ -33,18 +65,21 @@ namespace curvy {
     }
 
     void RingSet::fromText(const std::string& source) {
-        rings_.clear();
-        contexts_.clear();
-        problems_.clear();
+        defaults_.clear();
+        defaultContexts_.clear();
+        defaultProblems_.clear();
+        std::vector<Problem>& problems = defaultProblems_;
         json5::document parsed;
         if (json5::from_string(source, parsed)) {
-            problems_.push_back({"", "the ring file is not valid json5"});
+            problems.push_back({"", "the ring file is not valid json5"});
+            rebuild();
             return;
         }
         const json5::value root = parsed;
         const json5::object_view object(root);
         if (!object.is_valid()) {
-            problems_.push_back({"", "the ring file holds no object"});
+            problems.push_back({"", "the ring file holds no object"});
+            rebuild();
             return;
         }
         const json5::array_view rings(object["rings"]);
@@ -52,11 +87,11 @@ namespace curvy {
             const json5::object_view entry(rings[r]);
             const std::string id = text(entry["id"]);
             if (!entry.is_valid() || !isRingCommand(id) || id.size() <= 5) {
-                problems_.push_back({"", "ring " + std::to_string(r + 1) + " has no ring.* id"});
+                problems.push_back({"", "ring " + std::to_string(r + 1) + " has no ring.* id"});
                 continue;
             }
-            if (find(id) != nullptr) {
-                problems_.push_back({id, "is defined twice; the first is kept"});
+            if (findDefault(id) != nullptr) {
+                problems.push_back({id, "is defined twice; the first is kept"});
                 continue;
             }
             RadialRing ring;
@@ -72,57 +107,55 @@ namespace curvy {
             std::set<std::string> keys;
             for (std::size_t s = 0; s < slots.size(); ++s) {
                 if (int(ring.slots.size()) == maxSlots) {
-                    problems_.push_back({id, "has more than " + std::to_string(maxSlots) + " slots; the rest are left out"});
+                    problems.push_back({id, "has more than " + std::to_string(maxSlots) + " slots; the rest are left out"});
                     break;
                 }
                 RadialSlot slot;
                 const json5::object_view fields(slots[s]);
                 if (fields.is_valid()) {
-                    slot.label = text(fields["label"]);
-                    slot.key = text(fields["key"]);
-                    slot.command = text(fields["command"]);
-                    slot.optionsCommand = text(fields["options"]);
-                    if (slot.command.empty()) {
-                        problems_.push_back({id, "slot " + std::to_string(s + 1) + " has no command; it is left empty"});
-                        slot = RadialSlot();
+                    slot = readSlot(fields);
+                    if (slot.isGap()) {
+                        problems.push_back({id, "slot " + std::to_string(s + 1) + " has no command; it is left empty"});
                     }
                 } else if (!slots[s].is_null() && !slots[s].is_number()) {   // the json5 reader reads null as the number 0
-                    problems_.push_back({id, "slot " + std::to_string(s + 1) + " is neither a slot nor null; it is left empty"});
+                    problems.push_back({id, "slot " + std::to_string(s + 1) + " is neither a slot nor null; it is left empty"});
                 }
                 if (!slot.key.empty() && !validKey(slot.key)) {
-                    problems_.push_back({id, "slot " + slot.label + ": key \"" + slot.key + "\" is not one capital letter or digit"});
+                    problems.push_back({id, "slot " + slot.label + ": key \"" + slot.key + "\" is not one capital letter or digit"});
                     slot.key.clear();
                 } else if (!slot.key.empty() && !keys.insert(slot.key).second) {
-                    problems_.push_back({id, "slot " + slot.label + ": key " + slot.key + " is already used in this ring"});
+                    problems.push_back({id, "slot " + slot.label + ": key " + slot.key + " is already used in this ring"});
                     slot.key.clear();
                 }
                 ring.slots.push_back(slot);
             }
             if (ring.bottomSlot >= int(ring.slots.size())) {
-                problems_.push_back({id, "bottomSlot is past the last slot"});
+                problems.push_back({id, "bottomSlot is past the last slot"});
                 ring.bottomSlot = -1;
             }
-            rings_.push_back(ring);
+            defaults_.push_back(ring);
         }
         const json5::object_view contexts(object["contexts"]);
         for (const auto& [name, value] : contexts) {
             const std::string ring = text(value);
-            if (std::find(RingSet::contexts().begin(), RingSet::contexts().end(), name) == RingSet::contexts().end()) {
-                problems_.push_back({"", std::string("context ") + name + " is not one openRing knows"});
-            } else if (find(ring) == nullptr) {
-                problems_.push_back({"", std::string("context ") + name + " names no ring (\"" + ring + "\")"});
+            if (!knownContext(name)) {
+                problems.push_back({"", std::string("context ") + name + " is not one openRing knows"});
+            } else if (findDefault(ring) == nullptr) {
+                problems.push_back({"", std::string("context ") + name + " names no ring (\"" + ring + "\")"});
             } else {
-                contexts_[name] = ring;
+                defaultContexts_[name] = ring;
             }
         }
+        rebuild();
     }
 
     bool RingSet::load(const std::string& path) {
         std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
         if (!in) {
-            rings_.clear();
-            contexts_.clear();
-            problems_ = {{"", "cannot read " + path}};
+            defaults_.clear();
+            defaultContexts_.clear();
+            defaultProblems_ = {{"", "cannot read " + path}};
+            rebuild();
             return false;
         }
         std::ostringstream buffer;
@@ -131,9 +164,296 @@ namespace curvy {
         return true;
     }
 
+    void RingSet::rebuild() {
+        rings_.clear();
+        problems_ = defaultProblems_;
+        problems_.insert(problems_.end(), overrideProblems_.begin(), overrideProblems_.end());
+        for (const RadialRing& original : defaults_) {
+            RadialRing ring = original;
+            const auto changed = overrides_.find(ring.id);
+            if (changed != overrides_.end()) {
+                const Override& override = changed->second;
+                ring.title = override.title.value_or(ring.title);
+                ring.caption = override.caption.value_or(ring.caption);
+                ring.hubCommand = override.hub.value_or(ring.hubCommand);
+                for (const auto& [index, slot] : override.slots) {
+                    if (index >= int(ring.slots.size())) {
+                        ring.slots.resize(std::size_t(index) + 1);
+                    }
+                    ring.slots[std::size_t(index)] = slot;
+                }
+                while (ring.slots.size() > original.slots.size() && ring.slots.back().isGap()) {
+                    ring.slots.pop_back();
+                }
+                // A key the user gave a slot wins over a default slot that took the same key in a newer version.
+                std::set<std::string> userKeys;
+                for (const auto& [index, slot] : override.slots) {
+                    if (!slot.key.empty()) {
+                        userKeys.insert(slot.key);
+                    }
+                }
+                for (std::size_t i = 0; i < ring.slots.size(); ++i) {
+                    RadialSlot& slot = ring.slots[i];
+                    if (override.slots.count(int(i)) == 0 && !slot.key.empty() && userKeys.count(slot.key) != 0) {
+                        problems_.push_back({ring.id, "slot " + slot.label + ": key " + slot.key + " is taken by a slot you changed; it has no key now", true});
+                        slot.key.clear();
+                    }
+                }
+            }
+            rings_.push_back(ring);
+        }
+        contexts_ = defaultContexts_;
+        for (const auto& [context, ring] : contextOverrides_) {
+            if (find(ring) != nullptr) {
+                contexts_[context] = ring;
+            }
+        }
+    }
+
     const RadialRing* RingSet::find(const std::string& id) const {
         const auto found = std::find_if(rings_.begin(), rings_.end(), [&id](const RadialRing& ring) { return ring.id == id; });
         return found == rings_.end() ? nullptr : &*found;
+    }
+
+    const RadialRing* RingSet::findDefault(const std::string& id) const {
+        const auto found = std::find_if(defaults_.begin(), defaults_.end(), [&id](const RadialRing& ring) { return ring.id == id; });
+        return found == defaults_.end() ? nullptr : &*found;
+    }
+
+    std::string RingSet::setSlot(const std::string& ringId, int index, const RadialSlot& given) {
+        const RadialRing* original = findDefault(ringId);
+        const RadialRing* effective = find(ringId);
+        if (original == nullptr || effective == nullptr) {
+            return "there is no ring '" + ringId + "'";
+        }
+        if (index < 0 || index >= maxSlots) {
+            return "a slot index is 0 to " + std::to_string(maxSlots - 1);
+        }
+        RadialSlot slot = given.isGap() ? RadialSlot() : given;
+        slot.shortcut.clear();
+        if (!slot.key.empty() && !validKey(slot.key)) {
+            return "a slot key is one capital letter or digit, not '" + slot.key + "'";
+        }
+        for (std::size_t i = 0; i < effective->slots.size(); ++i) {
+            if (int(i) != index && !slot.key.empty() && effective->slots[i].key == slot.key) {
+                return "key " + slot.key + " is already used by slot " + std::to_string(i) + " (" + effective->slots[i].label + ")";
+            }
+        }
+        Override& override = overrides_[ringId];
+        const bool asDefault = index < int(original->slots.size()) ? sameSlot(original->slots[std::size_t(index)], slot) : slot.isGap();
+        if (asDefault) {
+            override.slots.erase(index);
+        } else {
+            override.slots[index] = slot;
+        }
+        if (override.empty()) {
+            overrides_.erase(ringId);
+        }
+        rebuild();
+        return std::string();
+    }
+
+    std::string RingSet::setRing(const std::string& ringId, const std::optional<std::string>& title, const std::optional<std::string>& caption,
+                                 const std::optional<std::string>& hub) {
+        const RadialRing* original = findDefault(ringId);
+        if (original == nullptr) {
+            return "there is no ring '" + ringId + "'";
+        }
+        Override& override = overrides_[ringId];
+        const auto apply = [](std::optional<std::string>& field, const std::optional<std::string>& value, const std::string& fallback) {
+            if (value) {
+                field = *value == fallback ? std::nullopt : value;
+            }
+        };
+        apply(override.title, title, original->title);
+        apply(override.caption, caption, original->caption);
+        apply(override.hub, hub, original->hubCommand);
+        if (override.empty()) {
+            overrides_.erase(ringId);
+        }
+        rebuild();
+        return std::string();
+    }
+
+    std::string RingSet::setContext(const std::string& context, const std::string& ring) {
+        if (!knownContext(context)) {
+            return "'" + context + "' is not a context openRing knows";
+        }
+        if (find(ring) == nullptr) {
+            return "there is no ring '" + ring + "'";
+        }
+        const auto original = defaultContexts_.find(context);
+        if (original != defaultContexts_.end() && original->second == ring) {
+            contextOverrides_.erase(context);
+        } else {
+            contextOverrides_[context] = ring;
+        }
+        rebuild();
+        return std::string();
+    }
+
+    void RingSet::reset(const std::string& ring) {
+        overrides_.erase(ring);
+        rebuild();
+    }
+
+    void RingSet::resetContext(const std::string& context) {
+        contextOverrides_.erase(context);
+        rebuild();
+    }
+
+    void RingSet::resetAll() {
+        overrides_.clear();
+        contextOverrides_.clear();
+        overrideProblems_.clear();
+        rebuild();
+    }
+
+    bool RingSet::isOverridden(const std::string& ring) const {
+        return overrides_.count(ring) != 0;
+    }
+
+    std::string RingSet::overridesToText() const {
+        json5::document out;
+        json5::builder b(out);
+        b.push_object();
+        b["version"] = json5::value(1);
+        b.push_object();
+        for (const auto& [context, ring] : contextOverrides_) {
+            b[context] = b.new_string(ring);
+        }
+        b["contexts"] = b.pop();
+        b.push_array();
+        for (const auto& [id, override] : overrides_) {
+            b.push_object();
+            b["id"] = b.new_string(id);
+            if (override.title) {
+                b["title"] = b.new_string(*override.title);
+            }
+            if (override.caption) {
+                b["caption"] = b.new_string(*override.caption);
+            }
+            if (override.hub) {
+                b["hub"] = b.new_string(*override.hub);
+            }
+            b.push_array();
+            for (const auto& [index, slot] : override.slots) {
+                b.push_object();
+                b["index"] = json5::value(index);
+                if (!slot.isGap()) {
+                    b["label"] = b.new_string(slot.label);
+                    if (!slot.key.empty()) {
+                        b["key"] = b.new_string(slot.key);
+                    }
+                    b["command"] = b.new_string(slot.command);
+                    if (!slot.optionsCommand.empty()) {
+                        b["options"] = b.new_string(slot.optionsCommand);
+                    }
+                }
+                b += b.pop();
+            }
+            b["slots"] = b.pop();
+            b += b.pop();
+        }
+        b["rings"] = b.pop();
+        b.pop();
+        json5::writer_params params;
+        std::ostringstream os;
+        json5::to_stream(os, out, params);
+        return os.str();
+    }
+
+    void RingSet::overridesFromText(const std::string& source) {
+        overrides_.clear();
+        contextOverrides_.clear();
+        overrideProblems_.clear();
+        std::vector<Problem>& problems = overrideProblems_;
+        json5::document parsed;
+        const json5::value root = json5::from_string(source, parsed) ? json5::value() : json5::value(parsed);
+        const json5::object_view object(root);
+        if (!object.is_valid()) {
+            problems.push_back({"", "your ring file is not a valid json5 object; it is ignored"});
+            rebuild();
+            return;
+        }
+        const json5::object_view contexts(object["contexts"]);
+        for (const auto& [name, value] : contexts) {
+            if (!knownContext(name) || !value.is_string()) {
+                problems.push_back({"", std::string("your ring file: context ") + name + " is not one openRing knows"});
+            } else {
+                contextOverrides_[name] = value.get_c_str();
+            }
+        }
+        const json5::array_view rings(object["rings"]);
+        for (std::size_t r = 0; r < rings.size(); ++r) {
+            const json5::object_view entry(rings[r]);
+            const std::string id = text(entry["id"]);
+            if (!entry.is_valid() || !isRingCommand(id)) {
+                problems.push_back({"", "your ring file: ring " + std::to_string(r + 1) + " has no ring.* id"});
+                continue;
+            }
+            Override override;
+            override.title = optionalText(entry, "title");
+            override.caption = optionalText(entry, "caption");
+            override.hub = optionalText(entry, "hub");
+            const json5::array_view slots(entry["slots"]);
+            for (std::size_t s = 0; s < slots.size(); ++s) {
+                const json5::object_view fields(slots[s]);
+                const bool hasIndex = fields.is_valid() && fields.find("index") != fields.end() && fields["index"].is_number();
+                const int index = hasIndex ? fields["index"].get<int>(-1) : -1;
+                if (index < 0 || index >= maxSlots) {
+                    problems.push_back({id, "your ring file: slot entry " + std::to_string(s + 1) + " has no index from 0 to " + std::to_string(maxSlots - 1)});
+                    continue;
+                }
+                RadialSlot slot = readSlot(fields);
+                if (!slot.key.empty() && !validKey(slot.key)) {
+                    problems.push_back({id, "your ring file: slot " + slot.label + ": key \"" + slot.key + "\" is not one capital letter or digit"});
+                    slot.key.clear();
+                }
+                override.slots[index] = slot;
+            }
+            if (!override.empty()) {
+                overrides_[id] = override;
+            }
+        }
+        rebuild();
+    }
+
+    void RingSet::loadOverrides(const std::string& path) {
+        std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
+        if (path.empty() || !in) {
+            overrides_.clear();
+            contextOverrides_.clear();
+            overrideProblems_.clear();
+            rebuild();
+            return;
+        }
+        std::ostringstream buffer;
+        buffer << in.rdbuf();
+        overridesFromText(buffer.str());
+    }
+
+    bool RingSet::saveOverrides(const std::string& path) const {
+        if (path.empty()) {
+            return false;
+        }
+        const std::filesystem::path file = std::filesystem::u8path(path);
+        std::error_code problem;
+        if (!hasOverrides()) {
+            std::filesystem::remove(file, problem);
+            return true;
+        }
+        std::filesystem::create_directories(file.parent_path(), problem);
+        const std::filesystem::path temp = file.u8string() + ".tmp";
+        {
+            std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+            out << overridesToText();
+            if (!out) {
+                return false;
+            }
+        }
+        std::filesystem::rename(temp, file, problem);
+        return !problem;
     }
 
     const RadialRing* RingSet::ringFor(const std::string& context) const {

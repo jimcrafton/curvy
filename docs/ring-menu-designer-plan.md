@@ -153,6 +153,29 @@ committed, then delete it); one validation test per rule in 4.3.
 
 Acceptance: a round-trip test; a changed default shows through for slots the user did not touch; a Python test per call.
 
+**Stage 2 as built (2026-12-11, WR-11, uncommitted):**
+
+- `RingSet` keeps the defaults (`fromText` / `load`, `findDefault`) and the overrides apart and rebuilds the effective rings after each change. An
+  override holds a ring's `title`, `caption` and `hub` (each optional) and single slots by index; a slot with no command is a gap. `openAt` and
+  `bottomSlot` cannot be overridden. Setting what the default holds drops that override, so the file only ever lists real changes.
+- The override file is `rings.json5` beside `settings.json5` (`CommandsController::userFilePath`, shared with `keymap.json5`): `{ version, contexts:
+  { page: "ring.x" }, rings: [ { id, title?, caption?, hub?, slots: [ { index, label, key, command, options } ] } ] }`. A slot is an entry with an
+  `index`, not a list position, because the json5 reader reads `null` as 0 and an entry with no command is the gap. A window without a settings path
+  (the tests) reads and writes none. Saving with no overrides deletes the file.
+- An index past a ring's last slot adds slots (gaps between); trailing gaps past the shipped count are trimmed, so a gap there changes nothing.
+- When a newer default gives a slot the key a user's slot has, the user's slot keeps it and the default slot loses it (a warning in the log).
+- An override for a ring or context the defaults no longer have is kept (saved again) but not applied, as the key map keeps keys of commands not
+  registered yet.
+- The "reset ring to default" command is `rings.resetAll` (every ring and context): a command has no argument to name one ring. One ring or context
+  is reset from Python (`curvy.rings.reset`, `reset_context`).
+- Python: `curvy.rings` (`list`, `get(id, shipped)`, `set_slot`, `set_ring`, `contexts`, `set_context`, `reset`, `reset_context`, `reset_all`,
+  `problems`) through `ScriptRings`, which `RingsController` implements; `Command.label` in `curvy.commands`. Documented in `docs/py-curvy-module.md`.
+- `tools/ringsDoc.py` rewrites section 2 of `docs/ring-menus.md` from `Resources/rings.json5` (a small json5-to-JSON step, no json5 module is
+  installed); `--check` exits 1 when the section is stale, `--print` shows it. The old hand-written section 2 (and its paragraph about reaching trace
+  tools through Rulers, which described the layout before the Trace ring) was replaced.
+- Tests: `RingSetOverrides` (11) in `test_ringset.cpp`, `RingsOverridesTest` (2, a window with a settings folder) in `test_ringscontroller.cpp`,
+  seven `ScriptModule.rings*` and `aCommandGivesTheLabelItReportsNow` in `test_scriptmodule.cpp`.
+
 ### Stage 3: the designer
 
 Mock it up first (extend `docs/mockups/ringMenus.html`, which already plays the rings), then build a `RingDesignerController` with its own

@@ -3,6 +3,7 @@
 #include "curvy/services/commandregistry.h"
 
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -31,8 +32,10 @@ namespace curvy {
         double phase() const { return bottomSlot >= 0 && !slots.empty() ? 0.5 - double(bottomSlot) / double(slots.size()) : 0.0; }
     };
 
-    // Every ring menu as data (docs/ring-menu-designer-plan.md), read from Resources/rings.json5: the rings, their slots, and which ring each
-    // context of RingsController::openRing opens. Plain values, so the Python module and a designer can read and edit it.
+    // Every ring menu as data (docs/ring-menu-designer-plan.md): the defaults read from Resources/rings.json5 (the rings, their slots, and
+    // which ring each context of RingsController::openRing opens) and the user's overrides on top. Only the overrides are saved (rings.json5
+    // next to settings.json5), so a default changed in a new version reaches every slot the user did not touch. Plain values, so the Python
+    // module and a designer can read and edit it.
     // @reflect ignore=true
     class RingSet {
     public:
@@ -42,31 +45,77 @@ namespace curvy {
             bool warning = false;
         };
 
+        // What the user changed in one ring: its title, caption or hub, and single slots by position (a slot with no command is a gap).
+        struct Override {
+            std::optional<std::string> title;
+            std::optional<std::string> caption;
+            std::optional<std::string> hub;
+            std::map<int, RadialSlot> slots;
+            bool empty() const { return !title && !caption && !hub && slots.empty(); }
+        };
+
         static constexpr int maxSlots = 12;
 
         // The context names openRing knows, in the order it checks them.
         static const std::vector<std::string>& contexts();
 
-        // Replaces the set with what `text` holds. What it cannot use is skipped or cleared (a repeated or malformed key, slots past maxSlots,
-        // an unknown context, a ring with no id) and listed in problems(); the rest of the ring stays.
+        // Replaces the defaults with what `text` holds; the overrides stay and are applied again. What it cannot use is skipped or cleared (a
+        // repeated or malformed key, slots past maxSlots, an unknown context, a ring with no id) and listed in problems(); the rest of the ring stays.
         void fromText(const std::string& text);
-        // False when the file cannot be read; the set is left empty and problems() says so.
+        // False when the file cannot be read; the defaults are left empty and problems() says so.
         bool load(const std::string& path);
 
+        // The effective rings: the defaults with the overrides applied.
         const std::vector<RadialRing>& rings() const { return rings_; }
         const RadialRing* find(const std::string& id) const;
+        // The ring as the defaults file has it; nullptr when there is none.
+        const RadialRing* findDefault(const std::string& id) const;
         // The ring a context opens; nullptr when the context names none.
         const RadialRing* ringFor(const std::string& context) const;
+        // Context name -> the ring it opens, overrides applied.
+        const std::map<std::string, std::string>& contextRings() const { return contexts_; }
         // The command of the slot of ring `id` picked with `key`; "" for none.
         std::string commandForKey(const std::string& id, const std::string& key) const;
 
-        // What reading the text found.
+        // Each returns "" when done, else why not, and changes nothing then. Setting what the default already holds drops the override.
+        // A slot at `index` past the ring's last adds slots (gaps fill in between); a slot with no command makes a gap.
+        std::string setSlot(const std::string& ring, int index, const RadialSlot& slot);
+        // Fields left nullopt are left as they are.
+        std::string setRing(const std::string& ring, const std::optional<std::string>& title, const std::optional<std::string>& caption,
+                            const std::optional<std::string>& hub);
+        std::string setContext(const std::string& context, const std::string& ring);
+        // Back to the defaults: one ring, one context, or everything.
+        void reset(const std::string& ring);
+        void resetContext(const std::string& context);
+        void resetAll();
+        bool isOverridden(const std::string& ring) const;
+        bool hasOverrides() const { return !overrides_.empty() || !contextOverrides_.empty(); }
+
+        // The overrides as json5: { version: 1, contexts: { page: "ring.document" }, rings: [ { id: "ring.create", title: "Make",
+        // slots: [ { index: 2, label: "Arc", key: "A", command: "tool.arc" }, { index: 5 } ] } ] }. overridesFromText replaces the overrides
+        // and skips what it cannot use (listed in problems()); an override for a ring or context the defaults lack is kept, so saving keeps it.
+        std::string overridesToText() const;
+        void overridesFromText(const std::string& text);
+        // A missing file means no overrides.
+        void loadOverrides(const std::string& path);
+        bool saveOverrides(const std::string& path) const;
+
+        // What reading the files and applying the overrides found.
         const std::vector<Problem>& problems() const { return problems_; }
         // What the rings ask of the commands: an unknown command in a slot, option box or hub (a ring.* one naming no ring says so), a
         // ring that no context and no other ring reaches, and (a warning) a ring whose every slot is unknown or planned.
         std::vector<Problem> check(const CommandRegistry& registry) const;
 
     private:
+        void rebuild();
+
+        std::vector<RadialRing> defaults_;
+        std::map<std::string, std::string> defaultContexts_;
+        std::map<std::string, Override> overrides_;              // ring id -> what the user changed
+        std::map<std::string, std::string> contextOverrides_;    // context name -> ring id
+        std::vector<Problem> defaultProblems_;
+        std::vector<Problem> overrideProblems_;
+
         std::vector<RadialRing> rings_;
         std::map<std::string, std::string> contexts_;   // context name -> ring id
         std::vector<Problem> problems_;
