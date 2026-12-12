@@ -1,7 +1,7 @@
 {
   meta: {
     author: "",
-    date: "2026-10-22",
+    date: "2026-12-12",
     copyright: "",
     version: "0.1.0.900"
   },
@@ -9,7 +9,7 @@
   bounds: {
     type: "Rect",
     pos: { type: "Point", x: 0, y: 0 },
-    size: { type: "Size", width: 74, height: 700 }
+    size: { type: "Size", width: 72, height: 700 }
   },
   visible: true,
   name: "toolDock",
@@ -19,7 +19,7 @@
       bounds: {
         type: "Rect",
         pos: { type: "Point", x: 0, y: 0 },
-        size: { type: "Size", width: 74, height: 512 }
+        size: { type: "Size", width: 72, height: 406 }
       },
       visible: true,
       name: "toolDockBox",
@@ -31,7 +31,7 @@
       },
       style: {
         type: "ViewStyle",
-        backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e99" }
+        backgroundRole: "ControlBackground"
       },
       childViews: [
         {
@@ -39,7 +39,7 @@
           bounds: {
             type: "Rect",
             pos: { type: "Point", x: 6, y: 6 },
-            size: { type: "Size", width: 29, height: 500 }
+            size: { type: "Size", width: 28, height: 394 }
           },
           visible: true,
           name: "toolColumn1",
@@ -49,7 +49,7 @@
             crossAxisAlignment: "Center",
             spacing: 2
           },
-          desiredSize: { type: "Size", width: 29, height: 500 },
+          desiredSize: { type: "Size", width: 28, height: 394 },
           desiredSizeOverride: true,
           childViews: [
             {
@@ -57,36 +57,47 @@
               bounds: {
                 type: "Rect",
                 pos: { type: "Point", x: 0, y: 0 },
-                size: { type: "Size", width: 29, height: 29 }
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "selectTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             },
             {
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 31 },
-                size: { type: "Size", width: 29, height: 29 }
+                pos: { type: "Point", x: 0, y: 30 },
+                size: { type: "Size", width: 28, height: 28 }
+              },
+              name: "dimensionTool",
+              desiredSize: { type: "Size", width: 28, height: 28 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "ToolbarButton",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 60 },
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "directSelectTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             },
             {
               type: "SubView",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 2, y: 62 },
-                size: { type: "Size", width: 25, height: 1 }
+                pos: { type: "Point", x: 2, y: 90 },
+                size: { type: "Size", width: 24, height: 1 }
               },
               visible: true,
               style: {
                 type: "ViewStyle",
-                backgroundFill: { type: "Fill", kind: "Color", color: "#4a4a4a" }
+                backgroundRole: "ControlBorder"
               },
-              desiredSize: { type: "Size", width: 25, height: 1 },
+              desiredSize: { type: "Size", width: 24, height: 1 },
               desiredSizeOverride: true,
               childViews: []
             },
@@ -94,103 +105,70 @@
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 65 },
-                size: { type: "Size", width: 29, height: 29 }
+                pos: { type: "Point", x: 0, y: 93 },
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "rectangleTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             },
             {
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 96 },
-                size: { type: "Size", width: 29, height: 29 }
+                pos: { type: "Point", x: 0, y: 123 },
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "ellipseTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             },
             {
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 127 },
-                size: { type: "Size", width: 29, height: 29 }
-              },
-              name: "circleTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
-              desiredSizeOverride: true
-            },
-            {
-              type: "ToolbarButton",
-              bounds: {
-                type: "Rect",
-                pos: { type: "Point", x: 0, y: 158 },
-                size: { type: "Size", width: 29, height: 29 }
-              },
-              name: "roundRectTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
-              desiredSizeOverride: true
-            },
-            {
-              type: "ToolbarButton",
-              bounds: {
-                type: "Rect",
-                pos: { type: "Point", x: 0, y: 189 },
-                size: { type: "Size", width: 29, height: 29 }
+                pos: { type: "Point", x: 0, y: 153 },
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "polygonTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             },
             {
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 220 },
-                size: { type: "Size", width: 29, height: 29 }
+                pos: { type: "Point", x: 0, y: 183 },
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "starTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             },
             {
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 251 },
-                size: { type: "Size", width: 29, height: 29 }
-              },
-              name: "arcTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
-              desiredSizeOverride: true
-            },
-            {
-              type: "ToolbarButton",
-              bounds: {
-                type: "Rect",
-                pos: { type: "Point", x: 0, y: 282 },
-                size: { type: "Size", width: 29, height: 29 }
+                pos: { type: "Point", x: 0, y: 213 },
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "lineTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             },
             {
               type: "SubView",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 2, y: 313 },
-                size: { type: "Size", width: 25, height: 1 }
+                pos: { type: "Point", x: 2, y: 243 },
+                size: { type: "Size", width: 24, height: 1 }
               },
               visible: true,
               style: {
                 type: "ViewStyle",
-                backgroundFill: { type: "Fill", kind: "Color", color: "#4a4a4a" }
+                backgroundRole: "ControlBorder"
               },
-              desiredSize: { type: "Size", width: 25, height: 1 },
+              desiredSize: { type: "Size", width: 24, height: 1 },
               desiredSizeOverride: true,
               childViews: []
             },
@@ -198,66 +176,55 @@
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 316 },
-                size: { type: "Size", width: 29, height: 29 }
+                pos: { type: "Point", x: 0, y: 246 },
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "penTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             },
             {
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 347 },
-                size: { type: "Size", width: 29, height: 29 }
+                pos: { type: "Point", x: 0, y: 276 },
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "pencilTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             },
             {
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 378 },
-                size: { type: "Size", width: 29, height: 29 }
+                pos: { type: "Point", x: 0, y: 306 },
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "paintbrushTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             },
             {
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 409 },
-                size: { type: "Size", width: 29, height: 29 }
+                pos: { type: "Point", x: 0, y: 336 },
+                size: { type: "Size", width: 28, height: 28 }
+              },
+              name: "scatterTool",
+              desiredSize: { type: "Size", width: 28, height: 28 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "ToolbarButton",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 366 },
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "textTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
-              desiredSizeOverride: true
-            },
-            {
-              type: "ToolbarButton",
-              bounds: {
-                type: "Rect",
-                pos: { type: "Point", x: 0, y: 440 },
-                size: { type: "Size", width: 29, height: 29 }
-              },
-              name: "gradientTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
-              desiredSizeOverride: true
-            },
-            {
-              type: "ToolbarButton",
-              bounds: {
-                type: "Rect",
-                pos: { type: "Point", x: 0, y: 471 },
-                size: { type: "Size", width: 29, height: 29 }
-              },
-              name: "widthTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             }
           ]
@@ -266,8 +233,8 @@
           type: "SubView",
           bounds: {
             type: "Rect",
-            pos: { type: "Point", x: 39, y: 6 },
-            size: { type: "Size", width: 29, height: 500 }
+            pos: { type: "Point", x: 38, y: 6 },
+            size: { type: "Size", width: 28, height: 394 }
           },
           visible: true,
           name: "toolColumn2",
@@ -277,7 +244,7 @@
             crossAxisAlignment: "Center",
             spacing: 2
           },
-          desiredSize: { type: "Size", width: 29, height: 500 },
+          desiredSize: { type: "Size", width: 28, height: 394 },
           desiredSizeOverride: true,
           childViews: [
             {
@@ -285,118 +252,96 @@
               bounds: {
                 type: "Rect",
                 pos: { type: "Point", x: 0, y: 0 },
-                size: { type: "Size", width: 29, height: 29 }
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "scissorsTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             },
             {
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 31 },
-                size: { type: "Size", width: 29, height: 29 }
-              },
-              name: "knifeTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
-              desiredSizeOverride: true
-            },
-            {
-              type: "ToolbarButton",
-              bounds: {
-                type: "Rect",
-                pos: { type: "Point", x: 0, y: 62 },
-                size: { type: "Size", width: 29, height: 29 }
+                pos: { type: "Point", x: 0, y: 30 },
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "eraserTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
+            },
+            {
+              type: "ToolbarButton",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 60 },
+                size: { type: "Size", width: 28, height: 28 }
+              },
+              name: "shapeBuilderTool",
+              desiredSize: { type: "Size", width: 28, height: 28 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 2, y: 90 },
+                size: { type: "Size", width: 24, height: 1 }
+              },
+              visible: true,
+              style: {
+                type: "ViewStyle",
+                backgroundRole: "ControlBorder"
+              },
+              desiredSize: { type: "Size", width: 24, height: 1 },
+              desiredSizeOverride: true,
+              childViews: []
             },
             {
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
                 pos: { type: "Point", x: 0, y: 93 },
-                size: { type: "Size", width: 29, height: 29 }
-              },
-              name: "shapeBuilderTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
-              desiredSizeOverride: true
-            },
-            {
-              type: "SubView",
-              bounds: {
-                type: "Rect",
-                pos: { type: "Point", x: 2, y: 124 },
-                size: { type: "Size", width: 25, height: 1 }
-              },
-              visible: true,
-              style: {
-                type: "ViewStyle",
-                backgroundFill: { type: "Fill", kind: "Color", color: "#4a4a4a" }
-              },
-              desiredSize: { type: "Size", width: 25, height: 1 },
-              desiredSizeOverride: true,
-              childViews: []
-            },
-            {
-              type: "ToolbarButton",
-              bounds: {
-                type: "Rect",
-                pos: { type: "Point", x: 0, y: 127 },
-                size: { type: "Size", width: 29, height: 29 }
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "eyedropperTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             },
             {
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 158 },
-                size: { type: "Size", width: 29, height: 29 }
-              },
-              name: "magicWandTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
-              desiredSizeOverride: true
-            },
-            {
-              type: "ToolbarButton",
-              bounds: {
-                type: "Rect",
-                pos: { type: "Point", x: 0, y: 189 },
-                size: { type: "Size", width: 29, height: 29 }
+                pos: { type: "Point", x: 0, y: 123 },
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "lassoTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             },
             {
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 220 },
-                size: { type: "Size", width: 29, height: 29 }
+                pos: { type: "Point", x: 0, y: 153 },
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "artboardTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             },
             {
               type: "SubView",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 2, y: 251 },
-                size: { type: "Size", width: 25, height: 1 }
+                pos: { type: "Point", x: 2, y: 183 },
+                size: { type: "Size", width: 24, height: 1 }
               },
               visible: true,
               style: {
                 type: "ViewStyle",
-                backgroundFill: { type: "Fill", kind: "Color", color: "#4a4a4a" }
+                backgroundRole: "ControlBorder"
               },
-              desiredSize: { type: "Size", width: 25, height: 1 },
+              desiredSize: { type: "Size", width: 24, height: 1 },
               desiredSizeOverride: true,
               childViews: []
             },
@@ -404,48 +349,48 @@
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 254 },
-                size: { type: "Size", width: 29, height: 29 }
+                pos: { type: "Point", x: 0, y: 186 },
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "rotateTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             },
             {
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 285 },
-                size: { type: "Size", width: 29, height: 29 }
+                pos: { type: "Point", x: 0, y: 216 },
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "scaleTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             },
             {
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 316 },
-                size: { type: "Size", width: 29, height: 29 }
+                pos: { type: "Point", x: 0, y: 246 },
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "reflectTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             },
             {
               type: "SubView",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 2, y: 347 },
-                size: { type: "Size", width: 25, height: 1 }
+                pos: { type: "Point", x: 2, y: 276 },
+                size: { type: "Size", width: 24, height: 1 }
               },
               visible: true,
               style: {
                 type: "ViewStyle",
-                backgroundFill: { type: "Fill", kind: "Color", color: "#4a4a4a" }
+                backgroundRole: "ControlBorder"
               },
-              desiredSize: { type: "Size", width: 25, height: 1 },
+              desiredSize: { type: "Size", width: 24, height: 1 },
               desiredSizeOverride: true,
               childViews: []
             },
@@ -453,22 +398,22 @@
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 350 },
-                size: { type: "Size", width: 29, height: 29 }
+                pos: { type: "Point", x: 0, y: 279 },
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "handTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             },
             {
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 381 },
-                size: { type: "Size", width: 29, height: 29 }
+                pos: { type: "Point", x: 0, y: 309 },
+                size: { type: "Size", width: 28, height: 28 }
               },
               name: "zoomTool",
-              desiredSize: { type: "Size", width: 29, height: 29 },
+              desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             }
           ]

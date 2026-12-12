@@ -194,6 +194,7 @@ add_library(curvy_core STATIC
     src/document/shapetable.cpp
     src/ui/panels/selectpanel.cpp
     src/ui/tools/tooloptionsview.cpp
+    src/ui/tools/toolbox.cpp
 )
 
 target_include_directories(curvy_core PUBLIC include)

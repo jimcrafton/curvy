@@ -3,7 +3,15 @@
 The master list of canvas tools. **Update this file whenever a tool is added, renamed, rebound or removed.** Design of the tool system
 itself is in `docs/tools.md`; the trace tools are described in `docs/trace-layer.md`; the rings in `docs/ring-menus.md`.
 
-Last updated 2026-12-10 (Dimension added; Select's size labels moved to it, its region cycle moved to Shift+M). The commands behind the ring slots are in `docs/command-index.md`.
+Last updated 2026-12-12 (the toolbox in the left dock, shell plan S4; Direct select, Pen, Scissors, Eraser, Shape builder, Eyedropper, Lasso,
+Artboard, Rotate, Scale, Reflect, Hand and Zoom added as planned commands for its buttons). The commands behind the ring slots are in `docs/command-index.md`.
+
+**Toolbox.** The left dock holds the toolbox (`Toolbox`, `include/curvy/ui/tools/toolbox.h`; `Resources/toolDock.newui` from
+`docs/mockups/toolDock.html`): two columns of buttons, each running its tool's `tool.<id>` command. Column 1: Select, Dimension, Direct select |
+Rectangle, Ellipse, Polygon, Star, Line | Pen, Freehand, Paintbrush, Scatter Brush, Text. Column 2: Scissors, Eraser, Shape builder | Eyedropper,
+Lasso, Artboard | Rotate, Scale, Reflect | Hand, Zoom. A tool that is not built is dimmed and takes no click; with the pointer on a button the hint
+bar names the tool and its key ("Paintbrush (Shift+B)", "Rectangle: not built yet"). The current tool's button is marked, whatever chose it.
+View > Toolbox (`view.toolbar`) hides and shows it.
 
 **Hotkeys.** Since 2026-11-22 a tool has a plain-letter default key, bound in the `canvas` context (Select: V, Freehand: B, Paintbrush: Shift+B, Dimension: M) or the `trace` context (trace tools: L line, R rect,
 E ellipse, P polyline, C curve, A arc, M dimension, S trace select, I image, G perspective): it fires only while the canvas has the focus, never while typing. The
@@ -54,4 +62,7 @@ with Show / hide H, Lock K, Delete all X), Done X (back to Select).
 | Line | Create ring L | |
 | Text | Create ring T | |
 | Pen | none | still in `WorkspaceController` and `sketchobjects.cpp`; to become a `PenTool` |
+| Direct select, Scissors, Eraser, Shape builder, Eyedropper, Lasso, Artboard, Rotate, Scale, Reflect, Hand, Zoom | none | toolbox buttons only (dimmed); planned commands `tool.directSelect`, `tool.scissors`, `tool.eraser`, `tool.shapeBuilder`, `tool.eyedropper`, `tool.lasso`, `tool.artboard`, `tool.rotate`, `tool.scale`, `tool.reflect`, `tool.hand`, `tool.zoom` |
+
+Every tool in the two tables above (built or not) also has a toolbox button, except the trace tools (the Trace ring), Snap and Perspective.
 

@@ -55,6 +55,7 @@ namespace {
         changed.editorFile = "D:/scripts/my script.py";
         changed.window = {-1200, 80, 1100, 700, true, "\\\\.\\DISPLAY2"};
         changed.docks[0] = {90.0f, false};
+        changed.docks[1] = {220.0f, true};
         changed.docks[2] = {300.0f, false};
         return changed;
     }
@@ -68,7 +69,8 @@ TEST(SettingsFile, AMissingFileGivesTheDefaults) {
     EXPECT_FALSE(loaded.window.known());
     EXPECT_FALSE(loaded.rulersVisible);
     EXPECT_FALSE(loaded.showDimensions);
-    EXPECT_TRUE(loaded.docks[1].collapsed);
+    EXPECT_FALSE(loaded.docks[1].collapsed) << "the left dock, with the toolbox, shows";
+    EXPECT_TRUE(loaded.docks[2].collapsed);
 }
 
 TEST(SettingsFile, EverySettingRoundTrips) {
@@ -170,7 +172,7 @@ TEST(SettingsFile, UnknownAndOutOfRangeValuesAreSkipped) {
     EXPECT_EQ(300, bad.spaceTapMs);
     EXPECT_FALSE(bad.window.known()) << "a tiny window is skipped";
     EXPECT_EQ(220.0f, bad.docks[1].size) << "a tiny dock size is skipped";
-    EXPECT_TRUE(bad.docks[1].collapsed);
+    EXPECT_FALSE(bad.docks[1].collapsed) << "a flag that is not one keeps the default";
 }
 
 TEST(SettingsFile, theScriptEditorDefaultsAreAutomaticFontFourSpacesAndNoColourOverrides) {

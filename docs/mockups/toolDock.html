@@ -2,49 +2,44 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>curvy tool dock</title>
-<!-- The optional docked toolbar (docs/ui-design.md, "Optional docked toolbar and property boxes"): flush to the left edge, full height,
-     translucent over the artwork. Same tool order as the old palette (two columns). Colours are the theme tokens (include/curvy/theme.h):
-     bgSurface at 60% for the panel, border for the edge. The tools are ToolbarButton placeholders; WorkspaceController gives them
-     their icons and toggle state. Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/toolDock.html -o Resources/toolDock.newui --name toolDock --fragment -->
+<title>curvy toolbox</title>
+<!-- The toolbox in the left dock (docs/shell-plan.md S4; the tool set and look of docs/mockups/shell.html, plus Dimension and Scatter, which are
+     built). Two columns; the dock is exactly this wide. Each button runs its tool's command (tool.<id>); Toolbox (src/ui/tools/toolbox.cpp) gives
+     the buttons their icons, dims the tools that are not built and marks the current one. Colours are replaced by theme roles in the .newui.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/toolDock.html -o Resources/toolDock.newui --name toolDock --fragment -->
 <style>
-  body { width: 74px; height: 700px; margin: 0; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
-  #toolDockBox { display: flex; flex-direction: row; gap: 4px; padding: 6px; background: #1E1E1E99; border-right: 1px solid #4A4A4A; }
-  .col { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 29px; }
-  .tool { width: 29px; height: 29px; }
-  .sep { width: 25px; height: 1px; background: #4A4A4A; }
+  body { width: 72px; height: 700px; margin: 0; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
+  #toolDockBox { display: flex; flex-direction: row; gap: 4px; padding: 6px; background: #1E1E1E; }
+  .col { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 28px; }
+  .tool { width: 28px; height: 28px; }
+  .sep { width: 24px; height: 1px; background: #4A4A4A; }
 </style>
 </head>
 <body>
   <div id="toolDockBox">
     <div id="toolColumn1" class="col">
       <canvas id="selectTool" class="tool" data-newui-type="ToolbarButton"></canvas>
+      <canvas id="dimensionTool" class="tool" data-newui-type="ToolbarButton"></canvas>
       <canvas id="directSelectTool" class="tool" data-newui-type="ToolbarButton"></canvas>
       <div class="sep"></div>
       <canvas id="rectangleTool" class="tool" data-newui-type="ToolbarButton"></canvas>
       <canvas id="ellipseTool" class="tool" data-newui-type="ToolbarButton"></canvas>
-      <canvas id="circleTool" class="tool" data-newui-type="ToolbarButton"></canvas>
-      <canvas id="roundRectTool" class="tool" data-newui-type="ToolbarButton"></canvas>
       <canvas id="polygonTool" class="tool" data-newui-type="ToolbarButton"></canvas>
       <canvas id="starTool" class="tool" data-newui-type="ToolbarButton"></canvas>
-      <canvas id="arcTool" class="tool" data-newui-type="ToolbarButton"></canvas>
       <canvas id="lineTool" class="tool" data-newui-type="ToolbarButton"></canvas>
       <div class="sep"></div>
       <canvas id="penTool" class="tool" data-newui-type="ToolbarButton"></canvas>
       <canvas id="pencilTool" class="tool" data-newui-type="ToolbarButton"></canvas>
       <canvas id="paintbrushTool" class="tool" data-newui-type="ToolbarButton"></canvas>
+      <canvas id="scatterTool" class="tool" data-newui-type="ToolbarButton"></canvas>
       <canvas id="textTool" class="tool" data-newui-type="ToolbarButton"></canvas>
-      <canvas id="gradientTool" class="tool" data-newui-type="ToolbarButton"></canvas>
-      <canvas id="widthTool" class="tool" data-newui-type="ToolbarButton"></canvas>
     </div>
     <div id="toolColumn2" class="col">
       <canvas id="scissorsTool" class="tool" data-newui-type="ToolbarButton"></canvas>
-      <canvas id="knifeTool" class="tool" data-newui-type="ToolbarButton"></canvas>
       <canvas id="eraserTool" class="tool" data-newui-type="ToolbarButton"></canvas>
       <canvas id="shapeBuilderTool" class="tool" data-newui-type="ToolbarButton"></canvas>
       <div class="sep"></div>
       <canvas id="eyedropperTool" class="tool" data-newui-type="ToolbarButton"></canvas>
-      <canvas id="magicWandTool" class="tool" data-newui-type="ToolbarButton"></canvas>
       <canvas id="lassoTool" class="tool" data-newui-type="ToolbarButton"></canvas>
       <canvas id="artboardTool" class="tool" data-newui-type="ToolbarButton"></canvas>
       <div class="sep"></div>

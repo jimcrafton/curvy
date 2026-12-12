@@ -37,8 +37,8 @@ permanent place on screen. Shape editing and colour picking depend on all of the
    layer chip, the command palette.
 2. Scrub display: `scrub2.html` variant 1 (fixed slider, mocked) or 2-4 (nib, nib + slider, quick strip).
 3. Hints: Full or Keys only (with the key rule, "Off" would switch scrubbing off; a separate on/off setting if wanted).
-4. Icons still to draw for `Resources/icons`: the two layout buttons (shapes as in the mockup), Dimension tool, Scripts (the mockup borrows
-   `fx.svg`), the middle-mode button.
+4. Icons still to draw for `Resources/icons`: Scripts (the mockup borrows `fx.svg`), the middle-mode button. (The two layout buttons were
+   drawn in S1; Dimension and Scatter in S4.)
 
 ## Rules for every step
 
@@ -115,6 +115,23 @@ Each step: mockup approved, `.newui` regenerated from it where it has one (`html
 - Tests: the chips follow selection and undo (unit); the card edits the fill (GUI).
 
 ### S4. Toolbox (WR-17)
+
+**Built 2026-12-12** (not committed). Owner's choices (chat, 2026-12-12): the tool set of `shell.html` plus Dimension and Scatter, which are
+built; the left dock is exactly the toolbox's width and its divider does not drag; it shows by default (`Settings` default for the left dock).
+- `docs/mockups/toolDock.html` now has that list and `shell.html`'s sizes (28 px buttons, 72 px wide); `Resources/toolDock.newui` is
+  regenerated from it, with theme roles for the two colours added by hand. `leftAreaBody` lost its padding in `workspace.newui`.
+- `Toolbox` (`include/curvy/ui/tools/toolbox.h`): a `SubView` that loads `toolDock.newui`, owned by `leftAreaBody`; `onChosen` and `onHover`
+  are Delegates, `WorkspaceController::bindToolbox` runs the command, says the hint and follows `ToolRegistry::onCurrentChanged`.
+- The tools with no command got planned `tool.*` commands (Direct select, Pen, Scissors, Eraser, Shape builder, Eyedropper, Lasso, Artboard,
+  Rotate, Scale, Reflect, Hand, Zoom), so the palette and the Keyboard page list them too.
+- newui has no tooltips: the "not built yet" note goes to the hint bar while the pointer is on the button (as the swatch strip does), and goes
+  when it leaves unless something else was said since. A planned tool's button is disabled (dimmed icon, no click).
+- The current tool is marked with the `ToolbarButton`'s checked look, not `shell.html`'s amber border (no style for it yet).
+- newui: `Splitter::setResizable`; curvy: `PanelsController::setDockFixedSize`.
+- New icons: `tool-dimension.svg`, `tool-scatter.svg`.
+- Tests: `tests/test_toolbox.cpp`, `tests/test_dock.cpp` (a fixed area; the sizing tests now free the left area first), newui
+  `Splitter.ANotResizableDividerIgnoresAPressAndShowsTheArrow`; GUI `tests/gui/test_curvy_toolbox.py`; `test_curvy_dock.py` follows the new
+  left dock, and `test_curvy_graphview.py` starts with the toolbox hidden (its points were measured without it).
 
 - Convert `docs/mockups/toolDock.html` (already a converter-ready mockup; `Resources/toolDock.newui` exists and is unused) into the left dock.
 - Each button is its tool's command; built tools enabled, planned ones disabled with the "not built yet" tooltip, as the planned commands do. The

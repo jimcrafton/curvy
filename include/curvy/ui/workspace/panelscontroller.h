@@ -57,9 +57,12 @@ namespace curvy {
         // Dock areas.
         bool dockCollapsed(DockSide side) const { return settings_.docks[int(side)].collapsed; }
         // The size the area has, or comes back at.
-        float dockSize(DockSide side) const { return settings_.docks[int(side)].size; }
+        float dockSize(DockSide side) const;
         void setDockCollapsed(DockSide side, bool collapsed);
         void setDockSize(DockSide side, float size);
+        // Gives the area this size whatever the settings say, and its divider stops dragging; 0 lets it be sized again. It can still be hidden.
+        void setDockFixedSize(DockSide side, float size);
+        float dockFixedSize(DockSide side) const { return dockParts_[int(side)].fixedSize; }
         // Shows the areas as Settings::docks now says (after the settings were changed from elsewhere); nothing is saved.
         void refreshDocks();
         void ensureShown(DockSide side);
@@ -110,6 +113,7 @@ namespace curvy {
         struct DockPart {
             newui::Splitter* splitter = nullptr;
             newui::SubView* area = nullptr;
+            float fixedSize = 0.0f;
         };
 
         void applySaved();

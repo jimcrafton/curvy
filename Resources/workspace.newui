@@ -230,7 +230,7 @@
                         bounds: { type: "Rect", pos: { type: "Point", x: 0, y: 0 }, size: { type: "Size", width: 0, height: 794 } },
                         visible: true,
                         name: "leftAreaBody",
-                        layout: { type: "FlexLayout", orientation: "Vertical", spacing: 6, padding: 8 },
+                        layout: { type: "FlexLayout", orientation: "Vertical" },
                         layoutParams: { type: "FlexLayoutParams", weight: 1 }
                       }
                     ]

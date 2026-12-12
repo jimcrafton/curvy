@@ -35,6 +35,7 @@ namespace curvy {
         constexpr const char* containmentNames[] = {"inside", "touches"};
         constexpr const char* uiTextSizeNames[] = {"small", "medium", "large"};
         constexpr float defaultDockSize[Settings::dockCount] = {64.0f, 220.0f, 268.0f, 120.0f};
+        constexpr bool defaultDockCollapsed[Settings::dockCount] = {true, false, true, true};   // the left dock holds the toolbox
 
         bool find(const json5::value& object, const char* key, json5::value& out) {
             if (!object.is_object()) {
@@ -115,6 +116,7 @@ namespace curvy {
     Settings::Settings() {
         for (int i = 0; i < dockCount; ++i) {
             docks[i].size = defaultDockSize[i];
+            docks[i].collapsed = defaultDockCollapsed[i];
         }
     }
 

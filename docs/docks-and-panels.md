@@ -16,8 +16,12 @@ without being a view or a controller and kept a `Connections` member; `PanelsMen
 - Dragging resizes it, never below `Settings::minDockSize` and never leaving the canvas less than that; a drag step that would is ignored
   and the divider stays where it was last valid. Dragging a hidden area's splitter opens it.
 - Sizes and hidden flags live in `Settings::docks`. Each change fires `onSettingsChanged` (save) and `onVisibilityChanged`.
-- API: `dockCollapsed`, `dockSize`, `setDockCollapsed`, `setDockSize`, `refreshDocks` (after the settings changed elsewhere; saves
-  nothing), `ensureShown`, `toggle` (also says "Left area hidden" in the status), `setRightDockWidened`, `dockSplitter`, `dockArea`.
+- A fixed area (`setDockFixedSize`, 0 undoes it) is always that size and its divider does not drag (newui's `Splitter::setResizable(false)`);
+  it can still be hidden and shown, and the size in the settings is kept for when it is not fixed. The left area is fixed to the toolbox's
+  width (`Toolbox`, `include/curvy/ui/tools/toolbox.h`, shell plan S4), which is all it holds, and starts shown; the other three start hidden.
+- API: `dockCollapsed`, `dockSize`, `setDockCollapsed`, `setDockSize`, `setDockFixedSize`, `dockFixedSize`, `refreshDocks` (after the settings
+  changed elsewhere; saves nothing), `ensureShown`, `toggle` (also says "Left area hidden" in the status), `setRightDockWidened`, `dockSplitter`,
+  `dockArea`.
 
 ## Floating windows
 

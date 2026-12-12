@@ -4,7 +4,8 @@ The master list of editor commands (the strings `WorkspaceController::runCommand
 renamed, rebound, wired or removed.** Tools are described in `docs/tool-index.md`, the rings in `docs/ring-menus.md`, the planned command
 registry and Keyboard settings page in `docs/actions-plan.md` (tracker AC-01).
 
-Last updated 2026-12-12 (the top bar, shell plan S1: `app.about`, `panels.<id>`, `panels.resetLayout`, `script.run`, `script.openFolder`; `view.toolbar`, `view.graph`, `view.timeline` are switches now; before that 2026-12-11: `rings.import`, `rings.export` and the Settings dialog's Rings page; `rings.designer`, the user's own `ring.*`, switch commands report on / off to the rings; `rings.resetAll`; before that 2026-12-10: `ring.node`, `rings.reload`, rings from `Resources/rings.json5`, `tool.dimension`, `view.toggleDimensions`). Since 2026-11-22 a command is **wired** when it is registered in `CommandRegistry`
+Last updated 2026-12-12 (the toolbox, shell plan S4: planned `tool.directSelect`, `tool.pen`, `tool.scissors`, `tool.eraser`, `tool.shapeBuilder`,
+`tool.eyedropper`, `tool.lasso`, `tool.artboard`, `tool.rotate`, `tool.scale`, `tool.reflect`, `tool.hand`, `tool.zoom`; before that the top bar, shell plan S1: `app.about`, `panels.<id>`, `panels.resetLayout`, `script.run`, `script.openFolder`; `view.toolbar`, `view.graph`, `view.timeline` are switches now; before that 2026-12-11: `rings.import`, `rings.export` and the Settings dialog's Rings page; `rings.designer`, the user's own `ring.*`, switch commands report on / off to the rings; `rings.resetAll`; before that 2026-12-10: `ring.node`, `rings.reload`, rings from `Resources/rings.json5`, `tool.dimension`, `view.toggleDimensions`). Since 2026-11-22 a command is **wired** when it is registered in `CommandRegistry`
 (`include/curvy/services/commandregistry.h`, filled by `WorkspaceController::registerCommands`, which has each feature controller add its own block);
 the `runCommand` if-chain is gone. This file is the inventory (plan phase 1) the registry's ids, titles and categories were taken from.
 
@@ -113,6 +114,22 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `library.updateStrokes` | Update strokes made with the selected input asset (a published subnet in the library graph, or a stroke in the document graph) | - | wired |
 | `tool.text` | Text | Create ring T | dimmed |
 | `dialog.shape` | Shape options (hub of the Create ring) | Create ring hub | dimmed |
+| `tool.directSelect` | Direct select | toolbox | dimmed |
+| `tool.pen` | Pen | toolbox | dimmed |
+| `tool.scissors` | Scissors | toolbox | dimmed |
+| `tool.eraser` | Eraser | toolbox | dimmed |
+| `tool.shapeBuilder` | Shape builder | toolbox | dimmed |
+| `tool.eyedropper` | Eyedropper | toolbox | dimmed |
+| `tool.lasso` | Lasso | toolbox | dimmed |
+| `tool.artboard` | Artboard | toolbox | dimmed |
+| `tool.rotate` | Rotate | toolbox | dimmed |
+| `tool.scale` | Scale | toolbox | dimmed |
+| `tool.reflect` | Reflect | toolbox | dimmed |
+| `tool.hand` | Hand | toolbox | dimmed |
+| `tool.zoom` | Zoom | toolbox | dimmed |
+
+Every `tool.*` command above except the trace tools also has a button in the toolbox (the left dock, shell plan S4), which runs it; a dimmed one's
+button is dimmed and takes no click.
 
 ## Select
 
@@ -129,7 +146,7 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `panel.activity` | Show the Activity panel (background tasks and the message log), expanded, in the right dock (allowed while busy) | - (the hint bar's problems badge) | wired |
 | `panel.preview` | Show the Preview panel (the page at the playhead; a click selects a shape), expanded, in the right dock (allowed while busy; the timeline's full view opens it too) | - | wired |
 | `panel.xsheet` | Show the Xsheet panel (the exposure sheet of the timeline's rows; typed numbers set frames), expanded, in the right dock (allowed while busy) | - | wired |
-| `view.toolbar` | Show / hide the left dock; a switch (ticked while the dock shows). The top bar's View menu, "Toolbox" | View ring T | wired |
+| `view.toolbar` | Show / hide the left dock, which holds the toolbox and shows by default; a switch (ticked while the dock shows). The top bar's View menu, "Toolbox" | View ring T | wired |
 | `view.properties` | Show / hide the right dock | View ring P | wired |
 | `view.theme` | Toggle dark / light theme (allowed while busy) | View ring L | wired |
 | `view.graph` | Show / hide the node graph (allowed while busy); a switch. The top bar's View menu, "Graph" | View ring N; Tab (graph context; in the canvas the key filter still handles it) | wired |

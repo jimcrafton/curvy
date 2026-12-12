@@ -128,6 +128,11 @@ only the Scripts menu's script files are not. The logo's `AboutCard` (a `SubView
 `SystemStats` (`services/systemstats.h`: free functions for the versions, process memory and threads, plus the document's counts and the
 canvas's last paint time), refreshed on every graph change while it is open.
 
+**The toolbox** (shell plan S4): a `Toolbox` (`ui/tools/toolbox.h`, a `SubView` loading `Resources/toolDock.newui`) in the left dock's
+`leftAreaBody`, which owns it. Its buttons only fire `onChosen` with their `tool.*` command and `onHover`; `bindToolbox()` runs the command,
+puts the hint in the hint bar, dims the planned tools and marks the current one from `ToolRegistry::onCurrentChanged` (and in `start()`,
+since the first tool becomes current without that event). The left dock is fixed to the toolbox's width (`PanelsController::setDockFixedSize`).
+
 **Free order.** The root view frees what it owns in the reverse of the order it was made, before any view goes; then the views go; the
 `WorkspaceController`, with the document, goes last. Closing the window and freeing the frame take the same path.
 

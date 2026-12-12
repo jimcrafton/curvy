@@ -1,6 +1,7 @@
 #include "curvy/ui/workspace/workspacecontroller.h"
 
 #include "curvy/ui/workspace/aboutcard.h"
+#include "curvy/ui/tools/toolbox.h"
 #include "curvy/ui/workspace/activitypanel.h"
 #include "curvy/ui/assets/assetmanagermodel.h"
 #include "curvy/ui/assets/assetmanagerpanel.h"
@@ -155,6 +156,7 @@ namespace curvy {
         hintInfo_ = nullptr;
         documentName_ = nullptr;
         aboutCard_ = nullptr;
+        toolbox_ = nullptr;
     }
 
     void WorkspaceController::createGraphController(SubView& overlay) {
@@ -503,7 +505,55 @@ namespace curvy {
         canvas_->onKeyUp.add(this, &WorkspaceController::handleKeyUp);
 
         bindTopBar();
+        bindToolbox();
         scripting_->bindViews(*panels_);
+    }
+
+    void WorkspaceController::bindToolbox() {
+        auto* body = find<SubView>(frame_, "leftAreaBody");
+        if (body == nullptr) {
+            return;
+        }
+        toolbox_ = new Toolbox();
+        toolbox_->setLayoutParams(std::make_unique<FlexLayoutParams>(1.0f));
+        body->addChild(toolbox_);
+        panels_->setDockFixedSize(DockSide::Left, toolbox_->preferredWidth());
+        for (const std::string& command : toolbox_->commands()) {
+            toolbox_->setBuilt(command, commandWired(command));
+        }
+        connect(toolbox_->onChosen, [this](Toolbox&, const std::string& command) {
+            runCommand(command);
+            focusCanvas();   // the button would keep the focus, and the next key belongs to the canvas
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(toolbox_->onHover, [this](Toolbox&, const std::string& command) {
+            if (!command.empty()) {
+                toolboxHintShown_ = toolboxHint(command);
+                model_->say(toolboxHintShown_);
+            } else if (!toolboxHintShown_.empty() && model_->hintKeys() == toolboxHintShown_) {
+                model_->say(std::string());   // only the button's own line: not a message that came after it
+                toolboxHintShown_.clear();
+            }
+            return SyncReturn(SyncReturn::Handled);
+        });
+        listen(tools().onCurrentChanged, [this](const Tool& tool) {
+            if (toolbox_ != nullptr) {
+                toolbox_->setCurrent("tool." + tool.id());
+            }
+        });
+    }
+
+    std::string WorkspaceController::toolboxHint(const std::string& command) const {
+        const CommandRegistry::Entry* entry = commands().find(command);
+        if (entry == nullptr) {
+            return command;
+        }
+        const std::string key = commands_->shortcutFor(command);
+        std::string text = entry->title + (key.empty() ? std::string() : " (" + key + ")");
+        if (entry->planned) {
+            text += ": not built yet";
+        }
+        return text;
     }
 
     void WorkspaceController::bindTopBar() {
@@ -591,6 +641,9 @@ namespace curvy {
         graphView_->setDocument(nullptr);
         model_->setDocument(false, std::string());
         showTitle();
+        if (toolbox_ != nullptr && tools().current() != nullptr) {
+            toolbox_->setCurrent("tool." + tools().current()->id());   // the first tool became current without onCurrentChanged
+        }
         focusCanvas();
     }
 

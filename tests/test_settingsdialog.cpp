@@ -51,7 +51,7 @@ TEST_F(SettingsDialogTest, OpensOnAppearanceShowingTheSettings) {
     EXPECT_EQ(11.0f, find<newui::Slider>("propertyTextSize")->value());
     EXPECT_FALSE(find<newui::Toggle>("rulersVisible")->isChecked());
     EXPECT_FALSE(find<newui::Toggle>("showDimensions")->isChecked());
-    EXPECT_FALSE(find<newui::Toggle>("toolbarVisible")->isChecked());
+    EXPECT_TRUE(find<newui::Toggle>("toolbarVisible")->isChecked()) << "the toolbox shows by default";
     EXPECT_FALSE(find<newui::Toggle>("propertiesVisible")->isChecked());
 }
 
@@ -88,9 +88,9 @@ TEST_F(SettingsDialogTest, TheUiTextSizeIsAChoiceOfThreeOnAppearance) {
 }
 
 TEST_F(SettingsDialogTest, TheToolbarAndRightHandBoxesTogglesAreTheLeftAndRightAreas) {
-    find<newui::Toggle>("toolbarVisible")->setChecked(true);
+    find<newui::Toggle>("toolbarVisible")->setChecked(false);
     find<newui::Toggle>("propertiesVisible")->setChecked(true);
-    EXPECT_FALSE(working_.docks[1].collapsed);
+    EXPECT_TRUE(working_.docks[1].collapsed);
     EXPECT_FALSE(working_.docks[2].collapsed);
     EXPECT_TRUE(working_.docks[0].collapsed);
 }

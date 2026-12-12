@@ -21,7 +21,9 @@ class GraphViewCase(Samples):
     shots = os.path.join(tempfile.gettempdir(), "curvyGraphShots")
 
     # Points in the root view's own coordinates. The sample opens with the graph showing at the view saved in the file (zoom 1, pan 160.5/297.5)
-    # and the right dock open beside it (showing the graph opens it); inside a layer the view is fitted to the graph's size.
+    # and the right dock open beside it (showing the graph opens it); inside a layer the view is fitted to the graph's size. They were measured
+    # with the left dock hidden, so the suite starts with the toolbox hidden.
+    settings_text = "{ docks: { left: { collapsed: true } } }"
     LAYER1 = (338, 258)            # the Layer1 box at the root level
     GROUP1 = (328, 404)            # the Group1 box inside Layer1
 

@@ -146,8 +146,10 @@ namespace curvy {
         const Settings::DockArea& state = settings_.docks[int(side)];
         if (part.splitter != nullptr) {
             // The minimum keeps a dragged divider off the window edge and the canvas from being squeezed out; a hidden area is the one case below it.
-            part.splitter->setMinPaneSize(state.collapsed ? 0.0f : Settings::minDockSize);
-            part.splitter->setSplitPosition(state.collapsed ? 0.0f : state.size);
+            const float least = part.fixedSize > 0.0f ? (std::min)(part.fixedSize, Settings::minDockSize) : Settings::minDockSize;
+            part.splitter->setMinPaneSize(state.collapsed ? 0.0f : least);
+            part.splitter->setSplitPosition(state.collapsed ? 0.0f : dockSize(side));
+            part.splitter->setResizable(part.fixedSize <= 0.0f);
         }
         if (part.area != nullptr) {
             part.area->setVisible(!state.collapsed);
@@ -171,6 +173,16 @@ namespace curvy {
         docksChanged();
     }
 
+    float PanelsController::dockSize(DockSide side) const {
+        const float fixed = dockParts_[int(side)].fixedSize;
+        return fixed > 0.0f ? fixed : settings_.docks[int(side)].size;
+    }
+
+    void PanelsController::setDockFixedSize(DockSide side, float size) {
+        dockParts_[int(side)].fixedSize = (std::max)(size, 0.0f);
+        applyDock(side);
+    }
+
     void PanelsController::setDockSize(DockSide side, float size) {
         Settings::DockArea& state = settings_.docks[int(side)];
         state.size = std::max(size, Settings::minDockSize);
@@ -184,7 +196,7 @@ namespace curvy {
     void PanelsController::guardDockDrag(DockSide side) {
         Settings::DockArea& state = settings_.docks[int(side)];
         Splitter* splitter = dockParts_[int(side)].splitter;
-        if (splitter == nullptr) {
+        if (splitter == nullptr || dockParts_[int(side)].fixedSize > 0.0f) {
             return;
         }
         if (state.collapsed) {   // dragging a hidden area's splitter opens it
@@ -212,7 +224,7 @@ namespace curvy {
     void PanelsController::dockDragged(DockSide side) {
         Settings::DockArea& state = settings_.docks[int(side)];
         Splitter* splitter = dockParts_[int(side)].splitter;
-        if (splitter == nullptr || state.collapsed) {
+        if (splitter == nullptr || state.collapsed || dockParts_[int(side)].fixedSize > 0.0f) {
             return;
         }
         state.size = std::max(splitter->splitPosition(), Settings::minDockSize);

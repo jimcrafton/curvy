@@ -38,7 +38,7 @@ class Docks(CurvyCase):
         self.toggle_properties()
         top = self.app.find("topSplitter")
         self.app.double_click((top.x + 600, top.y + 3))
-        self.choose_from("viewButton", "Toolbox")
+        self.assertTrue(self.app.find("leftArea").visible, "the left area, with the toolbox, starts shown")
 
     def test_dragging_the_top_splitter_off_the_window_keeps_everything(self):
         self.open_all()
@@ -60,7 +60,9 @@ class Docks(CurvyCase):
         for name, r in self.geometry().items():
             self.assertGreater(r.w, 0, name)
             self.assertGreater(r.h, 0, name)
-        self.assertGreaterEqual(self.app.find("leftArea").w, 60)
+        self.assertEqual(left.w, self.app.find("leftArea").w, "the left area is the toolbox's width: its divider does not drag")
+        self.app.drag(grab, (grab[0] + 200, grab[1]), steps=20)
+        self.assertEqual(left.w, self.app.find("leftArea").w, "nor the other way")
 
 
     def test_dragging_a_hidden_areas_splitter_opens_it(self):
@@ -78,12 +80,11 @@ class Docks(CurvyCase):
 
     def test_the_session_comes_back_after_a_restart(self):
         with open(self.settings_file, "w") as f:
-            f.write("{ appearance: { theme: 'light' }, window: { x: 120, y: 90, width: 1000, height: 700 }, docks: { left: { size: 200, collapsed: false } } }")
+            f.write("{ appearance: { theme: 'light' }, window: { x: 120, y: 90, width: 1000, height: 700 }, docks: { left: { size: 200, collapsed: true } } }")
         self.app.close()
         self.app = self.launch()
         self.addCleanup(self.app.close)
-        self.assertFalse(self.app.find("leftArea").w < 150, "the left area opens from the file")
-        self.assertAlmostEqual(200, self.app.find("leftArea").w, delta=1)
+        self.assertEqual(0, self.app.find("leftArea").w, "the toolbox stays hidden, as the file says")
         self.assertGreater(self.app.screenshot().pixel(*self.app.find("topBar").center), (200, 200, 200), "the light theme from the file")
         root = self.app.find("rootview")
         self.assertAlmostEqual(1000, root.w + 16, delta=40, msg="the window size from the file")
@@ -100,7 +101,7 @@ class Docks(CurvyCase):
         self.app = self.launch()
         self.addCleanup(self.app.close)
         self.assertAlmostEqual(268, self.app.find("rightArea").w, delta=1)
-        self.assertAlmostEqual(200, self.app.find("leftArea").w, delta=1)
+        self.assertEqual(0, self.app.find("leftArea").w)
 
 
     def saved_window(self):
@@ -212,12 +213,13 @@ class Docks(CurvyCase):
     def test_the_settings_dialog_applies_live_and_cancel_puts_it_back(self):
         self.open_settings()
         self.app.click("navWorkspace")
-        self.assertEqual(0, self.app.find("leftArea").w)
+        shown = self.app.find("leftArea").w
+        self.assertGreater(shown, 0, "the toolbox shows by default")
         self.app.click("toolbarVisible")                           # "Show the left toolbar" is the left dock area
-        self.app.wait_until(lambda: self.app.find("leftArea").w >= 200, "the left area to show while the dialog is open")
+        self.app.wait_until(lambda: self.app.find("leftArea").w == 0, "the left area to hide while the dialog is open")
         self.app.click("settingsCancel")
         self.app.wait_until(lambda: not self.dialog_open(), "the dialog to close")
-        self.assertEqual(0, self.app.find("leftArea").w, "Cancel puts the area back")
+        self.assertEqual(shown, self.app.find("leftArea").w, "Cancel puts the area back")
         self.assertFalse(os.path.exists(self.settings_file), "Cancel saves nothing")
 
     def test_ok_in_the_settings_dialog_keeps_and_saves_the_changes(self):
@@ -226,10 +228,10 @@ class Docks(CurvyCase):
         self.app.click("toolbarVisible")
         self.app.click("settingsOk")
         self.app.wait_until(lambda: not self.dialog_open(), "the dialog to close")
-        self.assertGreaterEqual(self.app.find("leftArea").w, 200)
+        self.assertEqual(0, self.app.find("leftArea").w)
         with open(self.settings_file) as f:
             saved = f.read()
-        self.assertRegex(saved, r"left:\s*\{\s*size:\s*220,\s*collapsed:\s*false")
+        self.assertRegex(saved, r"left:\s*\{\s*size:\s*220,\s*collapsed:\s*true")
 
     def test_the_script_editor_page_keeps_the_python_node_limit_and_its_layout(self):
         self.open_settings()

@@ -34,6 +34,7 @@ namespace newui {
 namespace curvy {
 
     class AboutCard;
+    class Toolbox;
     class ActivityPanel;
     class AssetEvents;
     class AssetManagerModel;
@@ -299,6 +300,9 @@ namespace curvy {
         // The logo's card (app.about) and the figures it shows, gathered now.
         AboutCard& aboutCard() { return *aboutCard_; }
         SystemStats aboutStats();
+        // The left dock's tool buttons, and the hint bar line a button shows while the pointer is on it.
+        Toolbox& toolbox() { return *toolbox_; }
+        std::string toolboxHint(const std::string& command) const;
 
         // What follows forwards to the CanvasInputController and the RingsController, which say what each one does.
         bool pressed(const newui::PenState& pen, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys) {
@@ -397,6 +401,8 @@ namespace curvy {
         // The logo and the View and Panels buttons (the Scripts button is the ScriptingController's).
         void bindTopBar();
         void showTopBarMenu(newui::View& button, const std::vector<PanelMenuEntry>& entries);
+        // The toolbox in the left dock, which is made exactly as wide as it.
+        void bindToolbox();
         void toggleAbout();
         void focusCanvas();
         void paintTop(BLContext& ctx) const;
@@ -452,6 +458,8 @@ namespace curvy {
         newui::Label* hintInfo_ = nullptr;
         newui::Label* documentName_ = nullptr;
         AboutCard* aboutCard_ = nullptr;   // owned by the canvas
+        Toolbox* toolbox_ = nullptr;       // owned by the left dock's body
+        std::string toolboxHintShown_;     // the hint a toolbox button put in the hint bar, taken away when the pointer leaves it
         WorkspaceModel* model_ = nullptr;   // owned by the Controller base (setModel)
         newui::Connections connections_;
 

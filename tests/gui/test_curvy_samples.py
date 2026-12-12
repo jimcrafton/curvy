@@ -24,11 +24,15 @@ OBJECT_XFORM = "object:xform"     # every layer and group has one; the damaged s
 
 class Samples(CurvyCase):
     sample = None
+    settings_text = ""     # the settings file the app starts with; empty: none, so the defaults
 
     def setUp(self):
         self._dir = tempfile.TemporaryDirectory()
         self.addCleanup(self._dir.cleanup)
         self.settings_file = os.path.join(self._dir.name, "settings.json5")
+        if self.settings_text:
+            with open(self.settings_file, "w") as f:
+                f.write(self.settings_text)
         self.path = os.path.join(self._dir.name, self.sample)
         shutil.copyfile(os.path.join(SAMPLES, self.sample), self.path)
         super().setUp()
