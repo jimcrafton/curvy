@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -147,4 +148,36 @@ TEST(RingDesignModel, startingAgainDropsTheHistoryAndKeepsThePickedRing) {
     EXPECT_FALSE(d.model.canUndo());
     EXPECT_FALSE(d.model.unsaved());
     EXPECT_EQ(d.model.ring()->slots[0].command, "b.bee");
+}
+
+TEST(RingDesignModel, theOutlineListsRingsByContextWithTheRingsTheyOpen) {
+    curvy::RingSet set;
+    set.fromText(R"({ version: 1, contexts: { page: "ring.a", workspace: "ring.b", tracing: "ring.a" }, rings: [
+        { id: "ring.a", slots: [ { label: "C", command: "ring.c" }, { label: "X", command: "x.x" } ] },
+        { id: "ring.b", hub: "ring.a", slots: [ { label: "E", command: "ring.e" } ] },
+        { id: "ring.c", slots: [ { label: "A", command: "ring.a" } ] },
+        { id: "ring.d", slots: [ { label: "X", command: "x.x" } ] },
+        { id: "ring.e", slots: [ { label: "X", command: "x.x" } ] } ] })");
+    std::vector<std::string> rows;
+    for (const curvy::RingOutlineRow& row : curvy::ringOutline(set)) {
+        rows.push_back(!row.heading.empty() ? "# " + row.heading : std::string(std::size_t(row.depth), '.') + row.ring + (row.again ? " again" : ""));
+    }
+    // contexts() order: timeline, node, noDocument, tracing, overShape, page, workspace.
+    EXPECT_EQ(rows, (std::vector<std::string>{"# tracing", "ring.a", ".ring.c", "# page", "ring.a again", "# workspace", "ring.b", ".ring.e",
+                                              "# nothing opens these", "ring.d"}));
+}
+
+TEST(RingDesignModel, aContextIsChangedAndResetAsOneUndoStepEach) {
+    Designing d;
+    ASSERT_EQ(d.model.setContext("page", "ring.b"), "");
+    EXPECT_EQ(d.model.draft().ringFor("page")->id, "ring.b");
+    ASSERT_EQ(d.model.resetContext("page"), "");
+    EXPECT_EQ(d.model.draft().ringFor("page")->id, "ring.a");
+    EXPECT_FALSE(d.model.unsaved());
+    d.model.undo();
+    EXPECT_EQ(d.model.draft().ringFor("page")->id, "ring.b");
+    const int changes = d.changes;
+    EXPECT_EQ(d.model.resetContext("workspace"), "");
+    EXPECT_EQ(d.changes, changes) << "nothing to reset is no step";
+    EXPECT_NE(d.model.resetContext("nowhere"), "");
 }

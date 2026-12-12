@@ -277,6 +277,50 @@
               name: "contextList",
               desiredSize: { type: "Size", width: 250, height: 184 },
               desiredSizeOverride: true
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 270 },
+                size: { type: "Size", width: 250, height: 24 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 6
+              },
+              childViews: [
+                {
+                  type: "DropDownList",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 1 },
+                    size: { type: "Size", width: 169, height: 22 }
+                  },
+                  name: "contextRing",
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 }
+                },
+                {
+                  type: "Button",
+                  text: "Reset",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 175, y: 0 },
+                    size: { type: "Size", width: 75, height: 24 }
+                  },
+                  name: "contextReset",
+                  style: {
+                    type: "ThemedButtonStyle",
+                    backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+                    borderWidth: 1,
+                    borderFill: "#4a4a4a",
+                    rectRadius: 12
+                  }
+                }
+              ]
             }
           ]
         },

@@ -1,8 +1,57 @@
 #include "curvy/services/ringdesignmodel.h"
 
+#include <algorithm>
+#include <set>
 #include <utility>
 
 namespace curvy {
+
+    namespace {
+        void outlineRing(const RingSet& rings, const RadialRing& ring, int depth, std::set<std::string>& listed, std::vector<RingOutlineRow>& rows) {
+            if (listed.count(ring.id) != 0) {
+                rows.push_back({std::string(), ring.id, depth, true});
+                return;
+            }
+            listed.insert(ring.id);
+            rows.push_back({std::string(), ring.id, depth, false});
+            std::vector<std::string> opened;
+            for (const RadialSlot& slot : ring.slots) {
+                opened.push_back(slot.command);
+            }
+            opened.push_back(ring.hubCommand);
+            for (const std::string& command : opened) {
+                const RadialRing* sub = command.rfind("ring.", 0) == 0 ? rings.find(command) : nullptr;
+                if (sub != nullptr && listed.count(sub->id) == 0) {
+                    outlineRing(rings, *sub, depth + 1, listed, rows);
+                }
+            }
+        }
+    }
+
+    std::vector<RingOutlineRow> ringOutline(const RingSet& rings) {
+        std::vector<RingOutlineRow> rows;
+        std::set<std::string> listed;
+        for (const std::string& context : RingSet::contexts()) {
+            const RadialRing* ring = rings.ringFor(context);
+            if (ring == nullptr) {
+                continue;
+            }
+            rows.push_back({context, std::string(), 0, false});
+            outlineRing(rings, *ring, 0, listed, rows);
+        }
+        bool heading = false;
+        for (const RadialRing& ring : rings.rings()) {
+            if (listed.count(ring.id) != 0) {
+                continue;
+            }
+            if (!heading) {
+                rows.push_back({"nothing opens these", std::string(), 0, false});
+                heading = true;
+            }
+            outlineRing(rings, ring, 0, listed, rows);
+        }
+        return rows;
+    }
 
     void RingDesignModel::assign(const RingDesignModel& other) {
         draft_ = other.draft_;
@@ -238,6 +287,23 @@ namespace curvy {
 
     std::string RingDesignModel::setContext(const std::string& context, const std::string& ring) {
         return edit([this, &context, &ring] { return draft_.setContext(context, ring); });
+    }
+
+    std::string RingDesignModel::resetContext(const std::string& context) {
+        const std::vector<std::string>& known = RingSet::contexts();
+        if (std::find(known.begin(), known.end(), context) == known.end()) {
+            return "'" + context + "' is not a context openRing knows";
+        }
+        const RingSet before = draft_;
+        draft_.resetContext(context);
+        if (draft_.contextRings() == before.contextRings()) {
+            return std::string();
+        }
+        draft_ = before;
+        return edit([this, &context] {
+            draft_.resetContext(context);
+            return std::string();
+        });
     }
 
     void RingDesignModel::undo() {

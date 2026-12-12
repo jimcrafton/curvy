@@ -8,6 +8,7 @@ It opens on the first ring of the file, the New ring, whose slot 3 (Square, key 
 rulers" from the command list onto that slot, saves, starts the editor again and opens the New ring on the canvas: key 4 now toggles the
 rulers instead of starting a square document.
 """
+import ctypes
 import os
 import sys
 import time
@@ -72,6 +73,13 @@ class RingDesignerGui(CurvyCase):
         self.assertEqual("4", self.app.text_of("slotKey"), "the slot keeps its key")
         self.assertEqual("Not saved", self.app.prop("saveStatus", "text"))
 
+        preview = self.app.find("ringDesignerPreview")
+        self.app.drag(self.bottom_slot(), (int(preview.x + 12), int(preview.y + 12)), steps=12)
+        self.app.wait_until(lambda: self.app.text_of("slotCommand") == "", "the slot dragged out of the ring to become a gap")
+        self.app.click_at(self.app.find("designerUndo").center, to_front=False)
+        self.app.wait_until(lambda: self.app.text_of("slotCommand") == "view.toggleRulers", "Undo to bring the slot back")
+
+        time.sleep(ctypes.windll.user32.GetDoubleClickTime() / 1000.0 + 0.1)   # a second click on the same button would be a double click
         self.app.click_at(self.app.find("designerUndo").center, to_front=False)
         self.app.wait_until(lambda: self.app.text_of("slotCommand") == "new.square", "Undo to put the shipped slot back")
         self.app.click_at(self.app.find("designerRedo").center, to_front=False)

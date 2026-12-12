@@ -6,6 +6,7 @@
 #include <newui/geometry.h>
 #include <newui/subview.h>
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -61,7 +62,10 @@ namespace curvy {
         // Design mode (the ring designer's preview): the ring stays open in the middle of the view, gaps are drawn as outlines and the slot
         // `picked` (radiallayout::hub for the hub) is lit. A press picks a slot or the hub (onPicked), a drag from one slot to another moves
         // it (onMoved), and nothing runs.
-        void design(const RadialRing& ring, int picked);
+        // `marks` (one per slot, may be shorter) adds what only the designer shows: markChanged an amber dot, markUnknown a red slot. Each slot's
+        // index is written beside it.
+        static constexpr std::uint8_t markChanged = 1, markUnknown = 2;
+        void design(const RadialRing& ring, int picked, const std::vector<std::uint8_t>& marks = {});
         bool designing() const { return designing_; }
         // The slot a command dragged from elsewhere would land on, lit while it is over it; radiallayout::outside for none.
         void setDropTarget(int slot);
@@ -69,6 +73,9 @@ namespace curvy {
         int slotAtPoint(const newui::Point& pt) const { return hitAt(pt); }
         newui::Delegate<RadialMenu, int> onPicked;
         newui::Delegate<RadialMenu, int, int> onMoved;
+        // Design mode: a slot dragged out of the ring (let go outside it), and a double click on a slot or the hub.
+        newui::Delegate<RadialMenu, int> onDraggedOut;
+        newui::Delegate<RadialMenu, int> onDoubleClicked;
         // Where the option box of the slot last chosen through its options command sat (the menu's own pixels, the ring's centre included):
         // the point a card opened by that command should sit beside, so the pointer has no distance to travel.
         const newui::Point& optionAnchor() const { return optionAnchor_; }
@@ -79,6 +86,7 @@ namespace curvy {
         newui::SyncReturn handleMouseDown(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         newui::SyncReturn handleMouseMove(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         newui::SyncReturn handleMouseUp(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
+        newui::SyncReturn handleDoubleClick(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         void choose(int hit, bool options = false);
         int optionBoxAt(const newui::Point& pt) const;
         int hitAt(const newui::Point& pt) const;
@@ -93,6 +101,7 @@ namespace curvy {
         int picked_ = radiallayout::outside;
         int pressed_ = radiallayout::outside;   // design mode: the slot a press started on
         int dropTarget_ = radiallayout::outside;
+        std::vector<std::uint8_t> marks_;
     };
 
 }

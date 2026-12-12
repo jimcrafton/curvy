@@ -135,6 +135,10 @@
       </div>
       <span class="sectionLabel">WHICH RING EACH CONTEXT OPENS</span>
       <div id="contextList" class="list" data-newui-type="ListView"></div>
+      <div class="row">
+        <select id="contextRing" class="field grow"></select>
+        <button id="contextReset" class="pill">Reset</button>
+      </div>
     </div>
 
     <div id="centerColumn" class="column">
@@ -287,23 +291,25 @@ function renderRingList() {
     });
   });
 }
+// One row per context ("* page  ring.create", the dot when it is changed); the drop-down and Reset under the list act on the row picked.
+let pickedContext = CONTEXTS[0][0];
 function renderContexts() {
   const list = el("contextList");
   list.innerHTML = "";
   CONTEXTS.forEach(([c, label]) => {
-    const row = document.createElement("div"); row.className = "ctxrow";
+    const row = document.createElement("div"); row.className = "item" + (c === pickedContext ? " sel" : "");
     const changed = cur.contexts[c] !== SHIPPED.contexts[c];
-    row.innerHTML = '<span class="dot' + (changed ? "" : " none") + '"></span><span class="name" title="' + c + '">' + label + "</span>";
-    const pick = document.createElement("select"); pick.className = "field";
-    cur.rings.forEach(r => { const o = document.createElement("option"); o.value = r.id; o.textContent = r.id; pick.appendChild(o); });
-    pick.value = cur.contexts[c];
-    pick.onchange = () => edit(() => { cur.contexts[c] = pick.value; });
-    row.appendChild(pick);
-    const reset = document.createElement("button"); reset.className = "pill"; reset.textContent = "↺"; reset.title = "Back to " + SHIPPED.contexts[c]; reset.disabled = !changed;
-    reset.onclick = () => edit(() => { cur.contexts[c] = SHIPPED.contexts[c]; });
-    row.appendChild(reset);
+    row.innerHTML = '<span class="dot' + (changed ? "" : " none") + '"></span><span class="name" title="' + c + '">' + label + '</span><span class="id">' + cur.contexts[c] + "</span>";
+    row.onclick = () => { pickedContext = c; renderContexts(); };
     list.appendChild(row);
   });
+  const pick = el("contextRing");
+  pick.innerHTML = "";
+  cur.rings.forEach(r => { const o = document.createElement("option"); o.value = r.id; o.textContent = r.id; pick.appendChild(o); });
+  pick.value = cur.contexts[pickedContext];
+  pick.onchange = () => edit(() => { cur.contexts[pickedContext] = pick.value; });
+  el("contextReset").disabled = cur.contexts[pickedContext] === SHIPPED.contexts[pickedContext];
+  el("contextReset").onclick = () => edit(() => { cur.contexts[pickedContext] = SHIPPED.contexts[pickedContext]; });
 }
 
 // ---------- the preview: the ring as RadialMenu draws it, plus what only the designer shows ----------

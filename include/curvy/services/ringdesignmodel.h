@@ -10,6 +10,19 @@
 
 namespace curvy {
 
+    // One row of the designer's ring list: a heading (a context, or "nothing opens these"), or a ring at a depth below the ring whose slot or
+    // hub opens it. A ring already listed under an earlier context is listed again with `again` set, and its sub-rings are not.
+    struct RingOutlineRow {
+        std::string heading;   // set for a heading row
+        std::string ring;      // set for a ring row
+        int depth = 0;
+        bool again = false;
+    };
+
+    // The rings by the context that opens them, in RingSet::contexts() order, each followed depth-first by the rings its slots and hub open,
+    // then the rings nothing opens under "nothing opens these".
+    std::vector<RingOutlineRow> ringOutline(const RingSet& rings);
+
     // What the ring designer edits: a draft of the ring menus (a RingSet copy), the ring and slot picked in it, and the draft's own undo
     // history. Nothing reaches the live rings until the owner takes draft() (Save). Every change fires onChanged. Each edit returns "" when
     // done, else why not (and changes nothing). Not copyable (copying would copy the subscribers); assign() copies the state.
@@ -62,6 +75,8 @@ namespace curvy {
         std::string freeId(const std::string& base) const;
 
         std::string setContext(const std::string& context, const std::string& ring);
+        // The context opens its shipped ring again.
+        std::string resetContext(const std::string& context);
 
         bool canUndo() const { return !undo_.empty(); }
         bool canRedo() const { return !redo_.empty(); }

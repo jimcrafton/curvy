@@ -262,12 +262,18 @@ always above it, no taskbar button, its close button hides it so the draft is ke
   nothing unsaved. Show file puts the draft's override text in the message log. Save as default writes `Resources/rings.json5` in the source
   folder (`CURVY_SOURCE_DIR`), only in a build without `NDEBUG`; the button is hidden otherwise.
 
-Differences from the mockup, to look at in the real window:
+Differences from the mockup, all closed the same evening (owner: "finish off the open items"):
 
-- The ring list is flat (title, id, "(changed)" / "(yours)"), not grouped by context.
-- A context's ring is changed by picking the ring and double-clicking the context row (no drop-down per row).
-- A dragged slot dropped outside the ring does not make a gap (Make gap does); a double click on a sub-ring slot does not navigate (Try it does).
-- No changed-slot dots, slot numbers or a slot-count warning in the preview yet.
+- The ring list is grouped by context (`ringOutline`, `services/ringdesignmodel.h`: a "WHEN <context>" heading, the ring, the rings its slots
+  and hub open indented below it; a ring already listed is listed again as "(also above)"; then "NOTHING OPENS THESE"). A heading row
+  cannot be picked.
+- Contexts: a list row per context (`*` when changed), and under it one drop-down of rings and a Reset button acting on the row picked. A
+  `ListView` row cannot hold its own drop-down, so the mockup was changed to this and converted again.
+- A slot dragged out of the ring becomes a gap (`RadialMenu::onDraggedOut`); a double click on a slot or hub that opens a ring goes to that
+  ring (`onDoubleClicked`).
+- The preview writes each slot's index beside it, puts an amber dot on a slot that differs from the shipped one, draws a slot whose command
+  does not exist in the new `Theme::danger` red (`RadialMenu::design`'s marks), and the bar above says the slot count and warns when it differs
+  from the shipped ring's.
 
 Tests: `RingSetUserRings.*` (4), `RingSetCoverage.*`, `RingSet.toTextWritesTheRingsInUseAsAShippedFile`, `RingDesignModel.*` (8),
 `RingsOverridesTest.aRingOfYourOwnGetsItsCommandAndLosesItWhenRemoved`, `RingsOverridesTest.theDesignerEditsADraftThatSaveMakesTheRingsInUse`,
@@ -278,6 +284,12 @@ presses Space then 4 on the canvas: the rulers toggle instead of a square docume
 (the designer view was never made visible, and it and its preview had no size until the window was resized); the unit test checks both now.
 
 **How to open it:** the command palette (Ctrl+Shift+P), "Design the ring menus" (`rings.designer`). No key and no ring slot yet.
+
+Owner's look 2026-12-11: the UI looks good (nothing edited by hand yet). Stage 3 is done, and the differences from the mockup are closed
+(tests `RingDesignModel.theOutlineListsRingsByContextWithTheRingsTheyOpen`, `aContextIsChangedAndResetAsOneUndoStepEach`,
+`RingsControllerTest.theDesignerGroupsRingsSetsContextsAndTakesPreviewGestures`; the GUI script also drags a slot out of the ring and undoes it).
+The GUI script waits the double-click time between two clicks on the same button: newui's Button takes the second click of a double click as
+no click.
 
 ### Stage 4 (optional): user-facing
 

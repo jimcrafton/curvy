@@ -234,6 +234,45 @@ TEST_F(RingsOverridesTest, theDesignerEditsADraftThatSaveMakesTheRingsInUse) {
     EXPECT_EQ(model.draft().find("ring.mine"), nullptr) << "the designer follows a change made elsewhere when it holds nothing unsaved";
 }
 
+TEST_F(RingsControllerTest, theDesignerGroupsRingsSetsContextsAndTakesPreviewGestures) {
+    window().runCommand("rings.designer");
+    curvy::RingDesigner* designer = controller().designer();
+    ASSERT_NE(designer, nullptr);
+    curvy::RingDesignModel& model = designer->model();
+
+    const std::vector<std::string>& listed = designer->listedRings();
+    ASSERT_FALSE(listed.empty());
+    EXPECT_EQ(listed.front(), "") << "the list starts with a context heading";
+    EXPECT_NE(std::find(listed.begin(), listed.end(), "ring.view"), listed.end()) << "sub-rings are listed";
+
+    const std::vector<std::string>& contexts = curvy::RingSet::contexts();
+    const std::size_t page = std::size_t(std::find(contexts.begin(), contexts.end(), "page") - contexts.begin());
+    designer->pickContext(page);
+    designer->setContextRing("ring.document");
+    EXPECT_EQ(model.draft().ringFor("page")->id, "ring.document");
+    designer->resetContext();
+    EXPECT_EQ(model.draft().ringFor("page")->id, "ring.create");
+
+    model.selectRing("ring.document");
+    const curvy::RadialRing* ring = model.ring();
+    ASSERT_NE(ring, nullptr);
+    int sub = -1;
+    for (std::size_t i = 0; i < ring->slots.size() && sub < 0; ++i) {
+        if (ring->slots[i].command.rfind("ring.", 0) == 0) {
+            sub = int(i);
+        }
+    }
+    ASSERT_GE(sub, 0) << "the Document ring opens other rings";
+    const std::string opened = ring->slots[std::size_t(sub)].command;
+    designer->preview().onDoubleClicked(designer->preview(), sub);
+    EXPECT_EQ(model.selectedRing(), opened) << "a double click on a sub-ring slot goes to that ring";
+
+    model.selectRing("ring.create");
+    designer->preview().onDraggedOut(designer->preview(), 0);
+    EXPECT_TRUE(model.ring()->slots[0].isGap()) << "a slot dragged out of the ring becomes a gap";
+    EXPECT_EQ(model.ring()->slots.size(), controller().rings().find("ring.create")->slots.size()) << "the other slots keep their places";
+}
+
 TEST_F(RingsControllerTest, aSwitchThatIsOnIsCheckedInTheRing) {
     window().newDocument("Rings", 612.0f, 792.0f);
     window().runCommand("ring.view");

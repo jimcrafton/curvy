@@ -8,6 +8,7 @@
 #include <newui/delegate.h>
 #include <newui/subview.h>
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -36,6 +37,13 @@ namespace curvy {
         void setTrying(bool trying);
         bool trying() const { return trying_; }
         void setLive(bool live);
+        // The context list: pick a context (RingSet::contexts() index), then give it a ring or reset it, as its drop-down and Reset do.
+        void pickContext(std::size_t index);
+        std::size_t pickedContext() const { return context_; }
+        void setContextRing(const std::string& ring);
+        void resetContext();
+        // The ring list's rows, as ring ids ("" for a heading).
+        const std::vector<std::string>& listedRings() const { return ringIds_; }
         // A line in the footer.
         void say(const std::string& text);
 
@@ -60,6 +68,9 @@ namespace curvy {
         void showTab(int tab);
         void refreshRings();
         void refreshContexts();
+        void refreshContextPicker();
+        // Per slot of `shown`: changed from the shipped slot, a command that does not exist (RadialMenu's marks).
+        std::vector<std::uint8_t> slotMarks(const RadialRing& shown) const;
         void refreshPreview();
         void refreshInspector();
         void refreshCommands();
@@ -94,7 +105,10 @@ namespace curvy {
         newui::ListView* coverageList_ = nullptr;
         newui::ListView* problemList_ = nullptr;
         newui::DropDownList* category_ = nullptr;
+        newui::DropDownList* contextRing_ = nullptr;
         std::vector<std::string> ringIds_;
+        std::vector<std::string> contextRingIds_;
+        std::size_t context_ = 0;
         std::vector<std::string> listed_;
         std::vector<std::string> categories_;
         std::string search_;

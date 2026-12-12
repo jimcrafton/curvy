@@ -78,10 +78,11 @@ namespace curvy {
         coverageList_ = control<ListView>("coverageList");
         problemList_ = control<ListView>("problemList");
         category_ = control<DropDownList>("commandCategory");
+        contextRing_ = control<DropDownList>("contextRing");
         SubView* previewHost = control<SubView>("ringPreview");
         if (ringList_ == nullptr || contextList_ == nullptr || commandList_ == nullptr || coverageList_ == nullptr || problemList_ == nullptr ||
-            category_ == nullptr || previewHost == nullptr) {
-            throw std::runtime_error("RingDesigner: ringDesigner.newui is missing a list, the category list or the ring preview");
+            category_ == nullptr || contextRing_ == nullptr || previewHost == nullptr) {
+            throw std::runtime_error("RingDesigner: ringDesigner.newui is missing a list, a drop-down or the ring preview");
         }
         if (View* sample = find("sampleState")) {
             sample->setVisible(false);
@@ -157,19 +158,48 @@ namespace curvy {
     void RingDesigner::wireLists() {
         connect(ringList_->onSelectionChanged, [this](ListView& list) {
             const std::optional<std::size_t> row = list.selectedIndex();
-            if (!updating_ && row && *row < ringIds_.size()) {
+            if (updating_ || !row || *row >= ringIds_.size()) {
+                return SyncReturn::Handled;
+            }
+            if (ringIds_[*row].empty()) {
+                refreshRings();   // a heading: the ring picked stays picked
+            } else {
                 model_->selectRing(ringIds_[*row]);
             }
             return SyncReturn::Handled;
         });
-        // A double click on a context makes it open the ring picked.
-        connect(contextList_->onMouseDblClick, [this](View&, const Point&, std::uint32_t, std::uint32_t) {
-            const std::optional<std::size_t> row = contextList_->selectedIndex();
-            if (row && *row < RingSet::contexts().size() && !model_->selectedRing().empty()) {
-                act(model_->setContext(RingSet::contexts()[*row], model_->selectedRing()));
+        // The drop-down and Reset under the context list act on the context picked in it.
+        connect(contextList_->onSelectionChanged, [this](ListView& list) {
+            const std::optional<std::size_t> row = list.selectedIndex();
+            if (!updating_ && row && *row < RingSet::contexts().size()) {
+                context_ = *row;
+                refreshContextPicker();
             }
             return SyncReturn::Handled;
         });
+        connect(contextRing_->onSelectionChanged, [this](DropDownList& list) {
+            const std::optional<std::size_t> row = list.selectedIndex();
+            if (!updating_ && row && *row < contextRingIds_.size()) {
+                act(model_->setContext(RingSet::contexts()[context_], contextRingIds_[*row]));
+            }
+            return SyncReturn::Handled;
+        });
+        click("contextReset", &RingDesigner::resetContext);
+    }
+
+    void RingDesigner::resetContext() {
+        act(model_->resetContext(RingSet::contexts()[context_]));
+    }
+
+    void RingDesigner::pickContext(std::size_t index) {
+        if (index < RingSet::contexts().size()) {
+            context_ = index;
+            refreshContexts();
+        }
+    }
+
+    void RingDesigner::setContextRing(const std::string& ring) {
+        act(model_->setContext(RingSet::contexts()[context_], ring));
     }
 
     void RingDesigner::wireRingButtons() {
@@ -302,6 +332,24 @@ namespace curvy {
             act(model_->moveSlot(from, to));
             return SyncReturn::Handled;
         });
+        connect(preview_->onDraggedOut, [this](RadialMenu&, int slot) {
+            act(model_->setSlot(slot, RadialSlot()));
+            return SyncReturn::Handled;
+        });
+        // A double click on a slot or hub that opens a ring of the draft goes to that ring.
+        connect(preview_->onDoubleClicked, [this](RadialMenu&, int slot) {
+            const RadialRing shown = model_->shownRing();
+            std::string command;
+            if (slot == radiallayout::hub) {
+                command = shown.hubCommand;
+            } else if (slot >= 0 && slot < int(shown.slots.size())) {
+                command = shown.slots[std::size_t(slot)].command;
+            }
+            if (command.rfind("ring.", 0) == 0 && model_->draft().find(command) != nullptr) {
+                model_->selectRing(command);
+            }
+            return SyncReturn::Handled;
+        });
         // Try it: what a slot would run is said, a sub-ring of the draft opens in its place, and the ring opens again after anything else.
         connect(preview_->onCommand, [this](RadialMenu&, const std::string& command) {
             if (!trying_) {
@@ -379,13 +427,20 @@ namespace curvy {
         ringIds_.clear();
         auto* rows = new StringListModel();
         std::optional<std::size_t> picked;
-        for (const RadialRing& ring : rings.rings()) {
-            const std::string mark = rings.isUserRing(ring.id) ? "  (yours)" : rings.isOverridden(ring.id) ? "  (changed)" : "";
-            rows->addItem((ring.title.empty() ? ring.id : ring.title) + "   " + ring.id + mark);
-            if (ring.id == model_->selectedRing()) {
+        for (const RingOutlineRow& row : ringOutline(rings)) {
+            if (!row.heading.empty()) {
+                rows->addItem(row.heading == "nothing opens these" ? "NOTHING OPENS THESE" : "WHEN " + row.heading);
+                ringIds_.emplace_back();
+                continue;
+            }
+            const RadialRing* ring = rings.find(row.ring);
+            const std::string title = ring == nullptr || ring->title.empty() ? row.ring : ring->title;
+            const std::string mark = rings.isUserRing(row.ring) ? "  (yours)" : rings.isOverridden(row.ring) ? "  * changed" : "";
+            rows->addItem(std::string(std::size_t(row.depth + 1) * 3, ' ') + title + "   " + row.ring + mark + (row.again ? "  (also above)" : ""));
+            if (row.ring == model_->selectedRing() && !picked) {
                 picked = ringIds_.size();
             }
-            ringIds_.push_back(ring.id);
+            ringIds_.push_back(row.ring);
         }
         updating_ = true;
         ringList_->setModel(rows);
@@ -394,17 +449,68 @@ namespace curvy {
     }
 
     void RingDesigner::refreshContexts() {
-        const std::map<std::string, std::string> opened = model_->draft().contextRings();
+        const RingSet& rings = model_->draft();
+        const std::map<std::string, std::string>& opened = rings.contextRings();
+        RingSet shipped = rings;
+        shipped.resetAll();
         auto* rows = new StringListModel();
         for (const std::string& context : RingSet::contexts()) {
             const auto found = opened.find(context);
-            rows->addItem(context + "  ->  " + (found == opened.end() ? std::string("(none)") : found->second));
+            const std::string ring = found == opened.end() ? std::string("(none)") : found->second;
+            const auto before = shipped.contextRings().find(context);
+            const bool changed = before == shipped.contextRings().end() || before->second != ring;
+            rows->addItem((changed ? "* " : "   ") + context + "   " + ring);
         }
-        const std::optional<std::size_t> picked = contextList_->selectedIndex();
         updating_ = true;
         contextList_->setModel(rows);
-        contextList_->setSelectedIndex(picked);
+        contextList_->setSelectedIndex(context_);
         updating_ = false;
+        refreshContextPicker();
+    }
+
+    void RingDesigner::refreshContextPicker() {
+        const RingSet& rings = model_->draft();
+        const std::string context = RingSet::contexts()[context_];
+        const auto opened = rings.contextRings().find(context);
+        contextRingIds_.clear();
+        auto* items = new StringListModel();
+        std::optional<std::size_t> picked;
+        for (const RadialRing& ring : rings.rings()) {
+            if (opened != rings.contextRings().end() && opened->second == ring.id) {
+                picked = contextRingIds_.size();
+            }
+            contextRingIds_.push_back(ring.id);
+            items->addItem(ring.id);
+        }
+        updating_ = true;
+        contextRing_->setModel(items);
+        contextRing_->setSelectedIndex(picked);
+        updating_ = false;
+        RingSet shipped = rings;
+        shipped.resetContext(context);
+        if (auto* reset = control<Button>("contextReset")) {
+            reset->setEnabled(shipped.contextRings() != rings.contextRings());
+        }
+    }
+
+    std::vector<std::uint8_t> RingDesigner::slotMarks(const RadialRing& shown) const {
+        const RingSet& rings = model_->draft();
+        const RadialRing* shipped = rings.findDefault(shown.id);
+        std::vector<std::uint8_t> marks(shown.slots.size(), 0);
+        for (std::size_t i = 0; i < shown.slots.size(); ++i) {
+            const RadialSlot& slot = shown.slots[i];
+            if (shipped != nullptr) {
+                const RadialSlot none{};
+                const RadialSlot& was = i < shipped->slots.size() ? shipped->slots[i] : none;
+                if (was.label != slot.label || was.key != slot.key || was.command != slot.command || was.optionsCommand != slot.optionsCommand) {
+                    marks[i] |= RadialMenu::markChanged;
+                }
+            }
+            if (!slot.isGap() && !commands_.has(slot.command) && rings.find(slot.command) == nullptr) {
+                marks[i] |= RadialMenu::markUnknown;
+            }
+        }
+        return marks;
     }
 
     void RingDesigner::refreshPreview() {
@@ -412,16 +518,28 @@ namespace curvy {
             return;
         }
         RadialRing shown = model_->shownRing();
+        const std::vector<std::uint8_t> marks = slotMarks(shown);   // from the slots as stored, before Live fills in labels
         if (live_) {
             fillLive.syncCallFirst(*this, shown);
         }
         const RadialRing* ring = model_->ring();
-        setLabel("previewCrumb", ring == nullptr ? std::string() : ring->id + (trying_ ? "   (try it: Esc or a click outside starts again)" : ""));
+        std::string crumb;
+        if (ring != nullptr) {
+            crumb = ring->id + "   " + std::to_string(shown.slots.size()) + " slots";
+            const RadialRing* shipped = model_->draft().findDefault(ring->id);
+            if (shipped != nullptr && shipped->slots.size() != shown.slots.size()) {
+                crumb += " (shipped " + std::to_string(shipped->slots.size()) + ": every direction moved)";
+            }
+            if (trying_) {
+                crumb += "   try it: a click outside starts again";
+            }
+        }
+        setLabel("previewCrumb", crumb);
         if (trying_) {
             const Rect client = preview_->getClientBounds();
             preview_->open(shown, Point(client.width() * 0.5f, client.height() * 0.5f), false);
         } else {
-            preview_->design(shown, model_->selectedSlot() == RingDesignModel::hub ? radiallayout::hub : model_->selectedSlot());
+            preview_->design(shown, model_->selectedSlot() == RingDesignModel::hub ? radiallayout::hub : model_->selectedSlot(), marks);
         }
     }
 

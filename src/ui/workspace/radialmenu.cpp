@@ -54,6 +54,7 @@ namespace curvy {
         onMouseDown.add(this, &RadialMenu::handleMouseDown);
         onMouseMove.add(this, &RadialMenu::handleMouseMove);
         onMouseUp.add(this, &RadialMenu::handleMouseUp);
+        onMouseDblClick.add(this, &RadialMenu::handleDoubleClick);
     }
 
     void RadialMenu::open(const RadialRing& ring, const Point& center, bool openedByPress) {
@@ -71,9 +72,10 @@ namespace curvy {
         style().markDirty();
     }
 
-    void RadialMenu::design(const RadialRing& ring, int picked) {
+    void RadialMenu::design(const RadialRing& ring, int picked, const std::vector<std::uint8_t>& marks) {
         ring_ = ring;
         picked_ = picked;
+        marks_ = marks;
         designing_ = true;
         open_ = true;
         openedByPress_ = false;
@@ -212,6 +214,8 @@ namespace curvy {
             const int to = hitAt(pt);
             if (from >= 0 && to >= 0 && to != from) {
                 onMoved(*this, from, to);
+            } else if (from >= 0 && to == radiallayout::outside) {
+                onDraggedOut(*this, from);
             }
             return SyncReturn::Handled;
         }
@@ -223,6 +227,17 @@ namespace curvy {
         const int hit = optionBoxAt(pt) >= 0 ? radiallayout::outside : hitAt(pt);   // letting go on an option box is not a flick onto the slot
         if (hit >= 0) {
             choose(hit);
+        }
+        return SyncReturn::Handled;
+    }
+
+    SyncReturn RadialMenu::handleDoubleClick(View&, const Point& pt, std::uint32_t, std::uint32_t) {
+        if (!open_ || !designing_) {
+            return SyncReturn::Ignored;
+        }
+        const int hit = hitAt(pt);
+        if (hit != radiallayout::outside) {
+            onDoubleClicked(*this, hit);
         }
         return SyncReturn::Handled;
     }
@@ -242,12 +257,30 @@ namespace curvy {
         ctx.set_fill_style(BLRgba32(0x30000000u));
         ctx.fill_circle(BLCircle(cx, cy, radiallayout::ringRadius + radiallayout::slotHeight));
 
+        const auto mark = [this](int i) { return i < int(marks_.size()) ? marks_[std::size_t(i)] : std::uint8_t(0); };
+        // Design mode only: the slot's index on its inner side and an amber dot on its corner when it differs from the shipped slot.
+        const auto designMarks = [&](int i, double x, double y, double w, double h) {
+            if (!designing_ || blSmall == nullptr || !blSmall->is_valid()) {
+                return;
+            }
+            const std::string index = std::to_string(i);
+            const double indexWidth = double(tiny.measureText(index).width);
+            const bool left = radiallayout::slotOnLeft(i, count, ring_.phase());
+            const double ix = left ? x + w + 5.0 : x - 5.0 - indexWidth;
+            ctx.set_fill_style(rgb(theme.textMuted));
+            ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(ix, y + h * 0.5 + 3.5)), *blSmall, index.c_str(), index.size());
+            if ((mark(i) & markChanged) != 0) {
+                ctx.set_fill_style(rgb(theme.accent));
+                ctx.fill_circle(BLCircle(x + w - 6.0, y + 3.0, 4.0));
+            }
+        };
         for (int i = 0; i < count; ++i) {
             const RadialSlot& slot = ring_.slots[std::size_t(i)];
             const Point at = radiallayout::slotCenter(i, count, ring_.phase());
             const double w = radiallayout::slotWidth, h = radiallayout::slotHeight;
             const double x = cx + double(at.x) - w * 0.5, y = cy + double(at.y) - h * 0.5;
             if (slot.isGap()) {
+                designMarks(i, x, y, w, h);
                 if (designing_) {
                     // An empty position the designer can pick and fill: a faint outline, lit when picked or under a dragged command.
                     const bool lit = i == picked_ || i == dropTarget_;
@@ -269,8 +302,9 @@ namespace curvy {
             const bool on = slot.checked && !hot;
             ctx.set_fill_style(hot ? rgb(theme.accent) : on ? faded(theme.on) : faded(theme.slot));
             ctx.fill_round_rect(BLRoundRect(x, y, w, h, h * 0.5));
-            ctx.set_stroke_style(hot ? rgb(theme.accent) : on ? faded(theme.on) : faded(theme.border));
-            ctx.set_stroke_width(1.0);
+            const bool unknown = designing_ && (mark(i) & markUnknown) != 0;
+            ctx.set_stroke_style(hot ? rgb(theme.accent) : unknown ? rgb(theme.danger) : on ? faded(theme.on) : faded(theme.border));
+            ctx.set_stroke_width(unknown && !hot ? 1.6 : 1.0);
             ctx.stroke_round_rect(BLRoundRect(x + 0.5, y + 0.5, w - 1.0, h - 1.0, h * 0.5));
             if (blFont != nullptr && blFont->is_valid()) {
                 // A small key chip, then the label; the content sits in the part of the pill the option box (at the outer end) leaves free.
@@ -302,7 +336,7 @@ namespace curvy {
                     ctx.stroke_path(mark);
                     tx += tick + gap;
                 }
-                ctx.set_fill_style(hot || on ? rgb(theme.onAccent) : faded(enabled ? theme.textPrimary : theme.textMuted));
+                ctx.set_fill_style(hot || on ? rgb(theme.onAccent) : unknown ? rgb(theme.danger) : faded(enabled ? theme.textPrimary : theme.textMuted));
                 ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(tx, y + h * 0.5 + 4.0)), *blFont, slot.label.c_str(), slot.label.size());
                 if (isSubRing && slot.optionsCommand.empty()) {
                     // Right-pointing arrow at the outer end marks a slot that opens another ring.
@@ -341,6 +375,7 @@ namespace curvy {
                 ctx.set_fill_style(boxColor(boxEnabled ? theme.highlight : theme.textMuted));
                 ctx.fill_rect(BLRect(bx, by, 16.0, 3.6));
             }
+            designMarks(i, x, y, w, h);
         }
 
         const bool hubEnabled = ring_.hubCommand.empty() || commandEnabled(ring_.hubCommand);
