@@ -1,0 +1,387 @@
+{
+  meta: {
+    author: "",
+    date: "2026-12-11",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 538, height: 570 }
+  },
+  visible: true,
+  name: "settingsRings",
+  layout: { type: "FlexLayout", orientation: "Vertical" },
+  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 538, height: 570 }
+      },
+      visible: true,
+      name: "ringsContent",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Vertical",
+        spacing: 6,
+        padding: 14
+      },
+      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+      style: {
+        type: "ViewStyle",
+        backgroundRole: "ControlBackground"
+      },
+      childViews: [
+        {
+          type: "Label",
+          text: "Rings",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 14, y: 14 },
+            size: { type: "Size", width: 510, height: 22 }
+          },
+          style: {
+            type: "LabelStyle",
+            text: "Rings",
+            wordWrap: true,
+            font: { type: "Font", name: "", size: 14, bold: true },
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 510, height: 22 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "Label",
+          textRole: "MutedText", text: "3 rings changed, 1 ring of your own, 1 context opens another ring.",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 14, y: 42 },
+            size: { type: "Size", width: 510, height: 16 }
+          },
+          name: "ringsSummary",
+          style: {
+            type: "LabelStyle",
+            text: "3 rings changed, 1 ring of your own, 1 context opens another ring.",
+            wordWrap: true,
+            textRole: "MutedText",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 510, height: 16 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "Label",
+          textRole: "MutedText", text: "WHAT DIFFERS FROM THE SHIPPED RINGS",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 14, y: 64 },
+            size: { type: "Size", width: 510, height: 16 }
+          },
+          style: {
+            type: "LabelStyle",
+            text: "WHAT DIFFERS FROM THE SHIPPED RINGS",
+            wordWrap: true,
+            font: { type: "Font", name: "", size: 10 },
+            textRole: "MutedText",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 510, height: 16 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "ScrollView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 14, y: 86 },
+            size: { type: "Size", width: 510, height: 287 }
+          },
+          name: "ringsScroll",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          style: {
+            type: "ViewStyle",
+            backgroundRole: "WindowBackground",
+            borderRole: "ControlBorder",
+            borderWidth: 1
+          },
+          childViews: [
+            {
+              type: "ListView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 0 },
+                size: { type: "Size", width: 510, height: 120 }
+              },
+              name: "ringsChanges"
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 14, y: 379 },
+            size: { type: "Size", width: 510, height: 65 }
+          },
+          visible: true,
+          name: "ringsDetail",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Vertical",
+            spacing: 4,
+            padding: 8
+          },
+          style: {
+            type: "ViewStyle",
+            backgroundRole: "WindowBackground",
+            borderRole: "ControlBorder",
+            borderWidth: 1
+          },
+          childViews: [
+            {
+              type: "Label",
+              text: "Create (ring.create): slot 3 runs Hide rulers instead of Square document.",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 8, y: 8 },
+                size: { type: "Size", width: 494, height: 17 }
+              },
+              name: "ringsChangeText",
+              style: {
+                type: "LabelStyle",
+                text: "Create (ring.create): slot 3 runs Hide rulers instead of Square document.",
+                wordWrap: true,
+                textAlignment: "Left"
+              }
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 8, y: 29 },
+                size: { type: "Size", width: 494, height: 28 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 8
+              },
+              desiredSize: { type: "Size", width: 494, height: 28 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Label",
+                  textRole: "MutedText", text: "A shipped ring goes back to how it shipped; a ring of your own is deleted.",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 6 },
+                    size: { type: "Size", width: 270, height: 16 }
+                  },
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  style: {
+                    type: "LabelStyle",
+                    text: "A shipped ring goes back to how it shipped; a ring of your own is deleted.",
+                    wordWrap: true,
+                    textRole: "MutedText",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 270, height: 16 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Button",
+                  text: "Reset this",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 278, y: 0 },
+                    size: { type: "Size", width: 104, height: 28 }
+                  },
+                  name: "ringsResetChange",
+                  desiredSize: { type: "Size", width: 104, height: 28 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Button",
+                  text: "Reset all rings",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 390, y: 0 },
+                    size: { type: "Size", width: 104, height: 28 }
+                  },
+                  name: "ringsResetAll",
+                  desiredSize: { type: "Size", width: 104, height: 28 },
+                  desiredSizeOverride: true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          type: "Label",
+          textRole: "MutedText", text: "FILE",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 14, y: 450 },
+            size: { type: "Size", width: 510, height: 16 }
+          },
+          style: {
+            type: "LabelStyle",
+            text: "FILE",
+            wordWrap: true,
+            font: { type: "Font", name: "", size: 10 },
+            textRole: "MutedText",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 510, height: 16 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 14, y: 472 },
+            size: { type: "Size", width: 510, height: 28 }
+          },
+          visible: true,
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 8
+          },
+          desiredSize: { type: "Size", width: 510, height: 28 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              textRole: "MutedText", text: "A ring file holds your changes and your own rings, as the editor keeps them.",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 6 },
+                size: { type: "Size", width: 286, height: 16 }
+              },
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              style: {
+                type: "LabelStyle",
+                text: "A ring file holds your changes and your own rings, as the editor keeps them.",
+                wordWrap: true,
+                textRole: "MutedText",
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 286, height: 16 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "Button",
+              text: "Import...",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 294, y: 0 },
+                size: { type: "Size", width: 104, height: 28 }
+              },
+              name: "ringsImport",
+              desiredSize: { type: "Size", width: 104, height: 28 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "Button",
+              text: "Export...",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 406, y: 0 },
+                size: { type: "Size", width: 104, height: 28 }
+              },
+              name: "ringsExport",
+              desiredSize: { type: "Size", width: 104, height: 28 },
+              desiredSizeOverride: true
+            }
+          ]
+        },
+        {
+          type: "Label",
+          textRole: "HighlightBackground", text: "Imported 4 changes; 1 slot names a command this editor does not have.",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 14, y: 506 },
+            size: { type: "Size", width: 510, height: 16 }
+          },
+          name: "ringsFileNote",
+          style: {
+            type: "LabelStyle",
+            text: "Imported 4 changes; 1 slot names a command this editor does not have.",
+            wordWrap: true,
+            textRole: "HighlightBackground",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 510, height: 16 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 14, y: 528 },
+            size: { type: "Size", width: 510, height: 28 }
+          },
+          visible: true,
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 8
+          },
+          desiredSize: { type: "Size", width: 510, height: 28 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              textRole: "MutedText", text: "Rings are edited in the ring designer, a window of its own.",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 6 },
+                size: { type: "Size", width: 398, height: 16 }
+              },
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              style: {
+                type: "LabelStyle",
+                text: "Rings are edited in the ring designer, a window of its own.",
+                wordWrap: true,
+                textRole: "MutedText",
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 398, height: 16 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "Button",
+              text: "Open designer",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 406, y: 0 },
+                size: { type: "Size", width: 104, height: 28 }
+              },
+              name: "ringsOpenDesigner",
+              desiredSize: { type: "Size", width: 104, height: 28 },
+              desiredSizeOverride: true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy settings - Rings page</title>
+<!-- The "Rings" page of the Settings dialog (docs/ring-menu-designer-plan.md, stage 4, WR-13), in the style of settingsKeyboard.html. A fragment: converted on its own
+     and added to Resources/settings.newui as one more page card (pageRings) with a nav button (navRings) under Keyboard. The page is 538 x 570 (the dialog's
+     720 x 616 minus the 150 nav and the 46 footer); the ring designer (1180 x 760) does not fit in it, so the page lists what differs from the shipped rings,
+     resets it, moves it to and from a file, and opens the designer for editing.
+     ringsChanges is a ListView filled in code, one row per difference (a ring changed, a ring of your own, a context that opens another ring); the script
+     below only draws sample rows for a browser.
+     Edits apply as they are made and Cancel puts the rings back, like the Keyboard page.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/settingsRings.html -o tmp/ringsPage.newui --name ringsPage --fragment -->
+<link rel="stylesheet" href="preview.css">
+<style>
+  body { margin: 0; padding: 0; width: 538px; height: 570px; display: flex; flex-direction: column; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
+  #pageRings { display: flex; flex-direction: column; flex-grow: 1; gap: 6px; padding: 12px 16px; background: #1E1E1E; }
+  .sectionTitle { font-size: 14px; font-weight: 700; height: 22px; border-bottom: 1px solid #4A4A4A; }
+  .sectionLabel { height: 16px; padding-top: 6px; font-size: 10px; letter-spacing: 0.05em; color: #A0A0A0; }
+  .row { display: flex; flex-direction: row; align-items: center; gap: 8px; height: 28px; }
+  .grow { flex-grow: 1; height: 22px; }
+  #ringsScroll { flex-grow: 1; overflow: auto; background: #121212; border: 1px solid #4A4A4A; }
+  #ringsDetail { display: flex; flex-direction: column; gap: 4px; padding: 8px; background: #181818; border: 1px solid #4A4A4A; }
+  .help { color: #A0A0A0; height: 16px; }
+  .warning { color: #FFB454; height: 16px; }
+  .pill { width: 104px; height: 28px; }
+  .pillOn { background: #FFB454; border-color: #FFB454; color: #1B1B1B; }
+  .sample { height: 20px; padding: 0 6px; line-height: 20px; white-space: pre; font-family: Consolas, monospace; }
+  .picked { background: #FFB454; color: #1B1B1B; }
+</style>
+</head>
+<body>
+  <div id="pageRings">
+    <span class="sectionTitle">Rings</span>
+    <span id="ringsSummary" class="help">3 rings changed, 1 ring of your own, 1 context opens another ring.</span>
+    <span class="sectionLabel">WHAT DIFFERS FROM THE SHIPPED RINGS</span>
+    <div id="ringsScroll"><canvas id="ringsChanges" data-newui-type="ListView"></canvas></div>
+    <div id="ringsDetail">
+      <span id="ringsChangeText">Create (ring.create): slot 3 runs Hide rulers instead of Square document.</span>
+      <div class="row">
+        <span class="help grow">A shipped ring goes back to how it shipped; a ring of your own is deleted.</span>
+        <button id="ringsResetChange" class="pill">Reset this</button>
+        <button id="ringsResetAll" class="pill">Reset all rings</button>
+      </div>
+    </div>
+    <span class="sectionLabel">FILE</span>
+    <div class="row">
+      <span class="help grow">A ring file holds your changes and your own rings, as the editor keeps them.</span>
+      <button id="ringsImport" class="pill">Import...</button>
+      <button id="ringsExport" class="pill">Export...</button>
+    </div>
+    <span id="ringsFileNote" class="warning">Imported 4 changes; 1 slot names a command this editor does not have.</span>
+    <div class="row">
+      <span class="help grow">Rings are edited in the ring designer, a window of its own.</span>
+      <button id="ringsOpenDesigner" class="pill pillOn">Open designer</button>
+    </div>
+  </div>
+  <script>
+    // Browser preview only: sample rows in the list (the editor fills ringsChanges itself).
+    const rows = [
+      "changed   Create          ring.create     1 slot",
+      "changed   View            ring.view       2 slots",
+      "changed   Trace           ring.trace      the hub",
+      "yours     My shapes       ring.mine       6 slots",
+      "context   page            opens ring.document (shipped: ring.create)"];
+    const list = document.getElementById("ringsChanges");
+    const host = document.createElement("div");
+    rows.forEach((text, i) => {
+      const row = document.createElement("div");
+      row.className = "sample" + (i === 0 ? " picked" : "");
+      row.textContent = text;
+      host.appendChild(row);
+    });
+    list.replaceWith(host);
+  </script>
+</body>
+</html>
