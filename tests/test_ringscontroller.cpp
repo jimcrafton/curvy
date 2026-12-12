@@ -200,6 +200,11 @@ TEST_F(RingsOverridesTest, theDesignerEditsADraftThatSaveMakesTheRingsInUse) {
     ASSERT_NE(designer, nullptr);
     ASSERT_NE(controller().designerFrame(), nullptr);
     EXPECT_TRUE(controller().designerFrame()->isVisible());
+    const newui::Rect owner = frame_.windowRect();
+    const newui::Rect placed = controller().designerFrame()->windowRect();
+    ASSERT_FALSE(owner.empty());
+    EXPECT_FLOAT_EQ(placed.left(), owner.left() + 60.0f) << "it opens down and to the right of the main window";
+    EXPECT_FLOAT_EQ(placed.top(), owner.top() + 60.0f);
     EXPECT_TRUE(designer->isVisible()) << "a SubView starts hidden";
     EXPECT_GT(designer->bounds().size().width, 0.0f) << "it fills the window from the start";
     EXPECT_GT(designer->preview().bounds().size().width, 0.0f) << "the ring preview fills its place from the start";

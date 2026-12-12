@@ -276,9 +276,9 @@ namespace curvy {
         }
         if (!designerFrame_->isVisible()) {
             designer_->model().start(rings_);
-            RECT owner{};
-            if (context_.frame.frameHandle() != nullptr && ::GetWindowRect(context_.frame.frameHandle(), &owner)) {
-                designerFrame_->moveTo(Rect(float(owner.left) + 60.0f, float(owner.top) + 60.0f, 1180.0f, 760.0f));
+            const Rect owner = context_.frame.windowRect();
+            if (!owner.empty()) {
+                designerFrame_->moveTo(Rect(owner.left() + 60.0f, owner.top() + 60.0f, 1180.0f, 760.0f));
             }
         }
         designerFrame_->show();

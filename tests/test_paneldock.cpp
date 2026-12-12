@@ -209,6 +209,20 @@ TEST_F(PanelDockTest, AFrameWhoseWindowWentIsForgottenAndThePanelCanDockOrFloatA
     EXPECT_EQ(&window().panels().floatingFrame("document")->rootView(), document.parent());
 }
 
+TEST_F(PanelDockTest, TheFloatingPositionIsWhereTheWindowIsOnScreen) {
+    float x = 0.0f, y = 0.0f;
+    EXPECT_FALSE(window().panels().floatingPosition("document", x, y)) << "not floating";
+    layout().tearOff("document", 230.0f, 210.0f);
+    ASSERT_TRUE(window().panels().floatingPosition("document", x, y));
+    const newui::Rect rect = window().panels().floatingFrame("document")->windowRect();
+    EXPECT_FLOAT_EQ(x, rect.left());
+    EXPECT_FLOAT_EQ(y, rect.top());
+    EXPECT_FLOAT_EQ(x, 230.0f);
+    EXPECT_FLOAT_EQ(y, 210.0f);
+    layout().dock("document");
+    EXPECT_FALSE(window().panels().floatingPosition("document", x, y)) << "docked again";
+}
+
 TEST_F(PanelDockTest, TheFloatingPanelFillsItsFrame) {
     curvy::Panel& document = window().documentPanel();
     layout().tearOff("document", 200.0f, 200.0f);

@@ -265,12 +265,15 @@ namespace curvy {
 
     bool PanelsController::floatingPosition(const std::string& id, float& x, float& y) const {
         const ToolFrame* f = floatingFrame(id);
-        RECT rect = {};
-        if (f == nullptr || !f->isVisible() || f->frameHandle() == nullptr || !::GetWindowRect(f->frameHandle(), &rect)) {
+        if (f == nullptr || !f->isVisible()) {
             return false;
         }
-        x = float(rect.left);
-        y = float(rect.top);
+        const Rect rect = f->windowRect();
+        if (rect.empty()) {
+            return false;
+        }
+        x = rect.left();
+        y = rect.top();
         return true;
     }
 
