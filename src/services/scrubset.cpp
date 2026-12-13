@@ -263,6 +263,86 @@ namespace curvy {
             return buffer;
         }
 
+        // What a type is in a shape's chain: one chain holds one stroke, one fill and one generator.
+        enum class ChainRole { Stroke, Fill, Generator };
+        ChainRole chainRoleOf(const std::string& type) {
+            return type == strokeNodeType ? ChainRole::Stroke : type == fillNodeType ? ChainRole::Fill : ChainRole::Generator;
+        }
+
+        // The keys the entries of a node of `type` put on `part`.
+        std::string keysOn(const std::string& type, const std::vector<ScrubTemplate>& entries, ScrubParts part) {
+            const ChainRole role = chainRoleOf(type);
+            const ScrubParts byType = role == ChainRole::Stroke ? ScrubParts::Outline : role == ChainRole::Fill ? ScrubParts::Fill : ScrubParts::Both;
+            std::string keys;
+            for (const ScrubTemplate& t : entries) {
+                const ScrubParts shows = t.part == ScrubParts::Default ? byType : t.part;
+                if (t.key != 0 && (shows == ScrubParts::Both || shows == part)) {
+                    keys += t.key;
+                }
+            }
+            return keys;
+        }
+
+        bool sameTemplate(const ScrubTemplate& a, const ScrubTemplate& b) {
+            return a.key == b.key && a.param == b.param && a.channel == b.channel && a.name == b.name && a.hasRange == b.hasRange && a.low == b.low &&
+                   a.high == b.high && a.rate == b.rate && a.scale == b.scale && a.unit == b.unit && a.digits == b.digits && a.snaps == b.snaps &&
+                   a.part == b.part;
+        }
+
+        // The fields `to` changes on `from` as an override by id can say them (key, and the fields `to` sets that differ); false when `to`
+        // leaves out a field `from` sets, which only a whole list can say.
+        bool changedFields(const ScrubTemplate& from, const ScrubTemplate& to, std::set<std::string>& given) {
+            const auto field = [&given](const char* name, bool fromSet, bool toSet, bool differs) {
+                if (fromSet && !toSet) {
+                    return false;
+                }
+                if (toSet && differs) {
+                    given.insert(name);
+                }
+                return true;
+            };
+            if (from.key != to.key) {
+                given.insert("key");
+            }
+            const bool low = from.hasRange && from.low.has_value();
+            const bool high = from.hasRange && from.high.has_value();
+            const bool toLow = to.hasRange && to.low.has_value();
+            const bool toHigh = to.hasRange && to.high.has_value();
+            return field("name", from.name.has_value(), to.name.has_value(), to.name != from.name) &&
+                   field("low", low, toLow, !low || to.low != from.low) && field("high", high, toHigh, !high || to.high != from.high) &&
+                   field("rate", from.rate.has_value(), to.rate.has_value(), to.rate != from.rate) &&
+                   field("scale", from.scale.has_value(), to.scale.has_value(), to.scale != from.scale) &&
+                   field("unit", from.unit.has_value(), to.unit.has_value(), to.unit != from.unit) &&
+                   field("digits", from.digits.has_value(), to.digits.has_value(), to.digits != from.digits) &&
+                   field("snaps", from.snaps.has_value(), to.snaps.has_value(), to.snaps != from.snaps) &&
+                   field("part", from.part != ScrubParts::Default, to.part != ScrubParts::Default, to.part != from.part);
+        }
+
+        // Every field an entry sets, as an override that adds it gives them.
+        std::set<std::string> fieldsOf(const ScrubTemplate& t) {
+            std::set<std::string> given;
+            changedFields(ScrubTemplate(), t, given);
+            given.insert("key");
+            return given;
+        }
+
+        // One way of writing the range: both ends as range, one end alone as low or high.
+        void normaliseRange(const ScrubTemplate& t, std::set<std::string>& given) {
+            if (given.count("range") == 0 && given.count("low") == 0 && given.count("high") == 0) {
+                return;
+            }
+            given.erase("range");
+            given.erase("low");
+            given.erase("high");
+            if (t.low && t.high) {
+                given.insert("range");
+            } else if (t.low) {
+                given.insert("low");
+            } else if (t.high) {
+                given.insert("high");
+            }
+        }
+
         // The fields of an entry as json5: the ones in `given`, or (all) every field it sets.
         std::string entryText(const ScrubTemplate& t, const std::set<std::string>* given) {
             const auto wants = [given](const char* name, bool set) { return given == nullptr ? set : given->count(name) != 0; };
@@ -342,7 +422,7 @@ namespace curvy {
 
     }
 
-    ScrubSet::ScrubSet(const jitnodes::NodeRegistry& nodeTypes) : nodeTypes_(nodeTypes) {}
+    ScrubSet::ScrubSet(const jitnodes::NodeRegistry& nodeTypes) : nodeTypes_(&nodeTypes) {}
 
     void ScrubSet::fromText(const std::string& source) {
         defaults_.clear();
@@ -505,7 +585,7 @@ namespace curvy {
     }
 
     std::string ScrubSet::setEntry(const std::string& type, const std::string& id, const ScrubTemplate& fields, const std::set<std::string>& given) {
-        if (!nodeTypes_.has(type)) {
+        if (!nodeTypes_->has(type)) {
             return "there is no node type '" + type + "'";
         }
         if (id.empty()) {
@@ -656,6 +736,159 @@ namespace curvy {
         return std::any_of(found->second.entries.begin(), found->second.entries.end(), [&id](const auto& entry) { return entry.first == id; });
     }
 
+    std::string ScrubSet::setTypeEntries(const std::string& type, const std::vector<ScrubTemplate>& entries) {
+        if (!nodeTypes_->has(type)) {
+            return "there is no node type '" + type + "'";
+        }
+        const std::vector<ScrubTemplate> none;
+        const std::vector<ScrubTemplate>& shipped = defaultEntries(type) != nullptr ? *defaultEntries(type) : none;
+        const auto idIn = [](const std::vector<ScrubTemplate>& list, const std::string& id) {
+            return std::find_if(list.begin(), list.end(), [&id](const ScrubTemplate& t) { return t.id() == id; });
+        };
+
+        std::optional<TypeOverride> override;
+        const bool asShipped = entries.size() == shipped.size() &&
+                               std::equal(entries.begin(), entries.end(), shipped.begin(), [](const ScrubTemplate& a, const ScrubTemplate& b) { return sameTemplate(a, b); });
+        if (!asShipped) {
+            TypeOverride byId;
+            bool expressible = true;
+            std::size_t nextShipped = 0;   // the shipped entries keep their order: each kept one comes after the one before it
+            bool added = false;
+            for (const ScrubTemplate& t : entries) {
+                const auto from = idIn(shipped, t.id());
+                if (from == shipped.end()) {
+                    added = true;
+                    EntryOverride entry;
+                    entry.fields = t;
+                    entry.given = fieldsOf(t);
+                    normaliseRange(t, entry.given);
+                    byId.entries.emplace_back(t.id(), entry);
+                    continue;
+                }
+                const std::size_t at = std::size_t(from - shipped.begin());
+                if (added || at < nextShipped) {
+                    expressible = false;
+                    break;
+                }
+                nextShipped = at + 1;
+                EntryOverride entry;
+                entry.fields = t;
+                if (!changedFields(*from, t, entry.given)) {
+                    expressible = false;
+                    break;
+                }
+                normaliseRange(t, entry.given);
+                if (!entry.given.empty()) {
+                    byId.entries.emplace_back(t.id(), entry);
+                }
+            }
+            if (expressible) {
+                for (const ScrubTemplate& s : shipped) {
+                    if (idIn(entries, s.id()) == entries.end()) {
+                        EntryOverride removed;
+                        removed.removed = true;
+                        removed.fields = s;
+                        byId.entries.emplace_back(s.id(), removed);
+                    }
+                }
+                // Changes come in the entries' order, then removals; rebuild applies added ones after the shipped ones, in this order.
+                override = byId;
+            } else {
+                TypeOverride list;
+                list.list = entries;
+                override = list;
+            }
+        }
+
+        const std::vector<std::string> before = errorsOf(type);
+        const std::map<std::string, TypeOverride> kept = overrides_;
+        if (override) {
+            overrides_[type] = *override;
+        } else {
+            overrides_.erase(type);
+        }
+        rebuild();
+        std::vector<std::string> made = errorsOf(type);
+        for (const std::string& error : before) {
+            const auto it = std::find(made.begin(), made.end(), error);
+            if (it != made.end()) {
+                made.erase(it);
+            }
+        }
+        if (!made.empty()) {
+            overrides_ = kept;
+            rebuild();
+            return made.front();
+        }
+        return std::string();
+    }
+
+    std::vector<std::string> ScrubSet::availableIds(const std::string& type) const {
+        std::vector<std::string> ids;
+        if (!nodeTypes_->has(type)) {
+            return ids;
+        }
+        const std::unique_ptr<jitnodes::Node> node = nodeTypes_->create(type);
+        std::vector<std::string> groups;
+        std::set<std::string> channels;
+        for (const std::string& name : node->floatNames()) {
+            if (!node->hasParamTag(name, "kind:color")) {
+                continue;
+            }
+            const std::optional<std::string> group = node->paramTagValue(name, "group");
+            swatchlinks::Channels found;
+            if (group && swatchlinks::channels(*node, *group, found)) {
+                channels.insert(found.r);
+                channels.insert(found.g);
+                channels.insert(found.b);
+                if (std::find(groups.begin(), groups.end(), *group) == groups.end()) {
+                    groups.push_back(*group);
+                }
+            }
+        }
+        for (const std::string& name : node->floatNames()) {
+            if (channels.count(name) == 0) {
+                ids.push_back(name);
+            }
+        }
+        for (const std::string& group : groups) {
+            for (const char* channel : {"hue", "saturation", "brightness"}) {
+                ids.push_back(group + "_" + channel);
+            }
+        }
+        if (const std::vector<ScrubTemplate>* used = entries(type)) {
+            ids.erase(std::remove_if(ids.begin(), ids.end(), [used](const std::string& id) {
+                return std::any_of(used->begin(), used->end(), [&id](const ScrubTemplate& t) { return t.id() == id; });
+            }), ids.end());
+        }
+        return ids;
+    }
+
+    std::string ScrubSet::toText() const {
+        std::vector<std::string> order = defaultOrder_;
+        for (const auto& [type, entries] : *types_) {
+            if (std::find(order.begin(), order.end(), type) == order.end()) {
+                order.push_back(type);
+            }
+        }
+        std::string out = "// What the scrub HUD offers on each node type (docs/scrub-designer-plan.md 4.2, read by ScrubSet). A person's changes go in scrubs.json5\n"
+                          "// next to settings.json5, not here. Values are stored values (opacity 0..1, shown as %); a field left out falls back as the scrub tags do.\n"
+                          "// The list's order is the chip's.\n"
+                          "{\n  version: 1,\n  types: {\n";
+        for (const std::string& type : order) {
+            const auto found = types_->find(type);
+            if (found == types_->end() || found->second.empty()) {
+                continue;
+            }
+            out += "    " + type + ": [\n";
+            for (const ScrubTemplate& t : found->second) {
+                out += "      " + entryText(t, nullptr) + ",\n";
+            }
+            out += "    ],\n";
+        }
+        return out + "  },\n}\n";
+    }
+
     void ScrubSet::rebuild() {
         ScrubTypes effective = defaults_;
         std::vector<std::string> order = defaultOrder_;
@@ -690,7 +923,7 @@ namespace curvy {
     }
 
     void ScrubSet::check(const std::string& type, std::vector<ScrubTemplate>& entries, std::vector<Problem>& problems) const {
-        const std::unique_ptr<jitnodes::Node> node = nodeTypes_.has(type) ? nodeTypes_.create(type) : nullptr;
+        const std::unique_ptr<jitnodes::Node> node = nodeTypes_->has(type) ? nodeTypes_->create(type) : nullptr;
         if (node == nullptr) {
             problems.push_back({type, "is not a node type"});
             entries.clear();
@@ -748,23 +981,35 @@ namespace curvy {
         entries = kept;
     }
 
-    void ScrubSet::checkChains(const ScrubTypes& types, std::vector<Problem>& problems) const {
-        enum class Role { Stroke, Fill, Generator };
-        const auto roleOf = [](const std::string& type) {
-            return type == strokeNodeType ? Role::Stroke : type == fillNodeType ? Role::Fill : Role::Generator;
-        };
-        const auto keysOn = [&roleOf](const std::string& type, const std::vector<ScrubTemplate>& entries, ScrubParts part) {
-            const Role role = roleOf(type);
-            const ScrubParts byType = role == Role::Stroke ? ScrubParts::Outline : role == Role::Fill ? ScrubParts::Fill : ScrubParts::Both;
-            std::string keys;
-            for (const ScrubTemplate& t : entries) {
-                const ScrubParts shows = t.part == ScrubParts::Default ? byType : t.part;
-                if (t.key != 0 && (shows == ScrubParts::Both || shows == part)) {
-                    keys += t.key;
+    std::vector<std::string> ScrubSet::chainTypesUsing(const std::string& type, char key) const {
+        std::vector<std::string> users;
+        const auto own = types_->find(type);
+        if (key == 0) {
+            return users;
+        }
+        std::vector<ScrubTemplate> mine = own != types_->end() ? own->second : std::vector<ScrubTemplate>();
+        const auto withKey = std::find_if(mine.begin(), mine.end(), [key](const ScrubTemplate& t) { return t.key == key; });
+        if (withKey == mine.end()) {
+            ScrubTemplate probe;
+            probe.key = key;
+            mine.push_back(probe);   // a key not given yet: where an entry of the type would show it
+        }
+        for (const auto& [other, entries] : *types_) {
+            if (other == type || chainRoleOf(other) == chainRoleOf(type)) {
+                continue;
+            }
+            for (const ScrubParts part : {ScrubParts::Outline, ScrubParts::Fill}) {
+                if (keysOn(type, mine, part).find(key) != std::string::npos && keysOn(other, entries, part).find(key) != std::string::npos) {
+                    users.push_back(other);
+                    break;
                 }
             }
-            return keys;
-        };
+        }
+        return users;
+    }
+
+    void ScrubSet::checkChains(const ScrubTypes& types, std::vector<Problem>& problems) const {
+        const auto roleOf = chainRoleOf;
         for (auto a = types.begin(); a != types.end(); ++a) {
             for (auto b = std::next(a); b != types.end(); ++b) {
                 if (roleOf(a->first) == roleOf(b->first)) {

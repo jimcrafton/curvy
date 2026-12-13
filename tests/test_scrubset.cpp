@@ -316,3 +316,81 @@ TEST_F(ScrubSetTest, removeAndResetPutEntriesBack) {
     EXPECT_FALSE(set_.hasOverrides());
     EXPECT_EQ("OHW", keys(set_, "curvyStroke"));
 }
+
+TEST_F(ScrubSetTest, setTypeEntriesStoresTheShippedListAsNoOverride) {
+    set_.fromText(kDefaults);
+    const std::vector<curvy::ScrubTemplate> shipped = *set_.entries("curvyStroke");
+    EXPECT_EQ("", set_.setTypeEntries("curvyStroke", shipped));
+    EXPECT_FALSE(set_.hasOverrides());
+}
+
+TEST_F(ScrubSetTest, setTypeEntriesStoresChangesInOrderByIdSoDefaultsShowThrough) {
+    set_.fromText(kDefaults);
+    std::vector<curvy::ScrubTemplate> entries = *set_.entries("curvyStroke");
+    entries[2].key = 'T';
+    entries.erase(entries.begin() + 1);
+    curvy::ScrubTemplate miter;
+    miter.key = 'M';
+    miter.param = "miter";
+    entries.push_back(miter);
+    EXPECT_EQ("", set_.setTypeEntries("curvyStroke", entries));
+    EXPECT_EQ("OTM", keys(set_, "curvyStroke"));
+    const std::string text = set_.overridesToText();
+    EXPECT_EQ(std::string::npos, text.find("\"curvyStroke\": [")) << text;
+    EXPECT_NE(std::string::npos, text.find("width")) << text;
+    EXPECT_EQ(std::string::npos, text.find("0.08")) << "only the key of width is stored: " << text;
+
+    set_.fromText(R"({ version: 1, types: {
+        curvyStroke: [ { key: "O", param: "opacity", name: "Opacity", rate: 0.004 }, { key: "H", group: "color", channel: "hue" },
+                       { key: "W", param: "width", name: "Width", range: [0.5, 40], rate: 0.5 } ] } })");
+    EXPECT_EQ(0.5, (*set_.entries("curvyStroke"))[1].rate.value_or(0.0)) << "a changed default shows through";
+}
+
+TEST_F(ScrubSetTest, setTypeEntriesStoresAReorderOrAClearedFieldAsAList) {
+    set_.fromText(kDefaults);
+    std::vector<curvy::ScrubTemplate> entries = *set_.entries("curvyStroke");
+    std::swap(entries[0], entries[2]);
+    EXPECT_EQ("", set_.setTypeEntries("curvyStroke", entries));
+    EXPECT_EQ("WHO", keys(set_, "curvyStroke"));
+    EXPECT_NE(std::string::npos, set_.overridesToText().find("\"curvyStroke\": [")) << set_.overridesToText();
+
+    set_.resetAll();
+    entries = *set_.entries("curvyStroke");
+    entries[0].name.reset();
+    EXPECT_EQ("", set_.setTypeEntries("curvyStroke", entries));
+    EXPECT_FALSE((*set_.entries("curvyStroke"))[0].name.has_value()) << "the name falls back to the parameter's";
+}
+
+TEST_F(ScrubSetTest, setTypeEntriesRefusesAnErrorAndChangesNothing) {
+    set_.fromText(kDefaults);
+    std::vector<curvy::ScrubTemplate> entries = *set_.entries("curvyStroke");
+    entries[2].key = 'O';
+    EXPECT_NE("", set_.setTypeEntries("curvyStroke", entries));
+    EXPECT_EQ("OHW", keys(set_, "curvyStroke"));
+    EXPECT_FALSE(set_.hasOverrides());
+    EXPECT_NE("", set_.setTypeEntries("noSuchType", entries));
+}
+
+TEST_F(ScrubSetTest, availableIdsListWhatTheTypeCouldStillScrub) {
+    set_.fromText(kDefaults);
+    const std::vector<std::string> ids = set_.availableIds("curvyStroke");
+    const auto has = [&ids](const std::string& id) { return std::find(ids.begin(), ids.end(), id) != ids.end(); };
+    EXPECT_TRUE(has("miter"));
+    EXPECT_TRUE(has("alpha"));
+    EXPECT_TRUE(has("color_saturation"));
+    EXPECT_FALSE(has("width")) << "in use";
+    EXPECT_FALSE(has("color_hue")) << "in use";
+    EXPECT_FALSE(has("r")) << "a colour's r is scrubbed through its hue, saturation and brightness";
+    EXPECT_TRUE(set_.availableIds("noSuchType").empty());
+}
+
+TEST_F(ScrubSetTest, toTextReadsBackAsTheSameEntries) {
+    set_.fromText(kDefaults);
+    EXPECT_EQ("", set_.setEntry("curvyStroke", "width", withKey('T'), {"key"}));
+    curvy::ScrubSet copy(jitnodes::NodeRegistry::instance());
+    copy.fromText(set_.toText());
+    EXPECT_EQ("OHT", keys(copy, "curvyStroke"));
+    EXPECT_EQ("R", keys(copy, "circle"));
+    EXPECT_EQ(0.08, (*copy.entries("curvyStroke"))[2].rate.value_or(0.0));
+    EXPECT_TRUE(copy.problems().empty()) << problemsText(copy);
+}

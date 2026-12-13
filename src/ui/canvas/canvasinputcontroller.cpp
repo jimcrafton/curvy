@@ -4,6 +4,7 @@
 
 #include "curvy/ui/swatches/fillstrokecard.h"
 #include "curvy/ui/workspace/aboutcard.h"
+#include "curvy/ui/workspace/scrubdesigner.h"
 #include "curvy/ui/tools/dimensiontool.h"
 #include "curvy/ui/tools/freehandtool.h"
 #include "curvy/ui/tools/snaptool.h"
@@ -16,6 +17,8 @@
 #include "curvy/ui/tools/tracerecttool.h"
 #include "curvy/ui/tools/traceselecttool.h"
 
+#include <jitnodes/graph/network.h>
+#include <newui/automation.h>
 #include <newui/keyboard_constants.h>
 #include <newui/mouse_constants.h>
 #include <newui/rootview.h>
@@ -23,6 +26,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <stdexcept>
 #include <utility>
 
@@ -307,6 +312,95 @@ namespace curvy {
                 context_.model.say("Scrub keys read again");
             });
         }
+        if (!context_.commands.has("scrubs.designer")) {
+            commands_.add(*this, "scrubs.designer", "Design the scrub keys", "Rings", [this] { openScrubDesigner(); });
+        }
+    }
+
+    void CanvasInputController::openScrubDesigner() {
+        if (scrubFrame_ == nullptr) {
+            buildScrubDesigner();
+        }
+        if (!scrubFrame_->isVisible()) {
+            scrubDesigner_->model().start(scrubs_);
+            const Rect owner = context_.frame.windowRect();
+            if (!owner.empty()) {
+                scrubFrame_->moveTo(Rect(owner.left() + 60.0f, owner.top() + 60.0f, 1180.0f, 760.0f));
+            }
+        }
+        scrubFrame_->show();
+    }
+
+    void CanvasInputController::buildScrubDesigner() {
+        scrubFrame_ = createOwned<ToolFrame>();
+        scrubFrame_->setTitle("Scrub keys");
+        scrubFrame_->setBounds(Rect(0.0f, 0.0f, 1180.0f, 760.0f));
+        scrubFrame_->setMinimumSize(Size(900.0f, 600.0f));
+        scrubFrame_->setActivatesOnClick(true);   // its fields and the sample take keystrokes
+        if (context_.frame.frameHandle() == nullptr || !scrubFrame_->initialize(context_.frame.frameHandle())) {
+            throw std::runtime_error("CanvasInputController: the scrub designer window could not be created (the main window does not exist yet)");
+        }
+#ifdef CURVY_GUI_AUTOMATION
+        scrubFrame_->rootView().setName("scrubDesignerRoot");   // the workspace's own root is "rootview" too, and the driver finds the first
+        Automation::expose(scrubFrame_->rootView());
+#endif
+        scrubDesigner_ = new ScrubDesigner(jitnodes::NodeRegistry::instance());
+        scrubFrame_->rootView().addChild(scrubDesigner_);
+        connect(scrubFrame_->rootView().onSizeChanged, [this](View&, const Size& size) {
+            scrubDesigner_->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
+            return SyncReturn::Handled;
+        });
+        const Rect client = scrubFrame_->rootView().getClientBounds();
+        scrubDesigner_->setBounds(Rect(0.0f, 0.0f, client.width(), client.height()));
+        connect(scrubDesigner_->onSave, [this](ScrubDesigner&) {
+            saveScrubDesign();
+            return SyncReturn::Handled;
+        });
+        connect(scrubDesigner_->onRevert, [this](ScrubDesigner&) {
+            scrubDesigner_->model().start(scrubs_);
+            scrubDesigner_->say("Back to the scrub keys in use");
+            return SyncReturn::Handled;
+        });
+        connect(scrubDesigner_->onShowFile, [this](ScrubDesigner&) {
+            const std::string path = commands_.userFilePath("scrubs.json5");
+            context_.log.add(Severity::info, "scrubs", (path.empty() ? std::string("your scrub file") : path) + ":\n" +
+                                                          scrubDesigner_->model().draft().overridesToText());
+            scrubDesigner_->say(path.empty() ? "This window keeps no scrub file; the draft is in the message log" : "The draft's file is in the message log");
+            return SyncReturn::Handled;
+        });
+        connect(scrubDesigner_->onSaveDefault, [this](ScrubDesigner&) {
+            scrubDesigner_->say(saveDefaultScrubs());
+            return SyncReturn::Handled;
+        });
+    }
+
+    void CanvasInputController::saveScrubDesign() {
+        if (scrubDesigner_ == nullptr) {
+            return;
+        }
+        scrubs_ = scrubDesigner_->model().draft();
+        scrubsChanged();
+        scrubDesigner_->model().markSaved();
+        scrubDesigner_->say("Saved");
+    }
+
+    std::string CanvasInputController::saveDefaultScrubs() {
+#if defined(CURVY_SOURCE_DIR) && !defined(NDEBUG)
+        const std::filesystem::path file = std::filesystem::u8path(CURVY_SOURCE_DIR) / "Resources" / "scrubs.json5";
+        std::ofstream out(file, std::ios::binary | std::ios::trunc);
+        out << scrubDesigner_->model().draft().toText();
+        return out ? "Wrote " + file.u8string() + "; your own changes are in it now, and stay in your file too" : "cannot write " + file.u8string();
+#else
+        return "Save as default is only in a developer build";
+#endif
+    }
+
+    void CanvasInputController::notification(Component& component, Operation operation) {
+        if (operation == Operation::Removing && &component == scrubFrame_) {
+            scrubDesigner_ = nullptr;   // it went with the window's views
+            scrubFrame_ = nullptr;
+        }
+        Controller::notification(component, operation);
     }
 
     void CanvasInputController::runGuideCommand(const std::string& command) {

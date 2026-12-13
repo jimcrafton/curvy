@@ -2742,6 +2742,32 @@ namespace curvy {
                 requireDone(host.scrubSet().removeEntry(type, id));
                 host.scrubsChanged();
             }, py::arg("type"), py::arg("id"), "Takes an entry away from a node type. ValueError when the type has no entry with that id.");
+            scrubs.def("move_entry", [](const std::string& type, const std::string& id, int index) {
+                ScriptScrubs& host = requireScrubs();
+                requireScrubType(host.scrubSet(), type);
+                const std::vector<ScrubTemplate>* current = host.scrubSet().entries(type);
+                std::vector<ScrubTemplate> entries = current != nullptr ? *current : std::vector<ScrubTemplate>();
+                const auto found = std::find_if(entries.begin(), entries.end(), [&id](const ScrubTemplate& t) { return t.id() == id; });
+                if (found == entries.end()) {
+                    throw py::value_error(type + " has no entry '" + id + "'");
+                }
+                if (index < 0 || index >= int(entries.size())) {
+                    throw py::value_error("index " + std::to_string(index) + " is outside the type's " + std::to_string(entries.size()) + " entries");
+                }
+                const ScrubTemplate moved = *found;
+                entries.erase(found);
+                entries.insert(entries.begin() + index, moved);
+                requireDone(host.scrubSet().setTypeEntries(type, entries));
+                host.scrubsChanged();
+            }, py::arg("type"), py::arg("id"), py::arg("index"),
+               "Moves an entry to `index` in the type's list (the chip's order). ValueError for an id the type lacks or an index outside the list.");
+            scrubs.def("available", [](const std::string& type) {
+                ScriptScrubs& host = requireScrubs();
+                requireScrubType(host.scrubSet(), type);
+                return host.scrubSet().availableIds(type);
+            }, py::arg("type"),
+               "The ids set_entry could still add to the type: its float parameters and each colour's '<group>_hue' / '_saturation' / "
+               "'_brightness', without those it has.");
             scrubs.def("reset", [](const std::string& type, const std::optional<std::string>& id) {
                 ScriptScrubs& host = requireScrubs();
                 requireScrubType(host.scrubSet(), type);
@@ -2765,7 +2791,7 @@ namespace curvy {
                 }
                 return result;
             }, "What reading the scrub files and checking the entries found, as (node type or '', message, 'error' or 'warning').");
-            for (const char* name : {"types", "entries", "set_entry", "remove_entry", "reset", "reset_all", "problems"}) {
+            for (const char* name : {"types", "entries", "set_entry", "remove_entry", "move_entry", "available", "reset", "reset_all", "problems"}) {
                 scrubs.attr(name) = guarded(scrubs.attr(name));
             }
         }

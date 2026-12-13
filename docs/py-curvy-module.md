@@ -918,6 +918,10 @@ What a shape offers is still read with `doc.scrubs(node, part)`: the shape's own
   change, checks the type again and undoes it when a new error appears.
 - `scrubs.remove_entry(type, id)`; `scrubs.reset(type, id=None)` puts a type, or one entry, back as shipped (an entry you added goes away);
   `scrubs.reset_all()`.
+- `scrubs.move_entry(type, id, index)` moves an entry to `index` in the chip's order (stage 3). It goes through `ScrubSet::setTypeEntries`, which stores
+  the smallest override: by id while the shipped entries keep their order, else the type's whole list. ValueError for an id the type lacks or an index
+  outside the list. `scrubs.available(type)` lists the ids `set_entry` could still add (`ScrubSet::availableIds`): the float parameters (not a colour's
+  r, g and b) and each colour group's `_hue`, `_saturation` and `_brightness`, without those the type has.
 - `scrubs.problems()` lists what reading the files and checking found, as `(node type or '', message, 'error' or 'warning')`; the warnings are keys two
   types of one typical chain give to one part.
 
@@ -928,7 +932,8 @@ the next hover. Every function is `guarded(...)`; without a host every call rais
 
 Tests (`tests/test_scriptmodule.cpp`, `ScrubsHostFixture`, a `ScriptScrubs` over a three-type set that also feeds a document):
 `ScriptModule.scrubsTypesAndEntriesDescribeTheSet`, `scrubsSetEntryChangesTheGivenFieldsAndTheChipFollows`, `scrubsRemoveEntryTakesAnEntryAway`,
-`scrubsResetPutsATypeOrOneEntryBack`, `scrubsResetAllPutsEveryTypeBack`, `scrubsProblemsListWhatTheFilesGetWrong`, `scrubsWithoutAWindowSaySo`.
+`scrubsMoveEntryReordersTheChipAndAvailableListsWhatCanBeAdded`, `scrubsResetPutsATypeOrOneEntryBack`, `scrubsResetAllPutsEveryTypeBack`,
+`scrubsProblemsListWhatTheFilesGetWrong`, `scrubsWithoutAWindowSaySo`.
 
 ### Message log and background tasks: `curvy.log`, `curvy.messages`, `curvy.tasks` (2026-11-30)
 

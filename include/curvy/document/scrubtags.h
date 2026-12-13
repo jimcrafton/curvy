@@ -81,6 +81,10 @@ namespace curvy {
     // Node type (jitnodes' Node::typeName()) -> its entries in chip order.
     using ScrubTypes = std::map<std::string, std::vector<ScrubTemplate>>;
 
+    // What a template gives on `node` (a node of its type): the entry the chip and the card use, with the fields the template leaves out
+    // taken from the parameter's tags. The entry names no node. `node` must have what the template names (a ScrubSet only keeps such).
+    ScrubEntry scrubEntryFrom(const jitnodes::Node& node, const ScrubTemplate& t);
+
     // The entries of one node: its own parameter tags first (scrub:<key> declared or added by a person), in parameter order, then its type's
     // entries from the document's scrub types (GraphDocument::scrubTypes); an own tag with the same key as a type's entry takes its place.
     std::vector<ScrubEntry> scrubEntriesOf(const GraphDocument& document, const NodeRef& node);

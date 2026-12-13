@@ -87,6 +87,10 @@ design is `tools.md`.
   `CanvasInputController`, which registers `scrubs.reload`. The document cannot reach `services`, so the set hands its current list to the
   document (`GraphDocument::setScrubTypes`, a `shared_ptr<const ScrubTypes>` of `ScrubTemplate`s from `document/scrubtags.h`).
   `scrubEntriesOf` takes the node's own scrub tags first, then its type's entries; an own key replaces the type's (`docs/scrub-designer-plan.md`).
+  `CanvasInputController` also owns the scrub designer (`scrubs.designer`), a `ToolFrame` holding a `ScrubDesigner` view that edits a
+  `ScrubDesignModel` draft (a `ScrubSet` copy with its own undo) until Save. Its preview is a `CanvasView` on a sample `SketchDocument` of its own
+  (`buildScrubSample`: a circle with a fill and a stroke, the picked type in the chain) with a real `SelectScrub`, so the chip and the Try it scrub
+  are the canvas's own, fed the draft's entries.
 - `CommandsController::registerActions` builds the key context tree (global, then canvas, trace, graph, text input, ring) and makes one
   `newui::Action` per entry, registered with newui's `UIInputManager` with the window's root view as its scope; the run loop hands every
   key-down, with the root view of the window it was sent to, to `UIInputManager::routeHotkeyDown`. That matches only the Actions of that window (its own

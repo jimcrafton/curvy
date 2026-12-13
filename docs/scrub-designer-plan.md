@@ -178,6 +178,74 @@ Mock it up first (`docs/mockups/scrubDesigner.html`, playable with the real `Res
 Acceptance: a GUI script that changes the stroke width key, saves, hovers a shape's outline on the canvas and finds the new key in the chip;
 unit tests for the model's edits and undo.
 
+**Stage 3 mockup (2026-12-13, WR-27): `docs/mockups/scrubDesigner.html`.**
+- Playable in a browser with the real `Resources/scrubs.json5` and the node types' float parameters.
+- `#type=twist&add=amount&key=O&tab=coverage&all` opens a state directly, for screenshots.
+- It converts with 0 errors and the usual warnings (buttons keep their text only; the drop-downs are filled in code).
+- **A window of its own**, 1180 x 760, as the ring designer: title bar (Undo / Redo of the designer's own history), three columns, footer
+  (status, Show file, Revert, Save as default, Save).
+- **Left: node types**, under LOOKS (Stroke, Fill), SHAPES and TRANSFORMS AND DEFORMERS.
+  - Each row has its entry count and an amber dot when changed. A filter field sits above the list.
+  - "Types without keys" also lists the types that have no entries (the rest of the three groups), so one can be given keys.
+  - Reset type.
+- **Centre: preview, then the entries.**
+  - The preview is a sample chain on paper: a circle, the picked type (a deformer goes after the circle), a stroke and a fill.
+  - At rest it shows both parts' chips, one above the shape and one below, as hovering would; Names / Keys only switches the hint style.
+  - **Try it**: hover a part, hold a key, move sideways. The card shows the value and its slider, Shift snaps, and Esc puts the value back.
+    The draft's entries are used.
+  - Below the preview, the entry list in chip order. Each row: grip, key (amber when it clashes), name, what it scrubs, part, a dot when
+    changed (blue when the person added it), and the eye (keeps the entry, takes its key away).
+  - Rows reorder by drag in the mockup, and by Up / Down. Add takes a parameter or colour channel the type does not use yet; Remove.
+- **Right: inspector, then Problems / Coverage.**
+  - The inspector: key (No key; refuses a key the type already has, and names the types that give the same key to the same part), name,
+    part, range low / high, rate and scale, unit and digits, snaps.
+  - A field left out shows what the parameter's tags give, greyed; ↺ per changed field puts it back; Reset entry.
+  - A line under the inspector says what the entry shows ("0% to 100%, 0.4% a pixel").
+  - Problems are the `ScrubSet` rules, live; a row goes to its type.
+  - Coverage lists, per typical chain (each shape and deformer type with keys, plus a stroke and a fill), the keys each part shows. A key
+    given by two types is amber.
+- Show file shows the override text a save would write; Save as default (debug builds) shows the whole file.
+
+Owner's answers 2026-12-13:
+- **Reorder**: add row dragging to newui's `ListView` (a drop marker and an event, with newui tests), and keep Up / Down.
+- **Types**: the three groups only (about 25 types).
+- **The mockup**: the owner will send changes before anything is built. (Later the same day: "the mockup is ok"; built from it as it is.)
+
+**Built (2026-12-13, WR-27):**
+- newui: `ListView::setRowDragEnabled` / `onRowMoved(from, to)` / `rowDropGap()`. A plain press and a move past `kRowDragThreshold` drags the
+  row, a 2 px line marks the gap, and the release fires `onRowMoved` with the row's index once moved. The view moves nothing itself. Four
+  newui tests.
+- `ScrubSet` gains:
+  - `setTypeEntries(type, entries)`: stores the smallest override. That is none when the entries are as shipped. It is by id when the shipped
+    entries keep their order, added ones come last and no field the shipped entry sets is cleared. Otherwise it is the whole list. It refuses
+    a new error, as `setEntry` does.
+  - `availableIds`, `chainTypesUsing(type, key)` (the inspector's warning), `toText` (Save as default) and `nodeTypes()`.
+- `scrubtags.h` gains `scrubEntryFrom(node, template)` for the inspector's greyed fallbacks.
+- `ScrubDesignModel` (`services/scrubdesignmodel.h`, a `newui::Model`): a draft `ScrubSet` with whole-copy undo, as `RingDesignModel`.
+  - Edits: `change(fn)`, `addEntry(id)` (takes a free key, the parameter's first letter when free), `removeEntry`, `moveEntry`, `toggleKey`
+    (the eye), `resetField` / `resetEntry` / `resetType`. They all go through `setTypeEntries`.
+  - `scrubTypeGroups(set, all)` makes the left column: the three groups; Other only for a type outside them that has entries.
+- `ScrubDesigner` (`ui/workspace/scrubdesigner.h`, a SubView loading `Resources/scrubDesigner.newui`):
+  - The preview is a `CanvasView` on a sample `SketchDocument` of its own. `buildScrubSample` makes a circle, fill and stroke: a deformer
+    goes after the circle, and a generator takes the circle's place.
+  - A real `SelectScrub` on that canvas shows the draft's chip on hover. With Try it on, a held key scrubs the sample. Names / Keys only set
+    the sample's own `Settings::scrubHints`.
+  - Differences from the mockup:
+    - At rest no chip is drawn: hovering shows it, as on the canvas.
+    - The eye is the inspector's "No key" / "Give a key" button.
+    - Rows are text (a clashing key is marked `!`, changed ones `* changed`, added ones `(yours)`).
+    - The active tab and hint style show as a disabled button.
+- `CanvasInputController` owns the window (a `ToolFrame`) and the command `scrubs.designer`. Save copies the draft into the set in use and
+  calls `scrubsChanged`. Show file logs the override text. Save as default (debug builds) writes `Resources/scrubs.json5` from `toText`.
+- Python: `curvy.scrubs.move_entry(type, id, index)` and `curvy.scrubs.available(type)`.
+- Tests:
+  - `ScrubSetTest` (setTypeEntries, availableIds, toText).
+  - `ScrubDesignModelTest` (10: edits, undo, groups, chain warning).
+  - `ScrubDesignerTest` (5: the command, the sample chain, the real chip on the sample showing a draft key before Save, Save, the inspector).
+  - `ScriptModule.scrubsMoveEntry...`.
+  - GUI: `tests/gui/test_curvy_scrubdesigner.py`. It gives the stroke width the key K, saves, starts again, finds K in the line's outline
+    chip, and holding K scrubs the width. Run 2026-12-13: OK (and `test_curvy_scrub.py` 6 OK).
+
 ### Stage 4: Settings page and per-shape scrubs (WR-28)
 
 1. **Settings, "Scrubbing" page** next to Rings: the S5 switches (Scrubbing on / off, hints, axis, sensitivity) move here from the Drawing

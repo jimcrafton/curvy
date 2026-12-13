@@ -77,6 +77,19 @@ namespace curvy {
         void resetAll();
         bool isOverridden(const std::string& type) const;
         bool isOverridden(const std::string& type, const std::string& id) const;
+        // Makes `entries` the type's entries (the designer's edit: any order, entries added or removed, fields set or left out). Stored as
+        // the smallest override: none when they are the shipped ones; changes by id when the shipped entries keep their order, added ones come
+        // last and no field the shipped entry sets is left out; else the whole list. Refuses, changing nothing, as setEntry does.
+        std::string setTypeEntries(const std::string& type, const std::vector<ScrubTemplate>& entries);
+        // The ids an entry of the type could still name: its float parameters (a kind:color group's r, g and b not on their own) and each
+        // kind:color group's hue, saturation and brightness, without those the type's entries use. Empty for an unknown type.
+        std::vector<std::string> availableIds(const std::string& type) const;
+        // The types of another kind in a shape's chain (a stroke, a fill, a generator) that put `key` on a part an entry of `type` with that
+        // key would show on: in one chain the one later hides the other.
+        std::vector<std::string> chainTypesUsing(const std::string& type, char key) const;
+        const jitnodes::NodeRegistry& nodeTypes() const { return *nodeTypes_; }
+        // The entries in use, every type's, as a shipped file (Resources/scrubs.json5's shape; what Save as default writes).
+        std::string toText() const;
 
         // What reading the files and checking the entries found (docs/scrub-designer-plan.md 4.3). Errors: the entry (or type) is not used.
         // Warnings: a key two types of one typical chain (a stroke, a fill and a generator) give to one part, so the one later in the chain hides
@@ -100,7 +113,7 @@ namespace curvy {
         void check(const std::string& type, std::vector<ScrubTemplate>& entries, std::vector<Problem>& problems) const;
         void checkChains(const ScrubTypes& types, std::vector<Problem>& problems) const;
 
-        const jitnodes::NodeRegistry& nodeTypes_;
+        const jitnodes::NodeRegistry* nodeTypes_ = nullptr;   // a pointer, so a set can be assigned (the designer's draft)
         ScrubTypes defaults_;
         std::vector<std::string> defaultOrder_;   // the types in the file's order, for problems in a stable order
         std::map<std::string, TypeOverride> overrides_;

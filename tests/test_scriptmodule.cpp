@@ -2272,6 +2272,24 @@ TEST(ScriptModule, scrubsRemoveEntryTakesAnEntryAway) {
     EXPECT_EQ(fixture.changes, 1);
 }
 
+TEST(ScriptModule, scrubsMoveEntryReordersTheChipAndAvailableListsWhatCanBeAdded) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Scrubs", 100.0f, 100.0f);
+    ScrubsHostFixture fixture(document);
+    auto result = runOn(document,
+                        "import curvy.scrubs as scrubs\n"
+                        "scrubs.move_entry('curvyStroke', 'width', 0)\n"
+                        "print([e.key for e in scrubs.entries('curvyStroke')])\n"
+                        "a = scrubs.available('curvyStroke')\n"
+                        "print('miter' in a, 'width' in a, 'color_saturation' in a, 'r' in a)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "['W', 'O', 'H']\nTrue False True False\n");
+    EXPECT_FALSE(runOn(document, "curvy.scrubs.move_entry('curvyStroke', 'nothing', 0)").ok);
+    EXPECT_FALSE(runOn(document, "curvy.scrubs.move_entry('curvyStroke', 'width', 9)").ok);
+    EXPECT_EQ(fixture.changes, 1);
+}
+
 TEST(ScriptModule, scrubsResetPutsATypeOrOneEntryBack) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

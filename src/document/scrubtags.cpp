@@ -272,6 +272,10 @@ namespace curvy {
         return entries;
     }
 
+    ScrubEntry scrubEntryFrom(const jitnodes::Node& node, const ScrubTemplate& t) {
+        return entryFrom(node, NodeRef(), t);
+    }
+
     std::string ScrubTemplate::id() const {
         switch (channel) {
             case ScrubEntry::Channel::Value:
