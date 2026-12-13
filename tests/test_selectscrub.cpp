@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace {
 
@@ -177,6 +178,100 @@ TEST_F(SelectScrubTest, escapePutsTheValueBackAndMakesNoStep) {
     EXPECT_DOUBLE_EQ(4.0, value('W', curvy::ShapePart::Outline));
     keyUp(newui::vkLetterW);
     EXPECT_EQ(depth, document().undoStack().depth());
+}
+
+TEST_F(SelectScrubTest, theTravelFollowsTheAxisAndSensitivitySettings) {
+    curvy::Settings& settings = window().settings();
+    EXPECT_EQ(curvy::Settings::ScrubAxis::Horizontal, curvy::Settings().scrubAxis) << "the card's track is horizontal";
+    settings.scrubAxis = curvy::Settings::ScrubAxis::Horizontal;
+    settings.scrubSensitivity = 100;
+    EXPECT_DOUBLE_EQ(30.0, scrub().travel(newui::Point(30.0f, 70.0f)));
+    settings.scrubAxis = curvy::Settings::ScrubAxis::Vertical;
+    EXPECT_DOUBLE_EQ(-70.0, scrub().travel(newui::Point(30.0f, 70.0f))) << "down is less";
+    settings.scrubSensitivity = 50;
+    EXPECT_DOUBLE_EQ(-35.0, scrub().travel(newui::Point(30.0f, 70.0f)));
+    settings.scrubSensitivity = 200;
+    EXPECT_DOUBLE_EQ(-140.0, scrub().travel(newui::Point(30.0f, 70.0f)));
+}
+
+TEST_F(SelectScrubTest, onTheVerticalAxisMovingUpScrubsUpAndSidewaysDoesNothing) {
+    window().settings().scrubAxis = curvy::Settings::ScrubAxis::Vertical;
+    restOn(100.0, 100.0);
+    const newui::Point start = at(100.0, 100.0);
+    ASSERT_TRUE(keyDown(newui::vkLetterO));
+    moveTo(newui::Point(start.x + 80.0f, start.y));
+    EXPECT_DOUBLE_EQ(100.0, value('O', curvy::ShapePart::Fill)) << "sideways is not the axis";
+    moveTo(newui::Point(start.x, start.y + 50.0f));
+    EXPECT_NEAR(80.0, value('O', curvy::ShapePart::Fill), 0.5) << "down lowers it, 0.4% a pixel";
+    moveTo(newui::Point(start.x, start.y - 10.0f));
+    EXPECT_NEAR(100.0, value('O', curvy::ShapePart::Fill), 0.5) << "up raises it";
+    keyUp(newui::vkLetterO);
+}
+
+TEST_F(SelectScrubTest, theSensitivityHalvesOrDoublesTheChange) {
+    const newui::Point start = at(100.0, 100.0);
+    for (const auto& [sensitivity, expected] : {std::pair<int, double>{50, 90.0}, std::pair<int, double>{200, 60.0}}) {
+        window().settings().scrubSensitivity = sensitivity;
+        restOn(100.0, 100.0);
+        ASSERT_TRUE(keyDown(newui::vkLetterO));
+        moveTo(newui::Point(start.x - 50.0f, start.y));
+        EXPECT_NEAR(expected, value('O', curvy::ShapePart::Fill), 0.5) << "sensitivity " << sensitivity << ": 50 pixels left from 100%";
+        EXPECT_TRUE(keyDown(newui::vkEscape));
+        keyUp(newui::vkLetterO);
+        EXPECT_DOUBLE_EQ(100.0, value('O', curvy::ShapePart::Fill));
+    }
+}
+
+TEST_F(SelectScrubTest, thePointerIsHiddenWhileScrubbingAndPutBackHoweverTheScrubEnds) {
+    newui::UIInputManager& input = newui::UIInputManager::instance();
+    const newui::Point before = input.pointerScreenPosition();
+    const newui::Point down(before.x < 300.0f ? before.x + 60.0f : before.x - 60.0f, before.y < 300.0f ? before.y + 40.0f : before.y - 40.0f);
+    if (!input.setPointerScreenPosition(down)) {
+        GTEST_SKIP() << "Windows does not let this session move the pointer";
+    }
+    const auto movedAway = [&] {
+        input.setPointerScreenPosition(newui::Point(down.x + 25.0f, down.y + 15.0f));   // as a scrub moves it
+    };
+    const auto putBack = [&](const char* how) {
+        EXPECT_FALSE(scrub().scrubbing()) << how;
+        EXPECT_FALSE(scrub().hidesPointer()) << how;
+        EXPECT_FALSE(input.pointerHidden()) << how;
+        const newui::Point now = input.pointerScreenPosition();
+        EXPECT_FLOAT_EQ(down.x, now.x) << how;
+        EXPECT_FLOAT_EQ(down.y, now.y) << how;
+    };
+
+    restOn(100.0, 100.0);
+    EXPECT_FALSE(input.pointerHidden()) << "the chip alone does not hide it";
+    ASSERT_TRUE(keyDown(newui::vkLetterO));
+    EXPECT_TRUE(scrub().hidesPointer());
+    EXPECT_TRUE(input.pointerHidden());
+    movedAway();
+    keyUp(newui::vkLetterO);
+    putBack("the release");
+
+    restOn(100.0, 100.0);
+    ASSERT_TRUE(keyDown(newui::vkLetterO));
+    movedAway();
+    ASSERT_TRUE(keyDown(newui::vkEscape));
+    putBack("Esc");
+    keyUp(newui::vkLetterO);
+
+    restOn(100.0, 100.0);
+    ASSERT_TRUE(keyDown(newui::vkLetterO));
+    movedAway();
+    controller().tools().setCurrent("pencil");
+    putBack("another tool");
+    controller().tools().setCurrent("select");
+
+    restOn(100.0, 100.0);
+    ASSERT_TRUE(keyDown(newui::vkLetterO));
+    movedAway();
+    window().canvas().onLostFocus(window().canvas());
+    putBack("the canvas lost the keys");
+    EXPECT_DOUBLE_EQ(100.0, value('O', curvy::ShapePart::Fill)) << "and the value is put back";
+
+    input.setPointerScreenPosition(before);
 }
 
 TEST_F(SelectScrubTest, theCardPutsTheThumbUnderThePointerAndStaysPut) {

@@ -79,7 +79,7 @@ namespace curvy {
         DocumentUnits defaultUnits;
 
         // Pen
-        ScrubAxis scrubAxis = ScrubAxis::Vertical;
+        ScrubAxis scrubAxis = ScrubAxis::Horizontal;
         int scrubSensitivity = 100;
         int spaceTapMs = 300;
         PenButton barrelButton = PenButton::Rings;

@@ -18,9 +18,10 @@ namespace curvy {
 
     // Hold-key scrubbing in the Select tool (docs/shell-plan.md S5, docs/tools.md). When the pointer rests on a part of a shape (its outline or
     // its fill) the part is outlined dashed and a chip beside the pointer shows the keys of the parameters tagged scrub:<key> there
-    // (scrubEntries). While the chip shows, one of its keys is taken from the key map: holding it and moving sideways scrubs that parameter
-    // from where the key went down, Shift snaps, the release makes one undo step and Esc puts the value back. The card with the value and
-    // its slider stays where the key went down.
+    // (scrubEntries). While the chip shows, one of its keys is taken from the key map: holding it and moving along the scrub axis (sideways by
+    // default, Settings::scrubAxis) scrubs that parameter from where the key went down, Shift snaps, the release makes one undo step and Esc
+    // puts the value back. The pointer is hidden while scrubbing and put back where the key went down. The card with the value and its slider
+    // stays where the key went down.
     // @reflect ignore=true
     // @ui role=tool: the Select tool's scrub chip and card: handles the held key and the pointer while scrubbing, paints the part's outline, the chip and the card
     class SelectScrub {
@@ -70,7 +71,15 @@ namespace curvy {
 
         void paint(BLContext& ctx) const;
 
+        // How far the pointer at `view` has travelled along the scrub axis (Settings::scrubAxis; up is more on the vertical axis), scaled
+        // by Settings::scrubSensitivity (100 = one pixel, one unit of travel).
+        double travel(const newui::Point& view) const;
+        // True while this scrub keeps the pointer hidden (from the key going down until the scrub ends, however it ends).
+        bool hidesPointer() const { return pointerHidden_; }
+
     private:
+        void hidePointer();
+        void showPointer();
         std::optional<double> fraction(double value) const;
         const ScrubEntry* entryFor(const ToolKeyEvent& key) const;
         bool mayShow() const;
@@ -102,6 +111,8 @@ namespace curvy {
         newui::HSVColor startColor_;
         jitnodes::GraphSnapshot before_;
         ScrubDrag drag_;
+        bool pointerHidden_ = false;
+        newui::Point pointerBefore_;   // in screen pixels, where the key went down
     };
 
 }

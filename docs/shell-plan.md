@@ -69,7 +69,7 @@ Each step: mockup approved, `.newui` regenerated from it where it has one (`html
 
 ### S1. Top bar (WR-14)
 
-**Built 2026-12-12** (not committed). What differs from the list below:
+**Built 2026-12-12**. What differs from the list below:
 - The converter input is `docs/mockups/shellTopBar.html` (and `aboutCard.html` for the card), excerpts of `shell.html`; `topBar` and
   `Resources/aboutCard.newui` come from them, with the icons, the logo's text and theme roles in place of the mockup's fixed colours added
   by hand. `toolButton` and `colorButton` are not in the bar yet: S2 and S3 add them (S2 is built).
@@ -105,7 +105,7 @@ Each step: mockup approved, `.newui` regenerated from it where it has one (`html
 
 ### S2. Current tool button (WR-15)
 
-**Built 2026-12-12** (not committed). What differs from the list below:
+**Built 2026-12-12**. What differs from the list below:
 - `toolButton` (a `ToolbarButton` before `viewButton`, from `docs/mockups/shellTopBar.html`) shows the tool's icon (`toolIcon()`, the toolbox's
   table; the trace tools have none) and title; `WorkspaceController::showCurrentTool` sizes it to the name. No caret.
 - `Settings::toolUsage` (the `toolUsage` group, tool id to count), `useTool(id)` (counts every `onCurrentChanged`, whatever chose the tool:
@@ -158,7 +158,7 @@ outline takes the stroke colour; the card is a new `FillStrokeCard` over the exi
 
 ### S4. Toolbox (WR-17)
 
-**Built 2026-12-12** (not committed). Owner's choices (chat, 2026-12-12): the tool set of `shell.html` plus Dimension and Scatter, which are
+**Built 2026-12-12**. Owner's choices (chat, 2026-12-12): the tool set of `shell.html` plus Dimension and Scatter, which are
 built; the left dock is exactly the toolbox's width and its divider does not drag; it shows by default (`Settings` default for the left dock).
 - `docs/mockups/toolDock.html` now has that list and `shell.html`'s sizes (28 px buttons, 72 px wide); `Resources/toolDock.newui` is
   regenerated from it, with theme roles for the two colours added by hand. `leftAreaBody` lost its padding in `workspace.newui`.
@@ -184,7 +184,7 @@ built; the left dock is exactly the toolbox's width and its divider does not dra
 
 **Built 2026-12-13.** Steps 0-2 (committed): DG-24's parameter tags editable from the Node panel's tag field as `<param>.<tag>` words;
 `include/curvy/document/scrubtags.h`, the scrub tags and the per-part list; `ShapeGeometry::partAt` and `CanvasView::partAt`. Step 3
-(uncommitted): `SelectScrub` (`ui/tools/selectscrub.h`, owned by `SelectTool`): 150 ms rest, dashed amber part, chip, fixed-slider card placed
+(2026-12-13): `SelectScrub` (`ui/tools/selectscrub.h`, owned by `SelectTool`): 150 ms rest, dashed amber part, chip, fixed-slider card placed
 so its thumb lies under the pointer where the key went down (moved only as far as needed to stay inside the canvas, then fixed); the key claim goes newui `UIInputManager::keyClaimed` -> `CommandsController::canvasClaimsKey` ->
 `Tool::claimsKey`; `SketchDocument::setScrubValueLive` / `setScrubValue`; Python `doc.scrubs` / `doc.scrub`. Owner decisions (still open
 items 2 and 3 below): display variant 1, the fixed slider; hints Full or Keys only (`Settings::scrubHints`) plus a separate on/off
@@ -192,6 +192,13 @@ items 2 and 3 below): display variant 1, the fixed slider; hints Full or Keys on
 (no leave event); scrubbing does not select the shape (main's HoldScrub did); the Node panel does not warn of two parameters with one key.
 Extra tags beyond the plan: `scrubName`, `scrubRange:<lo>,<hi>`, `scrubRate:<step>` (opacity's `unit:0.01` stays
 the Node panel's drag step).
+Review fixes (2026-12-13, WR-24): the travel follows `Settings::scrubAxis` and `scrubSensitivity` as v1's `scrubTravel` did
+(`SelectScrub::travel`: sensitivity / 100 times x, or -y on the vertical axis, so up is more); the axis's default is now Horizontal (owner's
+decision; a settings file keeps what it stores). The pointer is hidden while scrubbing and put back where the key went down when the scrub
+ends: release, Esc, another tool, the canvas losing the keys (`CanvasInputController` cancels on `onLostFocus`) or the tool going (its
+destructor). It goes through newui's new `UIInputManager::hidePointer` / `showPointer` (balanced: a second hide or an unmatched show does
+nothing) and `pointerScreenPosition` / `setPointerScreenPosition`; GUI tests ask the app through the automation command `pointer`
+(`App.pointer()`), as Windows also hides the pointer while a person types. GUI OK: scrub 6, keyboard 28, canvasselect 15.
 
 Port of main's `HoldScrub` onto v2's graph, with the changes the owner chose.
 
@@ -220,7 +227,7 @@ Port of main's `HoldScrub` onto v2's graph, with the changes the owner chose.
 
 ### S6. Layers panel (WR-19)
 
-**Built 2026-12-12 as the Outline panel** (not committed). Owner's choices (chat, 2026-12-12): reuse the v1 graph tree's design
+**Built 2026-12-12 as the Outline panel**. Owner's choices (chat, 2026-12-12): reuse the v1 graph tree's design
 (`docs/mockups/graphTree.html`, main's `GraphTree*` classes) instead of a new layers list, with its Document / Flow switch, and call the panel
 Outline; the eye is the object's bypass; lock honours `ObjectNode`'s `locked` parameter in picking; the active layer lives on the
 `SelectionModel` and is saved with the view. What was built:
@@ -255,7 +262,7 @@ Plan as written before it was built:
 
 ### S7. Graph preview double-click (WR-20)
 
-**Built 2026-12-12** (not committed). `GraphPreview` handles the double-click itself (the preview is a child, so the event never reaches
+**Built 2026-12-12**. `GraphPreview` handles the double-click itself (the preview is a child, so the event never reaches
 `GraphView`) and raises `GraphView::onCloseRequested`, the request Tab makes; `GraphController` answers it by hiding the graph, which is what
 `view.graph` does while the graph shows. Tests: `GraphOverlayTest.aRealDoubleClickOnThePreviewHidesTheGraph` (real window messages; a single
 click does nothing) and `test_double_click_on_the_preview_returns_to_the_artwork` in `tests/gui/test_curvy_graphview.py`.

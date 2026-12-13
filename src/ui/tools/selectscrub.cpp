@@ -12,6 +12,7 @@
 #include <newui/fontmanager.h>
 #include <newui/keyboard_constants.h>
 #include <newui/runloop.h>
+#include <newui/uiinputmanager.h>
 
 #include <algorithm>
 #include <cctype>
@@ -76,6 +77,32 @@ namespace curvy {
 
     SelectScrub::~SelectScrub() {
         stopRest();
+        showPointer();
+    }
+
+    double SelectScrub::travel(const Point& view) const {
+        const double sensitivity = double(context_.settings.scrubSensitivity) / 100.0;
+        return sensitivity * (context_.settings.scrubAxis == Settings::ScrubAxis::Vertical ? -double(view.y) : double(view.x));
+    }
+
+    void SelectScrub::hidePointer() {
+        UIInputManager& input = UIInputManager::instance();
+        if (pointerHidden_ || input.pointerHidden()) {
+            return;
+        }
+        pointerBefore_ = input.pointerScreenPosition();
+        input.hidePointer();
+        pointerHidden_ = true;
+    }
+
+    void SelectScrub::showPointer() {
+        if (!pointerHidden_) {
+            return;
+        }
+        pointerHidden_ = false;
+        UIInputManager& input = UIInputManager::instance();
+        input.setPointerScreenPosition(pointerBefore_);
+        input.showPointer();
     }
 
     bool SelectScrub::mayShow() const {
@@ -209,10 +236,12 @@ namespace curvy {
         startValue_ = value_ = raw_ = scrubValue(document, entry);
         startColor_ = entry.isColor() ? scrubColor(document, entry).toHSV() : HSVColor();
         before_ = document.snapshotGraph();
-        drag_.start(pointer_.x, startValue_);
+        drag_.start(float(travel(pointer_)), startValue_);
         scrubbing_ = true;
+        hidePointer();
         context_.say(std::string(partName(part_)) + ": " + entry.label + " " + entry.format(value_) +
-                     " - move sideways, Shift snaps, release keeps, Esc puts it back");
+                     std::string(context_.settings.scrubAxis == Settings::ScrubAxis::Vertical ? " - move up or down" : " - move sideways") +
+                     ", Shift snaps, release keeps, Esc puts it back");
         context_.canvas.style().markDirty();
     }
 
@@ -223,7 +252,7 @@ namespace curvy {
         }
         const double lowest = scrubbed_.minimum.value_or(-std::numeric_limits<double>::max());
         const double highest = scrubbed_.maximum.value_or(std::numeric_limits<double>::max());
-        if (const std::optional<double> moved = drag_.move(view.x, 0, scrubbed_.rate, lowest, highest)) {
+        if (const std::optional<double> moved = drag_.move(float(travel(view)), 0, scrubbed_.rate, lowest, highest)) {
             raw_ = *moved;
         }
         const double value = scrubbed_.fit(raw_, (keys & kmShift) != 0);
@@ -240,6 +269,7 @@ namespace curvy {
         }
         scrubbing_ = false;
         drag_.stop();
+        showPointer();
         SketchDocument& document = context_.document;
         if (keep) {
             document.commitGraphEdit(before_, "Scrub " + scrubbed_.label);

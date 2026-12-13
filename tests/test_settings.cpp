@@ -19,7 +19,7 @@ namespace {
         changed.showDimensions = true;
         changed.hintsFade = false;
         changed.recentLength = 25;
-        changed.scrubAxis = Settings::ScrubAxis::Horizontal;
+        changed.scrubAxis = Settings::ScrubAxis::Vertical;
         changed.scrubSensitivity = 150;
         changed.spaceTapMs = 450;
         changed.barrelButton = Settings::PenButton::Pan;
@@ -90,7 +90,7 @@ TEST(SettingsFile, EverySettingRoundTrips) {
     EXPECT_TRUE(back.showDimensions);
     EXPECT_FALSE(back.hintsFade);
     EXPECT_EQ(25, back.recentLength);
-    EXPECT_EQ(Settings::ScrubAxis::Horizontal, back.scrubAxis);
+    EXPECT_EQ(Settings::ScrubAxis::Vertical, back.scrubAxis);
     EXPECT_EQ(150, back.scrubSensitivity);
     EXPECT_EQ(450, back.spaceTapMs);
     EXPECT_EQ(Settings::PenButton::Pan, back.barrelButton);

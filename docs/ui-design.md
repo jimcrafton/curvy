@@ -101,8 +101,8 @@ Tab hides everything for a clean canvas.
 Borrowed from ZBrush (hotkey on a slider, hold and sweep, Shift snaps, bracket keys step, each tool keeps its own values):
 - **Hold a key and move the pointer** to change one property of what is under the pointer; release to keep it (one undo step). Shift snaps to preset
   values; `[` and `]` step.
-- **Scrub axis (setting):** vertical by default (up increases), which suits pens, where sideways wrist travel is awkward; horizontal stays
-  available as a user setting for mouse users. In the lab it is `LabCanvas::scrubAxis_`, with no UI to change it yet.
+- **Scrub axis (setting):** horizontal by default (owner's decision 2026-12-13: the card's track is horizontal); vertical (up increases),
+  which suits pens where sideways wrist travel is awkward, is the Pen page's `scrubAxis`. `scrubSensitivity` scales the travel (100 = one pixel).
 - **A fixed slider** appears where the key went down and stays put; only its value changes with the pointer's travel along the scrub axis from there.
   Nothing follows the pointer.
 - **Context from the pointer:** the part under it is outlined and picks the keys: outline (W width, O opacity, H hue), solid fill (O, H, L lightness),
@@ -501,7 +501,7 @@ rings, cards, pasteboard) reads `Theme::current()`. Not yet: a ring slot or sett
 ### Settings / Preferences dialog (needed soon)
 Nothing has a home yet and the list is growing, so a settings dialog is the next piece of chrome to design (as an HTML mockup first, then converted). Settings the design already promises or the code
 already hard-codes, to start from: theme (dark / light, `WorkspaceController::setDarkTheme`), canvas background independent of the UI theme, dock defaults (toolbar and property boxes on or off at
-start), property text size (10-20, default 11), scrub axis (vertical default, horizontal option; `WorkspaceModel::ScrubAxis`), scrub sensitivity, Space tap threshold (300 ms in `WorkspaceController`), whether hints fade after three uses, pen options (eraser end, barrel button meaning), tool-option defaults (polygon sides and star points; kept per user, or in the document as `data-tools` when the Drawing page says so), snapping and guides defaults, recent files length. Reached from the Document ring's hub ("Setup...") and a View ring slot; stored per user, with the document-level ones kept in the file.
+start), property text size (10-20, default 11), scrub axis (horizontal default, vertical option; `Settings::scrubAxis`), scrub sensitivity, Space tap threshold (300 ms in `WorkspaceController`), whether hints fade after three uses, pen options (eraser end, barrel button meaning), tool-option defaults (polygon sides and star points; kept per user, or in the document as `data-tools` when the Drawing page says so), snapping and guides defaults, recent files length. Reached from the Document ring's hub ("Setup...") and a View ring slot; stored per user, with the document-level ones kept in the file.
 
 ### Docks (implemented)
 `DockController` builds the optional docks from the mockups `docs/mockups/toolDock.html` and `propertyDock.html` (converted to `Resources/toolDock.newui` and `propertyDock.newui`

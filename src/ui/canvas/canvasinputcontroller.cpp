@@ -82,6 +82,13 @@ namespace curvy {
         connect(canvas.onMouseUp, [this](View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
             return mouseReleased(pt, buttons, keys);
         });
+        // The held key's release goes to whatever has the keys now: a scrub ends here, putting its value and the pointer back.
+        connect(canvas.onLostFocus, [this](View&) {
+            if (selectTool_ != nullptr && selectTool_->scrub().scrubbing()) {
+                selectTool_->scrub().cancel();
+            }
+            return SyncReturn(SyncReturn::Ignored);
+        });
     }
 
     void CanvasInputController::makeTools() {
