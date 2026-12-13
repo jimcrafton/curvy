@@ -62,6 +62,9 @@ namespace curvy {
         std::optional<jitnodes::KeyTangent> tangent;
     };
 
+    struct ScrubTemplate;
+    using ScrubTypes = std::map<std::string, std::vector<ScrubTemplate>>;   // as scrubtags.h declares it
+
     // A newui Document that owns a jitnodes Network and the one undo stack shared by graph and (in derived classes) other edits.
     // It knows nothing of sketch types, so it is testable alone.
     class GraphDocument : public newui::Document {
@@ -81,6 +84,11 @@ namespace curvy {
         newui::Delegate<GraphDocument, const std::string&> afterEdit;
         jitnodes::Network& network() { return *network_; }
         const jitnodes::Network& network() const { return *network_; }
+
+        // What each node type offers the scrub HUD (scrubtags.h, a ScrubSet's effective entries), given by the editor; null: only the nodes'
+        // own scrub tags. Kept across new, open and clear, as it belongs to the editor, not to the file.
+        const ScrubTypes* scrubTypes() const { return scrubTypes_.get(); }
+        void setScrubTypes(std::shared_ptr<const ScrubTypes> types) { scrubTypes_ = std::move(types); }
 
         // Scopes: the networks of the document. Scope 0 is the root; every subnet that holds nodes has one, named by the path of subnet ids from the root.
         // A scope number is never reused, so a NodeRef survives an undo that recreates its subnet under the same id.
@@ -318,6 +326,7 @@ namespace curvy {
         std::unique_ptr<jitnodes::Network> network_ = std::make_unique<jitnodes::Network>(1);
         mutable std::shared_ptr<const jitnodes::GraphSnapshot> lastSnapshot_;   // the base snapshotGraph() reuses the text of; a node's revision is process-unique, so a replaced network cannot match it
         bool autoKey_ = false;
+        std::shared_ptr<const ScrubTypes> scrubTypes_;
     };
 
 }

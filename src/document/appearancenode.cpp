@@ -30,13 +30,7 @@ namespace curvy {
             tagParam(unitRange, "min:0");
             tagParam(unitRange, "max:1");
         }
-        // The hold-key scrubs (scrubtags.h), with v1's ranges, rates and snaps.
-        tagParam("opacity", "scrub:O");
-        tagParam("opacity", "scrubRate:0.004");
-        tagParam("opacity", "snaps:0,0.25,0.5,0.75,1");
-        tagParam("r", "scrub:H");
         if (kind_ == Kind::Fill) {
-            tagParam("r", "scrub:B");
             declareFloat("evenOdd", 0.0f);
             tagParam("evenOdd", "min:0");
             tagParam("evenOdd", "max:1");
@@ -44,10 +38,6 @@ namespace curvy {
             declareFloat("width", 1.0f);
             tagParam("width", "min:0");
             tagParam("width", "quantity:length");
-            tagParam("width", "scrub:W");
-            tagParam("width", "scrubRange:0.5,40");
-            tagParam("width", "scrubRate:0.08");
-            tagParam("width", "snaps:1,2,4,8,16,32");
             declareFloat("cap", 0.0f);
             declareFloat("join", 0.0f);
             declareFloat("miter", 4.0f);

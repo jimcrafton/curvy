@@ -82,6 +82,11 @@ design is `tools.md`.
   beside the settings, the user's own rings included), owned by `RingsController`, which registers a `ring.*` command per ring (later ones through
   `CommandsController::define`) and is the `curvy.rings` host. It also owns the ring designer, a `ToolFrame` holding a `RingDesigner` view that
   edits a `RingDesignModel` draft until Save (`docs/ring-menus.md`, `docs/ring-menu-designer-plan.md`).
+- The scrub keys (the selection chip's letters and the keys held while dragging) are data too. `ScrubSet` (`services/scrubset.h`) is
+  `Resources/scrubs.json5` (the entries per node type) plus the user's `scrubs.json5` beside the settings, and is owned by value by
+  `CanvasInputController`, which registers `scrubs.reload`. The document cannot reach `services`, so the set hands its current list to the
+  document (`GraphDocument::setScrubTypes`, a `shared_ptr<const ScrubTypes>` of `ScrubTemplate`s from `document/scrubtags.h`).
+  `scrubEntriesOf` takes the node's own scrub tags first, then its type's entries; an own key replaces the type's (`docs/scrub-designer-plan.md`).
 - `CommandsController::registerActions` builds the key context tree (global, then canvas, trace, graph, text input, ring) and makes one
   `newui::Action` per entry, registered with newui's `UIInputManager` with the window's root view as its scope; the run loop hands every
   key-down, with the root view of the window it was sent to, to `UIInputManager::routeHotkeyDown`. That matches only the Actions of that window (its own

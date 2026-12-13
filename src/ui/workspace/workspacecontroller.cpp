@@ -818,6 +818,8 @@ namespace curvy {
         documentsController_->registerPageCommands(commands_->registry());
         rings_->loadRings();
         rings_->registerRingCommands();
+        input_->loadScrubs();
+        input_->registerScrubCommands();
 
         commands_->add(*this, "view.fitPage", "Fit page", "View", [this] {
             if (model_->documentOpen()) {

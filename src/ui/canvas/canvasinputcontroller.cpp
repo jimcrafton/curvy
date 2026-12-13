@@ -1,5 +1,7 @@
 #include "curvy/ui/canvas/canvasinputcontroller.h"
 
+#include "curvy/scripting/scriptconsole.h"
+
 #include "curvy/ui/swatches/fillstrokecard.h"
 #include "curvy/ui/workspace/aboutcard.h"
 #include "curvy/ui/tools/dimensiontool.h"
@@ -30,7 +32,8 @@ namespace curvy {
 
     CanvasInputController::CanvasInputController(WorkspaceContext& context, GraphView& graph, PanelsController& panels,
                                                  CommandsController& commands, SettingsController& settings, ToolOptionsPanel& toolOptionsPanel)
-        : context_(context), graph_(graph), panels_(panels), commands_(commands), settingsController_(settings), toolOptionsPanel_(toolOptionsPanel) {
+        : context_(context), graph_(graph), panels_(panels), commands_(commands), settingsController_(settings), toolOptionsPanel_(toolOptionsPanel),
+          scrubs_(jitnodes::NodeRegistry::instance()) {
         connect(commands_.traceActive, [this](CommandsController&, bool& trace) {
             trace = traceToolCurrent();
             return SyncReturn::Handled;
@@ -270,6 +273,26 @@ namespace curvy {
             context_.model.say(context_.settings.snap.enabled ? "Snapping on" : "Snapping off");
         }).checked = [this] { return context_.settings.snap.enabled; };
         commands_.add(*this, "options.snap", "Snap options", "Trace", [this] { showToolOptions("snap", ringAnchorPoint()); });
+    }
+
+    void CanvasInputController::loadScrubs(const std::string& path) {
+        const std::string file = path.empty() ? (executableDirectory() / "Resources" / "scrubs.json5").u8string() : path;
+        scrubs_.load(file);
+        scrubs_.loadOverrides(commands_.userFilePath("scrubs.json5"));
+        context_.document.setScrubTypes(scrubs_.shared());
+        for (const ScrubSet::Problem& problem : scrubs_.problems()) {
+            context_.log.add(problem.warning ? Severity::warning : Severity::error, "scrubs",
+                             problem.type.empty() ? problem.message : problem.type + " " + problem.message);
+        }
+    }
+
+    void CanvasInputController::registerScrubCommands() {
+        if (!context_.commands.has("scrubs.reload")) {
+            commands_.add(*this, "scrubs.reload", "Read the scrub keys again", "Rings", [this] {
+                loadScrubs();
+                context_.model.say("Scrub keys read again");
+            });
+        }
     }
 
     void CanvasInputController::runGuideCommand(const std::string& command) {

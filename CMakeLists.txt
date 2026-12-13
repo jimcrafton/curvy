@@ -50,6 +50,7 @@ add_library(curvy_core STATIC
     src/services/keymap.cpp
     src/services/ringset.cpp
     src/services/ringdesignmodel.cpp
+    src/services/scrubset.cpp
     src/ui/workspace/ringdesigner.cpp
     src/ui/dialogs/ringspage.cpp
     src/ui/graph/geometrytable.cpp

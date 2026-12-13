@@ -8,6 +8,7 @@
 #include "curvy/services/keymap.h"
 #include "curvy/services/messagelog.h"
 #include "curvy/services/ringset.h"
+#include "curvy/services/scrubset.h"
 #include "curvy/services/taskcenter.h"
 #include "curvy/document/perspectiverig.h"
 #include "curvy/scripting/scriptmodule.h"
@@ -798,6 +799,9 @@ TEST(ScriptModule, aShapesScrubKeysAreListedAndSet) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Scrubs", 100.0f, 100.0f);
+    curvy::ScrubSet scrubs(jitnodes::NodeRegistry::instance());   // what the editor gives its document
+    ASSERT_TRUE(scrubs.load((curvy::executableDirectory() / "Resources" / "scrubs.json5").u8string()));
+    document.setScrubTypes(scrubs.shared());
     ASSERT_TRUE(runOn(document, "c = doc.add_layer('L').add_circle(50, 50, 10, (1, 0, 0, 1))").ok);
 
     auto result = runOn(document, "print([(s['key'], s['label'], s['text']) for s in doc.scrubs(c, 'fill')])");

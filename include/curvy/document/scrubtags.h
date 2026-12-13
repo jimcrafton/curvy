@@ -5,6 +5,7 @@
 
 #include <newui/color.h>
 
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -25,6 +26,9 @@ namespace curvy {
     //   scrubRange:<lo>,<hi>     the range a scrub keeps to (either side may be empty); default min: / max: tags, then floatMinimum / floatMaximum.
     //   scrubRate:<step>         how much one pixel of travel changes the stored value; default the unit:<step> tag, then 1.
     //   snaps:<a>,<b>,...        what Shift snaps to, stored values.
+    // Where an entry shows. Default: as the chain gives it (a stroke node's on the outline, a fill node's on the fill, the other nodes' on both).
+    enum class ScrubParts { Default, Outline, Fill, Both };
+
     // @reflect ignore=true
     struct ScrubEntry {
         enum class Channel { Value, Hue, Saturation, Brightness };
@@ -42,6 +46,7 @@ namespace curvy {
         int digits = 0;
         std::vector<double> snaps;
         bool expression = false;   // an expression drives it, so a scrub would not stick: not scrubbed
+        ScrubParts part = ScrubParts::Default;
 
         bool isColor() const { return channel != Channel::Value; }
         // The value kept in range and, when `snap`, moved to the nearest snap.
@@ -50,7 +55,34 @@ namespace curvy {
         std::string format(double value) const;
     };
 
-    // The entries one node's parameter tags ask for, in parameter order.
+    // One entry of a node type in a scrub set (Resources/scrubs.json5, docs/scrub-designer-plan.md 4.2): what a scrub:<key> tag with its
+    // scrubName, scrubRange, scrubRate and snaps tags says, for every node of the type. Values are stored values, as in the tags; a field left
+    // out falls back as the tags do (name from the parameter, range from min: / max: then floatMinimum / floatMaximum, rate from unit:).
+    // @reflect ignore=true
+    struct ScrubTemplate {
+        char key = 0;        // 0: kept, but its key taken away, so it is not offered
+        std::string param;   // Value: the parameter; a colour channel: the group (as in group:<name>)
+        ScrubEntry::Channel channel = ScrubEntry::Channel::Value;
+        std::optional<std::string> name;
+        bool hasRange = false;   // low and high given (either may be open), in place of min: / max:
+        std::optional<double> low;
+        std::optional<double> high;
+        std::optional<double> rate;
+        std::optional<double> scale;
+        std::optional<std::string> unit;
+        std::optional<int> digits;
+        std::optional<std::vector<double>> snaps;
+        ScrubParts part = ScrubParts::Default;
+
+        // What an override names it by: the parameter, or the group and channel ("color_hue": json5 keys are identifiers).
+        std::string id() const;
+    };
+
+    // Node type (jitnodes' Node::typeName()) -> its entries in chip order.
+    using ScrubTypes = std::map<std::string, std::vector<ScrubTemplate>>;
+
+    // The entries of one node: its own parameter tags first (scrub:<key> declared or added by a person), in parameter order, then its type's
+    // entries from the document's scrub types (GraphDocument::scrubTypes); an own tag with the same key as a type's entry takes its place.
     std::vector<ScrubEntry> scrubEntriesOf(const GraphDocument& document, const NodeRef& node);
 
     // What a part of the shape that `node` belongs to scrubs, in chain order: the stroke nodes' entries for the outline, the fill nodes' for the

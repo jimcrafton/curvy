@@ -1,5 +1,6 @@
 #pragma once
 
+#include "curvy/services/scrubset.h"
 #include "curvy/ui/workspace/commandscontroller.h"
 #include "curvy/ui/graph/graphview.h"
 #include "curvy/ui/tools/guidedrag.h"
@@ -49,7 +50,13 @@ namespace curvy {
         void registerGuideCommands();      // view.toggleGuides, view.lockGuides, view.clearGuides, view.resetRulerOrigin
         void registerToolCommands();       // tool.* and options.*
         void registerSnapCommands();       // snap.toggle, options.snap
+        void registerScrubCommands();      // scrubs.reload
         void runGuideCommand(const std::string& command);
+
+        // Reads the scrub set (`path`, default Resources/scrubs.json5, and the user's scrubs.json5), gives the document its entries and logs
+        // what it could not use. The Select tool's chip reads the entries each time it shows, so nothing else needs telling.
+        void loadScrubs(const std::string& path = std::string());
+        const ScrubSet& scrubs() const { return scrubs_; }
 
         // A press on the canvas as the pen (or mouse) made it. The pen's barrel button does what Settings::barrelButton says, its eraser end
         // what Settings::eraserEnd says; a mouse's right button asks for the rings. True when the press was used.
@@ -131,6 +138,7 @@ namespace curvy {
         CommandsController& commands_;
         SettingsController& settingsController_;
         ToolOptionsPanel& toolOptionsPanel_;   // owned by the root view, made before this
+        ScrubSet scrubs_;
 
         newui::Point pointer_;
         bool pointerKnown_ = false;

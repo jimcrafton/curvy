@@ -60,50 +60,102 @@ namespace curvy {
             return std::isalnum(c) ? char(std::toupper(c)) : 0;
         }
 
-        ScrubEntry colorEntry(const jitnodes::Node& node, const NodeRef& ref, const std::string& group, char key) {
+        // A colour group's hue, saturation or brightness; what a template gives (in shown units: degrees, percent) replaces the defaults.
+        ScrubEntry colorEntry(const jitnodes::Node& node, const NodeRef& ref, const ScrubTemplate& t) {
             ScrubEntry entry;
-            entry.key = key;
+            entry.key = t.key;
             entry.node = ref;
-            entry.param = group;
+            entry.param = t.param;
+            entry.channel = t.channel;
+            entry.part = t.part;
             entry.minimum = 0.0;
             swatchlinks::Channels channels;
-            if (swatchlinks::channels(node, group, channels)) {
+            if (swatchlinks::channels(node, t.param, channels)) {
                 entry.expression = !node.expression(channels.r).empty() || !node.expression(channels.g).empty() || !node.expression(channels.b).empty();
             }
-            if (key == 'H') {
-                entry.channel = ScrubEntry::Channel::Hue;
+            if (t.channel == ScrubEntry::Channel::Hue) {
                 entry.label = "Hue";
                 entry.maximum = 360.0;
                 entry.rate = 1.0;
                 entry.unit = "\xC2\xB0";
                 entry.snaps = {0, 60, 120, 180, 240, 300, 360};
             } else {
-                entry.channel = key == 'S' ? ScrubEntry::Channel::Saturation : ScrubEntry::Channel::Brightness;
-                entry.label = key == 'S' ? "Saturation" : "Brightness";
+                const bool saturation = t.channel == ScrubEntry::Channel::Saturation;
+                entry.label = saturation ? "Saturation" : "Brightness";
                 entry.maximum = 100.0;
                 entry.rate = 0.3;
                 entry.unit = "%";
-                entry.snaps = key == 'S' ? std::vector<double>{0, 25, 50, 75, 100} : std::vector<double>{25, 50, 75, 90};
+                entry.snaps = saturation ? std::vector<double>{0, 25, 50, 75, 100} : std::vector<double>{25, 50, 75, 90};
+            }
+            if (t.name) {
+                entry.label = *t.name;
+            }
+            if (t.hasRange) {
+                entry.minimum = t.low;
+                entry.maximum = t.high;
+            }
+            entry.rate = t.rate.value_or(entry.rate);
+            entry.unit = t.unit.value_or(entry.unit);
+            entry.digits = t.digits.value_or(entry.digits);
+            if (t.snaps) {
+                entry.snaps = *t.snaps;
             }
             return entry;
         }
 
-        ScrubEntry valueEntry(const jitnodes::Node& node, const NodeRef& ref, const std::string& name, char key) {
+        // What a parameter's own scrub tags say, as a template. A key on the r, g or b channel of a kind:color group is the group's hue (H),
+        // saturation (S) or brightness (B); any other key there gives no entry (nullopt).
+        std::optional<ScrubTemplate> tagTemplate(const jitnodes::Node& node, const std::string& name, char key) {
+            ScrubTemplate t;
+            t.key = key;
+            t.param = name;
+            const std::string channel = node.paramTagValue(name, "channel").value_or("");
+            if (node.paramTagValue(name, "kind").value_or("") == "color" && (channel == "r" || channel == "g" || channel == "b")) {
+                const std::string group = node.paramTagValue(name, "group").value_or("");
+                if ((key != 'H' && key != 'S' && key != 'B') || group.empty()) {
+                    return std::nullopt;
+                }
+                t.param = group;
+                t.channel = key == 'H' ? ScrubEntry::Channel::Hue : key == 'S' ? ScrubEntry::Channel::Saturation : ScrubEntry::Channel::Brightness;
+                return t;
+            }
+            t.name = node.paramTagValue(name, "scrubName");
+            if (const auto range = node.paramTagValue(name, "scrubRange")) {
+                const std::vector<std::string> sides = commaParts(*range);
+                if (sides.size() == 2) {
+                    t.hasRange = true;
+                    t.low = number(sides[0]);
+                    t.high = number(sides[1]);
+                }
+            }
+            t.rate = number(node.paramTagValue(name, "scrubRate").value_or(""));
+            if (const auto snaps = node.paramTagValue(name, "snaps")) {
+                std::vector<double> values;
+                for (const std::string& part : commaParts(*snaps)) {
+                    if (const auto snap = number(part)) {
+                        values.push_back(*snap);
+                    }
+                }
+                t.snaps = values;
+            }
+            return t;
+        }
+
+        ScrubEntry valueEntry(const jitnodes::Node& node, const NodeRef& ref, const ScrubTemplate& t) {
+            const std::string& name = t.param;
             ScrubEntry entry;
-            entry.key = key;
+            entry.key = t.key;
             entry.node = ref;
             entry.param = name;
-            entry.label = node.paramTagValue(name, "scrubName").value_or(capitalised(name));
+            entry.part = t.part;
+            entry.label = t.name.value_or(capitalised(name));
             entry.expression = !node.expression(name).empty();
 
             std::optional<double> low;
             std::optional<double> high;
-            if (const auto range = node.paramTagValue(name, "scrubRange")) {
-                const std::vector<std::string> sides = commaParts(*range);
-                if (sides.size() == 2) {
-                    low = number(sides[0]);
-                    high = number(sides[1]);
-                }
+            if (t.hasRange) {
+                low = t.low;
+                high = t.high;
             } else {
                 low = number(node.paramTagValue(name, "min").value_or(""));
                 high = number(node.paramTagValue(name, "max").value_or(""));
@@ -115,7 +167,7 @@ namespace curvy {
                     high = double(limit);
                 }
             }
-            double rate = number(node.paramTagValue(name, "scrubRate").value_or("")).value_or(number(node.paramTagValue(name, "unit").value_or("")).value_or(1.0));
+            double rate = t.rate.value_or(number(node.paramTagValue(name, "unit").value_or("")).value_or(1.0));
             const std::string quantity = node.paramTagValue(name, "quantity").value_or("");
             if (low == 0.0 && high == 1.0) {
                 entry.scale = 100.0;
@@ -130,6 +182,9 @@ namespace curvy {
             } else {
                 entry.digits = rate >= 1.0 ? 0 : 2;
             }
+            entry.scale = t.scale.value_or(entry.scale);
+            entry.unit = t.unit.value_or(entry.unit);
+            entry.digits = t.digits.value_or(entry.digits);
             if (low) {
                 entry.minimum = *low * entry.scale;
             }
@@ -137,14 +192,26 @@ namespace curvy {
                 entry.maximum = *high * entry.scale;
             }
             entry.rate = std::fabs(rate) * entry.scale;
-            if (const auto snaps = node.paramTagValue(name, "snaps")) {
-                for (const std::string& part : commaParts(*snaps)) {
-                    if (const auto snap = number(part)) {
-                        entry.snaps.push_back(*snap * entry.scale);
-                    }
+            if (t.snaps) {
+                for (double snap : *t.snaps) {
+                    entry.snaps.push_back(snap * entry.scale);
                 }
             }
             return entry;
+        }
+
+        ScrubEntry entryFrom(const jitnodes::Node& node, const NodeRef& ref, const ScrubTemplate& t) {
+            return t.channel == ScrubEntry::Channel::Value ? valueEntry(node, ref, t) : colorEntry(node, ref, t);
+        }
+
+        // Whether the node has what the template names: a float parameter, or a kind:color group with r, g and b.
+        bool fits(const jitnodes::Node& node, const ScrubTemplate& t) {
+            if (t.channel == ScrubEntry::Channel::Value) {
+                const std::vector<std::string> names = node.floatNames();
+                return std::find(names.begin(), names.end(), t.param) != names.end();
+            }
+            swatchlinks::Channels channels;
+            return swatchlinks::channels(node, t.param, channels);
         }
 
         bool isLook(const jitnodes::Node& node, ShapePart part) {
@@ -179,24 +246,44 @@ namespace curvy {
         }
         const jitnodes::Node& node = document.node(ref);
         for (const std::string& name : node.floatNames()) {
-            const bool colorChannel = node.paramTagValue(name, "kind").value_or("") == "color";
-            const std::string channel = node.paramTagValue(name, "channel").value_or("");
-            const std::string group = node.paramTagValue(name, "group").value_or("");
             for (const std::string& tag : node.paramTags(name)) {
                 const char key = keyOf(tag);
                 if (key == 0) {
                     continue;
                 }
-                if (colorChannel && (channel == "r" || channel == "g" || channel == "b")) {
-                    if ((key == 'H' || key == 'S' || key == 'B') && !group.empty()) {
-                        entries.push_back(colorEntry(node, ref, group, key));
-                    }
-                    continue;
+                if (const std::optional<ScrubTemplate> own = tagTemplate(node, name, key)) {
+                    entries.push_back(entryFrom(node, ref, *own));
                 }
-                entries.push_back(valueEntry(node, ref, name, key));
             }
         }
+        const ScrubTypes* types = document.scrubTypes();
+        const auto type = types != nullptr ? types->find(node.typeName()) : ScrubTypes::const_iterator();
+        if (types == nullptr || type == types->end()) {
+            return entries;
+        }
+        const std::size_t own = entries.size();
+        for (const ScrubTemplate& t : type->second) {
+            const auto ownEnd = entries.begin() + std::ptrdiff_t(own);
+            if (t.key == 0 || !fits(node, t) || std::any_of(entries.begin(), ownEnd, [&t](const ScrubEntry& e) { return e.key == t.key; })) {
+                continue;
+            }
+            entries.push_back(entryFrom(node, ref, t));
+        }
         return entries;
+    }
+
+    std::string ScrubTemplate::id() const {
+        switch (channel) {
+            case ScrubEntry::Channel::Value:
+                return param;
+            case ScrubEntry::Channel::Hue:
+                return param + "_hue";
+            case ScrubEntry::Channel::Saturation:
+                return param + "_saturation";
+            case ScrubEntry::Channel::Brightness:
+                return param + "_brightness";
+        }
+        return param;
     }
 
     std::vector<ScrubEntry> scrubEntries(const GraphDocument& document, const NodeRef& node, ShapePart part) {
@@ -204,12 +291,15 @@ namespace curvy {
         if (part == ShapePart::None) {
             return entries;
         }
-        const ShapePart other = part == ShapePart::Fill ? ShapePart::Outline : ShapePart::Fill;
+        const ScrubParts asked = part == ShapePart::Fill ? ScrubParts::Fill : ScrubParts::Outline;
         for (const NodeRef& ref : shapeChainOf(document, node)) {
-            if (isLook(document.node(ref), other)) {
-                continue;
-            }
+            const jitnodes::Node& chained = document.node(ref);
+            const ScrubParts byNode = isLook(chained, ShapePart::Fill) ? ScrubParts::Fill : isLook(chained, ShapePart::Outline) ? ScrubParts::Outline : ScrubParts::Both;
             for (ScrubEntry& entry : scrubEntriesOf(document, ref)) {
+                const ScrubParts shows = entry.part == ScrubParts::Default ? byNode : entry.part;
+                if (shows != ScrubParts::Both && shows != asked) {
+                    continue;
+                }
                 entries.erase(std::remove_if(entries.begin(), entries.end(), [&entry](const ScrubEntry& e) { return e.key == entry.key; }), entries.end());
                 entries.push_back(std::move(entry));
             }
