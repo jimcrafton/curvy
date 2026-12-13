@@ -1,0 +1,69 @@
+#pragma once
+
+#include "curvy/document/noderef.h"
+#include "curvy/document/shapegeometry.h"
+
+#include <newui/color.h>
+
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace jitnodes {
+    class Node;
+}
+
+namespace curvy {
+
+    class GraphDocument;
+
+    // One number a held key scrubs (docs/shell-plan.md S5), read from a `scrub:<key>` parameter tag. Values are in the unit shown to the
+    // person (a 0..1 parameter as percent, a hue in degrees); `scale` turns a stored value into a shown one. The tags:
+    //   scrub:<key>              the key, one letter or digit. On the r, g or b channel of a kind:color group, scrub:H / S / B is the group's
+    //                            hue, saturation or brightness; on its alpha channel the key scrubs alpha.
+    //   scrubName:<label>        what the chip and the card call it (default: the parameter's name, capitalised).
+    //   scrubRange:<lo>,<hi>     the range a scrub keeps to (either side may be empty); default min: / max: tags, then floatMinimum / floatMaximum.
+    //   scrubRate:<step>         how much one pixel of travel changes the stored value; default the unit:<step> tag, then 1.
+    //   snaps:<a>,<b>,...        what Shift snaps to, stored values.
+    // @reflect ignore=true
+    struct ScrubEntry {
+        enum class Channel { Value, Hue, Saturation, Brightness };
+
+        char key = 0;
+        std::string label;
+        NodeRef node;
+        std::string param;   // Value: the parameter; a colour channel: the group (as in group:<name>)
+        Channel channel = Channel::Value;
+        std::optional<double> minimum;
+        std::optional<double> maximum;
+        double rate = 1.0;   // shown units per pixel
+        double scale = 1.0;
+        std::string unit;    // " pt", "%", "\xC2\xB0" or empty
+        int digits = 0;
+        std::vector<double> snaps;
+        bool expression = false;   // an expression drives it, so a scrub would not stick: not scrubbed
+
+        bool isColor() const { return channel != Channel::Value; }
+        // The value kept in range and, when `snap`, moved to the nearest snap.
+        double fit(double value, bool snap) const;
+        // "2.5 pt", "40%".
+        std::string format(double value) const;
+    };
+
+    // The entries one node's parameter tags ask for, in parameter order.
+    std::vector<ScrubEntry> scrubEntriesOf(const GraphDocument& document, const NodeRef& node);
+
+    // What a part of the shape that `node` belongs to scrubs, in chain order: the stroke nodes' entries for the outline, the fill nodes' for the
+    // fill, and the shape's other nodes (generator, transforms) for both. Of two entries with one key, the one later in the chain wins.
+    std::vector<ScrubEntry> scrubEntries(const GraphDocument& document, const NodeRef& node, ShapePart part);
+
+    // The entry's value now (at the document's current time), in shown units. For a colour channel: that channel of the colour's HSB.
+    double scrubValue(GraphDocument& document, const ScrubEntry& entry);
+    // The colour of a colour entry's group now, from its r, g, b (and alpha).
+    newui::Color scrubColor(GraphDocument& document, const ScrubEntry& entry);
+    // Writes a shown value through GraphDocument::writeGraphFloat (a keyed parameter, or any while auto-key is on, gets a key at the current
+    // time), without an undo step or an onGraphChanged. A colour channel changes `start`'s hue, saturation or brightness only and writes r, g, b
+    // together (so a grey keeps its hue while it is scrubbed through), and unties the group from a linked swatch.
+    void writeScrubValue(GraphDocument& document, const ScrubEntry& entry, double value, const newui::HSVColor& start);
+
+}
