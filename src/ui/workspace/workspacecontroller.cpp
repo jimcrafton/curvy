@@ -15,6 +15,7 @@
 #include "curvy/ui/scripting/pyconsolepanel.h"
 #include "curvy/ui/scripting/scripteditorpanel.h"
 #include "curvy/document/selectionmodel.h"
+#include "curvy/ui/panels/outlinepanel.h"
 #include "curvy/ui/panels/selectpanel.h"
 #include "curvy/ui/dialogs/settingsdialog.h"
 #include "curvy/document/shapegeometry.h"
@@ -97,6 +98,8 @@ namespace curvy {
                 selectPanel_->refresh();   // the time may have moved while it was collapsed
             }
         });
+        outlinePanel_ = makePanel<OutlinePanel>(document_, graphView_->selectionModel());
+        listen(outlinePanel_->onMessage, [this](const std::string& message) { model_->say(message); });
         assetPanel_ = makePanel<AssetManagerPanel>();
         assetModel_ = &assetPanel_->model();
         if (scriptConsole_ != nullptr) {
@@ -132,6 +135,7 @@ namespace curvy {
         transformPanel_ = nullptr;
         toolOptionsPanel_ = nullptr;
         selectPanel_ = nullptr;
+        outlinePanel_ = nullptr;
         assetPanel_ = nullptr;
         assetModel_ = nullptr;
         consolePanel_ = nullptr;
@@ -251,7 +255,10 @@ namespace curvy {
         documentsController_ = frame_.rootView().createOwned<DocumentsController>(*context_, *graphView_, *timeline_);
         listen(documentsController_->graphShown, [this](bool& shown) { shown = graphShown(); });
         listen(documentsController_->showGraph, [this](bool show) { showGraph(show); });
-        listen(documentsController_->onShown, [this]() { assets_->rememberDocument(); });
+        listen(documentsController_->onShown, [this]() {
+            assets_->rememberDocument();
+            outlinePanel_->refresh();   // a load replaces the graph without a graph change
+        });
         listen(nodePanel_->onRenderOutput, [this](const NodeRef& node) { documentsController_->renderOutput(node); });
         listen(documentsController_->onPageChanged, [this]() {
             documentPanel_->refresh();
@@ -445,6 +452,8 @@ namespace curvy {
         // The timeline's panels (stage 6), after Activity for the same reason. The Preview is collapsed while the canvas shows the page.
         panels_->add({"preview", "Preview", DockSide::Right, true, previewPanel_});
         panels_->add({"xsheet", "Xsheet", DockSide::Right, true, xsheetPanel_});
+        // Shell plan S6, last for the same reason.
+        panels_->add({"outline", "Outline", DockSide::Right, false, outlinePanel_});
     }
 
     void WorkspaceController::createPanels() {
@@ -869,6 +878,9 @@ namespace curvy {
         commands_->add(*this, "app.about", "About curvy: versions, memory and timings", "View", [this] { toggleAbout(); }).allowedWhileBusy = true;
         scripting_->registerCommands();
         commands_->add(*this, "select.by", "Select by...", "Select", [this] { showSelectPanel(); });
+        commands_->add(*this, "outline.newLayer", "New Layer", "Object", [this] { outlinePanel_->newLayer(); });
+        commands_->add(*this, "outline.newGroup", "New Group", "Object", [this] { outlinePanel_->newGroup(); });
+        commands_->add(*this, "outline.delete", "Delete in Outline", "Object", [this] { outlinePanel_->deleteSelected(); });
         CommandRegistry::Entry& cancelAll = commands_->add(*this, "tasks.cancelAll", "Cancel all background tasks", "File", [this] {
             const std::size_t pending = activity_->tasks().pending();
             activity_->tasks().cancelAll();

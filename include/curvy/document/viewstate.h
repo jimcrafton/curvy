@@ -32,6 +32,7 @@ namespace curvy {
     struct ViewState {
         std::optional<CanvasViewState> canvas;   // none: the page is centred and fitted
         std::optional<GraphViewState> graph;
+        NodeRef activeLayer;                     // SelectionModel::activeLayer; invalid: none chosen yet
     };
 
 }

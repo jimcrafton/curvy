@@ -18,6 +18,7 @@ namespace curvy {
         connection_.disconnect();
         documentGoing_.disconnect();
         isolation_ = NodeRef();
+        activeLayer_ = NodeRef();
         document_ = document;
         if (document_) {
             connection_ = document_->onGraphChanged.add([this](GraphDocument&) {
@@ -41,7 +42,38 @@ namespace curvy {
     }
 
     void SelectionModel::changed() {
+        if (known(primary_)) {
+            const NodeRef layer = find(Role::Layer, primary_);
+            if (layer.valid()) {
+                activeLayer_ = layer;
+            }
+        }
         onChanged(*this);
+    }
+
+    bool SelectionModel::setActiveLayer(const NodeRef& layer) {
+        if (!known(layer) || dynamic_cast<const ObjectNode*>(&document_->node(layer)) == nullptr || !document_->node(layer).hasTag(layerTag)) {
+            return false;
+        }
+        if (layer == activeLayer_) {
+            return false;
+        }
+        activeLayer_ = layer;
+        onChanged(*this);
+        return true;
+    }
+
+    bool SelectionModel::isShapeKeyLocked(const std::string& key) const {
+        if (!document_) {
+            return false;
+        }
+        for (const std::uint32_t uid : GraphDocument::uidsOfShapeKey(key)) {
+            const NodeRef ref = document_->nodeOfUid(uid);
+            if (known(ref) && dynamic_cast<const ObjectNode*>(&document_->node(ref)) != nullptr && document_->node(ref).getFloat("locked") >= 0.5f) {
+                return true;
+            }
+        }
+        return false;
     }
 
     bool SelectionModel::set(const NodeRef& node) {
@@ -61,7 +93,7 @@ namespace curvy {
         if (!document_) {
             return false;
         }
-        const NodeRef node = document_->nodeForShapeKey(key);
+        const NodeRef node = isShapeKeyLocked(key) ? kNoNode : document_->nodeForShapeKey(key);
         if (additive) {
             return node.valid() && (contains(node) ? setPrimary(node) : add(node));
         }
@@ -74,7 +106,9 @@ namespace curvy {
         }
         std::vector<NodeRef> nodes;
         for (const std::string& key : keys) {
-            nodes.push_back(document_->nodeForShapeKey(key));
+            if (!isShapeKeyLocked(key)) {
+                nodes.push_back(document_->nodeForShapeKey(key));
+            }
         }
         return selectNodes(nodes, how);
     }
@@ -114,7 +148,7 @@ namespace curvy {
 
     NodeRef SelectionModel::pickShapeKey(const std::string& key) const {
         const std::vector<std::uint32_t> uids = document_ ? GraphDocument::uidsOfShapeKey(key) : std::vector<std::uint32_t>();
-        if (uids.empty()) {
+        if (uids.empty() || isShapeKeyLocked(key)) {
             return kNoNode;
         }
         std::size_t from = 0;
@@ -278,6 +312,9 @@ namespace curvy {
         if (isolationLost) {
             isolation_ = NodeRef();
         }
+        if (activeLayer_.valid() && !known(activeLayer_)) {
+            activeLayer_ = NodeRef();   // whoever shows it refreshes on the same onGraphChanged
+        }
         const std::size_t before = items_.size();
         items_.erase(std::remove_if(items_.begin(), items_.end(), [this](const NodeRef& node) { return !known(node); }), items_.end());
         if (items_.size() == before) {
@@ -319,11 +356,15 @@ namespace curvy {
     }
 
     std::vector<NodeRef> SelectionModel::chainOf(const NodeRef& from) const {
+        return known(from) ? shapeChainOf(*document_, from) : std::vector<NodeRef>();
+    }
+
+    std::vector<NodeRef> shapeChainOf(const GraphDocument& document, const NodeRef& from) {
         std::vector<NodeRef> chain;
-        if (!known(from) || dynamic_cast<const ObjectNode*>(&document_->node(from)) != nullptr) {
+        if (!from.valid() || !document.hasNode(from) || dynamic_cast<const ObjectNode*>(&document.node(from)) != nullptr) {
             return chain;
         }
-        const jitnodes::Network* network = document_->findNetwork(from.scope);
+        const jitnodes::Network* network = document.findNetwork(from.scope);
         if (network == nullptr) {
             return chain;
         }
@@ -390,8 +431,13 @@ namespace curvy {
         default:
             break;
         }
-        const std::vector<NodeRef> chain = chainOf(from);
-        const auto typeOf = [this](const NodeRef& ref) -> const std::string& { return document_->node(ref).typeName(); };
+        return findInShape(*document_, role, from);
+    }
+
+    NodeRef findInShape(const GraphDocument& document, SelectionModel::Role role, const NodeRef& from) {
+        using Role = SelectionModel::Role;
+        const std::vector<NodeRef> chain = shapeChainOf(document, from);
+        const auto typeOf = [&document](const NodeRef& ref) -> const std::string& { return document.node(ref).typeName(); };
         NodeRef found;
         for (const NodeRef& ref : chain) {
             const std::string& type = typeOf(ref);
@@ -407,6 +453,10 @@ namespace curvy {
             }
         }
         return found;
+    }
+
+    NodeRef shapeOf(const GraphDocument& document, const NodeRef& node) {
+        return findInShape(document, SelectionModel::Role::Shape, node);
     }
 
     int SelectionModel::count(Role role, const NodeRef& from) const {

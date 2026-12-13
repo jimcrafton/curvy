@@ -74,6 +74,16 @@ namespace curvy {
         bool stepUp();
         // True when the node that made the shape, or a subnet around it (a layer or group), is selected: what the canvas highlights.
         bool isShapeKeySelected(const std::string& key) const;
+        // True when a layer or group around the shape is locked (its `locked` parameter): pickShapeKey, selectShapeKey and selectShapeKeys pass
+        // it over as if nothing were there (a click, a marquee, Select by). Nodes chosen directly (the graph view, the Outline panel, scripts)
+        // are still selected.
+        bool isShapeKeyLocked(const std::string& key) const;
+
+        // The active layer, where new shapes go (the Outline panel shows it amber). Selecting something makes its layer active; setActiveLayer
+        // picks one directly. kNoNode before the first. Not an edit: it is kept with the view state when the document is saved.
+        const NodeRef& activeLayer() const { return activeLayer_; }
+        // False (nothing changes) for a node that is not a layer; fires onChanged when it changes.
+        bool setActiveLayer(const NodeRef& layer);
         // Drops the nodes the document no longer has (done by itself on onGraphChanged).
         bool prune();
         // The nearest object (layer or group) that contains `node`, not the node itself; kNoNode at the top level.
@@ -96,14 +106,15 @@ namespace curvy {
         NodeRef stroke() const { return find(Role::Stroke); }
         NodeRef shape() const { return find(Role::Shape); }
 
+        // The nodes around `from` in flow order, from the source to the node before the merge (a shape's chain); empty for an object.
+        std::vector<NodeRef> chainOf(const NodeRef& from) const;
+
     private:
         bool deselect();
         bool known(const NodeRef& node) const;
         void changed();
         // The object a node belongs to: itself when it is an object, else the nearest enclosing one.
         NodeRef objectOf(const NodeRef& node) const;
-        // The nodes around `from` in flow order, from the source to the node before the merge.
-        std::vector<NodeRef> chainOf(const NodeRef& from) const;
 
         GraphDocument* document_ = nullptr;
         newui::ScopedConnection connection_;      // to document_->onGraphChanged
@@ -111,6 +122,15 @@ namespace curvy {
         std::vector<NodeRef> items_;
         NodeRef primary_;
         NodeRef isolation_;
+        NodeRef activeLayer_;
     };
+
+    // The chain parts without a SelectionModel, for the document's own edits.
+    // SelectionModel::chainOf: the nodes around `from` in flow order; empty for an object or a node the document does not have.
+    std::vector<NodeRef> shapeChainOf(const GraphDocument& document, const NodeRef& from);
+    // SelectionModel::find for LocalTransform, Fill, Stroke and Shape; kNoNode for the other roles.
+    NodeRef findInShape(const GraphDocument& document, SelectionModel::Role role, const NodeRef& from);
+    // The shape `node` belongs to (the source of its chain); kNoNode for an object, or a chain that starts with a fill, stroke or transform.
+    NodeRef shapeOf(const GraphDocument& document, const NodeRef& node);
 
 }

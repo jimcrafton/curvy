@@ -136,7 +136,18 @@ card it opens. `ColorController` (a `newui::Controller` owned by the root view, 
 them in step: the button shows the selected shapes' fill and stroke (`SketchDocument::shapesAmong`, `shapeColor`), or the next shape's
 (`Settings::nextFill` / `nextStroke`, which the freehand tools draw with) when no shape is selected, again on every selection change and
 `onGraphChanged` (so undo). Card edits go through `setShapesColor` / `swapShapesColors` (one undo step) or, for a picker drag,
-`setShapesColorLive` from a snapshot, committed when the drag ends. It registers `card.color`, `card.stroke` and `color.swap`.
+`setShapesColorLive` from a snapshot, committed when the drag ends. They write with `writeGraphFloat`, so keys and auto-key behave as in the
+Node panel, and untie the part from a linked swatch; a selected layer or group stands for the shapes inside it. It registers `card.color`,
+`card.stroke` and `color.swap`.
+
+**The Outline** (shell plan S6): `OutlinePanel` (`ui/panels/outlinepanel.h`, a `Panel` in the right dock) shows the graph as a `TreeView`
+whose `OutlineTreeModel` holds flat `OutlineRow`s built by `outlineDocumentRows` (layers, groups, shapes and their chains) or
+`outlineFlowRows` (the wiring from the render node), filtered by `filterOutlineRows`. It subscribes to `onGraphChanged` and the
+`SelectionModel` and builds its rows again on each (skipped, and marked stale, while the document is locked or the panel collapsed; the
+workspace refreshes it when a document is shown, since a load fires no graph change). Selection goes both ways through the
+`SelectionModel`; the eye and lock take the press through `TreeView::onRowPressed` and edit the document (`setObjectVisible` is a bypass,
+`setObjectLocked` the object's `locked` parameter, which picking honours). The active layer is the `SelectionModel`'s and is saved in the
+view state.
 
 **The toolbox** (shell plan S4): a `Toolbox` (`ui/tools/toolbox.h`, a `SubView` loading `Resources/toolDock.newui`) in the left dock's
 `leftAreaBody`, which owns it. Its buttons only fire `onChosen` with their `tool.*` command and `onHover`; `bindToolbox()` runs the command,

@@ -404,6 +404,45 @@ TEST(ScriptModule, layersAndGroups) {
     EXPECT_EQ(result.output, "Bottom\nBack\n");
 }
 
+TEST(ScriptModule, anObjectIsHiddenAndLockedAndListsItsItems) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Outline", 100.0f, 100.0f);
+    curvy::SelectionModel selection(&document);
+    auto run = [&](const std::string& code) { return curvytest::sharedConsole().run(code, &document, &selection); };
+
+    auto result = run("a = doc.add_layer('A')\n"
+                      "b = doc.add_layer('B')\n"
+                      "g = a.add_group('G')\n"
+                      "c = a.add_circle(5, 5, 2)\n"
+                      "print([type(x).__name__ for x in a.items], a.visible, a.locked)\n"
+                      "print(selection.active_layer)\n"
+                      "selection.active_layer = a\n"
+                      "print(selection.active_layer.name)\n"
+                      "selection.set(b)\n"
+                      "print(selection.active_layer.name)\n"
+                      "try:\n"
+                      "    selection.active_layer = g\n"
+                      "except ValueError:\n"
+                      "    print('refused')\n");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "['Object', 'Node'] True False\nNone\nA\nB\nrefused\n");
+
+    result = run("a = doc.layers[0]\n"
+                 "a.visible = False\n"
+                 "a.locked = True\n"
+                 "print(a.visible, a.locked)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "False True\n");
+    const curvy::NodeRef layer = document.childrenOf().front();
+    EXPECT_TRUE(document.node(layer).bypassed()) << "hidden is bypassed";
+    EXPECT_TRUE(document.objectLocked(layer));
+
+    result = run("doc.undo()\nprint(doc.layers[0].visible, doc.layers[0].locked)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "True False\n") << "the script's two edits were one undo step";
+}
+
 TEST(ScriptModule, addCircleAndArtwork) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

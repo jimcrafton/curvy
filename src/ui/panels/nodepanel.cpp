@@ -1289,24 +1289,12 @@ namespace curvy {
         show(node_);
     }
 
-    void NodePanel::dropLinkTags(const std::string& group) {
-        jitnodes::Node& node = graph().node(node_);
-        const std::vector<std::string> tags = node.tags();
-        for (const std::string& tag : tags) {
-            std::uint32_t link = 0;
-            std::string tied;
-            if (swatchlinks::parse(tag, link, tied) && tied == group) {
-                node.removeTag(tag);
-            }
-        }
-    }
-
     void NodePanel::applyPicker() {
         if (pickerRow_ >= entries_.size() || !entries_[pickerRow_].isColor() || !node_.valid() || !graph().hasNode(node_)) {
             return;
         }
         const Entry& entry = entries_[pickerRow_];
-        dropLinkTags(entry.name);   // a linked swatch's use ties the colour again when the gesture ends
+        swatchlinks::untie(graph().node(node_), entry.name);   // a linked swatch's use ties the colour again when the gesture ends
         graph().setGraphFloatLive(node_, entry.r, float(picker_->red()));
         graph().setGraphFloatLive(node_, entry.g, float(picker_->green()));
         graph().setGraphFloatLive(node_, entry.b, float(picker_->blue()));
@@ -1406,7 +1394,7 @@ namespace curvy {
             for (const auto& [name, value] : values) {
                 graph().setGraphFloatLive(node_, name, value);
             }
-            dropLinkTags(entry.name);   // a colour typed by hand is no longer the swatch's
+            swatchlinks::untie(graph().node(node_), entry.name);   // a colour typed by hand is no longer the swatch's
             graph().commitGraphEdit(before, "Change " + entry.name);
         } else if (paramDraggable(row)) {
             const Entry& entry = entries_[row];

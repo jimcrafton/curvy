@@ -8,6 +8,7 @@
 #include "curvy/document/scattershapes.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/shapegeometry.h"
+#include "curvy/document/swatchpalettes.h"
 
 #include <jitnodes/graph/network.h>
 #include <jitnodes/graph/serialize.h>
@@ -46,6 +47,16 @@ namespace curvy {
 
     std::vector<NodeRef> SketchDocument::childrenOf(const NodeRef& parent) {
         std::vector<NodeRef> children;
+        for (const NodeRef& item : itemsOf(parent)) {
+            if (dynamic_cast<const ObjectNode*>(&node(item)) != nullptr) {
+                children.push_back(item);
+            }
+        }
+        return children;
+    }
+
+    std::vector<NodeRef> SketchDocument::itemsOf(const NodeRef& parent) {
+        std::vector<NodeRef> children;
         Network* net = nullptr;
         NodeId merge = jitnodes::invalidNodeId;
         std::uint32_t scope = 0;
@@ -63,7 +74,7 @@ namespace curvy {
             return children;
         }
         for (const NodeId id : objecttree::mergeInputs(*net, merge)) {
-            if (objecttree::objectAt(*net, id) != nullptr) {
+            if (id != jitnodes::invalidNodeId && net->hasNode(id)) {
                 children.emplace_back(scope, id);
             }
         }
@@ -166,6 +177,44 @@ namespace curvy {
         commitGraphEdit(before, "Repair Objects");
     }
 
+    namespace {
+        const char* objectWord(const jitnodes::Node& object) {
+            return object.hasTag(layerTag) ? "Layer" : "Group";
+        }
+    }
+
+    bool SketchDocument::objectVisible(const NodeRef& object) const {
+        return hasNode(object) && !node(object).bypassed();
+    }
+
+    void SketchDocument::setObjectVisible(const NodeRef& object, bool visible) {
+        if (!hasNode(object) || dynamic_cast<const ObjectNode*>(&node(object)) == nullptr) {
+            throw std::runtime_error("only a layer or a group can be hidden");
+        }
+        if (objectVisible(object) == visible) {
+            return;
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        node(object).setBypassed(!visible);
+        commitGraphEdit(before, std::string(visible ? "Show " : "Hide ") + objectWord(node(object)));
+    }
+
+    bool SketchDocument::objectLocked(const NodeRef& object) const {
+        return hasNode(object) && dynamic_cast<const ObjectNode*>(&node(object)) != nullptr && node(object).getFloat("locked") >= 0.5f;
+    }
+
+    void SketchDocument::setObjectLocked(const NodeRef& object, bool locked) {
+        if (!hasNode(object) || dynamic_cast<const ObjectNode*>(&node(object)) == nullptr) {
+            throw std::runtime_error("only a layer or a group can be locked");
+        }
+        if (objectLocked(object) == locked) {
+            return;
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        node(object).setFloat("locked", locked ? 1.0f : 0.0f);
+        commitGraphEdit(before, std::string(locked ? "Lock " : "Unlock ") + objectWord(node(object)));
+    }
+
     void SketchDocument::buildSampleLayers() {
         const jitnodes::GraphSnapshot before = snapshotGraph();
         Network& root = network();
@@ -240,17 +289,15 @@ namespace curvy {
             if (!document.hasNode(from)) {
                 throw std::runtime_error("no such node");
             }
-            SelectionModel probe(&document);
-            const NodeRef shape = probe.find(SelectionModel::Role::Shape, from);
-            if (!shape.valid() || dynamic_cast<ObjectNode*>(&document.node(shape)) != nullptr) {
+            const NodeRef shape = shapeOf(document, from);
+            if (!shape.valid()) {
                 throw std::runtime_error("the node is not part of a shape (a layer or group has its own transform)");
             }
             return shape;
         }
 
         NodeRef findLocalTransform(SketchDocument& document, const NodeRef& shape) {
-            SelectionModel probe(&document);
-            return probe.find(SelectionModel::Role::LocalTransform, shape);
+            return findInShape(document, SelectionModel::Role::LocalTransform, shape);
         }
 
         // Puts a new node of `type` after `after`, taking over what `after` fed; the caller records the undo step.
@@ -365,8 +412,7 @@ namespace curvy {
         }
 
         NodeRef findLook(SketchDocument& document, const NodeRef& shape, SketchDocument::LookKind kind) {
-            SelectionModel probe(&document);
-            return probe.find(kind == SketchDocument::LookKind::Fill ? SelectionModel::Role::Fill : SelectionModel::Role::Stroke, shape);
+            return findInShape(document, kind == SketchDocument::LookKind::Fill ? SelectionModel::Role::Fill : SelectionModel::Role::Stroke, shape);
         }
 
         void checkLookNames(SketchDocument::LookKind kind, const std::map<std::string, float>& values) {
@@ -579,25 +625,35 @@ namespace curvy {
         if (!look.valid()) {
             return std::nullopt;
         }
-        const jitnodes::Node& lookNode = node(look);
-        if (lookNode.getFloat("visible") < 0.5f) {
+        Network& net = networkOf(look.scope);   // the value at the current time: a keyed or driven colour has no fixed one
+        const auto value = [&net, &look](const char* name) { return net.paramValue(look.id, name); };
+        if (value("visible") < 0.5f) {
             return std::nullopt;
         }
-        return newui::Color(lookNode.getFloat("r"), lookNode.getFloat("g"), lookNode.getFloat("b"), lookNode.getFloat("alpha"));
+        return newui::Color(value("r"), value("g"), value("b"), value("alpha"));
     }
 
     std::vector<NodeRef> SketchDocument::shapesAmong(const std::vector<NodeRef>& nodes) {
         std::vector<NodeRef> shapes;
-        for (const NodeRef& from : nodes) {
-            if (!hasNode(from) || dynamic_cast<ObjectNode*>(&node(from)) != nullptr) {
+        std::vector<NodeRef> pending(nodes.rbegin(), nodes.rend());
+        std::vector<NodeRef> visited;
+        while (!pending.empty()) {
+            const NodeRef from = pending.back();
+            pending.pop_back();
+            if (!hasNode(from)) {
                 continue;
             }
-            SelectionModel probe(this);
-            const NodeRef shape = probe.find(SelectionModel::Role::Shape, from);
-            if (!shape.valid() || dynamic_cast<ObjectNode*>(&node(shape)) != nullptr) {
+            if (dynamic_cast<ObjectNode*>(&node(from)) != nullptr) {
+                if (std::find(visited.begin(), visited.end(), from) != visited.end()) {
+                    continue;
+                }
+                visited.push_back(from);
+                const std::vector<NodeRef> items = itemsOf(from);
+                pending.insert(pending.end(), items.rbegin(), items.rend());
                 continue;
             }
-            if (std::find(shapes.begin(), shapes.end(), shape) == shapes.end()) {
+            const NodeRef shape = shapeOf(*this, from);
+            if (shape.valid() && std::find(shapes.begin(), shapes.end(), shape) == shapes.end()) {
                 shapes.push_back(shape);
             }
         }
@@ -610,19 +666,19 @@ namespace curvy {
             NodeRef look = findLook(document, shape, kind);
             if (!color) {
                 if (look.valid()) {
-                    document.node(look).setFloat("visible", 0.0f);
+                    document.writeGraphFloat(look, "visible", 0.0f);
                 }
                 return;
             }
             if (!look.valid()) {
                 look = insertLook(document, shape, kind);
             }
-            jitnodes::Node& lookNode = document.node(look);
-            lookNode.setFloat("visible", 1.0f);
-            lookNode.setFloat("r", color->r);
-            lookNode.setFloat("g", color->g);
-            lookNode.setFloat("b", color->b);
-            lookNode.setFloat("alpha", color->a);
+            swatchlinks::untie(document.node(look), "color");   // as the Node panel does for a colour set by hand
+            document.writeGraphFloat(look, "visible", 1.0f);
+            document.writeGraphFloat(look, "r", color->r);
+            document.writeGraphFloat(look, "g", color->g);
+            document.writeGraphFloat(look, "b", color->b);
+            document.writeGraphFloat(look, "alpha", color->a);
         }
 
     }

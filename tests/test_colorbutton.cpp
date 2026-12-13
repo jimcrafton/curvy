@@ -1,3 +1,4 @@
+#include "curvy/document/swatchpalettes.h"
 #include "curvy/services/settings.h"
 #include "curvy/ui/graph/graphview.h"
 #include "curvy/ui/swatches/colorbutton.h"
@@ -11,7 +12,10 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <optional>
+#include <string>
+#include <vector>
 
 namespace {
 
@@ -190,4 +194,83 @@ TEST_F(ColorButtonTest, theCardsButtonsUseTheirTabAndAClickOnTheColourButtonOpen
     none->onClick(*none);
     EXPECT_FALSE(document().shapeColor(red, curvy::SketchDocument::LookKind::Stroke).has_value());
     EXPECT_TRUE(card().showsNone());
+}
+
+TEST_F(ColorButtonTest, aKeyedFillGetsAKeyAtTheCurrentTimeAndUndoTakesItBack) {
+    const curvy::NodeRef fill = circle(kRed);
+    document().setGraphKey(fill, "r", 1.0f);
+    selection().set(fill);
+    document().setTime(1.0);
+    const std::size_t depth = document().undoStack().depth();
+    colors().setColor(Target::Fill, kBlue);
+
+    EXPECT_EQ(depth + 1, document().undoStack().depth());
+    EXPECT_TRUE(document().hasKeyAtTime(fill, "r")) << "the edit is a key at the current time, as in the Node panel";
+    EXPECT_EQ(2u, document().node(fill).keyframes("r").size());
+    EXPECT_TRUE(same(document().shapeColor(fill, curvy::SketchDocument::LookKind::Fill), kBlue)) << "read at the current time";
+    EXPECT_TRUE(same(button().fill().first, kBlue));
+    document().setTime(0.0);
+    EXPECT_FLOAT_EQ(1.0f, document().shapeColor(fill, curvy::SketchDocument::LookKind::Fill)->r) << "the first key is untouched";
+
+    document().undoStack().undo();
+    EXPECT_EQ(1u, document().node(fill).keyframes("r").size());
+    document().setTime(1.0);
+    EXPECT_TRUE(same(document().shapeColor(fill, curvy::SketchDocument::LookKind::Fill), kRed));
+}
+
+TEST_F(ColorButtonTest, withAutoKeyOnAnUnkeyedFillGetsAKey) {
+    const curvy::NodeRef fill = circle(kRed);
+    selection().set(fill);
+    document().setAutoKey(true);
+    document().setTime(0.5);
+    colors().setColor(Target::Fill, kBlue);
+    EXPECT_TRUE(document().hasKeyAtTime(fill, "r"));
+    EXPECT_TRUE(document().hasKeyAtTime(fill, "b"));
+    EXPECT_TRUE(same(document().shapeColor(fill, curvy::SketchDocument::LookKind::Fill), kBlue));
+
+    document().undoStack().undo();
+    EXPECT_TRUE(document().node(fill).keyframes("r").empty());
+    EXPECT_TRUE(same(document().shapeColor(fill, curvy::SketchDocument::LookKind::Fill), kRed));
+    document().setAutoKey(false);
+}
+
+TEST_F(ColorButtonTest, aColourFromTheCardUntiesTheFillFromALinkedSwatch) {
+    const curvy::NodeRef fill = circle(kRed);
+    const std::size_t index = 5;
+    document().setSwatchLinked(0, index, true);
+    document().node(fill).addTag(curvy::swatchlinks::tag(document().palettes()[0].swatches[index].link, "color"));
+    selection().set(fill);
+    colors().setColor(Target::Fill, kBlue);
+
+    curvy::Swatch green;
+    green.g = 1.0f;
+    document().replaceSwatch(0, index, green);
+    EXPECT_TRUE(same(document().shapeColor(fill, curvy::SketchDocument::LookKind::Fill), kBlue)) << "no longer the swatch's colour";
+    const std::vector<std::string>& tags = document().node(fill).tags();
+    EXPECT_TRUE(std::none_of(tags.begin(), tags.end(), [](const std::string& tag) { return tag.rfind("swatch:", 0) == 0; }));
+}
+
+TEST_F(ColorButtonTest, aSelectedLayerOrGroupColoursEveryShapeInsideIt) {
+    const curvy::NodeRef red = circle(kRed);
+    const curvy::NodeRef layer = document().childrenOf().front();
+    const curvy::NodeRef group = document().addGroup(layer, "G");
+    const curvy::NodeRef blue = document().addCircle(group, 300.0f, 100.0f, 30.0f, kBlue);
+
+    EXPECT_EQ(2u, document().shapesAmong({layer}).size());
+    EXPECT_EQ(2u, document().shapesAmong({layer, group, red}).size()) << "each shape once";
+    EXPECT_EQ(1u, document().shapesAmong({group}).size());
+
+    selection().set(layer);
+    EXPECT_TRUE(button().fill().mixed) << "the layer's shapes differ";
+    EXPECT_TRUE(same(button().fill().first, kRed));
+    EXPECT_TRUE(same(button().fill().second, kBlue));
+
+    const std::size_t depth = document().undoStack().depth();
+    const newui::Color green(0.0f, 1.0f, 0.0f, 1.0f);
+    colors().setColor(Target::Fill, green);
+    EXPECT_EQ(depth + 1, document().undoStack().depth());
+    EXPECT_TRUE(same(document().shapeColor(red, curvy::SketchDocument::LookKind::Fill), green));
+    EXPECT_TRUE(same(document().shapeColor(blue, curvy::SketchDocument::LookKind::Fill), green));
+    EXPECT_FALSE(button().fill().mixed);
+    EXPECT_TRUE(same(button().fill().first, green));
 }

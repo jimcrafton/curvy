@@ -136,6 +136,7 @@ namespace {
         graph.panY = 40.25;
         graph.selected = {subnet};
         view.graph = graph;
+        view.activeLayer = curvy::NodeRef(0, subnet);
         return view;
     }
 }
@@ -165,6 +166,7 @@ TEST_F(NativeFile, TheViewComesBackWithTheFile) {
     EXPECT_EQ(-120.5, view.graph->panX);
     EXPECT_EQ(40.25, view.graph->panY);
     EXPECT_EQ(std::vector<jitnodes::NodeId>{layer.id}, view.graph->selected);
+    EXPECT_EQ(layer, view.activeLayer);
     EXPECT_FALSE(loaded.isModified()) << "a view is not an edit";
 }
 

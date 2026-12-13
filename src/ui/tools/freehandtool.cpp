@@ -149,6 +149,10 @@ namespace curvy {
         if (isolated.valid()) {
             return isolated;
         }
+        const NodeRef& active = context_.selection.activeLayer();
+        if (active.valid() && document.hasNode(active)) {
+            return active;
+        }
         const std::vector<NodeRef> layers = document.childrenOf();
         if (!layers.empty()) {
             return layers.back();

@@ -230,6 +230,9 @@ namespace curvy {
         NodeRef addGroup(const NodeRef& parent, const std::string& name = "");
         // The layers (parent = kNoNode) or the groups of an object, bottom first.
         std::vector<NodeRef> childrenOf(const NodeRef& parent = kNoNode);
+        // Everything the merge of `parent` (kNoNode: the document's) takes, bottom first: its layers or groups, and for each shape the last node
+        // of its chain (SelectionModel::chainOf gives the rest).
+        std::vector<NodeRef> itemsOf(const NodeRef& parent = kNoNode);
         // Moves a group under `parent` (a layer or another group, not itself or something inside it) at position `index` among its children
         // (clamped). The node gets a new id; expressions that refer to it by name are not followed.
         NodeRef moveGroup(const NodeRef& group, const NodeRef& parent, std::size_t index);
@@ -238,6 +241,14 @@ namespace curvy {
         void reorderLayers(const std::vector<NodeRef>& order) { reorderChildren(kNoNode, order); }
         // Layer1 (Group1, Group2), Layer2 (Group3), Layer3 (GroupA), no shapes; as one undo step.
         void buildSampleLayers();
+        // A hidden layer or group is a bypassed one: with no input, a bypassed object cooks to nothing, so it and what it holds are not drawn
+        // and cannot be picked. A locked one (its `locked` parameter) is drawn but its shapes are not picked on the canvas
+        // (SelectionModel::isShapeKeyLocked). Each set is one undo step ("Hide Layer", "Lock Group" ...); throws when `object` is not a layer
+        // or group.
+        bool objectVisible(const NodeRef& object) const;
+        void setObjectVisible(const NodeRef& object, bool visible);
+        bool objectLocked(const NodeRef& object) const;
+        void setObjectLocked(const NodeRef& object, bool locked);
 
         // ---- Node operations of the graph view ----
         // Each is one undo step and throws std::runtime_error when refused.
@@ -301,12 +312,15 @@ namespace curvy {
         // Sets the named parameters as one undo step, making the node first when the shape has none (a fill goes after the shape's local
         // transform, or its generator; a stroke after the fill). An unknown name throws and changes nothing.
         void setShapeLook(const NodeRef& node, LookKind kind, const std::map<std::string, float>& values);
-        // One part's colour (r g b alpha) as the colour button shows it: nullopt (none) when the shape has no such node or hides it (visible 0).
+        // One part's colour (r g b alpha) at the current time, as the colour button shows it: nullopt (none) when the shape has no such node or
+        // hides it (visible 0).
         std::optional<newui::Color> shapeColor(const NodeRef& node, LookKind kind);
-        // The shapes among `nodes`, each once (as its generator), in order; a node that is part of no shape (a layer, a group) is skipped.
+        // The shapes among `nodes`, each once (as its generator), in order; a layer or group stands for every shape inside it, at any depth.
         std::vector<NodeRef> shapesAmong(const std::vector<NodeRef>& nodes);
         // Sets one part's colour on every shape of `shapes` (visible 1 and r g b alpha, making the node where a shape has none); nullopt hides
-        // it (visible 0) and makes no node. The live one records no undo step (a drag: snapshot before, commitGraphEdit at the end).
+        // it (visible 0) and makes no node. The values go in as any parameter edit does (writeGraphFloat): a keyed colour, or any while
+        // auto-key is on, gets a key at the current time. A colour unties the part from a linked swatch (swatchlinks::untie).
+        // The live one records no undo step (a drag: snapshot before, commitGraphEdit at the end).
         void setShapesColor(const std::vector<NodeRef>& shapes, LookKind kind, const std::optional<newui::Color>& color);
         void setShapesColorLive(const std::vector<NodeRef>& shapes, LookKind kind, const std::optional<newui::Color>& color);
         // Swaps the fill and stroke colours (none included) of every shape of `shapes`, as one undo step.

@@ -79,7 +79,8 @@ TEST_F(PanelTableTest, hasThePanelsInOrderWithTheirDefaults) {
         "timeline | Frame range | collapsed",
         "activity | Activity | collapsed",
         "preview | Preview | collapsed",
-        "xsheet | Xsheet | collapsed"};
+        "xsheet | Xsheet | collapsed",
+        "outline | Outline"};
     EXPECT_EQ(lines(), expected);
     for (const curvy::PanelInfo& info : window().panelLayout().panels()) {
         EXPECT_EQ(info.side, curvy::DockSide::Right) << info.id;
@@ -118,6 +119,7 @@ TEST_F(PanelTableTest, savesEveryPanelAsTheUserLeftIt) {
         "pyeditor",
         "activity collapsed",
         "preview collapsed",
-        "xsheet collapsed"};
+        "xsheet collapsed",
+        "outline"};
     EXPECT_EQ(saved(), expected);
 }

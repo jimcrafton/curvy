@@ -315,6 +315,7 @@ namespace curvy {
         bool shown = false;
         graphShown.syncCallFirst(*this, shown);
         view.graph->open = shown;
+        view.activeLayer = graph_.selectionModel().activeLayer();
         return view;
     }
 
@@ -329,6 +330,7 @@ namespace curvy {
             graph_.restore(*view.graph);
         }
         showGraph.syncCall(*this, view.graph && view.graph->open);
+        graph_.selectionModel().setActiveLayer(view.activeLayer);
     }
 
     void DocumentsController::openFile(const std::string& path) {

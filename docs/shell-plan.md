@@ -58,7 +58,7 @@ defined in `.cpp` files and catches a lambda stored in any `std::function` membe
 | S1 | system stats (memory, threads, cook and frame time) | free functions in `services/` | none |
 | S3 | `ColorButton` (fill disc, stroke ring) | `newui::Control`, painted; a placeholder in `workspace.newui` replaced with `takePlaceOf` | the top bar |
 | S5 | `SelectScrub` (hover part, chip, held-key scrub) | plain class with `// @ui role=tool:` (part of the Select tool: handles its input, draws its overlay), as `DimensionOverlay` | `SelectTool` |
-| S6 | `LayersPanel` | `Panel` | the right dock |
+| S6 | `OutlinePanel` (built as the Outline, with `OutlineTreeModel`, `OutlineTreeItem`, `OutlineTreeController`) | `Panel` | the right dock |
 | S8 | `TopBarMiddle` (mode, and one of the three below) | `SubView` | the top bar |
 | S8 | `ContextStrip`, `PathAndSearch` | `SubView` | `TopBarMiddle` |
 | S8 | `RecentDocumentsView` (dock-style snapshots) | `newui::Control`, painted | `TopBarMiddle` |
@@ -123,7 +123,7 @@ Each step: mockup approved, `.newui` regenerated from it where it has one (`html
 
 ### S3. Colour button (WR-16)
 
-**Built 2026-12-12** (not committed). Owner's choices (chat, 2026-12-12): the next shape's colours live in the settings file; a brush's
+**Built 2026-12-12**. Owner's choices (chat, 2026-12-12): the next shape's colours live in the settings file; a brush's
 outline takes the stroke colour; the card is a new `FillStrokeCard` over the existing `ColorPickerCard`, which stays as it is. What was built:
 - `colorButton`, a placeholder in `docs/mockups/shellTopBar.html` (after `toolButton`, 46 x 28) spliced into `workspace.newui` by hand;
   `ColorButton` (`include/curvy/ui/swatches/colorbutton.h`, a painted `newui::Control`) takes its place (`takePlaceOf`). `ColorChip` is what
@@ -131,17 +131,20 @@ outline takes the stroke colour; the card is a new `FillStrokeCard` over the exi
 - `Settings::nextFill` / `nextStroke` (`std::optional<newui::Color>`, file group `nextShape`, "#RRGGBBAA" or "none"; defaults none and black,
   so drawing looks as before). The Pencil takes both; the Paintbrush and a pressure or input-asset Pencil fill their outline with the stroke
   colour (the fill colour when the stroke is none, else black); Scatter keeps its shape's colour. No other drawing tool is built yet.
-- `SketchDocument::shapeColor`, `shapesAmong` (the shapes among selected nodes, each once; layers and groups are skipped),
-  `setShapesColor` (one undo step), `setShapesColorLive` (a picker drag, committed at its end) and `swapShapesColors`. "None" is `visible` 0;
-  a colour makes the fill or stroke node where a shape has none.
+- `SketchDocument::shapeColor` (read at the current time), `shapesAmong` (the shapes among selected nodes, each once; a selected layer or
+  group stands for every shape inside it), `setShapesColor` (one undo step), `setShapesColorLive` (a picker drag, committed at its end) and
+  `swapShapesColors`. "None" is `visible` 0; a colour makes the fill or stroke node where a shape has none.
+- Review fixes (WR-23, 2026-12-12): the colour goes in through `GraphDocument::writeGraphFloat` (the rule of `setGraphFloatLive`: a keyed
+  colour, or any while auto-key is on, gets a key at the current time); a colour set from the card unties the part from a linked swatch
+  (`swatchlinks::untie`, which the Node panel uses too); the shape lookups are free functions (`shapeOf`, `findInShape`, `shapeChainOf` in
+  `selectionmodel.h`) instead of a `SelectionModel` made per node.
 - `FillStrokeCard` (`docs/mockups/fillStrokeCard.html` -> `Resources/fillStrokeCard.newui`: title, x, Fill / Stroke tabs, None, Swap) with a
   `ColorPickerCard` under it (swatches shown, hex shown); a `SubView` owned by the canvas, closed by its x, Esc or a press on the canvas.
 - `ColorController` (`newui::Controller`, owned by the root view) follows the selection and `onGraphChanged` (so undo), applies the card,
   and registers `card.color`, `card.stroke` (open the card on that tab; again closes it) and `color.swap` (X on the canvas).
-- Selected groups and layers are not coloured (only shapes); the next-shape colours are not in the `curvy` Python module (scripts set a
-  shape's colours with `doc.set_fill` / `set_stroke` already).
+- The next-shape colours are not in the `curvy` Python module (scripts set a shape's colours with `doc.set_fill` / `set_stroke` already).
 - Tests: `tests/test_colorbutton.cpp` (unit), `tests/gui/test_curvy_colorbutton.py` (card opens under the button, None and the wheel edit the
-  fill as one undo step each, the Stroke tab, X).
+  fill as one undo step each, the Stroke tab, a selected layer colours the shapes inside it, X).
 
 - Two circles: the fill disc in front, the stroke ring behind; "none" drawn crossed out; a mixed selection split.
 - Shows the selection's fill and stroke, read from the fill and stroke nodes of the selected shapes; with nothing selected, the colours the next
@@ -203,6 +206,29 @@ Port of main's `HoldScrub` onto v2's graph, with the changes the owner chose.
 - Tests: tag parsing and the part's parameter list (unit); a scrub is one undo step, Esc restores, Shift snaps, B with and without the chip (GUI).
 
 ### S6. Layers panel (WR-19)
+
+**Built 2026-12-12 as the Outline panel** (not committed). Owner's choices (chat, 2026-12-12): reuse the v1 graph tree's design
+(`docs/mockups/graphTree.html`, main's `GraphTree*` classes) instead of a new layers list, with its Document / Flow switch, and call the panel
+Outline; the eye is the object's bypass; lock honours `ObjectNode`'s `locked` parameter in picking; the active layer lives on the
+`SelectionModel` and is saved with the view. What was built:
+- `docs/mockups/outlinePanel.html` -> `Resources/outlinePanel.newui`: Document / Flow, a filter field, the tree, Layer / Group / Delete
+  buttons, a status line. No thumbnails, no colour tags, no rename or drag to reorder yet; no parameter box (the Node panel has it).
+- `OutlinePanel` (`include/curvy/ui/panels/outlinepanel.h`, a `Panel` in the right dock, `panels.outline`) and `outlinetree.h`: the rows are
+  built from the graph on every `onGraphChanged` (so undo) and selection change, keeping which rows were open. Document: layers top first,
+  their groups and shapes (`SketchDocument::itemsOf`, the merge's inputs), a shape opening to its chain (`SelectionModel::chainOf`, now
+  public); a colour chip from the shape's fill (else stroke). Flow: from the render node down through each node's inputs, into each
+  object's network; a node met again is a `->` link row. The filter keeps the rows above a match, dimmed.
+- The eye: `setObjectVisible` bypasses the layer or group (one undo step "Hide Layer" / "Show Group"); with no input a bypassed object cooks
+  to nothing, so it is not drawn and not picked. The lock: `setObjectLocked` (the `locked` parameter, "Lock Layer"); `SelectionModel::
+  isShapeKeyLocked` makes `pickShapeKey`, `selectShapeKey` and `selectShapeKeys` pass over its shapes (click, marquee, Select by); a row
+  click, the graph view and scripts still select them.
+- The active layer: `SelectionModel::activeLayer` follows the primary's layer, `setActiveLayer` picks one; Freehand draws into it (after an
+  entered group); `ViewState::activeLayer` saves it in the file's view section. Amber bar on its row.
+- newui: `TreeView::onRowPressed`, a query asked before a press selects, so the eye and lock take the press without selecting the row.
+- Commands `outline.newLayer`, `outline.newGroup`, `outline.delete`. Python: `Object.visible`, `locked`, `items`; `Selection.active_layer`.
+- Tests: `tests/test_outline.cpp` (unit), `tests/gui/test_curvy_outline.py` (row click, eye, lock against a canvas click, Layer button).
+
+Plan as written before it was built:
 
 - A right-dock `Panel` (as `DocumentPanel`, `TransformPanel`): layers, groups and shapes as one tree, each row with a colour tag, thumbnail,
   visibility, lock and child count; a filter field; New layer / New group / Delete buttons. Design: `shell.html` and `structure.html` view 1;

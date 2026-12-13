@@ -1,6 +1,6 @@
 r"""GUI check of the colour button on the top bar (docs/shell-plan.md S3) with the real mouse and keyboard: a click opens the colour card
-under it, None and a click on the wheel edit the selected shape's fill (each one undo step), the Stroke tab edits the stroke, and X on the
-canvas swaps fill and stroke. The shape is made and read back through the console.
+under it, None and a click on the wheel edit the selected shape's fill (each one undo step), the Stroke tab edits the stroke, a selected
+layer colours every shape inside it, and X on the canvas swaps fill and stroke. The shapes are made and read back through the console.
 
     python tests\gui\test_curvy_colorbutton.py --exe out\build\x64-release\curvy.exe
 """
@@ -77,6 +77,18 @@ class ColorButton(KeyboardCase):
         self.app.wait_idle()
         self.assertNotEqual("None", self.stroke())
         self.assertEqual("(1.0, 0.0, 0.0, 1.0)", self.fill(), "the fill is left alone")
+
+    def test_a_selected_layer_colours_every_shape_inside_it(self):
+        self.run_line("g = layer.add_group('G')")
+        self.run_line("e2 = g.add_ellipse(300, 150, 40, 40, fill=(0, 0, 1, 1))")
+        self.run_line("selection.set(layer)")
+        self.open_card()
+        wheel = self.app.find("colorCardWheel")
+        self.app.click_at((wheel.x + wheel.w // 2, wheel.y + wheel.h // 4))
+        self.app.wait_idle()
+        picked = self.fill()
+        self.assertNotEqual("(1.0, 0.0, 0.0, 1.0)", picked)
+        self.assertEqual(picked, self.read("doc.fill(e2)"), "the shape in the layer's group takes the same colour")
 
     def screen(self, x, y):
         """A page point on the screen: the page is centred at the fit zoom until the first pan (as test_curvy_canvasselect.py)."""

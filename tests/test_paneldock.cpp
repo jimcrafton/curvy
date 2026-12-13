@@ -24,6 +24,7 @@ namespace {
             layout().setUserHidden("activity", true);
             layout().setUserHidden("preview", true);
             layout().setUserHidden("xsheet", true);
+            layout().setUserHidden("outline", true);
             window().panels().setDockCollapsed(DockSide::Right, false);   // the dock must have a size for "outside it" to mean something
             frame_.rootView().updateLayout();
         }

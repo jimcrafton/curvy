@@ -309,8 +309,12 @@ namespace curvy {
     }
 
     void GraphDocument::setGraphFloatLive(const NodeRef& ref, const std::string& name, float value) {
-        writeFloat(networkOf(ref.scope), ref.id, name, value, network_->time(), autoKey_);
+        writeGraphFloat(ref, name, value);
         graphChanged();
+    }
+
+    void GraphDocument::writeGraphFloat(const NodeRef& ref, const std::string& name, float value) {
+        writeFloat(networkOf(ref.scope), ref.id, name, value, network_->time(), autoKey_);
     }
 
     std::size_t GraphDocument::keyGraphParams(const std::vector<ParamRef>& params, const std::string& description) {

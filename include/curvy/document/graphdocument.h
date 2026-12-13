@@ -241,6 +241,9 @@ namespace curvy {
         void commitGraphEdit(const jitnodes::GraphSnapshot& before, const std::string& description);
         // One step of such a drag: sets the parameter and lets everything that depends on the graph follow, without an undo step.
         void setGraphFloatLive(const NodeRef& ref, const std::string& name, float value);
+        // Writes the parameter as setGraphFloatLive does (a key at the current time when it is keyed or auto-key is on; an expression is
+        // replaced) but fires nothing: for several writes between snapshotGraph and commitGraphEdit, or before one graphChanged.
+        void writeGraphFloat(const NodeRef& ref, const std::string& name, float value);
         // The same for a string parameter (a ramp being dragged in the ramp editor).
         void setGraphStringLive(const NodeRef& ref, const std::string& name, const std::string& value);
 

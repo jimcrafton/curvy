@@ -238,7 +238,13 @@ the graph view's `selectionModel()` in `ScriptingController`. `ScriptSelection` 
 `model.document() == &guard.get()` on every call, because the model outlives a closed document. Items come back as `Object` (layer/group)
 or `jitnodes` `Node` (`wrapAny`). Members: `items`, `primary`, `len`, iteration, `in`, `set`, `add`, `remove`, `toggle`, `replace`,
 `clear`, `step_up`, `isolation`, `enter_group(group)`, `exit_group()` (the group being edited on the canvas, see `docs/tools.md`), and the role queries `object`, `layer`, `fill`, `stroke`, `shape` (the nodes around the primary, or `None`).
+`active_layer` reads and sets `SelectionModel::activeLayer` (where new shapes go; `ValueError` for a node that is not a layer).
 Changing the selection is not an undo step.
+
+An `Object` (layer or group) also has `visible` (False is the object bypassed: nothing in it is drawn or picked), `locked` (a click or a
+marquee on the canvas passes over its shapes) and `items` (everything its merge takes, bottom first: `Object`s for groups, the last node of
+each shape's chain otherwise; `SketchDocument::itemsOf`). Setting `visible` or `locked` is an edit like any other, so within one script run it
+joins the run's single undo step.
 
 ### Finding shapes
 

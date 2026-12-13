@@ -675,6 +675,13 @@ namespace curvy {
                      "Edits inside this group, as a double-click on the canvas does; False for a layer or a non-group.")
                 .def("exit_group", [](const ScriptSelection& s) { return s.model().exitGroup(); },
                      "Goes up one level and selects the group that was left; False at the top level.")
+                .def_property("active_layer", [](const ScriptSelection& s) { return wrapOptional(s.guard(), s.model().activeLayer()); },
+                              [](const ScriptSelection& s, const py::object& layer) {
+                                  if (!s.model().setActiveLayer(refOf(s.guard()->get(), layer)) && s.model().activeLayer() != refOf(s.guard()->get(), layer)) {
+                                      throw py::value_error("only a layer can be the active layer");
+                                  }
+                              },
+                              "The layer new shapes go into (the Outline panel shows it amber), or None. Selecting something makes its layer active.")
                 .def_property_readonly("object", role(Role::Object), "The layer or group the primary belongs to, or None.")
                 .def_property_readonly("layer", role(Role::Layer))
                 .def_property_readonly("fill", role(Role::Fill))
@@ -883,6 +890,23 @@ namespace curvy {
                 .def_property_readonly("groups", [](const ScriptObject& o) {
                     return wrapObjects(o.guard(), o.document().childrenOf(o.ref()));
                 }, "The groups directly inside, bottom first.")
+                .def_property_readonly("items", [](const ScriptObject& o) {
+                    py::list result;
+                    for (const NodeRef& item : o.document().itemsOf(o.ref())) {
+                        if (dynamic_cast<const ObjectNode*>(&o.document().node(item)) != nullptr) {
+                            result.append(wrapObject(o.guard(), item));
+                        } else {
+                            result.append(wrapNode(o.document(), item));
+                        }
+                    }
+                    return result;
+                }, "Everything directly inside, bottom first: groups (Object) and, for each shape, the last node of its chain.")
+                .def_property("visible", [](const ScriptObject& o) { return o.document().objectVisible(o.ref()); },
+                              [](const ScriptObject& o, bool visible) { o.document().setObjectVisible(o.ref(), visible); },
+                              "False hides it (the object is bypassed, so nothing in it is drawn or picked); setting it is one undo step.")
+                .def_property("locked", [](const ScriptObject& o) { return o.document().objectLocked(o.ref()); },
+                              [](const ScriptObject& o, bool locked) { o.document().setObjectLocked(o.ref(), locked); },
+                              "True keeps a click or a marquee on the canvas from picking its shapes; setting it is one undo step.")
                 .def("add_group", [](const ScriptObject& o, const std::string& name) {
                          return wrapObject(o.guard(), o.document().addGroup(o.ref(), name));
                      }, py::arg("name") = "")

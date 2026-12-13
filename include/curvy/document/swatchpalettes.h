@@ -27,6 +27,8 @@ namespace curvy {
         // "swatch:<link>:<group>", group being the colour row's group tag (the colour parameters tagged group:<group> and kind:color).
         std::string tag(std::uint32_t link, const std::string& group);
         bool parse(const std::string& tag, std::uint32_t& link, std::string& group);
+        // Removes the node's ties of the colour row `group` (a colour set by hand is no longer the swatch's); the caller records the undo step.
+        void untie(jitnodes::Node& node, const std::string& group);
         // The parameter names of the colour row `group` of a node (channel:r|g|b|a tags); false without r, g and b. `a` stays empty without alpha.
         // @reflect ignore=true
         struct Channels {

@@ -205,6 +205,12 @@ namespace curvy {
                 writeViewIds(b, "selected", graph.selected);
                 b["graph"] = b.pop();
             }
+            if (view.activeLayer.valid()) {
+                b.push_array();
+                b += json5::value(double(view.activeLayer.scope));
+                b += json5::value(double(view.activeLayer.id));
+                b["activeLayer"] = b.pop();
+            }
             b["view"] = b.pop();
         }
 
@@ -236,6 +242,10 @@ namespace curvy {
                     graph.panY = pan[1];
                 }
                 view.graph = std::move(graph);
+            }
+            double layer[2] = {0.0, 0.0};
+            if (readViewPair(part, "activeLayer", layer) && layer[0] >= 0.0 && layer[0] < 4e9 && layer[1] >= 0.0 && layer[1] < 4e9) {
+                view.activeLayer = NodeRef(std::uint32_t(layer[0]), jitnodes::NodeId(layer[1]));
             }
             return view;
         }
@@ -1555,7 +1565,7 @@ namespace curvy {
                 b["timeline"] = b.pop();
             }
             b["document"] = b.pop();
-            if (viewState_.canvas || viewState_.graph) {
+            if (viewState_.canvas || viewState_.graph || viewState_.activeLayer.valid()) {
                 writeViewSection(b, viewState_);
             }
             step(taskProgress_, 0.05f);

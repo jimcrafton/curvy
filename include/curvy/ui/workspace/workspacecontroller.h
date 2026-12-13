@@ -57,6 +57,7 @@ namespace curvy {
     class ScriptConsole;
     class ScriptEditorPanel;
     class SelectPanel;
+    class OutlinePanel;
     class SketchDocument;
     class SwatchesTab;
     class TimelineView;
@@ -247,6 +248,7 @@ namespace curvy {
         NodePanel& nodePanel() { return *nodePanel_; }
         TransformPanel& transformPanel() { return *transformPanel_; }
         SelectPanel& selectPanel() { return *selectPanel_; }
+        OutlinePanel& outlinePanel() { return *outlinePanel_; }
         ToolOptionsPanel& toolOptionsPanel() { return *toolOptionsPanel_; }
         bool optionsInPanel() const { return input_ && input_->optionsInPanel(); }
         AssetManagerPanel& assetPanel() { return *assetPanel_; }
@@ -445,6 +447,7 @@ namespace curvy {
         TransformPanel* transformPanel_ = nullptr;
         ToolOptionsPanel* toolOptionsPanel_ = nullptr;
         SelectPanel* selectPanel_ = nullptr;
+        OutlinePanel* outlinePanel_ = nullptr;
         AssetManagerPanel* assetPanel_ = nullptr;
         AssetManagerModel* assetModel_ = nullptr;   // the Assets panel's
         PyConsolePanel* consolePanel_ = nullptr;    // the Python panels only with a script console

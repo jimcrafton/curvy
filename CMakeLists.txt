@@ -196,6 +196,8 @@ add_library(curvy_core STATIC
     src/ui/tools/tooloptionspanel.cpp
     src/document/shapetable.cpp
     src/ui/panels/selectpanel.cpp
+    src/ui/panels/outlinepanel.cpp
+    src/ui/panels/outlinetree.cpp
     src/ui/tools/tooloptionsview.cpp
     src/ui/tools/toolbox.cpp
 )

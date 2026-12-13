@@ -243,8 +243,6 @@ namespace curvy {
         void commitRamp(std::size_t row, const std::string& text);
         void makePicker();
         void applyPicker();
-        // Removes the swatch ties (swatchlinks::tag) of the colour row `group` from the shown node.
-        void dropLinkTags(const std::string& group);
         std::uint32_t pendingLink_ = 0;   // the linked swatch being used, so the end of its gesture ties the colour to it
 
         newui::SubView& loadContent();

@@ -27,6 +27,17 @@ namespace curvy {
         return link != 0 && !group.empty();
     }
 
+    void swatchlinks::untie(jitnodes::Node& node, const std::string& group) {
+        const std::vector<std::string> tags = node.tags();
+        for (const std::string& tag : tags) {
+            std::uint32_t link = 0;
+            std::string tied;
+            if (parse(tag, link, tied) && tied == group) {
+                node.removeTag(tag);
+            }
+        }
+    }
+
     bool swatchlinks::channels(const jitnodes::Node& node, const std::string& group, Channels& out) {
         out = Channels();
         for (const std::string& name : node.floatNames()) {
