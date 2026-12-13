@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy colour card header (converter input, shell plan S3)</title>
+<!-- The head of the colour card of docs/mockups/shell.html (state 4), opened by the top bar's colour button. The ColorPickerCard (wheel,
+     sliders, hex, swatches) goes under it in code, so this is only the title row and the Fill / Stroke / None / Swap row.
+     python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/fillStrokeCard.html -o Resources/fillStrokeCard.newui --fragment --name fillStrokeCard
+     colorCardClose gets its icon in code; colorCardFill and colorCardStroke are toggles FillStrokeCard keeps one of on. -->
+<style>
+  body { margin: 0; width: 230px; height: 62px; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
+  #colorCardHead { width: 230px; height: 62px; display: flex; flex-direction: column; background: #252525; }
+  #colorCardTitleRow { height: 28px; display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: #2E2E2E; }
+  #colorCardTitle { flex-grow: 1; font-weight: bold; }
+  #colorCardClose { width: 20px; height: 20px; }
+  #colorCardTabs { height: 34px; display: flex; align-items: center; gap: 4px; padding: 4px 8px; }
+  #colorCardFill, #colorCardStroke { width: 52px; height: 24px; }
+  #colorCardTabSpace { flex-grow: 1; }
+  #colorCardNone { width: 44px; height: 24px; }
+  #colorCardSwap { width: 52px; height: 24px; }
+</style>
+</head>
+<body>
+  <div id="colorCardHead">
+    <div id="colorCardTitleRow">
+      <span id="colorCardTitle">Colour</span>
+      <canvas id="colorCardClose" data-newui-type="ToolbarButton"></canvas>
+    </div>
+    <div id="colorCardTabs">
+      <canvas id="colorCardFill" data-newui-type="ToolbarButton" title="Edit the fill"></canvas>
+      <canvas id="colorCardStroke" data-newui-type="ToolbarButton" title="Edit the stroke"></canvas>
+      <span id="colorCardTabSpace"></span>
+      <canvas id="colorCardNone" data-newui-type="ToolbarButton" title="No fill (or no stroke)"></canvas>
+      <canvas id="colorCardSwap" data-newui-type="ToolbarButton" title="Swap fill and stroke (X)"></canvas>
+    </div>
+  </div>
+</body>
+</html>
