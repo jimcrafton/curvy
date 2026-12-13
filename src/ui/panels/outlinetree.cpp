@@ -1,0 +1,440 @@
+#include "curvy/ui/panels/outlinetree.h"
+
+#include "curvy/document/appearancenode.h"
+#include "curvy/document/objectnode.h"
+#include "curvy/document/selectionmodel.h"
+#include "curvy/document/sketchdocument.h"
+#include "curvy/ui/workspace/theme.h"
+#include "curvy/ui/workspace/uifont.h"
+
+#include <jitnodes/graph/network.h>
+
+#include <newui/uicolormanager.h>
+
+#include <algorithm>
+#include <any>
+#include <cctype>
+#include <cmath>
+#include <set>
+
+namespace curvy {
+
+    using namespace newui;
+
+    namespace {
+        constexpr float kToggleSize = 14.0f;
+        constexpr float kToggleStep = 20.0f;
+        constexpr float kRightMargin = 6.0f;
+        constexpr double kChipWidth = 22.0, kChipHeight = 12.0;
+
+        std::string lower(std::string text) {
+            std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+            return text;
+        }
+
+        std::string keyOf(const NodeRef& ref) {
+            return std::to_string(ref.scope) + ":" + std::to_string(ref.id);
+        }
+
+        bool contains(const std::string& haystack, const char* needle) {
+            return haystack.find(needle) != std::string::npos;
+        }
+
+        std::string iconForType(const std::string& type) {
+            if (type == fillNodeType) {
+                return "icons/node-fill.svg";
+            }
+            if (type == strokeNodeType) {
+                return "icons/node-stroke.svg";
+            }
+            const std::string name = lower(type);
+            if (contains(name, "text")) {
+                return "icons/node-text.svg";
+            }
+            if (contains(name, "image")) {
+                return "icons/node-image.svg";
+            }
+            if (contains(name, "symbol") || contains(name, "instance")) {
+                return "icons/node-symbol.svg";
+            }
+            if (contains(name, "path") || contains(name, "stroke") || contains(name, "line") || contains(name, "curve")) {
+                return "icons/node-path.svg";
+            }
+            if (contains(name, "circle") || contains(name, "rect") || contains(name, "ellipse") || contains(name, "polygon") || contains(name, "star")) {
+                return "icons/node-shape.svg";
+            }
+            return "icons/node-effect.svg";
+        }
+
+        const ObjectNode* objectOf(SketchDocument& document, const NodeRef& ref) {
+            return dynamic_cast<const ObjectNode*>(&document.node(ref));
+        }
+
+        void describeObject(SketchDocument& document, const SelectionModel& selection, const NodeRef& ref, OutlineRow& row) {
+            const jitnodes::Node& node = document.node(ref);
+            const bool layer = node.hasTag(layerTag);
+            row.kind = layer ? OutlineRow::Kind::Layer : OutlineRow::Kind::Group;
+            row.icon = layer ? "icons/node-layer.svg" : "icons/node-group.svg";
+            row.toggles = true;
+            row.hidden = !document.objectVisible(ref);
+            row.locked = document.objectLocked(ref);
+            row.active = layer && ref == selection.activeLayer();
+        }
+
+        void addChip(SketchDocument& document, const NodeRef& shape, OutlineRow& row) {
+            std::optional<newui::Color> color = document.shapeColor(shape, SketchDocument::LookKind::Fill);
+            if (!color) {
+                color = document.shapeColor(shape, SketchDocument::LookKind::Stroke);
+            }
+            if (color) {
+                const auto channel = [](float value) { return std::uint32_t(std::lround(std::clamp(value, 0.0f, 1.0f) * 255.0f)); };
+                row.chip = true;
+                row.chipColor = (channel(color->r) << 16) | (channel(color->g) << 8) | channel(color->b);
+                row.chipAlpha = std::clamp(double(color->a), 0.0, 1.0);
+            }
+        }
+
+        void addDocumentItems(SketchDocument& document, const SelectionModel& selection, const NodeRef& parent, std::size_t depth, std::vector<OutlineRow>& rows) {
+            const std::vector<NodeRef> items = document.itemsOf(parent);
+            for (auto it = items.rbegin(); it != items.rend(); ++it) {
+                const NodeRef& item = *it;
+                OutlineRow row;
+                row.depth = depth;
+                row.key = "d/" + keyOf(item);
+                if (objectOf(document, item) != nullptr) {
+                    row.node = item;
+                    row.text = document.node(item).name();
+                    describeObject(document, selection, item, row);
+                    const std::size_t count = document.itemsOf(item).size();
+                    row.summary = count == 0 ? std::string() : std::to_string(count);
+                    rows.push_back(row);
+                    addDocumentItems(document, selection, item, depth + 1, rows);
+                    continue;
+                }
+                const std::vector<NodeRef> chain = selection.chainOf(item);
+                const NodeRef shape = selection.find(SelectionModel::Role::Shape, item);
+                row.kind = OutlineRow::Kind::Shape;
+                row.node = shape.valid() ? shape : item;
+                row.text = document.node(row.node).name();
+                row.icon = iconForType(document.node(row.node).typeName());
+                row.hidden = document.node(item).bypassed();
+                addChip(document, item, row);
+                rows.push_back(row);
+                for (const NodeRef& link : chain) {
+                    OutlineRow step;
+                    step.depth = depth + 1;
+                    step.key = row.key + "/" + keyOf(link);
+                    step.node = link;
+                    step.text = document.node(link).name();
+                    step.summary = document.node(link).typeName();
+                    step.icon = iconForType(step.summary);
+                    step.hidden = document.node(link).bypassed();
+                    rows.push_back(step);
+                }
+            }
+        }
+
+        // Flow rows of one network: each sink (a node nothing uses) and, under it, what feeds it.
+        struct FlowWalk {
+            SketchDocument& document;
+            const SelectionModel& selection;
+            std::vector<OutlineRow>& rows;
+            std::set<NodeRef> shown;
+
+            void network(std::uint32_t scope, std::size_t depth, const std::string& via) {
+                const jitnodes::Network* net = document.findNetwork(scope);
+                if (net == nullptr) {
+                    return;
+                }
+                std::vector<jitnodes::NodeId> sinks;
+                for (const jitnodes::NodeId id : net->nodeIds()) {
+                    if (net->consumersOf(id).empty()) {
+                        sinks.push_back(id);
+                    }
+                }
+                std::sort(sinks.begin(), sinks.end());
+                const jitnodes::NodeId display = net->displayNode();
+                const auto first = std::find(sinks.begin(), sinks.end(), display);
+                if (first != sinks.end()) {
+                    std::rotate(sinks.begin(), first, first + 1);
+                }
+                for (const jitnodes::NodeId id : sinks) {
+                    node(NodeRef(scope, id), depth, via);
+                }
+            }
+
+            void node(const NodeRef& ref, std::size_t depth, const std::string& via) {
+                const jitnodes::Node& n = document.node(ref);
+                OutlineRow row;
+                row.depth = depth;
+                row.node = ref;
+                row.key = via + "/" + keyOf(ref);
+                row.text = n.name();
+                row.summary = n.typeName();
+                row.icon = iconForType(row.summary);
+                row.hidden = n.bypassed();
+                const bool object = objectOf(document, ref) != nullptr;
+                if (object) {
+                    describeObject(document, selection, ref, row);
+                    row.kind = n.hasTag(layerTag) ? OutlineRow::Kind::Layer : OutlineRow::Kind::Group;
+                }
+                if (shown.count(ref) != 0) {
+                    row.kind = OutlineRow::Kind::Link;
+                    row.text = "-> " + row.text;
+                    row.toggles = false;
+                    rows.push_back(row);
+                    return;
+                }
+                shown.insert(ref);
+                rows.push_back(row);
+                if (object) {
+                    network(document.scopeOfSubnet(ref), depth + 1, row.key);
+                    return;
+                }
+                const jitnodes::Network& net = document.networkOf(ref.scope);
+                for (int i = 0; i < n.inputCount(); ++i) {
+                    const jitnodes::NodeId input = net.inputOf(ref.id, i);
+                    if (input != jitnodes::invalidNodeId && net.hasNode(input)) {
+                        node(NodeRef(ref.scope, input), depth + 1, row.key);
+                    }
+                }
+            }
+        };
+
+        double textWidth(const BLFont& font, const std::string& text) {
+            BLGlyphBuffer glyphs;
+            glyphs.set_utf8_text(text.c_str(), text.size());
+            font.shape(glyphs);
+            BLTextMetrics metrics;
+            font.get_text_metrics(glyphs, metrics);
+            return metrics.advance.x;
+        }
+
+        double baselineFor(const BLFont& font, double centerY) {
+            const BLFontMetrics& metrics = font.metrics();
+            return centerY - (metrics.ascent + metrics.descent) * 0.5 + metrics.ascent;
+        }
+
+        float lockLeft(float width) {
+            return width - kRightMargin - kToggleSize;
+        }
+
+        float eyeLeft(float width) {
+            return lockLeft(width) - kToggleStep;
+        }
+    }
+
+    std::vector<OutlineRow> outlineDocumentRows(SketchDocument& document, const SelectionModel& selection) {
+        std::vector<OutlineRow> rows;
+        addDocumentItems(document, selection, kNoNode, 0, rows);
+        return rows;
+    }
+
+    std::vector<OutlineRow> outlineFlowRows(SketchDocument& document, const SelectionModel& selection) {
+        std::vector<OutlineRow> rows;
+        FlowWalk walk{document, selection, rows, {}};
+        walk.network(0, 0, "f");
+        return rows;
+    }
+
+    std::vector<OutlineRow> filterOutlineRows(const std::vector<OutlineRow>& rows, const std::string& filter) {
+        if (filter.empty()) {
+            return rows;
+        }
+        const std::string needle = lower(filter);
+        std::vector<bool> keep(rows.size(), false);
+        std::vector<bool> match(rows.size(), false);
+        std::vector<std::size_t> stack;
+        for (std::size_t i = 0; i < rows.size(); ++i) {
+            stack.resize((std::min)(rows[i].depth, stack.size()));
+            stack.push_back(i);
+            match[i] = lower(rows[i].text).find(needle) != std::string::npos || lower(rows[i].summary).find(needle) != std::string::npos;
+            if (match[i]) {
+                for (const std::size_t k : stack) {
+                    keep[k] = true;
+                }
+            }
+        }
+        std::vector<OutlineRow> out;
+        for (std::size_t i = 0; i < rows.size(); ++i) {
+            if (keep[i]) {
+                out.push_back(rows[i]);
+                out.back().dim = !match[i];
+            }
+        }
+        return out;
+    }
+
+    OutlineHit outlineHitAt(const OutlineRow& row, float width, float x) {
+        if (!row.toggles) {
+            return OutlineHit::Row;
+        }
+        const float pad = (kToggleStep - kToggleSize) * 0.5f;
+        if (x >= lockLeft(width) - pad && x < lockLeft(width) + kToggleSize + pad) {
+            return OutlineHit::Lock;
+        }
+        if (x >= eyeLeft(width) - pad && x < eyeLeft(width) + kToggleSize + pad) {
+            return OutlineHit::Eye;
+        }
+        return OutlineHit::Row;
+    }
+
+    // ---- The model ----
+
+    void OutlineTreeModel::setRows(std::vector<OutlineRow> rows) {
+        rows_ = std::move(rows);
+        top_.clear();
+        children_.assign(rows_.size(), {});
+        parent_.assign(rows_.size(), rows_.size());
+        position_.assign(rows_.size(), 0);
+        std::vector<std::size_t> open;
+        for (std::size_t i = 0; i < rows_.size(); ++i) {
+            const std::size_t depth = (std::min)(rows_[i].depth, open.size());
+            rows_[i].depth = depth;
+            open.resize(depth);
+            if (depth == 0) {
+                position_[i] = top_.size();
+                top_.push_back(i);
+            } else {
+                parent_[i] = open[depth - 1];
+                position_[i] = children_[open[depth - 1]].size();
+                children_[open[depth - 1]].push_back(i);
+            }
+            open.push_back(i);
+        }
+        onChanged(*this);
+    }
+
+    std::size_t OutlineTreeModel::indexOf(const std::vector<std::size_t>& path, bool& valid) const {
+        valid = true;
+        std::size_t current = rows_.size();
+        for (const std::size_t step : path) {
+            const std::vector<std::size_t>& list = current == rows_.size() ? top_ : children_[current];
+            if (step >= list.size()) {
+                valid = false;
+                return rows_.size();
+            }
+            current = list[step];
+        }
+        return current;
+    }
+
+    const OutlineRow* OutlineTreeModel::rowAt(const std::vector<std::size_t>& path) const {
+        bool valid = false;
+        const std::size_t index = indexOf(path, valid);
+        return valid && index < rows_.size() ? &rows_[index] : nullptr;
+    }
+
+    std::vector<std::size_t> OutlineTreeModel::pathOf(std::size_t index) const {
+        std::vector<std::size_t> path;
+        while (index < rows_.size()) {
+            path.insert(path.begin(), position_[index]);
+            index = parent_[index];
+        }
+        return path;
+    }
+
+    std::size_t OutlineTreeModel::childCount(const std::vector<std::size_t>& path) const {
+        bool valid = false;
+        const std::size_t index = indexOf(path, valid);
+        if (!valid) {
+            return 0;
+        }
+        return index == rows_.size() ? top_.size() : children_[index].size();
+    }
+
+    std::any OutlineTreeModel::value(const std::any& key) {
+        if (const auto* path = std::any_cast<std::vector<std::size_t>>(&key)) {
+            if (const OutlineRow* row = rowAt(*path)) {
+                return row->text;
+            }
+        }
+        return std::any();
+    }
+
+    // ---- The row ----
+
+    void OutlineTreeItem::paint(BLContext& ctx, const Rect& rect, const std::vector<std::size_t>& path, TreeController& controller) {
+        Item::paint(ctx, rect);
+        const auto* model = dynamic_cast<const OutlineTreeModel*>(controller.model());
+        const OutlineRow* row = model != nullptr ? model->rowAt(path) : nullptr;
+        if (row == nullptr) {
+            TreeItem::paint(ctx, rect, path, controller);
+            return;
+        }
+        const Rect bounds = clientBounds();
+        const double left = bounds.left();
+        const double top = bounds.top();
+        const double width = bounds.size().width;
+        const double height = bounds.size().height;
+        const double centerY = top + height * 0.5;
+        const Theme& theme = Theme::current();
+        const bool faint = row->hidden || row->dim;
+
+        double right = left + width - kRightMargin;
+        if (row->toggles) {
+            ctx.save();
+            ctx.set_global_alpha(row->hidden ? 0.35 : 1.0);
+            Item::paintItemIcon(ctx, left + eyeLeft(float(width)), centerY, std::string("icons/eye.svg"), kToggleSize, 0.0f);
+            ctx.set_global_alpha(row->locked ? 1.0 : 0.25);
+            Item::paintItemIcon(ctx, left + lockLeft(float(width)), centerY, std::string("icons/lock.svg"), kToggleSize, 0.0f);
+            ctx.restore();
+            right = left + eyeLeft(float(width)) - 6.0;
+        }
+        if (row->chip) {
+            const double x = right - kChipWidth;
+            const double y = centerY - kChipHeight * 0.5;
+            ctx.save();
+            ctx.fill_rect(BLRect(x, y, kChipWidth, kChipHeight), BLRgba32(0xFFBBBBBBu));
+            ctx.fill_rect(BLRect(x, y, kChipWidth * 0.5, kChipHeight * 0.5), BLRgba32(0xFF777777u));
+            ctx.fill_rect(BLRect(x + kChipWidth * 0.5, y + kChipHeight * 0.5, kChipWidth * 0.5, kChipHeight * 0.5), BLRgba32(0xFF777777u));
+            ctx.fill_rect(BLRect(x, y, kChipWidth, kChipHeight), BLRgba32(Theme::argb(row->chipColor, std::uint32_t(std::lround(row->chipAlpha * 255.0)))));
+            ctx.set_stroke_style(BLRgba32(Theme::argb(theme.border)));
+            ctx.set_stroke_width(1.0);
+            ctx.stroke_rect(BLRect(x + 0.5, y + 0.5, kChipWidth - 1.0, kChipHeight - 1.0));
+            ctx.restore();
+            right = x - 6.0;
+        }
+        if (!row->summary.empty()) {
+            const newui::Font font = uiFont(11.0f, controlSizeOf(controller));
+            if (BLFont* base = font.blFont(); base != nullptr && base->is_valid()) {
+                const double x = right - textWidth(*base, row->summary);
+                ctx.save();
+                ctx.set_fill_style(UIColorManager::colorFor(UIColorRole::MutedText).toBLRgba32());
+                ctx.fill_utf8_text(pixelSnappedText(ctx, BLPoint(x, baselineFor(*base, centerY))), *base, row->summary.c_str(), row->summary.size());
+                ctx.restore();
+                right = x - 6.0;
+            }
+        }
+        if (row->active) {
+            ctx.save();
+            ctx.fill_rect(BLRect(left, top + 2.0, 3.0, height - 4.0), BLRgba32(Theme::argb(theme.highlight)));
+            ctx.restore();
+        }
+
+        ctx.save();
+        ctx.clip_to_rect(BLRect(left, top, (std::max)(right - left, 0.0), height));
+        if (faint) {
+            ctx.set_global_alpha(0.45);
+        }
+        TreeItem::paint(ctx, rect, path, controller);
+        ctx.restore();
+    }
+
+    // ---- The controller ----
+
+    OutlineTreeController::OutlineTreeController() {
+        setDefaultItemClassName("OutlineTreeItem");
+        setDefaultItemHeight(22.0f);
+    }
+
+    std::optional<std::string> OutlineTreeController::iconFor(const std::vector<std::size_t>& path) const {
+        const OutlineTreeModel* model = outlineModel();
+        const OutlineRow* row = model != nullptr ? model->rowAt(path) : nullptr;
+        if (row == nullptr || row->icon.empty()) {
+            return std::nullopt;
+        }
+        return row->icon;
+    }
+
+}

@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy outline panel (static layout for conversion)</title>
+<!-- The Outline panel of the right dock (shell plan S6), the body under the panel's own title bar. It is graphDock.html's design (the v1 graph
+     tree, graphTree.html is its interactive prototype) without the parameter box, which the Node panel covers. The Document / Flow switch picks
+     how the tree arranges the same graph: Document lists layers, groups and shapes (a shape opens to the chain that makes it), Flow follows the
+     wiring from the render node down. OutlinePanel (src/ui/panels/outlinepanel.cpp) fills the tree: each row has its icon and name, a colour chip
+     on a shape, and on a layer or group row the eye (hidden is a bypassed object) and the lock at the right; the active layer is amber.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/outlinePanel.html -o Resources/outlinePanel.newui --name outlinePanel --fragment -->
+<link rel="stylesheet" href="preview.css">
+<style>
+  body { margin: 0; padding: 8px 10px; width: 268px; background: #1E1E1E; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; display: flex; flex-direction: column; gap: 6px; }
+  #outlineModeRow { display: flex; flex-direction: row; }
+  #outlineFilter { flex-grow: 1; background: #121212; color: #F0F0F0; }
+  #outlineTreeBox { display: flex; flex-direction: column; height: 300px; padding: 1px; background: #121212; border: 1px solid #4A4A4A; }
+  #outlineButtons { display: flex; flex-direction: row; align-items: center; gap: 4px; }
+  #outlineButtons .grow { flex-grow: 1; }
+  .note { color: #A0A0A0; font-size: 11px; }
+</style>
+</head>
+<body>
+  <div id="outlineModeRow"><canvas id="outlineMode" data-newui-type="SegmentedControl"></canvas></div>
+  <input id="outlineFilter" type="text" placeholder="Filter by name or type" value="">
+  <div id="outlineTreeBox"><canvas id="outlineTree" data-newui-type="TreeView" style="flex-grow:1"></canvas></div>
+  <div id="outlineButtons">
+    <canvas id="outlineNewLayer" data-newui-type="ToolbarButton" style="width:26px;height:24px"></canvas>
+    <canvas id="outlineNewGroup" data-newui-type="ToolbarButton" style="width:26px;height:24px"></canvas>
+    <span class="grow"></span>
+    <canvas id="outlineDelete" data-newui-type="ToolbarButton" style="width:26px;height:24px"></canvas>
+  </div>
+  <span id="outlineStatus" class="note">3 layers, 12 shapes</span>
+</body>
+</html>
