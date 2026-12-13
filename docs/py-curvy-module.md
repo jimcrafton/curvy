@@ -166,6 +166,11 @@ look (`visible = 0`) rather than deleting the node, so a later colour needs no n
 change only the opacity or width, pass the current colour (`doc.set_fill(s, doc.fill(s), opacity=0.5)`). Not exposed: cap, join and miter, which
 the stroke node stores but the canvas does not draw yet (it reads only `stroke.width`); expose them when the renderer honours them.
 
+Scrub keys (the Select tool's hold-key scrubbing, `scrubtags.h`): `scrubs(node, part)` lists what the chip offers on a shape's `'outline'` or
+`'fill'` as dicts (`key`, `label`, `value` and `text` in shown units, `minimum`, `maximum`, `expression`), and `scrub(node, part, key, value)`
+sets one in shown units (percent, degrees, points), kept in its range, as one undo step (`SketchDocument::setScrubValue`). An unknown part or
+key, or an expression-driven parameter, raises `ValueError`.
+
 ## Files: `doc.path`, `doc.save()`, `doc.open()`
 
 Only the native `.curvy` format is reachable from scripts. Export (SVG, PDF, EPS, PNG) is not yet. The import/export work is merged on main,

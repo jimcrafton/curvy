@@ -180,10 +180,15 @@ built; the left dock is exactly the toolbox's width and its divider does not dra
 
 ### S5. Scrub HUD (WR-18; corrects WR-02)
 
-**In progress (2026-12-13, not committed): steps 0-2 of the brief built** (DG-24's parameter tags editable from the Node panel's tag
-field as `<param>.<tag>` words; `include/curvy/document/scrubtags.h`, the scrub tags and the per-part list; `ShapeGeometry::partAt` and
-`CanvasView::partAt`). Step 3 (`SelectScrub`, the chip and card, the key claim through a newui `UIInputManager` query Delegate, the
-settings) is next. Extra tags beyond the plan: `scrubName`, `scrubRange:<lo>,<hi>`, `scrubRate:<step>` (opacity's `unit:0.01` stays
+**Built 2026-12-13.** Steps 0-2 (committed): DG-24's parameter tags editable from the Node panel's tag field as `<param>.<tag>` words;
+`include/curvy/document/scrubtags.h`, the scrub tags and the per-part list; `ShapeGeometry::partAt` and `CanvasView::partAt`. Step 3
+(uncommitted): `SelectScrub` (`ui/tools/selectscrub.h`, owned by `SelectTool`): 150 ms rest, dashed amber part, chip, fixed-slider card placed
+so its thumb lies under the pointer where the key went down (moved only as far as needed to stay inside the canvas, then fixed); the key claim goes newui `UIInputManager::keyClaimed` -> `CommandsController::canvasClaimsKey` ->
+`Tool::claimsKey`; `SketchDocument::setScrubValueLive` / `setScrubValue`; Python `doc.scrubs` / `doc.scrub`. Owner decisions (still open
+items 2 and 3 below): display variant 1, the fixed slider; hints Full or Keys only (`Settings::scrubHints`) plus a separate on/off
+(`Settings::scrubKeys`), both Select tool options. Not done: the chip does not hide when the pointer leaves the canvas without a move on it
+(no leave event); scrubbing does not select the shape (main's HoldScrub did); the Node panel does not warn of two parameters with one key.
+Extra tags beyond the plan: `scrubName`, `scrubRange:<lo>,<hi>`, `scrubRate:<step>` (opacity's `unit:0.01` stays
 the Node panel's drag step).
 
 Port of main's `HoldScrub` onto v2's graph, with the changes the owner chose.

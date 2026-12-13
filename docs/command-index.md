@@ -273,5 +273,6 @@ asks in a fixed order) or by a tool, not through `runCommand`. They become comma
 | Tab | Toggle the graph | graph |
 | 1 to 8 | Apply a recent colour while the Node panel colour card is open | canvas, graph |
 | A ring's letter / number | Run that slot (Shift = its option box) | ring open |
+| A scrub chip's key (hold + move sideways) | Select tool, pointer resting on a shape's outline or fill: scrub that parameter (`scrub:<key>` tag; Shift snaps, release = one undo step, Esc puts it back). While the chip shows its keys are taken from the key map (B scrubs brightness instead of choosing Freehand); off the shape every key does its usual job. Select options `scrubKeys` / `scrubHints` | canvas |
 
 Keys inside a tool (Enter, Backspace, Delete, M, F and so on) are in the "Keys in the tool" column of `docs/tool-index.md`.

@@ -69,7 +69,17 @@ namespace curvy {
             contexts = activeContexts();
             return SyncReturn(SyncReturn::Handled);
         });
-        connect(input.onWaitingForSecondKey, [this](UIInputManager&, bool waiting, std::uint32_t key, std::uint32_t mask) {
+        connect(input.keyClaimed, [this](UIInputManager&, const View* target, std::uint32_t mask, std::uint32_t key, bool& claimed) {
+            if (!UIInputManager::inWindowOf(target, frame_.rootView())) {
+                return SyncReturn(SyncReturn::Ignored);
+            }
+            const std::vector<ActionContext> contexts = activeContexts();
+            if (contexts.size() == 1 && contexts.front() == ActionContext("canvas")) {
+                canvasClaimsKey.syncCallFirst(*this, mask, key, claimed);
+            }
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(input.onWaitingForSecondKey,[this](UIInputManager&, bool waiting, std::uint32_t key, std::uint32_t mask) {
             model_.say(waiting ?KeyMap::formatKey(KeyMap::Key{key, mask}) + ", ... (Esc cancels)" : std::string());
             return SyncReturn(SyncReturn::Handled);
         });

@@ -33,6 +33,7 @@ namespace curvy {
         constexpr const char* eraserNames[] = {"erase", "undo", "nothing"};
         constexpr const char* regionNames[] = {"rectangle", "ellipse", "freehand", "polygon"};
         constexpr const char* containmentNames[] = {"inside", "touches"};
+        constexpr const char* scrubHintNames[] = {"full", "keys"};
         constexpr const char* uiTextSizeNames[] = {"small", "medium", "large"};
         constexpr float defaultDockSize[Settings::dockCount] = {64.0f, 220.0f, 268.0f, 120.0f};
         constexpr bool defaultDockCollapsed[Settings::dockCount] = {true, false, true, true};   // the left dock holds the toolbox
@@ -252,6 +253,8 @@ namespace curvy {
                 selectRegion = defaults.selectRegion;
                 selectTwoButton = defaults.selectTwoButton;
                 selectContainment = defaults.selectContainment;
+                scrubKeys = defaults.scrubKeys;
+                scrubHints = defaults.scrubHints;
                 break;
             case SettingsPage::Drawing:
                 snapGrid = defaults.snapGrid;
@@ -337,6 +340,8 @@ namespace curvy {
         text("selectRegion", regionNames[int(selectRegion)]);
         flag("selectTwoButton", selectTwoButton);
         text("selectContainment", containmentNames[int(selectContainment)]);
+        flag("scrubKeys", scrubKeys);
+        text("scrubHints", scrubHintNames[int(scrubHints)]);
         b["pen"] = b.pop();
 
         b.push_object();
@@ -499,6 +504,10 @@ namespace curvy {
             choice = int(selectContainment);
             readChoice(g, "selectContainment", choice, containmentNames);
             selectContainment = SelectContainment(choice);
+            readBool(g, "scrubKeys", scrubKeys);
+            choice = int(scrubHints);
+            readChoice(g, "scrubHints", choice, scrubHintNames);
+            scrubHints = ScrubHints(choice);
         }
         if (group(root, "drawing", g)) {
             readBool(g, "snapGrid", snapGrid);

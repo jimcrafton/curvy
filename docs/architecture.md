@@ -89,6 +89,10 @@ design is `tools.md`.
   ignores keys sent to other windows; `UIInputManager::inWindowOf`) and runs the action, which runs the command. So a second workspace
   window keeps its own hotkeys, and a key sequence started in one window never completes in another. A key sequence (Ctrl+K, then C) shows "Ctrl+K, ..." in the hint bar through `onWaitingForSecondKey`. `CommandsController::run` refuses a command
   while a task is busy and reports one that is unwired or still planned.
+- Before matching, `routeHotkeyDown` asks `UIInputManager::keyClaimed`; a claimed key is not matched and goes on to the focused view as an
+  ordinary key. `CommandsController` answers it only while the canvas context is active, through its `canvasClaimsKey` query, which
+  `CanvasInputController` answers with the current tool's `Tool::claimsKey`. The Select tool claims its scrub chip's keys
+  (`SelectScrub`, docs/shell-plan.md S5), so they reach `WorkspaceController::filterKey` and the tool instead of their commands.
 - Rings, the command palette, menus and scripts all run commands by id. The list is `command-index.md`; the design `actions-plan.md`.
 
 ## 8. The workspace window: controllers and teardown

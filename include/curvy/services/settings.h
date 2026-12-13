@@ -27,6 +27,7 @@ namespace curvy {
         enum class EraserAction { Erase, Undo, Nothing };
         enum class SelectRegion { Rectangle, Ellipse, Freehand, Polygon };
         enum class SelectContainment { Inside, Touches };
+        enum class ScrubHints { Full, KeysOnly };
         enum class UiTextSize { Small, Medium, Large };
 
         // The window as the user left it, in screen pixels (the normal rectangle when maximized); known() is false until a session has
@@ -89,6 +90,10 @@ namespace curvy {
         SelectRegion selectRegion = SelectRegion::Rectangle;
         bool selectTwoButton = true;
         SelectContainment selectContainment = SelectContainment::Inside;
+        // The Select tool's scrub chip (docs/shell-plan.md S5): scrubKeys off never shows it, so its keys keep their commands; scrubHints is
+        // what it shows (the part's name and each key's label, or the keys alone).
+        bool scrubKeys = true;
+        ScrubHints scrubHints = ScrubHints::Full;
 
         // Drawing
         bool snapGrid = false;

@@ -35,7 +35,16 @@ namespace curvy {
             trace = traceToolCurrent();
             return SyncReturn::Handled;
         });
-        connect(toolOptionsPanel_.onToggled, [this](auto&&...) {
+        connect(commands_.canvasClaimsKey, [this](CommandsController&, std::uint32_t mask, std::uint32_t vk, bool& claimed) {
+            if (tools_.current() != nullptr) {
+                ToolKeyEvent keyEvent;
+                keyEvent.vk = vk;
+                keyEvent.mask = mask;
+                claimed = tools_.current()->claimsKey(keyEvent);
+            }
+            return SyncReturn::Handled;
+        });
+        connect(toolOptionsPanel_.onToggled,[this](auto&&...) {
             onFocusReleased(*this);
             return SyncReturn::Handled;
         });

@@ -11,6 +11,7 @@
 #include "curvy/services/ringset.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/renderjob.h"
+#include "curvy/document/scrubtags.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/services/settings.h"
 #include "curvy/document/shapegeometry.h"
@@ -716,6 +717,16 @@ namespace curvy {
             return {{"visible", 1.0f}, {"r", std::get<0>(*color)}, {"g", std::get<1>(*color)}, {"b", std::get<2>(*color)}, {"alpha", std::get<3>(*color)}};
         }
 
+        ShapePart scrubPartOf(const std::string& part) {
+            if (part == "outline") {
+                return ShapePart::Outline;
+            }
+            if (part == "fill") {
+                return ShapePart::Fill;
+            }
+            throw py::value_error("part must be 'outline' or 'fill', not '" + part + "'");
+        }
+
         py::object lookColor(SketchDocument& document, const py::object& node, SketchDocument::LookKind kind) {
             const auto look = document.shapeLook(refOf(document, node), kind);
             if (!look || look->at("visible") == 0.0f) {
@@ -1346,6 +1357,37 @@ namespace curvy {
                          d.get().setShapeLook(refOf(d.get(), node), SketchDocument::LookKind::Stroke, values);
                      }, py::arg("node"), py::arg("color"), py::arg("width") = py::none(), py::arg("opacity") = py::none(),
                      "Sets the stroke as (r, g, b, a); None hides it. Makes the stroke node when the shape has none. One undo step.")
+                .def("scrubs", [](const ScriptDocument& d, const py::object& node, const std::string& part) {
+                         py::list list;
+                         for (const ScrubEntry& entry : scrubEntries(d.get(), refOf(d.get(), node), scrubPartOf(part))) {
+                             py::dict item;
+                             item["key"] = std::string(1, entry.key);
+                             item["label"] = entry.label;
+                             item["value"] = scrubValue(d.get(), entry);
+                             item["text"] = entry.format(scrubValue(d.get(), entry));
+                             item["minimum"] = entry.minimum ? py::cast(*entry.minimum) : py::none();
+                             item["maximum"] = entry.maximum ? py::cast(*entry.maximum) : py::none();
+                             item["expression"] = entry.expression;
+                             list.append(item);
+                         }
+                         return list;
+                     }, py::arg("node"), py::arg("part"),
+                     "What the Select tool's scrub chip offers on the shape's 'outline' or 'fill': a list of dicts (key, label, value and text in "
+                     "shown units, minimum, maximum, expression), from the parameters tagged scrub:<key>.")
+                .def("scrub", [](const ScriptDocument& d, const py::object& node, const std::string& part, const std::string& key, double value) {
+                         for (const ScrubEntry& entry : scrubEntries(d.get(), refOf(d.get(), node), scrubPartOf(part))) {
+                             if (key.size() == 1 && entry.key == char(std::toupper(static_cast<unsigned char>(key[0])))) {
+                                 if (entry.expression) {
+                                     throw py::value_error(entry.label + " is driven by an expression");
+                                 }
+                                 d.get().setScrubValue(entry, value);
+                                 return;
+                             }
+                         }
+                         throw py::value_error("the " + part + " has no scrub key '" + key + "'");
+                     }, py::arg("node"), py::arg("part"), py::arg("key"), py::arg("value"),
+                     "Sets what a held-key scrub of `key` on the shape's 'outline' or 'fill' sets, in shown units (percent, degrees, points), kept "
+                     "in its range. One undo step.")
                 .def("is_closed", [](const ScriptDocument& d, const py::object& node) { return d.get().pathClosed(pathNodeFor(d.get(), node)); }, py::arg("node"))
                 .def("set_closed", [](const ScriptDocument& d, const py::object& node, bool closed) {
                          d.get().setPathClosed(pathNodeFor(d.get(), node), closed);

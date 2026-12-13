@@ -794,6 +794,26 @@ TEST(ScriptModule, singleShapeTransforms) {
     EXPECT_FALSE(runOn(document, "doc.rotate_shape(doc.add_layer(), 5)").ok);
 }
 
+TEST(ScriptModule, aShapesScrubKeysAreListedAndSet) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Scrubs", 100.0f, 100.0f);
+    ASSERT_TRUE(runOn(document, "c = doc.add_layer('L').add_circle(50, 50, 10, (1, 0, 0, 1))").ok);
+
+    auto result = runOn(document, "print([(s['key'], s['label'], s['text']) for s in doc.scrubs(c, 'fill')])");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "[('R', 'Radius', '10.0 pt'), ('O', 'Opacity', '100%'), ('H', 'Hue', '0\xC2\xB0'), ('B', 'Brightness', '100%')]\n");
+
+    const std::size_t before = document.undoStack().depth();
+    result = runOn(document, "doc.scrub(c, 'fill', 'h', 120)\nprint(doc.fill(c))");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "(0.0, 1.0, 0.0, 1.0)\n");
+    EXPECT_EQ(document.undoStack().depth(), before + 1);
+
+    EXPECT_FALSE(runOn(document, "doc.scrub(c, 'fill', 'W', 3)").ok) << "W is the outline's";
+    EXPECT_FALSE(runOn(document, "doc.scrubs(c, 'middle')").ok);
+}
+
 TEST(ScriptModule, fillsAndStrokesOfExistingShapesCanBeEdited) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

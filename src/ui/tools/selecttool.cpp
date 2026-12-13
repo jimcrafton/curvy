@@ -52,6 +52,7 @@ namespace curvy {
     }
 
     void SelectTool::cancel() {
+        scrub_.cancel();
         marquee_.cancel();
         marqueeHits_.clear();
         context_.canvas.style().markDirty();
@@ -96,6 +97,10 @@ namespace curvy {
     }
 
     bool SelectTool::inputDown(const ToolEvent& event) {
+        if (scrub_.scrubbing()) {
+            return true;   // the held key owns the pointer until it is let go
+        }
+        scrub_.hide();
         const Point& pt = event.view;
         if (event.secondary) {
             if (context_.settings.selectTwoButton && marqueeMayStart(pt)) {
@@ -118,7 +123,16 @@ namespace curvy {
     }
 
     void SelectTool::inputMove(const ToolEvent& event) {
+        if (scrub_.scrubbing()) {
+            scrub_.move(event.view, event.keys);
+            return;
+        }
         if (!marquee_.active()) {
+            if (event.buttons == 0) {
+                scrub_.hover(event.view);
+            } else {
+                scrub_.hide();
+            }
             return;
         }
         marquee_.moveTo(event.view);
@@ -143,7 +157,14 @@ namespace curvy {
         }
     }
 
+    bool SelectTool::keyUp(const ToolKeyEvent& event) {
+        return scrub_.keyUp(event);
+    }
+
     bool SelectTool::keyDown(const ToolKeyEvent& event) {
+        if (scrub_.keyDown(event)) {
+            return true;
+        }
         const bool shift = (event.mask & kmShift) != 0;
         if (marquee_.active()) {
             if (event.vk == vkEscape) {
@@ -288,6 +309,7 @@ namespace curvy {
     }
 
     void SelectTool::paintOverlay(BLContext& ctx) const {
+        scrub_.paint(ctx);
         if (!marquee_.active() || !(marquee_.moved() || marquee_.polygonOpen())) {
             return;
         }
@@ -378,6 +400,34 @@ namespace curvy {
             }
         };
         list.push_back(by);
+
+        ToolOption scrubKeys;
+        scrubKeys.id = "scrubKeys";
+        scrubKeys.label = "Scrub keys on a resting pointer";
+        scrubKeys.kind = ToolOption::Kind::Toggle;
+        scrubKeys.reset = 1.0;
+        scrubKeys.get = [&settings] { return settings.scrubKeys ? 1.0 : 0.0; };
+        scrubKeys.set = [this, &settings, save](double v) {
+            settings.scrubKeys = v >= 0.5;
+            if (!settings.scrubKeys) {
+                scrub_.cancel();
+            }
+            save();
+        };
+        list.push_back(scrubKeys);
+
+        ToolOption hints;
+        hints.id = "scrubHints";
+        hints.label = "Scrub hints";
+        hints.kind = ToolOption::Kind::Choice;
+        hints.choices = {"Full", "Keys only"};
+        hints.get = [&settings] { return double(int(settings.scrubHints)); };
+        hints.set = [&settings, save](double v) {
+            settings.scrubHints = Settings::ScrubHints(std::clamp(int(v), 0, 1));
+            save();
+        };
+        hints.enabled = [&settings] { return settings.scrubKeys; };
+        list.push_back(hints);
         return list;
     }
 

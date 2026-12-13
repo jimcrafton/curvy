@@ -22,6 +22,8 @@
 
 namespace curvy {
 
+    struct ScrubEntry;
+
     // A vector document: the graph of GraphDocument (its layers, groups and objects are nodes) plus one page (no artboards), the colour
     // mode, units, palettes and the trace layer.
     // @reflect ignore=true
@@ -323,6 +325,11 @@ namespace curvy {
         // The live one records no undo step (a drag: snapshot before, commitGraphEdit at the end).
         void setShapesColor(const std::vector<NodeRef>& shapes, LookKind kind, const std::optional<newui::Color>& color);
         void setShapesColorLive(const std::vector<NodeRef>& shapes, LookKind kind, const std::optional<newui::Color>& color);
+        // A scrub entry (scrubtags.h) set to a shown value: writeScrubValue, then everything that depends on the graph follows. The live one
+        // records no undo step (a held-key scrub: snapshot before, commitGraphEdit at the end); `start` is the colour's HSB when the scrub
+        // began. setScrubValue is one undo step ("Scrub <label>") from the colour as it is now.
+        void setScrubValueLive(const ScrubEntry& entry, double value, const newui::HSVColor& start);
+        void setScrubValue(const ScrubEntry& entry, double value);
         // Swaps the fill and stroke colours (none included) of every shape of `shapes`, as one undo step.
         void swapShapesColors(const std::vector<NodeRef>& shapes);
 

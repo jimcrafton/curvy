@@ -103,6 +103,8 @@ namespace curvy {
         // True when the key was used.
         virtual bool keyDown(const ToolKeyEvent&) { return false; }
         virtual bool keyUp(const ToolKeyEvent&) { return false; }
+        // Asked before the key map sees a key on the canvas: true takes the key from its command, so it reaches keyDown instead.
+        virtual bool claimsKey(const ToolKeyEvent&) const { return false; }
 
         // Drawn over the canvas, in its pixels, after the selection outline.
         virtual void paintOverlay(BLContext&) const {}

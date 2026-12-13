@@ -692,8 +692,16 @@ TEST_F(CanvasSelectTest, theSelectToolIsRegisteredAndCurrent) {
 
 TEST_F(CanvasSelectTest, theSelectToolOffersItsSettingsAsOptions) {
     std::vector<curvy::ToolOption> options = window().tools().find("select")->options();
-    ASSERT_EQ(options.size(), 4u);
+    ASSERT_EQ(options.size(), 6u);
     EXPECT_EQ(options[3].kind, curvy::ToolOption::Kind::Action);
+    EXPECT_EQ(options[4].id, "scrubKeys");
+    EXPECT_EQ(options[5].id, "scrubHints");
+    EXPECT_TRUE(options[5].enabled());
+    options[5].set(1.0);
+    EXPECT_EQ(settings_.scrubHints, curvy::Settings::ScrubHints::KeysOnly);
+    options[4].set(0.0);
+    EXPECT_FALSE(settings_.scrubKeys);
+    EXPECT_FALSE(options[5].enabled()) << "hints only matter while the keys scrub";
     EXPECT_EQ(options[0].id, "region");
     EXPECT_EQ(options[0].choices.size(), 4u);
     EXPECT_EQ(options[0].get(), 0.0);
@@ -715,7 +723,7 @@ TEST_F(CanvasSelectTest, theOptionsCardIsBuiltFromTheOptionsAndChangesTheSetting
     ASSERT_TRUE(window().showToolOptions("select", newui::Point(10.0f, 10.0f)));
     curvy::ToolOptionsCard& card = window().optionsCard();
     EXPECT_TRUE(card.isOpen());
-    EXPECT_EQ(card.rowCount(), 4u);
+    EXPECT_EQ(card.rowCount(), 6u);
     EXPECT_EQ(card.value(1), 1.0);
     for (std::size_t row = 0; row < card.rowCount(); ++row) {
         ASSERT_NE(card.controlOf(row), nullptr);
@@ -762,7 +770,7 @@ TEST_F(CanvasSelectTest, theCardIsAViewOfTheCanvasAndItsCloseButtonGivesTheKeysB
 TEST_F(CanvasSelectTest, theCardsSelectByRowHasTwoButtonsAndResetLeavesItAlone) {
     ASSERT_TRUE(window().showToolOptions("select", newui::Point(10.0f, 10.0f)));
     curvy::ToolOptionsCard& card = window().optionsCard();
-    ASSERT_EQ(card.rowCount(), 4u);
+    ASSERT_EQ(card.rowCount(), 6u);
     const newui::View* by = card.controlOf(3);
     ASSERT_NE(by, nullptr);
     EXPECT_EQ(by->name(), "option_selectBy");

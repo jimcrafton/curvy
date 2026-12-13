@@ -6,6 +6,7 @@
 #include "curvy/document/rendernode.h"
 #include "curvy/document/renderjob.h"
 #include "curvy/document/scattershapes.h"
+#include "curvy/document/scrubtags.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/shapegeometry.h"
 #include "curvy/document/swatchpalettes.h"
@@ -690,6 +691,18 @@ namespace curvy {
             }
         }
         graphChanged();
+    }
+
+    void SketchDocument::setScrubValueLive(const ScrubEntry& entry, double value, const newui::HSVColor& start) {
+        writeScrubValue(*this, entry, value, start);
+        graphChanged();
+    }
+
+    void SketchDocument::setScrubValue(const ScrubEntry& entry, double value) {
+        const newui::HSVColor start = entry.isColor() ? scrubColor(*this, entry).toHSV() : newui::HSVColor();
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        writeScrubValue(*this, entry, entry.fit(value, false), start);
+        commitGraphEdit(before, "Scrub " + entry.label);
     }
 
     void SketchDocument::setShapesColor(const std::vector<NodeRef>& shapes, LookKind kind, const std::optional<newui::Color>& color) {
