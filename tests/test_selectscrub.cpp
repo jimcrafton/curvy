@@ -1,0 +1,279 @@
+#include "curvy/document/scrubtags.h"
+#include "curvy/document/selectionmodel.h"
+#include "curvy/ui/canvas/canvasinputcontroller.h"
+#include "curvy/ui/tools/selectscrub.h"
+#include "testsupport.h"
+
+#include <newui/keyboard_constants.h>
+#include <newui/mouse_constants.h>
+#include <newui/rootview.h>
+#include <newui/uiinputmanager.h>
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <stdexcept>
+#include <string>
+
+namespace {
+
+    const newui::Color kRed(1.0f, 0.0f, 0.0f, 1.0f);
+    const newui::Color kBlack(0.0f, 0.0f, 0.0f, 1.0f);
+
+    // A red circle (centre 100, 100, radius 30) with a black stroke of width 4, and the Select tool current.
+    class SelectScrubTest : public curvytest::WorkspaceTest {
+    protected:
+        void SetUp() override {
+            WorkspaceTest::SetUp();
+            window().newDocument("Scrub", 612.0f, 792.0f);
+            frame_.rootView().updateLayout();
+            window().canvas().zoomToFit(1.0f);
+            const curvy::NodeRef layer = document().addLayer();
+            fill_ = document().addCircle(layer, 100.0f, 100.0f, 30.0f, kRed);
+            document().setShapesColor({fill_}, curvy::SketchDocument::LookKind::Stroke, kBlack);
+            document().setGraphParam(curvy::findInShape(document(), curvy::SelectionModel::Role::Stroke, fill_), "width", 4.0f);
+            ASSERT_EQ(controller().tools().current()->id(), "select");
+        }
+
+        curvy::SketchDocument& document() { return window().document(); }
+        curvy::SelectScrub& scrub() { return controller().selectTool().scrub(); }
+
+        curvy::CanvasInputController& controller() {
+            for (newui::Component* component : frame_.rootView().components()) {
+                if (auto* found = dynamic_cast<curvy::CanvasInputController*>(component)) {
+                    return *found;
+                }
+            }
+            throw std::runtime_error("the window has no CanvasInputController");
+        }
+
+        newui::Point at(double x, double y) {
+            const BLPoint p = window().canvas().toView(BLPoint(x, y));
+            return newui::Point(float(p.x), float(p.y));
+        }
+
+        void moveTo(const newui::Point& pt, std::uint32_t keys = 0) { controller().mouseMoved(pt, 0, keys); }
+        // The pointer rests on a document point long enough for the chip.
+        void restOn(double x, double y) {
+            moveTo(at(x, y));
+            scrub().settle();
+        }
+
+        bool keyDown(std::uint32_t vk, std::uint32_t mask = 0) { return window().canvas().filterKey(mask, vk); }
+        void keyUp(std::uint32_t vk) { controller().keyUp(vk); }
+
+        std::string chipKeys() {
+            std::string text;
+            for (const curvy::ScrubEntry& entry : scrub().entries()) {
+                text += entry.key;
+            }
+            return text;
+        }
+
+        curvy::ScrubEntry entry(char key, curvy::ShapePart part) {
+            for (const curvy::ScrubEntry& e : curvy::scrubEntries(document(), fill_, part)) {
+                if (e.key == key) {
+                    return e;
+                }
+            }
+            throw std::runtime_error(std::string("no scrub entry ") + key);
+        }
+
+        double value(char key, curvy::ShapePart part) { return curvy::scrubValue(document(), entry(key, part)); }
+
+        curvy::NodeRef fill_;
+    };
+
+}
+
+TEST_F(SelectScrubTest, theChipShowsTheRestingPartsKeysAndHidesOffTheShape) {
+    moveTo(at(100.0, 100.0));
+    EXPECT_EQ(curvy::ShapePart::Fill, scrub().part());
+    EXPECT_FALSE(scrub().chipShown()) << "not before the pointer has rested";
+    scrub().settle();
+    EXPECT_TRUE(scrub().chipShown());
+    EXPECT_EQ("ROHB", chipKeys());
+
+    restOn(130.0, 100.0);
+    EXPECT_EQ(curvy::ShapePart::Outline, scrub().part());
+    EXPECT_EQ("ROHW", chipKeys());
+
+    moveTo(at(400.0, 500.0));
+    EXPECT_FALSE(scrub().chipShown());
+    EXPECT_EQ(curvy::ShapePart::None, scrub().part());
+}
+
+TEST_F(SelectScrubTest, aNewPartHidesTheChipUntilThePointerRestsAgain) {
+    restOn(100.0, 100.0);
+    ASSERT_TRUE(scrub().chipShown());
+    moveTo(at(101.0, 100.0));
+    EXPECT_TRUE(scrub().chipShown()) << "the same part keeps it";
+    moveTo(at(130.0, 100.0));
+    EXPECT_FALSE(scrub().chipShown());
+}
+
+TEST_F(SelectScrubTest, theChipsKeysAreClaimedFromTheKeyMapOnlyWhileItShows) {
+    curvy::Tool& tool = *controller().tools().current();
+    curvy::ToolKeyEvent b{newui::vkLetterB, 0};
+    EXPECT_FALSE(tool.claimsKey(b)) << "no chip: B is Freehand";
+    restOn(100.0, 100.0);
+    EXPECT_TRUE(tool.claimsKey(b));
+    EXPECT_FALSE(tool.claimsKey(curvy::ToolKeyEvent{newui::vkLetterW, 0})) << "W belongs to the outline, not the fill";
+    EXPECT_FALSE(tool.claimsKey(curvy::ToolKeyEvent{newui::vkLetterB, newui::kmCtrl})) << "Ctrl and Alt keep their commands";
+    EXPECT_TRUE(tool.claimsKey(curvy::ToolKeyEvent{newui::vkLetterB, newui::kmShift})) << "Shift snaps";
+
+    settings_.scrubKeys = false;
+    EXPECT_FALSE(tool.claimsKey(b)) << "switched off";
+}
+
+TEST_F(SelectScrubTest, aClaimedKeyGoesPastTheHotkeysToTheCanvas) {
+    newui::UIInputManager& input = newui::UIInputManager::instance();
+    frame_.rootView().setFocusedSubView(&window().canvas());
+    EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), 0, newui::vkLetterB)) << "no chip: the Freehand command takes B";
+    EXPECT_EQ(controller().tools().current()->id(), "pencil");
+    controller().tools().setCurrent("select");
+
+    restOn(100.0, 100.0);
+    EXPECT_FALSE(input.routeHotkeyDown(&frame_.rootView(), 0, newui::vkLetterB)) << "the chip's B is not a hotkey";
+    EXPECT_EQ(controller().tools().current()->id(), "select");
+
+    settings_.scrubKeys = false;
+    EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), 0, newui::vkLetterB)) << "scrub keys off: the key map has it";
+    EXPECT_EQ(controller().tools().current()->id(), "pencil");
+}
+
+TEST_F(SelectScrubTest, holdingAKeyAndMovingSidewaysScrubsAndTheReleaseIsOneUndoStep) {
+    restOn(100.0, 100.0);
+    const newui::Point start = at(100.0, 100.0);
+    const std::size_t depth = document().undoStack().depth();
+    EXPECT_DOUBLE_EQ(100.0, value('O', curvy::ShapePart::Fill));
+
+    EXPECT_TRUE(keyDown(newui::vkLetterO));
+    EXPECT_TRUE(scrub().scrubbing());
+    EXPECT_TRUE(keyDown(newui::vkLetterO)) << "the held key's repeats are used";
+    moveTo(newui::Point(start.x - 50.0f, start.y + 40.0f));
+    EXPECT_NEAR(80.0, value('O', curvy::ShapePart::Fill), 0.5) << "0.4% a pixel, sideways only";
+    moveTo(newui::Point(start.x - 100.0f, start.y));
+    EXPECT_NEAR(60.0, value('O', curvy::ShapePart::Fill), 0.5);
+    EXPECT_EQ(depth, document().undoStack().depth()) << "no step while scrubbing";
+
+    keyUp(newui::vkLetterO);
+    EXPECT_FALSE(scrub().scrubbing());
+    EXPECT_EQ(depth + 1, document().undoStack().depth());
+    EXPECT_NEAR(60.0, value('O', curvy::ShapePart::Fill), 0.5);
+    document().undoStack().undo();
+    EXPECT_DOUBLE_EQ(100.0, value('O', curvy::ShapePart::Fill));
+}
+
+TEST_F(SelectScrubTest, escapePutsTheValueBackAndMakesNoStep) {
+    restOn(130.0, 100.0);
+    const newui::Point start = at(130.0, 100.0);
+    const std::size_t depth = document().undoStack().depth();
+    ASSERT_TRUE(keyDown(newui::vkLetterW));
+    moveTo(newui::Point(start.x + 50.0f, start.y));
+    EXPECT_NEAR(8.0, value('W', curvy::ShapePart::Outline), 0.05) << "0.08 pt a pixel from 4";
+    EXPECT_TRUE(keyDown(newui::vkEscape));
+    EXPECT_FALSE(scrub().scrubbing());
+    EXPECT_DOUBLE_EQ(4.0, value('W', curvy::ShapePart::Outline));
+    keyUp(newui::vkLetterW);
+    EXPECT_EQ(depth, document().undoStack().depth());
+}
+
+TEST_F(SelectScrubTest, theCardPutsTheThumbUnderThePointerAndStaysPut) {
+    restOn(100.0, 100.0);
+    const newui::Point start = at(100.0, 100.0);
+    ASSERT_TRUE(keyDown(newui::vkLetterH));
+    const std::optional<newui::Point> thumb = scrub().thumbCentre();
+    ASSERT_TRUE(thumb.has_value());
+    EXPECT_NEAR(start.x, thumb->x, 0.5) << "hue 0: the thumb at the track's left end, under the pointer";
+    EXPECT_NEAR(start.y, thumb->y, 0.5);
+
+    const newui::Rect card = scrub().cardBounds();
+    moveTo(newui::Point(start.x + 90.0f, start.y + 25.0f));
+    EXPECT_EQ(card.left(), scrub().cardBounds().left()) << "the card does not follow the pointer";
+    EXPECT_EQ(card.top(), scrub().cardBounds().top());
+    EXPECT_GT(scrub().thumbCentre()->x, thumb->x) << "the thumb moves with the value";
+    keyUp(newui::vkLetterH);
+}
+
+TEST_F(SelectScrubTest, theCardStaysInsideTheCanvasNearItsEdges) {
+    const newui::Rect client = window().canvas().getClientBounds();
+    const auto inside = [&client](const newui::Rect& r) {
+        return r.left() >= 0.0f && r.top() >= 0.0f && r.right() <= client.width() && r.bottom() <= client.height();
+    };
+    restOn(100.0, 100.0);
+    ASSERT_TRUE(keyDown(newui::vkLetterO));
+    const newui::Point start = at(100.0, 100.0);
+    EXPECT_TRUE(inside(scrub().cardBounds())) << "opacity 100%: the thumb is at the track's right end";
+    if (start.x < 250.0f) {
+        EXPECT_FLOAT_EQ(4.0f, scrub().cardBounds().left()) << "moved right only as far as it had to";
+    } else {
+        EXPECT_NEAR(start.x, scrub().thumbCentre()->x, 0.5);
+    }
+    keyUp(newui::vkLetterO);
+
+    const newui::Point corner = at(100.0, 100.0);
+    window().canvas().panBy(client.width() - 3.0f - corner.x, client.height() - 3.0f - corner.y);
+    ASSERT_NEAR(client.width() - 3.0f, at(100.0, 100.0).x, 0.5);
+    restOn(100.0, 100.0);
+    ASSERT_TRUE(scrub().chipShown());
+    ASSERT_TRUE(keyDown(newui::vkLetterH));
+    EXPECT_TRUE(inside(scrub().cardBounds())) << "hue 0 at the bottom right corner";
+    keyUp(newui::vkLetterH);
+}
+
+TEST_F(SelectScrubTest, shiftSnapsAndTheRangeHolds) {
+    restOn(130.0, 100.0);
+    const newui::Point start = at(130.0, 100.0);
+    ASSERT_TRUE(keyDown(newui::vkLetterW));
+    moveTo(newui::Point(start.x + 30.0f, start.y), newui::kmShift);
+    EXPECT_DOUBLE_EQ(8.0, value('W', curvy::ShapePart::Outline)) << "6.4 snaps to 8 of 1 2 4 8 16 32";
+    moveTo(newui::Point(start.x - 400.0f, start.y));
+    EXPECT_DOUBLE_EQ(0.5, value('W', curvy::ShapePart::Outline)) << "the width's minimum";
+    keyUp(newui::vkLetterW);
+}
+
+TEST_F(SelectScrubTest, theHueScrubsTheColourAsAWhole) {
+    restOn(100.0, 100.0);
+    const newui::Point start = at(100.0, 100.0);
+    ASSERT_TRUE(keyDown(newui::vkLetterH));
+    moveTo(newui::Point(start.x + 120.0f, start.y));
+    keyUp(newui::vkLetterH);
+    EXPECT_NEAR(120.0, value('H', curvy::ShapePart::Fill), 0.5) << "red moved to green";
+    EXPECT_NEAR(100.0, value('B', curvy::ShapePart::Fill), 0.5);
+}
+
+TEST_F(SelectScrubTest, aPressOrAnotherToolHidesTheChip) {
+    restOn(100.0, 100.0);
+    controller().mouseMoved(at(100.0, 100.0), newui::mbmLeftButton, 0);
+    EXPECT_FALSE(scrub().chipShown()) << "a drag is not a rest";
+
+    restOn(100.0, 100.0);
+    controller().tools().setCurrent("pencil");
+    EXPECT_FALSE(scrub().chipShown());
+}
+
+TEST_F(SelectScrubTest, anExpressionDrivenParameterIsShownButNotClaimed) {
+    document().setGraphExpression(fill_, "opacity", "0.5");
+    restOn(100.0, 100.0);
+    EXPECT_NE(std::string::npos, chipKeys().find('O'));
+    EXPECT_FALSE(controller().tools().current()->claimsKey(curvy::ToolKeyEvent{newui::vkLetterO, 0}));
+    EXPECT_FALSE(keyDown(newui::vkLetterO));
+}
+
+TEST_F(SelectScrubTest, theSettingsKeepScrubKeysAndHints) {
+    settings_.scrubKeys = false;
+    settings_.scrubHints = curvy::Settings::ScrubHints::KeysOnly;
+    curvy::Settings read;
+    read.fromText(settings_.toText());
+    EXPECT_FALSE(read.scrubKeys);
+    EXPECT_EQ(curvy::Settings::ScrubHints::KeysOnly, read.scrubHints);
+}
+
+TEST_F(SelectScrubTest, aScriptSetsAScrubValueAsOneUndoStep) {
+    const std::size_t depth = document().undoStack().depth();
+    document().setScrubValue(entry('B', curvy::ShapePart::Fill), 50.0);
+    EXPECT_EQ(depth + 1, document().undoStack().depth());
+    EXPECT_NEAR(50.0, value('B', curvy::ShapePart::Fill), 0.5);
+    EXPECT_NEAR(0.0, value('H', curvy::ShapePart::Fill), 0.5);
+}

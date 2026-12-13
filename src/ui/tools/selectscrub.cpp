@@ -1,0 +1,428 @@
+#include "curvy/ui/tools/selectscrub.h"
+
+#include "curvy/document/selectionmodel.h"
+#include "curvy/document/sketchdocument.h"
+#include "curvy/services/settings.h"
+#include "curvy/ui/canvas/canvasview.h"
+#include "curvy/ui/tools/selecttool.h"
+#include "curvy/ui/workspace/theme.h"
+#include "curvy/ui/workspace/uifont.h"
+
+#include <newui/font.h>
+#include <newui/fontmanager.h>
+#include <newui/keyboard_constants.h>
+#include <newui/runloop.h>
+
+#include <algorithm>
+#include <cctype>
+#include <chrono>
+#include <cmath>
+#include <limits>
+
+namespace curvy {
+
+    using namespace newui;
+
+    namespace {
+
+        constexpr float kChipHeight = 24.0f;
+        constexpr float kChipPad = 8.0f;
+        constexpr float kKeySize = 18.0f;
+        constexpr float kChipOffset = 20.0f;
+        constexpr float kCardWidth = 250.0f;
+        constexpr float kCardHeight = 50.0f;
+        constexpr float kCardMargin = 4.0f;
+        constexpr float kTrackInset = 12.0f;
+        constexpr float kTrackTop = 34.0f;
+        constexpr float kTrackHeight = 6.0f;
+        constexpr float kThumbRadius = 7.0f;
+
+        // Keeps [at, at + size) inside [0, limit) with a margin; when it cannot fit, its start stays at the margin.
+        float clampedStart(float at, float size, float limit) {
+            return std::max(kCardMargin, std::min(at, limit - size - kCardMargin));
+        }
+
+        BLRgba32 rgb(std::uint32_t value, std::uint32_t alpha = 255) { return BLRgba32(Theme::argb(value, alpha)); }
+
+        std::uint32_t vkOf(char key) {
+            if (key >= 'A' && key <= 'Z') {
+                return std::uint32_t(vkLetterA) + std::uint32_t(key - 'A');
+            }
+            if (key >= '0' && key <= '9') {
+                return std::uint32_t(vkNumber0) + std::uint32_t(key - '0');
+            }
+            return 0;
+        }
+
+        std::string lowered(std::string text) {
+            for (char& c : text) {
+                c = char(std::tolower(static_cast<unsigned char>(c)));
+            }
+            return text;
+        }
+
+        const char* partName(ShapePart part) { return part == ShapePart::Outline ? "Outline" : "Fill"; }
+
+        void text(BLContext& ctx, const Font& font, float x, float y, const std::string& value) {
+            BLFont* blFont = font.blFont();
+            if (blFont != nullptr && blFont->is_valid()) {
+                ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(double(x), double(y))), *blFont, value.c_str(), value.size());
+            }
+        }
+
+    }
+
+    SelectScrub::SelectScrub(const ToolContext& context) : context_(context) {}
+
+    SelectScrub::~SelectScrub() {
+        stopRest();
+    }
+
+    bool SelectScrub::mayShow() const {
+        return context_.settings.scrubKeys && context_.documentOpen() && !context_.graphShown() && !context_.menuOpen();
+    }
+
+    void SelectScrub::restartRest() {
+        stopRest();
+        RunLoop& loop = RunLoop::current();
+        if (loop.isRunning()) {
+            timer_ = loop.postDelayed(this, std::chrono::milliseconds(restMs), [this]() {
+                timer_ = 0;
+                settle();
+                return true;
+            });
+        }
+    }
+
+    void SelectScrub::stopRest() {
+        if (timer_ != 0) {
+            RunLoop::current().cancelDelayed(timer_);
+            timer_ = 0;
+        }
+    }
+
+    void SelectScrub::hover(const Point& view) {
+        if (scrubbing_) {
+            return;
+        }
+        pointer_ = view;
+        if (!mayShow()) {
+            hide();
+            return;
+        }
+        const std::optional<ShapeHit> hit = pickableShapeAt(context_, view);
+        const ShapePart part = hit.has_value() && !hit->key.empty() ? context_.canvas.partAt(*hit, view) : ShapePart::None;
+        if (part == ShapePart::None) {
+            hide();
+            return;
+        }
+        if (hit->key == shapeKey_ && part == part_) {
+            if (chip_) {
+                context_.canvas.style().markDirty();   // the chip follows the pointer
+            }
+            return;
+        }
+        shapeKey_ = hit->key;
+        shape_ = hit->shape;
+        part_ = part;
+        chip_ = false;
+        entries_.clear();
+        context_.canvas.style().markDirty();
+        restartRest();
+    }
+
+    void SelectScrub::settle() {
+        if (scrubbing_ || part_ == ShapePart::None || !mayShow()) {
+            return;
+        }
+        node_ = context_.document.nodeForShapeKey(shapeKey_);
+        entries_ = node_.valid() ? scrubEntries(context_.document, node_, part_) : std::vector<ScrubEntry>();
+        chip_ = !entries_.empty();
+        context_.canvas.style().markDirty();
+    }
+
+    void SelectScrub::hide() {
+        stopRest();
+        if (chip_ || part_ != ShapePart::None) {
+            context_.canvas.style().markDirty();
+        }
+        chip_ = false;
+        part_ = ShapePart::None;
+        shapeKey_.clear();
+        node_ = NodeRef();
+        entries_.clear();
+    }
+
+    const ScrubEntry* SelectScrub::entryFor(const ToolKeyEvent& key) const {
+        for (const ScrubEntry& entry : entries_) {
+            if (vkOf(entry.key) == key.vk) {
+                return &entry;
+            }
+        }
+        return nullptr;
+    }
+
+    bool SelectScrub::claims(const ToolKeyEvent& key) const {
+        if (scrubbing_) {
+            return true;   // nothing else runs while a key is held for a scrub
+        }
+        if (!chip_ || !mayShow() || (key.mask & (kmCtrl | kmAlt)) != 0) {
+            return false;
+        }
+        const ScrubEntry* entry = entryFor(key);
+        return entry != nullptr && !entry->expression;
+    }
+
+    bool SelectScrub::keyDown(const ToolKeyEvent& key) {
+        if (scrubbing_) {
+            if (key.vk == vkEscape) {
+                finish(false);
+                context_.say(scrubbed_.label + " put back");
+            }
+            return true;
+        }
+        if (!claims(key)) {
+            const ScrubEntry* entry = chip_ ? entryFor(key) : nullptr;
+            if (entry != nullptr && entry->expression && (key.mask & (kmCtrl | kmAlt)) == 0) {
+                context_.say(entry->label + " is driven by an expression, so it is not scrubbed");
+            }
+            return false;
+        }
+        heldVk_ = key.vk;
+        begin(*entryFor(key));
+        return true;
+    }
+
+    bool SelectScrub::keyUp(const ToolKeyEvent& key) {
+        if (!scrubbing_ || key.vk != heldVk_) {
+            return false;
+        }
+        finish(true);
+        return true;
+    }
+
+    void SelectScrub::begin(const ScrubEntry& entry) {
+        stopRest();
+        SketchDocument& document = context_.document;
+        scrubbed_ = entry;
+        anchor_ = pointer_;
+        startValue_ = value_ = raw_ = scrubValue(document, entry);
+        startColor_ = entry.isColor() ? scrubColor(document, entry).toHSV() : HSVColor();
+        before_ = document.snapshotGraph();
+        drag_.start(pointer_.x, startValue_);
+        scrubbing_ = true;
+        context_.say(std::string(partName(part_)) + ": " + entry.label + " " + entry.format(value_) +
+                     " - move sideways, Shift snaps, release keeps, Esc puts it back");
+        context_.canvas.style().markDirty();
+    }
+
+    void SelectScrub::move(const Point& view, std::uint32_t keys) {
+        pointer_ = view;
+        if (!scrubbing_) {
+            return;
+        }
+        const double lowest = scrubbed_.minimum.value_or(-std::numeric_limits<double>::max());
+        const double highest = scrubbed_.maximum.value_or(std::numeric_limits<double>::max());
+        if (const std::optional<double> moved = drag_.move(view.x, 0, scrubbed_.rate, lowest, highest)) {
+            raw_ = *moved;
+        }
+        const double value = scrubbed_.fit(raw_, (keys & kmShift) != 0);
+        if (value != value_) {
+            value_ = value;
+            context_.document.setScrubValueLive(scrubbed_, value_, startColor_);
+        }
+        context_.canvas.style().markDirty();
+    }
+
+    void SelectScrub::finish(bool keep) {
+        if (!scrubbing_) {
+            return;
+        }
+        scrubbing_ = false;
+        drag_.stop();
+        SketchDocument& document = context_.document;
+        if (keep) {
+            document.commitGraphEdit(before_, "Scrub " + scrubbed_.label);
+            context_.say(scrubbed_.label + " " + scrubbed_.format(value_));
+        } else if (value_ != startValue_) {
+            document.restoreGraph(before_);
+            value_ = startValue_;
+        }
+        before_ = jitnodes::GraphSnapshot();
+        if (chip_ && node_.valid() && document.hasNode(node_)) {
+            entries_ = scrubEntries(document, node_, part_);
+        }
+        context_.canvas.style().markDirty();
+    }
+
+    void SelectScrub::cancel() {
+        finish(false);
+        hide();
+    }
+
+    void SelectScrub::paint(BLContext& ctx) const {
+        if (part_ == ShapePart::None || (!scrubbing_ && (!chip_ || !mayShow()))) {
+            return;
+        }
+        paintPart(ctx);
+        if (scrubbing_) {
+            paintCard(ctx);
+        } else {
+            paintChip(ctx);
+        }
+    }
+
+    void SelectScrub::paintPart(BLContext& ctx) const {
+        const jitnodes::GeometryHandle artwork = context_.document.artwork();
+        if (artwork == nullptr || shape_ >= artwork->shapes().size() || std::string(artwork->shapes()[shape_].key) != shapeKey_) {
+            return;
+        }
+        const BLPoint origin = context_.canvas.toView(BLPoint(0.0, 0.0));
+        const BLPath path = ShapeGeometry(*artwork).path(artwork->shapes()[shape_], origin.x, origin.y, double(context_.canvas.zoom()));
+        const std::uint32_t amber = Theme::current().highlight;
+        if (part_ == ShapePart::Fill) {
+            ctx.fill_path(path, rgb(amber, 0x22));
+        }
+        BLStrokeOptions options;
+        options.width = 2.0;
+        options.dash_array.append(5.0);
+        options.dash_array.append(4.0);
+        ctx.set_stroke_options(options);
+        ctx.stroke_path(path, rgb(amber));
+        ctx.set_stroke_options(BLStrokeOptions());
+        ctx.set_stroke_width(1.0);
+    }
+
+    void SelectScrub::paintChip(BLContext& ctx) const {
+        const Theme& theme = Theme::current();
+        const Font font = uiFont(11.0f);
+        const bool full = context_.settings.scrubHints == Settings::ScrubHints::Full;
+        const std::string title = partName(part_);
+
+        float width = kChipPad;
+        if (full) {
+            width += font.measureText(title).width + kChipPad;
+        }
+        for (const ScrubEntry& entry : entries_) {
+            width += kKeySize + 4.0f;
+            if (full) {
+                width += font.measureText(lowered(entry.label)).width + kChipPad;
+            }
+        }
+        width += kChipPad - 4.0f;
+
+        const Rect client = context_.canvas.getClientBounds();
+        float x = pointer_.x + kChipOffset;
+        float y = pointer_.y + kChipOffset;
+        if (x + width > client.width()) {
+            x = pointer_.x - kChipOffset - width;
+        }
+        if (y + kChipHeight > client.height()) {
+            y = pointer_.y - kChipOffset - kChipHeight;
+        }
+
+        ctx.set_fill_style(rgb(theme.bgSurface, 0xF0));
+        ctx.fill_round_rect(BLRoundRect(double(x), double(y), double(width), double(kChipHeight), 6.0));
+        ctx.set_stroke_width(1.0);
+        ctx.stroke_round_rect(BLRoundRect(double(x) + 0.5, double(y) + 0.5, double(width) - 1.0, double(kChipHeight) - 1.0, 6.0), rgb(theme.border));
+
+        const float baseline = y + 16.0f;
+        float at = x + kChipPad;
+        if (full) {
+            ctx.set_fill_style(rgb(theme.highlight));
+            text(ctx, font, at, baseline, title);
+            at += font.measureText(title).width + kChipPad;
+        }
+        for (const ScrubEntry& entry : entries_) {
+            const std::uint32_t alpha = entry.expression ? 0x70 : 0xFF;
+            const float top = y + (kChipHeight - kKeySize) * 0.5f;
+            ctx.set_fill_style(rgb(theme.slot, alpha));
+            ctx.fill_round_rect(BLRoundRect(double(at), double(top), double(kKeySize), double(kKeySize), 4.0));
+            ctx.stroke_round_rect(BLRoundRect(double(at) + 0.5, double(top) + 0.5, double(kKeySize) - 1.0, double(kKeySize) - 1.0, 4.0), rgb(theme.border, alpha));
+            const std::string key(1, entry.key);
+            ctx.set_fill_style(rgb(theme.textPrimary, alpha));
+            text(ctx, font, at + (kKeySize - font.measureText(key).width) * 0.5f, baseline, key);
+            at += kKeySize + 4.0f;
+            if (full) {
+                const std::string label = lowered(entry.label);
+                ctx.set_fill_style(rgb(entry.expression ? theme.expression : theme.textMuted));
+                text(ctx, font, at, baseline, label);
+                at += font.measureText(label).width + kChipPad;
+            }
+        }
+    }
+
+    std::optional<double> SelectScrub::fraction(double value) const {
+        if (!scrubbed_.minimum.has_value() || !scrubbed_.maximum.has_value() || *scrubbed_.maximum <= *scrubbed_.minimum) {
+            return std::nullopt;
+        }
+        return std::clamp((value - *scrubbed_.minimum) / (*scrubbed_.maximum - *scrubbed_.minimum), 0.0, 1.0);
+    }
+
+    Rect SelectScrub::cardBounds() const {
+        const Rect client = context_.canvas.getClientBounds();
+        const float span = kCardWidth - 2.0f * kTrackInset;
+        float x = anchor_.x - kCardWidth * 0.5f;
+        float y = anchor_.y - kCardHeight * 0.5f;
+        if (const std::optional<double> start = fraction(startValue_)) {
+            x = anchor_.x - kTrackInset - span * float(*start);
+            y = anchor_.y - kTrackTop - kTrackHeight * 0.5f;
+        }
+        return Rect(clampedStart(x, kCardWidth, client.width()), clampedStart(y, kCardHeight, client.height()), kCardWidth, kCardHeight);
+    }
+
+    std::optional<Point> SelectScrub::thumbCentre() const {
+        const std::optional<double> now = fraction(value_);
+        if (!scrubbing_ || !now) {
+            return std::nullopt;
+        }
+        const Rect card = cardBounds();
+        const float span = kCardWidth - 2.0f * kTrackInset;
+        return Point(card.left() + kTrackInset + span * float(*now), card.top() + kTrackTop + kTrackHeight * 0.5f);
+    }
+
+    void SelectScrub::paintCard(BLContext& ctx) const {
+        const Theme& theme = Theme::current();
+        const Font font = uiFont(11.0f);
+        const Rect card = cardBounds();
+        const float x = card.left();
+        const float y = card.top();
+
+        ctx.set_fill_style(rgb(theme.bgSurface, 0xF0));
+        ctx.fill_round_rect(BLRoundRect(double(x), double(y), double(kCardWidth), double(kCardHeight), 10.0));
+        ctx.set_stroke_width(1.0);
+        ctx.stroke_round_rect(BLRoundRect(double(x) + 0.5, double(y) + 0.5, double(kCardWidth) - 1.0, double(kCardHeight) - 1.0, 10.0), rgb(theme.border));
+
+        const float baseline = y + 20.0f;
+        if (context_.settings.scrubHints == Settings::ScrubHints::Full) {
+            ctx.set_fill_style(rgb(theme.textPrimary));
+            text(ctx, font, x + 12.0f, baseline, std::string(partName(part_)) + " \xC2\xB7 " + scrubbed_.label);
+        } else {
+            const std::string key(1, scrubbed_.key);
+            ctx.set_fill_style(rgb(theme.highlight));
+            ctx.fill_round_rect(BLRoundRect(double(x) + 12.0, double(baseline) - 14.0, double(kKeySize), double(kKeySize), 4.0));
+            ctx.set_fill_style(rgb(theme.onAccent));
+            text(ctx, font, x + 12.0f + (kKeySize - font.measureText(key).width) * 0.5f, baseline, key);
+        }
+        const std::string shown = scrubbed_.format(value_);
+        ctx.set_fill_style(rgb(theme.highlight));
+        text(ctx, font, x + kCardWidth - 12.0f - font.measureText(shown).width, baseline, shown);
+
+        const std::optional<Point> thumb = thumbCentre();
+        if (!thumb) {
+            return;   // no range to show the value against
+        }
+        const double left = double(x + kTrackInset);
+        const double span = double(kCardWidth - 2.0f * kTrackInset);
+        const double trackY = double(y + kTrackTop);
+        ctx.set_fill_style(rgb(theme.slot));
+        ctx.fill_round_rect(BLRoundRect(left, trackY, span, double(kTrackHeight), double(kTrackHeight) * 0.5));
+        ctx.set_fill_style(rgb(theme.highlight));
+        ctx.fill_round_rect(BLRoundRect(left, trackY, double(thumb->x) - left, double(kTrackHeight), double(kTrackHeight) * 0.5));
+        ctx.fill_circle(BLCircle(double(thumb->x), double(thumb->y), double(kThumbRadius)));
+        ctx.set_stroke_width(2.0);
+        ctx.stroke_circle(BLCircle(double(thumb->x), double(thumb->y), double(kThumbRadius)), rgb(theme.bgSurface));
+        ctx.set_stroke_width(1.0);
+    }
+
+}
