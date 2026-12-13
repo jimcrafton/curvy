@@ -471,6 +471,40 @@ TEST_F(NodePanelTest, onlyAScalarRowCanBeDragged) {
     EXPECT_FLOAT_EQ(window().document().node(layer_).getFloat("opacity"), 0.5f) << "typing still works";
 }
 
+TEST_F(NodePanelTest, aParameterTagTypedInTheTagFieldIsOneUndoStepAndIsSavedAndLoaded) {
+    curvy::NodePanel& panel = window().nodePanel();
+    curvy::SketchDocument& document = window().document();
+    const std::vector<std::string> nodeTags = document.node(layer_).tags();
+    std::string text;
+    for (const std::string& tag : nodeTags) {
+        text += tag + " ";
+    }
+    panel.show(layer_);
+    const std::size_t steps = document.undoStack().depth();
+    panel.retag(text + "opacity.scrub:O opacity.snaps:0,50,100");
+    EXPECT_EQ(nodeTags, document.node(layer_).tags()) << "the node's own tags stay";
+    EXPECT_EQ((std::vector<std::string>{"scrub:O", "snaps:0,50,100"}), document.node(layer_).userParamTags("opacity"))
+        << "a parameter's tag keeps its commas";
+    panel.retag(text + "opacity.scrub:O opacity.hot");
+    EXPECT_EQ((std::vector<std::string>{"scrub:O", "hot"}), document.node(layer_).userParamTags("opacity"));
+    EXPECT_EQ(steps + 2, document.undoStack().depth());
+
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "curvyParamTags.curvy";
+    ASSERT_TRUE(document.save(file.u8string()));
+    document.undoStack().undo();
+    EXPECT_EQ((std::vector<std::string>{"scrub:O", "snaps:0,50,100"}), document.node(layer_).userParamTags("opacity"));
+    document.undoStack().undo();
+    EXPECT_TRUE(document.node(layer_).userParamTags("opacity").empty());
+
+    ASSERT_TRUE(document.load(file.u8string())) << document.lastError();
+    std::filesystem::remove(file);
+    const curvy::NodeRef layer = document.childrenOf()[0];
+    EXPECT_EQ((std::vector<std::string>{"scrub:O", "hot"}), document.node(layer).userParamTags("opacity"));
+    EXPECT_TRUE(document.node(layer).hasParamTag("opacity", "unit:0.01")) << "the declared tags come from the type";
+    panel.show(layer);
+    EXPECT_NE(std::string::npos, panel.tagsText().find("opacity.scrub:O opacity.hot"));
+}
+
 TEST_F(NodePanelTest, aLayerOfTheOpenedSampleShowsOpacityAndBlend) {
     const std::string sample = (std::filesystem::path(__FILE__).parent_path().parent_path() / "Resources" / "samples" / "layersAndGroups.curvy").u8string();
     ASSERT_TRUE(window().document().load(sample)) << window().document().lastError();

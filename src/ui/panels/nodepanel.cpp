@@ -460,6 +460,11 @@ namespace curvy {
                 for (const std::string& tag : shown->tags()) {
                     text += (text.empty() ? "" : " ") + tag;
                 }
+                for (const std::string& param : shown->floatNames()) {
+                    for (const std::string& tag : shown->userParamTags(param)) {
+                        text += (text.empty() ? "" : " ") + param + "." + tag;
+                    }
+                }
             }
             tags->setText(utf8ToWide(text));
             tags->setEnabled(shown != nullptr);
@@ -674,17 +679,32 @@ namespace curvy {
             show(node_);
             return;
         }
+        const jitnodes::Node& shown = graph().node(node_);
         std::vector<std::string> words;
-        std::string spaced = text;
-        std::replace(spaced.begin(), spaced.end(), ',', ' ');
-        std::istringstream in(spaced);
+        std::map<std::string, std::vector<std::string>> paramTags;
+        const auto keep = [](std::vector<std::string>& into, const std::string& tag) {
+            if (!tag.empty() && std::find(into.begin(), into.end(), tag) == into.end()) {
+                into.push_back(tag);
+            }
+        };
+        std::istringstream in(text);
         for (std::string word; in >> word;) {
-            if (std::find(words.begin(), words.end(), word) == words.end()) {
-                words.push_back(word);
+            const std::size_t dot = word.find('.');
+            const std::size_t colon = word.find(':');
+            const std::size_t comma = word.find(',');
+            const bool forParam = dot != std::string::npos && dot > 0 && dot + 1 < word.size() && (colon == std::string::npos || dot < colon) &&
+                                  (comma == std::string::npos || dot < comma) && shown.hasFloat(word.substr(0, dot));
+            if (forParam) {
+                keep(paramTags[word.substr(0, dot)], word.substr(dot + 1));   // keeps its commas: snaps:1,2,4
+                continue;
+            }
+            std::istringstream parts(word);
+            for (std::string part; std::getline(parts, part, ',');) {
+                keep(words, part);
             }
         }
         try {
-            graph().setGraphTags(node_, words);
+            graph().setGraphTags(node_, words, paramTags);
             onEdited(*this);
         } catch (const std::exception& error) {
             onRefused(*this, error.what());
@@ -1452,6 +1472,11 @@ namespace curvy {
 
     std::string NodePanel::name() const {
         const TextField* f = field("graphNameField");
+        return f != nullptr ? wideToUtf8(f->text()) : "";
+    }
+
+    std::string NodePanel::tagsText() const {
+        const TextField* f = field("graphTagsField");
         return f != nullptr ? wideToUtf8(f->text()) : "";
     }
 

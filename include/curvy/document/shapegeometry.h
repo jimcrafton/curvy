@@ -12,6 +12,9 @@
 
 namespace curvy {
 
+    // Which part of a shape a point is on: its outline (the stroke) or its fill.
+    enum class ShapePart { None, Outline, Fill };
+
     // @reflect ignore=true
     struct ShapeHit {
         std::size_t shape = 0;       // ordinal in geometry.shapes()
@@ -38,6 +41,10 @@ namespace curvy {
         // The topmost shape (drawn last) that covers (x, y), in the geometry's own units: inside its fill, or within `tolerance` of its stroke
         // (a stroke thinner than twice the tolerance counts as that wide). A shape with neither a fill nor a stroke is not hit.
         std::optional<ShapeHit> hitAt(float x, float y, float tolerance) const;
+        // Which part of shape `shape` (an ordinal in geometry.shapes()) lies under (x, y): the outline when it has a stroke and the point is within
+        // half the stroke's width plus `tolerance` of it; otherwise the fill when the shape is closed, has a fill and the point is inside it by its
+        // fill rule (even-odd or non-zero); else None.
+        ShapePart partAt(std::size_t shape, float x, float y, float tolerance) const;
 
         // The keys of the shapes a region takes, in drawing order, each once. `polygon` is the region in the geometry's units (a rectangle, an
         // ellipse, a freehand loop and a polygon are all this), filled with the even-odd rule and closed by itself. A shape with neither a fill

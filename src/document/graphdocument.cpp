@@ -977,6 +977,55 @@ namespace curvy {
         commitGraphEdit(before, "Change Tags");
     }
 
+    void GraphDocument::setGraphTags(const NodeRef& ref, const std::vector<std::string>& tags, const std::map<std::string, std::vector<std::string>>& paramTags) {
+        if (!hasNode(ref)) {
+            throw std::runtime_error("no such node");
+        }
+        jitnodes::Node& target = node(ref);
+        for (const auto& [param, added] : paramTags) {
+            if (!target.hasFloat(param)) {
+                throw std::runtime_error("the node has no number parameter '" + param + "'");
+            }
+        }
+        bool same = target.tags() == tags;
+        for (const std::string& param : target.floatNames()) {
+            const auto it = paramTags.find(param);
+            const std::vector<std::string> wanted = it != paramTags.end() ? it->second : std::vector<std::string>();
+            same = same && target.userParamTags(param) == wanted;
+        }
+        if (same) {
+            return;
+        }
+        if (target.tags() != tags) {
+            if (const std::string why = refuseTagEdit(ref, tags); !why.empty()) {
+                throw std::runtime_error(why);
+            }
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        target.setTags(tags);
+        for (const std::string& param : target.floatNames()) {
+            const auto it = paramTags.find(param);
+            target.setParamTags(param, it != paramTags.end() ? it->second : std::vector<std::string>());
+        }
+        networkOf(ref.scope).markDirty(ref.id);
+        commitGraphEdit(before, "Change Tags");
+    }
+
+    void GraphDocument::setGraphParamTags(const NodeRef& ref, const std::string& param, const std::vector<std::string>& tags) {
+        if (!hasNode(ref)) {
+            throw std::runtime_error("no such node");
+        }
+        const jitnodes::Node& target = node(ref);
+        if (!target.hasFloat(param)) {
+            throw std::runtime_error("the node has no number parameter '" + param + "'");
+        }
+        std::map<std::string, std::vector<std::string>> paramTags;
+        for (const std::string& name : target.floatNames()) {
+            paramTags[name] = name == param ? tags : target.userParamTags(name);
+        }
+        setGraphTags(ref, target.tags(), paramTags);
+    }
+
     bool GraphDocument::graphFromText(const std::string& text) {
         try {
             jitnodes::loadNetwork(*network_, text);

@@ -79,6 +79,7 @@ add_library(curvy_core STATIC
     src/ui/panels/nodepanel.cpp
     src/ui/panels/transformpanel.cpp
     src/document/selectionmodel.cpp
+    src/document/scrubtags.cpp
     src/document/shapegeometry.cpp
     src/ui/graph/graphoverviews.cpp
     src/ui/widgets/numberscrubber.cpp

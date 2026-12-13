@@ -212,6 +212,52 @@ namespace curvy {
         return std::nullopt;
     }
 
+    ShapePart ShapeGeometry::partAt(std::size_t shapeIndex, float x, float y, float tolerance) const {
+        const jitnodes::Geometry& geo = geometry_;
+        if (!geo.hasPointAttrib("x")) {
+            return ShapePart::None;
+        }
+        const std::vector<jitnodes::ShapeRange> shapes = geo.shapes();
+        if (shapeIndex >= shapes.size()) {
+            return ShapePart::None;
+        }
+        const auto column = [&](const char* name) -> const float* {
+            const jitnodes::AttribArray* a = geo.findAttrib(jitnodes::AttribClass::primitive, name);
+            return a != nullptr ? a->floats().data() : nullptr;
+        };
+        const float* fillA = column("fill.a");
+        const float* strokeA = column("stroke.a");
+        const float* strokeW = column("stroke.width");
+        const float* evenOdd = column("fill.evenOdd");
+        const jitnodes::ShapeRange& shape = shapes[shapeIndex];
+        const std::uint32_t i = shape.first;
+        const BLPath outlinePath = path(shape, 0.0, 0.0, 1.0);
+        if (outlinePath.is_empty()) {
+            return ShapePart::None;
+        }
+        const BLPoint at = BLPoint(double(x), double(y) + 1.0 / 8192.0);
+        if (strokeA != nullptr && strokeW != nullptr && strokeA[i] > 0.0f && strokeW[i] > 0.0f) {
+            BLStrokeOptions options;
+            options.width = double(strokeW[i]) + 2.0 * double(tolerance);
+            BLPath band;
+            band.add_stroked_path(outlinePath, options, bl_default_approximation_options);
+            if (band.hit_test(at, BL_FILL_RULE_NON_ZERO) == BL_HIT_TEST_IN) {
+                return ShapePart::Outline;
+            }
+        }
+        bool closed = false;
+        for (std::uint32_t p = shape.first; p < shape.first + shape.count; ++p) {
+            closed = closed || geo.primitives()[p].closed;
+        }
+        if (closed && fillA != nullptr && fillA[i] > 0.0f) {
+            const BLFillRule rule = evenOdd != nullptr && evenOdd[i] != 0.0f ? BL_FILL_RULE_EVEN_ODD : BL_FILL_RULE_NON_ZERO;
+            if (outlinePath.hit_test(at, rule) == BL_HIT_TEST_IN) {
+                return ShapePart::Fill;
+            }
+        }
+        return ShapePart::None;
+    }
+
     std::vector<std::string> ShapeGeometry::keysInRegion(const std::vector<BLPoint>& polygon, RegionMode mode) const {
         const jitnodes::Geometry& geo = geometry_;
         std::vector<std::string> keys;

@@ -180,6 +180,12 @@ built; the left dock is exactly the toolbox's width and its divider does not dra
 
 ### S5. Scrub HUD (WR-18; corrects WR-02)
 
+**In progress (2026-12-13, not committed): steps 0-2 of the brief built** (DG-24's parameter tags editable from the Node panel's tag
+field as `<param>.<tag>` words; `include/curvy/document/scrubtags.h`, the scrub tags and the per-part list; `ShapeGeometry::partAt` and
+`CanvasView::partAt`). Step 3 (`SelectScrub`, the chip and card, the key claim through a newui `UIInputManager` query Delegate, the
+settings) is next. Extra tags beyond the plan: `scrubName`, `scrubRange:<lo>,<hi>`, `scrubRate:<step>` (opacity's `unit:0.01` stays
+the Node panel's drag step).
+
 Port of main's `HoldScrub` onto v2's graph, with the changes the owner chose.
 
 - **When the chip shows:** the Select tool only, after the pointer rests 150 ms on a part. The part is the outline (within half the stroke width

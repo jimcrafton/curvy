@@ -141,6 +141,12 @@ namespace curvy {
         // Replaces the node's tags as one undo step (nothing happens, and no step is made, when they are the same). Throws std::runtime_error
         // when the document refuses (see refuseTagEdit).
         void setGraphTags(const NodeRef& ref, const std::vector<std::string>& tags);
+        // The node's tags and the tags a person added to its float parameters (jitnodes::Node::userParamTags; a parameter left out of
+        // `paramTags` has none afterwards; the declared ones stay), as one undo step. Throws std::runtime_error for an unknown parameter or when
+        // the document refuses the node tags.
+        void setGraphTags(const NodeRef& ref, const std::vector<std::string>& tags, const std::map<std::string, std::vector<std::string>>& paramTags);
+        // One parameter's added tags, as one undo step.
+        void setGraphParamTags(const NodeRef& ref, const std::string& param, const std::vector<std::string>& tags);
         // Whether promoteRamp can work on this ramp: the node is inside a subnet (not a locked asset) and the ramp does not follow one yet.
         bool canPromoteRamp(const NodeRef& ref, const std::string& name) const;
         // Gives the subnet around the node a ramp with this ramp's curve and makes this one follow it (`parent.<new name>`), as one undo

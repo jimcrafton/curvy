@@ -72,6 +72,7 @@ namespace curvy {
         std::string title() const;
         std::string kind() const;
         std::string name() const;
+        std::string tagsText() const;
         std::size_t paramCount() const { return entries_.size(); }
         std::string paramCaption(std::size_t row) const;
         std::string paramValue(std::size_t row) const;
@@ -89,7 +90,8 @@ namespace curvy {
         void themeChanged() override;
         void rename(const std::string& text);
         // Sets the node's tags from words separated by spaces, as one undo step; the panel shows the node as it is afterwards (a refused edit
-        // goes to onRefused and the field goes back).
+        // goes to onRefused and the field goes back). A word `<parameter>.<tag>` (width.scrub:W) is a tag of that number parameter instead,
+        // and keeps its commas (width.snaps:1,2,4); the field shows the tags a person added to parameters the same way.
         void retag(const std::string& text);
 
         // The wrangle code section (Resources/nodePanelCode.newui), shown for a `wrangle` node: a "Code" toggle row, and when it is open a

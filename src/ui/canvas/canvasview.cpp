@@ -82,6 +82,15 @@ namespace curvy {
         return ShapeGeometry(*artwork).hitAt(float(at.x), float(at.y), tolerancePx / zoom_);
     }
 
+    ShapePart CanvasView::partAt(const ShapeHit& hit, const Point& viewPoint, float tolerancePx) const {
+        const jitnodes::GeometryHandle artwork = document_ != nullptr ? document_->artwork() : nullptr;
+        if (artwork == nullptr) {
+            return ShapePart::None;
+        }
+        const BLPoint at = toDocument(viewPoint);
+        return ShapeGeometry(*artwork).partAt(hit.shape, float(at.x), float(at.y), tolerancePx / zoom_);
+    }
+
     void CanvasView::zoomAt(const Point& anchor, float newZoom) {
         const BLPoint before = toDocument(anchor);
         zoom_ = std::clamp(newZoom, kMinZoom, kMaxZoom);

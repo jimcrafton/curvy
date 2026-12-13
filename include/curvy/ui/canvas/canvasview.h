@@ -57,6 +57,9 @@ namespace curvy {
         // The key in the hit names the node that made the shape (see GraphDocument::nodeForShapeKey).
         // @reflect ignore=true
         std::optional<ShapeHit> shapeAt(const newui::Point& viewPoint, float tolerancePx = 3.0f) const;
+        // Which part of the hit shape lies under the view point (ShapeGeometry::partAt, with the tolerance in screen pixels).
+        // @reflect ignore=true
+        ShapePart partAt(const ShapeHit& hit, const newui::Point& viewPoint, float tolerancePx = 4.0f) const;
 
         // The rulers along the top and left edge (in the document's unit, zero at the page's top left) and the document's guides, painted over
         // the artwork. Visible rulers cover a strip of rulers::kThickness pixels of the view.
