@@ -2167,6 +2167,170 @@ TEST(ScriptModule, ringsWithoutAWindowSaySo) {
     EXPECT_NE(result.error.find("ring menus are not available"), std::string::npos) << result.error;
 }
 
+namespace {
+
+    // A scrub set like the editor's, wired into curvy.scrubs for one test. Make it after a document: making one registers the node types the
+    // set checks its entries against. scrubsChanged gives the document the new entries, as the window does.
+    class ScrubsHostFixture : public curvy::ScriptScrubs {
+    public:
+        explicit ScrubsHostFixture(curvy::SketchDocument& document) : document_(document) {
+            scrubs.fromText(R"({ version: 1, types: {
+                curvyStroke: [ { key: "O", param: "opacity", name: "Opacity", rate: 0.004, snaps: [0, 0.5, 1] }, { key: "H", group: "color", channel: "hue" },
+                               { key: "W", param: "width", name: "Width", range: [0.5, 40], rate: 0.08, unit: " pt", digits: 1, part: "outline" } ],
+                curvyFill: [ { key: "O", param: "opacity", name: "Opacity", rate: 0.004 } ],
+                circle: [ { key: "R", param: "radius", name: "Radius", low: 0.5, rate: 0.5 } ] } })");
+            document_.setScrubTypes(scrubs.shared());
+            curvy::setScriptScrubsHost(this);
+        }
+        ~ScrubsHostFixture() override { curvy::clearScriptScrubsHost(this); }
+
+        curvy::ScrubSet& scrubSet() override { return scrubs; }
+        void scrubsChanged() override {
+            ++changes;
+            document_.setScrubTypes(scrubs.shared());
+        }
+
+        curvy::ScrubSet scrubs{jitnodes::NodeRegistry::instance()};
+        int changes = 0;
+
+    private:
+        curvy::SketchDocument& document_;
+    };
+
+}
+
+TEST(ScriptModule, scrubsTypesAndEntriesDescribeTheSet) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Scrubs", 100.0f, 100.0f);
+    ScrubsHostFixture fixture(document);
+    auto result = runOn(document,
+                        "import curvy.scrubs as scrubs\n"
+                        "print(scrubs.types())\n"
+                        "print(scrubs.entries('curvyStroke'))\n"
+                        "w = scrubs.entries('curvyStroke')[2]\n"
+                        "print(w.id, w.key, w.param, repr(w.channel), w.name, w.low, w.high, w.rate, w.scale, repr(w.unit), w.digits, w.snaps, w.part, w.overridden)\n"
+                        "h = scrubs.entries('curvyStroke')[1]\n"
+                        "print(h.id, h.param, h.channel, h.name, h.low, repr(h.part))\n"
+                        "r = scrubs.entries('circle')[0]\n"
+                        "print(r.low, r.high)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output,
+              "['circle', 'curvyFill', 'curvyStroke']\n"
+              "[Entry('opacity', 'O'), Entry('color_hue', 'H'), Entry('width', 'W')]\n"
+              "width W width '' Width 0.5 40.0 0.08 None ' pt' 1 None outline False\n"
+              "color_hue color hue None None ''\n"
+              "0.5 None\n");
+    const auto unknown = runOn(document, "curvy.scrubs.entries('noSuchNode')");
+    EXPECT_FALSE(unknown.ok);
+    EXPECT_NE(unknown.error.find("no node type 'noSuchNode'"), std::string::npos) << unknown.error;
+    EXPECT_EQ(fixture.changes, 0);
+}
+
+TEST(ScriptModule, scrubsSetEntryChangesTheGivenFieldsAndTheChipFollows) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Scrubs", 100.0f, 100.0f);
+    ScrubsHostFixture fixture(document);
+    auto result = runOn(document,
+                        "import curvy.scrubs as scrubs\n"
+                        "scrubs.set_entry('circle', 'radius', key='s', name='Size')\n"
+                        "r = scrubs.entries('circle')[0]\n"
+                        "print(r.key, r.name, r.rate, r.overridden)\n"
+                        "print(scrubs.entries('circle', shipped=True)[0].key)\n"
+                        "c = doc.add_layer('L').add_circle(50, 50, 10, (1, 0, 0, 1))\n"
+                        "print([(s['key'], s['label']) for s in doc.scrubs(c, 'fill')])");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output,
+              "S Size 0.5 True\n"
+              "R\n"
+              "[('S', 'Size'), ('O', 'Opacity')]\n");
+    EXPECT_EQ(fixture.changes, 1);
+    for (const char* refused : {"curvy.scrubs.set_entry('curvyStroke', 'width', key='O')", "curvy.scrubs.set_entry('curvyStroke', 'width', rate=0)",
+                                "curvy.scrubs.set_entry('curvyStroke', 'width', key='WW')", "curvy.scrubs.set_entry('curvyStroke', 'width', colour=1)",
+                                "curvy.scrubs.set_entry('curvyStroke', 'width', part='middle')", "curvy.scrubs.set_entry('curvyStroke', 'girth', key='G')",
+                                "curvy.scrubs.set_entry('curvyStroke', 'width', name=None)"}) {
+        const auto bad = runOn(document, refused);
+        EXPECT_FALSE(bad.ok) << refused;
+        EXPECT_NE(bad.error.find("ValueError"), std::string::npos) << refused << ": " << bad.error;
+    }
+    EXPECT_EQ(fixture.changes, 1) << "a refused change changes nothing";
+}
+
+TEST(ScriptModule, scrubsRemoveEntryTakesAnEntryAway) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Scrubs", 100.0f, 100.0f);
+    ScrubsHostFixture fixture(document);
+    auto result = runOn(document,
+                        "import curvy.scrubs as scrubs\n"
+                        "scrubs.remove_entry('curvyStroke', 'color_hue')\n"
+                        "print([e.key for e in scrubs.entries('curvyStroke')])");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "['O', 'W']\n");
+    EXPECT_FALSE(runOn(document, "curvy.scrubs.remove_entry('curvyStroke', 'color_hue')").ok);
+    EXPECT_EQ(fixture.changes, 1);
+}
+
+TEST(ScriptModule, scrubsResetPutsATypeOrOneEntryBack) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Scrubs", 100.0f, 100.0f);
+    ScrubsHostFixture fixture(document);
+    auto result = runOn(document,
+                        "import curvy.scrubs as scrubs\n"
+                        "scrubs.set_entry('curvyStroke', 'width', key='T')\n"
+                        "scrubs.set_entry('curvyStroke', 'miter', key='M')\n"
+                        "scrubs.remove_entry('curvyStroke', 'opacity')\n"
+                        "print([e.key for e in scrubs.entries('curvyStroke')])\n"
+                        "scrubs.reset('curvyStroke', 'width')\n"
+                        "print([e.key for e in scrubs.entries('curvyStroke')])\n"
+                        "scrubs.reset('curvyStroke')\n"
+                        "print([e.key for e in scrubs.entries('curvyStroke')])");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "['H', 'T', 'M']\n['H', 'W', 'M']\n['O', 'H', 'W']\n");
+    EXPECT_FALSE(runOn(document, "curvy.scrubs.reset('noSuchNode')").ok);
+}
+
+TEST(ScriptModule, scrubsResetAllPutsEveryTypeBack) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Scrubs", 100.0f, 100.0f);
+    ScrubsHostFixture fixture(document);
+    auto result = runOn(document,
+                        "import curvy.scrubs as scrubs\n"
+                        "scrubs.set_entry('curvyStroke', 'width', key='T')\n"
+                        "scrubs.remove_entry('circle', 'radius')\n"
+                        "scrubs.reset_all()\n"
+                        "print([e.key for e in scrubs.entries('curvyStroke')], [e.key for e in scrubs.entries('circle')])");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "['O', 'H', 'W'] ['R']\n");
+    EXPECT_FALSE(fixture.scrubs.hasOverrides());
+    EXPECT_EQ(fixture.changes, 3);
+}
+
+TEST(ScriptModule, scrubsProblemsListWhatTheFilesGetWrong) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Scrubs", 100.0f, 100.0f);
+    ScrubsHostFixture fixture(document);
+    fixture.scrubs.overridesFromText(R"({ version: 1, types: { noSuchNode: [ { key: "Q", param: "x" } ], circle: { radius: { key: "O" } } } })");
+    auto result = runOn(document, "print(curvy.scrubs.problems())");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "[('noSuchNode', 'is not a node type', 'error'), "
+                             "('curvyFill', 'gives O to the fill as circle does: in one chain the one later hides the other', 'warning'), "
+                             "('curvyStroke', 'gives O to the outline as circle does: in one chain the one later hides the other', 'warning')]\n");
+}
+
+TEST(ScriptModule, scrubsWithoutAWindowSaySo) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Scrubs", 100.0f, 100.0f);
+    const auto result = runOn(document, "curvy.scrubs.types()");
+    EXPECT_FALSE(result.ok);
+    EXPECT_NE(result.error.find("scrub keys are not available"), std::string::npos) << result.error;
+}
+
 TEST(ScriptModule, commandsTakeKeySequenceShortcuts) {
     CommandHostFixture fixture;
     TestOwner owner;

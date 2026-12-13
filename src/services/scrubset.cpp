@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <sstream>
 
 namespace curvy {
@@ -76,7 +77,7 @@ namespace curvy {
             return "";
         }
 
-        // An id ("width", "color.hue") as a bare entry: what an override that adds an entry starts from.
+        // An id ("width", "color_hue") as a bare entry: what an override that adds an entry starts from.
         ScrubTemplate entryForId(const std::string& id) {
             ScrubTemplate t;
             const std::size_t dot = id.rfind('_');
@@ -486,6 +487,173 @@ namespace curvy {
     const std::vector<ScrubTemplate>* ScrubSet::entries(const std::string& type) const {
         const auto it = types_->find(type);
         return it == types_->end() ? nullptr : &it->second;
+    }
+
+    const std::vector<ScrubTemplate>* ScrubSet::defaultEntries(const std::string& type) const {
+        const auto it = defaults_.find(type);
+        return it == defaults_.end() ? nullptr : &it->second;
+    }
+
+    std::vector<std::string> ScrubSet::errorsOf(const std::string& type) const {
+        std::vector<std::string> errors;
+        for (const Problem& problem : problems_) {
+            if (!problem.warning && problem.type == type) {
+                errors.push_back(problem.message);
+            }
+        }
+        return errors;
+    }
+
+    std::string ScrubSet::setEntry(const std::string& type, const std::string& id, const ScrubTemplate& fields, const std::set<std::string>& given) {
+        if (!nodeTypes_.has(type)) {
+            return "there is no node type '" + type + "'";
+        }
+        if (id.empty()) {
+            return "an entry needs a parameter or a group and channel";
+        }
+        if (given.count("key") != 0 && fields.key != 0 && !(std::isupper(static_cast<unsigned char>(fields.key)) || std::isdigit(static_cast<unsigned char>(fields.key)))) {
+            return std::string("the key '") + fields.key + "' is not a capital letter or digit";
+        }
+        const std::vector<std::string> before = errorsOf(type);
+        const std::map<std::string, TypeOverride> kept = overrides_;
+        TypeOverride& override = overrides_[type];
+        const auto sameId = [&id](const ScrubTemplate& t) { return t.id() == id; };
+        if (override.list) {
+            const auto it = std::find_if(override.list->begin(), override.list->end(), sameId);
+            if (it != override.list->end()) {
+                apply(fields, given, *it);
+            } else {
+                ScrubTemplate added = entryForId(id);
+                apply(fields, given, added);
+                override.list->push_back(added);
+            }
+        } else {
+            auto it = std::find_if(override.entries.begin(), override.entries.end(), [&id](const auto& entry) { return entry.first == id; });
+            if (it == override.entries.end()) {
+                EntryOverride added;
+                added.fields = entryForId(id);
+                override.entries.emplace_back(id, added);
+                it = std::prev(override.entries.end());
+            }
+            EntryOverride& entry = it->second;
+            if (entry.removed) {
+                entry = EntryOverride();
+                entry.fields = entryForId(id);
+            }
+            apply(fields, given, entry.fields);
+            entry.given.insert(given.begin(), given.end());
+            // One way of writing the range: both ends as range, one end alone as low or high.
+            if (entry.given.count("range") != 0 || entry.given.count("low") != 0 || entry.given.count("high") != 0) {
+                entry.given.erase("range");
+                entry.given.erase("low");
+                entry.given.erase("high");
+                if (entry.fields.low && entry.fields.high) {
+                    entry.given.insert("range");
+                } else if (entry.fields.low) {
+                    entry.given.insert("low");
+                } else if (entry.fields.high) {
+                    entry.given.insert("high");
+                }
+            }
+        }
+        rebuild();
+        std::vector<std::string> added = errorsOf(type);
+        for (const std::string& error : before) {
+            const auto it = std::find(added.begin(), added.end(), error);
+            if (it != added.end()) {
+                added.erase(it);
+            }
+        }
+        if (!added.empty()) {
+            overrides_ = kept;
+            rebuild();
+            return added.front();
+        }
+        return std::string();
+    }
+
+    std::string ScrubSet::removeEntry(const std::string& type, const std::string& id) {
+        const std::vector<ScrubTemplate>* current = entries(type);
+        if (current == nullptr || std::none_of(current->begin(), current->end(), [&id](const ScrubTemplate& t) { return t.id() == id; })) {
+            return "the type '" + type + "' has no scrub entry '" + id + "'";
+        }
+        TypeOverride& override = overrides_[type];
+        if (override.list) {
+            override.list->erase(std::remove_if(override.list->begin(), override.list->end(), [&id](const ScrubTemplate& t) { return t.id() == id; }),
+                                 override.list->end());
+        } else {
+            override.entries.erase(std::remove_if(override.entries.begin(), override.entries.end(), [&id](const auto& entry) { return entry.first == id; }),
+                                   override.entries.end());
+            const std::vector<ScrubTemplate>* shipped = defaultEntries(type);
+            if (shipped != nullptr && std::any_of(shipped->begin(), shipped->end(), [&id](const ScrubTemplate& t) { return t.id() == id; })) {
+                EntryOverride removed;
+                removed.removed = true;
+                removed.fields = entryForId(id);
+                override.entries.emplace_back(id, removed);
+            }
+            if (override.entries.empty()) {
+                overrides_.erase(type);
+            }
+        }
+        rebuild();
+        return std::string();
+    }
+
+    void ScrubSet::resetEntry(const std::string& type, const std::string& id) {
+        const auto found = overrides_.find(type);
+        if (found == overrides_.end()) {
+            return;
+        }
+        TypeOverride& override = found->second;
+        const auto sameId = [&id](const ScrubTemplate& t) { return t.id() == id; };
+        if (override.list) {
+            const std::vector<ScrubTemplate>* shipped = defaultEntries(type);
+            const auto from = shipped == nullptr ? std::vector<ScrubTemplate>::const_iterator() : std::find_if(shipped->begin(), shipped->end(), sameId);
+            const auto it = std::find_if(override.list->begin(), override.list->end(), sameId);
+            if (shipped != nullptr && from != shipped->end()) {
+                if (it != override.list->end()) {
+                    *it = *from;
+                } else {
+                    override.list->push_back(*from);
+                }
+            } else if (it != override.list->end()) {
+                override.list->erase(it);
+            }
+        } else {
+            override.entries.erase(std::remove_if(override.entries.begin(), override.entries.end(), [&id](const auto& entry) { return entry.first == id; }),
+                                   override.entries.end());
+            if (override.entries.empty()) {
+                overrides_.erase(found);
+            }
+        }
+        rebuild();
+    }
+
+    void ScrubSet::resetType(const std::string& type) {
+        if (overrides_.erase(type) != 0) {
+            rebuild();
+        }
+    }
+
+    void ScrubSet::resetAll() {
+        overrides_.clear();
+        overrideProblems_.clear();
+        rebuild();
+    }
+
+    bool ScrubSet::isOverridden(const std::string& type) const {
+        return overrides_.count(type) != 0;
+    }
+
+    bool ScrubSet::isOverridden(const std::string& type, const std::string& id) const {
+        const auto found = overrides_.find(type);
+        if (found == overrides_.end()) {
+            return false;
+        }
+        if (found->second.list) {
+            return true;
+        }
+        return std::any_of(found->second.entries.begin(), found->second.entries.end(), [&id](const auto& entry) { return entry.first == id; });
     }
 
     void ScrubSet::rebuild() {

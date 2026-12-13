@@ -198,3 +198,121 @@ TEST_F(ScrubSetTest, aNodesOwnTagReplacesItsTypesEntryWithTheSameKey) {
     document_->setScrubTypes(nullptr);
     EXPECT_EQ(2u, curvy::scrubEntriesOf(*document_, circle).size()) << "with no set, only the node's own tags";
 }
+
+namespace {
+
+    const char* const kDefaults = R"({ version: 1, types: {
+        curvyStroke: [ { key: "O", param: "opacity", name: "Opacity", rate: 0.004 }, { key: "H", group: "color", channel: "hue" },
+                       { key: "W", param: "width", name: "Width", range: [0.5, 40], rate: 0.08 } ],
+        circle: [ { key: "R", param: "radius", low: 0.5 } ] } })";
+
+    curvy::ScrubTemplate withKey(char key) {
+        curvy::ScrubTemplate t;
+        t.key = key;
+        return t;
+    }
+
+}
+
+TEST_F(ScrubSetTest, setEntryChangesOnlyTheGivenFieldsAndSavesOnlyThem) {
+    set_.fromText(kDefaults);
+    curvy::ScrubTemplate fields = withKey('T');
+    fields.name = "Thickness";
+    EXPECT_EQ("", set_.setEntry("curvyStroke", "width", fields, {"key", "name"}));
+    const curvy::ScrubTemplate& width = (*set_.entries("curvyStroke"))[2];
+    EXPECT_EQ('T', width.key);
+    EXPECT_EQ("Thickness", width.name.value_or(""));
+    EXPECT_EQ(0.08, width.rate.value_or(0.0)) << "a field not given stays as shipped";
+    EXPECT_TRUE(set_.isOverridden("curvyStroke", "width"));
+    EXPECT_FALSE(set_.isOverridden("curvyStroke", "opacity"));
+    EXPECT_FALSE(set_.isOverridden("circle"));
+    const std::string saved = set_.overridesToText();
+    EXPECT_NE(std::string::npos, saved.find(R"("width": { key: "T", name: "Thickness" })")) << saved;
+    EXPECT_EQ(std::string::npos, saved.find("rate")) << saved;
+}
+
+TEST_F(ScrubSetTest, aChangedDefaultShowsThroughForWhatTheUserDidNotTouch) {
+    set_.fromText(kDefaults);
+    EXPECT_EQ("", set_.setEntry("curvyStroke", "width", withKey('T'), {"key"}));
+    const std::string saved = set_.overridesToText();
+
+    curvy::ScrubSet later(jitnodes::NodeRegistry::instance());
+    later.fromText(R"({ version: 1, types: {
+        curvyStroke: [ { key: "O", param: "opacity", name: "Alpha", rate: 0.004 }, { key: "W", param: "width", name: "Width", range: [0.5, 80], rate: 0.1 } ],
+        circle: [ { key: "R", param: "radius", low: 0.5 } ] } })");
+    later.overridesFromText(saved);
+    EXPECT_TRUE(later.problems().empty()) << problemsText(later);
+    ASSERT_EQ("OT", keys(later, "curvyStroke")) << "the shipped list lost H; the user's key stays on width";
+    EXPECT_EQ("Alpha", (*later.entries("curvyStroke"))[0].name.value_or("")) << "an entry the user did not touch is the new default";
+    const curvy::ScrubTemplate& width = (*later.entries("curvyStroke"))[1];
+    EXPECT_EQ(80.0, width.high.value_or(0.0)) << "a field the user did not touch is the new default";
+    EXPECT_EQ(0.1, width.rate.value_or(0.0));
+}
+
+TEST_F(ScrubSetTest, setEntryAddsAnEntryTheTypeLacksAndOneEndOfTheRangeStaysOneEnd) {
+    set_.fromText(kDefaults);
+    curvy::ScrubTemplate fields = withKey('X');
+    fields.hasRange = true;
+    fields.low = -100.0;
+    EXPECT_EQ("", set_.setEntry("circle", "cx", fields, {"key", "low"}));
+    EXPECT_EQ("RX", keys(set_, "circle"));
+    curvy::ScrubTemplate high;
+    high.hasRange = true;
+    high.high = 100.0;
+    EXPECT_EQ("", set_.setEntry("circle", "cx", high, {"high"}));
+    const std::string saved = set_.overridesToText();
+    EXPECT_NE(std::string::npos, saved.find("range: [-100, 100]")) << saved;
+
+    curvy::ScrubSet again(jitnodes::NodeRegistry::instance());
+    again.fromText(kDefaults);
+    again.overridesFromText(saved);
+    EXPECT_TRUE(again.problems().empty()) << problemsText(again) << saved;
+    EXPECT_EQ(saved, again.overridesToText());
+}
+
+TEST_F(ScrubSetTest, setEntryRefusesWhatWouldBeAnErrorAndChangesNothing) {
+    set_.fromText(kDefaults);
+    const std::string before = set_.overridesToText();
+    EXPECT_NE("", set_.setEntry("noSuchNode", "x", withKey('Q'), {"key"}));
+    EXPECT_NE("", set_.setEntry("circle", "girth", withKey('G'), {"key"}));
+    EXPECT_NE("", set_.setEntry("curvyStroke", "width", withKey('w'), {"key"})) << "a key is a capital letter or digit";
+    const std::string twin = set_.setEntry("curvyStroke", "width", withKey('O'), {"key"});
+    EXPECT_NE(std::string::npos, twin.find("the key O")) << twin;
+    curvy::ScrubTemplate rate;
+    rate.rate = 0.0;
+    EXPECT_NE("", set_.setEntry("curvyStroke", "width", rate, {"rate"}));
+    curvy::ScrubTemplate range;
+    range.hasRange = true;
+    range.low = 50.0;
+    EXPECT_NE("", set_.setEntry("curvyStroke", "width", range, {"low"})) << "low 50 above the shipped high 40";
+    EXPECT_EQ(before, set_.overridesToText());
+    EXPECT_FALSE(set_.hasOverrides());
+    EXPECT_EQ("OHW", keys(set_, "curvyStroke"));
+}
+
+TEST_F(ScrubSetTest, removeAndResetPutEntriesBack) {
+    set_.fromText(kDefaults);
+    EXPECT_EQ("", set_.removeEntry("curvyStroke", "color_hue"));
+    EXPECT_EQ("OW", keys(set_, "curvyStroke"));
+    EXPECT_NE("", set_.removeEntry("curvyStroke", "color_hue")) << "gone already";
+    EXPECT_EQ("", set_.setEntry("curvyStroke", "miter", withKey('M'), {"key"}));
+    EXPECT_EQ("", set_.setEntry("curvyStroke", "width", withKey('T'), {"key"}));
+    EXPECT_EQ("OTM", keys(set_, "curvyStroke"));
+
+    set_.resetEntry("curvyStroke", "width");
+    EXPECT_EQ("OWM", keys(set_, "curvyStroke"));
+    set_.resetEntry("curvyStroke", "miter");
+    EXPECT_EQ("OW", keys(set_, "curvyStroke")) << "an entry the user added goes away";
+    set_.resetEntry("curvyStroke", "color_hue");
+    EXPECT_EQ("OHW", keys(set_, "curvyStroke")) << "back in its shipped place";
+    EXPECT_FALSE(set_.hasOverrides());
+
+    EXPECT_EQ("", set_.removeEntry("circle", "radius"));
+    EXPECT_EQ("", set_.setEntry("curvyStroke", "width", withKey('T'), {"key"}));
+    set_.resetType("circle");
+    EXPECT_EQ("R", keys(set_, "circle"));
+    EXPECT_TRUE(set_.isOverridden("curvyStroke"));
+    set_.resetAll();
+    EXPECT_FALSE(set_.hasOverrides());
+    EXPECT_EQ("OHW", keys(set_, "curvyStroke"));
+}

@@ -7,7 +7,7 @@ jitnodes bindings) and `docs/py_scripting_plan.md` (the whole feature). User-fac
 
 | File | Role |
 |---|---|
-| `src/scripting/scriptmodule.cpp`, `include/curvy/scripting/scriptmodule.h` | The `curvy` module: `Document`, `Object`, `Selection`, `Swatch`, `Palette`, and the `curvy.commands` and `curvy.rings` submodules. Hand-written pybind11. |
+| `src/scripting/scriptmodule.cpp`, `include/curvy/scripting/scriptmodule.h` | The `curvy` module: `Document`, `Object`, `Selection`, `Swatch`, `Palette`, and the `curvy.commands`, `curvy.rings` and `curvy.scrubs` submodules. Hand-written pybind11. |
 | `src/scripting/scriptconsole.cpp`, `include/curvy/scripting/scriptconsole.h` | `ScriptConsole`: starts the interpreter, owns the one scope console input runs in, runs code with `doc` and `network` bound. |
 | `src/ui/scripting/pyconsolepanel.cpp`, `include/curvy/ui/scripting/pyconsolepanel.h` | The right-dock panel that feeds `ScriptConsole::run`. |
 | `src/ui/scripting/scripteditorpanel.cpp`, `include/curvy/ui/scripting/scripteditorpanel.h` | The script editor panel (open, save, run through the console, scratch file, title); the editor itself is a `CodeEditorView`. |
@@ -899,6 +899,36 @@ with `setScriptRingsHost(this)` in its constructor and clears itself in `beforeD
 Tests (`tests/test_scriptmodule.cpp`, `RingsHostFixture`, a `ScriptRings` with three rings): `ScriptModule.ringsListAndGetDescribeTheRings`,
 `ringsSetSlotChangesOneSlotAndKeepsTheShippedOne`, `ringsSetRingChangesTheHub`, `ringsSetContextMakesAPlaceOpenAnotherRing`, `ringsResetPutsOneRingOrAllBack`,
 `ringsProblemsListWhatReadingFound`, `ringsAddAndRemoveRingsOfYourOwn`, `ringsExportAndImportARingFileAndListTheDifferences`, `ringsWithoutAWindowSaySo`.
+
+### Scrub keys: `curvy.scrubs` (2026-12-13, WR-26)
+
+The scrub keys per node type (`ScrubSet`, `include/curvy/services/scrubset.h`; docs/scrub-designer-plan.md stage 2): the shipped entries from
+`Resources/scrubs.json5` with the user's overrides on top. A submodule made by `bindScrubs`, put in `sys.modules["curvy.scrubs"]` like `curvy.rings`.
+What a shape offers is still read with `doc.scrubs(node, part)`: the shape's own `scrub:` tags first, then these.
+
+- `scrubs.types()` lists the node types with entries. `scrubs.entries(type, shipped=False)` returns `Entry` snapshots in chip order (`id`, `key` ('' for
+  none), `param` (the parameter or colour group), `channel` ('hue' / 'saturation' / 'brightness', '' on a parameter), `name`, `low`, `high`, `rate`,
+  `scale`, `unit`, `digits`, `snaps`, `part` ('outline' / 'fill' / 'both', '' for the node's own), `overridden`). A field that is None is left to the
+  parameter's tags. `shipped=True` gives them without the user's changes. ValueError for an unknown node type.
+- `scrubs.set_entry(type, id, **fields)` changes the given fields of one entry (`ScrubSet::setEntry`) and adds it when the type has none with that id; `id`
+  is the parameter, or `'<group>_<channel>'` (`'color_hue'`: json5 keys are identifiers). Fields: `key` (one letter or digit, upper-cased; '' takes the
+  key away), `name`, `low`, `high`, `rate`, `scale`, `unit`, `digits`, `snaps`, `part`. Only the given fields are stored, so a later change to the shipped
+  file shows through for the rest. ValueError, and nothing changes, for an unknown type or field, a field set to None, a parameter the type lacks, or a
+  change the type's entries cannot take (a key another entry has, low above high, a rate of zero or less, a snap outside the range): `setEntry` applies the
+  change, checks the type again and undoes it when a new error appears.
+- `scrubs.remove_entry(type, id)`; `scrubs.reset(type, id=None)` puts a type, or one entry, back as shipped (an entry you added goes away);
+  `scrubs.reset_all()`.
+- `scrubs.problems()` lists what reading the files and checking found, as `(node type or '', message, 'error' or 'warning')`; the warnings are keys two
+  types of one typical chain give to one part.
+
+How it reaches the window: `ScriptScrubs` (in `scriptmodule.h`), `scrubSet()` and `scrubsChanged()`. `CanvasInputController` owns the set and implements
+it, setting itself in its constructor and clearing itself in `beforeDestruction`. `scrubsChanged` saves the overrides (`scrubs.json5` beside
+`settings.json5`; with none left the file is removed) and gives the document the new entries (`GraphDocument::setScrubTypes`), so the chip shows them at
+the next hover. Every function is `guarded(...)`; without a host every call raises RuntimeError "not available".
+
+Tests (`tests/test_scriptmodule.cpp`, `ScrubsHostFixture`, a `ScriptScrubs` over a three-type set that also feeds a document):
+`ScriptModule.scrubsTypesAndEntriesDescribeTheSet`, `scrubsSetEntryChangesTheGivenFieldsAndTheChipFollows`, `scrubsRemoveEntryTakesAnEntryAway`,
+`scrubsResetPutsATypeOrOneEntryBack`, `scrubsResetAllPutsEveryTypeBack`, `scrubsProblemsListWhatTheFilesGetWrong`, `scrubsWithoutAWindowSaySo`.
 
 ### Message log and background tasks: `curvy.log`, `curvy.messages`, `curvy.tasks` (2026-11-30)
 

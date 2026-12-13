@@ -51,6 +51,20 @@ namespace curvy {
             onFocusReleased(*this);
             return SyncReturn::Handled;
         });
+        setScriptScrubsHost(this);
+    }
+
+    void CanvasInputController::beforeDestruction() {
+        clearScriptScrubsHost(this);
+        newui::Controller::beforeDestruction();
+    }
+
+    void CanvasInputController::scrubsChanged() {
+        const std::string path = commands_.userFilePath("scrubs.json5");
+        if (!path.empty() && !scrubs_.saveOverrides(path)) {
+            context_.log.add(Severity::error, "scrubs", "cannot save " + path);
+        }
+        context_.document.setScrubTypes(scrubs_.shared());
     }
 
     void CanvasInputController::bindViews() {

@@ -6,14 +6,12 @@
 #include "curvy/ui/workspace/workspacecontroller.h"
 #include "testsupport.h"
 
-#include <jitnodes/graph/network.h>
 #include <newui/rootview.h>
 
 #include <gtest/gtest.h>
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -280,57 +278,4 @@ TEST_F(ScrubTagsTest, theCanvasGivesThePartWithItsToleranceInScreenPixels) {
     EXPECT_EQ(Part::Fill, canvas.partAt(*hit, view(100.0, 100.0)));
     EXPECT_EQ(Part::Outline, canvas.partAt(*hit, view(133.9, 100.0))) << "2 points of half width plus 4 pixels, 2 points at zoom 2";
     EXPECT_EQ(Part::Fill, canvas.partAt(*hit, view(125.5, 100.0)));
-}
-
-namespace {
-
-    std::string snapshotNumber(double value) {
-        char text[32];
-        std::snprintf(text, sizeof(text), "%g", value);
-        return text;
-    }
-
-    std::string snapshotOf(const std::vector<curvy::ScrubEntry>& entries) {
-        std::string text;
-        for (const curvy::ScrubEntry& e : entries) {
-            text += std::string(1, e.key) + " '" + e.label + "' " + e.param + " ch" + std::to_string(int(e.channel)) + " [" +
-                    (e.minimum ? snapshotNumber(*e.minimum) : std::string("-")) + "," + (e.maximum ? snapshotNumber(*e.maximum) : std::string("-")) +
-                    "] rate " + snapshotNumber(e.rate) + " scale " + snapshotNumber(e.scale) + " unit '" + e.unit + "' digits " +
-                    std::to_string(e.digits) + " snaps";
-            for (double snap : e.snaps) {
-                text += " " + snapshotNumber(snap);
-            }
-            text += "\n";
-        }
-        return text;
-    }
-
-}
-
-// Every registered node type's own entries. kBefore is what the scrub tags in appearancenode.cpp and jitnodes' topologyNodes.cpp gave
-// before Resources/scrubs.json5 took their place (scrub designer stage 1): kept until that change is committed.
-TEST_F(ScrubTagsTest, everyNodeTypeGivesTheEntriesItGaveBeforeTheScrubSet) {
-    static const char* const kBefore =
-        "circle:\n"
-        "R 'Radius' radius ch0 [0.5,-] rate 0.5 scale 1 unit ' pt' digits 1 snaps\n"
-        "curvyFill:\n"
-        "O 'Opacity' opacity ch0 [0,100] rate 0.4 scale 100 unit '%' digits 0 snaps 0 25 50 75 100\n"
-        "H 'Hue' color ch1 [0,360] rate 1 scale 1 unit '\xC2\xB0' digits 0 snaps 0 60 120 180 240 300 360\n"
-        "B 'Brightness' color ch3 [0,100] rate 0.3 scale 1 unit '%' digits 0 snaps 25 50 75 90\n"
-        "curvyStroke:\n"
-        "O 'Opacity' opacity ch0 [0,100] rate 0.4 scale 100 unit '%' digits 0 snaps 0 25 50 75 100\n"
-        "H 'Hue' color ch1 [0,360] rate 1 scale 1 unit '\xC2\xB0' digits 0 snaps 0 60 120 180 240 300 360\n"
-        "W 'Width' width ch0 [0.5,40] rate 0.08 scale 1 unit ' pt' digits 1 snaps 1 2 4 8 16 32\n";
-    std::string now;
-    for (const std::string& type : jitnodes::NodeRegistry::instance().typeNames()) {
-        const curvy::NodeRef ref = document().addGraphNode(type);
-        if (!ref.valid()) {
-            continue;
-        }
-        const std::string entries = snapshotOf(curvy::scrubEntriesOf(document(), ref));
-        if (!entries.empty()) {
-            now += type + ":\n" + entries;
-        }
-    }
-    EXPECT_EQ(std::string(kBefore), now);
 }

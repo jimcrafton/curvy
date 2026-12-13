@@ -60,6 +60,24 @@ namespace curvy {
         // A type's entries; nullptr when the set has none for it.
         const std::vector<ScrubTemplate>* entries(const std::string& type) const;
 
+        // A type's entries as shipped (the defaults, checked); nullptr when the file has none for it.
+        const std::vector<ScrubTemplate>* defaultEntries(const std::string& type) const;
+
+        // Editing the overrides (the user's scrubs.json5). `id` is ScrubTemplate::id: the parameter, or "<group>_<channel>".
+        // setEntry changes the fields named in `given` (key, name, low, high, rate, scale, unit, digits, snaps, part) and adds the entry when
+        // the type has none with that id; the other fields stay as the defaults say, so a later change to the defaults shows through. It
+        // returns why it refused, and changes nothing then: an unknown type, a bad id, a key that is not a capital letter or digit, or an edit
+        // that would make the type's entries an error (a key another entry has, low above high, a rate of zero or less, ...).
+        std::string setEntry(const std::string& type, const std::string& id, const ScrubTemplate& fields, const std::set<std::string>& given);
+        // Takes an entry away from its type; why not, when the type has no entry with that id.
+        std::string removeEntry(const std::string& type, const std::string& id);
+        // Puts one entry back as shipped (one the defaults lack goes away).
+        void resetEntry(const std::string& type, const std::string& id);
+        void resetType(const std::string& type);
+        void resetAll();
+        bool isOverridden(const std::string& type) const;
+        bool isOverridden(const std::string& type, const std::string& id) const;
+
         // What reading the files and checking the entries found (docs/scrub-designer-plan.md 4.3). Errors: the entry (or type) is not used.
         // Warnings: a key two types of one typical chain (a stroke, a fill and a generator) give to one part, so the one later in the chain hides
         // the other.
@@ -78,6 +96,7 @@ namespace curvy {
         };
 
         void rebuild();
+        std::vector<std::string> errorsOf(const std::string& type) const;
         void check(const std::string& type, std::vector<ScrubTemplate>& entries, std::vector<Problem>& problems) const;
         void checkChains(const ScrubTypes& types, std::vector<Problem>& problems) const;
 

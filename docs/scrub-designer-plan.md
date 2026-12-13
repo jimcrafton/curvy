@@ -132,6 +132,29 @@ Acceptance: a snapshot test listing every node type's entries before and after (
 
 Acceptance: round trip; a changed default shows through for entries the user did not touch; a Python test per call.
 
+**Built (2026-12-13).**
+- `ScrubSet` edits its overrides:
+  - `setEntry(type, id, fields, given)` stores only the given fields, so the shipped file's later changes show through for the rest. When the
+    type's override is a whole list, it edits that list instead.
+  - The range is stored one way: both ends as `range`, one end alone as `low` or `high`.
+  - It applies the change, checks the type again, and undoes the change (and says why) when a new error appears for that type. So a key
+    another entry has, low above high, a rate of 0, a snap outside the range, or a parameter the type lacks is refused, not saved.
+  - Chain-clash warnings do not stop a change.
+  - Also: `removeEntry`, `resetEntry` (an added entry goes away; a removed one comes back in its shipped place), `resetType`, `resetAll`,
+    `isOverridden(type[, id])` and `defaultEntries(type)`.
+- `curvy.scrubs` (`types`, `entries(type, shipped=False)`, `set_entry(type, id, **fields)`, `remove_entry`, `reset(type, id=None)`, `reset_all`,
+  `problems`) works through `ScriptScrubs`. `CanvasInputController` implements it: `scrubsChanged` saves `scrubs.json5` (removed when nothing
+  differs) and hands the document the new list. The plan's `set_entry(type, param, ...)` takes the entry id, which is the parameter, or
+  `color_hue` for a colour channel. `docs/py-curvy-module.md` has the details.
+- `tools/scrubsDoc.py` (`--check`, `--print`) writes "What scrubs" at the end of "Property scrubbing" in `docs/ui-design.md`, reusing
+  `ringsDoc.json5ToJson`.
+- No new commands. Reset type / entry are reached from Python now and from the designer in stage 3.
+- Stage 1's snapshot test is removed, now that stage 1 is committed.
+- Tests:
+  - `ScrubSetTest`: set only the given fields and save only them; a changed default shows through; add an entry, with one end of the range
+    staying one end; refusals change nothing; remove and reset.
+  - `ScriptModule.scrubs*`: one test per call, plus the case with no window.
+
 ### Stage 3: the designer (WR-27)
 
 Mock it up first (`docs/mockups/scrubDesigner.html`, playable with the real `Resources/scrubs.json5`), then build it from the mockup.

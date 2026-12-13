@@ -1,5 +1,6 @@
 #pragma once
 
+#include "curvy/scripting/scriptmodule.h"
 #include "curvy/services/scrubset.h"
 #include "curvy/ui/workspace/commandscontroller.h"
 #include "curvy/ui/graph/graphview.h"
@@ -33,10 +34,14 @@ namespace curvy {
     // nothing of the rings: it asks for them through its delegates and callbacks. Owned by the root view; whoever owns what it is given
     // frees it first.
     // @reflect ignore=true
-    class CanvasInputController : public newui::Controller {
+    class CanvasInputController : public newui::Controller, public ScriptScrubs {
     public:
         CanvasInputController(WorkspaceContext& context, GraphView& graph, PanelsController& panels, CommandsController& commands,
                               SettingsController& settings, ToolOptionsPanel& toolOptionsPanel);
+
+        // curvy.scrubs: the set a script edits; scrubsChanged saves the user's scrubs.json5 and gives the document the new entries.
+        ScrubSet& scrubSet() override { return scrubs_; }
+        void scrubsChanged() override;
 
         // The canvas's press filters, mouse events and trace hooks, and the guide drag; once the panels are there.
         void bindViews();
@@ -124,6 +129,9 @@ namespace curvy {
         newui::Delegate<CanvasInputController, const std::string&> onEditInputAsset;
         // The card, picker or panel is done with the keyboard: it goes back to the canvas.
         newui::Delegate<CanvasInputController> onFocusReleased;
+
+    protected:
+        void beforeDestruction() override;
 
     private:
         bool pressedOnCanvas(const newui::PenState& pen, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);

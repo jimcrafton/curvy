@@ -21,6 +21,7 @@ namespace curvy {
     class KeyMap;
     class MessageLog;
     class RingSet;
+    class ScrubSet;
     class TaskCenter;
     class SketchDocument;
     class SelectionModel;
@@ -66,6 +67,20 @@ namespace curvy {
     void setScriptRingsHost(ScriptRings* host);
     // Clears the host only if it is still `host`.
     void clearScriptRingsHost(const ScriptRings* host);
+
+    // What `curvy.scrubs` works on: the window's scrub keys per node type (defaults plus the user's overrides). CanvasInputController implements
+    // it and sets it on the main thread.
+    // @reflect ignore=true
+    class ScriptScrubs {
+    public:
+        virtual ~ScriptScrubs() = default;
+        virtual ScrubSet& scrubSet() = 0;
+        // The overrides changed: the window saves scrubs.json5 and gives the document the new entries.
+        virtual void scrubsChanged() = 0;
+    };
+    void setScriptScrubsHost(ScriptScrubs* host);
+    // Clears the host only if it is still `host`.
+    void clearScriptScrubsHost(const ScriptScrubs* host);
 
     // What curvy.log, curvy.messages and curvy.tasks reach: the window's message log and background tasks. Set by the window on the main
     // thread; calls from scripts reach it through the main thread.
