@@ -1,0 +1,21 @@
+// What the scrub HUD offers on each node type (docs/scrub-designer-plan.md 4.2, read by ScrubSet). A person's changes go in scrubs.json5
+// next to settings.json5, not here. Values are stored values (opacity 0..1, shown as %); a field left out falls back as the scrub tags do.
+// The list's order is the chip's.
+{
+  version: 1,
+  types: {
+    curvyStroke: [
+      { key: "O", param: "opacity", name: "Opacity", rate: 0.004, snaps: [0, 0.25, 0.5, 0.75, 1] },
+      { key: "H", group: "color", channel: "hue" },
+      { key: "W", param: "width", name: "Width", range: [0.5, 40], rate: 0.08, unit: " pt", digits: 1, snaps: [1, 2, 4, 8, 16, 32] },
+    ],
+    curvyFill: [
+      { key: "O", param: "opacity", name: "Opacity", rate: 0.004, snaps: [0, 0.25, 0.5, 0.75, 1] },
+      { key: "H", group: "color", channel: "hue" },
+      { key: "B", group: "color", channel: "brightness" },
+    ],
+    circle: [
+      { key: "R", param: "radius", name: "Radius", low: 0.5, rate: 0.5, unit: " pt", digits: 1, part: "both" },
+    ],
+  },
+}

@@ -1,0 +1,619 @@
+#include "curvy/services/scrubset.h"
+
+#include "curvy/document/appearancenode.h"
+#include "curvy/document/swatchpalettes.h"
+
+#include <jitnodes/graph/network.h>
+#include <json5/json5.hpp>
+#include <json5/json5_input.hpp>
+
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+
+namespace curvy {
+
+    namespace {
+
+        const char* const fieldNames[] = {"key", "param", "group", "channel", "name", "range", "low", "high", "rate", "scale", "unit", "digits", "snaps", "part"};
+
+        std::string text(const json5::value& value) {
+            return value.is_string() ? std::string(value.get_c_str()) : std::string();
+        }
+
+        bool readText(const std::string& path, std::string& out) {
+            std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
+            if (path.empty() || !in) {
+                return false;
+            }
+            std::ostringstream buffer;
+            buffer << in.rdbuf();
+            out = buffer.str();
+            return true;
+        }
+
+        std::optional<ScrubEntry::Channel> channelNamed(const std::string& name) {
+            if (name == "hue") {
+                return ScrubEntry::Channel::Hue;
+            }
+            if (name == "saturation") {
+                return ScrubEntry::Channel::Saturation;
+            }
+            if (name == "brightness") {
+                return ScrubEntry::Channel::Brightness;
+            }
+            return std::nullopt;
+        }
+
+        const char* channelName(ScrubEntry::Channel channel) {
+            switch (channel) {
+                case ScrubEntry::Channel::Hue:
+                    return "hue";
+                case ScrubEntry::Channel::Saturation:
+                    return "saturation";
+                case ScrubEntry::Channel::Brightness:
+                    return "brightness";
+                case ScrubEntry::Channel::Value:
+                    break;
+            }
+            return "";
+        }
+
+        const char* partName(ScrubParts part) {
+            switch (part) {
+                case ScrubParts::Outline:
+                    return "outline";
+                case ScrubParts::Fill:
+                    return "fill";
+                case ScrubParts::Both:
+                    return "both";
+                case ScrubParts::Default:
+                    break;
+            }
+            return "";
+        }
+
+        // An id ("width", "color.hue") as a bare entry: what an override that adds an entry starts from.
+        ScrubTemplate entryForId(const std::string& id) {
+            ScrubTemplate t;
+            const std::size_t dot = id.rfind('_');
+            if (dot != std::string::npos) {
+                if (const auto channel = channelNamed(id.substr(dot + 1))) {
+                    t.param = id.substr(0, dot);
+                    t.channel = *channel;
+                    return t;
+                }
+            }
+            t.param = id;
+            return t;
+        }
+
+        // One entry of a file. `given` gets the names of the fields it holds. False (with a problem) when it cannot be used.
+        bool readEntry(const json5::value& value, const std::string& type, const std::string& where, ScrubTemplate& t, std::set<std::string>& given,
+                       std::vector<ScrubSet::Problem>& problems) {
+            const json5::object_view f(value);
+            if (!f.is_valid()) {
+                problems.push_back({type, where + " is not an object"});
+                return false;
+            }
+            const auto has = [&f](const char* name) { return f.find(name) != f.end(); };
+            given.clear();
+            for (const char* name : fieldNames) {
+                if (has(name)) {
+                    given.insert(name);
+                }
+            }
+            const auto bad = [&](const std::string& why) {
+                problems.push_back({type, where + ": " + why});
+                return false;
+            };
+            if (has("key")) {
+                const std::string key = text(f["key"]);
+                if (key.empty() && f["key"].is_string()) {
+                    t.key = 0;
+                } else if (key.size() == 1 && std::isalnum(static_cast<unsigned char>(key[0]))) {
+                    t.key = char(std::toupper(static_cast<unsigned char>(key[0])));
+                } else {
+                    return bad("the key \"" + key + "\" is not one letter or digit");
+                }
+            }
+            if (has("group")) {
+                t.param = text(f["group"]);
+                const auto channel = channelNamed(text(f["channel"]));
+                if (!channel) {
+                    return bad("a colour group's channel is hue, saturation or brightness");
+                }
+                t.channel = *channel;
+            } else if (has("param")) {
+                t.param = text(f["param"]);
+                if (has("channel")) {
+                    return bad("a channel needs a group, not a parameter");
+                }
+            }
+            if (has("name")) {
+                t.name = text(f["name"]);
+            }
+            // The json5 reader reads null as the number 0, so an open end is written by giving only low or only high, not [0.5, null].
+            if (has("range")) {
+                const json5::array_view range(f["range"]);
+                if (!range.is_valid() || range.size() != 2 || !range[0].is_number() || !range[1].is_number()) {
+                    return bad("the range is not [low, high]; for an open end give only low or high");
+                }
+                if (has("low") || has("high")) {
+                    return bad("give the range or low / high, not both");
+                }
+                t.hasRange = true;
+                t.low = range[0].get<double>();
+                t.high = range[1].get<double>();
+            }
+            for (const auto& [name, side] : {std::pair<const char*, std::optional<double>*>{"low", &t.low}, {"high", &t.high}}) {
+                if (has(name)) {
+                    if (!f[name].is_number()) {
+                        return bad(std::string(name) + " is not a number");
+                    }
+                    t.hasRange = true;
+                    *side = f[name].get<double>();
+                }
+            }
+            for (const auto& [name, field] : {std::pair<const char*, std::optional<double>*>{"rate", &t.rate}, {"scale", &t.scale}}) {
+                if (has(name)) {
+                    if (!f[name].is_number()) {
+                        return bad(std::string("the ") + name + " is not a number");
+                    }
+                    *field = f[name].get<double>();
+                }
+            }
+            if (has("unit")) {
+                t.unit = text(f["unit"]);
+            }
+            if (has("digits")) {
+                if (!f["digits"].is_number() || f["digits"].get<double>() < 0.0) {
+                    return bad("digits is not a count");
+                }
+                t.digits = int(f["digits"].get<double>());
+            }
+            if (has("snaps")) {
+                const json5::array_view snaps(f["snaps"]);
+                if (!snaps.is_valid()) {
+                    return bad("snaps is not a list of numbers");
+                }
+                std::vector<double> values;
+                for (std::size_t i = 0; i < snaps.size(); ++i) {
+                    if (!snaps[i].is_number()) {
+                        return bad("snaps is not a list of numbers");
+                    }
+                    values.push_back(snaps[i].get<double>());
+                }
+                t.snaps = values;
+            }
+            if (has("part")) {
+                const std::string part = text(f["part"]);
+                if (part == "outline") {
+                    t.part = ScrubParts::Outline;
+                } else if (part == "fill") {
+                    t.part = ScrubParts::Fill;
+                } else if (part == "both") {
+                    t.part = ScrubParts::Both;
+                } else {
+                    return bad("the part \"" + part + "\" is not outline, fill or both");
+                }
+            }
+            return true;
+        }
+
+        void apply(const ScrubTemplate& from, const std::set<std::string>& given, ScrubTemplate& to) {
+            const auto gave = [&given](const char* name) { return given.count(name) != 0; };
+            if (gave("key")) {
+                to.key = from.key;
+            }
+            if (gave("name")) {
+                to.name = from.name;
+            }
+            if (gave("range")) {
+                to.hasRange = from.hasRange;
+                to.low = from.low;
+                to.high = from.high;
+            }
+            if (gave("low")) {
+                to.hasRange = true;
+                to.low = from.low;
+            }
+            if (gave("high")) {
+                to.hasRange = true;
+                to.high = from.high;
+            }
+            if (gave("rate")) {
+                to.rate = from.rate;
+            }
+            if (gave("scale")) {
+                to.scale = from.scale;
+            }
+            if (gave("unit")) {
+                to.unit = from.unit;
+            }
+            if (gave("digits")) {
+                to.digits = from.digits;
+            }
+            if (gave("snaps")) {
+                to.snaps = from.snaps;
+            }
+            if (gave("part")) {
+                to.part = from.part;
+            }
+        }
+
+        std::string quoted(const std::string& value) {
+            std::string out = "\"";
+            for (const char c : value) {
+                if (c == '"' || c == '\\') {
+                    out += '\\';
+                }
+                out += c;
+            }
+            return out + "\"";
+        }
+
+        std::string numberText(double value) {
+            char buffer[32];
+            std::snprintf(buffer, sizeof(buffer), "%.15g", value);
+            return buffer;
+        }
+
+        // The fields of an entry as json5: the ones in `given`, or (all) every field it sets.
+        std::string entryText(const ScrubTemplate& t, const std::set<std::string>* given) {
+            const auto wants = [given](const char* name, bool set) { return given == nullptr ? set : given->count(name) != 0; };
+            std::vector<std::string> fields;
+            if (wants("key", true)) {
+                fields.push_back("key: " + quoted(t.key == 0 ? std::string() : std::string(1, t.key)));
+            }
+            if (given == nullptr) {
+                if (t.channel == ScrubEntry::Channel::Value) {
+                    fields.push_back("param: " + quoted(t.param));
+                } else {
+                    fields.push_back("group: " + quoted(t.param));
+                    fields.push_back(std::string("channel: ") + quoted(channelName(t.channel)));
+                }
+            }
+            if (wants("name", t.name.has_value())) {
+                fields.push_back("name: " + quoted(t.name.value_or("")));
+            }
+            const bool bothEnds = t.hasRange && t.low && t.high;
+            if (wants("range", bothEnds) && t.low && t.high) {
+                fields.push_back("range: [" + numberText(*t.low) + ", " + numberText(*t.high) + "]");
+            }
+            if (wants("low", t.hasRange && !bothEnds && t.low) && t.low) {
+                fields.push_back("low: " + numberText(*t.low));
+            }
+            if (wants("high", t.hasRange && !bothEnds && t.high) && t.high) {
+                fields.push_back("high: " + numberText(*t.high));
+            }
+            if (wants("rate", t.rate.has_value())) {
+                fields.push_back("rate: " + numberText(t.rate.value_or(1.0)));
+            }
+            if (wants("scale", t.scale.has_value())) {
+                fields.push_back("scale: " + numberText(t.scale.value_or(1.0)));
+            }
+            if (wants("unit", t.unit.has_value())) {
+                fields.push_back("unit: " + quoted(t.unit.value_or("")));
+            }
+            if (wants("digits", t.digits.has_value())) {
+                fields.push_back("digits: " + std::to_string(t.digits.value_or(0)));
+            }
+            if (wants("snaps", t.snaps.has_value())) {
+                std::string snaps;
+                for (double snap : t.snaps.value_or(std::vector<double>())) {
+                    snaps += (snaps.empty() ? "" : ", ") + numberText(snap);
+                }
+                fields.push_back("snaps: [" + snaps + "]");
+            }
+            if (wants("part", t.part != ScrubParts::Default)) {
+                fields.push_back(std::string("part: ") + quoted(partName(t.part)));
+            }
+            std::string out = "{ ";
+            for (std::size_t i = 0; i < fields.size(); ++i) {
+                out += (i == 0 ? "" : ", ") + fields[i];
+            }
+            return out + " }";
+        }
+
+        // Parses `source` into its types object; false (with a problem) when it is not a version 1 scrub file.
+        bool parseTypes(const std::string& source, const char* what, json5::document& parsed, json5::object_view& types, std::vector<ScrubSet::Problem>& problems) {
+            if (json5::from_string(source, parsed)) {
+                problems.push_back({"", std::string(what) + " is not valid json5"});
+                return false;
+            }
+            const json5::value value = parsed;
+            const json5::object_view root(value);
+            if (!root.is_valid()) {
+                problems.push_back({"", std::string(what) + " holds no object"});
+                return false;
+            }
+            if (root.find("version") == root.end() || !root["version"].is_number() || root["version"].get<double>() != 1.0) {
+                problems.push_back({"", std::string(what) + " is not version 1"});
+                return false;
+            }
+            types = json5::object_view(root["types"]);
+            return true;
+        }
+
+    }
+
+    ScrubSet::ScrubSet(const jitnodes::NodeRegistry& nodeTypes) : nodeTypes_(nodeTypes) {}
+
+    void ScrubSet::fromText(const std::string& source) {
+        defaults_.clear();
+        defaultOrder_.clear();
+        defaultProblems_.clear();
+        json5::document parsed;
+        json5::object_view types;
+        if (parseTypes(source, "the scrub file", parsed, types, defaultProblems_)) {
+            for (const auto& [name, value] : types) {
+                const std::string type = name;
+                const json5::array_view list(value);
+                if (!list.is_valid()) {
+                    defaultProblems_.push_back({type, "is not a list of entries"});
+                    continue;
+                }
+                std::vector<ScrubTemplate>& entries = defaults_[type];
+                defaultOrder_.push_back(type);
+                for (std::size_t i = 0; i < list.size(); ++i) {
+                    ScrubTemplate t;
+                    std::set<std::string> given;
+                    if (!readEntry(list[i], type, "entry " + std::to_string(i + 1), t, given, defaultProblems_)) {
+                        continue;
+                    }
+                    entries.push_back(t);
+                }
+            }
+        }
+        rebuild();
+    }
+
+    bool ScrubSet::load(const std::string& path) {
+        std::string source;
+        if (!readText(path, source)) {
+            defaults_.clear();
+            defaultOrder_.clear();
+            defaultProblems_ = {{"", "cannot read " + path}};
+            rebuild();
+            return false;
+        }
+        fromText(source);
+        return true;
+    }
+
+    void ScrubSet::overridesFromText(const std::string& source) {
+        overrides_.clear();
+        overrideProblems_.clear();
+        json5::document parsed;
+        json5::object_view types;
+        if (parseTypes(source, "the user's scrub file", parsed, types, overrideProblems_)) {
+            for (const auto& [name, value] : types) {
+                const std::string type = name;
+                TypeOverride& override = overrides_[type];
+                const json5::array_view list(value);
+                if (list.is_valid()) {
+                    override.list = std::vector<ScrubTemplate>();
+                    for (std::size_t i = 0; i < list.size(); ++i) {
+                        ScrubTemplate t;
+                        std::set<std::string> given;
+                        if (readEntry(list[i], type, "entry " + std::to_string(i + 1), t, given, overrideProblems_)) {
+                            override.list->push_back(t);
+                        }
+                    }
+                    continue;
+                }
+                const json5::object_view entries(value);
+                if (!entries.is_valid()) {
+                    overrideProblems_.push_back({type, "is neither a list of entries nor entries by id"});
+                    overrides_.erase(type);
+                    continue;
+                }
+                for (const auto& [id, fields] : entries) {
+                    EntryOverride entry;
+                    entry.fields = entryForId(id);
+                    // null removes it; the json5 reader reads null as the number 0, and false says the same
+                    if (fields.is_null() || (fields.is_number() && fields.get<double>() == 0.0) || (fields.is_boolean() && !fields.get_bool())) {
+                        entry.removed = true;
+                    } else if (!readEntry(fields, type, std::string("entry ") + id, entry.fields, entry.given, overrideProblems_)) {
+                        continue;
+                    }
+                    override.entries.emplace_back(id, entry);
+                }
+            }
+        }
+        rebuild();
+    }
+
+    std::string ScrubSet::overridesToText() const {
+        std::string out = "{\n  version: 1,\n  types: {\n";
+        for (const auto& [type, override] : overrides_) {
+            out += "    " + quoted(type) + ": ";
+            if (override.list) {
+                out += "[\n";
+                for (const ScrubTemplate& t : *override.list) {
+                    out += "      " + entryText(t, nullptr) + ",\n";
+                }
+                out += "    ],\n";
+                continue;
+            }
+            out += "{\n";
+            for (const auto& [id, entry] : override.entries) {
+                out += "      " + quoted(id) + ": " + (entry.removed ? std::string("null") : entryText(entry.fields, &entry.given)) + ",\n";
+            }
+            out += "    },\n";
+        }
+        return out + "  },\n}\n";
+    }
+
+    void ScrubSet::loadOverrides(const std::string& path) {
+        std::string source;
+        if (!readText(path, source)) {
+            overrides_.clear();
+            overrideProblems_.clear();
+            rebuild();
+            return;
+        }
+        overridesFromText(source);
+    }
+
+    bool ScrubSet::saveOverrides(const std::string& path) const {
+        if (path.empty()) {
+            return false;
+        }
+        const std::filesystem::path file = std::filesystem::u8path(path);
+        std::error_code problem;
+        if (!hasOverrides()) {
+            std::filesystem::remove(file, problem);
+            return true;
+        }
+        std::filesystem::create_directories(file.parent_path(), problem);
+        const std::filesystem::path temp = file.u8string() + ".tmp";
+        {
+            std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+            out << overridesToText();
+            if (!out) {
+                return false;
+            }
+        }
+        std::filesystem::rename(temp, file, problem);
+        return !problem;
+    }
+
+    const std::vector<ScrubTemplate>* ScrubSet::entries(const std::string& type) const {
+        const auto it = types_->find(type);
+        return it == types_->end() ? nullptr : &it->second;
+    }
+
+    void ScrubSet::rebuild() {
+        ScrubTypes effective = defaults_;
+        std::vector<std::string> order = defaultOrder_;
+        for (const auto& [type, override] : overrides_) {
+            if (std::find(order.begin(), order.end(), type) == order.end()) {
+                order.push_back(type);
+            }
+            std::vector<ScrubTemplate>& list = effective[type];
+            if (override.list) {
+                list = *override.list;
+            }
+            for (const auto& [id, entry] : override.entries) {
+                const auto it = std::find_if(list.begin(), list.end(), [&id = id](const ScrubTemplate& t) { return t.id() == id; });
+                if (entry.removed) {
+                    if (it != list.end()) {
+                        list.erase(it);
+                    }
+                } else if (it != list.end()) {
+                    apply(entry.fields, entry.given, *it);
+                } else {
+                    list.push_back(entry.fields);
+                }
+            }
+        }
+        problems_ = defaultProblems_;
+        problems_.insert(problems_.end(), overrideProblems_.begin(), overrideProblems_.end());
+        for (const std::string& type : order) {
+            check(type, effective[type], problems_);
+        }
+        checkChains(effective, problems_);
+        types_ = std::make_shared<const ScrubTypes>(std::move(effective));
+    }
+
+    void ScrubSet::check(const std::string& type, std::vector<ScrubTemplate>& entries, std::vector<Problem>& problems) const {
+        const std::unique_ptr<jitnodes::Node> node = nodeTypes_.has(type) ? nodeTypes_.create(type) : nullptr;
+        if (node == nullptr) {
+            problems.push_back({type, "is not a node type"});
+            entries.clear();
+            return;
+        }
+        const std::vector<std::string> floats = node->floatNames();
+        std::vector<ScrubTemplate> kept;
+        for (ScrubTemplate t : entries) {
+            const std::string id = t.id();
+            const auto drop = [&](const std::string& why) { problems.push_back({type, id + ": " + why}); };
+            if (t.param.empty()) {
+                drop("names no parameter or group");
+                continue;
+            }
+            if (t.channel == ScrubEntry::Channel::Value) {
+                if (std::find(floats.begin(), floats.end(), t.param) == floats.end()) {
+                    drop("the type has no parameter " + t.param);
+                    continue;
+                }
+            } else {
+                swatchlinks::Channels channels;
+                if (!swatchlinks::channels(*node, t.param, channels)) {
+                    drop(t.param + " is not a kind:color group, so it has no " + channelName(t.channel));
+                    continue;
+                }
+            }
+            if (t.hasRange && t.low && t.high && *t.low > *t.high) {
+                drop("the range's low " + numberText(*t.low) + " is above its high " + numberText(*t.high));
+                continue;
+            }
+            if (t.rate && *t.rate <= 0.0) {
+                drop("a rate of " + numberText(*t.rate) + " moves nothing; it must be above 0");
+                continue;
+            }
+            if (t.snaps && t.hasRange) {
+                std::vector<double> inside;
+                for (double snap : *t.snaps) {
+                    if ((t.low && snap < *t.low) || (t.high && snap > *t.high)) {
+                        problems.push_back({type, id + ": the snap " + numberText(snap) + " is outside the range; left out"});
+                    } else {
+                        inside.push_back(snap);
+                    }
+                }
+                t.snaps = inside;
+            }
+            if (t.key != 0) {
+                const auto twin = std::find_if(kept.begin(), kept.end(), [&t](const ScrubTemplate& k) { return k.key == t.key; });
+                if (twin != kept.end()) {
+                    drop(std::string("the key ") + t.key + " is " + twin->id() + "'s already; this entry is left out");
+                    continue;
+                }
+            }
+            kept.push_back(t);
+        }
+        entries = kept;
+    }
+
+    void ScrubSet::checkChains(const ScrubTypes& types, std::vector<Problem>& problems) const {
+        enum class Role { Stroke, Fill, Generator };
+        const auto roleOf = [](const std::string& type) {
+            return type == strokeNodeType ? Role::Stroke : type == fillNodeType ? Role::Fill : Role::Generator;
+        };
+        const auto keysOn = [&roleOf](const std::string& type, const std::vector<ScrubTemplate>& entries, ScrubParts part) {
+            const Role role = roleOf(type);
+            const ScrubParts byType = role == Role::Stroke ? ScrubParts::Outline : role == Role::Fill ? ScrubParts::Fill : ScrubParts::Both;
+            std::string keys;
+            for (const ScrubTemplate& t : entries) {
+                const ScrubParts shows = t.part == ScrubParts::Default ? byType : t.part;
+                if (t.key != 0 && (shows == ScrubParts::Both || shows == part)) {
+                    keys += t.key;
+                }
+            }
+            return keys;
+        };
+        for (auto a = types.begin(); a != types.end(); ++a) {
+            for (auto b = std::next(a); b != types.end(); ++b) {
+                if (roleOf(a->first) == roleOf(b->first)) {
+                    continue;   // one chain holds one stroke, one fill and one generator
+                }
+                for (const ScrubParts part : {ScrubParts::Outline, ScrubParts::Fill}) {
+                    const std::string first = keysOn(a->first, a->second, part);
+                    const std::string second = keysOn(b->first, b->second, part);
+                    for (const char key : first) {
+                        if (second.find(key) != std::string::npos) {
+                            problems.push_back({b->first, std::string("gives ") + key + " to the " + partName(part) + " as " + a->first +
+                                                              " does: in one chain the one later hides the other", true});
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+}
