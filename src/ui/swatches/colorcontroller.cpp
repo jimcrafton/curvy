@@ -40,6 +40,16 @@ namespace curvy {
             onFocusReleased.syncCall(*this);
             return SyncReturn(SyncReturn::Handled);
         });
+        connect(card_.onHover, [this](FillStrokeCard&, const std::string& text) {
+            if (!text.empty()) {
+                hoverShown_ = text;
+                context_.model.say(text);
+            } else if (!hoverShown_.empty() && context_.model.hintKeys() == hoverShown_) {
+                context_.model.say(std::string());   // only the button's own line: not a message that came after it
+                hoverShown_.clear();
+            }
+            return SyncReturn(SyncReturn::Handled);
+        });
         connect(card_.onDismissed, [this](FillStrokeCard&) {
             onFocusReleased.syncCall(*this);
             return SyncReturn(SyncReturn::Handled);
@@ -140,9 +150,12 @@ namespace curvy {
     }
 
     void ColorController::refresh() {
+        const ColorChip fill = chip(Target::Fill);
+        const ColorChip stroke = chip(Target::Stroke);
         if (button_ != nullptr) {
-            button_->setChips(chip(Target::Fill), chip(Target::Stroke));
+            button_->setChips(fill, stroke);
         }
+        card_.setChips(fill, stroke);
         if (!card_.isOpen() || gesture_) {
             return;   // during a drag the picker already shows the colour; setting it again would lose a grey's hue
         }

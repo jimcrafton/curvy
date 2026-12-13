@@ -177,23 +177,96 @@ TEST_F(ColorButtonTest, theCardsButtonsUseTheirTabAndAClickOnTheColourButtonOpen
     selection().set(red);
     button().onClick(button());
     ASSERT_TRUE(card().isOpen());
-    auto* strokeTab = dynamic_cast<newui::ToolbarButton*>(card().findView("colorCardStroke"));
+    auto* strokeTab = dynamic_cast<curvy::ColorChipTab*>(card().findView("colorCardStroke"));
     auto* none = dynamic_cast<newui::ToolbarButton*>(card().findView("colorCardNone"));
     auto* swapButton = dynamic_cast<newui::ToolbarButton*>(card().findView("colorCardSwap"));
     ASSERT_NE(nullptr, strokeTab);
     ASSERT_NE(nullptr, none);
     ASSERT_NE(nullptr, swapButton);
-    EXPECT_EQ("Swap", swapButton->text());
+    EXPECT_EQ("icons/color-none.svg", none->icon());
+    EXPECT_EQ("icons/swap-colors.svg", swapButton->icon());
+    EXPECT_TRUE(swapButton->text().empty()) << "icon buttons";
 
     strokeTab->onClick(*strokeTab);
     EXPECT_EQ(Target::Stroke, card().target());
+    EXPECT_TRUE(strokeTab->isChecked());
+    EXPECT_FALSE(card().fillTab()->isChecked());
     EXPECT_TRUE(card().showsNone()) << "the circle has no stroke";
+    EXPECT_TRUE(none->isChecked());
     swapButton->onClick(*swapButton);
     EXPECT_TRUE(same(document().shapeColor(red, curvy::SketchDocument::LookKind::Stroke), kRed));
     EXPECT_FALSE(card().showsNone()) << "the card follows the swap";
+    EXPECT_FALSE(none->isChecked());
+    EXPECT_TRUE(same(strokeTab->chip().first, kRed)) << "the tab's ring follows the swap";
     none->onClick(*none);
     EXPECT_FALSE(document().shapeColor(red, curvy::SketchDocument::LookKind::Stroke).has_value());
     EXPECT_TRUE(card().showsNone());
+    EXPECT_TRUE(none->isChecked());
+}
+
+TEST_F(ColorButtonTest, theCardsTabsAreChipTabsInThePlaceholdersPlaces) {
+    auto* fillTab = dynamic_cast<curvy::ColorChipTab*>(card().findView("colorCardFill"));
+    auto* strokeTab = dynamic_cast<curvy::ColorChipTab*>(card().findView("colorCardStroke"));
+    ASSERT_NE(nullptr, fillTab);
+    ASSERT_NE(nullptr, strokeTab);
+    EXPECT_EQ(fillTab, card().fillTab());
+    EXPECT_EQ(strokeTab, card().strokeTab());
+    EXPECT_EQ(curvy::ColorChipTab::Part::Fill, fillTab->part());
+    EXPECT_EQ(curvy::ColorChipTab::Part::Stroke, strokeTab->part());
+    EXPECT_TRUE(fillTab->isToggleButton());
+    EXPECT_TRUE(fillTab->text().empty()) << "a chip, no text";
+    EXPECT_NE(nullptr, card().findView("colorCardTabSep"));
+
+    const newui::SubView* row = dynamic_cast<newui::SubView*>(fillTab->parent());
+    ASSERT_NE(nullptr, row);
+    const std::vector<newui::SubView*>& order = row->childViews();
+    ASSERT_EQ(6u, order.size());
+    EXPECT_EQ(fillTab, order[0]) << "the tab keeps its place in the row";
+    EXPECT_EQ(strokeTab, order[1]);
+    EXPECT_EQ("colorCardTabSep", order[2]->name());
+    EXPECT_EQ("colorCardTabSpace", order[3]->name());
+}
+
+TEST_F(ColorButtonTest, theCardsTabsShowTheChipsAndFollowSelectionAndUndo) {
+    curvy::ColorChipTab* fillTab = card().fillTab();
+    curvy::ColorChipTab* strokeTab = card().strokeTab();
+    ASSERT_NE(nullptr, fillTab);
+    ASSERT_NE(nullptr, strokeTab);
+    EXPECT_FALSE(fillTab->chip().first.has_value()) << "the next shape has no fill";
+    EXPECT_TRUE(same(strokeTab->chip().first, newui::Color(0.0f, 0.0f, 0.0f, 1.0f)));
+
+    const curvy::NodeRef red = circle(kRed);
+    const curvy::NodeRef blue = circle(kBlue, 300.0f);
+    selection().set(red);
+    EXPECT_TRUE(same(fillTab->chip().first, kRed));
+    EXPECT_FALSE(strokeTab->chip().first.has_value()) << "a circle has no stroke";
+    selection().add(blue);
+    EXPECT_TRUE(fillTab->chip().mixed) << "a split disc, as the button's";
+    EXPECT_EQ(button().fill(), fillTab->chip());
+
+    selection().set(red);
+    const newui::Color green(0.0f, 1.0f, 0.0f, 1.0f);
+    colors().setColor(Target::Fill, green);
+    EXPECT_TRUE(same(fillTab->chip().first, green));
+    ASSERT_TRUE(window().undo());
+    EXPECT_TRUE(same(fillTab->chip().first, kRed));
+    ASSERT_TRUE(window().redo());
+    EXPECT_TRUE(same(fillTab->chip().first, green));
+
+    window().runCommand("color.swap");
+    EXPECT_FALSE(fillTab->chip().first.has_value()) << "X swaps: the fill is now the circle's missing stroke";
+    EXPECT_TRUE(same(strokeTab->chip().first, green));
+}
+
+TEST_F(ColorButtonTest, theCardsButtonsPutWhatTheyDoOnTheHintBar) {
+    auto* swapButton = dynamic_cast<newui::ToolbarButton*>(card().findView("colorCardSwap"));
+    ASSERT_NE(nullptr, swapButton);
+    swapButton->onMouseEntered(*swapButton, newui::Point(), 0, 0);
+    EXPECT_EQ("Swap fill and stroke (X)", window().workspace().hintKeys());
+    swapButton->onMouseLeft(*swapButton, newui::Point(), 0, 0);
+    EXPECT_TRUE(window().workspace().hintKeys().empty());
+    card().fillTab()->onMouseEntered(*card().fillTab(), newui::Point(), 0, 0);
+    EXPECT_EQ("Fill", window().workspace().hintKeys());
 }
 
 TEST_F(ColorButtonTest, aKeyedFillGetsAKeyAtTheCurrentTimeAndUndoTakesItBack) {

@@ -27,6 +27,11 @@ namespace curvy {
     ColorChip colorChipOf(SketchDocument& document, const std::vector<NodeRef>& shapes, SketchDocument::LookKind kind);
     ColorChip colorChipOf(const std::optional<newui::Color>& color);
 
+    // Paint a chip centred on (cx, cy): the fill as a disc of radius 9, the stroke as a ring of radius 8 and width 4. None is drawn in the text
+    // colour crossed out in red, a mixed chip as its two halves. What ColorButton and the colour card's tabs show.
+    void paintFillChip(BLContext& ctx, double cx, double cy, const ColorChip& chip);
+    void paintStrokeChip(BLContext& ctx, double cx, double cy, const ColorChip& chip);
+
     // The top bar's colour button (docs/shell-plan.md S3, docs/mockups/shell.html): the fill disc in front, the stroke ring behind it. It
     // shows what its owner gives it; a click is Control::onClick.
     // @reflect ignore=true
@@ -43,6 +48,26 @@ namespace curvy {
     private:
         ColorChip fill_;
         ColorChip stroke_;
+    };
+
+    // A Fill or Stroke tab of the colour card (docs/mockups/fillStrokeCard.html): a toggle ToolbarButton (the lit tab has its checked frame)
+    // that paints its part's chip in place of text.
+    // @reflect ignore=true
+    class ColorChipTab : public newui::ToolbarButton {
+    public:
+        enum class Part { Fill, Stroke };
+
+        explicit ColorChipTab(Part part);
+
+        Part part() const { return part_; }
+        const ColorChip& chip() const { return chip_; }
+        void setChip(const ColorChip& chip);
+
+        void paint(BLContext& ctx) override;
+
+    private:
+        Part part_;
+        ColorChip chip_;
     };
 
 }

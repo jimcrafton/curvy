@@ -6,7 +6,10 @@
 <!-- The head of the colour card of docs/mockups/shell.html (state 4), opened by the top bar's colour button. The ColorPickerCard (wheel,
      sliders, hex, swatches) goes under it in code, so this is only the title row and the Fill / Stroke / None / Swap row.
      python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/fillStrokeCard.html -o Resources/fillStrokeCard.newui --fragment --name fillStrokeCard
-     colorCardClose gets its icon in code; colorCardFill and colorCardStroke are toggles FillStrokeCard keeps one of on. -->
+     colorCardClose gets its icon in code. colorCardFill and colorCardStroke are placeholders: FillStrokeCard puts a ColorChipTab in their
+     place, a toggle that paints the fill disc or the stroke ring as the top bar's ColorButton does (none crossed out, a mixed selection
+     split), and keeps one of them on. colorCardNone (icons/color-none.svg) and colorCardSwap (icons/swap-colors.svg) get their icons in
+     code. The separator is the top bar's (shell.html .sepV). Hover text goes to the hint bar: Fill, Stroke, None, Swap fill and stroke (X). -->
 <style>
   body { margin: 0; width: 230px; height: 62px; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
   #colorCardHead { width: 230px; height: 62px; display: flex; flex-direction: column; background: #252525; }
@@ -14,10 +17,13 @@
   #colorCardTitle { flex-grow: 1; font-weight: bold; }
   #colorCardClose { width: 20px; height: 20px; }
   #colorCardTabs { height: 34px; display: flex; align-items: center; gap: 4px; padding: 4px 8px; }
-  #colorCardFill, #colorCardStroke { width: 52px; height: 24px; }
+  #colorCardFill, #colorCardStroke { width: 32px; height: 26px; border-radius: 4px; }
+  /* the preview of what the tabs paint: the lit tab has the amber frame */
+  #colorCardFill { background: radial-gradient(circle at 50% 50%, #D94040 9px, transparent 9.5px); box-shadow: inset 0 0 0 1px #FFB454; }
+  #colorCardStroke { background: radial-gradient(circle at 50% 50%, transparent 6px, #202020 6.5px, #202020 10px, transparent 10.5px); }
+  #colorCardTabSep { width: 1px; height: 20px; background: #3A3A3A; margin: 0 2px; }
   #colorCardTabSpace { flex-grow: 1; }
-  #colorCardNone { width: 44px; height: 24px; }
-  #colorCardSwap { width: 52px; height: 24px; }
+  #colorCardNone, #colorCardSwap { width: 26px; height: 26px; }
 </style>
 </head>
 <body>
@@ -27,10 +33,11 @@
       <canvas id="colorCardClose" data-newui-type="ToolbarButton"></canvas>
     </div>
     <div id="colorCardTabs">
-      <canvas id="colorCardFill" data-newui-type="ToolbarButton" title="Edit the fill"></canvas>
-      <canvas id="colorCardStroke" data-newui-type="ToolbarButton" title="Edit the stroke"></canvas>
+      <canvas id="colorCardFill" data-newui-type="ToolbarButton" title="Fill"></canvas>
+      <canvas id="colorCardStroke" data-newui-type="ToolbarButton" title="Stroke"></canvas>
+      <div id="colorCardTabSep"></div>
       <span id="colorCardTabSpace"></span>
-      <canvas id="colorCardNone" data-newui-type="ToolbarButton" title="No fill (or no stroke)"></canvas>
+      <canvas id="colorCardNone" data-newui-type="ToolbarButton" title="None"></canvas>
       <canvas id="colorCardSwap" data-newui-type="ToolbarButton" title="Swap fill and stroke (X)"></canvas>
     </div>
   </div>

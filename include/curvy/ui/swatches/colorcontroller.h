@@ -9,6 +9,7 @@
 #include <newui/delegate.h>
 
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace curvy {
@@ -64,6 +65,7 @@ namespace curvy {
         std::optional<jitnodes::GraphSnapshot> before_;  // while a picker gesture edits shapes
         std::vector<NodeRef> gestureShapes_;
         bool gesture_ = false;
+        std::string hoverShown_;   // the card's hover line on the hint bar, cleared when the pointer leaves
     };
 
 }

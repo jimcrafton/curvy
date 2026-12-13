@@ -72,6 +72,14 @@ namespace curvy {
         }
     }
 
+    void paintFillChip(BLContext& ctx, double cx, double cy, const ColorChip& chip) {
+        paintChip(ctx, cx, cy, kDiscRadius + 1.0, chip, paintDisc);
+    }
+
+    void paintStrokeChip(BLContext& ctx, double cx, double cy, const ColorChip& chip) {
+        paintChip(ctx, cx, cy, kRingRadius + kRingWidth, chip, paintRing);
+    }
+
     bool ColorChip::operator==(const ColorChip& other) const {
         return mixed == other.mixed && sameColor(first, other.first) && (!mixed || sameColor(second, other.second));
     }
@@ -110,6 +118,32 @@ namespace curvy {
         style().markDirty();
     }
 
+    ColorChipTab::ColorChipTab(Part part) : part_(part) {
+        setToggleButton(true);
+    }
+
+    void ColorChipTab::setChip(const ColorChip& chip) {
+        if (chip == chip_) {
+            return;
+        }
+        chip_ = chip;
+        style().markDirty();
+    }
+
+    void ColorChipTab::paint(BLContext& ctx) {
+        ToolbarButton::paint(ctx);
+        const Rect bounds = getClientBounds();
+        const double cx = double(bounds.left()) + double(bounds.width()) * 0.5;
+        const double cy = double(bounds.top()) + double(bounds.height()) * 0.5;
+        ctx.save();
+        if (part_ == Part::Fill) {
+            paintFillChip(ctx, cx, cy, chip_);
+        } else {
+            paintStrokeChip(ctx, cx, cy, chip_);
+        }
+        ctx.restore();
+    }
+
     // As the mockup draws it in 46 x 28: the stroke ring up and to the right, the fill disc down and to the left, in front of it.
     void ColorButton::paint(BLContext& ctx) {
         const Rect bounds = getClientBounds();
@@ -120,14 +154,14 @@ namespace curvy {
         const Theme& theme = Theme::current();
 
         ctx.save();
-        paintChip(ctx, ringX, ringY, kRingRadius + kRingWidth, stroke_, paintRing);
+        paintStrokeChip(ctx, ringX, ringY, stroke_);
         // A gap in the button's own colour around the disc, then a thin outline, so the disc reads in front of the ring.
         ctx.set_fill_style(BLRgba32(Theme::argb(theme.bgApp)));
         ctx.fill_circle(discX, discY, kDiscRadius + 2.0);
         ctx.set_stroke_style(BLRgba32(Theme::argb(theme.textMuted)));
         ctx.set_stroke_width(1.0);
         ctx.stroke_circle(discX, discY, kDiscRadius + 2.5);
-        paintChip(ctx, discX, discY, kDiscRadius + 1.0, fill_, paintDisc);
+        paintFillChip(ctx, discX, discY, fill_);
         ctx.restore();
     }
 

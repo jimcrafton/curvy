@@ -1,7 +1,7 @@
 {
   meta: {
     author: "",
-    date: "2026-12-12",
+    date: "2026-12-13",
     copyright: "",
     version: "0.1.0.900"
   },
@@ -110,23 +110,40 @@
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 6, y: 5 },
-                size: { type: "Size", width: 52, height: 24 }
+                pos: { type: "Point", x: 6, y: 4 },
+                size: { type: "Size", width: 32, height: 26 }
               },
               name: "colorCardFill",
-              desiredSize: { type: "Size", width: 52, height: 24 },
+              desiredSize: { type: "Size", width: 32, height: 26 },
               desiredSizeOverride: true
             },
             {
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 62, y: 5 },
-                size: { type: "Size", width: 52, height: 24 }
+                pos: { type: "Point", x: 42, y: 4 },
+                size: { type: "Size", width: 32, height: 26 }
               },
               name: "colorCardStroke",
-              desiredSize: { type: "Size", width: 52, height: 24 },
+              desiredSize: { type: "Size", width: 32, height: 26 },
               desiredSizeOverride: true
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 78, y: 7 },
+                size: { type: "Size", width: 1, height: 20 }
+              },
+              visible: true,
+              name: "colorCardTabSep",
+              style: {
+                type: "ViewStyle",
+                backgroundFill: { type: "Fill", kind: "Color", color: "#3a3a3a" }
+              },
+              desiredSize: { type: "Size", width: 1, height: 20 },
+              desiredSizeOverride: true,
+              childViews: []
             },
             {
               type: "Label",
@@ -134,8 +151,8 @@
               textAlignment: "Left",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 118, y: 8 },
-                size: { type: "Size", width: 2, height: 17 }
+                pos: { type: "Point", x: 83, y: 8 },
+                size: { type: "Size", width: 81, height: 17 }
               },
               name: "colorCardTabSpace",
               layoutParams: { type: "FlexLayoutParams", weight: 1 },
@@ -151,22 +168,22 @@
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 124, y: 5 },
-                size: { type: "Size", width: 44, height: 24 }
+                pos: { type: "Point", x: 168, y: 4 },
+                size: { type: "Size", width: 26, height: 26 }
               },
               name: "colorCardNone",
-              desiredSize: { type: "Size", width: 44, height: 24 },
+              desiredSize: { type: "Size", width: 26, height: 26 },
               desiredSizeOverride: true
             },
             {
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 172, y: 5 },
-                size: { type: "Size", width: 52, height: 24 }
+                pos: { type: "Point", x: 198, y: 4 },
+                size: { type: "Size", width: 26, height: 26 }
               },
               name: "colorCardSwap",
-              desiredSize: { type: "Size", width: 52, height: 24 },
+              desiredSize: { type: "Size", width: 26, height: 26 },
               desiredSizeOverride: true
             }
           ]

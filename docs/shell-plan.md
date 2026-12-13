@@ -140,6 +140,8 @@ outline takes the stroke colour; the card is a new `FillStrokeCard` over the exi
   `selectionmodel.h`) instead of a `SelectionModel` made per node.
 - `FillStrokeCard` (`docs/mockups/fillStrokeCard.html` -> `Resources/fillStrokeCard.newui`: title, x, Fill / Stroke tabs, None, Swap) with a
   `ColorPickerCard` under it (swatches shown, hex shown); a `SubView` owned by the canvas, closed by its x, Esc or a press on the canvas.
+  Fix-up 2026-12-13: the tabs paint the fill disc and stroke ring (`ColorChipTab`, the button's painting shared), a separator follows them,
+  None and Swap are icon buttons at the right edge (`icons/color-none.svg`, `icons/swap-colors.svg`); hover text on the hint bar.
 - `ColorController` (`newui::Controller`, owned by the root view) follows the selection and `onGraphChanged` (so undo), applies the card,
   and registers `card.color`, `card.stroke` (open the card on that tab; again closes it) and `color.swap` (X on the canvas).
 - The next-shape colours are not in the `curvy` Python module (scripts set a shape's colours with `doc.set_fill` / `set_stroke` already).

@@ -136,7 +136,9 @@ canvas's last paint time), refreshed once a second while it is open (a run loop 
 
 **The colour button** (shell plan S3): `ColorButton` (`ui/swatches/colorbutton.h`, a painted `Control`) takes the place of the top bar's
 `colorButton` placeholder; `FillStrokeCard` (a `SubView` owned by the canvas: Fill / Stroke tabs, None, Swap, over a `ColorPickerCard`) is the
-card it opens. `ColorController` (a `newui::Controller` owned by the root view, made by `createColorController()` before the commands) keeps
+card it opens. Its tabs are `ColorChipTab`s (toggle `ToolbarButton`s that take their placeholders' places) painting the same chips as the
+button through the shared `paintFillChip` / `paintStrokeChip`; None and Swap are icon buttons, and the card's hover text goes to the hint bar
+(`FillStrokeCard::onHover`), as the toolbox's does: newui has no tooltips. `ColorController` (a `newui::Controller` owned by the root view, made by `createColorController()` before the commands) keeps
 them in step: the button shows the selected shapes' fill and stroke (`SketchDocument::shapesAmong`, `shapeColor`), or the next shape's
 (`Settings::nextFill` / `nextStroke`, which the freehand tools draw with) when no shape is selected, again on every selection change and
 `onGraphChanged` (so undo). Card edits go through `setShapesColor` / `swapShapesColors` (one undo step) or, for a picker drag,

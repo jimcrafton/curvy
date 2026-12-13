@@ -1,5 +1,7 @@
 #include "curvy/ui/swatches/fillstrokecard.h"
 
+#include "curvy/ui/widgets/placeholder.h"
+
 #include <newui/bundle.h>
 
 #include <algorithm>
@@ -33,15 +35,15 @@ namespace curvy {
                     return SyncReturn(SyncReturn::Handled);
                 });
             }
-            fillTab_ = button("colorCardFill", "Fill");
-            strokeTab_ = button("colorCardStroke", "Stroke");
-            none_ = button("colorCardNone", "None");
-            for (ToolbarButton* tab : {fillTab_, strokeTab_}) {
+            fillTab_ = makeTab("colorCardFill", ColorChipTab::Part::Fill);
+            strokeTab_ = makeTab("colorCardStroke", ColorChipTab::Part::Stroke);
+            none_ = iconButton("colorCardNone", "icons/color-none.svg");
+            for (ColorChipTab* tab : {fillTab_, strokeTab_}) {
                 if (tab == nullptr) {
                     continue;
                 }
-                tab->setToggleButton(true);
                 const Target chosen = tab == fillTab_ ? Target::Fill : Target::Stroke;
+                hoverText(*tab, chosen == Target::Fill ? "Fill" : "Stroke");
                 connect(tab->onClick, [this, chosen](Control&) {
                     const bool changed = target_ != chosen;
                     setTarget(chosen);   // a click on the lit tab leaves it lit
@@ -53,12 +55,14 @@ namespace curvy {
             }
             if (none_ != nullptr) {
                 none_->setToggleButton(true);
+                hoverText(*none_, "None");
                 connect(none_->onClick, [this](Control&) {
                     onNone.syncCall(*this);
                     return SyncReturn(SyncReturn::Handled);
                 });
             }
-            if (ToolbarButton* swap = button("colorCardSwap", "Swap")) {
+            if (ToolbarButton* swap = iconButton("colorCardSwap", "icons/swap-colors.svg")) {
+                hoverText(*swap, "Swap fill and stroke (X)");
                 connect(swap->onClick, [this](Control&) {
                     onSwap.syncCall(*this);
                     return SyncReturn(SyncReturn::Handled);
@@ -78,12 +82,46 @@ namespace curvy {
         showTabs();
     }
 
-    ToolbarButton* FillStrokeCard::button(const char* name, const char* text) {
+    ColorChipTab* FillStrokeCard::makeTab(const char* name, ColorChipTab::Part part) {
+        auto* placeholder = dynamic_cast<SubView*>(content_->findView(name));
+        if (placeholder == nullptr) {
+            return nullptr;
+        }
+        auto* tab = new ColorChipTab(part);
+        if (!takePlaceOf(*placeholder, *tab)) {
+            tab->free();
+            return nullptr;
+        }
+        return tab;
+    }
+
+    ToolbarButton* FillStrokeCard::iconButton(const char* name, const char* icon) {
         auto* found = dynamic_cast<ToolbarButton*>(content_->findView(name));
         if (found != nullptr) {
-            found->setText(text);
+            found->setIcon(icon);
+            found->setIconSize(18.0f);
         }
         return found;
+    }
+
+    void FillStrokeCard::hoverText(Control& control, const std::string& text) {
+        connect(control.onMouseEntered, [this, text](View&, const Point&, std::uint32_t, std::uint32_t) {
+            onHover.syncCall(*this, text);
+            return SyncReturn(SyncReturn::Ignored);
+        });
+        connect(control.onMouseLeft, [this](View&, const Point&, std::uint32_t, std::uint32_t) {
+            onHover.syncCall(*this, std::string());
+            return SyncReturn(SyncReturn::Ignored);
+        });
+    }
+
+    void FillStrokeCard::setChips(const ColorChip& fill, const ColorChip& stroke) {
+        if (fillTab_ != nullptr) {
+            fillTab_->setChip(fill);
+        }
+        if (strokeTab_ != nullptr) {
+            strokeTab_->setChip(stroke);
+        }
     }
 
     void FillStrokeCard::setTarget(Target target) {
