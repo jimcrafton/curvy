@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>curvy - Scrub designer</title>
+<!-- The scrub designer (docs/scrub-designer-plan.md, stage 3, WR-27): a window of its own (a ToolFrame, as the ring designer), opened by the
+     command scrubs.designer, that edits the scrub set (ScrubSet) as a draft (ScrubDesignModel) until Save. Drawn in the style of
+     ringDesigner.html. 1180 x 760.
+     Playable in a browser: the lists, the preview and the inspector are filled by the script from the real Resources/scrubs.json5 and the
+     node types' float parameters (2026-12-13). The static HTML holds only the empty containers, so the converter sees the layout:
+       typeList, entryList, problemList, coverageList: ListView, filled in code
+       scrubPreview: an empty SubView the real sample canvas goes into (the real chip and card, as SelectScrub paints them)
+     Elements marked data-newui-skip exist only to play the mockup.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/scrubDesigner.html -o tmp/scrubDesigner.newui --name scrubDesigner --fragment -->
+<style>
+  :root { --bg:#1E1E1E; --field:#121212; --card:#181818; --line:#4A4A4A; --text:#F0F0F0; --muted:#A0A0A0; --amber:#FFB454; --green:#4CAF50; --red:#FF8A80; --blue:#8AB4F8; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:0; width:1180px; height:760px; display:flex; flex-direction:column; background:var(--bg); color:var(--text); font-family:"Segoe UI", sans-serif; font-size:12px; overflow:hidden; }
+  #designerTitleBar { display:flex; flex-direction:row; align-items:center; gap:10px; height:34px; padding:0 12px; background:#252526; border-bottom:1px solid var(--line); }
+  #designerTitle { font-size:14px; font-weight:700; }
+  .muted { color:var(--muted); }
+  .grow { flex-grow:1; }
+  #designerBody { display:flex; flex-direction:row; flex-grow:1; gap:8px; padding:8px; min-height:0; }
+  .column { display:flex; flex-direction:column; gap:6px; min-height:0; min-width:0; }
+  #leftColumn { width:220px; flex:none; }
+  #centerColumn { flex:1 1 0; }
+  #rightColumn { width:300px; flex:none; }
+  .sectionLabel { height:16px; font-size:10px; letter-spacing:0.05em; color:var(--muted); }
+  .row { display:flex; flex-direction:row; align-items:center; gap:6px; }
+  .list { background:var(--field); border:1px solid var(--line); overflow:auto; min-height:0; }
+  #typeList { flex-grow:1; }
+  #entryList { height:150px; flex:none; }
+  .pill { height:24px; padding:0 10px; background:#2A2A2A; color:var(--text); border:1px solid var(--line); border-radius:12px; font:inherit; cursor:pointer; }
+  .pill:disabled { opacity:.4; cursor:default; }
+  .pill.on { background:var(--amber); border-color:var(--amber); color:#1B1B1B; }
+  .field { min-width:0; width:0; height:22px; background:var(--field); color:var(--text); border:1px solid var(--line); border-radius:3px; padding:0 6px; font:inherit; }
+  .field::placeholder { color:#6c707a; }
+  select.field { padding:0 2px; }
+  #previewBar { display:flex; flex-direction:row; align-items:center; gap:6px; height:28px; }
+  #previewCrumb { flex-grow:1; color:var(--muted); }
+  #scrubPreview { position:relative; flex-grow:1; background:#2B2D31; border:1px solid var(--line); overflow:hidden; min-height:200px; cursor:crosshair; user-select:none; }
+  #entryBar { display:flex; flex-direction:row; align-items:center; gap:6px; height:26px; }
+  #inspector { display:flex; flex-direction:column; gap:5px; padding:8px; background:var(--card); border:1px solid var(--line); flex:none; }
+  .cap { width:52px; color:var(--muted); flex:none; }
+  .cap2 { width:40px; color:var(--muted); flex:none; text-align:right; }
+  .cardTitle { font-weight:700; height:18px; display:flex; align-items:center; gap:6px; }
+  .state { font-weight:400; font-size:11px; padding:0 6px; border-radius:8px; border:1px solid var(--line); color:var(--muted); }
+  .state.changed { color:#1B1B1B; background:var(--amber); border-color:var(--amber); }
+  .state.added { color:#1B1B1B; background:var(--blue); border-color:var(--blue); }
+  .reset { width:22px; height:22px; padding:0; border-radius:11px; background:#2A2A2A; color:var(--amber); border:1px solid var(--line); cursor:pointer; font:inherit; }
+  .help { color:var(--muted); height:16px; }
+  .warning { color:var(--amber); min-height:16px; }
+  #rightTabs { display:flex; flex-direction:row; gap:4px; }
+  #problemList, #coverageList { flex-grow:1; }
+  #designerFooter { display:flex; flex-direction:row; align-items:center; gap:8px; height:40px; padding:0 12px; background:#252526; border-top:1px solid var(--line); }
+  #saveStatus { flex-grow:1; color:var(--muted); }
+  /* rows the script makes */
+  .item { display:flex; align-items:center; gap:6px; padding:3px 8px; white-space:nowrap; cursor:pointer; border-left:3px solid transparent; }
+  .item:hover { background:#232323; }
+  .item.sel { background:#3A2E1A; border-left-color:var(--amber); }
+  .item .id { color:var(--muted); font-size:11px; }
+  .item.empty { color:#7a7d85; }
+  .group { padding:6px 8px 2px; font-size:10px; letter-spacing:0.05em; color:var(--muted); }
+  .dot { width:7px; height:7px; border-radius:50%; background:var(--amber); flex:none; }
+  .dot.none { background:transparent; }
+  .count { margin-left:auto; font-size:11px; color:var(--muted); }
+  .key { display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:20px; padding:0 4px; border-radius:4px; background:#3a3d43; border:1px solid #5a5d66; font:600 11px "Segoe UI"; color:var(--text); }
+  .key.none { background:transparent; border-style:dashed; color:#6c707a; }
+  .key.clash { border-color:var(--amber); color:var(--amber); }
+  .eye { margin-left:auto; color:var(--muted); width:16px; text-align:center; }
+  .grip { color:#5a5d66; cursor:grab; }
+  .what { color:var(--muted); font-size:11px; }
+  .part { font-size:10px; padding:0 5px; border-radius:7px; border:1px solid var(--line); color:var(--muted); }
+  .problem { padding:4px 8px; border-bottom:1px solid #262626; }
+  .problem.err b { color:var(--red); }
+  .problem.wrn b { color:var(--amber); }
+  .covhead { padding:8px 8px 2px; font-weight:700; }
+  .covrow { display:flex; align-items:center; gap:4px; padding:2px 8px; flex-wrap:wrap; }
+  .covrow .lbl { width:46px; color:var(--muted); font-size:11px; }
+  .covnote { padding:0 8px 4px; color:var(--muted); font-size:11px; }
+  /* the preview: a sample shape on paper, the chip and the card as SelectScrub paints them */
+  #paper { position:absolute; left:50%; top:50%; width:340px; height:190px; margin:-95px 0 0 -170px; background:#f4f4f2; box-shadow:0 2px 12px #0008; }
+  #sample { position:absolute; left:50%; top:50%; border-radius:50%; border-style:solid; }
+  .hi { position:absolute; border:2px dashed var(--amber); border-radius:50%; pointer-events:none; }
+  .chip { position:absolute; display:flex; align-items:center; gap:4px; height:24px; padding:0 8px; border-radius:6px; background:#17181bf0; border:1px solid #5a5d66; white-space:nowrap; font-size:11px; pointer-events:none; }
+  .chip .title { color:var(--amber); margin-right:4px; }
+  .chip .lbl { color:var(--muted); margin-right:6px; }
+  .chip .key { min-width:18px; height:18px; }
+  .scard { position:absolute; width:200px; padding:6px 10px 12px; border-radius:10px; background:#17181bf0; border:1px solid #5a5d66; pointer-events:none; }
+  .scard .head { display:flex; justify-content:space-between; margin-bottom:8px; }
+  .scard .head b { color:var(--amber); }
+  .track { position:relative; height:6px; border-radius:3px; background:#3a3d43; }
+  .track .fill { height:100%; border-radius:3px; background:var(--amber); }
+  .track .thumb { position:absolute; top:-5px; width:16px; height:16px; margin-left:-8px; border-radius:50%; background:var(--amber); border:2px solid #17181b; }
+  #previewHint { position:absolute; left:8px; bottom:6px; color:var(--muted); font-size:11px; pointer-events:none; }
+  #modal { position:fixed; inset:0; background:#000a; display:none; align-items:center; justify-content:center; }
+  #modal pre { width:620px; max-height:560px; overflow:auto; background:var(--field); border:1px solid var(--line); padding:12px; margin:0; font:12px Consolas, monospace; color:#d8d8d8; }
+  #modal .box { display:flex; flex-direction:column; gap:8px; background:var(--card); border:1px solid var(--line); padding:12px; }
+</style>
+</head>
+<body>
+  <div id="designerTitleBar">
+    <span id="designerTitle">Scrub designer</span>
+    <span class="muted grow">Resources/scrubs.json5 with your scrubs.json5 on top</span>
+    <button id="designerUndo" class="pill">Undo</button>
+    <button id="designerRedo" class="pill">Redo</button>
+  </div>
+
+  <div id="designerBody">
+    <div id="leftColumn" class="column">
+      <span class="sectionLabel">NODE TYPES</span>
+      <input id="typeFilter" class="field" style="width:auto" type="text" placeholder="Filter types">
+      <div id="typeList" class="list" data-newui-type="ListView"></div>
+      <div class="row">
+        <button id="showAllTypes" class="pill">Types without keys</button>
+        <span class="grow"></span>
+        <button id="typeReset" class="pill">Reset type</button>
+      </div>
+    </div>
+
+    <div id="centerColumn" class="column">
+      <div id="previewBar">
+        <span id="previewCrumb">Preview</span>
+        <button id="hintsFull" class="pill on">Names</button>
+        <button id="hintsKeys" class="pill">Keys only</button>
+        <button id="tryIt" class="pill">Try it</button>
+      </div>
+      <div id="scrubPreview"></div>
+      <div id="entryBar">
+        <span class="sectionLabel grow">ENTRIES, IN CHIP ORDER</span>
+        <select id="addWhat" class="field" style="width:180px"></select>
+        <button id="entryAdd" class="pill">Add</button>
+        <button id="entryUp" class="pill">Up</button>
+        <button id="entryDown" class="pill">Down</button>
+        <button id="entryRemove" class="pill">Remove</button>
+      </div>
+      <div id="entryList" class="list" data-newui-type="ListView"></div>
+    </div>
+
+    <div id="rightColumn" class="column">
+      <div id="inspector">
+        <div class="row"><span id="entryHeading" class="cardTitle grow">Entry</span><span id="entryState" class="state">shipped</span></div>
+        <div class="row"><span class="cap">Key</span><input id="entryKey" class="field" style="width:36px" type="text" maxlength="1"><button id="entryKeyless" class="pill">No key</button><span class="grow"></span><button id="resetKey" class="reset" title="Reset to the shipped value">&#8634;</button></div>
+        <span id="keyWarning" class="warning"></span>
+        <div class="row"><span class="cap">Name</span><input id="entryName" class="field grow" type="text"><button id="resetName" class="reset">&#8634;</button></div>
+        <div class="row"><span class="cap">Part</span><select id="entryPart" class="field grow"><option value="">the node's own</option><option value="outline">outline</option><option value="fill">fill</option><option value="both">both</option></select><button id="resetPart" class="reset">&#8634;</button></div>
+        <div class="row"><span class="cap">Range</span><input id="entryLow" class="field grow" type="text" placeholder="low"><input id="entryHigh" class="field grow" type="text" placeholder="high"><button id="resetRange" class="reset">&#8634;</button></div>
+        <div class="row"><span class="cap">Rate</span><input id="entryRate" class="field grow" type="text"><span class="cap2">Scale</span><input id="entryScale" class="field grow" type="text"><button id="resetRate" class="reset">&#8634;</button></div>
+        <div class="row"><span class="cap">Unit</span><input id="entryUnit" class="field grow" type="text"><span class="cap2">Digits</span><input id="entryDigits" class="field grow" type="text"><button id="resetUnit" class="reset">&#8634;</button></div>
+        <div class="row"><span class="cap">Snaps</span><input id="entrySnaps" class="field grow" type="text" placeholder="none"><button id="resetSnaps" class="reset">&#8634;</button></div>
+        <div class="row"><span id="entryShows" class="help grow"></span><button id="entryReset" class="pill">Reset entry</button></div>
+      </div>
+      <div id="rightTabs">
+        <button id="tabProblems" class="pill on">Problems</button>
+        <button id="tabCoverage" class="pill">Coverage</button>
+      </div>
+      <div id="problemsPage" class="column grow">
+        <div id="problemList" class="list" data-newui-type="ListView"></div>
+      </div>
+      <div id="coveragePage" class="column grow">
+        <div id="coverageList" class="list" data-newui-type="ListView"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="designerFooter">
+    <span id="saveStatus">No changes.</span>
+    <button id="showFile" class="pill">Show file</button>
+    <button id="revert" class="pill">Revert</button>
+    <button id="saveDefault" class="pill">Save as default</button>
+    <button id="save" class="pill on">Save</button>
+  </div>
+
+  <div id="modal" data-newui-skip><div class="box"><b id="modalTitle">scrubs.json5</b><pre id="modalText"></pre><div class="row"><span class="grow"></span><button id="modalClose" class="pill">Close</button></div></div></div>
+
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+
+// ---------- data: Resources/scrubs.json5 and the node types' float parameters, 2026-12-13 ----------
+const SHIPPED = {
+  curvyStroke: [
+    { key:"O", param:"opacity", name:"Opacity", rate:0.004, snaps:[0, 0.25, 0.5, 0.75, 1] },
+    { key:"H", group:"color", channel:"hue" },
+    { key:"W", param:"width", name:"Width", low:0.5, high:40, rate:0.08, unit:" pt", digits:1, snaps:[1, 2, 4, 8, 16, 32] } ],
+  curvyFill: [
+    { key:"O", param:"opacity", name:"Opacity", rate:0.004, snaps:[0, 0.25, 0.5, 0.75, 1] },
+    { key:"H", group:"color", channel:"hue" },
+    { key:"B", group:"color", channel:"brightness" } ],
+  circle: [ { key:"R", param:"radius", name:"Radius", low:0.5, rate:0.5, unit:" pt", digits:1, part:"both" } ],
+};
+const LOOK = ["visible", "r", "g", "b", "alpha", "opacity"];
+const PARAMS = {
+  curvyStroke: { floats:LOOK.concat(["width", "cap", "join", "miter"]), colour:["color"] },
+  curvyFill: { floats:LOOK.concat(["evenOdd"]), colour:["color"] },
+  circle:{ floats:["count","radius","cx","cy"] }, line:{ floats:["count","length","y"] }, generate:{ floats:["count","seed","cx","cy","width","height"] },
+  lattice:{ floats:["columns","rows","minX","minY","maxX","maxY","amount"] }, lsystem:{ floats:["iterations","angle","length","branchScale","angleJitter","lengthJitter","seed","startX","startY","startAngle"] },
+  scatter:{ floats:["count","lineCount","spread","seed","tolerance"] }, voronoi:{ floats:["margin","closed"] },
+  transform:{ floats:["sx","sy","tx","ty","rot","skew","px","py"] }, shapeTransform:{ floats:["tx","ty","angle","scaleX","scaleY","pivotX","pivotY"] },
+  mirror:{ floats:["originX","originY","angle","folds","keepOriginal"] }, twist:{ floats:["centerX","centerY","angle","radius","power","amount"] },
+  warp:{ floats:["amount","scale","octaves","lacunarity","gain","iterations","phase","seed"] }, wave:{ floats:["cx","cy","cx2","cy2","sourceCount","angle","wavelength","phase","amplitude","falloff","displaceX","displaceY"] },
+  noise:{ floats:["scale","offsetX","offsetY","phase","octaves","lacunarity","gain","seed","amplitude","bias"] }, offset:{ floats:["distance","count","keepOriginal","miterLimit","tolerance"] },
+  smooth:{ floats:["iterations","strength","preserve","tolerance"] }, peak:{ floats:["amount","centerX","centerY","tolerance"] }, polar:{ floats:["centerX","centerY","width","sweep","startAngle","amount"] },
+  bevel:{ floats:["distance","segments","minAngle","tolerance"] }, subdivide:{ floats:["iterations"] }, resample:{ floats:["count","spacing"] },
+  ribbon:{ floats:["width","widthEnd","taper","tolerance"] }, calligraphy:{ floats:["width","angle","roundness","trajectoryTolerance","outlineTolerance"] },
+};
+const GROUPS = [["LOOKS", ["curvyStroke", "curvyFill"]], ["SHAPES", ["circle", "line", "generate", "lattice", "lsystem", "scatter", "voronoi"]],
+                ["TRANSFORMS AND DEFORMERS", ["transform", "shapeTransform", "mirror", "twist", "warp", "wave", "noise", "offset", "smooth", "peak", "polar", "bevel", "subdivide", "resample", "ribbon", "calligraphy"]]];
+const TITLES = { curvyStroke:"Stroke", curvyFill:"Fill" };
+const SHAPES = GROUPS[1][1];
+// What the parameter's own tags give when the entry leaves a field out (the fallbacks the inspector shows greyed).
+const TAGS = { opacity:{ low:0, high:1, scale:100, unit:"%", digits:0, rate:0.01 }, width:{ low:0, unit:" pt", digits:1 }, radius:{ unit:" pt", digits:1 }, visible:{ low:0, high:1 }, alpha:{ low:0, high:1, scale:100, unit:"%" } };
+const CHANNELS = { hue:{ name:"Hue", low:0, high:360, rate:1, unit:"°", digits:0, snaps:[0,60,120,180,240,300,360] }, saturation:{ name:"Saturation", low:0, high:100, rate:0.3, unit:"%", digits:0, snaps:[0,25,50,75,100] },
+                   brightness:{ name:"Brightness", low:0, high:100, rate:0.3, unit:"%", digits:0, snaps:[25,50,75,90] } };
+
+// ---------- state: the draft, its undo, what was saved ----------
+let cur = clone(SHIPPED), saved = clone(SHIPPED), undoStack = [], redoStack = [];
+let type = "curvyStroke", picked = 0, showAll = false, rightTab = "problems", hints = "full", trying = false;
+const idOf = e => e.group ? e.group + "_" + e.channel : e.param;
+const entriesOf = t => cur[t] || [];
+const shippedEntry = (t, id) => (SHIPPED[t] || []).find(e => idOf(e) === id);
+function edit(change) { undoStack.push(clone(cur)); redoStack = []; change(); renderAll(); }
+const FIELDS = ["key", "name", "part", "low", "high", "rate", "scale", "unit", "digits", "snaps"];
+function entryState(t, e) {
+  const ship = shippedEntry(t, idOf(e));
+  if (!ship) { return "added"; }
+  return FIELDS.some(f => JSON.stringify(e[f]) !== JSON.stringify(ship[f])) ? "changed" : "shipped";
+}
+function typeChanged(t) {
+  return JSON.stringify(cur[t] || []) !== JSON.stringify(SHIPPED[t] || []);
+}
+const nameOf = e => e.name || (e.group ? CHANNELS[e.channel].name : e.param);
+const partOf = (t, e) => e.part || (t === "curvyStroke" ? "outline" : t === "curvyFill" ? "fill" : "both");
+
+// ---------- checks: the ScrubSet rules (plan 4.3) and the chain clashes ----------
+function problems() {
+  const out = [];
+  for (const t of Object.keys(cur)) {
+    const seen = {};
+    cur[t].forEach(e => {
+      const id = idOf(e);
+      if (e.key) { if (seen[e.key]) { out.push(["err", t, id + ": the key " + e.key + " is " + seen[e.key] + "'s already; this entry is left out"]); } else { seen[e.key] = id; } }
+      if (e.low != null && e.high != null && e.low > e.high) { out.push(["err", t, id + ": the range's low " + e.low + " is above its high " + e.high]); }
+      if (e.rate != null && e.rate <= 0) { out.push(["err", t, id + ": a rate of " + e.rate + " moves nothing; it must be above 0"]); }
+      (e.snaps || []).forEach(s => { if ((e.low != null && s < e.low) || (e.high != null && s > e.high)) { out.push(["err", t, id + ": the snap " + s + " is outside the range; left out"]); } });
+    });
+  }
+  for (const [a, b] of clashes()) { out.push(["wrn", a.type, "gives " + a.key + " to the " + a.part + " as " + b.type + " does: in one chain the one later hides the other"]); }
+  return out;
+}
+function chainKeys(types, part) {
+  const keys = [];
+  for (const t of types) {
+    for (const e of entriesOf(t)) {
+      const p = partOf(t, e);
+      if (!e.key || (p !== part && p !== "both")) { continue; }
+      const at = keys.findIndex(k => k.key === e.key);
+      if (at >= 0) { keys.splice(at, 1); }
+      keys.push({ key:e.key, name:nameOf(e), type:t, id:idOf(e), entry:e });
+    }
+  }
+  return keys;
+}
+function clashes() {
+  const out = [];
+  const shapes = Object.keys(cur).filter(t => t !== "curvyStroke" && t !== "curvyFill" && entriesOf(t).length);
+  for (const s of shapes) {
+    for (const [look, part] of [["curvyStroke", "outline"], ["curvyFill", "fill"]]) {
+      for (const e of entriesOf(s)) {
+        const p = partOf(s, e);
+        if (!e.key || (p !== part && p !== "both")) { continue; }
+        if (entriesOf(look).some(l => l.key === e.key)) { out.push([{ type:look, key:e.key, part }, { type:s }]); }
+      }
+    }
+  }
+  return out;
+}
+
+// ---------- the left column: node types ----------
+function renderTypes() {
+  const filter = el("typeFilter").value.trim().toLowerCase();
+  const list = el("typeList");
+  list.innerHTML = "";
+  for (const [heading, types] of GROUPS) {
+    const shown = types.filter(t => (showAll || entriesOf(t).length || SHIPPED[t]) && (!filter || t.toLowerCase().includes(filter) || (TITLES[t] || "").toLowerCase().includes(filter)));
+    if (!shown.length) { continue; }
+    const g = document.createElement("div"); g.className = "group"; g.textContent = heading; list.appendChild(g);
+    for (const t of shown) {
+      const row = document.createElement("div");
+      const n = entriesOf(t).length;
+      row.className = "item" + (t === type ? " sel" : "") + (n ? "" : " empty");
+      row.innerHTML = '<span class="dot' + (typeChanged(t) ? "" : " none") + '"></span>' + (TITLES[t] ? TITLES[t] + ' <span class="id">' + t + "</span>" : t) + '<span class="count">' + (n || "no keys") + "</span>";
+      row.onclick = () => { type = t; picked = 0; renderAll(); };
+      list.appendChild(row);
+    }
+  }
+  el("showAllTypes").classList.toggle("on", showAll);
+  el("typeReset").disabled = !typeChanged(type);
+}
+
+// ---------- the centre: preview, entries ----------
+function sampleChain() {
+  if (type === "curvyStroke" || type === "curvyFill" || type === "circle") { return ["circle", "curvyStroke", "curvyFill"]; }
+  return SHAPES.includes(type) ? [type, "curvyStroke", "curvyFill"] : ["circle", type, "curvyStroke", "curvyFill"];
+}
+const values = { radius:60, width:6, opacity:1, hue:210, brightness:70, fillHue:30, fillBrightness:85 };
+let hover = null, scrub = null, pointer = { x:0, y:0 };
+function drawPreview() {
+  const box = el("scrubPreview");
+  const chain = sampleChain();
+  el("previewCrumb").innerHTML = "Sample: <b>" + chain.map(t => TITLES[t] || t).join(" → ") + "</b>" + (trying ? " (try it: hover, hold a key, move sideways)" : "");
+  const r = values.radius, w = values.width;
+  box.innerHTML = '<div id="paper"></div><div id="sample"></div><div id="hi"></div><div id="over"></div><span id="previewHint"></span>';
+  const s = el("sample");
+  Object.assign(s.style, { width:2 * r + "px", height:2 * r + "px", marginLeft:-r + "px", marginTop:-r + "px", borderWidth:w + "px",
+    borderColor:"hsla(" + values.hue + ",70%," + values.brightness / 2 + "%," + values.opacity + ")", background:"hsl(" + values.fillHue + ",70%," + values.fillBrightness / 1.3 + "%)" });
+  const part = trying ? hover : "outline";
+  const shown = trying ? (scrub ? scrub.part : hover) : null;
+  const rect = box.getBoundingClientRect();
+  const cx = rect.width / 2, cy = rect.height / 2;
+  const at = trying ? pointer : { x:cx + r + w, y:cy - 10 };
+  if (part) {
+    const hi = document.createElement("div"); hi.className = "hi";
+    const rr = part === "outline" ? r + w / 2 + 3 : r - w / 2 - 2;
+    Object.assign(hi.style, { left:cx - rr + "px", top:cy - rr + "px", width:2 * rr + "px", height:2 * rr + "px" });
+    el("hi").appendChild(hi);
+  }
+  // At rest both parts' chips show, one above the shape and one below; trying, the hovered part's chip follows the pointer as on the canvas.
+  const chips = trying ? (shown && !scrub ? [[shown, { x:at.x + 20, y:at.y + 20 }]] : []) : [["outline", { x:cx, y:cy - r - w - 34, centre:true }], ["fill", { x:cx, y:cy + r + w + 10, centre:true }]];
+  for (const [p, where] of chips) {
+    const keys = chainKeys(chain, p);
+    if (!keys.length) { continue; }
+    const chip = document.createElement("div"); chip.className = "chip";
+    chip.innerHTML = (hints === "full" ? '<span class="title">' + p + "</span>" : "") +
+      keys.map(k => '<span class="key">' + k.key + "</span>" + (hints === "full" ? '<span class="lbl">' + k.name.toLowerCase() + "</span>" : "")).join("");
+    el("over").appendChild(chip);
+    const width = chip.offsetWidth;
+    const left = where.centre ? where.x - width / 2 : where.x;
+    Object.assign(chip.style, { left:Math.max(4, Math.min(rect.width - width - 4, left)) + "px", top:Math.max(4, Math.min(rect.height - 28, where.y)) + "px" });
+  }
+  if (scrub) {
+    const k = scrub.key, f = k.range ? (scrub.value - k.range[0]) / (k.range[1] - k.range[0]) : null;
+    const card = document.createElement("div"); card.className = "scard";
+    card.innerHTML = '<div class="head"><span>' + k.name + "</span><b>" + shownValue(k, scrub.value) + "</b></div>" +
+      (f == null ? "" : '<div class="track"><div class="fill" style="width:' + f * 100 + '%"></div><div class="thumb" style="left:' + f * 100 + '%"></div></div>');
+    Object.assign(card.style, { left:scrub.anchor.x - 100 + "px", top:scrub.anchor.y - 40 + "px" });
+    el("over").appendChild(card);
+  }
+  el("previewHint").textContent = trying ? "Esc puts the value back. The draft's entries are used; the shape is a sample, not your document." : "The chip for each part, as hovering shows it. Try it to scrub.";
+}
+function fieldOf(e, f) {
+  if (e[f] != null) { return e[f]; }
+  if (e.group) { return CHANNELS[e.channel][f]; }
+  return (TAGS[e.param] || {})[f];
+}
+function shownValue(k, v) { return (v * k.scale).toFixed(k.digits) + (k.unit || ""); }
+function renderEntries() {
+  const list = el("entryList");
+  list.innerHTML = "";
+  const twins = {};
+  entriesOf(type).forEach(e => { if (e.key) { twins[e.key] = (twins[e.key] || 0) + 1; } });
+  const clashing = new Set(clashes().filter(([a]) => a.type === type).map(([a]) => a.key));
+  entriesOf(type).forEach((e, i) => {
+    const row = document.createElement("div");
+    row.className = "item" + (i === picked ? " sel" : "");
+    const st = entryState(type, e);
+    row.innerHTML = '<span class="grip">≡</span><span class="key' + (e.key ? (twins[e.key] > 1 || clashing.has(e.key) ? " clash" : "") : " none") + '">' + (e.key || "-") + "</span>" +
+      "<span>" + nameOf(e) + '</span><span class="what">' + (e.group ? e.group + " " + e.channel : e.param) + '</span><span class="part">' + partOf(type, e) + "</span>" +
+      (st === "shipped" ? "" : '<span class="dot' + (st === "added" ? '" style="background:var(--blue)' : "") + '"></span>') +
+      '<span class="eye" title="The eye keeps the entry but takes its key away">' + (e.key ? "◉" : "○") + "</span>";
+    row.onclick = ev => {
+      picked = i;
+      if (ev.target.classList.contains("eye")) { edit(() => { if (e.key) { e.keyWas = e.key; delete e.key; } else { e.key = e.keyWas || shippedEntry(type, idOf(e))?.key; delete e.keyWas; } }); return; }
+      renderAll();
+    };
+    row.draggable = true;
+    row.ondragstart = ev => ev.dataTransfer.setData("text", String(i));
+    row.ondragover = ev => ev.preventDefault();
+    row.ondrop = ev => { const from = +ev.dataTransfer.getData("text"); if (from !== i) { edit(() => { const [m] = cur[type].splice(from, 1); cur[type].splice(i, 0, m); picked = i; }); } };
+    list.appendChild(row);
+  });
+  if (!entriesOf(type).length) { list.innerHTML = '<div class="item empty">No entries: add one from the type\'s parameters.</div>'; }
+  const add = el("addWhat");
+  add.innerHTML = "";
+  const p = PARAMS[type] || { floats:[] };
+  const used = new Set(entriesOf(type).map(idOf));
+  const colourChannels = new Set(["r", "g", "b", "alpha"]);
+  for (const f of p.floats) { if (!used.has(f) && !(p.colour && colourChannels.has(f))) { add.add(new Option(f, f)); } }
+  for (const g of p.colour || []) { for (const c of ["hue", "saturation", "brightness"]) { if (!used.has(g + "_" + c)) { add.add(new Option(g + " " + c, g + "_" + c)); } } }
+  el("entryAdd").disabled = add.options.length === 0;
+  el("entryUp").disabled = picked <= 0;
+  el("entryDown").disabled = picked >= entriesOf(type).length - 1;
+  el("entryRemove").disabled = !entriesOf(type).length;
+}
+
+// ---------- the right column: inspector, problems, coverage ----------
+const NUMS = ["low", "high", "rate", "scale", "digits"];
+function renderInspector() {
+  const e = entriesOf(type)[picked];
+  const inputs = ["entryKey", "entryName", "entryPart", "entryLow", "entryHigh", "entryRate", "entryScale", "entryUnit", "entryDigits", "entrySnaps", "entryKeyless", "entryReset"];
+  inputs.forEach(i => { el(i).disabled = !e; });
+  if (!e) { el("entryHeading").textContent = "No entry"; el("entryState").textContent = ""; el("entryShows").textContent = ""; return; }
+  const st = entryState(type, e);
+  el("entryHeading").textContent = nameOf(e) + " (" + idOf(e) + ")";
+  el("entryState").textContent = st === "added" ? "yours" : st;
+  el("entryState").className = "state" + (st === "shipped" ? "" : " " + st);
+  const ship = shippedEntry(type, idOf(e)) || {};
+  const put = (id, field, value, fallback) => {
+    const box = el(id);
+    if (document.activeElement !== box) { box.value = value == null ? "" : value; }
+    box.placeholder = fallback == null ? "from tags" : String(fallback);
+  };
+  put("entryKey", "key", e.key, "none");
+  put("entryName", "name", e.name, nameOf(Object.assign({}, e, { name:null })));
+  el("entryPart").value = e.part || "";
+  for (const f of ["low", "high", "rate", "scale", "unit", "digits"]) { put("entry" + f[0].toUpperCase() + f.slice(1), f, e[f], fieldOf(Object.assign({}, e, { [f]:null }), f)); }
+  put("entrySnaps", "snaps", e.snaps ? e.snaps.join(", ") : null, (fieldOf(Object.assign({}, e, { snaps:null }), "snaps") || []).join(", ") || "none");
+  const differs = fs => fs.some(f => JSON.stringify(e[f]) !== JSON.stringify(ship[f]));
+  [["resetKey", ["key"]], ["resetName", ["name"]], ["resetPart", ["part"]], ["resetRange", ["low", "high"]], ["resetRate", ["rate", "scale"]], ["resetUnit", ["unit", "digits"]], ["resetSnaps", ["snaps"]]]
+    .forEach(([id, fs]) => { el(id).style.visibility = st === "changed" && differs(fs) ? "visible" : "hidden"; });
+  const k = keyOf(e);
+  el("entryShows").textContent = "Shows " + (k.range ? shownValue(k, k.range[0]) + " to " + shownValue(k, k.range[1]) : "any value") + ", " + +(k.rate * k.scale).toPrecision(2) + (k.unit || "") + " a pixel.";
+  el("entryReset").disabled = st === "shipped";
+}
+function keyOf(e) {
+  const low = fieldOf(e, "low"), high = fieldOf(e, "high");
+  return { key:e.key, name:nameOf(e), scale:fieldOf(e, "scale") ?? 1, unit:fieldOf(e, "unit") ?? "", digits:fieldOf(e, "digits") ?? 2, rate:fieldOf(e, "rate") ?? 1,
+           range:low != null && high != null ? [low, high] : null, snaps:fieldOf(e, "snaps") };
+}
+function setKeyWarning(text) { el("keyWarning").textContent = text; }
+function renderRight() {
+  el("tabProblems").classList.toggle("on", rightTab === "problems");
+  el("tabCoverage").classList.toggle("on", rightTab === "coverage");
+  el("problemsPage").style.display = rightTab === "problems" ? "flex" : "none";
+  el("coveragePage").style.display = rightTab === "coverage" ? "flex" : "none";
+  const list = el("problemList");
+  const ps = problems();
+  el("tabProblems").textContent = "Problems" + (ps.length ? " (" + ps.length + ")" : "");
+  list.innerHTML = ps.length ? "" : '<div class="problem">Nothing: every entry is used.</div>';
+  for (const [kind, t, text] of ps) {
+    const row = document.createElement("div"); row.className = "problem " + kind;
+    row.innerHTML = "<b>" + (kind === "err" ? "error" : "warning") + "</b> " + t + ": " + text;
+    row.style.cursor = "pointer";
+    row.onclick = () => { type = t; picked = 0; renderAll(); };
+    list.appendChild(row);
+  }
+  const cov = el("coverageList");
+  cov.innerHTML = '<div class="covnote">What each part of a typical chain shows (a shape, the type, a stroke and a fill). A key two types give to one part is amber: the later one in the chain wins.</div>';
+  const shapes = Object.keys(cur).filter(t => t !== "curvyStroke" && t !== "curvyFill");
+  for (const s of shapes.length ? shapes : ["circle"]) {
+    const chain = SHAPES.includes(s) ? [s, "curvyStroke", "curvyFill"] : ["circle", s, "curvyStroke", "curvyFill"];
+    const head = document.createElement("div"); head.className = "covhead"; head.textContent = chain.map(t => TITLES[t] || t).join(" → "); cov.appendChild(head);
+    for (const part of ["outline", "fill"]) {
+      const all = [];
+      for (const t of chain) { for (const e of entriesOf(t)) { const p = partOf(t, e); if (e.key && (p === part || p === "both")) { all.push(e.key); } } }
+      const keys = chainKeys(chain, part);
+      const row = document.createElement("div"); row.className = "covrow";
+      row.innerHTML = '<span class="lbl">' + part + "</span>" + keys.map(k => '<span class="key' + (all.filter(x => x === k.key).length > 1 ? " clash" : "") + '" title="' + k.type + " " + k.id + '">' + k.key + "</span>").join("");
+      cov.appendChild(row);
+    }
+  }
+}
+function renderFooter() {
+  const changed = Object.keys(Object.assign({}, SHIPPED, cur)).filter(typeChanged);
+  const unsaved = JSON.stringify(cur) !== JSON.stringify(saved);
+  el("saveStatus").textContent = (changed.length ? changed.length + " type" + (changed.length === 1 ? "" : "s") + " changed from the shipped file" : "No changes from the shipped file") +
+    (unsaved ? ", not saved yet." : ".");
+  el("designerUndo").disabled = !undoStack.length;
+  el("designerRedo").disabled = !redoStack.length;
+  el("save").disabled = !unsaved;
+  el("revert").disabled = !unsaved;
+}
+function renderAll() {
+  picked = Math.max(0, Math.min(picked, entriesOf(type).length - 1));
+  renderTypes(); drawPreview(); renderEntries(); renderInspector(); renderRight(); renderFooter();
+  el("hintsFull").classList.toggle("on", hints === "full");
+  el("hintsKeys").classList.toggle("on", hints === "keys");
+  el("tryIt").classList.toggle("on", trying);
+}
+
+// ---------- editing ----------
+el("typeFilter").oninput = renderTypes;
+el("showAllTypes").onclick = () => { showAll = !showAll; renderTypes(); };
+el("typeReset").onclick = () => edit(() => { if (SHIPPED[type]) { cur[type] = clone(SHIPPED[type]); } else { delete cur[type]; } });
+el("entryAdd").onclick = () => edit(() => {
+  const id = el("addWhat").value, at = id.lastIndexOf("_");
+  const e = at > 0 && CHANNELS[id.slice(at + 1)] ? { group:id.slice(0, at), channel:id.slice(at + 1) } : { param:id };
+  (cur[type] = cur[type] || []).push(e); picked = cur[type].length - 1;
+});
+el("entryRemove").onclick = () => edit(() => { cur[type].splice(picked, 1); if (!cur[type].length && !SHIPPED[type]) { delete cur[type]; } });
+el("entryUp").onclick = () => edit(() => { const l = cur[type]; [l[picked - 1], l[picked]] = [l[picked], l[picked - 1]]; picked--; });
+el("entryDown").onclick = () => edit(() => { const l = cur[type]; [l[picked + 1], l[picked]] = [l[picked], l[picked + 1]]; picked++; });
+el("entryKey").onchange = () => {
+  const e = entriesOf(type)[picked], k = el("entryKey").value.trim().toUpperCase();
+  if (k && !/^[A-Z0-9]$/.test(k)) { setKeyWarning("A key is one letter or digit."); return renderInspector(); }
+  const twin = entriesOf(type).find((o, i) => i !== picked && o.key === k);
+  if (k && twin) { setKeyWarning(k + " is " + nameOf(twin) + "'s already in this type."); return renderInspector(); }
+  const chain = clashes().length;
+  edit(() => { if (k) { e.key = k; } else { delete e.key; } });
+  const also = clashes().filter(([a, b]) => a.key === k && (a.type === type || b.type === type));
+  setKeyWarning(also.length ? "Also " + also.map(([a, b]) => (a.type === type ? b.type : a.type) + " on the " + a.part).join(", ") + ": in one chain the later one hides the other." : "");
+};
+el("entryKeyless").onclick = () => edit(() => { delete entriesOf(type)[picked].key; });
+const setField = (f, parse) => () => {
+  const box = el("entry" + f[0].toUpperCase() + f.slice(1)), text = box.value.trim();
+  edit(() => { const e = entriesOf(type)[picked]; if (text === "") { delete e[f]; } else { e[f] = parse(text); } });
+};
+el("entryName").onchange = setField("name", s => s);
+el("entryUnit").onchange = setField("unit", s => s);
+for (const f of NUMS) { el("entry" + f[0].toUpperCase() + f.slice(1)).onchange = setField(f, Number); }
+el("entrySnaps").onchange = setField("snaps", s => s.split(/[ ,]+/).filter(Boolean).map(Number));
+el("entryPart").onchange = () => edit(() => { const e = entriesOf(type)[picked], v = el("entryPart").value; if (v) { e.part = v; } else { delete e.part; } });
+const resetFields = fs => () => edit(() => { const e = entriesOf(type)[picked], ship = shippedEntry(type, idOf(e)) || {}; for (const f of fs) { if (ship[f] === undefined) { delete e[f]; } else { e[f] = clone(ship[f]); } } });
+[["resetKey", ["key"]], ["resetName", ["name"]], ["resetPart", ["part"]], ["resetRange", ["low", "high"]], ["resetRate", ["rate", "scale"]], ["resetUnit", ["unit", "digits"]], ["resetSnaps", ["snaps"]]]
+  .forEach(([id, fs]) => { el(id).onclick = resetFields(fs); });
+el("entryReset").onclick = () => edit(() => { const e = entriesOf(type)[picked], ship = shippedEntry(type, idOf(e)); if (ship) { cur[type][picked] = clone(ship); } else { cur[type].splice(picked, 1); } });
+el("designerUndo").onclick = () => { if (undoStack.length) { redoStack.push(clone(cur)); cur = undoStack.pop(); renderAll(); } };
+el("designerRedo").onclick = () => { if (redoStack.length) { undoStack.push(clone(cur)); cur = redoStack.pop(); renderAll(); } };
+el("tabProblems").onclick = () => { rightTab = "problems"; renderRight(); };
+el("tabCoverage").onclick = () => { rightTab = "coverage"; renderRight(); };
+el("hintsFull").onclick = () => { hints = "full"; renderAll(); };
+el("hintsKeys").onclick = () => { hints = "keys"; renderAll(); };
+el("tryIt").onclick = () => { trying = !trying; hover = null; scrub = null; renderAll(); };
+
+// ---------- Show file: what Save would write (only what differs, by id) ----------
+function overrides() {
+  const out = {};
+  for (const t of Object.keys(Object.assign({}, SHIPPED, cur))) {
+    if (!typeChanged(t)) { continue; }
+    const ship = SHIPPED[t] || [], now = cur[t] || [];
+    const order = now.map(idOf).filter(id => ship.some(e => idOf(e) === id)).join() !== ship.map(idOf).filter(id => now.some(e => idOf(e) === id)).join();
+    if (order) { out[t] = now; continue; }
+    const byId = {};
+    for (const e of now) {
+      const s = shippedEntry(t, idOf(e));
+      if (!s) { byId[idOf(e)] = e; continue; }
+      const d = {};
+      for (const f of FIELDS) { if (JSON.stringify(e[f]) !== JSON.stringify(s[f])) { d[f] = e[f] === undefined ? "" : e[f]; } }
+      if (Object.keys(d).length) { byId[idOf(e)] = d; }
+    }
+    for (const s of ship) { if (!now.some(e => idOf(e) === idOf(s))) { byId[idOf(s)] = null; } }
+    out[t] = byId;
+  }
+  return { version:1, types:out };
+}
+function showFile(title, data) { el("modalTitle").textContent = title; el("modalText").textContent = JSON.stringify(data, null, 2); el("modal").style.display = "flex"; }
+el("modalClose").onclick = () => { el("modal").style.display = "none"; };
+el("showFile").onclick = () => showFile("scrubs.json5 next to the settings: only what you changed", overrides());
+el("saveDefault").onclick = () => showFile("Resources/scrubs.json5 (debug builds: Save as default)", { version:1, types:cur });
+el("save").onclick = () => { saved = clone(cur); renderAll(); el("saveStatus").textContent = "Saved scrubs.json5 next to the settings."; };
+el("revert").onclick = () => edit(() => { cur = clone(saved); });
+
+// ---------- Try it: hover the sample, hold a key, move sideways ----------
+const box = el("scrubPreview");
+function partAt(x, y) {
+  const r = box.getBoundingClientRect(), d = Math.hypot(x - r.width / 2, y - r.height / 2), R = values.radius, half = values.width / 2 + 4;
+  return Math.abs(d - R) <= half ? "outline" : d < R ? "fill" : null;
+}
+box.onmousemove = ev => {
+  if (!trying) { return; }
+  const r = box.getBoundingClientRect();
+  pointer = { x:ev.clientX - r.left, y:ev.clientY - r.top };
+  if (scrub) {
+    const k = scrub.key, raw = scrub.start + (pointer.x - scrub.anchor.x) * k.rate;
+    let v = k.range ? Math.min(k.range[1], Math.max(k.range[0], raw)) : raw;
+    if (ev.shiftKey && k.snaps && k.snaps.length) { v = k.snaps.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a); }
+    scrub.value = v; apply(scrub.target, v);
+  } else { hover = partAt(pointer.x, pointer.y); }
+  drawPreview();
+};
+box.onmouseleave = () => { if (!scrub) { hover = null; drawPreview(); } };
+function valueOf(target) { return values[target]; }
+function apply(target, v) { if (target in values) { values[target] = v; } }
+function targetOf(k, part) {
+  if (k.id === "radius") { return "radius"; }
+  if (k.id === "width") { return "width"; }
+  if (k.id === "opacity") { return "opacity"; }
+  if (k.id === "color_hue") { return part === "fill" ? "fillHue" : "hue"; }
+  if (k.id === "color_brightness") { return part === "fill" ? "fillBrightness" : "brightness"; }
+  return "other_" + k.type + "_" + k.id;
+}
+document.addEventListener("keydown", ev => {
+  if (!trying || ev.repeat || document.activeElement.tagName === "INPUT") { return; }
+  if (ev.key === "Escape" && scrub) { apply(scrub.target, scrub.start); scrub = null; drawPreview(); return; }
+  if (!hover || scrub) { return; }
+  const found = chainKeys(sampleChain(), hover).find(k => k.key === ev.key.toUpperCase());
+  if (!found) { return; }
+  const k = keyOf(found.entry), target = targetOf(found, hover);
+  if (!(target in values)) { values[target] = k.range ? k.range[0] : 0; }
+  const start = target.endsWith("Hue") || target === "hue" ? values[target] : valueOf(target) * (target === "opacity" ? 1 : 1);
+  scrub = { key:Object.assign(k, { name:found.name }), part:hover, target, start, value:start, anchor:{ x:pointer.x, y:pointer.y } };
+  drawPreview();
+});
+document.addEventListener("keyup", ev => { if (scrub && ev.key.toUpperCase() === scrub.key.key) { scrub = null; drawPreview(); } });
+
+// #type=twist&add=amount&key=T&tab=coverage&all opens a state directly (for screenshots).
+const hash = new URLSearchParams(location.hash.slice(1));
+if (hash.has("all")) { showAll = true; }
+if (hash.get("type")) { type = hash.get("type"); }
+if (hash.get("add")) { (cur[type] = cur[type] || []).push({ param:hash.get("add"), key:hash.get("key") || undefined }); picked = cur[type].length - 1; }
+if (hash.get("tab")) { rightTab = hash.get("tab"); }
+renderAll();
+</script>
+</body>
+</html>
