@@ -34,6 +34,8 @@ namespace newui {
 namespace curvy {
 
     class AboutCard;
+    class ColorController;
+    class FillStrokeCard;
     class Toolbox;
     class ActivityPanel;
     class AssetEvents;
@@ -299,6 +301,9 @@ namespace curvy {
         DocumentPanel& documentPanel() { return *documentPanel_; }
         // The logo's card (app.about) and the figures it shows, gathered now.
         AboutCard& aboutCard() { return *aboutCard_; }
+        // The colour button (null when the top bar has no placeholder for it) and its card.
+        ColorController& colorController() { return *color_; }
+        FillStrokeCard& colorCard() { return *colorCard_; }
         SystemStats aboutStats();
         // The current tool button's drop-down (docs/shell-plan.md S2): the tools used most (Settings::toolUsage), at least kToolMenuLeast
         // (the built tools in the toolbox's order fill it up) and at most kToolMenuMost, then "All tools...", the palette opened on "tools".
@@ -418,6 +423,8 @@ namespace curvy {
         // The command palette, with `search` already typed; runs what is chosen.
         void openPalette(const std::string& search);
         void toggleAbout();
+        // The top bar's colour button, its card and the ColorController; before the commands, as it registers card.color and others.
+        void createColorController();
         void focusCanvas();
         void paintTop(BLContext& ctx) const;
 
@@ -473,6 +480,8 @@ namespace curvy {
         newui::Label* documentName_ = nullptr;
         newui::Label* documentUnsaved_ = nullptr;   // the amber dot after the name
         AboutCard* aboutCard_ = nullptr;   // owned by the canvas
+        FillStrokeCard* colorCard_ = nullptr;   // owned by the canvas
+        ColorController* color_ = nullptr;
         Toolbox* toolbox_ = nullptr;       // owned by the left dock's body
         newui::ToolbarButton* toolButton_ = nullptr;   // the top bar's current tool button
         std::string toolboxHintShown_;     // the hint a toolbox button put in the hint bar, taken away when the pointer leaves it

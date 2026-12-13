@@ -1,7 +1,9 @@
 #include "curvy/ui/workspace/workspacecontroller.h"
 
 #include "curvy/ui/workspace/aboutcard.h"
+#include "curvy/ui/swatches/colorcontroller.h"
 #include "curvy/ui/tools/toolbox.h"
+#include "curvy/ui/widgets/placeholder.h"
 #include "curvy/ui/workspace/activitypanel.h"
 #include "curvy/ui/assets/assetmanagermodel.h"
 #include "curvy/ui/assets/assetmanagerpanel.h"
@@ -157,6 +159,8 @@ namespace curvy {
         documentName_ = nullptr;
         documentUnsaved_ = nullptr;
         aboutCard_ = nullptr;
+        colorCard_ = nullptr;
+        color_ = nullptr;
         toolbox_ = nullptr;
         toolButton_ = nullptr;
     }
@@ -259,6 +263,29 @@ namespace curvy {
             assets_->reportMigrationProblems();
             assets_->fireLoadedEvents();
         });
+    }
+
+    // The top bar's colour button takes the place of its placeholder; its card lies on the canvas, above the graph overlay as the About card.
+    void WorkspaceController::createColorController() {
+        ColorButton* button = nullptr;
+        if (auto* placeholder = find<SubView>(frame_, "colorButton")) {
+            button = new ColorButton();
+            if (!takePlaceOf(*placeholder, *button)) {
+                button->free();
+                button = nullptr;
+            }
+        }
+        if (button == nullptr) {
+            activity_->log().error("color", "workspace.newui has no colorButton placeholder in the top bar: the colour button is missing");
+        }
+        colorCard_ = new FillStrokeCard();
+        canvas_->addChild(colorCard_);
+        input_->setColorCard(colorCard_);
+        if (!colorCard_->loaded()) {
+            activity_->log().error("color", "Resources/fillStrokeCard.newui did not load: the colour card has no tabs");
+        }
+        color_ = frame_.rootView().createOwned<ColorController>(*context_, graphView_->selectionModel(), button, *colorCard_);
+        listen(color_->onFocusReleased, [this]() { focusCanvas(); });
     }
 
     void WorkspaceController::frameShouldClose(bool& canClose) {
@@ -386,6 +413,7 @@ namespace curvy {
             transformPanel_->refresh();
             selectPanel_->refresh();
         });
+        createColorController();
         addPanelSpecs();   // before the commands: each panel has one
         registerCommands();
         commands_->registerActions();
@@ -888,6 +916,7 @@ namespace curvy {
         graph_->registerNodeCommands(*commands_);
 
         timeline_->registerCommands(commands_->registry());
+        color_->registerCommands(commands_->registry());
         commands_->registerPlannedCommands();
         rings_->checkRings();
     }
@@ -987,6 +1016,10 @@ namespace curvy {
         }
         if (vk == vkEscape && aboutCard_ != nullptr && aboutCard_->isOpen()) {
             aboutCard_->close();
+            return true;
+        }
+        if (vk == vkEscape && colorCard_ != nullptr && colorCard_->isOpen()) {
+            colorCard_->close();
             return true;
         }
         if (input_->closeOnEscape(vk)) {

@@ -190,6 +190,9 @@ Opened by the context `overShape`. Hub: "Properties..." -> `dialog.object`.
 | 6 | Flip | F | `object.flipHorizontal` |  |
 | 7 | Lock | K | `object.lock` |  |
 
+Color and Stroke work since the colour button (shell plan S3): they open its card on the Fill or the Stroke tab, under the top bar's button.
+The ring's X (Delete) is a key of the open ring only; X on the canvas is `color.swap`.
+
 ### Arrange (`ring.arrange`)
 
 Opened from `ring.object`, slot 0 (Arrange). Hub: "Back" -> `ring.object`.

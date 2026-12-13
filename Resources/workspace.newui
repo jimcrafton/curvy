@@ -152,6 +152,18 @@
             textAlignment: "Left"
           },
           {
+            type: "SubView",
+            bounds: {
+              type: "Rect",
+              pos: { type: "Point", x: 1182, y: 2 },
+              size: { type: "Size", width: 46, height: 28 }
+            },
+            visible: true,
+            name: "colorButton",
+            desiredSize: { type: "Size", width: 46, height: 28 },
+            desiredSizeOverride: true
+          },
+          {
             type: "ToolbarButton",
             bounds: {
               type: "Rect",

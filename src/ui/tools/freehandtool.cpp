@@ -189,7 +189,10 @@ namespace curvy {
     }
 
     SketchDocument::PathLook FreehandTool::currentLook(bool pressureWidths) const {
+        const Settings& settings = context_.settings;
         SketchDocument::PathLook look;
+        // A brush's outline is the stroke it draws: it takes the stroke colour, the fill colour when the stroke is none, else black.
+        const newui::Color brush = settings.nextStroke.value_or(settings.nextFill.value_or(newui::Color(0.0f, 0.0f, 0.0f, 1.0f)));
         if (mode_ == Mode::Scatter) {
             const scattershapes::Entry& shape = scattershapes::entry(scatterShape_);
             look.hasFill = true;
@@ -206,6 +209,7 @@ namespace curvy {
         } else if (mode_ == Mode::Paintbrush) {
             look.hasFill = true;
             look.hasStroke = false;
+            look.fill = brush;
             look.calligraphy = true;
             look.nibWidth = float(nibWidth_);
             look.nibAngle = float(nibAngle_);
@@ -215,13 +219,16 @@ namespace curvy {
             // input asset that shapes `w`.
             look.hasFill = true;
             look.hasStroke = false;
+            look.fill = brush;
             look.calligraphy = true;
             look.nibWidth = float(strokeWidth_);
             look.nibAngle = 0.0f;
             look.nibRoundness = 100.0f;
         } else {
-            look.hasFill = false;
-            look.hasStroke = true;
+            look.hasFill = settings.nextFill.has_value();
+            look.fill = settings.nextFill.value_or(look.fill);
+            look.hasStroke = settings.nextStroke.has_value();
+            look.stroke = settings.nextStroke.value_or(look.stroke);
             look.strokeWidth = float(strokeWidth_);
         }
         look.inputAsset = inputAsset_;

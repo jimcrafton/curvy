@@ -130,6 +130,14 @@ only the Scripts menu's script files are not, and the tool button's "All tools..
 `SystemStats` (`services/systemstats.h`: free functions for the versions, process memory and threads, plus the document's counts and the
 canvas's last paint time), refreshed once a second while it is open (a run loop timer; it asks through `statsWanted`).
 
+**The colour button** (shell plan S3): `ColorButton` (`ui/swatches/colorbutton.h`, a painted `Control`) takes the place of the top bar's
+`colorButton` placeholder; `FillStrokeCard` (a `SubView` owned by the canvas: Fill / Stroke tabs, None, Swap, over a `ColorPickerCard`) is the
+card it opens. `ColorController` (a `newui::Controller` owned by the root view, made by `createColorController()` before the commands) keeps
+them in step: the button shows the selected shapes' fill and stroke (`SketchDocument::shapesAmong`, `shapeColor`), or the next shape's
+(`Settings::nextFill` / `nextStroke`, which the freehand tools draw with) when no shape is selected, again on every selection change and
+`onGraphChanged` (so undo). Card edits go through `setShapesColor` / `swapShapesColors` (one undo step) or, for a picker drag,
+`setShapesColorLive` from a snapshot, committed when the drag ends. It registers `card.color`, `card.stroke` and `color.swap`.
+
 **The toolbox** (shell plan S4): a `Toolbox` (`ui/tools/toolbox.h`, a `SubView` loading `Resources/toolDock.newui`) in the left dock's
 `leftAreaBody`, which owns it. Its buttons only fire `onChosen` with their `tool.*` command and `onHover`; `bindToolbox()` runs the command,
 puts the hint in the hint bar, dims the planned tools (again on every `CommandRegistry::onChanged`) and marks the current one from `ToolRegistry::onCurrentChanged` (and in `start()`,

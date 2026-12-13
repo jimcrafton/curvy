@@ -123,6 +123,26 @@ Each step: mockup approved, `.newui` regenerated from it where it has one (`html
 
 ### S3. Colour button (WR-16)
 
+**Built 2026-12-12** (not committed). Owner's choices (chat, 2026-12-12): the next shape's colours live in the settings file; a brush's
+outline takes the stroke colour; the card is a new `FillStrokeCard` over the existing `ColorPickerCard`, which stays as it is. What was built:
+- `colorButton`, a placeholder in `docs/mockups/shellTopBar.html` (after `toolButton`, 46 x 28) spliced into `workspace.newui` by hand;
+  `ColorButton` (`include/curvy/ui/swatches/colorbutton.h`, a painted `newui::Control`) takes its place (`takePlaceOf`). `ColorChip` is what
+  one circle shows: a colour, none (light, a red line through it) or mixed (split: the first shape's and the first that differs).
+- `Settings::nextFill` / `nextStroke` (`std::optional<newui::Color>`, file group `nextShape`, "#RRGGBBAA" or "none"; defaults none and black,
+  so drawing looks as before). The Pencil takes both; the Paintbrush and a pressure or input-asset Pencil fill their outline with the stroke
+  colour (the fill colour when the stroke is none, else black); Scatter keeps its shape's colour. No other drawing tool is built yet.
+- `SketchDocument::shapeColor`, `shapesAmong` (the shapes among selected nodes, each once; layers and groups are skipped),
+  `setShapesColor` (one undo step), `setShapesColorLive` (a picker drag, committed at its end) and `swapShapesColors`. "None" is `visible` 0;
+  a colour makes the fill or stroke node where a shape has none.
+- `FillStrokeCard` (`docs/mockups/fillStrokeCard.html` -> `Resources/fillStrokeCard.newui`: title, x, Fill / Stroke tabs, None, Swap) with a
+  `ColorPickerCard` under it (swatches shown, hex shown); a `SubView` owned by the canvas, closed by its x, Esc or a press on the canvas.
+- `ColorController` (`newui::Controller`, owned by the root view) follows the selection and `onGraphChanged` (so undo), applies the card,
+  and registers `card.color`, `card.stroke` (open the card on that tab; again closes it) and `color.swap` (X on the canvas).
+- Selected groups and layers are not coloured (only shapes); the next-shape colours are not in the `curvy` Python module (scripts set a
+  shape's colours with `doc.set_fill` / `set_stroke` already).
+- Tests: `tests/test_colorbutton.cpp` (unit), `tests/gui/test_curvy_colorbutton.py` (card opens under the button, None and the wheel edit the
+  fill as one undo step each, the Stroke tab, X).
+
 - Two circles: the fill disc in front, the stroke ring behind; "none" drawn crossed out; a mixed selection split.
 - Shows the selection's fill and stroke, read from the fill and stroke nodes of the selected shapes; with nothing selected, the colours the next
   shape gets (where those defaults live today: check `FreehandTool` / settings).

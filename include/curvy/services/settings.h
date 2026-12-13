@@ -4,8 +4,11 @@
 #include "curvy/document/tracelook.h"
 #include "curvy/base/units.h"
 
+#include <newui/color.h>
+
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -138,6 +141,10 @@ namespace curvy {
         void useTool(const std::string& toolId);
         // The ids with the highest counts, the most used first (equal counts by id), at most `count` of them.
         std::vector<std::string> mostUsedTools(std::size_t count) const;
+        // The fill and stroke the next shape a drawing tool makes gets (the colour button shows them with no shape selected; docs/shell-plan.md
+        // S3); nullopt is none. File group nextShape, keys fill / stroke, each "#RRGGBBAA" or "none".
+        std::optional<newui::Color> nextFill;
+        std::optional<newui::Color> nextStroke = newui::Color(0.0f, 0.0f, 0.0f, 1.0f);
         WindowPlacement window;
         DockArea docks[dockCount];
         std::vector<PanelState> panels;

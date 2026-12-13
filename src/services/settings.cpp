@@ -111,6 +111,35 @@ namespace curvy {
                 }
             }
         }
+
+        std::string lookColorText(const std::optional<newui::Color>& color) {
+            if (!color) {
+                return "none";
+            }
+            auto byte = [](float channel) { return unsigned(std::lround(std::clamp(channel, 0.0f, 1.0f) * 255.0f)); };
+            char buffer[16];
+            std::snprintf(buffer, sizeof(buffer), "#%02X%02X%02X%02X", byte(color->r), byte(color->g), byte(color->b), byte(color->a));
+            return buffer;
+        }
+
+        // "none", or #RRGGBBAA; anything else leaves the field as it was.
+        void readLookColor(const json5::value& from, const char* key, std::optional<newui::Color>& field) {
+            json5::value v;
+            if (!find(from, key, v) || !v.is_string()) {
+                return;
+            }
+            const std::string text = v.get_c_str();
+            if (text == "none") {
+                field.reset();
+                return;
+            }
+            char* end = nullptr;
+            const unsigned long parsed = text.size() == 9 && text[0] == '#' ? std::strtoul(text.c_str() + 1, &end, 16) : 0;
+            if (end != nullptr && *end == '\0') {
+                field = newui::Color(float((parsed >> 24) & 0xFFu) / 255.0f, float((parsed >> 16) & 0xFFu) / 255.0f, float((parsed >> 8) & 0xFFu) / 255.0f,
+                                     float(parsed & 0xFFu) / 255.0f);
+            }
+        }
     }
 
     Settings::Settings() {
@@ -369,6 +398,11 @@ namespace curvy {
         }
         b["toolUsage"] = b.pop();
 
+        b.push_object();
+        text("fill", lookColorText(nextFill));
+        text("stroke", lookColorText(nextStroke));
+        b["nextShape"] = b.pop();
+
         if (window.known()) {
             b.push_object();
             number("x", window.x);
@@ -552,6 +586,10 @@ namespace curvy {
                     toolUsage[std::string(std::string_view(tool))] = value;
                 }
             }
+        }
+        if (group(root, "nextShape", g)) {
+            readLookColor(g, "fill", nextFill);
+            readLookColor(g, "stroke", nextStroke);
         }
         if (group(root, "window", g)) {
             WindowPlacement placed;

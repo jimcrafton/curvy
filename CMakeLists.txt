@@ -137,6 +137,9 @@ add_library(curvy_core STATIC
     src/services/messagelog.cpp
     src/services/systemstats.cpp
     src/ui/workspace/aboutcard.cpp
+    src/ui/swatches/colorbutton.cpp
+    src/ui/swatches/fillstrokecard.cpp
+    src/ui/swatches/colorcontroller.cpp
     src/ui/workspace/activitycontroller.cpp
     src/ui/workspace/activitypanel.cpp
     src/scripting/scriptconsole.cpp

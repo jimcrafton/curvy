@@ -4,7 +4,7 @@ The master list of editor commands (the strings `WorkspaceController::runCommand
 renamed, rebound, wired or removed.** Tools are described in `docs/tool-index.md`, the rings in `docs/ring-menus.md`, the planned command
 registry and Keyboard settings page in `docs/actions-plan.md` (tracker AC-01).
 
-Last updated 2026-12-12 (shell S1/S4 review: `panel.activity`, `panel.preview`, `panel.xsheet` removed, `panels.<id>` expands the panel it shows,
+Last updated 2026-12-12 (the colour button, shell plan S3: `card.color` and `card.stroke` wired, `color.swap` (X) added; before that the shell S1/S4 review: `panel.activity`, `panel.preview`, `panel.xsheet` removed, `panels.<id>` expands the panel it shows,
 the Timeline panel is titled "Frame range"; before that the toolbox, shell plan S4: planned `tool.directSelect`, `tool.pen`, `tool.scissors`, `tool.eraser`, `tool.shapeBuilder`,
 `tool.eyedropper`, `tool.lasso`, `tool.artboard`, `tool.rotate`, `tool.scale`, `tool.reflect`, `tool.hand`, `tool.zoom`; before that the top bar, shell plan S1: `app.about`, `panels.<id>`, `panels.resetLayout`, `script.run`, `script.openFolder`; `view.toolbar`, `view.graph`, `view.timeline` are switches now; before that 2026-12-11: `rings.import`, `rings.export` and the Settings dialog's Rings page; `rings.designer`, the user's own `ring.*`, switch commands report on / off to the rings; `rings.resetAll`; before that 2026-12-10: `ring.node`, `rings.reload`, rings from `Resources/rings.json5`, `tool.dimension`, `view.toggleDimensions`). Since 2026-11-22 a command is **wired** when it is registered in `CommandRegistry`
 (`include/curvy/services/commandregistry.h`, filled by `WorkspaceController::registerCommands`, which has each feature controller add its own block);
@@ -245,8 +245,9 @@ These work in the graph view; `D B F R G U E X` are also bare hotkeys there (no 
 | `object.group` | Group the selected shapes | Object ring 2 | dimmed |
 | `object.flipHorizontal` | Flip horizontally | Object ring F | dimmed |
 | `object.lock` | Lock the selection | Object ring K | dimmed |
-| `card.color` | Colour card | Object ring 3 | dimmed |
-| `card.stroke` | Stroke card | Object ring 4 | dimmed |
+| `card.color` | Colour card on its Fill tab, under the top bar's colour button (again: closes it). Edits the selected shapes' fill, or the next shape's with no shape selected | Object ring 3 | wired |
+| `card.stroke` | Colour card on its Stroke tab (again: closes it) | Object ring 4 | wired |
+| `color.swap` | Swap fill and stroke of the selected shapes (one undo step), or of the next shape; the card's Swap button | X (canvas) | wired |
 | `edit.duplicate` | Duplicate | Object ring D | dimmed |
 | `edit.delete` | Delete | Object ring X | dimmed |
 | `arrange.bringToFront` | Bring to front | Arrange ring F | dimmed |

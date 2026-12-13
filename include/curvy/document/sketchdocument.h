@@ -301,6 +301,16 @@ namespace curvy {
         // Sets the named parameters as one undo step, making the node first when the shape has none (a fill goes after the shape's local
         // transform, or its generator; a stroke after the fill). An unknown name throws and changes nothing.
         void setShapeLook(const NodeRef& node, LookKind kind, const std::map<std::string, float>& values);
+        // One part's colour (r g b alpha) as the colour button shows it: nullopt (none) when the shape has no such node or hides it (visible 0).
+        std::optional<newui::Color> shapeColor(const NodeRef& node, LookKind kind);
+        // The shapes among `nodes`, each once (as its generator), in order; a node that is part of no shape (a layer, a group) is skipped.
+        std::vector<NodeRef> shapesAmong(const std::vector<NodeRef>& nodes);
+        // Sets one part's colour on every shape of `shapes` (visible 1 and r g b alpha, making the node where a shape has none); nullopt hides
+        // it (visible 0) and makes no node. The live one records no undo step (a drag: snapshot before, commitGraphEdit at the end).
+        void setShapesColor(const std::vector<NodeRef>& shapes, LookKind kind, const std::optional<newui::Color>& color);
+        void setShapesColorLive(const std::vector<NodeRef>& shapes, LookKind kind, const std::optional<newui::Color>& color);
+        // Swaps the fill and stroke colours (none included) of every shape of `shapes`, as one undo step.
+        void swapShapesColors(const std::vector<NodeRef>& shapes);
 
         // ---- Paths: shapes whose points are stored in the graph ----
         struct PathPoint {

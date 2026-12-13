@@ -574,6 +574,93 @@ namespace curvy {
         commitGraphEdit(before, kind == LookKind::Fill ? "Change Fill" : "Change Stroke");
     }
 
+    std::optional<newui::Color> SketchDocument::shapeColor(const NodeRef& from, LookKind kind) {
+        const NodeRef look = findLook(*this, shapeGeneratorOf(*this, from), kind);
+        if (!look.valid()) {
+            return std::nullopt;
+        }
+        const jitnodes::Node& lookNode = node(look);
+        if (lookNode.getFloat("visible") < 0.5f) {
+            return std::nullopt;
+        }
+        return newui::Color(lookNode.getFloat("r"), lookNode.getFloat("g"), lookNode.getFloat("b"), lookNode.getFloat("alpha"));
+    }
+
+    std::vector<NodeRef> SketchDocument::shapesAmong(const std::vector<NodeRef>& nodes) {
+        std::vector<NodeRef> shapes;
+        for (const NodeRef& from : nodes) {
+            if (!hasNode(from) || dynamic_cast<ObjectNode*>(&node(from)) != nullptr) {
+                continue;
+            }
+            SelectionModel probe(this);
+            const NodeRef shape = probe.find(SelectionModel::Role::Shape, from);
+            if (!shape.valid() || dynamic_cast<ObjectNode*>(&node(shape)) != nullptr) {
+                continue;
+            }
+            if (std::find(shapes.begin(), shapes.end(), shape) == shapes.end()) {
+                shapes.push_back(shape);
+            }
+        }
+        return shapes;
+    }
+
+    namespace {
+
+        void writeShapeColor(SketchDocument& document, const NodeRef& shape, SketchDocument::LookKind kind, const std::optional<newui::Color>& color) {
+            NodeRef look = findLook(document, shape, kind);
+            if (!color) {
+                if (look.valid()) {
+                    document.node(look).setFloat("visible", 0.0f);
+                }
+                return;
+            }
+            if (!look.valid()) {
+                look = insertLook(document, shape, kind);
+            }
+            jitnodes::Node& lookNode = document.node(look);
+            lookNode.setFloat("visible", 1.0f);
+            lookNode.setFloat("r", color->r);
+            lookNode.setFloat("g", color->g);
+            lookNode.setFloat("b", color->b);
+            lookNode.setFloat("alpha", color->a);
+        }
+
+    }
+
+    void SketchDocument::setShapesColorLive(const std::vector<NodeRef>& shapes, LookKind kind, const std::optional<newui::Color>& color) {
+        for (const NodeRef& shape : shapes) {
+            if (hasNode(shape)) {
+                writeShapeColor(*this, shapeGeneratorOf(*this, shape), kind, color);
+            }
+        }
+        graphChanged();
+    }
+
+    void SketchDocument::setShapesColor(const std::vector<NodeRef>& shapes, LookKind kind, const std::optional<newui::Color>& color) {
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        for (const NodeRef& shape : shapes) {
+            if (hasNode(shape)) {
+                writeShapeColor(*this, shapeGeneratorOf(*this, shape), kind, color);
+            }
+        }
+        commitGraphEdit(before, kind == LookKind::Fill ? "Change Fill" : "Change Stroke");
+    }
+
+    void SketchDocument::swapShapesColors(const std::vector<NodeRef>& shapes) {
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        for (const NodeRef& shape : shapes) {
+            if (!hasNode(shape)) {
+                continue;
+            }
+            const NodeRef generator = shapeGeneratorOf(*this, shape);
+            const std::optional<newui::Color> fill = shapeColor(generator, LookKind::Fill);
+            const std::optional<newui::Color> stroke = shapeColor(generator, LookKind::Stroke);
+            writeShapeColor(*this, generator, LookKind::Fill, stroke);
+            writeShapeColor(*this, generator, LookKind::Stroke, fill);
+        }
+        commitGraphEdit(before, "Swap Fill and Stroke");
+    }
+
     void SketchDocument::setShapeTransform(const NodeRef& from, const std::map<std::string, float>& values) {
         checkTransformNames(values);
         const NodeRef shape = shapeGeneratorOf(*this, from);

@@ -1,5 +1,6 @@
 #include "curvy/ui/canvas/canvasinputcontroller.h"
 
+#include "curvy/ui/swatches/fillstrokecard.h"
 #include "curvy/ui/workspace/aboutcard.h"
 #include "curvy/ui/tools/dimensiontool.h"
 #include "curvy/ui/tools/freehandtool.h"
@@ -336,6 +337,9 @@ namespace curvy {
         }
         if (aboutCard_ != nullptr && aboutCard_->isOpen() && !aboutCard_->contains(pt)) {
             aboutCard_->close();
+        }
+        if (colorCard_ != nullptr && colorCard_->isOpen() && !colorCard_->contains(pt)) {
+            colorCard_->close();
         }
         if (optionsCard_ != nullptr && optionsCard_->isOpen() && !optionsCard_->contains(pt)) {
             const Tool* cardTool = tools_.find(optionsCard_->toolId());
