@@ -29,7 +29,7 @@ class LibraryPublishCase(KeyboardCase):
     def setUp(self):
         self.make_settings_file("{ window: { x: 40, y: 40, width: 1360, height: 980 }, docks: { right: { size: %d } }, "
                                 "panels: { pyconsole: { userBodyHeight: 120 }, node: {}, pyeditor: { collapsed: true }, document: { collapsed: true }, "
-                                "transform: { collapsed: true }, toolOptions: { hidden: true }, select: { hidden: true }, assets: { collapsed: true } } }"
+                                "transform: { collapsed: true }, toolOptions: { hidden: true }, select: { hidden: true }, assets: { collapsed: true }, outline: { hidden: true } } }"
                                 % self.dock_width)
         CurvyCase.setUp(self)
         self.open_document()

@@ -91,6 +91,18 @@ TEST_F(OutlineTest, theRowsFollowEditsAndUndo) {
     EXPECT_EQ(1u, count(Kind::Shape));
 }
 
+TEST_F(OutlineTest, aFillWithNothingFeedingItIsListedWithoutAChipAndUndoStillWorks) {
+    const curvy::NodeRef layer = document().addLayer();
+    const curvy::NodeRef fill = document().addCircle(layer, 100.0f, 100.0f, 30.0f, kRed);
+    ASSERT_NO_THROW(document().disconnectGraphNode(fill, 0)) << "the graph view's wire drag: the fill's chain no longer starts at a shape";
+    const curvy::OutlineRow* row = rowOf(fill);
+    ASSERT_NE(nullptr, row) << "still listed in its layer";
+    EXPECT_FALSE(row->chip);
+    ASSERT_NO_THROW(document().undoStack().undo());
+    EXPECT_EQ(1u, count(Kind::Shape));
+    EXPECT_TRUE(rowOf(shapeOf(fill)) != nullptr && rowOf(shapeOf(fill))->chip) << "the circle is a shape again, with its colour";
+}
+
 TEST_F(OutlineTest, theEyeHidesALayerByBypassingItAsOneUndoStep) {
     const curvy::NodeRef layer = document().addLayer();
     document().addCircle(layer, 100.0f, 100.0f, 30.0f, kRed);

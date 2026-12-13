@@ -82,6 +82,9 @@ namespace curvy {
         }
 
         void addChip(SketchDocument& document, const NodeRef& shape, OutlineRow& row) {
+            if (!shapeOf(document, shape).valid()) {
+                return;   // a chain the graph view left without a source (a fill with nothing wired in) has no shape colour
+            }
             std::optional<newui::Color> color = document.shapeColor(shape, SketchDocument::LookKind::Fill);
             if (!color) {
                 color = document.shapeColor(shape, SketchDocument::LookKind::Stroke);

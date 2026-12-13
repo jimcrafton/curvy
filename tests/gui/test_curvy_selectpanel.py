@@ -18,7 +18,7 @@ class SelectPanelGui(CanvasSelectBase):
     # The panel first and the console under it, the rest collapsed, so both fit in the short default window.
     SCRIPT_PANELS_SETTINGS = ("{ panels: { select: {}, pyconsole: {}, pyeditor: { collapsed: true }, document: { collapsed: true }, "
                               "node: { collapsed: true }, transform: { collapsed: true }, toolOptions: { hidden: true }, assets: { collapsed: true }, "
-                              "timeline: { hidden: true } } }")
+                              "timeline: { hidden: true }, outline: { hidden: true } } }")
 
     def open_panel(self):
         self.app.wait_until(lambda: self.app.find("selectValues").h > 0, "the value list to show")

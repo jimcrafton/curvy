@@ -76,7 +76,7 @@ class SwatchesTabCase(KeyboardCase):
     def setUp(self):
         self.make_settings_file("{ window: { x: 40, y: 40, width: 1360, height: 980 }, panels: { document: { userBodyHeight: 520 }, pyconsole: { userBodyHeight: 120 }, "
                                 "node: { collapsed: true }, transform: { collapsed: true }, pyeditor: { collapsed: true }, toolOptions: { hidden: true }, "
-                                "select: { hidden: true }, assets: { collapsed: true } } }")
+                                "select: { hidden: true }, assets: { collapsed: true }, outline: { hidden: true } } }")
         CurvyCase.setUp(self)
         self.open_document()
         tabs = self.app.find("documentTabs")

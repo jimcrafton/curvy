@@ -17,7 +17,7 @@ import newui_guitest
 class RampEditorGui(CurvyCase):
     def setUp(self):
         self.make_settings_file("{ panels: { pyconsole: { userBodyHeight: 120 }, node: {}, pyeditor: { collapsed: true }, document: { collapsed: true }, "
-                                "transform: { collapsed: true }, toolOptions: { hidden: true }, select: { hidden: true }, assets: { collapsed: true } } }")
+                                "transform: { collapsed: true }, toolOptions: { hidden: true }, select: { hidden: true }, assets: { collapsed: true }, outline: { hidden: true } } }")
         super().setUp()
         self.scene()
 

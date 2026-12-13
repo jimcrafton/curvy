@@ -20,7 +20,7 @@ class TimelineGui(CurvyCase):
     # The Frame range panel at the top of the right dock, open, and nothing under it that would push it out of the window.
     SETTINGS = ("{ panels: { timeline: { collapsed: false }, document: { collapsed: true }, node: { collapsed: true }, transform: { collapsed: true }, "
                 "toolOptions: { hidden: true }, select: { hidden: true }, assets: { collapsed: true }, pyconsole: { collapsed: true }, "
-                "pyeditor: { collapsed: true } } }")
+                "pyeditor: { collapsed: true }, outline: { hidden: true } } }")
 
     def setUp(self):
         self.make_settings_file(self.SETTINGS)
