@@ -1,3 +1,4 @@
+#include "curvy/document/inputattributes.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/sketchdocument.h"
@@ -7,6 +8,7 @@
 
 #include <jitnodes/graph/network.h>
 #include <jitnodes/graph/serialize.h>
+#include <jitnodes/geo/geometry.h>
 
 #include <gtest/gtest.h>
 
@@ -142,6 +144,39 @@ TEST_F(DuplicateItemsTest, aNameThatIsNoIdentifierGivesAnIdentifierCopyName) {
     document_.connectGraphNodes(path, a2_, 0);   // stands in front of a2's fill, so a2's chain starts with it
     const NodeRef copy = document_.duplicateItems({a2_}, 1.0f, 1.0f).copies.front();
     EXPECT_EQ(name(copy), "Freehand_Path_copy");
+}
+
+// A drawn stroke's path node holds geometry stamped with its own shape key: a copy, made by Duplicate or pasted in the graph view, carries
+// the copy's key, or picking the copy on the canvas finds the original.
+TEST_F(DuplicateItemsTest, aCopiedOrPastedStrokeCarriesItsOwnShapeKey) {
+    curvy::SketchDocument::PathLook look;
+    look.hasFill = false;
+    look.hasStroke = true;
+    curvy::StrokeData stroke;
+    stroke.samples.resize(10);
+    for (std::size_t i = 0; i < stroke.samples.size(); ++i) {
+        stroke.samples[i].x = 10.0 * double(i);
+        stroke.samples[i].time = 0.01 * double(i);
+        stroke.samples[i].pressure = 0.5f;
+    }
+    const NodeRef drawn = generator(document_.addStroke(layerA_, curvy::InputAttributePipeline::standard().build(stroke), look));
+    const auto keyOfPath = [this](const NodeRef& path) {
+        const jitnodes::Node& found = document_.node(path);
+        for (const std::string& name : found.geometryNames()) {
+            return found.geometryParam(name)->shapeKey(0);
+        }
+        return std::string();
+    };
+    ASSERT_EQ(keyOfPath(drawn), document_.shapeKeyOf(drawn));
+
+    const NodeRef duplicated = document_.duplicateItems({drawn}, 5.0f, 5.0f).copies.front();
+    EXPECT_EQ(keyOfPath(duplicated), document_.shapeKeyOf(duplicated));
+    EXPECT_EQ(document_.nodeForShapeKey(keyOfPath(duplicated)), duplicated);
+
+    const std::string text = document_.copyGraphNodes(drawn.scope, {drawn.id});
+    const NodeRef pasted = document_.pasteGraphNodes(text, drawn.scope).front();
+    EXPECT_EQ(keyOfPath(pasted), document_.shapeKeyOf(pasted));
+    EXPECT_EQ(keyOfPath(drawn), document_.shapeKeyOf(drawn)) << "the original keeps its own";
 }
 
 TEST_F(DuplicateItemsTest, undoAndRedoAreExact) {
