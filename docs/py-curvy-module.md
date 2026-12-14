@@ -186,6 +186,16 @@ any edit), named `<name>_copy`, `<name>_copy2`, ... One undo step; locked ones a
 `Object` for a layer or group. The canvas's repeat of the last move (Ctrl+D after moving the copies) is the editor's, not the document's,
 so scripts pass the offset they want.
 
+## Copy, cut and paste: `doc.copy_items(items)`, `doc.cut_items(items)`, `doc.paste_items(text, parent=None, dx=0, dy=0)`
+
+These are the canvas's clipboard commands without the clipboard (ED-03): scripts get and give the text. `doc.copy_items(items)` returns
+the text Copy puts on the clipboard (`SketchDocument::copyItems`: the line `curvy-items 1`, then the items' box and nodes; empty when no
+item is given) and changes nothing. `doc.cut_items(items)` copies the items that are not locked and deletes them as one undo step; it
+returns `(text, cut, skipped)`. `doc.paste_items(text, parent, dx, dy)` pastes as one undo step: shapes and groups go on top of `parent`
+(a layer or group `Object`), layers on top of the layers (`parent` may then be `None`); their box lands where it was copied, moved by
+`(dx, dy)`. It returns the items (a shape's generator node, an `Object` for a layer or group), an empty list for text that is not copied
+items, and raises `RuntimeError` for damaged text, for shapes or groups without a layer or group to go into, and for a locked `parent`.
+
 ## Arranging items: `doc.arrange(items, how)`, `doc.reorder_items(order, parent=None)`
 
 `doc.arrange(items, how)` is the Arrange commands (ED-05, `SketchDocument::arrangeItems`): `how` is `'front'`, `'forward'`, `'backward'` or

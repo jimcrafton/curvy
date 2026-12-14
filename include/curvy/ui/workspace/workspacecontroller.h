@@ -345,6 +345,7 @@ namespace curvy {
         }
         void ensureDockShown(DockSide side);
         bool recentColorKey(std::uint32_t vk, bool shift) { return graph_ && graph_->recentColorKey(vk, shift); }
+        CanvasInputController& canvasInput() { return *input_; }
         bool selectAt(const newui::Point& pt, bool additive) { return input_->selectTool().selectAt(pt, additive); }
         const Marquee& marquee() const { return input_->selectTool().marquee(); }
         void cycleSelectRegion() { input_->selectTool().cycleRegion(); }

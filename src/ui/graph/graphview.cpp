@@ -605,6 +605,10 @@ namespace curvy {
         if (text.empty()) {
             return false;
         }
+        if (SketchDocument::isCopiedItems(text)) {
+            say("The clipboard holds canvas items: paste them on the canvas");
+            return false;
+        }
         std::vector<NodeRef> pasted;
         try {
             const std::size_t mark = document_->undoStack().depth();

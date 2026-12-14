@@ -948,8 +948,7 @@ namespace curvy {
         }
     }
 
-    SketchDocument::DuplicateResult SketchDocument::duplicateItems(const std::vector<NodeRef>& nodes, float dx, float dy) {
-        const auto isObject = [this](const NodeRef& ref) { return hasNode(ref) && dynamic_cast<const ObjectNode*>(&node(ref)) != nullptr; };
+    std::set<NodeRef> SketchDocument::topItems(const std::vector<NodeRef>& nodes, bool unlessLocked) {
         std::set<NodeRef> items;
         for (const NodeRef& ref : nodes) {
             const NodeRef item = itemOf(ref);
@@ -957,22 +956,38 @@ namespace curvy {
                 items.insert(item);
             }
         }
-        const auto goesWithParent = [this, &items](const NodeRef& item) {
+        std::set<NodeRef> top;
+        for (const NodeRef& item : items) {
+            bool inside = false;
             for (NodeRef owner = parentOfScope(item.scope); owner.valid() && hasNode(owner); owner = parentOfScope(owner.scope)) {
-                if (items.count(owner) != 0 && !lockedWithin(owner)) {
-                    return true;
+                if (items.count(owner) != 0 && !(unlessLocked && lockedWithin(owner))) {
+                    inside = true;
                 }
             }
-            return false;
-        };
+            if (!inside) {
+                top.insert(item);
+            }
+        }
+        return top;
+    }
 
+    void SketchDocument::moveItemBy(const NodeRef& item, float dx, float dy) {
+        if (dx == 0.0f && dy == 0.0f) {
+            return;
+        }
+        const bool object = dynamic_cast<const ObjectNode*>(&node(item)) != nullptr;
+        const NodeRef xform = object ? objectXformRef(*this, item) : ensureLocalTransformLive(item);
+        jitnodes::Network& net = networkOf(xform.scope);
+        writeGraphFloat(xform, "tx", net.paramValue(xform.id, "tx") + dx);
+        writeGraphFloat(xform, "ty", net.paramValue(xform.id, "ty") + dy);
+    }
+
+    SketchDocument::DuplicateResult SketchDocument::duplicateItems(const std::vector<NodeRef>& nodes, float dx, float dy) {
+        const auto isObject = [this](const NodeRef& ref) { return hasNode(ref) && dynamic_cast<const ObjectNode*>(&node(ref)) != nullptr; };
         DuplicateResult result;
         // The items to copy, by the layer or group whose merge holds them (kNoNode: the document's layers).
         std::map<NodeRef, std::set<NodeRef>> byParent;
-        for (const NodeRef& item : items) {
-            if (goesWithParent(item)) {
-                continue;
-            }
+        for (const NodeRef& item : topItems(nodes, true)) {
             // The graph view's copy refuses layers and groups; here they are what is copied, so only a shape's nodes are asked.
             const std::vector<NodeRef> parts = isObject(item) ? std::vector<NodeRef>() : shapeChainOf(*this, item);
             const bool refused = std::any_of(parts.begin(), parts.end(), [this](const NodeRef& part) { return !refuseGraphCopy(part).empty(); });
@@ -1033,13 +1048,8 @@ namespace curvy {
             objecttree::setMergeInputs(*net, merge, order);
         }
         // After the merges are set: a shape's new local transform takes the generator's place in what consumes it.
-        if (dx != 0.0f || dy != 0.0f) {
-            for (const NodeRef& copy : result.copies) {
-                const NodeRef xform = isObject(copy) ? objectXformRef(*this, copy) : ensureLocalTransformLive(copy);
-                jitnodes::Network& net = networkOf(xform.scope);
-                writeGraphFloat(xform, "tx", net.paramValue(xform.id, "tx") + dx);
-                writeGraphFloat(xform, "ty", net.paramValue(xform.id, "ty") + dy);
-            }
+        for (const NodeRef& copy : result.copies) {
+            moveItemBy(copy, dx, dy);
         }
         const std::size_t count = result.copies.size();
         std::string description = "Duplicate";

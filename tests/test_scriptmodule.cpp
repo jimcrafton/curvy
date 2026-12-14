@@ -565,6 +565,28 @@ TEST(ScriptModule, duplicateItemsReturnsTheCopies) {
     EXPECT_EQ(result.output, "2 G_copy 4\n10.0\n");
 }
 
+TEST(ScriptModule, copyCutAndPasteItemsGoThroughText) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Clipboard", 100.0f, 100.0f);
+    const auto result = runOn(document, "a = doc.add_layer('A')\n"
+                                        "b = doc.add_layer('B')\n"
+                                        "c = a.add_circle(5, 5, 2)\n"
+                                        "g = a.add_group('G')\n"
+                                        "text = doc.copy_items([c, g])\n"
+                                        "print(text.splitlines()[0])\n"
+                                        "pasted = doc.paste_items(text, b, 20, 0)\n"
+                                        "print(len(pasted), len(b.items), doc.shape_transform(pasted[0])['tx'])\n"
+                                        "cut, n, skipped = doc.cut_items([c])\n"
+                                        "print(n, skipped, len(a.items), doc.paste_items('words', a))\n"
+                                        "try:\n"
+                                        "    doc.paste_items(text)\n"
+                                        "except RuntimeError as e:\n"
+                                        "    print('refused')\n");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "curvy-items 1\n2 2 20.0\n1 0 1 []\nrefused\n");
+}
+
 TEST(ScriptModule, aScriptThatFailsMidwayStillMakesOneStep) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

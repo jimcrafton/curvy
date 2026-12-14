@@ -1235,6 +1235,42 @@ namespace curvy {
                      "Copies shapes (any node of one stands for its whole chain), groups and layers as Duplicate does: each copy directly above its "
                      "original, moved by (dx, dy), named '<name>_copy'. One undo step; locked ones are left. Returns the copies (a shape's "
                      "generator node, an Object for a layer or group).")
+                .def("copy_items", [](const ScriptDocument& d, const py::iterable& items) {
+                         SketchDocument& doc = d.get();
+                         std::vector<NodeRef> refs;
+                         for (const py::handle item : items) {
+                             refs.push_back(refOf(doc, py::reinterpret_borrow<py::object>(item)));
+                         }
+                         return doc.copyItems(refs);
+                     }, py::arg("items"),
+                     "The clipboard text of shapes (any node of one stands for its whole chain), groups and layers, as Copy on the canvas makes it "
+                     "('curvy-items 1' and the items). Changes nothing; empty when no item is given.")
+                .def("cut_items", [](const ScriptDocument& d, const py::iterable& items) {
+                         SketchDocument& doc = d.get();
+                         std::vector<NodeRef> refs;
+                         for (const py::handle item : items) {
+                             refs.push_back(refOf(doc, py::reinterpret_borrow<py::object>(item)));
+                         }
+                         const SketchDocument::CutResult cut = doc.cutItems(refs);
+                         return py::make_tuple(cut.text, cut.cut, cut.skipped);
+                     }, py::arg("items"),
+                     "copy_items of the items that are not locked, then deletes them as one undo step. Returns (text, cut, skipped).")
+                .def("paste_items", [](const ScriptDocument& d, const std::string& text, const py::object& parent, float dx, float dy) {
+                         SketchDocument& doc = d.get();
+                         const NodeRef into = parent.is_none() ? kNoNode : refOf(doc, parent);
+                         py::list pasted;
+                         for (const NodeRef& item : doc.pasteItems(text, into, dx, dy)) {
+                             if (dynamic_cast<const ObjectNode*>(&doc.node(item)) != nullptr) {
+                                 pasted.append(wrapObject(d.guard(), item));
+                             } else {
+                                 pasted.append(wrapNode(doc, item));
+                             }
+                         }
+                         return pasted;
+                     }, py::arg("text"), py::arg("parent") = py::none(), py::arg("dx") = 0.0f, py::arg("dy") = 0.0f,
+                     "Pastes copy_items text as one undo step: shapes and groups on top of `parent` (a layer or group), layers on top of the "
+                     "layers. Their box lands where it was copied, moved by (dx, dy). Returns the items (a shape's generator node, an Object for a "
+                     "layer or group); an empty list for text that is not copied items. RuntimeError for damaged text or a locked parent.")
                 .def("arrange", [](const ScriptDocument& d, const py::iterable& items, const std::string& how) {
                          SketchDocument& doc = d.get();
                          SketchDocument::Arrange arrange = SketchDocument::Arrange::BringToFront;

@@ -48,6 +48,12 @@ namespace curvy {
         void registerDeleteCommand();      // edit.delete
         void registerArrangeCommands();    // arrange.bringToFront, bringForward, sendBackward, sendToBack
         void registerDuplicateCommand();   // edit.duplicate (its state: DuplicateController)
+        void registerClipboardCommands();  // edit.cut, edit.copy, edit.paste, edit.pasteInPlace
+        // edit.copy / edit.cut: the selected items (SketchDocument::copyItems / cutItems) go to the clipboard; cut empties the selection.
+        void copySelection(bool cut);
+        // edit.paste / edit.pasteInPlace: the clipboard's items go into the active layer (SketchDocument::pasteItems), centred on the
+        // pointer when it is over the canvas, else on the middle of the view; in place, where they were copied. They become the selection.
+        void pasteClipboard(bool inPlace);
         DuplicateController& duplicates() { return *duplicate_; }
         // edit.delete: deletes the selected items (SketchDocument::removeItems) and empties the selection; says what was done and how many
         // locked items were left.
@@ -127,6 +133,9 @@ namespace curvy {
         newui::Delegate<CanvasInputController, const std::string&> onEditInputAsset;
         // The card, picker or panel is done with the keyboard: it goes back to the canvas.
         newui::Delegate<CanvasInputController> onFocusReleased;
+        // The clipboard: a test answers these instead of the system's. Nobody answers: the system clipboard.
+        newui::Delegate<CanvasInputController, const std::string&> setClipboard;
+        newui::Delegate<CanvasInputController, std::string&> getClipboard;
 
     private:
         void duplicateSelection();

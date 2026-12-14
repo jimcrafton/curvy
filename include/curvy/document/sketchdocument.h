@@ -17,6 +17,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -298,6 +299,36 @@ namespace curvy {
         // - Locked items are skipped and counted. Nothing copied: no undo step.
         DuplicateResult duplicateItems(const std::vector<NodeRef>& nodes, float dx, float dy);
 
+        // ED-03: the clipboard text for the items `nodes` stand for (read as removeItems reads them; an item inside another copied item goes
+        // with it). Copying changes nothing, so locked items are copied too. The text is the line "curvy-items 1", then a json5 object:
+        // `bounds` [x0, y0, x1, y1] (the box of the items' cooked paths in document units; left out when nothing of them draws) and `items`,
+        // bottom first in the document's order, each { kind: "shape" | "group" | "layer", nodes: the jitnodes clip text of the shape's chain
+        // or of the layer's or group's node with everything it holds (keys, expressions, tags, local transform) }. Empty when no item is found.
+        std::string copyItems(const std::vector<NodeRef>& nodes);
+        struct CutResult {
+            std::string text;          // copyItems of what was cut; empty when nothing was
+            std::size_t cut = 0;       // items removed
+            std::size_t skipped = 0;   // locked items, or items in a locked layer or group, left (and not copied)
+        };
+        // ED-03: copyItems of the items `nodes` stand for that removeItems would delete, then removes them as ONE undo step, "Cut" for one
+        // item, "Cut 3 shapes" (groups, layers, items) for more. Nothing to cut: no undo step.
+        CutResult cutItems(const std::vector<NodeRef>& nodes);
+        // ED-03: pastes text from copyItems as ONE undo step, "Paste" for one item, "Paste 3 shapes" (groups, layers, items) for more, and returns
+        // the new items in the text's order (a shape's generator, a layer's or group's node).
+        // - Shapes and groups go into `parent` (a layer or group), on top of what it holds; layers go on top of the document's layers.
+        // - The items are moved through their transforms (as duplicateItems moves) so that their box is the copied `bounds` moved by
+        //   (dx, dy): (0, 0) pastes in place, also into another layer or group whose transform only translates. Without `bounds`, or when the
+        //   pasted items draw nothing, they are moved by (dx, dy).
+        // - Names are made unique in their network. Expressions among the nodes of one pasted item refer to the pasted nodes; others stay.
+        // - A swatch tie stays when this document has a swatch with that link whose colour is the colour row's; otherwise it is untied (the
+        //   colour stays), so a paste from another document never ties to an unrelated swatch.
+        // - Text that is not copyItems text: nothing changes, empty result. Throws std::runtime_error, and changes nothing, when the text is
+        //   damaged, when there are shapes or groups and `parent` is no layer or group, or when `parent` is locked (or inside a locked one).
+        std::vector<NodeRef> pasteItems(const std::string& text, const NodeRef& parent, float dx, float dy);
+        // The `bounds` of copyItems text; false when it has none or is no such text.
+        static bool copiedItemsBounds(const std::string& text, double& x0, double& y0, double& x1, double& y1);
+        static bool isCopiedItems(const std::string& text);
+
         enum class Arrange { BringToFront, BringForward, SendBackward, SendToBack };
         struct ArrangeResult {
             std::size_t moved = 0;     // items whose place changed
@@ -521,6 +552,12 @@ namespace curvy {
         // The item is locked, or a layer or group it is in is.
         bool lockedWithin(const NodeRef& item);
         void setItemOrder(const NodeRef& parent, const std::vector<NodeRef>& order, const std::string& description);
+        // The items `nodes` stand for, without those inside another of them (unless that one is locked and `unlessLocked`).
+        std::set<NodeRef> topItems(const std::vector<NodeRef>& nodes, bool unlessLocked);
+        // Moves an item (a shape's generator, a layer's or group's node) through its transform; no undo step, no event.
+        void moveItemBy(const NodeRef& item, float dx, float dy);
+        // The box of what the items (a shape's generator, a layer's or group's node) draw in the cooked artwork; false when nothing.
+        bool itemsBounds(const std::vector<NodeRef>& items, double& x0, double& y0, double& x1, double& y1);
         // Locks the document for as long as it lives, so readFromFile / writeToFile set it first and release it on the way out.
         class LockGuard {
         public:

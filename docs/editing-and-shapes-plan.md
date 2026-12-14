@@ -70,6 +70,9 @@ skipped.
   two curvy windows. The graph view's node copy stays as it is (different content: nodes of one scope).
 - Later, FF-02 adds an SVG copy of the same items to the clipboard for other programs; this step leaves room for a second format.
 - Document: `copyItems(items) -> std::string`, `pasteItems(text, parent, dx, dy) -> items`.
+- Built 2026-12-14: the fragment is the line `curvy-items 1`, then a json5 object with the items' box and each item's nodes as jitnodes
+  clip text (the node format the `.curvy` file uses for its graph); the page, palettes and other document data are not carried. A swatch tie
+  survives a paste only where the document has a swatch with that link and the same colour. Also `cutItems(items)`.
 
 ### ED-04 Group and ungroup
 

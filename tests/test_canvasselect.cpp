@@ -256,6 +256,100 @@ TEST_F(CanvasSelectTest, aDuplicatedStrokeMovedAwayIsPickedWhereItIsDrawnNotAsIt
     EXPECT_NE(curvy::shapeOf(document, selection().primary()), curvy::shapeOf(document, copy)) << "the original where it was";
 }
 
+namespace {
+    class FakeScreenPointer : public newui::PointerDevice {
+    public:
+        newui::Point position() const override { return at; }
+        bool setPosition(const newui::Point& screen) override {
+            at = screen;
+            return true;
+        }
+        void setVisible(bool) override {}
+        newui::Point at;
+    };
+}
+
+TEST_F(CanvasSelectTest, ctrlCAndCtrlVPasteTheSelectionAtThePointerAndCtrlShiftVInPlace) {
+    newui::UIInputManager& input = newui::UIInputManager::instance();
+    curvy::SketchDocument& document = window().document();
+    curvy::CanvasInputController& controller = window().canvasInput();
+    std::string clipboard;
+    const newui::ScopedConnection setting = controller.setClipboard.add([&](curvy::CanvasInputController&, const std::string& text) {
+        clipboard = text;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
+    const newui::ScopedConnection getting = controller.getClipboard.add([&](curvy::CanvasInputController&, std::string& text) {
+        text = clipboard;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
+    FakeScreenPointer pointer;
+    newui::UIInputManager::instance().setPointerDevice(&pointer);
+    struct Restore {
+        ~Restore() { newui::UIInputManager::instance().setPointerDevice(nullptr); }
+    } restore;
+
+    ASSERT_TRUE(press(100.0, 100.0));
+    frame_.rootView().setFocusedSubView(&canvas());
+    EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl, newui::vkLetterC));
+    EXPECT_TRUE(curvy::SketchDocument::isCopiedItems(clipboard));
+    EXPECT_EQ(window().workspace().hintKeys(), "Copied to the clipboard");
+
+    pointer.at = canvas().localToScreen(at(400.0, 500.0));   // over the canvas
+    EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl, newui::vkLetterV));
+    ASSERT_EQ(document.itemsOf(layer_).size(), 3u);
+    EXPECT_EQ(document.undoStack().undoDescription(), "Paste");
+    EXPECT_EQ(window().workspace().hintKeys(), "Pasted 1 item");
+    const curvy::NodeRef atPointer = selection().primary();
+    double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
+    ASSERT_TRUE(curvy::SketchDocument::copiedItemsBounds(document.copyItems({atPointer}), x0, y0, x1, y1));
+    const double pixel = 1.0 / double(canvas().zoom()) + 0.01;   // the pointer is at whole screen pixels
+    EXPECT_NEAR((x0 + x1) * 0.5, 400.0, pixel) << "centred on the pointer";
+    EXPECT_NEAR((y0 + y1) * 0.5, 500.0, pixel);
+
+    pointer.at = newui::Point(-5000.0f, -5000.0f);   // not over the canvas: the middle of the view
+    EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl, newui::vkLetterV));
+    ASSERT_TRUE(curvy::SketchDocument::copiedItemsBounds(document.copyItems({selection().primary()}), x0, y0, x1, y1));
+    const newui::Rect client = canvas().getClientBounds();
+    const BLPoint middle = canvas().toDocument(newui::Point(client.left() + client.width() * 0.5f, client.top() + client.height() * 0.5f));
+    EXPECT_NEAR((x0 + x1) * 0.5, middle.x, 0.5);
+    EXPECT_NEAR((y0 + y1) * 0.5, middle.y, 0.5);
+
+    EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl | newui::kmShift, newui::vkLetterV));
+    ASSERT_TRUE(curvy::SketchDocument::copiedItemsBounds(document.copyItems({selection().primary()}), x0, y0, x1, y1));
+    EXPECT_NEAR(x0, 70.0, 0.5) << "in place: the circle at 100, 100 of radius 30";
+    EXPECT_NEAR(y0, 70.0, 0.5);
+    EXPECT_EQ(document.itemsOf(layer_).size(), 5u);
+}
+
+TEST_F(CanvasSelectTest, ctrlXCutsTheSelectionAndOtherClipboardTextPastesNothing) {
+    newui::UIInputManager& input = newui::UIInputManager::instance();
+    curvy::SketchDocument& document = window().document();
+    curvy::CanvasInputController& controller = window().canvasInput();
+    std::string clipboard = "some words";
+    const newui::ScopedConnection setting = controller.setClipboard.add([&](curvy::CanvasInputController&, const std::string& text) {
+        clipboard = text;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
+    const newui::ScopedConnection getting = controller.getClipboard.add([&](curvy::CanvasInputController&, std::string& text) {
+        text = clipboard;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
+    frame_.rootView().setFocusedSubView(&canvas());
+    EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl, newui::vkLetterV));
+    EXPECT_EQ(window().workspace().hintKeys(), "The clipboard holds no items to paste");
+    EXPECT_EQ(document.itemsOf(layer_).size(), 2u);
+
+    ASSERT_TRUE(press(300.0, 100.0));
+    frame_.rootView().setFocusedSubView(&canvas());
+    EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl, newui::vkLetterX));
+    EXPECT_EQ(document.itemsOf(layer_).size(), 1u);
+    EXPECT_TRUE(selection().empty());
+    EXPECT_EQ(document.undoStack().undoDescription(), "Cut");
+    EXPECT_EQ(window().workspace().hintKeys(), "Cut 1 item");
+    EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl | newui::kmShift, newui::vkLetterV));
+    EXPECT_EQ(document.itemsOf(layer_).size(), 2u) << "back where it was";
+}
+
 TEST_F(CanvasSelectTest, clickingTheSelectedShapeAgainKeepsItSelected) {
     press(100.0, 100.0);
     const curvy::NodeRef first = selection().primary();

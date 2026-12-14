@@ -65,6 +65,14 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   (`writeGraphFloat`, so keys and auto-key apply), all in one undo step. The canvas's `edit.duplicate` goes through `DuplicateController`
   (a `newui::Component` the `CanvasInputController` owns), which selects the copies and watches the next step (`afterEdit`, the undo
   depth, the selection): when it only moved the copies, the next Duplicate of them uses their whole offset from the originals.
+- **Copy, cut and paste** (ED-03, `src/document/sketchclipboard.cpp`): `SketchDocument::copyItems(nodes)` writes items as text, the line
+  `curvy-items 1` then a json5 object with the items' box (from the cooked artwork, by the uids in the shape keys) and each item's nodes as
+  jitnodes clip text (`copyNode` / `clipsToText`, the node format of the `.curvy` file), bottom first in the document's order.
+  `pasteItems(text, parent, dx, dy)` pastes each item with `pasteNodes` into `parent`'s network (a layer into the document's), puts it on
+  top of that merge, unties swatch ties this document cannot honour, then measures the pasted box and moves the items (as Duplicate
+  moves) so the box is the copied one moved by `(dx, dy)`; a failure restores the graph. `cutItems` is a copy of the unlocked items and
+  `removeItems`, merged into one step. The canvas's `edit.cut` / `copy` / `paste` / `pasteInPlace` are `CanvasInputController`'s; it
+  reads and writes the system clipboard unless a test answers its `setClipboard` / `getClipboard` queries.
 - After a graph change `graphChanged()` marks the document modified, updates its views and fires `onGraphChanged`. Other events:
   `onTimeMoved`, `beforeRemove` / `afterRemove` (`GraphDocument`), `onGuidesChanged`, `onTimelineChanged`, `onTraceChanged`,
   `onPalettesChanged` (`SketchDocument`). Views subscribe to these; nothing refreshes a view by hand.

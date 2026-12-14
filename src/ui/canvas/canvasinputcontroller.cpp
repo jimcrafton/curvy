@@ -1,5 +1,6 @@
 #include "curvy/ui/canvas/canvasinputcontroller.h"
 
+#include "curvy/base/utf8.h"
 #include "curvy/scripting/scriptconsole.h"
 
 #include "curvy/ui/swatches/fillstrokecard.h"
@@ -18,10 +19,12 @@
 
 #include <jitnodes/graph/network.h>
 #include <newui/automation.h>
+#include <newui/clipboardmgr.h>
 #include <newui/keyboard_constants.h>
 #include <newui/mouse_constants.h>
 #include <newui/rootview.h>
 #include <newui/runloop.h>
+#include <newui/uiinputmanager.h>
 
 #include <algorithm>
 #include <cmath>
@@ -286,6 +289,107 @@ namespace curvy {
             text += ", " + std::to_string(result.skipped) + (result.skipped == 1 ? " locked item left" : " locked items left");
         }
         context_.model.say(text);
+    }
+
+    void CanvasInputController::registerClipboardCommands() {
+        const auto selected = [this] { return context_.model.documentOpen() && !graph_.selectionModel().empty(); };
+        CommandRegistry::Entry& cut = commands_.add(*this, "edit.cut", "Cut", "Edit", [this] { copySelection(true); });
+        cut.enabled = selected;
+        cut.bindings = {{"canvas", vkLetterX, kmCtrl}};
+        CommandRegistry::Entry& copy = commands_.add(*this, "edit.copy", "Copy", "Edit", [this] { copySelection(false); });
+        copy.enabled = selected;
+        copy.bindings = {{"canvas", vkLetterC, kmCtrl}};
+        CommandRegistry::Entry& paste = commands_.add(*this, "edit.paste", "Paste", "Edit", [this] { pasteClipboard(false); });
+        paste.enabled = [this] { return context_.model.documentOpen(); };
+        paste.bindings = {{"canvas", vkLetterV, kmCtrl}};
+        CommandRegistry::Entry& inPlace = commands_.add(*this, "edit.pasteInPlace", "Paste in place", "Edit", [this] { pasteClipboard(true); });
+        inPlace.enabled = [this] { return context_.model.documentOpen(); };
+        inPlace.bindings = {{"canvas", vkLetterV, kmCtrl | kmShift}};
+    }
+
+    void CanvasInputController::copySelection(bool cut) {
+        SelectionModel& selection = graph_.selectionModel();
+        if (selection.empty()) {
+            context_.model.say(cut ? "Nothing is selected to cut" : "Nothing is selected to copy");
+            return;
+        }
+        std::string text;
+        std::size_t count = 0;
+        std::size_t skipped = 0;
+        try {
+            if (cut) {
+                const SketchDocument::CutResult result = context_.document.cutItems(selection.items());
+                text = result.text;
+                count = result.cut;
+                skipped = result.skipped;
+                if (count > 0) {
+                    selection.clear();
+                }
+            } else {
+                text = context_.document.copyItems(selection.items());
+                count = text.empty() ? 0 : selection.items().size();
+            }
+        } catch (const std::exception& problem) {
+            context_.model.say(std::string(cut ? "Could not cut: " : "Could not copy: ") + problem.what());
+            return;
+        }
+        if (!text.empty() && !setClipboard.syncCallFirst(*this, text).handled()) {
+            ClipboardManager::setText(utf8ToWide(text));
+        }
+        std::string said;
+        if (text.empty()) {
+            said = cut ? "Nothing cut" : "Nothing copied";
+        } else if (cut) {
+            said = "Cut " + std::to_string(count) + (count == 1 ? " item" : " items");
+        } else {
+            said = "Copied to the clipboard";
+        }
+        if (skipped > 0) {
+            said += ", " + std::to_string(skipped) + (skipped == 1 ? " locked item left" : " locked items left");
+        }
+        context_.model.say(said);
+    }
+
+    void CanvasInputController::pasteClipboard(bool inPlace) {
+        std::string text;
+        if (!getClipboard.syncCallFirst(*this, text).handled()) {
+            std::wstring wide;
+            if (ClipboardManager::getText(wide)) {
+                text = wideToUtf8(wide);
+            }
+        }
+        if (!SketchDocument::isCopiedItems(text)) {
+            context_.model.say("The clipboard holds no items to paste");
+            return;
+        }
+        float dx = 0.0f;
+        float dy = 0.0f;
+        double x0 = 0.0;
+        double y0 = 0.0;
+        double x1 = 0.0;
+        double y1 = 0.0;
+        if (!inPlace && SketchDocument::copiedItemsBounds(text, x0, y0, x1, y1)) {
+            CanvasView& canvas = context_.canvas;
+            const Rect client = canvas.getClientBounds();
+            Point at = canvas.screenToLocal(UIInputManager::instance().pointerScreenPosition());
+            if (!client.contains(at)) {
+                at = Point(client.left() + client.width() * 0.5f, client.top() + client.height() * 0.5f);
+            }
+            const BLPoint target = canvas.toDocument(at);
+            dx = float(target.x - (x0 + x1) * 0.5);
+            dy = float(target.y - (y0 + y1) * 0.5);
+        }
+        SelectionModel& selection = graph_.selectionModel();
+        std::vector<NodeRef> pasted;
+        try {
+            pasted = context_.document.pasteItems(text, selection.activeLayer(), dx, dy);
+        } catch (const std::exception& problem) {
+            context_.model.say(std::string("Could not paste: ") + problem.what());
+            return;
+        }
+        selection.selectNodes(pasted, SelectionModel::Combine::Replace);
+        const std::size_t count = pasted.size();
+        context_.model.say("Pasted " + std::to_string(count) + (count == 1 ? " item" : " items"));
     }
 
     void CanvasInputController::registerRulersCommand() {
