@@ -86,6 +86,7 @@ namespace curvy {
         void wireInspector();
         void wireFooter();
         void wirePreview();
+        void focusSample();
         void showTab(int tab);
         void refreshTypes();
         void refreshEntries();

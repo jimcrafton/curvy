@@ -83,6 +83,28 @@ TEST_F(ScrubDesignerTest, theCommandOpensTheDesignerOnTheStrokeWithItsSample) {
     EXPECT_NE(designer.sample().artwork(), nullptr) << "the sample renders";
 }
 
+TEST_F(ScrubDesignerTest, tryItAndTheHintButtonsGiveTheSampleTheKeysBack) {
+    curvy::ScrubDesigner& designer = open();
+    newui::RootView* root = designer.preview().rootView();
+    ASSERT_NE(root, nullptr);
+    auto* tryIt = dynamic_cast<newui::SubView*>(designer.findView("tryIt"));
+    auto* keysOnly = dynamic_cast<newui::SubView*>(designer.findView("hintsKeys"));
+    ASSERT_NE(tryIt, nullptr);
+    ASSERT_NE(keysOnly, nullptr);
+
+    root->setFocusedSubView(tryIt);   // what the click on the button does first
+    designer.setTrying(true);
+    EXPECT_EQ(root->focusedSubView(), &designer.preview()) << "Try it hands the keys to the sample";
+
+    root->setFocusedSubView(keysOnly);
+    designer.setHints(curvy::Settings::ScrubHints::KeysOnly);
+    EXPECT_EQ(root->focusedSubView(), &designer.preview()) << "Keys only is disabled once chosen and leaves the focus to the sample, not to nothing";
+
+    root->setFocusedSubView(tryIt);
+    designer.setTrying(false);
+    EXPECT_EQ(root->focusedSubView(), tryIt) << "with Try it off the sample does not take the keys";
+}
+
 TEST_F(ScrubDesignerTest, theSampleChainHoldsThePickedType) {
     curvy::ScrubDesigner& designer = open();
     bool found = false;

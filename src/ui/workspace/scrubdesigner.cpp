@@ -11,6 +11,7 @@
 #include <jitnodes/graph/network.h>
 #include <newui/bundle.h>
 #include <newui/models.h>
+#include <newui/rootview.h>
 
 #include <algorithm>
 #include <cctype>
@@ -877,6 +878,7 @@ namespace curvy {
             scrub_->cancel();
         }
         trying_ = trying;
+        focusSample();
         say(trying ? "Hover the sample, then hold a key of the chip and move: the draft's entries are used, the shape is only a sample"
                    : "Try it is off: the chip only shows");
         if (auto* button = control<Button>("tryIt")) {
@@ -887,7 +889,18 @@ namespace curvy {
     void ScrubDesigner::setHints(Settings::ScrubHints hints) {
         settings_.scrubHints = hints;
         refreshFooter();
+        focusSample();
         canvas_->style().markDirty();
+    }
+
+    // The sample hears the held keys only while it has the focus; the Try it, Full and Keys only buttons take it when clicked.
+    void ScrubDesigner::focusSample() {
+        if (!trying_) {
+            return;
+        }
+        if (RootView* root = canvas_->rootView()) {
+            root->setFocusedSubView(canvas_);
+        }
     }
 
     void ScrubDesigner::undo() {
