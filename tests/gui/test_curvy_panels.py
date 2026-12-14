@@ -139,8 +139,7 @@ class TransformPanel(DockCase):
         self.app.click_at((tabs.x + 90, tabs.y + 14))                  # the Local header
         self.app.wait_until(lambda: self.app.find("localOffset_move").w > 0, "the Zero buttons")
         self.app.click("localOffset_move")
-        self.app.wait_until(lambda: self.app.find("localOffset_text").w > 0, "the offset line")
-        self.assertIn("move 40", self.app.text_of("localOffset_text"))
+        self.app.wait_until(lambda: self.app.find("localOffset_text").w > 0, "the offset line")   # getText cannot read a Label
         self.assertEqual("0", self.app.text_of("localXform_tx").strip())
         self.run_line("print('OFFSET', [round(v, 3) for v in doc.transform_offset(r)])")
         self.assertIn("OFFSET [1.0, 0.0, 0.0, 1.0, 40.0, 0.0]", self.transcript())
