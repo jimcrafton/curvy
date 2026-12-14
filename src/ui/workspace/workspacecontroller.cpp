@@ -19,6 +19,7 @@
 #include "curvy/ui/panels/selectpanel.h"
 #include "curvy/ui/dialogs/settingsdialog.h"
 #include "curvy/document/shapegeometry.h"
+#include "curvy/ui/workspace/scrubscontroller.h"
 #include "curvy/ui/workspace/theme.h"
 #include "curvy/ui/timeline/timelineview.h"
 #include "curvy/ui/timeline/timelinecontroller.h"
@@ -219,6 +220,7 @@ namespace curvy {
     void WorkspaceController::createInputControllers() {
         input_ = frame_.rootView().createOwned<CanvasInputController>(*context_, *graphView_, *panels_, *commands_, *settingsController_, *toolOptionsPanel_);
         rings_ = frame_.rootView().createOwned<RingsController>(*context_, *graphView_, *panels_, *commands_, *input_);
+        scrubs_ = frame_.rootView().createOwned<ScrubsController>(*context_, *graphView_, *commands_);
         listen(input_->graphShown, [this](bool& shown) { shown = graphShown() || (timeline_ != nullptr && timeline_->isFullView()); });
         listen(rings_->graphShown, [this](bool& shown) { shown = graphShown(); });
         // What the graph view takes from the canvas input and the rings.
@@ -814,12 +816,12 @@ namespace curvy {
 
     void WorkspaceController::registerCommands() {
         documentsController_->registerFileCommands(commands_->registry());
-        settingsController_->registerDialogCommand(*commands_, *model_, rings_, input_);
+        settingsController_->registerDialogCommand(*commands_, *model_, rings_, scrubs_);
         documentsController_->registerPageCommands(commands_->registry());
         rings_->loadRings();
         rings_->registerRingCommands();
-        input_->loadScrubs();
-        input_->registerScrubCommands();
+        scrubs_->loadScrubs();
+        scrubs_->registerScrubCommands();
 
         commands_->add(*this, "view.fitPage", "Fit page", "View", [this] {
             if (model_->documentOpen()) {

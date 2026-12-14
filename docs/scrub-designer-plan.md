@@ -101,7 +101,7 @@ Acceptance: a snapshot test listing every node type's entries before and after (
 `ScrubTagsTest` and the S5 tests pass unchanged; one test per validation rule; a node's own tag still overrides its type.
 
 **Built (2026-12-13).**
-- `ScrubSet` (`include/curvy/services/scrubset.h`, `@reflect ignore=true`) is held by value by `CanvasInputController`. `loadScrubs()`
+- `ScrubSet` (`include/curvy/services/scrubset.h`, `@reflect ignore=true`) is held by value by `ScrubsController` (moved there from `CanvasInputController` on 2026-12-13). `loadScrubs()`
   reads `Resources/scrubs.json5`, then the user's `scrubs.json5` (`CommandRegistry::userFilePath`) if there is one. Problems go to the message
   log under "scrubs". The workspace calls it, and `registerScrubCommands()` (`scrubs.reload`), right after the ring commands.
 - `ScrubTemplate` and `ScrubTypes` (type name to its templates) sit in `document/scrubtags.h`. That is because the document cannot include
@@ -143,7 +143,7 @@ Acceptance: round trip; a changed default shows through for entries the user did
   - Also: `removeEntry`, `resetEntry` (an added entry goes away; a removed one comes back in its shipped place), `resetType`, `resetAll`,
     `isOverridden(type[, id])` and `defaultEntries(type)`.
 - `curvy.scrubs` (`types`, `entries(type, shipped=False)`, `set_entry(type, id, **fields)`, `remove_entry`, `reset(type, id=None)`, `reset_all`,
-  `problems`) works through `ScriptScrubs`. `CanvasInputController` implements it: `scrubsChanged` saves `scrubs.json5` (removed when nothing
+  `problems`) works through `ScriptScrubs`. `ScrubsController` implements it: `scrubsChanged` saves `scrubs.json5` (removed when nothing
   differs) and hands the document the new list. The plan's `set_entry(type, param, ...)` takes the entry id, which is the parameter, or
   `color_hue` for a colour channel. `docs/py-curvy-module.md` has the details.
 - `tools/scrubsDoc.py` (`--check`, `--print`) writes "What scrubs" at the end of "Property scrubbing" in `docs/ui-design.md`, reusing
@@ -235,7 +235,7 @@ Owner's answers 2026-12-13:
     - The eye is the inspector's "No key" / "Give a key" button.
     - Rows are text (a clashing key is marked `!`, changed ones `* changed`, added ones `(yours)`).
     - The active tab and hint style show as a disabled button.
-- `CanvasInputController` owns the window (a `ToolFrame`) and the command `scrubs.designer`. Save copies the draft into the set in use and
+- `ScrubsController` owns the window (a `ToolFrame`) and the command `scrubs.designer`. Save copies the draft into the set in use and
   calls `scrubsChanged`. Show file logs the override text. Save as default (debug builds) writes `Resources/scrubs.json5` from `toText`.
 - Python: `curvy.scrubs.move_entry(type, id, index)` and `curvy.scrubs.available(type)`.
 - Tests:
@@ -271,7 +271,7 @@ Owner's answers 2026-12-13 (stage 4):
   (a nav button `navScrubbing` under Rings in `settings.newui`; the two scrub rows left the Pen page there and in `settings.html`). The dialog
   session wires the four switches with the other settings. The page lists the differences, resets one type or all, imports and exports a scrub file
   and opens the designer (the dialog closes as with OK first). `settingsdialog::Scrubs` carries the set; `SettingsController::runDialog` gets it from
-  `CanvasInputController`, whose `useScrubs` applies the working copy live (Cancel applies the original).
+  `ScrubsController`, whose `useScrubs` applies the working copy live (Cancel applies the original).
 - One shape's keys: `ownScrubKeys(node, name)` / `setOwnScrubKeys(document, ref, name, keys)` (`document/scrubtags.h`). A number has at most one
   key; a colour group any of H, S, B, stored on its r channel and taken off g and b. Other tags stay. One `setGraphTags` undo step, saved with the
   document. Refused: a name the node lacks, a bad key, a key another parameter of the node has as its own.

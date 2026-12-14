@@ -1,8 +1,8 @@
 #include "curvy/ui/workspace/settingscontroller.h"
 
 #include "curvy/ui/dialogs/settingsdialog.h"
-#include "curvy/ui/canvas/canvasinputcontroller.h"
 #include "curvy/ui/workspace/ringscontroller.h"
+#include "curvy/ui/workspace/scrubscontroller.h"
 #include "curvy/ui/workspace/theme.h"
 #include "curvy/document/tracelook.h"
 
@@ -123,7 +123,7 @@ namespace curvy {
         onApplied(*this);
     }
 
-    bool SettingsController::runDialog(CommandsController& commands, WorkspaceModel& model, RingsController* rings, CanvasInputController* input) {
+    bool SettingsController::runDialog(CommandsController& commands, WorkspaceModel& model, RingsController* rings, ScrubsController* scrubs) {
         const ActionContextTree contexts = UIInputManager::instance().contexts();
         const settingsdialog::Keyboard keyboard{commands.registry(), commands.keyMap(), contexts,
                                                 [&commands](const KeyMap& keys) { commands.applyKeyMap(keys); }};
@@ -132,10 +132,10 @@ namespace curvy {
                                              [rings] { rings->openDesigner(); }};
         std::optional<ScrubSet> scrubsInUse;
         std::optional<settingsdialog::Scrubs> scrubPage;
-        if (input != nullptr) {
-            scrubsInUse.emplace(input->scrubs());
-            scrubPage.emplace(settingsdialog::Scrubs{*scrubsInUse, [input](const ScrubSet& set) { input->useScrubs(set); },
-                                                     [input] { input->openScrubDesigner(); }});
+        if (scrubs != nullptr) {
+            scrubsInUse.emplace(scrubs->scrubs());
+            scrubPage.emplace(settingsdialog::Scrubs{*scrubsInUse, [scrubs](const ScrubSet& set) { scrubs->useScrubs(set); },
+                                                     [scrubs] { scrubs->openScrubDesigner(); }});
         }
         if (!settingsdialog::run(frame_, settings_, [this](const Settings& settings) { apply(settings); }, &keyboard,
                                  rings != nullptr ? &ringPage : nullptr, scrubPage ? &*scrubPage : nullptr)) {
@@ -225,8 +225,8 @@ namespace curvy {
     }
 
     void SettingsController::registerDialogCommand(CommandsController& commands, WorkspaceModel& model, RingsController* rings,
-                                                   CanvasInputController* input) {
-        commands.add(*this, "dialog.settings", "Settings...", "File", [this, &commands, &model, rings, input] { runDialog(commands, model, rings, input); });
+                                                   ScrubsController* scrubs) {
+        commands.add(*this, "dialog.settings", "Settings...", "File", [this, &commands, &model, rings, scrubs] { runDialog(commands, model, rings, scrubs); });
     }
 
     void SettingsController::registerThemeCommand(CommandsController& commands, WorkspaceModel& model) {

@@ -120,6 +120,7 @@ add_library(curvy_core STATIC
     src/ui/workspace/settingscontroller.cpp
     src/ui/canvas/canvasinputcontroller.cpp
     src/ui/workspace/ringscontroller.cpp
+    src/ui/workspace/scrubscontroller.cpp
     src/ui/graph/graphcontroller.cpp
     src/ui/assets/librarycontroller.cpp
     src/ui/assets/assetscontroller.cpp

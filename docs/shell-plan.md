@@ -289,6 +289,58 @@ click does nothing) and `test_double_click_on_the_preview_returns_to_the_artwork
   only matters if several open documents come later.
 - Tests: the mode is saved and restored; the strip follows selection and tool (unit); magnification and click-to-open (GUI).
 
+#### S8 stages (planned 2026-12-13)
+
+S8 is built in four stages, one commit each, in this order. Each stage is a mockup first (`docs/mockups/shellTopBar.html` grows the middle;
+converted with `html-mockup-to-newui`, never hand-written), then code, unit tests, a GUI script, and the docs (`docs/architecture.md`,
+`docs/command-index.md` for any new command, `docs/py-curvy-module.md` for anything scripts reach).
+
+**Stage 1 (WR-21): the mode button and the context strip.**
+- Questions for the owner before building: the extra top-bar buttons (Still open, item 1), the mode button's icon (item 4), and the strip's
+  mockup (which fields, in what order, how wide each one is).
+- `Settings::topBarMiddle` (Automatic, Context strip, Path and search, Recent documents), saved in the `workspace` group; reset with the
+  Workspace page.
+- The mode button after `documentName` with its drop-down, and `TopBarMiddle` (`SubView`, owned by the top bar) that shows one of the three
+  middles. Automatic picks the strip while something is selected or a drawing tool is current, else the recent documents (an empty place until
+  stage 4).
+- `ContextStrip` (`SubView`, owned by `TopBarMiddle`):
+  - A selection: name, kind, X/Y/W/H, angle as `NumberScrubber`s, then the primary shape's scrub entries (`scrubEntries` in `scrubtags.h`,
+    the list the chip shows, read through the document; the scrub set itself is `ScrubsController`'s, not `CanvasInputController`'s).
+  - A drawing tool: its `ToolOption`s (the ones its options card shows).
+  - Nothing selected: the next shape's fill and stroke (`Settings::nextFill` / `nextStroke`).
+  - Edits go through the same document calls as the Node and Transform panels: one undo step per committed edit.
+  - Fields that do not fit are dropped from the right.
+- Commands: `topBar.middle.<mode>` to choose a mode (rings and hotkeys can reach them). Python: `curvy.settings` gains the mode, if the
+  settings are wrapped by then.
+- Tests: the mode saved and restored; Automatic follows selection and tool; the strip's fields follow the selection, a tool, and nothing;
+  an edit in the strip is one undo step; narrow widths drop fields from the right (unit). GUI: choose each mode from the drop-down; edit a
+  number in the strip.
+
+**Stage 2 (WR-29): path and search.**
+- `PathAndSearch` (`SubView`, owned by `TopBarMiddle`). The path: document > layer > group from `SelectionModel::isolation()`; in the
+  graph, the subnet path that `GraphCrumbs` shows. A click on a step goes up to it (`exitGroup`, or the graph's own way up).
+- The search field opens the command palette (`CommandPaletteSession`) with the typed text, and the palette also lists layers and shapes by
+  name. Choosing one selects it (and enters its group when it is inside one).
+- Tests: the path follows isolation and the graph; a click goes up; the palette finds a shape by name and selects it (unit). GUI: type a
+  shape's name and choose it.
+
+**Stage 3 (WR-30): the recent documents list and the snapshot.**
+- `Settings::recentDocuments` (paths, newest first, at most `recentLength`), saved in the settings file and filled by Open and Save As.
+  A path whose file is gone is dropped when the list is read for showing.
+- A small PNG snapshot of the page, written into the `.curvy` file at save time (`SketchDocument::writeToFile`, the `meta` group; base64,
+  since the file is json5). Read without loading the whole document. Curvy writes no PNG yet: use blend2d's PNG codec.
+- Files without a snapshot (saved before this stage) show a plain page.
+- Tests: the list's order, length and the dropped missing file; the snapshot written and read back, and a file without one (unit).
+
+**Stage 4 (WR-31): the recent documents view.**
+- `RecentDocumentsView` (`newui::Control`, painted, owned by `TopBarMiddle`): the snapshots newest first, magnified like the macOS dock
+  (up to 2x, falling off with distance, neighbours pushed aside), drawing below the bar; the one under the pointer is named with when it was
+  last saved. The current document has an amber outline; an unsaved one has an amber dot.
+- A click opens that document in place of the current one (asking to save first, as Open does). + is New / Open; the caret lists every
+  recent document.
+- Tests: the magnification for a pointer position; which document a point picks (unit). GUI: move over the view, then click a snapshot to
+  open it.
+
 ## Tracker
 
 Run from the repo root. The ring designer's rows are WR-10 to WR-13 (stages 1 and 2 done 2026-12-11), so `projectTracker.py nextId WR`

@@ -56,6 +56,7 @@ namespace curvy {
     class RadialMenu;
     class ScriptConsole;
     class ScriptEditorPanel;
+    class ScrubsController;
     class SelectPanel;
     class OutlinePanel;
     class SketchDocument;
@@ -144,7 +145,7 @@ namespace curvy {
                 settingsController_->saveWindow();
             }
         }
-        bool settingsDialog() { return settingsController_ && commands_ && settingsController_->runDialog(*commands_, *model_, rings_, input_); }
+        bool settingsDialog() { return settingsController_ && commands_ && settingsController_->runDialog(*commands_, *model_, rings_, scrubs_); }
 
         void newDocument(const std::string& name, float width, float height) {
             if (documentsController_) {
@@ -382,7 +383,7 @@ namespace curvy {
         void createAssetsController();
         // After the documents and assets controllers; gives the console to what runs scripts.
         void createScriptingController();
-        // Builds the CanvasInputController and the RingsController and connects what other features do with what they say.
+        // Builds the CanvasInputController, the RingsController and the ScrubsController and connects what other features do with what they say.
         void createInputControllers();
         // After the documents controller, which the library controller listens to.
         void createLibraryController();
@@ -475,6 +476,7 @@ namespace curvy {
         SwatchesController* swatches_ = nullptr;
         CanvasInputController* input_ = nullptr;
         RingsController* rings_ = nullptr;
+        ScrubsController* scrubs_ = nullptr;
         PanelsController* panels_ = nullptr;   // built before context_, which refers to its layout
         ActivityController* activity_ = nullptr;   // built before context_, which refers to its log and tasks
         newui::Label* hintTool_ = nullptr;

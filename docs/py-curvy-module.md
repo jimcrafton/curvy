@@ -934,7 +934,7 @@ What a shape offers is still read with `doc.scrubs(node, part)`: the shape's own
   them away. One undo step, saved with the document. ValueError for a name the node lacks, a key that is not one letter or digit (H, S, B for a colour), or
   a key another parameter of the node already has as its own.
 
-How it reaches the window: `ScriptScrubs` (in `scriptmodule.h`), `scrubSet()` and `scrubsChanged()`. `CanvasInputController` owns the set and implements
+How it reaches the window: `ScriptScrubs` (in `scriptmodule.h`), `scrubSet()` and `scrubsChanged()`. `ScrubsController` (`ui/workspace/scrubscontroller.h`) owns the set and implements
 it, setting itself in its constructor and clearing itself in `beforeDestruction`. `scrubsChanged` saves the overrides (`scrubs.json5` beside
 `settings.json5`; with none left the file is removed) and gives the document the new entries (`GraphDocument::setScrubTypes`), so the chip shows them at
 the next hover. Every function is `guarded(...)`; without a host every call raises RuntimeError "not available".

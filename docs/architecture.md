@@ -84,15 +84,17 @@ design is `tools.md`.
   edits a `RingDesignModel` draft until Save (`docs/ring-menus.md`, `docs/ring-menu-designer-plan.md`).
 - The scrub keys (the selection chip's letters and the keys held while dragging) are data too. `ScrubSet` (`services/scrubset.h`) is
   `Resources/scrubs.json5` (the entries per node type) plus the user's `scrubs.json5` beside the settings, and is owned by value by
-  `CanvasInputController`, which registers `scrubs.reload`. The document cannot reach `services`, so the set hands its current list to the
-  document (`GraphDocument::setScrubTypes`, a `shared_ptr<const ScrubTypes>` of `ScrubTemplate`s from `document/scrubtags.h`).
+  `ScrubsController` (`ui/workspace/scrubscontroller.h`, a `Controller` the workspace makes next to `RingsController`), which registers
+  `scrubs.reload` and is the `curvy.scrubs` host (`ScriptScrubs`). The canvas input holds no scrub set: the Select tool's chip reads the entries
+  through the document. The document cannot reach `services`, so the set hands its current list to the
+  document (`GraphDocument::setScrubTypes`, a `shared_ptr<const ScrubTypes>` of `ScrubTemplate`s from `document/scrubtags.h`) on load, reload and save.
   `scrubEntriesOf` takes the node's own scrub tags first, then its type's entries; an own key replaces the type's (`docs/scrub-designer-plan.md`).
-  `CanvasInputController` also owns the scrub designer (`scrubs.designer`), a `ToolFrame` holding a `ScrubDesigner` view that edits a
+  `ScrubsController` also owns the scrub designer (`scrubs.designer`), a `ToolFrame` holding a `ScrubDesigner` view that edits a
   `ScrubDesignModel` draft (a `ScrubSet` copy with its own undo) until Save. Its preview is a `CanvasView` on a sample `SketchDocument` of its own
   (`buildScrubSample`: a circle with a fill and a stroke, the picked type in the chain) with a real `SelectScrub`, so the chip and the Try it scrub
   are the canvas's own, fed the draft's entries. Opened with a shape selected, its "This shape adds" lists that shape's own keys (`ownScrubEntries`).
   Settings > Scrubbing (`ScrubsPage`, `ui/dialogs`, loaded in place of `pageScrubbing` like the Rings page) holds the four scrub switches and edits a
-  working copy of the set that `CanvasInputController::useScrubs` puts in use live (Cancel puts the original back). One shape's own keys are its
+  working copy of the set that `ScrubsController::useScrubs` puts in use live (Cancel puts the original back). One shape's own keys are its
   parameters' `scrub:` tags: the Node panel's key field per number and colour row writes them through `setOwnScrubKeys` (`document/scrubtags.h`), one
   `GraphDocument::setGraphTags` step, saved with the document.
 - `CommandsController::registerActions` builds the key context tree (global, then canvas, trace, graph, text input, ring) and makes one

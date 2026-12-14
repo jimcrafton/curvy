@@ -2,10 +2,10 @@
 
 #include "curvy/document/scrubtags.h"
 #include "curvy/document/selectionmodel.h"
-#include "curvy/ui/canvas/canvasinputcontroller.h"
 #include "curvy/ui/canvas/canvasview.h"
 #include "curvy/ui/tools/selectscrub.h"
 #include "curvy/ui/workspace/scrubdesigner.h"
+#include "curvy/ui/workspace/scrubscontroller.h"
 
 #include <newui/rootview.h>
 
@@ -37,13 +37,13 @@ namespace {
             return (folder_ / "settings.json5").u8string();
         }
 
-        curvy::CanvasInputController& controller() {
+        curvy::ScrubsController& controller() {
             for (newui::Component* component : frame_.rootView().components()) {
-                if (auto* found = dynamic_cast<curvy::CanvasInputController*>(component)) {
+                if (auto* found = dynamic_cast<curvy::ScrubsController*>(component)) {
                     return *found;
                 }
             }
-            throw std::runtime_error("the window has no CanvasInputController");
+            throw std::runtime_error("the window has no ScrubsController");
         }
 
         curvy::ScrubDesigner& open() {
