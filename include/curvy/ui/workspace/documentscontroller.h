@@ -83,12 +83,16 @@ namespace curvy {
         newui::Delegate<DocumentsController> onPageChanged;
         // A file was just opened by openFile, before the question about damaged objects.
         newui::Delegate<DocumentsController> onOpened;
+        // A file was opened or saved and put first in Settings::recentDocuments: the settings file should be written.
+        newui::Delegate<DocumentsController> onRecentDocumentsChanged;
 
     protected:
         void beforeDestruction() override;
 
     private:
         void startDocument(const NewDocumentModel& settings);
+        // Puts `file` (made absolute) first in the recent documents and fires onRecentDocumentsChanged.
+        void useRecentDocument(const std::string& file);
         // Where a new output node writes: beside the saved document, else where the user picks; empty when they cancel.
         std::string defaultOutputPath();
         // The canvas and graph view as they are now, for the file's "view" section; applyView puts a saved one back (no canvas part: fitted;

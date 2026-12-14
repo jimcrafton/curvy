@@ -329,6 +329,13 @@ Decided before stage 1 (2026-12-13): no extra top-bar buttons (Still open, item 
   256 px, the largest the hover preview shows (owner, 2026-12-14; see stage 3), so the preview never scales a snapshot up.
 - Files without a snapshot (saved before this stage) show a plain page.
 - Tests: the list's order, length and the dropped missing file; the snapshot written and read back, and a file without one (unit).
+- Built 2026-12-14. Every successful Open and Save (not only Save As) puts the file first, made absolute, so the list is the files last worked
+  on; a script's open or save does not (a batch run would fill it), though a script's `doc.save()` does write the snapshot. `recentLength`
+  (Settings > Workspace, 0 to 50) caps the list; a lowered one trims it when it is next shown. The snapshot is rendered on the UI thread before
+  the save task (`renderPageSnapshot` cooks the graph); a transparent page stays transparent in it, and stage 3 draws what goes under.
+  `readCurvyFileInfo` parses only up to the end of `meta`. Code: `base/base64.h`, `document/pagesnapshot.h`, `Settings::recentDocuments`,
+  `DocumentsController::onRecentDocumentsChanged`. Tests: `Base64`, `PageSnapshot`, `SettingsFile` recent documents, `DocumentsControllerTest`,
+  `ScriptModule.saveWrites...`. No GUI script: nothing here is shown yet (stage 3 shows it).
 
 **Stage 3 (WR-31): the recent documents view.**
 - `RecentDocumentsView` (`newui::Control`, painted, owned by `TopBarMiddle`): the snapshots newest first, magnified like the macOS dock

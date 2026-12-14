@@ -219,6 +219,11 @@ namespace curvy {
         // modified. The workspace sets it just before a save and applies it after an open or a New; a document without it opens fitted.
         const ViewState& viewState() const { return viewState_; }
         void setViewState(ViewState state) { viewState_ = std::move(state); }
+        // The page picture the file's meta carries (PNG bytes, pagesnapshot.h): written by the next save, read back by an open. Like the
+        // view, not part of the document's content (no undo step, never modified); whoever saves sets it just before (renderPageSnapshot cooks,
+        // so not on the save worker). Empty writes none.
+        const std::string& snapshot() const { return snapshot_; }
+        void setSnapshot(std::string png) { snapshot_ = std::move(png); }
 
         // Replaces everything with an empty, unmodified document: no graph, no undo history, a blank page of this size.
         void newBlank(const std::string& name, float width, float height, float ppi = 72.0f, ColorSpace colorMode = ColorSpace::RGB,
@@ -530,6 +535,7 @@ namespace curvy {
         bool guidesVisible_ = false;
         TraceLayer trace_;
         ViewState viewState_;
+        std::string snapshot_;
         FrameRange frameRange_;
         std::optional<FrameRange> workRange_;   // as set; workRange() clips it
     };

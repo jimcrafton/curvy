@@ -141,6 +141,7 @@ add_library(curvy_core STATIC
     src/document/objectnode.cpp
     src/document/sketchobjects.cpp
     src/document/sketchdocument.cpp
+    src/document/pagesnapshot.cpp
     src/base/backgroundtask.cpp
     src/services/taskcenter.cpp
     src/services/messagelog.cpp
@@ -163,6 +164,7 @@ add_library(curvy_core STATIC
     src/scripting/wranglecheck.cpp
     src/ui/scripting/wranglehighlight.cpp
     src/base/utf8.cpp
+    src/base/base64.cpp
     src/ui/scripting/editorfonts.cpp
     src/ui/tools/marquee.cpp
     src/ui/tools/tool.cpp

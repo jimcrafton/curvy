@@ -1,5 +1,6 @@
 #include "curvy/document/sketchdocument.h"
 
+#include "curvy/base/base64.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/perspectivegizmo.h"
 #include "curvy/document/rendernode.h"
@@ -1385,6 +1386,7 @@ namespace curvy {
         trace_ = TraceLayer();
         rulerOrigin_ = RulerOrigin();
         viewState_ = ViewState();
+        snapshot_.clear();
         updateAllViews();
     }
 
@@ -1411,6 +1413,9 @@ namespace curvy {
             b["app"] = b.new_string("curvy");
             b["appVersion"] = b.new_string(CURVY_VERSION);
             b["saved"] = b.new_string(utcNow());
+            if (!snapshot_.empty()) {
+                b["snapshot"] = b.new_string(encodeBase64(snapshot_));
+            }
             b["meta"] = b.pop();
 
             b.push_object();
@@ -1626,6 +1631,14 @@ namespace curvy {
                 fail("unsupported version " + std::to_string(version) + " (this build reads version " + std::to_string(kFileVersion) + ")");
             }
 
+            std::string snapshot;   // optional and lenient: a damaged one is dropped, never refuses the file
+            json5::value meta;
+            if (find(root, "meta", meta)) {
+                json5::value text;
+                if (find(meta, "snapshot", text) && text.is_string()) {
+                    snapshot = decodeBase64(text.get_c_str()).value_or(std::string());
+                }
+            }
             const json5::value info = need(root, "document", "file");
             const std::string name = stringOr(info, "name", "Untitled", "document");
             const json5::value page = need(info, "page", "document");
@@ -1904,6 +1917,7 @@ namespace curvy {
             guidesLocked_ = guidesLocked;
             guidesVisible_ = guidesVisible;
             viewState_ = readViewSection(root);
+            snapshot_ = std::move(snapshot);
             jitnodes::loadNetworkValue(network(), graph);
             pushPageToRenderer();   // the file header holds the page; a file from before the render node held it has none in the node
             std::vector<jitnodes::NodeId> path;

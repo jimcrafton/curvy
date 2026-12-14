@@ -193,6 +193,34 @@ namespace curvy {
         }
     }
 
+    void Settings::addRecentDocument(const std::string& path) {
+        if (path.empty()) {
+            return;
+        }
+        recentDocuments.erase(std::remove(recentDocuments.begin(), recentDocuments.end(), path), recentDocuments.end());
+        recentDocuments.insert(recentDocuments.begin(), path);
+        if (recentDocuments.size() > std::size_t((std::max)(recentLength, 0))) {
+            recentDocuments.resize(std::size_t((std::max)(recentLength, 0)));
+        }
+    }
+
+    const std::vector<std::string>& Settings::existingRecentDocuments(bool* changed) {
+        const std::size_t before = recentDocuments.size();
+        recentDocuments.erase(std::remove_if(recentDocuments.begin(), recentDocuments.end(),
+                                             [](const std::string& path) {
+                                                 std::error_code problem;
+                                                 return !std::filesystem::is_regular_file(std::filesystem::u8path(path), problem);
+                                             }),
+                              recentDocuments.end());
+        if (recentDocuments.size() > std::size_t((std::max)(recentLength, 0))) {
+            recentDocuments.resize(std::size_t((std::max)(recentLength, 0)));   // recentLength was lowered since
+        }
+        if (changed != nullptr) {
+            *changed = recentDocuments.size() != before;
+        }
+        return recentDocuments;
+    }
+
     void Settings::useTool(const std::string& toolId) {
         if (toolId.empty()) {
             return;
@@ -332,6 +360,11 @@ namespace curvy {
         flag("hintsFade", hintsFade);
         number("recentLength", recentLength);
         text("topBarMiddle", topBarMiddleNames[int(topBarMiddle)]);
+        b.push_array();
+        for (const std::string& path : recentDocuments) {
+            b += b.new_string(path);
+        }
+        b["recentDocuments"] = b.pop();
         text("defaultLength", units::name(defaultUnits.length));
         text("defaultAngle", units::name(defaultUnits.angle));
         b["workspace"] = b.pop();
@@ -485,6 +518,16 @@ namespace curvy {
             choice = int(topBarMiddle);
             readChoice(g, "topBarMiddle", choice, topBarMiddleNames);
             topBarMiddle = MiddleMode(choice);
+            json5::value recentFiles;
+            if (find(g, "recentDocuments", recentFiles)) {
+                recentDocuments.clear();
+                const json5::array_view list(recentFiles);
+                for (std::size_t i = 0; list.is_valid() && i < list.size() && recentDocuments.size() < std::size_t(recentLength); ++i) {
+                    if (list[i].is_string() && *list[i].get_c_str() != '\0') {
+                        recentDocuments.push_back(list[i].get_c_str());
+                    }
+                }
+            }
             json5::value unitName;
             if (find(g, "defaultLength", unitName) && unitName.is_string()) {
                 defaultUnits.length = units::lengthFromName(unitName.get_c_str()).value_or(defaultUnits.length);

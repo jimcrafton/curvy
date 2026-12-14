@@ -3,6 +3,7 @@
 #include "testsupport.h"
 
 #include <filesystem>
+#include <fstream>
 
 using curvy::Settings;
 
@@ -322,4 +323,52 @@ TEST(SettingsFile, recentScriptsKeepTheNewestFirstOnceEachAndRoundTrip) {
     const Settings back = Settings::load(file.u8string());
     std::filesystem::remove(file);
     EXPECT_EQ(expected, back.recentScripts);
+}
+
+TEST(SettingsFile, recentDocumentsKeepTheNewestFirstOnceEachUpToTheRecentLengthAndRoundTrip) {
+    Settings settings;
+    settings.recentLength = 3;
+    for (int i = 0; i < 5; ++i) {
+        settings.addRecentDocument("C:/art/d" + std::to_string(i) + ".curvy");
+    }
+    settings.addRecentDocument("C:/art/d3.curvy");
+    settings.addRecentDocument("");
+    const std::vector<std::string> expected = {"C:/art/d3.curvy", "C:/art/d4.curvy", "C:/art/d2.curvy"};
+    EXPECT_EQ(expected, settings.recentDocuments);
+
+    const auto file = curvytest::tempFile("curvy_test_recent_documents.json5");
+    std::filesystem::remove(file);
+    ASSERT_TRUE(settings.save(file.u8string()));
+    const Settings back = Settings::load(file.u8string());
+    std::filesystem::remove(file);
+    EXPECT_EQ(expected, back.recentDocuments);
+
+    Settings reset = back;
+    reset.resetPage(curvy::SettingsPage::Workspace);
+    EXPECT_EQ(expected, reset.recentDocuments) << "a list, not a preference: the Workspace page's reset keeps it";
+    EXPECT_EQ(10, reset.recentLength);
+}
+
+TEST(SettingsFile, theRecentDocumentsShownDropTheFilesThatAreGoneAndThosePastALoweredLength) {
+    const auto kept = curvytest::tempFile("curvy_test_recent_kept.curvy");
+    const auto other = curvytest::tempFile("curvy_test_recent_other.curvy");
+    const auto gone = curvytest::tempFile("curvy_test_recent_gone.curvy");
+    std::filesystem::remove(gone);
+    std::ofstream(kept) << "{}";
+    std::ofstream(other) << "{}";
+    Settings settings;
+    settings.addRecentDocument(other.u8string());
+    settings.addRecentDocument(gone.u8string());
+    settings.addRecentDocument(kept.u8string());
+    bool changed = false;
+    EXPECT_EQ((std::vector<std::string>{kept.u8string(), other.u8string()}), settings.existingRecentDocuments(&changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(2u, settings.recentDocuments.size()) << "dropped from the list itself";
+    settings.existingRecentDocuments(&changed);
+    EXPECT_FALSE(changed);
+    settings.recentLength = 1;
+    EXPECT_EQ(std::vector<std::string>{kept.u8string()}, settings.existingRecentDocuments(&changed));
+    EXPECT_TRUE(changed);
+    std::filesystem::remove(kept);
+    std::filesystem::remove(other);
 }

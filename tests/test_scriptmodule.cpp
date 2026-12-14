@@ -4,6 +4,7 @@
 
 #include "curvy/services/commandregistry.h"
 #include "curvy/document/userassetlibrary.h"
+#include "curvy/document/pagesnapshot.h"
 #include "curvy/scripting/scriptconsole.h"
 #include "curvy/services/keymap.h"
 #include "curvy/services/messagelog.h"
@@ -1059,6 +1060,9 @@ TEST(ScriptModule, saveWritesTheFileAndSaveAsMovesTheDocumentToIt) {
     auto& back = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(back.load(second)) << back.lastError();
     EXPECT_EQ(back.childrenOf().size(), 2u) << "the second save has both layers";
+    const std::optional<curvy::CurvyFileInfo> info = curvy::readCurvyFileInfo(second);
+    ASSERT_TRUE(info.has_value());
+    EXPECT_EQ(info->snapshot.width(), curvy::kSnapshotSide) << "a script's save writes the page snapshot as the editor's does";
     auto& older = *owner.make<curvy::SketchDocument>();
     ASSERT_TRUE(older.load(first)) << older.lastError();
     EXPECT_EQ(older.childrenOf().size(), 2u) << "doc.save() with no path rewrote the first file after B was added";

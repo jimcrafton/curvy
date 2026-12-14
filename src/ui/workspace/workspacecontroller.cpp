@@ -275,6 +275,7 @@ namespace curvy {
             assets_->reportMigrationProblems();
             assets_->fireLoadedEvents();
         });
+        listen(documentsController_->onRecentDocumentsChanged, [this]() { settingsController_->save(); });
     }
 
     // The top bar's colour button takes the place of its placeholder; its card lies on the canvas, above the graph overlay as the About card.

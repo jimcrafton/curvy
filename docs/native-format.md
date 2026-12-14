@@ -22,6 +22,14 @@ interpolation" rather than misreading it. Code: jitnodes `serialize.cpp`; test: 
   `NativeFile.TheParameterTagsAPersonAddedAreSaved...`.
 - **Node positions** were already saved (`pos`, only for nodes the user has placed by dragging; the rest are laid out each time).
 
+**Page snapshot (2026-12-14, additive, file version stays 3; shell plan S8 stage 2, WR-30).** `meta.snapshot` is a base64 PNG of the page as the
+renderer draws it, 256 px on its longest side (`renderPageSnapshot`, `include/curvy/document/pagesnapshot.h`), for the recent documents. The app's Save
+and a script's `doc.save()` render it on the UI thread just before the save task (rendering cooks the graph, so not on the worker) and hand it over
+with `SketchDocument::setSnapshot`, as the view is handed over with `setViewState`; an Open keeps the file's. The key is optional and lenient: a
+missing one means none, a damaged one is dropped without refusing the file. `readCurvyFileInfo` reads `meta.saved` and the snapshot without parsing
+the rest of the file: `meta` is written right after `format` and `version`, so it reads until meta's closing brace (skipping strings and comments)
+and parses only that much. Tests: `tests/test_pagesnapshot.cpp`.
+
 **Palettes (2026-11-10, additive, file version stays 3).** `document.palettes` is `{ active: n, list: [ { name, swatches: [ { color: [r, g, b, alpha], name? } ] } ] }`: one or
 more named palettes of plain swatches (a copy of a colour, 0..1 floats, optional name) and the index of the active one. The key is optional: a file without it opens with the
 default palette ("Swatches", 13 colours). A palette with no name, two palettes of one name, an empty list or a colour outside 0..1 refuses the file and leaves the open document

@@ -76,6 +76,14 @@ namespace curvy {
         bool showDimensions = false;
         bool hintsFade = true;
         int recentLength = 10;
+        // The .curvy files opened or saved, newest first (full paths, once each, at most recentLength); file key workspace.recentDocuments.
+        // Not a preference, so a page reset keeps it.
+        std::vector<std::string> recentDocuments;
+        // Puts `path` first in recentDocuments (once), dropping the oldest past recentLength.
+        void addRecentDocument(const std::string& path);
+        // Drops the files that are gone, and those past recentLength, and returns what is left: what the recent documents show. True in
+        // `changed` when one was dropped.
+        const std::vector<std::string>& existingRecentDocuments(bool* changed = nullptr);
         // What the middle of the top bar shows (docs/shell-plan.md S8); file key workspace.topBarMiddle, "path" or "recent".
         MiddleMode topBarMiddle = MiddleMode::RecentDocuments;
         // The units the next new document starts with (file keys workspace.defaultLength / defaultAngle). A document keeps its own, saved with it.

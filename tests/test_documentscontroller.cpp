@@ -4,6 +4,7 @@
 #include "curvy/ui/workspace/activitypanel.h"
 #include "curvy/ui/workspace/documentscontroller.h"
 #include "curvy/ui/panels/nodepanel.h"
+#include "curvy/document/pagesnapshot.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/sketchdocument.h"
 
@@ -107,6 +108,30 @@ TEST_F(DocumentsControllerTest, anOpenSaysEachStepInOrderAndBringsTheSavedGraphV
     EXPECT_EQ(events_, std::vector<std::string>({"showing", "shown", "page", "opened"}));
     EXPECT_TRUE(window().graphShown());
     EXPECT_EQ(said(), "Opened " + file_.filename().u8string());
+}
+
+TEST_F(DocumentsControllerTest, aSaveAndAnOpenPutTheFileFirstInTheRecentDocumentsAndTheSaveWritesASnapshot) {
+    int told = 0;
+    controller().onRecentDocumentsChanged += [&told](curvy::DocumentsController&) {
+        ++told;
+        return newui::SyncReturn::Handled;
+    };
+    settings_.recentDocuments = {"C:/elsewhere/older.curvy"};
+    window().newDocument("Recent", 612.0f, 792.0f);
+    std::filesystem::remove(file_);
+    runUntilIdle([this]() { window().saveFile(file_.u8string()); });
+    ASSERT_TRUE(std::filesystem::exists(file_));
+    const std::string full = std::filesystem::absolute(file_).lexically_normal().u8string();
+    EXPECT_EQ(settings_.recentDocuments, (std::vector<std::string>{full, "C:/elsewhere/older.curvy"}));
+    EXPECT_EQ(told, 1);
+    const std::optional<curvy::CurvyFileInfo> info = curvy::readCurvyFileInfo(file_.u8string());
+    ASSERT_TRUE(info.has_value());
+    EXPECT_EQ(info->snapshot.height(), curvy::kSnapshotSide) << "a portrait page: its height is the longest side";
+
+    settings_.recentDocuments = {"C:/elsewhere/older.curvy", full};
+    runUntilIdle([this]() { window().openFile(file_.u8string()); });
+    EXPECT_EQ(settings_.recentDocuments, (std::vector<std::string>{full, "C:/elsewhere/older.curvy"}));
+    EXPECT_EQ(told, 2);
 }
 
 TEST_F(DocumentsControllerTest, theTopBarShowsTheUnsavedDotWhileThereAreChangesAndASaveTakesItAway) {

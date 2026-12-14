@@ -3,6 +3,7 @@
 #include "curvy/document/blendmodes.h"
 #include "curvy/services/commandregistry.h"
 #include "curvy/document/dimensions.h"
+#include "curvy/document/pagesnapshot.h"
 #include "curvy/document/userassetlibrary.h"
 #include "curvy/document/inputattributes.h"
 #include "curvy/document/teststrokes.h"
@@ -1165,6 +1166,7 @@ namespace curvy {
                          if (target.empty()) {
                              throw std::runtime_error("the document has no file yet: pass a path to save()");
                          }
+                         doc.setSnapshot(encodePng(renderPageSnapshot(doc)));
                          if (!doc.save(target)) {
                              throw std::runtime_error(fileFailure("save", target, doc));
                          }

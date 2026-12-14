@@ -205,7 +205,10 @@ scripting layer never includes `ui`. How the wrapper works and what to change wh
 
 - The native `.curvy` file (format version 3: meta, page and the non-node parts, an optional view, the node graph) is read and written by
   `SketchDocument::readFromFile` / `writeToFile`; `DocumentsController` runs the dialogs and the load and save tasks. Format:
-  `native-format.md`.
+  `native-format.md`. Before a save it renders the page snapshot (`document/pagesnapshot.h`) into `SketchDocument::setSnapshot`; after an Open
+  or a Save it puts the file first in `Settings::recentDocuments` and fires `onRecentDocumentsChanged`, on which the workspace writes the
+  settings. The recent documents' view (S8 stage 3) reads the list through `Settings::existingRecentDocuments` and each file with
+  `readCurvyFileInfo`.
 - Palettes import from `.ase` and `.aco` (`swatchimport.h`); a trace image is placed from PNG, JPEG, BMP or QOI.
 - Frames render to EXR or PNG through the `imageOut` node and `RenderJob`, from the editor or headless with `curvyCli`
   (`render-output.md`, `curvy-cli.md`).

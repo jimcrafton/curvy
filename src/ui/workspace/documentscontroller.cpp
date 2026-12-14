@@ -1,6 +1,7 @@
 #include "curvy/ui/workspace/documentscontroller.h"
 
 #include "curvy/ui/dialogs/newdocumentdialog.h"
+#include "curvy/document/pagesnapshot.h"
 #include "curvy/document/renderjob.h"
 
 #include <newui/dialogs.h>
@@ -363,6 +364,7 @@ namespace curvy {
             if (ok) {
                 showDocument();
                 context_.model.say("Opened " + fileNameOf(file));
+                useRecentDocument(file);
                 onOpened(*this);
                 offerObjectRepair();
             } else {
@@ -420,10 +422,12 @@ namespace curvy {
             }
         }
         context_.document.setViewState(captureView());
+        context_.document.setSnapshot(encodePng(renderPageSnapshot(context_.document)));
         runTask("Saving " + fileNameOf(file), [this, file]() { return context_.document.save(file); }, [this, file](bool ok) {
             showTitle();
             if (ok) {
                 context_.model.say("Saved " + fileNameOf(file));
+                useRecentDocument(file);
             } else if (task_.progress().cancelled()) {
                 context_.model.say("Save cancelled");
             } else {
@@ -432,6 +436,13 @@ namespace curvy {
                 context_.model.say(problem);
             }
         });
+    }
+
+    void DocumentsController::useRecentDocument(const std::string& file) {
+        std::error_code problem;
+        const std::filesystem::path full = std::filesystem::absolute(std::filesystem::u8path(file), problem);
+        context_.settings.addRecentDocument(problem ? file : full.lexically_normal().u8string());
+        onRecentDocumentsChanged(*this);
     }
 
     // ---- New and setup ----

@@ -183,7 +183,9 @@ export to scripts therefore means porting the exporters to read the v2 graph doc
 - `doc.save(path=None)`: writes the file and returns the path. No argument saves to `doc.path` (`RuntimeError` when there is none yet); with a
   path it is Save As and the document belongs to that file afterwards. Not an undo step. A failure raises `RuntimeError("could not save ...: <reason>")`.
   `Document::save` keeps a one-time `<path>.bak` of an existing file, as the app's Save does. The saved view (zoom and pan) is the one from the last
-  Save or Open in the window, since a script has no canvas to ask.
+  Save or Open in the window, since a script has no canvas to ask. Like the app's Save it renders the page snapshot first
+  (`renderPageSnapshot`, `document/pagesnapshot.h`; 256 px on the longest side, PNG in the file's `meta.snapshot`), so the recent documents show
+  a script's file too. A script's save or open does not add the file to the recent documents (a batch run would fill the list).
 - `doc.open(path, discard_changes=False)`: replaces the document with a file, as File > Open does, but **refuses while the document is modified**
   unless `discard_changes=True` (the window would ask; a script cannot). A file that cannot be read leaves the document as it was. Everything from
   before is gone (see "Lifetime guard"), and the undo history starts again, so later edits in the same script are one step of the new
