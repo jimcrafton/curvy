@@ -82,7 +82,8 @@ namespace curvy {
     }
 
     bool SketchDocument::rewriteTransform(const NodeRef& xform, const Matrix2D& wantedOffset, const std::function<Matrix2D(double)>& wanted,
-                                          const std::function<double(double)>& rotationShift, std::string& why) {
+                                          const std::function<double(double)>& rotationShift, const std::set<double>& moreKeyTimes, bool wantedAnimated,
+                                          std::string& why) {
         jitnodes::Network& net = networkOf(xform.scope);
         jitnodes::Node& node = net.node(xform.id);
         const Matrix2D offset = asKept(wantedOffset);
@@ -101,7 +102,8 @@ namespace curvy {
             }
             anyExpression = anyExpression || !node.expression(name).empty();
         }
-        const bool animated = !keyTimes.empty() || anyExpression;
+        const bool animated = !keyTimes.empty() || anyExpression || !moreKeyTimes.empty() || wantedAnimated;
+        keyTimes.insert(moreKeyTimes.begin(), moreKeyTimes.end());
 
         // Every frame of the frame range, every key and the middle between keys; the current time in any case.
         std::vector<double> times;
@@ -319,6 +321,24 @@ namespace curvy {
         return true;
     }
 
+    Matrix2D SketchDocument::transformMatrixAt(const NodeRef& xform, double t) {
+        jitnodes::Network& net = networkOf(xform.scope);
+        return jitnodes::transformValuesMatrix(valuesAt(net, xform.id, t)).then(net.node(xform.id).transformOffset());
+    }
+
+    bool SketchDocument::transformAnimation(const NodeRef& xform, std::set<double>& keyTimes) {
+        const jitnodes::Node& found = node(xform);
+        bool animated = false;
+        for (const char* name : {"tx", "ty", "rot", "sx", "sy", "skew", "px", "py"}) {
+            for (const jitnodes::Keyframe& key : found.keyframes(name)) {
+                keyTimes.insert(key.time);
+                animated = true;
+            }
+            animated = animated || !found.expression(name).empty();
+        }
+        return animated;
+    }
+
     SketchDocument::OffsetResult SketchDocument::editOffsets(const std::vector<NodeRef>& items, const std::string& description,
                                                             const std::function<bool(const NodeRef&, std::string&)>& edit) {
         requireUnlocked();
@@ -401,7 +421,7 @@ namespace curvy {
             }
             const Matrix2D offset = net.node(xform.id).transformOffset();
             const auto wanted = [&net, &xform, offset](double t) { return jitnodes::transformValuesMatrix(valuesAt(net, xform.id, t)).then(offset); };
-            return rewriteTransform(xform, taken.then(offset), wanted, [shift](double) { return shift; }, why);
+            return rewriteTransform(xform, taken.then(offset), wanted, [shift](double) { return shift; }, {}, false, why);
         });
     }
 
@@ -414,7 +434,7 @@ namespace curvy {
             }
             const double shift = std::atan2(offset.b, offset.a) / kRadians;
             const auto wanted = [&net, &xform, offset](double t) { return jitnodes::transformValuesMatrix(valuesAt(net, xform.id, t)).then(offset); };
-            return rewriteTransform(xform, Matrix2D(), wanted, [shift](double) { return shift; }, why);
+            return rewriteTransform(xform, Matrix2D(), wanted, [shift](double) { return shift; }, {}, false, why);
         });
     }
 

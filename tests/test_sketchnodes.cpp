@@ -88,14 +88,17 @@ TEST_F(SketchNodesTest, groupingAShapeChainWrapsItAndUngroupingGivesItBack) {
     EXPECT_EQ(document_.networkOf(fill.scope).nodeCount(), before);
 }
 
-TEST_F(SketchNodesTest, aLayerOrAGroupCannotBeGroupedAndAMovedGroupCannotBeUngroupedWithATransform) {
+TEST_F(SketchNodesTest, aLayerOrAGroupCannotBeGroupedAndAMovedGroupIsUngroupedIntoItsItemsOffsets) {
     EXPECT_THROW(document_.groupNode(group_), std::runtime_error);
     const curvy::NodeRef xform(document_.scopeOfSubnet(group_), static_cast<curvy::ObjectNode&>(document_.node(group_)).xformId());
     EXPECT_THROW(document_.groupNode(xform), std::runtime_error);
     EXPECT_THROW(document_.ungroup(layer_), std::runtime_error);
 
     document_.setGraphFloats(xform, {{"tx", 10.0f}}, "Move");
-    EXPECT_THROW(document_.ungroup(group_), std::runtime_error);
+    const std::vector<curvy::NodeRef> released = document_.ungroup(group_);   // ED-04: the move goes into the items' offsets
+    ASSERT_EQ(released.size(), 1u);
+    const jitnodes::Matrix2D offset = document_.transformOffset(released.front());
+    EXPECT_NEAR(offset.e, 10.0, 1e-4);
 }
 
 TEST_F(SketchNodesTest, ungroupingAGroupOfSeveralShapesFillsTheLayersMerge) {

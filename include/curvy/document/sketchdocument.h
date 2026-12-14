@@ -242,7 +242,8 @@ namespace curvy {
         // of its chain (SelectionModel::chainOf gives the rest).
         std::vector<NodeRef> itemsOf(const NodeRef& parent = kNoNode);
         // Moves a group under `parent` (a layer or another group, not itself or something inside it) at position `index` among its children
-        // (clamped). The node gets a new id; expressions that refer to it by name are not followed.
+        // (clamped). The node gets a new id. Moved to another parent it keeps what it draws, as moveItemsInto does (into a group whose
+        // transform is G its offset becomes G^-1 x offset); refused (std::runtime_error, nothing changed) as moveItemsInto is.
         NodeRef moveGroup(const NodeRef& group, const NodeRef& parent, std::size_t index);
         // `order` is a permutation of the children (layers or groups) of `parent`; the shapes among them keep their places. One undo step
         // through reorderItems.
@@ -352,9 +353,23 @@ namespace curvy {
         // Puts the node and everything that feeds it into a new group that takes its place (what used the node uses the group). Refused when
         // something inside also feeds a node outside, or for layers, groups and structural nodes. Returns the group.
         NodeRef groupNode(const NodeRef& node);
-        // The reverse: the group's contents move into the group's network and take its place; the group's own transform must be plain.
-        // Returns what now stands where the group was, bottom first.
+        // The reverse: the group's contents move into the group's network and take its place, as one undo step "Ungroup". What they draw
+        // stays where it was: the group's transform G goes into each item's offset (offset' = G x offset); an animated G rewrites the items'
+        // values instead (rewriteTransform). Refused (std::runtime_error with the reason, nothing changed) for a locked group, when an item
+        // cannot be kept so (G scaled to nothing, a value with an expression that would change, a check that fails), when an expression inside
+        // reads `parent.` or one outside reads the group by name. Returns what now stands where the group was, bottom first.
         std::vector<NodeRef> ungroup(const NodeRef& group);
+        // ED-04: the items `nodes` stand for (read as removeItems reads them; locked ones are left) go into a new group in the parent of the
+        // topmost of them, where that item was; items from other layers or groups move there too. One undo step "Group". Each item keeps what
+        // it draws: moving from a parent Q to a parent P its offset becomes (P's content to document)^-1 x (Q's) x offset, and an animated
+        // one rewrites its values; refused as ungroup is (and for layers, or nothing to group). Returns the group.
+        NodeRef groupItems(const std::vector<NodeRef>& nodes);
+        // ED-04: the items move into the layer or group `parent` (on top of what it holds), keeping what they draw as groupItems does: into a
+        // group whose transform is G the offset becomes G^-1 x offset. One undo step "Move Into <name>"; items already there stay. Refused
+        // (std::runtime_error, nothing changed) for a locked or missing parent, a parent inside a moving item, a layer among the items, a
+        // parent whose transform cannot be undone (scaled to nothing), and as ungroup is. Returns the moved items (a shape's generator, or the
+        // layer's or group's node), bottom first.
+        std::vector<NodeRef> moveItemsInto(const std::vector<NodeRef>& nodes, const NodeRef& parent);
 
         // Adds a filled circle (a circle node into a fill node, wired into the object's merge on top of what is there) as one undo step. Only
         // a layer's or group's own merge is touched, so reorderChildren on that object would drop the shape - shapes need their own reorder.
@@ -402,6 +417,8 @@ namespace curvy {
         NodeRef itemTransform(const NodeRef& item);
         // The item's offset; the identity when it has no transform node.
         jitnodes::Matrix2D transformOffset(const NodeRef& item);
+        // The matrix the transform node `xform` applies at time t (its values, then its offset).
+        jitnodes::Matrix2D transformMatrixAt(const NodeRef& xform, double t);
         enum class TransformPart { All, Move, Rotate, Scale };   // Scale is scale and skew
         struct OffsetResult {
             std::size_t changed = 0;
@@ -581,12 +598,33 @@ namespace curvy {
         void moveItemBy(const NodeRef& item, float dx, float dy);
         // Gives the transform node `xform` the offset `offset` and rewrites its values so that offset x values(t) is wanted(t) at every time:
         // plain values are set, keyed ones get keys at the key times (else a key on every frame), checked at every frame and key. `rotationShift`
-        // says how far the new rotation is from the old one at a time, to choose among the rotations that give the same matrix. False, with
-        // `why` and nothing changed, when that cannot be done. No undo step, no event.
+        // says how far the new rotation is from the old one at a time, to choose among the rotations that give the same matrix; `moreKeyTimes`
+        // are times where `wanted` has keys of its own (a group's), which get keys too, and `wantedAnimated` says `wanted` changes over time
+        // by itself (a group's expression). False, with `why` and nothing changed, when that cannot be done. No undo step, no event.
         bool rewriteTransform(const NodeRef& xform, const jitnodes::Matrix2D& offset, const std::function<jitnodes::Matrix2D(double)>& wanted,
-                              const std::function<double(double)>& rotationShift, std::string& why);
+                              const std::function<double(double)>& rotationShift, const std::set<double>& moreKeyTimes, bool wantedAnimated,
+                              std::string& why);
+        // Whether the transform node's values have keys or an expression; their key times are added to `keyTimes`.
+        bool transformAnimation(const NodeRef& xform, std::set<double>& keyTimes);
+        // ED-04: keeps what `item` draws while it moves to a parent whose space is `relative(t)` from its old one (old parent's content to new
+        // parent's content): a static one goes into the item's offset, an animated one rewrites its values (rewriteTransform). A shape that
+        // needs it is given a local transform. `shift` is how far the rotation turns at t compared with now. False with `why` when it cannot.
+        bool carryItem(const NodeRef& item, const std::function<jitnodes::Matrix2D(double)>& relative, const std::function<double(double)>& shift,
+                       bool animated, const std::set<double>& keyTimes, std::string& why);
+        // The matrix from `object`'s content to the document at t (the transforms of it and the layers and groups around it; identity for
+        // kNoNode); `animated` and `keyTimes` gather their animation, `rotation` the sum of their rotations at t.
+        jitnodes::Matrix2D contentToDocumentAt(const NodeRef& object, double t, double* rotation = nullptr);
+        bool chainAnimation(const NodeRef& object, std::set<double>& keyTimes);
+        // The reason a move of `moving` (items, each with its nodes) out of their network into `target`'s would break an expression; empty
+        // when none would.
+        std::string brokenReferences(const std::vector<NodeRef>& moving, const NodeRef& target);
+        // The refusals of a move of `items` into `parent` (an expression that would break, a parent scaled to nothing), then carryItem for
+        // each, live; a refusal restores the graph to `before` and throws std::runtime_error with the reason.
+        void carryInto(const std::vector<NodeRef>& items, const NodeRef& parent, const jitnodes::GraphSnapshot& before);
         OffsetResult editOffsets(const std::vector<NodeRef>& items, const std::string& description,
                                  const std::function<bool(const NodeRef& xform, std::string& why)>& edit);
+        // pasteItems; with `place` false the items stay where their nodes put them (a move between parents, which carryItem made exact).
+        std::vector<NodeRef> pasteCopiedItems(const std::string& text, const NodeRef& parent, float dx, float dy, bool place);
         // The box of what the items (a shape's generator, a layer's or group's node) draw in the cooked artwork; false when nothing.
         bool itemsBounds(const std::vector<NodeRef>& items, double& x0, double& y0, double& x1, double& y1);
         // Locks the document for as long as it lives, so readFromFile / writeToFile set it first and release it on the way out.

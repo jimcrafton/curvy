@@ -190,22 +190,50 @@ namespace curvy {
         if (!hasNode(ref) || !node(ref).hasTag(groupTag)) {
             throw std::runtime_error("only a group can be ungrouped");
         }
+        requireUnlocked();
+        if (lockedWithin(ref)) {
+            throw std::runtime_error("the group is locked");
+        }
         auto& object = static_cast<ObjectNode&>(node(ref));
         Network& inner = object.network();
         Network& net = networkOf(ref.scope);
+        const std::string groupName = object.name();
 
-        const jitnodes::Node& xform = inner.node(object.xformId());
-        const char* moves[] = {"sx", "sy"};
-        bool plain = true;
-        for (const char* name : {"tx", "ty", "rot", "skew"}) {
-            plain = plain && xform.getFloat(name) == 0.0f;
+        // Expressions across the group's edge would read something else, or nothing, afterwards.
+        for (const NodeId id : inner.nodeIds()) {
+            if (id == object.xformId() || id == object.mergeId()) {
+                continue;
+            }
+            for (const std::string& name : inner.node(id).referencedNodes()) {
+                const NodeId other = name == "parent" ? jitnodes::invalidNodeId : inner.findNode(name);
+                if (name == "parent" || other == object.xformId() || other == object.mergeId()) {
+                    throw std::runtime_error("an expression would break: '" + inner.node(id).name() + "' reads " +
+                                             (name == "parent" ? std::string("parent.") : "the group's own '" + name + "'") + ", which goes with the group");
+                }
+            }
         }
-        for (const char* name : moves) {
-            plain = plain && xform.getFloat(name) == 1.0f;
+        for (const NodeId id : net.nodeIds()) {
+            const std::set<std::string>& names = net.node(id).referencedNodes();
+            if (id != ref.id && names.count(groupName) != 0) {
+                throw std::runtime_error("an expression would break: '" + net.node(id).name() + "' reads the group '" + groupName + "', which goes");
+            }
         }
-        plain = plain && xform.transformOffset() == jitnodes::Matrix2D();
-        if (!plain) {
-            throw std::runtime_error("the group has a transform; reset it first so the contents keep their place");
+
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        // What the items draw stays where it is: the group's transform goes into each of them.
+        const NodeRef groupXform(scopeOfSubnet(ref), object.xformId());
+        std::set<double> keyTimes;
+        const bool animated = transformAnimation(groupXform, keyTimes);
+        const double rotNow = inner.paramValueAt(object.xformId(), "rot", network().time());
+        const auto relative = [this, groupXform](double t) { return transformMatrixAt(groupXform, t); };
+        const auto shift = [&inner, &object, rotNow](double t) { return double(inner.paramValueAt(object.xformId(), "rot", t)) - rotNow; };
+        for (const NodeRef& item : itemsOf(ref)) {
+            std::string why;
+            if (!carryItem(item, relative, shift, animated, keyTimes, why)) {
+                const std::string name = node(item).name();
+                restoreGraph(before);
+                throw std::runtime_error("'" + name + "' cannot keep its place: " + why);
+            }
         }
 
         const std::vector<NodeId> outputs = objecttree::mergeInputs(inner, object.mergeId());
@@ -213,11 +241,11 @@ namespace curvy {
         for (const auto& [consumer, index] : consumers) {
             (void)index;
             if (outputs.size() > 1 && net.node(consumer).typeName() != "merge") {
+                restoreGraph(before);
                 throw std::runtime_error("the group holds several things and what it feeds takes only one");
             }
         }
 
-        const jitnodes::GraphSnapshot before = snapshotGraph();
         std::vector<NodeId> contents;
         for (const NodeId id : inner.nodeIds()) {
             if (id != object.xformId() && id != object.mergeId()) {

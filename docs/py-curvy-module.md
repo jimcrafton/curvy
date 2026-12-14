@@ -196,6 +196,10 @@ returns `(text, cut, skipped)`. `doc.paste_items(text, parent, dx, dy)` pastes a
 `(dx, dy)`. It returns the items (a shape's generator node, an `Object` for a layer or group), an empty list for text that is not copied
 items, and raises `RuntimeError` for damaged text, for shapes or groups without a layer or group to go into, and for a locked `parent`.
 
+## Grouping: `doc.group_items(items)`, `doc.move_items_into(items, parent)`, `Object.ungroup()`
+
+ED-04 (`SketchDocument::groupItems`, `moveItemsInto`, `ungroup`). `doc.group_items(items)` is Ctrl+G: shapes (any node of one) and groups go into a new group in the topmost item's layer or group, where that item was, and it returns the group (`Object`). `doc.move_items_into(items, parent)` moves them into the layer or group `parent`, on top of what it holds; items already there stay; it returns the moved items (a shape's generator node, an `Object` for a group). `Object.ungroup()` replaces the group by its items and returns them (a shape's last node, an `Object` for a group). Each is one undo step and keeps what every item draws on every frame: the change of space goes into the items' transform offsets (into a group whose transform is G the offset becomes G^-1 x offset; out of it G x offset), an animated group rewrites their values. A refusal raises `RuntimeError` with the reason and changes nothing: layers, nothing to group, a locked parent, a parent scaled to nothing, an expression that would read something else afterwards, an item that cannot keep its place.
+
 ## Transform offsets: `doc.transform_offset(item)`, `doc.zero_transforms(items, part='all')`, `doc.extract_offsets(items)`, `doc.reset_offsets(items)`
 
 The transform offset (AN-16, `docs/animation-layers-plan.md`) is a static matrix on an item's transform node (a layer's or group's own, a

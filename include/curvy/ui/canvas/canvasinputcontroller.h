@@ -60,6 +60,11 @@ namespace curvy {
         void deleteSelection();
         // arrange.*: moves the selected items within their layer or group (SketchDocument::arrangeItems) and says what happened.
         void arrangeSelection(SketchDocument::Arrange how);
+        void registerGroupCommands();      // object.group, object.ungroup
+        // object.group: the selected items go into a new group (SketchDocument::groupItems), which becomes the selection.
+        void groupSelection();
+        // object.ungroup: each selected group gives way to its items (SketchDocument::ungroup), which become the selection.
+        void ungroupSelection();
         void registerOffsetCommands();     // transform.zero, zeroMove, zeroRotate, zeroScale, extractOffset, resetOffset
         // transform.*: the transform offset of the selected items (SketchDocument::zeroTransforms / extractOffsets / resetOffsets); says what
         // happened, and each item left as it was goes to the message log with why. `what` is all, move, rotate, scale, extract or reset.

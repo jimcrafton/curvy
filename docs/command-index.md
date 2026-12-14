@@ -249,7 +249,8 @@ These work in the graph view; `D B F R G U E X` are also bare hotkeys there (no 
 | Command | Description | Hotkey | Status |
 | --- | --- | --- | --- |
 | `dialog.object` | Object properties (hub of the Object ring) | Object ring hub | dimmed |
-| `object.group` | Group the selected shapes | Object ring 2 | dimmed |
+| `object.group` | Group the selected items (shapes, groups; read as Delete reads them, locked ones left) into a new group in the topmost item's layer or group, where that item was; items from elsewhere move there. Each keeps what it draws on every frame (the change of space goes into its transform offset, or an animated one rewrites its keys). One undo step "Group"; the group becomes the selection. Refused with the reason (also in the message log): layers, an expression that would break, an item that cannot keep its place (`SketchDocument::groupItems`, ED-04) | Ctrl+G (canvas); Object ring 2 | wired |
+| `object.ungroup` | Each selected group gives way to its items, which keep what they draw: the group's transform goes into each item's offset, an animated one rewrites their keys, checked at every frame. One undo step "Ungroup" per group; the items become the selection. Refused with the reason (also in the message log): a locked group, an expression across its edge, an item that cannot keep its place (`SketchDocument::ungroup`, ED-04) | Ctrl+Shift+G (canvas) | wired |
 | `object.flipHorizontal` | Flip horizontally | Object ring F | dimmed |
 | `object.lock` | Lock the selection | Object ring K | dimmed |
 | `card.color` | Colour card on its Fill tab, under the top bar's colour button (again: closes it). Edits the selected shapes' fill, or the next shape's with no shape selected | Object ring 3 | wired |

@@ -224,11 +224,13 @@ TEST_F(TransformOffsetTest, pasteMovesAnItemWithAnOffsetOnThePage) {
     EXPECT_NEAR(q0, y0, 0.01);
 }
 
-TEST_F(TransformOffsetTest, ungroupRefusesAGroupWithAnOffset) {
+TEST_F(TransformOffsetTest, ungroupCarriesAGroupsOffsetIntoItsItems) {
     document_.setObjectTransform(group_, {{"tx", 10.0f}});
     document_.zeroTransforms({group_}, Part::Move);
     EXPECT_FALSE(document_.transformOffset(group_) == Matrix2D());
-    EXPECT_THROW(document_.ungroup(group_), std::runtime_error);
+    const std::vector<NodeRef> released = document_.ungroup(group_);
+    ASSERT_EQ(released.size(), 1u);
+    EXPECT_NEAR(document_.transformOffset(released.front()).e, 10.0, 1e-4);
 }
 
 TEST(TransformPartNames, readTheFourParts) {

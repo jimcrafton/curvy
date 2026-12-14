@@ -1043,7 +1043,21 @@ namespace curvy {
                      }, py::arg("parent"), py::arg("index") = std::size_t(-1),
                      "Moves a group under another layer or group; the object gets a new id, so keep the returned one.")
                 .def("group", [](const ScriptObject& o) { return wrapObject(o.guard(), o.document().groupNode(o.ref())); })
-                .def("ungroup", [](const ScriptObject& o) { return wrapObjects(o.guard(), o.document().ungroup(o.ref())); })
+                .def("ungroup", [](const ScriptObject& o) {
+                         SketchDocument& doc = o.document();
+                         py::list released;
+                         for (const NodeRef& item : doc.ungroup(o.ref())) {
+                             if (dynamic_cast<const ObjectNode*>(&doc.node(item)) != nullptr) {
+                                 released.append(wrapObject(o.guard(), item));
+                             } else {
+                                 released.append(wrapNode(doc, item));
+                             }
+                         }
+                         return released;
+                     },
+                     "The group gives way to its items, which keep what they draw (its transform goes into their offsets, an animated one "
+                     "rewrites their values). One undo step. Returns the items (a shape's last node, an Object for a group), bottom first. "
+                     "RuntimeError with the reason when it cannot (an expression would break, an item cannot keep its place).")
                 .def("remove", [](const ScriptObject& o) { o.document().removeGraphNode(o.ref()); })
                 .def("__eq__", [](const ScriptObject& a, const ScriptObject& b) { return a.ref() == b.ref(); })
                 .def("__repr__", [](const ScriptObject& o) {
@@ -1271,6 +1285,37 @@ namespace curvy {
                      "Pastes copy_items text as one undo step: shapes and groups on top of `parent` (a layer or group), layers on top of the "
                      "layers. Their box lands where it was copied, moved by (dx, dy). Returns the items (a shape's generator node, an Object for a "
                      "layer or group); an empty list for text that is not copied items. RuntimeError for damaged text or a locked parent.")
+                .def("group_items", [](const ScriptDocument& d, const py::iterable& items) {
+                         SketchDocument& doc = d.get();
+                         std::vector<NodeRef> refs;
+                         for (const py::handle item : items) {
+                             refs.push_back(refOf(doc, py::reinterpret_borrow<py::object>(item)));
+                         }
+                         return wrapObject(d.guard(), doc.groupItems(refs));
+                     }, py::arg("items"),
+                     "Groups shapes (any node of one stands for it) and groups as Ctrl+G does: a new group in the topmost item's layer or group, "
+                     "where that item was; items from elsewhere move there and keep what they draw. One undo step; returns the group. "
+                     "RuntimeError with the reason (layers, nothing to group, an expression would break, an item cannot keep its place).")
+                .def("move_items_into", [](const ScriptDocument& d, const py::iterable& items, const py::object& parent) {
+                         SketchDocument& doc = d.get();
+                         std::vector<NodeRef> refs;
+                         for (const py::handle item : items) {
+                             refs.push_back(refOf(doc, py::reinterpret_borrow<py::object>(item)));
+                         }
+                         py::list moved;
+                         for (const NodeRef& item : doc.moveItemsInto(refs, refOf(doc, parent))) {
+                             if (dynamic_cast<const ObjectNode*>(&doc.node(item)) != nullptr) {
+                                 moved.append(wrapObject(d.guard(), item));
+                             } else {
+                                 moved.append(wrapNode(doc, item));
+                             }
+                         }
+                         return moved;
+                     }, py::arg("items"), py::arg("parent"),
+                     "Moves shapes and groups into the layer or group `parent`, on top of what it holds, keeping what they draw: into a group "
+                     "whose transform is G each item's offset becomes G^-1 x offset (an animated G rewrites their values). One undo step; "
+                     "returns the moved items (a shape's generator, an Object for a group). RuntimeError with the reason (a locked parent, one "
+                     "scaled to nothing, a layer among the items, an expression would break).")
                 .def("transform_offset", [](const ScriptDocument& d, const py::object& item) {
                          const jitnodes::Matrix2D m = d.get().transformOffset(refOf(d.get(), item));
                          return py::make_tuple(m.a, m.b, m.c, m.d, m.e, m.f);

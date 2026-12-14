@@ -1,6 +1,7 @@
 #include "curvy/ui/canvas/canvasinputcontroller.h"
 
 #include "curvy/base/utf8.h"
+#include "curvy/document/objectnode.h"
 #include "curvy/scripting/scriptconsole.h"
 
 #include "curvy/ui/swatches/fillstrokecard.h"
@@ -260,6 +261,72 @@ namespace curvy {
         }
         if (result.skipped > 0) {
             text += ", " + std::to_string(result.skipped) + (result.skipped == 1 ? " locked item left" : " locked items left");
+        }
+        context_.model.say(text);
+    }
+
+    void CanvasInputController::registerGroupCommands() {
+        CommandRegistry::Entry& group = commands_.add(*this, "object.group", "Group the selected items", "Object", [this] { groupSelection(); });
+        group.enabled = [this] { return context_.model.documentOpen() && !graph_.selectionModel().empty(); };
+        group.bindings = {{"canvas", vkLetterG, kmCtrl}};
+        CommandRegistry::Entry& ungroup = commands_.add(*this, "object.ungroup", "Ungroup the selected groups", "Object", [this] { ungroupSelection(); });
+        ungroup.enabled = [this] { return context_.model.documentOpen() && !graph_.selectionModel().empty(); };
+        ungroup.bindings = {{"canvas", vkLetterG, kmCtrl | kmShift}};
+    }
+
+    void CanvasInputController::groupSelection() {
+        SelectionModel& selection = graph_.selectionModel();
+        const std::vector<NodeRef> items = selection.items();
+        if (items.empty()) {
+            context_.model.say("Nothing is selected to group");
+            return;
+        }
+        NodeRef group;
+        try {
+            group = context_.document.groupItems(items);
+        } catch (const std::exception& problem) {
+            const std::string text = std::string("Could not group: ") + problem.what();
+            context_.log.warning("group", text);
+            context_.model.say(text);
+            return;
+        }
+        selection.selectNodes({group}, SelectionModel::Combine::Replace);
+        context_.model.say("Grouped into " + context_.document.node(group).name());
+    }
+
+    void CanvasInputController::ungroupSelection() {
+        SelectionModel& selection = graph_.selectionModel();
+        std::vector<NodeRef> groups;
+        for (const NodeRef& item : selection.items()) {
+            if (context_.document.hasNode(item) && context_.document.node(item).hasTag(groupTag)) {
+                groups.push_back(item);
+            }
+        }
+        if (groups.empty()) {
+            context_.model.say("Select a group to ungroup");
+            return;
+        }
+        std::vector<NodeRef> released;
+        std::size_t done = 0;
+        for (const NodeRef& group : groups) {
+            const std::string name = context_.document.node(group).name();
+            try {
+                const std::vector<NodeRef> items = context_.document.ungroup(group);
+                released.insert(released.end(), items.begin(), items.end());
+                ++done;
+            } catch (const std::exception& problem) {
+                const std::string text = "Could not ungroup " + name + ": " + problem.what();
+                context_.log.warning("group", text);
+                context_.model.say(text);
+            }
+        }
+        if (done == 0) {
+            return;
+        }
+        selection.selectNodes(released, SelectionModel::Combine::Replace);
+        std::string text = "Ungrouped " + std::to_string(done) + (done == 1 ? " group" : " groups");
+        if (done < groups.size()) {
+            text += "; " + std::to_string(groups.size() - done) + " left (see the message log)";
         }
         context_.model.say(text);
     }

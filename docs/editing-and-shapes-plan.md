@@ -81,6 +81,7 @@ skipped.
 - `object.ungroup` (Ctrl+Shift+G): the group's items take its place (existing `ungroup`, which needs the group's transform to be plain:
   otherwise bake the group's transform into each item's local transform first, or refuse with a message; decide at the step).
 - Document: `groupItems(items) -> group`; `ungroup` as today.
+- **Built 2026-12-14.** `SketchDocument::groupItems`, `moveItemsInto(items, parent)` and `ungroup` (`src/document/sketchgroups.cpp`, `sketchnodes.cpp`) carry each item across the change of parent with `carryItem`: a static change of space goes into the item's transform offset (AN-16): ungroup of G gives offset' = G x offset, into a group G (move into, or Group from another parent) offset' = G^-1 x offset; an animated one rewrites the item's values (rewriteTransform, with the group's key times), checked at every frame. Refused with the reason (the commands also log it): a group scaled to nothing, an expression across the edge (`Node::referencedNodes`), a value with an expression that would change, a failed check. No canvas command moves items into an existing group yet (`doc.move_items_into` in Python); the Outline panel's drag can use `moveItemsInto` later.
 
 ### ED-05 Arrange
 

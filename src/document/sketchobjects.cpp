@@ -165,6 +165,7 @@ namespace curvy {
         }
 
         const jitnodes::GraphSnapshot before = snapshotGraph();
+        carryInto({group}, parent, before);   // ED-04: it keeps what it draws (into a group whose transform is G, offset' = G^-1 x offset)
         const std::uint32_t targetScope = scopeOfSubnet(parent);
         Network& from = networkOf(group.scope);
         Network& into = target->network();

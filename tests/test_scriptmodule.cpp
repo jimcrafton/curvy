@@ -613,6 +613,33 @@ TEST(ScriptModule, transformsAreZeroedIntoTheOffsetAndBack) {
                              "bad part\n");
 }
 
+TEST(ScriptModule, itemsAreGroupedMovedIntoAGroupAndUngroupedInPlace) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Groups", 100.0f, 100.0f);
+    const auto result = runOn(document, "a = doc.add_layer('A')\n"
+                                        "c = a.add_circle(5, 5, 2)\n"
+                                        "d = a.add_circle(20, 5, 2)\n"
+                                        "g = doc.group_items([c, d])\n"
+                                        "print(type(g).__name__, len(a.items), len(g.items))\n"
+                                        "h = a.add_group('H')\n"
+                                        "h.set_transform(tx=10)\n"
+                                        "e = a.add_circle(40, 5, 2)\n"
+                                        "moved = doc.move_items_into([e], h)\n"
+                                        "print(len(moved), [round(v, 3) for v in doc.transform_offset(moved[0])])\n"
+                                        "released = h.ungroup()\n"
+                                        "print(len(released), [round(v, 3) for v in doc.transform_offset(released[0])])\n"
+                                        "try:\n"
+                                        "    doc.group_items([a])\n"
+                                        "except RuntimeError as e:\n"
+                                        "    print('refused', e)\n");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "Object 1 2\n"
+                             "1 [1.0, 0.0, 0.0, 1.0, -10.0, 0.0]\n"
+                             "1 [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]\n"
+                             "refused layers cannot be grouped\n");
+}
+
 TEST(ScriptModule, aScriptThatFailsMidwayStillMakesOneStep) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

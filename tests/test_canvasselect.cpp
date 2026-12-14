@@ -1,4 +1,5 @@
 #include "curvy/document/inputattributes.h"
+#include "curvy/document/objectnode.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/ui/panels/outlinepanel.h"
 #include "pythonconsole.h"
@@ -1268,10 +1269,10 @@ TEST_F(RingChoiceTest, theLayerRingLocksAndClearsTheTraceLayer) {
 TEST_F(RingChoiceTest, onlyWhatIsRegisteredIsWired) {
     for (const char* command : {"file.open", "file.save", "new.a4", "ring.create", "tool.select", "options.select", "select.by",
                                 "dialog.settings", "graph.bypass", "view.theme", "view.toggleRulers", "trace.toggleGuides", "trace.lock", "trace.clear",
-                                "edit.delete", "arrange.bringToFront", "arrange.sendToBack", "edit.duplicate"}) {
+                                "edit.delete", "arrange.bringToFront", "arrange.sendToBack", "edit.duplicate", "object.group"}) {
         EXPECT_TRUE(window().commandWired(command)) << command;
     }
-    for (const char* command : {"ring.select", "ring.traceSnap", "tool.rect", "tool.star", "options.polygon", "options.star", "object.group",
+    for (const char* command : {"ring.select", "ring.traceSnap", "tool.rect", "tool.star", "options.polygon", "options.star",
                                 "file.exportPdf", "doc.newArtboard", "dialog.shape", "dialog.object", ""}) {
         EXPECT_FALSE(window().commandWired(command)) << command;
     }
@@ -1318,7 +1319,7 @@ TEST_F(RingChoiceTest, everyRingSlotHubAndOptionBoxCommandIsRegisteredAndTheUnbu
         }
         window().menu().handleEscape();
     }
-    for (const char* command : {"tool.rect", "tool.text", "file.exportPdf", "doc.newArtboard", "object.group", "dialog.shape"}) {
+    for (const char* command : {"tool.rect", "tool.text", "file.exportPdf", "doc.newArtboard", "dialog.shape"}) {
         EXPECT_TRUE(planned.count(command) == 1) << command;
     }
     EXPECT_EQ(planned.count("timeline.curves"), 0u) << "built in stage 5";
@@ -1327,6 +1328,7 @@ TEST_F(RingChoiceTest, everyRingSlotHubAndOptionBoxCommandIsRegisteredAndTheUnbu
     EXPECT_EQ(planned.count("file.open"), 0u);
     EXPECT_EQ(planned.count("arrange.sendToBack"), 0u) << "built in ED-05";
     EXPECT_EQ(planned.count("edit.duplicate"), 0u) << "built in ED-02";
+    EXPECT_EQ(planned.count("object.group"), 0u) << "built in ED-04";
 }
 
 TEST_F(RingChoiceTest, runningAPlannedCommandOnlySaysItIsNotBuilt) {
@@ -1394,4 +1396,45 @@ TEST_F(CanvasSelectTest, theBodyOfTheCardIsAsTallAsItsRowsAndFootSoNothingIsClip
     ASSERT_NE(body, nullptr);
     EXPECT_GE(body->bounds().height(), card.footView()->bounds().bottom()) << "a child below the body's bottom edge is not painted";
     EXPECT_NEAR(body->bounds().bottom(), card.bounds().height(), 1.0f);
+}
+
+TEST_F(CanvasSelectTest, ctrlGGroupsTheSelectionAndCtrlShiftGUngroupsItKeepingThePlace) {
+    newui::UIInputManager& input = newui::UIInputManager::instance();
+    curvy::SketchDocument& document = window().document();
+    ASSERT_TRUE(press(100.0, 100.0));
+    ASSERT_TRUE(press(300.0, 100.0, newui::kmShift));
+    ASSERT_EQ(selection().items().size(), 2u);
+    frame_.rootView().setFocusedSubView(&canvas());
+
+    EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl, newui::vkLetterG));
+    ASSERT_EQ(document.itemsOf(layer_).size(), 1u);
+    const curvy::NodeRef group = document.itemsOf(layer_).front();
+    EXPECT_TRUE(document.node(group).hasTag(curvy::groupTag));
+    EXPECT_EQ(document.undoStack().undoDescription(), "Group");
+    ASSERT_EQ(selection().items().size(), 1u);
+    EXPECT_EQ(selection().items().front(), group) << "the new group is selected";
+
+    document.setObjectTransform(group, {{"tx", 25.0f}});
+    EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl | newui::kmShift, newui::vkLetterG));
+    ASSERT_EQ(document.itemsOf(layer_).size(), 2u);
+    EXPECT_EQ(document.undoStack().undoDescription(), "Ungroup");
+    EXPECT_EQ(selection().items().size(), 2u) << "the released items are selected";
+    for (const curvy::NodeRef& item : document.itemsOf(layer_)) {
+        EXPECT_NEAR(document.transformOffset(item).e, 25.0, 1e-4) << "the group's move went into each item";
+    }
+}
+
+TEST_F(CanvasSelectTest, aRefusedGroupSaysWhyAndLogsIt) {
+    curvy::SketchDocument& document = window().document();
+    ASSERT_TRUE(press(100.0, 100.0));
+    const curvy::NodeRef generator = curvy::shapeOf(document, look_);
+    document.node(generator).setExpression("radius", "parent.missing + 30");
+    curvy::MessageLog& log = window().activity().log();
+    const std::size_t logged = log.messages().size();
+    window().runCommand("object.group");
+    EXPECT_EQ(document.itemsOf(layer_).size(), 2u) << "nothing was grouped";
+    ASSERT_EQ(log.messages().size(), logged + 1);
+    EXPECT_NE(log.messages().back().text.find("parent."), std::string::npos) << log.messages().back().text;
+    window().runCommand("object.ungroup");
+    EXPECT_EQ(window().workspace().hintKeys(), "Select a group to ungroup");
 }

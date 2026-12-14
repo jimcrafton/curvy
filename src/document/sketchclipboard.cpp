@@ -304,6 +304,10 @@ namespace curvy {
     }
 
     std::vector<NodeRef> SketchDocument::pasteItems(const std::string& text, const NodeRef& parent, float dx, float dy) {
+        return pasteCopiedItems(text, parent, dx, dy, true);
+    }
+
+    std::vector<NodeRef> SketchDocument::pasteCopiedItems(const std::string& text, const NodeRef& parent, float dx, float dy, bool place) {
         CopiedItems copied;
         if (!readCopiedItems(text, copied, true) || copied.items.empty()) {
             return {};
@@ -352,7 +356,10 @@ namespace curvy {
             double y0 = 0.0;
             double x1 = 0.0;
             double y1 = 0.0;
-            if (copied.hasBounds && itemsBounds(pasted, x0, y0, x1, y1)) {
+            if (!place) {
+                mx = 0.0;
+                my = 0.0;
+            } else if (copied.hasBounds && itemsBounds(pasted, x0, y0, x1, y1)) {
                 mx = copied.bounds[0] + double(dx) - x0;
                 my = copied.bounds[1] + double(dy) - y0;
             }

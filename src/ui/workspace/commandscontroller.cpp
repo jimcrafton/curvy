@@ -37,7 +37,7 @@ namespace curvy {
             {"file.importPdf", "Import PDF / AI", "File"}, {"file.placeImage", "Place a picture", "File"}, {"file.traceImage", "Trace a picture", "File"},
             {"file.exportImage", "Export image", "File"}, {"file.exportPdf", "Export PDF", "File"}, {"file.exportEps", "Export EPS", "File"},
             {"file.exportArtboards", "Export artboards", "File"}, {"doc.newArtboard", "New artboard", "File"},
-            {"dialog.object", "Object properties...", "Object"}, {"object.group", "Group the selected shapes", "Object"},
+            {"dialog.object", "Object properties...", "Object"},
             {"object.flipHorizontal", "Flip horizontally", "Object"}, {"object.lock", "Lock the selection", "Object"},
             {"edit.duplicate", "Duplicate", "Edit"}, {"edit.delete", "Delete", "Edit"},
             {"arrange.bringToFront", "Bring to front", "Arrange"}, {"arrange.bringForward", "Bring forward", "Arrange"},

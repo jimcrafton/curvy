@@ -147,6 +147,7 @@ add_library(curvy_core STATIC
     src/document/sketchclipboard.cpp
     src/document/sketchobjects.cpp
     src/document/sketchoffsets.cpp
+    src/document/sketchgroups.cpp
     src/document/sketchdocument.cpp
     src/document/pagesnapshot.cpp
     src/base/backgroundtask.cpp
