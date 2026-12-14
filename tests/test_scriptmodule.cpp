@@ -587,6 +587,32 @@ TEST(ScriptModule, copyCutAndPasteItemsGoThroughText) {
     EXPECT_EQ(result.output, "curvy-items 1\n2 2 20.0\n1 0 1 []\nrefused\n");
 }
 
+TEST(ScriptModule, transformsAreZeroedIntoTheOffsetAndBack) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Offset", 100.0f, 100.0f);
+    const auto result = runOn(document, "a = doc.add_layer('A')\n"
+                                        "c = a.add_circle(5, 5, 2)\n"
+                                        "doc.set_shape_transform(c, tx=10, rot=90)\n"
+                                        "print(doc.transform_offset(c))\n"
+                                        "print(doc.zero_transforms([c], 'move'))\n"
+                                        "t = doc.shape_transform(c)\n"
+                                        "print(t['tx'], t['rot'], [round(v, 3) for v in doc.transform_offset(c)])\n"
+                                        "print(doc.extract_offsets([c]), doc.shape_transform(c)['tx'])\n"
+                                        "print(doc.zero_transforms([c]), doc.reset_offsets([c]), doc.transform_offset(c))\n"
+                                        "try:\n"
+                                        "    doc.zero_transforms([c], 'skew')\n"
+                                        "except ValueError:\n"
+                                        "    print('bad part')\n");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)\n"
+                             "(1, [])\n"
+                             "0.0 90.0 [1.0, 0.0, 0.0, 1.0, 10.0, 0.0]\n"
+                             "(1, []) 10.0\n"
+                             "(1, []) (1, []) (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)\n"
+                             "bad part\n");
+}
+
 TEST(ScriptModule, aScriptThatFailsMidwayStillMakesOneStep) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

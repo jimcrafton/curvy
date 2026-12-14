@@ -60,6 +60,10 @@ namespace curvy {
         void deleteSelection();
         // arrange.*: moves the selected items within their layer or group (SketchDocument::arrangeItems) and says what happened.
         void arrangeSelection(SketchDocument::Arrange how);
+        void registerOffsetCommands();     // transform.zero, zeroMove, zeroRotate, zeroScale, extractOffset, resetOffset
+        // transform.*: the transform offset of the selected items (SketchDocument::zeroTransforms / extractOffsets / resetOffsets); says what
+        // happened, and each item left as it was goes to the message log with why. `what` is all, move, rotate, scale, extract or reset.
+        void offsetSelection(const std::string& what);
         void registerRulersCommand();      // view.toggleRulers
         void registerDimensionsCommand();  // view.toggleDimensions
         void registerGuideCommands();      // view.toggleGuides, view.lockGuides, view.clearGuides, view.resetRulerOrigin

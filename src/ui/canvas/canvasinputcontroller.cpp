@@ -264,6 +264,60 @@ namespace curvy {
         context_.model.say(text);
     }
 
+    void CanvasInputController::registerOffsetCommands() {
+        struct Entry {
+            const char* id;
+            const char* title;
+            const char* what;
+        };
+        const Entry entries[] = {
+            {"transform.zero", "Zero transform (keep it as an offset)", "all"},
+            {"transform.zeroMove", "Zero move (keep it as an offset)", "move"},
+            {"transform.zeroRotate", "Zero rotation (keep it as an offset)", "rotate"},
+            {"transform.zeroScale", "Zero scale and skew (keep them as an offset)", "scale"},
+            {"transform.extractOffset", "Extract the offset into the transform", "extract"},
+            {"transform.resetOffset", "Reset the offset (the item moves)", "reset"},
+        };
+        for (const Entry& e : entries) {
+            const std::string what = e.what;
+            CommandRegistry::Entry& entry = commands_.add(*this, e.id, e.title, "Transform", [this, what] { offsetSelection(what); });
+            entry.enabled = [this] { return context_.model.documentOpen() && !graph_.selectionModel().empty(); };
+        }
+    }
+
+    void CanvasInputController::offsetSelection(const std::string& what) {
+        const std::vector<NodeRef> items = graph_.selectionModel().items();
+        if (items.empty()) {
+            context_.model.say("Nothing is selected");
+            return;
+        }
+        SketchDocument::OffsetResult result;
+        try {
+            if (what == "extract") {
+                result = context_.document.extractOffsets(items);
+            } else if (what == "reset") {
+                result = context_.document.resetOffsets(items);
+            } else if (const auto part = SketchDocument::transformPartFromName(what)) {
+                result = context_.document.zeroTransforms(items, *part);
+            } else {
+                return;
+            }
+        } catch (const std::exception& problem) {
+            context_.model.say(std::string("Could not change the offset: ") + problem.what());
+            return;
+        }
+        for (const std::string& line : result.refused) {
+            context_.log.warning("transform", "Left as it was: " + line);
+        }
+        const std::string verb = what == "extract" ? "Extracted the offset of " : what == "reset" ? "Reset the offset of " : "Zeroed ";
+        std::string text = result.changed == 0 ? std::string("Nothing to change")
+                                               : verb + std::to_string(result.changed) + (result.changed == 1 ? " item" : " items");
+        if (!result.refused.empty()) {
+            text += "; " + std::to_string(result.refused.size()) + " left as they were (see the message log)";
+        }
+        context_.model.say(text);
+    }
+
     void CanvasInputController::registerDuplicateCommand() {
         CommandRegistry::Entry& entry = commands_.add(*this, "edit.duplicate", "Duplicate", "Edit", [this] { duplicateSelection(); });
         entry.enabled = [this] { return context_.model.documentOpen() && !graph_.selectionModel().empty(); };

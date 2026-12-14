@@ -91,7 +91,10 @@ namespace curvy {
         documentPanel_ = makePanel<DocumentPanel>(document_);
         nodePanel_ = makePanel<NodePanel>(document_, *canvas_);
         transformPanel_ = makePanel<TransformPanel>(document_, graphView_->selectionModel());
-        listen(transformPanel_->onRefused, [this](const std::string& message) { model_->say(message); });
+        listen(transformPanel_->onRefused, [this](const std::string& message) {
+            model_->say(message);
+            activity_->log().warning("transform", message);
+        });
         listen(transformPanel_->onEdited, [this]() {
             graphView_->style().markDirty();
             canvas_->style().markDirty();
@@ -919,6 +922,7 @@ namespace curvy {
         input_->registerArrangeCommands();
         input_->registerDuplicateCommand();
         input_->registerClipboardCommands();
+        input_->registerOffsetCommands();
         CommandRegistry::Entry& palette = commands_->add(*this, "app.commandPalette", "Command palette...", "Edit", [this] { openPalette(std::string()); });
         palette.allowedWhileBusy = true;
         palette.bindings = {{"global", vkLetterP, kmCtrl | kmShift}};

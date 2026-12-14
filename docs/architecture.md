@@ -73,6 +73,18 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   moves) so the box is the copied one moved by `(dx, dy)`; a failure restores the graph. `cutItems` is a copy of the unlocked items and
   `removeItems`, merged into one step. The canvas's `edit.cut` / `copy` / `paste` / `pasteInPlace` are `CanvasInputController`'s; it
   reads and writes the system clipboard unless a test answers its `setClipboard` / `getClipboard` queries.
+- **Transform offset** (AN-16, `src/document/sketchoffsets.cpp`, plan in `docs/animation-layers-plan.md`): every jitnodes `transform`
+  node has a static `Matrix2D` offset applied after its values (`Node::transformOffset`). `SketchDocument::zeroTransforms(items, part)`
+  moves part of the values into it, `extractOffsets` back out, `resetOffsets` drops it. Both of the first go through `rewriteTransform`
+  (xform, new offset, the matrix wanted at each time): it samples every frame of the frame range, each key and the middle between keys,
+  decomposes `offset^-1 x wanted(t)` into values (`jitnodes::decomposeTransform`, the rotation chosen nearest the old one), leaves values
+  that do not change, sets plain ones, rewrites keyed ones as keys at the same times with the same easing (slopes by finite difference),
+  else as a key on every frame, and checks the result at every sample; a value with an expression that would change, or a failed check,
+  refuses the item and changes nothing. ED-04's group and ungroup will use the same routine. What reads a transform's matrix by hand
+  includes the offset: `DimensionEditor::fromNode` (and its decomposition takes the offset back out), `pivotCentre`, `moveItemBy` (a move
+  is applied before the offset, so the step goes back through it). The Transform panel shows the offset under the note with Zero / Move /
+  Rotate / Scale and, while there is one, Extract and Reset; the `transform.*` commands do the same for the selection and put refusals in
+  the message log.
 - After a graph change `graphChanged()` marks the document modified, updates its views and fires `onGraphChanged`. Other events:
   `onTimeMoved`, `beforeRemove` / `afterRemove` (`GraphDocument`), `onGuidesChanged`, `onTimelineChanged`, `onTraceChanged`,
   `onPalettesChanged` (`SketchDocument`). Views subscribe to these; nothing refreshes a view by hand.

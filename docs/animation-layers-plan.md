@@ -131,7 +131,7 @@ layer or group (group), must keep G x L:
 
 | Id | Step | What |
 |---|---|---|
-| AN-16 | Transform offset | jitnodes matrix on `transform`; curvy API (offset, zero per group, extract, reset) with the sampling check; Transform panel line and commands; Python; files; tests |
+| AN-16 | Transform offset | jitnodes matrix on `transform`; curvy API (offset, zero per group, extract, reset) with the sampling check; Transform panel line and commands; Python; files; tests. **Built 2026-12-14** (`docs/architecture.md`, "Transform offset") |
 | ED-04 | Group and ungroup | on AN-16, as in section 2 |
 | AN-17 | Animation layers in jitnodes | layer table in the root network, per-parameter layered animation, evaluation with modes, weight, mute, solo, combine tags; save, load, snapshots, copy and paste; jitnodes Python; tests |
 | AN-18 | Animation layers in the document | `SketchDocument` API (add, remove, rename, reorder, active, mode, weight, mute, solo, lock), keying into the active layer everywhere keys are written, merge and bake with the sampling check; curvy Python; tests |

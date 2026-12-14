@@ -197,3 +197,49 @@ TEST_F(TransformPanelTest, eachRowHasAKeyDiamondThatShowsAndTogglesTheKeyAtThePl
     panel().refresh();
     EXPECT_FALSE(panel().keyDiamond(Part::Object, "rot").isVisible()) << "an expression drives it: nothing to key";
 }
+
+TEST_F(TransformPanelTest, zeroKeepsTheTransformAsAnOffsetThatIsShownAndCanBeExtractedOrReset) {
+    ASSERT_TRUE(click(100.0, 100.0));
+    EXPECT_EQ(panel().offsetText(Part::Object), "");
+    panel().setValue(Part::Object, "tx", "25");
+    panel().setValue(Part::Object, "rot", "30");
+    const float placed = firstX();
+
+    ASSERT_TRUE(panel().offsetAction(Part::Object, "move"));
+    EXPECT_EQ(panel().value(Part::Object, "tx"), "0");
+    EXPECT_EQ(panel().value(Part::Object, "rot"), "30");
+    EXPECT_NE(panel().offsetText(Part::Object).find("move 25"), std::string::npos) << panel().offsetText(Part::Object);
+    EXPECT_NEAR(firstX(), placed, 1e-2f);
+    EXPECT_EQ(window().document().undoStack().undoDescription(), "Zero Move");
+
+    ASSERT_TRUE(panel().offsetAction(Part::Object, "extract"));
+    EXPECT_EQ(panel().value(Part::Object, "tx"), "25");
+    EXPECT_EQ(panel().offsetText(Part::Object), "");
+    EXPECT_NEAR(firstX(), placed, 1e-2f);
+
+    ASSERT_TRUE(panel().offsetAction(Part::Object, "all"));
+    EXPECT_NE(panel().offsetText(Part::Object).find("rotate 30"), std::string::npos) << panel().offsetText(Part::Object);
+    ASSERT_TRUE(panel().offsetAction(Part::Object, "reset"));
+    EXPECT_EQ(panel().offsetText(Part::Object), "");
+    EXPECT_GT(std::fabs(firstX() - placed), 1.0f) << "without its offset the shape moves";
+    EXPECT_FALSE(panel().offsetAction(Part::Local, "all")) << "the shape has no local transform";
+}
+
+TEST_F(TransformPanelTest, theZeroCommandsWorkOnTheSelectedShapeAndLogWhatTheyLeave) {
+    ASSERT_TRUE(click(100.0, 100.0));
+    ASSERT_TRUE(panel().addLocalTransform());
+    panel().setValue(Part::Local, "rot", "30");
+    window().runCommand("transform.zeroRotate");
+    panel().refresh();
+    EXPECT_EQ(panel().value(Part::Local, "rot"), "0");
+    EXPECT_NE(panel().offsetText(Part::Local), "");
+    EXPECT_EQ(panel().offsetText(Part::Object), "") << "a selected shape is zeroed, not its layer";
+
+    panel().setValue(Part::Local, "tx", "time * 10");
+    window().document().setTime(0.5);
+    curvy::MessageLog& log = window().activity().log();
+    const std::size_t logged = log.messages().size();
+    window().runCommand("transform.zeroMove");
+    ASSERT_EQ(log.messages().size(), logged + 1);
+    EXPECT_NE(log.messages().back().text.find("expression"), std::string::npos) << log.messages().back().text;
+}

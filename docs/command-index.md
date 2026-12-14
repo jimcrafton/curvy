@@ -266,6 +266,17 @@ These work in the graph view; `D B F R G U E X` are also bare hotkeys there (no 
 | `arrange.sendBackward` | Send backward: each selected item passes the next item below it that is not selected | Ctrl+[ (canvas); Arrange ring B | wired |
 | `arrange.sendToBack` | Send to back: the selected items go below everything in their own layer or group | Ctrl+Shift+[ (canvas); Arrange ring K | wired |
 
+## Transform offset (AN-16; command palette and the Transform panel's buttons)
+
+| Command | Description | Hotkey | Status |
+| --- | --- | --- | --- |
+| `transform.zero` | Zero the selected items' transforms as they are at the current time: the values read zero (scale 1) and what they did is kept as each item's transform offset, so nothing moves on any frame; keyed values are rewritten and checked at every frame. A selected shape's local transform, a selected layer's or group's own. One undo step "Zero Transform"; an item that cannot be kept so is left and its reason goes to the message log (`SketchDocument::zeroTransforms`) | none | wired |
+| `transform.zeroMove` | The same for the move only ("Zero Move") | none | wired |
+| `transform.zeroRotate` | The same for the rotation only, about where the pivot shows ("Zero Rotation") | none | wired |
+| `transform.zeroScale` | The same for the scale and skew ("Zero Scale") | none | wired |
+| `transform.extractOffset` | Put the offset back into the values, nothing moves ("Extract Offset", `SketchDocument::extractOffsets`) | none | wired |
+| `transform.resetOffset` | Drop the offset; the values stay, so the item moves ("Reset Offset", `SketchDocument::resetOffsets`) | none | wired |
+
 ## Keys and gestures that are not commands
 
 These are handled directly by a key filter (`WorkspaceController::filterKey` for the canvas, `GraphController::filterKey` for the graph; each

@@ -196,6 +196,17 @@ returns `(text, cut, skipped)`. `doc.paste_items(text, parent, dx, dy)` pastes a
 `(dx, dy)`. It returns the items (a shape's generator node, an `Object` for a layer or group), an empty list for text that is not copied
 items, and raises `RuntimeError` for damaged text, for shapes or groups without a layer or group to go into, and for a locked `parent`.
 
+## Transform offsets: `doc.transform_offset(item)`, `doc.zero_transforms(items, part='all')`, `doc.extract_offsets(items)`, `doc.reset_offsets(items)`
+
+The transform offset (AN-16, `docs/animation-layers-plan.md`) is a static matrix on an item's transform node (a layer's or group's own, a
+shape's local one), applied after the values. `doc.transform_offset(item)` returns it as `(a, b, c, d, e, f)` (`x' = a x + c y + e`,
+`y' = b x + d y + f`), the identity when the item has none or no transform node. `doc.zero_transforms(items, part)` zeroes `'all'`,
+`'move'`, `'rotate'` or `'scale'` (scale and skew) of each item's values as they are at the current time and keeps it in the offset, so
+nothing moves on any frame (`SketchDocument::zeroTransforms`; keyed values are rewritten and checked); another `part` raises
+`ValueError`. `doc.extract_offsets(items)` puts the offset back into the values; `doc.reset_offsets(items)` drops it (the item moves).
+Each is one undo step (none when nothing changed) and returns `(changed, refused)`: refused is a list of lines, an item's name and why it
+was left as it was (a value driven by an expression would have to change, its animation cannot be kept with keys, it is locked).
+
 ## Arranging items: `doc.arrange(items, how)`, `doc.reorder_items(order, parent=None)`
 
 `doc.arrange(items, how)` is the Arrange commands (ED-05, `SketchDocument::arrangeItems`): `how` is `'front'`, `'forward'`, `'backward'` or

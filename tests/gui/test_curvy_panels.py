@@ -131,6 +131,25 @@ class TransformPanel(DockCase):
         self.run_line("print('TX', doc.shape_transform(r)['tx'])")
         self.assertIn("TX 40", self.transcript())
 
+    def test_zero_keeps_the_move_as_an_offset_and_extract_puts_it_back(self):
+        self.scene()
+        self.run_line("doc.set_shape_transform(r, tx=40, rot=30)")
+        self.run_line("doc.selection.set(r)")
+        tabs = self.app.find("transformTabs")
+        self.app.click_at((tabs.x + 90, tabs.y + 14))                  # the Local header
+        self.app.wait_until(lambda: self.app.find("localOffset_move").w > 0, "the Zero buttons")
+        self.app.click("localOffset_move")
+        self.app.wait_until(lambda: self.app.find("localOffset_text").w > 0, "the offset line")
+        self.assertIn("move 40", self.app.text_of("localOffset_text"))
+        self.assertEqual("0", self.app.text_of("localXform_tx").strip())
+        self.run_line("print('OFFSET', [round(v, 3) for v in doc.transform_offset(r)])")
+        self.assertIn("OFFSET [1.0, 0.0, 0.0, 1.0, 40.0, 0.0]", self.transcript())
+        self.app.wait_until(lambda: self.app.find("localOffset_extract").w > 0, "the Extract button")
+        self.app.click("localOffset_extract")
+        self.app.wait_idle()
+        self.run_line("print('TX', doc.shape_transform(r)['tx'], doc.transform_offset(r))")
+        self.assertIn("TX 40.0 (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)", self.transcript())
+
 
 if __name__ == "__main__":
     newui_guitest.main()

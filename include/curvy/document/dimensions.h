@@ -81,14 +81,17 @@ namespace curvy {
         };
         static Affine multiply(const Affine& left, const Affine& right);
         static bool invert(const Affine& m, Affine& out);
-        // The matrix a `transform` node applies (its pivot included).
+        // The matrix a `transform` node applies (its pivot and its offset included).
         static Affine fromNode(const jitnodes::Node& transform);
+        // The inverse of the node's transform offset: what takes the node's result back to the space its values work in.
+        static Affine offsetInverseOf(const jitnodes::Node& transform);
 
     private:
         struct Target {
             NodeRef xform;
             Affine above;      // what the node's output goes through before it reaches the document (the objects around it)
             Affine original;
+            Affine offsetInverse;
             float px = 0.0f, py = 0.0f;
         };
 

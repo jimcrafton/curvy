@@ -59,8 +59,9 @@ namespace curvy {
             layoutParts();
             return SyncReturn::Ignored;
         };
-        // The tab strip, then a note, the Add button's line and the eight rows: what a page needs to show everything without scrolling.
-        setPreferredBodyHeight(Panel::kTabStripHeight + 2.0f * kPad + (2.0f + float(sizeof(kParams) / sizeof(kParams[0]))) * kLine);
+        // The tab strip, then a note, the Add button's line, the offset's line and its two lines of buttons, and the eight rows: what a page
+        // needs to show everything without scrolling.
+        setPreferredBodyHeight(Panel::kTabStripHeight + 2.0f * kPad + (5.0f + float(sizeof(kParams) / sizeof(kParams[0]))) * kLine);
         refresh();
     }
 
@@ -88,6 +89,30 @@ namespace curvy {
             };
             page.scroll->addChild(page.add);
         }
+
+        const std::string prefix = part == Part::Object ? "objectOffset_" : "localOffset_";
+        page.offset = new Label();
+        page.offset->setName(prefix + "text");
+        page.offset->setTextAlignment(TextAlignment::Left);
+        page.scroll->addChild(page.offset);
+        const auto addButton = [&](std::vector<Button*>& into, const char* what, const char* text) {
+            Button* button = new Button();
+            button->setName(prefix + what);
+            button->setText(text);
+            const std::string action = what;
+            connect(button->onClick, [this, part, action](Control&) {
+                offsetAction(part, action);
+                return SyncReturn::Handled;
+            });
+            page.scroll->addChild(button);
+            into.push_back(button);
+        };
+        addButton(page.zero, "all", "Zero");
+        addButton(page.zero, "move", "Move");
+        addButton(page.zero, "rotate", "Rotate");
+        addButton(page.zero, "scale", "Scale");
+        addButton(page.offsetButtons, "extract", "Extract");
+        addButton(page.offsetButtons, "reset", "Reset");
 
         for (const Param& param : kParams) {
             Row row;
@@ -160,6 +185,9 @@ namespace curvy {
                 }
             }
             showKeys(page);
+            const jitnodes::Matrix2D offset = page.shown ? document_.node(page.node).transformOffset() : jitnodes::Matrix2D();
+            page.hasOffset = !(offset == jitnodes::Matrix2D());
+            page.offset->setText(page.hasOffset ? describeOffset(offset) : std::string());
             if (page.shown) {
                 page.note->setText((part == Part::Object ? "Object transform: " : "Local transform: ") + document_.node(node).name());
             } else if (selection_.empty()) {
@@ -259,6 +287,26 @@ namespace curvy {
             if (offerAdd) {
                 y += kLine;
             }
+            page.offset->setVisible(page.shown && page.hasOffset);
+            if (page.offset->isVisible()) {
+                page.offset->setBounds(Rect(kPad, y, width, kLine));
+                y += kLine;
+            }
+            const auto buttonRow = [&](std::vector<Button*>& buttons, bool visible) {
+                const float each = (width - 4.0f * float(buttons.size() - 1)) / float(buttons.size());
+                float x = kPad;
+                for (Button* button : buttons) {
+                    button->setVisible(visible);
+                    const float height = button->desiredSize().height;
+                    button->setBounds(Rect(x, y + (kLine - height) * 0.5f, each, height));
+                    x += each + 4.0f;
+                }
+                if (visible) {
+                    y += kLine;
+                }
+            };
+            buttonRow(page.zero, page.shown);
+            buttonRow(page.offsetButtons, page.shown && page.hasOffset);
             constexpr float keyWidth = KeyDiamond::kWidth + 2.0f;
             for (Row& row : page.rows) {
                 row.caption->setVisible(page.shown);
@@ -332,6 +380,70 @@ namespace curvy {
                 return;
             }
         }
+    }
+
+    std::string TransformPanel::describeOffset(const jitnodes::Matrix2D& offset) const {
+        jitnodes::TransformValues v;
+        if (!jitnodes::decomposeTransform(offset, 0.0, 0.0, 0.0, v)) {
+            return "Offset: flattened";
+        }
+        std::string text = "Offset:";
+        const auto same = [](double a, double b) { return std::fabs(a - b) < 1e-4; };
+        if (!same(v.tx, 0.0) || !same(v.ty, 0.0)) {
+            text += " move " + numberText("tx", v.tx) + ", " + numberText("ty", v.ty) + ";";
+        }
+        if (!same(v.rot, 0.0)) {
+            text += " rotate " + numberText("rot", v.rot) + ";";
+        }
+        if (!same(v.sx, 1.0) || !same(v.sy, 1.0)) {
+            char scale[64];
+            std::snprintf(scale, sizeof(scale), " scale %g%% x %g%%;", v.sx * 100.0, v.sy * 100.0);
+            text += scale;
+        }
+        if (!same(v.skew, 0.0)) {
+            text += " skew " + numberText("skew", v.skew) + ";";
+        }
+        if (text.back() == ';') {
+            text.pop_back();
+        }
+        return text;
+    }
+
+    std::string TransformPanel::offsetText(Part part) const {
+        const Page& page = pages_[index(part)];
+        return page.hasOffset ? std::string(page.offset->text()) : std::string();
+    }
+
+    bool TransformPanel::offsetAction(Part part, const std::string& what) {
+        Page& page = pages_[index(part)];
+        const NodeRef item = part == Part::Object ? selection_.object() : selection_.shape();
+        if (!page.shown || !item.valid() || !document_.hasNode(item)) {
+            return false;
+        }
+        SketchDocument::OffsetResult result;
+        try {
+            if (what == "extract") {
+                result = document_.extractOffsets({item});
+            } else if (what == "reset") {
+                result = document_.resetOffsets({item});
+            } else if (const auto zeroPart = SketchDocument::transformPartFromName(what)) {
+                result = document_.zeroTransforms({item}, *zeroPart);
+            } else {
+                return false;
+            }
+        } catch (const std::exception& error) {
+            onRefused(*this, error.what());
+            refresh();
+            return false;
+        }
+        for (const std::string& line : result.refused) {
+            onRefused(*this, "Left as it was: " + line);
+        }
+        if (result.changed > 0) {
+            onEdited(*this);
+        }
+        refresh();
+        return true;
     }
 
     bool TransformPanel::addLocalTransform() {

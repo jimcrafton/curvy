@@ -1271,6 +1271,48 @@ namespace curvy {
                      "Pastes copy_items text as one undo step: shapes and groups on top of `parent` (a layer or group), layers on top of the "
                      "layers. Their box lands where it was copied, moved by (dx, dy). Returns the items (a shape's generator node, an Object for a "
                      "layer or group); an empty list for text that is not copied items. RuntimeError for damaged text or a locked parent.")
+                .def("transform_offset", [](const ScriptDocument& d, const py::object& item) {
+                         const jitnodes::Matrix2D m = d.get().transformOffset(refOf(d.get(), item));
+                         return py::make_tuple(m.a, m.b, m.c, m.d, m.e, m.f);
+                     }, py::arg("item"),
+                     "The transform offset of a layer, group or shape (any node of its chain): (a, b, c, d, e, f), applied after the transform's "
+                     "values (x' = a x + c y + e, y' = b x + d y + f). The identity (1, 0, 0, 1, 0, 0) when it has none.")
+                .def("zero_transforms", [](const ScriptDocument& d, const py::iterable& items, const std::string& part) {
+                         SketchDocument& doc = d.get();
+                         const auto which = SketchDocument::transformPartFromName(part);
+                         if (!which) {
+                             throw py::value_error("part must be 'all', 'move', 'rotate' or 'scale', not '" + part + "'");
+                         }
+                         std::vector<NodeRef> refs;
+                         for (const py::handle item : items) {
+                             refs.push_back(refOf(doc, py::reinterpret_borrow<py::object>(item)));
+                         }
+                         const SketchDocument::OffsetResult result = doc.zeroTransforms(refs, *which);
+                         return py::make_tuple(result.changed, result.refused);
+                     }, py::arg("items"), py::arg("part") = "all",
+                     "Zeroes part of each item's transform ('all', 'move', 'rotate' or 'scale', which is scale and skew) as it is at the "
+                     "current time, keeping it as the item's offset, so nothing moves on any frame (keys are rewritten and checked). One undo "
+                     "step. Returns (changed, refused): refused lists each item left as it was, with why.")
+                .def("extract_offsets", [](const ScriptDocument& d, const py::iterable& items) {
+                         SketchDocument& doc = d.get();
+                         std::vector<NodeRef> refs;
+                         for (const py::handle item : items) {
+                             refs.push_back(refOf(doc, py::reinterpret_borrow<py::object>(item)));
+                         }
+                         const SketchDocument::OffsetResult result = doc.extractOffsets(refs);
+                         return py::make_tuple(result.changed, result.refused);
+                     }, py::arg("items"),
+                     "Puts each item's offset back into its transform's values, so nothing moves. One undo step. Returns (changed, refused).")
+                .def("reset_offsets", [](const ScriptDocument& d, const py::iterable& items) {
+                         SketchDocument& doc = d.get();
+                         std::vector<NodeRef> refs;
+                         for (const py::handle item : items) {
+                             refs.push_back(refOf(doc, py::reinterpret_borrow<py::object>(item)));
+                         }
+                         const SketchDocument::OffsetResult result = doc.resetOffsets(refs);
+                         return py::make_tuple(result.changed, result.refused);
+                     }, py::arg("items"),
+                     "Drops each item's offset; the values stay, so the item moves. One undo step. Returns (changed, refused).")
                 .def("arrange", [](const ScriptDocument& d, const py::iterable& items, const std::string& how) {
                          SketchDocument& doc = d.get();
                          SketchDocument::Arrange arrange = SketchDocument::Arrange::BringToFront;

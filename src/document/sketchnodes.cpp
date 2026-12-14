@@ -203,6 +203,7 @@ namespace curvy {
         for (const char* name : moves) {
             plain = plain && xform.getFloat(name) == 1.0f;
         }
+        plain = plain && xform.transformOffset() == jitnodes::Matrix2D();
         if (!plain) {
             throw std::runtime_error("the group has a transform; reset it first so the contents keep their place");
         }

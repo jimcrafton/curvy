@@ -197,6 +197,30 @@ TEST(Dimensions, movingAPivotMovesNothingOnScreenAndIsOneUndoStep) {
     EXPECT_NEAR(s.model.pivots()[0].at.x, 130.0, 1e-3);
 }
 
+TEST(Dimensions, aPivotMoveAndAResizeWorkOnAShapeWithATransformOffset) {
+    Shapes s;
+    s.document.setShapeTransform(s.first, {{"rot", 30.0f}, {"sx", 1.5f}, {"tx", 12.0f}});
+    s.document.zeroTransforms({s.first}, curvy::SketchDocument::TransformPart::All);
+    s.select(s.first);
+    const BLBox before = s.box();
+    const std::vector<curvy::DimensionEditor::PivotMark> marks = s.model.pivots();
+    ASSERT_FALSE(marks.empty());
+    ASSERT_TRUE(s.model.beginPivotMove(marks[0]));
+    ASSERT_TRUE(s.model.previewPivotMove(BLPoint(50.0, 60.0)));
+    ASSERT_TRUE(s.model.commit());
+    const BLBox after = s.box();
+    EXPECT_NEAR(after.x0, before.x0, 1e-2);
+    EXPECT_NEAR(after.x1, before.x1, 1e-2);
+    EXPECT_NEAR(after.y0, before.y0, 1e-2);
+    EXPECT_NEAR(s.model.pivots()[0].at.x, 50.0, 1e-2);
+    EXPECT_NEAR(s.model.pivots()[0].at.y, 60.0, 1e-2);
+
+    ASSERT_TRUE(s.model.apply(Kind::Width, 150.0));
+    const BLBox resized = s.box();
+    EXPECT_NEAR(resized.x1 - resized.x0, 150.0, 1e-2);
+    EXPECT_NEAR(resized.y1 - resized.y0, after.y1 - after.y0, 1e-2);
+}
+
 TEST(Dimensions, aPivotAtTheCentreStaysAtTheCentreWhenTheShapeIsResized) {
     Shapes s;
     s.select(s.first);

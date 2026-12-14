@@ -113,21 +113,24 @@ namespace curvy {
         return true;
     }
 
-    // The matrix the transform node applies (see TransformNode in jitnodes: p + t + R Sk S (v - p)).
+    // The matrix the transform node applies: its values (p + t + R Sk S (v - p)), then its offset.
     DimensionEditor::Affine DimensionEditor::fromNode(const jitnodes::Node& node) {
-        const double sx = node.getFloat("sx"), sy = node.getFloat("sy");
-        const double px = node.getFloat("px"), py = node.getFloat("py");
-        const double r = double(node.getFloat("rot")) * kDegrees;
-        const double k = std::tan(double(node.getFloat("skew")) * kDegrees);
-        const double cs = std::cos(r), sn = std::sin(r);
-        Affine m;
-        m.a = cs * sx;
-        m.b = sn * sx;
-        m.c = cs * k * sy - sn * sy;
-        m.d = sn * k * sy + cs * sy;
-        m.e = px + node.getFloat("tx") - m.a * px - m.c * py;
-        m.f = py + node.getFloat("ty") - m.b * px - m.d * py;
-        return m;
+        jitnodes::TransformValues v;
+        v.tx = node.getFloat("tx");
+        v.ty = node.getFloat("ty");
+        v.rot = node.getFloat("rot");
+        v.sx = node.getFloat("sx");
+        v.sy = node.getFloat("sy");
+        v.skew = node.getFloat("skew");
+        v.px = node.getFloat("px");
+        v.py = node.getFloat("py");
+        const jitnodes::Matrix2D m = jitnodes::transformValuesMatrix(v).then(node.transformOffset());
+        return Affine{m.a, m.b, m.c, m.d, m.e, m.f};
+    }
+
+    DimensionEditor::Affine DimensionEditor::offsetInverseOf(const jitnodes::Node& node) {
+        const jitnodes::Matrix2D m = node.transformOffset().inverse();
+        return Affine{m.a, m.b, m.c, m.d, m.e, m.f};
     }
 
     bool DimensionEditor::refuse(const std::string& text) {
@@ -288,6 +291,7 @@ namespace curvy {
                 }
                 target.above = aboveOf(above);
                 target.original = fromNode(document_.node(target.xform));
+                target.offsetInverse = offsetInverseOf(document_.node(target.xform));
                 target.px = document_.node(target.xform).getFloat("px");
                 target.py = document_.node(target.xform).getFloat("py");
                 targets_.push_back(target);
@@ -329,7 +333,14 @@ namespace curvy {
         const auto pivotOf = [&](const NodeRef& owner, const jitnodes::Node& node, double& px, double& py) {
             px = node.getFloat("px");
             py = node.getFloat("py");
-            const Affine m = fromNode(node);
+            jitnodes::TransformValues v;
+            v.tx = node.getFloat("tx");
+            v.ty = node.getFloat("ty");
+            v.rot = node.getFloat("rot");
+            v.sx = node.getFloat("sx");
+            v.sy = node.getFloat("sy");
+            v.skew = node.getFloat("skew");
+            const jitnodes::Matrix2D m = jitnodes::transformValuesMatrix(v);
             const bool identity = px == 0.0 && py == 0.0 && m.a == 1.0 && m.b == 0.0 && m.c == 0.0 && m.d == 1.0 && m.e == 0.0 && m.f == 0.0;
             if (identity) {
                 if (const auto centre = document_.defaultPivot(owner)) {
@@ -437,10 +448,11 @@ namespace curvy {
         // the input point (px, py), at (px + tx, py + ty). So the input point to use is the one that shows at `at`, and the matrix stays as it is.
         const BLPoint shown = through(inverseAbove, at.x, at.y);
         const BLPoint input = through(inverseNode, shown.x, shown.y);
+        const BLPoint beforeOffset = through(target.offsetInverse, shown.x, shown.y);
         document_.setGraphFloatLive(target.xform, "px", float(input.x));
         document_.setGraphFloatLive(target.xform, "py", float(input.y));
-        document_.setGraphFloatLive(target.xform, "tx", float(shown.x - input.x));
-        document_.setGraphFloatLive(target.xform, "ty", float(shown.y - input.y));
+        document_.setGraphFloatLive(target.xform, "tx", float(beforeOffset.x - input.x));
+        document_.setGraphFloatLive(target.xform, "ty", float(beforeOffset.y - input.y));
         previewed_ = true;
         return true;
     }
@@ -494,7 +506,7 @@ namespace curvy {
             if (!invert(target.above, inverse)) {
                 return refuse("an object around the selection is flattened to nothing");
             }
-            const Affine m = multiply(inverse, multiply(scale, multiply(target.above, target.original)));
+            const Affine m = multiply(target.offsetInverse, multiply(inverse, multiply(scale, multiply(target.above, target.original))));
             const double sx = std::hypot(m.a, m.b);
             if (sx < kEpsilon) {
                 return refuse("the result would be flattened to nothing");

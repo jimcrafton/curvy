@@ -23,6 +23,7 @@
 #include <optional>
 #include <set>
 #include <stdexcept>
+#include <tuple>
 #include <utility>
 
 namespace curvy {
@@ -593,6 +594,16 @@ namespace curvy {
                 y = inverse.b * x + inverse.d * y + inverse.f;
                 x = lx;
             }
+            // The pivot is applied before the owner's own transform offset.
+            NodeRef own;
+            if (isObject) {
+                own = objectXformRef(document, owner);
+            } else {
+                own = findLocalTransform(document, owner);
+            }
+            if (own.valid() && document.hasNode(own)) {
+                std::tie(x, y) = document.node(own).transformOffset().inverse().apply(x, y);
+            }
             return std::make_pair(float(x), float(y));
         }
 
@@ -678,6 +689,10 @@ namespace curvy {
                 return NodeRef();   // not part of a shape
             }
         }
+    }
+
+    NodeRef SketchDocument::itemTransform(const NodeRef& item) {
+        return transformToKey(*this, item, false);
     }
 
     std::size_t SketchDocument::keyTransforms(const std::vector<NodeRef>& nodes) {
@@ -978,8 +993,10 @@ namespace curvy {
         const bool object = dynamic_cast<const ObjectNode*>(&node(item)) != nullptr;
         const NodeRef xform = object ? objectXformRef(*this, item) : ensureLocalTransformLive(item);
         jitnodes::Network& net = networkOf(xform.scope);
-        writeGraphFloat(xform, "tx", net.paramValue(xform.id, "tx") + dx);
-        writeGraphFloat(xform, "ty", net.paramValue(xform.id, "ty") + dy);
+        // The move is applied before the offset: take the step back through the offset's turn and scale.
+        const auto [mx, my] = node(xform).transformOffset().inverse().applyVector(dx, dy);
+        writeGraphFloat(xform, "tx", float(net.paramValue(xform.id, "tx") + mx));
+        writeGraphFloat(xform, "ty", float(net.paramValue(xform.id, "ty") + my));
     }
 
     SketchDocument::DuplicateResult SketchDocument::duplicateItems(const std::vector<NodeRef>& nodes, float dx, float dy) {

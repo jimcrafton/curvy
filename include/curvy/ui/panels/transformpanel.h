@@ -57,6 +57,11 @@ namespace curvy {
         bool addLocalTransform();
         // The row's key diamond (shown at its left; a click keys or unkeys the parameter at the playhead), for tests.
         KeyDiamond& keyDiamond(Part part, const std::string& param);
+        // AN-16, the transform offset: the line that describes it (empty when it is the identity, and then hidden), and what the buttons
+        // under it do: zero all, move, rotate or scale (SketchDocument::zeroTransforms), extract or reset it. `what` is all, move, rotate,
+        // scale, extract or reset; false when the page shows no transform.
+        std::string offsetText(Part part) const;
+        bool offsetAction(Part part, const std::string& what);
 
     private:
         struct Row {
@@ -72,6 +77,10 @@ namespace curvy {
             float contentHeight = 0.0f;
             newui::Label* note = nullptr;
             newui::Button* add = nullptr;
+            newui::Label* offset = nullptr;
+            std::vector<newui::Button*> zero;      // all, move, rotate, scale
+            std::vector<newui::Button*> offsetButtons;   // extract, reset: only while there is an offset
+            bool hasOffset = false;
             std::vector<Row> rows;
             NodeRef node;
             bool shown = false;
@@ -88,6 +97,8 @@ namespace curvy {
         std::string fieldText(const NodeRef& node, const std::string& param);
         void themeChanged() override;
         NodeRef nodeFor(Part part) const;
+        // The offset as a person reads it: move, rotation and scale, in the document's units.
+        std::string describeOffset(const jitnodes::Matrix2D& offset) const;
 
         SketchDocument& document_;
         SelectionModel& selection_;

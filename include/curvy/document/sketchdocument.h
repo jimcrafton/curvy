@@ -395,6 +395,29 @@ namespace curvy {
         // Sets the named parameters, making the transform node first when needed, all as one undo step; an unknown name throws and changes nothing.
         void setShapeTransform(const NodeRef& node, const std::map<std::string, float>& values);
 
+        // AN-16, the transform offset (docs/animation-layers-plan.md, section 2): a static matrix on an item's transform node, applied after its
+        // values. An item is a layer or group (its object transform) or a shape (its local transform; any node of its chain stands for it).
+        // The transform node an item's offset is on: an object's own, or the shape's local transform; invalid when the shape has none or
+        // `item` is neither.
+        NodeRef itemTransform(const NodeRef& item);
+        // The item's offset; the identity when it has no transform node.
+        jitnodes::Matrix2D transformOffset(const NodeRef& item);
+        enum class TransformPart { All, Move, Rotate, Scale };   // Scale is scale and skew
+        struct OffsetResult {
+            std::size_t changed = 0;
+            std::vector<std::string> refused;   // one line per item left as it was: its name and why
+        };
+        // Zero: the chosen part of each item's values (as they are at the current time) goes into its offset, and the values show zero (scale
+        // 1). Extract: the offset goes back into the values and becomes the identity. Both keep every frame looking the same: keyed values
+        // are rewritten (keys at the same times, else a key on every frame) and checked at every frame of the frame range and at every key;
+        // an item that cannot be kept so (a value driven by an expression would have to change, the check fails) is refused and left as it
+        // was. Reset: the offset becomes the identity and the values stay, so the item moves. One undo step for the items changed, none when
+        // nothing changed; an item with nothing to do counts neither as changed nor as refused.
+        OffsetResult zeroTransforms(const std::vector<NodeRef>& items, TransformPart part);
+        OffsetResult extractOffsets(const std::vector<NodeRef>& items);
+        OffsetResult resetOffsets(const std::vector<NodeRef>& items);
+        static std::optional<TransformPart> transformPartFromName(const std::string& name);   // all, move, rotate, scale
+
         // The fill and stroke of one shape: the curvyFill / curvyStroke node in its chain (`node` is any node of it; throws std::runtime_error
         // when it is part of no shape). Parameters: visible r g b alpha opacity, plus evenOdd on a fill and width on a stroke.
         enum class LookKind { Fill, Stroke };
@@ -556,6 +579,14 @@ namespace curvy {
         std::set<NodeRef> topItems(const std::vector<NodeRef>& nodes, bool unlessLocked);
         // Moves an item (a shape's generator, a layer's or group's node) through its transform; no undo step, no event.
         void moveItemBy(const NodeRef& item, float dx, float dy);
+        // Gives the transform node `xform` the offset `offset` and rewrites its values so that offset x values(t) is wanted(t) at every time:
+        // plain values are set, keyed ones get keys at the key times (else a key on every frame), checked at every frame and key. `rotationShift`
+        // says how far the new rotation is from the old one at a time, to choose among the rotations that give the same matrix. False, with
+        // `why` and nothing changed, when that cannot be done. No undo step, no event.
+        bool rewriteTransform(const NodeRef& xform, const jitnodes::Matrix2D& offset, const std::function<jitnodes::Matrix2D(double)>& wanted,
+                              const std::function<double(double)>& rotationShift, std::string& why);
+        OffsetResult editOffsets(const std::vector<NodeRef>& items, const std::string& description,
+                                 const std::function<bool(const NodeRef& xform, std::string& why)>& edit);
         // The box of what the items (a shape's generator, a layer's or group's node) draw in the cooked artwork; false when nothing.
         bool itemsBounds(const std::vector<NodeRef>& items, double& x0, double& y0, double& x1, double& y1);
         // Locks the document for as long as it lives, so readFromFile / writeToFile set it first and release it on the way out.
