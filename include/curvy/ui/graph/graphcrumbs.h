@@ -20,9 +20,10 @@ namespace curvy {
     public:
         GraphCrumbs();
 
-        // Stands in for `placeholder` (the loaded row) with curvy::takePlaceOf (placeholder.h), its graphCrumb label becoming the current level's.
-        // Returns false, changing nothing, when the placeholder has no parent or no graphCrumb label of its own.
-        bool takePlaceOf(newui::SubView& placeholder);
+        // Stands in for `placeholder` (the loaded row) with curvy::takePlaceOf (placeholder.h), taking its name, its `currentLabel` label becoming
+        // the current level's (the top bar's path uses its own names). Returns false, changing nothing, when the placeholder has no parent or no
+        // such label of its own.
+        bool takePlaceOf(newui::SubView& placeholder, const std::string& currentLabel = "graphCrumb");
 
         // names: the levels from the root to the current one (GraphView::levelNames()).
         void show(const std::vector<std::string>& names);

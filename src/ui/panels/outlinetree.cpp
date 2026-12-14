@@ -1,5 +1,6 @@
 #include "curvy/ui/panels/outlinetree.h"
 
+#include "curvy/base/utf8.h"
 #include "curvy/document/appearancenode.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/selectionmodel.h"
@@ -27,11 +28,6 @@ namespace curvy {
         constexpr float kRightMargin = 6.0f;
         constexpr double kChipWidth = 22.0, kChipHeight = 12.0;
 
-        std::string lower(std::string text) {
-            std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-            return text;
-        }
-
         std::string keyOf(const NodeRef& ref) {
             return std::to_string(ref.scope) + ":" + std::to_string(ref.id);
         }
@@ -47,7 +43,7 @@ namespace curvy {
             if (type == strokeNodeType) {
                 return "icons/node-stroke.svg";
             }
-            const std::string name = lower(type);
+            const std::string name = asciiLower(type);
             if (contains(name, "text")) {
                 return "icons/node-text.svg";
             }
@@ -244,14 +240,14 @@ namespace curvy {
         if (filter.empty()) {
             return rows;
         }
-        const std::string needle = lower(filter);
+        const std::string needle = asciiLower(filter);
         std::vector<bool> keep(rows.size(), false);
         std::vector<bool> match(rows.size(), false);
         std::vector<std::size_t> stack;
         for (std::size_t i = 0; i < rows.size(); ++i) {
             stack.resize((std::min)(rows[i].depth, stack.size()));
             stack.push_back(i);
-            match[i] = lower(rows[i].text).find(needle) != std::string::npos || lower(rows[i].summary).find(needle) != std::string::npos;
+            match[i] = asciiLower(rows[i].text).find(needle) != std::string::npos || asciiLower(rows[i].summary).find(needle) != std::string::npos;
             if (match[i]) {
                 for (const std::size_t k : stack) {
                     keep[k] = true;

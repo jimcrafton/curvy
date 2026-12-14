@@ -121,6 +121,9 @@ add_library(curvy_core STATIC
     src/ui/canvas/canvasinputcontroller.cpp
     src/ui/workspace/ringscontroller.cpp
     src/ui/workspace/scrubscontroller.cpp
+    src/ui/workspace/topbarmiddlecontroller.cpp
+    src/ui/workspace/topbarmiddle.cpp
+    src/ui/workspace/pathandsearch.cpp
     src/ui/graph/graphcontroller.cpp
     src/ui/assets/librarycontroller.cpp
     src/ui/assets/assetscontroller.cpp

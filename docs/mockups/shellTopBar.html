@@ -7,6 +7,8 @@
      Panels / Scripts buttons, and the current tool button (S2: its icon and the tool's name; WorkspaceController sizes it to the name).
      colorButton (S3) is a placeholder that ColorController replaces with the painted ColorButton (fill disc, stroke ring); the middle
      comes with S8. documentUnsaved, the amber dot, shows while the document has unsaved changes.
+     S8 stage 1: middleButton (icon icons/layout-middle.svg, added by hand) opens the drop-down of what the middle shows; topBarMiddle is a
+     placeholder that TopBarMiddle takes the place of, holding Path and search (docs/mockups/pathAndSearch.html) or the recent documents.
      python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/shellTopBar.html -o <scratch>/topBar.newui --fragment
      The result is the topBar of Resources/workspace.newui; the buttons' icon, iconSize and the logo's text are added there by hand
      (the converter writes a canvas as a placeholder with neither). -->
@@ -16,7 +18,7 @@
   #appLogo { width: 26px; height: 26px; }
   #appName { font-size: 13px; font-weight: bold; }
   #documentUnsaved { color: #FFB454; }
-  #topBarSpace { flex-grow: 1; }
+  #topBarMiddle { flex-grow: 1; height: 28px; }
   .tb { width: 34px; height: 28px; }
   #toolButton { width: 96px; height: 28px; }
   #colorButton { width: 46px; height: 28px; }
@@ -28,7 +30,8 @@
     <span id="appName">curvy</span>
     <span id="documentName">skyDreamer.curvy</span>
     <span id="documentUnsaved">&bull;</span>
-    <span id="topBarSpace"></span>
+    <canvas class="tb" id="middleButton" data-newui-type="ToolbarButton" title="What the middle of the bar shows"></canvas>
+    <div id="topBarMiddle"></div>
     <canvas id="toolButton" data-newui-type="ToolbarButton" title="Current tool: click for the tools you use most"></canvas>
     <canvas id="colorButton" title="Fill and stroke of the selection (or of the next shape): click to open the colour card"></canvas>
     <canvas class="tb" id="viewButton" data-newui-type="ToolbarButton" title="Toolbox, Graph, Timeline"></canvas>

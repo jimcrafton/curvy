@@ -203,6 +203,54 @@ namespace curvy {
         return true;
     }
 
+    std::vector<NodeRef> SelectionModel::isolationPath() const {
+        std::vector<NodeRef> path;
+        for (NodeRef node = isolation_; known(node); node = enclosing(node)) {
+            path.push_back(node);
+        }
+        std::reverse(path.begin(), path.end());
+        return path;
+    }
+
+    bool SelectionModel::exitTo(const NodeRef& level) {
+        const std::vector<NodeRef> path = isolationPath();
+        if (path.empty() || level == isolation_) {
+            return false;
+        }
+        const bool top = !level.valid() || (known(level) && document_->node(level).hasTag(layerTag));
+        const auto at = std::find(path.begin(), path.end(), level);
+        if (!top && at == path.end()) {
+            return false;
+        }
+        std::size_t below = 0;
+        if (top) {
+            while (below < path.size() && document_->node(path[below]).hasTag(layerTag)) {
+                ++below;
+            }
+        } else {
+            below = std::size_t(at - path.begin()) + 1;
+        }
+        isolation_ = top ? NodeRef() : level;
+        if (below >= path.size() || !set(path[below])) {
+            changed();
+        }
+        return true;
+    }
+
+    bool SelectionModel::reveal(const NodeRef& node) {
+        if (!known(node)) {
+            return false;
+        }
+        const NodeRef up = enclosing(node);
+        const NodeRef isolation = known(up) && !document_->node(up).hasTag(layerTag) ? up : NodeRef();
+        const bool isolationChanged = isolation != isolation_;
+        isolation_ = isolation;
+        if (!set(node) && isolationChanged) {
+            changed();
+        }
+        return true;
+    }
+
     bool SelectionModel::isShapeKeyDimmed(const std::string& key) const {
         if (!known(isolation_)) {
             return false;

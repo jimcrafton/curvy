@@ -19,6 +19,7 @@ namespace {
         changed.showDimensions = true;
         changed.hintsFade = false;
         changed.recentLength = 25;
+        changed.topBarMiddle = Settings::MiddleMode::PathAndSearch;
         changed.scrubAxis = Settings::ScrubAxis::Vertical;
         changed.scrubSensitivity = 150;
         changed.spaceTapMs = 450;
@@ -69,6 +70,7 @@ TEST(SettingsFile, AMissingFileGivesTheDefaults) {
     EXPECT_FALSE(loaded.window.known());
     EXPECT_FALSE(loaded.rulersVisible);
     EXPECT_FALSE(loaded.showDimensions);
+    EXPECT_EQ(Settings::MiddleMode::RecentDocuments, loaded.topBarMiddle);
     EXPECT_FALSE(loaded.docks[1].collapsed) << "the left dock, with the toolbox, shows";
     EXPECT_TRUE(loaded.docks[2].collapsed);
 }
@@ -90,6 +92,7 @@ TEST(SettingsFile, EverySettingRoundTrips) {
     EXPECT_TRUE(back.showDimensions);
     EXPECT_FALSE(back.hintsFade);
     EXPECT_EQ(25, back.recentLength);
+    EXPECT_EQ(Settings::MiddleMode::PathAndSearch, back.topBarMiddle);
     EXPECT_EQ(Settings::ScrubAxis::Vertical, back.scrubAxis);
     EXPECT_EQ(150, back.scrubSensitivity);
     EXPECT_EQ(450, back.spaceTapMs);
@@ -259,6 +262,9 @@ TEST(SettingsFile, ResettingAPagePutsBackOnlyThatPage) {
     reset.resetPage(curvy::SettingsPage::Pen);
     EXPECT_EQ(300, reset.spaceTapMs);
     EXPECT_EQ(Settings::ThemeChoice::FollowWindows, reset.theme);
+    EXPECT_EQ(Settings::MiddleMode::PathAndSearch, reset.topBarMiddle);
+    reset.resetPage(curvy::SettingsPage::Workspace);
+    EXPECT_EQ(Settings::MiddleMode::RecentDocuments, reset.topBarMiddle);
 }
 
 TEST(SettingsFile, theOldBodyHeightOfEveryPanelIsIgnoredSoAPanelsOwnPreferredHeightIsUsed) {

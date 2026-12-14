@@ -1,5 +1,7 @@
 #include "curvy/ui/workspace/commandpalette.h"
 #include "curvy/ui/dialogs/settingsdialogsession.h"
+#include "curvy/document/selectionmodel.h"
+#include "curvy/document/sketchdocument.h"
 
 #include "testowner.h"
 #include "testsupport.h"
@@ -90,4 +92,59 @@ TEST_F(CommandPaletteTest, aPlannedCommandIsListedAsNotBuiltYetAndNeverChosen) {
     EXPECT_FALSE(session_->accept());
     EXPECT_EQ(0, closed_);
     EXPECT_NE(std::string::npos, dynamic_cast<newui::Label*>(dialog_.rootView().findView("paletteHint"))->text().find("Rectangle is not built yet"));
+}
+
+TEST_F(CommandPaletteTest, layersAndShapesFoundByNameFollowTheCommandsOnceSomethingIsTyped) {
+    const std::vector<curvy::PaletteItem> items{{curvy::NodeRef(1u), "Sky", "Layer", ""},
+                                                {curvy::NodeRef(2u), "Clouds", "Group", "Sky"},
+                                                {curvy::NodeRef(3u), "Sun", "Shape", "Sky"}};
+    newui::Dialog dialog;
+    dialog.setName("commandPalette");
+    ASSERT_TRUE(newui::Bundle::instance().loadDialog(dialog));
+    int closed = 0;
+    CommandPaletteSession session(dialog.rootView(), registry_, keys_, [&closed] { ++closed; }, &items);
+    session.wire();
+    EXPECT_TRUE(session.found().empty()) << "nothing typed: only the commands";
+
+    session.setSearch("s");
+    EXPECT_EQ((std::vector<std::string>{"edit.selectAll"}), session.listed());
+    EXPECT_EQ((std::vector<std::size_t>{0, 1, 2}), session.found()) << "Sky, cloudS and Sun hold an s, case ignored";
+    EXPECT_EQ(4u, dynamic_cast<newui::ListView*>(dialog.rootView().findView("paletteList"))->model()->size());
+    EXPECT_EQ("Clouds   Group   Sky", CommandPaletteSession::itemText(items[1]));
+    EXPECT_EQ("Sky   Layer", CommandPaletteSession::itemText(items[0]));
+
+    session.setSearch("sun");
+    EXPECT_TRUE(session.listed().empty());
+    ASSERT_NE(session.currentItem(), nullptr);
+    EXPECT_EQ(session.currentItem()->name, "Sun");
+    EXPECT_NE(std::string::npos, dynamic_cast<newui::Label*>(dialog.rootView().findView("paletteHint"))->text().find("Enter selects Sun"));
+    EXPECT_TRUE(session.accept());
+    EXPECT_EQ(1, closed);
+    EXPECT_TRUE(session.chosen().empty());
+    EXPECT_EQ(session.choice().node, curvy::NodeRef(3u));
+
+    session.setSearch("zzz");
+    EXPECT_NE(std::string::npos,
+              dynamic_cast<newui::Label*>(dialog.rootView().findView("paletteHint"))->text().find("No command, layer or shape matches"));
+}
+
+TEST_F(CommandPaletteTest, paletteItemsAreTheOutlinesLayersGroupsAndShapesWithWhereEachIs) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    const curvy::NodeRef sky = document.addLayer("Sky");
+    const curvy::NodeRef clouds = document.addGroup(sky, "Clouds");
+    document.addCircle(clouds, 0.0f, 0.0f, 5.0f, newui::Color(1.0f, 1.0f, 1.0f, 1.0f));
+    curvy::SelectionModel selection(&document);
+    const std::vector<curvy::PaletteItem> items = curvy::paletteItems(document, selection);
+    ASSERT_EQ(items.size(), 3u);
+    EXPECT_EQ(items[0].node, sky);
+    EXPECT_EQ(items[0].kind, "Layer");
+    EXPECT_EQ(items[0].where, "");
+    EXPECT_EQ(items[1].name, "Clouds");
+    EXPECT_EQ(items[1].kind, "Group");
+    EXPECT_EQ(items[1].where, "Sky");
+    EXPECT_EQ(items[2].kind, "Shape");
+    EXPECT_EQ(items[2].where, "Sky > Clouds");
+    EXPECT_TRUE(selection.reveal(items[2].node));
+    EXPECT_EQ(selection.isolation(), clouds) << "choosing a shape in a group edits inside the group";
 }

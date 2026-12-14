@@ -677,6 +677,20 @@ namespace curvy {
                      "Edits inside this group, as a double-click on the canvas does; False for a layer or a non-group.")
                 .def("exit_group", [](const ScriptSelection& s) { return s.model().exitGroup(); },
                      "Goes up one level and selects the group that was left; False at the top level.")
+                .def_property_readonly("isolation_path", [](const ScriptSelection& s) {
+                    py::list path;
+                    for (const NodeRef& ref : s.model().isolationPath()) {
+                        path.append(wrapOptional(s.guard(), ref));
+                    }
+                    return path;
+                }, "The layer and groups around the isolated group, outermost first, ending with it; [] at the top level.")
+                .def("exit_to", [](const ScriptSelection& s, const py::object& level) {
+                    return s.model().exitTo(level.is_none() ? NodeRef() : refOf(s.guard()->get(), level));
+                }, py::arg("level") = py::none(),
+                   "Goes up to a level of isolation_path (a layer or None: the top level) and selects the group that was left; False when "
+                   "it is not above the isolated group.")
+                .def("reveal", [](const ScriptSelection& s, const py::object& node) { return s.model().reveal(refOf(s.guard()->get(), node)); },
+                     "Selects the node and edits inside the group around it (the top level when it sits in a layer), so it can be picked on the canvas.")
                 .def_property("active_layer", [](const ScriptSelection& s) { return wrapOptional(s.guard(), s.model().activeLayer()); },
                               [](const ScriptSelection& s, const py::object& layer) {
                                   if (!s.model().setActiveLayer(refOf(s.guard()->get(), layer)) && s.model().activeLayer() != refOf(s.guard()->get(), layer)) {

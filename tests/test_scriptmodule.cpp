@@ -965,6 +965,14 @@ TEST(ScriptModule, theEditorSelectionIsReadAndChangedByScripts) {
                  "print(selection.exit_group())");
     EXPECT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output, "None\nFalse\nTrue G\nFalse\nTrue None G\nFalse\n");
+
+    result = run("inner = g.add_group('Inner')\n"
+                 "print(selection.reveal(inner), selection.isolation.name, selection.primary.name)\n"
+                 "print([n.name for n in selection.isolation_path])\n"
+                 "print(selection.exit_to(), selection.isolation, selection.primary.name)\n"
+                 "print(selection.exit_to(), selection.isolation_path)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "True G Inner\n['L', 'G']\nTrue None G\nFalse []\n");
 }
 
 TEST(ScriptModule, shapesAreFoundByPointRectangleAndProperty) {

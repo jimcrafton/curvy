@@ -27,6 +27,7 @@ namespace curvy {
         enum class EraserAction { Erase, Undo, Nothing };
         enum class SelectRegion { Rectangle, Ellipse, Freehand, Polygon };
         enum class SelectContainment { Inside, Touches };
+        enum class MiddleMode { PathAndSearch, RecentDocuments };
         enum class ScrubHints { Full, KeysOnly };
         enum class UiTextSize { Small, Medium, Large };
 
@@ -75,6 +76,8 @@ namespace curvy {
         bool showDimensions = false;
         bool hintsFade = true;
         int recentLength = 10;
+        // What the middle of the top bar shows (docs/shell-plan.md S8); file key workspace.topBarMiddle, "path" or "recent".
+        MiddleMode topBarMiddle = MiddleMode::RecentDocuments;
         // The units the next new document starts with (file keys workspace.defaultLength / defaultAngle). A document keeps its own, saved with it.
         DocumentUnits defaultUnits;
 

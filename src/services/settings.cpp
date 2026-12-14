@@ -34,6 +34,7 @@ namespace curvy {
         constexpr const char* regionNames[] = {"rectangle", "ellipse", "freehand", "polygon"};
         constexpr const char* containmentNames[] = {"inside", "touches"};
         constexpr const char* scrubHintNames[] = {"full", "keys"};
+        constexpr const char* topBarMiddleNames[] = {"path", "recent"};
         constexpr const char* uiTextSizeNames[] = {"small", "medium", "large"};
         constexpr float defaultDockSize[Settings::dockCount] = {64.0f, 220.0f, 268.0f, 120.0f};
         constexpr bool defaultDockCollapsed[Settings::dockCount] = {true, false, true, true};   // the left dock holds the toolbox
@@ -237,6 +238,7 @@ namespace curvy {
                 showDimensions = defaults.showDimensions;
                 hintsFade = defaults.hintsFade;
                 recentLength = defaults.recentLength;
+                topBarMiddle = defaults.topBarMiddle;
                 for (int i = 0; i < dockCount; ++i) {
                     docks[i] = defaults.docks[i];
                 }
@@ -329,6 +331,7 @@ namespace curvy {
         flag("showDimensions", showDimensions);
         flag("hintsFade", hintsFade);
         number("recentLength", recentLength);
+        text("topBarMiddle", topBarMiddleNames[int(topBarMiddle)]);
         text("defaultLength", units::name(defaultUnits.length));
         text("defaultAngle", units::name(defaultUnits.angle));
         b["workspace"] = b.pop();
@@ -479,6 +482,9 @@ namespace curvy {
             readBool(g, "showDimensions", showDimensions);
             readBool(g, "hintsFade", hintsFade);
             readInt(g, "recentLength", recentLength, 0, 50);
+            choice = int(topBarMiddle);
+            readChoice(g, "topBarMiddle", choice, topBarMiddleNames);
+            topBarMiddle = MiddleMode(choice);
             json5::value unitName;
             if (find(g, "defaultLength", unitName) && unitName.is_string()) {
                 defaultUnits.length = units::lengthFromName(unitName.get_c_str()).value_or(defaultUnits.length);

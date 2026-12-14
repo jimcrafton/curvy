@@ -242,7 +242,10 @@ picked and a script's pick shows in the canvas, graph view and panels. `ScriptCo
 the graph view's `selectionModel()` in `ScriptingController`. `ScriptSelection` holds the `DocumentGuard` and re-checks
 `model.document() == &guard.get()` on every call, because the model outlives a closed document. Items come back as `Object` (layer/group)
 or `jitnodes` `Node` (`wrapAny`). Members: `items`, `primary`, `len`, iteration, `in`, `set`, `add`, `remove`, `toggle`, `replace`,
-`clear`, `step_up`, `isolation`, `enter_group(group)`, `exit_group()` (the group being edited on the canvas, see `docs/tools.md`), and the role queries `object`, `layer`, `fill`, `stroke`, `shape` (the nodes around the primary, or `None`).
+`clear`, `step_up`, `isolation`, `enter_group(group)`, `exit_group()` (the group being edited on the canvas, see `docs/tools.md`),
+`isolation_path` (the layer and groups around the isolated group, outermost first, ending with it; `[]` at the top level), `exit_to(level=None)`
+(goes up to one of them, None or a layer being the top level, in one step, selecting the group left; the top bar's path does this),
+`reveal(node)` (selects a node and isolates the group around it, as the palette does for a shape found by name), and the role queries `object`, `layer`, `fill`, `stroke`, `shape` (the nodes around the primary, or `None`).
 `active_layer` reads and sets `SelectionModel::activeLayer` (where new shapes go; `ValueError` for a node that is not a layer).
 Changing the selection is not an undo step.
 

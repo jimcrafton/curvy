@@ -68,6 +68,14 @@ namespace curvy {
         bool enterGroup(const NodeRef& group);
         // Goes up one level and selects the group that was left. False at the top level.
         bool exitGroup();
+        // The objects around the isolated group, outermost (its layer) first, ending with the isolated group; empty at the top level.
+        std::vector<NodeRef> isolationPath() const;
+        // Goes up to `level`, one of isolationPath() above the isolated group (a layer or kNoNode: the top level), and selects the group that
+        // was left just below it, as exitGroup does. One onChanged. False when `level` is not above the isolated group.
+        bool exitTo(const NodeRef& level);
+        // Selects `node` and isolates the group around it (the top level when it sits in a layer), so it can be picked on the canvas. One
+        // onChanged at most. False for a node the document does not have.
+        bool reveal(const NodeRef& node);
         // True for a shape outside the isolated group.
         bool isShapeKeyDimmed(const std::string& key) const;
         // Replaces the selection with the nearest group or layer around the primary; false (nothing changes) at the top level.

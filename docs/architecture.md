@@ -97,6 +97,15 @@ design is `tools.md`.
   working copy of the set that `ScrubsController::useScrubs` puts in use live (Cancel puts the original back). One shape's own keys are its
   parameters' `scrub:` tags: the Node panel's key field per number and colour row writes them through `setOwnScrubKeys` (`document/scrubtags.h`), one
   `GraphDocument::setGraphTags` step, saved with the document.
+- The middle of the top bar (`docs/shell-plan.md` S8) is a `TopBarMiddle` view (`ui/workspace/topbarmiddle.h`) that takes the place of the
+  `topBarMiddle` placeholder of `workspace.newui` and owns its two middles: `PathAndSearch` (loaded from `Resources/pathAndSearch.newui`, a
+  `GraphCrumbs` in place of its `pathCrumbs`) and an empty `recentDocuments` view until stage 2. `TopBarMiddleController` (a `Controller` the
+  workspace makes after the colour controller) shows the middle `Settings::topBarMiddle` names, registers `topBar.middle.path` / `.recent` and gives
+  the mode button (`middleButton`) its drop-down. The path is not kept anywhere: it is read again from `GraphView::levelNames()` while the graph
+  shows, else from the document's name and `SelectionModel::isolationPath()`, on their change events; a link goes up with `goToLevel` or
+  `SelectionModel::exitTo`. Typed text fires `onSearchRequested`, and the workspace opens the command palette with it. The palette's layer,
+  group and shape rows are `paletteItems` (`ui/workspace/commandpalette.h`), built from the Outline's own `outlineDocumentRows`; choosing one
+  calls `SelectionModel::reveal`.
 - `CommandsController::registerActions` builds the key context tree (global, then canvas, trace, graph, text input, ring) and makes one
   `newui::Action` per entry, registered with newui's `UIInputManager` with the window's root view as its scope; the run loop hands every
   key-down, with the root view of the window it was sent to, to `UIInputManager::routeHotkeyDown`. That matches only the Actions of that window (its own

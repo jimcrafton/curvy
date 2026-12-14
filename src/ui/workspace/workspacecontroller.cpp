@@ -19,8 +19,11 @@
 #include "curvy/ui/panels/selectpanel.h"
 #include "curvy/ui/dialogs/settingsdialog.h"
 #include "curvy/document/shapegeometry.h"
+#include "curvy/ui/workspace/pathandsearch.h"
 #include "curvy/ui/workspace/scrubscontroller.h"
 #include "curvy/ui/workspace/theme.h"
+#include "curvy/ui/workspace/topbarmiddle.h"
+#include "curvy/ui/workspace/topbarmiddlecontroller.h"
 #include "curvy/ui/timeline/timelineview.h"
 #include "curvy/ui/timeline/timelinecontroller.h"
 #include "curvy/ui/timeline/timelinepanel.h"
@@ -297,6 +300,22 @@ namespace curvy {
         listen(color_->onFocusReleased, [this]() { focusCanvas(); });
     }
 
+    // The middle of the top bar takes the place of its placeholder (docs/shell-plan.md S8).
+    void WorkspaceController::createTopBarMiddle() {
+        auto* placeholder = find<SubView>(frame_, "topBarMiddle");
+        auto* middle = new TopBarMiddle();
+        if (placeholder == nullptr || !middle->takePlaceOf(*placeholder)) {
+            middle->free();
+            activity_->log().error("topBar", "workspace.newui has no topBarMiddle placeholder in the top bar: the middle of the bar is missing");
+            return;
+        }
+        if (!middle->pathAndSearch().loaded()) {
+            activity_->log().error("topBar", "Resources/pathAndSearch.newui did not load: Path and search is empty");
+        }
+        topBarMiddle_ = frame_.rootView().createOwned<TopBarMiddleController>(*context_, *graphView_, *graph_, *commands_, *settingsController_, *middle);
+        listen(topBarMiddle_->onSearchRequested, [this](const std::string& text) { openPalette(text); });
+    }
+
     void WorkspaceController::frameShouldClose(bool& canClose) {
         if (scripting_ && scripting_->closingAfterRun()) {
             return;
@@ -423,6 +442,7 @@ namespace curvy {
             selectPanel_->refresh();
         });
         createColorController();
+        createTopBarMiddle();
         addPanelSpecs();   // before the commands: each panel has one
         registerCommands();
         commands_->registerActions();
@@ -645,6 +665,12 @@ namespace curvy {
             settings_.useTool(tool.id());
             showCurrentTool();
         });
+        if (auto* button = find<ToolbarButton>(frame_, "middleButton"); button != nullptr && topBarMiddle_ != nullptr) {
+            connect(button->onClick, [this, button](Control&) {
+                showTopBarMenu(*button, topBarMiddle_->menuEntries());
+                return SyncReturn(SyncReturn::Handled);
+            });
+        }
         if (auto* button = find<ToolbarButton>(frame_, "viewButton")) {
             connect(button->onClick, [this, button](Control&) {
                 showTopBarMenu(*button, viewMenuEntries());
@@ -660,9 +686,14 @@ namespace curvy {
     }
 
     void WorkspaceController::openPalette(const std::string& search) {
-        const std::string chosen = chooseCommand(frame_, commands(), commands_->keyMap(), search);
-        if (!chosen.empty()) {
-            runCommand(chosen);
+        SelectionModel& selection = graphView_->selectionModel();
+        const std::vector<PaletteItem> items = model_->documentOpen() ? paletteItems(document_, selection) : std::vector<PaletteItem>();
+        const PaletteChoice chosen = chooseFromPalette(frame_, commands(), commands_->keyMap(), search, items);
+        if (!chosen.command.empty()) {
+            runCommand(chosen.command);
+        } else if (chosen.node.valid() && selection.reveal(chosen.node)) {
+            model_->say("Selected " + document_.node(chosen.node).name());
+            focusSurface();
         }
     }
 
@@ -833,6 +864,9 @@ namespace curvy {
             return panels_ != nullptr && !panels_->dockCollapsed(DockSide::Left);
         };
         commands_->add(*this, "view.properties", "Show / hide the right dock", "View", [this] { panels_->toggle(DockSide::Right); });
+        if (topBarMiddle_ != nullptr) {
+            topBarMiddle_->registerCommands();
+        }
         library_->registerCommands(*commands_);
         graph_->registerShowCommand(*commands_);
         const auto history = [this](const char* id, const char* title, bool forward, std::uint32_t key, std::uint32_t mask) {

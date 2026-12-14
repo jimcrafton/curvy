@@ -1,18 +1,12 @@
 #include "curvy/services/commandregistry.h"
 
+#include "curvy/base/utf8.h"
+
 #include <algorithm>
-#include <cctype>
 #include <sstream>
 #include <stdexcept>
 
 namespace curvy {
-
-    namespace {
-        std::string lower(std::string text) {
-            std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-            return text;
-        }
-    }
 
     CommandRegistry::Entry& CommandRegistry::add(newui::Component& owner, std::string id, std::string title, std::string category,
                                                  std::function<void()> handler) {
@@ -117,13 +111,13 @@ namespace curvy {
 
     std::vector<const CommandRegistry::Entry*> CommandRegistry::search(const std::string& text) const {
         std::vector<std::string> words;
-        std::istringstream stream(lower(text));
+        std::istringstream stream(asciiLower(text));
         for (std::string word; stream >> word;) {
             words.push_back(word);
         }
         std::vector<const Entry*> found;
         for (const Entry& entry : entries_) {
-            const std::string haystack = lower(entry.id + " " + entry.title + " " + entry.category);
+            const std::string haystack = asciiLower(entry.id + " " + entry.title + " " + entry.category);
             const bool all = std::all_of(words.begin(), words.end(), [&](const std::string& word) { return haystack.find(word) != std::string::npos; });
             if (all) {
                 found.push_back(&entry);

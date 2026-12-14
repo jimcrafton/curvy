@@ -16,8 +16,8 @@ namespace curvy {
         setVisible(true);
     }
 
-    bool GraphCrumbs::takePlaceOf(SubView& placeholder) {
-        auto* label = dynamic_cast<Label*>(placeholder.findView("graphCrumb"));
+    bool GraphCrumbs::takePlaceOf(SubView& placeholder, const std::string& currentLabel) {
+        auto* label = dynamic_cast<Label*>(placeholder.findView(currentLabel));
         if (label == nullptr || label->parent() != &placeholder || !curvy::takePlaceOf(placeholder, *this)) {
             return false;
         }
@@ -54,6 +54,7 @@ namespace curvy {
         segment.name->setHoveredLinkColor(BLRgba32(Theme::argb(theme.accent)));
 
         const std::size_t level = segments_.size();
+        segment.name->setName(name() + "Link" + std::to_string(level));
         connect(segment.name->onLinkClicked, [this, level](Label&) {
             onNavigate.syncCall(*this, level);
             return SyncReturn(SyncReturn::Handled);

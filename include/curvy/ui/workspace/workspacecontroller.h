@@ -57,6 +57,7 @@ namespace curvy {
     class ScriptConsole;
     class ScriptEditorPanel;
     class ScrubsController;
+    class TopBarMiddleController;
     class SelectPanel;
     class OutlinePanel;
     class SketchDocument;
@@ -315,6 +316,8 @@ namespace curvy {
         std::vector<std::string> toolMenuTools();
         std::vector<PanelMenuEntry> toolMenuEntries();
         newui::ToolbarButton& toolButton() { return *toolButton_; }
+        // The middle of the top bar (nullptr when workspace.newui has no place for it).
+        TopBarMiddleController* topBarMiddle() { return topBarMiddle_; }
         // The left dock's tool buttons, and the hint bar line a button shows while the pointer is on it.
         Toolbox& toolbox() { return *toolbox_; }
         std::string toolboxHint(const std::string& command) const;
@@ -423,11 +426,13 @@ namespace curvy {
         void showToolsBuilt();
         // The current tool's icon and name on the top bar's tool button, which is sized to the name.
         void showCurrentTool();
-        // The command palette, with `search` already typed; runs what is chosen.
+        // The command palette, with `search` already typed; runs the command chosen, or selects the layer, group or shape chosen.
         void openPalette(const std::string& search);
         void toggleAbout();
         // The top bar's colour button, its card and the ColorController; before the commands, as it registers card.color and others.
         void createColorController();
+        // The middle of the top bar and its TopBarMiddleController; before the commands, as it registers topBar.middle.*.
+        void createTopBarMiddle();
         void focusCanvas();
         void paintTop(BLContext& ctx) const;
 
@@ -477,6 +482,7 @@ namespace curvy {
         CanvasInputController* input_ = nullptr;
         RingsController* rings_ = nullptr;
         ScrubsController* scrubs_ = nullptr;
+        TopBarMiddleController* topBarMiddle_ = nullptr;
         PanelsController* panels_ = nullptr;   // built before context_, which refers to its layout
         ActivityController* activity_ = nullptr;   // built before context_, which refers to its log and tasks
         newui::Label* hintTool_ = nullptr;

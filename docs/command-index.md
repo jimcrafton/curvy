@@ -151,6 +151,8 @@ button is dimmed and takes no click.
 | `view.fitPage` | Zoom to fit the page | View ring 0 | wired |
 | `view.toolbar` | Show / hide the left dock, which holds the toolbox and shows by default; a switch (ticked while the dock shows). The top bar's View menu, "Toolbox" | View ring T | wired |
 | `view.properties` | Show / hide the right dock | View ring P | wired |
+| `topBar.middle.path` | The middle of the top bar shows Path and search (the isolation path, or the subnet path while the graph shows, and a search field that opens the command palette); a switch, saved as `workspace.topBarMiddle`. The top bar's mode button, "Path and search" | none | wired |
+| `topBar.middle.recent` | The middle of the top bar shows the recent documents (the default; empty until S8 stage 2); a switch. The top bar's mode button, "Recent documents" | none | wired |
 | `view.theme` | Toggle dark / light theme (allowed while busy) | View ring L | wired |
 | `view.graph` | Show / hide the node graph (allowed while busy); a switch. The top bar's View menu, "Graph" | View ring N; Tab (graph context; in the canvas the key filter still handles it) | wired |
 | `view.timeline` | Show / hide the timeline, in the bottom dock (hidden by default, saved with the docks; hiding it stops playback); a switch. The top bar's View menu, "Timeline" | View ring M | wired |
@@ -240,7 +242,7 @@ These work in the graph view; `D B F R G U E X` are also bare hotkeys there (no 
 | `text.undo` | Undo in the focused text control | Ctrl+Z (textInput) | wired |
 | `text.redo` | Redo in the focused text control | Ctrl+Y, Ctrl+Shift+Z (textInput) | wired |
 | `edit.selectAll` | Select all shapes (allowed while busy) | Ctrl+A (canvas) | wired |
-| `app.commandPalette` | Command palette: search every command, Enter runs it (allowed while busy). The tool button's "All tools..." opens it with "tools" typed | Ctrl+Shift+P (global) | wired |
+| `app.commandPalette` | Command palette: search every command, Enter runs it (allowed while busy). Once something is typed it also lists the layers, groups and shapes whose name holds it (the Outline's rows); Enter on one selects it and edits inside the group around it. The tool button's "All tools..." opens it with "tools" typed; typing into Path and search's field opens it with what was typed | Ctrl+Shift+P (global) | wired |
 
 ## Object and edit (ring slots only)
 

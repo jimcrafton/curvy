@@ -26,4 +26,13 @@ namespace curvy {
         return utf8;
     }
 
+    std::string asciiLower(std::string text) {
+        for (char& c : text) {
+            if (c >= 'A' && c <= 'Z') {
+                c = char(c - 'A' + 'a');
+            }
+        }
+        return text;
+    }
+
 }

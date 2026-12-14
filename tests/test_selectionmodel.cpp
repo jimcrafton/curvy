@@ -236,3 +236,70 @@ TEST(SelectionModelTest, theViewKeepsItsOwnSelectionUntilGivenAShared) {
     EXPECT_EQ(view.selection().size(), 1u);
     EXPECT_EQ(view.selectionModel().primary(), s.layer);
 }
+
+namespace {
+
+    // A layer holding group outer, which holds group inner, which holds a circle.
+    struct NestedGroups {
+        TestOwner owner;
+        curvy::SketchDocument& document = *owner.make<curvy::SketchDocument>();
+        NodeRef layer, outer, inner, circle;
+        NestedGroups() {
+            layer = document.addLayer("Sky");
+            outer = document.addGroup(layer, "Clouds");
+            inner = document.addGroup(outer, "Puff");
+            circle = document.addCircle(inner, 0.0f, 0.0f, 10.0f, newui::Color(1.0f, 1.0f, 1.0f, 1.0f));
+        }
+    };
+
+    void countChanges(curvy::SelectionModel& sel, int& fired) {
+        sel.onChanged += [&fired](newui::Model&) {
+            ++fired;
+            return newui::SyncReturn::Ignored;
+        };
+    }
+
+}
+
+TEST(SelectionModelTest, theIsolationPathRunsFromTheLayerToTheIsolatedGroup) {
+    NestedGroups s;
+    curvy::SelectionModel sel(&s.document);
+    EXPECT_TRUE(sel.isolationPath().empty());
+    ASSERT_TRUE(sel.enterGroup(s.inner));
+    EXPECT_EQ(sel.isolationPath(), (std::vector<NodeRef>{s.layer, s.outer, s.inner}));
+}
+
+TEST(SelectionModelTest, exitToGoesUpSeveralLevelsInOneChange) {
+    NestedGroups s;
+    curvy::SelectionModel sel(&s.document);
+    ASSERT_TRUE(sel.enterGroup(s.inner));
+    int fired = 0;
+    countChanges(sel, fired);
+    EXPECT_FALSE(sel.exitTo(s.inner)) << "already there";
+    EXPECT_FALSE(sel.exitTo(s.circle)) << "not above the isolated group";
+    EXPECT_TRUE(sel.exitTo(s.outer));
+    EXPECT_EQ(sel.isolation(), s.outer);
+    EXPECT_EQ(sel.primary(), s.inner) << "the group that was left is selected";
+    ASSERT_TRUE(sel.enterGroup(s.inner));
+    fired = 0;
+    EXPECT_TRUE(sel.exitTo(s.layer));
+    EXPECT_FALSE(sel.isolation().valid()) << "a layer is the top level";
+    EXPECT_EQ(sel.primary(), s.outer);
+    EXPECT_EQ(fired, 1);
+    EXPECT_FALSE(sel.exitTo(curvy::kNoNode)) << "already at the top level";
+}
+
+TEST(SelectionModelTest, revealSelectsANodeAndIsolatesTheGroupAroundIt) {
+    NestedGroups s;
+    curvy::SelectionModel sel(&s.document);
+    int fired = 0;
+    countChanges(sel, fired);
+    EXPECT_TRUE(sel.reveal(s.circle));
+    EXPECT_EQ(sel.isolation(), s.inner);
+    EXPECT_EQ(sel.primary(), s.circle);
+    EXPECT_EQ(fired, 1);
+    EXPECT_TRUE(sel.reveal(s.outer));
+    EXPECT_FALSE(sel.isolation().valid()) << "a group in a layer is picked at the top level";
+    EXPECT_EQ(sel.primary(), s.outer);
+    EXPECT_FALSE(sel.reveal(NodeRef(12345u)));
+}
