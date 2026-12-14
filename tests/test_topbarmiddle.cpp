@@ -2,6 +2,7 @@
 #include "curvy/ui/graph/graphcrumbs.h"
 #include "curvy/ui/graph/graphview.h"
 #include "curvy/ui/workspace/pathandsearch.h"
+#include "curvy/ui/workspace/recentdocumentsview.h"
 #include "curvy/ui/workspace/topbarmiddle.h"
 #include "curvy/ui/workspace/topbarmiddlecontroller.h"
 #include "curvy/ui/workspace/workspacecontroller.h"

@@ -12,6 +12,7 @@
 
 #include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <string>
 #include <vector>
@@ -116,22 +117,26 @@ TEST_F(DocumentsControllerTest, aSaveAndAnOpenPutTheFileFirstInTheRecentDocument
         ++told;
         return newui::SyncReturn::Handled;
     };
-    settings_.recentDocuments = {"C:/elsewhere/older.curvy"};
+    const std::filesystem::path olderFile = curvytest::tempFile("curvyDocumentsOlder.curvy");   // the recent documents drop a file that is gone
+    std::ofstream(olderFile).put('x');
+    const std::string older = olderFile.u8string();
+    settings_.recentDocuments = {older};
     window().newDocument("Recent", 612.0f, 792.0f);
     std::filesystem::remove(file_);
     runUntilIdle([this]() { window().saveFile(file_.u8string()); });
     ASSERT_TRUE(std::filesystem::exists(file_));
     const std::string full = std::filesystem::absolute(file_).lexically_normal().u8string();
-    EXPECT_EQ(settings_.recentDocuments, (std::vector<std::string>{full, "C:/elsewhere/older.curvy"}));
+    EXPECT_EQ(settings_.recentDocuments, (std::vector<std::string>{full, older}));
     EXPECT_EQ(told, 1);
     const std::optional<curvy::CurvyFileInfo> info = curvy::readCurvyFileInfo(file_.u8string());
     ASSERT_TRUE(info.has_value());
     EXPECT_EQ(info->snapshot.height(), curvy::kSnapshotSide) << "a portrait page: its height is the longest side";
 
-    settings_.recentDocuments = {"C:/elsewhere/older.curvy", full};
+    settings_.recentDocuments = {older, full};
     runUntilIdle([this]() { window().openFile(file_.u8string()); });
-    EXPECT_EQ(settings_.recentDocuments, (std::vector<std::string>{full, "C:/elsewhere/older.curvy"}));
+    EXPECT_EQ(settings_.recentDocuments, (std::vector<std::string>{full, older}));
     EXPECT_EQ(told, 2);
+    std::filesystem::remove(olderFile);
 }
 
 TEST_F(DocumentsControllerTest, theTopBarShowsTheUnsavedDotWhileThereAreChangesAndASaveTakesItAway) {

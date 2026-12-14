@@ -2,6 +2,7 @@
 
 #include "curvy/ui/widgets/placeholder.h"
 #include "curvy/ui/workspace/pathandsearch.h"
+#include "curvy/ui/workspace/recentdocumentsview.h"
 
 #include <newui/layout.h>
 
@@ -17,8 +18,7 @@ namespace curvy {
         pathAndSearch_ = new PathAndSearch();
         pathAndSearch_->setLayoutParams(std::make_unique<FlexLayoutParams>(1.0f));
         addChild(pathAndSearch_);
-        recent_ = new SubView();
-        recent_->setName("recentDocuments");
+        recent_ = new RecentDocumentsView();
         recent_->setLayoutParams(std::make_unique<FlexLayoutParams>(1.0f));
         addChild(recent_);
         setMode(mode_);

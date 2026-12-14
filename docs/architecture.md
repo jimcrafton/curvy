@@ -99,7 +99,7 @@ design is `tools.md`.
   `GraphDocument::setGraphTags` step, saved with the document.
 - The middle of the top bar (`docs/shell-plan.md` S8) is a `TopBarMiddle` view (`ui/workspace/topbarmiddle.h`) that takes the place of the
   `topBarMiddle` placeholder of `workspace.newui` and owns its two middles: `PathAndSearch` (loaded from `Resources/pathAndSearch.newui`, a
-  `GraphCrumbs` in place of its `pathCrumbs`) and an empty `recentDocuments` view until stage 2. `TopBarMiddleController` (a `Controller` the
+  `GraphCrumbs` in place of its `pathCrumbs`) and `RecentDocumentsView` (`ui/workspace/recentdocumentsview.h`, named `recentDocuments`). `TopBarMiddleController` (a `Controller` the
   workspace makes after the colour controller) shows the middle `Settings::topBarMiddle` names, registers `topBar.middle.path` / `.recent` and gives
   the mode button (`middleButton`) its drop-down. The path is not kept anywhere: it is read again from `GraphView::levelNames()` while the graph
   shows, else from the document's name and `SelectionModel::isolationPath()`, on their change events; a link goes up with `goToLevel` or
@@ -209,6 +209,16 @@ scripting layer never includes `ui`. How the wrapper works and what to change wh
   or a Save it puts the file first in `Settings::recentDocuments` and fires `onRecentDocumentsChanged`, on which the workspace writes the
   settings. The recent documents' view (S8 stage 3) reads the list through `Settings::existingRecentDocuments` and each file with
   `readCurvyFileInfo`.
+- The recent documents (S8 stage 3): `RecentDocumentsView` (a painted `Control`) draws the snapshots that fit, newest first, centred in the
+  middle, then + and the caret; the pointer on them opens its child `RecentDocumentsDock`, a raised, layout-ignored view (newui README
+  "Raised views") that paints the magnified row below the bar, the hovered document's preview card (at most 256 x 256, aspect kept) and
+  its name with `savedAgoText` (`base/timetext.h`). The arithmetic is in `ui/workspace/dockgeometry.h` (cosine falloff, the row widening
+  about the pointer, `DockSpring` stepped every 16 ms by a `postDelayed` timer); `hitsAt` keeps only what it paints, so beside it the canvas
+  gets the pointer. Snapshot frames have rounded corners (`paintRecentSnapshot`). `RecentDocumentsController` (a `Controller` the
+  workspace makes after the middle's) gives the view its entries: the list from `existingRecentDocuments` (a file that is gone is dropped
+  and the settings saved), each file's snapshot and saved time cached per path until its write time changes, the open and unsaved flags; it
+  refreshes on `onRecentDocumentsChanged`, `onShown`, the workspace model and `onApplied`. A chosen document goes through
+  `DocumentsController::openFile` (the open one only says so); + and the caret raise `onMenu`, which the workspace shows with `presentMenu`.
 - Palettes import from `.ase` and `.aco` (`swatchimport.h`); a trace image is placed from PNG, JPEG, BMP or QOI.
 - Frames render to EXR or PNG through the `imageOut` node and `RenderJob`, from the editor or headless with `curvyCli`
   (`render-output.md`, `curvy-cli.md`).

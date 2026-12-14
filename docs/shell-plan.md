@@ -305,7 +305,7 @@ Decided before stage 1 (2026-12-13): no extra top-bar buttons (Still open, item 
 - `Settings::topBarMiddle` (Path and search, Recent documents; the default Recent documents), saved in the `workspace` group; reset with the
   Workspace page.
 - The mode button after `documentName` with its drop-down (the two modes, the current one ticked), and `TopBarMiddle` (`SubView`, owned by the
-  top bar, in the place `topBarSpace` holds now) that shows the chosen middle. Recent documents is an empty place until stage 3.
+  top bar, in the place `topBarSpace` holds now) that shows the chosen middle. Stage 3 fills Recent documents.
 - Commands: `topBar.middle.path` and `topBar.middle.recent` to choose a mode (rings and hotkeys can reach them). Python: `curvy.settings`
   gains the mode, if the settings are wrapped by then.
 - `PathAndSearch` (`SubView`, owned by `TopBarMiddle`). The path: document > layer > group from `SelectionModel::isolation()`; in the
@@ -347,6 +347,17 @@ Decided before stage 1 (2026-12-13): no extra top-bar buttons (Still open, item 
   recent document.
 - Tests: the magnification for a pointer position; which document a point picks (unit). GUI: move over the view, then click a snapshot to
   open it.
+- **Owner, 2026-12-14:** + opens a menu with New... and Open...; the caret lists every recent document. Drawing below the bar uses a new
+  newui feature, raised views (`View::setRaised`, newui README "Raised views"): a view that stays in its parent but is painted above the
+  whole window, unclipped by its ancestors, and hit-tested first; `View::hitsAt` lets the see-through parts through. Tried first in
+  `3rdparty/newui/examples/raised1.cpp`. In curvy: `RecentDocumentsView` (the strip, in `TopBarMiddle`'s layout) owns a raised,
+  layout-ignored child that paints the magnified snapshots, the caption and the preview. Magnification as in `docs/dock-bounce-effect.txt`:
+  a cosine falloff around the pointer, growing down from the bar, eased by a spring.
+- **Built 2026-12-14:** as above (`docs/architecture.md`, "The recent documents"). Owner: each snapshot frame has rounded corners. Rest
+  snapshots are 44 x 28 (the mockup's), magnified up to 2x; the rest row shows as many as fit in the middle, the caret lists them all. Unit
+  tests in `tests/test_recentdocuments.cpp` (time text, dock geometry, the spring, rounded frames, the controller's list and menus, the
+  dock's hit test below the bar); GUI script `tests/gui/test_curvy_recentdocuments.py`. newui: raised views with `test_raisedviews.cpp`
+  and the `raised1` example.
 
 **Deferred (WR-33): the context strip and Automatic.** Notes from the first stage 1 plan, kept for when it returns:
 - Automatic picks the strip while something is selected or a drawing tool is current, else the recent documents.

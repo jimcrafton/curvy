@@ -124,6 +124,9 @@ add_library(curvy_core STATIC
     src/ui/workspace/topbarmiddlecontroller.cpp
     src/ui/workspace/topbarmiddle.cpp
     src/ui/workspace/pathandsearch.cpp
+    src/ui/workspace/dockgeometry.cpp
+    src/ui/workspace/recentdocumentsview.cpp
+    src/ui/workspace/recentdocumentscontroller.cpp
     src/ui/graph/graphcontroller.cpp
     src/ui/assets/librarycontroller.cpp
     src/ui/assets/assetscontroller.cpp
@@ -165,6 +168,7 @@ add_library(curvy_core STATIC
     src/ui/scripting/wranglehighlight.cpp
     src/base/utf8.cpp
     src/base/base64.cpp
+    src/base/timetext.cpp
     src/ui/scripting/editorfonts.cpp
     src/ui/tools/marquee.cpp
     src/ui/tools/tool.cpp
