@@ -1,0 +1,215 @@
+# Editing basics and shape tools plan
+
+Status: proposal, 2026-12-14, against curvy `v2` at `f337ac7` (shell plan S1-S8 and the scrub designer done). A working brief for Claude.
+**The owner makes all commits: Claude never commits or pushes.** One step per session. Tracker: the editing steps are new rows (ED-*);
+the shape tools are TC-01, split into rows as below.
+
+## 1. Why now
+
+The shell is finished, and the core (graph-only document, undo, parameter writes with keys, tools, rings, scrub keys, the Outline panel) is
+proven. What is missing is basic editing on the canvas and anything to draw besides freehand:
+
+- On the canvas a shape can be selected and moved, but not deleted (only the graph view deletes nodes), duplicated, cut, copied, pasted,
+  grouped or restacked. `edit.delete`, `edit.duplicate`, `object.group`, `object.flipHorizontal`, `object.lock` and the four `arrange.*`
+  commands are placeholders; `edit.cut` / `edit.copy` / `edit.paste` do not exist.
+- `tool.rect`, `tool.ellipse`, `tool.polygon`, `tool.star` and `tool.line` are placeholders; jitnodes has `circle` (a polygon of `count`
+  points, not curves) and `line`, and no rectangle, ellipse, polygon or star generator.
+
+Editing comes first: the first thing anyone does after drawing a rectangle is delete, duplicate or restack it.
+
+## 2. What there is to build on (read 2026-12-14)
+
+- **Graph operations** (`GraphDocument`, `SketchDocument`), each one undo step:
+  - `removeGraphNodes`, `copyGraphNodes(scope, ids)` / `pasteGraphNodes(text, scope)` (the graph view's copy and paste, as text),
+    `groupNode` / `ungroup`, `moveGroup`, `reorderChildren` (layers and groups only: "shapes need their own reorder"),
+    `addLayer`, `addGroup`, `itemsOf(parent)` (what a merge takes, bottom first), `SelectionModel::chainOf` (a shape's nodes).
+  - `addCircle`, `addPath`, `addStroke` (a shape's chain: generator, then fill / stroke, wired into the object's merge on top).
+  - `setObjectLocked` / `objectLocked` (layers and groups), `setObjectVisible`.
+- **The selection:** `SelectionModel` (shapes, groups, layers; `activeLayer()`, where new shapes go).
+- **Clipboard:** newui `ClipboardManager` (text), already used by the graph view (`graphview.cpp`, `readSystemClipboard`) and the point table.
+- **Shape gestures already written for the trace layer:** `TraceRectTool` (drag a box; Shift square, Alt from the centre, the snapper with
+  the square lock on its diagonal), `TraceLineTool`, `TraceArcTool`, `TracePolylineTool`, and `TraceDimensionTool`.
+- **Tools:** `Tool` / `ToolRegistry`, the options card (`ToolOption`), the toolbox and rings light up when a placeholder command is registered
+  for real, the context strip shows a drawing tool's options, `DimensionOverlay`, `Settings::nextFill` / `nextStroke`.
+- **Scrub keys** come from `Resources/scrubs.json5` per node type, so a new generator gets its keys there.
+
+## 3. Rules
+
+`CLAUDE.md` ("UI classes are views", checkViewOwnership). State each new class's base and owner before writing it. Every document change
+is one undo step, refused with a message (never a crash) when it cannot apply, and has a Python call. Graph view, Outline panel and canvas
+follow every change (they listen to the document already).
+
+## 4. Editing basics (ED-01 to ED-05)
+
+What "an item" means here: a shape (its whole chain: generator, transform, looks), a group or a layer. A selection of several nodes of one
+shape counts as that shape once (`shapeOf`). Locked items (or items in a locked layer / group) are not changed; the hint says how many were
+skipped.
+
+### ED-01 Delete
+
+- `edit.delete` (Delete and Backspace on the canvas with the Select tool; the graph view keeps its own Delete for nodes).
+- Removes each item: a shape's whole chain, a group's or layer's subnet (with what it holds). Expressions that referred to a removed node
+  are left as they are and show their error, as the graph view does today.
+- One undo step "Delete" / "Delete 3 shapes". The selection becomes empty.
+- Document: `SketchDocument::removeItems(items)`.
+
+### ED-02 Duplicate
+
+- `edit.duplicate` (Ctrl+D): each item is copied into the same parent, right above the original, offset by the nudge distance (settings; 10 px
+  default), and the copies become the selection. Repeating Ctrl+D after a move repeats that move (Illustrator's "transform again" behaviour):
+  optional, decide at the step.
+- One undo step. Document: `SketchDocument::duplicateItems(items, dx, dy)` returning the copies.
+
+### ED-03 Cut, copy, paste
+
+- `edit.cut` (Ctrl+X), `edit.copy` (Ctrl+C), `edit.paste` (Ctrl+V: into the active layer, centred on the pointer when it is over the canvas,
+  else on the view centre), `edit.pasteInPlace` (Ctrl+Shift+V: same position as copied).
+- **Clipboard format:** text that starts with a marker line (`curvy-items 1`) followed by the items as `.curvy` fragments: each item's
+  subnet with its looks and transform, using the native format's writer and reader (FF-01), so a paste survives a restart and works between
+  two curvy windows. The graph view's node copy stays as it is (different content: nodes of one scope).
+- Later, FF-02 adds an SVG copy of the same items to the clipboard for other programs; this step leaves room for a second format.
+- Document: `copyItems(items) -> std::string`, `pasteItems(text, parent, dx, dy) -> items`.
+
+### ED-04 Group and ungroup
+
+- `object.group` (Ctrl+G; the Object ring's Group slot): selected items that share one parent go into a new group in that parent, at the
+  position of the topmost; items from different parents go into a group in the topmost item's parent (they move). New group selected.
+- `object.ungroup` (Ctrl+Shift+G): the group's items take its place (existing `ungroup`, which needs the group's transform to be plain:
+  otherwise bake the group's transform into each item's local transform first, or refuse with a message; decide at the step).
+- Document: `groupItems(items) -> group`; `ungroup` as today.
+
+### ED-05 Arrange
+
+- `arrange.bringToFront` (Ctrl+Shift+]), `bringForward` (Ctrl+]), `sendBackward` (Ctrl+[), `sendToBack` (Ctrl+Shift+[): within each item's
+  parent merge; several items keep their order among themselves. The Object ring's Arrange ring works.
+- Shapes need their own reorder (today's `reorderChildren` drops shapes): `SketchDocument::reorderItems(parent, order)` covering shapes,
+  groups and layers, and `reorderChildren` becomes a use of it.
+- The Outline panel's rows follow (and its drag reorder, if it has one, uses the same operation).
+
+Later, in the same style (not in this plan): flip horizontal / vertical (`object.flipHorizontal`, a transform), lock shapes (`object.lock`;
+today only layers and groups lock), select same (fill, stroke), align / distribute (TC-11).
+
+## 5. Shape tools (TC-01, split into TC-12 to TC-16)
+
+### TC-12 Generator nodes (jitnodes)
+
+New jitnodes generators that make closed cubic paths (the cubic primitives of PN-02), each parameter tagged `quantity:length` or `quantity:angle`
+as `circle` is:
+
+| Node | Parameters |
+|---|---|
+| `rect` | `x`, `y`, `width`, `height`, `radius` (corner radius, clamped to half the shorter side), `rotation` |
+| `ellipse` | `cx`, `cy`, `rx`, `ry`, `rotation` (four cubic arcs, not a polygon) |
+| `polygon` | `cx`, `cy`, `radius`, `sides` (3..64), `rotation`, `cornerRadius` |
+| `star` | `cx`, `cy`, `outer`, `inner`, `points` (3..64), `rotation`, `cornerRadius` |
+
+- The existing `circle` (a polygon of `count` points) stays for the scripts and samples that use it.
+- Line: the existing `line` node is a sampled line along x; a drawn line is better as an open two-point path (`addPath`) so its ends can be
+  edited later with direct select. Decide at TC-15.
+- jitnodes tests: point counts, closure, bounds, the corner radius clamp, rotation.
+- `Resources/scrubs.json5` gets their entries (owner-reviewed): e.g. rect `R` corner radius, polygon `S` sides, star `P` points and `I` inner,
+  each `part: both`. The scrub designer will show them.
+
+### TC-13 Adding a shape (document)
+
+- `SketchDocument::addShape(object, type, params, look, name)`: the generator with its parameters, a fill and / or stroke from the look
+  (`Settings::nextFill` / `nextStroke`), wired into `object`'s merge on top, as one undo step; returns the shape. `addCircle` becomes a use of it.
+- Into the active layer (`SelectionModel::activeLayer`), or a new layer when there is none.
+- Python: `doc.add_rect(...)`, `doc.add_ellipse(...)`, `doc.add_polygon(...)`, `doc.add_star(...)`.
+
+### TC-14 ShapeTool: rectangle and ellipse
+
+- One `ShapeTool` (a `Tool`) for the drag-a-box shapes, configured per shape: id, title, generator, options.
+- The gesture is `TraceRectTool`'s: press, drag, release; Shift square / circle; Alt from the centre; the snapper (points, guides, crossings,
+  perspective rays as the snap settings say), with the square lock on its diagonal; Esc cancels.
+- **Live preview:** a preview chain while dragging (as the stroke session does for freehand), replaced by the real shape on release as one
+  undo step "Add Rectangle". A click without a drag does nothing (a later step may open a size dialog: `dialog.shape`).
+- **Dimension readout while drawing** (the CQ-07 leftover): W and H (or the radii) beside the box as `DimensionOverlay` draws them, in the
+  document's units. Typing a number while dragging sets it (Tab between W and H): this step if simple, else a follow-up row.
+- The new shape is selected; the tool stays current (Illustrator's habit), so several can be drawn in a row.
+- `tool.rect` and `tool.ellipse` registered for real (toolbox and Create ring slots light up).
+
+### TC-15 Polygon, star, line
+
+- Polygon and star: drag from the centre out (the drag sets the radius and the rotation; Shift keeps the rotation upright). Options
+  (`options.polygon`: sides; `options.star`: points, inner %) on the options card and in the context strip, kept in the settings for the next
+  shape. While dragging, Up / Down change the sides or points (Illustrator's habit).
+- Line: drag from one end to the other; Shift constrains to 45 degrees; an open path with a stroke only.
+- `tool.polygon`, `tool.star`, `tool.line`, `options.polygon`, `options.star` registered for real.
+
+### TC-16 After drawing
+
+- Each shape's parameters show in the Node panel, the context strip and the scrub chip (from `scrubs.json5`), so a rectangle's corner radius,
+  a star's points and an ellipse's radii can be changed live after drawing; check each is one undo step and keyable.
+- The Outline panel names new shapes "Rectangle 1", "Star 2" and so on.
+- GUI tests: draw each shape with and without Shift / Alt, with snapping, undo, the context strip and the chip on the new shape.
+
+## 6. Order
+
+ED-01 delete, ED-05 arrange (it needs the shape reorder), ED-02 duplicate, ED-03 clipboard, ED-04 group; then TC-12, TC-13, TC-14, TC-15,
+TC-16. ED-03 and TC-12 are the largest.
+
+## 7. Decisions for the owner
+
+1. **Keys for the new tools.** The toolbox lists Rectangle, Ellipse, Polygon, Star, Line with no keys yet; M is Dimension, B Freehand, V
+   Select, P is taken. Proposed: R rectangle, E ellipse, Y polygon, Shift+Y star, \ line (Illustrator's), each checked against the key map.
+2. **Duplicate repeats the last move** (Ctrl+D after moving a copy moves the next copy as much again): yes or no.
+3. **Ungroup of a transformed group:** bake its transform into the items, or refuse.
+4. **The drawn line:** an open path (editable ends later) or the `line` node.
+5. **Several open documents** (not part of this plan, but it shapes paste and later import): stay with one document at a time?
+
+## 8. Tracker
+
+Run `python tools/projectTracker.py nextId ED` / `nextId TC` first; no `""` arguments (PowerShell drops them).
+
+```
+python tools/projectTracker.py add --id ED-01 --area "Tools & cards" --item "Delete on the canvas: edit.delete removes shapes, groups and layers (docs/editing-and-shapes-plan.md)" --status "Not Started" --notes "2026-12-14: planned."
+python tools/projectTracker.py add --id ED-02 --area "Tools & cards" --item "Duplicate: edit.duplicate, copies above the originals, offset" --status "Not Started" --notes "2026-12-14: planned."
+python tools/projectTracker.py add --id ED-03 --area "Tools & cards" --item "Cut, copy, paste, paste in place: items as .curvy fragments on the clipboard" --status "Not Started" --notes "2026-12-14: planned."
+python tools/projectTracker.py add --id ED-04 --area "Tools & cards" --item "Group and ungroup the selection on the canvas (object.group, object.ungroup)" --status "Not Started" --notes "2026-12-14: planned."
+python tools/projectTracker.py add --id ED-05 --area "Tools & cards" --item "Arrange: bring to front / forward, send backward / to back, with a shape reorder in the document" --status "Not Started" --notes "2026-12-14: planned."
+python tools/projectTracker.py add --id TC-12 --area "Tools & cards" --item "jitnodes generators: rect, ellipse, polygon, star as cubic paths; their scrub keys (TC-01)" --status "Not Started" --notes "2026-12-14: planned."
+python tools/projectTracker.py add --id TC-13 --area "Tools & cards" --item "SketchDocument::addShape into the active layer, with the next shape's look; Python add_rect etc. (TC-01)" --status "Not Started" --notes "2026-12-14: planned."
+python tools/projectTracker.py add --id TC-14 --area "Tools & cards" --item "ShapeTool: rectangle and ellipse, live preview, snapping, dimension readout while drawing (TC-01, CQ-07 leftover)" --status "Not Started" --notes "2026-12-14: planned."
+python tools/projectTracker.py add --id TC-15 --area "Tools & cards" --item "Polygon, star and line tools with their options (TC-01)" --status "Not Started" --notes "2026-12-14: planned."
+python tools/projectTracker.py add --id TC-16 --area "Tools & cards" --item "Drawn shapes: live parameters in the Node panel, strip and chip; naming; GUI tests (TC-01)" --status "Not Started" --notes "2026-12-14: planned."
+```
+
+When TC-12 to TC-16 are Done, set TC-01 to Done with a note pointing at them.
+
+## 9. Noted for later: document metadata (DG-34)
+
+Not part of the steps above; written down so it is not forgotten. Planned in its own session when it comes up (before FF-02 export ideally,
+since exports should carry it).
+
+- **What:** title, author, additional authors (a list), description, keywords / custom tags, copyright and licence, created and modified
+  dates (created set once when the document is first saved; modified on each save), the page dimensions (shown, already the document's
+  setup), colour mode (shown), and any number of custom fields the author adds (name and value; value a text, number, date or colour).
+- **Location: never added automatically, but the author can ask for it.** Fields: latitude, longitude, altitude (optional), and a place name
+  (free text). Ways to fill them, all on request only:
+  - type them in, or paste coordinates in the common forms ("48.8584, 2.2945", "48°51'30\"N 2°17'40\"E", or a map link that carries them);
+  - **"Locate me"** button: asks the system's location service once, through newui (`newui::Location::request()`, answering through a
+    Delegate with the coordinates and their accuracy, or an error such as "location is turned off in Windows settings"). Windows: WinRT
+    `Windows.Devices.Geolocation.Geolocator` (C++/WinRT; Windows asks the user, and "let desktop apps access your location" must be on).
+    macOS / iOS: CoreLocation (`CLLocationManager`; needs a usage string in Info.plist and the location entitlement). Linux: GeoClue2 over
+    D-Bus. Accuracy depends on the machine: GPS where there is one, else Wi-Fi (tens of metres to a few km); it is shown beside the result;
+  - "From a photo": read the GPS tags of an image's EXIF (a placed or chosen photo), for art made on location.
+  No IP-address lookup (city-level at best, and it sends a request to a third party).
+- **Exports:** location is left out of exports unless "Include location" is ticked in the export options (default off), separate from the
+  other metadata.
+- **Author, opt-in:** a "Use my name" button beside the Author field fills it from the account's display name, only when pressed. A
+  "Default author" setting (the Settings dialog) fills new documents' Author field. It's empty by default, and a "Use my name" button there
+  fills it from the account. The account's display name comes from a newui call, `newui::System::userDisplayName()` (Win32 only inside
+  newui): Windows `GetUserNameExW(NameDisplay)` (Secur32; falls back to `GetUserNameW`, the login name), macOS `NSFullUserName()`,
+  Linux the first field of `getpwuid(getuid())->pw_gecos`, else the login name. Empty when nothing is found: the field stays as it was.
+- **Where:** the Document panel's Document tab gets a Metadata section (or its own tab) to edit all of it; the file's format version
+  (`kFileVersion`, today 3) and the build that last saved it are shown read-only, and "not set" when an older file has no version field.
+- **Document:** metadata is setup, not graph content: saved in the `.curvy` file (a `meta` block; the reader accepts files without one),
+  marks the document modified, undoable as one step per edit (decide: setup changes like units are not undoable today). Python:
+  `doc.meta["author"]`, `doc.meta.custom`.
+- **Exports (FF-02):** SVG `<title>`, `<desc>` and `<metadata>` (RDF / Dublin Core), PDF document info, PNG text chunks; an export option
+  to leave metadata out (privacy).
+
+```
+python tools/projectTracker.py add --id DG-34 --area "Document & graph" --item "Document metadata: title, authors, description, tags, copyright, dates, custom fields; edited in the Document panel; format version shown; location only on request: typed, Locate me, or a photo's GPS (docs/editing-and-shapes-plan.md section 9)" --status "Not Started" --notes "2026-12-14: noted, to plan before FF-02 export."
+```
