@@ -1,6 +1,8 @@
 # Shell plan: top bar, toolbox, scrub HUD, Layers panel
 
-Status: **approved by the owner, 2026-12-11.** Written against curvy `v2` at `6fb7330`; rechecked 2026-12-12 against `e1c1b22` (ring designer stages 1-4, and the fixes of
+Status: **finished 2026-12-14** (owner closed it): S1 to S8 stage 3 are Done (WR-14 to WR-21, WR-29 to WR-32); the context strip and
+Automatic (WR-33) stay Deferred, with their notes under S8 "Deferred"; the extra top-bar buttons (Still open, item 1) were set aside for later.
+Approved by the owner, 2026-12-11. Written against curvy `v2` at `6fb7330`; rechecked 2026-12-12 against `e1c1b22` (ring designer stages 1-4, and the fixes of
 `docs/callback-and-checker-fixes-plan.md`: CQ-08 to CQ-10). Mockup: `docs/mockups/shell.html` (self-contained:
 icons and styles are embedded, so it opens anywhere; the buttons above the frame switch states). Supersedes parts of `docs/ui-design.md`
 (marked there). A working brief for Claude. **The owner makes all commits: Claude never commits or pushes.** One step per session.
