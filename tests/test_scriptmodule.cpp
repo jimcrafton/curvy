@@ -550,6 +550,21 @@ TEST(ScriptModule, arrangeAndReorderItemsMoveShapesWithinTheirLayer) {
     EXPECT_EQ(result.output, "(1, 0)\nTrue\nTrue\nrefused\n");
 }
 
+TEST(ScriptModule, duplicateItemsReturnsTheCopies) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Duplicate", 100.0f, 100.0f);
+    const auto result = runOn(document, "a = doc.add_layer('A')\n"
+                                        "c = a.add_circle(5, 5, 2)\n"
+                                        "g = a.add_group('G')\n"
+                                        "copies = doc.duplicate_items([c, g], 10, 0)\n"
+                                        "nm = lambda n: n.name() if callable(n.name) else n.name\n"
+                                        "print(len(copies), nm(copies[1]), len(a.items))\n"
+                                        "print(doc.shape_transform(copies[0])['tx'])\n");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "2 G_copy 4\n10.0\n");
+}
+
 TEST(ScriptModule, aScriptThatFailsMidwayStillMakesOneStep) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

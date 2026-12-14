@@ -119,6 +119,7 @@ add_library(curvy_core STATIC
     src/ui/workspace/documentscontroller.cpp
     src/ui/workspace/settingscontroller.cpp
     src/ui/canvas/canvasinputcontroller.cpp
+    src/ui/canvas/duplicatecontroller.cpp
     src/ui/workspace/ringscontroller.cpp
     src/ui/workspace/scrubscontroller.cpp
     src/ui/workspace/topbarmiddlecontroller.cpp

@@ -207,6 +207,55 @@ TEST_F(CanvasSelectTest, theArrangeKeysMoveTheSelectedShapeWithinItsLayer) {
     EXPECT_NE(before, rowIndex(first) < rowIndex(other)) << "the Outline rows follow";
 }
 
+TEST_F(CanvasSelectTest, ctrlDDuplicatesTheSelectionSelectsTheCopyAndRepeatsItsMove) {
+    newui::UIInputManager& input = newui::UIInputManager::instance();
+    curvy::SketchDocument& document = window().document();
+    EXPECT_FALSE(window().menu().commandEnabled("edit.duplicate")) << "nothing selected";
+    ASSERT_TRUE(press(100.0, 100.0));
+    const curvy::NodeRef original = selection().primary();
+    EXPECT_TRUE(window().menu().commandEnabled("edit.duplicate"));
+    frame_.rootView().setFocusedSubView(&canvas());
+    window().settings().duplicateOffset = 10.0;
+
+    EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl, newui::vkLetterD));
+    ASSERT_EQ(document.itemsOf(layer_).size(), 3u);
+    EXPECT_EQ(document.undoStack().undoDescription(), "Duplicate");
+    EXPECT_EQ(window().workspace().hintKeys(), "Duplicated 1 item");
+    const curvy::NodeRef copy = selection().primary();
+    ASSERT_NE(copy, original) << "the copy is selected";
+    EXPECT_FLOAT_EQ(document.shapeTransform(copy)["tx"], 10.0f);
+
+    document.setShapeTransform(copy, {{"tx", 50.0f}, {"ty", 10.0f}});   // moved: 50, 10 from the original
+    EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl, newui::vkLetterD));
+    const curvy::NodeRef second = selection().primary();
+    EXPECT_FLOAT_EQ(document.shapeTransform(second)["tx"], 100.0f) << "the move is repeated";
+    EXPECT_FLOAT_EQ(document.shapeTransform(second)["ty"], 20.0f);
+}
+
+TEST_F(CanvasSelectTest, aDuplicatedStrokeMovedAwayIsPickedWhereItIsDrawnNotAsItsOriginal) {
+    curvy::SketchDocument& document = window().document();
+    curvy::SketchDocument::PathLook look;
+    look.hasFill = false;
+    look.hasStroke = true;
+    look.strokeWidth = 4.0f;
+    curvy::StrokeData stroke;
+    stroke.samples.resize(40);
+    for (std::size_t i = 0; i < stroke.samples.size(); ++i) {
+        stroke.samples[i].x = 400.0 + 4.0 * double(i);
+        stroke.samples[i].y = 500.0;
+        stroke.samples[i].time = 0.01 * double(i);
+        stroke.samples[i].pressure = 0.5f;
+    }
+    const curvy::NodeRef drawn = document.addStroke(layer_, curvy::InputAttributePipeline::standard().build(stroke), look);
+    const curvy::NodeRef copy = document.duplicateItems({drawn}, 0.0f, 100.0f).copies.front();
+    selection().clear();
+    ASSERT_TRUE(press(450.0, 600.0));
+    EXPECT_EQ(curvy::shapeOf(document, selection().primary()), curvy::shapeOf(document, copy)) << "the copy, not its original";
+    selection().clear();
+    ASSERT_TRUE(press(450.0, 500.0));
+    EXPECT_NE(curvy::shapeOf(document, selection().primary()), curvy::shapeOf(document, copy)) << "the original where it was";
+}
+
 TEST_F(CanvasSelectTest, clickingTheSelectedShapeAgainKeepsItSelected) {
     press(100.0, 100.0);
     const curvy::NodeRef first = selection().primary();
@@ -1125,10 +1174,10 @@ TEST_F(RingChoiceTest, theLayerRingLocksAndClearsTheTraceLayer) {
 TEST_F(RingChoiceTest, onlyWhatIsRegisteredIsWired) {
     for (const char* command : {"file.open", "file.save", "new.a4", "ring.create", "tool.select", "options.select", "select.by",
                                 "dialog.settings", "graph.bypass", "view.theme", "view.toggleRulers", "trace.toggleGuides", "trace.lock", "trace.clear",
-                                "edit.delete", "arrange.bringToFront", "arrange.sendToBack"}) {
+                                "edit.delete", "arrange.bringToFront", "arrange.sendToBack", "edit.duplicate"}) {
         EXPECT_TRUE(window().commandWired(command)) << command;
     }
-    for (const char* command : {"ring.select", "ring.traceSnap", "tool.rect", "tool.star", "options.polygon", "options.star", "object.group", "edit.duplicate",
+    for (const char* command : {"ring.select", "ring.traceSnap", "tool.rect", "tool.star", "options.polygon", "options.star", "object.group",
                                 "file.exportPdf", "doc.newArtboard", "dialog.shape", "dialog.object", ""}) {
         EXPECT_FALSE(window().commandWired(command)) << command;
     }
@@ -1175,7 +1224,7 @@ TEST_F(RingChoiceTest, everyRingSlotHubAndOptionBoxCommandIsRegisteredAndTheUnbu
         }
         window().menu().handleEscape();
     }
-    for (const char* command : {"tool.rect", "tool.text", "file.exportPdf", "doc.newArtboard", "object.group", "edit.duplicate", "dialog.shape"}) {
+    for (const char* command : {"tool.rect", "tool.text", "file.exportPdf", "doc.newArtboard", "object.group", "dialog.shape"}) {
         EXPECT_TRUE(planned.count(command) == 1) << command;
     }
     EXPECT_EQ(planned.count("timeline.curves"), 0u) << "built in stage 5";
@@ -1183,6 +1232,7 @@ TEST_F(RingChoiceTest, everyRingSlotHubAndOptionBoxCommandIsRegisteredAndTheUnbu
     EXPECT_EQ(planned.count("tool.select"), 0u);
     EXPECT_EQ(planned.count("file.open"), 0u);
     EXPECT_EQ(planned.count("arrange.sendToBack"), 0u) << "built in ED-05";
+    EXPECT_EQ(planned.count("edit.duplicate"), 0u) << "built in ED-02";
 }
 
 TEST_F(RingChoiceTest, runningAPlannedCommandOnlySaysItIsNotBuilt) {

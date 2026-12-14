@@ -281,6 +281,23 @@ namespace curvy {
         // Undo puts everything back as it was, keys included.
         RemoveResult removeItems(const std::vector<NodeRef>& nodes);
 
+        struct DuplicateResult {
+            std::vector<NodeRef> copies;   // one per item copied (a shape's generator, a layer's or group's node), bottom first in each parent
+            std::size_t skipped = 0;       // locked items, or items in a locked layer or group, not copied
+        };
+        // ED-02: copies the items `nodes` stand for (read as removeItems reads them: a shape's whole chain, a layer or group with everything
+        // it holds; an item inside another copied item goes with it) as ONE undo step, "Duplicate" for one item, "Duplicate 3 shapes"
+        // (groups, layers, items) for more.
+        // - Each copy goes into its original's layer or group (layers among the layers), directly above the original; several items keep
+        //   their order.
+        // - Each copy is moved by (dx, dy) through its transform (a shape's local transform, made when it has none; a layer's or group's own),
+        //   written as any edit is: a keyed parameter, or any while auto-key is on, gets a key at the current time; an expression is replaced.
+        // - Names: "<name>_copy", then "<name>_copy2", ... (node names are identifiers); a copy of a copy is named from the first name.
+        // - Keys, expressions and tags come along (swatch ties are tags: a copy stays tied to the same swatch). An expression inside a copied
+        //   item that refers to a node of the same item refers to the copy's node; one that refers outside stays as it is.
+        // - Locked items are skipped and counted. Nothing copied: no undo step.
+        DuplicateResult duplicateItems(const std::vector<NodeRef>& nodes, float dx, float dy);
+
         enum class Arrange { BringToFront, BringForward, SendBackward, SendToBack };
         struct ArrangeResult {
             std::size_t moved = 0;     // items whose place changed

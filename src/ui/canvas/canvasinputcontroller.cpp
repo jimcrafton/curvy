@@ -37,6 +37,7 @@ namespace curvy {
     CanvasInputController::CanvasInputController(WorkspaceContext& context, GraphView& graph, PanelsController& panels,
                                                  CommandsController& commands, SettingsController& settings, ToolOptionsPanel& toolOptionsPanel)
         : context_(context), graph_(graph), panels_(panels), commands_(commands), settingsController_(settings), toolOptionsPanel_(toolOptionsPanel) {
+        duplicate_ = createOwned<DuplicateController>(context_.document, graph_.selectionModel());
         connect(commands_.traceActive, [this](CommandsController&, bool& trace) {
             trace = traceToolCurrent();
             return SyncReturn::Handled;
@@ -254,6 +255,33 @@ namespace curvy {
         } else {
             text = std::string(up ? "Moved up " : "Moved down ") + std::to_string(result.moved) + (result.moved == 1 ? " item" : " items");
         }
+        if (result.skipped > 0) {
+            text += ", " + std::to_string(result.skipped) + (result.skipped == 1 ? " locked item left" : " locked items left");
+        }
+        context_.model.say(text);
+    }
+
+    void CanvasInputController::registerDuplicateCommand() {
+        CommandRegistry::Entry& entry = commands_.add(*this, "edit.duplicate", "Duplicate", "Edit", [this] { duplicateSelection(); });
+        entry.enabled = [this] { return context_.model.documentOpen() && !graph_.selectionModel().empty(); };
+        entry.bindings = {{"canvas", vkLetterD, kmCtrl}};
+    }
+
+    void CanvasInputController::duplicateSelection() {
+        if (graph_.selectionModel().empty()) {
+            context_.model.say("Nothing is selected to duplicate");
+            return;
+        }
+        const float offset = float(context_.settings.duplicateOffset);
+        SketchDocument::DuplicateResult result;
+        try {
+            result = duplicate_->duplicateSelection(offset, offset);
+        } catch (const std::exception& problem) {
+            context_.model.say(std::string("Could not duplicate: ") + problem.what());
+            return;
+        }
+        const std::size_t count = result.copies.size();
+        std::string text = count == 0 ? std::string("Nothing duplicated") : "Duplicated " + std::to_string(count) + (count == 1 ? " item" : " items");
         if (result.skipped > 0) {
             text += ", " + std::to_string(result.skipped) + (result.skipped == 1 ? " locked item left" : " locked items left");
         }

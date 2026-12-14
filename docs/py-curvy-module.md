@@ -178,6 +178,14 @@ node of a shape's chain stands for the whole shape; several nodes of one shape c
 is inside them, are left. Returns `(removed, skipped)`. Unlike `remove_node`, which deletes exactly the node given (and raises for a layer's
 own transform or merge), it never leaves half a shape behind.
 
+## Duplicating items: `doc.duplicate_items(items, dx=0, dy=0)`
+
+`doc.duplicate_items(items, dx, dy)` is Duplicate (ED-02, `SketchDocument::duplicateItems`): items are read as `remove_items` reads them;
+each copy goes directly above its original in the same layer or group, moved by `(dx, dy)` through its transform (keys and auto-key as
+any edit), named `<name>_copy`, `<name>_copy2`, ... One undo step; locked ones are left. Returns the copies: a shape's generator node, an
+`Object` for a layer or group. The canvas's repeat of the last move (Ctrl+D after moving the copies) is the editor's, not the document's,
+so scripts pass the offset they want.
+
 ## Arranging items: `doc.arrange(items, how)`, `doc.reorder_items(order, parent=None)`
 
 `doc.arrange(items, how)` is the Arrange commands (ED-05, `SketchDocument::arrangeItems`): `how` is `'front'`, `'forward'`, `'backward'` or

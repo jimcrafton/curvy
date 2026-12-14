@@ -245,6 +245,7 @@ namespace curvy::settingsdialog {
             number("recentLength", 0, 50, [this](double v) { working_.recentLength = int(v); }, [this] { return double(working_.recentLength); });
             number("spaceTap", 100, 1000, [this](double v) { working_.spaceTapMs = int(v); }, [this] { return double(working_.spaceTapMs); });
             number("gridSize", 0.1, 1000, [this](double v) { working_.gridSize = v; }, [this] { return working_.gridSize; });
+            number("duplicateOffset", -1000, 1000, [this](double v) { working_.duplicateOffset = v; }, [this] { return working_.duplicateOffset; });
             number("autosaveMinutes", 1, 120, [this](double v) { working_.autosaveMinutes = int(v); }, [this] { return double(working_.autosaveMinutes); });
 
             colorRow("traceLineHex", "traceLineWell", working_.traceLook.lineColor);

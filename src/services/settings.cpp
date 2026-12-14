@@ -291,6 +291,7 @@ namespace curvy {
             case SettingsPage::Drawing:
                 snapGrid = defaults.snapGrid;
                 gridSize = defaults.gridSize;
+                duplicateOffset = defaults.duplicateOffset;
                 snap = defaults.snap;
                 traceLook = defaults.traceLook;
                 toolDefaultsInDocument = defaults.toolDefaultsInDocument;
@@ -385,6 +386,7 @@ namespace curvy {
         b.push_object();
         flag("snapGrid", snapGrid);
         number("gridSize", gridSize);
+        number("duplicateOffset", duplicateOffset);
         flag("snapEnabled", snap.enabled);
         flag("snapPoints", snap.points);
         flag("snapEdges", snap.edges);
@@ -563,6 +565,7 @@ namespace curvy {
         if (group(root, "drawing", g)) {
             readBool(g, "snapGrid", snapGrid);
             readReal(g, "gridSize", gridSize, 0.001, 1000.0);
+            readReal(g, "duplicateOffset", duplicateOffset, -1000.0, 1000.0);
             readBool(g, "snapEnabled", snap.enabled);
             readBool(g, "snapPoints", snap.points);
             readBool(g, "snapEdges", snap.edges);

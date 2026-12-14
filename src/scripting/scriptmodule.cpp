@@ -1216,6 +1216,25 @@ namespace curvy {
                      }, py::arg("items"),
                      "Deletes shapes (any node of one stands for its whole chain), groups and layers as one undo step, as Delete on the canvas does. "
                      "Locked ones, and those inside a locked layer or group, are left. Returns (removed, skipped).")
+                .def("duplicate_items", [](const ScriptDocument& d, const py::iterable& items, float dx, float dy) {
+                         SketchDocument& doc = d.get();
+                         std::vector<NodeRef> refs;
+                         for (const py::handle item : items) {
+                             refs.push_back(refOf(doc, py::reinterpret_borrow<py::object>(item)));
+                         }
+                         py::list copies;
+                         for (const NodeRef& copy : doc.duplicateItems(refs, dx, dy).copies) {
+                             if (dynamic_cast<const ObjectNode*>(&doc.node(copy)) != nullptr) {
+                                 copies.append(wrapObject(d.guard(), copy));
+                             } else {
+                                 copies.append(wrapNode(doc, copy));
+                             }
+                         }
+                         return copies;
+                     }, py::arg("items"), py::arg("dx") = 0.0f, py::arg("dy") = 0.0f,
+                     "Copies shapes (any node of one stands for its whole chain), groups and layers as Duplicate does: each copy directly above its "
+                     "original, moved by (dx, dy), named '<name>_copy'. One undo step; locked ones are left. Returns the copies (a shape's "
+                     "generator node, an Object for a layer or group).")
                 .def("arrange", [](const ScriptDocument& d, const py::iterable& items, const std::string& how) {
                          SketchDocument& doc = d.get();
                          SketchDocument::Arrange arrange = SketchDocument::Arrange::BringToFront;

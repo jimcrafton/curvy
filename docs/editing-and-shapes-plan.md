@@ -57,7 +57,8 @@ skipped.
 
 - `edit.duplicate` (Ctrl+D): each item is copied into the same parent, right above the original, offset by the nudge distance (settings; 10 px
   default), and the copies become the selection. Repeating Ctrl+D after a move repeats that move (Illustrator's "transform again" behaviour):
-  optional, decide at the step.
+  decided 2026-12-14, yes. When the copies just made are moved (and nothing else changes), the next Ctrl+D on them uses that move instead of
+  the duplicate offset, and keeps it while Ctrl+D is pressed again; any other edit, a selection change or an undo forgets it.
 - One undo step. Document: `SketchDocument::duplicateItems(items, dx, dy)` returning the copies.
 
 ### ED-03 Cut, copy, paste
@@ -153,7 +154,7 @@ TC-16. ED-03 and TC-12 are the largest.
 
 1. **Keys for the new tools.** The toolbox lists Rectangle, Ellipse, Polygon, Star, Line with no keys yet; M is Dimension, B Freehand, V
    Select, P is taken. Proposed: R rectangle, E ellipse, Y polygon, Shift+Y star, \ line (Illustrator's), each checked against the key map.
-2. **Duplicate repeats the last move** (Ctrl+D after moving a copy moves the next copy as much again): yes or no.
+2. **Duplicate repeats the last move** (Ctrl+D after moving a copy moves the next copy as much again): decided 2026-12-14: yes.
 3. **Ungroup of a transformed group:** bake its transform into the items, or refuse.
 4. **The drawn line:** an open path (editable ends later) or the `line` node.
 5. **Several open documents** (not part of this plan, but it shapes paste and later import): stay with one document at a time?

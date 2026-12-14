@@ -1,6 +1,7 @@
 #pragma once
 
 #include "curvy/ui/workspace/commandscontroller.h"
+#include "curvy/ui/canvas/duplicatecontroller.h"
 #include "curvy/ui/graph/graphview.h"
 #include "curvy/ui/tools/guidedrag.h"
 #include "curvy/ui/workspace/panelscontroller.h"
@@ -46,6 +47,8 @@ namespace curvy {
         void registerSelectAllCommand();   // edit.selectAll
         void registerDeleteCommand();      // edit.delete
         void registerArrangeCommands();    // arrange.bringToFront, bringForward, sendBackward, sendToBack
+        void registerDuplicateCommand();   // edit.duplicate (its state: DuplicateController)
+        DuplicateController& duplicates() { return *duplicate_; }
         // edit.delete: deletes the selected items (SketchDocument::removeItems) and empties the selection; says what was done and how many
         // locked items were left.
         void deleteSelection();
@@ -126,6 +129,7 @@ namespace curvy {
         newui::Delegate<CanvasInputController> onFocusReleased;
 
     private:
+        void duplicateSelection();
         bool pressedOnCanvas(const newui::PenState& pen, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         ToolEvent toolEvent(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys, bool secondary) const;
         bool isGraphShown();
@@ -138,6 +142,7 @@ namespace curvy {
         CommandsController& commands_;
         SettingsController& settingsController_;
         ToolOptionsPanel& toolOptionsPanel_;   // owned by the root view, made before this
+        DuplicateController* duplicate_ = nullptr;   // owned by this
 
         newui::Point pointer_;
         bool pointerKnown_ = false;

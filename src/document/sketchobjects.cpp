@@ -13,8 +13,11 @@
 
 #include <jitnodes/graph/network.h>
 #include <jitnodes/graph/serialize.h>
+#include <jitnodes/graph/subnet.h>
+#include <jitnodes/geo/geometry.h>
 
 #include <algorithm>
+#include <cctype>
 #include <initializer_list>
 #include <iterator>
 #include <map>
@@ -920,6 +923,162 @@ namespace curvy {
             writeShapeColor(*this, generator, LookKind::Stroke, fill);
         }
         commitGraphEdit(before, "Swap Fill and Stroke");
+    }
+
+    namespace {
+        // Authored geometry (a drawn stroke) holds the shape key stamped with the uid of the node it was drawn into; a pasted node has a new uid,
+        // so its keys are stamped again (keeping any "#local" part), or picking the copy would find the original. Inside subnets as well.
+        void restampShapeKeys(Network& network, NodeId id) {
+            jitnodes::Node& target = network.node(id);
+            for (const std::string& name : target.geometryNames()) {
+                const jitnodes::GeometryHandle& held = target.geometryParam(name);
+                if (!held || !held->hasShapeKeys()) {
+                    continue;
+                }
+                auto restamped = std::make_shared<jitnodes::Geometry>(*held);
+                for (std::size_t prim = 0; prim < restamped->primitiveCount(); ++prim) {
+                    const std::string key = restamped->shapeKey(prim);
+                    if (key.empty()) {
+                        continue;
+                    }
+                    const std::size_t hash = key.find('#', key.rfind('/') == std::string::npos ? 0 : key.rfind('/'));
+                    restamped->setShapeKey(prim, network.keyPrefix() + target.uidText() + (hash == std::string::npos ? std::string() : key.substr(hash)));
+                }
+                target.setGeometryParam(name, restamped);
+            }
+            if (auto* subnet = dynamic_cast<jitnodes::SubnetNode*>(&target)) {
+                for (const NodeId inner : subnet->network().nodeIds()) {
+                    restampShapeKeys(subnet->network(), inner);
+                }
+            }
+        }
+
+        // "<name>_copy", then "<name>_copy2", ...: the first free in `network`, from the name without any "_copy<n>" of its own. A name may
+        // hold characters a rename refuses ("Freehand Path"): those become underscores.
+        std::string copyName(const Network& network, const std::string& name) {
+            std::string base;
+            for (const char c : name) {
+                base += std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_' ? c : '_';
+            }
+            if (base.empty() || std::isdigit(static_cast<unsigned char>(base.front())) != 0) {
+                base.insert(base.begin(), '_');
+            }
+            const std::size_t at = base.rfind("_copy");
+            if (at != std::string::npos && at > 0 &&
+                std::all_of(base.begin() + std::ptrdiff_t(at + 5), base.end(), [](char c) { return std::isdigit(static_cast<unsigned char>(c)) != 0; })) {
+                base.erase(at);
+            }
+            for (std::size_t n = 1;; ++n) {
+                const std::string candidate = base + "_copy" + (n == 1 ? std::string() : std::to_string(n));
+                if (network.findNode(candidate) == jitnodes::invalidNodeId) {
+                    return candidate;
+                }
+            }
+        }
+    }
+
+    SketchDocument::DuplicateResult SketchDocument::duplicateItems(const std::vector<NodeRef>& nodes, float dx, float dy) {
+        const auto isObject = [this](const NodeRef& ref) { return hasNode(ref) && dynamic_cast<const ObjectNode*>(&node(ref)) != nullptr; };
+        std::set<NodeRef> items;
+        for (const NodeRef& ref : nodes) {
+            const NodeRef item = itemOf(ref);
+            if (item.valid()) {
+                items.insert(item);
+            }
+        }
+        const auto goesWithParent = [this, &items](const NodeRef& item) {
+            for (NodeRef owner = parentOfScope(item.scope); owner.valid() && hasNode(owner); owner = parentOfScope(owner.scope)) {
+                if (items.count(owner) != 0 && !lockedWithin(owner)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        DuplicateResult result;
+        // The items to copy, by the layer or group whose merge holds them (kNoNode: the document's layers).
+        std::map<NodeRef, std::set<NodeRef>> byParent;
+        for (const NodeRef& item : items) {
+            if (goesWithParent(item)) {
+                continue;
+            }
+            // The graph view's copy refuses layers and groups; here they are what is copied, so only a shape's nodes are asked.
+            const std::vector<NodeRef> parts = isObject(item) ? std::vector<NodeRef>() : shapeChainOf(*this, item);
+            const bool refused = std::any_of(parts.begin(), parts.end(), [this](const NodeRef& part) { return !refuseGraphCopy(part).empty(); });
+            if (lockedWithin(item) || refused) {
+                ++result.skipped;
+                continue;
+            }
+            byParent[item.scope == 0 ? kNoNode : parentOfScope(item.scope)].insert(item);
+        }
+        if (byParent.empty()) {
+            return result;
+        }
+
+        std::size_t shapes = 0;
+        std::size_t groups = 0;
+        std::size_t layers = 0;
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        for (const auto& [parent, copying] : byParent) {
+            Network* net = &network();
+            NodeId merge = objecttree::rootMergeOf(*net);
+            if (parent.valid()) {
+                ObjectNode& owner = static_cast<ObjectNode&>(node(parent));
+                net = &owner.network();
+                merge = owner.mergeId();
+            }
+            const std::uint32_t scope = parent.valid() ? scopeOfSubnet(parent) : 0;
+            std::vector<NodeId> order;
+            for (const NodeRef& item : itemsOf(parent)) {
+                order.push_back(item.id);
+                if (copying.count(item) == 0) {
+                    continue;
+                }
+                const bool object = isObject(item);
+                std::vector<jitnodes::NodeClip> clips;
+                for (const NodeRef& part : object ? std::vector<NodeRef>{item} : shapeChainOf(*this, item)) {
+                    clips.push_back(jitnodes::copyNode(*net, part.id));
+                }
+                const std::vector<NodeId> added = jitnodes::pasteNodes(*net, clips);
+                for (const NodeId id : added) {
+                    jitnodes::Node& copy = net->node(id);
+                    if (copy.hasPosition()) {
+                        copy.setPosition(copy.posX() + 30.0f, copy.posY() + 30.0f);
+                    }
+                    restampShapeKeys(*net, id);
+                }
+                // The copy's first node is what names it (a shape's generator, the object itself); its last goes into the merge.
+                const NodeRef named(scope, added.front());
+                net->renameNode(named.id, copyName(*net, node(object ? item : shapeOf(*this, item)).name()));
+                order.push_back(added.back());
+                result.copies.push_back(named);
+                if (!object) {
+                    ++shapes;
+                } else if (node(item).hasTag(layerTag)) {
+                    ++layers;
+                } else {
+                    ++groups;
+                }
+            }
+            objecttree::setMergeInputs(*net, merge, order);
+        }
+        // After the merges are set: a shape's new local transform takes the generator's place in what consumes it.
+        if (dx != 0.0f || dy != 0.0f) {
+            for (const NodeRef& copy : result.copies) {
+                const NodeRef xform = isObject(copy) ? objectXformRef(*this, copy) : ensureLocalTransformLive(copy);
+                jitnodes::Network& net = networkOf(xform.scope);
+                writeGraphFloat(xform, "tx", net.paramValue(xform.id, "tx") + dx);
+                writeGraphFloat(xform, "ty", net.paramValue(xform.id, "ty") + dy);
+            }
+        }
+        const std::size_t count = result.copies.size();
+        std::string description = "Duplicate";
+        if (count > 1) {
+            const char* kind = shapes == count ? " shapes" : groups == count ? " groups" : layers == count ? " layers" : " items";
+            description += " " + std::to_string(count) + kind;
+        }
+        commitGraphEdit(before, description);
+        return result;
     }
 
     void SketchDocument::setShapeTransform(const NodeRef& from, const std::map<std::string, float>& values) {

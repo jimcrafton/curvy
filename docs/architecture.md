@@ -59,6 +59,12 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   last node of its chain). `reorderItems(parent, order)` sets them; `reorderChildren` (layers and groups only) goes through it and leaves
   the shapes where they are. `arrangeItems(nodes, how)` reads items as `removeItems` does and moves them within their own parent's merge,
   every parent in one undo step; the canvas's `arrange.*` commands call it.
+- **Duplicating items** (ED-02): `SketchDocument::duplicateItems(nodes, dx, dy)` reads items as `removeItems` does, copies each with
+  jitnodes `copyNode` / `pasteNodes` into its own network (expressions among the copied nodes follow the copies; a group's or layer's
+  subnet comes whole), renames it `<name>_copy`, puts it into the merge directly above its original and moves it through its transform
+  (`writeGraphFloat`, so keys and auto-key apply), all in one undo step. The canvas's `edit.duplicate` goes through `DuplicateController`
+  (a `newui::Component` the `CanvasInputController` owns), which selects the copies and watches the next step (`afterEdit`, the undo
+  depth, the selection): when it only moved the copies, the next Duplicate of them uses their whole offset from the originals.
 - After a graph change `graphChanged()` marks the document modified, updates its views and fires `onGraphChanged`. Other events:
   `onTimeMoved`, `beforeRemove` / `afterRemove` (`GraphDocument`), `onGuidesChanged`, `onTimelineChanged`, `onTraceChanged`,
   `onPalettesChanged` (`SketchDocument`). Views subscribe to these; nothing refreshes a view by hand.

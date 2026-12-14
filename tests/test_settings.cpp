@@ -28,6 +28,7 @@ namespace {
         changed.eraserEnd = Settings::EraserAction::Undo;
         changed.snapGrid = true;
         changed.gridSize = 12.5;
+        changed.duplicateOffset = -4.5;
         changed.snap = {false, false, false, true, false, false, true};
         changed.traceLook.lineColor = 0x112233;
         changed.traceLook.lineOpacity = 0.5;
@@ -101,6 +102,7 @@ TEST(SettingsFile, EverySettingRoundTrips) {
     EXPECT_EQ(Settings::EraserAction::Undo, back.eraserEnd);
     EXPECT_TRUE(back.snapGrid);
     EXPECT_EQ(12.5, back.gridSize);
+    EXPECT_EQ(-4.5, back.duplicateOffset);
     EXPECT_FALSE(back.snap.enabled);
     EXPECT_FALSE(back.snap.points);
     EXPECT_FALSE(back.snap.edges);

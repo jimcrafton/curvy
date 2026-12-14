@@ -917,6 +917,7 @@ namespace curvy {
         input_->registerSelectAllCommand();
         input_->registerDeleteCommand();
         input_->registerArrangeCommands();
+        input_->registerDuplicateCommand();
         CommandRegistry::Entry& palette = commands_->add(*this, "app.commandPalette", "Command palette...", "Edit", [this] { openPalette(std::string()); });
         palette.allowedWhileBusy = true;
         palette.bindings = {{"global", vkLetterP, kmCtrl | kmShift}};
