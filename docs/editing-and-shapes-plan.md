@@ -158,7 +158,7 @@ TC-16. ED-03 and TC-12 are the largest.
 1. **Keys for the new tools.** The toolbox lists Rectangle, Ellipse, Polygon, Star, Line with no keys yet; M is Dimension, B Freehand, V
    Select, P is taken. Proposed: R rectangle, E ellipse, Y polygon, Shift+Y star, \ line (Illustrator's), each checked against the key map.
 2. **Duplicate repeats the last move** (Ctrl+D after moving a copy moves the next copy as much again): decided 2026-12-14: yes.
-3. **Ungroup of a transformed group:** bake its transform into the items, or refuse.
+3. **Ungroup of a transformed group:** decided 2026-12-14: a plain group just goes; a static transform goes into each item's transform offset (AN-16); an animated one rewrites the items' keys (exact, else every frame), checked at every frame, else refused and logged (`docs/animation-layers-plan.md`, section 2).
 4. **The drawn line:** an open path (editable ends later) or the `line` node.
 5. **Several open documents** (not part of this plan, but it shapes paste and later import): stay with one document at a time?
 

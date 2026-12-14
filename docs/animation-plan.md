@@ -159,3 +159,5 @@ Tasks
 ## 9. Source material
 
 `animation-checklist.md` (inventory with file references); curvy `docs/ui-design.md`, `design.md`, `native-format.md`, `asset-manager-plan.md`; jitnodes `docs/architecture.md`, `geometryFiles.md`; newui `include/newui/animation.h`; `main` branch `src/timelinebar.cpp`.
+
+Transform offsets (zero out) and animation layers are planned in `docs/animation-layers-plan.md` (AN-16 to AN-19).
