@@ -241,6 +241,24 @@ TEST_F(SelectScrubTest, thePointerIsHiddenWhileScrubbingAndPutBackHoweverTheScru
         EXPECT_FLOAT_EQ(down.y, now.y) << how;
     };
 
+    {   // DIAG-TEMP
+        const newui::Point p0 = input.pointerScreenPosition();
+        EXPECT_FLOAT_EQ(down.x, p0.x) << "DIAG read right after set";
+        movedAway();
+        const newui::Point p1 = input.pointerScreenPosition();
+        EXPECT_FLOAT_EQ(down.x + 25.0f, p1.x) << "DIAG moved";
+        input.setPointerScreenPosition(down);
+        const newui::Point p2 = input.pointerScreenPosition();
+        EXPECT_FLOAT_EQ(down.x, p2.x) << "DIAG set back";
+        input.hidePointer();
+        input.setPointerScreenPosition(newui::Point(down.x + 7.0f, down.y));
+        const newui::Point p3 = input.pointerScreenPosition();
+        EXPECT_FLOAT_EQ(down.x + 7.0f, p3.x) << "DIAG set while hidden";
+        input.setPointerScreenPosition(down);
+        input.showPointer();
+        const newui::Point p4 = input.pointerScreenPosition();
+        EXPECT_FLOAT_EQ(down.x, p4.x) << "DIAG after show";
+    }
     restOn(100.0, 100.0);
     EXPECT_FALSE(input.pointerHidden()) << "the chip alone does not hide it";
     ASSERT_TRUE(keyDown(newui::vkLetterO));
