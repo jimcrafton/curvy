@@ -1,0 +1,379 @@
+#include "curvy/document/sketchdocument.h"
+
+#include "curvy/document/objectnode.h"
+#include "curvy/document/selectionmodel.h"
+#include "curvy/document/shapegeometry.h"
+#include "curvy/document/swatchpalettes.h"
+
+#include <jitnodes/geo/geometry.h>
+#include <jitnodes/graph/network.h>
+#include <jitnodes/graph/serialize.h>
+
+#include <json5/json5.hpp>
+#include <json5/json5_builder.hpp>
+#include <json5/json5_input.hpp>
+#include <json5/json5_output.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <iomanip>
+#include <sstream>
+#include <stdexcept>
+
+namespace curvy {
+
+    namespace {
+        const char* const kItemsMarker = "curvy-items 1";
+
+        struct CopiedItem {
+            std::string kind;
+            std::vector<jitnodes::NodeClip> clips;
+        };
+
+        struct CopiedItems {
+            bool hasBounds = false;
+            double bounds[4] = {0.0, 0.0, 0.0, 0.0};
+            std::vector<CopiedItem> items;
+        };
+
+        bool member(const json5::value& object, const char* key, json5::value& out) {
+            if (!object.is_object()) {
+                return false;
+            }
+            for (auto [name, child] : json5::object_view(object)) {
+                if (std::string(name) == key) {
+                    out = child;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // The json5 part of copyItems text; false when the text does not start with the marker line.
+        bool bodyOf(const std::string& text, std::string& body) {
+            const std::string marker = kItemsMarker;
+            if (text.compare(0, marker.size(), marker) != 0) {
+                return false;
+            }
+            const std::size_t rest = marker.size();
+            if (rest < text.size() && text[rest] != '\n' && text[rest] != '\r') {
+                return false;
+            }
+            body = text.substr(rest);
+            return true;
+        }
+
+        // Reads copyItems text; false when it is no such text, throws std::runtime_error when it is one but damaged.
+        bool readCopiedItems(const std::string& text, CopiedItems& out, bool withClips) {
+            std::string body;
+            if (!bodyOf(text, body)) {
+                return false;
+            }
+            json5::document parsed;
+            if (json5::from_string(body, parsed)) {
+                throw std::runtime_error("the copied items are damaged");
+            }
+            const json5::value root = parsed;
+            json5::value part;
+            if (member(root, "bounds", part)) {
+                const json5::array_view list(part);
+                if (!list.is_valid() || list.size() != 4) {
+                    throw std::runtime_error("the copied items' bounds are damaged");
+                }
+                for (std::size_t i = 0; i < 4; ++i) {
+                    if (!list[i].is_number() || !std::isfinite(list[i].get<double>())) {
+                        throw std::runtime_error("the copied items' bounds are damaged");
+                    }
+                    out.bounds[i] = list[i].get<double>();
+                }
+                out.hasBounds = true;
+            }
+            if (!member(root, "items", part) || !part.is_array()) {
+                throw std::runtime_error("the copied items have no item list");
+            }
+            for (const json5::value& entry : json5::array_view(part)) {
+                json5::value kind;
+                json5::value nodes;
+                if (!member(entry, "kind", kind) || !kind.is_string() || !member(entry, "nodes", nodes) || !nodes.is_string()) {
+                    throw std::runtime_error("a copied item is damaged");
+                }
+                CopiedItem item;
+                item.kind = kind.get_c_str();
+                if (item.kind != "shape" && item.kind != "group" && item.kind != "layer") {
+                    throw std::runtime_error("a copied item is of an unknown kind '" + item.kind + "'");
+                }
+                if (withClips) {
+                    item.clips = jitnodes::clipsFromText(nodes.get_c_str());
+                    if (item.clips.empty()) {
+                        throw std::runtime_error("a copied item has no nodes");
+                    }
+                }
+                out.items.push_back(std::move(item));
+            }
+            return true;
+        }
+
+        unsigned byte(float channel) { return unsigned(std::lround(std::clamp(channel, 0.0f, 1.0f) * 255.0f)); }
+
+        // Unties the swatch ties of `node` (and of what a subnet holds) that this document cannot honour: no swatch with that link, or one
+        // of another colour than the row's.
+        void checkSwatchTies(const std::vector<Palette>& palettes, jitnodes::Node& node) {
+            const std::vector<std::string> tags = node.tags();
+            for (const std::string& tag : tags) {
+                std::uint32_t link = 0;
+                std::string group;
+                if (!swatchlinks::parse(tag, link, group)) {
+                    continue;
+                }
+                bool honoured = false;
+                swatchlinks::Channels channels;
+                if (swatchlinks::channels(node, group, channels)) {
+                    for (const Palette& palette : palettes) {
+                        for (const Swatch& swatch : palette.swatches) {
+                            if (swatch.link == link && byte(swatch.r) == byte(node.baseFloat(channels.r)) &&
+                                byte(swatch.g) == byte(node.baseFloat(channels.g)) && byte(swatch.b) == byte(node.baseFloat(channels.b))) {
+                                honoured = true;
+                            }
+                        }
+                    }
+                }
+                if (!honoured) {
+                    swatchlinks::untie(node, group);
+                }
+            }
+            if (jitnodes::Network* inner = node.isAssetInstance() ? nullptr : node.childNetwork()) {
+                for (const jitnodes::NodeId id : inner->nodeIds()) {
+                    checkSwatchTies(palettes, inner->node(id));
+                }
+            }
+        }
+    }
+
+    bool SketchDocument::isCopiedItems(const std::string& text) {
+        std::string body;
+        return bodyOf(text, body);
+    }
+
+    bool SketchDocument::copiedItemsBounds(const std::string& text, double& x0, double& y0, double& x1, double& y1) {
+        CopiedItems copied;
+        try {
+            if (!readCopiedItems(text, copied, false) || !copied.hasBounds) {
+                return false;
+            }
+        } catch (const std::exception&) {
+            return false;
+        }
+        x0 = copied.bounds[0];
+        y0 = copied.bounds[1];
+        x1 = copied.bounds[2];
+        y1 = copied.bounds[3];
+        return true;
+    }
+
+    bool SketchDocument::itemsBounds(const std::vector<NodeRef>& items, double& x0, double& y0, double& x1, double& y1) {
+        std::set<std::uint32_t> uids;
+        for (const NodeRef& item : items) {
+            if (!hasNode(item)) {
+                continue;
+            }
+            if (dynamic_cast<const ObjectNode*>(&node(item)) != nullptr) {
+                uids.insert(node(item).uid());
+                continue;
+            }
+            for (const NodeRef& part : shapeChainOf(*this, item)) {
+                uids.insert(node(part).uid());
+            }
+        }
+        const jitnodes::GeometryHandle drawn = uids.empty() ? nullptr : artwork();
+        if (drawn == nullptr) {
+            return false;
+        }
+        bool any = false;
+        const ShapeGeometry shapeGeometry(*drawn);
+        for (const jitnodes::ShapeRange& shape : drawn->shapes()) {
+            if (shape.key.empty()) {
+                continue;
+            }
+            const std::vector<std::uint32_t> keyUids = uidsOfShapeKey(std::string(shape.key));
+            if (std::none_of(keyUids.begin(), keyUids.end(), [&uids](std::uint32_t uid) { return uids.count(uid) != 0; })) {
+                continue;
+            }
+            const BLPath path = shapeGeometry.path(shape, 0.0, 0.0, 1.0);
+            BLBox one;
+            if (path.is_empty() || path.get_bounding_box(&one) != BL_SUCCESS) {
+                continue;
+            }
+            if (!any) {
+                x0 = one.x0;
+                y0 = one.y0;
+                x1 = one.x1;
+                y1 = one.y1;
+                any = true;
+            } else {
+                x0 = (std::min)(x0, one.x0);
+                y0 = (std::min)(y0, one.y0);
+                x1 = (std::max)(x1, one.x1);
+                y1 = (std::max)(y1, one.y1);
+            }
+        }
+        return any;
+    }
+
+    std::string SketchDocument::copyItems(const std::vector<NodeRef>& nodes) {
+        const std::set<NodeRef> wanted = topItems(nodes, false);
+        if (wanted.empty()) {
+            return std::string();
+        }
+        // Bottom first in the document's order: through the layers, and into each layer or group that is not copied whole.
+        std::vector<NodeRef> ordered;
+        const std::function<void(const NodeRef&)> collect = [&](const NodeRef& parent) {
+            for (const NodeRef& item : itemsOf(parent)) {
+                if (wanted.count(item) != 0) {
+                    ordered.push_back(item);
+                } else if (dynamic_cast<const ObjectNode*>(&node(item)) != nullptr) {
+                    collect(item);
+                }
+            }
+        };
+        collect(kNoNode);
+
+        json5::document out;
+        json5::builder b(out);
+        b.push_object();
+        std::vector<NodeRef> drawn;
+        for (const NodeRef& item : ordered) {
+            drawn.push_back(dynamic_cast<const ObjectNode*>(&node(item)) != nullptr ? item : shapeOf(*this, item));
+        }
+        double x0 = 0.0;
+        double y0 = 0.0;
+        double x1 = 0.0;
+        double y1 = 0.0;
+        if (itemsBounds(drawn, x0, y0, x1, y1)) {
+            b.push_array();
+            b += json5::value(x0);
+            b += json5::value(y0);
+            b += json5::value(x1);
+            b += json5::value(y1);
+            b["bounds"] = b.pop();
+        }
+        b.push_array();
+        for (const NodeRef& item : ordered) {
+            const jitnodes::Network& net = networkOf(item.scope);
+            const jitnodes::Node& found = node(item);
+            const bool object = dynamic_cast<const ObjectNode*>(&found) != nullptr;
+            std::vector<jitnodes::NodeClip> clips;
+            for (const NodeRef& part : object ? std::vector<NodeRef>{item} : shapeChainOf(*this, item)) {
+                clips.push_back(jitnodes::copyNode(net, part.id));
+            }
+            b.push_object();
+            b["kind"] = b.new_string(!object ? "shape" : found.hasTag(layerTag) ? "layer" : "group");
+            b["nodes"] = b.new_string(jitnodes::clipsToText(clips));
+            b += b.pop();
+        }
+        b["items"] = b.pop();
+        b.pop();
+        json5::writer_params params;
+        std::ostringstream os;
+        os << std::setprecision(9);
+        json5::to_stream(os, out, params);
+        return std::string(kItemsMarker) + "\n" + os.str();
+    }
+
+    SketchDocument::CutResult SketchDocument::cutItems(const std::vector<NodeRef>& nodes) {
+        CutResult result;
+        std::vector<NodeRef> cutting;
+        for (const NodeRef& item : topItems(nodes, true)) {
+            if (lockedWithin(item)) {
+                ++result.skipped;
+            } else {
+                cutting.push_back(item);
+            }
+        }
+        if (cutting.empty()) {
+            return result;
+        }
+        result.text = copyItems(cutting);
+        const std::size_t mark = undoStack().depth();
+        result.cut = removeItems(cutting).removed;
+        if (undoStack().depth() > mark) {
+            const std::string removed = undoStack().undoDescription();   // "Delete" or "Delete 3 shapes"
+            undoStack().mergeSince(mark, "Cut" + removed.substr(std::string("Delete").size()));
+        }
+        return result;
+    }
+
+    std::vector<NodeRef> SketchDocument::pasteItems(const std::string& text, const NodeRef& parent, float dx, float dy) {
+        CopiedItems copied;
+        if (!readCopiedItems(text, copied, true) || copied.items.empty()) {
+            return {};
+        }
+        const bool intoParent = std::any_of(copied.items.begin(), copied.items.end(), [](const CopiedItem& item) { return item.kind != "layer"; });
+        ObjectNode* owner = nullptr;
+        if (intoParent) {
+            owner = hasNode(parent) ? dynamic_cast<ObjectNode*>(&node(parent)) : nullptr;
+            if (owner == nullptr) {
+                throw std::runtime_error("shapes and groups are pasted into a layer or group");
+            }
+            if (lockedWithin(parent)) {
+                throw std::runtime_error("the layer or group to paste into is locked");
+            }
+        }
+
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        std::vector<NodeRef> pasted;
+        std::size_t shapes = 0;
+        std::size_t groups = 0;
+        std::size_t layers = 0;
+        try {
+            for (const CopiedItem& item : copied.items) {
+                const bool layer = item.kind == "layer";
+                jitnodes::Network& net = layer ? network() : owner->network();
+                const jitnodes::NodeId merge = layer ? objecttree::rootMergeOf(net) : owner->mergeId();
+                const std::uint32_t scope = layer ? 0 : scopeOfSubnet(parent);
+                const std::vector<jitnodes::NodeId> added = jitnodes::pasteNodes(net, item.clips);
+                for (const jitnodes::NodeId id : added) {
+                    checkSwatchTies(palettes_, net.node(id));
+                }
+                const ObjectNode* object = dynamic_cast<const ObjectNode*>(&net.node(added.front()));
+                const bool fits = item.kind == "shape" ? object == nullptr : object != nullptr && object->hasTag(layer ? layerTag : groupTag);
+                if (!fits) {
+                    throw std::runtime_error("a copied " + item.kind + " holds something else");
+                }
+                std::vector<jitnodes::NodeId> order = objecttree::mergeInputs(net, merge);
+                order.push_back(added.back());
+                objecttree::setMergeInputs(net, merge, order);
+                pasted.push_back(NodeRef(scope, added.front()));
+                ++(item.kind == "shape" ? shapes : layer ? layers : groups);
+            }
+            double mx = dx;
+            double my = dy;
+            double x0 = 0.0;
+            double y0 = 0.0;
+            double x1 = 0.0;
+            double y1 = 0.0;
+            if (copied.hasBounds && itemsBounds(pasted, x0, y0, x1, y1)) {
+                mx = copied.bounds[0] + double(dx) - x0;
+                my = copied.bounds[1] + double(dy) - y0;
+            }
+            // What is left of an in-place paste is rounding: it does not give a shape a local transform of its own.
+            mx = std::abs(mx) < 1e-3 ? 0.0 : mx;
+            my = std::abs(my) < 1e-3 ? 0.0 : my;
+            // After the merges are set: a shape's new local transform takes the generator's place in what consumes it.
+            for (const NodeRef& item : pasted) {
+                moveItemBy(item, float(mx), float(my));
+            }
+        } catch (...) {
+            restoreGraph(before);
+            throw;
+        }
+        const std::size_t count = pasted.size();
+        std::string description = "Paste";
+        if (count > 1) {
+            const char* kind = shapes == count ? " shapes" : groups == count ? " groups" : layers == count ? " layers" : " items";
+            description += " " + std::to_string(count) + kind;
+        }
+        commitGraphEdit(before, description);
+        return pasted;
+    }
+}
