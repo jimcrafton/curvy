@@ -13,8 +13,6 @@
 
 #include <jitnodes/graph/network.h>
 #include <jitnodes/graph/serialize.h>
-#include <jitnodes/graph/subnet.h>
-#include <jitnodes/geo/geometry.h>
 
 #include <algorithm>
 #include <cctype>
@@ -926,33 +924,6 @@ namespace curvy {
     }
 
     namespace {
-        // Authored geometry (a drawn stroke) holds the shape key stamped with the uid of the node it was drawn into; a pasted node has a new uid,
-        // so its keys are stamped again (keeping any "#local" part), or picking the copy would find the original. Inside subnets as well.
-        void restampShapeKeys(Network& network, NodeId id) {
-            jitnodes::Node& target = network.node(id);
-            for (const std::string& name : target.geometryNames()) {
-                const jitnodes::GeometryHandle& held = target.geometryParam(name);
-                if (!held || !held->hasShapeKeys()) {
-                    continue;
-                }
-                auto restamped = std::make_shared<jitnodes::Geometry>(*held);
-                for (std::size_t prim = 0; prim < restamped->primitiveCount(); ++prim) {
-                    const std::string key = restamped->shapeKey(prim);
-                    if (key.empty()) {
-                        continue;
-                    }
-                    const std::size_t hash = key.find('#', key.rfind('/') == std::string::npos ? 0 : key.rfind('/'));
-                    restamped->setShapeKey(prim, network.keyPrefix() + target.uidText() + (hash == std::string::npos ? std::string() : key.substr(hash)));
-                }
-                target.setGeometryParam(name, restamped);
-            }
-            if (auto* subnet = dynamic_cast<jitnodes::SubnetNode*>(&target)) {
-                for (const NodeId inner : subnet->network().nodeIds()) {
-                    restampShapeKeys(subnet->network(), inner);
-                }
-            }
-        }
-
         // "<name>_copy", then "<name>_copy2", ...: the first free in `network`, from the name without any "_copy<n>" of its own. A name may
         // hold characters a rename refuses ("Freehand Path"): those become underscores.
         std::string copyName(const Network& network, const std::string& name) {
@@ -1045,7 +1016,6 @@ namespace curvy {
                     if (copy.hasPosition()) {
                         copy.setPosition(copy.posX() + 30.0f, copy.posY() + 30.0f);
                     }
-                    restampShapeKeys(*net, id);
                 }
                 // The copy's first node is what names it (a shape's generator, the object itself); its last goes into the merge.
                 const NodeRef named(scope, added.front());
