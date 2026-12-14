@@ -55,6 +55,10 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   with its contents; locked ones and those in a locked object are left and counted) and deletes them with `removeGraphNodes(refs,
   description)`, one step named "Delete" / "Delete 3 shapes". The canvas's `edit.delete` calls it and empties the selection; the
   Outline, graph view and canvas follow through `onGraphChanged` and the selection model.
+- **Arranging items** (ED-05): an object's merge inputs are its z-order, bottom first; `itemsOf(parent)` lists them (each shape by the
+  last node of its chain). `reorderItems(parent, order)` sets them; `reorderChildren` (layers and groups only) goes through it and leaves
+  the shapes where they are. `arrangeItems(nodes, how)` reads items as `removeItems` does and moves them within their own parent's merge,
+  every parent in one undo step; the canvas's `arrange.*` commands call it.
 - After a graph change `graphChanged()` marks the document modified, updates its views and fires `onGraphChanged`. Other events:
   `onTimeMoved`, `beforeRemove` / `afterRemove` (`GraphDocument`), `onGuidesChanged`, `onTimelineChanged`, `onTraceChanged`,
   `onPalettesChanged` (`SketchDocument`). Views subscribe to these; nothing refreshes a view by hand.

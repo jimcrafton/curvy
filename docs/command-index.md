@@ -257,10 +257,10 @@ These work in the graph view; `D B F R G U E X` are also bare hotkeys there (no 
 | `color.swap` | Swap fill and stroke of the selected shapes (one undo step), or of the next shape; the card's Swap button | X (canvas) | wired |
 | `edit.duplicate` | Duplicate | Object ring D | dimmed |
 | `edit.delete` | Delete the selected items (shapes, groups, layers) as one undo step and empty the selection; locked ones are left and counted (`SketchDocument::removeItems`, ED-01). With another tool than Select the keys stay that tool's (the trace tools delete trace shapes); the graph view keeps its own Delete for nodes | Delete, Backspace (canvas, Select tool); Object ring X | wired |
-| `arrange.bringToFront` | Bring to front | Arrange ring F | dimmed |
-| `arrange.bringForward` | Bring forward | Arrange ring W | dimmed |
-| `arrange.sendBackward` | Send backward | Arrange ring B | dimmed |
-| `arrange.sendToBack` | Send to back | Arrange ring K | dimmed |
+| `arrange.bringToFront` | Bring to front: the selected items go above everything in their own layer or group (layers above the layers), keeping their order; one undo step; locked ones are left (`SketchDocument::arrangeItems`, ED-05) | Ctrl+Shift+] (canvas); Arrange ring F | wired |
+| `arrange.bringForward` | Bring forward: each selected item passes the next item above it that is not selected | Ctrl+] (canvas); Arrange ring W | wired |
+| `arrange.sendBackward` | Send backward: each selected item passes the next item below it that is not selected | Ctrl+[ (canvas); Arrange ring B | wired |
+| `arrange.sendToBack` | Send to back: the selected items go below everything in their own layer or group | Ctrl+Shift+[ (canvas); Arrange ring K | wired |
 
 ## Keys and gestures that are not commands
 

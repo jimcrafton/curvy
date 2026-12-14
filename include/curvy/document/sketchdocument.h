@@ -243,8 +243,13 @@ namespace curvy {
         // Moves a group under `parent` (a layer or another group, not itself or something inside it) at position `index` among its children
         // (clamped). The node gets a new id; expressions that refer to it by name are not followed.
         NodeRef moveGroup(const NodeRef& group, const NodeRef& parent, std::size_t index);
-        // `order` is a permutation of the children of `parent`.
+        // `order` is a permutation of the children (layers or groups) of `parent`; the shapes among them keep their places. One undo step
+        // through reorderItems.
         void reorderChildren(const NodeRef& parent, const std::vector<NodeRef>& order);
+        // `order` is a permutation of itemsOf(parent): its shapes (the last node of each chain), groups and layers, bottom first. One undo
+        // step, "Reorder"; nothing when the order is the same. Throws std::runtime_error when `parent` is no layer or group (kNoNode: the
+        // document's layers) or `order` is not a permutation.
+        void reorderItems(const NodeRef& parent, const std::vector<NodeRef>& order);
         void reorderLayers(const std::vector<NodeRef>& order) { reorderChildren(kNoNode, order); }
         // Layer1 (Group1, Group2), Layer2 (Group3), Layer3 (GroupA), no shapes; as one undo step.
         void buildSampleLayers();
@@ -275,6 +280,18 @@ namespace curvy {
         // - Expressions that referred to a deleted node are left as they are and show their error, as a delete in the graph view does.
         // Undo puts everything back as it was, keys included.
         RemoveResult removeItems(const std::vector<NodeRef>& nodes);
+
+        enum class Arrange { BringToFront, BringForward, SendBackward, SendToBack };
+        struct ArrangeResult {
+            std::size_t moved = 0;     // items whose place changed
+            std::size_t skipped = 0;   // locked items, or items in a locked layer or group, left where they are
+        };
+        // ED-05: moves the items `nodes` stand for (as removeItems reads them) up or down among the items of their own layer or group
+        // (layers among the layers), never into another one. Forward and backward pass the next item that is not moved; front and back go
+        // past all of them. Several items of one parent keep their order among themselves; items of several parents move in each. One undo
+        // step for all: "Bring to Front", "Bring Forward", "Send Backward", "Send to Back". Nothing moves (already there, locked, or no
+        // item): no undo step.
+        ArrangeResult arrangeItems(const std::vector<NodeRef>& nodes, Arrange how);
 
         // ---- Node operations of the graph view ----
         // Each is one undo step and throws std::runtime_error when refused.
@@ -482,6 +499,11 @@ namespace curvy {
         bool writeToFile(const std::string& path) override;
 
     private:
+        // The item (a shape's last node, a layer or group) `node` stands for, or kNoNode; see removeItems.
+        NodeRef itemOf(const NodeRef& node);
+        // The item is locked, or a layer or group it is in is.
+        bool lockedWithin(const NodeRef& item);
+        void setItemOrder(const NodeRef& parent, const std::vector<NodeRef>& order, const std::string& description);
         // Locks the document for as long as it lives, so readFromFile / writeToFile set it first and release it on the way out.
         class LockGuard {
         public:

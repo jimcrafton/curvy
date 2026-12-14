@@ -167,6 +167,46 @@ TEST_F(CanvasSelectTest, deleteStaysWithOtherToolsAndTextFields) {
     EXPECT_TRUE(window().document().hasNode(look_));
 }
 
+TEST_F(CanvasSelectTest, theArrangeKeysMoveTheSelectedShapeWithinItsLayer) {
+    newui::UIInputManager& input = newui::UIInputManager::instance();
+    for (const char* id : {"arrange.bringToFront", "arrange.bringForward", "arrange.sendBackward", "arrange.sendToBack"}) {
+        EXPECT_FALSE(window().menu().commandEnabled(id)) << id << ": nothing selected";
+    }
+    ASSERT_TRUE(press(100.0, 100.0));
+    for (const char* id : {"arrange.bringToFront", "arrange.bringForward", "arrange.sendBackward", "arrange.sendToBack"}) {
+        EXPECT_TRUE(window().menu().commandEnabled(id)) << id;
+    }
+    ASSERT_EQ(window().document().itemsOf(layer_), (std::vector<curvy::NodeRef>{look_, second_}));
+    frame_.rootView().setFocusedSubView(&canvas());
+
+    EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl, newui::vkCloseBracket));
+    EXPECT_EQ(window().document().itemsOf(layer_), (std::vector<curvy::NodeRef>{second_, look_}));
+    EXPECT_EQ(window().document().undoStack().undoDescription(), "Bring Forward");
+    EXPECT_EQ(window().workspace().hintKeys(), "Moved up 1 item");
+    EXPECT_FALSE(selection().empty()) << "the selection stays";
+
+    EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl | newui::kmShift, newui::vkCloseBracket));
+    EXPECT_EQ(window().workspace().hintKeys(), "Already at the front");
+    EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl | newui::kmShift, newui::vkOpenBracket));
+    EXPECT_EQ(window().document().itemsOf(layer_), (std::vector<curvy::NodeRef>{look_, second_}));
+    EXPECT_EQ(window().document().undoStack().undoDescription(), "Send to Back");
+    EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl, newui::vkOpenBracket));
+    EXPECT_EQ(window().workspace().hintKeys(), "Already at the back");
+
+    curvy::OutlinePanel& outline = window().outlinePanel();
+    outline.refresh();
+    const curvy::NodeRef first = curvy::shapeOf(window().document(), look_);
+    const curvy::NodeRef other = curvy::shapeOf(window().document(), second_);
+    const auto rowIndex = [&outline](const curvy::NodeRef& node) {
+        const auto& rows = outline.rows();
+        return std::find_if(rows.begin(), rows.end(), [&node](const curvy::OutlineRow& row) { return row.node == node; }) - rows.begin();
+    };
+    const auto before = rowIndex(first) < rowIndex(other);
+    window().runCommand("arrange.bringToFront");
+    EXPECT_EQ(window().document().itemsOf(layer_), (std::vector<curvy::NodeRef>{second_, look_}));
+    EXPECT_NE(before, rowIndex(first) < rowIndex(other)) << "the Outline rows follow";
+}
+
 TEST_F(CanvasSelectTest, clickingTheSelectedShapeAgainKeepsItSelected) {
     press(100.0, 100.0);
     const curvy::NodeRef first = selection().primary();
@@ -1084,10 +1124,11 @@ TEST_F(RingChoiceTest, theLayerRingLocksAndClearsTheTraceLayer) {
 
 TEST_F(RingChoiceTest, onlyWhatIsRegisteredIsWired) {
     for (const char* command : {"file.open", "file.save", "new.a4", "ring.create", "tool.select", "options.select", "select.by",
-                                "dialog.settings", "graph.bypass", "view.theme", "view.toggleRulers", "trace.toggleGuides", "trace.lock", "trace.clear"}) {
+                                "dialog.settings", "graph.bypass", "view.theme", "view.toggleRulers", "trace.toggleGuides", "trace.lock", "trace.clear",
+                                "edit.delete", "arrange.bringToFront", "arrange.sendToBack"}) {
         EXPECT_TRUE(window().commandWired(command)) << command;
     }
-    for (const char* command : {"ring.select", "ring.traceSnap", "tool.rect", "tool.star", "options.polygon", "options.star", "object.group", "arrange.bringToFront",
+    for (const char* command : {"ring.select", "ring.traceSnap", "tool.rect", "tool.star", "options.polygon", "options.star", "object.group", "edit.duplicate",
                                 "file.exportPdf", "doc.newArtboard", "dialog.shape", "dialog.object", ""}) {
         EXPECT_FALSE(window().commandWired(command)) << command;
     }
@@ -1134,13 +1175,14 @@ TEST_F(RingChoiceTest, everyRingSlotHubAndOptionBoxCommandIsRegisteredAndTheUnbu
         }
         window().menu().handleEscape();
     }
-    for (const char* command : {"tool.rect", "tool.text", "file.exportPdf", "doc.newArtboard", "object.group", "arrange.sendToBack", "dialog.shape"}) {
+    for (const char* command : {"tool.rect", "tool.text", "file.exportPdf", "doc.newArtboard", "object.group", "edit.duplicate", "dialog.shape"}) {
         EXPECT_TRUE(planned.count(command) == 1) << command;
     }
     EXPECT_EQ(planned.count("timeline.curves"), 0u) << "built in stage 5";
     EXPECT_EQ(planned.count("timeline.fullView"), 0u);
     EXPECT_EQ(planned.count("tool.select"), 0u);
     EXPECT_EQ(planned.count("file.open"), 0u);
+    EXPECT_EQ(planned.count("arrange.sendToBack"), 0u) << "built in ED-05";
 }
 
 TEST_F(RingChoiceTest, runningAPlannedCommandOnlySaysItIsNotBuilt) {

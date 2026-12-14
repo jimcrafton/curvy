@@ -1216,6 +1216,34 @@ namespace curvy {
                      }, py::arg("items"),
                      "Deletes shapes (any node of one stands for its whole chain), groups and layers as one undo step, as Delete on the canvas does. "
                      "Locked ones, and those inside a locked layer or group, are left. Returns (removed, skipped).")
+                .def("arrange", [](const ScriptDocument& d, const py::iterable& items, const std::string& how) {
+                         SketchDocument& doc = d.get();
+                         SketchDocument::Arrange arrange = SketchDocument::Arrange::BringToFront;
+                         if (how == "front") {
+                             arrange = SketchDocument::Arrange::BringToFront;
+                         } else if (how == "forward") {
+                             arrange = SketchDocument::Arrange::BringForward;
+                         } else if (how == "backward") {
+                             arrange = SketchDocument::Arrange::SendBackward;
+                         } else if (how == "back") {
+                             arrange = SketchDocument::Arrange::SendToBack;
+                         } else {
+                             throw py::value_error("how is 'front', 'forward', 'backward' or 'back', not '" + how + "'");
+                         }
+                         std::vector<NodeRef> refs;
+                         for (const py::handle item : items) {
+                             refs.push_back(refOf(doc, py::reinterpret_borrow<py::object>(item)));
+                         }
+                         const SketchDocument::ArrangeResult result = doc.arrangeItems(refs, arrange);
+                         return py::make_tuple(result.moved, result.skipped);
+                     }, py::arg("items"), py::arg("how"),
+                     "Moves shapes, groups or layers within their own layer or group as the Arrange commands do: how is 'front', 'forward', "
+                     "'backward' or 'back'. One undo step; locked ones are left. Returns (moved, skipped).")
+                .def("reorder_items", [](const ScriptDocument& d, const py::sequence& order, const py::object& parent) {
+                         SketchDocument& doc = d.get();
+                         d.get().reorderItems(parent.is_none() ? kNoNode : refOf(doc, parent), refsOf(doc, order));
+                     }, py::arg("order"), py::arg("parent") = py::none(),
+                     "Puts the items of `parent` (as its `items` gives them; None: the document's layers) in this order, bottom first; one undo step.")
                 .def("connect", [](const ScriptDocument& d, const py::object& from, const py::object& to, int input) {
                          d.get().connectGraphNodes(refOf(d.get(), from), refOf(d.get(), to), input);
                      }, py::arg("from_node"), py::arg("to_node"), py::arg("input") = 0)

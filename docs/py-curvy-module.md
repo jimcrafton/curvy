@@ -178,6 +178,14 @@ node of a shape's chain stands for the whole shape; several nodes of one shape c
 is inside them, are left. Returns `(removed, skipped)`. Unlike `remove_node`, which deletes exactly the node given (and raises for a layer's
 own transform or merge), it never leaves half a shape behind.
 
+## Arranging items: `doc.arrange(items, how)`, `doc.reorder_items(order, parent=None)`
+
+`doc.arrange(items, how)` is the Arrange commands (ED-05, `SketchDocument::arrangeItems`): `how` is `'front'`, `'forward'`, `'backward'` or
+`'back'` (anything else raises `ValueError`); items are read as `remove_items` reads them and move only within their own layer or group.
+One undo step; returns `(moved, skipped)`. `doc.reorder_items(order, parent=None)` puts the items of a layer or group (`parent.items`;
+`None`: the layers, `doc.layers`) in the given order, bottom first (`SketchDocument::reorderItems`); an order that is not a permutation of
+them raises `RuntimeError`. `Object.reorder_groups(order)` and `doc.reorder_layers(order)` (groups or layers only) keep the shapes in their places.
+
 ## Files: `doc.path`, `doc.save()`, `doc.open()`
 
 Only the native `.curvy` format is reachable from scripts. Export (SVG, PDF, EPS, PNG) is not yet. The import/export work is merged on main,

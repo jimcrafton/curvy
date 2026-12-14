@@ -20,6 +20,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <utility>
 
@@ -92,15 +93,42 @@ namespace curvy {
         if (a != b) {
             throw std::runtime_error("the new order is not a permutation of the children");
         }
-        if (current == order) {
-            return;
+        // The children take the places children had, in the new order; shapes stay where they are.
+        std::vector<NodeRef> items = itemsOf(parent);
+        std::size_t next = 0;
+        for (NodeRef& item : items) {
+            if (dynamic_cast<const ObjectNode*>(&node(item)) != nullptr) {
+                item = order[next++];
+            }
         }
+        setItemOrder(parent, items, parent.valid() ? "Reorder Groups" : "Reorder Layers");
+    }
+
+    void SketchDocument::reorderItems(const NodeRef& parent, const std::vector<NodeRef>& order) {
+        setItemOrder(parent, order, "Reorder");
+    }
+
+    void SketchDocument::setItemOrder(const NodeRef& parent, const std::vector<NodeRef>& order, const std::string& description) {
         Network* net = &network();
         NodeId merge = objecttree::rootMergeOf(*net);
         if (parent.valid()) {
-            ObjectNode& owner = static_cast<ObjectNode&>(node(parent));
-            net = &owner.network();
-            merge = owner.mergeId();
+            ObjectNode* owner = hasNode(parent) ? dynamic_cast<ObjectNode*>(&node(parent)) : nullptr;
+            if (owner == nullptr) {
+                throw std::runtime_error("only a layer or a group holds items to reorder");
+            }
+            net = &owner->network();
+            merge = owner->mergeId();
+        }
+        const std::vector<NodeRef> current = itemsOf(parent);
+        std::vector<NodeRef> a = current;
+        std::vector<NodeRef> b = order;
+        std::sort(a.begin(), a.end());
+        std::sort(b.begin(), b.end());
+        if (a != b) {
+            throw std::runtime_error("the new order is not a permutation of the items");
+        }
+        if (current == order) {
+            return;
         }
         std::vector<NodeId> ids;
         for (const NodeRef& ref : order) {
@@ -108,7 +136,7 @@ namespace curvy {
         }
         const jitnodes::GraphSnapshot before = snapshotGraph();
         objecttree::setMergeInputs(*net, merge, ids);
-        commitGraphEdit(before, parent.valid() ? "Reorder Groups" : "Reorder Layers");
+        commitGraphEdit(before, description);
     }
 
     NodeRef SketchDocument::moveGroup(const NodeRef& group, const NodeRef& parent, std::size_t index) {
@@ -205,76 +233,76 @@ namespace curvy {
         return hasNode(object) && dynamic_cast<const ObjectNode*>(&node(object)) != nullptr && node(object).getFloat("locked") >= 0.5f;
     }
 
+    NodeRef SketchDocument::itemOf(const NodeRef& ref) {
+        if (!ref.valid() || !hasNode(ref)) {
+            return kNoNode;
+        }
+        if (dynamic_cast<const ObjectNode*>(&node(ref)) != nullptr) {
+            return ref;
+        }
+        if (!shapeOf(*this, ref).valid()) {
+            return kNoNode;   // structural nodes, and a chain without a source, are no item
+        }
+        const std::vector<NodeRef> chain = shapeChainOf(*this, ref);
+        return chain.empty() ? kNoNode : chain.back();
+    }
+
+    bool SketchDocument::lockedWithin(const NodeRef& item) {
+        if (objectLocked(item)) {
+            return true;
+        }
+        for (NodeRef owner = parentOfScope(item.scope); owner.valid() && hasNode(owner); owner = parentOfScope(owner.scope)) {
+            if (objectLocked(owner)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     SketchDocument::RemoveResult SketchDocument::removeItems(const std::vector<NodeRef>& nodes) {
         const auto isObject = [this](const NodeRef& ref) { return hasNode(ref) && dynamic_cast<const ObjectNode*>(&node(ref)) != nullptr; };
-        // The layers and groups `ref` is inside, innermost first.
-        const auto enclosingObjects = [this, &isObject](const NodeRef& ref) {
-            std::vector<NodeRef> objects;
-            std::uint32_t scope = ref.scope;
-            while (scope != 0) {
-                const NodeRef owner = parentOfScope(scope);
-                if (!hasNode(owner)) {
-                    break;
-                }
-                if (isObject(owner)) {
-                    objects.push_back(owner);
-                }
-                scope = owner.scope;
+        std::set<NodeRef> items;
+        for (const NodeRef& ref : nodes) {
+            const NodeRef item = itemOf(ref);
+            if (item.valid()) {
+                items.insert(item);
             }
-            return objects;
+        }
+        // An item goes with a layer or group of `items` that is deleted (not locked) and holds it.
+        const auto goesWithParent = [this, &items](const NodeRef& item) {
+            for (NodeRef owner = parentOfScope(item.scope); owner.valid() && hasNode(owner); owner = parentOfScope(owner.scope)) {
+                if (items.count(owner) != 0 && !lockedWithin(owner)) {
+                    return true;
+                }
+            }
+            return false;
         };
 
-        // Each item once, by its node: the object itself, or the first node of a shape's chain.
-        std::map<NodeRef, std::vector<NodeRef>> items;
-        for (const NodeRef& ref : nodes) {
-            if (!ref.valid() || !hasNode(ref)) {
-                continue;
-            }
-            if (isObject(ref)) {
-                items[ref] = {ref};
-                continue;
-            }
-            if (!shapeOf(*this, ref).valid()) {
-                continue;   // structural nodes, and a chain without a source, are no item
-            }
-            const std::vector<NodeRef> chain = shapeChainOf(*this, ref);
-            if (!chain.empty()) {
-                items[chain.front()] = chain;
-            }
-        }
-
-        // An item is locked when it, or a layer or group it is in, is locked; it goes with a layer or group of `items` that is deleted.
-        std::map<NodeRef, bool> locked;
-        for (const auto& entry : items) {
-            const std::vector<NodeRef> around = enclosingObjects(entry.first);
-            locked[entry.first] = objectLocked(entry.first) ||
-                                  std::any_of(around.begin(), around.end(), [this](const NodeRef& object) { return objectLocked(object); });
-        }
         RemoveResult result;
         std::vector<NodeRef> removing;
         std::size_t shapes = 0;
         std::size_t groups = 0;
         std::size_t layers = 0;
-        for (const auto& [item, itemNodes] : items) {
-            const std::vector<NodeRef> around = enclosingObjects(item);
-            const bool goesWithParent = std::any_of(around.begin(), around.end(), [&items, &locked](const NodeRef& object) {
-                return items.count(object) != 0 && !locked[object];
-            });
-            if (goesWithParent) {
+        for (const NodeRef& item : items) {
+            if (goesWithParent(item)) {
                 continue;
             }
-            if (locked[item]) {
+            if (lockedWithin(item)) {
                 ++result.skipped;
                 continue;
             }
             if (!isObject(item)) {
                 ++shapes;
-            } else if (node(item).hasTag(layerTag)) {
+                const std::vector<NodeRef> chain = shapeChainOf(*this, item);
+                removing.insert(removing.end(), chain.begin(), chain.end());
+                continue;
+            }
+            if (node(item).hasTag(layerTag)) {
                 ++layers;
             } else {
                 ++groups;
             }
-            removing.insert(removing.end(), itemNodes.begin(), itemNodes.end());
+            removing.push_back(item);
         }
         result.removed = shapes + groups + layers;
         if (result.removed == 0) {
@@ -286,6 +314,85 @@ namespace curvy {
             description += " " + std::to_string(result.removed) + kind;
         }
         removeGraphNodes(removing, description);
+        return result;
+    }
+
+    SketchDocument::ArrangeResult SketchDocument::arrangeItems(const std::vector<NodeRef>& nodes, Arrange how) {
+        ArrangeResult result;
+        // The items to move, by the layer or group whose merge holds them (kNoNode: the document's layers).
+        std::map<NodeRef, std::set<NodeRef>> byParent;
+        std::set<NodeRef> seen;
+        for (const NodeRef& ref : nodes) {
+            const NodeRef item = itemOf(ref);
+            if (!item.valid() || !seen.insert(item).second) {
+                continue;
+            }
+            if (lockedWithin(item)) {
+                ++result.skipped;
+                continue;
+            }
+            byParent[item.scope == 0 ? kNoNode : parentOfScope(item.scope)].insert(item);
+        }
+
+        std::vector<std::pair<NodeRef, std::vector<NodeRef>>> orders;
+        for (const auto& [parent, moving] : byParent) {
+            const std::vector<NodeRef> current = itemsOf(parent);
+            std::vector<NodeRef> order = current;
+            const auto moves = [&moving](const NodeRef& item) { return moving.count(item) != 0; };
+            switch (how) {
+            case Arrange::BringToFront:
+                std::stable_partition(order.begin(), order.end(), [&moves](const NodeRef& item) { return !moves(item); });
+                break;
+            case Arrange::SendToBack:
+                std::stable_partition(order.begin(), order.end(), moves);
+                break;
+            case Arrange::BringForward:
+                for (std::size_t i = order.size(); i-- > 1;) {
+                    if (moves(order[i - 1]) && !moves(order[i])) {
+                        std::swap(order[i - 1], order[i]);
+                    }
+                }
+                break;
+            case Arrange::SendBackward:
+                for (std::size_t i = 1; i < order.size(); ++i) {
+                    if (moves(order[i]) && !moves(order[i - 1])) {
+                        std::swap(order[i - 1], order[i]);
+                    }
+                }
+                break;
+            }
+            for (std::size_t i = 0; i < order.size(); ++i) {
+                if (moves(order[i]) && current[i] != order[i]) {
+                    ++result.moved;
+                }
+            }
+            if (order != current) {
+                orders.emplace_back(parent, std::move(order));
+            }
+        }
+        if (orders.empty()) {
+            return result;
+        }
+        const char* description = how == Arrange::BringToFront  ? "Bring to Front"
+                                  : how == Arrange::BringForward ? "Bring Forward"
+                                  : how == Arrange::SendBackward ? "Send Backward"
+                                                                 : "Send to Back";
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        for (const auto& [parent, order] : orders) {
+            Network* net = &network();
+            NodeId merge = objecttree::rootMergeOf(*net);
+            if (parent.valid()) {
+                ObjectNode& owner = static_cast<ObjectNode&>(node(parent));
+                net = &owner.network();
+                merge = owner.mergeId();
+            }
+            std::vector<NodeId> ids;
+            for (const NodeRef& ref : order) {
+                ids.push_back(ref.id);
+            }
+            objecttree::setMergeInputs(*net, merge, ids);
+        }
+        commitGraphEdit(before, description);
         return result;
     }
 

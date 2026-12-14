@@ -530,6 +530,26 @@ TEST(ScriptModule, removeItemsDeletesWholeShapesAndObjectsAndLeavesLockedOnes) {
     EXPECT_TRUE(document.itemsOf(document.childrenOf()[0]).empty()) << "nothing of the circle's chain is left";
 }
 
+TEST(ScriptModule, arrangeAndReorderItemsMoveShapesWithinTheirLayer) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Arrange", 100.0f, 100.0f);
+    const auto result = runOn(document, "a = doc.add_layer('A')\n"
+                                        "c1 = a.add_circle(5, 5, 2)\n"
+                                        "c2 = a.add_circle(9, 9, 2)\n"
+                                        "nm = lambda n: n.name() if callable(n.name) else n.name\n"
+                                        "print(doc.arrange([c1], 'front'))\n"
+                                        "print([nm(n) for n in a.items] == [nm(c2), nm(c1)])\n"
+                                        "doc.reorder_items([c1, c2], a)\n"
+                                        "print([nm(n) for n in a.items] == [nm(c1), nm(c2)])\n"
+                                        "try:\n"
+                                        "    doc.arrange([c1], 'up')\n"
+                                        "except ValueError:\n"
+                                        "    print('refused')\n");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "(1, 0)\nTrue\nTrue\nrefused\n");
+}
+
 TEST(ScriptModule, aScriptThatFailsMidwayStillMakesOneStep) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

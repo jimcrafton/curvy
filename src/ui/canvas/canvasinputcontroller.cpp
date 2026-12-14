@@ -212,6 +212,54 @@ namespace curvy {
         context_.model.say(text);
     }
 
+    void CanvasInputController::registerArrangeCommands() {
+        struct Entry {
+            const char* id;
+            const char* title;
+            SketchDocument::Arrange how;
+            std::uint32_t vk;
+            std::uint32_t mask;
+        };
+        const Entry entries[] = {
+            {"arrange.bringToFront", "Bring to front", SketchDocument::Arrange::BringToFront, vkCloseBracket, kmCtrl | kmShift},
+            {"arrange.bringForward", "Bring forward", SketchDocument::Arrange::BringForward, vkCloseBracket, kmCtrl},
+            {"arrange.sendBackward", "Send backward", SketchDocument::Arrange::SendBackward, vkOpenBracket, kmCtrl},
+            {"arrange.sendToBack", "Send to back", SketchDocument::Arrange::SendToBack, vkOpenBracket, kmCtrl | kmShift},
+        };
+        for (const Entry& e : entries) {
+            const SketchDocument::Arrange how = e.how;
+            CommandRegistry::Entry& entry = commands_.add(*this, e.id, e.title, "Arrange", [this, how] { arrangeSelection(how); });
+            entry.enabled = [this] { return context_.model.documentOpen() && !graph_.selectionModel().empty(); };
+            entry.bindings = {{"canvas", e.vk, e.mask}};
+        }
+    }
+
+    void CanvasInputController::arrangeSelection(SketchDocument::Arrange how) {
+        const std::vector<NodeRef> items = graph_.selectionModel().items();
+        if (items.empty()) {
+            context_.model.say("Nothing is selected to arrange");
+            return;
+        }
+        const bool up = how == SketchDocument::Arrange::BringToFront || how == SketchDocument::Arrange::BringForward;
+        SketchDocument::ArrangeResult result;
+        try {
+            result = context_.document.arrangeItems(items, how);
+        } catch (const std::exception& problem) {
+            context_.model.say(std::string("Could not arrange: ") + problem.what());
+            return;
+        }
+        std::string text;
+        if (result.moved == 0) {
+            text = result.skipped > 0 ? std::string("Nothing moved") : std::string(up ? "Already at the front" : "Already at the back");
+        } else {
+            text = std::string(up ? "Moved up " : "Moved down ") + std::to_string(result.moved) + (result.moved == 1 ? " item" : " items");
+        }
+        if (result.skipped > 0) {
+            text += ", " + std::to_string(result.skipped) + (result.skipped == 1 ? " locked item left" : " locked items left");
+        }
+        context_.model.say(text);
+    }
+
     void CanvasInputController::registerRulersCommand() {
         commands_.add(*this, "view.toggleRulers", "Show / hide rulers", "View", [this] {
             context_.settings.rulersVisible = !context_.settings.rulersVisible;
