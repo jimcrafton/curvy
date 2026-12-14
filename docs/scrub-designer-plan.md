@@ -289,6 +289,8 @@ Owner's answers 2026-12-13 (stage 4):
   - `NodePanelTest` (2): the key field adds a tag as one undo step saved with the document; a refusal and a colour row.
   - `ScrubDesignerTest` (2): "This shape adds"; `useScrubs`.
   - `ScriptModule` (2).
+  - GUI: `tests/gui/test_curvy_scrubkeyfield.py` types S in the red circle's colour row key field, finds S in the fill's chip, and holding S on the
+    canvas lowers the saturation. Run 2026-12-13: OK (and `test_curvy_scrub.py` 6 OK).
 
 ## 6. Owner's decisions (2026-12-13)
 

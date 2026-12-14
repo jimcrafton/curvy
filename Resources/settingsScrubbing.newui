@@ -23,7 +23,7 @@
         size: { type: "Size", width: 538, height: 570 }
       },
       visible: true,
-      name: "pageScrubbing",
+      name: "scrubsContent",
       layout: {
         type: "FlexLayout",
         orientation: "Vertical",

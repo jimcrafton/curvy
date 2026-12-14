@@ -3,9 +3,11 @@
 #include "curvy/ui/widgets/placeholder.h"
 
 #include <newui/bundle.h>
+#include <newui/layout.h>
 #include <newui/models.h>
 
 #include <functional>
+#include <memory>
 
 namespace curvy {
 
@@ -45,6 +47,7 @@ namespace curvy {
             return false;
         }
         content->setVisible(true);
+        content->setLayoutParams(std::make_unique<FlexLayoutParams>(1.0f));   // fills the page, so its list shrinks in a short dialog
         addChild(content);
         wire();
         return true;

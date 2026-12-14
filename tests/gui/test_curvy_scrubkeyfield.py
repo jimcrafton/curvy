@@ -22,6 +22,10 @@ VK_S = 0x53
 
 
 class ScrubKeyField(canvasselect.CanvasSelectBase):
+    # The scene's settings start the Node panel collapsed (its rows then have no width); here it is open and the script editor is collapsed instead.
+    SCRIPT_PANELS_SETTINGS = ("{ " + canvasselect.CanvasSelectBase.TALL_WINDOW + "panels: { pyconsole: {}, node: {}, pyeditor: { collapsed: true }, "
+                              "document: { collapsed: true }, transform: { collapsed: true }, toolOptions: { hidden: true }, select: { hidden: true }, "
+                              "assets: { collapsed: true }, outline: { hidden: true } } }")
     rest_on = scrub.Scrub.rest_on
     hold_and_move = scrub.Scrub.hold_and_move
     value = scrub.Scrub.value
@@ -52,7 +56,8 @@ class ScrubKeyField(canvasselect.CanvasSelectBase):
 
     def test_a_key_typed_in_a_colour_rows_field_scrubs_that_shapes_colour(self):
         self.scene()
-        self.run_line("selection.set(e1)\nselection.set(selection.fill)")
+        self.run_line("selection.set(e1)")
+        self.run_line("selection.set(selection.fill)")
         self.app.wait_idle()
         row = self.row_of("color")
         key_field = "nodeScrubKey%d" % row

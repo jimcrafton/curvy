@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="preview.css">
 <style>
   body { margin: 0; padding: 0; width: 538px; height: 570px; display: flex; flex-direction: column; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
-  #pageScrubbing { display: flex; flex-direction: column; flex-grow: 1; gap: 6px; padding: 12px 16px; background: #1E1E1E; }
+  #scrubsContent { display: flex; flex-direction: column; flex-grow: 1; gap: 6px; padding: 12px 16px; background: #1E1E1E; }
   .sectionTitle { font-size: 14px; font-weight: 700; height: 22px; border-bottom: 1px solid #4A4A4A; }
   .sectionLabel { height: 16px; padding-top: 6px; font-size: 10px; letter-spacing: 0.05em; color: #A0A0A0; }
   .row { display: flex; flex-direction: row; align-items: center; gap: 8px; height: 28px; }
@@ -36,7 +36,7 @@
 </style>
 </head>
 <body>
-  <div id="pageScrubbing">
+  <div id="scrubsContent">
     <span class="sectionTitle">Scrubbing</span>
     <div class="row"><span class="label">Scrub keys</span><input id="scrubKeys" type="checkbox" checked><span>Show the chip when the pointer rests on a shape</span></div>
     <div class="row"><span class="label">Chip hints</span><select id="scrubHints" class="wide"><option>Full</option><option>Keys only</option></select></div>

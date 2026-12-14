@@ -199,6 +199,21 @@ TEST_F(ScrubsPageTest, exportsAndImportsAScrubFileThroughTheButtons) {
     EXPECT_EQ(changed_, before) << "no file picked: nothing happens";
 }
 
+TEST_F(ScrubsPageTest, theContentFitsAPageShorterThanTheLayoutSoOpenDesignerStaysOnIt) {
+    // A real dialog's pages area is shorter than the 570 the layout was drawn at (the window's frame takes some): the list shrinks instead.
+    dialog_.rootView().setBounds(newui::Rect(0.0f, 0.0f, 704.0f, 577.0f));
+    session_->showPage(scrubbingPage());
+    ASSERT_LT(page_->bounds().height(), 570.0f);
+    ASSERT_EQ(page_->childViews().size(), 1u);
+    newui::SubView& content = *page_->childViews()[0];
+    EXPECT_FLOAT_EQ(content.bounds().height(), page_->bounds().height()) << "the loaded content fills the page, no more";
+    auto* open = find<newui::Button>("scrubsOpenDesigner");
+    ASSERT_NE(open, nullptr);
+    const newui::Rect onPage = open->mapTo(*page_, open->getClientBounds());
+    EXPECT_LE(onPage.bottom(), page_->bounds().height()) << "Open designer is not cut off";
+    EXPECT_EQ(find<newui::View>("pageScrubbing"), page_) << "the content's own name does not hide the page's";
+}
+
 TEST_F(ScrubsPageTest, openDesignerAsksTheDialogToOpenIt) {
     click("scrubsOpenDesigner");
     EXPECT_EQ(designer_, 1);
