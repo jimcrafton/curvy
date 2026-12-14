@@ -25,6 +25,7 @@
 #include "curvy/ui/workspace/topbarmiddle.h"
 #include "curvy/ui/workspace/topbarmiddlecontroller.h"
 #include "curvy/ui/workspace/recentdocumentscontroller.h"
+#include "curvy/ui/workspace/autosavecontroller.h"
 #include "curvy/ui/timeline/timelineview.h"
 #include "curvy/ui/timeline/timelinecontroller.h"
 #include "curvy/ui/timeline/timelinepanel.h"
@@ -160,6 +161,7 @@ namespace curvy {
         panels_ = nullptr;
         activity_ = nullptr;
         documentsController_ = nullptr;
+        autosave_ = nullptr;
         commands_ = nullptr;
         canvas_ = nullptr;
         hintTool_ = nullptr;
@@ -259,6 +261,10 @@ namespace curvy {
 
     void WorkspaceController::createDocumentsController() {
         documentsController_ = frame_.rootView().createOwned<DocumentsController>(*context_, *graphView_, *timeline_);
+        const std::string autosaveFolder = settingsPath().empty() ? std::string()
+                                                                  : (std::filesystem::u8path(settingsPath()).parent_path() / "autosave").u8string();
+        autosave_ = frame_.rootView().createOwned<AutosaveController>(*context_, *documentsController_, autosaveFolder);
+        context_->loop.post(autosave_, [this]() { autosave_->offerRecovery(); });
         listen(documentsController_->graphShown, [this](bool& shown) { shown = graphShown(); });
         listen(documentsController_->showGraph, [this](bool show) { showGraph(show); });
         listen(documentsController_->onShown, [this]() {
@@ -324,6 +330,10 @@ namespace curvy {
         });
     }
 
+    bool WorkspaceController::documentRecovered() const {
+        return documentsController_ && documentsController_->recovered();
+    }
+
     void WorkspaceController::frameShouldClose(bool& canClose) {
         if (scripting_ && scripting_->closingAfterRun()) {
             return;
@@ -331,6 +341,9 @@ namespace curvy {
         if (documentsController_ && !documentsController_->canClose()) {
             canClose = false;
             return;
+        }
+        if (autosave_) {
+            autosave_->documentClosed();
         }
         saveWindow();
     }

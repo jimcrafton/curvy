@@ -127,6 +127,7 @@ add_library(curvy_core STATIC
     src/ui/workspace/dockgeometry.cpp
     src/ui/workspace/recentdocumentsview.cpp
     src/ui/workspace/recentdocumentscontroller.cpp
+    src/ui/workspace/autosavecontroller.cpp
     src/ui/graph/graphcontroller.cpp
     src/ui/assets/librarycontroller.cpp
     src/ui/assets/assetscontroller.cpp

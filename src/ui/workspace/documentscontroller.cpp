@@ -184,7 +184,8 @@ namespace curvy {
 
     void DocumentsController::showTitle() {
         const bool open = context_.model.documentOpen();
-        context_.frame.setTitle(open ? "curvy - " + context_.document.name() + (context_.document.isModified() ? " *" : "") : "curvy");
+        context_.frame.setTitle(open ? "curvy - " + context_.document.name() + (recovered_ ? " (recovered)" : "") + (context_.document.isModified() ? " *" : "")
+                                     : "curvy");
         context_.model.setDocumentUnsaved(open && context_.document.isModified());
     }
 
@@ -362,6 +363,7 @@ namespace curvy {
             context_.document.addView(&context_.canvas);
             context_.document.addView(&graph_);
             if (ok) {
+                recovered_ = false;
                 showDocument();
                 context_.model.say("Opened " + fileNameOf(file));
                 useRecentDocument(file);
@@ -424,6 +426,9 @@ namespace curvy {
         context_.document.setViewState(captureView());
         context_.document.setSnapshot(encodePng(renderPageSnapshot(context_.document)));
         runTask("Saving " + fileNameOf(file), [this, file]() { return context_.document.save(file); }, [this, file](bool ok) {
+            if (ok) {
+                recovered_ = false;
+            }
             showTitle();
             if (ok) {
                 context_.model.say("Saved " + fileNameOf(file));
@@ -435,6 +440,57 @@ namespace curvy {
                 context_.log.error("file", problem);
                 context_.model.say(problem);
             }
+        });
+    }
+
+    void DocumentsController::saveCopy(const std::string& path) {
+        if (busy_ || !context_.model.documentOpen() || path.empty()) {
+            return;
+        }
+        context_.document.setViewState(captureView());
+        runTask("Autosaving " + context_.document.name(), [this, path]() { return context_.document.saveCopy(path); }, [this, path](bool ok) {
+            if (ok) {
+                context_.model.say("Autosaved " + context_.document.name());
+            } else if (!task_.progress().cancelled()) {
+                const std::string problem = "Could not autosave " + context_.document.name() + ": " + context_.document.lastError();
+                context_.log.error("file", problem);
+                context_.model.say(problem);
+            } else {
+                context_.model.say("Autosave cancelled");
+            }
+            onCopySaved(*this, path, ok);
+        });
+    }
+
+    void DocumentsController::recoverFile(const std::string& copy, const std::string& asPath) {
+        if (refuseWhileBusy() || !confirmDiscard()) {
+            return;
+        }
+        const bool wasOpen = context_.model.documentOpen();
+        const ViewState previousView = captureView();
+        context_.document.removeView(&context_.canvas);
+        context_.document.removeView(&graph_);
+        context_.canvas.setDocument(nullptr);
+        graph_.setDocument(nullptr);
+        const std::string shown = asPath.empty() ? fileNameOf(copy) : fileNameOf(asPath);
+        runTask("Recovering " + shown, [this, copy, asPath]() { return context_.document.recover(copy, asPath); },
+                [this, copy, shown, wasOpen, previousView](bool ok) {
+            context_.document.addView(&context_.canvas);
+            context_.document.addView(&graph_);
+            if (ok) {
+                recovered_ = true;
+                showDocument();
+                context_.model.say("Recovered " + shown + ": save it to keep it");
+            } else {
+                if (wasOpen) {
+                    context_.document.setViewState(previousView);
+                    showDocument();
+                }
+                const std::string problem = "Could not recover " + shown + ": " + context_.document.lastError();
+                context_.log.error("file", problem);
+                context_.model.say(problem);
+            }
+            onRecovered(*this, copy, ok);
         });
     }
 
@@ -458,6 +514,7 @@ namespace curvy {
         if (!confirmDiscard()) {
             return;
         }
+        recovered_ = false;
         onShowing(*this);
         const newui::Color page = settings.background() == PageBackground::Transparent ? newui::Color(1.0f, 1.0f, 1.0f, 0.0f) : newui::Color(1.0f, 1.0f, 1.0f, 1.0f);
         context_.document.newBlank(settings.name(), float(settings.widthPoints()), float(settings.heightPoints()), float(settings.ppi()), settings.colorMode(), page,

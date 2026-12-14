@@ -59,6 +59,7 @@ namespace curvy {
     class ScrubsController;
     class TopBarMiddleController;
     class RecentDocumentsController;
+    class AutosaveController;
     class SelectPanel;
     class OutlinePanel;
     class SketchDocument;
@@ -321,6 +322,10 @@ namespace curvy {
         TopBarMiddleController* topBarMiddle() { return topBarMiddle_; }
         // The recent documents in the middle (nullptr with the middle).
         RecentDocumentsController* recentDocuments() { return recentDocuments_; }
+        // Autosave and recovery (DG-19).
+        AutosaveController& autosave() { return *autosave_; }
+        // The open document came back from an autosave and was not saved since (its title says "recovered").
+        bool documentRecovered() const;
         // The left dock's tool buttons, and the hint bar line a button shows while the pointer is on it.
         Toolbox& toolbox() { return *toolbox_; }
         std::string toolboxHint(const std::string& command) const;
@@ -487,6 +492,7 @@ namespace curvy {
         ScrubsController* scrubs_ = nullptr;
         TopBarMiddleController* topBarMiddle_ = nullptr;
         RecentDocumentsController* recentDocuments_ = nullptr;
+        AutosaveController* autosave_ = nullptr;
         PanelsController* panels_ = nullptr;   // built before context_, which refers to its layout
         ActivityController* activity_ = nullptr;   // built before context_, which refers to its log and tasks
         newui::Label* hintTool_ = nullptr;

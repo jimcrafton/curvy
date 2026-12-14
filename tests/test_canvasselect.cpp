@@ -288,9 +288,16 @@ TEST_F(MarqueeTest, aLongFreehandLoopAroundDenseStrokesIsAnsweredQuickly) {
         const double y = edge == 0 ? 170.0 : edge == 1 ? 170.0 + 530.0 * side : edge == 2 ? 700.0 : 700.0 - 530.0 * side;
         loop.push_back(BLPoint(x + wobble, y - wobble));
     }
+    // Timed like MarqueeSample: the artwork is cooked first. On the canvas it is already cooked for drawing when a marquee moves
+    // (SelectTool::updateMarqueeHits), so cooking 30 calligraphy strokes of 1500 samples is not part of a marquee update.
+    const auto cookStarted = std::chrono::steady_clock::now();
+    const jitnodes::GeometryHandle artwork = document.artwork();
+    const double cookSeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - cookStarted).count();
+    ASSERT_NE(artwork, nullptr);
     const auto started = std::chrono::steady_clock::now();
-    const std::vector<std::string> keys = curvy::ShapeGeometry(*document.artwork()).keysInRegion(loop, curvy::RegionMode::Inside);
+    const std::vector<std::string> keys = curvy::ShapeGeometry(*artwork).keysInRegion(loop, curvy::RegionMode::Inside);
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    std::printf("dense strokes: cooking took %.3f s, the marquee %.3f s\n", cookSeconds, seconds);
     EXPECT_EQ(keys.size(), 30u) << "the loop takes the strokes it encloses";
     EXPECT_LT(seconds, 0.25) << "one marquee update took " << seconds << " s";
 }

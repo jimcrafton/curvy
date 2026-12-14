@@ -22,6 +22,7 @@ namespace curvy {
     }
 
     void GraphDocument::graphChanged() {
+        countEdit();
         markModified();
         updateAllViews();
         onGraphChanged(*this);

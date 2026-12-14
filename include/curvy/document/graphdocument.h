@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <jitnodes/graph/network.h>
 #include <jitnodes/graph/serialize.h>
 #include "curvy/document/noderef.h"
@@ -72,6 +73,9 @@ namespace curvy {
         GraphDocument();
 
         newui::UndoStack& undoStack() { return undoStack_; }
+        // How many changes marked the document modified since it was made (graph edits, undo and redo, the document's own setup changes);
+        // what keeps a copy of it (the autosave) compares it to tell whether there is anything new.
+        std::uint64_t editCount() const { return editCount_; }
         // Fired after every change of the graph (an edit, undo or redo, a load that replaced it, a clear); what holds NodeRefs prunes them here.
         newui::Delegate<GraphDocument> onGraphChanged;
         // Fired after the time moved and the views were told (not an undo step).
@@ -309,8 +313,10 @@ namespace curvy {
         bool writeToFile(const std::string& path) override;
 
         newui::UndoStack undoStack_;
+        void countEdit() { ++editCount_; }
 
     private:
+        std::uint64_t editCount_ = 0;
         // Runs `edit` on each key's parameter list (with the key's index in it); the lists it reports changed are stored, all as one undo
         // step. Returns how many keys changed.
         std::size_t editGraphKeys(const std::vector<KeyRef>& keys, const std::string& description,

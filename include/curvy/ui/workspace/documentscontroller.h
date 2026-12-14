@@ -39,6 +39,15 @@ namespace curvy {
         // dialog is asked; save with no path writes to the document's own file, asking only when it has none.
         void openFile(const std::string& path = std::string());
         void saveFile(const std::string& path = std::string());
+        // Writes the open document to `path` on the worker without making it the document's file: its own file, path and unsaved state stay
+        // as they are (the autosave). Nothing happens while busy. Fires onCopySaved with how it went.
+        void saveCopy(const std::string& path);
+        // Opens `copy` (an autosave) as the file it was made from: `asPath` becomes the document's file (empty: one never saved), it is marked
+        // unsaved and its title says it was recovered until it is saved or replaced. Asks about the open document's unsaved changes first.
+        // Fires onRecovered with how it went (not when the user kept the open document).
+        void recoverFile(const std::string& copy, const std::string& asPath);
+        // The open document came from recoverFile and was not saved since.
+        bool recovered() const { return recovered_; }
         // file.renderOutput: queues a render of the document's image output node (SketchDocument::outputNode) to disk on the TaskCenter,
         // from a copy of the graph, so the document stays free meanwhile; the outcome is said and logged. Without an output node one is made first,
         // writing an EXR sequence next to the saved document (render/<name>.$F4.exr) or where a save dialog says. A valid `node` renders that
@@ -85,6 +94,10 @@ namespace curvy {
         newui::Delegate<DocumentsController> onOpened;
         // A file was opened or saved and put first in Settings::recentDocuments: the settings file should be written.
         newui::Delegate<DocumentsController> onRecentDocumentsChanged;
+        // saveCopy finished: the path written and whether it was.
+        newui::Delegate<DocumentsController, const std::string&, bool> onCopySaved;
+        // recoverFile finished: the copy read and whether it was.
+        newui::Delegate<DocumentsController, const std::string&, bool> onRecovered;
 
     protected:
         void beforeDestruction() override;
@@ -114,6 +127,7 @@ namespace curvy {
         bool busy_ = false;
         std::string busyLabel_;
         int taskPercent_ = -1;
+        bool recovered_ = false;
     };
 
 }

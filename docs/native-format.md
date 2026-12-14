@@ -228,17 +228,16 @@ main one is touched. Proof: `CurvyFile.TextSymbolsPatternsBrushesAndPicturesCome
 - Size and speed: record the `.curvy` size and load time for `skyDreamer` and for the 1000 shape document next to the SVG figures; no budget test until there are numbers.
 - GUI: save, close, open; Save As SVG; opening an SVG then saving offers `.curvy`.
 
-## Autosave and crash recovery (2026-11-08, N4a)
+## Autosave and crash recovery (v2, 2026-12-14, DG-19)
 
-The autosave timer writes `<stem>.curvy` in `%APPDATA%\curvy\autosave` through `writeRecoveryCopy` (curvyfile.cpp), using the same writer as Save but without making the copy the
-document's file or clearing its modified flag (`SketchDocument::saveCopyTo`). If the document cannot be written as `.curvy` the copy goes out as `<stem>.svg` instead, and a
-copy of the other format with the same stem is removed so a recovery is offered once. `recoveryCopies` lists `.curvy` and the `.svg` copies older builds left, newest first;
-the startup offer and `recoverFrom` read either by content. Test hook: the environment variable `CURVY_AUTOSAVE_SECONDS` sets both the timer tick and the minimum gap
-between copies in seconds (normally 30 s and the `autosaveMinutes` setting); `tests/gui/test_curvy_native_file.py` uses it to crash the app and check the recovery.
+The v1 timer (`writeRecoveryCopy`, `%APPDATA%\curvy\autosave`, `.svg` fallback copies, the `CURVY_AUTOSAVE_SECONDS` hook) did not come
+over to v2. v2 writes an autosave with the same writer as Save, as a copy: newui's `Document::saveCopy` leaves the document's path and
+modified flag alone, and newui's `Document::recover` reads a copy back as the file it was made from. The folder (`autosave` beside the
+settings file), the file names, when it writes and what deletes it are in `docs/architecture.md` ("Autosave and recovery").
 
 ## Decisions still open
 
-1. **Does `.skb` stay writable?** Recommend read-only: its job (very many shapes, compact) is covered by `.curvy` plus gzip, and two native formats double the round-trip tests.
+1. **Does `.skb` stay writable?** Settled by v2 (2026-12-14): v2 has no `.skb` reader or writer at all; `.curvy` is the only native format.
 2. **Embedded images** (when images are added): inline base64 in the text file, or a zip container `.curvy` with the JSON5 inside and the images beside it? Not needed until
    images exist; the version number allows adding it.
 3. **Should the graph part be separable?** A `.curvy` could reference a library graph in another file. Not planned; noted because the text form makes it possible later.

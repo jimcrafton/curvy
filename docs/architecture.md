@@ -219,6 +219,19 @@ scripting layer never includes `ui`. How the wrapper works and what to change wh
   and the settings saved), each file's snapshot and saved time cached per path until its write time changes, the open and unsaved flags; it
   refreshes on `onRecentDocumentsChanged`, `onShown`, the workspace model and `onApplied`. A chosen document goes through
   `DocumentsController::openFile` (the open one only says so); + and the caret raise `onMenu`, which the workspace shows with `presentMenu`.
+- Autosave and recovery (DG-19): `AutosaveController` (`ui/workspace/autosavecontroller.h`, a `Controller` the workspace makes after the
+  `DocumentsController`) keeps an `autosave` folder beside the settings file (none without a settings path, as in most unit tests). A
+  15-second timer calls `autosaveIfDue(now)`: every `Settings::autosaveMinutes`, when autosave is on, the document is modified with edits
+  that are neither saved nor autosaved (`GraphDocument::editCount`, bumped by `graphChanged` and `SketchDocument::changed`) and neither
+  the documents controller nor the TaskCenter is busy, `DocumentsController::saveCopy` writes it on the worker with newui's
+  `Document::saveCopy` (the native writer; the document's path and modified flag stay). The file is `<stem>-<hash of the path>.curvy` for
+  a saved document and the first free `Untitled-<n>.curvy` otherwise, with a `.source` file beside it naming the document's own file; the
+  document's own file is never written. A save that leaves the document clean, a New or an Open (a new `replaceCount`) and closing the
+  window (`frameShouldClose`, after its changes were saved or discarded) delete it; a crash leaves it. At start the workspace posts
+  `offerRecovery`: the files left are listed in one Yes/No question (`askRecover`, a message box unless a test answers): Yes opens the
+  newest with `DocumentsController::recoverFile` (newui's `Document::recover`: the copy is read, the document takes its own path back
+  and is modified; the title says "(recovered)" until it is saved or replaced; the autosave stays its autosave), the others are offered
+  again next time; No deletes them all. Tests: `tests/test_autosave.cpp`, GUI `tests/gui/test_curvy_autosave.py`.
 - Palettes import from `.ase` and `.aco` (`swatchimport.h`); a trace image is placed from PNG, JPEG, BMP or QOI.
 - Frames render to EXR or PNG through the `imageOut` node and `RenderJob`, from the editor or headless with `curvyCli`
   (`render-output.md`, `curvy-cli.md`).

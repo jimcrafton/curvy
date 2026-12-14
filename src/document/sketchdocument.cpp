@@ -286,6 +286,7 @@ namespace curvy {
     }
 
     void SketchDocument::changed() {
+        countEdit();
         markModified();
         updateAllViews();
     }
