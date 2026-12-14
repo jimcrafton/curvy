@@ -222,13 +222,38 @@ TEST_F(SelectScrubTest, theSensitivityHalvesOrDoublesTheChange) {
     }
 }
 
+namespace {
+    // Stands in for the mouse pointer, so the test does not race the real one (shared with other test processes and the person at the
+    // machine).
+    class FakePointer : public newui::PointerDevice {
+    public:
+        newui::Point position() const override { return at; }
+        bool setPosition(const newui::Point& screen) override {
+            at = screen;
+            return true;
+        }
+        void setVisible(bool shown) override { visible = shown; }
+
+        newui::Point at;
+        bool visible = true;
+    };
+
+    // Installs a device for one test and puts Windows back however the test ends.
+    class PointerDeviceScope {
+    public:
+        explicit PointerDeviceScope(newui::PointerDevice& device) { newui::UIInputManager::instance().setPointerDevice(&device); }
+        ~PointerDeviceScope() { newui::UIInputManager::instance().setPointerDevice(nullptr); }
+        PointerDeviceScope(const PointerDeviceScope&) = delete;
+        PointerDeviceScope& operator=(const PointerDeviceScope&) = delete;
+    };
+}
+
 TEST_F(SelectScrubTest, thePointerIsHiddenWhileScrubbingAndPutBackHoweverTheScrubEnds) {
     newui::UIInputManager& input = newui::UIInputManager::instance();
-    const newui::Point before = input.pointerScreenPosition();
-    const newui::Point down(before.x < 300.0f ? before.x + 60.0f : before.x - 60.0f, before.y < 300.0f ? before.y + 40.0f : before.y - 40.0f);
-    if (!input.setPointerScreenPosition(down)) {
-        GTEST_SKIP() << "Windows does not let this session move the pointer";
-    }
+    FakePointer pointer;
+    const PointerDeviceScope scope(pointer);
+    const newui::Point down(640.0f, 480.0f);
+    input.setPointerScreenPosition(down);
     const auto movedAway = [&] {
         input.setPointerScreenPosition(newui::Point(down.x + 25.0f, down.y + 15.0f));   // as a scrub moves it
     };
@@ -236,34 +261,18 @@ TEST_F(SelectScrubTest, thePointerIsHiddenWhileScrubbingAndPutBackHoweverTheScru
         EXPECT_FALSE(scrub().scrubbing()) << how;
         EXPECT_FALSE(scrub().hidesPointer()) << how;
         EXPECT_FALSE(input.pointerHidden()) << how;
+        EXPECT_TRUE(pointer.visible) << how;
         const newui::Point now = input.pointerScreenPosition();
         EXPECT_FLOAT_EQ(down.x, now.x) << how;
         EXPECT_FLOAT_EQ(down.y, now.y) << how;
     };
 
-    {   // DIAG-TEMP
-        const newui::Point p0 = input.pointerScreenPosition();
-        EXPECT_FLOAT_EQ(down.x, p0.x) << "DIAG read right after set";
-        movedAway();
-        const newui::Point p1 = input.pointerScreenPosition();
-        EXPECT_FLOAT_EQ(down.x + 25.0f, p1.x) << "DIAG moved";
-        input.setPointerScreenPosition(down);
-        const newui::Point p2 = input.pointerScreenPosition();
-        EXPECT_FLOAT_EQ(down.x, p2.x) << "DIAG set back";
-        input.hidePointer();
-        input.setPointerScreenPosition(newui::Point(down.x + 7.0f, down.y));
-        const newui::Point p3 = input.pointerScreenPosition();
-        EXPECT_FLOAT_EQ(down.x + 7.0f, p3.x) << "DIAG set while hidden";
-        input.setPointerScreenPosition(down);
-        input.showPointer();
-        const newui::Point p4 = input.pointerScreenPosition();
-        EXPECT_FLOAT_EQ(down.x, p4.x) << "DIAG after show";
-    }
     restOn(100.0, 100.0);
     EXPECT_FALSE(input.pointerHidden()) << "the chip alone does not hide it";
     ASSERT_TRUE(keyDown(newui::vkLetterO));
     EXPECT_TRUE(scrub().hidesPointer());
     EXPECT_TRUE(input.pointerHidden());
+    EXPECT_FALSE(pointer.visible);
     movedAway();
     keyUp(newui::vkLetterO);
     putBack("the release");
@@ -288,8 +297,7 @@ TEST_F(SelectScrubTest, thePointerIsHiddenWhileScrubbingAndPutBackHoweverTheScru
     window().canvas().onLostFocus(window().canvas());
     putBack("the canvas lost the keys");
     EXPECT_DOUBLE_EQ(100.0, value('O', curvy::ShapePart::Fill)) << "and the value is put back";
-
-    input.setPointerScreenPosition(before);
+    EXPECT_TRUE(pointer.visible);
 }
 
 TEST_F(SelectScrubTest, theCardPutsTheThumbUnderThePointerAndStaysPut) {
