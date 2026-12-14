@@ -1,0 +1,1569 @@
+{
+  meta: {
+    author: "",
+    date: "2026-12-13",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 1180, height: 760 }
+  },
+  visible: true,
+  name: "scrubDesigner",
+  layout: { type: "FlexLayout", orientation: "Vertical" },
+  style: {
+    type: "ViewStyle",
+    backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" }
+  },
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 1180, height: 34 }
+      },
+      visible: true,
+      name: "designerTitleBar",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 10,
+        padding: 6
+      },
+      style: {
+        type: "ViewStyle",
+        backgroundFill: { type: "Fill", kind: "Color", color: "#252526" }
+      },
+      desiredSize: { type: "Size", width: 1180, height: 34 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "Scrub designer",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 6, y: 7 },
+            size: { type: "Size", width: 121, height: 20 }
+          },
+          name: "designerTitle",
+          style: {
+            type: "LabelStyle",
+            text: "Scrub designer",
+            wordWrap: true,
+            font: { type: "Font", name: "", size: 14, bold: true },
+            textColor: "#f0f0f0",
+            textAlignment: "Left"
+          }
+        },
+        {
+          type: "Label",
+          text: "Resources/scrubs.json5 with your scrubs.json5 on top",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 137, y: 8 },
+            size: { type: "Size", width: 867, height: 17 }
+          },
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          style: {
+            type: "LabelStyle",
+            text: "Resources/scrubs.json5 with your scrubs.json5 on top",
+            wordWrap: true,
+            textColor: "#a0a0a0",
+            textAlignment: "Left"
+          }
+        },
+        {
+          type: "Button",
+          text: "Undo",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 1014, y: 5 },
+            size: { type: "Size", width: 75, height: 24 }
+          },
+          name: "designerUndo",
+          style: {
+            type: "ThemedButtonStyle",
+            backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+            borderWidth: 1,
+            borderFill: "#4a4a4a",
+            rectRadius: 12
+          }
+        },
+        {
+          type: "Button",
+          text: "Redo",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 1099, y: 5 },
+            size: { type: "Size", width: 75, height: 24 }
+          },
+          name: "designerRedo",
+          style: {
+            type: "ThemedButtonStyle",
+            backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+            borderWidth: 1,
+            borderFill: "#4a4a4a",
+            rectRadius: 12
+          }
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 34 },
+        size: { type: "Size", width: 1180, height: 686 }
+      },
+      visible: true,
+      name: "designerBody",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        spacing: 8,
+        padding: 8
+      },
+      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+      desiredSize: { type: "Size", width: 1180, height: 686 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 8, y: 8 },
+            size: { type: "Size", width: 220, height: 0 }
+          },
+          visible: true,
+          name: "leftColumn",
+          layout: { type: "FlexLayout", orientation: "Vertical", spacing: 6 },
+          desiredSize: { type: "Size", width: 220, height: 0 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "NODE TYPES",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 0 },
+                size: { type: "Size", width: 220, height: 16 }
+              },
+              style: {
+                type: "LabelStyle",
+                text: "NODE TYPES",
+                wordWrap: true,
+                font: { type: "Font", name: "", size: 10 },
+                textColor: "#a0a0a0",
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 220, height: 16 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "TextField",
+              placeholder: "Filter types",
+              textColor: "#f0f0f0",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 22 },
+                size: { type: "Size", width: 0, height: 22 }
+              },
+              name: "typeFilter",
+              desiredSize: { type: "Size", width: 0, height: 22 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "ListView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 50 },
+                size: { type: "Size", width: 220, height: 0 }
+              },
+              name: "typeList",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              desiredSize: { type: "Size", width: 220, height: 0 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 56 },
+                size: { type: "Size", width: 220, height: 24 }
+              },
+              visible: true,
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 6
+              },
+              childViews: [
+                {
+                  type: "Button",
+                  text: "Types without keys",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 0 },
+                    size: { type: "Size", width: 151, height: 24 }
+                  },
+                  name: "showAllTypes",
+                  style: {
+                    type: "ThemedButtonStyle",
+                    backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+                    borderWidth: 1,
+                    borderFill: "#4a4a4a",
+                    rectRadius: 12
+                  }
+                },
+                {
+                  type: "Label",
+                  text: "",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 157, y: 3 },
+                    size: { type: "Size", width: 0, height: 17 }
+                  },
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  style: {
+                    type: "LabelStyle",
+                    text: "",
+                    wordWrap: true,
+                    textColor: "#f0f0f0",
+                    textAlignment: "Left"
+                  }
+                },
+                {
+                  type: "Button",
+                  text: "Reset type",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 163, y: 0 },
+                    size: { type: "Size", width: 97, height: 24 }
+                  },
+                  name: "typeReset",
+                  style: {
+                    type: "ThemedButtonStyle",
+                    backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+                    borderWidth: 1,
+                    borderFill: "#4a4a4a",
+                    rectRadius: 12
+                  }
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 86 },
+                size: { type: "Size", width: 0, height: 0 }
+              },
+              visible: true,
+              name: "shapeAdds",
+              layout: { type: "FlexLayout", orientation: "Vertical", spacing: 6 },
+              desiredSize: { type: "Size", width: 0, height: 0 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Label",
+                  text: "THIS SHAPE ADDS",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 0 },
+                    size: { type: "Size", width: 0, height: 16 }
+                  },
+                  style: {
+                    type: "LabelStyle",
+                    text: "THIS SHAPE ADDS",
+                    wordWrap: true,
+                    font: { type: "Font", name: "", size: 10 },
+                    textColor: "#a0a0a0",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 0, height: 16 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "ListView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 22 },
+                    size: { type: "Size", width: 0, height: 96 }
+                  },
+                  name: "shapeAddsList",
+                  desiredSize: { type: "Size", width: 0, height: 96 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Label",
+                  text: "Keys set on this shape's own nodes, in the Node panel.",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 124 },
+                    size: { type: "Size", width: 0, height: 0 }
+                  },
+                  name: "shapeAddsNote",
+                  style: {
+                    type: "LabelStyle",
+                    text: "Keys set on this shape's own nodes, in the Node panel.",
+                    wordWrap: true,
+                    textColor: "#a0a0a0",
+                    textAlignment: "Left"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 236, y: 8 },
+            size: { type: "Size", width: 628, height: 0 }
+          },
+          visible: true,
+          name: "centerColumn",
+          layout: { type: "FlexLayout", orientation: "Vertical", spacing: 6 },
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          desiredSize: { type: "Size", width: 628, height: 0 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 0 },
+                size: { type: "Size", width: 628, height: 28 }
+              },
+              visible: true,
+              name: "previewBar",
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 6
+              },
+              desiredSize: { type: "Size", width: 628, height: 28 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Label",
+                  text: "Preview",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 5 },
+                    size: { type: "Size", width: 370, height: 17 }
+                  },
+                  name: "previewCrumb",
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  style: {
+                    type: "LabelStyle",
+                    text: "Preview",
+                    wordWrap: true,
+                    textColor: "#a0a0a0",
+                    textAlignment: "Left"
+                  }
+                },
+                {
+                  type: "Button",
+                  text: "Names",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 376, y: 2 },
+                    size: { type: "Size", width: 75, height: 24 }
+                  },
+                  name: "hintsFull",
+                  style: {
+                    type: "ThemedButtonStyle",
+                    backgroundFill: { type: "Fill", kind: "Color", color: "#ffb454" },
+                    borderWidth: 1,
+                    borderFill: "#ffb454",
+                    rectRadius: 12
+                  }
+                },
+                {
+                  type: "Button",
+                  text: "Keys only",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 457, y: 2 },
+                    size: { type: "Size", width: 90, height: 24 }
+                  },
+                  name: "hintsKeys",
+                  style: {
+                    type: "ThemedButtonStyle",
+                    backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+                    borderWidth: 1,
+                    borderFill: "#4a4a4a",
+                    rectRadius: 12
+                  }
+                },
+                {
+                  type: "Button",
+                  text: "Try it",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 553, y: 2 },
+                    size: { type: "Size", width: 75, height: 24 }
+                  },
+                  name: "tryIt",
+                  style: {
+                    type: "ThemedButtonStyle",
+                    backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+                    borderWidth: 1,
+                    borderFill: "#4a4a4a",
+                    rectRadius: 12
+                  }
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 34 },
+                size: { type: "Size", width: 628, height: 0 }
+              },
+              visible: true,
+              name: "scrubPreview",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              style: {
+                type: "ViewStyle",
+                backgroundFill: { type: "Fill", kind: "Color", color: "#2b2d31" },
+                borderWidth: 1,
+                borderFill: "#4a4a4a"
+              },
+              desiredSize: { type: "Size", width: 628, height: 0 },
+              desiredSizeOverride: true,
+              childViews: []
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 40 },
+                size: { type: "Size", width: 628, height: 26 }
+              },
+              visible: true,
+              name: "entryBar",
+              layout: {
+                type: "FlexLayout",
+                orientation: "Horizontal",
+                crossAxisAlignment: "Center",
+                spacing: 6
+              },
+              desiredSize: { type: "Size", width: 628, height: 26 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "Label",
+                  text: "ENTRIES, IN CHIP ORDER",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 5 },
+                    size: { type: "Size", width: 118, height: 16 }
+                  },
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  style: {
+                    type: "LabelStyle",
+                    text: "ENTRIES, IN CHIP ORDER",
+                    wordWrap: true,
+                    font: { type: "Font", name: "", size: 10 },
+                    textColor: "#a0a0a0",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 118, height: 16 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "DropDownList",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 124, y: 2 },
+                    size: { type: "Size", width: 180, height: 22 }
+                  },
+                  name: "addWhat",
+                  desiredSize: { type: "Size", width: 180, height: 22 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Button",
+                  text: "Add",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 310, y: 1 },
+                    size: { type: "Size", width: 75, height: 24 }
+                  },
+                  name: "entryAdd",
+                  style: {
+                    type: "ThemedButtonStyle",
+                    backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+                    borderWidth: 1,
+                    borderFill: "#4a4a4a",
+                    rectRadius: 12
+                  }
+                },
+                {
+                  type: "Button",
+                  text: "Up",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 391, y: 1 },
+                    size: { type: "Size", width: 75, height: 24 }
+                  },
+                  name: "entryUp",
+                  style: {
+                    type: "ThemedButtonStyle",
+                    backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+                    borderWidth: 1,
+                    borderFill: "#4a4a4a",
+                    rectRadius: 12
+                  }
+                },
+                {
+                  type: "Button",
+                  text: "Down",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 472, y: 1 },
+                    size: { type: "Size", width: 75, height: 24 }
+                  },
+                  name: "entryDown",
+                  style: {
+                    type: "ThemedButtonStyle",
+                    backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+                    borderWidth: 1,
+                    borderFill: "#4a4a4a",
+                    rectRadius: 12
+                  }
+                },
+                {
+                  type: "Button",
+                  text: "Remove",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 553, y: 1 },
+                    size: { type: "Size", width: 75, height: 24 }
+                  },
+                  name: "entryRemove",
+                  style: {
+                    type: "ThemedButtonStyle",
+                    backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+                    borderWidth: 1,
+                    borderFill: "#4a4a4a",
+                    rectRadius: 12
+                  }
+                }
+              ]
+            },
+            {
+              type: "ListView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 72 },
+                size: { type: "Size", width: 628, height: 150 }
+              },
+              name: "entryList",
+              desiredSize: { type: "Size", width: 628, height: 150 },
+              desiredSizeOverride: true
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 872, y: 8 },
+            size: { type: "Size", width: 300, height: 0 }
+          },
+          visible: true,
+          name: "rightColumn",
+          layout: { type: "FlexLayout", orientation: "Vertical", spacing: 6 },
+          desiredSize: { type: "Size", width: 300, height: 0 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 0 },
+                size: { type: "Size", width: 300, height: 288 }
+              },
+              visible: true,
+              name: "inspector",
+              layout: {
+                type: "FlexLayout",
+                orientation: "Vertical",
+                spacing: 5,
+                padding: 8
+              },
+              style: {
+                type: "ViewStyle",
+                backgroundFill: { type: "Fill", kind: "Color", color: "#181818" },
+                borderWidth: 1,
+                borderFill: "#4a4a4a"
+              },
+              childViews: [
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 8, y: 8 },
+                    size: { type: "Size", width: 284, height: 18 }
+                  },
+                  visible: true,
+                  layout: {
+                    type: "FlexLayout",
+                    orientation: "Horizontal",
+                    crossAxisAlignment: "Center",
+                    spacing: 6
+                  },
+                  childViews: [
+                    {
+                      type: "Label",
+                      text: "Entry",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 0 },
+                        size: { type: "Size", width: 233, height: 18 }
+                      },
+                      name: "entryHeading",
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      style: {
+                        type: "LabelStyle",
+                        text: "Entry",
+                        wordWrap: true,
+                        font: { type: "Font", name: "", bold: true },
+                        textColor: "#f0f0f0",
+                        textAlignment: "Left"
+                      },
+                      desiredSize: { type: "Size", width: 233, height: 18 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "Label",
+                      text: "shipped",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 239, y: 1 },
+                        size: { type: "Size", width: 45, height: 16 }
+                      },
+                      name: "entryState",
+                      style: {
+                        type: "LabelStyle",
+                        borderWidth: 1,
+                        borderFill: "#4a4a4a",
+                        rectRadius: 8,
+                        text: "shipped",
+                        wordWrap: true,
+                        font: { type: "Font", name: "", size: 11 },
+                        textColor: "#a0a0a0",
+                        textAlignment: "Left"
+                      }
+                    }
+                  ]
+                },
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 8, y: 31 },
+                    size: { type: "Size", width: 284, height: 24 }
+                  },
+                  visible: true,
+                  layout: {
+                    type: "FlexLayout",
+                    orientation: "Horizontal",
+                    crossAxisAlignment: "Center",
+                    spacing: 6
+                  },
+                  childViews: [
+                    {
+                      type: "Label",
+                      text: "Key",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 3 },
+                        size: { type: "Size", width: 52, height: 17 }
+                      },
+                      style: {
+                        type: "LabelStyle",
+                        text: "Key",
+                        wordWrap: true,
+                        textColor: "#a0a0a0",
+                        textAlignment: "Left"
+                      },
+                      desiredSize: { type: "Size", width: 52, height: 17 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "TextField",
+                      textColor: "#f0f0f0",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 58, y: 1 },
+                        size: { type: "Size", width: 36, height: 22 }
+                      },
+                      name: "entryKey",
+                      desiredSize: { type: "Size", width: 36, height: 22 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "Button",
+                      text: "No key",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 100, y: 0 },
+                        size: { type: "Size", width: 75, height: 24 }
+                      },
+                      name: "entryKeyless",
+                      style: {
+                        type: "ThemedButtonStyle",
+                        backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+                        borderWidth: 1,
+                        borderFill: "#4a4a4a",
+                        rectRadius: 12
+                      }
+                    },
+                    {
+                      type: "Label",
+                      text: "",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 181, y: 3 },
+                        size: { type: "Size", width: 75, height: 17 }
+                      },
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      style: {
+                        type: "LabelStyle",
+                        text: "",
+                        wordWrap: true,
+                        textColor: "#f0f0f0",
+                        textAlignment: "Left"
+                      }
+                    },
+                    {
+                      type: "Button",
+                      text: "↺",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 262, y: 1 },
+                        size: { type: "Size", width: 22, height: 22 }
+                      },
+                      name: "resetKey",
+                      style: {
+                        type: "ThemedButtonStyle",
+                        backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+                        borderWidth: 1,
+                        borderFill: "#4a4a4a",
+                        rectRadius: 11
+                      },
+                      desiredSize: { type: "Size", width: 22, height: 22 },
+                      desiredSizeOverride: true
+                    }
+                  ]
+                },
+                {
+                  type: "Label",
+                  text: "",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 8, y: 60 },
+                    size: { type: "Size", width: 284, height: 16 }
+                  },
+                  name: "keyWarning",
+                  style: {
+                    type: "LabelStyle",
+                    text: "",
+                    wordWrap: true,
+                    textColor: "#ffb454",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 284, height: 16 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 8, y: 81 },
+                    size: { type: "Size", width: 284, height: 22 }
+                  },
+                  visible: true,
+                  layout: {
+                    type: "FlexLayout",
+                    orientation: "Horizontal",
+                    crossAxisAlignment: "Center",
+                    spacing: 6
+                  },
+                  childViews: [
+                    {
+                      type: "Label",
+                      text: "Name",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 2 },
+                        size: { type: "Size", width: 52, height: 17 }
+                      },
+                      style: {
+                        type: "LabelStyle",
+                        text: "Name",
+                        wordWrap: true,
+                        textColor: "#a0a0a0",
+                        textAlignment: "Left"
+                      },
+                      desiredSize: { type: "Size", width: 52, height: 17 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "TextField",
+                      textColor: "#f0f0f0",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 58, y: 0 },
+                        size: { type: "Size", width: 198, height: 22 }
+                      },
+                      name: "entryName",
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      desiredSize: { type: "Size", width: 198, height: 22 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "Button",
+                      text: "↺",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 262, y: 0 },
+                        size: { type: "Size", width: 22, height: 22 }
+                      },
+                      name: "resetName",
+                      style: {
+                        type: "ThemedButtonStyle",
+                        backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+                        borderWidth: 1,
+                        borderFill: "#4a4a4a",
+                        rectRadius: 11
+                      },
+                      desiredSize: { type: "Size", width: 22, height: 22 },
+                      desiredSizeOverride: true
+                    }
+                  ]
+                },
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 8, y: 108 },
+                    size: { type: "Size", width: 284, height: 22 }
+                  },
+                  visible: true,
+                  layout: {
+                    type: "FlexLayout",
+                    orientation: "Horizontal",
+                    crossAxisAlignment: "Center",
+                    spacing: 6
+                  },
+                  childViews: [
+                    {
+                      type: "Label",
+                      text: "Part",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 2 },
+                        size: { type: "Size", width: 52, height: 17 }
+                      },
+                      style: {
+                        type: "LabelStyle",
+                        text: "Part",
+                        wordWrap: true,
+                        textColor: "#a0a0a0",
+                        textAlignment: "Left"
+                      },
+                      desiredSize: { type: "Size", width: 52, height: 17 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "DropDownList",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 58, y: 0 },
+                        size: { type: "Size", width: 198, height: 22 }
+                      },
+                      name: "entryPart",
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      desiredSize: { type: "Size", width: 198, height: 22 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "Button",
+                      text: "↺",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 262, y: 0 },
+                        size: { type: "Size", width: 22, height: 22 }
+                      },
+                      name: "resetPart",
+                      style: {
+                        type: "ThemedButtonStyle",
+                        backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+                        borderWidth: 1,
+                        borderFill: "#4a4a4a",
+                        rectRadius: 11
+                      },
+                      desiredSize: { type: "Size", width: 22, height: 22 },
+                      desiredSizeOverride: true
+                    }
+                  ]
+                },
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 8, y: 135 },
+                    size: { type: "Size", width: 284, height: 22 }
+                  },
+                  visible: true,
+                  layout: {
+                    type: "FlexLayout",
+                    orientation: "Horizontal",
+                    crossAxisAlignment: "Center",
+                    spacing: 6
+                  },
+                  childViews: [
+                    {
+                      type: "Label",
+                      text: "Range",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 2 },
+                        size: { type: "Size", width: 52, height: 17 }
+                      },
+                      style: {
+                        type: "LabelStyle",
+                        text: "Range",
+                        wordWrap: true,
+                        textColor: "#a0a0a0",
+                        textAlignment: "Left"
+                      },
+                      desiredSize: { type: "Size", width: 52, height: 17 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "TextField",
+                      placeholder: "low",
+                      textColor: "#f0f0f0",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 58, y: 0 },
+                        size: { type: "Size", width: 96, height: 22 }
+                      },
+                      name: "entryLow",
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      desiredSize: { type: "Size", width: 96, height: 22 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "TextField",
+                      placeholder: "high",
+                      textColor: "#f0f0f0",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 160, y: 0 },
+                        size: { type: "Size", width: 96, height: 22 }
+                      },
+                      name: "entryHigh",
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      desiredSize: { type: "Size", width: 96, height: 22 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "Button",
+                      text: "↺",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 262, y: 0 },
+                        size: { type: "Size", width: 22, height: 22 }
+                      },
+                      name: "resetRange",
+                      style: {
+                        type: "ThemedButtonStyle",
+                        backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+                        borderWidth: 1,
+                        borderFill: "#4a4a4a",
+                        rectRadius: 11
+                      },
+                      desiredSize: { type: "Size", width: 22, height: 22 },
+                      desiredSizeOverride: true
+                    }
+                  ]
+                },
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 8, y: 162 },
+                    size: { type: "Size", width: 284, height: 22 }
+                  },
+                  visible: true,
+                  layout: {
+                    type: "FlexLayout",
+                    orientation: "Horizontal",
+                    crossAxisAlignment: "Center",
+                    spacing: 6
+                  },
+                  childViews: [
+                    {
+                      type: "Label",
+                      text: "Rate",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 2 },
+                        size: { type: "Size", width: 52, height: 17 }
+                      },
+                      style: {
+                        type: "LabelStyle",
+                        text: "Rate",
+                        wordWrap: true,
+                        textColor: "#a0a0a0",
+                        textAlignment: "Left"
+                      },
+                      desiredSize: { type: "Size", width: 52, height: 17 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "TextField",
+                      textColor: "#f0f0f0",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 58, y: 0 },
+                        size: { type: "Size", width: 73, height: 22 }
+                      },
+                      name: "entryRate",
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      desiredSize: { type: "Size", width: 73, height: 22 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "Label",
+                      text: "Scale",
+                      textAlignment: "Right",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 137, y: 2 },
+                        size: { type: "Size", width: 40, height: 17 }
+                      },
+                      style: {
+                        type: "LabelStyle",
+                        text: "Scale",
+                        wordWrap: true,
+                        textColor: "#a0a0a0",
+                        textAlignment: "Right"
+                      },
+                      desiredSize: { type: "Size", width: 40, height: 17 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "TextField",
+                      textColor: "#f0f0f0",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 183, y: 0 },
+                        size: { type: "Size", width: 73, height: 22 }
+                      },
+                      name: "entryScale",
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      desiredSize: { type: "Size", width: 73, height: 22 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "Button",
+                      text: "↺",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 262, y: 0 },
+                        size: { type: "Size", width: 22, height: 22 }
+                      },
+                      name: "resetRate",
+                      style: {
+                        type: "ThemedButtonStyle",
+                        backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+                        borderWidth: 1,
+                        borderFill: "#4a4a4a",
+                        rectRadius: 11
+                      },
+                      desiredSize: { type: "Size", width: 22, height: 22 },
+                      desiredSizeOverride: true
+                    }
+                  ]
+                },
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 8, y: 189 },
+                    size: { type: "Size", width: 284, height: 35 }
+                  },
+                  visible: true,
+                  layout: {
+                    type: "FlexLayout",
+                    orientation: "Horizontal",
+                    crossAxisAlignment: "Center",
+                    spacing: 6
+                  },
+                  childViews: [
+                    {
+                      type: "Label",
+                      text: "Unit",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 9 },
+                        size: { type: "Size", width: 52, height: 17 }
+                      },
+                      style: {
+                        type: "LabelStyle",
+                        text: "Unit",
+                        wordWrap: true,
+                        textColor: "#a0a0a0",
+                        textAlignment: "Left"
+                      },
+                      desiredSize: { type: "Size", width: 52, height: 17 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "TextField",
+                      textColor: "#f0f0f0",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 58, y: 6 },
+                        size: { type: "Size", width: 73, height: 22 }
+                      },
+                      name: "entryUnit",
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      desiredSize: { type: "Size", width: 73, height: 22 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "Label",
+                      text: "Digits",
+                      textAlignment: "Right",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 137, y: 0 },
+                        size: { type: "Size", width: 40, height: 35 }
+                      },
+                      style: {
+                        type: "LabelStyle",
+                        text: "Digits",
+                        wordWrap: true,
+                        textColor: "#a0a0a0",
+                        textAlignment: "Right"
+                      },
+                      desiredSize: { type: "Size", width: 40, height: 35 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "TextField",
+                      textColor: "#f0f0f0",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 183, y: 6 },
+                        size: { type: "Size", width: 73, height: 22 }
+                      },
+                      name: "entryDigits",
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      desiredSize: { type: "Size", width: 73, height: 22 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "Button",
+                      text: "↺",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 262, y: 6 },
+                        size: { type: "Size", width: 22, height: 22 }
+                      },
+                      name: "resetUnit",
+                      style: {
+                        type: "ThemedButtonStyle",
+                        backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+                        borderWidth: 1,
+                        borderFill: "#4a4a4a",
+                        rectRadius: 11
+                      },
+                      desiredSize: { type: "Size", width: 22, height: 22 },
+                      desiredSizeOverride: true
+                    }
+                  ]
+                },
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 8, y: 229 },
+                    size: { type: "Size", width: 284, height: 22 }
+                  },
+                  visible: true,
+                  layout: {
+                    type: "FlexLayout",
+                    orientation: "Horizontal",
+                    crossAxisAlignment: "Center",
+                    spacing: 6
+                  },
+                  childViews: [
+                    {
+                      type: "Label",
+                      text: "Snaps",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 2 },
+                        size: { type: "Size", width: 52, height: 17 }
+                      },
+                      style: {
+                        type: "LabelStyle",
+                        text: "Snaps",
+                        wordWrap: true,
+                        textColor: "#a0a0a0",
+                        textAlignment: "Left"
+                      },
+                      desiredSize: { type: "Size", width: 52, height: 17 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "TextField",
+                      placeholder: "none",
+                      textColor: "#f0f0f0",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 58, y: 0 },
+                        size: { type: "Size", width: 198, height: 22 }
+                      },
+                      name: "entrySnaps",
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      desiredSize: { type: "Size", width: 198, height: 22 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "Button",
+                      text: "↺",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 262, y: 0 },
+                        size: { type: "Size", width: 22, height: 22 }
+                      },
+                      name: "resetSnaps",
+                      style: {
+                        type: "ThemedButtonStyle",
+                        backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+                        borderWidth: 1,
+                        borderFill: "#4a4a4a",
+                        rectRadius: 11
+                      },
+                      desiredSize: { type: "Size", width: 22, height: 22 },
+                      desiredSizeOverride: true
+                    }
+                  ]
+                },
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 8, y: 256 },
+                    size: { type: "Size", width: 284, height: 24 }
+                  },
+                  visible: true,
+                  layout: {
+                    type: "FlexLayout",
+                    orientation: "Horizontal",
+                    crossAxisAlignment: "Center",
+                    spacing: 6
+                  },
+                  childViews: [
+                    {
+                      type: "Label",
+                      text: "",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 4 },
+                        size: { type: "Size", width: 174, height: 16 }
+                      },
+                      name: "entryShows",
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      style: {
+                        type: "LabelStyle",
+                        text: "",
+                        wordWrap: true,
+                        textColor: "#a0a0a0",
+                        textAlignment: "Left"
+                      },
+                      desiredSize: { type: "Size", width: 174, height: 16 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "Button",
+                      text: "Reset entry",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 180, y: 0 },
+                        size: { type: "Size", width: 104, height: 24 }
+                      },
+                      name: "entryReset",
+                      style: {
+                        type: "ThemedButtonStyle",
+                        backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+                        borderWidth: 1,
+                        borderFill: "#4a4a4a",
+                        rectRadius: 12
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 294 },
+                size: { type: "Size", width: 300, height: 24 }
+              },
+              visible: true,
+              name: "rightTabs",
+              layout: { type: "FlexLayout", orientation: "Horizontal", spacing: 4 },
+              childViews: [
+                {
+                  type: "Button",
+                  text: "Problems",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 0 },
+                    size: { type: "Size", width: 84, height: 24 }
+                  },
+                  name: "tabProblems",
+                  style: {
+                    type: "ThemedButtonStyle",
+                    backgroundFill: { type: "Fill", kind: "Color", color: "#ffb454" },
+                    borderWidth: 1,
+                    borderFill: "#ffb454",
+                    rectRadius: 12
+                  }
+                },
+                {
+                  type: "Button",
+                  text: "Coverage",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 88, y: 0 },
+                    size: { type: "Size", width: 84, height: 24 }
+                  },
+                  name: "tabCoverage",
+                  style: {
+                    type: "ThemedButtonStyle",
+                    backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+                    borderWidth: 1,
+                    borderFill: "#4a4a4a",
+                    rectRadius: 12
+                  }
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 324 },
+                size: { type: "Size", width: 0, height: 0 }
+              },
+              visible: true,
+              name: "problemsPage",
+              layout: { type: "FlexLayout", orientation: "Vertical", spacing: 6 },
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              desiredSize: { type: "Size", width: 0, height: 0 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "ListView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 0 },
+                    size: { type: "Size", width: 0, height: 0 }
+                  },
+                  name: "problemList",
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  desiredSize: { type: "Size", width: 0, height: 0 },
+                  desiredSizeOverride: true
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 330 },
+                size: { type: "Size", width: 0, height: 0 }
+              },
+              visible: true,
+              name: "coveragePage",
+              layout: { type: "FlexLayout", orientation: "Vertical", spacing: 6 },
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              desiredSize: { type: "Size", width: 0, height: 0 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "ListView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 0 },
+                    size: { type: "Size", width: 0, height: 0 }
+                  },
+                  name: "coverageList",
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  desiredSize: { type: "Size", width: 0, height: 0 },
+                  desiredSizeOverride: true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 720 },
+        size: { type: "Size", width: 1180, height: 40 }
+      },
+      visible: true,
+      name: "designerFooter",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 8,
+        padding: 6
+      },
+      style: {
+        type: "ViewStyle",
+        backgroundFill: { type: "Fill", kind: "Color", color: "#252526" }
+      },
+      desiredSize: { type: "Size", width: 1180, height: 40 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "No changes.",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 6, y: 11 },
+            size: { type: "Size", width: 765, height: 17 }
+          },
+          name: "saveStatus",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          style: {
+            type: "LabelStyle",
+            text: "No changes.",
+            wordWrap: true,
+            textColor: "#a0a0a0",
+            textAlignment: "Left"
+          }
+        },
+        {
+          type: "Button",
+          text: "Show file",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 779, y: 8 },
+            size: { type: "Size", width: 90, height: 24 }
+          },
+          name: "showFile",
+          style: {
+            type: "ThemedButtonStyle",
+            backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+            borderWidth: 1,
+            borderFill: "#4a4a4a",
+            rectRadius: 12
+          }
+        },
+        {
+          type: "Button",
+          text: "Revert",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 877, y: 8 },
+            size: { type: "Size", width: 75, height: 24 }
+          },
+          name: "revert",
+          style: {
+            type: "ThemedButtonStyle",
+            backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+            borderWidth: 1,
+            borderFill: "#4a4a4a",
+            rectRadius: 12
+          }
+        },
+        {
+          type: "Button",
+          text: "Save as default",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 960, y: 8 },
+            size: { type: "Size", width: 131, height: 24 }
+          },
+          name: "saveDefault",
+          style: {
+            type: "ThemedButtonStyle",
+            backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" },
+            borderWidth: 1,
+            borderFill: "#4a4a4a",
+            rectRadius: 12
+          }
+        },
+        {
+          type: "Button",
+          text: "Save",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 1099, y: 8 },
+            size: { type: "Size", width: 75, height: 24 }
+          },
+          name: "save",
+          style: {
+            type: "ThemedButtonStyle",
+            backgroundFill: { type: "Fill", kind: "Color", color: "#ffb454" },
+            borderWidth: 1,
+            borderFill: "#ffb454",
+            rectRadius: 12
+          }
+        }
+      ]
+    }
+  ]
+}
