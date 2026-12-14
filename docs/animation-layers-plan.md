@@ -1,0 +1,231 @@
+# Transform offset and animation layers: plan
+
+Planned 2026-12-14 with the owner, after research (sources at the end). Two features that work together:
+
+1. **Transform offset** (AN-16): a static matrix on every transform node that sits between the parent and the visible values, so the
+   values can read zero ("zero out", "freeze") while the item stays where it is. Group and ungroup (ED-04) put the change of space there.
+2. **Animation layers** (AN-17 to AN-19): a stack of named layers whose animation combines on top of a parameter's own animation, for any
+   keyable parameter, not only transforms.
+
+They are separate on purpose: the offset is a property of a transform node (composed as a matrix, never animated); layers are a property of
+every keyable parameter (combined per number). One never takes the other's name.
+
+**Naming:** curvy already has *layers* (the drawing's layers in the Outline panel). These are **animation layers** in the UI ("Anim
+layers") and `AnimLayer` in code, everywhere, so the two never mix.
+
+## 1. What other programs do (summary of the research)
+
+**Transform offsets ("zero out" kept as an offset):** Houdini's pre-transform (Clean Transform moves the transform into it and resets the
+parameters; Extract moves it back; Reset drops it; Clean Translates / Rotates / Scales per group); Cinema 4D's Freeze Transformation (frozen
+coordinates act as an offset, Freeze P / R / S, Unfreeze All; Maxon: mainly for animation, so curves start at zero); Maya's
+offsetParentMatrix (between the parent and the local values; riggers zero the channel box with it); 3ds Max's Freeze Transform (list
+controllers, a frozen layer and a zero layer, Transform To Zero). Blender's parent inverse is the warning: a hidden matrix that confuses
+people, now shown read-only. All put the offset on the parent side: what you see = parent x offset x values. None animates it.
+
+**Animation layers:**
+- Maya: a stack of layers, each **Additive** (adds to what is below) or **Override** (replaces it on shared attributes); a **weight** per
+  layer (0..1, animatable; Override has Passthrough, so weight blends); mute, solo, lock; **merge** layers (bake down). Rotation accumulates
+  per channel by default (order does not matter) or by quaternion; **scale** accumulates by multiplying (weight as the exponent) or adding.
+  Booleans and enums are always Override, even on an additive layer. A keyed attribute is keyed on one layer: the last active one.
+- MotionBuilder: the same modes; no additive scale (multiply only).
+- Blender NLA: strips blend by **Replace**, **Add**, **Subtract**, **Multiply** or **Combine** (picks add, multiply or quaternion maths by
+  the channel's kind); `result = mix(previous, previous op value, influence)`. Blender 4.4's layered (slotted) Actions are the new
+  model: layers in an Action, reorderable, with animatable influence, baked together; keys go to the active layer.
+- 3ds Max: List controllers (weights per entry, any float track) and the Layer controller (a global weight per layer, animatable).
+- Spine (2D): additive tracks (`MixBlend.add`); its known trap is values creeping up when nothing below sets them, so a base must always
+  be there. Rive (2D): additive blend states mix timelines by number inputs; people found "additive" misnamed for x/y.
+- Unreal: additive animation relative to a base pose (reference pose, a whole animation, or one frame), in local or mesh space. Unity
+  Timeline: override tracks only.
+
+What they agree on: a stack evaluated bottom to top over a base; additive and override modes; a weight per layer that can animate; mute
+and solo; keys go to one active layer; a way to bake the stack down; discrete values never add.
+
+## 2. Transform offset (AN-16)
+
+Decided by the owner: a **full 2D matrix**; **zero per group** (move, rotate, scale) as well as all.
+
+- **Where:** on the jitnodes `transform` node (a shape's local transform, a layer's or group's own transform, later a bone): six numbers
+  (a, b, c, d, e, f), identity by default. Applied after the values: points are transformed by the values (pivot, scale, skew, rotate,
+  move), then by the offset, then by the parent. A file without them loads as identity.
+- **Static:** the offset is never keyed, never driven by an expression, never in the timeline, never on an animation layer. It is
+  part of the node's state for undo, copy and paste, and files.
+- **Never hidden:** when the offset is not identity, the Transform panel shows it, decomposed read-only ("Offset: moved 12, 40, rotated
+  30 degrees, scaled 120%"), with **Zero** (all, or move / rotate / scale), **Extract** (the offset back into the values) and **Reset**
+  (drop it; the item moves). The Node panel shows it read-only too.
+- **Zero, Extract on animated values:** the visible values may be keyed or on animation layers. The command works out new values and
+  checks them by sampling every frame of the frame range, every key time and between keys: it is done only when every frame looks the
+  same; otherwise it is refused, says why, and the message log keeps it. Zeroing a keyed move, for instance, takes the same amount off
+  every key and is exact.
+- **Rest pose:** the offset is also the rest (bind) pose a bone needs (`docs/animation-plan.md`, cut-out rigs).
+- **Python:** `doc.transform_offset(item)` (the matrix and its decomposition), `doc.zero_transform(items, what='all'|'move'|'rotate'|'scale')`,
+  `doc.extract_offset(items)`, `doc.reset_offset(items)`.
+
+### Group and ungroup on top of it (ED-04)
+
+What you see of an item in a group is G x L: the group's transform, then the item's. Taking it out (ungroup), or putting it in from another
+layer or group (group), must keep G x L:
+1. Plain (identity, no keys, no expressions): nothing to do.
+2. Static: G goes into the item's offset (offset' = G x offset). Exact whatever the item's own animation, expressions included; nothing
+   is rewritten.
+3. Animated (keys or an expression on G): the item's values are rewritten. First try: keys at the union of the key times, with their
+   easing, worked out from G(t) x L(t), checked at every frame; if that fails, a key on every frame, checked again; if that fails too,
+   refuse, say why and log it. Nothing changes on a refusal.
+4. Expressions that a move across the group's edge would break (an expression inside that reads `parent.`, or one outside that reads a
+   moved node, or the reverse) are refused with the reason and logged.
+
+## 3. Animation layers (AN-17 to AN-19)
+
+### Model
+
+- **Where:** in jitnodes, so it is generic and saved with the graph: the root network keeps the **layer table** (ordered, bottom first):
+  each layer has a stable id, a name, a mode (additive or override), a weight (a number that can be keyed), mute, solo and lock. One layer
+  is active (where keys go); it is the editor's choice, saved with the document.
+- **The base:** every parameter keeps what it has today (a value, keys or an expression). That is the bottom of the stack and always
+  there, so additive layers never creep (Spine's trap).
+- **Per parameter, per layer:** a parameter may have animation on any layer (keys or an expression). A layer without animation for a
+  parameter does nothing to it.
+- **Evaluation**, bottom to top, for the layers that are not muted (only soloed ones when any is soloed):
+  - additive: `v = v + w * layer(t)`; scale-like parameters multiply: `v = v * layer(t)^w`
+  - override: `v = mix(v, layer(t), w)`
+  - discrete parameters (choices, switches; and booleans when typed keys arrive) are always override, with the weight read as on/off
+  - how a parameter combines comes from its tags (`combine:add`, `combine:multiply`, `combine:override`); without one: add for numbers,
+    override for choices. `sx`, `sy` and opacity-like parameters are tagged `combine:multiply`. Colours add per channel unless tagged.
+- **Layer modes** (decided 2026-12-14: this list; Screen and Overlay only for colour channels and 0..1 parameters). Every mode is `result = mix(below, below op layer, w)`
+  (Blender's NLA formula), so a mode is one operation and its inverse (for keying):
+
+  | Mode | Result at full weight | Weight | Use |
+  |---|---|---|---|
+  | Auto | by the parameter's kind: Add, Multiply for scale-like, Replace for discrete | as that mode | the default |
+  | Replace (override) | `layer` | linear mix | take over |
+  | Add | `below + layer` | linear | offsets, wiggles |
+  | Subtract | `below - layer` | linear | take an amount away |
+  | Multiply | `below * layer` | power: `below * layer^w` | scale, opacity, amplify |
+  | Divide | `below / layer` | power: `below / layer^w` | the inverse of Multiply; a layer value of 0 holds `below` |
+  | Min | `min(below, layer)` | linear mix | a ceiling ("never above") |
+  | Max | `max(below, layer)` | linear mix | a floor ("never below") |
+  | Screen, Overlay | as the colour modes, on 0..1 values | linear mix | only offered for colour channels and 0..1 parameters |
+
+  The mode is the layer's; a discrete parameter (choice, switch) is always Replace on any layer. Keying through a mode uses its inverse
+  (Add: `layer = wanted - below`; Multiply: `layer = wanted / below`, ...); a value the mode cannot give (Multiply when `below` is 0,
+  Min above `below`) is refused with a hint saying why.
+- **2D transforms are easy:** rotation is one angle, so per-channel addition is exact and the order of layers does not matter (Maya's
+  quaternion question does not arise).
+- **Keying:** a key goes to the active layer. On an additive layer the key stores what makes the result equal the value set:
+  `layer = (wanted - below) / w` (or the ratio for multiply); on override the value itself. Auto-key, scrubs and the Transform panel all
+  go through this. A locked layer takes no keys. The base is a layer in the list ("Base"), always at the bottom, never removed.
+- **Merge / bake down:** layers fold into the layer below or into the base: exact where the keys line up (sum of curves with the same key
+  times and default handles), otherwise a key on every frame; checked by sampling, as with the transform offset.
+- **Undo, copy, paste, files:** layer table edits are undo steps; a parameter's layered animation travels with its node (copy and paste,
+  duplicate, the clipboard's items carry the layer ids and names; pasting into a document without that layer makes it, by name).
+
+### How it touches what exists
+
+- `Network::paramValue` / `paramValueAt` evaluate the stack; `dependsOnTime` counts layered animation and animated weights.
+- The timeline shows a row per layer that has animation for a parameter (or a layer filter), the active layer picked in the timeline's
+  header; the Curves view draws the result and the active layer's curve.
+- The transform offset is outside all of this: what you see = parent x offset x values, and the values are the stacked result.
+- ED-04's rewrite of an item's values (case 3 above) works on the base when the item's transform has no layered animation; otherwise it
+  bakes every frame into the base and clears those channels' layers, checked as always.
+
+### Steps
+
+| Id | Step | What |
+|---|---|---|
+| AN-16 | Transform offset | jitnodes matrix on `transform`; curvy API (offset, zero per group, extract, reset) with the sampling check; Transform panel line and commands; Python; files; tests |
+| ED-04 | Group and ungroup | on AN-16, as in section 2 |
+| AN-17 | Animation layers in jitnodes | layer table in the root network, per-parameter layered animation, evaluation with modes, weight, mute, solo, combine tags; save, load, snapshots, copy and paste; jitnodes Python; tests |
+| AN-18 | Animation layers in the document | `SketchDocument` API (add, remove, rename, reorder, active, mode, weight, mute, solo, lock), keying into the active layer everywhere keys are written, merge and bake with the sampling check; curvy Python; tests |
+| AN-20 | References across layers and groups | path references resolved by uid (followed on rename, group, ungroup, paste, duplicate), page-position functions; ED-04 and the clipboard rewrite instead of refusing |
+| AN-21 | More expression functions | tan, asin, acos, atan, atan2, radians, degrees, fmod, fract, smoothstep, fit, hsv, hsl |
+| AN-23 | Swatch ties and animated colours | an expression or keys on a tied colour row unties it (hint); tying a swatch to an animated row asks to clear the animation |
+| AN-22 | Picking references | Copy reference / Paste reference on parameter fields; transform nodes named after their shape |
+| AN-19 | Animation layers in the UI | timeline header (active layer, list with mode, weight, mute, solo, lock), rows per layer, weight curve, merge command; GUI tests |
+
+## 4. Expressions that read other parameters
+
+**What works today** (jitnodes parameter expressions, `3rdparty/jitnodes/docs/wrangle.md`): any float parameter can hold an expression
+that reads `nodeName.param` of another node **in the same network**, with `sin`, `cos`, `pow`, `lerp`, `clamp`, `time`, `frame`, `pi`.
+Two shapes in one layer: the second one's rotation `localXform1.rot` can be `30 * sin(localXform.tx * pi / 180)`, reading the first
+one's move (`localXform` is the name a shape's local transform node gets). Dependencies are tracked: moving the first shape, or keys on
+its `tx`, update the second; the expression counts as time-dependent through the reference.
+
+**What does not work today, and what to add:**
+1. **Across layers and groups** (AN-20). Every layer and group is its own network, and an expression only reaches nodes of its own network
+   (plus `parent.param`, a promoted parameter of the owning subnet). A shape cannot read a shape in another layer, a shape in a group cannot
+   read one outside, and nothing outside a group reads its `objectXform`. Add **path references** (a decision below: a path like
+   `/Layer1/G/localXform.tx` or `../localXform.tx`), resolved by node uid underneath and shown as names, so that a rename, a group,
+   an ungroup, a paste or a duplicate keeps the reference pointing at the same node instead of breaking it. With that, ED-04 and the
+   clipboard no longer need to refuse for expressions that cross a group's edge: they rewrite them.
+2. **Functions** (AN-21). `tan`, `asin`, `acos`, `atan`, `atan2` (a look-at), `radians`, `degrees` (rotations are degrees, `sin` takes
+   radians), `fmod` (`%`), `fract`, `smoothstep`, `fit`, and `hsv(h, s, v, channel)` / `hsl(h, s, l, channel)` for colours. Parameter expressions run in the scalar interpreter with the C library, so these are
+   cheap there (the JIT for wrangles can follow).
+3. **Picking a reference** (AN-22). Nobody should have to know that the node is called `localXform3`: "Copy reference" on a parameter
+   field and "Paste reference" into another field's expression (Houdini's Copy Parameter / Paste Relative Reference), and transform nodes
+   named after their shape (`circle1_xform`), so references read well.
+
+**Any parameter, colours included.** Every float of every node can hold an expression and be read by one: a stroke's `r` can read
+another path's rotation (`clamp(localXform.rot / 360, 0, 1)`), a path's `tx` a stroke's colour (`stroke1.r * 100`). Cycles are found
+per parameter, so A's colour reading B's rotation while B's move reads A's colour is fine; only a loop of the same values is an error.
+Choice parameters are numbers too, so `localXform.rot > 180 ? 1 : 0` can switch one. Colours need three things on top:
+- **A colour is three or four numbers** (r, g, b, a, sRGB 0..1), so driving "the colour" is one expression per channel. For "hue follows
+  the rotation" add `hsv(h, s, v, channel)` and `hsl(...)` (AN-21), giving one sRGB channel. Values are not clamped while cooking:
+  the functions clamp, a hand-written expression should.
+- **Swatch ties and animated colours** (AN-23). A colour row tied to a swatch is set by the swatch; an expression or keys on one of its
+  channels override what the swatch writes, so today the row still shows as tied while the swatch no longer reaches it. Rule: an
+  expression or keys on a tied row unties it (with a hint), as a colour typed by hand already does, and tying a swatch to an animated row
+  asks to clear the animation first.
+- **Later, typed colour keys** (`docs/animation-plan.md`, typed keys) may key the colour as one value in another space (interpolating in
+  OKLab, say); expressions stay per channel.
+
+**What a reference reads, with the plans above** (to be held by AN-16 and AN-17):
+- `node.tx` is the parameter's value as shown: the base animation with every animation layer stacked on top (not one layer). An
+  expression on an animation layer may read other parameters; cycles across layers are reported like any other cycle.
+- The transform offset is **not** in `tx`: `tx` stays the visible value. Where an item really is on the page (parent x offset x values)
+  is a separate question, answered later by functions that read a node's page position or angle (`worldx(path)`, `worldrot(path)`,
+  a decision below), not by changing what `tx` means.
+- The sampling check (zero, extract, ED-04's rewrite) evaluates expressions at every sampled time, so it covers them. But a rewrite
+  must not silently turn a live expression into keys: in ED-04 case 3, an item whose transform values are driven by an expression keeps
+  it (the static part goes to the offset, which never touches the values) or the ungroup is refused with the reason; it is not baked.
+
+## 5. Decisions for the owner
+
+1. **Layers document-wide** (named layers that any parameter joins, as Maya, Blender 4.4, 3ds Max's Layer controller) rather than a
+   separate list per parameter (3ds Max's List controller). Recommended: document-wide. **Decided 2026-12-14: shared (document-wide).**
+2. **Modes:** additive and override from the start, or additive first. Recommended: both (override is a few lines once the stack exists).
+   **Decided 2026-12-14: both, and the owner asked for more modes, as colour blending has: see "Layer modes" in section 3; the owner
+   accepted that list, with Screen and Overlay for 0..1 values only.**
+3. **The weight can be keyed.** Recommended: yes (all of them do). **Decided 2026-12-14: yes.**
+4. **Combine by the parameter's kind** (add, multiply for scale-like, override for discrete), with tags to change it. Recommended: yes. **Decided 2026-12-14: yes.**
+5. **The base is shown as a layer** ("Base", bottom, cannot be removed or muted). Recommended: yes. **Decided 2026-12-14: yes.**
+6. **Path syntax for references across layers and groups:** `/Layer1/G/localXform.tx` (absolute, from the document) and
+   `../localXform.tx` (relative), resolved by uid underneath so renames and moves are followed. Recommended: both forms, as Houdini. **Decided 2026-12-14: both.**
+7. **Page-position functions** (`worldx`, `worldy`, `worldrot`, `worldscale` of a node, including parents and offsets). Recommended:
+   yes, with AN-20, read-only. **Decided 2026-12-14: yes.**
+8. **Transform nodes named after their shape** (`circle1_xform` instead of `localXform3`). Recommended: yes, for new ones; old files keep
+   their names. **Decided 2026-12-14: yes.**
+
+## Sources
+
+Transform offsets: [Houdini Clean Transform](https://www.sidefx.com/docs/houdini/commands/objcleantransform.html),
+[Houdini Extract](https://www.sidefx.com/docs/houdini/commands/objextractpretransform.html),
+[Cinema 4D Freeze Transformation](https://help.maxon.net/c4d/en-us/Content/html/OENODES-ID_BASEOBJECT_GROUP1.html),
+[Maya Offset Parent Matrix](https://help.autodesk.com/cloudhelp/2025/ENU/Maya-Basics/files/GUID-8AE22982-B840-4E7B-A098-B4D15D01CCE4.htm),
+[3ds Max Freeze Transform](https://help.autodesk.com/cloudhelp/2026/ENU/3DSMax-Basics/files/GUID-E76663B7-0019-4126-ACC5-FCB379414DDC.htm),
+[Blender transforms (developer docs)](https://developer.blender.org/docs/features/objects/transform/),
+[Blender #116689](https://projects.blender.org/blender/blender/issues/116689).
+
+Animation layers: [Maya animation layer modes](https://help.autodesk.com/cloudhelp/ENU/MayaCRE-Animation/files/GUID-BBCA0BC3-7608-4E86-8E9F-B4099C316156.htm),
+[Maya layer editor](https://help.autodesk.com/cloudhelp/2022/ENU/Maya-Animation/files/GUID-C7987782-C10D-433C-A78D-94C10D800608.htm),
+[MotionBuilder layer modes](https://help.autodesk.com/cloudhelp/2022/ENU/MotionBuilder/files/GUID-84C2673F-828A-4D6B-8003-207B75860789.htm),
+[Blender NLA blend modes](https://docs.blender.org/api/4.1/bpy_types_enum_items/nla_mode_blend_items.html),
+[Blender NLA properties](https://docs.blender.org/manual/en/2.90/editors/nla/properties_modifiers.html),
+[Blender layered actions](https://developer.blender.org/docs/features/animation/animation_system/layered/),
+[Blender layered animation workshop](https://code.blender.org/2025/01/laye),
+[3ds Max Animation Layers](https://help.autodesk.com/cloudhelp/2023/ENU/3DSMax-Animation/files/GUID-ACAD407C-B079-4DAB-9DD0-6C8DC22389EF.htm),
+[3ds Max List controller](https://help.autodesk.com/cloudhelp/2017/ENU/3DSMax/files/GUID-70D656D0-63E3-4A26-B31C-1915DE35BB28.htm),
+[Spine runtimes changelog](https://raw.githubusercontent.com/EsotericSoftware/spine-runtimes/4.3/CHANGELOG.md),
+[Spine additive forum](https://fr.esotericsoftware.com/forum/d/17309),
+[Rive animation mixing](https://rive.app/docs/editor/animate-mode/animation-mixing),
+[Unreal additive base pose](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Engine/EAdditiveBasePoseType),
+[Unreal aim offset](https://dev.epicgames.com/documentation/unreal-engine/aim-offset-in-unreal-engine),
+[Unity Timeline override](https://docs.unity3d.com/Packages/com.unity.timeline@1.8/manual/wf-anim-override.html).
