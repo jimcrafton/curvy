@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy top bar middle: path and search (shell plan S8 stage 1, WR-29; converter input)</title>
+<!-- One of the top bar's middles (docs/shell-plan.md, S8 stage 1; the design is shell.html's state 3a "Path and search"). The path on the left:
+     document > layer > group from the isolation, or the graph's subnet path; GraphCrumbs takes the place of pathCrumbs, its pathCrumb label
+     being the current level (the levels above it are links). The search field in the middle opens the command palette with what is typed;
+     pathSearchKey shows the palette's key from the key map.
+     python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/pathAndSearch.html -o <scratch>/pathAndSearch.newui --fragment
+     Hand edits in Resources/pathAndSearch.newui: the row is the root (the converter's wrapping "panel" removed, the row renamed
+     pathAndSearchRow, no fixed size, so the view lays it out at its own width); text roles in place of fixed colours; wordWrap off. -->
+<style>
+  body { margin: 0; width: 1000px; height: 28px; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
+  #pathAndSearch { height: 28px; display: flex; align-items: center; gap: 10px; padding: 0 12px; }
+  #pathCrumbs { flex-grow: 1; height: 22px; display: flex; align-items: center; gap: 4px; }
+  #pathCrumb { font-weight: bold; }
+  #pathSearch { width: 340px; }
+  #pathSearchKey { color: #A0A0A0; font-size: 10px; }
+  #pathSpace { flex-grow: 1; }
+</style>
+</head>
+<body>
+  <div id="pathAndSearch">
+    <div id="pathCrumbs"><span id="pathCrumb">Clouds</span></div>
+    <input type="text" id="pathSearch" placeholder="Search commands, layers, shapes" title="Search commands, layers and shapes: opens the command palette">
+    <span id="pathSearchKey">Ctrl+Shift+P</span>
+    <span id="pathSpace"></span>
+  </div>
+</body>
+</html>

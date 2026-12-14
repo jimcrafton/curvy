@@ -1,0 +1,148 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy top bar middle: the context strip (shell plan S8 stage 1, WR-21) - for review</title>
+<!-- Review mockup for S8 stage 1: the mode button after the document name and the context strip in its three states, each field with its
+     width and where its value comes from. Once approved, shellTopBar.html grows the mode button and the middle's place, and the strip's
+     field templates become Resources/contextStrip.newui (html-mockup-to-newui). Self-contained: open it in any browser. -->
+<style>
+  body { margin: 0; padding: 16px; background: #141414; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
+  h2 { font-size: 13px; margin: 22px 0 6px; color: #FFB454; font-weight: 600; }
+  p, li { color: #C8C8C8; line-height: 1.5; max-width: 1360px; }
+  code { color: #F0F0F0; }
+  .bar { width: 1360px; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 6px; box-sizing: border-box;
+         background: #252525; border-bottom: 1px solid #3A3A3A; }
+  .logo { width: 26px; height: 26px; border-radius: 4px; background: #3A3A3A; display: flex; align-items: center; justify-content: center; color: #FFB454; font-weight: bold; }
+  .appName { font-size: 13px; font-weight: bold; }
+  .dot { color: #FFB454; }
+  .tb { width: 34px; height: 28px; border-radius: 3px; display: flex; align-items: center; justify-content: center; gap: 1px; background: #2E2E2E; flex: none; }
+  .tb .caret { color: #A0A0A0; font-size: 9px; }
+  .toolBtn { width: 96px; } .colorBtn { width: 46px; }
+  .middle { flex: 1 1 0; min-width: 0; height: 28px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+            outline: 1px dashed #4A4A4A; }
+  /* the strip: one line, fields left to right in priority order; the ones that do not fit are dropped from the right */
+  .strip { display: flex; align-items: center; gap: 10px; white-space: nowrap; height: 22px; }
+  .who { color: #FFB454; font-weight: 600; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+  .kind { color: #A0A0A0; max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+  .sep { width: 1px; height: 16px; background: #3A3A3A; flex: none; }
+  .num { display: flex; align-items: center; gap: 4px; }
+  .num label { color: #A0A0A0; cursor: ew-resize; }
+  .num label .key { color: #FFB454; font-size: 10px; margin-right: 2px; }
+  .num input { height: 22px; box-sizing: border-box; background: #1C1C1C; border: 1px solid #3A3A3A; border-radius: 3px; color: #F0F0F0;
+               font: inherit; padding: 0 4px; text-align: right; }
+  .w56 { width: 56px; } .w44 { width: 44px; } .w48 { width: 48px; }
+  .tog { height: 22px; padding: 0 8px; border-radius: 3px; border: 1px solid #3A3A3A; display: flex; align-items: center; color: #A0A0A0; }
+  .tog.on { background: #3A3A3A; color: #F0F0F0; border-color: #5A5A5A; }
+  .choice { height: 22px; width: 96px; box-sizing: border-box; padding: 0 6px; border-radius: 3px; border: 1px solid #3A3A3A; background: #1C1C1C;
+            display: flex; align-items: center; justify-content: space-between; }
+  .choice .caret { color: #A0A0A0; font-size: 9px; }
+  .swatch { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #5A5A5A; box-sizing: border-box; }
+  .ring { width: 18px; height: 18px; border-radius: 50%; border: 3px solid #000; outline: 1px solid #5A5A5A; box-sizing: border-box; }
+  .menu { display: inline-block; background: #252525; border: 1px solid #5A5A5A; padding: 4px 0; box-shadow: 0 8px 24px #000000C0; min-width: 260px; }
+  .menu .head { color: #A0A0A0; padding: 4px 10px; }
+  .menu .item { padding: 4px 10px; display: flex; gap: 6px; } .menu .item .check { width: 12px; color: #FFB454; }
+  .menu .item .k { margin-left: auto; color: #A0A0A0; }
+  table { border-collapse: collapse; margin-top: 6px; }
+  td, th { border: 1px solid #3A3A3A; padding: 3px 8px; text-align: left; color: #C8C8C8; vertical-align: top; }
+  th { color: #F0F0F0; background: #252525; }
+  .open { color: #FFB454; }
+</style>
+</head>
+<body>
+
+<p><b>Deferred by the owner, 2026-12-14 (tracker WR-33):</b> kept as the draft for when the strip returns; see <code>docs/shell-plan.md</code>, S8 stages, "Deferred".</p>
+<p>Shell plan S8 stage 1 (WR-21), for review. The bar is the real width (1360 px). The dashed box is <code>TopBarMiddle</code>: it fills the space
+the old <code>topBarSpace</code> held. The strip is centred in it, and fields that do not fit are dropped from the right, whole, in the order shown.
+Fields are 22 px tall, 10 px apart, with a 4 px gap between a caption and its field. As everywhere else, dragging a caption sideways scrubs and
+clicking the field types a value: one undo step per drag or per Enter. Questions marked <span class="open">open</span> need your answer.</p>
+
+<h2>1. A shape selected (Select tool)</h2>
+<div class="bar">
+  <div class="logo">~</div><span class="appName">curvy</span><span>skyDreamer.curvy</span><span class="dot">&bull;</span>
+  <div class="tb" title="What the middle of the bar shows"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#A0A0A0" stroke-width="1.3"><rect x="1.5" y="4.5" width="13" height="7" rx="1.5"/><path d="M4.5 8h7" stroke-linecap="round"/></svg><span class="caret">&#9662;</span></div>
+  <div class="middle"><span class="strip">
+    <span class="who">sun</span><span class="kind">Circle</span><span class="sep"></span>
+    <span class="num"><label>X</label><input class="w56" value="412"></span>
+    <span class="num"><label>Y</label><input class="w56" value="96"></span>
+    <span class="num"><label>W</label><input class="w56" value="120"></span>
+    <span class="num"><label>H</label><input class="w56" value="120"></span>
+    <span class="num"><label>&ang;</label><input class="w44" value="0&deg;"></span>
+    <span class="sep"></span>
+    <span class="num"><label><span class="key">R</span>Radius</label><input class="w48" value="60"></span>
+    <span class="num"><label><span class="key">W</span>Stroke</label><input class="w48" value="2 pt"></span>
+    <span class="num"><label><span class="key">H</span>Hue</label><input class="w48" value="38&deg;"></span>
+    <span class="num"><label><span class="key">O</span>Opacity</label><input class="w48" value="100%"></span>
+  </span></div>
+  <div class="tb toolBtn">Select <span class="caret">&#9662;</span></div><div class="tb colorBtn"><span class="swatch" style="background:#FFB454"></span></div>
+  <div class="tb">&#9638;</div><div class="tb">&#9776;</div><div class="tb">fx</div>
+</div>
+
+<h2>2. A drawing tool current (Freehand), nothing selected</h2>
+<div class="bar">
+  <div class="logo">~</div><span class="appName">curvy</span><span>skyDreamer.curvy</span><span class="dot">&bull;</span>
+  <div class="tb"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#A0A0A0" stroke-width="1.3"><rect x="1.5" y="4.5" width="13" height="7" rx="1.5"/><path d="M4.5 8h7" stroke-linecap="round"/></svg><span class="caret">&#9662;</span></div>
+  <div class="middle"><span class="strip">
+    <span class="who">Freehand</span><span class="sep"></span>
+    <span class="num"><label>Smoothing</label><input class="w48" value="40"></span>
+    <span class="num"><label>Stroke width</label><input class="w48" value="4 pt"></span>
+    <span class="choice">Input: none <span class="caret">&#9662;</span></span>
+  </span></div>
+  <div class="tb toolBtn">Freehand <span class="caret">&#9662;</span></div><div class="tb colorBtn"><span class="ring"></span></div>
+  <div class="tb">&#9638;</div><div class="tb">&#9776;</div><div class="tb">fx</div>
+</div>
+
+<h2>3. Nothing selected, no drawing tool (Automatic shows the recent documents here; Context strip chosen by hand shows this)</h2>
+<div class="bar">
+  <div class="logo">~</div><span class="appName">curvy</span><span>skyDreamer.curvy</span><span class="dot">&bull;</span>
+  <div class="tb"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#A0A0A0" stroke-width="1.3"><rect x="1.5" y="4.5" width="13" height="7" rx="1.5"/><path d="M4.5 8h7" stroke-linecap="round"/></svg><span class="caret">&#9662;</span></div>
+  <div class="middle"><span class="strip">
+    <span class="who">Next shape</span><span class="sep"></span>
+    <span class="num"><label>Fill</label><span class="swatch" style="background:transparent;border-style:dashed"></span></span>
+    <span class="num"><label>Stroke</label><span class="ring"></span></span>
+  </span></div>
+  <div class="tb toolBtn">Select <span class="caret">&#9662;</span></div><div class="tb colorBtn"><span class="ring"></span></div>
+  <div class="tb">&#9638;</div><div class="tb">&#9776;</div><div class="tb">fx</div>
+</div>
+
+<h2>The mode button's drop-down</h2>
+<div class="menu">
+  <div class="head">Middle of the bar shows</div>
+  <div class="item"><span class="check">&#10003;</span>Automatic<span class="k">strip while editing, else recent</span></div>
+  <div class="item"><span class="check"></span>Context strip</div>
+  <div class="item"><span class="check"></span>Path and search</div>
+  <div class="item"><span class="check"></span>Recent documents</div>
+</div>
+<p>Path and search and Recent documents are stages 2 and 4. Until then, choosing them shows an empty middle.</p>
+
+<h2>Fields, in priority order (the first are dropped last)</h2>
+<table>
+  <tr><th>State</th><th>Field</th><th>Width</th><th>Value from / edited through</th></tr>
+  <tr><td rowspan="7">Selection</td><td>name</td><td>text, up to 140, elided</td><td>the primary shape's node name; read only</td></tr>
+  <tr><td>kind</td><td>text, up to 90, elided</td><td>the shape node's type (<code>typeName()</code>, as the scrub designer's "This shape adds" names it); read only</td></tr>
+  <tr><td>X, Y</td><td>56 each</td><td><code>DimensionEditor::bounds</code> (the box's top left, document units). Typing moves the selection. <span class="open">Open: a move
+    session like the Select tool's drag; there is no X/Y in <code>DimensionEditor</code> yet, so this adds one.</span></td></tr>
+  <tr><td>W, H</td><td>56 each</td><td><code>DimensionEditor</code> Width / Height (begin / preview / commit, as the Dimension tool's labels)</td></tr>
+  <tr><td>&ang;</td><td>44</td><td>the rotation of the transform the Transform panel's Object tab edits. <span class="open">Open: hidden when the shape has
+    no transform node (the panel offers Add for that), or left out of stage 1.</span></td></tr>
+  <tr><td>scrub entries</td><td>48 each, key letter in amber before the caption</td><td><code>scrubEntries</code> (<code>scrubtags.h</code>), the list the chip
+    shows, through the document. Edited as the held-key scrub edits them (<code>rate</code>, <code>unit</code>, <code>digits</code>, <code>snaps</code>).
+    Entries driven by an expression are shown dimmed and are not editable, as the chip dims them.</td></tr>
+  <tr><td>separators</td><td>1</td><td>after kind and after angle</td></tr>
+  <tr><td rowspan="2">Drawing tool</td><td>tool name</td><td>text</td><td>the tool's name, as the current tool button shows it</td></tr>
+  <tr><td>its options</td><td>Number 48, Toggle by text, Choice 96, Text 64, Action as a button</td><td><code>Tool::options()</code>, the same list as the
+    options card, in its order; the ones whose <code>enabled</code> is false are hidden. For Freehand that is Smoothing, the mode's
+    numbers, Stroke width, Input asset and its Asset button.</td></tr>
+  <tr><td rowspan="2">Nothing selected</td><td>"Next shape"</td><td>text</td><td>-</td></tr>
+  <tr><td>Fill, Stroke</td><td>18 discs</td><td><code>Settings::nextFill</code> / <code>nextStroke</code>, as the colour button. A click opens the colour card.
+    <span class="open">Open: shell.html also shows a stroke width and an "Into: layer" toggle. Settings has neither (no next stroke width, no
+    target layer), so they are left out of this mockup.</span></td></tr>
+</table>
+
+<h2>Which tools count as "drawing tools" for Automatic</h2>
+<p>The tools that make shapes and have options: Freehand now. Of the trace tools, Trace arc, polyline, perspective, image and select have options (Trace line and rect have
+none), and so does Snap. <span class="open">Open: does Automatic show the strip for them as well, or only for Freehand and the coming shape tools?</span>
+The Select tool counts only while something is selected.</p>
+
+</body>
+</html>
