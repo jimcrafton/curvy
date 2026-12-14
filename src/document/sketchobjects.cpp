@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <initializer_list>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -202,6 +203,90 @@ namespace curvy {
 
     bool SketchDocument::objectLocked(const NodeRef& object) const {
         return hasNode(object) && dynamic_cast<const ObjectNode*>(&node(object)) != nullptr && node(object).getFloat("locked") >= 0.5f;
+    }
+
+    SketchDocument::RemoveResult SketchDocument::removeItems(const std::vector<NodeRef>& nodes) {
+        const auto isObject = [this](const NodeRef& ref) { return hasNode(ref) && dynamic_cast<const ObjectNode*>(&node(ref)) != nullptr; };
+        // The layers and groups `ref` is inside, innermost first.
+        const auto enclosingObjects = [this, &isObject](const NodeRef& ref) {
+            std::vector<NodeRef> objects;
+            std::uint32_t scope = ref.scope;
+            while (scope != 0) {
+                const NodeRef owner = parentOfScope(scope);
+                if (!hasNode(owner)) {
+                    break;
+                }
+                if (isObject(owner)) {
+                    objects.push_back(owner);
+                }
+                scope = owner.scope;
+            }
+            return objects;
+        };
+
+        // Each item once, by its node: the object itself, or the first node of a shape's chain.
+        std::map<NodeRef, std::vector<NodeRef>> items;
+        for (const NodeRef& ref : nodes) {
+            if (!ref.valid() || !hasNode(ref)) {
+                continue;
+            }
+            if (isObject(ref)) {
+                items[ref] = {ref};
+                continue;
+            }
+            if (!shapeOf(*this, ref).valid()) {
+                continue;   // structural nodes, and a chain without a source, are no item
+            }
+            const std::vector<NodeRef> chain = shapeChainOf(*this, ref);
+            if (!chain.empty()) {
+                items[chain.front()] = chain;
+            }
+        }
+
+        // An item is locked when it, or a layer or group it is in, is locked; it goes with a layer or group of `items` that is deleted.
+        std::map<NodeRef, bool> locked;
+        for (const auto& entry : items) {
+            const std::vector<NodeRef> around = enclosingObjects(entry.first);
+            locked[entry.first] = objectLocked(entry.first) ||
+                                  std::any_of(around.begin(), around.end(), [this](const NodeRef& object) { return objectLocked(object); });
+        }
+        RemoveResult result;
+        std::vector<NodeRef> removing;
+        std::size_t shapes = 0;
+        std::size_t groups = 0;
+        std::size_t layers = 0;
+        for (const auto& [item, itemNodes] : items) {
+            const std::vector<NodeRef> around = enclosingObjects(item);
+            const bool goesWithParent = std::any_of(around.begin(), around.end(), [&items, &locked](const NodeRef& object) {
+                return items.count(object) != 0 && !locked[object];
+            });
+            if (goesWithParent) {
+                continue;
+            }
+            if (locked[item]) {
+                ++result.skipped;
+                continue;
+            }
+            if (!isObject(item)) {
+                ++shapes;
+            } else if (node(item).hasTag(layerTag)) {
+                ++layers;
+            } else {
+                ++groups;
+            }
+            removing.insert(removing.end(), itemNodes.begin(), itemNodes.end());
+        }
+        result.removed = shapes + groups + layers;
+        if (result.removed == 0) {
+            return result;
+        }
+        std::string description = "Delete";
+        if (result.removed > 1) {
+            const char* kind = shapes == result.removed ? " shapes" : groups == result.removed ? " groups" : layers == result.removed ? " layers" : " items";
+            description += " " + std::to_string(result.removed) + kind;
+        }
+        removeGraphNodes(removing, description);
+        return result;
     }
 
     void SketchDocument::setObjectLocked(const NodeRef& object, bool locked) {

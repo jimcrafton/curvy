@@ -4,6 +4,7 @@
 
 #include <newui/controllers.h>
 #include <newui/delegate.h>
+#include <newui/filelock.h>
 #include <newui/runloop.h>
 
 #include <chrono>
@@ -53,7 +54,8 @@ namespace curvy {
         // The open document is gone for good (the window closes after its changes were saved or discarded): its autosave is deleted.
         void documentClosed();
 
-        // The autosave files in the folder that are not the open document's, newest first.
+        // The autosave files in the folder that are left over: not the open document's, and not one another running curvy keeps (it holds
+        // the <autosave>.lock beside it), newest first.
         std::vector<AutosaveFile> leftovers() const;
         // When autosaves are left (a crash), asks once whether to recover them: yes opens the newest (the others are offered again at the
         // next start), no deletes them all. The workspace posts it at start.
@@ -63,7 +65,7 @@ namespace curvy {
         newui::Delegate<AutosaveController, const std::vector<AutosaveFile>&, bool&> askRecover;
 
         // The file a document's autosave goes to: named from its file (stem and a hash of the full path, so two "logo.curvy" in different
-        // folders do not meet), or the first free Untitled-<n> for a document never saved.
+        // folders do not meet; -2, -3 when another running curvy keeps that name), or the first free Untitled-<n> for a document never saved.
         std::string fileFor(const std::string& documentPath) const;
 
     protected:
@@ -81,6 +83,7 @@ namespace curvy {
         DocumentsController& documents_;
         std::string folder_;
         std::string current_;
+        newui::FileLock lock_;   // on current_ + ".lock" while current_ is set: other copies of curvy leave it alone
         std::uint64_t replaceCount_ = 0;                    // the document current_ belongs to
         std::optional<std::uint64_t> writtenEdits_;        // its editCount when it was last autosaved, saved or replaced
         std::uint64_t writingEdits_ = 0;

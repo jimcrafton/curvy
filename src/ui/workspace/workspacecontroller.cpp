@@ -915,6 +915,7 @@ namespace curvy {
         textHistory("text.undo", "Undo text", false, vkLetterZ, kmCtrl);
         textHistory("text.redo", "Redo text", true, vkLetterY, kmCtrl)->bindings.push_back({"textInput", vkLetterZ, kmCtrl | kmShift});
         input_->registerSelectAllCommand();
+        input_->registerDeleteCommand();
         CommandRegistry::Entry& palette = commands_->add(*this, "app.commandPalette", "Command palette...", "Edit", [this] { openPalette(std::string()); });
         palette.allowedWhileBusy = true;
         palette.bindings = {{"global", vkLetterP, kmCtrl | kmShift}};

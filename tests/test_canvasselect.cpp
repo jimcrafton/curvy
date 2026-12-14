@@ -1,4 +1,6 @@
 #include "curvy/document/inputattributes.h"
+#include "curvy/document/selectionmodel.h"
+#include "curvy/ui/panels/outlinepanel.h"
 #include "pythonconsole.h"
 #include "testowner.h"
 #include "testsupport.h"
@@ -74,6 +76,95 @@ TEST_F(CanvasSelectTest, shiftAddsAndEmptyCanvasClears) {
     EXPECT_TRUE(press(600.0, 700.0));
     EXPECT_TRUE(selection().empty());
     EXPECT_FALSE(press(600.0, 700.0)) << "nothing to clear: the press is not used";
+}
+
+TEST_F(CanvasSelectTest, deleteOnTheCanvasDeletesTheSelectedShapeAndUndoBringsItBack) {
+    newui::UIInputManager& input = newui::UIInputManager::instance();
+    frame_.rootView().setFocusedSubView(&canvas());
+    EXPECT_FALSE(window().menu().commandEnabled("edit.delete")) << "nothing selected";
+    ASSERT_TRUE(press(100.0, 100.0));
+    EXPECT_TRUE(window().menu().commandEnabled("edit.delete"));
+    frame_.rootView().setFocusedSubView(&canvas());
+
+    EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), 0, newui::vkDelete));
+    EXPECT_FALSE(window().document().hasNode(look_));
+    EXPECT_TRUE(window().document().hasNode(second_));
+    EXPECT_TRUE(selection().empty()) << "the selection is emptied";
+    EXPECT_EQ(window().workspace().hintKeys(), "Deleted 1 item");
+    EXPECT_EQ(window().document().undoStack().undoDescription(), "Delete");
+
+    window().document().undoStack().undo();
+    EXPECT_TRUE(window().document().hasNode(look_));
+    window().document().undoStack().redo();
+    EXPECT_FALSE(window().document().hasNode(look_));
+}
+
+TEST_F(CanvasSelectTest, theOutlineFollowsADeleteAndKeepsNoDeletedRowSelected) {
+    curvy::OutlinePanel& outline = window().outlinePanel();
+    outline.refresh();
+    ASSERT_TRUE(press(100.0, 100.0));
+    const curvy::NodeRef shape = selection().primary();
+    ASSERT_TRUE(outline.pathOfNode(shape).has_value()) << "the shape's row is shown, selected";
+    EXPECT_FALSE(outline.tree().selectedPaths().empty());
+
+    window().runCommand("edit.delete");
+    const auto rowOf = [&outline](const curvy::NodeRef& node) {
+        return std::any_of(outline.rows().begin(), outline.rows().end(), [&node](const curvy::OutlineRow& row) { return row.node == node; });
+    };
+    EXPECT_FALSE(rowOf(shape)) << "the shape's row is gone";
+    EXPECT_FALSE(rowOf(look_));
+    EXPECT_TRUE(rowOf(curvy::shapeOf(window().document(), second_)));
+    EXPECT_TRUE(outline.tree().selectedPaths().empty()) << "no row is left selected";
+
+    window().document().undoStack().undo();
+    EXPECT_TRUE(rowOf(shape)) << "undo brings the row back";
+}
+
+TEST_F(CanvasSelectTest, backspaceDeletesTooAndSeveralShapesAreOneStep) {
+    newui::UIInputManager& input = newui::UIInputManager::instance();
+    press(100.0, 100.0);
+    press(300.0, 100.0, newui::kmShift);
+    ASSERT_EQ(selection().items().size(), 2u);
+    frame_.rootView().setFocusedSubView(&canvas());
+    const std::size_t before = window().document().undoStack().depth();
+    EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), 0, newui::vkBackSpace));
+    EXPECT_EQ(window().document().undoStack().depth(), before + 1);
+    EXPECT_EQ(window().document().undoStack().undoDescription(), "Delete 2 shapes");
+    EXPECT_TRUE(window().document().itemsOf(layer_).empty());
+}
+
+TEST_F(CanvasSelectTest, aShapeInALockedLayerIsLeftAndTheHintSaysSo) {
+    press(100.0, 100.0);
+    ASSERT_FALSE(selection().empty());
+    window().document().setObjectLocked(layer_, true);
+    const std::size_t before = window().document().undoStack().depth();
+    window().runCommand("edit.delete");
+    EXPECT_TRUE(window().document().hasNode(look_));
+    EXPECT_EQ(window().document().undoStack().depth(), before) << "nothing deleted: no undo step";
+    EXPECT_EQ(window().workspace().hintKeys(), "Nothing deleted, 1 locked item left");
+    EXPECT_FALSE(selection().empty()) << "what was left stays selected";
+}
+
+TEST_F(CanvasSelectTest, deleteStaysWithOtherToolsAndTextFields) {
+    newui::UIInputManager& input = newui::UIInputManager::instance();
+    press(100.0, 100.0);
+    ASSERT_FALSE(selection().empty());
+
+    window().runCommand("tool.pencil");
+    frame_.rootView().setFocusedSubView(&canvas());
+    EXPECT_FALSE(input.routeHotkeyDown(&frame_.rootView(), 0, newui::vkDelete)) << "another tool keeps the key";
+    EXPECT_TRUE(window().document().hasNode(look_));
+
+    window().runCommand("tool.traceSelect");
+    frame_.rootView().setFocusedSubView(&canvas());
+    EXPECT_FALSE(input.routeHotkeyDown(&frame_.rootView(), 0, newui::vkDelete)) << "the trace tools delete trace shapes with it";
+    EXPECT_FALSE(input.routeHotkeyDown(&frame_.rootView(), 0, newui::vkBackSpace));
+    EXPECT_TRUE(window().document().hasNode(look_));
+
+    window().runCommand("tool.select");
+    frame_.rootView().setFocusedSubView(nullptr);
+    EXPECT_FALSE(input.routeHotkeyDown(&frame_.rootView(), 0, newui::vkDelete)) << "not on the canvas";
+    EXPECT_TRUE(window().document().hasNode(look_));
 }
 
 TEST_F(CanvasSelectTest, clickingTheSelectedShapeAgainKeepsItSelected) {

@@ -806,7 +806,7 @@ namespace curvy {
         afterRemove(*this);
     }
 
-    void GraphDocument::removeGraphNodes(const std::vector<NodeRef>& refs) {
+    void GraphDocument::removeGraphNodes(const std::vector<NodeRef>& refs, const std::string& description) {
         for (const NodeRef& ref : refs) {
             if (!hasNode(ref)) {
                 throw std::runtime_error("no such node");
@@ -825,7 +825,7 @@ namespace curvy {
                 networkOf(ref.scope).removeNode(ref.id);
             }
         }
-        commitGraphEdit(before, refs.size() == 1 ? "Delete Node" : "Delete Nodes");
+        commitGraphEdit(before, !description.empty() ? description : refs.size() == 1 ? "Delete Node" : "Delete Nodes");
         afterRemove(*this);
     }
 

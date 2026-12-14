@@ -46,7 +46,10 @@ namespace curvy {
                 ToolKeyEvent keyEvent;
                 keyEvent.vk = vk;
                 keyEvent.mask = mask;
-                claimed = tools_.current()->claimsKey(keyEvent);
+                // Delete and Backspace delete items (edit.delete) only with the Select tool; another tool keeps them (the trace tools
+                // delete trace shapes with them).
+                const bool deleteKey = vk == vkDelete || vk == vkBackSpace;
+                claimed = tools_.current()->claimsKey(keyEvent) || (deleteKey && tools_.current() != selectTool_);
             }
             return SyncReturn::Handled;
         });
@@ -176,6 +179,37 @@ namespace curvy {
         selectAll.enabled = [this] { return context_.model.documentOpen(); };
         selectAll.allowedWhileBusy = true;
         selectAll.bindings = {{"canvas", vkLetterA, kmCtrl}};
+    }
+
+    void CanvasInputController::registerDeleteCommand() {
+        CommandRegistry::Entry& entry = commands_.add(*this, "edit.delete", "Delete", "Edit", [this] { deleteSelection(); });
+        entry.enabled = [this] { return context_.model.documentOpen() && !graph_.selectionModel().empty(); };
+        entry.bindings = {{"canvas", vkDelete, kmUndefined}, {"canvas", vkBackSpace, kmUndefined}};
+    }
+
+    void CanvasInputController::deleteSelection() {
+        SelectionModel& selection = graph_.selectionModel();
+        const std::vector<NodeRef> items = selection.items();
+        if (items.empty()) {
+            context_.model.say("Nothing is selected to delete");
+            return;
+        }
+        SketchDocument::RemoveResult result;
+        try {
+            result = context_.document.removeItems(items);
+        } catch (const std::exception& problem) {
+            context_.model.say(std::string("Could not delete: ") + problem.what());
+            return;
+        }
+        if (result.removed > 0) {
+            selection.clear();
+        }
+        std::string text = result.removed == 0 ? std::string("Nothing deleted")
+                                               : "Deleted " + std::to_string(result.removed) + (result.removed == 1 ? " item" : " items");
+        if (result.skipped > 0) {
+            text += ", " + std::to_string(result.skipped) + (result.skipped == 1 ? " locked item left" : " locked items left");
+        }
+        context_.model.say(text);
     }
 
     void CanvasInputController::registerRulersCommand() {

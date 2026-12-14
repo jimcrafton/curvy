@@ -44,6 +44,10 @@ namespace curvy {
 
         // The command list keeps its order, so each block is registered by itself.
         void registerSelectAllCommand();   // edit.selectAll
+        void registerDeleteCommand();      // edit.delete
+        // edit.delete: deletes the selected items (SketchDocument::removeItems) and empties the selection; says what was done and how many
+        // locked items were left.
+        void deleteSelection();
         void registerRulersCommand();      // view.toggleRulers
         void registerDimensionsCommand();  // view.toggleDimensions
         void registerGuideCommands();      // view.toggleGuides, view.lockGuides, view.clearGuides, view.resetRulerOrigin

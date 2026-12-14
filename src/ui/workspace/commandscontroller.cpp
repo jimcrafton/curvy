@@ -74,7 +74,7 @@ namespace curvy {
                 return SyncReturn(SyncReturn::Ignored);
             }
             const std::vector<ActionContext> contexts = activeContexts();
-            if (contexts.size() == 1 && contexts.front() == ActionContext("canvas")) {
+            if (contexts.size() == 1 && (contexts.front() == ActionContext("canvas") || contexts.front() == ActionContext("trace"))) {
                 canvasClaimsKey.syncCallFirst(*this, mask, key, claimed);
             }
             return SyncReturn(SyncReturn::Handled);

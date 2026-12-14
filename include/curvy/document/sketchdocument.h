@@ -257,6 +257,25 @@ namespace curvy {
         bool objectLocked(const NodeRef& object) const;
         void setObjectLocked(const NodeRef& object, bool locked);
 
+        // ---- Editing items (docs/editing-and-shapes-plan.md section 4) ----
+        // An item is a shape (its whole chain: generator, transform, looks), a group or a layer (the object with everything it holds).
+        struct RemoveResult {
+            std::size_t removed = 0;   // items deleted
+            std::size_t skipped = 0;   // items left because they, or a layer or group they are in, are locked
+        };
+        // ED-01: deletes the items `nodes` stand for, as ONE undo step: "Delete" for one item, "Delete 3 shapes" (groups, layers; "items"
+        // when mixed) for more.
+        // - Any node of a shape's chain stands for the whole shape; several nodes of one shape count once. A layer or group node stands for
+        //   the object; an item inside an object that is also deleted counts with it.
+        // - A locked layer or group, and an item inside one, is not deleted: each such item given is counted in `skipped`. What a deleted
+        //   layer or group holds goes with it, locked or not (the lock is checked on the items given, and on what they are inside).
+        // - Nodes that are no item (unknown or invalid nodes, a layer's or group's own transform and merge, the document's merge and render,
+        //   a chain without a source) are ignored.
+        // - Nothing left to delete: no undo step, nothing changes.
+        // - Expressions that referred to a deleted node are left as they are and show their error, as a delete in the graph view does.
+        // Undo puts everything back as it was, keys included.
+        RemoveResult removeItems(const std::vector<NodeRef>& nodes);
+
         // ---- Node operations of the graph view ----
         // Each is one undo step and throws std::runtime_error when refused.
         // Bypass skips the node (its first input passes through); the structural nodes of layers, groups and the document are refused.

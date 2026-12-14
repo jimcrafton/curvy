@@ -69,8 +69,8 @@ namespace curvy {
         // Which keys are live: the ring's own while one is open, the trace tools' on the canvas while one is current. Nobody answers: no.
         newui::Delegate<CommandsController, bool&> ringOpen;
         newui::Delegate<CommandsController, bool&> traceActive;
-        // Whether the canvas takes this key (mask, key) from the key map, asked only while the canvas has the focus and no ring is open
-        // (the scrub chip's keys). Nobody answers: no.
+        // Whether the canvas takes this key (mask, key) from the key map, asked only while the canvas has the focus (with a trace tool too)
+        // and no ring is open (the scrub chip's keys; Delete for a tool other than Select). Nobody answers: no.
         newui::Delegate<CommandsController, std::uint32_t, std::uint32_t, bool&> canvasClaimsKey;
         newui::Delegate<CommandsController> onCommandRun;
 

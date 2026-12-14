@@ -514,6 +514,22 @@ TEST(ScriptModule, aScriptIsOneUndoStep) {
     EXPECT_EQ(document.childrenOf().size(), 2u);
 }
 
+TEST(ScriptModule, removeItemsDeletesWholeShapesAndObjectsAndLeavesLockedOnes) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Remove", 100.0f, 100.0f);
+    const auto result = runOn(document, "a = doc.add_layer('A')\n"
+                                        "c = a.add_circle(5, 5, 2)\n"
+                                        "b = doc.add_layer('B')\n"
+                                        "b.add_circle(9, 9, 2)\n"
+                                        "b.locked = True\n"
+                                        "print(doc.remove_items([c, b]))\n"
+                                        "print(len(doc.layers))\n");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "(1, 1)\n2\n") << "the shape went, the locked layer B stayed";
+    EXPECT_TRUE(document.itemsOf(document.childrenOf()[0]).empty()) << "nothing of the circle's chain is left";
+}
+
 TEST(ScriptModule, aScriptThatFailsMidwayStillMakesOneStep) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

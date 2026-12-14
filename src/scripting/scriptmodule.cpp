@@ -1205,6 +1205,17 @@ namespace curvy {
                 .def_property_readonly("assets", [](const ScriptDocument& d) { return ScriptAssets(d.guard()); },
                                        "Asset operations that rewrite nodes (update_instances, unlock) as undo steps of the document.")
                 .def("remove_node", [](const ScriptDocument& d, const py::object& node) { d.get().removeGraphNode(refOf(d.get(), node)); })
+                .def("remove_items", [](const ScriptDocument& d, const py::iterable& items) {
+                         SketchDocument& doc = d.get();
+                         std::vector<NodeRef> refs;
+                         for (const py::handle item : items) {
+                             refs.push_back(refOf(doc, py::reinterpret_borrow<py::object>(item)));
+                         }
+                         const SketchDocument::RemoveResult result = doc.removeItems(refs);
+                         return py::make_tuple(result.removed, result.skipped);
+                     }, py::arg("items"),
+                     "Deletes shapes (any node of one stands for its whole chain), groups and layers as one undo step, as Delete on the canvas does. "
+                     "Locked ones, and those inside a locked layer or group, are left. Returns (removed, skipped).")
                 .def("connect", [](const ScriptDocument& d, const py::object& from, const py::object& to, int input) {
                          d.get().connectGraphNodes(refOf(d.get(), from), refOf(d.get(), to), input);
                      }, py::arg("from_node"), py::arg("to_node"), py::arg("input") = 0)

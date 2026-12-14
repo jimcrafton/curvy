@@ -135,8 +135,9 @@ namespace curvy {
 
         // Each of the three throws std::runtime_error when the document refuses it (see refuseGraphEdit), and changes nothing then.
         void removeGraphNode(const NodeRef& ref);
-        // Deletes all of them as one undo step; when the document refuses any of them, none is deleted.
-        void removeGraphNodes(const std::vector<NodeRef>& refs);
+        // Deletes all of them as one undo step, named `description` ("Delete Node(s)" when empty); when the document refuses any of them, none
+        // is deleted.
+        void removeGraphNodes(const std::vector<NodeRef>& refs, const std::string& description = std::string());
         // Takes the wire that feeds input `oldIndex` of `oldTo` and feeds input `newIndex` of `newTo` with it instead: one undo step. The
         // nodes are in one scope.
         void moveGraphWire(const NodeRef& oldTo, int oldIndex, const NodeRef& newTo, int newIndex);

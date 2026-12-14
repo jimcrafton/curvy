@@ -5,6 +5,7 @@
 #include "curvy/ui/workspace/workspacemodel.h"
 
 #include <newui/dialogs.h>
+#include <newui/filelock.h>
 
 #include <algorithm>
 #include <cctype>
@@ -22,6 +23,16 @@ namespace curvy {
     namespace {
 
         constexpr const char* kSourceSuffix = ".source";   // beside each autosave: the path of the file it is a copy of
+        constexpr const char* kLockSuffix = ".lock";       // beside each autosave: held while a running curvy keeps it
+
+        std::string lockOf(const std::filesystem::path& autosave) {
+            return std::filesystem::path(autosave).concat(kLockSuffix).u8string();
+        }
+
+        // Another running curvy (or this one) keeps this autosave: it is not left over from a crash, and not free to take.
+        bool inUse(const std::filesystem::path& autosave) {
+            return fileLockHeld(lockOf(autosave));
+        }
 
         std::filesystem::path pathOf(const std::string& text) {
             return std::filesystem::u8path(text);
@@ -52,6 +63,7 @@ namespace curvy {
             std::error_code problem;
             std::filesystem::remove(autosave, problem);
             std::filesystem::remove(std::filesystem::path(autosave).concat(kSourceSuffix), problem);
+            std::filesystem::remove(pathOf(lockOf(autosave)), problem);   // one a crash left: nobody holds it
         }
 
     }
@@ -80,6 +92,7 @@ namespace curvy {
         connect(documents_.onRecovered, [this](DocumentsController&, const std::string& copy, bool ok) {
             if (ok) {
                 current_ = copy;   // it goes on being this document's autosave: a save or a close deletes it
+                lock_.acquire(lockOf(pathOf(current_)));
                 replaceCount_ = context_.document.replaceCount();
                 writtenEdits_ = context_.document.editCount();
             }
@@ -147,10 +160,14 @@ namespace curvy {
         const std::string source = context_.document.filePath();
         if (current_.empty()) {
             current_ = fileFor(source);
-        }
-        if (samePath(current_, source)) {
-            current_.clear();   // the document was saved into the autosave folder under this very name: never write over it
-            return;
+            if (samePath(current_, source)) {
+                current_.clear();   // the document was saved into the autosave folder under this very name: never write over it
+                return;
+            }
+            if (!lock_.acquire(lockOf(pathOf(current_)))) {
+                current_.clear();   // another curvy took the name a moment ago: the next tick picks another
+                return;
+            }
         }
         {
             std::ofstream out(pathOf(current_ + kSourceSuffix), std::ios::binary | std::ios::trunc);
@@ -169,6 +186,7 @@ namespace curvy {
 
     void AutosaveController::removeCurrent() {
         if (!current_.empty()) {
+            lock_.release();
             removeAutosave(pathOf(current_));
             current_.clear();
         }
@@ -187,12 +205,18 @@ namespace curvy {
             }
             char hex[9];
             std::snprintf(hex, sizeof(hex), "%08x", unsigned(hash));
-            return (folder / pathOf(pathOf(documentPath).stem().u8string() + "-" + hex + ".curvy")).u8string();
+            const std::string stem = pathOf(documentPath).stem().u8string() + "-" + hex;
+            for (int n = 1;; ++n) {   // the same file open in two copies of curvy: the second gets <stem>-2
+                const std::filesystem::path candidate = folder / pathOf(stem + (n == 1 ? std::string() : "-" + std::to_string(n)) + ".curvy");
+                if (samePath(candidate.u8string(), current_) || !inUse(candidate)) {   // the lock this copy holds is its own
+                    return candidate.u8string();
+                }
+            }
         }
         for (int n = 1;; ++n) {
             const std::filesystem::path candidate = folder / ("Untitled-" + std::to_string(n) + ".curvy");
             std::error_code problem;
-            if (!std::filesystem::exists(candidate, problem)) {
+            if (!std::filesystem::exists(candidate, problem) && !inUse(candidate)) {
                 return candidate.u8string();
             }
         }
@@ -205,8 +229,9 @@ namespace curvy {
         }
         std::error_code problem;
         for (const auto& entry : std::filesystem::directory_iterator(pathOf(folder_), problem)) {
-            if (!entry.is_regular_file(problem) || entry.path().extension() != ".curvy" || samePath(entry.path().u8string(), current_)) {
-                continue;
+            if (!entry.is_regular_file(problem) || entry.path().extension() != ".curvy" || samePath(entry.path().u8string(), current_) ||
+                inUse(entry.path())) {
+                continue;   // not a leftover: this copy's own, or one another running curvy keeps
             }
             AutosaveFile file;
             file.path = entry.path().u8string();

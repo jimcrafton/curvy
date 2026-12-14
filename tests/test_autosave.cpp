@@ -4,6 +4,7 @@
 #include "curvy/ui/workspace/workspacecontroller.h"
 #include "testsupport.h"
 
+#include <newui/filelock.h>
 #include <newui/frame.h>
 #include <newui/runloop.h>
 
@@ -165,6 +166,34 @@ TEST_F(AutosaveTest, replacingOrClosingTheDocumentDeletesItsAutosave) {
     ASSERT_EQ(autosaves().size(), 1u);
     autosave().documentClosed();
     EXPECT_TRUE(autosaves().empty());
+}
+
+TEST_F(AutosaveTest, anAutosaveAnotherRunningCurvyKeepsIsNotLeftOverAndItsNameIsTaken) {
+    std::filesystem::create_directories(autosaveFolder());
+    const std::filesystem::path theirs = autosaveFolder() / "theirs-12345678.curvy";
+    std::ofstream(theirs) << "another curvy's autosave";
+    newui::FileLock held;
+    ASSERT_TRUE(held.acquire((autosaveFolder() / "theirs-12345678.curvy.lock").u8string()));
+    EXPECT_TRUE(autosave().leftovers().empty()) << "a held lock hides it";
+    held.release();
+    ASSERT_EQ(autosave().leftovers().size(), 1u) << "released (as when that curvy crashed), it is left over";
+
+    const std::string mine = (folder_ / "logo.curvy").u8string();
+    const std::string first = autosave().fileFor(mine);
+    ASSERT_TRUE(held.acquire(first + ".lock"));
+    const std::string second = autosave().fileFor(mine);
+    EXPECT_NE(second, first) << "the same file open in another curvy";
+    EXPECT_EQ(second.substr(second.size() - 8), "-2.curvy") << second;
+}
+
+TEST_F(AutosaveTest, theOpenDocumentsAutosaveIsLockedUntilItIsDeleted) {
+    editedNewDocument();
+    runUntilIdle([this]() { autosave().autosaveNow(); });
+    const std::string lock = autosave().currentFile() + ".lock";
+    EXPECT_TRUE(newui::fileLockHeld(lock));
+    autosave().documentClosed();
+    EXPECT_FALSE(newui::fileLockHeld(lock));
+    EXPECT_FALSE(std::filesystem::exists(std::filesystem::u8path(lock)));
 }
 
 namespace {

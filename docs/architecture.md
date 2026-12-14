@@ -51,6 +51,10 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
 - `commitGraphEdit` (`graphdocument.cpp`) compares the before and after `jitnodes::GraphSnapshot`s, does nothing when they are equal, and
   otherwise pushes undo and redo steps that `restoreSnapshot` onto the undo stack.
 - Edits outside the graph (guides, trace items, palettes) push their own before/after steps on the same stack (`editGuides`, ...).
+- **Deleting items** (ED-01): `SketchDocument::removeItems` turns what is selected into items (a shape's whole chain, a layer or group
+  with its contents; locked ones and those in a locked object are left and counted) and deletes them with `removeGraphNodes(refs,
+  description)`, one step named "Delete" / "Delete 3 shapes". The canvas's `edit.delete` calls it and empties the selection; the
+  Outline, graph view and canvas follow through `onGraphChanged` and the selection model.
 - After a graph change `graphChanged()` marks the document modified, updates its views and fires `onGraphChanged`. Other events:
   `onTimeMoved`, `beforeRemove` / `afterRemove` (`GraphDocument`), `onGuidesChanged`, `onTimelineChanged`, `onTraceChanged`,
   `onPalettesChanged` (`SketchDocument`). Views subscribe to these; nothing refreshes a view by hand.
@@ -114,9 +118,11 @@ design is `tools.md`.
   window keeps its own hotkeys, and a key sequence started in one window never completes in another. A key sequence (Ctrl+K, then C) shows "Ctrl+K, ..." in the hint bar through `onWaitingForSecondKey`. `CommandsController::run` refuses a command
   while a task is busy and reports one that is unwired or still planned.
 - Before matching, `routeHotkeyDown` asks `UIInputManager::keyClaimed`; a claimed key is not matched and goes on to the focused view as an
-  ordinary key. `CommandsController` answers it only while the canvas context is active, through its `canvasClaimsKey` query, which
-  `CanvasInputController` answers with the current tool's `Tool::claimsKey`. The Select tool claims its scrub chip's keys
-  (`SelectScrub`, docs/shell-plan.md S5), so they reach `WorkspaceController::filterKey` and the tool instead of their commands.
+  ordinary key. `CommandsController` answers it only while the canvas (or trace) context is active, through its `canvasClaimsKey` query,
+  which `CanvasInputController` answers with the current tool's `Tool::claimsKey`. The Select tool claims its scrub chip's keys
+  (`SelectScrub`, docs/shell-plan.md S5), so they reach `WorkspaceController::filterKey` and the tool instead of their commands. Delete
+  and Backspace are claimed for every tool but Select: `edit.delete` (canvas) runs only with Select, and the other tools keep the keys
+  in `keyDown` (the trace tools delete trace shapes with them).
 - Rings, the command palette, menus and scripts all run commands by id. The list is `command-index.md`; the design `actions-plan.md`.
 
 ## 8. The workspace window: controllers and teardown
@@ -226,7 +232,9 @@ scripting layer never includes `ui`. How the wrapper works and what to change wh
   the documents controller nor the TaskCenter is busy, `DocumentsController::saveCopy` writes it on the worker with newui's
   `Document::saveCopy` (the native writer; the document's path and modified flag stay). The file is `<stem>-<hash of the path>.curvy` for
   a saved document and the first free `Untitled-<n>.curvy` otherwise, with a `.source` file beside it naming the document's own file; the
-  document's own file is never written. A save that leaves the document clean, a New or an Open (a new `replaceCount`) and closing the
+  document's own file is never written. While a document has an autosave, its curvy holds `<autosave>.lock` (newui `FileLock`, an
+  exclusive open handle the system lets go of when the process ends, a crash included): `leftovers()` skips an autosave whose lock is
+  held, so a second running curvy does not offer the first one's live autosave, and `fileFor` gives a name another curvy holds a `-2`. A save that leaves the document clean, a New or an Open (a new `replaceCount`) and closing the
   window (`frameShouldClose`, after its changes were saved or discarded) delete it; a crash leaves it. At start the workspace posts
   `offerRecovery`: the files left are listed in one Yes/No question (`askRecover`, a message box unless a test answers): Yes opens the
   newest with `DocumentsController::recoverFile` (newui's `Document::recover`: the copy is read, the document takes its own path back

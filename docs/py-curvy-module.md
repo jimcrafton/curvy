@@ -171,6 +171,13 @@ Scrub keys (the Select tool's hold-key scrubbing, `scrubtags.h`): `scrubs(node, 
 sets one in shown units (percent, degrees, points), kept in its range, as one undo step (`SketchDocument::setScrubValue`). An unknown part or
 key, or an expression-driven parameter, raises `ValueError`.
 
+## Deleting items: `doc.remove_items(items)`
+
+`doc.remove_items(items)` is the canvas's Delete (ED-01, `SketchDocument::removeItems`): `items` are layers, groups (`Object`s) and shapes (any
+node of a shape's chain stands for the whole shape; several nodes of one shape count once). One undo step. Locked layers and groups, and what
+is inside them, are left. Returns `(removed, skipped)`. Unlike `remove_node`, which deletes exactly the node given (and raises for a layer's
+own transform or merge), it never leaves half a shape behind.
+
 ## Files: `doc.path`, `doc.save()`, `doc.open()`
 
 Only the native `.curvy` format is reachable from scripts. Export (SVG, PDF, EPS, PNG) is not yet. The import/export work is merged on main,

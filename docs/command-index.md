@@ -256,7 +256,7 @@ These work in the graph view; `D B F R G U E X` are also bare hotkeys there (no 
 | `card.stroke` | Colour card on its Stroke tab (again: closes it) | Object ring 4 | wired |
 | `color.swap` | Swap fill and stroke of the selected shapes (one undo step), or of the next shape; the card's Swap button | X (canvas) | wired |
 | `edit.duplicate` | Duplicate | Object ring D | dimmed |
-| `edit.delete` | Delete | Object ring X | dimmed |
+| `edit.delete` | Delete the selected items (shapes, groups, layers) as one undo step and empty the selection; locked ones are left and counted (`SketchDocument::removeItems`, ED-01). With another tool than Select the keys stay that tool's (the trace tools delete trace shapes); the graph view keeps its own Delete for nodes | Delete, Backspace (canvas, Select tool); Object ring X | wired |
 | `arrange.bringToFront` | Bring to front | Arrange ring F | dimmed |
 | `arrange.bringForward` | Bring forward | Arrange ring W | dimmed |
 | `arrange.sendBackward` | Send backward | Arrange ring B | dimmed |
