@@ -95,6 +95,22 @@ namespace curvy {
         // Warnings: a key two types of one typical chain (a stroke, a fill and a generator) give to one part, so the one later in the chain hides
         // the other.
         const std::vector<Problem>& problems() const { return problems_; }
+        // What reading the user's file (or an imported one) skipped: entries that are not objects, bad fields, a type that is neither a list
+        // nor entries by id.
+        const std::vector<Problem>& overrideProblems() const { return overrideProblems_; }
+
+        // One node type the overrides change (the Settings page's list): the type, a short summary ("1 entry changed, 1 added") and the detail
+        // ("curvyStroke: width key W becomes K; added miter (M)").
+        struct Difference {
+            std::string type;
+            std::string summary;
+            std::string detail;
+        };
+        std::vector<Difference> differences() const;
+        // A scrub file in and out (the overrides only, the user's scrubs.json5 shape). Each returns why it failed, or "". An import replaces
+        // the overrides; what it skipped is in overrideProblems().
+        std::string importOverrides(const std::string& path);
+        std::string exportOverrides(const std::string& path) const;
 
     private:
         // What an override says of one entry: the fields it gives (by their file names) over the default's.

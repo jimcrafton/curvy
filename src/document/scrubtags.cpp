@@ -239,23 +239,42 @@ namespace curvy {
         return text;
     }
 
-    std::vector<ScrubEntry> scrubEntriesOf(const GraphDocument& document, const NodeRef& ref) {
-        std::vector<ScrubEntry> entries;
-        if (!document.hasNode(ref)) {
-            return entries;
-        }
-        const jitnodes::Node& node = document.node(ref);
-        for (const std::string& name : node.floatNames()) {
-            for (const std::string& tag : node.paramTags(name)) {
-                const char key = keyOf(tag);
-                if (key == 0) {
-                    continue;
-                }
-                if (const std::optional<ScrubTemplate> own = tagTemplate(node, name, key)) {
-                    entries.push_back(entryFrom(node, ref, *own));
+    namespace {
+
+        std::vector<ScrubEntry> ownEntries(const jitnodes::Node& node, const NodeRef& ref) {
+            std::vector<ScrubEntry> entries;
+            for (const std::string& name : node.floatNames()) {
+                for (const std::string& tag : node.paramTags(name)) {
+                    const char key = keyOf(tag);
+                    if (key == 0) {
+                        continue;
+                    }
+                    if (const std::optional<ScrubTemplate> own = tagTemplate(node, name, key)) {
+                        entries.push_back(entryFrom(node, ref, *own));
+                    }
                 }
             }
+            return entries;
         }
+
+    }
+
+    std::vector<ScrubEntry> ownScrubEntries(const GraphDocument& document, const NodeRef& shape) {
+        std::vector<ScrubEntry> entries;
+        for (const NodeRef& ref : shapeChainOf(document, shape)) {
+            for (ScrubEntry& entry : ownEntries(document.node(ref), ref)) {
+                entries.push_back(std::move(entry));
+            }
+        }
+        return entries;
+    }
+
+    std::vector<ScrubEntry> scrubEntriesOf(const GraphDocument& document, const NodeRef& ref) {
+        if (!document.hasNode(ref)) {
+            return std::vector<ScrubEntry>();
+        }
+        const jitnodes::Node& node = document.node(ref);
+        std::vector<ScrubEntry> entries = ownEntries(node, ref);
         const ScrubTypes* types = document.scrubTypes();
         const auto type = types != nullptr ? types->find(node.typeName()) : ScrubTypes::const_iterator();
         if (types == nullptr || type == types->end()) {
@@ -288,6 +307,96 @@ namespace curvy {
                 return param + "_brightness";
         }
         return param;
+    }
+
+    std::string ownScrubKeys(const jitnodes::Node& node, const std::string& name) {
+        std::string keys;
+        swatchlinks::Channels channels;
+        if (!node.hasFloat(name) && swatchlinks::channels(node, name, channels)) {
+            for (const char want : {'H', 'S', 'B'}) {
+                for (const std::string& param : {channels.r, channels.g, channels.b}) {
+                    const std::vector<std::string>& tags = node.paramTags(param);
+                    if (keys.find(want) == std::string::npos &&
+                        std::any_of(tags.begin(), tags.end(), [want](const std::string& tag) { return keyOf(tag) == want; })) {
+                        keys += want;
+                    }
+                }
+            }
+            return keys;
+        }
+        if (!node.hasFloat(name)) {
+            return keys;
+        }
+        for (const std::string& tag : node.paramTags(name)) {
+            if (const char key = keyOf(tag)) {
+                return std::string(1, key);
+            }
+        }
+        return keys;
+    }
+
+    std::string setOwnScrubKeys(GraphDocument& document, const NodeRef& ref, const std::string& name, const std::string& typed) {
+        if (!document.hasNode(ref)) {
+            return "no such node";
+        }
+        const jitnodes::Node& node = document.node(ref);
+        std::string keys;
+        for (const char c : typed) {
+            if (c != ' ') {
+                keys += char(std::toupper(static_cast<unsigned char>(c)));
+            }
+        }
+        swatchlinks::Channels channels;
+        const bool group = !node.hasFloat(name) && swatchlinks::channels(node, name, channels);
+        if (!group && !node.hasFloat(name)) {
+            return "the node has no number parameter or colour '" + name + "'";
+        }
+        std::vector<std::string> owners = group ? std::vector<std::string>{channels.r, channels.g, channels.b} : std::vector<std::string>{name};
+        if (group) {
+            std::string ordered;
+            for (const char c : keys) {
+                if (c != 'H' && c != 'S' && c != 'B') {
+                    return "a colour takes H (hue), S (saturation) or B (brightness), not '" + std::string(1, c) + "'";
+                }
+                if (ordered.find(c) == std::string::npos) {
+                    ordered += c;
+                }
+            }
+            keys.clear();
+            for (const char want : {'H', 'S', 'B'}) {
+                if (ordered.find(want) != std::string::npos) {
+                    keys += want;
+                }
+            }
+        } else if (keys.size() > 1 || (keys.size() == 1 && !std::isalnum(static_cast<unsigned char>(keys[0])))) {
+            return "a key is one letter or digit";
+        }
+        std::map<std::string, std::vector<std::string>> paramTags;
+        for (const std::string& param : node.floatNames()) {
+            const bool mine = std::find(owners.begin(), owners.end(), param) != owners.end();
+            std::vector<std::string> tags;
+            for (const std::string& tag : node.userParamTags(param)) {
+                const char key = keyOf(tag);
+                if (key != 0 && !mine && keys.find(key) != std::string::npos) {
+                    return "the node's " + param + " already has the key " + std::string(1, key);
+                }
+                if (key == 0 || !mine) {
+                    tags.push_back(tag);
+                }
+            }
+            if (param == owners.front()) {
+                for (const char key : keys) {
+                    tags.push_back(scrubPrefix + std::string(1, key));
+                }
+            }
+            paramTags[param] = tags;
+        }
+        try {
+            document.setGraphTags(ref, node.tags(), paramTags);
+        } catch (const std::exception& error) {
+            return error.what();
+        }
+        return std::string();
     }
 
     std::vector<ScrubEntry> scrubEntries(const GraphDocument& document, const NodeRef& node, ShapePart part) {

@@ -328,7 +328,27 @@ namespace curvy {
                 scrubFrame_->moveTo(Rect(owner.left() + 60.0f, owner.top() + 60.0f, 1180.0f, 760.0f));
             }
         }
+        showShapeAdds();
         scrubFrame_->show();
+    }
+
+    void CanvasInputController::showShapeAdds() {
+        const NodeRef shape = graph_.selectionModel().primary();
+        if (!shape.valid() || !context_.document.hasNode(shape)) {
+            scrubDesigner_->setShapeAdds(std::nullopt, {});
+            return;
+        }
+        std::vector<std::string> rows;
+        for (const ScrubEntry& entry : ownScrubEntries(context_.document, shape)) {
+            const jitnodes::Node& node = context_.document.node(entry.node);
+            rows.push_back(std::string(1, entry.key) + "  " + entry.label + "  (" + node.name() + ", " + node.typeName() + ")");
+        }
+        scrubDesigner_->setShapeAdds(context_.document.node(shape).name(), rows);
+    }
+
+    void CanvasInputController::useScrubs(const ScrubSet& scrubs) {
+        scrubs_ = scrubs;
+        scrubsChanged();
     }
 
     void CanvasInputController::buildScrubDesigner() {

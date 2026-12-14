@@ -90,7 +90,11 @@ design is `tools.md`.
   `CanvasInputController` also owns the scrub designer (`scrubs.designer`), a `ToolFrame` holding a `ScrubDesigner` view that edits a
   `ScrubDesignModel` draft (a `ScrubSet` copy with its own undo) until Save. Its preview is a `CanvasView` on a sample `SketchDocument` of its own
   (`buildScrubSample`: a circle with a fill and a stroke, the picked type in the chain) with a real `SelectScrub`, so the chip and the Try it scrub
-  are the canvas's own, fed the draft's entries.
+  are the canvas's own, fed the draft's entries. Opened with a shape selected, its "This shape adds" lists that shape's own keys (`ownScrubEntries`).
+  Settings > Scrubbing (`ScrubsPage`, `ui/dialogs`, loaded in place of `pageScrubbing` like the Rings page) holds the four scrub switches and edits a
+  working copy of the set that `CanvasInputController::useScrubs` puts in use live (Cancel puts the original back). One shape's own keys are its
+  parameters' `scrub:` tags: the Node panel's key field per number and colour row writes them through `setOwnScrubKeys` (`document/scrubtags.h`), one
+  `GraphDocument::setGraphTags` step, saved with the document.
 - `CommandsController::registerActions` builds the key context tree (global, then canvas, trace, graph, text input, ring) and makes one
   `newui::Action` per entry, registered with newui's `UIInputManager` with the window's root view as its scope; the run loop hands every
   key-down, with the root view of the window it was sent to, to `UIInputManager::routeHotkeyDown`. That matches only the Actions of that window (its own

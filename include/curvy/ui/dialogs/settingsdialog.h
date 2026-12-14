@@ -3,6 +3,7 @@
 #include "curvy/services/commandregistry.h"
 #include "curvy/services/keymap.h"
 #include "curvy/services/ringset.h"
+#include "curvy/services/scrubset.h"
 #include "curvy/services/settings.h"
 
 #include <newui/frame.h>
@@ -35,8 +36,17 @@ namespace curvy::settingsdialog {
         std::function<void()> openDesigner;
     };
 
+    // What the Scrubbing page edits, as Rings: the scrub set in use (changed only on OK), `apply` with the working copy after each edit (and
+    // the original on Cancel), and `openDesigner` after the dialog closed with OK when the page's "Open designer" closed it.
+    // @reflect ignore=true
+    struct Scrubs {
+        ScrubSet& scrubs;
+        std::function<void(const ScrubSet&)> apply;
+        std::function<void()> openDesigner;
+    };
+
     // True when the user pressed OK (settings then holds the choices); false on Cancel/close or if the file cannot be loaded.
     bool run(newui::Frame& owner, Settings& settings, const std::function<void(const Settings&)>& apply, const Keyboard* keyboard = nullptr,
-             const Rings* rings = nullptr);
+             const Rings* rings = nullptr, const Scrubs* scrubs = nullptr);
 
 }

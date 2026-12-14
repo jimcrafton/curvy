@@ -6,6 +6,7 @@
 #include <newui/pen.h>
 #include <newui/undostack.h>
 
+#include "curvy/document/selectionmodel.h"
 #include "curvy/scripting/wranglecheck.h"
 
 #include <jitnodes/graph/serialize.h>
@@ -743,4 +744,73 @@ TEST_F(NodePanelTest, theRenderRowIsShownOnlyForAnOutputNodeOfTheDocumentsGraph)
     window().graph().selectionModel().set(look_);
     EXPECT_FALSE(row->isVisible());
     EXPECT_FLOAT_EQ(panel.contentHeightFor(3), without);
+}
+
+TEST_F(NodePanelTest, aRowsScrubKeyFieldGivesTheNodeItsOwnKeyAsOneUndoStepSavedWithTheDocument) {
+    window().panels().setDockCollapsed(curvy::DockSide::Right, false);
+    frame_.rootView().updateLayout();
+    curvy::NodePanel& panel = window().nodePanel();
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef generator = curvy::shapeChainOf(document, look_).front();
+    panel.show(generator);
+    const std::size_t count = rowOf("count");
+    ASSERT_NE(count, ~std::size_t(0));
+    ASSERT_TRUE(panel.hasScrubKey(count));
+    newui::TextField& field = panel.paramScrubKeyField(count);
+    EXPECT_TRUE(field.isVisible());
+    EXPECT_EQ(L"", field.text());
+
+    const std::size_t steps = document.undoStack().depth();
+    field.setText(L"k");
+    field.onReturnPressed(field);
+    EXPECT_EQ("K", panel.paramScrubKeys(count));
+    EXPECT_EQ(L"K", panel.paramScrubKeyField(count).text());
+    EXPECT_EQ((std::vector<std::string>{"scrub:K"}), document.node(generator).userParamTags("count"));
+    EXPECT_EQ(steps + 1, document.undoStack().depth());
+    EXPECT_NE(std::string::npos, panel.tagsText().find("count.scrub:K")) << "the tag field shows it as a parameter's tag";
+
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "curvyScrubKeyField.curvy";
+    ASSERT_TRUE(document.save(file.u8string()));
+    {
+        std::ifstream in(file, std::ios::binary);
+        const std::string saved((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        EXPECT_NE(std::string::npos, saved.find("scrub:K")) << "saved with the node's own tags";
+    }
+    std::filesystem::remove(file);
+    document.undoStack().undo();
+    panel.show(generator);
+    EXPECT_EQ("", panel.paramScrubKeys(count)) << "undone";
+    EXPECT_EQ(L"", panel.paramScrubKeyField(count).text());
+}
+
+TEST_F(NodePanelTest, aRefusedScrubKeyIsSaidAndTheFieldGoesBackAndAColourRowTakesHueSaturationBrightness) {
+    window().panels().setDockCollapsed(curvy::DockSide::Right, false);
+    frame_.rootView().updateLayout();
+    curvy::NodePanel& panel = window().nodePanel();
+    std::string refused;
+    newui::ScopedConnection said = panel.onRefused.add([&refused](curvy::NodePanel&, const std::string& why) {
+        refused = why;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
+
+    panel.show(look_);
+    const std::size_t color = rowOf("color");
+    ASSERT_NE(color, ~std::size_t(0));
+    ASSERT_TRUE(panel.hasScrubKey(color));
+    panel.setParamScrubKeys(color, "bh");
+    EXPECT_EQ("HB", panel.paramScrubKeys(color));
+    EXPECT_EQ(L"HB", panel.paramScrubKeyField(color).text());
+
+    newui::TextField& field = panel.paramScrubKeyField(color);
+    field.setText(L"W");
+    field.onReturnPressed(field);
+    EXPECT_NE(std::string::npos, refused.find("a colour takes H"));
+    EXPECT_EQ(L"HB", panel.paramScrubKeyField(color).text()) << "the field goes back";
+
+    panel.show(layer_);
+    const std::size_t blend = rowOf("blend");
+    ASSERT_NE(blend, ~std::size_t(0));
+    EXPECT_FALSE(panel.hasScrubKey(blend)) << "a choice has no scrub key";
+    EXPECT_FALSE(panel.paramScrubKeyField(blend).isVisible());
+    EXPECT_TRUE(panel.hasScrubKey(rowOf("opacity")));
 }

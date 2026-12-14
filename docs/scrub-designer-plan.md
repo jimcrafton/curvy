@@ -256,6 +256,40 @@ Owner's answers 2026-12-13:
 
 Acceptance: the Settings page round trip; the Node panel field adds and removes a node's tag, saved with the document, undoable.
 
+Owner's answers 2026-12-13 (stage 4):
+- There was no "Drawing group": scrub direction and sensitivity were on the Pen page, and scrub keys on / off and hints only on the Select tool's card.
+  All four go on the Scrubbing page; direction and sensitivity leave the Pen page; the Select tool's card keeps its two switches (both edit the same
+  setting).
+- A colour row's key field takes any of H, S and B.
+- The mockups (`docs/mockups/settingsScrubbing.html`, and "This shape adds" in `scrubDesigner.html`): built as they are.
+
+**Built (2026-12-13, WR-28):**
+- `ScrubSet` gains `differences()` (one row per changed type: a summary and a detail line), `importOverrides` / `exportOverrides` and
+  `overrideProblems()` (what an import skipped).
+- `Settings`: a `Scrubbing` page; its Reset puts `scrubKeys`, `scrubHints`, `scrubAxis` and `scrubSensitivity` back (the Pen page's no longer does).
+- `ScrubsPage` (`ui/dialogs/scrubspage.h`, a SubView like `RingsPage`) loads `Resources/settingsScrubbing.newui` in place of `pageScrubbing`
+  (a nav button `navScrubbing` under Rings in `settings.newui`; the two scrub rows left the Pen page there and in `settings.html`). The dialog
+  session wires the four switches with the other settings. The page lists the differences, resets one type or all, imports and exports a scrub file
+  and opens the designer (the dialog closes as with OK first). `settingsdialog::Scrubs` carries the set; `SettingsController::runDialog` gets it from
+  `CanvasInputController`, whose `useScrubs` applies the working copy live (Cancel applies the original).
+- One shape's keys: `ownScrubKeys(node, name)` / `setOwnScrubKeys(document, ref, name, keys)` (`document/scrubtags.h`). A number has at most one
+  key; a colour group any of H, S, B, stored on its r channel and taken off g and b. Other tags stay. One `setGraphTags` undo step, saved with the
+  document. Refused: a name the node lacks, a bad key, a key another parameter of the node has as its own.
+- Node panel: a key field (`nodeScrubKey<n>`, 34 px) at the right of each number row (not a choice or ramp) and each colour row. Enter or leaving
+  it stores the keys; a refusal goes to `onRefused` and the field goes back.
+- Designer: "This shape adds" (`shapeAdds`, under the type list) shows the selected shape's own keys (`ownScrubEntries`, the chain's nodes in flow
+  order) as "K  Count  (circle1, circle)", read-only, and is hidden with nothing selected.
+- Python: `curvy.scrubs.differences()`, `import_file(path)`, `export_file(path)`; `doc.scrub_keys(node, name)`, `doc.set_scrub_keys(node, name, keys)`.
+- No new commands.
+- Tests:
+  - `ScrubsPageTest` (6): the page in its place, the four switches and their reset, Pen's reset leaving them, differences and reset, file in and out,
+    Open designer.
+  - `ScrubSetTest` (2): differences, file in and out.
+  - `ScrubTagsTest` (4): own keys on a number, the refusals, a colour's H / S / B, `ownScrubEntries`.
+  - `NodePanelTest` (2): the key field adds a tag as one undo step saved with the document; a refusal and a colour row.
+  - `ScrubDesignerTest` (2): "This shape adds"; `useScrubs`.
+  - `ScriptModule` (2).
+
 ## 6. Owner's decisions (2026-12-13)
 
 1. **Defaults live in data** (`Resources/scrubs.json5`), not in `tagParam` calls; curvy's scrub tags leave jitnodes.

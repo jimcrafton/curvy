@@ -8,7 +8,8 @@
      ringDesigner.html. 1180 x 760.
      Playable in a browser: the lists, the preview and the inspector are filled by the script from the real Resources/scrubs.json5 and the
      node types' float parameters (2026-12-13). The static HTML holds only the empty containers, so the converter sees the layout:
-       typeList, entryList, problemList, coverageList: ListView, filled in code
+       typeList, entryList, problemList, coverageList, shapeAddsList: ListView, filled in code
+       shapeAdds: shown only when the designer was opened with a shape selected (stage 4): the keys that shape's own nodes add, read-only
        scrubPreview: an empty SubView the real sample canvas goes into (the real chip and card, as SelectScrub paints them)
      Elements marked data-newui-skip exist only to play the mockup.
      Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/scrubDesigner.html -o tmp/scrubDesigner.newui --name scrubDesigner --fragment -->
@@ -115,6 +116,11 @@
         <button id="showAllTypes" class="pill">Types without keys</button>
         <span class="grow"></span>
         <button id="typeReset" class="pill">Reset type</button>
+      </div>
+      <div id="shapeAdds" class="column">
+        <span class="sectionLabel">THIS SHAPE ADDS</span>
+        <div id="shapeAddsList" class="list" data-newui-type="ListView" style="height:96px; flex:none"></div>
+        <span id="shapeAddsNote" class="muted">Keys set on this shape's own nodes, in the Node panel.</span>
       </div>
     </div>
 

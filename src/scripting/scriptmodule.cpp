@@ -1389,6 +1389,23 @@ namespace curvy {
                      }, py::arg("node"), py::arg("part"), py::arg("key"), py::arg("value"),
                      "Sets what a held-key scrub of `key` on the shape's 'outline' or 'fill' sets, in shown units (percent, degrees, points), kept "
                      "in its range. One undo step.")
+                .def("scrub_keys", [](const ScriptDocument& d, const py::object& node, const std::string& name) {
+                         const NodeRef ref = refOf(d.get(), node);
+                         if (!d.get().hasNode(ref)) {
+                             throw py::value_error("no such node");
+                         }
+                         return ownScrubKeys(d.get().node(ref), name);
+                     }, py::arg("node"), py::arg("name"),
+                     "The node's own scrub keys for a number parameter (one letter or digit) or a colour group (any of 'H', 'S', 'B'), what the "
+                     "Node panel's key field shows; '' when it has none.")
+                .def("set_scrub_keys", [](ScriptDocument& d, const py::object& node, const std::string& name, const std::string& keys) {
+                         const std::string why = setOwnScrubKeys(d.get(), refOf(d.get(), node), name, keys);
+                         if (!why.empty()) {
+                             throw py::value_error(why);
+                         }
+                     }, py::arg("node"), py::arg("name"), py::arg("keys"),
+                     "Gives one node its own scrub keys for a number parameter or a colour group ('' takes them away), as the Node panel's key "
+                     "field does: saved with the document, one undo step. ValueError for an unknown parameter or a bad or taken key.")
                 .def("is_closed", [](const ScriptDocument& d, const py::object& node) { return d.get().pathClosed(pathNodeFor(d.get(), node)); }, py::arg("node"))
                 .def("set_closed", [](const ScriptDocument& d, const py::object& node, bool closed) {
                          d.get().setPathClosed(pathNodeFor(d.get(), node), closed);
@@ -2791,7 +2808,25 @@ namespace curvy {
                 }
                 return result;
             }, "What reading the scrub files and checking the entries found, as (node type or '', message, 'error' or 'warning').");
-            for (const char* name : {"types", "entries", "set_entry", "remove_entry", "move_entry", "available", "reset", "reset_all", "problems"}) {
+            scrubs.def("import_file", [](const std::string& path) {
+                ScriptScrubs& host = requireScrubs();
+                requireDone(host.scrubSet().importOverrides(path));
+                host.scrubsChanged();
+            }, py::arg("path"),
+               "Replaces your scrub changes with a scrub file's (what Settings > Scrubbing's Import does); what it skipped is in problems(). "
+               "ValueError for a file that cannot be read or is not a json5 object.");
+            scrubs.def("export_file", [](const std::string& path) {
+                requireDone(requireScrubs().scrubSet().exportOverrides(path));
+            }, py::arg("path"), "Writes your scrub changes to a scrub file. ValueError when it cannot be written.");
+            scrubs.def("differences", []() {
+                std::vector<std::tuple<std::string, std::string, std::string>> result;
+                for (const ScrubSet::Difference& difference : requireScrubs().scrubSet().differences()) {
+                    result.emplace_back(difference.type, difference.summary, difference.detail);
+                }
+                return result;
+            }, "What differs from the shipped keys, as (node type, summary, detail), one per node type you changed.");
+            for (const char* name : {"types", "entries", "set_entry", "remove_entry", "move_entry", "available", "reset", "reset_all", "problems",
+                                     "import_file", "export_file", "differences"}) {
                 scrubs.attr(name) = guarded(scrubs.attr(name));
             }
         }

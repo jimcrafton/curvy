@@ -8,12 +8,31 @@
 #include <newui/bundle.h>
 #include <newui/dialogs.h>
 
+#include <optional>
+
 namespace curvy {
 
     using namespace newui;
 
+    namespace {
+
+        // Asks for a file to import (save false) or export to; `path` is "" when the user cancels.
+        void chooseFile(Dialog& dialog, bool save, std::string& path, const std::string& what, const std::string& filter, const std::string& defaultName) {
+            FileDialogOptions options;
+            options.title = (save ? "Export " : "Import ") + what;
+            options.defaultFileName = defaultName;
+            options.defaultExtension = "json5";
+            options.filters.push_back({filter, "*.json5"});
+            options.filters.push_back({"All Files", "*.*"});
+            if (!(save ? Dialog::showSaveFile(dialog.dialogHandle(), options, path) : Dialog::showOpenFile(dialog.dialogHandle(), options, path))) {
+                path.clear();
+            }
+        }
+
+    }
+
     bool settingsdialog::run(Frame& owner, Settings& settings, const std::function<void(const Settings&)>& apply,
-                             const Keyboard* keyboard, const Rings* rings) {
+                             const Keyboard* keyboard, const Rings* rings, const Scrubs* scrubs) {
         Dialog dialog;
         dialog.setName("settings");
         if (!Bundle::instance().loadDialog(dialog)) {
@@ -37,17 +56,21 @@ namespace curvy {
                     openDesigner = true;
                     dialog.close(DialogResult::Ok);
                 },
-                [&dialog](bool save, std::string& path) {
-                    FileDialogOptions options;
-                    options.title = save ? "Export ring file" : "Import ring file";
-                    options.defaultFileName = "rings.json5";
-                    options.defaultExtension = "json5";
-                    options.filters.push_back({"Ring files", "*.json5"});
-                    options.filters.push_back({"All Files", "*.*"});
-                    if (!(save ? Dialog::showSaveFile(dialog.dialogHandle(), options, path) : Dialog::showOpenFile(dialog.dialogHandle(), options, path))) {
-                        path.clear();
-                    }
-                });
+                [&dialog](bool save, std::string& path) { chooseFile(dialog, save, path, "ring file", "Ring files", "rings.json5"); });
+        }
+        std::optional<ScrubSet> originalScrubs;
+        std::optional<ScrubSet> workingScrubs;
+        bool openScrubDesigner = false;
+        if (scrubs != nullptr) {
+            originalScrubs.emplace(scrubs->scrubs);
+            workingScrubs.emplace(scrubs->scrubs);
+            session.setScrubs(
+                *workingScrubs, [&] { scrubs->apply(*workingScrubs); },
+                [&] {
+                    openScrubDesigner = true;
+                    dialog.close(DialogResult::Ok);
+                },
+                [&dialog](bool save, std::string& path) { chooseFile(dialog, save, path, "scrub file", "Scrub files", "scrubs.json5"); });
         }
         session.wire([&dialog](DialogResult result) { dialog.close(result); });
         session.start();
@@ -63,6 +86,9 @@ namespace curvy {
             if (rings != nullptr) {
                 rings->apply(originalRings);
             }
+            if (scrubs != nullptr) {
+                scrubs->apply(*originalScrubs);
+            }
             return false;
         }
         settings = working;
@@ -73,6 +99,12 @@ namespace curvy {
             rings->rings = workingRings;
             if (openDesigner) {
                 rings->openDesigner();
+            }
+        }
+        if (scrubs != nullptr) {
+            scrubs->scrubs = *workingScrubs;
+            if (openScrubDesigner) {
+                scrubs->openDesigner();
             }
         }
         return true;

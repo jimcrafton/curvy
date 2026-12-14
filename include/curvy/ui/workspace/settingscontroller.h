@@ -13,6 +13,7 @@
 
 namespace curvy {
 
+    class CanvasInputController;
     class RingsController;
 
     // The session's settings: where they are written, the theme, the Settings dialog and where the window was. Owned by the root view;
@@ -32,8 +33,8 @@ namespace curvy {
         // Makes `settings` the current ones: the theme and what depends on it here, the rest through onApplied.
         void apply(const Settings& settings);
         // The Settings dialog: every change shows in the workspace at once; OK keeps and saves them, Cancel puts the old ones back. Without
-        // `rings` the dialog has no Rings page.
-        bool runDialog(CommandsController& commands, WorkspaceModel& model, RingsController* rings = nullptr);
+        // `rings` the dialog has no Rings page, without `input` (whose scrub set it edits) no Scrubbing page.
+        bool runDialog(CommandsController& commands, WorkspaceModel& model, RingsController* rings = nullptr, CanvasInputController* input = nullptr);
 
         const std::string& path() const { return path_; }
         void setPath(const std::string& path) { path_ = path; }
@@ -44,7 +45,8 @@ namespace curvy {
         void saveWindow();
 
         // dialog.settings
-        void registerDialogCommand(CommandsController& commands, WorkspaceModel& model, RingsController* rings = nullptr);
+        void registerDialogCommand(CommandsController& commands, WorkspaceModel& model, RingsController* rings = nullptr,
+                                   CanvasInputController* input = nullptr);
         // view.theme
         void registerThemeCommand(CommandsController& commands, WorkspaceModel& model);
 

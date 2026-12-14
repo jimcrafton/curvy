@@ -154,3 +154,46 @@ TEST_F(ScrubDesignerTest, theInspectorAppliesItsFieldsAndRefusesBadOnes) {
     EXPECT_FALSE(model.canUndo());
     EXPECT_EQ(model.entry()->key, before);
 }
+
+TEST_F(ScrubDesignerTest, openedWithAShapeSelectedItListsWhatTheShapesOwnNodesAdd) {
+    window().newDocument("Shape", 612.0f, 792.0f);
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef layer = document.addLayer();
+    const curvy::NodeRef fill = document.addCircle(layer, 100.0f, 100.0f, 30.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+    const curvy::NodeRef generator = curvy::shapeChainOf(document, fill).front();
+    ASSERT_EQ("", curvy::setOwnScrubKeys(document, generator, "count", "K"));
+
+    curvy::ScrubDesigner& designer = open();
+    EXPECT_TRUE(designer.shapeAdds().empty());
+    newui::View* section = designer.findView("shapeAdds");
+    ASSERT_NE(section, nullptr);
+    EXPECT_FALSE(section->isVisible()) << "nothing selected: no section";
+
+    window().graph().selectionModel().set(fill);
+    open();
+    EXPECT_TRUE(section->isVisible());
+    ASSERT_EQ(designer.shapeAdds().size(), 1u);
+    EXPECT_EQ(designer.shapeAdds()[0].rfind("K  Count  (", 0), 0u) << designer.shapeAdds()[0];
+
+    ASSERT_EQ("", curvy::setOwnScrubKeys(document, generator, "count", ""));
+    open();
+    EXPECT_TRUE(section->isVisible());
+    EXPECT_TRUE(designer.shapeAdds().empty());
+    auto* note = dynamic_cast<newui::Label*>(designer.findView("shapeAddsNote"));
+    ASSERT_NE(note, nullptr);
+    EXPECT_NE(note->text().find("adds no keys of its own"), std::string::npos) << note->text();
+}
+
+TEST_F(ScrubDesignerTest, useScrubsMakesASetTheOneInUseAsSaveDoes) {
+    curvy::ScrubSet set = controller().scrubs();
+    curvy::ScrubTemplate fields;
+    fields.key = 'K';
+    ASSERT_EQ(set.setEntry("curvyStroke", "width", fields, {"key"}), "");
+    controller().useScrubs(set);
+    EXPECT_NE(keysOf(*controller().scrubs().entries("curvyStroke")).find('K'), std::string::npos);
+    EXPECT_EQ(window().document().scrubTypes(), controller().scrubs().shared().get());
+    EXPECT_TRUE(std::filesystem::exists(folder_ / "scrubs.json5"));
+    set.resetAll();
+    controller().useScrubs(set);
+    EXPECT_FALSE(std::filesystem::exists(folder_ / "scrubs.json5")) << "no overrides: no file";
+}

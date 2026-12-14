@@ -60,6 +60,9 @@ namespace curvy {
         const std::vector<std::string>& addable() const { return addIds_; }
         // A line in the footer.
         void say(const std::string& text);
+        // "This shape adds" (stage 4): the keys the shape named `shape` gives through its own nodes' tags, read-only. Hidden with no shape.
+        void setShapeAdds(const std::optional<std::string>& shape, const std::vector<std::string>& rows);
+        const std::vector<std::string>& shapeAdds() const { return shapeAdds_; }
 
         newui::Delegate<ScrubDesigner> onSave;
         newui::Delegate<ScrubDesigner> onRevert;
@@ -119,6 +122,7 @@ namespace curvy {
         newui::ListView* entryList_ = nullptr;
         newui::ListView* problemList_ = nullptr;
         newui::ListView* coverageList_ = nullptr;
+        std::vector<std::string> shapeAdds_;
         newui::DropDownList* addWhat_ = nullptr;
         newui::DropDownList* part_ = nullptr;
         std::vector<std::string> typeIds_;

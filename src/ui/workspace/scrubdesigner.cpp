@@ -215,6 +215,31 @@ namespace curvy {
         wireFooter();
         wirePreview();
         showTab(tabProblemsPage);
+        setShapeAdds(std::nullopt, {});
+    }
+
+    void ScrubDesigner::setShapeAdds(const std::optional<std::string>& shape, const std::vector<std::string>& rows) {
+        shapeAdds_ = shape ? rows : std::vector<std::string>();
+        auto* section = control<SubView>("shapeAdds");
+        if (section == nullptr) {
+            return;
+        }
+        if (section->isVisible() != shape.has_value()) {
+            section->setVisible(shape.has_value());
+            content_->updateLayout();
+        }
+        if (!shape) {
+            return;
+        }
+        if (auto* list = control<ListView>("shapeAddsList")) {
+            auto* model = new StringListModel();
+            for (const std::string& row : shapeAdds_) {
+                model->addItem(row);
+            }
+            list->setModel(model);
+        }
+        setLabel("shapeAddsNote", shapeAdds_.empty() ? *shape + " adds no keys of its own. A number's key field in the Node panel gives it one."
+                                                     : "Keys " + *shape + "'s own nodes add, set in the Node panel.");
     }
 
     void ScrubDesigner::beforeDestruction() {

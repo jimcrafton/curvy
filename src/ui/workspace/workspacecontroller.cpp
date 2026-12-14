@@ -814,7 +814,7 @@ namespace curvy {
 
     void WorkspaceController::registerCommands() {
         documentsController_->registerFileCommands(commands_->registry());
-        settingsController_->registerDialogCommand(*commands_, *model_, rings_);
+        settingsController_->registerDialogCommand(*commands_, *model_, rings_, input_);
         documentsController_->registerPageCommands(commands_->registry());
         rings_->loadRings();
         rings_->registerRingCommands();

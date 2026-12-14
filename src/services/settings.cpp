@@ -245,16 +245,18 @@ namespace curvy {
                 defaultUnits = defaults.defaultUnits;
                 break;
             case SettingsPage::Pen:
-                scrubAxis = defaults.scrubAxis;
-                scrubSensitivity = defaults.scrubSensitivity;
                 spaceTapMs = defaults.spaceTapMs;
                 barrelButton = defaults.barrelButton;
                 eraserEnd = defaults.eraserEnd;
                 selectRegion = defaults.selectRegion;
                 selectTwoButton = defaults.selectTwoButton;
                 selectContainment = defaults.selectContainment;
+                break;
+            case SettingsPage::Scrubbing:
                 scrubKeys = defaults.scrubKeys;
                 scrubHints = defaults.scrubHints;
+                scrubAxis = defaults.scrubAxis;
+                scrubSensitivity = defaults.scrubSensitivity;
                 break;
             case SettingsPage::Drawing:
                 snapGrid = defaults.snapGrid;

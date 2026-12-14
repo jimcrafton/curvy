@@ -55,6 +55,7 @@ add_library(curvy_core STATIC
     src/ui/workspace/ringdesigner.cpp
     src/ui/workspace/scrubdesigner.cpp
     src/ui/dialogs/ringspage.cpp
+    src/ui/dialogs/scrubspage.cpp
     src/ui/graph/geometrytable.cpp
     src/ui/swatches/colorpickercard.cpp
     src/ui/swatches/rampmodel.cpp

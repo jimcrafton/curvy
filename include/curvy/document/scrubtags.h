@@ -93,6 +93,18 @@ namespace curvy {
     // fill, and the shape's other nodes (generator, transforms) for both. Of two entries with one key, the one later in the chain wins.
     std::vector<ScrubEntry> scrubEntries(const GraphDocument& document, const NodeRef& node, ShapePart part);
 
+    // A node's own scrub keys (the Node panel's key field, docs/scrub-designer-plan.md stage 4). `name` is a float parameter, or a kind:color
+    // group: a parameter has at most one key (a letter or digit), a group any of H, S and B (its hue, saturation, brightness), in that order.
+    std::string ownScrubKeys(const jitnodes::Node& node, const std::string& name);
+    // Makes `keys` (case ignored; "" takes them away) the scrub:<key> tags of the parameter, or of the group (kept on its r channel, taken off
+    // g and b), keeping the node's other tags; one undo step (GraphDocument::setGraphTags), saved with the document. Returns why it refused,
+    // changing nothing: no such parameter or group, a key that is not one letter or digit (H, S, B for a group), or a key another parameter of
+    // the node already has as its own.
+    std::string setOwnScrubKeys(GraphDocument& document, const NodeRef& node, const std::string& name, const std::string& keys);
+    // The entries the own scrub tags of the nodes in `shape`'s chain give (SelectionModel::chainOf, in flow order): what one shape adds to its
+    // types' keys. Empty for an object or a node the document does not have.
+    std::vector<ScrubEntry> ownScrubEntries(const GraphDocument& document, const NodeRef& shape);
+
     // The entry's value now (at the document's current time), in shown units. For a colour channel: that channel of the colour's HSB.
     double scrubValue(GraphDocument& document, const ScrubEntry& entry);
     // The colour of a colour entry's group now, from its r, g, b (and alpha).

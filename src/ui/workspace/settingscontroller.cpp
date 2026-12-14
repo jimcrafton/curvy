@@ -1,6 +1,7 @@
 #include "curvy/ui/workspace/settingscontroller.h"
 
 #include "curvy/ui/dialogs/settingsdialog.h"
+#include "curvy/ui/canvas/canvasinputcontroller.h"
 #include "curvy/ui/workspace/ringscontroller.h"
 #include "curvy/ui/workspace/theme.h"
 #include "curvy/document/tracelook.h"
@@ -12,6 +13,7 @@
 
 #include <windows.h>
 
+#include <optional>
 #include <utility>
 
 namespace curvy {
@@ -121,15 +123,22 @@ namespace curvy {
         onApplied(*this);
     }
 
-    bool SettingsController::runDialog(CommandsController& commands, WorkspaceModel& model, RingsController* rings) {
+    bool SettingsController::runDialog(CommandsController& commands, WorkspaceModel& model, RingsController* rings, CanvasInputController* input) {
         const ActionContextTree contexts = UIInputManager::instance().contexts();
         const settingsdialog::Keyboard keyboard{commands.registry(), commands.keyMap(), contexts,
                                                 [&commands](const KeyMap& keys) { commands.applyKeyMap(keys); }};
         RingSet ringsInUse = rings != nullptr ? rings->rings() : RingSet();
         const settingsdialog::Rings ringPage{commands.registry(), ringsInUse, [rings](const RingSet& set) { rings->useRings(set); },
                                              [rings] { rings->openDesigner(); }};
+        std::optional<ScrubSet> scrubsInUse;
+        std::optional<settingsdialog::Scrubs> scrubPage;
+        if (input != nullptr) {
+            scrubsInUse.emplace(input->scrubs());
+            scrubPage.emplace(settingsdialog::Scrubs{*scrubsInUse, [input](const ScrubSet& set) { input->useScrubs(set); },
+                                                     [input] { input->openScrubDesigner(); }});
+        }
         if (!settingsdialog::run(frame_, settings_, [this](const Settings& settings) { apply(settings); }, &keyboard,
-                                 rings != nullptr ? &ringPage : nullptr)) {
+                                 rings != nullptr ? &ringPage : nullptr, scrubPage ? &*scrubPage : nullptr)) {
             return false;
         }
         apply(settings_);
@@ -215,8 +224,9 @@ namespace curvy {
         }
     }
 
-    void SettingsController::registerDialogCommand(CommandsController& commands, WorkspaceModel& model, RingsController* rings) {
-        commands.add(*this, "dialog.settings", "Settings...", "File", [this, &commands, &model, rings] { runDialog(commands, model, rings); });
+    void SettingsController::registerDialogCommand(CommandsController& commands, WorkspaceModel& model, RingsController* rings,
+                                                   CanvasInputController* input) {
+        commands.add(*this, "dialog.settings", "Settings...", "File", [this, &commands, &model, rings, input] { runDialog(commands, model, rings, input); });
     }
 
     void SettingsController::registerThemeCommand(CommandsController& commands, WorkspaceModel& model) {

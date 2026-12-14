@@ -102,7 +102,8 @@ Borrowed from ZBrush (hotkey on a slider, hold and sweep, Shift snaps, bracket k
 - **Hold a key and move the pointer** to change one property of what is under the pointer; release to keep it (one undo step). Shift snaps to preset
   values; `[` and `]` step.
 - **Scrub axis (setting):** horizontal by default (owner's decision 2026-12-13: the card's track is horizontal); vertical (up increases),
-  which suits pens where sideways wrist travel is awkward, is the Pen page's `scrubAxis`. `scrubSensitivity` scales the travel (100 = one pixel).
+  which suits pens where sideways wrist travel is awkward, is Settings > Scrubbing's `scrubAxis` (on the Pen page before 2026-12-13, WR-28).
+  `scrubSensitivity` scales the travel (100 = one pixel). The Scrubbing page also holds the chip on / off and its hint style (also on the Select tool's card).
 - **A fixed slider** appears where the key went down and stays put; only its value changes with the pointer's travel along the scrub axis from there.
   Nothing follows the pointer.
 - **Context from the pointer:** the part under it is outlined and picks the keys: outline (W width, O opacity, H hue), solid fill (O, H, L lightness),

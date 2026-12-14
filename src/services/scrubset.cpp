@@ -889,6 +889,119 @@ namespace curvy {
         return out + "  },\n}\n";
     }
 
+    namespace {
+
+        std::string keyText(char key) {
+            return key == 0 ? std::string("no key") : std::string(1, key);
+        }
+
+        std::string countText(std::size_t count, const char* what) {
+            return std::to_string(count) + (count == 1 ? " entry " : " entries ") + what;
+        }
+
+    }
+
+    std::vector<ScrubSet::Difference> ScrubSet::differences() const {
+        std::vector<Difference> found;
+        static const std::vector<ScrubTemplate> none;
+        for (const auto& [type, override] : overrides_) {
+            const std::vector<ScrubTemplate>* shippedList = defaultEntries(type);
+            const std::vector<ScrubTemplate>* usedList = entries(type);
+            const std::vector<ScrubTemplate>& shipped = shippedList != nullptr ? *shippedList : none;
+            const std::vector<ScrubTemplate>& used = usedList != nullptr ? *usedList : none;
+            const auto findId = [](const std::vector<ScrubTemplate>& list, const std::string& id) {
+                return std::find_if(list.begin(), list.end(), [&id](const ScrubTemplate& t) { return t.id() == id; });
+            };
+            std::vector<std::string> parts;
+            std::size_t changed = 0, added = 0, removed = 0;
+            std::vector<std::string> shippedOrder, usedOrder;
+            for (const ScrubTemplate& was : shipped) {
+                const auto now = findId(used, was.id());
+                if (now == used.end()) {
+                    ++removed;
+                    parts.push_back(was.id() + " removed");
+                    continue;
+                }
+                shippedOrder.push_back(was.id());
+                if (sameTemplate(was, *now)) {
+                    continue;
+                }
+                ++changed;
+                if (now->key != was.key) {
+                    ScrubTemplate keyOnly = *now;
+                    keyOnly.key = was.key;
+                    parts.push_back(was.id() + " key " + keyText(was.key) + " becomes " + keyText(now->key) + (sameTemplate(was, keyOnly) ? "" : ", and more"));
+                } else {
+                    parts.push_back(was.id() + " changed");
+                }
+            }
+            for (const ScrubTemplate& now : used) {
+                if (findId(shipped, now.id()) == shipped.end()) {
+                    ++added;
+                    parts.push_back("added " + now.id() + " (" + keyText(now.key) + ")");
+                } else {
+                    usedOrder.push_back(now.id());
+                }
+            }
+            const bool reordered = shippedOrder != usedOrder;
+            if (reordered) {
+                parts.push_back("order changed");
+            }
+            std::vector<std::string> counts;
+            if (changed > 0) {
+                counts.push_back(countText(changed, "changed"));
+            }
+            if (added > 0) {
+                counts.push_back(countText(added, "added"));
+            }
+            if (removed > 0) {
+                counts.push_back(countText(removed, "removed"));
+            }
+            if (reordered) {
+                counts.push_back("reordered");
+            }
+            Difference difference;
+            difference.type = type;
+            for (const std::string& count : counts) {
+                difference.summary += (difference.summary.empty() ? "" : ", ") + count;
+            }
+            if (difference.summary.empty()) {
+                difference.summary = "as shipped";
+            }
+            difference.detail = type + ": ";
+            for (std::size_t i = 0; i < parts.size(); ++i) {
+                difference.detail += (i == 0 ? "" : "; ") + parts[i];
+            }
+            if (parts.empty()) {
+                difference.detail += "the change gives what was shipped";
+            }
+            found.push_back(difference);
+        }
+        return found;
+    }
+
+    std::string ScrubSet::importOverrides(const std::string& path) {
+        std::string source;
+        if (path.empty() || !readText(path, source)) {
+            return "cannot read " + path;
+        }
+        json5::document parsed;
+        if (json5::from_string(source, parsed) || !json5::object_view(json5::value(parsed)).is_valid()) {
+            return path + " is not a scrub file (not a json5 object)";
+        }
+        overridesFromText(source);
+        return std::string();
+    }
+
+    std::string ScrubSet::exportOverrides(const std::string& path) const {
+        if (path.empty()) {
+            return "no file named";
+        }
+        std::ofstream out(std::filesystem::u8path(path), std::ios::binary | std::ios::trunc);
+        out << overridesToText();
+        return out ? std::string() : "cannot write " + path;
+    }
+
     void ScrubSet::rebuild() {
         ScrubTypes effective = defaults_;
         std::vector<std::string> order = defaultOrder_;

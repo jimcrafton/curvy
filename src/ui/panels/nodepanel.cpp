@@ -7,6 +7,7 @@
 #include "curvy/base/utf8.h"
 #include "curvy/ui/scripting/pythonhighlight.h"
 #include "curvy/document/renderjob.h"
+#include "curvy/document/scrubtags.h"
 #include "curvy/ui/workspace/theme.h"
 #include "curvy/scripting/wranglecheck.h"
 #include "curvy/ui/scripting/wranglehighlight.h"
@@ -817,6 +818,22 @@ namespace curvy {
             return SyncReturn::Handled;
         };
         viewport_->addChild(row.choice);
+        row.scrubKey = new TextField();
+        row.scrubKey->setName("nodeScrubKey" + std::to_string(index));
+        row.scrubKey->setPlaceholder("key");
+        row.scrubKey->setVisible(false);
+        row.scrubKey->caret().setColor(Theme::current().textColor());
+        viewport_->addChild(row.scrubKey);
+        connect(row.scrubKey->onReturnPressed, [this, index](TextField& field) {
+            setParamScrubKeys(index, wideToUtf8(field.text()));
+            return SyncReturn::Handled;
+        });
+        connect(row.scrubKey->onLostFocus, [this, index](View&) {
+            if (index < rows_.size() && hasScrubKey(index) && wideToUtf8(rows_[index].scrubKey->text()) != paramScrubKeys(index)) {
+                setParamScrubKeys(index, wideToUtf8(rows_[index].scrubKey->text()));
+            }
+            return SyncReturn::Handled;
+        });
 
         row.field->onReturnPressed += [this, index](TextField&) {
             commitParam(index);
@@ -917,6 +934,10 @@ namespace curvy {
         }
         row.caption->setVisible(used);
         row.field->setVisible(used);
+        row.scrubKey->setVisible(used && hasScrubKey(index));
+        if (row.scrubKey->isVisible()) {
+            row.scrubKey->setText(utf8ToWide(paramScrubKeys(index)));
+        }
         row.swatch->setVisible(used && entries_[index].isColor());
         const bool rampRow = used && entries_[index].isRamp();
         row.thumb->setVisible(rampRow);
@@ -1004,6 +1025,13 @@ namespace curvy {
         for (std::size_t i = 0; i < rows_.size(); ++i) {
             const float y = rowHeight * float(i);
             Row& row = rows_[i];
+            // A row with a scrub key field keeps its right end for it.
+            float right = width - margin;
+            if (row.scrubKey->isVisible()) {
+                right -= kScrubKeyWidth;
+                row.scrubKey->setBounds(Rect(right, y + 2.0f, kScrubKeyWidth, 20.0f));
+                right -= 4.0f;
+            }
             row.key->setBounds(Rect(margin, y + 2.0f, KeyDiamond::kWidth, 20.0f));
             row.caption->setBounds(Rect(margin + keyWidth, y + 3.0f, captionWidth, 18.0f));
             float fieldLeft = margin + keyWidth + captionWidth + 6.0f;
@@ -1034,17 +1062,17 @@ namespace curvy {
                 }
             }
             if (row.choice->isVisible()) {
-                row.choice->setBounds(Rect(fieldLeft, y + 2.0f, (std::max)(40.0f, width - fieldLeft - margin), 20.0f));
+                row.choice->setBounds(Rect(fieldLeft, y + 2.0f, (std::max)(40.0f, right - fieldLeft), 20.0f));
                 continue;
             }
             if (row.slider->isVisible()) {
                 constexpr float numberWidth = 56.0f;
-                row.slider->setBounds(Rect(fieldLeft, y + 4.0f, (std::max)(40.0f, width - fieldLeft - margin - numberWidth - 6.0f), 16.0f));
-                fieldLeft = width - margin - numberWidth;
+                row.slider->setBounds(Rect(fieldLeft, y + 4.0f, (std::max)(40.0f, right - fieldLeft - numberWidth - 6.0f), 16.0f));
+                fieldLeft = right - numberWidth;
                 row.field->setBounds(Rect(fieldLeft, y + 2.0f, numberWidth, 20.0f));
                 continue;
             }
-            row.field->setBounds(Rect(fieldLeft, y + 2.0f, (std::max)(40.0f, width - fieldLeft - margin), 20.0f));
+            row.field->setBounds(Rect(fieldLeft, y + 2.0f, (std::max)(40.0f, right - fieldLeft), 20.0f));
         }
         scroll_->updateLayout();
         scroll_->style().markDirty();
@@ -1384,6 +1412,35 @@ namespace curvy {
             onEdited(*this);
         } catch (const std::exception& error) {
             onRefused(*this, error.what());
+        }
+        show(node_);
+    }
+
+    bool NodePanel::hasScrubKey(std::size_t row) const {
+        if (row >= entries_.size()) {
+            return false;
+        }
+        const Entry& entry = entries_[row];
+        return entry.isColor() || (entry.kind == jitnodes::ParamKind::scalar && entry.choices.empty());
+    }
+
+    std::string NodePanel::paramScrubKeys(std::size_t row) const {
+        if (!hasScrubKey(row) || !node_.valid() || !graph().hasNode(node_)) {
+            return std::string();
+        }
+        return ownScrubKeys(graph().node(node_), entries_[row].name);
+    }
+
+    void NodePanel::setParamScrubKeys(std::size_t row, const std::string& keys) {
+        if (!hasScrubKey(row) || !node_.valid() || !graph().hasNode(node_)) {
+            return;
+        }
+        const std::string before = paramScrubKeys(row);
+        const std::string why = setOwnScrubKeys(graph(), node_, entries_[row].name, keys);
+        if (!why.empty()) {
+            onRefused(*this, why);
+        } else if (paramScrubKeys(row) != before) {
+            onEdited(*this);
         }
         show(node_);
     }

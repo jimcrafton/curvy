@@ -94,6 +94,15 @@ namespace curvy {
         // and keeps its commas (width.snaps:1,2,4); the field shows the tags a person added to parameters the same way.
         void retag(const std::string& text);
 
+        // The scrub key field at the right of a number row (not a choice or a ramp) and of a colour row (docs/scrub-designer-plan.md stage 4):
+        // the node's own scrub keys for it (ownScrubKeys: one letter or digit, or any of H, S, B for a colour). Enter, or leaving the field,
+        // stores what it holds as one undo step (setOwnScrubKeys); a refused key goes to onRefused and the field goes back.
+        static constexpr float kScrubKeyWidth = 34.0f;
+        bool hasScrubKey(std::size_t row) const;
+        std::string paramScrubKeys(std::size_t row) const;
+        void setParamScrubKeys(std::size_t row, const std::string& keys);
+        newui::TextField& paramScrubKeyField(std::size_t row) { return *rows_.at(row).scrubKey; }
+
         // The wrangle code section (Resources/nodePanelCode.newui), shown for a `wrangle` node: a "Code" toggle row, and when it is open a
         // CodeEditorView with Commit, Revert and the class button (Points / Primitives). The editor's text is the node's `code` until it is
         // edited; Commit (or Ctrl+Enter) stores it as one undo step, Revert puts the node's text back, and the cook's error shows under the
@@ -195,6 +204,7 @@ namespace curvy {
             newui::SubView* swatch = nullptr;
             newui::Slider* slider = nullptr;
             newui::DropDownList* choice = nullptr;
+            newui::TextField* scrubKey = nullptr;
             NumberScrubber* scrubber = nullptr;   // owned by the caption
         };
         void buildCodeSection();

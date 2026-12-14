@@ -71,6 +71,8 @@ namespace curvy {
         newui::ToolFrame* scrubDesignerFrame() { return scrubFrame_; }
         // The designer's draft becomes the set in use (its Save): the user's scrubs.json5 is written and the document takes the entries.
         void saveScrubDesign();
+        // Makes `scrubs` the set in use, as Save does (the Settings dialog's Scrubbing page, live).
+        void useScrubs(const ScrubSet& scrubs);
 
         // A press on the canvas as the pen (or mouse) made it. The pen's barrel button does what Settings::barrelButton says, its eraser end
         // what Settings::eraserEnd says; a mouse's right button asks for the rings. True when the press was used.
@@ -145,6 +147,8 @@ namespace curvy {
 
     private:
         void buildScrubDesigner();
+        // The designer's "This shape adds": the selected shape's own scrub keys, or hidden with nothing selected.
+        void showShapeAdds();
         std::string saveDefaultScrubs();
         bool pressedOnCanvas(const newui::PenState& pen, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         ToolEvent toolEvent(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys, bool secondary) const;

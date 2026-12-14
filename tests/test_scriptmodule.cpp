@@ -818,6 +818,27 @@ TEST(ScriptModule, aShapesScrubKeysAreListedAndSet) {
     EXPECT_FALSE(runOn(document, "doc.scrubs(c, 'middle')").ok);
 }
 
+TEST(ScriptModule, aNodesOwnScrubKeysAreReadAndSetAsTheNodePanelsKeyFieldDoes) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Scrubs", 100.0f, 100.0f);
+    ASSERT_TRUE(runOn(document, "c = doc.add_layer('L').add_circle(50, 50, 10, (1, 0, 0, 1))").ok);
+
+    const std::size_t before = document.undoStack().depth();
+    auto result = runOn(document,
+                        "print(repr(doc.scrub_keys(c, 'color')))\n"
+                        "doc.set_scrub_keys(c, 'color', 'bs')\n"
+                        "print(doc.scrub_keys(c, 'color'), [s['key'] for s in doc.scrubs(c, 'fill')])");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "''\nSB ['S', 'B']\n");
+    EXPECT_EQ(document.undoStack().depth(), before + 1);
+    EXPECT_FALSE(runOn(document, "doc.set_scrub_keys(c, 'color', 'W')").ok);
+    EXPECT_FALSE(runOn(document, "doc.set_scrub_keys(c, 'nothingLikeIt', 'K')").ok);
+    result = runOn(document, "print(repr(doc.scrub_keys(c, 'nothingLikeIt')))");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "''\n") << "a name the node lacks has no keys";
+}
+
 TEST(ScriptModule, fillsAndStrokesOfExistingShapesCanBeEdited) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();
@@ -2325,6 +2346,28 @@ TEST(ScriptModule, scrubsResetAllPutsEveryTypeBack) {
     EXPECT_EQ(result.output, "['O', 'H', 'W'] ['R']\n");
     EXPECT_FALSE(fixture.scrubs.hasOverrides());
     EXPECT_EQ(fixture.changes, 3);
+}
+
+TEST(ScriptModule, scrubsDifferencesAndAScrubFileInAndOut) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Scrubs", 100.0f, 100.0f);
+    ScrubsHostFixture fixture(document);
+    const std::string path = (std::filesystem::temp_directory_path() / "curvyTests_scriptScrubs.json5").generic_u8string();
+    auto result = runOn(document,
+                        "import curvy.scrubs as scrubs\n"
+                        "scrubs.set_entry('curvyStroke', 'width', key='T')\n"
+                        "print(scrubs.differences())\n"
+                        "scrubs.export_file('" + path + "')\n"
+                        "scrubs.reset_all()\n"
+                        "print(scrubs.differences())\n"
+                        "scrubs.import_file('" + path + "')\n"
+                        "print([e.key for e in scrubs.entries('curvyStroke')])");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "[('curvyStroke', '1 entry changed', 'curvyStroke: width key W becomes T')]\n[]\n['O', 'H', 'T']\n");
+    EXPECT_EQ(fixture.changes, 3);
+    std::filesystem::remove(std::filesystem::u8path(path));
+    EXPECT_FALSE(runOn(document, "curvy.scrubs.import_file('" + path + "')").ok);
 }
 
 TEST(ScriptModule, scrubsProblemsListWhatTheFilesGetWrong) {

@@ -924,6 +924,15 @@ What a shape offers is still read with `doc.scrubs(node, part)`: the shape's own
   r, g and b) and each colour group's `_hue`, `_saturation` and `_brightness`, without those the type has.
 - `scrubs.problems()` lists what reading the files and checking found, as `(node type or '', message, 'error' or 'warning')`; the warnings are keys two
   types of one typical chain give to one part.
+- Stage 4 (WR-28), what Settings > Scrubbing does: `scrubs.differences()` gives one `(node type, summary, detail)` per type you changed
+  (`ScrubSet::differences`: "1 entry changed", "curvyStroke: width key W becomes K"). `scrubs.export_file(path)` writes your changes (the user's
+  `scrubs.json5` shape); `scrubs.import_file(path)` replaces your changes with a file's, and what it skipped is in `problems()`. ValueError for a file that
+  cannot be read or written, or is not a json5 object.
+- One shape's own keys (stage 4, the Node panel's key field) are on the document, not here: `doc.scrub_keys(node, name)` returns the node's own keys for a
+  number parameter (one letter or digit) or a colour group (any of 'H', 'S', 'B', in that order), '' when it has none or lacks `name`.
+  `doc.set_scrub_keys(node, name, keys)` makes them its own `scrub:` tags (`setOwnScrubKeys`: a colour's on its r channel), keeping the other tags; '' takes
+  them away. One undo step, saved with the document. ValueError for a name the node lacks, a key that is not one letter or digit (H, S, B for a colour), or
+  a key another parameter of the node already has as its own.
 
 How it reaches the window: `ScriptScrubs` (in `scriptmodule.h`), `scrubSet()` and `scrubsChanged()`. `CanvasInputController` owns the set and implements
 it, setting itself in its constructor and clearing itself in `beforeDestruction`. `scrubsChanged` saves the overrides (`scrubs.json5` beside
@@ -933,7 +942,8 @@ the next hover. Every function is `guarded(...)`; without a host every call rais
 Tests (`tests/test_scriptmodule.cpp`, `ScrubsHostFixture`, a `ScriptScrubs` over a three-type set that also feeds a document):
 `ScriptModule.scrubsTypesAndEntriesDescribeTheSet`, `scrubsSetEntryChangesTheGivenFieldsAndTheChipFollows`, `scrubsRemoveEntryTakesAnEntryAway`,
 `scrubsMoveEntryReordersTheChipAndAvailableListsWhatCanBeAdded`, `scrubsResetPutsATypeOrOneEntryBack`, `scrubsResetAllPutsEveryTypeBack`,
-`scrubsProblemsListWhatTheFilesGetWrong`, `scrubsWithoutAWindowSaySo`.
+`scrubsProblemsListWhatTheFilesGetWrong`, `scrubsWithoutAWindowSaySo`, `scrubsDifferencesAndAScrubFileInAndOut`; and
+`aNodesOwnScrubKeysAreReadAndSetAsTheNodePanelsKeyFieldDoes` for `doc.scrub_keys` / `doc.set_scrub_keys`.
 
 ### Message log and background tasks: `curvy.log`, `curvy.messages`, `curvy.tasks` (2026-11-30)
 

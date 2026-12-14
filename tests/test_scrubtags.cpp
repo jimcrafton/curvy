@@ -279,3 +279,65 @@ TEST_F(ScrubTagsTest, theCanvasGivesThePartWithItsToleranceInScreenPixels) {
     EXPECT_EQ(Part::Outline, canvas.partAt(*hit, view(133.9, 100.0))) << "2 points of half width plus 4 pixels, 2 points at zoom 2";
     EXPECT_EQ(Part::Fill, canvas.partAt(*hit, view(125.5, 100.0)));
 }
+
+TEST_F(ScrubTagsTest, ownScrubKeysOnANumberAreOneTagOneUndoStepAndKeepTheOtherTags) {
+    const curvy::NodeRef generator = generatorOf(strokedCircle());
+    document().setGraphParamTags(generator, "count", {"hot", "scrubName:Sides"});
+    const std::size_t steps = document().undoStack().depth();
+
+    EXPECT_EQ("", curvy::setOwnScrubKeys(document(), generator, "count", "k"));
+    EXPECT_EQ("K", curvy::ownScrubKeys(document().node(generator), "count"));
+    EXPECT_EQ((std::vector<std::string>{"hot", "scrubName:Sides", "scrub:K"}), document().node(generator).userParamTags("count"));
+    EXPECT_EQ(steps + 1, document().undoStack().depth());
+    ASSERT_NE(nullptr, entryFor(curvy::scrubEntriesOf(document(), generator), 'K'));
+    EXPECT_EQ("Sides", entryFor(curvy::scrubEntriesOf(document(), generator), 'K')->label);
+
+    EXPECT_EQ("", curvy::setOwnScrubKeys(document(), generator, "count", "J"));
+    EXPECT_EQ((std::vector<std::string>{"hot", "scrubName:Sides", "scrub:J"}), document().node(generator).userParamTags("count")) << "the key is replaced";
+    EXPECT_EQ("", curvy::setOwnScrubKeys(document(), generator, "count", "J"));
+    EXPECT_EQ(steps + 2, document().undoStack().depth()) << "the same key again is no step";
+    EXPECT_EQ("", curvy::setOwnScrubKeys(document(), generator, "count", ""));
+    EXPECT_EQ("", curvy::ownScrubKeys(document().node(generator), "count"));
+    EXPECT_EQ((std::vector<std::string>{"hot", "scrubName:Sides"}), document().node(generator).userParamTags("count"));
+
+    document().undoStack().undo();
+    EXPECT_EQ("J", curvy::ownScrubKeys(document().node(generator), "count"));
+}
+
+TEST_F(ScrubTagsTest, ownScrubKeysRefuseABadKeyOrOneTheNodeAlreadyHasAndChangeNothing) {
+    const curvy::NodeRef generator = generatorOf(strokedCircle());
+    ASSERT_EQ("", curvy::setOwnScrubKeys(document(), generator, "count", "K"));
+    const std::size_t steps = document().undoStack().depth();
+    EXPECT_EQ("a key is one letter or digit", curvy::setOwnScrubKeys(document(), generator, "cx", "KJ"));
+    EXPECT_EQ("a key is one letter or digit", curvy::setOwnScrubKeys(document(), generator, "cx", "#"));
+    EXPECT_EQ("the node's count already has the key K", curvy::setOwnScrubKeys(document(), generator, "cx", "k"));
+    EXPECT_NE("", curvy::setOwnScrubKeys(document(), generator, "nothingLikeIt", "Q"));
+    EXPECT_EQ(steps, document().undoStack().depth());
+    EXPECT_EQ("", curvy::ownScrubKeys(document().node(generator), "cx"));
+}
+
+TEST_F(ScrubTagsTest, aColoursOwnKeysAreAnyOfHueSaturationAndBrightnessOnItsRedChannel) {
+    const curvy::NodeRef fill = strokedCircle();
+    document().setGraphParamTags(fill, "g", {"scrub:S"});
+    EXPECT_EQ("S", curvy::ownScrubKeys(document().node(fill), "color")) << "a key on any of r, g, b counts";
+
+    EXPECT_EQ("", curvy::setOwnScrubKeys(document(), fill, "color", "b h"));
+    EXPECT_EQ("HB", curvy::ownScrubKeys(document().node(fill), "color")) << "kept in H, S, B order";
+    EXPECT_TRUE(document().node(fill).userParamTags("g").empty()) << "taken off g";
+    EXPECT_EQ((std::vector<std::string>{"scrub:H", "scrub:B"}), document().node(fill).userParamTags("r"));
+    const std::vector<curvy::ScrubEntry> entries = curvy::scrubEntriesOf(document(), fill);
+    ASSERT_NE(nullptr, entryFor(entries, 'B'));
+    EXPECT_EQ(Channel::Brightness, entryFor(entries, 'B')->channel);
+
+    EXPECT_EQ("a colour takes H (hue), S (saturation) or B (brightness), not 'W'", curvy::setOwnScrubKeys(document(), fill, "color", "HW"));
+    EXPECT_EQ("HB", curvy::ownScrubKeys(document().node(fill), "color"));
+}
+
+TEST_F(ScrubTagsTest, ownScrubEntriesListWhatTheShapesOwnNodesAdd) {
+    const curvy::NodeRef fill = strokedCircle();
+    EXPECT_TRUE(curvy::ownScrubEntries(document(), fill).empty());
+    ASSERT_EQ("", curvy::setOwnScrubKeys(document(), generatorOf(fill), "count", "K"));
+    ASSERT_EQ("", curvy::setOwnScrubKeys(document(), fill, "color", "S"));
+    EXPECT_EQ("KS", keys(curvy::ownScrubEntries(document(), fill))) << "the chain's nodes in flow order";
+    EXPECT_EQ("KS", keys(curvy::ownScrubEntries(document(), node(curvy::SelectionModel::Role::Stroke, fill)))) << "from any node of the shape";
+}

@@ -11,6 +11,8 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -359,6 +361,61 @@ TEST_F(ScrubSetTest, setTypeEntriesStoresAReorderOrAClearedFieldAsAList) {
     entries[0].name.reset();
     EXPECT_EQ("", set_.setTypeEntries("curvyStroke", entries));
     EXPECT_FALSE((*set_.entries("curvyStroke"))[0].name.has_value()) << "the name falls back to the parameter's";
+}
+
+TEST_F(ScrubSetTest, differencesSayPerChangedTypeWhatChanged) {
+    set_.fromText(kDefaults);
+    EXPECT_TRUE(set_.differences().empty());
+    curvy::ScrubTemplate fields;
+    fields.key = 'K';
+    ASSERT_EQ("", set_.setEntry("curvyStroke", "width", fields, {"key"}));
+    ASSERT_EQ(1u, set_.differences().size());
+    EXPECT_EQ("curvyStroke", set_.differences()[0].type);
+    EXPECT_EQ("1 entry changed", set_.differences()[0].summary);
+    EXPECT_EQ("curvyStroke: width key W becomes K", set_.differences()[0].detail);
+    fields.name = std::string("Thickness");
+    ASSERT_EQ("", set_.setEntry("curvyStroke", "width", fields, {"key", "name"}));
+    EXPECT_EQ("curvyStroke: width key W becomes K, and more", set_.differences()[0].detail);
+
+    set_.resetAll();
+    ASSERT_EQ("", set_.removeEntry("curvyStroke", "opacity"));
+    fields = curvy::ScrubTemplate();
+    fields.key = 'M';
+    ASSERT_EQ("", set_.setEntry("curvyStroke", "miter", fields, {"key"}));
+    EXPECT_EQ("1 entry added, 1 entry removed", set_.differences()[0].summary);
+    EXPECT_EQ("curvyStroke: opacity removed; added miter (M)", set_.differences()[0].detail);
+
+    set_.resetAll();
+    std::vector<curvy::ScrubTemplate> entries = *set_.entries("curvyStroke");
+    std::swap(entries[0], entries[2]);
+    ASSERT_EQ("", set_.setTypeEntries("curvyStroke", entries));
+    EXPECT_EQ("reordered", set_.differences()[0].summary);
+    EXPECT_EQ("curvyStroke: order changed", set_.differences()[0].detail);
+
+    set_.overridesFromText(file("curvyStroke: { width: { key: \"W\" } }"));
+    ASSERT_EQ(1u, set_.differences().size());
+    EXPECT_EQ("as shipped", set_.differences()[0].summary) << "an override that changes nothing is still listed, so it can be reset";
+}
+
+TEST_F(ScrubSetTest, aScrubFileIsExportedAndImportedAndABrokenOneChangesNothing) {
+    set_.fromText(kDefaults);
+    curvy::ScrubTemplate fields;
+    fields.key = 'K';
+    ASSERT_EQ("", set_.setEntry("curvyStroke", "width", fields, {"key"}));
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "curvyTests_scrubSet.json5";
+    EXPECT_EQ("", set_.exportOverrides(file.u8string()));
+    set_.resetAll();
+    EXPECT_EQ("", set_.importOverrides(file.u8string()));
+    EXPECT_EQ("OHK", keys(set_, "curvyStroke"));
+    {
+        std::ofstream out(file, std::ios::binary | std::ios::trunc);
+        out << "[1, 2]";
+    }
+    EXPECT_NE(std::string::npos, set_.importOverrides(file.u8string()).find("is not a scrub file"));
+    EXPECT_EQ("OHK", keys(set_, "curvyStroke"));
+    std::filesystem::remove(file);
+    EXPECT_EQ("cannot read " + file.u8string(), set_.importOverrides(file.u8string()));
+    EXPECT_EQ("no file named", set_.exportOverrides(""));
 }
 
 TEST_F(ScrubSetTest, setTypeEntriesRefusesAnErrorAndChangesNothing) {

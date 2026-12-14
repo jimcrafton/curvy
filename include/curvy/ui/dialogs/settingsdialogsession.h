@@ -7,6 +7,7 @@
 #include "curvy/ui/scripting/editorfonts.h"
 #include "curvy/ui/dialogs/keyboardpage.h"
 #include "curvy/ui/dialogs/ringspage.h"
+#include "curvy/ui/dialogs/scrubspage.h"
 #include "curvy/ui/scripting/pythonhighlight.h"
 #include "curvy/services/settings.h"
 #include "curvy/ui/workspace/theme.h"
@@ -45,7 +46,8 @@ namespace curvy::settingsdialog {
         {"navFiles", "pageFiles", SettingsPage::Files},
         {"navScriptEditor", "pageScriptEditor", SettingsPage::ScriptEditor},
         {"navKeyboard", "pageKeyboard", SettingsPage::Keyboard},
-        {"navRings", "pageRings", SettingsPage::Rings}};
+        {"navRings", "pageRings", SettingsPage::Rings},
+        {"navScrubbing", "pageScrubbing", SettingsPage::Scrubbing}};
 
     constexpr int leftDock = 1, rightDock = 2;   // Settings::docks indexes: top, left, right, bottom
 
@@ -129,6 +131,35 @@ namespace curvy::settingsdialog {
         }
         RingsPage* rings() { return rings_; }
 
+        // Puts the Scrubbing page in place of the loaded pageScrubbing with a working copy of the scrub set; the arguments as setRings'.
+        // Call it before wire: the page's scrub switches are wired with the other settings.
+        void setScrubs(ScrubSet& scrubs, std::function<void()> changed, std::function<void()> openDesigner,
+                       std::function<void(bool, std::string&)> choosePath) {
+            auto* placeholder = find<newui::SubView>("pageScrubbing");
+            if (placeholder == nullptr) {
+                return;
+            }
+            auto* page = new ScrubsPage(scrubs);
+            if (!page->takePlaceOf(*placeholder)) {
+                page->free();
+                return;
+            }
+            scrubs_ = page;
+            scrubsChanged_ = scrubs_->onChanged.add([changed = std::move(changed)](ScrubsPage&) {
+                changed();
+                return newui::SyncReturn(newui::SyncReturn::Handled);
+            });
+            scrubsDesigner_ = scrubs_->onOpenDesigner.add([openDesigner = std::move(openDesigner)](ScrubsPage&) {
+                openDesigner();
+                return newui::SyncReturn(newui::SyncReturn::Handled);
+            });
+            scrubsPath_ = scrubs_->choosePath.add([choosePath = std::move(choosePath)](ScrubsPage&, bool save, std::string& path) {
+                choosePath(save, path);
+                return newui::SyncReturn(newui::SyncReturn::Handled);
+            });
+        }
+        ScrubsPage* scrubs() { return scrubs_; }
+
         void wire(const std::function<void(newui::DialogResult)>& closeWith) {
             using namespace newui;
             for (std::size_t i = 0; i < std::size(kPages); ++i) {
@@ -144,6 +175,9 @@ namespace curvy::settingsdialog {
                     }
                     if (rings_ != nullptr && kPages[page_].id == SettingsPage::Rings) {
                         rings_->resetAll();
+                    }
+                    if (scrubs_ != nullptr && kPages[page_].id == SettingsPage::Scrubbing) {
+                        scrubs_->resetAll();
                     }
                     refresh();
                     changed_(working_);
@@ -177,6 +211,9 @@ namespace curvy::settingsdialog {
                 [this] { return int(working_.uiTextSize); }, [this](int v) { working_.uiTextSize = Settings::UiTextSize(v); });
             dropDown("scrubAxis", {"Vertical", "Horizontal"},
                 [this] { return int(working_.scrubAxis); }, [this](int v) { working_.scrubAxis = Settings::ScrubAxis(v); });
+            dropDown("scrubHints", {"Full", "Keys only"},
+                [this] { return int(working_.scrubHints); }, [this](int v) { working_.scrubHints = Settings::ScrubHints(v); });
+            toggle("scrubKeys", [this] { return working_.scrubKeys; }, [this](bool v) { working_.scrubKeys = v; });
             dropDown("barrelButton", {"Open the rings", "Pan", "Nothing"},
                 [this] { return int(working_.barrelButton); }, [this](int v) { working_.barrelButton = Settings::PenButton(v); });
             dropDown("eraserEnd", {"Erase", "Undo", "Nothing"},
@@ -576,6 +613,10 @@ namespace curvy::settingsdialog {
         newui::ScopedConnection ringsChanged_;
         newui::ScopedConnection ringsDesigner_;
         newui::ScopedConnection ringsPath_;
+        ScrubsPage* scrubs_ = nullptr;   // the dialog's view tree owns it
+        newui::ScopedConnection scrubsChanged_;
+        newui::ScopedConnection scrubsDesigner_;
+        newui::ScopedConnection scrubsPath_;
         std::size_t page_ = 0;
         bool updating_ = false;
     };

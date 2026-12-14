@@ -209,6 +209,20 @@
                       type: "ThemedButtonStyle",
                       font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
                     },
+                  },
+                  {
+                    type: "Button",
+                    text: "Scrubbing",
+                    bounds: {
+                      type: "Rect",
+                      pos: { type: "Point", x: 9, y: 275 },
+                      size: { type: "Size", width: 132, height: 28 }
+                    },
+                    name: "navScrubbing",
+                    style: {
+                      type: "ThemedButtonStyle",
+                      font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+                    },
                   }
                 ]
               },
@@ -1159,127 +1173,6 @@
                         },
                         desiredSize: { type: "Size", width: 542, height: 22 },
                         desiredSizeOverride: true
-                      },
-                      {
-                        type: "SubView",
-                        bounds: {
-                          type: "Rect",
-                          pos: { type: "Point", x: 14, y: 42 },
-                          size: { type: "Size", width: 542, height: 26 }
-                        },
-                        visible: true,
-                        layout: {
-                          type: "FlexLayout",
-                          orientation: "Horizontal",
-                          crossAxisAlignment: "Center",
-                          spacing: 8
-                        },
-                        desiredSize: { type: "Size", width: 542, height: 26 },
-                        desiredSizeOverride: true,
-                        childViews: [
-                          {
-                            type: "Label",
-                            text: "Scrub direction",
-                            textAlignment: "Left",
-                            bounds: {
-                              type: "Rect",
-                              pos: { type: "Point", x: 0, y: 4 },
-                              size: { type: "Size", width: 190, height: 17 }
-                            },
-                            style: {
-                              type: "LabelStyle",
-                              text: "Scrub direction",
-                              wordWrap: true,
-                              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },                              textAlignment: "Left"
-                            },
-                            desiredSize: { type: "Size", width: 190, height: 17 },
-                            desiredSizeOverride: true
-                          },
-                          {
-                            type: "DropDownList",
-                            bounds: {
-                              type: "Rect",
-                              pos: { type: "Point", x: 198, y: 1 },
-                              size: { type: "Size", width: 200, height: 24 }
-                            },
-                            name: "scrubAxis",
-                          }
-                        ]
-                      },
-                      {
-                        type: "SubView",
-                        bounds: {
-                          type: "Rect",
-                          pos: { type: "Point", x: 14, y: 74 },
-                          size: { type: "Size", width: 542, height: 26 }
-                        },
-                        visible: true,
-                        layout: {
-                          type: "FlexLayout",
-                          orientation: "Horizontal",
-                          crossAxisAlignment: "Center",
-                          spacing: 8
-                        },
-                        desiredSize: { type: "Size", width: 542, height: 26 },
-                        desiredSizeOverride: true,
-                        childViews: [
-                          {
-                            type: "Label",
-                            text: "Scrub sensitivity",
-                            textAlignment: "Left",
-                            bounds: {
-                              type: "Rect",
-                              pos: { type: "Point", x: 0, y: 4 },
-                              size: { type: "Size", width: 190, height: 17 }
-                            },
-                            style: {
-                              type: "LabelStyle",
-                              text: "Scrub sensitivity",
-                              wordWrap: true,
-                              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },                              textAlignment: "Left"
-                            },
-                            desiredSize: { type: "Size", width: 190, height: 17 },
-                            desiredSizeOverride: true
-                          },
-                          {
-                            type: "Slider",
-                            value: 0,
-                            bounds: {
-                              type: "Rect",
-                              pos: { type: "Point", x: 198, y: 1 },
-                              size: { type: "Size", width: 160, height: 24 }
-                            },
-                            name: "scrubSensitivity",
-                          },
-                          {
-                            type: "TextField",
-                            text: "100",
-                            font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },                            bounds: {
-                              type: "Rect",
-                              pos: { type: "Point", x: 366, y: 2 },
-                              size: { type: "Size", width: 70, height: 22 }
-                            },
-                            name: "scrubSensitivityValue",
-                          },
-                          {
-                            type: "Label",
-                            textRole: "MutedText", text: "%",
-                            textAlignment: "Left",
-                            bounds: {
-                              type: "Rect",
-                              pos: { type: "Point", x: 444, y: 4 },
-                              size: { type: "Size", width: 40, height: 17 }
-                            },
-                            style: {
-                              type: "LabelStyle",
-                              textRole: "MutedText", text: "%",
-                              wordWrap: true,
-                              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },                              textAlignment: "Left"
-                            },
-                            desiredSize: { type: "Size", width: 40, height: 17 },
-                            desiredSizeOverride: true
-                          }
-                        ]
                       },
                       {
                         type: "SubView",
@@ -3949,6 +3842,18 @@
                     },
                     visible: true,
                     name: "pageRings",
+                    layout: { type: "FlexLayout", orientation: "Vertical" },
+                    layoutParams: { type: "FlexLayoutParams", weight: 1 }
+                  },
+                  {
+                    type: "SubView",
+                    bounds: {
+                      type: "Rect",
+                      pos: { type: "Point", x: 0, y: 0 },
+                      size: { type: "Size", width: 538, height: 570 }
+                    },
+                    visible: true,
+                    name: "pageScrubbing",
                     layout: { type: "FlexLayout", orientation: "Vertical" },
                     layoutParams: { type: "FlexLayoutParams", weight: 1 }
                   }
