@@ -756,6 +756,44 @@ TEST(ScriptModule, shapesAndPrimitivesDraw) {
     EXPECT_EQ(art->shapes().size(), 7u);
 }
 
+TEST(ScriptModule, shapesAreLiveGeneratorsAndToPathMakesTheirPointsEditable) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Live", 200.0f, 200.0f);
+    const auto result = runOn(document,
+                              "print(curvy.shape_types())\n"
+                              "layer = doc.add_layer()\n"
+                              "r = layer.add_rect(10, 10, 40, 20)\n"
+                              "g = doc.shape_node(r)\n"
+                              "print(g.type_name(), doc.path_node(r), len(doc.points(r)))\n"
+                              "doc.set_param(g, 'radius', 5)\n"
+                              "print(len(doc.points(r)))\n"
+                              "s = layer.add_shape('star', cx=50, cy=50, points=7, name='Spark')\n"
+                              "print(doc.shape_node(s).name(), len(doc.points(s)))\n"
+                              "p = layer.add_polygon(100, 100, 20, 4)\n"
+                              "print([round(v, 3) for v in doc.points(p)[0]])\n"
+                              "try:\n"
+                              "    doc.set_point(r, 0, 1, 1)\n"
+                              "except RuntimeError as e:\n"
+                              "    print('refused', 'to_path' in str(e))\n"
+                              "path = doc.to_path(r)\n"
+                              "doc.set_point(r, 0, 1, 1)\n"
+                              "print(path.type_name(), doc.points(r)[0], doc.shape_node(r).id == path.id)\n"
+                              "try:\n"
+                              "    layer.add_shape('blob')\n"
+                              "except RuntimeError as e:\n"
+                              "    print('refused', e)\n");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "['rect', 'ellipse', 'polygon', 'star', 'circle']\n"
+                             "rect None 12\n"
+                             "24\n"
+                             "Spark 42\n"
+                             "[100.0, 80.0]\n"
+                             "refused True\n"
+                             "geometry (1.0, 1.0) True\n"
+                             "refused 'blob' is not a shape type\n");
+}
+
 TEST(ScriptModule, curvedShapesAreCubicAndTheCountsAreChecked) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();
@@ -769,7 +807,7 @@ TEST(ScriptModule, curvedShapesAreCubicAndTheCountsAreChecked) {
                         "print(len(doc.points(r)), doc.is_curve(r))\n"
                         "print(len(doc.points(s)), doc.is_curve(s))\n");
     EXPECT_TRUE(result.ok) << result.error;
-    EXPECT_EQ(result.output, "12 True True\n24 True\n4 False\n");
+    EXPECT_EQ(result.output, "12 True True\n24 True\n12 True\n") << "live generators: a plain rect is four straight cubic sides";
 
     EXPECT_FALSE(runOn(document, "doc.add_layer().add_path([(0, 0), (1, 1), (2, 2)], curve=True)").ok);
     EXPECT_FALSE(runOn(document, "doc.add_layer().add_path([(0, 0)])").ok);
@@ -783,7 +821,7 @@ TEST(ScriptModule, pointEditingIsOneUndoStepEach) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Points", 100.0f, 100.0f);
-    ASSERT_TRUE(runOn(document, "layer = doc.add_layer()\nshape = layer.add_polygon(50, 50, 20, 4, rotation=0, stroke=(0, 0, 0, 1))").ok);
+    ASSERT_TRUE(runOn(document, "layer = doc.add_layer()\nshape = layer.add_path([(70, 50), (50, 70), (30, 50), (50, 30)], closed=True)").ok);
 
     auto result = runOn(document, "print(doc.points(shape))");
     EXPECT_TRUE(result.ok) << result.error;
@@ -816,7 +854,7 @@ TEST(ScriptModule, curvePointEditingKeepsTheLayout) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();
     document.newBlank("Curve", 100.0f, 100.0f);
-    ASSERT_TRUE(runOn(document, "layer = doc.add_layer()\ne = layer.add_ellipse(50, 50, 20, 10)").ok);
+    ASSERT_TRUE(runOn(document, "layer = doc.add_layer()\ne = layer.add_ellipse(50, 50, 20, 10)\ndoc.to_path(e)").ok);
     EXPECT_FALSE(runOn(document, "doc.insert_point(e, 0, 1, 1)").ok);
     EXPECT_FALSE(runOn(document, "doc.remove_point(e, 0)").ok);
     EXPECT_FALSE(runOn(document, "doc.set_points(e, doc.points(e)[:5])").ok);
@@ -896,7 +934,7 @@ TEST(ScriptModule, singleShapeTransforms) {
                    "print(doc.shape_transform(b)['tx'], doc.shape_transform(c)['tx'])\n"
                    "doc.set_shape_transform(b, tx=3, skew=5)\n"
                    "print(doc.shape_transform(b)['tx'], doc.shape_transform(b)['skew'])\n"
-                   "doc.set_shape_transform(doc.path_node(a), tx=-1)\n"
+                   "doc.set_shape_transform(doc.shape_node(a), tx=-1)\n"
                    "print(doc.shape_transform(a)['tx'])\n"
                    "doc.reset_shape_transform(a)\n"
                    "print(doc.shape_transform(a)['rot'], doc.shape_transform(a)['sx'])");
@@ -1031,7 +1069,7 @@ TEST(ScriptModule, aPathIsFoundFromAnyNodeOfItsChain) {
     document.newBlank("Chain", 100.0f, 100.0f);
     auto result = runOn(document,
                         "layer = doc.add_layer()\n"
-                        "top = layer.add_rect(0, 0, 10, 10, stroke=(0, 0, 0, 1))\n"
+                        "top = layer.add_path([(0, 0), (10, 0), (10, 10), (0, 10)], closed=True, fill=(0, 0, 0, 1), stroke=(0, 0, 0, 1))\n"
                         "p = doc.path_node(top)\n"
                         "print(p.id != top.id, doc.path_node(p).id == p.id, len(doc.points(top)) == len(doc.points(p)))\n"
                         "print(doc.path_node(layer.add_circle(5, 5, 2)))");

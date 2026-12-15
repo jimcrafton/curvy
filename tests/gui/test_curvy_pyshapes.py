@@ -38,7 +38,7 @@ class PyShapes(CurvyCase):
     def shapes_scene(self):
         self.open_console()
         self.run_line("layer = doc.add_layer('L')")
-        self.run_line("r = layer.add_rect(10, 10, 50, 30, fill=(1, 0, 0, 1))")
+        self.run_line("r = layer.add_path([(10, 10), (60, 10), (60, 40), (10, 40)], closed=True, fill=(1, 0, 0, 1), stroke=None)")
         self.run_line("e = layer.add_ellipse(120, 60, 20, 10)")
 
     def test_shapes_are_made_and_their_points_can_be_edited(self):
@@ -59,7 +59,10 @@ class PyShapes(CurvyCase):
         self.assertTrue(self.transcript().rstrip().endswith("4"), self.transcript())
 
         self.run_line("doc.insert_point(e, 0, 0, 0)")
-        self.assertIn("straight paths", self.transcript())         # a curve refuses it and the panel keeps working
+        self.assertIn("to_path", self.transcript())                # a live ellipse refuses it and the panel keeps working
+        self.run_line("doc.to_path(e)")
+        self.run_line("doc.insert_point(e, 0, 0, 0)")
+        self.assertIn("straight paths", self.transcript())         # as a path it is a curve, which refuses it too
         self.run_line("print(doc.artwork() is not None)")
         self.assertTrue(self.transcript().rstrip().endswith("True"), self.transcript())
 

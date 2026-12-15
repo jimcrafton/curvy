@@ -433,14 +433,9 @@ namespace curvy {
     }
 
     NodeRef SketchDocument::addCircle(const NodeRef& object, float cx, float cy, float radius, const newui::Color& fill) {
-        ObjectNode* owner = hasNode(object) ? dynamic_cast<ObjectNode*>(&node(object)) : nullptr;
-        if (owner == nullptr) {
-            throw std::runtime_error("a circle goes into a layer or a group");
-        }
-        const jitnodes::GraphSnapshot before = snapshotGraph();
-        const NodeId look = objecttree::addCircle(owner->network(), owner->mergeId(), cx, cy, radius, fill);
-        commitGraphEdit(before, "Add Circle");
-        return NodeRef(scopeOfSubnet(object), look);
+        PathLook look;
+        look.fill = fill;
+        return addShape(object, "circle", {{"count", 96.0f}, {"cx", cx}, {"cy", cy}, {"radius", radius}}, look);
     }
 
     namespace {
@@ -1307,6 +1302,133 @@ namespace curvy {
         objecttree::setMergeInputs(net, owner->mergeId(), order);
         commitGraphEdit(before, "Add Path");
         return NodeRef(scopeOfSubnet(object), last);
+    }
+
+    const std::vector<std::string>& shapeTypes() {
+        static const std::vector<std::string> types = {"rect", "ellipse", "polygon", "star", "circle"};
+        return types;
+    }
+
+    std::string shapeTitle(const std::string& type) {
+        static const std::map<std::string, std::string> titles = {
+            {"rect", "Rectangle"}, {"ellipse", "Ellipse"}, {"polygon", "Polygon"}, {"star", "Star"}, {"circle", "Circle"}};
+        const auto found = titles.find(type);
+        return found == titles.end() ? std::string() : found->second;
+    }
+
+    NodeRef SketchDocument::addShape(const NodeRef& object, const std::string& type, const std::map<std::string, float>& params, const PathLook& look,
+                                     const std::string& name) {
+        ObjectNode* owner = hasNode(object) ? dynamic_cast<ObjectNode*>(&node(object)) : nullptr;
+        if (owner == nullptr) {
+            throw std::runtime_error("a shape goes into a layer or a group");
+        }
+        const std::string title = shapeTitle(type);
+        if (title.empty()) {
+            throw std::runtime_error("'" + type + "' is not a shape type");
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        Network& net = owner->network();
+        const NodeId shape = net.addNode(type, net.uniqueName(name.empty() ? type : name));
+        jitnodes::Node& generator = net.node(shape);
+        for (const auto& [param, value] : params) {
+            if (!generator.hasFloat(param)) {
+                const std::vector<std::string> names = generator.floatNames();
+                restoreGraph(before);
+                std::string known;
+                for (const std::string& candidate : names) {
+                    known += (known.empty() ? "" : ", ") + candidate;
+                }
+                throw std::runtime_error("a " + type + " has no parameter '" + param + "' (it has " + known + ")");
+            }
+            generator.setFloat(param, value);
+        }
+        const NodeId last = appendLook(net, shape, look);
+        std::vector<NodeId> order = objecttree::mergeInputs(net, owner->mergeId());
+        order.push_back(last);
+        objecttree::setMergeInputs(net, owner->mergeId(), order);
+        commitGraphEdit(before, "Add " + title);
+        return NodeRef(scopeOfSubnet(object), last);
+    }
+
+    NodeRef SketchDocument::shapeGenerator(const NodeRef& node) const {
+        if (!hasNode(node)) {
+            return kNoNode;
+        }
+        const NodeRef shape = shapeOf(*this, node);
+        if (!shape.valid() || shapeTitle(this->node(shape).typeName()).empty()) {
+            return kNoNode;
+        }
+        return shape;
+    }
+
+    NodeRef SketchDocument::convertToPath(const NodeRef& node) {
+        const NodeRef generator = shapeGenerator(node);
+        if (!generator.valid()) {
+            throw std::runtime_error("only a rect, ellipse, polygon, star or circle shape becomes a path");
+        }
+        const jitnodes::GeometryHandle made = cook(generator);
+        if (!made || made->primitiveCount() != 1) {
+            throw std::runtime_error("the shape makes no outline to keep");
+        }
+        jitnodes::Primitive prim = made->primitives().front();
+        std::vector<PathPoint> points;
+        for (std::uint32_t i = 0; i < prim.count; ++i) {
+            points.push_back({made->x()[prim.start + i], made->y()[prim.start + i]});
+        }
+        prim.start = 0;
+
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        Network& net = networkOf(generator.scope);
+        std::vector<std::pair<NodeId, int>> users;
+        for (const NodeId id : net.nodeIds()) {
+            for (int i = 0; i < net.node(id).inputCount(); ++i) {
+                if (net.inputOf(id, i) == generator.id) {
+                    users.emplace_back(id, i);
+                }
+            }
+        }
+        const std::string name = net.node(generator.id).name();
+        net.removeNode(generator.id);
+        const NodeId pathId = net.addNode(pathGeometryType, net.uniqueName(name));
+        net.node(pathId).setGeometryParam(pathGeometryParam, makePathGeometry(points, {prim}, net.keyPrefix() + net.node(pathId).uidText()));
+        for (const auto& [user, index] : users) {
+            net.connect(pathId, user, index);
+        }
+        commitGraphEdit(before, "Convert to Path");
+        return NodeRef(generator.scope, pathId);
+    }
+
+    std::vector<SketchDocument::PathPoint> SketchDocument::outlinePoints(const NodeRef& node) {
+        const NodeRef path = pathNodeOf(node);
+        if (path.valid()) {
+            return pathPoints(path);
+        }
+        const NodeRef generator = shapeGenerator(node);
+        if (!generator.valid()) {
+            throw std::runtime_error("the node has no path (points node) or shape generator upstream");
+        }
+        const jitnodes::GeometryHandle made = cook(generator);
+        std::vector<PathPoint> points;
+        for (std::size_t i = 0; made && i < made->pointCount(); ++i) {
+            points.push_back({made->x()[i], made->y()[i]});
+        }
+        return points;
+    }
+
+    NodeRef SketchDocument::drawingTarget(const SelectionModel& selection) {
+        const NodeRef& isolated = selection.isolation();
+        if (isolated.valid() && hasNode(isolated) && dynamic_cast<const ObjectNode*>(&node(isolated)) != nullptr) {
+            return isolated;
+        }
+        const NodeRef& active = selection.activeLayer();
+        if (active.valid() && hasNode(active)) {
+            return active;
+        }
+        const std::vector<NodeRef> layers = childrenOf();
+        if (!layers.empty()) {
+            return layers.back();
+        }
+        return addLayer();
     }
 
     NodeRef SketchDocument::pathNodeOf(const NodeRef& start) const {

@@ -33,7 +33,11 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
 - `GraphDocument` (`graphdocument.h`) is a `newui::Document` that owns the `jitnodes::Network` and the one `newui::UndoStack`. It knows
   nothing of sketch node types.
 - `SketchDocument : GraphDocument` adds the page, colour mode, units, guides, palettes, the trace layer and the timeline ranges, and the
-  operations the tools and scripts use (`addLayer`, `addGroup`, `moveGroup`, `ungroup`, `addPath`, `addStroke`, ...).
+  operations the tools and scripts use (`addLayer`, `addGroup`, `moveGroup`, `ungroup`, `addPath`, `addShape`, `addStroke`, ...).
+- **Shapes** are chains in an object's network, on top of its merge: a source, then a local transform, fill and stroke when they have one.
+  The source is either a jitnodes generator (`rect`, `ellipse`, `polygon`, `star`, `circle`: a live shape, `addShape`, `shapeTypes()`),
+  whose values stay parameters, or a `geometry` node holding points (a path, `addPath`, `addStroke`). `convertToPath` turns a live shape
+  into a path; `drawingTarget(selection)` is the object a drawing tool adds to.
 - **Layers and groups** are `curvyObject` subnets (`ObjectNode`, `objectnode.h`). The child network of each is a `merge` (the z-order of
   its contents) wired into an `xform` (its transform, the child network's display node). Both are found by tag (`object:merge`,
   `object:xform`), never by a remembered id; the role is the tag `layer` or `group`.

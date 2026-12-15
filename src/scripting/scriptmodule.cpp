@@ -708,11 +708,34 @@ namespace curvy {
         }
 
         NodeRef pathNodeFor(SketchDocument& document, const py::object& node) {
-            const NodeRef path = document.pathNodeOf(refOf(document, node));
+            const NodeRef ref = refOf(document, node);
+            const NodeRef path = document.pathNodeOf(ref);
             if (!path.valid()) {
+                const NodeRef generator = document.shapeGenerator(ref);
+                if (generator.valid()) {
+                    throw std::runtime_error("the shape is a live " + document.node(generator).typeName() +
+                                             " generator; doc.to_path(shape) makes it a path whose points can be edited");
+                }
                 throw std::runtime_error("the node has no path (points node) upstream");
             }
             return path;
+        }
+
+        // The primitive of a path, or the one a generator shape makes now.
+        jitnodes::Primitive outlinePrimitive(SketchDocument& document, const py::object& node) {
+            const NodeRef ref = refOf(document, node);
+            const NodeRef generator = document.shapeGenerator(ref);
+            if (generator.valid() && !document.pathNodeOf(ref).valid()) {
+                const jitnodes::GeometryHandle made = document.cook(generator);
+                if (made && made->primitiveCount() > 0) {
+                    return made->primitives().front();
+                }
+            }
+            const NodeRef path = pathNodeFor(document, node);
+            jitnodes::Primitive prim;
+            prim.closed = document.pathClosed(path);
+            prim.kind = document.pathCubic(path) ? jitnodes::PrimKind::cubic : jitnodes::PrimKind::polyline;
+            return prim;
         }
 
         std::size_t pointIndex(std::size_t size, long index) {
@@ -809,75 +832,10 @@ namespace curvy {
             return look;
         }
 
-        // Closed or open run of cubic segments, built the way the points are stored: anchor, out handle, in handle, anchor ...
-        class CurveBuilder {
-        public:
-            explicit CurveBuilder(float x, float y) { points_.push_back({x, y}); }
-
-            void line(float x, float y) {
-                const SketchDocument::PathPoint from = points_.back();
-                points_.push_back({from.x + (x - from.x) / 3.0f, from.y + (y - from.y) / 3.0f});
-                points_.push_back({from.x + (x - from.x) * 2.0f / 3.0f, from.y + (y - from.y) * 2.0f / 3.0f});
-                points_.push_back({x, y});
-            }
-
-            void cubic(float c1x, float c1y, float c2x, float c2y, float x, float y) {
-                points_.push_back({c1x, c1y});
-                points_.push_back({c2x, c2y});
-                points_.push_back({x, y});
-            }
-
-            // The path comes back to where it started: the last anchor is the first one's twin.
-            std::vector<SketchDocument::PathPoint> closed() {
-                points_.pop_back();
-                return points_;
-            }
-
-        private:
-            std::vector<SketchDocument::PathPoint> points_;
-        };
-
-        constexpr float kCircleHandle = 0.5522847498f;
-
-        std::vector<SketchDocument::PathPoint> ellipsePoints(float cx, float cy, float rx, float ry) {
-            const float kx = rx * kCircleHandle;
-            const float ky = ry * kCircleHandle;
-            CurveBuilder curve(cx + rx, cy);
-            curve.cubic(cx + rx, cy + ky, cx + kx, cy + ry, cx, cy + ry);
-            curve.cubic(cx - kx, cy + ry, cx - rx, cy + ky, cx - rx, cy);
-            curve.cubic(cx - rx, cy - ky, cx - kx, cy - ry, cx, cy - ry);
-            curve.cubic(cx + kx, cy - ry, cx + rx, cy - ky, cx + rx, cy);
-            return curve.closed();
-        }
-
-        std::vector<SketchDocument::PathPoint> roundedRectPoints(float x, float y, float w, float h, float radius) {
-            const float r = std::min(radius, std::min(std::abs(w), std::abs(h)) / 2.0f);
-            const float k = r * (1.0f - kCircleHandle);
-            const float right = x + w;
-            const float bottom = y + h;
-            CurveBuilder curve(x + r, y);
-            curve.line(right - r, y);
-            curve.cubic(right - k, y, right, y + k, right, y + r);
-            curve.line(right, bottom - r);
-            curve.cubic(right, bottom - k, right - k, bottom, right - r, bottom);
-            curve.line(x + r, bottom);
-            curve.cubic(x + k, bottom, x, bottom - k, x, bottom - r);
-            curve.line(x, y + r);
-            curve.cubic(x, y + k, x + k, y, x + r, y);
-            return curve.closed();
-        }
-
-        // `count` vertices round a centre; `inner` > 0 alternates the radius (a star). The first vertex is at `rotation` degrees, which
-        // is straight up by default (y grows downward on the page).
-        std::vector<SketchDocument::PathPoint> polygonPoints(float cx, float cy, float outer, float inner, int count, float rotation) {
-            const int vertices = inner > 0.0f ? count * 2 : count;
-            std::vector<SketchDocument::PathPoint> points;
-            for (int i = 0; i < vertices; ++i) {
-                const float radius = (inner > 0.0f && i % 2 == 1) ? inner : outer;
-                const float angle = (rotation + 360.0f * float(i) / float(vertices)) * 3.14159265358979f / 180.0f;
-                points.push_back({cx + radius * std::cos(angle), cy + radius * std::sin(angle)});
-            }
-            return points;
+        // A generator shape on top of `o` (SketchDocument::addShape); returns the last node of its chain.
+        py::object addShapeTo(const ScriptObject& o, const std::string& type, const std::map<std::string, float>& params, const OptionalRgba& fill,
+                              const OptionalRgba& stroke, float strokeWidth, const std::string& name) {
+            return wrapNode(o.document(), o.document().addShape(o.ref(), type, params, lookOf(fill, stroke, strokeWidth), name));
         }
 
         void bindObject(py::module_& module) {
@@ -972,37 +930,54 @@ namespace curvy {
                      }, py::arg("x1"), py::arg("y1"), py::arg("x2"), py::arg("y2"), py::arg("stroke") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)),
                      py::arg("stroke_width") = 1.0f)
                 .def("add_rect", [](const ScriptObject& o, float x, float y, float width, float height, float radius, const OptionalRgba& fill,
-                                    const OptionalRgba& stroke, float strokeWidth) {
-                         const SketchDocument::PathLook look = lookOf(fill, stroke, strokeWidth);
-                         if (radius > 0.0f) {
-                             return wrapNode(o.document(), o.document().addPath(o.ref(), roundedRectPoints(x, y, width, height, radius), true, true, look));
-                         }
-                         return wrapNode(o.document(), o.document().addPath(o.ref(), pathPointsOf({{x, y}, {x + width, y}, {x + width, y + height}, {x, y + height}}), true, false, look));
+                                    const OptionalRgba& stroke, float strokeWidth, float rotation, const std::string& name) {
+                         return addShapeTo(o, "rect", {{"x", x}, {"y", y}, {"width", width}, {"height", height}, {"radius", radius}, {"rotation", rotation}},
+                                           fill, stroke, strokeWidth, name);
                      }, py::arg("x"), py::arg("y"), py::arg("width"), py::arg("height"), py::arg("radius") = 0.0f,
                      py::arg("fill") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)), py::arg("stroke") = py::none(), py::arg("stroke_width") = 1.0f,
-                     "Adds a rectangle (rounded corners when radius > 0, as curves).")
-                .def("add_ellipse", [](const ScriptObject& o, float cx, float cy, float rx, float ry, const OptionalRgba& fill, const OptionalRgba& stroke,
-                                       float strokeWidth) {
-                         return wrapNode(o.document(), o.document().addPath(o.ref(), ellipsePoints(cx, cy, rx, ry), true, true, lookOf(fill, stroke, strokeWidth)));
-                     }, py::arg("cx"), py::arg("cy"), py::arg("rx"), py::arg("ry"), py::arg("fill") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)),
-                     py::arg("stroke") = py::none(), py::arg("stroke_width") = 1.0f, "Adds an ellipse made of four Bezier segments.")
+                     py::arg("rotation") = 0.0f, py::arg("name") = "",
+                     "Adds a rectangle as a `rect` generator (its values stay editable): x, y its top-left corner, corner radius (clamped to half the "
+                     "shorter side), rotation in degrees about its centre. Returns the last node of its chain.")
+                .def("add_ellipse", [](const ScriptObject& o, float cx, float cy, float rx, float ry, const OptionalRgba& fill,
+                                       const OptionalRgba& stroke, float strokeWidth, float rotation, const std::string& name) {
+                         return addShapeTo(o, "ellipse", {{"cx", cx}, {"cy", cy}, {"rx", rx}, {"ry", ry}, {"rotation", rotation}}, fill, stroke, strokeWidth, name);
+                     }, py::arg("cx"), py::arg("cy"), py::arg("rx"), py::arg("ry"),
+                     py::arg("fill") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)), py::arg("stroke") = py::none(), py::arg("stroke_width") = 1.0f,
+                     py::arg("rotation") = 0.0f, py::arg("name") = "", "Adds an ellipse as an `ellipse` generator (four cubic arcs). Returns the last node of its chain.")
                 .def("add_polygon", [](const ScriptObject& o, float cx, float cy, float radius, int sides, float rotation, const OptionalRgba& fill,
-                                       const OptionalRgba& stroke, float strokeWidth) {
-                         if (sides < 3) {
-                             throw std::invalid_argument("a polygon has at least 3 sides");
+                                       const OptionalRgba& stroke, float strokeWidth, float cornerRadius, const std::string& name) {
+                         if (sides < 3 || sides > 64) {
+                             throw std::invalid_argument("a polygon has 3 to 64 sides");
                          }
-                         return wrapNode(o.document(), o.document().addPath(o.ref(), polygonPoints(cx, cy, radius, 0.0f, sides, rotation), true, false, lookOf(fill, stroke, strokeWidth)));
+                         return addShapeTo(o, "polygon", {{"cx", cx}, {"cy", cy}, {"radius", radius}, {"sides", float(sides)}, {"rotation", rotation + 90.0f},
+                                                          {"cornerRadius", cornerRadius}}, fill, stroke, strokeWidth, name);
                      }, py::arg("cx"), py::arg("cy"), py::arg("radius"), py::arg("sides"), py::arg("rotation") = -90.0f,
                      py::arg("fill") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)), py::arg("stroke") = py::none(), py::arg("stroke_width") = 1.0f,
-                     "Adds a regular polygon; rotation is the first vertex's angle in degrees (-90 is straight up).")
+                     py::arg("corner_radius") = 0.0f, py::arg("name") = "",
+                     "Adds a regular polygon as a `polygon` generator; rotation is the first vertex's angle in degrees (-90 is straight up; the "
+                     "generator's own `rotation` is this plus 90).")
                 .def("add_star", [](const ScriptObject& o, float cx, float cy, float outer, float inner, int points, float rotation, const OptionalRgba& fill,
-                                    const OptionalRgba& stroke, float strokeWidth) {
-                         if (points < 2 || inner <= 0.0f) {
-                             throw std::invalid_argument("a star needs at least 2 points and an inner radius above 0");
+                                    const OptionalRgba& stroke, float strokeWidth, float cornerRadius, const std::string& name) {
+                         if (points < 3 || points > 64 || inner <= 0.0f) {
+                             throw std::invalid_argument("a star needs 3 to 64 points and an inner radius above 0");
                          }
-                         return wrapNode(o.document(), o.document().addPath(o.ref(), polygonPoints(cx, cy, outer, inner, points, rotation), true, false, lookOf(fill, stroke, strokeWidth)));
+                         return addShapeTo(o, "star", {{"cx", cx}, {"cy", cy}, {"outer", outer}, {"inner", inner}, {"points", float(points)},
+                                                       {"rotation", rotation + 90.0f}, {"cornerRadius", cornerRadius}}, fill, stroke, strokeWidth, name);
                      }, py::arg("cx"), py::arg("cy"), py::arg("outer"), py::arg("inner"), py::arg("points") = 5, py::arg("rotation") = -90.0f,
-                     py::arg("fill") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)), py::arg("stroke") = py::none(), py::arg("stroke_width") = 1.0f)
+                     py::arg("fill") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)), py::arg("stroke") = py::none(), py::arg("stroke_width") = 1.0f,
+                     py::arg("corner_radius") = 0.0f, py::arg("name") = "",
+                     "Adds a star as a `star` generator; rotation is the first tip's angle in degrees (-90 is straight up).")
+                .def("add_shape", [](const ScriptObject& o, const std::string& type, const OptionalRgba& fill, const OptionalRgba& stroke, float strokeWidth,
+                                     const std::string& name, const py::kwargs& values) {
+                         std::map<std::string, float> params;
+                         for (const auto& entry : values) {
+                             params[entry.first.cast<std::string>()] = entry.second.cast<float>();
+                         }
+                         return addShapeTo(o, type, params, fill, stroke, strokeWidth, name);
+                     }, py::arg("type"), py::arg("fill") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)), py::arg("stroke") = py::none(),
+                     py::arg("stroke_width") = 1.0f, py::arg("name") = "",
+                     "Adds a generator shape of curvy.shape_types() with its parameters as keywords, e.g. add_shape('star', cx=50, cy=50, points=7). "
+                     "One undo step; returns the last node of its chain. RuntimeError for another type or an unknown parameter.")
                 .def_property_readonly("transform", [](const ScriptObject& o) { return o.document().objectTransform(o.ref()); },
                                        "The object's transform as a dict: tx ty rot sx sy skew px py (degrees; pivot in the object's space).")
                 .def("set_transform", [](const ScriptObject& o, const py::kwargs& values) {
@@ -1419,9 +1394,23 @@ namespace curvy {
                          SketchDocument& doc = d.get();
                          const NodeRef found = doc.pathNodeOf(refOf(doc, node));
                          return found.valid() ? wrapNode(doc, found) : py::none();
-                     }, py::arg("node"), "The points node ('geometry') that feeds this node, or None.")
-                .def("points", [](const ScriptDocument& d, const py::object& node) { return pointListOf(d.get().pathPoints(pathNodeFor(d.get(), node))); },
-                     py::arg("node"), "The (x, y) points of a path: every anchor and handle of a curve. `node` is any node of the path's chain.")
+                     }, py::arg("node"), "The points node ('geometry') that feeds this node, or None (a live generator shape has none: see shape_node).")
+                .def("shape_node", [](const ScriptDocument& d, const py::object& node) -> py::object {
+                         SketchDocument& doc = d.get();
+                         const NodeRef found = shapeOf(doc, refOf(doc, node));
+                         return found.valid() ? wrapNode(doc, found) : py::none();
+                     }, py::arg("node"),
+                     "The node a shape's chain starts with: its generator (rect, ellipse ...) or its points node. None for an object, or a chain that "
+                     "starts with a fill, stroke or transform.")
+                .def("points", [](const ScriptDocument& d, const py::object& node) { return pointListOf(d.get().outlinePoints(refOf(d.get(), node))); },
+                     py::arg("node"),
+                     "The (x, y) points of a path: every anchor and handle of a curve. `node` is any node of the path's chain. For a live generator "
+                     "shape (add_rect and the like) the points it makes now, to read only: doc.to_path makes them editable.")
+                .def("to_path", [](const ScriptDocument& d, const py::object& node) { return wrapNode(d.get(), d.get().convertToPath(refOf(d.get(), node))); },
+                     py::arg("node"),
+                     "Turns a live generator shape (rect, ellipse, polygon, star, circle) into a path holding the outline it makes now, so its points "
+                     "can be edited; its generator's expressions and keys go. One undo step. `node` is any node of the shape's chain, which stays "
+                     "valid; returns the new points node. RuntimeError for another node.")
                 .def("set_points", [](const ScriptDocument& d, const py::object& node, const PointList& points) {
                          d.get().setPathPoints(pathNodeFor(d.get(), node), pathPointsOf(points));
                      }, py::arg("node"), py::arg("points"),
@@ -1603,12 +1592,13 @@ namespace curvy {
                      }, py::arg("node"), py::arg("name"), py::arg("keys"),
                      "Gives one node its own scrub keys for a number parameter or a colour group ('' takes them away), as the Node panel's key "
                      "field does: saved with the document, one undo step. ValueError for an unknown parameter or a bad or taken key.")
-                .def("is_closed", [](const ScriptDocument& d, const py::object& node) { return d.get().pathClosed(pathNodeFor(d.get(), node)); }, py::arg("node"))
+                .def("is_closed", [](const ScriptDocument& d, const py::object& node) { return outlinePrimitive(d.get(), node).closed; }, py::arg("node"))
                 .def("set_closed", [](const ScriptDocument& d, const py::object& node, bool closed) {
                          d.get().setPathClosed(pathNodeFor(d.get(), node), closed);
                      }, py::arg("node"), py::arg("closed") = true)
-                .def("is_curve", [](const ScriptDocument& d, const py::object& node) { return d.get().pathCubic(pathNodeFor(d.get(), node)); }, py::arg("node"),
-                     "True when the path's points are Bezier control points.")
+                .def("is_curve", [](const ScriptDocument& d, const py::object& node) {
+                         return outlinePrimitive(d.get(), node).kind == jitnodes::PrimKind::cubic;
+                     }, py::arg("node"), "True when the path's (or the generator shape's) points are Bezier control points.")
 
                 .def("shape_at", [](const ScriptDocument& d, float x, float y, float tolerance) -> py::object {
                          SketchDocument& doc = d.get();
@@ -3371,6 +3361,7 @@ namespace curvy {
         module.def("from_points", [](double points, const std::string& unit, double ppi) { return units::fromPoints(points, lengthUnitFrom(unit), ppi); },
                    py::arg("points"), py::arg("unit"), py::arg("ppi") = 72.0, "The inverse of to_points.");
         module.def("blend_modes", []() { return blendmodes::names(); }, "The blend modes an object offers, as names (Normal first).");
+        module.def("shape_types", []() { return shapeTypes(); }, "The generator types Object.add_shape makes: rect, ellipse, polygon, star, circle.");
         module.def("wrangle_functions", []() {
             std::vector<std::tuple<std::string, int>> functions;
             for (const WrangleFunction& function : wrangleFunctions()) {

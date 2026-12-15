@@ -114,6 +114,11 @@ as `circle` is:
 - jitnodes tests: point counts, closure, bounds, the corner radius clamp, rotation.
 - `Resources/scrubs.json5` gets their entries (owner-reviewed): e.g. rect `R` corner radius, polygon `S` sides, star `P` points and `I` inner,
   each `part: both`. The scrub designer will show them.
+- **Built 2026-12-14.** jitnodes `geo/shapePaths.h` (`rectPath`, `ellipsePath`, `polygonPath`, `starPath`, `roundedPolygonPath`) and the
+  nodes `rect`, `ellipse`, `polygon`, `star` in `src/graph/topologyNodes.cpp` (parameters as in the table; defaults a 100 x 100 rect, radius
+  50 ellipse, hexagon, 5-point star with inner 25; jitnodes `docs/design.md`, "Topology nodes"). A corner with radius 0 is one anchor, a rounded
+  one two, so the point count changes with the radius. Scrub entries as proposed above, plus `R` corner radius on polygon and star (waiting
+  for the owner's review); the scrub designer lists the four under Shapes. Ellipse has no scrub entry yet.
 
 ### TC-13 Adding a shape (document)
 
@@ -121,6 +126,15 @@ as `circle` is:
   (`Settings::nextFill` / `nextStroke`), wired into `object`'s merge on top, as one undo step; returns the shape. `addCircle` becomes a use of it.
 - Into the active layer (`SelectionModel::activeLayer`), or a new layer when there is none.
 - Python: `doc.add_rect(...)`, `doc.add_ellipse(...)`, `doc.add_polygon(...)`, `doc.add_star(...)`.
+- **Built 2026-12-14.** `SketchDocument::addShape(object, type, params, look, name)` for the types of `shapeTypes()` (one undo step
+  "Add Rectangle" ...; an unknown type or parameter refused, nothing changed); `addCircle` uses it. `drawingTarget(selection)`: the isolated
+  object, the active layer, the topmost layer, else a new one (Freehand uses it too). `Settings::nextShapeLook(strokeWidth)` (Freehand uses
+  it). The Python methods already existed on `Object` (`layer.add_rect` ...), as fixed paths; they now make generators, plus
+  `add_shape(type, **params)` and `curvy.shape_types()`. Owner decision 2026-12-14: they become live generators, and
+  `doc.to_path` (`SketchDocument::convertToPath`, "Convert to Path") turns one into an editable path, like Illustrator's Expand; `doc.points`
+  reads a live shape, editing its points refuses with that hint; `doc.shape_node` gives the generator. Samples `editing.py` and
+  `brushCorners.py`, six script tests and the GUI script `test_curvy_pyshapes.py` were changed to match. No `doc.add_rect` at document level
+  (into the active layer): scripts name the layer; the tools (TC-14) use `drawingTarget`.
 
 ### TC-14 ShapeTool: rectangle and ellipse
 

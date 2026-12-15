@@ -32,11 +32,11 @@ def open_stroke(corners):
 
 
 def brushed(shape):
-    """Puts the brush between a filled shape and the node that holds its corner points."""
+    """Puts the brush between a filled shape and the node that makes its outline (its generator)."""
     brush = doc.add_node("calligraphy", "brush", parent=ink)
     doc.set_param(brush, "width", NIB)
     doc.set_param(brush, "roundness", 100)
-    doc.connect(doc.path_node(shape), brush)
+    doc.connect(doc.shape_node(shape), brush)
     doc.connect(brush, shape)
     guide(doc.points(shape), True)
 

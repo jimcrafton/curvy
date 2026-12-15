@@ -241,6 +241,16 @@ namespace curvy {
         toolUsage[toolId] += 1.0;
     }
 
+    SketchDocument::PathLook Settings::nextShapeLook(float strokeWidth) const {
+        SketchDocument::PathLook look;
+        look.hasFill = nextFill.has_value();
+        look.fill = nextFill.value_or(look.fill);
+        look.hasStroke = nextStroke.has_value();
+        look.stroke = nextStroke.value_or(look.stroke);
+        look.strokeWidth = strokeWidth;
+        return look;
+    }
+
     std::vector<std::string> Settings::mostUsedTools(std::size_t count) const {
         std::vector<std::pair<std::string, double>> ranked(toolUsage.begin(), toolUsage.end());
         std::stable_sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) { return a.second > b.second; });

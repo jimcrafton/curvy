@@ -24,6 +24,11 @@
 namespace curvy {
 
     struct ScrubEntry;
+    class SelectionModel;
+
+    // The generator types addShape makes, and the name a person sees for each ("Rectangle"); shapeTitle is empty for another type.
+    const std::vector<std::string>& shapeTypes();
+    std::string shapeTitle(const std::string& type);
 
     // A vector document: the graph of GraphDocument (its layers, groups and objects are nodes) plus one page (no artboards), the colour
     // mode, units, palettes and the trace layer.
@@ -515,6 +520,23 @@ namespace curvy {
         // one undo step. Returns the last node of the chain (the one in the merge). Throws when `object` is not a layer or group or the points do
         // not fit the primitive.
         NodeRef addPath(const NodeRef& object, const std::vector<PathPoint>& points, bool closed, bool cubic, const PathLook& look, const std::string& name = "");
+        // Adds a generator of the shape types (shapeTypes: rect, ellipse, polygon, star, circle) with `params` set, a fill and/or stroke after it
+        // (appendLook), wired on top of `object`'s merge, as one undo step "Add <title>" (shapeTitle). The generator is named `name`, else after
+        // its type ("rect1"). Returns the last node of the chain. Throws std::runtime_error, changing nothing, when `object` is not a layer or
+        // group, the type is not a shape type, or a parameter is not one of the generator's floats.
+        NodeRef addShape(const NodeRef& object, const std::string& type, const std::map<std::string, float>& params, const PathLook& look,
+                         const std::string& name = "");
+        // Where a drawing tool puts a new shape: the isolated layer or group, else the active layer, else the topmost layer, else a new layer
+        // (added as its own undo step).
+        NodeRef drawingTarget(const SelectionModel& selection);
+        // The generator (a node of shapeTypes) at the start of `node`'s chain; kNoNode for a path, an object or another chain.
+        NodeRef shapeGenerator(const NodeRef& node) const;
+        // Replaces the shape's generator by a `geometry` node holding the outline it makes now (its expressions and keys go), wired where the
+        // generator was, under the generator's name, as one undo step "Convert to Path"; its points can then be edited. Returns the path node.
+        // Throws std::runtime_error, changing nothing, when `node`'s chain starts with no generator of shapeTypes.
+        NodeRef convertToPath(const NodeRef& node);
+        // The points of the outline `node`'s chain starts with: a path's (pathPoints), or what its generator makes now (read only).
+        std::vector<PathPoint> outlinePoints(const NodeRef& node);
         // The `geometry` node that feeds `node` along input 0 (the node itself when it is one); an invalid ref when there is none.
         NodeRef pathNodeOf(const NodeRef& node) const;
         // Points of a `geometry` node, all primitives in order.

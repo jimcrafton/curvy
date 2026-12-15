@@ -69,6 +69,12 @@ TEST_F(ScrubSetTest, theShippedFileHasTodaysEntriesAndNoProblems) {
     EXPECT_TRUE(radius.hasRange);
     EXPECT_EQ(0.5, radius.low.value_or(-1.0));
     EXPECT_FALSE(radius.high.has_value()) << "null is an open end";
+    EXPECT_EQ("R", keys(set_, "rect"));
+    EXPECT_EQ("SR", keys(set_, "polygon"));
+    EXPECT_EQ("PIR", keys(set_, "star"));
+    const curvy::ScrubTemplate& points = set_.entries("star")->front();
+    EXPECT_EQ(3.0, points.low.value_or(-1.0));
+    EXPECT_EQ(64.0, points.high.value_or(-1.0));
 }
 
 TEST_F(ScrubSetTest, aMissingFileLeavesNoEntriesAndOneProblem) {

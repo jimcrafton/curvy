@@ -1,5 +1,6 @@
 #pragma once
 
+#include "curvy/document/sketchdocument.h"
 #include "curvy/document/snapoptions.h"
 #include "curvy/document/tracelook.h"
 #include "curvy/base/units.h"
@@ -162,6 +163,8 @@ namespace curvy {
         // S3); nullopt is none. File group nextShape, keys fill / stroke, each "#RRGGBBAA" or "none".
         std::optional<newui::Color> nextFill;
         std::optional<newui::Color> nextStroke = newui::Color(0.0f, 0.0f, 0.0f, 1.0f);
+        // The look of the next shape (SketchDocument::addShape, addPath): nextFill and nextStroke, the stroke `strokeWidth` wide.
+        SketchDocument::PathLook nextShapeLook(float strokeWidth = 1.0f) const;
         WindowPlacement window;
         DockArea docks[dockCount];
         std::vector<PanelState> panels;

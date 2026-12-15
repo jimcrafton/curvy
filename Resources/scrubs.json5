@@ -17,5 +17,17 @@
     circle: [
       { key: "R", param: "radius", name: "Radius", low: 0.5, rate: 0.5, unit: " pt", digits: 1, part: "both" },
     ],
+    rect: [
+      { key: "R", param: "radius", name: "Corner radius", low: 0, rate: 0.5, unit: " pt", digits: 1, part: "both" },
+    ],
+    polygon: [
+      { key: "S", param: "sides", name: "Sides", range: [3, 64], rate: 0.05, digits: 0, part: "both" },
+      { key: "R", param: "cornerRadius", name: "Corner radius", low: 0, rate: 0.5, unit: " pt", digits: 1, part: "both" },
+    ],
+    star: [
+      { key: "P", param: "points", name: "Points", range: [3, 64], rate: 0.05, digits: 0, part: "both" },
+      { key: "I", param: "inner", name: "Inner radius", low: 0, rate: 0.5, unit: " pt", digits: 1, part: "both" },
+      { key: "R", param: "cornerRadius", name: "Corner radius", low: 0, rate: 0.5, unit: " pt", digits: 1, part: "both" },
+    ],
   },
 }

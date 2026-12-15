@@ -107,29 +107,43 @@ exception, so a cancel inside a block takes that block back (edits made before i
 
 ## Shapes, paths and points
 
-jitnodes has no rectangle, star or path generator (only `circle` and `line`), so every shape added from Python is a **`geometry` node**
-(its `geometry` parameter holds the points and one primitive) followed by a `curvyFill` and/or `curvyStroke`, wired on top of the object's
-merge. `SketchDocument::addPath` builds it as one undo step; the Python shape methods only compute points:
+There are two kinds of shape, both a chain wired on top of the object's merge and ending in a `curvyFill` and/or `curvyStroke`:
 
-| `Object` method | Points made |
+- **Live shapes** (TC-13): a jitnodes generator (`rect`, `ellipse`, `polygon`, `star`, `circle`; `curvy.shape_types()`), built by
+  `SketchDocument::addShape(object, type, params, look, name)` as one undo step "Add Rectangle" and so on. Their values (width, corner
+  radius, points ...) stay parameters, editable, keyable and driven by expressions; the outline is a closed cubic path the generator makes.
+- **Paths**: a **`geometry` node** whose `geometry` parameter holds the points and one primitive (`SketchDocument::addPath`).
+
+| `Object` method | What it makes |
 |---|---|
-| `add_rect(x, y, w, h, radius=0, fill, stroke, stroke_width)` | 4 straight points; with `radius` a closed curve of 8 segments (24 control points) |
-| `add_ellipse(cx, cy, rx, ry, ...)` | closed curve, 4 Bezier segments (12 points, handle factor 0.5523) |
-| `add_polygon(cx, cy, radius, sides, rotation=-90, ...)` | regular polygon, straight points |
-| `add_star(cx, cy, outer, inner, points=5, rotation=-90, ...)` | 2n straight points |
-| `add_line(x1, y1, x2, y2, stroke, stroke_width)` | open, 2 points, no fill |
-| `add_path(points, closed=False, curve=False, fill=None, stroke, stroke_width, name)` | the points as given; `curve=True` takes Bezier control points in SVG order (3n+1 open, 3n closed) |
+| `add_rect(x, y, w, h, radius=0, fill, stroke, stroke_width, rotation=0, name='')` | `rect` generator: x, y the top-left corner |
+| `add_ellipse(cx, cy, rx, ry, fill, stroke, stroke_width, rotation=0, name='')` | `ellipse` generator (four cubic arcs) |
+| `add_polygon(cx, cy, radius, sides, rotation=-90, fill, stroke, stroke_width, corner_radius=0, name='')` | `polygon` generator, 3..64 sides |
+| `add_star(cx, cy, outer, inner, points=5, rotation=-90, fill, stroke, stroke_width, corner_radius=0, name='')` | `star` generator, 3..64 points |
+| `add_shape(type, fill, stroke, stroke_width, name='', **params)` | any generator of `shape_types()` with its parameters by name |
+| `add_circle(cx, cy, radius, fill)` | `circle` generator (96 points), fill only |
+| `add_line(x1, y1, x2, y2, stroke, stroke_width)` | path: open, 2 points, no fill |
+| `add_path(points, closed=False, curve=False, fill=None, stroke, stroke_width, name)` | path: the points as given; `curve=True` takes Bezier control points in SVG order (3n+1 open, 3n closed) |
 
-Each returns the last node of the chain (stroke, else fill, else the points node), like `add_circle` returns its fill. Fill and stroke are
-`(r, g, b, a)` or `None`. The geometry gets the shape key `keyPrefix + uidText` at creation (the same key a generator's cook would give), so
-the canvas can select it; `shapeKeyOf` stays correct because the key is made from the node's own uid.
+The new arguments (`rotation` on rect and ellipse, `corner_radius`, `name`) come after `stroke_width`, so older positional calls keep
+their meaning. `add_polygon` / `add_star` keep their own `rotation` meaning (the first vertex's angle, -90 straight up); the generator's
+`rotation` is that plus 90. Each returns the last node of the chain (stroke, else fill, else the source node). Fill and stroke are
+`(r, g, b, a)` or `None`. A path gets the shape key `keyPrefix + uidText` at creation (the same key a generator's cook gives), so the canvas
+can select either kind; `shapeKeyOf` stays correct because the key is made from the node's own uid.
+
+`doc.shape_node(node)` is the node a chain starts with (the generator or the points node; `selection.h`'s `shapeOf`), `doc.path_node(node)`
+the points node only (None for a live shape). `doc.points`, `is_closed` and `is_curve` also read a live shape: what its generator makes now
+(`SketchDocument::outlinePoints`; the primitive of a fresh cook). Editing points needs a path: `doc.to_path(node)`
+(`SketchDocument::convertToPath`, one undo step "Convert to Path") replaces the generator by a `geometry` node holding its current outline,
+under the generator's name and wired where it was; the generator's expressions and keys go. A point edit on a live shape raises with a
+hint to call it.
 
 Point editing works on the `geometry` node found by `SketchDocument::pathNodeOf` (walks input 0 upstream), so any node of the chain can be
 passed. Each is one undo step: `points`, `set_points`, `set_point`, `move_points(dx, dy, indices=None)`, `insert_point`, `remove_point`,
 `is_closed`, `set_closed`, `is_curve`, `path_node`. Rules in `setPathPoints` / `setPathClosed`: the same point count moves the points
 (any number of subpaths); another count needs exactly one primitive, which keeps its kind and closed flag, and a curve must still fit 3n / 3n+1.
 `insert_point` and `remove_point` refuse curves (handles are points: the layout would break); closing a curve drops its last anchor
-(which equals the first) and opening it adds it back. A node that is not a path (a circle's fill, a layer) raises.
+(which equals the first) and opening it adds it back. A node that is neither a path nor a live shape (a layer) raises.
 
 ## Object transforms
 

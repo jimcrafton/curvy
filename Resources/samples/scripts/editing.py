@@ -8,15 +8,18 @@ U = min(W, H) / 100
 
 layer = doc.add_layer("Editing")
 
-# 1. Point editing on a polygon (straight points) -------------------------------------------------
-tri = layer.add_polygon(W * 0.2, H * 0.25, 8 * U, 3, fill=(0.9, 0.4, 0.3, 1))
+# 1. Point editing on a path of straight points ---------------------------------------------------
+tri = layer.add_path([(W * 0.2, H * 0.25 - 8 * U), (W * 0.2 + 7 * U, H * 0.25 + 4 * U), (W * 0.2 - 7 * U, H * 0.25 + 4 * U)], closed=True,
+                     fill=(0.9, 0.4, 0.3, 1), stroke=None)
 print("triangle points:", doc.points(tri))
 doc.insert_point(tri, 1, W * 0.2 + 9 * U, H * 0.25 - 2 * U)   # a new corner
 doc.move_points(tri, 0, -2 * U, indices=[0])                   # pull the first point up
 print("after insert and move:", len(doc.points(tri)), "points, closed:", doc.is_closed(tri))
 
 # 2. Point editing on a curve: handles are points too ---------------------------------------------
+# add_ellipse makes a live ellipse (its rx, ry stay editable); to_path turns it into points that can be moved one by one.
 blob = layer.add_ellipse(W * 0.5, H * 0.25, 9 * U, 6 * U, fill=(0.3, 0.6, 0.9, 1))
+doc.to_path(blob)
 pts = doc.points(blob)
 print("ellipse is a curve:", doc.is_curve(blob), "with", len(pts), "control points")
 doc.set_point(blob, 0, pts[0][0] + 5 * U, pts[0][1])           # drag its right anchor outwards
@@ -28,6 +31,7 @@ except RuntimeError as error:
 # 3. Open a shape, then close it again (open leaves out the side from the last point to the first) --
 star = layer.add_star(W * 0.8, H * 0.25, 8 * U, 3.5 * U, points=5, fill=None, stroke=(0.1, 0.1, 0.1, 1),
                       stroke_width=0.5 * U)
+doc.to_path(star)
 doc.set_closed(star, False)
 print("star closed:", doc.is_closed(star), "(look at the canvas now: one side is missing)")
 doc.set_closed(star, True)

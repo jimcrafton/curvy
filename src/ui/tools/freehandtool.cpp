@@ -144,20 +144,7 @@ namespace curvy {
     }
 
     NodeRef FreehandTool::targetObject() {
-        SketchDocument& document = context_.document;
-        const NodeRef& isolated = context_.selection.isolation();
-        if (isolated.valid()) {
-            return isolated;
-        }
-        const NodeRef& active = context_.selection.activeLayer();
-        if (active.valid() && document.hasNode(active)) {
-            return active;
-        }
-        const std::vector<NodeRef> layers = document.childrenOf();
-        if (!layers.empty()) {
-            return layers.back();
-        }
-        return document.addLayer();
+        return context_.document.drawingTarget(context_.selection);
     }
 
     // The pressure at each anchor (anchors sit on samples, so the nearest sample gives it, averaged with its neighbours against jitter); empty
@@ -229,11 +216,7 @@ namespace curvy {
             look.nibAngle = 0.0f;
             look.nibRoundness = 100.0f;
         } else {
-            look.hasFill = settings.nextFill.has_value();
-            look.fill = settings.nextFill.value_or(look.fill);
-            look.hasStroke = settings.nextStroke.has_value();
-            look.stroke = settings.nextStroke.value_or(look.stroke);
-            look.strokeWidth = float(strokeWidth_);
+            look = settings.nextShapeLook(float(strokeWidth_));
         }
         look.inputAsset = inputAsset_;
         return look;

@@ -88,7 +88,7 @@ namespace curvy {
     std::vector<ScrubTypeGroup> scrubTypeGroups(const ScrubSet& set, bool all) {
         std::vector<ScrubTypeGroup> groups = {
             {"Looks", {"curvyFill", "curvyStroke"}},
-            {"Shapes", {"circle", "line", "generate", "lattice", "lsystem", "scatter", "voronoi"}},
+            {"Shapes", {"rect", "ellipse", "polygon", "star", "circle", "line", "generate", "lattice", "lsystem", "scatter", "voronoi"}},
             {"Transforms and deformers",
              {"transform", "shapeTransform", "mirror", "twist", "warp", "wave", "noise", "offset", "smooth", "peak", "polar", "bevel", "subdivide",
               "resample", "ribbon", "calligraphy"}},
