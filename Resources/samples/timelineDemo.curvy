@@ -1,10 +1,10 @@
 {
   format: "curvy",
-  version: 3,
+  version: 4,
   meta: {
     app: "curvy",
     appVersion: "0.1.0",
-    saved: "2026-12-03T03:49:26Z"
+    saved: "2026-12-15T22:48:36Z"
   },
   document: {
     name: "Timeline demo",
@@ -215,22 +215,8 @@
         inputs: [],
         graph: {
           fps: 24,
-          display: 1,
+          display: 2,
           nodes: [
-            {
-              id: 1,
-              type: "transform",
-              name: "objectXform",
-              uid: 1,
-              tags: [
-                "object:xform"
-              ],
-              floats: {},
-              strings: {},
-              inputs: [
-                2
-              ]
-            },
             {
               id: 2,
               type: "merge",
@@ -391,35 +377,20 @@
         floats: {
           blend: 0,
           locked: 0,
-          opacity: 1
+          opacity: 1,
+          px: 680,
+          py: 110,
+          rot: 0
         },
         strings: {},
+        expressions: {
+          rot: "frame * 4"
+        },
         inputs: [],
         graph: {
           fps: 24,
-          display: 1,
+          display: 2,
           nodes: [
-            {
-              id: 1,
-              type: "transform",
-              name: "objectXform",
-              uid: 1,
-              tags: [
-                "object:xform"
-              ],
-              floats: {
-                px: 680,
-                py: 110,
-                rot: 0
-              },
-              strings: {},
-              expressions: {
-                rot: "frame * 4"
-              },
-              inputs: [
-                2
-              ]
-            },
             {
               id: 2,
               type: "merge",
@@ -544,22 +515,8 @@
         inputs: [],
         graph: {
           fps: 24,
-          display: 1,
+          display: 2,
           nodes: [
-            {
-              id: 1,
-              type: "transform",
-              name: "objectXform",
-              uid: 1,
-              tags: [
-                "object:xform"
-              ],
-              floats: {},
-              strings: {},
-              inputs: [
-                2
-              ]
-            },
             {
               id: 2,
               type: "merge",
@@ -714,81 +671,66 @@
               floats: {
                 blend: 0,
                 locked: 0,
-                opacity: 1
+                opacity: 1,
+                px: 150,
+                py: 130,
+                rot: 0
               },
               strings: {},
+              keyframes: {
+                rot: [
+                  {
+                    time: 0,
+                    value: 0,
+                    interp: "constant"
+                  },
+                  {
+                    time: 0.5,
+                    value: 30,
+                    interp: "constant"
+                  },
+                  {
+                    time: 1,
+                    value: 60,
+                    interp: "constant"
+                  },
+                  {
+                    time: 1.5,
+                    value: 90,
+                    interp: "constant"
+                  },
+                  {
+                    time: 2,
+                    value: 120,
+                    interp: "constant"
+                  },
+                  {
+                    time: 2.5,
+                    value: 150,
+                    interp: "constant"
+                  },
+                  {
+                    time: 3,
+                    value: 180,
+                    interp: "constant"
+                  },
+                  {
+                    time: 3.5,
+                    value: 210,
+                    interp: "constant"
+                  },
+                  {
+                    time: 4,
+                    value: 240,
+                    interp: "constant"
+                  }
+                ]
+              },
               inputs: [],
               graph: {
                 fps: 24,
-                display: 1,
+                display: 2,
                 nodes: [
-                  {
-                    id: 1,
-                    type: "transform",
-                    name: "objectXform",
-                    uid: 1,
-                    tags: [
-                      "object:xform"
-                    ],
-                    floats: {
-                      px: 150,
-                      py: 130,
-                      rot: 0
-                    },
-                    strings: {},
-                    keyframes: {
-                      rot: [
-                        {
-                          time: 0,
-                          value: 0,
-                          interp: "constant"
-                        },
-                        {
-                          time: 0.5,
-                          value: 30,
-                          interp: "constant"
-                        },
-                        {
-                          time: 1,
-                          value: 60,
-                          interp: "constant"
-                        },
-                        {
-                          time: 1.5,
-                          value: 90,
-                          interp: "constant"
-                        },
-                        {
-                          time: 2,
-                          value: 120,
-                          interp: "constant"
-                        },
-                        {
-                          time: 2.5,
-                          value: 150,
-                          interp: "constant"
-                        },
-                        {
-                          time: 3,
-                          value: 180,
-                          interp: "constant"
-                        },
-                        {
-                          time: 3.5,
-                          value: 210,
-                          interp: "constant"
-                        },
-                        {
-                          time: 4,
-                          value: 240,
-                          interp: "constant"
-                        }
-                      ]
-                    },
-                    inputs: [
-                      2
-                    ]
-                  },
                   {
                     id: 2,
                     type: "merge",
@@ -926,170 +868,155 @@
         floats: {
           blend: 0,
           locked: 0,
-          opacity: 1
+          opacity: 1,
+          px: 100,
+          py: 480,
+          sx: 1,
+          sy: 1,
+          tx: 0,
+          ty: 0
         },
         strings: {},
+        keyframes: {
+          sx: [
+            {
+              time: 0,
+              value: 1,
+              interp: "linear"
+            },
+            {
+              time: 0.583333333,
+              value: 1,
+              interp: "linear"
+            },
+            {
+              time: 0.666666667,
+              value: 1.25,
+              interp: "linear"
+            },
+            {
+              time: 0.791666667,
+              value: 1,
+              interp: "linear"
+            },
+            {
+              time: 1.91666667,
+              value: 1,
+              interp: "linear"
+            },
+            {
+              time: 2,
+              value: 1.15,
+              interp: "linear"
+            },
+            {
+              time: 2.125,
+              value: 1,
+              interp: "linear"
+            }
+          ],
+          sy: [
+            {
+              time: 0,
+              value: 1,
+              interp: "linear"
+            },
+            {
+              time: 0.583333333,
+              value: 1,
+              interp: "linear"
+            },
+            {
+              time: 0.666666667,
+              value: 0.7,
+              interp: "linear"
+            },
+            {
+              time: 0.791666667,
+              value: 1,
+              interp: "linear"
+            },
+            {
+              time: 1.91666667,
+              value: 1,
+              interp: "linear"
+            },
+            {
+              time: 2,
+              value: 0.8,
+              interp: "linear"
+            },
+            {
+              time: 2.125,
+              value: 1,
+              interp: "linear"
+            }
+          ],
+          tx: [
+            {
+              time: 0,
+              value: 0,
+              interp: "linear"
+            },
+            {
+              time: 4,
+              value: 600,
+              interp: "linear"
+            }
+          ],
+          ty: [
+            {
+              time: 0,
+              value: -280,
+              interp: "bezier",
+              outInfluence: 0.5
+            },
+            {
+              time: 0.666666667,
+              value: 0,
+              interp: "bezier",
+              inSlope: 420,
+              outSlope: -300
+            },
+            {
+              time: 1.33333333,
+              value: -200,
+              interp: "bezier",
+              inInfluence: 0.5,
+              outInfluence: 0.5
+            },
+            {
+              time: 2,
+              value: 0,
+              interp: "bezier",
+              inSlope: 300,
+              outSlope: -180
+            },
+            {
+              time: 2.66666667,
+              value: -120,
+              interp: "bezier",
+              inInfluence: 0.5,
+              outInfluence: 0.5
+            },
+            {
+              time: 3.33333333,
+              value: 0,
+              interp: "linear",
+              inSlope: 180
+            },
+            {
+              time: 4,
+              value: 0,
+              interp: "linear"
+            }
+          ]
+        },
         inputs: [],
         graph: {
           fps: 24,
-          display: 1,
+          display: 2,
           nodes: [
-            {
-              id: 1,
-              type: "transform",
-              name: "objectXform",
-              uid: 1,
-              tags: [
-                "object:xform"
-              ],
-              floats: {
-                px: 100,
-                py: 480,
-                sx: 1,
-                sy: 1,
-                tx: 0,
-                ty: 0
-              },
-              strings: {},
-              keyframes: {
-                sx: [
-                  {
-                    time: 0,
-                    value: 1,
-                    interp: "linear"
-                  },
-                  {
-                    time: 0.583333333,
-                    value: 1,
-                    interp: "linear"
-                  },
-                  {
-                    time: 0.666666667,
-                    value: 1.25,
-                    interp: "linear"
-                  },
-                  {
-                    time: 0.791666667,
-                    value: 1,
-                    interp: "linear"
-                  },
-                  {
-                    time: 1.91666667,
-                    value: 1,
-                    interp: "linear"
-                  },
-                  {
-                    time: 2,
-                    value: 1.15,
-                    interp: "linear"
-                  },
-                  {
-                    time: 2.125,
-                    value: 1,
-                    interp: "linear"
-                  }
-                ],
-                sy: [
-                  {
-                    time: 0,
-                    value: 1,
-                    interp: "linear"
-                  },
-                  {
-                    time: 0.583333333,
-                    value: 1,
-                    interp: "linear"
-                  },
-                  {
-                    time: 0.666666667,
-                    value: 0.7,
-                    interp: "linear"
-                  },
-                  {
-                    time: 0.791666667,
-                    value: 1,
-                    interp: "linear"
-                  },
-                  {
-                    time: 1.91666667,
-                    value: 1,
-                    interp: "linear"
-                  },
-                  {
-                    time: 2,
-                    value: 0.8,
-                    interp: "linear"
-                  },
-                  {
-                    time: 2.125,
-                    value: 1,
-                    interp: "linear"
-                  }
-                ],
-                tx: [
-                  {
-                    time: 0,
-                    value: 0,
-                    interp: "linear"
-                  },
-                  {
-                    time: 4,
-                    value: 600,
-                    interp: "linear"
-                  }
-                ],
-                ty: [
-                  {
-                    time: 0,
-                    value: -280,
-                    interp: "bezier",
-                    outInfluence: 0.5
-                  },
-                  {
-                    time: 0.666666667,
-                    value: 0,
-                    interp: "bezier",
-                    inSlope: 420,
-                    outSlope: -300
-                  },
-                  {
-                    time: 1.33333333,
-                    value: -200,
-                    interp: "bezier",
-                    inInfluence: 0.5,
-                    outInfluence: 0.5
-                  },
-                  {
-                    time: 2,
-                    value: 0,
-                    interp: "bezier",
-                    inSlope: 300,
-                    outSlope: -180
-                  },
-                  {
-                    time: 2.66666667,
-                    value: -120,
-                    interp: "bezier",
-                    inInfluence: 0.5,
-                    outInfluence: 0.5
-                  },
-                  {
-                    time: 3.33333333,
-                    value: 0,
-                    interp: "linear",
-                    inSlope: 180
-                  },
-                  {
-                    time: 4,
-                    value: 0,
-                    interp: "linear"
-                  }
-                ]
-              },
-              inputs: [
-                2
-              ]
-            },
             {
               id: 2,
               type: "merge",

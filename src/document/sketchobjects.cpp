@@ -197,12 +197,6 @@ namespace curvy {
         }
     }
 
-    void SketchDocument::absorbOldXforms(Network& net) {
-        for (const NodeId id : net.nodeIds()) {
-            objecttree::absorbOldXforms(net.node(id), loadNotes_);
-        }
-    }
-
     void SketchDocument::repairObjectProblems() {
         const jitnodes::GraphSnapshot before = snapshotGraph();
         for (const ObjectProblem& problem : objectProblems_) {

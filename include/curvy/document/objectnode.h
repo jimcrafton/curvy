@@ -10,17 +10,16 @@
 namespace curvy {
 
     inline const char* const objectNodeType = "curvyObject";
-    inline const char* const objectXformTag = "object:xform";   // only in files of version 3 and older (ObjectNode::absorbOldXform)
     inline const char* const objectMergeTag = "object:merge";
     inline const char* const layerTag = "layer";
     inline const char* const groupTag = "group";
+    inline const char* const shapeTag = "shape";
     // On the root network's merge, which holds the layers in z-order and is the root's display node.
     inline const char* const rootMergeTag = "document:merge";
 
     // A layer or a group: a subnet whose child network's display node is `merge` (the z-order of the contents, found by tag, never by a
     // remembered id, so a loaded or pasted object works whatever ids its children have). Its transform is the subnet's own (tx ... py and the
-    // offset, see jitnodes::SubnetNode). A file of version 3 or older kept it in a `transform` node tagged object:xform after the merge;
-    // absorbOldXform moves that onto the subnet.
+    // offset, see jitnodes::SubnetNode). A shape object (tagged shapeTag) has no merge: its display node is the end of the one chain it holds.
     // @reflect ignore=true
     class ObjectNode : public jitnodes::SubnetNode {
     public:
@@ -28,14 +27,12 @@ namespace curvy {
 
         jitnodes::NodeId mergeId() const;
 
-        // Empty when the object is sound; otherwise what is wrong (a missing or doubled merge, merge not shown, an old xform node left).
+        // Empty when the object is sound; otherwise what is wrong (a missing or doubled merge, or the merge not shown; for a shape object, a
+        // merge, or a display node that is not one of its nodes).
         std::string validate() const;
-        // Makes validate() empty: absorbs an old xform node, adds a missing merge and shows it. Returns whether anything changed.
+        // Makes validate() empty: adds a missing merge and shows it. A shape object's merges go (an input of one takes its place) and a node
+        // no other node reads is shown. Returns whether anything changed.
         bool repair();
-
-        // Moves an old object:xform node's transform (values, keys, expressions, tags, offset) onto the subnet, makes `parent.` reads of it
-        // inside follow, deletes it and shows the merge. Each change a person should hear about goes into `notes`. False when there is none.
-        bool absorbOldXform(std::vector<std::string>& notes);
 
     private:
         jitnodes::NodeId findByTag(const char* tag, int& count) const;
@@ -59,9 +56,9 @@ namespace curvy {
         jitnodes::NodeId addCircle(jitnodes::Network& network, jitnodes::NodeId merge, float cx, float cy, float radius, const newui::Color& fill);
         // Adds an object tagged `role` (layerTag or groupTag) on top of `merge`'s inputs. A blank name gets the next free "Layer1" / "Group1".
         jitnodes::NodeId addObject(jitnodes::Network& network, jitnodes::NodeId merge, const char* role, const std::string& name);
-        // ObjectNode::absorbOldXform on `node`, if it is an object, and on every object inside it; a note for each object converted.
-        // Returns how many were.
-        std::size_t absorbOldXforms(jitnodes::Node& node, std::vector<std::string>& notes);
+        // Makes `object` a shape object: tags it shapeTag, shows what its merge holds and removes the merge. Throws std::runtime_error, changing
+        // nothing, when the merge holds more than one input.
+        void makeShape(ObjectNode& object);
     }
 
     void registerObjectNodes();

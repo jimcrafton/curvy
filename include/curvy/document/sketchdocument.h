@@ -604,11 +604,6 @@ namespace curvy {
         // std::runtime_error when the document has no render node.
         NodeRef ensureOutputNode(const std::string& path);
 
-        // What the latest load changed to read an older file, one line each: a version 3 layer's or group's transform node moved onto the
-        // layer or group itself (and any expression that could not follow), a promoted parameter renamed (jitnodes::loadWarnings). Empty
-        // for a file of the current version; cleared by New and by the next load.
-        const std::vector<std::string>& loadNotes() const { return loadNotes_; }
-
         // A layer or group whose structure is not what the document expects (a missing or doubled merge, a merge that is not shown), found
         // when a file loads. Loading changes nothing: the user decides whether to repair, because the odd structure may be deliberate.
         struct ObjectProblem {
@@ -748,8 +743,6 @@ namespace curvy {
         void findObjectProblems(const jitnodes::Network& network, std::vector<jitnodes::NodeId>& path);
 
         std::vector<ObjectProblem> objectProblems_;
-        std::vector<std::string> loadNotes_;
-        void absorbOldXforms(jitnodes::Network& network);
         std::uint64_t replaceCount_ = 0;
         std::atomic<bool> locked_{false};
         TaskProgress* taskProgress_ = nullptr;

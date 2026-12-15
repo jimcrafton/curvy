@@ -54,8 +54,6 @@ TEST_F(SampleFiles, theSoundFileLoadsWithNoProblems) {
     auto& document = *owner.make<SketchDocument>();
     ASSERT_TRUE(document.load(soundFile())) << document.lastError();
     EXPECT_TRUE(document.objectProblems().empty());
-    EXPECT_FALSE(document.loadNotes().empty()) << "the sample is a version 3 file: its objects' transform nodes are converted";
-    EXPECT_EQ(document.graphToText().find(curvy::objectXformTag), std::string::npos);
     const std::vector<NodeRef> layers = document.childrenOf();
     ASSERT_EQ(layers.size(), 3u);
     EXPECT_EQ(document.node(layers[0]).name(), "Layer1");

@@ -39,7 +39,8 @@ rows tied to it are the nodes tagged `swatch:<n>:<group>` in the graph. A missin
 **Version 2 (2026-11-08, N3): the file has no `objects` section.** The writer emits `document` (page, guides, layers, artboards, swatches, graphicStyles), `resources`
 (symbols, patterns, brushes, and `images` each with `name`, `key` = `ImageData::key`, and base64 `data`) and `graph`; the reader builds the objects from the graph with
 `SketchDocument::objectsFromGraph`, finding pictures by `key`. Group opacity, blend and clip live on the group subnets, so there is no `groups` section either. Version 1
-files (with `objects`) still open through the old reader path; `tests/data/skyDreamerV1.curvy` keeps one as a fixture. Looks are floats in the file (a saved opacity of
+files (with `objects`) still open through the old reader path; `tests/data/skyDreamerV1.curvy` keeps one as a fixture (no longer true: v2
+reads only version 4; `skyDreamerV1.curvy` and `Resources/samples/skyDreamer.curvy`, made of v1 node types, were deleted 2026-12-15). Looks are floats in the file (a saved opacity of
 0.37 reads back as the float 0.37). There are no generator-backed live shapes any more (see `docs/node-only-plan.md`), so every object has a shape node that holds its name and flags. The sections
 below describe version 1 where they mention `objects`. Plan: `docs/node-only-plan.md` (tracker DG-17 to DG-20).
 
@@ -120,8 +121,9 @@ time stay in `graph`.
 
 **Changed 2026-12-15 (file version 4, DG-36):** a layer's or group's transform is the `curvyObject` node's own parameters (`tx ty rot sx
 sy skew px py`, written only when not the default, and the offset `offsetA`..`offsetF`), not an inner `transform` node tagged
-`object:xform`; inside, the merge is the display node. Version 3 files still open: the inner node is moved onto the object
-(`docs/architecture.md`, "The document"), and they are saved as version 4.
+`object:xform`; inside, the merge is the display node. Older files are refused with a message naming their version; there is no
+converter (owner, 2026-12-15: no compatibility work while there are no users). The repo's sample and test files were resaved as
+version 4 once, before the converter was removed.
 
 ### F1 result (2026-11-06, read from the headers, `sketchbin.cpp` chunk list and `dg03-node-truth.md`; not yet proven by a test)
 

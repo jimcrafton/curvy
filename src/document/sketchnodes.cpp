@@ -63,7 +63,7 @@ namespace curvy {
     }
 
     std::string SketchDocument::refuseTagEdit(const NodeRef& ref, const std::vector<std::string>& tags) const {
-        const std::set<std::string> reserved = {objectXformTag, objectMergeTag, layerTag, groupTag, rootMergeTag, rootRenderTag};
+        const std::set<std::string> reserved = {objectMergeTag, layerTag, groupTag, shapeTag, rootMergeTag, rootRenderTag};
         const auto reservedOf = [&](const std::vector<std::string>& all) {
             std::set<std::string> found;
             for (const std::string& tag : all) {
@@ -74,7 +74,7 @@ namespace curvy {
             return found;
         };
         return reservedOf(node(ref).tags()) == reservedOf(tags)
-            ? std::string() : "the tags layer, group, object:xform, object:merge, document:merge and document:render mark what the document relies on";
+            ? std::string() : "the tags layer, group, shape, object:merge, document:merge and document:render mark what the document relies on";
     }
 
     void SketchDocument::setNodeBypassed(const NodeRef& ref, bool bypassed) {

@@ -1,10 +1,10 @@
 {
   format: "curvy",
-  version: 3,
+  version: 4,
   meta: {
     app: "curvy",
     appVersion: "0.1.0",
-    saved: "2026-11-13T00:43:19Z"
+    saved: "2026-12-15T22:48:35Z"
   },
   document: {
     name: "Layers and groups",
@@ -19,6 +19,10 @@
         1,
         1
       ]
+    },
+    units: {
+      length: "px",
+      angle: "deg"
     },
     palettes: {
       active: 0,
@@ -172,6 +176,7 @@
         id: 1,
         type: "merge",
         name: "layers",
+        uid: 1,
         pos: [
           210,
           0
@@ -192,6 +197,7 @@
         id: 2,
         type: "curvyRender",
         name: "render",
+        uid: 2,
         pos: [
           420,
           0
@@ -199,7 +205,10 @@
         tags: [
           "document:render"
         ],
-        floats: {},
+        floats: {
+          pageHeight: 842,
+          pageWidth: 595
+        },
         strings: {},
         inputs: [
           1
@@ -209,6 +218,7 @@
         id: 3,
         type: "curvyObject",
         name: "Layer1",
+        uid: 3,
         pos: [
           97,
           -127
@@ -219,31 +229,21 @@
           "ppo"
         ],
         floats: {
-          locked: 0
+          blend: 0,
+          locked: 0,
+          opacity: 1
         },
         strings: {},
         inputs: [],
         graph: {
           fps: 24,
-          display: 1,
+          display: 2,
           nodes: [
-            {
-              id: 1,
-              type: "transform",
-              name: "xform",
-              tags: [
-                "object:xform"
-              ],
-              floats: {},
-              strings: {},
-              inputs: [
-                2
-              ]
-            },
             {
               id: 2,
               type: "merge",
               name: "merge",
+              uid: 5,
               tags: [
                 "object:merge"
               ],
@@ -259,35 +259,26 @@
               id: 3,
               type: "curvyObject",
               name: "Group1",
+              uid: 6,
               tags: [
                 "group"
               ],
               floats: {
-                locked: 0
+                blend: 0,
+                locked: 0,
+                opacity: 1
               },
               strings: {},
               inputs: [],
               graph: {
                 fps: 24,
-                display: 1,
+                display: 2,
                 nodes: [
-                  {
-                    id: 1,
-                    type: "transform",
-                    name: "xform",
-                    tags: [
-                      "object:xform"
-                    ],
-                    floats: {},
-                    strings: {},
-                    inputs: [
-                      2
-                    ]
-                  },
                   {
                     id: 2,
                     type: "merge",
                     name: "merge",
+                    uid: 8,
                     tags: [
                       "object:merge"
                     ],
@@ -302,6 +293,7 @@
                     id: 3,
                     type: "circle",
                     name: "circle",
+                    uid: 9,
                     floats: {
                       count: 96,
                       cx: 150,
@@ -315,6 +307,7 @@
                     id: 4,
                     type: "curvyFill",
                     name: "fill",
+                    uid: 10,
                     floats: {
                       alpha: 0.8,
                       b: 0.2,
@@ -333,35 +326,26 @@
               id: 4,
               type: "curvyObject",
               name: "Group2",
+              uid: 11,
               tags: [
                 "group"
               ],
               floats: {
-                locked: 0
+                blend: 0,
+                locked: 0,
+                opacity: 1
               },
               strings: {},
               inputs: [],
               graph: {
                 fps: 24,
-                display: 1,
+                display: 2,
                 nodes: [
-                  {
-                    id: 1,
-                    type: "transform",
-                    name: "xform",
-                    tags: [
-                      "object:xform"
-                    ],
-                    floats: {},
-                    strings: {},
-                    inputs: [
-                      2
-                    ]
-                  },
                   {
                     id: 2,
                     type: "merge",
                     name: "merge",
+                    uid: 13,
                     tags: [
                       "object:merge"
                     ],
@@ -376,6 +360,7 @@
                     id: 3,
                     type: "circle",
                     name: "circle",
+                    uid: 14,
                     floats: {
                       count: 96,
                       cx: 210,
@@ -389,6 +374,7 @@
                     id: 4,
                     type: "curvyFill",
                     name: "fill",
+                    uid: 15,
                     floats: {
                       alpha: 0.8,
                       b: 0.34,
@@ -410,6 +396,7 @@
         id: 4,
         type: "curvyObject",
         name: "Layer2",
+        uid: 16,
         pos: [
           0,
           64
@@ -418,31 +405,21 @@
           "layer"
         ],
         floats: {
-          locked: 0
+          blend: 0,
+          locked: 0,
+          opacity: 1
         },
         strings: {},
         inputs: [],
         graph: {
           fps: 24,
-          display: 1,
+          display: 2,
           nodes: [
-            {
-              id: 1,
-              type: "transform",
-              name: "xform",
-              tags: [
-                "object:xform"
-              ],
-              floats: {},
-              strings: {},
-              inputs: [
-                2
-              ]
-            },
             {
               id: 2,
               type: "merge",
               name: "merge",
+              uid: 18,
               tags: [
                 "object:merge"
               ],
@@ -457,35 +434,26 @@
               id: 3,
               type: "curvyObject",
               name: "Group3",
+              uid: 19,
               tags: [
                 "group"
               ],
               floats: {
-                locked: 0
+                blend: 0,
+                locked: 0,
+                opacity: 1
               },
               strings: {},
               inputs: [],
               graph: {
                 fps: 24,
-                display: 1,
+                display: 2,
                 nodes: [
-                  {
-                    id: 1,
-                    type: "transform",
-                    name: "xform",
-                    tags: [
-                      "object:xform"
-                    ],
-                    floats: {},
-                    strings: {},
-                    inputs: [
-                      2
-                    ]
-                  },
                   {
                     id: 2,
                     type: "merge",
                     name: "merge",
+                    uid: 21,
                     tags: [
                       "object:merge"
                     ],
@@ -500,6 +468,7 @@
                     id: 3,
                     type: "circle",
                     name: "circle",
+                    uid: 22,
                     floats: {
                       count: 96,
                       cx: 270,
@@ -513,6 +482,7 @@
                     id: 4,
                     type: "curvyFill",
                     name: "fill",
+                    uid: 23,
                     floats: {
                       alpha: 0.8,
                       b: 0.48000002,
@@ -534,6 +504,7 @@
         id: 5,
         type: "curvyObject",
         name: "Layer3",
+        uid: 24,
         pos: [
           -75,
           302
@@ -542,31 +513,21 @@
           "layer"
         ],
         floats: {
-          locked: 0
+          blend: 0,
+          locked: 0,
+          opacity: 1
         },
         strings: {},
         inputs: [],
         graph: {
           fps: 24,
-          display: 1,
+          display: 2,
           nodes: [
-            {
-              id: 1,
-              type: "transform",
-              name: "xform",
-              tags: [
-                "object:xform"
-              ],
-              floats: {},
-              strings: {},
-              inputs: [
-                2
-              ]
-            },
             {
               id: 2,
               type: "merge",
               name: "merge",
+              uid: 26,
               tags: [
                 "object:merge"
               ],
@@ -581,35 +542,26 @@
               id: 3,
               type: "curvyObject",
               name: "GroupA",
+              uid: 27,
               tags: [
                 "group"
               ],
               floats: {
-                locked: 0
+                blend: 0,
+                locked: 0,
+                opacity: 1
               },
               strings: {},
               inputs: [],
               graph: {
                 fps: 24,
-                display: 1,
+                display: 2,
                 nodes: [
-                  {
-                    id: 1,
-                    type: "transform",
-                    name: "xform",
-                    tags: [
-                      "object:xform"
-                    ],
-                    floats: {},
-                    strings: {},
-                    inputs: [
-                      2
-                    ]
-                  },
                   {
                     id: 2,
                     type: "merge",
                     name: "merge",
+                    uid: 29,
                     tags: [
                       "object:merge"
                     ],
@@ -624,6 +576,7 @@
                     id: 3,
                     type: "circle",
                     name: "circle",
+                    uid: 30,
                     floats: {
                       count: 96,
                       cx: 330,
@@ -637,6 +590,7 @@
                     id: 4,
                     type: "curvyFill",
                     name: "fill",
+                    uid: 31,
                     floats: {
                       alpha: 0.8,
                       b: 0.62,

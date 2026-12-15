@@ -147,8 +147,7 @@ passed. Each is one undo step: `points`, `set_points`, `set_point`, `move_points
 
 ## Object transforms
 
-A layer's or group's transform is the object node's own parameters (jitnodes' subnet object transform, DG-36; up to file version 3 an
-inner `transform` node tagged `object:xform`, converted on load), so the whole object, shapes and subgroups, moves with it.
+A layer's or group's transform is the object node's own parameters (jitnodes' subnet object transform, DG-36), so the whole object, shapes and subgroups, moves with it.
 `Object.node` is that node as a jitnodes node handle (in the graph around the object), for keys and expressions on the transform
 (`doc.keys(layer.node, 'tx')`, `layer.node.set_keyframes(...)`); `Object.network` is the graph inside it.
 `SketchDocument::objectTransform` / `setObjectTransform` read and write its parameters (`tx ty rot sx sy skew px py`;

@@ -324,7 +324,7 @@ TEST(ShapeObjectPerf, DISABLED_whereAGroupsMemoryGoes) {
     document.undoStack().clear();
     {
         jitnodes::Network network(1);
-        const jitnodes::NodeId holder = curvy::objecttree::addObject(network, jitnodes::invalidNodeId, curvy::layerTag, "Holder");
+        const jitnodes::NodeId holder = network.addNode(curvy::objectNodeType, "Holder");
         auto& object = *curvy::objecttree::objectAt(network, holder);
         const double before = liveHeapKilobytes();
         for (int i = 0; i < count; ++i) {
@@ -334,6 +334,32 @@ TEST(ShapeObjectPerf, DISABLED_whereAGroupsMemoryGoes) {
         network.cook(holder);
         std::printf("\n[perf] live: objecttree::addObject alone %.2f KB each; cooked +%.2f KB each\n", (made - before) / count,
                     (liveHeapKilobytes() - made) / count);
+    }
+    {
+        std::printf("[perf] sizeof: Node %zu, SubnetNode %zu, ObjectNode %zu, Network %zu\n", sizeof(jitnodes::Node), sizeof(jitnodes::SubnetNode),
+                    sizeof(curvy::ObjectNode), sizeof(jitnodes::Network));
+        std::vector<std::unique_ptr<jitnodes::Node>> nodes;
+        double start = liveHeapKilobytes();
+        for (int i = 0; i < count; ++i) {
+            nodes.push_back(std::make_unique<curvy::ObjectNode>());
+        }
+        const double objects = liveHeapKilobytes();
+        std::vector<std::unique_ptr<jitnodes::Node>> clones;
+        for (const auto& node : nodes) {
+            clones.push_back(node->clone());
+        }
+        const double cloned = liveHeapKilobytes();
+        std::printf("[perf] live: a free ObjectNode (with its merge) %.2f KB; its clone %.2f KB\n", (objects - start) / count, (cloned - objects) / count);
+        clones.clear();
+        nodes.clear();
+        for (const char* type : {"merge", "transform", "ellipse", "curvyFill", "curvyStroke"}) {
+            jitnodes::Network network(1);
+            start = liveHeapKilobytes();
+            for (int i = 0; i < count; ++i) {
+                network.addNode(type);
+            }
+            std::printf("[perf] live: '%s' in a network %.2f KB\n", type, (liveHeapKilobytes() - start) / count);
+        }
     }
     double before = liveHeapKilobytes();
     std::vector<double> stepMs;
@@ -346,6 +372,26 @@ TEST(ShapeObjectPerf, DISABLED_whereAGroupsMemoryGoes) {
     std::printf("[perf] live: addGroup with its undo steps %.2f KB each (%zu steps); addGroup first 100 median %.3f ms, last 100 median %.3f ms\n",
                 (withUndo - before) / count, document.undoStack().depth(),
                 median(std::vector<double>(stepMs.begin(), stepMs.begin() + 100)), median(std::vector<double>(stepMs.end() - 100, stepMs.end())));
+    {
+        auto& holder = static_cast<curvy::ObjectNode&>(document.node(layer));
+        Clock::time_point t = Clock::now();
+        const jitnodes::GraphSnapshot snapshot = document.snapshotGraph();
+        const double snapMs = msSince(t);
+        t = Clock::now();
+        curvy::objecttree::addObject(holder.network(), holder.mergeId(), curvy::groupTag, "");
+        const double addMs = msSince(t);
+        t = Clock::now();
+        const jitnodes::GraphSnapshot after = jitnodes::snapshotNetwork(document.network(), &snapshot);
+        const double afterMs = msSince(t);
+        t = Clock::now();
+        const bool same = jitnodes::sameGraph(snapshot, after);
+        const double sameMs = msSince(t);
+        t = Clock::now();
+        document.commitGraphEdit(snapshot, "Add Group");
+        const double commitMs = msSince(t);
+        std::printf("[perf] one step at %d groups: snapshot %.3f ms | addObject %.3f ms | snapshot after %.3f ms | compare %.3f ms (%s) | commit %.3f ms\n",
+                    count, snapMs, addMs, afterMs, sameMs, same ? "same" : "differ", commitMs);
+    }
     document.undoStack().clear();
     const double cleared = liveHeapKilobytes();
     std::printf("[perf] live: after clearing undo %.2f KB each (the undo steps held %.2f KB each)\n", (cleared - before) / count, (withUndo - cleared) / count);
@@ -356,8 +402,111 @@ TEST(ShapeObjectPerf, DISABLED_whereAGroupsMemoryGoes) {
         const jitnodes::GraphSnapshot snapshot = document.snapshotGraph();
         std::printf("[perf] live: one snapshot of the document %.2f KB per group\n", (liveHeapKilobytes() - cooked) / count);
     }
+    {
+        const jitnodes::GraphSnapshot fresh = jitnodes::snapshotNetwork(document.network(), nullptr);
+        std::printf("[perf] live: a snapshot sharing nothing (what the document keeps as the base of the next one) %.2f KB per group\n",
+                    (liveHeapKilobytes() - cooked) / count);
+    }
     const double privateBefore = privateMegabytes();
     std::printf("[perf] private memory now %.0f MB (live heap %.0f MB)\n", privateBefore, liveHeapKilobytes() / 1024.0);
+}
+
+// Freehand strokes as the Freehand tool makes them (addPath of fitted cubic controls, a stroke look), in 10 layers: "chain" puts each in its
+// layer, "container" each in a group of its own, "shape" each in a shape object (the group made one with objecttree::makeShape: no merge).
+// CURVY_PERF_STROKES: the counts (default "1000,10000").
+// Memory is live heap (undo cleared); the edit moves one stroke (its local transform in a chain, its group's own transform in a container).
+TEST(ShapeObjectPerf, DISABLED_freehandStrokes) {
+    const char* wanted = std::getenv("CURVY_PERF_STROKES");
+    std::string text = wanted != nullptr ? wanted : "1000,10000";
+    std::vector<std::size_t> sizes;
+    for (std::size_t from = 0; from < text.size();) {
+        const std::size_t comma = text.find(',', from);
+        sizes.push_back(std::stoul(text.substr(from, comma - from)));
+        from = comma == std::string::npos ? text.size() : comma + 1;
+    }
+    curvy::SketchDocument::PathLook look;
+    look.hasFill = false;
+    look.hasStroke = true;
+    look.strokeWidth = 3.0f;
+    for (const std::size_t strokes : sizes) {
+        for (const char* layout : {"chain", "container", "shape"}) {
+            const bool container = std::string(layout) != "chain";
+            const bool shape = std::string(layout) == "shape";
+            TestOwner owner;
+            auto& document = *owner.make<curvy::SketchDocument>();
+            document.newBlank("Strokes", 4000.0f, 4000.0f);
+            std::vector<NodeRef> layers;
+            for (int i = 0; i < 10; ++i) {
+                layers.push_back(document.addLayer());
+            }
+            document.undoStack().clear();
+            const double before = liveHeapKilobytes();
+            std::vector<NodeRef> movers;
+            std::vector<double> addMs;
+            const Clock::time_point start = Clock::now();
+            for (std::size_t i = 0; i < strokes; ++i) {
+                const float x = float(i % 100) * 40.0f;
+                const float y = float(i / 100) * 4.0f;
+                std::vector<curvy::SketchDocument::PathPoint> controls;   // 8 cubic segments, as a fitted drag of a second or so gives
+                for (int k = 0; k < 25; ++k) {
+                    controls.push_back({x + float(k) * 1.2f, y + 6.0f * float(std::sin(k * 0.4)), 1.0f});
+                }
+                const Clock::time_point t = Clock::now();
+                const NodeRef parent = container ? document.addGroup(layers[i % layers.size()]) : layers[i % layers.size()];
+                const NodeRef path = document.addPath(parent, controls, false, true, look, "Freehand Path");
+                if (shape) {
+                    curvy::objecttree::makeShape(*curvy::objecttree::objectAt(document.networkOf(parent.scope), parent.id));
+                }
+                addMs.push_back(msSince(t));
+                if (i % (strokes / 20) == 0) {
+                    movers.push_back(container ? parent : document.ensureLocalTransformLive(path));
+                }
+                if (i % 500 == 499) {
+                    document.undoStack().clear();
+                }
+            }
+            const double buildMs = msSince(start);
+            document.undoStack().clear();
+            const double built = liveHeapKilobytes();
+            Clock::time_point t = Clock::now();
+            ASSERT_TRUE(document.artwork());
+            const double firstCookMs = msSince(t);
+            const double cooked = liveHeapKilobytes();
+            std::vector<double> edits;
+            for (std::size_t k = 0; k < movers.size(); ++k) {
+                t = Clock::now();
+                document.setGraphFloatLive(movers[k], "tx", float(k + 1));
+                ASSERT_TRUE(document.artwork());
+                edits.push_back(msSince(t));
+            }
+            t = Clock::now();
+            const jitnodes::GraphSnapshot snapshot = document.snapshotGraph();
+            document.writeGraphFloat(movers.front(), "ty", 5.0f);
+            document.commitGraphEdit(snapshot, "Move");
+            ASSERT_TRUE(document.artwork());
+            const double stepMs = msSince(t);
+            t = Clock::now();
+            document.undoStack().undo();
+            ASSERT_TRUE(document.artwork());
+            const double undoMs = msSince(t);
+            const std::filesystem::path path = std::filesystem::temp_directory_path() / "curvyPerf-strokes.curvy";
+            t = Clock::now();
+            ASSERT_TRUE(document.save(path.u8string())) << document.lastError();
+            const double saveMs = msSince(t);
+            auto& loaded = *owner.make<curvy::SketchDocument>();
+            t = Clock::now();
+            ASSERT_TRUE(loaded.load(path.u8string())) << loaded.lastError();
+            const double loadMs = msSince(t);
+            std::filesystem::remove(path);
+            std::printf("\n[perf] %s %zu strokes: %zu nodes; build %.0f ms (add median %.3f ms, last 100 median %.3f ms)\n", layout,
+                        strokes, countNodes(document, document.network()), buildMs, median(addMs),
+                        median(std::vector<double>(addMs.end() - std::min<std::size_t>(100, addMs.size()), addMs.end())));
+            std::printf("[perf]   live %.2f KB per stroke, cooked +%.2f KB | first cook %.1f ms | edit+cook median %.2f ms | step+cook %.2f ms | undo+cook %.2f ms\n",
+                        (built - before) / double(strokes), (cooked - built) / double(strokes), firstCookMs, median(edits), stepMs, undoMs);
+            std::printf("[perf]   save %.0f ms | load %.0f ms\n", saveMs, loadMs);
+            std::fflush(stdout);
+        }
+    }
 }
 
 // One edit in the container layout, taken apart: writing the value, the change event, and the cook, and how long each node on the dirty
@@ -371,37 +520,42 @@ TEST(ShapeObjectPerf, DISABLED_whereAnEditsTimeGoes) {
         document.newBlank("Perf", 2000.0f, 2000.0f);
         const Built built = build(document, shapes, container);
         ASSERT_TRUE(document.artwork());
-        std::vector<double> write, changed, cook, rootPass;
+        std::vector<double> write, live, cook, rootPass;
         std::map<std::string, std::vector<double>> byType;
         for (int k = 0; k < 200; ++k) {
             const NodeRef xform = built.locals[(std::size_t(k) * 7919) % built.locals.size()];
-            Clock::time_point t = Clock::now();
-            document.writeGraphFloat(xform, "tx", float(k + 1));
-            write.push_back(msSince(t));
-            t = Clock::now();
-            document.graphChanged();
-            changed.push_back(msSince(t));
-            t = Clock::now();
-            ASSERT_TRUE(document.artwork());
-            cook.push_back(msSince(t));
-            rootPass.push_back(document.network().lastCookMillis());
-            // the nodes on the path from the edited one up to the root that cooked in this pass
+            std::vector<std::pair<const jitnodes::Network*, std::uint32_t>> path;   // the networks from the edited node's up to the root
             for (std::uint32_t scope = xform.scope;;) {
-                const jitnodes::Network& net = document.networkOf(scope);
-                for (const jitnodes::NodeId id : net.nodeIds()) {
-                    const jitnodes::Node& node = net.node(id);
-                    if (node.stats().lastCookMs > 0.0 && !node.dirty()) {
-                        byType[node.typeName()].push_back(node.stats().lastCookMs);
-                    }
-                }
+                path.emplace_back(&document.networkOf(scope), scope);
                 if (scope == 0) {
                     break;
                 }
                 scope = document.parentOfScope(scope).scope;
             }
+            std::map<const jitnodes::Node*, std::size_t> cooksBefore;
+            for (const auto& [net, scope] : path) {
+                for (const jitnodes::NodeId id : net->nodeIds()) {
+                    cooksBefore[&net->node(id)] = net->node(id).stats().cooks;
+                }
+            }
+            Clock::time_point t = Clock::now();
+            document.writeGraphFloat(xform, "ty", float(k + 1));
+            write.push_back(msSince(t));
+            t = Clock::now();
+            document.setGraphFloatLive(xform, "tx", float(k + 1));
+            live.push_back(msSince(t));
+            t = Clock::now();
+            ASSERT_TRUE(document.artwork());
+            cook.push_back(msSince(t));
+            rootPass.push_back(document.network().lastCookMillis());
+            for (const auto& [node, cooks] : cooksBefore) {
+                if (node->stats().cooks > cooks) {
+                    byType[node->typeName()].push_back(node->stats().lastCookMs);
+                }
+            }
         }
-        std::printf("\n[perf] %s %zu: write %.3f ms | change event %.3f ms | cook %.3f ms (root pass %.3f ms), medians of 200\n",
-                    container ? "container" : "chain", shapes, median(write), median(changed), median(cook), median(rootPass));
+        std::printf("\n[perf] %s %zu: write %.3f ms | write + change event %.3f ms | cook %.3f ms (root pass %.3f ms), medians of 200\n",
+                    container ? "container" : "chain", shapes, median(write), median(live), median(cook), median(rootPass));
         for (const auto& [type, times] : byType) {
             std::printf("[perf]   %-12s last cook median %.3f ms\n", type.c_str(), median(times));
         }

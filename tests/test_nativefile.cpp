@@ -109,17 +109,21 @@ TEST_F(NativeFile, ABadFileIsRefusedAndTheDocumentIsUntouched) {
     const std::filesystem::path bad = curvytest::tempFile("curvy_test_native_bad.curvy");
     {
         std::ofstream out(bad);
-        out << "{ format: \"curvy\", version: 3, document: { page: { width: -5 } }, graph: {} }";
+        out << "{ format: \"curvy\", version: 4, document: { page: { width: -5 } }, graph: {} }";
     }
     EXPECT_FALSE(loaded.load(bad.u8string()));
     EXPECT_FALSE(loaded.lastError().empty());
     EXPECT_EQ(595.0f, loaded.pageWidth());
-    {
-        std::ofstream out(bad);
-        out << "{ format: \"curvy\", version: 2, document: {}, graph: {} }";
+    for (const int version : {2, 3, 5}) {
+        {
+            std::ofstream out(bad);
+            out << "{ format: \"curvy\", version: " << version << ", document: {}, graph: {} }";
+        }
+        EXPECT_FALSE(loaded.load(bad.u8string()));
+        EXPECT_NE(std::string::npos, loaded.lastError().find("version " + std::to_string(version))) << loaded.lastError();
+        EXPECT_NE(std::string::npos, loaded.lastError().find(version < 4 ? "older" : "newer")) << loaded.lastError();
+        EXPECT_EQ(595.0f, loaded.pageWidth()) << "a refused file leaves the document as it was";
     }
-    EXPECT_FALSE(loaded.load(bad.u8string()));
-    EXPECT_NE(std::string::npos, loaded.lastError().find("version")) << "another version is refused by name";
 }
 
 namespace {

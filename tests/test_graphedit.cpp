@@ -239,8 +239,8 @@ TEST_F(GraphEditTest, undoingAColourEditBringsTheOpenColourCardAndThePanelBack) 
 TEST_F(GraphEditTest, theTagsFieldEditsANodesTagsAsOneUndoStep) {
     graph_->select(curvy::NodeRef(circle_));
     curvy::NodePanel& panel = window().nodePanel();
-    panel.retag("shape  sketch shape");   // blanks are separators and a repeated word counts once
-    const std::vector<std::string> expected = {"shape", "sketch"};
+    panel.retag("accent  sketch accent");   // blanks are separators and a repeated word counts once
+    const std::vector<std::string> expected = {"accent", "sketch"};
     EXPECT_EQ(document_->network().node(circle_).tags(), expected);
     EXPECT_EQ(document_->undoStack().undoDescription(), "Change Tags");
     window().undo();
@@ -249,7 +249,7 @@ TEST_F(GraphEditTest, theTagsFieldEditsANodesTagsAsOneUndoStep) {
     EXPECT_EQ(document_->network().node(circle_).tags(), expected);
 
     const std::string last = document_->undoStack().undoDescription();
-    panel.retag("shape sketch");   // the same tags: no step
+    panel.retag("accent sketch");   // the same tags: no step
     EXPECT_EQ(document_->undoStack().undoDescription(), last);
 }
 

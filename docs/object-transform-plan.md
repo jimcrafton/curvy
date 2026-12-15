@@ -38,8 +38,10 @@ Three ways to change what was picked:
 ## 3. Rules
 
 `CLAUDE.md` and checkViewOwnership as always. State each new class's base and owner before writing it. Every change is one undo step,
-refused with a message (never a crash) when it cannot apply, and reachable from Python. Old files open (converted on load) and save in the
-new layout. No step leaves the document in a state the previous step's tests would reject; run all tests every step.
+refused with a message (never a crash) when it cannot apply, and reachable from Python. **No compatibility work** (owner, 2026-12-15: no users
+yet): no converter for old files. `kFileVersion` goes to 4; an older file is refused with a clear message, never half-loaded. The repo's
+`.curvy` files (Resources/samples, tests/data) are rebuilt in the new layout (from the scripts that made them, or by hand) and the
+version 1 reader test is dropped. No step leaves the document in a state the previous step's tests would reject; run all tests every step.
 
 ## 4. Decisions taken (2026-12-15)
 
@@ -76,25 +78,22 @@ layers and groups show these parameters in the node panel and they compose after
 ### DG-36 Layers and groups use it
 
 - `ObjectNode`'s transform is now its own. The inner `object:xform` node goes: the child network's display node is the merge.
-- Load: a file with an inner `object:xform` node moves its parameters, keys, expressions and offset onto the subnet and deletes the node
-  (rewiring merge as the display). `kFileVersion` 4; version 3 files convert, then save as 4.
+- Files: `kFileVersion` 4; version 3 and older are refused (section 3). Rebuild the repo's sample and test files.
 - `objectXformRef` and everything that called it (objectTransform / setObjectTransform, carryItem, rewriteTransform, dimensions, pivots,
-  Transform panel, Python) read and write the subnet's parameters. An expression that referred to `<group>/xform.tx` is rewritten to the
-  subnet's `tx` on load; say in the log what was rewritten.
+  Transform panel, Python) read and write the subnet's parameters.
 - `validate()` / `repair()` change to match (no xform to check).
-- Tests: every existing group / layer / AN-16 / ED-04 / ED-06 test passes unchanged in what it checks; a version 3 file with an animated,
-  offset group converts and draws the same at every frame (compare cooked geometry before and after).
+- Tests: every existing group / layer / AN-16 / ED-04 / ED-06 test passes unchanged in what it checks; a version 3 file is refused with the
+  message.
 
-**Done 2026-12-15 (uncommitted).** `ObjectNode` holds only its merge, which is the child display node; `validate()` reports an
-`object:xform` node, `repair()` absorbs it. `ObjectNode::absorbOldXform` moves values, keys, user tags, the offset and expressions onto the
-object: an expression that reads only `parent.` keeps working with `parent.` taken off (it now sits on the object), any other is dropped
-with its value at the current time kept, and a note says so; references inside to the old node become `parent.`. Expressions cannot reach
-into a subnet by path, so nothing outside can name the old node. `SketchDocument::load` runs it for version 3 files
-(`objecttree::absorbOldXforms`), paste runs it on what it pastes, and `loadNotes()` (logged by `DocumentsController` on open) holds those
-notes and jitnodes' `loadWarnings()`. `objectXformRef`, `SelectionModel::Role::ObjectXform`, the timeline rows, duplicate and ungroup take
-the object itself. Python: `Object.node` is the object's own node (for keys on its transform). The sample `layersAndGroups.curvy` stays a
-version 3 file so its conversion is tested on load; `layersAndGroupsDamaged.curvy` was rewritten as version 4 (a missing merge, a shown
-line instead of the merge). Tests: curvyTests 1949 pass, 2 skipped; jitnodesTests 356 pass.
+**Done 2026-12-15 (uncommitted).** `ObjectNode` holds only its merge, the display node; the object node is the transform every edit, key
+and expression goes to (`objectXformRef`, `SelectionModel::Role::ObjectXform`, timeline rows, duplicate, ungroup); Python `Object.node`.
+A converter was written first and then removed with the no-compatibility rule; before removing it, it resaved the repo's version 3
+files once (`Resources/samples`: 1-strokecurvy, layersAndGroups, lots-o-shapes, perf1, perf2, timelineDemo; `tests/data/largeDocument`),
+whose one transform expression (timelineDemo's `rot: frame * 4`) moved onto its layer. `layersAndGroupsDamaged` was rewritten by its
+generator test. Files older than version 4 are refused, naming their version (older or newer). `skyDreamer.curvy` (version 2) and
+`tests/data/skyDreamerV1.curvy` (version 1), which this build could not read before DG-36 either, were deleted (owner): they are made of v1
+node types (`curvyPath`, `curvyTransform`, `curvyEffect`, `curvyShape`, `curvyBaseLayer`) that v2 no longer has, so there was no easy
+conversion. No version 1 reader test exists any more.
 
 ### DG-37 Shapes become objects
 
@@ -102,44 +101,77 @@ line instead of the merge). Tests: curvyTests 1949 pass, 2 skipped; jitnodesTest
   one), its looks, wired to the child display node. The object transform starts as identity.
 - Made this way by `addShape` (and so `addCircle`), `addPath`, `addStroke`, Freehand, duplicate, paste, Convert to Path; the Python
   `add_*` calls.
-- Load: a version 3 file's shape chains are each wrapped in a shape object, keeping node names (the object takes the shape's name; the
-  inner nodes keep theirs), keys and expressions; references from outside into a chain are rewritten to the new path, logged.
 - **Strokes:** the object transform is after the looks, the local transform before them. So in Object mode scaling a shape scales its
   stroke, as a group does; in Local mode it does not. Update the strokes section of `docs/architecture.md`.
 - What each view shows: the Outline panel lists shapes as before (a shape object is a row, not a folder, unless it holds more than one
   thing that draws: decide in the step and say what was chosen); the graph view shows the shape object, double-click enters it.
-- **Cost:** every stroke is now a subnet. Before going further, measure cook time and memory for 1,000 and 10,000 freehand strokes before
-  and after (DG-33's smoke test, extended). If a subnet per shape is too slow, stop and report with numbers: a lighter path (skipping
+- **Cost:** every stroke is now a subnet. v1 hit subnet costs moving to the graph (`docs/dg04-layers-subnets.md`, S0 spike and S4 trial;
+  `docs/sync-performance-review.md`): read them first. Before DG-37, slim the object node (DG-35 measured 12.4 KB per curvyObject and 2.7 KB
+  per Network: make an empty or simple object's internals lazy) and make an add cost what it touched (addShape takes two full snapshots and a
+  compare, ~1.9 ms at 2000 shapes: reuse the previous snapshot's text or `Network::touchedSince`). Then measure cook time and memory for 1,000 and 10,000 freehand strokes before
+  and after (DG-33's smoke test, extended; `test_shapeobjectperf`). If a shape object still costs more than about 5 KB, or a subnet per shape is too
+  slow, stop and report with numbers: a lighter path (skipping
   the child network's overhead when it is a plain chain) is a separate step.
-- Tests: all shape tests (ED, TC-12 and TC-13, picking, marquee, clipboard, Python) pass in what they check; conversion of a version 3 file
-  with keyed, expression-driven shapes draws the same at every frame.
+- Tests: all shape tests (ED, TC-12 to TC-14, picking, marquee, clipboard, Python) pass in what they check. The repo's sample and test files
+  are rebuilt as shape objects.
 
-**Memory before this step (measured 2026-12-15, `test_shapeobjectperf.cpp`, x64-release, 2000 shapes).** Where a `curvyObject`'s
-memory went, counted by allocations: each child `Network` made its own `KernelCompiler` and `ThreadPool` (unused: a child uses its
-parent's), the `transform` node parsed its wrangle into its own `KernelSpec` (4.6 KB in 47 allocations), the network's empty
-`unordered_map`s cost 184 B each, and the inner `object:xform` node was a whole transform node. What was cut, in jitnodes: a root
-network makes its compiler and pool on first use and a child never makes them; the transform kernel spec is one shared static;
-`referrers_` and `suffixHint_` are `std::map`; a merge of one input hands the geometry on instead of copying it; and DG-36 removed
-the inner node.
+**Status 2026-12-15: stopped at the cost gate (DG-37 not started).** Measured with `test_shapeobjectperf` (x64-release; live heap bytes,
+which unlike private memory leave out freed blocks). Done first, all uncommitted:
+- The ~50 KB per group was three things. `objecttree::setMergeInputs` unwired and rewired every input to append one (an add was O(n):
+  156 ms at 2000 groups in one layer); it now keeps the leading inputs in place. Undo steps held 475 KB each, because a step that changed a
+  level of subnets copied every subnet's child snapshot and every block; unchanged ones are now shared (jitnodes `snapshotNetwork`,
+  `SnapshotNodes::shareUnchanged`, a shared asset-instance list), and the document bases its next snapshot on the last committed one. And a
+  snapshot walked every subnet each step: a change inside a subnet is now logged in the parent's touch log as a touch of the subnet node
+  (`Network::noteTouched`, not during a cook), and adds and removes take the incremental path too (a size check falls back to a full walk).
+  Last, `Node::clone` (the undo state) no longer builds a subnet's child graph (an `ObjectNode`'s merge). At 2000 groups in one layer an
+  add now takes 0.14 ms and keeps 12.8 KB of undo; a snapshot after an add takes 0.035 ms (was 0.77).
+- Edit times: the 1.1 / 1.57 / 1.83 ms medians were 20 edits in a heap swollen by those snapshots. Over 200 edits the cook is the merges
+  concatenating the layer's 200 shapes and the 10 layers; the edited shape's own nodes take microseconds. Now 0.52 ms (chain) against
+  0.52 ms (container) at 2000 shapes.
 
-| Measure | DG-35 | jitnodes cuts | DG-36 too |
+Freehand strokes (`DISABLED_freehandStrokes`: `addPath` of fitted cubic controls, a stroke look, 10 layers; "container" puts each in a
+group, which is what a shape object costs):
+
+| | 1,000 chain | 1,000 container | 10,000 chain | 10,000 container |
+|---|---|---|---|---|
+| nodes | 2,042 | 4,022 | 20,042 | 40,022 |
+| live per stroke (undo cleared) | 11.5 KB | 23.6 KB | 11.1 KB | 23.0 KB |
+| add, median / last 100 | 0.025 / 0.029 ms | 0.038 / 0.043 ms | 0.10 / 0.21 ms | 0.13 / 0.30 ms |
+| first cook | 5.6 ms | 10.6 ms | 102 ms | 155 ms |
+| edit+cook median | 0.19 ms | 0.20 ms | 2.09 ms | 2.10 ms |
+| undo step+cook / undo+cook | 0.31 / 0.21 ms | 0.44 / 0.20 ms | 2.34 / 1.98 ms | 2.70 / 2.05 ms |
+| save / load | 64 / 112 ms | 93 / 202 ms | 684 ms / 1.9 s | 966 ms / 3.6 s |
+
+Time passes; memory does not: a shape object adds about 12 KB per stroke (the object node with its child network and merge, 6.0 KB, and
+its clone in the document's undo base, 6.0 KB), against the gate of about 5 KB. Where it goes, per instance (each counted live and again
+in the undo base): a node's seven `std::map` / `std::set` members allocate even when empty on MSVC (about 0.6 KB a node, any type: an
+empty `merge` costs 1.1 KB); a subnet's child `Network` (0.6 KB, and an empty one stays in its clone); the object's 11 parameters each
+with their own copy of their declared tags (the blend `choices:` text is long); the merge, which a shape object of one chain does not need.
+Ways down, for the owner to choose: (1) node containers that do not allocate when empty (helps every node, chains too); (2) declared tags
+shared per type; (3) a lazily made child network, none in a clone; (4) a shape object without a merge, its display node the chain's last
+node (the plan's "lighter path"). (1) to (3) are jitnodes changes that keep the model; (4) changes what DG-37 builds.
+
+**All four done 2026-12-15 (owner: "do all four"; uncommitted).** (1) `jitnodes::LazyContainer` for six of a node's maps and sets and
+four of a network's, and the touch log a vector; (2) a float parameter's tags are an interned shared list; (3) `SubnetNode` makes its child
+network on attach or first edit, and a clone has none; (4) a shape object is an `ObjectNode` tagged `shape` (reserved, like `layer`) with no
+merge, its display node the chain's end: `validate` / `repair` know it, and `objecttree::makeShape` turns an object whose merge holds one
+chain into one. Nothing makes shape objects yet (that is DG-37); the measurement turns each stroke's group into one.
+
+| 10,000 freehand strokes | chain | container (group each) | shape object each |
 |---|---|---|---|
-| `Network` (one thread) | 2.6 KB | 0.6 KB | 0.6 KB |
-| `transform` node | 5.7 KB | 1.8 KB | 1.2 KB |
-| `curvyObject` node (empty) | 14.2 KB (12.4 before DG-35) | 7.1 KB | 3.5 KB |
-| empty group through `addGroup` | 74.6 KB | 69.7 KB | 55.1 KB |
-| the same, undo cleared, per group | 124.1 KB | 107.5 KB | 98.0 KB |
-| container layout: nodes | 13366 | 13366 | 11356 |
-| container: load / loaded / cooked after | 773 ms / 97 MB at rest | 849 ms / +52 MB / +32 MB | 783 ms / +48 MB / +13 MB |
-| container: edit+cook median | 1.1 ms | 1.57 ms | 1.83 ms |
-| chain layout: load / loaded / cooked after | 432 ms / 54 MB at rest | 393 ms / +32 MB / +15 MB | 393 ms / +29 MB / +17 MB |
-| chain: edit+cook median | 0.6 ms | 1.14 ms | 0.78 ms |
+| live per stroke (undo cleared) | 7.6 KB (was 11.1) | 14.6 KB (was 23.0) | 13.5 KB |
+| edit+cook median | 2.02 ms | 2.79 ms | 2.35 ms |
+| undo step+cook / undo+cook (one sample) | 2.5 / 2.3 ms | 2.6 / 2.1 ms | 4.0 / 3.4 ms |
+| first cook | 99 ms | 189 ms | 163 ms |
+| add, median / last 100 | 0.10 / 0.18 ms | 0.15 / 0.57 ms | 0.15 / 0.55 ms |
+| save / load | 0.7 / 2.2 s | 1.2 / 4.6 s | 1.4 / 3.5 s |
 
-The small per-node figures move by a few hundred bytes between runs (heap noise: `curvyFill` read 0.5 then 1.7 KB with no change to
-it), and the edit+cook times by tenths of a millisecond; the large ones are steady. The container layout (a subnet per shape) now
-costs 61 MB loaded and cooked against the chain's 46 MB, where it was 84 against 47. What is left per group is not in the node: an
-empty group made through `addGroup` costs 55 KB of which the node is 3.5 KB. The other ~50 KB is spent by the document around the
-node and has not been traced yet; trace it before DG-37 decides whether a subnet per shape is affordable.
+At 1,000 strokes: chain 7.95 KB, shape 14.1 KB per stroke; edit 0.19 / 0.20 ms. A shape object now adds **5.9 KB** per stroke (6.1 at
+1,000), down from 12, just above the gate's "about 5 KB"; a stroke as a shape object costs less in all than a chain stroke did before these
+cuts (11.1 KB). Of the 5.9 KB: the object node live (472 bytes, its child network 592 bytes and the network's tables, its 11 float
+parameters in a map) and its clone in the undo base (1.9 KB, mostly those 11 map entries). Load is 1.6 times the chain's. Further ways
+down, not done: float parameters in a flat vector instead of a map (every node gains); the transform parameters stored only when not the
+identity. Waiting for the owner: go on with DG-37 at this cost, or cut more first.
 
 ### DG-38 Finding what to change from a pick
 
@@ -202,8 +234,8 @@ Run `python tools/projectTracker.py nextId DG` first (DG-35 on 2026-12-15); no `
 
 ```
 python tools/projectTracker.py add --id DG-35 --area "Document & graph" --item "jitnodes SubnetNode: built-in object transform (transform params and offset), per-type switch, off for loops (docs/object-transform-plan.md)" --status "Not Started" --notes "2026-12-15: planned with the owner (Houdini model)."
-python tools/projectTracker.py add --id DG-36 --area "Document & graph" --item "Layers and groups use the subnet's own transform; object:xform node removed; file version 4 converts version 3" --status "Not Started" --notes "2026-12-15: planned."
-python tools/projectTracker.py add --id DG-37 --area "Document & graph" --item "Shapes become shape objects (subnets): addShape, Freehand, paste, conversion on load; measure cost per shape first" --status "Not Started" --notes "2026-12-15: planned."
+python tools/projectTracker.py add --id DG-36 --area "Document & graph" --item "Layers and groups use the subnet's own transform; object:xform node removed; file version 4 (older files refused, samples rebuilt)" --status "Not Started" --notes "2026-12-15: planned."
+python tools/projectTracker.py add --id DG-37 --area "Document & graph" --item "Shapes become shape objects (subnets): addShape, Freehand, paste; slim the object node and measure cost per shape first" --status "Not Started" --notes "2026-12-15: planned."
 python tools/projectTracker.py add --id DG-38 --area "Document & graph" --item "Resolve a pick to its object transform or its last local transform node (created on first change); ED-06 uses it" --status "Not Started" --notes "2026-12-15: planned."
 python tools/projectTracker.py add --id DG-39 --area "Document & graph" --item "Select tool Object / Local mode, toggle key, default from the workspace (Draw: Local, Animate: Object)" --status "Not Started" --notes "2026-12-15: planned."
 python tools/projectTracker.py add --id DG-40 --area "Document & graph" --item "Point edits: jitnodes edit node for Direct Select (later)" --status "Not Started" --notes "2026-12-15: planned, detail later."
