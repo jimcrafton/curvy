@@ -85,10 +85,25 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   that do not change, sets plain ones, rewrites keyed ones as keys at the same times with the same easing (slopes by finite difference),
   else as a key on every frame, and checks the result at every sample; a value with an expression that would change, or a failed check,
   refuses the item and changes nothing. ED-04's group and ungroup use the same routine through `carryItem` (`src/document/sketchgroups.cpp`): moving an item from parent Q to parent P keeps what it draws with the relative matrix R(t) = (P's content to document)^-1 x (Q's content to document) (`contentToDocumentAt`); a static R goes into the item's offset (offset x R in drawing order), an animated one goes through `rewriteTransform` with the ancestors' key times. `moveItemsInto` does the carry as one live edit, then copies, removes and pastes the items (`pasteCopiedItems` without re-placing them) and merges the steps; `groupItems` is addGroup, moveItemsInto and a reorder; `ungroup` carries with R = G before it moves the group's contents out. `brokenReferences` (and ungroup's own check) refuses expressions that would read something else across the move. What reads a transform's matrix by hand
-  includes the offset: `DimensionEditor::fromNode` (and its decomposition takes the offset back out), `pivotCentre`, `moveItemBy` (a move
-  is applied before the offset, so the step goes back through it). The Transform panel shows the offset under the note with Zero / Move /
+  includes the offset: `DimensionEditor::fromNode` (and its decomposition takes the offset back out), `pivotCentre`, and ED-06's
+  transforms below. The Transform panel shows the offset under the note with Zero / Move /
   Rotate / Scale and, while there is one, Extract and Reset; the `transform.*` commands do the same for the selection and put refusals in
   the message log.
+- **Moving, scaling and rotating items** (ED-06, `src/document/itemtransformsession.cpp`): `SketchDocument::transformItems(nodes, M,
+  description)` takes a matrix M in document space. For each top item (read as `removeItems` reads them, locked ones skipped) with
+  values V, offset O and parent content-to-document matrix P (`contentToDocumentAt`), the new values are decompose(V x O x P x M x P^-1 x
+  O^-1) in drawing order, with the pivot kept and the rotation nearest the old one; only the values that change are written
+  (`writeGraphFloat`, so keys and auto-key behave as any edit), and a value to change that has an expression refuses everything.
+  `ItemTransformSession` (begin / preview / commit / cancel, a plain class the Select tool and `transformItems` own by value) is the live
+  form: `begin` snapshots the graph and reads each item (`readItemTarget`, which gives a shape its local transform and centres an
+  identity pivot), each `preview` solves from what was read (`solveItemTarget`, then `writeItemTarget`, which also puts back a value an
+  earlier preview changed), `commit` records one step from the snapshot, `cancel` restores it. `moveItemBy` (duplicate, paste) is the
+  same solve for a translation, without a step.
+- **Strokes and transforms.** A shape's local transform sits right after its generator, before its fill and stroke, so scaling a shape
+  (a handle drag, `scale_items`) scales its path and keeps its stroke width. A layer's or group's transform comes after the looks of
+  what it holds, so scaling a group scales its strokes with everything else. ED-06 keeps both as they are; a choice to scale strokes
+  with shapes, or to write a live shape's size instead of its transform (decision 6 of `docs/editing-and-shapes-plan.md`, TC-16), would be
+  an option on top.
 - After a graph change `graphChanged()` marks the document modified, updates its views and fires `onGraphChanged`. Other events:
   `onTimeMoved`, `beforeRemove` / `afterRemove` (`GraphDocument`), `onGuidesChanged`, `onTimelineChanged`, `onTraceChanged`,
   `onPalettesChanged` (`SketchDocument`). Views subscribe to these; nothing refreshes a view by hand.
@@ -108,7 +123,11 @@ A tool derives from `Tool` (`ui/tools/tool.h`): `id` / `title`, `activate` / `ca
 callbacks) and changes the document through the same operations scripts use, so each finished gesture is one undo step (for example
 `TraceRectTool::inputUp` calls `addTraceItem`, the freehand tool `addPath`). `ToolRegistry` holds the tools and the current one;
 `CanvasInputController` makes them and registers their commands (`tool.*`). The list of tools and their keys is `tool-index.md`; the
-design is `tools.md`.
+design is `tools.md`. A tool may give the cursor (`cursorAt`, asked after each `inputMove`; `CanvasView::setPointer` shows it over a
+guide's own). The Select tool owns its gesture state (press, drag, handle, the nudge run) and an `ItemTransformSession`; its box handles
+and their drag arithmetic are free functions in `ui/tools/boxhandles.h`, shared with `TraceSelectTool`. Nudges merge by depth, time and
+step name (`UndoStack::mergeSince`); an Alt-drag duplicates, moves the copies, merges the two steps and tells `DuplicateController`
+(`ToolContext::duplicatedByDrag`, `DuplicateController::remember`) so Ctrl+D repeats it.
 
 ## 7. Commands and keys
 

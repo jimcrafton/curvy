@@ -69,7 +69,7 @@ each layer/group subnet has its own). Python names a node by a `PyNode` (a point
 
 Each mutating `Document` or `Object` method calls one `SketchDocument` / `GraphDocument` operation, and each of those is one undo step (the
 document already says so in its header comments). The wrapper adds no undo logic of its own. `doc.undo()`, `redo()`, `can_undo()` and
-`can_redo()` go to the document's `UndoStack`.
+`can_redo()` go to the document's `UndoStack`; `doc.undo_description` is the name of the step Ctrl+Z would undo (empty when none).
 
 ### One script, one undo step
 
@@ -213,6 +213,10 @@ items, and raises `RuntimeError` for damaged text, for shapes or groups without 
 ## Grouping: `doc.group_items(items)`, `doc.move_items_into(items, parent)`, `Object.ungroup()`
 
 ED-04 (`SketchDocument::groupItems`, `moveItemsInto`, `ungroup`). `doc.group_items(items)` is Ctrl+G: shapes (any node of one) and groups go into a new group in the topmost item's layer or group, where that item was, and it returns the group (`Object`). `doc.move_items_into(items, parent)` moves them into the layer or group `parent`, on top of what it holds; items already there stay; it returns the moved items (a shape's generator node, an `Object` for a group). `Object.ungroup()` replaces the group by its items and returns them (a shape's last node, an `Object` for a group). Each is one undo step and keeps what every item draws on every frame: the change of space goes into the items' transform offsets (into a group whose transform is G the offset becomes G^-1 x offset; out of it G x offset), an animated group rewrites their values. A refusal raises `RuntimeError` with the reason and changes nothing: layers, nothing to group, a locked parent, a parent scaled to nothing, an expression that would read something else afterwards, an item that cannot keep its place.
+
+## Moving, scaling and rotating items: `doc.transform_items(items, matrix)`, `doc.move_items(items, dx, dy)`, `doc.scale_items(items, sx, sy, about=None)`, `doc.rotate_items(items, degrees, about=None)`, `doc.items_box(items)`
+
+ED-06 (`SketchDocument::transformItems`). All four go through `transform_items`, which is what the Select tool's drags, handles and nudges do: the matrix `(a, b, c, d, e, f)` is in document space (x' = a x + c y + e, y' = b x + d y + f), and each item (a shape, any node of its chain standing for it; a group; a layer) gets new values on its own transform so that it is drawn through the matrix, through whatever rotated or scaled layers and groups are around it. A shape without a local transform is given one; pivots and offsets stay. Values are written at the current time as any edit is (a keyed value gets a key there, everything does with auto-key on). Each call is one undo step ("Move", "Scale", "Rotate", "Transform"), inside the script's own step; locked items are left. They return `(changed, skipped)`. `move_items` moves by (dx, dy) in document units; `scale_items` and `rotate_items` work about `about` (x, y), by default the centre of the items' box; degrees turn clockwise on the page (y points down). A shape scaled keeps its stroke width, a group or layer scales its strokes (docs/architecture.md, "Strokes and transforms"). `RuntimeError` with the reason when a value that would change is driven by an expression or the matrix scales to nothing; `ValueError` for a matrix that is not six numbers. `doc.items_box(items)` is the box `(x0, y0, x1, y1)` of what the items draw (paths, not strokes), or None.
 
 ## Transform offsets: `doc.transform_offset(item)`, `doc.zero_transforms(items, part='all')`, `doc.extract_offsets(items)`, `doc.reset_offsets(items)`
 

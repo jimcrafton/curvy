@@ -1,10 +1,12 @@
 #pragma once
 
 #include "curvy/document/inputstroke.h"
+#include "curvy/document/noderef.h"
 #include "curvy/services/settings.h"
 #include "curvy/document/toolevent.h"
 
 #include <blend2d/blend2d.h>
+#include <newui/cursor.h>
 #include <newui/delegate.h>
 #include <newui/geometry.h>
 
@@ -12,6 +14,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -72,6 +75,8 @@ namespace curvy {
         std::function<void(const std::string&)> editInputAsset;   // shows the library graph with the subnet of this input asset type selected
         // Opens the perspective setup picker; the host gives the chosen kind (1..3 points) and variant (1..3) to the Perspective tool's setUp.
         std::function<void()> pickPerspective;
+        // The Select tool's Alt-drag made these copies, now (dx, dy) from their originals, as one undo step (DuplicateController::remember).
+        std::function<void(const std::vector<NodeRef>& copies, float dx, float dy)> duplicatedByDrag;
     };
 
     // A canvas tool: it owns its gesture state, turns input into document or selection changes and paints its own overlay. The controller
@@ -108,6 +113,8 @@ namespace curvy {
 
         // Drawn over the canvas, in its pixels, after the selection outline.
         virtual void paintOverlay(BLContext&) const {}
+        // The cursor for the pointer at `event` (asked on every move, after inputMove); none leaves the canvas's own.
+        virtual std::optional<newui::CursorKind> cursorAt(const ToolEvent&) const { return std::nullopt; }
 
         virtual std::vector<ToolOption> options() { return {}; }
         // True when the card is about what the tool has chosen (a picture's size): it stays open while the tool is current, a press on the

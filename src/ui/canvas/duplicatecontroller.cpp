@@ -71,6 +71,19 @@ namespace curvy {
         return result;
     }
 
+    void DuplicateController::remember(const std::vector<NodeRef>& copies, float dx, float dy) {
+        forget();
+        if (copies.empty()) {
+            return;
+        }
+        copies_ = copies;
+        selected_ = sorted(selection_.items());
+        dx_ = dx;
+        dy_ = dy;
+        depth_ = document_.undoStack().depth();
+        tracking_ = readTransforms(transforms_);
+    }
+
     bool DuplicateController::readTransforms(std::vector<std::map<std::string, float>>& out) {
         out.clear();
         for (const NodeRef& copy : copies_) {

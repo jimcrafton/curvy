@@ -640,6 +640,49 @@ TEST(ScriptModule, itemsAreGroupedMovedIntoAGroupAndUngroupedInPlace) {
                              "refused layers cannot be grouped\n");
 }
 
+TEST(ScriptModule, itemsAreMovedScaledRotatedAndTransformedInDocumentSpace) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Transforms", 200.0f, 200.0f);
+    const auto result = runOn(document, "a = doc.add_layer('A')\n"
+                                        "c = a.add_circle(20, 20, 10)\n"
+                                        "box = lambda: tuple(round(v, 2) for v in doc.items_box([c]))\n"
+                                        "print(doc.move_items([c], 30, 5), box())\n"
+                                        "print(doc.scale_items([c], 2, 1), box())\n"
+                                        "print(doc.scale_items([c], 0.5, 1, about=(30, 25)), box())\n"
+                                        "doc.rotate_items([c], 90)\n"
+                                        "print(round(doc.shape_transform(c)['rot'], 3), box())\n"
+                                        "print(doc.transform_items([c], (1, 0, 0, 1, -40, 0)), box())\n"
+                                        "a.locked = True\n"
+                                        "print(doc.move_items([c], 1, 1))\n"
+                                        "a.locked = False\n"
+                                        "try:\n"
+                                        "    doc.scale_items([c], 0, 1)\n"
+                                        "except RuntimeError as e:\n"
+                                        "    print('refused', e)\n"
+                                        "try:\n"
+                                        "    doc.transform_items([c], (1, 0, 0))\n"
+                                        "except ValueError as e:\n"
+                                        "    print('bad', e)\n"
+                                        "print(doc.items_box([]))\n");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "(1, 0) (40.0, 15.0, 60.0, 35.0)\n"
+                             "(1, 0) (30.0, 15.0, 70.0, 35.0)\n"
+                             "(1, 0) (30.0, 15.0, 50.0, 35.0)\n"
+                             "90.0 (30.0, 15.0, 50.0, 35.0)\n"
+                             "(1, 0) (-10.0, 15.0, 10.0, 35.0)\n"
+                             "(0, 1)\n"
+                             "refused the transform would scale the selection to nothing\n"
+                             "bad a matrix is six numbers (a, b, c, d, e, f)\n"
+                             "None\n");
+
+    const curvy::NodeRef layer = document.childrenOf().front();
+    document.transformItems(document.itemsOf(layer), jitnodes::Matrix2D::translation(1.0, 0.0), "Move");
+    const auto described = runOn(document, "print(doc.undo_description)\n");
+    ASSERT_TRUE(described.ok) << described.error;
+    EXPECT_EQ(described.output, "Move\n");
+}
+
 TEST(ScriptModule, aScriptThatFailsMidwayStillMakesOneStep) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();
@@ -785,9 +828,9 @@ TEST(ScriptModule, shapesAreLiveGeneratorsAndToPathMakesTheirPointsEditable) {
                               "    print('refused', e)\n");
     ASSERT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output, "['rect', 'ellipse', 'polygon', 'star', 'circle']\n"
-                             "rect None 12\n"
+                             "rect None 24\n"
                              "24\n"
-                             "Spark 42\n"
+                             "Spark 84\n"
                              "[100.0, 80.0]\n"
                              "refused True\n"
                              "geometry (1.0, 1.0) True\n"
@@ -807,7 +850,7 @@ TEST(ScriptModule, curvedShapesAreCubicAndTheCountsAreChecked) {
                         "print(len(doc.points(r)), doc.is_curve(r))\n"
                         "print(len(doc.points(s)), doc.is_curve(s))\n");
     EXPECT_TRUE(result.ok) << result.error;
-    EXPECT_EQ(result.output, "12 True True\n24 True\n12 True\n") << "live generators: a plain rect is four straight cubic sides";
+    EXPECT_EQ(result.output, "12 True True\n24 True\n24 True\n") << "live generators: a rect is 24 points with or without a corner radius";
 
     EXPECT_FALSE(runOn(document, "doc.add_layer().add_path([(0, 0), (1, 1), (2, 2)], curve=True)").ok);
     EXPECT_FALSE(runOn(document, "doc.add_layer().add_path([(0, 0)])").ok);

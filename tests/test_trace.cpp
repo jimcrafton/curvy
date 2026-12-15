@@ -1378,7 +1378,7 @@ TEST_F(TraceSelectToolTest, anEdgeHandleScalesOneSideWhenTheLockIsOffAndEscapeDr
 TEST_F(TraceSelectToolTest, theRotateKnobTurnsTheSelectionAboutTheCentreOfItsBox) {
     drag(150.0, 100.0, 150.0, 100.0);
     ASSERT_EQ((std::vector<std::size_t>{0}), tool().selection());
-    const double knobY = 100.0 - curvy::TraceSelectTool::kRotateOffset / double(canvas().zoom());
+    const double knobY = 100.0 - curvy::boxhandles::kRotateOffset / double(canvas().zoom());
     ASSERT_TRUE(tool().handleAt(BLPoint(150.0, knobY)).rotate);
     // The box centre is (150, 140); the knob is straight above it, so a drag to the right of the centre is a quarter turn clockwise.
     drag(150.0, knobY, 250.0, 140.0);

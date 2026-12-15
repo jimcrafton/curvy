@@ -118,6 +118,7 @@ namespace curvy {
         context.selectSimilar = [this]() { commands_.run("select.similar"); };
         context.editInputAsset = [this](const std::string& type) { onEditInputAsset(*this, type); };
         context.strokeRecorded = [this](const StrokeData& stroke) { onStrokeRecorded(*this, stroke); };
+        context.duplicatedByDrag = [this](const std::vector<NodeRef>& copies, float dx, float dy) { duplicate_->remember(copies, dx, dy); };
         context.pickPerspective = [this]() {
             // Called from the Setup button of the options card, whose close deletes that button, so while the run loop is pumping the work
             // waits until the click handler has returned.
@@ -793,7 +794,6 @@ namespace curvy {
 
     SyncReturn CanvasInputController::mouseMoved(const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
         CanvasView& canvas = context_.canvas;
-        canvas.setPointer(pt);
         if (panning_) {
             if ((buttons & (mbmRightButton | mbmLeftButton)) != 0) {
                 canvas.panBy(pt.x - pointer_.x, pt.y - pointer_.y);
@@ -810,6 +810,7 @@ namespace curvy {
                 zooming_ = false;
             }
         }
+        std::optional<CursorKind> toolCursor;
         if (guideDrag_->active()) {
             if ((buttons & mbmLeftButton) != 0) {
                 guideDrag_->move(canvas, pt);
@@ -817,8 +818,13 @@ namespace curvy {
                 guideDrag_->cancel(canvas);
             }
         } else if (tools_.current() != nullptr && !panning_ && !zooming_) {
-            tools_.current()->inputMove(toolEvent(pt, buttons, keys, false));
+            const ToolEvent event = toolEvent(pt, buttons, keys, false);
+            tools_.current()->inputMove(event);
+            if (context_.model.documentOpen() && !isGraphShown() && !isRingOpen()) {
+                toolCursor = tools_.current()->cursorAt(event);
+            }
         }
+        canvas.setPointer(pt, toolCursor);
         setPointer(pt);
         onPointerMoved(*this, pt, buttons, keys);
         return SyncReturn::Handled;

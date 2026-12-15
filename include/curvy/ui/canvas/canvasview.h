@@ -10,6 +10,8 @@
 
 #include <cstdint>
 #include <functional>
+#include <newui/cursor.h>
+
 #include <optional>
 
 namespace curvy {
@@ -65,9 +67,10 @@ namespace curvy {
         // the artwork. Visible rulers cover a strip of rulers::kThickness pixels of the view.
         bool rulersVisible() const { return rulersVisible_; }
         void setRulersVisible(bool visible);
-        // The pointer's place on the canvas (its own pixels), shown as a marker on both rulers; only the rulers repaint.
+        // The pointer's place on the canvas (its own pixels), shown as a marker on both rulers; only the rulers repaint. The cursor is
+        // `toolCursor` when given (the current tool's), else a guide's resize cursor over a guide, else the arrow.
         // @reflect ignore=true
-        void setPointer(const newui::Point& viewPoint);
+        void setPointer(const newui::Point& viewPoint, std::optional<newui::CursorKind> toolCursor = std::nullopt);
         // @reflect ignore=true
         rulers::Region rulerAt(const newui::Point& viewPoint) const;
         // The guide near a view point (within `tolerancePx`; the rulers' own strips never hit one): the nearest, the last added on a tie. None

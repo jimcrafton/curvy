@@ -832,6 +832,48 @@ namespace curvy {
             return look;
         }
 
+        std::vector<NodeRef> itemRefs(SketchDocument& doc, const py::iterable& items) {
+            std::vector<NodeRef> refs;
+            for (const py::handle item : items) {
+                refs.push_back(refOf(doc, py::reinterpret_borrow<py::object>(item)));
+            }
+            return refs;
+        }
+
+        jitnodes::Matrix2D matrixFrom(const py::sequence& values) {
+            if (py::len(values) != 6) {
+                throw py::value_error("a matrix is six numbers (a, b, c, d, e, f)");
+            }
+            return jitnodes::Matrix2D{values[0].cast<double>(), values[1].cast<double>(), values[2].cast<double>(),
+                                      values[3].cast<double>(), values[4].cast<double>(), values[5].cast<double>()};
+        }
+
+        jitnodes::Matrix2D aroundPoint(const jitnodes::Matrix2D& m, const BLPoint& at) {
+            return jitnodes::Matrix2D::translation(-at.x, -at.y).then(m).then(jitnodes::Matrix2D::translation(at.x, at.y));
+        }
+
+        // `about` as (x, y), or the centre of the items' box when it is None.
+        BLPoint aboutPoint(const ScriptDocument& d, const py::iterable& items, const py::object& about) {
+            if (!about.is_none()) {
+                const py::sequence point = about.cast<py::sequence>();
+                if (py::len(point) != 2) {
+                    throw py::value_error("about is a point (x, y)");
+                }
+                return BLPoint(point[0].cast<double>(), point[1].cast<double>());
+            }
+            double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
+            if (!d.get().itemsBox(itemRefs(d.get(), items), x0, y0, x1, y1)) {
+                throw std::runtime_error("the items draw nothing, so they have no centre: give `about`");
+            }
+            return BLPoint((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+        }
+
+        py::tuple transformItemsBy(const ScriptDocument& d, const py::iterable& items, const jitnodes::Matrix2D& m, const std::string& description) {
+            SketchDocument& doc = d.get();
+            const SketchDocument::TransformResult result = doc.transformItems(itemRefs(doc, items), m, description);
+            return py::make_tuple(result.changed, result.skipped);
+        }
+
         // A generator shape on top of `o` (SketchDocument::addShape); returns the last node of its chain.
         py::object addShapeTo(const ScriptObject& o, const std::string& type, const std::map<std::string, float>& params, const OptionalRgba& fill,
                               const OptionalRgba& stroke, float strokeWidth, const std::string& name) {
@@ -1291,6 +1333,39 @@ namespace curvy {
                      "whose transform is G each item's offset becomes G^-1 x offset (an animated G rewrites their values). One undo step; "
                      "returns the moved items (a shape's generator, an Object for a group). RuntimeError with the reason (a locked parent, one "
                      "scaled to nothing, a layer among the items, an expression would break).")
+                .def("transform_items", [](const ScriptDocument& d, const py::iterable& items, const py::sequence& matrix) {
+                         return transformItemsBy(d, items, matrixFrom(matrix), "Transform");
+                     }, py::arg("items"), py::arg("matrix"),
+                     "Transforms shapes (any node of one stands for it), groups and layers by `matrix` (a, b, c, d, e, f) in document space "
+                     "(x' = a x + c y + e, y' = b x + d y + f), as the Select tool's drags do: each item's transform gets new values, through "
+                     "the layers and groups around it; a keyed value gets a key at the current time. One undo step; locked items are left. "
+                     "Returns (changed, skipped). RuntimeError when a value to change is driven by an expression or the matrix scales to nothing.")
+                .def("move_items", [](const ScriptDocument& d, const py::iterable& items, double dx, double dy) {
+                         return transformItemsBy(d, items, jitnodes::Matrix2D::translation(dx, dy), "Move");
+                     }, py::arg("items"), py::arg("dx"), py::arg("dy"),
+                     "Moves the items by (dx, dy) in document units, as a drag on the canvas does (transform_items). Returns (changed, skipped).")
+                .def("scale_items", [](const ScriptDocument& d, const py::iterable& items, double sx, double sy, const py::object& about) {
+                         const BLPoint at = aboutPoint(d, items, about);
+                         return transformItemsBy(d, items, aroundPoint(jitnodes::Matrix2D::scaling(sx, sy), at), "Scale");
+                     }, py::arg("items"), py::arg("sx"), py::arg("sy"), py::arg("about") = py::none(),
+                     "Scales the items by (sx, sy) about the point `about` (x, y), by default the centre of their box (their paths, not their "
+                     "strokes). A shape keeps its stroke width; a group or layer scales its strokes. Returns (changed, skipped).")
+                .def("rotate_items", [](const ScriptDocument& d, const py::iterable& items, double degrees, const py::object& about) {
+                         const BLPoint at = aboutPoint(d, items, about);
+                         constexpr double kRadians = 3.14159265358979323846 / 180.0;
+                         return transformItemsBy(d, items, aroundPoint(jitnodes::Matrix2D::rotation(degrees * kRadians), at), "Rotate");
+                     }, py::arg("items"), py::arg("degrees"), py::arg("about") = py::none(),
+                     "Rotates the items by `degrees` (clockwise on the page, y pointing down) about the point `about` (x, y), by default the "
+                     "centre of their box. Returns (changed, skipped).")
+                .def("items_box", [](const ScriptDocument& d, const py::iterable& items) -> py::object {
+                         double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
+                         if (!d.get().itemsBox(itemRefs(d.get(), items), x0, y0, x1, y1)) {
+                             return py::none();
+                         }
+                         return py::make_tuple(x0, y0, x1, y1);
+                     }, py::arg("items"),
+                     "The box (x0, y0, x1, y1) of what the items draw, their paths without their strokes, in document units; None when they "
+                     "draw nothing.")
                 .def("transform_offset", [](const ScriptDocument& d, const py::object& item) {
                          const jitnodes::Matrix2D m = d.get().transformOffset(refOf(d.get(), item));
                          return py::make_tuple(m.a, m.b, m.c, m.d, m.e, m.f);
@@ -1974,6 +2049,8 @@ namespace curvy {
 
                 .def("can_undo", [](const ScriptDocument& d) { return d.get().undoStack().canUndo(); })
                 .def("can_redo", [](const ScriptDocument& d) { return d.get().undoStack().canRedo(); })
+                .def_property_readonly("undo_description", [](const ScriptDocument& d) { return d.get().undoStack().undoDescription(); },
+                                       "The name of the step Ctrl+Z would undo (\"Move\", \"Nudge\", ...); empty when there is none.")
                 .def("undo", [](const ScriptDocument& d) {
                     HistoryChange change(*d.guard());
                     d.get().undoStack().undo();

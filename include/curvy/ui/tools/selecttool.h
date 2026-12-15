@@ -1,11 +1,17 @@
 #pragma once
 
 #include "curvy/ui/tools/marquee.h"
+#include "curvy/document/itemtransformsession.h"
 #include "curvy/document/noderef.h"
 #include "curvy/document/shapegeometry.h"
+#include "curvy/document/snapper.h"
+#include "curvy/ui/tools/boxhandles.h"
 #include "curvy/ui/tools/selectscrub.h"
 #include "curvy/ui/tools/tool.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -25,16 +31,25 @@ namespace curvy {
     // Alt subtracts. The polygon takes one press per corner and closes with Enter or a press on its first corner; Escape cancels a region.
     // Also here, because they are selection commands of this tool: Ctrl+A / Tab cycling (selectAll, cycle), Shift+M cycles the region, Escape clears.
     // Resting the pointer on a shape's outline or fill shows its scrub chip (SelectScrub, Settings::scrubKeys and scrubHints).
+    // ED-06 (docs/editing-and-shapes-plan.md): a press on a selected item (an unselected one is selected first, as a click does) and a drag
+    // past the threshold moves the selection: Shift keeps to 0, 45 and 90 degrees, it snaps (Snapper::snapMove, then alignMove; Ctrl turns
+    // it off), Alt held when the drag starts moves copies instead (one undo step "Duplicate", which Ctrl+D then repeats). Arrow keys nudge by
+    // Settings::nudgeDistance (Shift ten times); nudges in a row merge into one undo step. The selection's box has eight handles that scale
+    // (about the opposite side, about the centre with Alt, in proportion from a corner with Shift, flipping past the opposite side) and a
+    // knob that rotates (about the box's centre, about the pivot of a single item with Alt; Shift steps 15 degrees). Each drag previews live
+    // (ItemTransformSession), shows a readout beside the pointer and ends as one undo step; Escape cancels it.
     // @reflect ignore=true
     class SelectTool : public Tool {
     public:
-        explicit SelectTool(ToolContext context) : context_(std::move(context)), scrub_(context_) {}
+        explicit SelectTool(ToolContext context)
+            : context_(std::move(context)), scrub_(context_), session_(context_.document), snapper_(context_.document, &context_.settings.snap) {}
 
         std::string id() const override { return "select"; }
         std::string title() const override { return "Select"; }
 
         void cancel() override;
-        bool busy() const override { return marquee_.active() || scrub_.scrubbing(); }
+        bool busy() const override { return marquee_.active() || scrub_.scrubbing() || drag_ != Drag::None; }
+        std::optional<newui::CursorKind> cursorAt(const ToolEvent& event) const override;
         bool inputDown(const ToolEvent& event) override;
         // On a group enters it; on empty canvas inside a group leaves it; anything else is not used (an ordinary press follows).
         bool inputDoubleClick(const ToolEvent& event) override;
@@ -61,7 +76,29 @@ namespace curvy {
         // The next / previous shape in drawing order replaces the selection (wrapping round). False when no shape is selected.
         bool cycle(int step);
 
+        // The box the handles are on (the selected items' paths, not their strokes) while they show: no drag, marquee or scrub running and
+        // something unlocked selected.
+        std::optional<BLBox> handleBox() const;
+        // The handle under a document point; none when the handles do not show or the point is elsewhere.
+        BoxHandle handleAt(const BLPoint& document) const;
+        // Moves the selection one nudge (Settings::nudgeDistance, ten with `large`) in the direction (dx, dy), each -1, 0 or 1. A nudge of
+        // the same items within a second of the last, with no other step between, joins its undo step. True when something moved.
+        bool nudge(int dx, int dy, bool large);
+        bool dragging() const { return drag_ == Drag::Moving || drag_ == Drag::Scaling || drag_ == Drag::Rotating; }
+        // What the label beside the pointer says during a drag (dx and dy, W x H, or the angle, in document units); empty otherwise.
+        std::string readout() const;
+
     private:
+        enum class Drag { None, Pressed, Moving, Scaling, Rotating };
+
+        // The press moved past the threshold: the session begins (on copies, for an Alt-drag).
+        void beginDrag(const ToolEvent& event);
+        void updateDrag(const ToolEvent& event);
+        void finishDrag(const ToolEvent& event);
+        void cancelDrag();
+        // The pointer's travel since the press, kept to 45 degree steps with Shift, otherwise snapped unless Ctrl is held.
+        BLPoint moveDelta(const ToolEvent& event);
+        BLPoint rotatePivot(bool aboutItemPivot) const;
         std::optional<ShapeHit> hitAt(const newui::Point& pt) const { return pickableShapeAt(context_, pt); }
         std::vector<NodeRef> picked(const std::vector<std::string>& keys) const;
         bool marqueeMayStart(const newui::Point& pt) const;
@@ -73,6 +110,31 @@ namespace curvy {
         Marquee marquee_;
         std::vector<std::string> marqueeHits_;
         SelectScrub scrub_;
+
+        ItemTransformSession session_;
+        Snapper snapper_;
+        SnapResult lastSnap_;
+        Drag drag_ = Drag::None;
+        BoxHandle handle_;                                    // the handle pressed; none for a move
+        BLBox gestureBox_ = BLBox(0.0, 0.0, 0.0, 0.0);        // the selection's box when the press came
+        BLPoint pressAt_;                                     // in document units
+        newui::Point pressView_;
+        newui::Point pointerView_;
+        std::uint32_t pressKeys_ = 0;
+        bool clickSelectsAlone_ = false;                      // a press on one item of a wider selection: without a drag it selects that one
+        std::vector<NodeRef> originals_;                      // the selection before an Alt-drag's copies replaced it
+        std::vector<NodeRef> copies_;
+        std::size_t duplicateMark_ = 0;
+        std::string duplicateStep_;
+        BLPoint delta_;                                       // the last move previewed
+        double sx_ = 1.0;
+        double sy_ = 1.0;
+        double radians_ = 0.0;
+        std::size_t nudgeMark_ = 0;                           // the undo depth before the run of nudges began
+        std::size_t nudgeDepth_ = std::numeric_limits<std::size_t>::max();
+        std::string nudgeStep_;
+        double nudgeTime_ = 0.0;
+        std::vector<NodeRef> nudgeItems_;
     };
 
 }

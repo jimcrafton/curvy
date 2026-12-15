@@ -247,31 +247,7 @@ namespace curvy {
         if (!moving && mode_ != Mode::Marquee) {
             const std::optional<BLBox> box = selectionBox();
             if (box.has_value()) {
-                const BLRect outline(origin.x + box->x0 * zoom, origin.y + box->y0 * zoom, (box->x1 - box->x0) * zoom, (box->y1 - box->y0) * zoom);
-                ctx.set_stroke_width(1.0);
-                ctx.set_stroke_style(BLRgba32((Theme::argb(Theme::current().accent) & 0x00FFFFFFu) | 0x90000000u));
-                ctx.stroke_rect(outline);
-                const BLPoint knob(origin.x + (box->x0 + box->x1) / 2.0 * zoom, origin.y + box->y0 * zoom - kRotateOffset);
-                ctx.stroke_line(BLPoint(knob.x, outline.y), knob);
-                ctx.set_fill_style(BLRgba32(0xFFFFFFFFu));
-                ctx.set_stroke_style(accent);
-                ctx.fill_circle(BLCircle(knob.x, knob.y, kHandlePixels / 2.0 + 1.0));
-                ctx.stroke_circle(BLCircle(knob.x, knob.y, kHandlePixels / 2.0 + 1.0));
-                for (int hy = -1; hy <= 1; ++hy) {
-                    for (int hx = -1; hx <= 1; ++hx) {
-                        Handle h;
-                        h.hx = hx;
-                        h.hy = hy;
-                        const bool offered = (hx != 0 || hy != 0) && (hx == 0 || box->x1 > box->x0) && (hy == 0 || box->y1 > box->y0);
-                        if (!offered) {
-                            continue;
-                        }
-                        const BLPoint at = handlePoint(*box, h);
-                        const double x = origin.x + at.x * zoom, y = origin.y + at.y * zoom, r = kHandlePixels / 2.0;
-                        ctx.fill_rect(BLRect(x - r, y - r, 2.0 * r, 2.0 * r));
-                        ctx.stroke_rect(BLRect(x - r, y - r, 2.0 * r, 2.0 * r));
-                    }
-                }
+                boxhandles::paint(ctx, *box, origin, zoom);
             }
         }
         if (mode_ == Mode::Marquee) {
@@ -289,53 +265,12 @@ namespace curvy {
         return previewing() ? transform_ : TraceTransform();
     }
 
-    BLPoint TraceSelectTool::handlePoint(const BLBox& box, const Handle& handle) const {
-        if (handle.rotate) {
-            return BLPoint((box.x0 + box.x1) / 2.0, box.y0 - kRotateOffset / double(context_.canvas.zoom()));
-        }
-        return BLPoint(handle.hx < 0 ? box.x0 : handle.hx > 0 ? box.x1 : (box.x0 + box.x1) / 2.0,
-                       handle.hy < 0 ? box.y0 : handle.hy > 0 ? box.y1 : (box.y0 + box.y1) / 2.0);
-    }
-
     TraceSelectTool::Handle TraceSelectTool::handleAt(const BLPoint& document) const {
-        Handle none;
         const std::optional<BLBox> box = selectionBox();
         if (!box.has_value() || mode_ != Mode::Idle) {
-            return none;
+            return Handle();
         }
-        const double reach = kHandleReach / double(context_.canvas.zoom());
-        const auto closeTo = [&](const Handle& h) {
-            const BLPoint at = handlePoint(*box, h);
-            return std::abs(document.x - at.x) <= reach && std::abs(document.y - at.y) <= reach;
-        };
-        Handle knob;
-        knob.rotate = true;
-        knob.valid = true;
-        if (closeTo(knob)) {
-            return knob;
-        }
-        // Corners before edges, so that on a small box the corner wins.
-        for (const int corners : {1, 0}) {
-            for (int hy = -1; hy <= 1; ++hy) {
-                for (int hx = -1; hx <= 1; ++hx) {
-                    const bool isCorner = hx != 0 && hy != 0;
-                    if ((hx == 0 && hy == 0) || isCorner != (corners == 1)) {
-                        continue;
-                    }
-                    if ((hx != 0 && !(box->x1 > box->x0)) || (hy != 0 && !(box->y1 > box->y0))) {
-                        continue;
-                    }
-                    Handle h;
-                    h.hx = hx;
-                    h.hy = hy;
-                    h.valid = true;
-                    if (closeTo(h)) {
-                        return h;
-                    }
-                }
-            }
-        }
-        return none;
+        return boxhandles::at(*box, document, double(context_.canvas.zoom()));
     }
 
     void TraceSelectTool::beginHandle(const Handle& handle, const BLPoint& at) {
@@ -347,42 +282,17 @@ namespace curvy {
     }
 
     void TraceSelectTool::dragHandle(const ToolEvent& event) {
-        constexpr double kPi = 3.14159265358979323846;
         const BLBox box = gestureBox_;
-        const BLPoint centre((box.x0 + box.x1) / 2.0, (box.y0 + box.y1) / 2.0);
-        const BLPoint at = event.document;
         const bool shift = (event.keys & kmShift) != 0;
         TraceTransform next;
         if (handle_.rotate) {
-            double turn = std::atan2(at.y - centre.y, at.x - centre.x) - std::atan2(pressAt_.y - centre.y, pressAt_.x - centre.x);
-            turn = std::remainder(turn, 2.0 * kPi);
-            if (shift) {
-                const double step = kPi / 12.0;
-                turn = std::round(turn / step) * step;
-            }
-            next.rotatePivot = centre;
-            next.radians = turn;
+            next.rotatePivot = BLPoint((box.x0 + box.x1) / 2.0, (box.y0 + box.y1) / 2.0);
+            next.radians = boxhandles::rotateDrag(next.rotatePivot, pressAt_, event.document, shift);
         } else {
-            const BLPoint held = handlePoint(box, handle_);
-            Handle opposite;
-            opposite.hx = -handle_.hx;
-            opposite.hy = -handle_.hy;
-            const BLPoint pivot = (event.keys & kmAlt) != 0 ? centre : handlePoint(box, opposite);
-            const double dx = held.x - pivot.x, dy = held.y - pivot.y;
-            double fx = handle_.hx != 0 && dx != 0.0 ? (at.x - pivot.x) / dx : 1.0;
-            double fy = handle_.hy != 0 && dy != 0.0 ? (at.y - pivot.y) / dy : 1.0;
-            if (lockProportions_ != shift) {
-                double f = handle_.hx != 0 ? fx : fy;
-                if (handle_.hx != 0 && handle_.hy != 0) {
-                    const double along = dx * dx + dy * dy;
-                    f = along > 0.0 ? ((at.x - pivot.x) * dx + (at.y - pivot.y) * dy) / along : 1.0;
-                }
-                fx = fy = f;
-            }
-            constexpr double kSmallest = 0.01;
-            next.scalePivot = pivot;
-            next.sx = (std::max)(fx, kSmallest);
-            next.sy = (std::max)(fy, kSmallest);
+            const boxhandles::Scale scale = boxhandles::scaleDrag(box, handle_, event.document, (event.keys & kmAlt) != 0, lockProportions_ != shift, false);
+            next.scalePivot = scale.pivot;
+            next.sx = scale.sx;
+            next.sy = scale.sy;
         }
         transform_ = next;
     }

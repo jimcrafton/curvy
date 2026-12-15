@@ -1561,6 +1561,71 @@
                         childViews: [
                           {
                             type: "Label",
+                            text: "Nudge distance",
+                            textAlignment: "Left",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 0, y: 4 },
+                              size: { type: "Size", width: 216, height: 17 }
+                            },
+                            style: {
+                              type: "LabelStyle",
+                              text: "Nudge distance",
+                              wordWrap: true,
+                              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },                              textAlignment: "Left"
+                            },
+                            desiredSize: { type: "Size", width: 216, height: 17 },
+                            desiredSizeOverride: true
+                          },
+                          {
+                            type: "TextField",
+                            text: "1",
+                            font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 224, y: 2 },
+                              size: { type: "Size", width: 70, height: 22 }
+                            },
+                            name: "nudgeDistance",
+                          },
+                          {
+                            type: "Label",
+                            textRole: "MutedText", text: "pt per arrow key, Shift x10",
+                            textAlignment: "Left",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 302, y: 4 },
+                              size: { type: "Size", width: 180, height: 17 }
+                            },
+                            style: {
+                              type: "LabelStyle",
+                              textRole: "MutedText", text: "pt per arrow key, Shift x10",
+                              wordWrap: true,
+                              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },                              textAlignment: "Left"
+                            },
+                            desiredSize: { type: "Size", width: 180, height: 17 },
+                            desiredSizeOverride: true
+                          }
+                        ]
+                      },
+                      {
+                        type: "SubView",
+                        bounds: {
+                          type: "Rect",
+                          pos: { type: "Point", x: 14, y: 74 },
+                          size: { type: "Size", width: 542, height: 26 }
+                        },
+                        visible: true,
+                        layout: {
+                          type: "FlexLayout",
+                          orientation: "Horizontal",
+                          crossAxisAlignment: "Center",
+                          spacing: 8
+                        },
+                        desiredSize: { type: "Size", width: 542, height: 26 },
+                        desiredSizeOverride: true,
+                        childViews: [
+                          {
+                            type: "Label",
                             text: "Snap to guides and objects",
                             textAlignment: "Left",
                             bounds: {

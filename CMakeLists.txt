@@ -148,6 +148,7 @@ add_library(curvy_core STATIC
     src/document/sketchobjects.cpp
     src/document/sketchoffsets.cpp
     src/document/sketchgroups.cpp
+    src/document/itemtransformsession.cpp
     src/document/sketchdocument.cpp
     src/document/pagesnapshot.cpp
     src/base/backgroundtask.cpp
@@ -178,6 +179,7 @@ add_library(curvy_core STATIC
     src/ui/tools/marquee.cpp
     src/ui/tools/tool.cpp
     src/ui/tools/selecttool.cpp
+    src/ui/tools/boxhandles.cpp
     src/ui/tools/selectscrub.cpp
     src/ui/tools/dimensiontool.cpp
     src/document/tracelayer.cpp

@@ -111,6 +111,7 @@ namespace curvy {
         bool snapGrid = false;
         double gridSize = 10.0;
         double duplicateOffset = 10.0;   // edit.duplicate moves each copy this far right and down (document units, as the grid)
+        double nudgeDistance = 1.0;      // an arrow key moves the selection this far with the Select tool (points; Shift ten times)
         SnapOptions snap;   // the trace snaps: master switch and the individual ones (snap.guides is the Drawing page's "snap to guides")
         TraceLook traceLook;   // trace outline, perspective guide and snap marker colours, opacity and size
         bool toolDefaultsInDocument = false;

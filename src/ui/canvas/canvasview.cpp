@@ -426,11 +426,11 @@ namespace curvy {
         style().markDirty();
     }
 
-    void CanvasView::setPointer(const Point& viewPoint) {
+    void CanvasView::setPointer(const Point& viewPoint, std::optional<CursorKind> toolCursor) {
         topRuler_->setMarker(viewPoint.x);
         leftRuler_->setMarker(viewPoint.y);
-        CursorKind kind = CursorKind::Arrow;
-        if (document_ != nullptr && !document_->guidesLocked()) {
+        CursorKind kind = toolCursor.value_or(CursorKind::Arrow);
+        if (!toolCursor.has_value() && document_ != nullptr && !document_->guidesLocked()) {
             if (const std::optional<std::size_t> hit = guideAt(viewPoint)) {
                 kind = document_->guides()[*hit].vertical ? CursorKind::SizeWE : CursorKind::SizeNS;
             }

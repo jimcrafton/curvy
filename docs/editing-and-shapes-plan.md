@@ -39,7 +39,7 @@ Editing comes first: the first thing anyone does after drawing a rectangle is de
 is one undo step, refused with a message (never a crash) when it cannot apply, and has a Python call. Graph view, Outline panel and canvas
 follow every change (they listen to the document already).
 
-## 4. Editing basics (ED-01 to ED-05)
+## 4. Editing basics (ED-01 to ED-06)
 
 What "an item" means here: a shape (its whole chain: generator, transform, looks), a group or a layer. A selection of several nodes of one
 shape counts as that shape once (`shapeOf`). Locked items (or items in a locked layer / group) are not changed; the hint says how many were
@@ -91,6 +91,55 @@ skipped.
   groups and layers, and `reorderChildren` becomes a use of it.
 - The Outline panel's rows follow (and its drag reorder, if it has one, uses the same operation).
 
+### ED-06 Move, scale and rotate on the canvas (added 2026-12-14)
+
+Found during ED-02: v2's Select tool clicks, marquees and scrubs, but cannot drag a selection, nudge it or transform it with handles (TC-03
+says Done, but that was v1). The owner decided handles come in this step too. `TraceSelectTool` already has all of it for the trace layer
+(move with snapping, eight scale handles, a rotate knob, live preview, one undo step): reuse its gestures and handle geometry, not its
+document calls.
+
+- **Document:** `SketchDocument::transformItems(nodes, M, description)`: `M` is a matrix in document space (a move, a scale about a point,
+  a rotation about a point). Each top item (read as removeItems reads them; locked ones skipped and counted) gets
+  `values' = decompose(Pinv x M x P x values)`, where `P` is its parent's content-to-document matrix (as carryItem uses) and the offset stays
+  as it is. A shape without a local transform gets one. Written at the current time the way the parameter writes are (keys: the current key
+  changes, auto-key adds one; unkeyed: the value). A value driven by an expression refuses with the reason. A matrix that cannot be held
+  (scaled to nothing) refuses. One undo step "Move" / "Scale" / "Rotate" (with the count). `moveItemBy` becomes a use of it.
+  A live session for the gestures: `begin(nodes)`, `preview(M)` (live writes, no undo step), `commit(description)`, `cancel()`, like
+  `DimensionEditor`'s session.
+- **Move:** press on a shape that is selected (or not: it is selected first, as a click does) and drag past the drag threshold: the selection
+  moves. Shift constrains to 0, 45 and 90 degrees; the snapper snaps the selection's anchors and box points to points, guides and crossings
+  (`Snapper::snapMove`, then `alignMove`, as the trace tool does). Alt held when the drag starts duplicates (ED-02's `duplicateItems`) and
+  moves the copies, as one undo step "Duplicate"; the DuplicateController hears it so Ctrl+D repeats that move. Esc cancels. A drag that
+  starts on empty canvas is still the marquee.
+- **Nudge:** arrow keys move the selection by `nudgeDistance` (new setting, 1 pt default, the Settings dialog's Drawing page), Shift x10.
+  Nudges in a row (no other edit between, within 1 second of each other) merge into one undo step "Nudge".
+- **Handles:** the selection's box (document-aligned, the paths not their strokes, as DimensionEditor::bounds) has eight handles and a rotate
+  knob, drawn at a fixed screen size, while the Select tool is current and something unlocked is selected (not while a marquee, a scrub or
+  a drag runs). Edges and corners scale about the opposite side; Alt about the centre; Shift keeps proportions (corners); dragging past the
+  opposite side flips. The knob rotates about the box centre (Alt: about the pivot of a single selected item, as DimensionEditor's pivot
+  marks show); Shift steps 15 degrees. Cursors show what a handle does.
+- **Readout:** while dragging, a small label beside the pointer: dx dy for a move, W x H for a scale, the angle for a rotation, in the
+  document's units (DimensionOverlay's style).
+- **Strokes:** a shape's local transform comes before its fill and stroke, so scaling a shape keeps its stroke width; a group's or layer's
+  transform comes after, so scaling a group scales its strokes. ED-06 keeps both as they are and documents it; "Scale strokes" as an option
+  is a later row.
+- **Live shapes:** decided 2026-12-14 (decision 6, A): ED-06 scales the transform for every item, live shapes included, so a scaled
+  rectangle's rounded corners scale with it. Writing the generator's size instead (corners stay round) becomes an option in TC-16.
+- **Python:** `doc.transform_items(items, matrix)`, `doc.move_items(items, dx, dy)`, `doc.scale_items(items, sx, sy, about)`,
+  `doc.rotate_items(items, degrees, about)`.
+- **Tests:** unit: move, scale and rotate a shape, a group, a shape inside a rotated and scaled group, an item with an offset, a keyed item
+  (the key changes) and auto-key, an expression refused, locked skipped, one undo step, the session's cancel restores exactly, nudge merging.
+  GUI: drag a stroke, Alt-drag a copy then Ctrl+D, nudge, scale by a corner with Shift, rotate with Shift, undo each.
+- **Built 2026-12-14.** `SketchDocument::transformItems` and `ItemTransformSession` (`src/document/itemtransformsession.cpp`; private
+  `readItemTarget` / `solveItemTarget` / `writeItemTarget`, the session a friend); `moveItemBy` is the same solve, so duplicate and paste
+  now move in document space. The Select tool owns the gesture (press, threshold, Shift, snapping, Alt-drag, Esc), the nudge run (merged
+  by undo depth, step name and a 1 second window with `UndoStack::mergeSince`), the handles and the readout; the handle geometry and drag
+  arithmetic moved out of `TraceSelectTool` into free functions (`ui/tools/boxhandles.h`) that both tools use. Snapping uses the nine
+  points of the selection's box (corners, edge midpoints, centre), not its anchors. Alt-drag tells `DuplicateController::remember` through
+  `ToolContext::duplicatedByDrag`. Tools give the cursor through `Tool::cursorAt`. `Settings::nudgeDistance` on the Drawing page. Python:
+  `transform_items`, `move_items`, `scale_items`, `rotate_items`, `items_box`, `undo_description`. Tests: `test_transformitems.cpp` (11),
+  `test_selecttransform.cpp` (10), a ScriptModule test, the settings round trip; GUI `tests/gui/test_curvy_transform.py`.
+
 Later, in the same style (not in this plan): flip horizontal / vertical (`object.flipHorizontal`, a transform), lock shapes (`object.lock`;
 today only layers and groups lock), select same (fill, stroke), align / distribute (TC-11).
 
@@ -116,8 +165,9 @@ as `circle` is:
   each `part: both`. The scrub designer will show them.
 - **Built 2026-12-14.** jitnodes `geo/shapePaths.h` (`rectPath`, `ellipsePath`, `polygonPath`, `starPath`, `roundedPolygonPath`) and the
   nodes `rect`, `ellipse`, `polygon`, `star` in `src/graph/topologyNodes.cpp` (parameters as in the table; defaults a 100 x 100 rect, radius
-  50 ellipse, hexagon, 5-point star with inner 25; jitnodes `docs/design.md`, "Topology nodes"). A corner with radius 0 is one anchor, a rounded
-  one two, so the point count changes with the radius. Scrub entries as proposed above, plus `R` corner radius on polygon and star (waiting
+  50 ellipse, hexagon, 5-point star with inner 25; jitnodes `docs/design.md`, "Topology nodes"). Point counts made steady 2026-12-14 (review):
+  every corner is two anchors always (coincident, with zero-length handles, when the radius is 0), so the count depends only on sides /
+  points (rect 24, polygon 6 x sides, star 12 x points), never on a radius. Scrub entries as proposed above, plus `R` corner radius on polygon and star (waiting
   for the owner's review); the scrub designer lists the four under Shapes. Ellipse has no scrub entry yet.
 
 ### TC-13 Adding a shape (document)
@@ -161,12 +211,14 @@ as `circle` is:
 - Each shape's parameters show in the Node panel, the context strip and the scrub chip (from `scrubs.json5`), so a rectangle's corner radius,
   a star's points and an ellipse's radii can be changed live after drawing; check each is one undo step and keyable.
 - The Outline panel names new shapes "Rectangle 1", "Star 2" and so on.
+- Option (decision 6): scaling a live shape with the handles writes the generator's size (width / height, rx / ry, radius) instead of its
+  transform when the scale is not rotated relative to the shape, so rounded corners stay round. ED-06 scales the transform.
 - GUI tests: draw each shape with and without Shift / Alt, with snapping, undo, the context strip and the chip on the new shape.
 
 ## 6. Order
 
-ED-01 delete, ED-05 arrange (it needs the shape reorder), ED-02 duplicate, ED-03 clipboard, ED-04 group; then TC-12, TC-13, TC-14, TC-15,
-TC-16. ED-03 and TC-12 are the largest.
+ED-01 delete, ED-05 arrange, ED-02 duplicate, ED-03 clipboard, ED-04 group, TC-12, TC-13 (all done 2026-12-14); then ED-06 move, scale and
+rotate on the canvas, before TC-14, so drawn shapes can be moved; then TC-14, TC-15, TC-16.
 
 ## 7. Decisions for the owner
 
@@ -176,6 +228,10 @@ TC-16. ED-03 and TC-12 are the largest.
 3. **Ungroup of a transformed group:** decided 2026-12-14: a plain group just goes; a static transform goes into each item's transform offset (AN-16); an animated one rewrites the items' keys (exact, else every frame), checked at every frame, else refused and logged (`docs/animation-layers-plan.md`, section 2).
 4. **The drawn line:** an open path (editable ends later) or the `line` node.
 5. **Several open documents** (not part of this plan, but it shapes paste and later import): stay with one document at a time?
+6. **Scaling a live shape** (rect, ellipse, polygon, star): scale its transform (ED-06 as written; rounded corners stretch), or write the
+   generator's size (width / height, rx / ry, radius) when the scale is not rotated relative to the shape (corners stay round).
+   Decided 2026-12-14: (A) ED-06 scales the transform for every item, live shapes included; writing the generator's size instead becomes an
+   option in TC-16.
 
 ## 8. Tracker
 

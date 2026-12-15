@@ -1,6 +1,7 @@
 #pragma once
 
 #include "curvy/document/snapper.h"
+#include "curvy/ui/tools/boxhandles.h"
 #include "curvy/ui/tools/tool.h"
 #include "curvy/document/tracelayer.h"
 
@@ -48,20 +49,8 @@ namespace curvy {
         // Deletes the selected shapes; false when nothing was selected or the layer refused (locked).
         bool deleteSelection();
 
-        // Handle sizes, in screen pixels.
-        static constexpr double kHandlePixels = 8.0;
-        static constexpr double kHandleReach = 7.0;
-        static constexpr double kRotateOffset = 26.0;
-        // A scale handle: which edge or corner of the selection's box (-1 left/top, 0 middle, 1 right/bottom on each axis), or the rotate knob.
-        // @reflect ignore=true
-        struct Handle {
-            int hx = 0;
-            int hy = 0;
-            bool rotate = false;
-            bool valid = false;
-        };
-        // The handle under a document point (none when nothing is selected or the pointer is elsewhere). A scale handle on an axis where the
-        // selection has no extent is not offered.
+        using Handle = BoxHandle;
+        // The handle under a document point (none when nothing is selected or the pointer is elsewhere); see boxhandles::at.
         Handle handleAt(const BLPoint& document) const;
         // True while a handle drag or a scrub is previewing a transform.
         bool previewing() const { return mode_ == Mode::Scaling || mode_ == Mode::Rotating || mode_ == Mode::Scrubbing; }
@@ -72,7 +61,6 @@ namespace curvy {
         enum class Mode { Idle, Pressed, Moving, Marquee, Scaling, Rotating, Scrubbing };
         enum class Scrub { None, X, Y, Width, Height, Rotation };
 
-        BLPoint handlePoint(const BLBox& box, const Handle& handle) const;
         void beginHandle(const Handle& handle, const BLPoint& at);
         // Turns the pointer into transform_ for the handle being dragged.
         void dragHandle(const ToolEvent& event);

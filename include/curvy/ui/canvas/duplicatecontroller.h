@@ -28,6 +28,9 @@ namespace curvy {
         // Duplicates the selected items (SketchDocument::duplicateItems) by the remembered offset when the selection is the copies made
         // last and nothing but their move came after, otherwise by (dx, dy), and selects the copies.
         SketchDocument::DuplicateResult duplicateSelection(float dx, float dy);
+        // Copies made elsewhere (the Select tool's Alt-drag, one undo step) that now stand (dx, dy) from their originals and are selected:
+        // the next duplicate of them repeats that offset, as after duplicateSelection and a move.
+        void remember(const std::vector<NodeRef>& copies, float dx, float dy);
         // The offset the next duplicate of the selected copies uses; none when nothing is remembered.
         std::optional<std::pair<float, float>> repeatOffset() const;
 

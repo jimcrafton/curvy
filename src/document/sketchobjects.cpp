@@ -982,19 +982,6 @@ namespace curvy {
         return top;
     }
 
-    void SketchDocument::moveItemBy(const NodeRef& item, float dx, float dy) {
-        if (dx == 0.0f && dy == 0.0f) {
-            return;
-        }
-        const bool object = dynamic_cast<const ObjectNode*>(&node(item)) != nullptr;
-        const NodeRef xform = object ? objectXformRef(*this, item) : ensureLocalTransformLive(item);
-        jitnodes::Network& net = networkOf(xform.scope);
-        // The move is applied before the offset: take the step back through the offset's turn and scale.
-        const auto [mx, my] = node(xform).transformOffset().inverse().applyVector(dx, dy);
-        writeGraphFloat(xform, "tx", float(net.paramValue(xform.id, "tx") + mx));
-        writeGraphFloat(xform, "ty", float(net.paramValue(xform.id, "ty") + my));
-    }
-
     SketchDocument::DuplicateResult SketchDocument::duplicateItems(const std::vector<NodeRef>& nodes, float dx, float dy) {
         const auto isObject = [this](const NodeRef& ref) { return hasNode(ref) && dynamic_cast<const ObjectNode*>(&node(ref)) != nullptr; };
         DuplicateResult result;

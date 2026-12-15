@@ -297,7 +297,8 @@ namespace curvy {
         // (groups, layers, items) for more.
         // - Each copy goes into its original's layer or group (layers among the layers), directly above the original; several items keep
         //   their order.
-        // - Each copy is moved by (dx, dy) through its transform (a shape's local transform, made when it has none; a layer's or group's own),
+        // - Each copy is moved by (dx, dy) in document space through its transform (as transformItems moves; a shape's local transform, made
+        //   when it has none; a layer's or group's own),
         //   written as any edit is: a keyed parameter, or any while auto-key is on, gets a key at the current time; an expression is replaced.
         // - Names: "<name>_copy", then "<name>_copy2", ... (node names are identifiers); a copy of a copy is named from the first name.
         // - Keys, expressions and tags come along (swatch ties are tags: a copy stays tied to the same swatch). An expression inside a copied
@@ -346,6 +347,28 @@ namespace curvy {
         // step for all: "Bring to Front", "Bring Forward", "Send Backward", "Send to Back". Nothing moves (already there, locked, or no
         // item): no undo step.
         ArrangeResult arrangeItems(const std::vector<NodeRef>& nodes, Arrange how);
+
+        struct TransformResult {
+            std::size_t changed = 0;   // items whose transform changed
+            std::size_t skipped = 0;   // locked items, or items in a locked layer or group, left as they were
+        };
+        // ED-06: moves, scales or turns the items `nodes` stand for (read as removeItems reads them) by `m`, a matrix in document space, as ONE
+        // undo step: `description` ("Move", "Scale", "Rotate") for one item, with the count for more ("Move 3 shapes"; groups, layers, items).
+        // - Each item's transform (a layer's or group's own, a shape's local one, which a shape without one is given) gets the values
+        //   decompose(P^-1 x m x P x values), where P is what its parent's content goes through to reach the document; its pivot and its offset
+        //   stay as they are. So it works through rotated and scaled layers and groups around the item.
+        // - A shape's local transform comes before its fill and stroke, so scaling a shape keeps its stroke width; a group's or layer's
+        //   transform comes after them, so scaling a group scales its strokes.
+        // - Values are written at the current time as any edit writes them: a keyed value gets a key there (the existing one changes), every
+        //   value does while auto-key is on, and a plain value is set. Only the values that change are written.
+        // - Refused (std::runtime_error with the reason, nothing changed) when a value that would change is driven by an expression, or when
+        //   `m` (or a parent's transform) is scaled to nothing.
+        // - Locked items are skipped and counted. Nothing changed: no undo step.
+        TransformResult transformItems(const std::vector<NodeRef>& nodes, const jitnodes::Matrix2D& m, const std::string& description);
+        // The item `node` stands for (as removeItems reads it) is locked, or is in a locked layer or group; false for a node that is no item.
+        bool itemLocked(const NodeRef& node);
+        // The box of what the items `nodes` stand for draw (their paths, not their strokes) in document units; false when nothing.
+        bool itemsBox(const std::vector<NodeRef>& nodes, double& x0, double& y0, double& x1, double& y1);
 
         // ---- Node operations of the graph view ----
         // Each is one undo step and throws std::runtime_error when refused.
@@ -616,8 +639,28 @@ namespace curvy {
         void setItemOrder(const NodeRef& parent, const std::vector<NodeRef>& order, const std::string& description);
         // The items `nodes` stand for, without those inside another of them (unless that one is locked and `unlessLocked`).
         std::set<NodeRef> topItems(const std::vector<NodeRef>& nodes, bool unlessLocked);
-        // Moves an item (a shape's generator, a layer's or group's node) through its transform; no undo step, no event.
+        // Moves an item (a shape's generator, a layer's or group's node) by (dx, dy) in document space through its transform, as
+        // transformItems does; no undo step, no event.
         void moveItemBy(const NodeRef& item, float dx, float dy);
+        // ED-06: one item being transformed (ItemTransformSession): its transform node, and what it was when read.
+        struct ItemTarget {
+            NodeRef item;
+            NodeRef xform;
+            jitnodes::Matrix2D values;            // what its values did when read (pivot included, offset not)
+            jitnodes::Matrix2D offset;
+            jitnodes::Matrix2D parent;            // its parent's content to the document
+            jitnodes::TransformValues start;
+            bool written[6] = {false, false, false, false, false, false};   // tx ty rot sx sy skew written since it was read
+        };
+        // Reads the item's transform at the current time, giving a shape a local transform (live) when it has none and centring a pivot that
+        // does nothing yet. False with `why` when its parent is scaled to nothing.
+        bool readItemTarget(const NodeRef& item, ItemTarget& out, std::string& why);
+        // The values that make the item drawn through `m` too; `changed` says which of tx ty rot sx sy skew differ from what was read. False
+        // with `why` when the result flattens or a value to change is driven by an expression.
+        bool solveItemTarget(const ItemTarget& target, const jitnodes::Matrix2D& m, jitnodes::TransformValues& out, bool changed[6], std::string& why);
+        // Writes them (writeGraphFloat): the changed values, and those written before that are back to what was read. No event.
+        void writeItemTarget(ItemTarget& target, const jitnodes::TransformValues& values, const bool changed[6]);
+        friend class ItemTransformSession;
         // Gives the transform node `xform` the offset `offset` and rewrites its values so that offset x values(t) is wanted(t) at every time:
         // plain values are set, keyed ones get keys at the key times (else a key on every frame), checked at every frame and key. `rotationShift`
         // says how far the new rotation is from the old one at a time, to choose among the rotations that give the same matrix; `moreKeyTimes`

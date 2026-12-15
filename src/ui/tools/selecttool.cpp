@@ -1,15 +1,26 @@
 #include "curvy/ui/tools/selecttool.h"
 
 #include "curvy/ui/canvas/canvasview.h"
+#include "curvy/document/dimensions.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/services/settings.h"
 #include "curvy/document/shapegeometry.h"
+#include "curvy/document/sizetext.h"
 #include "curvy/document/sketchdocument.h"
 #include "curvy/ui/workspace/theme.h"
+#include "curvy/ui/workspace/uifont.h"
 
+#include <newui/font.h>
+#include <newui/fontmanager.h>
 #include <newui/keyboard_constants.h>
+#include <newui/mouse_constants.h>
+#include <newui/pen.h>
+#include <newui/undostack.h>
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <stdexcept>
 
 namespace curvy {
 
@@ -17,6 +28,8 @@ namespace curvy {
 
     namespace {
         BLRgba32 rgb(std::uint32_t value) { return BLRgba32(Theme::argb(value)); }
+
+        constexpr double kDragPixels = 3.0;   // a press that moves less than this is a click
     }
 
     std::optional<ShapeHit> pickableShapeAt(const ToolContext& context, const Point& pt) {
@@ -52,6 +65,7 @@ namespace curvy {
     }
 
     void SelectTool::cancel() {
+        cancelDrag();
         scrub_.cancel();
         marquee_.cancel();
         marqueeHits_.clear();
@@ -113,18 +127,310 @@ namespace curvy {
             beginMarquee(pt, false, event.keys);
             return true;
         }
+        if (drag_ != Drag::None) {
+            cancelDrag();
+        }
+        pressAt_ = event.document;
+        pressView_ = pointerView_ = pt;
+        pressKeys_ = event.keys;
+        clickSelectsAlone_ = false;
+        const BoxHandle grabbed = handleAt(event.document);
+        if (grabbed.valid) {
+            handle_ = grabbed;
+            gestureBox_ = *handleBox();
+            drag_ = Drag::Pressed;
+            return true;
+        }
+        handle_ = BoxHandle();
         const bool mayStart = marqueeMayStart(pt);
         const bool subtract = (event.keys & kmAlt) != 0;
-        const bool used = selectAt(pt, (event.keys & (kmShift | kmCtrl)) != 0 || (subtract && mayStart));
+        const bool additive = (event.keys & (kmShift | kmCtrl)) != 0;
+        SelectionModel& selection = context_.selection;
+        const std::optional<ShapeHit> hit = mayStart ? std::nullopt : hitAt(pt);
+        const NodeRef pick = hit.has_value() && !hit->key.empty() ? selection.pickShapeKey(hit->key) : NodeRef();
+        bool used = true;
+        if (pick.valid() && !additive && selection.contains(pick)) {
+            clickSelectsAlone_ = selection.items().size() > 1;   // the press keeps the selection, so a drag moves all of it
+        } else {
+            used = selectAt(pt, additive || (subtract && mayStart));
+        }
         if (mayStart) {
             beginMarquee(pt, false, event.keys);
+        } else if (pick.valid() && selection.contains(pick)) {
+            double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
+            if (context_.document.itemsBox(selection.items(), x0, y0, x1, y1)) {
+                gestureBox_ = BLBox(x0, y0, x1, y1);
+                drag_ = Drag::Pressed;
+            }
         }
         return used;
+    }
+
+    void SelectTool::beginDrag(const ToolEvent& event) {
+        SketchDocument& document = context_.document;
+        SelectionModel& selection = context_.selection;
+        const bool duplicate = handle_.valid == false && (pressKeys_ & kmAlt) != 0;
+        std::vector<NodeRef> items = selection.items();
+        originals_.clear();
+        copies_.clear();
+        if (duplicate) {
+            duplicateMark_ = document.undoStack().depth();
+            SketchDocument::DuplicateResult result;
+            try {
+                result = document.duplicateItems(items, 0.0f, 0.0f);
+            } catch (const std::runtime_error& problem) {
+                context_.say(problem.what());
+                drag_ = Drag::None;
+                return;
+            }
+            if (result.copies.empty()) {
+                context_.say("Nothing to duplicate: the selection is locked");
+                drag_ = Drag::None;
+                return;
+            }
+            duplicateStep_ = document.undoStack().undoDescription();
+            originals_ = items;
+            copies_ = result.copies;
+            selection.selectNodes(copies_, SelectionModel::Combine::Replace);
+            items = copies_;
+        }
+        if (!session_.begin(items)) {
+            context_.say(session_.message());
+            if (duplicate) {
+                document.undoStack().rollbackTo(duplicateMark_);
+                selection.selectNodes(originals_, SelectionModel::Combine::Replace);
+            }
+            drag_ = Drag::None;
+            return;
+        }
+        if (session_.skipped() > 0) {
+            context_.say(std::to_string(session_.skipped()) + (session_.skipped() == 1 ? " locked item stays" : " locked items stay"));
+        }
+        delta_ = BLPoint(0.0, 0.0);
+        sx_ = sy_ = 1.0;
+        radians_ = 0.0;
+        drag_ = !handle_.valid ? Drag::Moving : handle_.rotate ? Drag::Rotating : Drag::Scaling;
+        updateDrag(event);
+    }
+
+    BLPoint SelectTool::moveDelta(const ToolEvent& event) {
+        BLPoint travel(event.document.x - pressAt_.x, event.document.y - pressAt_.y);
+        lastSnap_ = SnapResult();
+        if ((event.keys & kmShift) != 0) {
+            constexpr double kStep = 3.14159265358979323846 / 4.0;
+            const double length = std::hypot(travel.x, travel.y);
+            const double angle = std::round(std::atan2(travel.y, travel.x) / kStep) * kStep;
+            const double along = length * std::cos(std::atan2(travel.y, travel.x) - angle);
+            return BLPoint(along * std::cos(angle), along * std::sin(angle));
+        }
+        if ((event.keys & kmCtrl) != 0) {
+            return travel;
+        }
+        const BLBox& b = gestureBox_;
+        const double mx = (b.x0 + b.x1) / 2.0, my = (b.y0 + b.y1) / 2.0;
+        const std::vector<BLPoint> points = {BLPoint(b.x0, b.y0), BLPoint(mx, b.y0), BLPoint(b.x1, b.y0), BLPoint(b.x0, my), BLPoint(mx, my),
+                                             BLPoint(b.x1, my),   BLPoint(b.x0, b.y1), BLPoint(mx, b.y1), BLPoint(b.x1, b.y1)};
+        const double zoom = double(context_.canvas.zoom());
+        Snapper::MoveResult result = snapper_.snapMove(points, travel, zoom);
+        if (!result.hit.snapped()) {
+            result = snapper_.alignMove(points, travel, zoom);
+        }
+        lastSnap_ = result.hit;
+        return result.delta;
+    }
+
+    BLPoint SelectTool::rotatePivot(bool aboutItemPivot) const {
+        const BLPoint centre((gestureBox_.x0 + gestureBox_.x1) / 2.0, (gestureBox_.y0 + gestureBox_.y1) / 2.0);
+        const std::vector<NodeRef> items = context_.selection.items();
+        if (!aboutItemPivot || items.size() != 1) {
+            return centre;
+        }
+        DimensionEditor editor(context_.document, context_.selection);
+        for (const DimensionEditor::PivotMark& mark : editor.pivots()) {
+            if (mark.owner == items.front()) {
+                return mark.at;
+            }
+        }
+        return centre;
+    }
+
+    void SelectTool::updateDrag(const ToolEvent& event) {
+        using jitnodes::Matrix2D;
+        const bool alt = (event.keys & kmAlt) != 0;
+        const bool shift = (event.keys & kmShift) != 0;
+        Matrix2D m;
+        if (drag_ == Drag::Moving) {
+            delta_ = moveDelta(event);
+            m = Matrix2D::translation(delta_.x, delta_.y);
+        } else if (drag_ == Drag::Scaling) {
+            const bool corner = handle_.hx != 0 && handle_.hy != 0;
+            const boxhandles::Scale scale = boxhandles::scaleDrag(gestureBox_, handle_, event.document, alt, shift && corner, true);
+            sx_ = scale.sx;
+            sy_ = scale.sy;
+            m = Matrix2D::translation(-scale.pivot.x, -scale.pivot.y).then(Matrix2D::scaling(sx_, sy_)).then(Matrix2D::translation(scale.pivot.x, scale.pivot.y));
+        } else if (drag_ == Drag::Rotating) {
+            const BLPoint pivot = rotatePivot(alt);
+            radians_ = boxhandles::rotateDrag(pivot, pressAt_, event.document, shift);
+            m = Matrix2D::translation(-pivot.x, -pivot.y).then(Matrix2D::rotation(radians_)).then(Matrix2D::translation(pivot.x, pivot.y));
+        } else {
+            return;
+        }
+        if (!session_.preview(m)) {
+            context_.say(session_.message());
+        }
+        context_.canvas.style().markDirty();
+    }
+
+    void SelectTool::finishDrag(const ToolEvent& event) {
+        updateDrag(event);
+        SketchDocument& document = context_.document;
+        const Drag drag = drag_;
+        drag_ = Drag::None;
+        lastSnap_ = SnapResult();
+        const bool duplicate = !copies_.empty();
+        const char* what = drag == Drag::Moving ? "Move" : drag == Drag::Scaling ? "Scale" : "Rotate";
+        const bool committed = session_.commit(what);
+        if (duplicate) {
+            if (committed) {
+                document.undoStack().mergeSince(duplicateMark_, duplicateStep_);
+            }
+            if (context_.duplicatedByDrag) {
+                context_.duplicatedByDrag(copies_, float(delta_.x), float(delta_.y));
+            }
+            context_.say(duplicateStep_);
+        } else if (committed) {
+            context_.say(document.undoStack().undoDescription());
+        }
+        copies_.clear();
+        originals_.clear();
+        context_.canvas.style().markDirty();
+    }
+
+    void SelectTool::cancelDrag() {
+        const bool started = dragging();
+        drag_ = Drag::None;
+        lastSnap_ = SnapResult();
+        if (!started) {
+            return;
+        }
+        session_.cancel();
+        if (!copies_.empty()) {
+            context_.document.undoStack().rollbackTo(duplicateMark_);
+            context_.selection.selectNodes(originals_, SelectionModel::Combine::Replace);
+        }
+        copies_.clear();
+        originals_.clear();
+        context_.canvas.style().markDirty();
+    }
+
+    std::optional<BLBox> SelectTool::handleBox() const {
+        if (drag_ != Drag::None || marquee_.active() || scrub_.scrubbing() || !context_.documentOpen() || context_.graphShown()) {
+            return std::nullopt;
+        }
+        std::vector<NodeRef> unlocked;
+        for (const NodeRef& item : context_.selection.items()) {
+            if (!context_.document.itemLocked(item)) {
+                unlocked.push_back(item);
+            }
+        }
+        double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
+        if (unlocked.empty() || !context_.document.itemsBox(unlocked, x0, y0, x1, y1)) {
+            return std::nullopt;
+        }
+        return BLBox(x0, y0, x1, y1);
+    }
+
+    BoxHandle SelectTool::handleAt(const BLPoint& document) const {
+        const std::optional<BLBox> box = handleBox();
+        return box.has_value() ? boxhandles::at(*box, document, double(context_.canvas.zoom())) : BoxHandle();
+    }
+
+    std::optional<CursorKind> SelectTool::cursorAt(const ToolEvent& event) const {
+        if (drag_ == Drag::Moving) {
+            return CursorKind::SizeAll;
+        }
+        if (drag_ == Drag::Scaling || drag_ == Drag::Rotating || (drag_ == Drag::Pressed && handle_.valid)) {
+            return boxhandles::cursor(handle_);
+        }
+        if (drag_ != Drag::None || event.buttons != 0) {
+            return std::nullopt;
+        }
+        const BoxHandle under = handleAt(event.document);
+        return under.valid ? std::optional<CursorKind>(boxhandles::cursor(under)) : std::nullopt;
+    }
+
+    bool SelectTool::nudge(int dx, int dy, bool large) {
+        SketchDocument& document = context_.document;
+        newui::UndoStack& stack = document.undoStack();
+        std::vector<NodeRef> items = context_.selection.items();
+        std::sort(items.begin(), items.end());
+        if (items.empty()) {
+            return false;
+        }
+        const double step = context_.settings.nudgeDistance * (large ? 10.0 : 1.0);
+        const double now = newui::performanceNowSeconds();
+        const bool inRun = nudgeDepth_ == stack.depth() && !stack.canRedo() && stack.canUndo() && stack.undoDescription() == nudgeStep_ &&
+                           now - nudgeTime_ <= 1.0 && items == nudgeItems_;
+        const std::size_t mark = inRun ? nudgeMark_ : stack.depth();
+        SketchDocument::TransformResult result;
+        try {
+            result = document.transformItems(items, jitnodes::Matrix2D::translation(dx * step, dy * step), "Nudge");
+        } catch (const std::runtime_error& problem) {
+            context_.say(problem.what());
+            return false;
+        }
+        if (result.changed == 0) {
+            context_.say(result.skipped > 0 ? "The selection is locked" : "Nothing to nudge");
+            return false;
+        }
+        nudgeStep_ = stack.undoDescription();
+        if (inRun) {
+            stack.mergeSince(mark, nudgeStep_);
+        }
+        nudgeMark_ = mark;
+        nudgeDepth_ = stack.depth();
+        nudgeTime_ = now;
+        nudgeItems_ = items;
+        context_.canvas.style().markDirty();
+        return true;
+    }
+
+    std::string SelectTool::readout() const {
+        const SketchDocument& document = context_.document;
+        if (drag_ == Drag::Moving) {
+            return "dx " + sizetext::format(document, delta_.x) + "  dy " + sizetext::format(document, delta_.y);
+        }
+        if (drag_ == Drag::Scaling) {
+            const double w = std::abs((gestureBox_.x1 - gestureBox_.x0) * sx_), h = std::abs((gestureBox_.y1 - gestureBox_.y0) * sy_);
+            return sizetext::format(document, w) + " \xC3\x97 " + sizetext::format(document, h);
+        }
+        if (drag_ == Drag::Rotating) {
+            char text[32];
+            std::snprintf(text, sizeof(text), "%.1f\xC2\xB0", radians_ * 180.0 / 3.14159265358979323846);
+            return text;
+        }
+        return std::string();
     }
 
     void SelectTool::inputMove(const ToolEvent& event) {
         if (scrub_.scrubbing()) {
             scrub_.move(event.view, event.keys);
+            return;
+        }
+        if (drag_ != Drag::None) {
+            pointerView_ = event.view;
+            if ((event.buttons & mbmLeftButton) == 0) {
+                cancelDrag();
+                return;
+            }
+            if (drag_ == Drag::Pressed) {
+                const double distance = std::hypot(double(event.view.x - pressView_.x), double(event.view.y - pressView_.y));
+                if (distance >= kDragPixels) {
+                    beginDrag(event);
+                }
+                return;
+            }
+            updateDrag(event);
             return;
         }
         if (!marquee_.active()) {
@@ -142,7 +448,20 @@ namespace curvy {
         context_.canvas.style().markDirty();
     }
 
-    void SelectTool::inputUp(const ToolEvent&) {
+    void SelectTool::inputUp(const ToolEvent& event) {
+        if (drag_ == Drag::Pressed) {
+            drag_ = Drag::None;
+            if (clickSelectsAlone_) {
+                selectAt(event.view, false);
+            }
+            clickSelectsAlone_ = false;
+            return;
+        }
+        if (dragging()) {
+            pointerView_ = event.view;
+            finishDrag(event);
+            return;
+        }
         if (!marquee_.active() || marquee_.polygonOpen()) {
             return;
         }
@@ -166,6 +485,23 @@ namespace curvy {
             return true;
         }
         const bool shift = (event.mask & kmShift) != 0;
+        if (dragging()) {
+            if (event.vk == vkEscape) {
+                cancelDrag();
+                context_.say("Cancelled");
+            }
+            return true;
+        }
+        if (event.vk == vkEscape) {
+            drag_ = Drag::None;
+        }
+        const bool arrow = event.vk == vkLeftArrow || event.vk == vkRightArrow || event.vk == vkUpArrow || event.vk == vkDownArrow;
+        if (arrow && !marquee_.active() && context_.documentOpen() && !context_.graphShown() && !context_.selection.empty()) {
+            const int dx = event.vk == vkLeftArrow ? -1 : event.vk == vkRightArrow ? 1 : 0;
+            const int dy = event.vk == vkUpArrow ? -1 : event.vk == vkDownArrow ? 1 : 0;
+            nudge(dx, dy, shift);
+            return true;
+        }
         if (marquee_.active()) {
             if (event.vk == vkEscape) {
                 cancel();
@@ -310,6 +646,26 @@ namespace curvy {
 
     void SelectTool::paintOverlay(BLContext& ctx) const {
         scrub_.paint(ctx);
+        const BLPoint documentOrigin = context_.canvas.toView(BLPoint(0.0, 0.0));
+        const double zoom = double(context_.canvas.zoom());
+        if (const std::optional<BLBox> box = handleBox()) {
+            boxhandles::paint(ctx, *box, documentOrigin, zoom);
+        }
+        if (dragging()) {
+            Snapper::paintMarker(ctx, lastSnap_, documentOrigin, zoom);
+            const std::string text = readout();
+            const Font font = uiFont(11.0f);
+            BLFont* blFont = font.blFont();
+            if (!text.empty() && blFont != nullptr && blFont->is_valid()) {
+                constexpr double kPad = 6.0, kHeight = 18.0, kGap = 16.0;
+                const double width = double(font.measureText(text).width) + 2.0 * kPad;
+                const double x = double(pointerView_.x) + kGap, y = double(pointerView_.y) + kGap;
+                ctx.set_fill_style(BLRgba32(Theme::argb(Theme::current().dimension, 0xE6)));
+                ctx.fill_round_rect(BLRoundRect(x, y, width, kHeight, 4.0));
+                ctx.set_fill_style(rgb(Theme::current().onAccent));
+                ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(x + kPad, y + 13.0)), *blFont, text.c_str(), text.size());
+            }
+        }
         if (!marquee_.active() || !(marquee_.moved() || marquee_.polygonOpen())) {
             return;
         }

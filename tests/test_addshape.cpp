@@ -54,7 +54,7 @@ TEST_F(AddShapeTest, aShapeIsItsGeneratorAndLookOnTopOfTheLayerAsOneStep) {
     EXPECT_FLOAT_EQ(document_.node(generator).getFloat("points"), 7.0f);
     ASSERT_EQ(document_.itemsOf(layer_).size(), 1u);
     EXPECT_EQ(document_.itemsOf(layer_).front(), last);
-    EXPECT_EQ(document_.outlinePoints(last).size(), 42u) << "seven tips and seven inner corners, one cubic side each";
+    EXPECT_EQ(document_.outlinePoints(last).size(), 84u) << "fourteen corners, two anchors and two sides' worth of handles each";
 
     const NodeRef named = document_.addShape(layer_, "rect", {}, look(true, false), "Card");
     EXPECT_EQ(document_.node(document_.shapeGenerator(named)).name(), "Card");
