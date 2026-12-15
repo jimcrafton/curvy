@@ -173,6 +173,12 @@ parameters in a map) and its clone in the undo base (1.9 KB, mostly those 11 map
 down, not done: float parameters in a flat vector instead of a map (every node gains); the transform parameters stored only when not the
 identity. Waiting for the owner: go on with DG-37 at this cost, or cut more first.
 
+**Flat float parameters done 2026-12-15 (owner; uncommitted).** A node's float parameters are a `jitnodes::FlatMap` (one vector sorted by
+name, binary search; same iteration order as the map, so files and saved text are unchanged, and reading still goes by name). 10,000
+strokes: chain 7.1 KB, shape object 12.4 KB per stroke: a shape object adds **5.3 KB** (5.6 at 1,000). Cooks are no slower: edit+cook
+1.97 / 2.08 ms (chain / shape), the 200-edit trace at 2000 shapes 0.50 / 0.54 ms (was 0.52 / 0.52); first cook 80 / 108 ms (was 99 /
+163) and load 1.7 / 2.7 s (was 2.2 / 3.5), from one allocation per node for its parameters instead of one per parameter.
+
 ### DG-38 Finding what to change from a pick
 
 One function the tools share, in the document layer (`SelectionModel` or a small resolver beside it):
