@@ -50,6 +50,36 @@ namespace {
 #endif
     }
 
+    // The bytes in use in the process's heaps (freed blocks not counted, unlike privateMegabytes). Walks every block: slow, but exact.
+    double liveHeapKilobytes() {
+        std::size_t total = 0;
+#ifdef _WIN32
+        HANDLE heaps[256];
+        const DWORD count = GetProcessHeaps(256, heaps);
+        for (DWORD i = 0; i < count && i < 256; ++i) {
+            if (!HeapLock(heaps[i])) {
+                continue;
+            }
+            PROCESS_HEAP_ENTRY entry{};
+            while (HeapWalk(heaps[i], &entry)) {
+                if ((entry.wFlags & PROCESS_HEAP_ENTRY_BUSY) != 0) {
+                    total += entry.cbData;
+                }
+            }
+            HeapUnlock(heaps[i]);
+        }
+#endif
+        return double(total) / 1024.0;
+    }
+
+    double median(std::vector<double> values) {
+        if (values.empty()) {
+            return 0.0;
+        }
+        std::sort(values.begin(), values.end());
+        return values[values.size() / 2];
+    }
+
     std::size_t countNodes(curvy::SketchDocument& document, const jitnodes::Network& network) {
         std::size_t count = 0;
         for (const jitnodes::NodeId id : network.nodeIds()) {
@@ -281,6 +311,101 @@ TEST(ShapeObjectPerf, DISABLED_memoryOfOneNetwork) {
         before = privateMegabytes();
         ASSERT_TRUE(document.artwork() != nullptr || true);
         std::printf("[perf]   after cooking them: +%.1f KB each\n", perEach(before));
+    }
+}
+
+// Where a group's memory goes, in live heap bytes: the node alone, then through the document with and without its undo steps.
+TEST(ShapeObjectPerf, DISABLED_whereAGroupsMemoryGoes) {
+    const int count = 2000;
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Perf", 2000.0f, 2000.0f);
+    const NodeRef layer = document.addLayer();
+    document.undoStack().clear();
+    {
+        jitnodes::Network network(1);
+        const jitnodes::NodeId holder = curvy::objecttree::addObject(network, jitnodes::invalidNodeId, curvy::layerTag, "Holder");
+        auto& object = *curvy::objecttree::objectAt(network, holder);
+        const double before = liveHeapKilobytes();
+        for (int i = 0; i < count; ++i) {
+            curvy::objecttree::addObject(object.network(), object.mergeId(), curvy::groupTag, "");
+        }
+        const double made = liveHeapKilobytes();
+        network.cook(holder);
+        std::printf("\n[perf] live: objecttree::addObject alone %.2f KB each; cooked +%.2f KB each\n", (made - before) / count,
+                    (liveHeapKilobytes() - made) / count);
+    }
+    double before = liveHeapKilobytes();
+    std::vector<double> stepMs;
+    for (int i = 0; i < count; ++i) {
+        const Clock::time_point t = Clock::now();
+        document.addGroup(layer);
+        stepMs.push_back(msSince(t));
+    }
+    const double withUndo = liveHeapKilobytes();
+    std::printf("[perf] live: addGroup with its undo steps %.2f KB each (%zu steps); addGroup first 100 median %.3f ms, last 100 median %.3f ms\n",
+                (withUndo - before) / count, document.undoStack().depth(),
+                median(std::vector<double>(stepMs.begin(), stepMs.begin() + 100)), median(std::vector<double>(stepMs.end() - 100, stepMs.end())));
+    document.undoStack().clear();
+    const double cleared = liveHeapKilobytes();
+    std::printf("[perf] live: after clearing undo %.2f KB each (the undo steps held %.2f KB each)\n", (cleared - before) / count, (withUndo - cleared) / count);
+    ASSERT_TRUE(document.artwork() != nullptr || true);
+    const double cooked = liveHeapKilobytes();
+    std::printf("[perf] live: cooked +%.2f KB each\n", (cooked - cleared) / count);
+    {
+        const jitnodes::GraphSnapshot snapshot = document.snapshotGraph();
+        std::printf("[perf] live: one snapshot of the document %.2f KB per group\n", (liveHeapKilobytes() - cooked) / count);
+    }
+    const double privateBefore = privateMegabytes();
+    std::printf("[perf] private memory now %.0f MB (live heap %.0f MB)\n", privateBefore, liveHeapKilobytes() / 1024.0);
+}
+
+// One edit in the container layout, taken apart: writing the value, the change event, and the cook, and how long each node on the dirty
+// path cooked. CURVY_PERF_SHAPES as above (first size only, default 2000); 200 edits.
+TEST(ShapeObjectPerf, DISABLED_whereAnEditsTimeGoes) {
+    const char* wanted = std::getenv("CURVY_PERF_SHAPES");
+    const std::size_t shapes = wanted != nullptr ? std::stoul(wanted) : 2000;
+    for (const bool container : {false, true}) {
+        TestOwner owner;
+        auto& document = *owner.make<curvy::SketchDocument>();
+        document.newBlank("Perf", 2000.0f, 2000.0f);
+        const Built built = build(document, shapes, container);
+        ASSERT_TRUE(document.artwork());
+        std::vector<double> write, changed, cook, rootPass;
+        std::map<std::string, std::vector<double>> byType;
+        for (int k = 0; k < 200; ++k) {
+            const NodeRef xform = built.locals[(std::size_t(k) * 7919) % built.locals.size()];
+            Clock::time_point t = Clock::now();
+            document.writeGraphFloat(xform, "tx", float(k + 1));
+            write.push_back(msSince(t));
+            t = Clock::now();
+            document.graphChanged();
+            changed.push_back(msSince(t));
+            t = Clock::now();
+            ASSERT_TRUE(document.artwork());
+            cook.push_back(msSince(t));
+            rootPass.push_back(document.network().lastCookMillis());
+            // the nodes on the path from the edited one up to the root that cooked in this pass
+            for (std::uint32_t scope = xform.scope;;) {
+                const jitnodes::Network& net = document.networkOf(scope);
+                for (const jitnodes::NodeId id : net.nodeIds()) {
+                    const jitnodes::Node& node = net.node(id);
+                    if (node.stats().lastCookMs > 0.0 && !node.dirty()) {
+                        byType[node.typeName()].push_back(node.stats().lastCookMs);
+                    }
+                }
+                if (scope == 0) {
+                    break;
+                }
+                scope = document.parentOfScope(scope).scope;
+            }
+        }
+        std::printf("\n[perf] %s %zu: write %.3f ms | change event %.3f ms | cook %.3f ms (root pass %.3f ms), medians of 200\n",
+                    container ? "container" : "chain", shapes, median(write), median(changed), median(cook), median(rootPass));
+        for (const auto& [type, times] : byType) {
+            std::printf("[perf]   %-12s last cook median %.3f ms\n", type.c_str(), median(times));
+        }
+        std::fflush(stdout);
     }
 }
 
