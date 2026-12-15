@@ -1,0 +1,49 @@
+#pragma once
+
+#include <blend2d/blend2d.h>
+#include <newui/cursor.h>
+
+namespace curvy {
+
+    // A handle on a selection's box: which edge or corner (-1 left/top, 0 middle, 1 right/bottom on each axis), or the rotate knob above it.
+    // @reflect ignore=true
+    struct BoxHandle {
+        int hx = 0;
+        int hy = 0;
+        bool rotate = false;
+        bool valid = false;
+    };
+
+    // The handles the selection tools draw on a document-aligned box (TraceSelectTool, SelectTool): eight that scale and a knob that
+    // rotates, at a fixed size on screen. Boxes and points are in document units; `zoom` is screen pixels per document unit.
+    namespace boxhandles {
+
+        constexpr double kHandlePixels = 8.0;
+        constexpr double kHandleReach = 7.0;
+        constexpr double kRotateOffset = 26.0;
+
+        // Where the handle sits.
+        BLPoint point(const BLBox& box, const BoxHandle& handle, double zoom);
+        // The handle under `document`, the knob first, then corners, then edges; none when the pointer is elsewhere. A scale handle on an axis
+        // where the box has no extent is not offered.
+        BoxHandle at(const BLBox& box, const BLPoint& document, double zoom);
+        // The box, the knob and the handles; `origin` is where the document's (0, 0) is on screen.
+        void paint(BLContext& ctx, const BLBox& box, const BLPoint& origin, double zoom);
+        // The cursor that says what the handle does.
+        newui::CursorKind cursor(const BoxHandle& handle);
+
+        // What dragging a scale handle of `box` to `at` does: factors about `pivot` (the opposite side, or the centre with `aboutCentre`).
+        // `proportional` keeps the box's proportions (from a corner, along its diagonal). With `flip` a drag past the pivot flips the factor;
+        // without, factors stay above a small minimum.
+        struct Scale {
+            BLPoint pivot;
+            double sx = 1.0;
+            double sy = 1.0;
+        };
+        Scale scaleDrag(const BLBox& box, const BoxHandle& handle, const BLPoint& at, bool aboutCentre, bool proportional, bool flip);
+        // The turn, in radians, of a drag of the knob from `from` to `at` around `pivot`; `stepped` rounds it to 15 degrees.
+        double rotateDrag(const BLPoint& pivot, const BLPoint& from, const BLPoint& at, bool stepped);
+
+    }
+
+}

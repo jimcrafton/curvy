@@ -1,0 +1,149 @@
+#include "curvy/ui/tools/boxhandles.h"
+
+#include "curvy/ui/workspace/theme.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace curvy::boxhandles {
+
+    namespace {
+        constexpr double kPi = 3.14159265358979323846;
+        constexpr double kSmallest = 0.01;
+
+        bool offered(const BLBox& box, int hx, int hy) {
+            return (hx != 0 || hy != 0) && (hx == 0 || box.x1 > box.x0) && (hy == 0 || box.y1 > box.y0);
+        }
+
+        double limited(double factor, bool flip) {
+            if (!flip) {
+                return (std::max)(factor, kSmallest);
+            }
+            if (std::abs(factor) < kSmallest) {
+                return factor < 0.0 ? -kSmallest : kSmallest;
+            }
+            return factor;
+        }
+    }
+
+    BLPoint point(const BLBox& box, const BoxHandle& handle, double zoom) {
+        if (handle.rotate) {
+            return BLPoint((box.x0 + box.x1) / 2.0, box.y0 - kRotateOffset / zoom);
+        }
+        return BLPoint(handle.hx < 0 ? box.x0 : handle.hx > 0 ? box.x1 : (box.x0 + box.x1) / 2.0,
+                       handle.hy < 0 ? box.y0 : handle.hy > 0 ? box.y1 : (box.y0 + box.y1) / 2.0);
+    }
+
+    BoxHandle at(const BLBox& box, const BLPoint& document, double zoom) {
+        const double reach = kHandleReach / zoom;
+        const auto closeTo = [&](const BoxHandle& h) {
+            const BLPoint p = point(box, h, zoom);
+            return std::abs(document.x - p.x) <= reach && std::abs(document.y - p.y) <= reach;
+        };
+        BoxHandle knob;
+        knob.rotate = true;
+        knob.valid = true;
+        if (closeTo(knob)) {
+            return knob;
+        }
+        // Corners before edges, so that on a small box the corner wins.
+        for (const int corners : {1, 0}) {
+            for (int hy = -1; hy <= 1; ++hy) {
+                for (int hx = -1; hx <= 1; ++hx) {
+                    const bool isCorner = hx != 0 && hy != 0;
+                    if (isCorner != (corners == 1) || !offered(box, hx, hy)) {
+                        continue;
+                    }
+                    BoxHandle h;
+                    h.hx = hx;
+                    h.hy = hy;
+                    h.valid = true;
+                    if (closeTo(h)) {
+                        return h;
+                    }
+                }
+            }
+        }
+        return BoxHandle();
+    }
+
+    void paint(BLContext& ctx, const BLBox& box, const BLPoint& origin, double zoom) {
+        const BLRgba32 accent(Theme::argb(Theme::current().accent));
+        const BLRect outline(origin.x + box.x0 * zoom, origin.y + box.y0 * zoom, (box.x1 - box.x0) * zoom, (box.y1 - box.y0) * zoom);
+        ctx.set_stroke_width(1.0);
+        ctx.set_stroke_style(BLRgba32((Theme::argb(Theme::current().accent) & 0x00FFFFFFu) | 0x90000000u));
+        ctx.stroke_rect(outline);
+        const BLPoint knob(origin.x + (box.x0 + box.x1) / 2.0 * zoom, origin.y + box.y0 * zoom - kRotateOffset);
+        ctx.stroke_line(BLPoint(knob.x, outline.y), knob);
+        ctx.set_fill_style(BLRgba32(0xFFFFFFFFu));
+        ctx.set_stroke_style(accent);
+        ctx.fill_circle(BLCircle(knob.x, knob.y, kHandlePixels / 2.0 + 1.0));
+        ctx.stroke_circle(BLCircle(knob.x, knob.y, kHandlePixels / 2.0 + 1.0));
+        for (int hy = -1; hy <= 1; ++hy) {
+            for (int hx = -1; hx <= 1; ++hx) {
+                if (!offered(box, hx, hy)) {
+                    continue;
+                }
+                BoxHandle h;
+                h.hx = hx;
+                h.hy = hy;
+                const BLPoint p = point(box, h, zoom);
+                const double x = origin.x + p.x * zoom, y = origin.y + p.y * zoom, r = kHandlePixels / 2.0;
+                ctx.fill_rect(BLRect(x - r, y - r, 2.0 * r, 2.0 * r));
+                ctx.stroke_rect(BLRect(x - r, y - r, 2.0 * r, 2.0 * r));
+            }
+        }
+    }
+
+    newui::CursorKind cursor(const BoxHandle& handle) {
+        if (!handle.valid) {
+            return newui::CursorKind::Arrow;
+        }
+        if (handle.rotate) {
+            return newui::CursorKind::Cross;
+        }
+        if (handle.hx == 0) {
+            return newui::CursorKind::SizeNS;
+        }
+        if (handle.hy == 0) {
+            return newui::CursorKind::SizeWE;
+        }
+        return handle.hx == handle.hy ? newui::CursorKind::SizeNWSE : newui::CursorKind::SizeNESW;
+    }
+
+    Scale scaleDrag(const BLBox& box, const BoxHandle& handle, const BLPoint& at, bool aboutCentre, bool proportional, bool flip) {
+        const BLPoint centre((box.x0 + box.x1) / 2.0, (box.y0 + box.y1) / 2.0);
+        const BLPoint held = point(box, handle, 1.0);
+        BoxHandle opposite;
+        opposite.hx = -handle.hx;
+        opposite.hy = -handle.hy;
+        Scale result;
+        result.pivot = aboutCentre ? centre : point(box, opposite, 1.0);
+        const BLPoint pivot = result.pivot;
+        const double dx = held.x - pivot.x, dy = held.y - pivot.y;
+        double fx = handle.hx != 0 && dx != 0.0 ? (at.x - pivot.x) / dx : 1.0;
+        double fy = handle.hy != 0 && dy != 0.0 ? (at.y - pivot.y) / dy : 1.0;
+        if (proportional) {
+            double f = handle.hx != 0 ? fx : fy;
+            if (handle.hx != 0 && handle.hy != 0) {
+                const double along = dx * dx + dy * dy;
+                f = along > 0.0 ? ((at.x - pivot.x) * dx + (at.y - pivot.y) * dy) / along : 1.0;
+            }
+            fx = fy = f;
+        }
+        result.sx = limited(fx, flip);
+        result.sy = limited(fy, flip);
+        return result;
+    }
+
+    double rotateDrag(const BLPoint& pivot, const BLPoint& from, const BLPoint& at, bool stepped) {
+        double turn = std::atan2(at.y - pivot.y, at.x - pivot.x) - std::atan2(from.y - pivot.y, from.x - pivot.x);
+        turn = std::remainder(turn, 2.0 * kPi);
+        if (stepped) {
+            const double step = kPi / 12.0;
+            turn = std::round(turn / step) * step;
+        }
+        return turn;
+    }
+
+}
