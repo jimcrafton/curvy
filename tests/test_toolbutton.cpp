@@ -100,7 +100,7 @@ TEST_F(ToolButtonTest, everyChoiceOfAToolIsCountedInTheSettings) {
 
 TEST_F(ToolButtonTest, beforeThereIsAHabitTheMenuListsTheBuiltToolsInTheToolboxsOrder) {
     open();
-    EXPECT_EQ((std::vector<std::string>{"Select", "Dimension", "Freehand", "Paintbrush", "Scatter Brush", "-", "All tools..."}), lines());
+    EXPECT_EQ((std::vector<std::string>{"Select", "Dimension", "Rectangle", "Ellipse", "Freehand", "-", "All tools..."}), lines());
     EXPECT_TRUE(line("Select")->checked) << "the current tool is ticked";
     EXPECT_FALSE(line("Freehand")->checked);
     EXPECT_EQ("V", line("Select")->shortcut);
@@ -113,20 +113,21 @@ TEST_F(ToolButtonTest, theMostUsedToolsComeFirstAndANotBuiltOneNeverShows) {
         window().tools().setCurrent("paintbrush");
         window().tools().setCurrent("traceLine");
     }
-    window().settings().toolUsage["rect"] = 50.0;   // a tool that is not built (as from an older settings file)
+    window().settings().toolUsage["polygon"] = 50.0;   // a tool that is not built (as from an older settings file)
     const std::vector<std::string> shown = lines();
     ASSERT_GE(shown.size(), 4u);
     EXPECT_EQ("Trace line", shown[0]) << "used as often, but last: any tool counts, not only the toolbox's";
     EXPECT_EQ("Paintbrush", shown[1]);
-    EXPECT_EQ(shown.end(), std::find(shown.begin(), shown.end(), "Rectangle"));
+    EXPECT_EQ(shown.end(), std::find(shown.begin(), shown.end(), "Polygon"));
     EXPECT_TRUE(line("Trace line")->checked);
 }
 
 TEST_F(ToolButtonTest, aMenuLineChoosesItsTool) {
     open();
-    line("Paintbrush")->run();
-    EXPECT_EQ("paintbrush", window().tools().current()->id());
-    EXPECT_EQ("Paintbrush", window().toolButton().text());
+    ASSERT_NE(nullptr, line("Ellipse"));
+    line("Ellipse")->run();
+    EXPECT_EQ("ellipse", window().tools().current()->id());
+    EXPECT_EQ("Ellipse", window().toolButton().text());
 }
 
 TEST_F(ToolButtonTest, theToolIconsAreTheToolboxs) {

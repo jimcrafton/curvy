@@ -36,13 +36,17 @@ namespace curvy {
     // it off), Alt held when the drag starts moves copies instead (one undo step "Duplicate", which Ctrl+D then repeats). Arrow keys nudge by
     // Settings::nudgeDistance (Shift ten times); nudges in a row merge into one undo step. The selection's box has eight handles that scale
     // (about the opposite side, about the centre with Alt, in proportion from a corner with Shift, flipping past the opposite side) and a
-    // knob that rotates (about the box's centre, about the pivot of a single item with Alt; Shift steps 15 degrees). Each drag previews live
-    // (ItemTransformSession), shows a readout beside the pointer and ends as one undo step; Escape cancels it.
+    // knob that rotates (about the pivot of a single item, the box's centre for several or with Alt; Shift steps 15 degrees). Each drag
+    // previews live (ItemTransformSession), shows a readout beside the pointer and ends as one undo step; Escape cancels it.
+    // ED-07: the pivot of what is selected shows with the box: a shape's local transform a ring; a layer's or group's own transform (the
+    // object selected, or its transform node picked in the graph view, which the box then moves, scales and turns) a diamond. Dragging one moves that pivot without moving anything (DimensionEditor's pivot move, one undo step "Move Pivot"; it snaps to
+    // the box's corners, edge midpoints and centre, then as Snapper says, Ctrl not at all); a double-click puts it back at its owner's centre.
     // @reflect ignore=true
     class SelectTool : public Tool {
     public:
         explicit SelectTool(ToolContext context)
-            : context_(std::move(context)), scrub_(context_), session_(context_.document), snapper_(context_.document, &context_.settings.snap) {}
+            : context_(std::move(context)), scrub_(context_), session_(context_.document), pivotEditor_(context_.document, context_.selection),
+              snapper_(context_.document, &context_.settings.snap) {}
 
         std::string id() const override { return "select"; }
         std::string title() const override { return "Select"; }
@@ -84,12 +88,14 @@ namespace curvy {
         // Moves the selection one nudge (Settings::nudgeDistance, ten with `large`) in the direction (dx, dy), each -1, 0 or 1. A nudge of
         // the same items within a second of the last, with no other step between, joins its undo step. True when something moved.
         bool nudge(int dx, int dy, bool large);
-        bool dragging() const { return drag_ == Drag::Moving || drag_ == Drag::Scaling || drag_ == Drag::Rotating; }
+        // The pivot marks shown with the box (selectedPivots), and during a pivot drag; empty otherwise.
+        std::vector<DimensionEditor::PivotMark> pivotMarks() const;
+        bool dragging() const { return drag_ == Drag::Moving || drag_ == Drag::Scaling || drag_ == Drag::Rotating || drag_ == Drag::Pivot; }
         // What the label beside the pointer says during a drag (dx and dy, W x H, or the angle, in document units); empty otherwise.
         std::string readout() const;
 
     private:
-        enum class Drag { None, Pressed, Moving, Scaling, Rotating };
+        enum class Drag { None, Pressed, Moving, Scaling, Rotating, Pivot };
 
         // The press moved past the threshold: the session begins (on copies, for an Alt-drag).
         void beginDrag(const ToolEvent& event);
@@ -98,7 +104,13 @@ namespace curvy {
         void cancelDrag();
         // The pointer's travel since the press, kept to 45 degree steps with Shift, otherwise snapped unless Ctrl is held.
         BLPoint moveDelta(const ToolEvent& event);
-        BLPoint rotatePivot(bool aboutItemPivot) const;
+        BLPoint rotatePivot(bool aboutCentre) const;
+        // DimensionEditor::pivots() of the transforms the selected items stand for (SketchDocument::transformItemOf), unlocked ones only.
+        std::vector<DimensionEditor::PivotMark> selectedPivots() const;
+        // A layer or group around `node` is what a selected item stands for (transformItemOf): a press there drags that object.
+        bool withinSelectedObject(const NodeRef& node) const;
+        // The pointer's document point for a pivot drag: onto the box's nine points within reach, else as Snapper says; Ctrl: as it is.
+        BLPoint pivotPoint(const ToolEvent& event);
         std::optional<ShapeHit> hitAt(const newui::Point& pt) const { return pickableShapeAt(context_, pt); }
         std::vector<NodeRef> picked(const std::vector<std::string>& keys) const;
         bool marqueeMayStart(const newui::Point& pt) const;
@@ -112,6 +124,8 @@ namespace curvy {
         SelectScrub scrub_;
 
         ItemTransformSession session_;
+        DimensionEditor pivotEditor_;
+        std::optional<DimensionEditor::PivotMark> pivotPress_;   // the mark pressed; none for any other press
         Snapper snapper_;
         SnapResult lastSnap_;
         Drag drag_ = Drag::None;

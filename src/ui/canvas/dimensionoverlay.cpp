@@ -2,6 +2,7 @@
 
 #include "curvy/base/utf8.h"
 #include "curvy/ui/canvas/canvasview.h"
+#include "curvy/ui/tools/boxhandles.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/services/settings.h"
 #include "curvy/document/sketchdocument.h"
@@ -27,8 +28,6 @@ namespace curvy {
         constexpr float kPillPad = 6.0f;
         constexpr float kGap = 8.0f;
         constexpr float kMinBoxPixels = 24.0f;
-        constexpr double kPivotGrab = 8.0;
-        constexpr double kPivotRadius = 5.0;
 
         BLRgba32 rgb(std::uint32_t value, std::uint32_t alpha = 255) { return BLRgba32(Theme::argb(value, alpha)); }
 
@@ -160,14 +159,7 @@ namespace curvy {
     }
 
     std::optional<std::size_t> DimensionOverlay::pivotAt(const Point& view) {
-        const std::vector<DimensionEditor::PivotMark>& marks = pivotMarks();
-        for (std::size_t i = marks.size(); i > 0; --i) {
-            const BLPoint at = context_.canvas.toView(marks[i - 1].at);
-            if (std::hypot(at.x - double(view.x), at.y - double(view.y)) <= kPivotGrab) {
-                return i - 1;
-            }
-        }
-        return std::nullopt;
+        return boxhandles::pivotAt(pivotMarks(), context_.canvas.toDocument(view), double(context_.canvas.zoom()));
     }
 
     bool DimensionOverlay::press(const Point& view) {
@@ -308,31 +300,7 @@ namespace curvy {
     }
 
     void DimensionOverlay::paintPivots(BLContext& ctx) {
-        const BLRgba32 ink = rgb(Theme::current().dimension);
-        const BLRgba32 halo = rgb(Theme::current().onAccent, 0xE0);
-        ctx.set_stroke_width(3.0);
-        for (const DimensionEditor::PivotMark& mark : pivotMarks()) {
-            const BLPoint at = context_.canvas.toView(mark.at);
-            const double r = kPivotRadius;
-            if (mark.level == DimensionEditor::PivotMark::Level::Object) {
-                BLPath diamond;
-                diamond.move_to(at.x, at.y - r - 1.0);
-                diamond.line_to(at.x + r + 1.0, at.y);
-                diamond.line_to(at.x, at.y + r + 1.0);
-                diamond.line_to(at.x - r - 1.0, at.y);
-                diamond.close();
-                ctx.stroke_path(diamond, halo);
-                ctx.fill_path(diamond, ink);
-            } else {
-                ctx.stroke_circle(BLCircle(at.x, at.y, r), halo);
-                ctx.set_stroke_width(1.0);
-                ctx.stroke_circle(BLCircle(at.x, at.y, r), ink);
-                ctx.stroke_line(BLPoint(at.x - r - 3.0, at.y), BLPoint(at.x + r + 3.0, at.y), ink);
-                ctx.stroke_line(BLPoint(at.x, at.y - r - 3.0), BLPoint(at.x, at.y + r + 3.0), ink);
-                ctx.set_stroke_width(3.0);
-            }
-        }
-        ctx.set_stroke_width(1.0);
+        boxhandles::paintPivots(ctx, pivotMarks(), context_.canvas.toView(BLPoint(0.0, 0.0)), double(context_.canvas.zoom()));
     }
 
     void DimensionOverlay::paint(BLContext& ctx) {

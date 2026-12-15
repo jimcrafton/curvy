@@ -1,7 +1,13 @@
 #pragma once
 
+#include "curvy/document/dimensions.h"
+
 #include <blend2d/blend2d.h>
 #include <newui/cursor.h>
+
+#include <optional>
+#include <string>
+#include <vector>
 
 namespace curvy {
 
@@ -43,6 +49,14 @@ namespace curvy {
         Scale scaleDrag(const BLBox& box, const BoxHandle& handle, const BLPoint& at, bool aboutCentre, bool proportional, bool flip);
         // The turn, in radians, of a drag of the knob from `from` to `at` around `pivot`; `stepped` rounds it to 15 degrees.
         double rotateDrag(const BLPoint& pivot, const BLPoint& from, const BLPoint& at, bool stepped);
+
+        // The pivot marks (DimensionEditor::pivots): a shape's local transform a ring with a cross, a layer's or group's a filled diamond.
+        void paintPivots(BLContext& ctx, const std::vector<DimensionEditor::PivotMark>& marks, const BLPoint& origin, double zoom);
+        // The mark under `document` (the last drawn wins), within a few pixels on screen.
+        std::optional<std::size_t> pivotAt(const std::vector<DimensionEditor::PivotMark>& marks, const BLPoint& document, double zoom);
+
+        // The readout label of a drag ("120 pt × 80 pt"), a pill below and right of `pointer` (screen pixels); nothing for empty text.
+        void paintReadout(BLContext& ctx, const std::string& text, const BLPoint& pointer);
 
     }
 

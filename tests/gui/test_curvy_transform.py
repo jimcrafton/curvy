@@ -5,6 +5,7 @@ r"""GUI check of moving, nudging, scaling and rotating on the canvas with the Se
 A Freehand stroke is drawn with the mouse; its first point and its length give the document-to-screen mapping. The Select tool drags it
 (one "Move", undone with Ctrl+Z), Alt-drags a copy and Ctrl+D repeats that offset, nudges it with the arrow keys (a run of nudges is one
 undo step), and a circle added through the console is scaled by a corner with Shift and rotated by the knob with Shift (15 degree steps).
+A circle's pivot mark is dragged onto its box's corner (ED-07, one "Move Pivot") and a double-click on it puts it back at the centre.
 Boxes and transforms are read through the console panel.
 """
 import os
@@ -62,7 +63,7 @@ class TransformOnCanvas(CurvyCase):
                                               "doc.points(doc.layers[0].items[0])[-1][0])").split()]
         self.origin = (values[0], values[1])
         self.zoom = (end[0] - self.start[0]) / (values[2] - values[0])
-        self.mid = self.canvas_point(0.33, 0.3)
+        self.mid = self.canvas_point(0.4, 0.3)   # on the stroke, away from its pivot marks at the box's centre (ED-07)
 
     def screen(self, x, y):
         return (int(round(self.start[0] + (x - self.origin[0]) * self.zoom)), int(round(self.start[1] + (y - self.origin[1]) * self.zoom)))
@@ -179,6 +180,37 @@ class TransformOnCanvas(CurvyCase):
         self.app.key("ctrl+z")
         self.app.wait_idle()
         self.assertEqual("0.0", self.read("round(doc.shape_transform(doc.layers[0].items[1])['rot'], 3)"))
+
+    def shape_pivot(self):
+        return [float(v) for v in self.read("'%.3f %.3f' % [p[1:] for p in selection.pivots() if p[0] == 'shape'][0]").split()]
+
+    def test_dragging_the_pivot_mark_moves_only_the_pivot_and_a_double_click_centres_it(self):
+        cx, cy = self.document(self.canvas_point(0.6, 0.6))
+        r = 50.0 / self.zoom
+        self.run_line("doc.layers[0].add_circle(%g, %g, %g)" % (cx, cy, r))
+        centre = self.screen(cx, cy)
+        self.app.click_at(self.screen(cx + r * 0.6, cy))
+        self.app.wait_idle()
+        pivot = self.shape_pivot()
+        self.assertAlmostEqual(pivot[0], cx, delta=0.5)
+        self.assertAlmostEqual(pivot[1], cy, delta=0.5)
+
+        before = self.box(1)
+        corner = self.screen(cx + r, cy + r)
+        self.app.drag(centre, (corner[0] + 2, corner[1] - 2), steps=12)
+        self.app.wait_idle()
+        self.assertEqual("Move Pivot", self.read("doc.undo_description"))
+        pivot = self.shape_pivot()
+        self.assertAlmostEqual(pivot[0], cx + r, delta=0.01, msg="snapped to the box's corner")
+        self.assertAlmostEqual(pivot[1], cy + r, delta=0.01)
+        self.assert_moved(before, self.box(1), 0.0, 0.0, places=0.01)
+
+        self.app.double_click(corner)
+        self.app.wait_idle()
+        pivot = self.shape_pivot()
+        self.assertAlmostEqual(pivot[0], cx, delta=0.05, msg="the double-click put it back at the centre")
+        self.assertAlmostEqual(pivot[1], cy, delta=0.05)
+        self.assert_moved(before, self.box(1), 0.0, 0.0, places=0.01)
 
 
 if __name__ == "__main__":

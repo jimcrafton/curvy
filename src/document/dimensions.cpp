@@ -358,8 +358,9 @@ namespace curvy {
             }
         };
         for (const NodeRef& item : editableNodes()) {
-            if (dynamic_cast<const ObjectNode*>(&document_.node(item)) != nullptr) {
-                addObject(item);
+            const NodeRef standsFor = document_.transformItemOf(item);   // an object's own transform node is that object
+            if (standsFor.valid() && dynamic_cast<const ObjectNode*>(&document_.node(standsFor)) != nullptr) {
+                addObject(standsFor);
                 continue;
             }
             const NodeRef object = selection_.find(SelectionModel::Role::Object, item);
@@ -431,6 +432,32 @@ namespace curvy {
                 return false;
             }
             return commit();
+        }
+        return refuse("the selection has no pivot of that level");
+    }
+
+    bool DimensionEditor::centrePivot(const PivotMark& mark) {
+        message_.clear();
+        double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
+        if (!document_.hasNode(mark.owner) || !document_.itemsBox({mark.owner}, x0, y0, x1, y1)) {
+            return refuse("it draws nothing, so it has no centre");
+        }
+        if (!beginPivotMove(mark)) {
+            return false;
+        }
+        if (!previewPivotMove(BLPoint((x0 + x1) * 0.5, (y0 + y1) * 0.5))) {
+            cancel();
+            return false;
+        }
+        return commit();
+    }
+
+    bool DimensionEditor::centrePivot(PivotMark::Level level) {
+        message_.clear();
+        for (const PivotMark& mark : pivots()) {
+            if (mark.level == level) {
+                return centrePivot(mark);
+            }
         }
         return refuse("the selection has no pivot of that level");
     }

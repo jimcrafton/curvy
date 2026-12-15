@@ -223,3 +223,22 @@ TEST_F(TransformItemsTest, theSessionCommitsOneStepAndNothingWhenUnchanged) {
     EXPECT_TRUE(session.commit("Move"));
     EXPECT_EQ(document_.undoStack().depth(), steps + 1);
 }
+
+TEST_F(TransformItemsTest, aGroupsOwnTransformNodeStandsForTheGroup) {
+    const auto& object = static_cast<const curvy::ObjectNode&>(document_.node(group_));
+    const NodeRef xform(document_.scopeOfSubnet(group_), object.xformId());
+    ASSERT_TRUE(document_.hasNode(xform));
+    EXPECT_EQ(document_.transformItemOf(xform), group_);
+    EXPECT_EQ(document_.transformItemOf(group_), group_);
+    expectBox(box(xform), {90.0, 40.0, 150.0, 60.0});
+
+    const std::array<double, 4> before = box(g1_);
+    const auto result = document_.transformItems({xform}, Matrix2D::translation(5.0, 7.0), "Move");
+    EXPECT_EQ(result.changed, 1u);
+    expectBox(box(g1_), moved(before, 5.0, 7.0));
+    expectBox(box(a1_), {0.0, 40.0, 20.0, 60.0});
+    EXPECT_NEAR(document_.node(xform).getFloat("tx"), 5.0, 1e-4) << "the group's transform, not its members'";
+    EXPECT_FALSE(document_.itemLocked(xform));
+    document_.setObjectLocked(group_, true);
+    EXPECT_TRUE(document_.itemLocked(xform));
+}

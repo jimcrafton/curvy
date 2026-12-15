@@ -45,11 +45,11 @@ class ToolButton(KeyboardCase):
         names = [name for name, _ in lines]
         self.assertEqual("Select", names[0], lines)
         self.assertTrue(lines[0][1], "the current tool is ticked")
-        self.assertIn("Paintbrush", names)
+        self.assertIn("Ellipse", names)
         self.assertEqual("All tools...", names[-1])
-        self.choose_from("toolButton", "Paintbrush")
-        self.app.wait_until(lambda: self.tool_name() == "Paintbrush", "the Paintbrush to be chosen")
-        self.expect_hint("Paintbrush")
+        self.choose_from("toolButton", "Ellipse")
+        self.app.wait_until(lambda: self.tool_name() == "Ellipse", "the Ellipse to be chosen")
+        self.expect_hint("Ellipse")
 
     def test_the_tool_used_most_comes_first(self):
         for _ in range(3):

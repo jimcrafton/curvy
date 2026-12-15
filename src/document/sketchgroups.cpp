@@ -46,6 +46,10 @@ namespace curvy {
         return m;
     }
 
+    Matrix2D SketchDocument::contentToDocument(const NodeRef& object) {
+        return object.valid() ? contentToDocumentAt(object, network().time()) : Matrix2D();
+    }
+
     bool SketchDocument::chainAnimation(const NodeRef& object, std::set<double>& keyTimes) {
         bool animated = false;
         for (NodeRef up = object; up.valid() && hasNode(up); up = parentOfScope(up.scope)) {

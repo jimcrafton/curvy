@@ -250,6 +250,22 @@ namespace curvy {
         return chain.empty() ? kNoNode : chain.back();
     }
 
+    NodeRef SketchDocument::transformItemOf(const NodeRef& ref) {
+        if (!ref.valid() || !hasNode(ref)) {
+            return kNoNode;
+        }
+        if (ref.scope != 0) {
+            const NodeRef owner = parentOfScope(ref.scope);
+            if (owner.valid() && hasNode(owner)) {
+                const ObjectNode* object = dynamic_cast<const ObjectNode*>(&node(owner));
+                if (object != nullptr && object->xformId() == ref.id) {
+                    return owner;
+                }
+            }
+        }
+        return itemOf(ref);
+    }
+
     bool SketchDocument::lockedWithin(const NodeRef& item) {
         if (objectLocked(item)) {
             return true;
@@ -512,59 +528,39 @@ namespace curvy {
                    xform.getFloat("sx") == 1.0f && xform.getFloat("sy") == 1.0f && xform.getFloat("px") == 0.0f && xform.getFloat("py") == 0.0f;
         }
 
-        // The centre of what a transform holds, in the space its pivot is in: the shapes of the object (or the one shape), as the document draws
-        // them, taken back through the objects around the owner. An object's own transform works on what its children made, so the objects
-        // above it are all that lies between that space and the document; a shape's local transform has its own object and those above it.
+        // The centre of what a transform holds, in the space its pivot is in: the cooked output of the object's own transform node (or of the
+        // shape's chain), which is in the network the owner sits in. Only that node is cooked, not the artwork, so the cost does not grow with
+        // the document. Callers use it while the transform is an identity, where its output is its input.
         std::optional<std::pair<float, float>> pivotCentre(SketchDocument& document, const NodeRef& owner, bool isObject) {
-            const jitnodes::GeometryHandle artwork = document.artwork();
-            if (artwork == nullptr) {
+            NodeRef drawn;
+            if (isObject) {
+                drawn = objectXformRef(document, owner);
+            } else {
+                const std::vector<NodeRef> chain = shapeChainOf(document, owner);
+                if (!chain.empty()) {
+                    drawn = chain.back();
+                }
+            }
+            if (!drawn.valid() || !document.hasNode(drawn)) {
+                return std::nullopt;
+            }
+            jitnodes::GeometryHandle geometry;
+            try {
+                jitnodes::Network& net = document.networkOf(drawn.scope);
+                if (net.time() != document.network().time()) {
+                    net.setTime(document.network().time());
+                }
+                geometry = net.cook(drawn.id);
+            } catch (const std::exception&) {
+                return std::nullopt;
+            }
+            if (geometry == nullptr) {
                 return std::nullopt;
             }
             bool any = false;
             BLBox box;
-            DimensionEditor::Affine above;
-            bool aboveKnown = false;
-            const ShapeGeometry shapeGeometry(*artwork);
-            for (const jitnodes::ShapeRange& shape : artwork->shapes()) {
-                if (shape.key.empty()) {
-                    continue;
-                }
-                const std::string key(shape.key);
-                const std::vector<std::uint32_t> uids = SketchDocument::uidsOfShapeKey(key);
-                std::size_t level = uids.size();
-                if (isObject) {
-                    for (std::size_t k = 0; k + 1 < uids.size(); ++k) {
-                        if (document.nodeOfUid(uids[k]) == owner) {
-                            level = k;
-                            break;
-                        }
-                    }
-                    if (level == uids.size()) {
-                        continue;
-                    }
-                } else {
-                    NodeRef generator;
-                    try {
-                        generator = shapeGeneratorOf(document, document.nodeForShapeKey(key));
-                    } catch (const std::exception&) {
-                        continue;
-                    }
-                    if (!(generator == owner) || uids.empty()) {
-                        continue;
-                    }
-                    level = uids.size() - 1;
-                }
-                if (!aboveKnown) {
-                    for (std::size_t k = 0; k < level; ++k) {
-                        const NodeRef ref = document.nodeOfUid(uids[k]);
-                        ObjectNode* object = ref.valid() && document.hasNode(ref) ? dynamic_cast<ObjectNode*>(&document.node(ref)) : nullptr;
-                        if (object != nullptr && object->xformId() != jitnodes::invalidNodeId) {
-                            const NodeRef xform(document.scopeOfSubnet(ref), object->xformId());
-                            above = DimensionEditor::multiply(above, DimensionEditor::fromNode(document.node(xform)));
-                        }
-                    }
-                    aboveKnown = true;
-                }
+            const ShapeGeometry shapeGeometry(*geometry);
+            for (const jitnodes::ShapeRange& shape : geometry->shapes()) {
                 const BLPath path = shapeGeometry.path(shape, 0.0, 0.0, 1.0);
                 BLBox one;
                 if (path.is_empty() || path.get_bounding_box(&one) != BL_SUCCESS) {
@@ -584,19 +580,8 @@ namespace curvy {
                 return std::nullopt;
             }
             double x = (box.x0 + box.x1) * 0.5, y = (box.y0 + box.y1) * 0.5;
-            DimensionEditor::Affine inverse;
-            if (DimensionEditor::invert(above, inverse)) {
-                const double lx = inverse.a * x + inverse.c * y + inverse.e;
-                y = inverse.b * x + inverse.d * y + inverse.f;
-                x = lx;
-            }
             // The pivot is applied before the owner's own transform offset.
-            NodeRef own;
-            if (isObject) {
-                own = objectXformRef(document, owner);
-            } else {
-                own = findLocalTransform(document, owner);
-            }
+            const NodeRef own = isObject ? drawn : findLocalTransform(document, owner);
             if (own.valid() && document.hasNode(own)) {
                 std::tie(x, y) = document.node(own).transformOffset().inverse().apply(x, y);
             }
@@ -1402,7 +1387,7 @@ namespace curvy {
         return points;
     }
 
-    NodeRef SketchDocument::drawingTarget(const SelectionModel& selection) {
+    NodeRef SketchDocument::drawingTarget(const SelectionModel& selection, bool create) {
         const NodeRef& isolated = selection.isolation();
         if (isolated.valid() && hasNode(isolated) && dynamic_cast<const ObjectNode*>(&node(isolated)) != nullptr) {
             return isolated;
@@ -1415,7 +1400,7 @@ namespace curvy {
         if (!layers.empty()) {
             return layers.back();
         }
-        return addLayer();
+        return create ? addLayer() : kNoNode;
     }
 
     NodeRef SketchDocument::pathNodeOf(const NodeRef& start) const {

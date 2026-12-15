@@ -1,5 +1,6 @@
 r"""GUI check of the toolbox in the left dock (docs/shell-plan.md S4) with the real mouse and keyboard: a click on a built tool makes it the
-current tool and marks its button, a key does the same, a tool that is not built takes no click and its hint says so.
+current tool and marks its button, a key does the same, a tool that is not built (Polygon) takes no click and its hint says so, and
+Rectangle (built in TC-14) takes one.
 
     python tests\gui\test_curvy_toolbox.py --exe out\build\x64-release\curvy.exe
 """
@@ -48,16 +49,22 @@ class Toolbox(CurvyCase):
         self.assertFalse(self.checked("pencilTool"))
 
     def test_a_tool_that_is_not_built_says_so_and_takes_no_click(self):
-        rect = self.app.find("rectangleTool")
-        self.assertFalse(self.app.prop("rectangleTool", "enabled"))
-        self.app._move_to(rect.center)
-        self.app.wait_until(lambda: self.hint_keys() == "Rectangle: not built yet", "the hint")
-        self.app.click("rectangleTool")
+        polygon = self.app.find("polygonTool")
+        self.assertFalse(self.app.prop("polygonTool", "enabled"))
+        self.app._move_to(polygon.center)
+        self.app.wait_until(lambda: self.hint_keys() == "Polygon: not built yet", "the hint")
+        self.app.click("polygonTool")
         self.app.wait_idle()
         self.assertEqual("Select", self.hint_tool())
         canvas = self.app.find("canvas")
         self.app._move_to((canvas.x + canvas.w // 2, canvas.y + canvas.h // 2))
-        self.app.wait_until(lambda: self.hint_keys() != "Rectangle: not built yet", "the hint to go with the pointer")
+        self.app.wait_until(lambda: self.hint_keys() != "Polygon: not built yet", "the hint to go with the pointer")
+
+    def test_the_rectangle_button_is_built_now_and_chooses_its_tool(self):
+        self.assertTrue(self.app.prop("rectangleTool", "enabled"))
+        self.app.click("rectangleTool")
+        self.app.wait_until(lambda: self.hint_tool() == "Rectangle", "the Rectangle tool")
+        self.assertTrue(self.checked("rectangleTool"))
 
     def test_b_chooses_freehand_and_the_toolbox_follows(self):
         self.focus_canvas()

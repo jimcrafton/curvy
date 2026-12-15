@@ -56,8 +56,8 @@ TEST_F(CommandsControllerTest, saysWhatCannotRunAndStillSaysItRan) {
     commands_->registerPlannedCommands();
     commands_->run("test.missing");
     EXPECT_EQ(said(), "(test.missing is not wired yet)");
-    commands_->run("tool.rect");
-    EXPECT_EQ(said(), "The rect tool is not built yet");
+    commands_->run("tool.polygon");
+    EXPECT_EQ(said(), "The polygon tool is not built yet");
     commands_->run("edit.delete");
     EXPECT_EQ(said(), "Delete is not built yet");
     EXPECT_EQ(after, 3);
@@ -80,11 +80,12 @@ TEST_F(CommandsControllerTest, aRunningTaskRefusesAllButTheAllowedCommands) {
 }
 
 TEST_F(CommandsControllerTest, plannedCommandsLeaveTheOnesAlreadyAdded) {
-    commands_->add(*commands_, "tool.rect", "A real rectangle", "Tools", [] {});
+    commands_->add(*commands_, "tool.polygon", "A real polygon", "Tools", [] {});
     commands_->registerPlannedCommands();
-    ASSERT_NE(nullptr, commands_->registry().find("tool.rect"));
-    EXPECT_FALSE(commands_->registry().find("tool.rect")->planned);
-    EXPECT_TRUE(commands_->registry().find("tool.ellipse")->planned);
+    ASSERT_NE(nullptr, commands_->registry().find("tool.polygon"));
+    EXPECT_FALSE(commands_->registry().find("tool.polygon")->planned);
+    EXPECT_TRUE(commands_->registry().find("tool.star")->planned);
+    EXPECT_EQ(nullptr, commands_->registry().find("tool.rect")) << "the rectangle tool is real now, so not in the planned list";
 }
 
 TEST_F(CommandsControllerTest, definesRedefinesAndRemovesACommandWithItsKeys) {

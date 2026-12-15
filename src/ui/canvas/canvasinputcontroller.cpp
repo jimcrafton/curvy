@@ -8,6 +8,7 @@
 #include "curvy/ui/workspace/aboutcard.h"
 #include "curvy/ui/tools/dimensiontool.h"
 #include "curvy/ui/tools/freehandtool.h"
+#include "curvy/ui/tools/shapetool.h"
 #include "curvy/ui/tools/snaptool.h"
 #include "curvy/ui/tools/tracearctool.h"
 #include "curvy/ui/tools/tracedimensiontool.h"
@@ -138,6 +139,8 @@ namespace curvy {
         tools_.add(std::make_unique<FreehandTool>(context, FreehandTool::Mode::Paintbrush));
         tools_.add(std::make_unique<FreehandTool>(context, FreehandTool::Mode::Scatter));
         tools_.add(std::make_unique<DimensionTool>(context));
+        tools_.add(std::make_unique<ShapeTool>(context, rectangleShape()));
+        tools_.add(std::make_unique<ShapeTool>(context, ellipseShape()));
         tools_.add(std::make_unique<TraceRectTool>(context));
         tools_.add(std::make_unique<TraceEllipseTool>(context));
         tools_.add(std::make_unique<TracePolyLineTool>(context));
@@ -575,6 +578,9 @@ namespace curvy {
         options("options.scatter", "Scatter Brush options", "scatter");
         tool("tool.dimension", "Dimension", "dimension",
              "Dimension: click a shape to show its sizes, drag a size to change it, double-click one to type a value").bindings = {{"canvas", vkLetterM, kmUndefined}};
+        tool("tool.rect", "Rectangle", "rect", "Rectangle: drag a box (Shift square, Alt from the centre, Ctrl no snapping)").bindings = {{"canvas", vkLetterR, kmUndefined}};
+        options("options.rect", "Rectangle options", "rect");
+        tool("tool.ellipse", "Ellipse", "ellipse", "Ellipse: drag a box (Shift circle, Alt from the centre, Ctrl no snapping)").bindings = {{"canvas", vkLetterE, kmUndefined}};
         tool("tool.traceRect", "Trace rectangle", "traceRect", "Trace rectangle: drag on the canvas (Shift square, Alt from the centre)").bindings = {{"trace", vkLetterR, kmUndefined}};
         tool("tool.traceEllipse", "Trace ellipse", "traceEllipse", "Trace ellipse: drag on the canvas (Shift circle, Alt from the centre)").bindings = {{"trace", vkLetterE, kmUndefined}};
         tool("tool.tracePolyline", "Trace polyline", "tracePolyline",

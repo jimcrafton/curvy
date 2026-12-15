@@ -4,7 +4,7 @@ The master list of editor commands (the strings `WorkspaceController::runCommand
 renamed, rebound, wired or removed.** Tools are described in `docs/tool-index.md`, the rings in `docs/ring-menus.md`, the planned command
 registry and Keyboard settings page in `docs/actions-plan.md` (tracker AC-01).
 
-Last updated 2026-12-14 (ED-06: `edit.duplicate` repeats a Select tool Alt-drag; before that 2026-12-13 scrub designer stage 3: `scrubs.designer`; stage 1: `scrubs.reload`; before that 2026-12-12 the Outline panel, shell plan S6: `panels.outline`, `outline.newLayer`, `outline.newGroup`, `outline.delete`; before that the colour button, shell plan S3: `card.color` and `card.stroke` wired, `color.swap` (X) added; before that the shell S1/S4 review: `panel.activity`, `panel.preview`, `panel.xsheet` removed, `panels.<id>` expands the panel it shows,
+Last updated 2026-12-14 (TC-14: `tool.rect` (R, canvas) and `tool.ellipse` (E, canvas) wired and out of the planned list, `options.rect` added; before that ED-06: `edit.duplicate` repeats a Select tool Alt-drag; before that 2026-12-13 scrub designer stage 3: `scrubs.designer`; stage 1: `scrubs.reload`; before that 2026-12-12 the Outline panel, shell plan S6: `panels.outline`, `outline.newLayer`, `outline.newGroup`, `outline.delete`; before that the colour button, shell plan S3: `card.color` and `card.stroke` wired, `color.swap` (X) added; before that the shell S1/S4 review: `panel.activity`, `panel.preview`, `panel.xsheet` removed, `panels.<id>` expands the panel it shows,
 the Timeline panel is titled "Frame range"; before that the toolbox, shell plan S4: planned `tool.directSelect`, `tool.pen`, `tool.scissors`, `tool.eraser`, `tool.shapeBuilder`,
 `tool.eyedropper`, `tool.lasso`, `tool.artboard`, `tool.rotate`, `tool.scale`, `tool.reflect`, `tool.hand`, `tool.zoom`; before that the top bar, shell plan S1: `app.about`, `panels.<id>`, `panels.resetLayout`, `script.run`, `script.openFolder`; `view.toolbar`, `view.graph`, `view.timeline` are switches now; before that 2026-12-11: `rings.import`, `rings.export` and the Settings dialog's Rings page; `rings.designer`, the user's own `ring.*`, switch commands report on / off to the rings; `rings.resetAll`; before that 2026-12-10: `ring.node`, `rings.reload`, rings from `Resources/rings.json5`, `tool.dimension`, `view.toggleDimensions`). Since 2026-11-22 a command is **wired** when it is registered in `CommandRegistry`
 (`include/curvy/services/commandregistry.h`, filled by `WorkspaceController::registerCommands`, which has each feature controller add its own block);
@@ -94,8 +94,9 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `tool.traceSelect` | Trace select | S (trace); Trace ring S | wired |
 | `tool.tracePerspective` | Perspective rig (opens the setup picker while the rig has no points) | G (trace); Trace ring P | wired |
 | `options.tracePerspective` | Perspective options card (Setup, Spacing, Guide style) | Trace ring Shift+P | wired |
-| `tool.rect` | Rectangle | Create ring R | dimmed ("not built yet" message) |
-| `tool.ellipse` | Ellipse | Create ring E | dimmed |
+| `tool.rect` | Rectangle tool (drag a live rectangle; TC-14) | R (canvas); Create ring R; toolbox | wired |
+| `options.rect` | Rectangle options (corner radius for the next rectangle) | command palette | wired |
+| `tool.ellipse` | Ellipse tool (drag a live ellipse; TC-14) | E (canvas); Create ring E; toolbox | wired |
 | `tool.polygon` | Polygon | Create ring P | dimmed |
 | `options.polygon` | Polygon options | Create ring Shift+P | dimmed |
 | `tool.star` | Star | Create ring S | dimmed |

@@ -1746,6 +1746,21 @@ namespace curvy {
                      }, py::arg("x"), py::arg("y"), py::arg("level") = "shape",
                      "Moves the selection's pivot (level 'shape': the selected shape's own; 'object': its layer's or group's) to (x, y) in points without moving "
                      "anything on screen; later rotations and scales turn about it. One undo step; raises when nothing is selected or it has no pivot of that level.")
+                .def("centre_pivot", [](const ScriptDocument& d, const std::string& level) {
+                         if (d.selection() == nullptr) {
+                             throw std::runtime_error("this run has no editor selection");
+                         }
+                         const std::optional<DimensionEditor::PivotMark::Level> which = DimensionEditor::levelFromName(level);
+                         if (!which.has_value()) {
+                             throw std::runtime_error("level must be 'shape' or 'object'");
+                         }
+                         DimensionEditor model(d.get(), *d.selection());
+                         if (!model.centrePivot(*which)) {
+                             throw std::runtime_error(model.message().empty() ? "nothing changed" : model.message());
+                         }
+                     }, py::arg("level") = "shape",
+                     "Puts the selection's pivot (level 'shape' or 'object', as move_pivot) back at the centre of what it belongs to, without moving anything "
+                     "on screen. One undo step; raises when nothing is selected or it has no pivot of that level.")
                 .def("artwork", [](const ScriptDocument& d) -> py::object {
                     jitnodes::GeometryHandle geometry = d.get().artwork();
                     return geometry ? py::cast(geometry) : py::none();

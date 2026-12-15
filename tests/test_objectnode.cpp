@@ -55,6 +55,24 @@ TEST_F(ObjectNodeTest, anEmptyObjectCooksToNothingAndItsContentsFollowTheXform) 
     EXPECT_FLOAT_EQ(geo->x()[0], 10.0f);
 }
 
+TEST_F(ObjectNodeTest, anObjectHasTheSubnetsObjectTransformAfterItsXformAndSavesItOnlyWhenSet) {
+    Network net;
+    const NodeId id = net.addNode(curvy::objectNodeType, "Layer1");
+    ObjectNode& obj = object(net, id);
+    ASSERT_TRUE(obj.hasObjectTransform());
+    addLineTo(obj, 3.0f);
+    const std::string plain = jitnodes::saveNetwork(net);
+    obj.network().node(obj.xformId()).setFloat("tx", 10.0f);
+    obj.setFloat("sx", 2.0f);
+    const auto geo = net.cook(id);
+    ASSERT_EQ(geo->pointCount(), 3u);
+    EXPECT_FLOAT_EQ(geo->x()[0], 20.0f) << "the subnet's own transform comes after the inner xform";
+
+    obj.setFloat("sx", 1.0f);
+    obj.network().node(obj.xformId()).setFloat("tx", 0.0f);
+    EXPECT_EQ(jitnodes::saveNetwork(net), plain) << "an identity object transform leaves the file as it was";
+}
+
 TEST_F(ObjectNodeTest, anObjectRoundTripsThroughSaveAndLoad) {
     Network net;
     const NodeId id = net.addNode(curvy::objectNodeType, "Layer1");

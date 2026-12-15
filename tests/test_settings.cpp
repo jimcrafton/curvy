@@ -40,7 +40,7 @@ namespace {
         changed.toolDefaultsInDocument = true;
         changed.polygonSides = 7;
         changed.starPoints = 9;
-        changed.cornerRadius = 30;
+        changed.cornerRadius = 30.5;
         changed.starInner = 35;
         changed.pencilSmoothing = 80;
         changed.pencilInputAsset = "inputPressureCurve";
@@ -121,7 +121,7 @@ TEST(SettingsFile, EverySettingRoundTrips) {
     EXPECT_TRUE(back.toolDefaultsInDocument);
     EXPECT_EQ(7, back.polygonSides);
     EXPECT_EQ(9, back.starPoints);
-    EXPECT_EQ(30, back.cornerRadius);
+    EXPECT_EQ(30.5, back.cornerRadius);
     EXPECT_EQ(35, back.starInner);
     EXPECT_EQ(80, back.pencilSmoothing);
     EXPECT_EQ("inputPressureCurve", back.pencilInputAsset);

@@ -84,14 +84,14 @@ TEST_F(SelectTransformTest, aDragOnOneOfSeveralSelectedMovesThemAllAndAClickSele
     press(300.0, 100.0, newui::kmShift);
     release(300.0, 100.0, newui::kmShift);
     ASSERT_EQ(selection().items().size(), 2u);
-    drag({{100.0, 100.0}, {100.0, 140.0}});
+    drag({{115.0, 100.0}, {115.0, 140.0}});   // off the circle's pivot mark at its centre (ED-07), which a press there would move
     expectBox(box(first_), {70.0, 110.0, 130.0, 170.0});
     expectBox(box(second_), {270.0, 110.0, 330.0, 170.0});
     EXPECT_EQ(undo().undoDescription(), "Move 2 shapes");
     EXPECT_EQ(selection().items().size(), 2u);
 
-    press(100.0, 140.0);
-    release(100.0, 140.0);
+    press(115.0, 140.0);
+    release(115.0, 140.0);
     EXPECT_EQ(selection().items().size(), 1u) << "a click without a drag selects that one alone";
 }
 
@@ -120,7 +120,7 @@ TEST_F(SelectTransformTest, altDragMovesACopyAsOneDuplicateStepAndCtrlDRepeatsIt
     press(100.0, 100.0);
     release(100.0, 100.0);
     const std::size_t steps = undo().depth();
-    drag({{100.0, 100.0}, {120.0, 100.0}, {140.0, 100.0}}, newui::kmAlt);
+    drag({{115.0, 100.0}, {135.0, 100.0}, {155.0, 100.0}}, newui::kmAlt);   // off the pivot mark at the centre (ED-07)
     EXPECT_EQ(undo().depth(), steps + 1);
     EXPECT_EQ(undo().undoDescription(), "Duplicate");
     ASSERT_EQ(document().itemsOf(layer_).size(), 3u);
@@ -189,6 +189,177 @@ TEST_F(SelectTransformTest, theKnobRotatesAboutTheCentreInFifteenDegreeStepsWith
     EXPECT_NEAR(document().shapeTransform(first_)["rot"], 90.0, 1e-3);
     expectBox(box(first_), {70.0, 70.0, 130.0, 130.0});
     EXPECT_EQ(undo().undoDescription(), "Rotate");
+}
+
+namespace {
+
+    using Level = curvy::DimensionEditor::PivotMark::Level;
+
+    // The mark of `owner` (a layer or group), or with kNoNode the first mark of `level`; the copy is kept so it outlives the list.
+    std::optional<curvy::DimensionEditor::PivotMark> findMark(const std::vector<curvy::DimensionEditor::PivotMark>& marks, Level level,
+                                                             const curvy::NodeRef& owner = curvy::kNoNode) {
+        for (const curvy::DimensionEditor::PivotMark& mark : marks) {
+            if (mark.level == level && (!owner.valid() || mark.owner == owner)) {
+                return mark;
+            }
+        }
+        return std::nullopt;
+    }
+
+}
+
+TEST_F(SelectTransformTest, aSelectedShapeShowsOnlyItsOwnPivot) {
+    EXPECT_TRUE(tool().pivotMarks().empty()) << "nothing selected";
+    press(100.0, 100.0);
+    release(100.0, 100.0);
+    const std::vector<curvy::DimensionEditor::PivotMark> marks = tool().pivotMarks();
+    ASSERT_EQ(marks.size(), 1u) << "not its layer's";
+    EXPECT_EQ(marks.front().level, Level::Shape);
+    EXPECT_NEAR(marks.front().at.x, 100.0, 0.01) << "a shape with no transform yet shows its centre";
+    EXPECT_NEAR(marks.front().at.y, 100.0, 0.01);
+}
+
+TEST_F(SelectTransformTest, aSelectedLayerShowsOnlyItsObjectPivot) {
+    selection().set(layer_);
+    const std::vector<curvy::DimensionEditor::PivotMark> marks = tool().pivotMarks();
+    ASSERT_EQ(marks.size(), 1u);
+    EXPECT_EQ(marks.front().level, Level::Object);
+    EXPECT_NEAR(marks.front().at.x, 200.0, 0.05) << "the layer's centre";
+    EXPECT_NEAR(marks.front().at.y, 100.0, 0.05);
+}
+
+TEST_F(SelectTransformTest, theObjectTransformNodePickedInTheGraphGetsTheBoxAndItsDragsChangeTheLayersTransform) {
+    const curvy::NodeRef xform = selection().find(curvy::SelectionModel::Role::ObjectXform, layer_);
+    ASSERT_TRUE(xform.valid());
+    ASSERT_TRUE(selection().set(xform));
+    EXPECT_EQ(document().transformItemOf(xform), layer_);
+    const std::optional<BLBox> handles = tool().handleBox();
+    ASSERT_TRUE(handles.has_value()) << "the layer's box";
+    EXPECT_NEAR(handles->x0, 70.0, 0.6);
+    EXPECT_NEAR(handles->x1, 330.0, 0.6);
+    const std::vector<curvy::DimensionEditor::PivotMark> marks = tool().pivotMarks();
+    ASSERT_EQ(marks.size(), 1u);
+    EXPECT_EQ(marks.front().level, Level::Object);
+
+    drag({{300.0, 100.0}, {310.0, 110.0}, {320.0, 140.0}});
+    expectBox(box(first_), {90.0, 110.0, 150.0, 170.0});
+    expectBox(box(second_), {290.0, 110.0, 350.0, 170.0});
+    EXPECT_TRUE(selection().contains(xform)) << "the press on a circle inside it kept the selection";
+    EXPECT_FALSE(document().localTransformOf(first_).valid()) << "the layer's transform moved, not the circles'";
+    EXPECT_NEAR(document().node(xform).getFloat("tx"), 20.0, 0.6);
+
+    const double knobY = 110.0 - curvy::boxhandles::kRotateOffset / double(canvas().zoom());
+    drag({{220.0, knobY}, {260.0, knobY}, {360.0, 140.0}}, newui::kmShift);
+    EXPECT_NEAR(document().node(xform).getFloat("rot"), 90.0, 1e-3) << "the knob turns the layer about its pivot";
+    expectBox(box(first_), {190.0, 10.0, 250.0, 70.0});
+}
+
+TEST_F(SelectTransformTest, aClickOnAShapeInsideASelectedLayerSelectsTheShapeAndADragMovesTheLayer) {
+    selection().set(layer_);
+    press(115.0, 100.0);   // beside the shape's pivot mark, which only shows once it is selected
+    release(115.0, 100.0);
+    ASSERT_EQ(selection().items().size(), 1u);
+    EXPECT_EQ(document().transformItemOf(selection().primary()), document().transformItemOf(first_));
+
+    selection().set(layer_);
+    drag({{100.0, 100.0}, {110.0, 100.0}, {130.0, 100.0}});
+    EXPECT_EQ(selection().items(), std::vector<curvy::NodeRef>{layer_});
+    expectBox(box(first_), {100.0, 70.0, 160.0, 130.0});
+    expectBox(box(second_), {300.0, 70.0, 360.0, 130.0});
+}
+
+TEST_F(SelectTransformTest, draggingAPivotMovesItAloneAsOneUndoStepAndTheKnobTurnsAboutIt) {
+    press(100.0, 100.0);
+    release(100.0, 100.0);
+    const std::size_t steps = undo().depth();
+    drag({{100.0, 100.0}, {120.0, 120.0}, {131.0, 129.0}});
+    EXPECT_EQ(undo().depth(), steps + 1);
+    EXPECT_EQ(undo().undoDescription(), "Move Pivot");
+    expectBox(box(first_), {70.0, 70.0, 130.0, 130.0});
+    const auto moved = findMark(tool().pivotMarks(), Level::Shape);
+    ASSERT_TRUE(moved.has_value());
+    EXPECT_NEAR(moved->at.x, 130.0, 0.01) << "snapped to the box's corner";
+    EXPECT_NEAR(moved->at.y, 130.0, 0.01);
+
+    const double knobY = 70.0 - curvy::boxhandles::kRotateOffset / double(canvas().zoom());
+    drag({{100.0, knobY}, {150.0, 60.0}, {196.0, 104.0}}, newui::kmShift);
+    expectBox(box(first_), {130.0, 70.0, 190.0, 130.0});   // turned 90 degrees about (130, 130)
+    const auto after = findMark(tool().pivotMarks(), Level::Shape);
+    ASSERT_TRUE(after.has_value());
+    EXPECT_NEAR(after->at.x, 130.0, 0.05) << "the pivot stays where it was";
+    EXPECT_NEAR(after->at.y, 130.0, 0.05);
+
+    undo().undo();
+    undo().undo();
+    expectBox(box(first_), {70.0, 70.0, 130.0, 130.0});
+    const auto back = findMark(tool().pivotMarks(), Level::Shape);
+    ASSERT_TRUE(back.has_value());
+    EXPECT_NEAR(back->at.x, 100.0, 0.05);
+}
+
+TEST_F(SelectTransformTest, altTurnsTheKnobAboutTheBoxCentreEvenWithAPivotElsewhere) {
+    press(100.0, 100.0);
+    release(100.0, 100.0);
+    drag({{100.0, 100.0}, {131.0, 129.0}});
+    const double knobY = 70.0 - curvy::boxhandles::kRotateOffset / double(canvas().zoom());
+    drag({{100.0, knobY}, {150.0, 60.0}, {196.0, 104.0}}, newui::kmShift | newui::kmAlt);
+    expectBox(box(first_), {70.0, 70.0, 130.0, 130.0});
+    EXPECT_NEAR(document().shapeTransform(first_)["rot"], 90.0, 1e-3);
+}
+
+TEST_F(SelectTransformTest, escapeCancelsAPivotDragAndADoubleClickCentresThePivot) {
+    press(100.0, 100.0);
+    release(100.0, 100.0);
+    const std::string graph = document().graphToText();
+    press(100.0, 100.0);
+    moveTo(140.0, 112.0, newui::kmCtrl);
+    ASSERT_TRUE(tool().dragging());
+    EXPECT_TRUE(tool().keyDown(curvy::ToolKeyEvent{newui::vkEscape, 0}));
+    release(140.0, 112.0);
+    EXPECT_EQ(document().graphToText(), graph);
+
+    drag({{100.0, 100.0}, {120.0, 110.0}, {140.0, 112.0}}, newui::kmCtrl);
+    const auto moved = findMark(tool().pivotMarks(), Level::Shape);
+    ASSERT_TRUE(moved.has_value());
+    EXPECT_NEAR(moved->at.x, 140.0, 0.6) << "Ctrl: no snapping";
+    curvy::ToolEvent click;
+    click.view = at(moved->at.x, moved->at.y);
+    click.document = moved->at;
+    EXPECT_TRUE(tool().inputDoubleClick(click));
+    const auto centred = findMark(tool().pivotMarks(), Level::Shape);
+    ASSERT_TRUE(centred.has_value());
+    EXPECT_NEAR(centred->at.x, 100.0, 0.05);
+    EXPECT_NEAR(centred->at.y, 100.0, 0.05);
+    EXPECT_EQ(undo().undoDescription(), "Move Pivot");
+    expectBox(box(first_), {70.0, 70.0, 130.0, 130.0});
+}
+
+TEST_F(SelectTransformTest, aGroupsPivotIsTheObjectLevelMarkAndMovesItsTransformsPivot) {
+    const curvy::NodeRef group = document().groupItems({first_, second_});
+    selection().selectNodes({group}, curvy::SelectionModel::Combine::Replace);
+    const auto mark = findMark(tool().pivotMarks(), Level::Object, group);
+    ASSERT_TRUE(mark.has_value());
+    EXPECT_NEAR(mark->at.x, 200.0, 0.05) << "the centre of both circles";
+    drag({{mark->at.x, mark->at.y}, {250.0, 90.0}, {270.0, 70.0}});
+    const auto moved = findMark(tool().pivotMarks(), Level::Object, group);
+    ASSERT_TRUE(moved.has_value());
+    EXPECT_NEAR(moved->at.x, 270.0, 0.6);
+    EXPECT_NEAR(moved->at.y, 70.0, 0.6);
+    expectBox(box(group), {70.0, 70.0, 330.0, 130.0});
+}
+
+TEST_F(SelectTransformTest, aDoubleClickOnAPivotAlreadyAtTheCentreDoesWhatADoubleClickThereWouldDo) {
+    const curvy::NodeRef group = document().groupItems({first_});
+    selection().selectNodes({group}, curvy::SelectionModel::Combine::Replace);
+    const auto mark = findMark(tool().pivotMarks(), Level::Object, group);
+    ASSERT_TRUE(mark.has_value());
+    const std::size_t steps = undo().depth();
+    curvy::ToolEvent click;
+    click.view = at(mark->at.x, mark->at.y);
+    click.document = mark->at;
+    EXPECT_TRUE(tool().inputDoubleClick(click));
+    EXPECT_EQ(selection().isolation(), group) << "entered the group, as a double-click on it does";
+    EXPECT_EQ(undo().depth(), steps);
 }
 
 TEST_F(SelectTransformTest, noHandlesForALockedSelection) {

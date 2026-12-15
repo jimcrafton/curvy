@@ -30,6 +30,7 @@ namespace curvy {
         BLRgba32 rgb(std::uint32_t value) { return BLRgba32(Theme::argb(value)); }
 
         constexpr double kDragPixels = 3.0;   // a press that moves less than this is a click
+        constexpr double kCentredPivot = 0.01;   // document points
     }
 
     std::optional<ShapeHit> pickableShapeAt(const ToolContext& context, const Point& pt) {
@@ -92,6 +93,20 @@ namespace curvy {
         if (context_.menuOpen() || (event.keys & (kmShift | kmCtrl | kmAlt)) != 0 || marquee_.polygonOpen()) {
             return false;
         }
+        const std::vector<DimensionEditor::PivotMark> marks = pivotMarks();
+        const std::optional<std::size_t> mark = boxhandles::pivotAt(marks, event.document, double(context_.canvas.zoom()));
+        double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
+        const bool centred = mark.has_value() && context_.document.itemsBox({marks[*mark].owner}, x0, y0, x1, y1) &&
+                             std::hypot(marks[*mark].at.x - (x0 + x1) * 0.5, marks[*mark].at.y - (y0 + y1) * 0.5) < kCentredPivot;
+        if (mark.has_value() && !centred) {
+            if (pivotEditor_.centrePivot(marks[*mark])) {
+                context_.say("Pivot centred");
+            } else {
+                context_.say(pivotEditor_.message());
+            }
+            context_.canvas.style().markDirty();
+            return true;
+        }
         SelectionModel& selection = context_.selection;
         const Point& pt = event.view;
         const std::optional<ShapeHit> hit = hitAt(pt);
@@ -134,6 +149,15 @@ namespace curvy {
         pressView_ = pointerView_ = pt;
         pressKeys_ = event.keys;
         clickSelectsAlone_ = false;
+        pivotPress_.reset();
+        const std::vector<DimensionEditor::PivotMark> marks = pivotMarks();
+        if (const std::optional<std::size_t> mark = boxhandles::pivotAt(marks, event.document, double(context_.canvas.zoom()))) {
+            pivotPress_ = marks[*mark];
+            handle_ = BoxHandle();
+            gestureBox_ = handleBox().value_or(BLBox(pressAt_.x, pressAt_.y, pressAt_.x, pressAt_.y));
+            drag_ = Drag::Pressed;
+            return true;
+        }
         const BoxHandle grabbed = handleAt(event.document);
         if (grabbed.valid) {
             handle_ = grabbed;
@@ -149,14 +173,16 @@ namespace curvy {
         const std::optional<ShapeHit> hit = mayStart ? std::nullopt : hitAt(pt);
         const NodeRef pick = hit.has_value() && !hit->key.empty() ? selection.pickShapeKey(hit->key) : NodeRef();
         bool used = true;
-        if (pick.valid() && !additive && selection.contains(pick)) {
-            clickSelectsAlone_ = selection.items().size() > 1;   // the press keeps the selection, so a drag moves all of it
+        const bool inside = pick.valid() && !selection.contains(pick) && withinSelectedObject(pick);
+        if (pick.valid() && !additive && (selection.contains(pick) || inside)) {
+            // the press keeps the selection, so a drag moves all of it; a click alone then selects what was clicked
+            clickSelectsAlone_ = inside || selection.items().size() > 1;
         } else {
             used = selectAt(pt, additive || (subtract && mayStart));
         }
         if (mayStart) {
             beginMarquee(pt, false, event.keys);
-        } else if (pick.valid() && selection.contains(pick)) {
+        } else if (pick.valid() && (selection.contains(pick) || withinSelectedObject(pick))) {
             double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
             if (context_.document.itemsBox(selection.items(), x0, y0, x1, y1)) {
                 gestureBox_ = BLBox(x0, y0, x1, y1);
@@ -167,10 +193,20 @@ namespace curvy {
     }
 
     void SelectTool::beginDrag(const ToolEvent& event) {
+        if (pivotPress_.has_value()) {
+            if (!pivotEditor_.beginPivotMove(*pivotPress_)) {
+                context_.say(pivotEditor_.message());
+                drag_ = Drag::None;
+                return;
+            }
+            drag_ = Drag::Pivot;
+            updateDrag(event);
+            return;
+        }
         SketchDocument& document = context_.document;
         SelectionModel& selection = context_.selection;
         const bool duplicate = handle_.valid == false && (pressKeys_ & kmAlt) != 0;
-        std::vector<NodeRef> items = selection.items();
+        std::vector<NodeRef> items = document.transformItemsOf(selection.items());
         originals_.clear();
         copies_.clear();
         if (duplicate) {
@@ -239,19 +275,42 @@ namespace curvy {
         return result.delta;
     }
 
-    BLPoint SelectTool::rotatePivot(bool aboutItemPivot) const {
-        const BLPoint centre((gestureBox_.x0 + gestureBox_.x1) / 2.0, (gestureBox_.y0 + gestureBox_.y1) / 2.0);
-        const std::vector<NodeRef> items = context_.selection.items();
-        if (!aboutItemPivot || items.size() != 1) {
-            return centre;
+    BLPoint SelectTool::pivotPoint(const ToolEvent& event) {
+        lastSnap_ = SnapResult();
+        if ((event.keys & kmCtrl) != 0) {
+            return event.document;
         }
-        DimensionEditor editor(context_.document, context_.selection);
-        for (const DimensionEditor::PivotMark& mark : editor.pivots()) {
-            if (mark.owner == items.front()) {
-                return mark.at;
+        const BLBox& b = gestureBox_;
+        const double mx = (b.x0 + b.x1) / 2.0, my = (b.y0 + b.y1) / 2.0;
+        const std::pair<BLPoint, SnapResult::Kind> points[] = {
+            {BLPoint(b.x0, b.y0), SnapResult::Kind::Corner},   {BLPoint(mx, b.y0), SnapResult::Kind::Midpoint}, {BLPoint(b.x1, b.y0), SnapResult::Kind::Corner},
+            {BLPoint(b.x0, my), SnapResult::Kind::Midpoint},   {BLPoint(mx, my), SnapResult::Kind::Center},     {BLPoint(b.x1, my), SnapResult::Kind::Midpoint},
+            {BLPoint(b.x0, b.y1), SnapResult::Kind::Corner},   {BLPoint(mx, b.y1), SnapResult::Kind::Midpoint}, {BLPoint(b.x1, b.y1), SnapResult::Kind::Corner}};
+        const double zoom = double(context_.canvas.zoom());
+        double nearest = Snapper::kPixels / zoom;
+        for (const auto& [point, kind] : points) {
+            const double distance = std::hypot(point.x - event.document.x, point.y - event.document.y);
+            if (distance <= nearest) {
+                nearest = distance;
+                lastSnap_ = SnapResult();
+                lastSnap_.point = point;
+                lastSnap_.kind = kind;
             }
         }
-        return centre;
+        if (lastSnap_.snapped()) {
+            return lastSnap_.point;
+        }
+        lastSnap_ = snapper_.snapAligned(event.document, zoom);
+        return lastSnap_.point;
+    }
+
+    BLPoint SelectTool::rotatePivot(bool aboutCentre) const {
+        const BLPoint centre((gestureBox_.x0 + gestureBox_.x1) / 2.0, (gestureBox_.y0 + gestureBox_.y1) / 2.0);
+        if (aboutCentre || context_.selection.items().size() != 1) {
+            return centre;
+        }
+        const std::vector<DimensionEditor::PivotMark> marks = selectedPivots();
+        return marks.size() == 1 ? marks.front().at : centre;
     }
 
     void SelectTool::updateDrag(const ToolEvent& event) {
@@ -272,6 +331,12 @@ namespace curvy {
             const BLPoint pivot = rotatePivot(alt);
             radians_ = boxhandles::rotateDrag(pivot, pressAt_, event.document, shift);
             m = Matrix2D::translation(-pivot.x, -pivot.y).then(Matrix2D::rotation(radians_)).then(Matrix2D::translation(pivot.x, pivot.y));
+        } else if (drag_ == Drag::Pivot) {
+            if (!pivotEditor_.previewPivotMove(pivotPoint(event))) {
+                context_.say(pivotEditor_.message());
+            }
+            context_.canvas.style().markDirty();
+            return;
         } else {
             return;
         }
@@ -287,6 +352,14 @@ namespace curvy {
         const Drag drag = drag_;
         drag_ = Drag::None;
         lastSnap_ = SnapResult();
+        if (drag == Drag::Pivot) {
+            pivotPress_.reset();
+            if (pivotEditor_.commit()) {
+                context_.say("Move Pivot");
+            }
+            context_.canvas.style().markDirty();
+            return;
+        }
         const bool duplicate = !copies_.empty();
         const char* what = drag == Drag::Moving ? "Move" : drag == Drag::Scaling ? "Scale" : "Rotate";
         const bool committed = session_.commit(what);
@@ -308,9 +381,16 @@ namespace curvy {
 
     void SelectTool::cancelDrag() {
         const bool started = dragging();
+        const bool pivot = drag_ == Drag::Pivot;
         drag_ = Drag::None;
         lastSnap_ = SnapResult();
+        pivotPress_.reset();
         if (!started) {
+            return;
+        }
+        if (pivot) {
+            pivotEditor_.cancel();
+            context_.canvas.style().markDirty();
             return;
         }
         session_.cancel();
@@ -340,13 +420,44 @@ namespace curvy {
         return BLBox(x0, y0, x1, y1);
     }
 
+    std::vector<DimensionEditor::PivotMark> SelectTool::pivotMarks() const {
+        if (drag_ != Drag::Pivot && !handleBox().has_value()) {
+            return {};
+        }
+        return selectedPivots();
+    }
+
+    bool SelectTool::withinSelectedObject(const NodeRef& node) const {
+        const std::vector<NodeRef> targets = context_.document.transformItemsOf(context_.selection.items());
+        for (NodeRef up = context_.selection.enclosing(node); up.valid(); up = context_.selection.enclosing(up)) {
+            if (std::find(targets.begin(), targets.end(), up) != targets.end()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    std::vector<DimensionEditor::PivotMark> SelectTool::selectedPivots() const {
+        SketchDocument& document = context_.document;
+        const std::vector<NodeRef> targets = document.transformItemsOf(context_.selection.items());
+        DimensionEditor editor(document, context_.selection);
+        std::vector<DimensionEditor::PivotMark> marks = editor.pivots();
+        marks.erase(std::remove_if(marks.begin(), marks.end(),
+                                   [&](const DimensionEditor::PivotMark& mark) {
+                                       const NodeRef item = document.transformItemOf(mark.owner);
+                                       return std::find(targets.begin(), targets.end(), item) == targets.end() || document.itemLocked(item);
+                                   }),
+                    marks.end());
+        return marks;
+    }
+
     BoxHandle SelectTool::handleAt(const BLPoint& document) const {
         const std::optional<BLBox> box = handleBox();
         return box.has_value() ? boxhandles::at(*box, document, double(context_.canvas.zoom())) : BoxHandle();
     }
 
     std::optional<CursorKind> SelectTool::cursorAt(const ToolEvent& event) const {
-        if (drag_ == Drag::Moving) {
+        if (drag_ == Drag::Moving || drag_ == Drag::Pivot || (drag_ == Drag::Pressed && pivotPress_.has_value())) {
             return CursorKind::SizeAll;
         }
         if (drag_ == Drag::Scaling || drag_ == Drag::Rotating || (drag_ == Drag::Pressed && handle_.valid)) {
@@ -354,6 +465,9 @@ namespace curvy {
         }
         if (drag_ != Drag::None || event.buttons != 0) {
             return std::nullopt;
+        }
+        if (boxhandles::pivotAt(pivotMarks(), event.document, double(context_.canvas.zoom())).has_value()) {
+            return CursorKind::SizeAll;
         }
         const BoxHandle under = handleAt(event.document);
         return under.valid ? std::optional<CursorKind>(boxhandles::cursor(under)) : std::nullopt;
@@ -451,6 +565,7 @@ namespace curvy {
     void SelectTool::inputUp(const ToolEvent& event) {
         if (drag_ == Drag::Pressed) {
             drag_ = Drag::None;
+            pivotPress_.reset();
             if (clickSelectsAlone_) {
                 selectAt(event.view, false);
             }
@@ -651,20 +766,10 @@ namespace curvy {
         if (const std::optional<BLBox> box = handleBox()) {
             boxhandles::paint(ctx, *box, documentOrigin, zoom);
         }
+        boxhandles::paintPivots(ctx, pivotMarks(), documentOrigin, zoom);
         if (dragging()) {
             Snapper::paintMarker(ctx, lastSnap_, documentOrigin, zoom);
-            const std::string text = readout();
-            const Font font = uiFont(11.0f);
-            BLFont* blFont = font.blFont();
-            if (!text.empty() && blFont != nullptr && blFont->is_valid()) {
-                constexpr double kPad = 6.0, kHeight = 18.0, kGap = 16.0;
-                const double width = double(font.measureText(text).width) + 2.0 * kPad;
-                const double x = double(pointerView_.x) + kGap, y = double(pointerView_.y) + kGap;
-                ctx.set_fill_style(BLRgba32(Theme::argb(Theme::current().dimension, 0xE6)));
-                ctx.fill_round_rect(BLRoundRect(x, y, width, kHeight, 4.0));
-                ctx.set_fill_style(rgb(Theme::current().onAccent));
-                ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(x + kPad, y + 13.0)), *blFont, text.c_str(), text.size());
-            }
+            boxhandles::paintReadout(ctx, readout(), BLPoint(double(pointerView_.x), double(pointerView_.y)));
         }
         if (!marquee_.active() || !(marquee_.moved() || marquee_.polygonOpen())) {
             return;

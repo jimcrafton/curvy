@@ -595,7 +595,7 @@ namespace curvy {
             readBool(g, "toolDefaultsInDocument", toolDefaultsInDocument);
             readInt(g, "polygonSides", polygonSides, 3, 60);
             readInt(g, "starPoints", starPoints, 3, 40);
-            readInt(g, "cornerRadius", cornerRadius, 0, 200);
+            readReal(g, "cornerRadius", cornerRadius, 0.0, 1000.0);
             readInt(g, "starInner", starInner, 10, 90);
             readInt(g, "pencilSmoothing", pencilSmoothing, 0, 100);
             for (auto field : {std::make_pair("pencilInputAsset", &pencilInputAsset), std::make_pair("paintbrushInputAsset", &paintbrushInputAsset),

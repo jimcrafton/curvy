@@ -70,6 +70,10 @@ namespace curvy {
         // begin, preview and commit in one call, for a script: moves the first pivot of `level` among the selection's marks. False (see message())
         // when the selection has none of that level or the move is refused.
         bool movePivot(PivotMark::Level level, const BLPoint& at);
+        // Moves the mark's pivot to the centre of its owner's box (SketchDocument::itemsBox), as one undo step "Move Pivot"; the level overload
+        // takes the first mark of `level`, for a script. False (see message()) when the owner draws nothing or the move is refused.
+        bool centrePivot(const PivotMark& mark);
+        bool centrePivot(PivotMark::Level level);
         static const char* levelName(PivotMark::Level level);
         static std::optional<PivotMark::Level> levelFromName(const std::string& text);
         const std::string& message() const { return message_; }

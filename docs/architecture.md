@@ -121,13 +121,27 @@ canvas and the tools on top; the rulers are views of their own (`RulerView`).
 A tool derives from `Tool` (`ui/tools/tool.h`): `id` / `title`, `activate` / `cancel`, `inputDown` / `inputMove` / `inputUp`, `keyDown`,
 `paintOverlay`, and `options` (the rows of the options card and panel). It gets a `ToolContext` (document, selection, canvas, settings,
 callbacks) and changes the document through the same operations scripts use, so each finished gesture is one undo step (for example
-`TraceRectTool::inputUp` calls `addTraceItem`, the freehand tool `addPath`). `ToolRegistry` holds the tools and the current one;
+`TraceRectTool::finishBox` calls `addTraceItem`, the freehand tool `addPath`). `ToolRegistry` holds the tools and the current one;
 `CanvasInputController` makes them and registers their commands (`tool.*`). The list of tools and their keys is `tool-index.md`; the
 design is `tools.md`. A tool may give the cursor (`cursorAt`, asked after each `inputMove`; `CanvasView::setPointer` shows it over a
 guide's own). The Select tool owns its gesture state (press, drag, handle, the nudge run) and an `ItemTransformSession`; its box handles
 and their drag arithmetic are free functions in `ui/tools/boxhandles.h`, shared with `TraceSelectTool`. Nudges merge by depth, time and
 step name (`UndoStack::mergeSince`); an Alt-drag duplicates, moves the copies, merges the two steps and tells `DuplicateController`
-(`ToolContext::duplicatedByDrag`, `DuplicateController::remember`) so Ctrl+D repeats it.
+(`ToolContext::duplicatedByDrag`, `DuplicateController::remember`) so Ctrl+D repeats it. The readout label beside the pointer is
+`boxhandles::paintReadout`, used by the Select tool and the shape tools. The pivot marks (ED-07) are `DimensionEditor::pivots()`,
+painted and hit by `boxhandles::paintPivots` / `pivotAt` (shared with `DimensionOverlay`); the Select tool keeps a `DimensionEditor` for a
+mark's drag (begin / preview / commit, "Move Pivot") and its double-click (`centrePivot`), and its knob turns about the shown pivot.
+Which transform a selected node means is `SketchDocument::transformItemOf`: a layer's or group's own transform node is that object, any
+node of a shape's chain is the shape; the Select tool shows the marks of those items only.
+
+The tools that drag out a box derive from `BoxDragTool` (`ui/tools/boxdragtool.h`): it owns the gesture (press, the snapped corners,
+Shift square, Alt from the centre, Ctrl no snapping, Esc, the drag threshold and the smallest side) and the snap mark, and asks its
+subclass for the box space (`boxSpace`), what a finished box does (`finishBox`) and how the preview is drawn (`paintBox`).
+`TraceRectTool` / `TraceEllipseTool` add a trace item. `ShapeTool` (TC-14) is configured by a `ShapeKind` (id, title, generator type, the
+box to parameters, the preview outline, the options; `rectangleShape()`, `ellipseShape()`): its box space is the drawing target's content
+space (`SketchDocument::drawingTarget(selection, false)`, `contentToDocument`), so a box drawn in a turned layer is a box of that layer's
+axes and the preview, drawn through the same matrix, is what is added. Release: `addShape` into `drawingTarget(selection)`, a layer made
+for it merged into the one step ("Add Rectangle"); the shape is selected and the tool stays.
 
 ## 7. Commands and keys
 

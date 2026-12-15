@@ -180,6 +180,8 @@ add_library(curvy_core STATIC
     src/ui/tools/tool.cpp
     src/ui/tools/selecttool.cpp
     src/ui/tools/boxhandles.cpp
+    src/ui/tools/boxdragtool.cpp
+    src/ui/tools/shapetool.cpp
     src/ui/tools/selectscrub.cpp
     src/ui/tools/dimensiontool.cpp
     src/document/tracelayer.cpp

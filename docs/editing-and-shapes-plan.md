@@ -140,6 +140,54 @@ document calls.
   `transform_items`, `move_items`, `scale_items`, `rotate_items`, `items_box`, `undo_description`. Tests: `test_transformitems.cpp` (11),
   `test_selecttransform.cpp` (10), a ScriptModule test, the settings round trip; GUI `tests/gui/test_curvy_transform.py`.
 
+### ED-07 Pivots on the canvas (added 2026-12-14, owner's note)
+
+Owner, 2026-12-14: the pivots are no longer visible; there must be a way to edit the pivot of a shape's local transform and of a layer's or
+group's (object-level) transform.
+
+- What exists: `DimensionEditor::pivots()` finds both levels for the selection (`PivotMark::Level` shape / object, with the transform node
+  each belongs to) and `beginPivotMove` / `previewPivotMove` / `movePivot` move one without moving anything on screen (the translation is
+  adjusted to match), one undo step. `DimensionOverlay` draws them (a ring with a cross for a shape's, a filled diamond for an object's) and
+  drags them, but only the Dimension tool (M) shows that overlay since CQ-07 took it out of the Select tool. Python: `selection.pivots`,
+  `doc.move_pivot(x, y, level)`.
+- Proposed: the Select tool draws the pivot marks of the selection with its box (ED-06) and a drag on a mark moves that pivot through the
+  same `DimensionEditor` session (one undo step "Move Pivot"), with snapping (the box's nine points, trace shapes, guides) and Esc to cancel.
+  Both levels show when they differ (a shape inside a group: the shape's ring, the group's diamond). A shape with no local transform shows
+  where its pivot would be (its centre) and the first drag makes the transform (`ensureLocalTransformLive`), as ED-06 does.
+- The rotate knob and Alt-scale then use the pivot that is shown (today Alt about a single item's pivot); a double-click on a mark puts
+  the pivot back at the centre.
+- Decisions: 7 and 8 below.
+- Built 2026-12-14: `SelectTool::pivotMarks()` (the marks of unlocked items, shown whenever the box shows) painted with
+  `boxhandles::paintPivots` and hit with `boxhandles::pivotAt`, which `DimensionOverlay` now uses as well. A press on a mark comes before the
+  handles; a drag runs `Drag::Pivot` through a `DimensionEditor` member (snaps to the box's nine points, then `Snapper::snapAligned`; Ctrl
+  off; Esc cancels), one undo step "Move Pivot"; a click alone changes nothing. A double-click on a mark calls the new
+  `DimensionEditor::centrePivot` (Python `doc.centre_pivot(level)`); on a mark already at its owner's centre the double-click does what it
+  would do there (a group's centre: enter the group). The knob turns about the single item's shown pivot, Alt about the box's
+  centre (decision 8; several items: the centre). Alt-scale still scales about the box's centre: decision 8 named only the knob. Tests:
+  `test_selecttransform.cpp` (6 new, two ED-06 tests now press beside the centre mark), the ScriptModule pivot test; GUI
+  `tests/gui/test_curvy_transform.py` (pivot drag; 5 OK) and `test_curvy_canvasselect.py` (15 OK).
+- Owner, 2026-12-14, after trying it: a canvas pick is the shape's local transform, so it shows only that pivot; picking the object
+  transform (the layer or group in the Outline, or its transform node in the graph view) gives the same box and handles, now changing
+  the object's transform, and shows only the object's pivot. Built: `SketchDocument::transformItemOf` (an object's own transform node
+  stands for the object; else `itemOf`), used by `ItemTransformSession::begin`, `itemsBox`, `itemLocked` and `DimensionEditor::pivots`;
+  the Select tool shows only the marks of what the selected items stand for, and a press on artwork inside a selected layer or group
+  drags that object (a click alone still selects what was clicked). The Dimension tool still shows both levels.
+
+### ED-08 Shear and perspective warp (added 2026-12-14, owner's note)
+
+Owner, 2026-12-14: v1 had warping. v1 (`tmp_old_src/src/canvasview.cpp`, `Drag::Warp` / `Drag::Shear`): on the selection frame, Alt+Shift on
+an edge handle sheared; Alt+Shift on a corner handle warped: the frame became a quad, the corner followed the pointer (an edge slid along its
+normal), every point was carried by the projective map from the old quad to the new one (straight lines stay straight; control points
+mapped, not refitted) and baked into the outlines; gradients and patterns kept a `PaintWarp` (3x3 matrix) so they were drawn through the
+same map; the frame stayed a quad until straightened.
+
+- Shear fits ED-06 as it is: a skew about the opposite edge is an affine matrix, so `transformItems` and the session already carry it (the
+  transform node has `skew`). Alt+Shift on an edge handle, Shift steps of 15 degrees.
+- A perspective warp is not affine, so it cannot go into a transform node. Choices (decision 9): (A) a live `warp` node (four corner pairs)
+  appended to each item's chain, so live shapes stay live and the warp stays editable and keyable; (B) bake the map into a path's points as
+  v1 did (live shapes would be converted to paths first, as `doc.to_path`). Paints would need the warp too (a gradient through a 3x3 map).
+- Needs: the corner handles in quad mode, the selection frame remembering its quad, a jitnodes node (A) or a points rewrite (B), Python.
+
 Later, in the same style (not in this plan): flip horizontal / vertical (`object.flipHorizontal`, a transform), lock shapes (`object.lock`;
 today only layers and groups lock), select same (fill, stroke), align / distribute (TC-11).
 
@@ -197,13 +245,25 @@ as `circle` is:
   document's units. Typing a number while dragging sets it (Tab between W and H): this step if simple, else a follow-up row.
 - The new shape is selected; the tool stays current (Illustrator's habit), so several can be drawn in a row.
 - `tool.rect` and `tool.ellipse` registered for real (toolbox and Create ring slots light up).
+- **Built 2026-12-14.** `BoxDragTool` (`ui/tools/boxdragtool.h`), the drag-a-box gesture, is now the base of `TraceRectTool` and of
+  `ShapeTool` (`ui/tools/shapetool.h`), which a `ShapeKind` configures (`rectangleShape()`: x y width height, radius from
+  `Settings::cornerRadius`, now a double defaulting to 0, option "Corner radius", `options.rect`; `ellipseShape()`: cx cy rx ry). The box
+  lives in the drawing target's content space (`SketchDocument::contentToDocument`), so in a turned or skewed layer it follows the layer's
+  axes and the preview, drawn through the same matrix with the next shape's look, matches the result. One undo step (a layer made for it
+  included), the shape selected, the tool kept; Escape with no drag does nothing, as Freehand. Names: node names are identifiers, so the
+  shapes are `Rectangle1`, `Ellipse1` ... (the Outline shows the node name; "Rectangle 1" with a space would need a display label, TC-16).
+  The readout is W × H in document units (`boxhandles::paintReadout`, shared with ED-06), shown while `Settings::showDimensions` is on
+  (`view.toggleDimensions`, View ring D; the owner's rule of 2026-12-10 in CQ-07: dimensions in shape tools follow that switch). Typing a size while dragging: TC-18.
+  The Snapper reaches trace shapes and guides, not the artwork, so "snap to an existing shape" means a trace shape for now (TC-19).
+  R / E in the canvas context (decision 1). Tests: `tests/test_shapetool.cpp` (12), GUI `tests/gui/test_curvy_shapetools.py` (4).
 
 ### TC-15 Polygon, star, line
 
 - Polygon and star: drag from the centre out (the drag sets the radius and the rotation; Shift keeps the rotation upright). Options
   (`options.polygon`: sides; `options.star`: points, inner %) on the options card and in the context strip, kept in the settings for the next
   shape. While dragging, Up / Down change the sides or points (Illustrator's habit).
-- Line: drag from one end to the other; Shift constrains to 45 degrees; an open path with a stroke only.
+- Line: drag from one end to the other; Shift constrains to 45 degrees; an open path with a stroke only, not the `line` node (decision 4,
+  decided 2026-12-14), so its ends can be edited as points later.
 - `tool.polygon`, `tool.star`, `tool.line`, `options.polygon`, `options.star` registered for real.
 
 ### TC-16 After drawing
@@ -224,14 +284,22 @@ rotate on the canvas, before TC-14, so drawn shapes can be moved; then TC-14, TC
 
 1. **Keys for the new tools.** The toolbox lists Rectangle, Ellipse, Polygon, Star, Line with no keys yet; M is Dimension, B Freehand, V
    Select, P is taken. Proposed: R rectangle, E ellipse, Y polygon, Shift+Y star, \ line (Illustrator's), each checked against the key map.
+   Decided 2026-12-14: R rectangle and E ellipse in the "canvas" key context (the "trace" context keeps R / E for its trace tools; the Create
+   ring already uses R / E). The polygon, star and line keys are decided at TC-15.
 2. **Duplicate repeats the last move** (Ctrl+D after moving a copy moves the next copy as much again): decided 2026-12-14: yes.
 3. **Ungroup of a transformed group:** decided 2026-12-14: a plain group just goes; a static transform goes into each item's transform offset (AN-16); an animated one rewrites the items' keys (exact, else every frame), checked at every frame, else refused and logged (`docs/animation-layers-plan.md`, section 2).
-4. **The drawn line:** an open path (editable ends later) or the `line` node.
+4. **The drawn line:** an open path (editable ends later) or the `line` node. Decided 2026-12-14: an open path.
 5. **Several open documents** (not part of this plan, but it shapes paste and later import): stay with one document at a time?
 6. **Scaling a live shape** (rect, ellipse, polygon, star): scale its transform (ED-06 as written; rounded corners stretch), or write the
    generator's size (width / height, rx / ry, radius) when the scale is not rotated relative to the shape (corners stay round).
    Decided 2026-12-14: (A) ED-06 scales the transform for every item, live shapes included; writing the generator's size instead becomes an
    option in TC-16.
+7. **Where the pivots show (ED-07):** with the Select tool's box always, or only while a key is held / a View toggle is on (they add marks
+   to every selection). Decided 2026-12-14: always shown with the box.
+8. **Which pivot the knob turns about (ED-07):** the shown pivot by default and Alt for the box centre (Illustrator's habit), or the box
+   centre by default and Alt for the pivot (ED-06 today). Decided 2026-12-14: about the shown pivot; Alt about the box centre.
+9. **Perspective warp (ED-08):** (A) a live `warp` node in each item's chain (live shapes stay live, editable, keyable), or (B) baked into a
+   path's points as v1 did (live shapes become paths first). Decided 2026-12-14: (A) a live warp node.
 
 ## 8. Tracker
 

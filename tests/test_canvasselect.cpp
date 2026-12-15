@@ -822,7 +822,8 @@ TEST_F(MarqueeTest, theToolLettersAreBoundInTheCanvasAndTraceContextsAndNothingC
         {"tool.select", {"canvas", newui::vkLetterV}}, {"tool.dimension", {"canvas", newui::vkLetterM}}, {"tool.traceLine", {"trace", newui::vkLetterL}}, {"tool.traceRect", {"trace", newui::vkLetterR}},
         {"tool.traceEllipse", {"trace", newui::vkLetterE}}, {"tool.tracePolyline", {"trace", newui::vkLetterP}}, {"tool.traceCurve", {"trace", newui::vkLetterC}},
         {"tool.traceArc", {"trace", newui::vkLetterA}}, {"tool.traceDimension", {"trace", newui::vkLetterM}}, {"tool.traceSelect", {"trace", newui::vkLetterS}},
-        {"tool.traceImage", {"trace", newui::vkLetterI}}, {"tool.tracePerspective", {"trace", newui::vkLetterG}}};
+        {"tool.traceImage", {"trace", newui::vkLetterI}}, {"tool.tracePerspective", {"trace", newui::vkLetterG}},
+        {"tool.rect", {"canvas", newui::vkLetterR}}, {"tool.ellipse", {"canvas", newui::vkLetterE}}};
     for (const auto& [id, where] : letters) {
         const curvy::CommandRegistry::Entry* entry = window().commands().find(id);
         ASSERT_NE(entry, nullptr) << id;
@@ -1269,10 +1270,11 @@ TEST_F(RingChoiceTest, theLayerRingLocksAndClearsTheTraceLayer) {
 TEST_F(RingChoiceTest, onlyWhatIsRegisteredIsWired) {
     for (const char* command : {"file.open", "file.save", "new.a4", "ring.create", "tool.select", "options.select", "select.by",
                                 "dialog.settings", "graph.bypass", "view.theme", "view.toggleRulers", "trace.toggleGuides", "trace.lock", "trace.clear",
-                                "edit.delete", "arrange.bringToFront", "arrange.sendToBack", "edit.duplicate", "object.group"}) {
+                                "edit.delete", "arrange.bringToFront", "arrange.sendToBack", "edit.duplicate", "object.group", "tool.rect",
+                                "tool.ellipse", "options.rect"}) {
         EXPECT_TRUE(window().commandWired(command)) << command;
     }
-    for (const char* command : {"ring.select", "ring.traceSnap", "tool.rect", "tool.star", "options.polygon", "options.star",
+    for (const char* command : {"ring.select", "ring.traceSnap", "tool.polygon", "tool.star", "options.polygon", "options.star",
                                 "file.exportPdf", "doc.newArtboard", "dialog.shape", "dialog.object", ""}) {
         EXPECT_FALSE(window().commandWired(command)) << command;
     }
@@ -1319,9 +1321,11 @@ TEST_F(RingChoiceTest, everyRingSlotHubAndOptionBoxCommandIsRegisteredAndTheUnbu
         }
         window().menu().handleEscape();
     }
-    for (const char* command : {"tool.rect", "tool.text", "file.exportPdf", "doc.newArtboard", "dialog.shape"}) {
+    for (const char* command : {"tool.polygon", "tool.text", "file.exportPdf", "doc.newArtboard", "dialog.shape"}) {
         EXPECT_TRUE(planned.count(command) == 1) << command;
     }
+    EXPECT_EQ(planned.count("tool.rect"), 0u) << "built in TC-14";
+    EXPECT_EQ(planned.count("tool.ellipse"), 0u);
     EXPECT_EQ(planned.count("timeline.curves"), 0u) << "built in stage 5";
     EXPECT_EQ(planned.count("timeline.fullView"), 0u);
     EXPECT_EQ(planned.count("tool.select"), 0u);
@@ -1332,9 +1336,9 @@ TEST_F(RingChoiceTest, everyRingSlotHubAndOptionBoxCommandIsRegisteredAndTheUnbu
 }
 
 TEST_F(RingChoiceTest, runningAPlannedCommandOnlySaysItIsNotBuilt) {
-    window().runCommand("tool.rect");
+    window().runCommand("tool.polygon");
     EXPECT_EQ(window().tools().current()->id(), "select");
-    EXPECT_EQ(window().workspace().hintKeys(), "The rect tool is not built yet");
+    EXPECT_EQ(window().workspace().hintKeys(), "The polygon tool is not built yet");
     window().runCommand("file.exportPdf");
     EXPECT_EQ(window().workspace().hintKeys(), "Export PDF is not built yet");
 }
@@ -1344,7 +1348,7 @@ TEST_F(RingChoiceTest, runCommandRunsARegisteredHandlerAndAnUnknownOneIsHarmless
     EXPECT_TRUE(window().document().trace().locked());
     window().runCommand("trace.lock");
     EXPECT_FALSE(window().document().trace().locked());
-    EXPECT_NO_THROW(window().runCommand("tool.rect"));
+    EXPECT_NO_THROW(window().runCommand("tool.polygon"));
     EXPECT_NO_THROW(window().runCommand("no.suchCommand"));
 }
 
@@ -1361,15 +1365,21 @@ TEST_F(RingChoiceTest, theCardOpensBesideTheOptionBoxThatWasChosen) {
 
 TEST_F(RingChoiceTest, aSlotThatIsNotBuiltDoesNothingAndTheRingStaysOpen) {
     ASSERT_EQ(ringAt(400.0, 500.0), "Create");
-    EXPECT_FALSE(window().menu().commandEnabled("tool.rect"));
+    EXPECT_FALSE(window().menu().commandEnabled("tool.star"));
     EXPECT_TRUE(window().menu().commandEnabled("tool.select"));
-    EXPECT_TRUE(window().menu().handleKey("R")) << "the key is taken, but nothing runs";
+    EXPECT_TRUE(window().menu().commandEnabled("tool.rect"));
+    EXPECT_TRUE(window().menu().handleKey("S")) << "the key is taken, but nothing runs";
     EXPECT_TRUE(window().menu().isOpen());
     EXPECT_TRUE(window().menu().handleKey("P", true)) << "an option box that is not built is just as dead";
     EXPECT_TRUE(window().menu().isOpen());
     EXPECT_TRUE(window().menu().handleKey("V"));
     EXPECT_FALSE(window().menu().isOpen());
     EXPECT_EQ(window().tools().current()->id(), "select");
+
+    ASSERT_EQ(ringAt(400.0, 500.0), "Create");
+    EXPECT_TRUE(window().menu().handleKey("R"));
+    EXPECT_FALSE(window().menu().isOpen());
+    EXPECT_EQ(window().tools().current()->id(), "rect") << "the Create ring's R picks the rectangle tool (TC-14)";
 }
 
 TEST(RadialLayoutTest, anOptionBoxSitsInsideTheSlotAtItsOuterEnd) {

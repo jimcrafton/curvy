@@ -1,6 +1,10 @@
 #include "curvy/ui/tools/boxhandles.h"
 
 #include "curvy/ui/workspace/theme.h"
+#include "curvy/ui/workspace/uifont.h"
+
+#include <newui/font.h>
+#include <newui/fontmanager.h>
 
 #include <algorithm>
 #include <cmath>
@@ -10,6 +14,8 @@ namespace curvy::boxhandles {
     namespace {
         constexpr double kPi = 3.14159265358979323846;
         constexpr double kSmallest = 0.01;
+        constexpr double kPivotRadius = 5.0;
+        constexpr double kPivotGrab = 8.0;
 
         bool offered(const BLBox& box, int hx, int hy) {
             return (hx != 0 || hy != 0) && (hx == 0 || box.x1 > box.x0) && (hy == 0 || box.y1 > box.y0);
@@ -144,6 +150,58 @@ namespace curvy::boxhandles {
             turn = std::round(turn / step) * step;
         }
         return turn;
+    }
+
+    void paintPivots(BLContext& ctx, const std::vector<DimensionEditor::PivotMark>& marks, const BLPoint& origin, double zoom) {
+        const BLRgba32 ink(Theme::argb(Theme::current().dimension));
+        const BLRgba32 halo(Theme::argb(Theme::current().onAccent, 0xE0));
+        const double r = kPivotRadius;
+        for (const DimensionEditor::PivotMark& mark : marks) {
+            const BLPoint at(origin.x + mark.at.x * zoom, origin.y + mark.at.y * zoom);
+            ctx.set_stroke_width(3.0);
+            if (mark.level == DimensionEditor::PivotMark::Level::Object) {
+                BLPath diamond;
+                diamond.move_to(at.x, at.y - r - 1.0);
+                diamond.line_to(at.x + r + 1.0, at.y);
+                diamond.line_to(at.x, at.y + r + 1.0);
+                diamond.line_to(at.x - r - 1.0, at.y);
+                diamond.close();
+                ctx.stroke_path(diamond, halo);
+                ctx.fill_path(diamond, ink);
+            } else {
+                ctx.stroke_circle(BLCircle(at.x, at.y, r), halo);
+                ctx.set_stroke_width(1.0);
+                ctx.stroke_circle(BLCircle(at.x, at.y, r), ink);
+                ctx.stroke_line(BLPoint(at.x - r - 3.0, at.y), BLPoint(at.x + r + 3.0, at.y), ink);
+                ctx.stroke_line(BLPoint(at.x, at.y - r - 3.0), BLPoint(at.x, at.y + r + 3.0), ink);
+            }
+        }
+        ctx.set_stroke_width(1.0);
+    }
+
+    std::optional<std::size_t> pivotAt(const std::vector<DimensionEditor::PivotMark>& marks, const BLPoint& document, double zoom) {
+        const double reach = kPivotGrab / zoom;
+        for (std::size_t i = marks.size(); i > 0; --i) {
+            if (std::hypot(marks[i - 1].at.x - document.x, marks[i - 1].at.y - document.y) <= reach) {
+                return i - 1;
+            }
+        }
+        return std::nullopt;
+    }
+
+    void paintReadout(BLContext& ctx, const std::string& text, const BLPoint& pointer) {
+        const newui::Font font = uiFont(11.0f);
+        BLFont* blFont = font.blFont();
+        if (text.empty() || blFont == nullptr || !blFont->is_valid()) {
+            return;
+        }
+        constexpr double kPad = 6.0, kHeight = 18.0, kGap = 16.0;
+        const double width = double(font.measureText(text).width) + 2.0 * kPad;
+        const double x = pointer.x + kGap, y = pointer.y + kGap;
+        ctx.set_fill_style(BLRgba32(Theme::argb(Theme::current().dimension, 0xE6)));
+        ctx.fill_round_rect(BLRoundRect(x, y, width, kHeight, 4.0));
+        ctx.set_fill_style(BLRgba32(Theme::argb(Theme::current().onAccent)));
+        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(x + kPad, y + 13.0)), *blFont, text.c_str(), text.size());
     }
 
 }

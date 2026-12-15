@@ -158,12 +158,24 @@ namespace curvy {
     }
 
     bool SketchDocument::itemLocked(const NodeRef& node) {
-        const NodeRef item = itemOf(node);
+        const NodeRef item = transformItemOf(node);
         return item.valid() && lockedWithin(item);
     }
 
+    std::vector<NodeRef> SketchDocument::transformItemsOf(const std::vector<NodeRef>& nodes) {
+        std::vector<NodeRef> items;
+        items.reserve(nodes.size());
+        for (const NodeRef& node : nodes) {
+            const NodeRef item = transformItemOf(node);
+            if (item.valid()) {
+                items.push_back(item);
+            }
+        }
+        return items;
+    }
+
     bool SketchDocument::itemsBox(const std::vector<NodeRef>& nodes, double& x0, double& y0, double& x1, double& y1) {
-        const std::set<NodeRef> top = topItems(nodes, false);
+        const std::set<NodeRef> top = topItems(transformItemsOf(nodes), false);
         return itemsBounds(std::vector<NodeRef>(top.begin(), top.end()), x0, y0, x1, y1);
     }
 
@@ -187,7 +199,7 @@ namespace curvy {
         changed_ = false;
         foundNothing_ = false;
         std::vector<NodeRef> items;
-        for (const NodeRef& item : document_.topItems(nodes, true)) {
+        for (const NodeRef& item : document_.topItems(document_.transformItemsOf(nodes), true)) {
             if (document_.lockedWithin(item)) {
                 ++skipped_;
                 continue;

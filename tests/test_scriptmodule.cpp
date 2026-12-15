@@ -380,6 +380,15 @@ TEST(ScriptModule, aPivotIsReadAndMovedInOneUndoStepWithoutMovingTheShape) {
     EXPECT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output, "('object', 5, 6)\n");
 
+    const std::size_t moved = document.undoStack().depth();
+    EXPECT_TRUE(run("doc.centre_pivot()").ok);
+    EXPECT_EQ(document.undoStack().depth(), moved + 1);
+    result = run("doc.centre_pivot('object')\nprint([(k, round(x), round(y)) for k, x, y in selection.pivots()])");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "[('shape', 100, 100), ('object', 100, 100)]\n");
+    EXPECT_EQ(document.undoStack().depth(), moved + 2);
+    EXPECT_FALSE(run("doc.centre_pivot('world')").ok);
+
     EXPECT_FALSE(run("doc.move_pivot(1, 1, 'world')").ok);
     EXPECT_FALSE(run("doc.move_pivot(float('nan'), 1)").ok);
 }

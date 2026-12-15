@@ -352,7 +352,12 @@ namespace curvy {
             std::size_t changed = 0;   // items whose transform changed
             std::size_t skipped = 0;   // locked items, or items in a locked layer or group, left as they were
         };
-        // ED-06: moves, scales or turns the items `nodes` stand for (read as removeItems reads them) by `m`, a matrix in document space, as ONE
+        // The item whose transform `node` stands for: a layer or group for its own transform node (the object transform), otherwise the item
+        // removeItems reads (a shape for any node of its chain, its local transform included; a layer or group for itself); kNoNode for none.
+        NodeRef transformItemOf(const NodeRef& node);
+        // transformItemOf of each, leaving out those that stand for no item.
+        std::vector<NodeRef> transformItemsOf(const std::vector<NodeRef>& nodes);
+        // ED-06: moves, scales or turns the items `nodes` stand for (read with transformItemOf) by `m`, a matrix in document space, as ONE
         // undo step: `description` ("Move", "Scale", "Rotate") for one item, with the count for more ("Move 3 shapes"; groups, layers, items).
         // - Each item's transform (a layer's or group's own, a shape's local one, which a shape without one is given) gets the values
         //   decompose(P^-1 x m x P x values), where P is what its parent's content goes through to reach the document; its pivot and its offset
@@ -365,9 +370,9 @@ namespace curvy {
         //   `m` (or a parent's transform) is scaled to nothing.
         // - Locked items are skipped and counted. Nothing changed: no undo step.
         TransformResult transformItems(const std::vector<NodeRef>& nodes, const jitnodes::Matrix2D& m, const std::string& description);
-        // The item `node` stands for (as removeItems reads it) is locked, or is in a locked layer or group; false for a node that is no item.
+        // The item `node` stands for (transformItemOf) is locked, or is in a locked layer or group; false for a node that is no item.
         bool itemLocked(const NodeRef& node);
-        // The box of what the items `nodes` stand for draw (their paths, not their strokes) in document units; false when nothing.
+        // The box of what the items `nodes` stand for (transformItemOf) draw (their paths, not their strokes) in document units; false when nothing.
         bool itemsBox(const std::vector<NodeRef>& nodes, double& x0, double& y0, double& x1, double& y1);
 
         // ---- Node operations of the graph view ----
@@ -550,8 +555,11 @@ namespace curvy {
         NodeRef addShape(const NodeRef& object, const std::string& type, const std::map<std::string, float>& params, const PathLook& look,
                          const std::string& name = "");
         // Where a drawing tool puts a new shape: the isolated layer or group, else the active layer, else the topmost layer, else a new layer
-        // (added as its own undo step).
-        NodeRef drawingTarget(const SelectionModel& selection);
+        // (added as its own undo step). With `create` false nothing is added: kNoNode stands for that new layer.
+        NodeRef drawingTarget(const SelectionModel& selection, bool create = true);
+        // The matrix from the content of the layer or group `object` to the document at the current time: its transform and those of the layers
+        // and groups around it, offsets included; the identity for kNoNode.
+        jitnodes::Matrix2D contentToDocument(const NodeRef& object);
         // The generator (a node of shapeTypes) at the start of `node`'s chain; kNoNode for a path, an object or another chain.
         NodeRef shapeGenerator(const NodeRef& node) const;
         // Replaces the shape's generator by a `geometry` node holding the outline it makes now (its expressions and keys go), wired where the
