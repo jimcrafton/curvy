@@ -176,13 +176,13 @@ TEST_F(GroupItemsTest, movingIntoAnAnimatedGroupKeepsEveryFrame) {
 
 TEST_F(GroupItemsTest, expressionsThatWouldReadSomethingElseAreRefused) {
     jitnodes::Node& inner = document_.node(generator(g1_));
-    inner.setExpression("radius", "objectXform.tx + 10");
+    inner.setExpression("radius", "parent.tx + 10");
     const std::size_t steps = document_.undoStack().depth();
     try {
         document_.ungroup(group_);
         FAIL() << "an expression that reads the group's own transform must refuse the ungroup";
     } catch (const std::runtime_error& refused) {
-        EXPECT_NE(std::string(refused.what()).find("objectXform"), std::string::npos) << refused.what();
+        EXPECT_NE(std::string(refused.what()).find("parent."), std::string::npos) << refused.what();
     }
     inner.setExpression("radius", "");
 

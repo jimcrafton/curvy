@@ -1924,7 +1924,7 @@ TEST(ScriptModule, readsRetimesDeletesAndHoldsKeysInFrames) {
     auto result = runOn(document,
                         "import jitnodes\n"
                         "layer = doc.add_layer('A')\n"
-                        "x = layer.network.find_node('objectXform')\n"
+                        "x = layer.node\n"
                         "a = jitnodes.Keyframe()\na.time = 0.0\na.value = 1.0\n"
                         "b = jitnodes.Keyframe()\nb.time = 0.5\nb.value = 3.0\n"
                         "x.set_keyframes('tx', [a, b])\n"
@@ -1950,7 +1950,7 @@ TEST(ScriptModule, setsAnExposureOverFrames) {
     const std::size_t depth = document.undoStack().depth();
     auto result = runOn(document,
                         "layer = doc.add_layer('A')\n"
-                        "x = layer.network.find_node('objectXform')\n"
+                        "x = layer.node\n"
                         "print(doc.set_exposure(x, 'rot', 4, 7, 30))\n"
                         "print(doc.keys(x, 'rot'))\n"
                         "print(doc.set_exposure(x, 'tx', 1, 2, 5, held=False), [k[0] for k in doc.keys(x, 'tx')])");
@@ -1960,8 +1960,11 @@ TEST(ScriptModule, setsAnExposureOverFrames) {
               "[(4.0, 30.0, 'constant'), (8.0, 0.0, 'constant')]\n"
               "True [1.0, 2.0]\n");
     EXPECT_EQ(document.undoStack().depth(), depth + 1);
-    EXPECT_FALSE(runOn(document, "doc.set_exposure(doc.layers[0].network.find_node('objectXform'), 'rot', 5, 4, 1)").ok);
-    EXPECT_FALSE(runOn(document, "doc.set_exposure(doc.layers[0].network.find_node('objectXform'), 'nothing', 1, 2, 1)").ok);
+    EXPECT_FALSE(runOn(document, "doc.set_exposure(doc.layers[0].node, 'rot', 5, 4, 1)").ok);
+    EXPECT_FALSE(runOn(document, "doc.set_exposure(doc.layers[0].node, 'nothing', 1, 2, 1)").ok);
+    result = runOn(document, "n = doc.layers[0].node\nprint(n.name(), n.id == doc.layers[0].id, n.get_float('sx'))");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "A True 1.0\n") << "an object's node carries its transform";
 }
 
 TEST(ScriptModule, easesKeysAndReadsAndSetsBezierHandlesInFrames) {
@@ -1972,7 +1975,7 @@ TEST(ScriptModule, easesKeysAndReadsAndSetsBezierHandlesInFrames) {
     auto result = runOn(document,
                         "import jitnodes\n"
                         "layer = doc.add_layer('A')\n"
-                        "x = layer.network.find_node('objectXform')\n"
+                        "x = layer.node\n"
                         "keys = []\n"
                         "for t, v in [(0.0, 0.0), (1.0, 24.0), (2.0, 0.0)]:\n"
                         "    k = jitnodes.Keyframe()\n    k.time = t\n    k.value = v\n    keys.append(k)\n"

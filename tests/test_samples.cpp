@@ -43,9 +43,9 @@ TEST_F(SampleFiles, DISABLED_WriteTheSampleFiles) {
     const std::vector<NodeRef> layers = damaged.childrenOf();
     const NodeRef group2 = damaged.childrenOf(layers[0])[1];
     curvy::ObjectNode& broken = object(damaged, group2);
-    broken.network().removeNode(broken.xformId());
+    broken.network().removeNode(broken.mergeId());
     curvy::ObjectNode& unwired = object(damaged, layers[1]);
-    unwired.network().disconnect(unwired.xformId(), 0);
+    unwired.network().setDisplayNode(unwired.network().inputOf(unwired.mergeId(), 0));
     ASSERT_TRUE(damaged.save(damagedFile()));
 }
 
@@ -54,6 +54,8 @@ TEST_F(SampleFiles, theSoundFileLoadsWithNoProblems) {
     auto& document = *owner.make<SketchDocument>();
     ASSERT_TRUE(document.load(soundFile())) << document.lastError();
     EXPECT_TRUE(document.objectProblems().empty());
+    EXPECT_FALSE(document.loadNotes().empty()) << "the sample is a version 3 file: its objects' transform nodes are converted";
+    EXPECT_EQ(document.graphToText().find(curvy::objectXformTag), std::string::npos);
     const std::vector<NodeRef> layers = document.childrenOf();
     ASSERT_EQ(layers.size(), 3u);
     EXPECT_EQ(document.node(layers[0]).name(), "Layer1");

@@ -914,6 +914,11 @@ namespace curvy {
                     (void)o.node();
                     return jitnodes::python::wrapNetwork(doc.networkOf(doc.scopeOfSubnet(o.ref())));
                 }, "The graph inside the object, as a jitnodes network.")
+                .def_property_readonly("node", [](const ScriptObject& o) {
+                    SketchDocument& doc = o.document();
+                    (void)o.node();
+                    return jitnodes::python::wrapNetwork(doc.networkOf(o.ref().scope)).attr("node")(o.ref().id);
+                }, "The object's own node in the graph around it, as a jitnodes node; its transform is its parameters tx ty rot sx sy skew px py.")
                 .def_property_readonly("groups", [](const ScriptObject& o) {
                     return wrapObjects(o.guard(), o.document().childrenOf(o.ref()));
                 }, "The groups directly inside, bottom first.")

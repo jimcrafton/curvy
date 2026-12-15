@@ -469,12 +469,7 @@ namespace curvy {
         }
         case Role::ObjectXform: {
             const NodeRef object = objectOf(from);
-            if (!known(object)) {
-                return kNoNode;
-            }
-            const jitnodes::NodeId id = static_cast<const ObjectNode&>(document_->node(object)).xformId();
-            const NodeRef xform(document_->scopeOfSubnet(object), id);
-            return known(xform) ? xform : kNoNode;
+            return known(object) ? object : kNoNode;   // the object's transform is its own
         }
         default:
             break;

@@ -37,19 +37,17 @@ TEST_F(SketchObjectsTest, theStructuralNodesCannotBeDeletedOrRewired) {
     const auto* object = dynamic_cast<const curvy::ObjectNode*>(&document_.node(layer));
     ASSERT_NE(object, nullptr);
     const std::uint32_t inside = document_.scopeOfSubnet(layer);
-    const NodeRef xform(inside, object->xformId());
     const NodeRef merge(inside, object->mergeId());
     const NodeRef rootMerge(curvy::objecttree::rootMergeOf(document_.network()));
     const NodeRef render(document_.network().displayNode());
     const std::string lastStep = document_.undoStack().undoDescription();
     const std::string graph = document_.graphToText();
 
-    for (const NodeRef& structural : {xform, merge, rootMerge, render}) {
+    for (const NodeRef& structural : {merge, rootMerge, render}) {
         EXPECT_THROW(document_.removeGraphNode(structural), std::runtime_error);
     }
-    EXPECT_THROW(document_.disconnectGraphNode(xform, 0), std::runtime_error);
     EXPECT_THROW(document_.disconnectGraphNode(render, 0), std::runtime_error);
-    EXPECT_THROW(document_.connectGraphNodes(fill, xform, 0), std::runtime_error);
+    EXPECT_THROW(document_.connectGraphNodes(fill, render, 0), std::runtime_error);
     EXPECT_THROW(document_.connectGraphNodes(layer, NodeRef(inside, fill.id), 0), std::runtime_error);   // across scopes
     EXPECT_EQ(document_.graphToText(), graph);
     EXPECT_EQ(document_.undoStack().undoDescription(), lastStep);
@@ -182,7 +180,7 @@ TEST_F(SketchObjectsTest, aCircleIsOneUndoStepAndDrawsInItsLayer) {
 TEST_F(SketchObjectsTest, aDamagedObjectIsFlaggedOnOpenAndOnlyRepairedWhenAsked) {
     const NodeRef layer = document_.addLayer("Damaged");
     auto& object = static_cast<curvy::ObjectNode&>(document_.node(layer));
-    object.network().removeNode(object.xformId());
+    object.network().removeNode(object.mergeId());
     const std::string file = curvytest::tempFile("curvy_test_damaged.curvy").u8string();
     ASSERT_TRUE(document_.save(file));
 

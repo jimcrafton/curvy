@@ -224,11 +224,9 @@ TEST_F(TransformItemsTest, theSessionCommitsOneStepAndNothingWhenUnchanged) {
     EXPECT_EQ(document_.undoStack().depth(), steps + 1);
 }
 
-TEST_F(TransformItemsTest, aGroupsOwnTransformNodeStandsForTheGroup) {
-    const auto& object = static_cast<const curvy::ObjectNode&>(document_.node(group_));
-    const NodeRef xform(document_.scopeOfSubnet(group_), object.xformId());
+TEST_F(TransformItemsTest, aGroupsTransformIsItsOwn) {
+    const NodeRef xform = group_;
     ASSERT_TRUE(document_.hasNode(xform));
-    EXPECT_EQ(document_.transformItemOf(xform), group_);
     EXPECT_EQ(document_.transformItemOf(group_), group_);
     expectBox(box(xform), {90.0, 40.0, 150.0, 60.0});
 

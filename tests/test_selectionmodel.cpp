@@ -143,7 +143,7 @@ TEST(SelectionModelTest, anObjectSeesItsOwnPartsFromAShapeInside) {
     EXPECT_EQ(sel.fill(), s.fill);
     EXPECT_EQ(s.document.node(sel.shape()).typeName(), "circle");
     ASSERT_TRUE(sel.objectXform().valid());
-    EXPECT_TRUE(s.document.node(sel.objectXform()).hasTag(curvy::objectXformTag));
+    EXPECT_EQ(sel.objectXform(), s.layer) << "a layer's transform is its own";
     EXPECT_FALSE(sel.stroke().valid());
     EXPECT_FALSE(sel.localTransform().valid());
     EXPECT_EQ(sel.count(Role::Stroke), 0);

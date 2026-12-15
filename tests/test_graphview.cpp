@@ -434,6 +434,7 @@ TEST_F(GraphOverlayTest, thePanelShowsEveryParameterOfATransformAndFoldsAFillsRg
     window().toggleGraph();
     curvy::SketchDocument& document = window().document();
     const curvy::NodeRef group = document.childrenOf(document.childrenOf()[0])[0];
+    ASSERT_TRUE(document.ensureLocalTransformLive(document.itemsOf(group).front()).valid());
     ASSERT_TRUE(window().graph().enter(group));
     const jitnodes::Network& network = document.networkOf(window().graph().scope());
     curvy::NodeRef transform, fill;

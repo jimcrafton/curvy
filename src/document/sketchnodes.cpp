@@ -38,7 +38,7 @@ namespace curvy {
 
         // The nodes that hold a layer, a group or the document together.
         static bool isStructural(const jitnodes::Node& node) {
-            return node.hasTag(objectXformTag) || node.hasTag(objectMergeTag) || node.hasTag(rootMergeTag) || node.hasTag(rootRenderTag);
+            return node.hasTag(objectMergeTag) || node.hasTag(rootMergeTag) || node.hasTag(rootRenderTag);
         }
 
     private:
@@ -49,10 +49,9 @@ namespace curvy {
         const jitnodes::Node& target = node(ref);
         if (removing) {
             return NodeUsers::isStructural(target)
-                ? "a layer's or group's own transform and merge, and the document's merge and render, cannot be deleted" : std::string();
+                ? "a layer's or group's merge, and the document's merge and render, cannot be deleted" : std::string();
         }
-        return target.hasTag(objectXformTag) || target.hasTag(rootRenderTag)
-            ? "the input of a layer's or group's transform and of the document's render is fixed" : std::string();
+        return target.hasTag(rootRenderTag) ? "the input of the document's render is fixed" : std::string();
     }
 
     std::string SketchDocument::refuseGraphCopy(const NodeRef& ref) const {
@@ -83,7 +82,7 @@ namespace curvy {
             throw std::runtime_error("no such node");
         }
         if (NodeUsers::isStructural(node(ref))) {
-            throw std::runtime_error("a layer's or group's own transform and merge, and the document's merge and render, cannot be bypassed");
+            throw std::runtime_error("a layer's or group's merge, and the document's merge and render, cannot be bypassed");
         }
         const jitnodes::GraphSnapshot before = snapshotGraph();
         node(ref).setBypassed(bypassed);
@@ -108,7 +107,7 @@ namespace curvy {
             throw std::runtime_error("no such node");
         }
         if (ref.scope != 0) {
-            throw std::runtime_error("the display node of a layer or group is its own transform; only the document's graph can show another node");
+            throw std::runtime_error("the display node of a layer or group is its merge; only the document's graph can show another node");
         }
         const jitnodes::GraphSnapshot before = snapshotGraph();
         network().setDisplayNode(ref.id);
@@ -143,7 +142,7 @@ namespace curvy {
         for (const NodeId id : members) {
             const jitnodes::Node& member = net.node(id);
             if (NodeUsers::isStructural(member) || dynamic_cast<const ObjectNode*>(&member) != nullptr) {
-                throw std::runtime_error("layers, groups and their own transform and merge cannot be put in a group this way");
+                throw std::runtime_error("layers, groups and their merge cannot be put in a group this way");
             }
             if (id != ref.id) {
                 for (const auto& [consumer, index] : users.of(id)) {
@@ -201,12 +200,12 @@ namespace curvy {
 
         // Expressions across the group's edge would read something else, or nothing, afterwards.
         for (const NodeId id : inner.nodeIds()) {
-            if (id == object.xformId() || id == object.mergeId()) {
+            if (id == object.mergeId()) {
                 continue;
             }
             for (const std::string& name : inner.node(id).referencedNodes()) {
                 const NodeId other = name == "parent" ? jitnodes::invalidNodeId : inner.findNode(name);
-                if (name == "parent" || other == object.xformId() || other == object.mergeId()) {
+                if (name == "parent" || other == object.mergeId()) {
                     throw std::runtime_error("an expression would break: '" + inner.node(id).name() + "' reads " +
                                              (name == "parent" ? std::string("parent.") : "the group's own '" + name + "'") + ", which goes with the group");
                 }
@@ -221,12 +220,12 @@ namespace curvy {
 
         const jitnodes::GraphSnapshot before = snapshotGraph();
         // What the items draw stays where it is: the group's transform goes into each of them.
-        const NodeRef groupXform(scopeOfSubnet(ref), object.xformId());
+        const NodeRef groupXform = ref;   // the group's transform is its own
         std::set<double> keyTimes;
         const bool animated = transformAnimation(groupXform, keyTimes);
-        const double rotNow = inner.paramValueAt(object.xformId(), "rot", network().time());
+        const double rotNow = net.paramValueAt(ref.id, "rot", network().time());
         const auto relative = [this, groupXform](double t) { return transformMatrixAt(groupXform, t); };
-        const auto shift = [&inner, &object, rotNow](double t) { return double(inner.paramValueAt(object.xformId(), "rot", t)) - rotNow; };
+        const auto shift = [&net, ref, rotNow](double t) { return double(net.paramValueAt(ref.id, "rot", t)) - rotNow; };
         for (const NodeRef& item : itemsOf(ref)) {
             std::string why;
             if (!carryItem(item, relative, shift, animated, keyTimes, why)) {
@@ -248,7 +247,7 @@ namespace curvy {
 
         std::vector<NodeId> contents;
         for (const NodeId id : inner.nodeIds()) {
-            if (id != object.xformId() && id != object.mergeId()) {
+            if (id != object.mergeId()) {
                 contents.push_back(id);
             }
         }

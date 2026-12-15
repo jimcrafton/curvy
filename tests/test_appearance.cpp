@@ -86,7 +86,7 @@ TEST_F(Appearance, theLookSurvivesTheTransformAndTheMergesAboveIt) {
     inner.node(second.fill).setFloat("r", 0.5f);
     inner.connect(first.stroke, object.mergeId(), 0);
     inner.connect(second.stroke, object.mergeId(), 1);
-    inner.node(object.xformId()).setFloat("tx", 100.0f);
+    object.setFloat("tx", 100.0f);
 
     const auto geometry = document.artwork();
     ASSERT_NE(geometry, nullptr);

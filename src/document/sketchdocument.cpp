@@ -33,7 +33,7 @@ namespace curvy {
 
     namespace {
 
-        constexpr int kFileVersion = 3;
+        constexpr int kFileVersion = 4;   // 4: a layer's or group's transform is the subnet's own; 3 kept it in an object:xform node
 
         void step(TaskProgress* progress, float fraction) {
             if (progress != nullptr) {
@@ -1369,6 +1369,7 @@ namespace curvy {
         frameRange_ = FrameRange();
         workRange_.reset();
         objectProblems_.clear();
+        loadNotes_.clear();
         undoStack_.clear();
         reset();
         name_ = name;
@@ -1628,8 +1629,8 @@ namespace curvy {
                 fail("not a curvy file (format is not \"curvy\")");
             }
             const int version = int(number(need(root, "version", "file"), "version"));
-            if (version != kFileVersion) {
-                fail("unsupported version " + std::to_string(version) + " (this build reads version " + std::to_string(kFileVersion) + ")");
+            if (version != kFileVersion && version != 3) {
+                fail("unsupported version " + std::to_string(version) + " (this build reads versions 3 and " + std::to_string(kFileVersion) + ")");
             }
 
             std::string snapshot;   // optional and lenient: a damaged one is dropped, never refuses the file
@@ -1920,6 +1921,10 @@ namespace curvy {
             viewState_ = readViewSection(root);
             snapshot_ = std::move(snapshot);
             jitnodes::loadNetworkValue(network(), graph);
+            loadNotes_ = jitnodes::loadWarnings();
+            if (version == 3) {
+                absorbOldXforms(network());
+            }
             pushPageToRenderer();   // the file header holds the page; a file from before the render node held it has none in the node
             std::vector<jitnodes::NodeId> path;
             findObjectProblems(network(), path);

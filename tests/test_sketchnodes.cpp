@@ -45,8 +45,8 @@ TEST_F(SketchNodesTest, bypassingAFillStopsItsLookAndUndoes) {
 }
 
 TEST_F(SketchNodesTest, structuralNodesCannotBeBypassed) {
-    const curvy::NodeRef xform(document_.scopeOfSubnet(group_), static_cast<curvy::ObjectNode&>(document_.node(group_)).xformId());
-    EXPECT_THROW(document_.setNodeBypassed(xform, true), std::runtime_error);
+    const curvy::NodeRef merge(document_.scopeOfSubnet(group_), static_cast<curvy::ObjectNode&>(document_.node(group_)).mergeId());
+    EXPECT_THROW(document_.setNodeBypassed(merge, true), std::runtime_error);
 }
 
 TEST_F(SketchNodesTest, freezingKeepsTheResultAndUnfreezingReleasesIt) {
@@ -90,11 +90,11 @@ TEST_F(SketchNodesTest, groupingAShapeChainWrapsItAndUngroupingGivesItBack) {
 
 TEST_F(SketchNodesTest, aLayerOrAGroupCannotBeGroupedAndAMovedGroupIsUngroupedIntoItsItemsOffsets) {
     EXPECT_THROW(document_.groupNode(group_), std::runtime_error);
-    const curvy::NodeRef xform(document_.scopeOfSubnet(group_), static_cast<curvy::ObjectNode&>(document_.node(group_)).xformId());
-    EXPECT_THROW(document_.groupNode(xform), std::runtime_error);
+    const curvy::NodeRef merge(document_.scopeOfSubnet(group_), static_cast<curvy::ObjectNode&>(document_.node(group_)).mergeId());
+    EXPECT_THROW(document_.groupNode(merge), std::runtime_error);
     EXPECT_THROW(document_.ungroup(layer_), std::runtime_error);
 
-    document_.setGraphFloats(xform, {{"tx", 10.0f}}, "Move");
+    document_.setGraphFloats(group_, {{"tx", 10.0f}}, "Move");
     const std::vector<curvy::NodeRef> released = document_.ungroup(group_);   // ED-04: the move goes into the items' offsets
     ASSERT_EQ(released.size(), 1u);
     const jitnodes::Matrix2D offset = document_.transformOffset(released.front());

@@ -85,6 +85,17 @@ layers and groups show these parameters in the node panel and they compose after
 - Tests: every existing group / layer / AN-16 / ED-04 / ED-06 test passes unchanged in what it checks; a version 3 file with an animated,
   offset group converts and draws the same at every frame (compare cooked geometry before and after).
 
+**Done 2026-12-15 (uncommitted).** `ObjectNode` holds only its merge, which is the child display node; `validate()` reports an
+`object:xform` node, `repair()` absorbs it. `ObjectNode::absorbOldXform` moves values, keys, user tags, the offset and expressions onto the
+object: an expression that reads only `parent.` keeps working with `parent.` taken off (it now sits on the object), any other is dropped
+with its value at the current time kept, and a note says so; references inside to the old node become `parent.`. Expressions cannot reach
+into a subnet by path, so nothing outside can name the old node. `SketchDocument::load` runs it for version 3 files
+(`objecttree::absorbOldXforms`), paste runs it on what it pastes, and `loadNotes()` (logged by `DocumentsController` on open) holds those
+notes and jitnodes' `loadWarnings()`. `objectXformRef`, `SelectionModel::Role::ObjectXform`, the timeline rows, duplicate and ungroup take
+the object itself. Python: `Object.node` is the object's own node (for keys on its transform). The sample `layersAndGroups.curvy` stays a
+version 3 file so its conversion is tested on load; `layersAndGroupsDamaged.curvy` was rewritten as version 4 (a missing merge, a shown
+line instead of the merge). Tests: curvyTests 1949 pass, 2 skipped; jitnodesTests 356 pass.
+
 ### DG-37 Shapes become objects
 
 - A shape is an `ObjectNode` tagged `shape` (new tag beside `layer` and `group`): inside, the generator, its local transform (when it has
@@ -102,6 +113,33 @@ layers and groups show these parameters in the node panel and they compose after
   the child network's overhead when it is a plain chain) is a separate step.
 - Tests: all shape tests (ED, TC-12 and TC-13, picking, marquee, clipboard, Python) pass in what they check; conversion of a version 3 file
   with keyed, expression-driven shapes draws the same at every frame.
+
+**Memory before this step (measured 2026-12-15, `test_shapeobjectperf.cpp`, x64-release, 2000 shapes).** Where a `curvyObject`'s
+memory went, counted by allocations: each child `Network` made its own `KernelCompiler` and `ThreadPool` (unused: a child uses its
+parent's), the `transform` node parsed its wrangle into its own `KernelSpec` (4.6 KB in 47 allocations), the network's empty
+`unordered_map`s cost 184 B each, and the inner `object:xform` node was a whole transform node. What was cut, in jitnodes: a root
+network makes its compiler and pool on first use and a child never makes them; the transform kernel spec is one shared static;
+`referrers_` and `suffixHint_` are `std::map`; a merge of one input hands the geometry on instead of copying it; and DG-36 removed
+the inner node.
+
+| Measure | DG-35 | jitnodes cuts | DG-36 too |
+|---|---|---|---|
+| `Network` (one thread) | 2.6 KB | 0.6 KB | 0.6 KB |
+| `transform` node | 5.7 KB | 1.8 KB | 1.2 KB |
+| `curvyObject` node (empty) | 14.2 KB (12.4 before DG-35) | 7.1 KB | 3.5 KB |
+| empty group through `addGroup` | 74.6 KB | 69.7 KB | 55.1 KB |
+| the same, undo cleared, per group | 124.1 KB | 107.5 KB | 98.0 KB |
+| container layout: nodes | 13366 | 13366 | 11356 |
+| container: load / loaded / cooked after | 773 ms / 97 MB at rest | 849 ms / +52 MB / +32 MB | 783 ms / +48 MB / +13 MB |
+| container: edit+cook median | 1.1 ms | 1.57 ms | 1.83 ms |
+| chain layout: load / loaded / cooked after | 432 ms / 54 MB at rest | 393 ms / +32 MB / +15 MB | 393 ms / +29 MB / +17 MB |
+| chain: edit+cook median | 0.6 ms | 1.14 ms | 0.78 ms |
+
+The small per-node figures move by a few hundred bytes between runs (heap noise: `curvyFill` read 0.5 then 1.7 KB with no change to
+it), and the edit+cook times by tenths of a millisecond; the large ones are steady. The container layout (a subnet per shape) now
+costs 61 MB loaded and cooked against the chain's 46 MB, where it was 84 against 47. What is left per group is not in the node: an
+empty group made through `addGroup` costs 55 KB of which the node is 3.5 KB. The other ~50 KB is spent by the document around the
+node and has not been traced yet; trace it before DG-37 decides whether a subnet per shape is affordable.
 
 ### DG-38 Finding what to change from a pick
 

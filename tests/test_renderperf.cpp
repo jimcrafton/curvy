@@ -26,7 +26,7 @@ namespace {
             for (int l = 0; l < layers; ++l) {
                 const curvy::NodeRef layer = document_.addLayer();
                 auto& layerObject = static_cast<curvy::ObjectNode&>(document_.node(layer));
-                layerXforms_.emplace_back(document_.scopeOfSubnet(layer), layerObject.xformId());
+                layerXforms_.push_back(layer);   // a layer's transform is its own
                 for (int g = 0; g < groups; ++g) {
                     const jitnodes::NodeId groupId = curvy::objecttree::addObject(layerObject.network(), layerObject.mergeId(), curvy::groupTag, "");
                     auto& group = *curvy::objecttree::objectAt(layerObject.network(), groupId);
@@ -38,7 +38,7 @@ namespace {
                     }
                     const curvy::NodeRef groupRef(document_.scopeOfSubnet(layer), groupId);
                     const std::uint32_t scope = document_.scopeOfSubnet(groupRef);
-                    groups_.push_back({curvy::NodeRef(scope, group.xformId()), curvy::NodeRef(scope, first)});
+                    groups_.push_back({groupRef, curvy::NodeRef(scope, first)});
                 }
             }
             const auto replaced = Clock::now();

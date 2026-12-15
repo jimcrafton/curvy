@@ -6,8 +6,11 @@
 
 #include <jitnodes/graph/network.h>
 
+#include <algorithm>
+#include <cctype>
 #include <memory>
 #include <mutex>
+#include <set>
 
 namespace curvy {
 
@@ -40,11 +43,6 @@ namespace curvy {
         return found;
     }
 
-    NodeId ObjectNode::xformId() const {
-        int count = 0;
-        return findByTag(objectXformTag, count);
-    }
-
     NodeId ObjectNode::mergeId() const {
         int count = 0;
         return findByTag(objectMergeTag, count);
@@ -53,19 +51,16 @@ namespace curvy {
     std::string ObjectNode::validate() const {
         int xforms = 0;
         int merges = 0;
-        const NodeId xform = findByTag(objectXformTag, xforms);
+        findByTag(objectXformTag, xforms);
         const NodeId merge = findByTag(objectMergeTag, merges);
-        if (xforms != 1) {
-            return xforms == 0 ? "the object has no xform" : "the object has more than one xform";
+        if (xforms != 0) {
+            return "the object still has a transform node of its own (from a file of version 3)";
         }
         if (merges != 1) {
             return merges == 0 ? "the object has no merge" : "the object has more than one merge";
         }
-        if (network().displayNode() != xform) {
-            return "the xform is not the display node";
-        }
-        if (network().inputOf(xform, 0) != merge) {
-            return "the merge does not feed the xform";
+        if (network().displayNode() != merge) {
+            return "the merge is not the display node";
         }
         return {};
     }
@@ -74,20 +69,107 @@ namespace curvy {
         if (validate().empty()) {
             return false;
         }
+        std::vector<std::string> notes;
+        absorbOldXform(notes);
         jitnodes::Network& net = network();
         int count = 0;
-        NodeId xform = findByTag(objectXformTag, count);
-        if (xform == jitnodes::invalidNodeId) {
-            xform = net.addNode("transform", "objectXform");   // named for what it is: the transform of the whole layer or group, not of one shape
-            net.node(xform).addTag(objectXformTag);
-        }
         NodeId merge = findByTag(objectMergeTag, count);
         if (merge == jitnodes::invalidNodeId) {
             merge = net.addNode("merge", "merge");
             net.node(merge).addTag(objectMergeTag);
         }
-        net.connect(merge, xform);
-        net.setDisplayNode(xform);
+        net.setDisplayNode(merge);
+        return true;
+    }
+
+    namespace {
+
+        // `parent.<name>` read from inside the object is the object's own `<name>` once the expression is on the object itself.
+        std::string withoutParent(const std::string& text) {
+            static const std::string prefix = "parent.";
+            std::string out;
+            std::size_t from = 0;
+            while (true) {
+                const std::size_t hit = text.find(prefix, from);
+                if (hit == std::string::npos) {
+                    out.append(text, from, std::string::npos);
+                    return out;
+                }
+                const bool starts = hit == 0 || !(std::isalnum(static_cast<unsigned char>(text[hit - 1])) || text[hit - 1] == '_' || text[hit - 1] == '.');
+                out.append(text, from, hit - from);
+                if (!starts) {
+                    out += prefix;
+                }
+                from = hit + prefix.size();
+            }
+        }
+
+    }
+
+    bool ObjectNode::absorbOldXform(std::vector<std::string>& notes) {
+        jitnodes::Network& net = network();
+        int count = 0;
+        const NodeId xform = findByTag(objectXformTag, count);
+        if (xform == jitnodes::invalidNodeId) {
+            return false;
+        }
+        const jitnodes::Node& old = net.node(xform);
+        const std::string oldName = old.name();
+        if (!(objectMatrix() == jitnodes::Matrix2D())) {
+            notes.push_back(name() + ": its own transform was replaced by the one of its old transform node");
+        }
+        for (const std::string& param : jitnodes::transformParamNames()) {
+            clearAnimation(param);
+            setFloat(param, old.baseFloat(param));
+            setParamTags(param, old.userParamTags(param));
+            if (!old.keyframes(param).empty()) {
+                setKeyframes(param, old.keyframes(param));
+            }
+            const std::string& expression = old.expression(param);
+            if (expression.empty()) {
+                continue;
+            }
+            const std::set<std::string>& reads = old.referencedNodes();
+            const bool onlyParent = std::all_of(reads.begin(), reads.end(), [](const std::string& n) { return n == "parent"; });
+            if (!onlyParent) {
+                try {
+                    setFloat(param, net.paramValue(xform, param));
+                } catch (const std::exception&) {
+                    // the expression does not evaluate either: the stored value stays
+                }
+                notes.push_back(name() + "." + param + ": the expression '" + expression +
+                                "' read nodes inside the object, which the object itself cannot; it was dropped and its value kept");
+                continue;
+            }
+            setExpression(param, withoutParent(expression));
+        }
+        setTransformOffset(old.transformOffset());
+
+        NodeId merge = findByTag(objectMergeTag, count);
+        std::size_t rewritten = 0;
+        for (const NodeId id : net.nodeIds()) {
+            if (id == xform) {
+                continue;
+            }
+            if (net.node(id).referencedNodes().count(oldName) != 0) {
+                net.rewriteReferences(id, {{oldName, "parent"}});
+                ++rewritten;
+            }
+            if (merge != jitnodes::invalidNodeId) {
+                for (int input = 0; input < net.node(id).inputCount(); ++input) {
+                    if (net.inputOf(id, input) == xform) {
+                        net.connect(merge, id, input);
+                    }
+                }
+            }
+        }
+        if (rewritten != 0) {
+            notes.push_back(name() + ": " + std::to_string(rewritten) + " node(s) inside read '" + oldName + ".', now 'parent.'");
+        }
+        net.removeNode(xform);
+        if (merge != jitnodes::invalidNodeId) {
+            net.setDisplayNode(merge);
+        }
         return true;
     }
 
@@ -179,6 +261,23 @@ namespace curvy {
         order.push_back(look);
         setMergeInputs(network, merge, order);
         return look;
+    }
+
+    std::size_t objecttree::absorbOldXforms(jitnodes::Node& node, std::vector<std::string>& notes) {
+        std::size_t converted = 0;
+        if (auto* object = dynamic_cast<ObjectNode*>(&node)) {
+            if (object->absorbOldXform(notes)) {
+                notes.push_back(object->name() + ": its transform node became the " + std::string(object->hasTag(layerTag) ? "layer's" : "group's") +
+                                " own transform (file version 3)");
+                ++converted;
+            }
+        }
+        if (jitnodes::Network* child = node.childNetwork(); child != nullptr && !node.isAssetInstance()) {
+            for (const NodeId id : child->nodeIds()) {
+                converted += absorbOldXforms(child->node(id), notes);
+            }
+        }
+        return converted;
     }
 
     void registerObjectNodes() {

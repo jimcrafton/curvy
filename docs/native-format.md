@@ -118,6 +118,11 @@ finds, nothing more. The aim is that the table shrinks over time as the migratio
 only when the frame range is not 0 to 48 or a work range is set; numbers that do not make a range are ignored. The frame rate and the
 time stay in `graph`.
 
+**Changed 2026-12-15 (file version 4, DG-36):** a layer's or group's transform is the `curvyObject` node's own parameters (`tx ty rot sx
+sy skew px py`, written only when not the default, and the offset `offsetA`..`offsetF`), not an inner `transform` node tagged
+`object:xform`; inside, the merge is the display node. Version 3 files still open: the inner node is moved onto the object
+(`docs/architecture.md`, "The document"), and they are saved as version 4.
+
 ### F1 result (2026-11-06, read from the headers, `sketchbin.cpp` chunk list and `dg03-node-truth.md`; not yet proven by a test)
 
 `.skb` v4 writes these chunks: `PAGE GUID LAYR SWCH STRS STYL GRPS CLIP SYMB PATN BRSH IMGS ABRD GSTY GRPH OBJS`.

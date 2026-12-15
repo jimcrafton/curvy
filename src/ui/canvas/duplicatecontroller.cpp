@@ -92,8 +92,8 @@ namespace curvy {
             }
             // Read at the current time: a keyed transform's stored value is only brought up to date by the next cook.
             NodeRef xform;
-            if (auto* object = dynamic_cast<ObjectNode*>(&document_.node(copy))) {
-                xform = NodeRef(document_.scopeOfSubnet(copy), object->xformId());
+            if (dynamic_cast<ObjectNode*>(&document_.node(copy)) != nullptr) {
+                xform = copy;   // a layer's or group's transform is its own
             } else {
                 xform = document_.localTransformOf(copy);
             }

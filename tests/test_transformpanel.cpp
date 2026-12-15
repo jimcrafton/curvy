@@ -79,7 +79,7 @@ TEST_F(TransformPanelTest, lengthsAndAnglesFollowTheDocumentsUnits) {
 
 TEST_F(TransformPanelTest, theTabsNameWhichTransformTheyEdit) {
     ASSERT_TRUE(click(100.0, 100.0));
-    EXPECT_EQ(panel().note(Part::Object), "Object transform: objectXform") << "the transform of the whole layer, not of the shape";
+    EXPECT_EQ(panel().note(Part::Object), "Object transform: Layer1") << "the transform of the whole layer, not of the shape";
     ASSERT_TRUE(panel().addLocalTransform());
     EXPECT_EQ(panel().note(Part::Local), "Local transform: localXform");
 }

@@ -197,6 +197,12 @@ namespace curvy {
         }
     }
 
+    void SketchDocument::absorbOldXforms(Network& net) {
+        for (const NodeId id : net.nodeIds()) {
+            objecttree::absorbOldXforms(net.node(id), loadNotes_);
+        }
+    }
+
     void SketchDocument::repairObjectProblems() {
         const jitnodes::GraphSnapshot before = snapshotGraph();
         for (const ObjectProblem& problem : objectProblems_) {
@@ -253,15 +259,6 @@ namespace curvy {
     NodeRef SketchDocument::transformItemOf(const NodeRef& ref) {
         if (!ref.valid() || !hasNode(ref)) {
             return kNoNode;
-        }
-        if (ref.scope != 0) {
-            const NodeRef owner = parentOfScope(ref.scope);
-            if (owner.valid() && hasNode(owner)) {
-                const ObjectNode* object = dynamic_cast<const ObjectNode*>(&node(owner));
-                if (object != nullptr && object->xformId() == ref.id) {
-                    return owner;
-                }
-            }
         }
         return itemOf(ref);
     }
@@ -458,16 +455,13 @@ namespace curvy {
 
         const char* const objectTransformParams[] = {"tx", "ty", "rot", "sx", "sy", "skew", "px", "py"};
 
+        // A layer's or group's transform is the subnet's own parameters and offset, so the object stands for its transform.
         NodeRef objectXformRef(SketchDocument& document, const NodeRef& object) {
-            ObjectNode* owner = document.hasNode(object) ? dynamic_cast<ObjectNode*>(&document.node(object)) : nullptr;
+            const ObjectNode* owner = document.hasNode(object) ? dynamic_cast<const ObjectNode*>(&document.node(object)) : nullptr;
             if (owner == nullptr) {
                 throw std::runtime_error("a transform belongs to a layer or a group");
             }
-            const NodeId xform = owner->xformId();
-            if (xform == jitnodes::invalidNodeId) {
-                throw std::runtime_error("the object has no transform node (repair it first)");
-            }
-            return NodeRef(document.scopeOfSubnet(object), xform);
+            return object;
         }
 
     }

@@ -336,8 +336,10 @@ namespace curvy {
                 const jitnodes::NodeId merge = layer ? objecttree::rootMergeOf(net) : owner->mergeId();
                 const std::uint32_t scope = layer ? 0 : scopeOfSubnet(parent);
                 const std::vector<jitnodes::NodeId> added = jitnodes::pasteNodes(net, item.clips);
+                std::vector<std::string> converted;   // items copied by a build that wrote file version 3
                 for (const jitnodes::NodeId id : added) {
                     checkSwatchTies(palettes_, net.node(id));
+                    objecttree::absorbOldXforms(net.node(id), converted);
                 }
                 const ObjectNode* object = dynamic_cast<const ObjectNode*>(&net.node(added.front()));
                 const bool fits = item.kind == "shape" ? object == nullptr : object != nullptr && object->hasTag(layer ? layerTag : groupTag);

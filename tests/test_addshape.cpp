@@ -75,8 +75,8 @@ TEST_F(AddShapeTest, anUnknownTypeOrParameterOrPlaceIsRefusedAndNothingChanges) 
     } catch (const std::runtime_error& refused) {
         EXPECT_NE(std::string(refused.what()).find("widht"), std::string::npos) << refused.what();
     }
-    const NodeRef xform = document_.itemTransform(layer_);
-    EXPECT_THROW(document_.addShape(xform, "rect", {}, look(true, false)), std::runtime_error);
+    const NodeRef merge(document_.scopeOfSubnet(layer_), static_cast<const curvy::ObjectNode&>(document_.node(layer_)).mergeId());
+    EXPECT_THROW(document_.addShape(merge, "rect", {}, look(true, false)), std::runtime_error);
     EXPECT_EQ(document_.undoStack().depth(), steps);
     EXPECT_EQ(document_.networkOf(document_.scopeOfSubnet(layer_)).nodeCount(), nodes);
 }

@@ -213,16 +213,11 @@ namespace curvy {
                 rows.push_back(std::move(row));
             }
         };
-        addNode(object, true);
-        const auto* objectNode = dynamic_cast<const ObjectNode*>(&document_.node(object));
+        addNode(object, true);   // its own parameters, its transform among them
         const std::uint32_t scope = document_.scopeOfSubnet(object);
         const jitnodes::Network& network = document_.networkOf(scope);
-        const jitnodes::NodeId xform = objectNode != nullptr ? objectNode->xformId() : jitnodes::invalidNodeId;
-        if (xform != jitnodes::invalidNodeId) {
-            addNode(NodeRef(scope, xform), true);
-        }
         for (jitnodes::NodeId id : network.nodeIds()) {
-            if (id == xform || dynamic_cast<const ObjectNode*>(&network.node(id)) != nullptr) {
+            if (dynamic_cast<const ObjectNode*>(&network.node(id)) != nullptr) {
                 continue;
             }
             addNode(NodeRef(scope, id), false);

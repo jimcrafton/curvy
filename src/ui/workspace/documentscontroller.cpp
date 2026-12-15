@@ -386,6 +386,9 @@ namespace curvy {
     }
 
     void DocumentsController::offerObjectRepair() {
+        for (const std::string& note : context_.document.loadNotes()) {
+            context_.log.add(Severity::info, "file", note);
+        }
         const auto& problems = context_.document.objectProblems();
         if (problems.empty()) {
             return;

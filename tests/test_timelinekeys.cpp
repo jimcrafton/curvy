@@ -226,7 +226,7 @@ TEST_F(TimelineKeysTest, scriptsReadTheRowsAndPickKeys) {
     ASSERT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output,
               "[('document', 'Document', 0), ('layer', 'Layer', 1), ('param', 'Move X', 2), ('param', 'Move Y', 2)]\n"
-              "tx [0.0, 10.0] objectXform Layer selected\n"
+              "tx [0.0, 10.0] Layer Layer selected\n"
               "('tx', 10.0)\n"
               "2\n"
               "all\n");

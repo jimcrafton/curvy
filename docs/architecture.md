@@ -39,8 +39,12 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   whose values stay parameters, or a `geometry` node holding points (a path, `addPath`, `addStroke`). `convertToPath` turns a live shape
   into a path; `drawingTarget(selection)` is the object a drawing tool adds to.
 - **Layers and groups** are `curvyObject` subnets (`ObjectNode`, `objectnode.h`). The child network of each is a `merge` (the z-order of
-  its contents) wired into an `xform` (its transform, the child network's display node). Both are found by tag (`object:merge`,
-  `object:xform`), never by a remembered id; the role is the tag `layer` or `group`.
+  its contents, the child network's display node), found by its tag `object:merge`, never by a remembered id; the role is the tag
+  `layer` or `group`. The object's transform is its own: jitnodes' `SubnetNode` object transform (`tx ty rot sx sy skew px py` plus the
+  AN-16 offset, applied after the contents), so the object node itself is the transform node every edit, key and expression goes to,
+  and the contents read it as `parent.tx`. Up to file version 3 the transform was an inner `transform` node tagged `object:xform`;
+  loading such a file moves its values, keys, expressions and offset onto the object (`ObjectNode::absorbOldXform`, called from
+  `SketchDocument::load` and from paste) and puts what it changed in `SketchDocument::loadNotes()`, which the editor logs on open.
 - The root network's merge (tag `document:merge`) holds the layers in z-order and feeds the `curvyRender` node (`rendernode.h`, tag
   `document:render`), the root's display node.
 - **Shapes** are node chains (geometry, then fill and stroke nodes, `appearancenode.cpp`) wired into the merge of their layer or group.
@@ -131,8 +135,8 @@ step name (`UndoStack::mergeSince`); an Alt-drag duplicates, moves the copies, m
 `boxhandles::paintReadout`, used by the Select tool and the shape tools. The pivot marks (ED-07) are `DimensionEditor::pivots()`,
 painted and hit by `boxhandles::paintPivots` / `pivotAt` (shared with `DimensionOverlay`); the Select tool keeps a `DimensionEditor` for a
 mark's drag (begin / preview / commit, "Move Pivot") and its double-click (`centrePivot`), and its knob turns about the shown pivot.
-Which transform a selected node means is `SketchDocument::transformItemOf`: a layer's or group's own transform node is that object, any
-node of a shape's chain is the shape; the Select tool shows the marks of those items only.
+Which transform a selected node means is `SketchDocument::transformItemOf`: a layer or group is its own transform, any node of a
+shape's chain is the shape; the Select tool shows the marks of those items only.
 
 The tools that drag out a box derive from `BoxDragTool` (`ui/tools/boxdragtool.h`): it owns the gesture (press, the snapped corners,
 Shift square, Alt from the centre, Ctrl no snapping, Esc, the drag threshold and the smallest side) and the snap mark, and asks its
@@ -276,7 +280,7 @@ scripting layer never includes `ui`. How the wrapper works and what to change wh
 
 ## 10. Files and output
 
-- The native `.curvy` file (format version 3: meta, page and the non-node parts, an optional view, the node graph) is read and written by
+- The native `.curvy` file (format version 4, which still reads 3: meta, page and the non-node parts, an optional view, the node graph) is read and written by
   `SketchDocument::readFromFile` / `writeToFile`; `DocumentsController` runs the dialogs and the load and save tasks. Format:
   `native-format.md`. Before a save it renders the page snapshot (`document/pagesnapshot.h`) into `SketchDocument::setSnapshot`; after an Open
   or a Save it puts the file first in `Settings::recentDocuments` and fires `onRecentDocumentsChanged`, on which the workspace writes the

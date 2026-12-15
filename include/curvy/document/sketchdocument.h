@@ -352,8 +352,8 @@ namespace curvy {
             std::size_t changed = 0;   // items whose transform changed
             std::size_t skipped = 0;   // locked items, or items in a locked layer or group, left as they were
         };
-        // The item whose transform `node` stands for: a layer or group for its own transform node (the object transform), otherwise the item
-        // removeItems reads (a shape for any node of its chain, its local transform included; a layer or group for itself); kNoNode for none.
+        // The item whose transform `node` stands for: the item removeItems reads (a shape for any node of its chain, its local transform
+        // included; a layer or group for itself, whose transform is its own); kNoNode for none. DG-38 resolves picks here.
         NodeRef transformItemOf(const NodeRef& node);
         // transformItemOf of each, leaving out those that stand for no item.
         std::vector<NodeRef> transformItemsOf(const std::vector<NodeRef>& nodes);
@@ -604,9 +604,13 @@ namespace curvy {
         // std::runtime_error when the document has no render node.
         NodeRef ensureOutputNode(const std::string& path);
 
-        // A layer or group whose structure is not what the document expects (a missing or doubled xform or merge, a merge that does not feed
-        // the xform), found when a file loads. Loading changes nothing: the user decides whether to repair, because the odd structure may be
-        // deliberate.
+        // What the latest load changed to read an older file, one line each: a version 3 layer's or group's transform node moved onto the
+        // layer or group itself (and any expression that could not follow), a promoted parameter renamed (jitnodes::loadWarnings). Empty
+        // for a file of the current version; cleared by New and by the next load.
+        const std::vector<std::string>& loadNotes() const { return loadNotes_; }
+
+        // A layer or group whose structure is not what the document expects (a missing or doubled merge, a merge that is not shown), found
+        // when a file loads. Loading changes nothing: the user decides whether to repair, because the odd structure may be deliberate.
         struct ObjectProblem {
             NodeRef object;
             std::string text;
@@ -744,6 +748,8 @@ namespace curvy {
         void findObjectProblems(const jitnodes::Network& network, std::vector<jitnodes::NodeId>& path);
 
         std::vector<ObjectProblem> objectProblems_;
+        std::vector<std::string> loadNotes_;
+        void absorbOldXforms(jitnodes::Network& network);
         std::uint64_t replaceCount_ = 0;
         std::atomic<bool> locked_{false};
         TaskProgress* taskProgress_ = nullptr;

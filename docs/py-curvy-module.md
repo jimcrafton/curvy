@@ -147,8 +147,11 @@ passed. Each is one undo step: `points`, `set_points`, `set_point`, `move_points
 
 ## Object transforms
 
-A layer's or group's transform is its `transform` node (tagged `object:xform`, the object's display node), so the whole object, shapes and
-subgroups, moves with it. `SketchDocument::objectTransform` / `setObjectTransform` read and write its parameters (`tx ty rot sx sy skew px py`;
+A layer's or group's transform is the object node's own parameters (jitnodes' subnet object transform, DG-36; up to file version 3 an
+inner `transform` node tagged `object:xform`, converted on load), so the whole object, shapes and subgroups, moves with it.
+`Object.node` is that node as a jitnodes node handle (in the graph around the object), for keys and expressions on the transform
+(`doc.keys(layer.node, 'tx')`, `layer.node.set_keyframes(...)`); `Object.network` is the graph inside it.
+`SketchDocument::objectTransform` / `setObjectTransform` read and write its parameters (`tx ty rot sx sy skew px py`;
 degrees; pivot in the object's own space; an unknown name throws before anything changes) as one undo step, through `setGraphFloats`. The
 Transform panel's Object tab edits the same node. Python, on `Object`: `transform` (a dict copy), `set_transform(**params)`, and the relative
 helpers `translate(dx, dy)` (adds to tx, ty), `rotate(degrees, px=None, py=None)` (adds to rot; px, py set the pivot) and `scale(sx, sy=None)`
@@ -216,12 +219,12 @@ ED-04 (`SketchDocument::groupItems`, `moveItemsInto`, `ungroup`). `doc.group_ite
 
 ## Moving, scaling and rotating items: `doc.transform_items(items, matrix)`, `doc.move_items(items, dx, dy)`, `doc.scale_items(items, sx, sy, about=None)`, `doc.rotate_items(items, degrees, about=None)`, `doc.items_box(items)`
 
-ED-06 (`SketchDocument::transformItems`). All four go through `transform_items`, which is what the Select tool's drags, handles and nudges do: the matrix `(a, b, c, d, e, f)` is in document space (x' = a x + c y + e, y' = b x + d y + f), and each item (a shape, any node of its chain standing for it; a group or a layer, or its own transform node standing for it,
+ED-06 (`SketchDocument::transformItems`). All four go through `transform_items`, which is what the Select tool's drags, handles and nudges do: the matrix `(a, b, c, d, e, f)` is in document space (x' = a x + c y + e, y' = b x + d y + f), and each item (a shape, any node of its chain standing for it; a group or a layer, which is its own transform,
 `SketchDocument::transformItemOf`) gets new values on its own transform so that it is drawn through the matrix, through whatever rotated or scaled layers and groups are around it. A shape without a local transform is given one; pivots and offsets stay. Values are written at the current time as any edit is (a keyed value gets a key there, everything does with auto-key on). Each call is one undo step ("Move", "Scale", "Rotate", "Transform"), inside the script's own step; locked items are left. They return `(changed, skipped)`. `move_items` moves by (dx, dy) in document units; `scale_items` and `rotate_items` work about `about` (x, y), by default the centre of the items' box; degrees turn clockwise on the page (y points down). A shape scaled keeps its stroke width, a group or layer scales its strokes (docs/architecture.md, "Strokes and transforms"). `RuntimeError` with the reason when a value that would change is driven by an expression or the matrix scales to nothing; `ValueError` for a matrix that is not six numbers. `doc.items_box(items)` is the box `(x0, y0, x1, y1)` of what the items draw (paths, not strokes), or None.
 
 ## Transform offsets: `doc.transform_offset(item)`, `doc.zero_transforms(items, part='all')`, `doc.extract_offsets(items)`, `doc.reset_offsets(items)`
 
-The transform offset (AN-16, `docs/animation-layers-plan.md`) is a static matrix on an item's transform node (a layer's or group's own, a
+The transform offset (AN-16, `docs/animation-layers-plan.md`) is a static matrix on an item's transform node (a layer or group itself, a
 shape's local one), applied after the values. `doc.transform_offset(item)` returns it as `(a, b, c, d, e, f)` (`x' = a x + c y + e`,
 `y' = b x + d y + f`), the identity when the item has none or no transform node. `doc.zero_transforms(items, part)` zeroes `'all'`,
 `'move'`, `'rotate'` or `'scale'` (scale and skew) of each item's values as they are at the current time and keeps it in the offset, so
