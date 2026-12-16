@@ -60,27 +60,21 @@ namespace curvy {
         const double t = network().time();
         out = ItemTarget();
         out.item = item;
-        out.xform = itemTransform(item);
+        // DG-38: a layer or group changes its object transform, a shape its last local transform (one is made when it has none).
+        const TransformTarget resolved = resolveTransformTarget(*this, item, TransformMode::Local);
+        if (resolved.kind == TransformTarget::Kind::Refused) {
+            why = resolved.message;
+            return false;
+        }
         // The space the transform works in: the network it sits in (for a shape object, the one inside it).
-        const NodeRef parent = out.xform.valid() && out.xform.scope != 0 ? parentOfScope(out.xform.scope)
-                               : !out.xform.valid() && item.scope != 0  ? parentOfScope(item.scope)
-                                                                        : kNoNode;
+        const NodeRef home = resolved.kind == TransformTarget::Kind::MakeLocal ? resolved.after : resolved.transform;
+        const NodeRef parent = home.scope != 0 ? parentOfScope(home.scope) : kNoNode;
         out.parent = parent.valid() ? contentToDocumentAt(parent, t) : Matrix2D();
         if (!out.parent.invertible()) {
             why = "'" + node(parent).name() + "' around it is scaled to nothing";
             return false;
         }
-        if (!out.xform.valid()) {
-            out.xform = ensureLocalTransformLive(item);
-            const NodeRef inner = out.xform.scope != 0 ? parentOfScope(out.xform.scope) : kNoNode;
-            if (inner != parent) {
-                out.parent = inner.valid() ? contentToDocumentAt(inner, t) : Matrix2D();
-                if (!out.parent.invertible()) {
-                    why = "'" + node(inner).name() + "' around it is scaled to nothing";
-                    return false;
-                }
-            }
-        }
+        out.xform = resolved.kind == TransformTarget::Kind::MakeLocal ? transformTargetLive(item, TransformMode::Local) : resolved.transform;
         centrePivotIfIdentity(item);
         jitnodes::Network& net = networkOf(out.xform.scope);
         TransformValues& v = out.start;

@@ -115,7 +115,17 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   identity pivot), each `preview` solves from what was read (`solveItemTarget`, then `writeItemTarget`, which also puts back a value an
   earlier preview changed), `commit` records one step from the snapshot, `cancel` restores it. `moveItemBy` (duplicate, paste) is the
   same solve for a translation, without a step.
-- **Strokes and transforms.** A shape's local transform sits right after its generator, before its fill and stroke, so scaling a shape
+- **What a change writes to** (DG-38, `include/curvy/document/transformtarget.h`): `resolveTransformTarget(document, picked, mode)` is
+  the one rule. Object mode: the first subnet up from the picked node that has an object transform (the node itself when it has one).
+  Local mode: from the source of the picked node's chain (`shapeOf`), the one path its output takes to its network's display node; the
+  last `transform` node on it. None: `MakeLocal` with the wire it goes on, before the first look (fill, stroke, a stroke asset), the first
+  node that joins other geometry to the path, or the display node, whichever comes first; `SketchDocument::transformTargetLive` makes it
+  on that wire only (no undo step). Refused, with the reason: a path that reaches the display two ways, none at all, or a last transform
+  after a join (it also moves the other geometry). A layer or group in Local mode gives its object transform, with a note in `message`;
+  a node inside an asset instance gives the outermost instance in either mode (definitions are not edited from the canvas). Reading a
+  target changes nothing. `readItemTarget` (so `transformItems`, `ItemTransformSession` and the Select tool), `ensureLocalTransformLive`
+  (keys, carries, dimensions) and `setShapeTransform` go through it in Local mode; DG-39 adds the Object / Local choice to the Select tool.
+- **Strokes and transforms.** A shape's local transform sits before its fill and stroke (made after the last geometry node before them), so scaling a shape
   (a handle drag, `scale_items`) scales its path and keeps its stroke width. A layer's, group's or shape object's own transform comes
   after the looks of what it holds, so scaling a group scales its strokes with everything else, and a shape carried out of a scaled
   group (ungroup) keeps its stroke width because the carry goes on its shape object's transform. ED-06 keeps both as they are; a choice to scale strokes

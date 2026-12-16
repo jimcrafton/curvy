@@ -7,6 +7,7 @@
 #include "curvy/document/guides.h"
 #include "curvy/document/swatchpalettes.h"
 #include "curvy/document/tracelayer.h"
+#include "curvy/document/transformtarget.h"
 #include "curvy/base/units.h"
 #include "curvy/document/viewstate.h"
 
@@ -429,8 +430,12 @@ namespace curvy {
         NodeRef localTransformOf(const NodeRef& node);
         // Makes the transform node when the shape has none (one undo step; nothing happens when it has one) and returns it.
         NodeRef addLocalTransform(const NodeRef& node);
-        // The same, but makes no undo step: for an edit that records one step itself from a snapshot taken before (a live drag).
+        // The same, but makes no undo step: for an edit that records one step itself from a snapshot taken before (a live drag). The transform is
+        // the one resolveTransformTarget finds in Local mode (a node inside an asset instance gets the instance); it throws its refusals.
         NodeRef ensureLocalTransformLive(const NodeRef& node);
+        // DG-38: what a change of `picked` in `mode` writes to (resolveTransformTarget), the local transform made (no undo step) when the
+        // target says where one goes. Throws std::runtime_error with the target's message when it is refused.
+        NodeRef transformTargetLive(const NodeRef& picked, TransformMode mode);
         // A transform that does nothing yet has its pivot at the origin of the space it works in, which is a poor place to rotate or scale from. This moves
         // the pivot of the layer's or group's transform (or of the shape's local one, when it has one) to the centre of what it holds, and does nothing
         // (false) when the transform already changes something or has a pivot of its own. No undo step: it changes no result, and the caller's step covers it.

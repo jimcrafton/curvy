@@ -596,9 +596,28 @@ namespace curvy {
             return std::make_pair(float(x), float(y));
         }
 
-        NodeRef insertLocalTransform(SketchDocument& document, const NodeRef& shape) {
-            const NodeRef made = insertNodeAfter(document, shape, "transform", "localXform");
-            if (const auto centre = pivotCentre(document, shape, false)) {
+        // A new transform node on the wire the target names (only that wire: other readers of `after` keep reading it), or after the
+        // display node, which it then replaces.
+        NodeRef makeLocalTransform(SketchDocument& document, const TransformTarget& target) {
+            jitnodes::Network& network = document.networkOf(target.after.scope);
+            const NodeId made = network.addNode("transform", network.uniqueName("localXform"));
+            if (target.before.valid()) {
+                for (int input = 0; input < int(network.node(target.before.id).inputCount()); ++input) {
+                    if (network.inputOf(target.before.id, input) == target.after.id) {
+                        network.connect(made, target.before.id, input);
+                    }
+                }
+            } else if (network.displayNode() == target.after.id) {
+                network.setDisplayNode(made);
+            }
+            network.connect(target.after.id, made, 0);
+            return NodeRef(target.after.scope, made);
+        }
+
+        NodeRef insertLocalTransform(SketchDocument& document, const TransformTarget& target) {
+            const NodeRef made = makeLocalTransform(document, target);
+            const NodeRef shape = shapeOf(document, target.after);
+            if (const auto centre = shape.valid() ? pivotCentre(document, shape, false) : std::nullopt) {
                 document.node(made).setFloat("px", centre->first);
                 document.node(made).setFloat("py", centre->second);
             }
@@ -765,22 +784,28 @@ namespace curvy {
     }
 
     NodeRef SketchDocument::addLocalTransform(const NodeRef& from) {
-        const NodeRef shape = shapeGeneratorOf(*this, from);
-        if (const NodeRef existing = findLocalTransform(*this, shape); existing.valid()) {
-            return existing;
-        }
+        shapeGeneratorOf(*this, from);   // throws for a node that is part of no shape
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        const NodeRef made = insertLocalTransform(*this, shape);
+        const NodeRef made = ensureLocalTransformLive(from);
         commitGraphEdit(before, "Add Local Transform");
         return made;
     }
 
     NodeRef SketchDocument::ensureLocalTransformLive(const NodeRef& from) {
-        const NodeRef shape = shapeGeneratorOf(*this, from);
-        if (const NodeRef existing = findLocalTransform(*this, shape); existing.valid()) {
-            return existing;
+        shapeGeneratorOf(*this, from);
+        return transformTargetLive(from, TransformMode::Local);
+    }
+
+    NodeRef SketchDocument::transformTargetLive(const NodeRef& picked, TransformMode mode) {
+        const TransformTarget target = resolveTransformTarget(*this, picked, mode);
+        switch (target.kind) {
+        case TransformTarget::Kind::Refused:
+            throw std::runtime_error(target.message);
+        case TransformTarget::Kind::MakeLocal:
+            return insertLocalTransform(*this, target);
+        default:
+            return target.transform;
         }
-        return insertLocalTransform(*this, shape);
     }
 
     std::map<std::string, float> SketchDocument::shapeTransform(const NodeRef& from) {
@@ -1064,12 +1089,9 @@ namespace curvy {
 
     void SketchDocument::setShapeTransform(const NodeRef& from, const std::map<std::string, float>& values) {
         checkTransformNames(values);
-        const NodeRef shape = shapeGeneratorOf(*this, from);
+        shapeGeneratorOf(*this, from);
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        NodeRef local = findLocalTransform(*this, shape);
-        if (!local.valid()) {
-            local = insertLocalTransform(*this, shape);
-        }
+        const NodeRef local = ensureLocalTransformLive(from);
         for (const auto& [name, value] : values) {
             node(local).setFloat(name, value);
         }

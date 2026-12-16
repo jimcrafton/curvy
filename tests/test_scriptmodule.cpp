@@ -554,6 +554,23 @@ TEST(ScriptModule, aShapesNodesStandForItsShapeObject) {
     EXPECT_EQ(result.output, "Node Object True False\nTrue True True\nTrue\n");
 }
 
+TEST(ScriptModule, transformTargetSaysWhatAMoveWouldChange) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Targets", 100.0f, 100.0f);
+    const auto result = runOn(document, "a = doc.add_layer('A')\n"
+                                        "c = a.add_circle(5, 5, 2)\n"
+                                        "s = doc.item_of(c)\n"
+                                        "t = doc.transform_target(s)\n"
+                                        "print(t['kind'], t['node'], t['after'] == doc.shape_node(c), t['before'] == c)\n"
+                                        "t = doc.transform_target(c, mode='object')\n"
+                                        "print(t['kind'], t['node'] == s, t['message'] == '')\n"
+                                        "t = doc.transform_target(a)\n"
+                                        "print(t['kind'], t['node'] == a, 'layer' in t['message'])\n");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "make_local None True True\nobject True True\nobject True True\n");
+}
+
 TEST(ScriptModule, arrangeAndReorderItemsMoveShapesWithinTheirLayer) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

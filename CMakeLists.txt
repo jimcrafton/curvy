@@ -149,6 +149,7 @@ add_library(curvy_core STATIC
     src/document/sketchoffsets.cpp
     src/document/sketchgroups.cpp
     src/document/itemtransformsession.cpp
+    src/document/transformtarget.cpp
     src/document/sketchdocument.cpp
     src/document/pagesnapshot.cpp
     src/base/backgroundtask.cpp

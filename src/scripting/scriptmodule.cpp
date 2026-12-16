@@ -1246,6 +1246,25 @@ namespace curvy {
                      }, py::arg("node"),
                      "The item a node stands for: its shape object (an Object) for any node of a shape's chain, the layer or group "
                      "itself, a hand-built bare chain's last node; None for anything else.")
+                .def("transform_target", [](const ScriptDocument& d, const py::object& node, const std::string& mode) {
+                         SketchDocument& doc = d.get();
+                         if (mode != "object" && mode != "local") {
+                             throw py::value_error("mode is 'object' or 'local'");
+                         }
+                         const TransformTarget target =
+                             resolveTransformTarget(doc, refOf(doc, node), mode == "object" ? TransformMode::Object : TransformMode::Local);
+                         static const char* const kinds[] = {"object", "local", "make_local", "refused"};
+                         py::dict result;
+                         result["kind"] = kinds[int(target.kind)];
+                         result["node"] = wrapOptional(d.guard(), target.transform);
+                         result["after"] = wrapOptional(d.guard(), target.after);
+                         result["before"] = wrapOptional(d.guard(), target.before);
+                         result["message"] = target.message;
+                         return result;
+                     }, py::arg("node"), py::arg("mode") = "local",
+                     "What a move, scale or rotate of `node` changes (reads only): a dict with kind ('object': node is the subnet whose own "
+                     "transform it is; 'local': node is the transform node; 'make_local': none yet, one would go on the wire from `after` to "
+                     "`before`, None: after the display node; 'refused'), and message (why it was refused, or what is changed instead).")
                 .def_property_readonly("assets", [](const ScriptDocument& d) { return ScriptAssets(d.guard()); },
                                        "Asset operations that rewrite nodes (update_instances, unlock) as undo steps of the document.")
                 .def("remove_node", [](const ScriptDocument& d, const py::object& node) { d.get().removeGraphNode(refOf(d.get(), node)); })

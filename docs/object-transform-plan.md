@@ -244,6 +244,18 @@ One function the tools share, in the document layer (`SelectionModel` or a small
 - Tests: hand-built graphs (two transforms in a chain: the last is edited; none: one is created on the first move only, one undo step,
   undo removes it; a branch; a shared transform refused; a shape inside an asset instance resolves to the instance).
 
+**Done 2026-12-15 (uncommitted).** `resolveTransformTarget(document, picked, TransformMode)` in `include/curvy/document/transformtarget.h`
+gives a `TransformTarget` (Object, Local, MakeLocal with the wire, Refused with the reason); docs/architecture.md, "What a change writes
+to". As built, beyond the bullets above: the Local walk starts from the source of the picked node's chain (so any node of a shape, or its
+shape object, resolves the same); "the path the display actually uses" is the only one that reaches the display node (branches that end
+elsewhere are ignored; two that reach it are refused); a shared transform is one after a node that joins other geometry to the path
+(two or more wired inputs); a stroke asset counts as a look for where a new transform goes; a new one goes on that one wire, so other
+readers of the node before it are left alone (the old insert took them all); a node inside an asset instance gives the outermost
+instance in Local mode too, with a note. `SketchDocument::transformTargetLive` makes a MakeLocal target. `readItemTarget` (ED-06's
+`transformItems`, `ItemTransformSession`), `ensureLocalTransformLive`, `addLocalTransform` and `setShapeTransform` use it in Local mode,
+which is what ED-06 did; picking is unchanged (decision 5 still open). Python: `doc.transform_target(node, mode='local')`. Tests:
+`tests/test_transformtarget.cpp` (9), `ScriptModule.transformTargetSaysWhatAMoveWouldChange`.
+
 ### DG-39 Object and Local modes in the Select tool
 
 - The Select tool's mode, **Object** or **Local**, in its options card and the context strip, with a key to toggle (suggested: `` ` ``
@@ -273,9 +285,10 @@ DG-40 later, with Direct Select. AN-17 (animation layers) after DG-39: its layer
 ## 7. Decisions still open
 
 4. **How the workspace is known** (DG-39): a Draw / Animate choice in the layout dropdown, as proposed, or something else (for example
-   "Animate" whenever the timeline is shown)?
+   "Animate" whenever the timeline is shown)? Chosen 2026-12-16: the Draw / Animate choice in the layout dropdown, as proposed.
 5. **Clicking a shape inside a group** (DG-38): keep today's isolation rule (a click picks the whole group; double-click enters it; then
    clicks pick shapes), with Ctrl+click picking the innermost object directly, as Illustrator's direct selection within groups?
+   Chosen 2026-12-16: keep the rule and add Ctrl+click (done with DG-39).
 6. **A shape object in the Outline panel** (DG-37): one row, as today, even though it is now a subnet? Chosen in DG-37: one row (the
    owner can change it).
 7. **Expressions across shapes** (after DG-37): leave them going through the shape objects, or add relative paths to jitnodes expressions?

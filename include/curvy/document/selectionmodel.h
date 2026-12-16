@@ -116,7 +116,7 @@ namespace curvy {
 
         // The nodes around `from` in flow order, from the source to the node before the merge (a shape's chain); empty for a layer or group.
         // A shape object gives the chain it shows. Layers and groups are the objects of Role::Object, Layer and ObjectXform: a shape object is
-        // passed over there (until DG-38 decides what Object mode changes).
+        // passed over there (what Object mode changes is resolveTransformTarget's, transformtarget.h).
         std::vector<NodeRef> chainOf(const NodeRef& from) const;
 
     private:

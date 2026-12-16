@@ -222,6 +222,15 @@ ED-04 (`SketchDocument::groupItems`, `moveItemsInto`, `ungroup`). `doc.group_ite
 ED-06 (`SketchDocument::transformItems`). All four go through `transform_items`, which is what the Select tool's drags, handles and nudges do: the matrix `(a, b, c, d, e, f)` is in document space (x' = a x + c y + e, y' = b x + d y + f), and each item (a shape, any node of its chain standing for it; a group or a layer, which is its own transform,
 `SketchDocument::transformItemOf`) gets new values on its own transform so that it is drawn through the matrix, through whatever rotated or scaled layers and groups are around it. A shape without a local transform is given one; pivots and offsets stay. Values are written at the current time as any edit is (a keyed value gets a key there, everything does with auto-key on). Each call is one undo step ("Move", "Scale", "Rotate", "Transform"), inside the script's own step; locked items are left. They return `(changed, skipped)`. `move_items` moves by (dx, dy) in document units; `scale_items` and `rotate_items` work about `about` (x, y), by default the centre of the items' box; degrees turn clockwise on the page (y points down). A shape scaled keeps its stroke width, a group or layer scales its strokes (docs/architecture.md, "Strokes and transforms"). `RuntimeError` with the reason when a value that would change is driven by an expression or the matrix scales to nothing; `ValueError` for a matrix that is not six numbers. `doc.items_box(items)` is the box `(x0, y0, x1, y1)` of what the items draw (paths, not strokes), or None.
 
+## What a move would change: `doc.transform_target(node, mode='local')`
+
+DG-38 (`resolveTransformTarget`, docs/architecture.md, "What a change writes to"). Reads only. Returns a dict: `kind` is `'object'`
+(`node` is the subnet whose own transform it is: a layer, group, shape object or asset instance), `'local'` (`node` is the shape's last
+`transform` node), `'make_local'` (no transform yet: one would go on the wire from `after` to `before`; `before` None means after the
+display node) or `'refused'`; `message` says why it was refused, or what is changed instead of what the mode asks for (a layer or group
+in `'local'` mode, a node inside an asset instance). `mode` is `'object'` or `'local'` (`ValueError` otherwise). `transform_items` uses
+`'local'`.
+
 ## Transform offsets: `doc.transform_offset(item)`, `doc.zero_transforms(items, part='all')`, `doc.extract_offsets(items)`, `doc.reset_offsets(items)`
 
 The transform offset (AN-16, `docs/animation-layers-plan.md`) is a static matrix on an item's transform node (a layer or group itself, a
@@ -489,7 +498,7 @@ If a new C++ class needs to appear in Python, give its wrapper a `DocumentGuard`
 - `tests/test_scriptconsole.cpp`: running code, output capture, errors, document lifetime, foreign-node refusal, cancel (a loop that never ends,
   `except Exception` cannot swallow it, a cancel with nothing running, edits before the cancel stay and undo, a late cancel). The Escape key
   itself is not covered by a unit test.
-- `tests/test_scriptmodule.cpp`: page settings, layers and groups, `add_circle` and `artwork`, shape objects (`item_of`, `is_shape`), nodes inside an object, palettes, gone objects,
+- `tests/test_scriptmodule.cpp`: page settings, layers and groups, `add_circle` and `artwork`, shape objects (`item_of`, `is_shape`), `transform_target`, nodes inside an object, palettes, gone objects,
   the shape methods, point editing (undo, curve layout rules, errors) and the selection (read, change, `None` without an editor, a document
   that went away).
 - `tests/test_pyconsolepanel.cpp` and `tests/gui/test_curvy_pyconsole.py`: the panel (including the "running" line).
