@@ -42,9 +42,8 @@ namespace {
         std::string name(const NodeRef& node) { return document_.node(node).name(); }
         std::string graphText() { return jitnodes::saveNetwork(document_.network()); }
         std::string lastStep() { return document_.undoStack().undoDescription(); }
-        NodeRef itemOfPaste(const NodeRef& pasted) {
-            return dynamic_cast<const curvy::ObjectNode*>(&document_.node(pasted)) != nullptr ? pasted : curvy::shapeChainOf(document_, pasted).back();
-        }
+        NodeRef itemOfPaste(const NodeRef& pasted) { return document_.itemOf(pasted); }
+        NodeRef item(const NodeRef& node) { return document_.itemOf(node); }
         // The box copyItems writes for these nodes.
         Box boxOf(const std::vector<NodeRef>& nodes) {
             Box box{};
@@ -81,7 +80,7 @@ TEST_F(ClipboardItemsTest, pasteInPlaceGoesOnTopOfTheLayerWhereTheOriginalIsAsOn
     const std::vector<NodeRef> pasted = document_.pasteItems(document_.copyItems({a1_}), layerA_, 0.0f, 0.0f);
     ASSERT_EQ(pasted.size(), 1u);
     EXPECT_EQ(lastStep(), "Paste");
-    EXPECT_EQ(document_.itemsOf(layerA_), (std::vector<NodeRef>{a1_, group_, a2_, itemOfPaste(pasted[0])}));
+    EXPECT_EQ(document_.itemsOf(layerA_), (std::vector<NodeRef>{item(a1_), group_, item(a2_), itemOfPaste(pasted[0])}));
     EXPECT_EQ(curvy::shapeChainOf(document_, pasted[0]).size(), curvy::shapeChainOf(document_, a1_).size()) << "no local transform was needed";
     expectBox(boxOf({pasted[0]}), boxOf({a1_}), "in place");
     EXPECT_NE(name(pasted[0]), name(generator(a1_))) << "a name of its own";
@@ -174,14 +173,42 @@ TEST_F(ClipboardItemsTest, keysAndAnExpressionInsideTheItemComeAlong) {
     document_.setTime(1.0);
     document_.setGraphKey(generator(g1_), "radius", 20.0f);
     const std::string first = name(generator(g1_));
-    ASSERT_TRUE(document_.setGraphExpression(generator(g2_), "cy", first + ".cy + 5").empty());
+    const std::string firstShape = name(item(g1_));
+    ASSERT_TRUE(document_.setGraphExpression(item(g2_), "ty", firstShape + ".ty + 5").empty());
     const NodeRef copy = document_.pasteItems(document_.copyItems({group_}), layerB_, 0.0f, 0.0f).front();
-    jitnodes::Network& inner = document_.networkOf(document_.scopeOfSubnet(copy));
-    const jitnodes::NodeId copiedFirst = inner.findNode(first);
+    const std::uint32_t scope = document_.scopeOfSubnet(copy);
+    jitnodes::Network& inner = document_.networkOf(scope);
+    const jitnodes::NodeId copiedShape = inner.findNode(firstShape);
+    ASSERT_NE(copiedShape, jitnodes::invalidNodeId);
+    jitnodes::Network& shape = document_.networkOf(document_.scopeOfSubnet(NodeRef(scope, copiedShape)));
+    const jitnodes::NodeId copiedFirst = shape.findNode(first);
     ASSERT_NE(copiedFirst, jitnodes::invalidNodeId);
-    EXPECT_EQ(inner.node(copiedFirst).keyframes("radius").size(), 2u);
-    inner.node(copiedFirst).setFloat("cy", 300.0f);
-    EXPECT_FLOAT_EQ(inner.paramValue(inner.findNode(name(generator(g2_))), "cy"), 305.0f) << "it follows the pasted circle";
+    EXPECT_EQ(shape.node(copiedFirst).keyframes("radius").size(), 2u);
+    inner.node(copiedShape).setFloat("ty", 300.0f);
+    EXPECT_FLOAT_EQ(inner.paramValue(inner.findNode(name(item(g2_))), "ty"), 305.0f) << "it follows the pasted circle";
+}
+
+TEST_F(ClipboardItemsTest, aParameterPathBetweenShapesPastedTogetherReadsThePastedOne) {
+    const NodeRef reader = generator(a1_);
+    const std::string target = name(generator(a2_));
+    const auto pathTo = [&](const std::string& shape) { return "ch(\"../../" + shape + "/" + target + "/radius\") * 2"; };
+    ASSERT_TRUE(document_.setGraphExpression(reader, "radius", pathTo(name(item(a2_)))).empty());
+    const std::string text = document_.copyItems({a1_, a2_});
+
+    const std::vector<NodeRef> here = document_.pasteItems(text, layerA_, 0.0f, 0.0f);
+    ASSERT_EQ(here.size(), 2u);
+    EXPECT_NE(name(here[1]), name(item(a2_)));
+    const NodeRef hereReader = generator(here[0]);
+    EXPECT_EQ(document_.node(hereReader).expression("radius"), pathTo(name(here[1]))) << "renamed beside the originals, it follows";
+    document_.node(generator(here[1])).setFloat("radius", 30.0f);
+    EXPECT_FLOAT_EQ(document_.networkOf(hereReader.scope).paramValue(hereReader.id, "radius"), 60.0f);
+
+    const std::vector<NodeRef> there = document_.pasteItems(text, layerB_, 0.0f, 0.0f);
+    ASSERT_EQ(there.size(), 2u);
+    const NodeRef thereReader = generator(there[0]);
+    document_.node(generator(there[1])).setFloat("radius", 4.0f);
+    EXPECT_FLOAT_EQ(document_.networkOf(thereReader.scope).paramValue(thereReader.id, "radius"), 8.0f) << "in another layer it reads its own";
+    EXPECT_FLOAT_EQ(document_.networkOf(reader.scope).paramValue(reader.id, "radius"), 20.0f);
 }
 
 TEST_F(ClipboardItemsTest, aSwatchTieStaysInThisDocumentAndIsUntiedWhereTheSwatchIsAnother) {
@@ -194,7 +221,7 @@ TEST_F(ClipboardItemsTest, aSwatchTieStaysInThisDocumentAndIsUntiedWhereTheSwatc
     document_.node(a1_).addTag(tag);
     const std::string text = document_.copyItems({a1_});
     const NodeRef here = document_.pasteItems(text, layerA_, 0.0f, 0.0f).front();
-    EXPECT_TRUE(document_.node(itemOfPaste(here)).hasTag(tag));
+    EXPECT_TRUE(document_.node(curvy::shapeChainOf(document_, here).back()).hasTag(tag));
 
     curvy::SketchDocument& other = *owner_.make<curvy::SketchDocument>();
     other.newBlank("Other", 400.0f, 400.0f);
@@ -229,10 +256,10 @@ TEST_F(ClipboardItemsTest, cutCopiesWhatItRemovesAsOneStepAndLeavesTheLocked) {
     EXPECT_EQ(document_.undoStack().depth(), depth + 1);
     EXPECT_EQ(lastStep(), "Cut 2 shapes");
     EXPECT_EQ(document_.itemsOf(layerA_), (std::vector<NodeRef>{group_}));
-    EXPECT_EQ(document_.itemsOf(layerB_), (std::vector<NodeRef>{b1_}));
+    EXPECT_EQ(document_.itemsOf(layerB_), (std::vector<NodeRef>{item(b1_)}));
     EXPECT_EQ(document_.pasteItems(cut.text, layerA_, 0.0f, 0.0f).size(), 2u) << "only what was cut was copied";
     document_.undoStack().undo();
     document_.undoStack().undo();
-    EXPECT_EQ(document_.itemsOf(layerA_), (std::vector<NodeRef>{a1_, group_, a2_}));
+    EXPECT_EQ(document_.itemsOf(layerA_), (std::vector<NodeRef>{item(a1_), group_, item(a2_)}));
     EXPECT_TRUE(document_.cutItems({b1_}).text.empty());
 }

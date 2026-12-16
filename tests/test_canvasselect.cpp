@@ -42,6 +42,7 @@ namespace {
         // Windows sends the double-click in place of the second press.
         bool doubleClick(double x, double y, std::uint32_t keys = 0) { return window().doubleClicked(pen_, at(x, y), newui::mbmLeftButton, keys); }
         std::string primaryType() { return window().document().node(selection().primary()).typeName(); }
+        curvy::NodeRef item(const curvy::NodeRef& node) { return window().document().itemOf(node); }
 
         newui::PenState pen_;
         curvy::NodeRef layer_, look_, second_;
@@ -177,11 +178,11 @@ TEST_F(CanvasSelectTest, theArrangeKeysMoveTheSelectedShapeWithinItsLayer) {
     for (const char* id : {"arrange.bringToFront", "arrange.bringForward", "arrange.sendBackward", "arrange.sendToBack"}) {
         EXPECT_TRUE(window().menu().commandEnabled(id)) << id;
     }
-    ASSERT_EQ(window().document().itemsOf(layer_), (std::vector<curvy::NodeRef>{look_, second_}));
+    ASSERT_EQ(window().document().itemsOf(layer_), (std::vector<curvy::NodeRef>{item(look_), item(second_)}));
     frame_.rootView().setFocusedSubView(&canvas());
 
     EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl, newui::vkCloseBracket));
-    EXPECT_EQ(window().document().itemsOf(layer_), (std::vector<curvy::NodeRef>{second_, look_}));
+    EXPECT_EQ(window().document().itemsOf(layer_), (std::vector<curvy::NodeRef>{item(second_), item(look_)}));
     EXPECT_EQ(window().document().undoStack().undoDescription(), "Bring Forward");
     EXPECT_EQ(window().workspace().hintKeys(), "Moved up 1 item");
     EXPECT_FALSE(selection().empty()) << "the selection stays";
@@ -189,7 +190,7 @@ TEST_F(CanvasSelectTest, theArrangeKeysMoveTheSelectedShapeWithinItsLayer) {
     EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl | newui::kmShift, newui::vkCloseBracket));
     EXPECT_EQ(window().workspace().hintKeys(), "Already at the front");
     EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl | newui::kmShift, newui::vkOpenBracket));
-    EXPECT_EQ(window().document().itemsOf(layer_), (std::vector<curvy::NodeRef>{look_, second_}));
+    EXPECT_EQ(window().document().itemsOf(layer_), (std::vector<curvy::NodeRef>{item(look_), item(second_)}));
     EXPECT_EQ(window().document().undoStack().undoDescription(), "Send to Back");
     EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl, newui::vkOpenBracket));
     EXPECT_EQ(window().workspace().hintKeys(), "Already at the back");
@@ -204,7 +205,7 @@ TEST_F(CanvasSelectTest, theArrangeKeysMoveTheSelectedShapeWithinItsLayer) {
     };
     const auto before = rowIndex(first) < rowIndex(other);
     window().runCommand("arrange.bringToFront");
-    EXPECT_EQ(window().document().itemsOf(layer_), (std::vector<curvy::NodeRef>{second_, look_}));
+    EXPECT_EQ(window().document().itemsOf(layer_), (std::vector<curvy::NodeRef>{item(second_), item(look_)}));
     EXPECT_NE(before, rowIndex(first) < rowIndex(other)) << "the Outline rows follow";
 }
 
@@ -1430,15 +1431,14 @@ TEST_F(CanvasSelectTest, ctrlGGroupsTheSelectionAndCtrlShiftGUngroupsItKeepingTh
     EXPECT_EQ(document.undoStack().undoDescription(), "Ungroup");
     EXPECT_EQ(selection().items().size(), 2u) << "the released items are selected";
     for (const curvy::NodeRef& item : document.itemsOf(layer_)) {
-        EXPECT_NEAR(document.transformOffset(item).e, 25.0, 1e-4) << "the group's move went into each item";
+        EXPECT_NEAR(document.node(document.ownTransformOf(item)).transformOffset().e, 25.0, 1e-4) << "the group's move went into each item";
     }
 }
 
 TEST_F(CanvasSelectTest, aRefusedGroupSaysWhyAndLogsIt) {
     curvy::SketchDocument& document = window().document();
     ASSERT_TRUE(press(100.0, 100.0));
-    const curvy::NodeRef generator = curvy::shapeOf(document, look_);
-    document.node(generator).setExpression("radius", "parent.missing + 30");
+    document.node(document.itemOf(look_)).setExpression("tx", "parent.missing + 30");   // the shape object reads its layer
     curvy::MessageLog& log = window().activity().log();
     const std::size_t logged = log.messages().size();
     window().runCommand("object.group");

@@ -161,7 +161,7 @@ namespace curvy {
         }
         for (std::size_t i = from; i + 1 < uids.size(); ++i) {   // the last uid is the generator itself
             const NodeRef ref = document_->nodeOfUid(uids[i]);
-            if (known(ref) && dynamic_cast<const ObjectNode*>(&document_->node(ref)) != nullptr && !document_->node(ref).hasTag(layerTag)) {
+            if (known(ref) && objecttree::asContainer(document_->node(ref)) != nullptr && !document_->node(ref).hasTag(layerTag)) {
                 return ref;
             }
         }
@@ -170,7 +170,7 @@ namespace curvy {
 
     bool SelectionModel::enterGroupAt(const std::string& key) {
         const NodeRef group = pickShapeKey(key);
-        if (!known(group) || dynamic_cast<const ObjectNode*>(&document_->node(group)) == nullptr) {
+        if (!known(group) || objecttree::asContainer(document_->node(group)) == nullptr) {
             return false;
         }
         isolation_ = group;
@@ -181,7 +181,7 @@ namespace curvy {
     }
 
     bool SelectionModel::enterGroup(const NodeRef& group) {
-        if (!known(group) || group == isolation_ || dynamic_cast<const ObjectNode*>(&document_->node(group)) == nullptr ||
+        if (!known(group) || group == isolation_ || objecttree::asContainer(document_->node(group)) == nullptr ||
             document_->node(group).hasTag(layerTag)) {
             return false;
         }
@@ -385,7 +385,7 @@ namespace curvy {
             if (!known(owner)) {
                 return kNoNode;
             }
-            if (dynamic_cast<const ObjectNode*>(&document_->node(owner)) != nullptr) {
+            if (objecttree::asContainer(document_->node(owner)) != nullptr) {
                 return owner;
             }
             current = owner;
@@ -397,7 +397,7 @@ namespace curvy {
         if (!known(node)) {
             return kNoNode;
         }
-        if (dynamic_cast<const ObjectNode*>(&document_->node(node)) != nullptr) {
+        if (objecttree::asContainer(document_->node(node)) != nullptr) {
             return node;
         }
         return enclosing(node);
@@ -407,9 +407,22 @@ namespace curvy {
         return known(from) ? shapeChainOf(*document_, from) : std::vector<NodeRef>();
     }
 
-    std::vector<NodeRef> shapeChainOf(const GraphDocument& document, const NodeRef& from) {
+    NodeRef shapeEntryOf(const GraphDocument& document, const NodeRef& ref) {
+        if (!ref.valid() || !document.hasNode(ref)) {
+            return kNoNode;
+        }
+        const ObjectNode* shape = objecttree::asShapeObject(document.node(ref));
+        if (shape == nullptr) {
+            return ref;
+        }
+        const jitnodes::NodeId shown = shape->network().displayNode();
+        return shape->network().hasNode(shown) ? NodeRef(document.scopeOfSubnet(ref), shown) : kNoNode;
+    }
+
+    std::vector<NodeRef> shapeChainOf(const GraphDocument& document, const NodeRef& start) {
         std::vector<NodeRef> chain;
-        if (!from.valid() || !document.hasNode(from) || dynamic_cast<const ObjectNode*>(&document.node(from)) != nullptr) {
+        const NodeRef from = shapeEntryOf(document, start);
+        if (!from.valid() || dynamic_cast<const ObjectNode*>(&document.node(from)) != nullptr) {
             return chain;
         }
         const jitnodes::Network* network = document.findNetwork(from.scope);

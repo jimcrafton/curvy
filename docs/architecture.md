@@ -34,8 +34,10 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   nothing of sketch node types.
 - `SketchDocument : GraphDocument` adds the page, colour mode, units, guides, palettes, the trace layer and the timeline ranges, and the
   operations the tools and scripts use (`addLayer`, `addGroup`, `moveGroup`, `ungroup`, `addPath`, `addShape`, `addStroke`, ...).
-- **Shapes** are chains in an object's network, on top of its merge: a source, then a local transform, fill and stroke when they have one.
-  The source is either a jitnodes generator (`rect`, `ellipse`, `polygon`, `star`, `circle`: a live shape, `addShape`, `shapeTypes()`),
+- **Shapes** are chains inside a shape object (below) on top of its layer's or group's merge: a source, then a local transform, fill and
+  stroke when they have one. `addShape`, `addCircle`, `addPath`, `addStroke` (and so Freehand, the shape tools and the Python `add_*`)
+  make the shape object and return the chain's last node; `itemOf(node)` gives the shape object. A bare chain wired into a merge by hand
+  (the graph view, a script) is still a shape: no tool assumes the layout. The source is either a jitnodes generator (`rect`, `ellipse`, `polygon`, `star`, `circle`: a live shape, `addShape`, `shapeTypes()`),
   whose values stay parameters, or a `geometry` node holding points (a path, `addPath`, `addStroke`). `convertToPath` turns a live shape
   into a path; `drawingTarget(selection)` is the object a drawing tool adds to.
 - **Layers and groups** are `curvyObject` subnets (`ObjectNode`, `objectnode.h`). The child network of each is a `merge` (the z-order of
@@ -45,10 +47,19 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   and the contents read it as `parent.tx`. Up to file version 3 the transform was an inner `transform` node tagged `object:xform`;
   such files are refused, not converted (no compatibility work while curvy has no users). A **shape object** (tag `shape`, DG-37 in
   `docs/object-transform-plan.md`) is a `curvyObject` with no merge: its display node is the end of the one chain it holds
-  (`objecttree::makeShape`); nothing makes one yet.
+  (`objecttree::addShapeObject`, `makeShape`; `validate` / `repair` keep it so). It is the item a shape is for z-order, delete,
+  duplicate, copy and paste, group and ungroup; it is not a container (`objecttree::asContainer` passes it over, `asShapeObject` finds
+  it), so the selection's Object, Layer and ObjectXform roles, isolation and the Outline's folders go past it to its layer or group, and
+  the Outline lists it as one shape row. Moves and keys of a shape go to its local transform as before; carrying a shape into another
+  parent (group, ungroup, move into) puts the carry on the shape object's own transform (`ownTransformOf`). Expressions inside it read
+  its own nodes and `parent.` (the shape object); the shape object's own parameters sit in its parent's network and read the shapes
+  beside it. A node inside one reads another shape's node through a jitnodes parameter path, `ch("../../circle2/circle2/radius")`
+  (up out of its shape object, down into `circle2`'s); renames rewrite paths, and `duplicateItems` and `pasteItems` rewrite the paths
+  and `name.param` references between items copied together so the copies read each other (one copied alone keeps reading the
+  original). `brokenPaths` (`sketchgroups.cpp`) refuses a move into another parent, and an ungroup, that would put a path's reader and
+  its target on different sides of a moving item, or whose target is the group that goes.
 - The root network's merge (tag `document:merge`) holds the layers in z-order and feeds the `curvyRender` node (`rendernode.h`, tag
   `document:render`), the root's display node.
-- **Shapes** are node chains (geometry, then fill and stroke nodes, `appearancenode.cpp`) wired into the merge of their layer or group.
 - **Addressing.** Node ids are unique only per network, so a node is a `NodeRef{scope, id}` (`noderef.h`): scope 0 is the root, every
   subnet has its own scope number. Scopes are interned by their subnet-id path and never reused, so a ref survives an undo that recreates
   its subnet. Shapes also have a stable key from their node uid (`nodeOfUid`, `shapeKeyOf`).
@@ -64,8 +75,8 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   with its contents; locked ones and those in a locked object are left and counted) and deletes them with `removeGraphNodes(refs,
   description)`, one step named "Delete" / "Delete 3 shapes". The canvas's `edit.delete` calls it and empties the selection; the
   Outline, graph view and canvas follow through `onGraphChanged` and the selection model.
-- **Arranging items** (ED-05): an object's merge inputs are its z-order, bottom first; `itemsOf(parent)` lists them (each shape by the
-  last node of its chain). `reorderItems(parent, order)` sets them; `reorderChildren` (layers and groups only) goes through it and leaves
+- **Arranging items** (ED-05): an object's merge inputs are its z-order, bottom first; `itemsOf(parent)` lists them (each shape by its
+  shape object, a hand-built bare chain by its last node). `reorderItems(parent, order)` sets them; `reorderChildren` (layers and groups only) goes through it and leaves
   the shapes where they are. `arrangeItems(nodes, how)` reads items as `removeItems` does and moves them within their own parent's merge,
   every parent in one undo step; the canvas's `arrange.*` commands call it.
 - **Duplicating items** (ED-02): `SketchDocument::duplicateItems(nodes, dx, dy)` reads items as `removeItems` does, copies each with
@@ -105,8 +116,9 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   earlier preview changed), `commit` records one step from the snapshot, `cancel` restores it. `moveItemBy` (duplicate, paste) is the
   same solve for a translation, without a step.
 - **Strokes and transforms.** A shape's local transform sits right after its generator, before its fill and stroke, so scaling a shape
-  (a handle drag, `scale_items`) scales its path and keeps its stroke width. A layer's or group's transform comes after the looks of
-  what it holds, so scaling a group scales its strokes with everything else. ED-06 keeps both as they are; a choice to scale strokes
+  (a handle drag, `scale_items`) scales its path and keeps its stroke width. A layer's, group's or shape object's own transform comes
+  after the looks of what it holds, so scaling a group scales its strokes with everything else, and a shape carried out of a scaled
+  group (ungroup) keeps its stroke width because the carry goes on its shape object's transform. ED-06 keeps both as they are; a choice to scale strokes
   with shapes, or to write a live shape's size instead of its transform (decision 6 of `docs/editing-and-shapes-plan.md`, TC-16), would be
   an option on top.
 - After a graph change `graphChanged()` marks the document modified, updates its views and fires `onGraphChanged`. Other events:

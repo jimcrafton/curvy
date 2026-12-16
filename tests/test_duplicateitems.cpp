@@ -37,6 +37,9 @@ namespace {
         NodeRef circle(const NodeRef& parent, float x) {
             return document_.addCircle(parent, x, 50.0f, 10.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
         }
+        NodeRef item(const NodeRef& node) { return document_.itemOf(node); }
+        // The last node of a shape's chain (its fill, for these circles).
+        NodeRef lastOf(const NodeRef& shape) { return curvy::shapeChainOf(document_, shape).back(); }
         NodeRef generator(const NodeRef& node) { return curvy::shapeOf(document_, node); }
         std::string name(const NodeRef& node) { return document_.node(node).name(); }
         // A shape's translation at the current time (keys and expressions evaluated).
@@ -48,8 +51,6 @@ namespace {
         }
         std::string graphText() { return jitnodes::saveNetwork(document_.network()); }
         std::string lastStep() { return document_.undoStack().undoDescription(); }
-        // The item a copy stands at in its parent's merge (a shape's last node).
-        NodeRef itemOfCopy(const NodeRef& copy) { return curvy::shapeChainOf(document_, copy).back(); }
 
         TestOwner owner_;
         curvy::SketchDocument& document_ = *owner_.make<curvy::SketchDocument>();
@@ -64,10 +65,11 @@ TEST_F(DuplicateItemsTest, aShapeIsCopiedWholeDirectlyAboveItsOriginalAndMoved) 
     EXPECT_EQ(result.skipped, 0u);
     EXPECT_EQ(lastStep(), "Duplicate");
     const NodeRef copy = result.copies.front();
-    EXPECT_EQ(document_.node(copy).typeName(), "circle") << "the copy is named by its generator";
-    EXPECT_EQ(name(copy), name(generator(a1_)) + "_copy");
+    EXPECT_TRUE(document_.node(copy).hasTag(curvy::shapeTag)) << "the shape object is copied whole";
+    EXPECT_EQ(name(copy), name(item(a1_)) + "_copy");
+    EXPECT_EQ(document_.node(generator(copy)).typeName(), "circle");
     EXPECT_EQ(curvy::shapeChainOf(document_, copy).size(), curvy::shapeChainOf(document_, a1_).size() + 1) << "the chain, and a local transform";
-    EXPECT_EQ(document_.itemsOf(layerA_), (std::vector<NodeRef>{a1_, itemOfCopy(copy), group_, a2_}));
+    EXPECT_EQ(document_.itemsOf(layerA_), (std::vector<NodeRef>{item(a1_), copy, group_, item(a2_)}));
     EXPECT_FLOAT_EQ(tx(copy), 10.0f);
     EXPECT_FLOAT_EQ(ty(copy), 20.0f);
     EXPECT_FLOAT_EQ(tx(a1_), 0.0f) << "the original stays";
@@ -88,7 +90,7 @@ TEST_F(DuplicateItemsTest, aGroupIsCopiedWithWhatItHoldsAndAnItemInsideItGoesWit
     EXPECT_EQ(document_.itemsOf(copy).size(), 2u);
     EXPECT_EQ(document_.itemsOf(group_).size(), 2u) << "the original keeps its shapes";
     EXPECT_FLOAT_EQ(document_.objectTransform(copy)["tx"], 5.0f);
-    EXPECT_EQ(document_.itemsOf(layerA_), (std::vector<NodeRef>{a1_, group_, copy, a2_}));
+    EXPECT_EQ(document_.itemsOf(layerA_), (std::vector<NodeRef>{item(a1_), group_, copy, item(a2_)}));
 }
 
 TEST_F(DuplicateItemsTest, aLayerIsCopiedAboveItself) {
@@ -122,8 +124,8 @@ TEST_F(DuplicateItemsTest, severalItemsKeepTheirOrderEachCopyAboveItsOriginalAsO
     EXPECT_EQ(document_.undoStack().depth(), before + 1);
     EXPECT_EQ(lastStep(), "Duplicate 2 shapes");
     EXPECT_EQ(document_.itemsOf(layerA_),
-              (std::vector<NodeRef>{a1_, itemOfCopy(result.copies[0]), group_, a2_, itemOfCopy(result.copies[1])}));
-    EXPECT_EQ(name(result.copies[0]), name(generator(a1_)) + "_copy") << "copies come bottom first";
+              (std::vector<NodeRef>{item(a1_), result.copies[0], group_, item(a2_), result.copies[1]}));
+    EXPECT_EQ(name(result.copies[0]), name(item(a1_)) + "_copy") << "copies come bottom first";
 
     document_.duplicateItems({a1_, group_, b1_}, 1.0f, 1.0f);
     EXPECT_EQ(lastStep(), "Duplicate 3 items");
@@ -133,16 +135,18 @@ TEST_F(DuplicateItemsTest, aCopyOfACopyIsNumberedFromTheFirstName) {
     const NodeRef first = document_.duplicateItems({a1_}, 1.0f, 1.0f).copies.front();
     const NodeRef second = document_.duplicateItems({first}, 1.0f, 1.0f).copies.front();
     const NodeRef third = document_.duplicateItems({a1_}, 1.0f, 1.0f).copies.front();
-    const std::string base = name(generator(a1_));
+    const std::string base = name(item(a1_));
     EXPECT_EQ(name(second), base + "_copy2");
     EXPECT_EQ(name(third), base + "_copy3");
 }
 
 TEST_F(DuplicateItemsTest, aNameThatIsNoIdentifierGivesAnIdentifierCopyName) {
-    const NodeRef path = document_.addGraphNode("circle", "Freehand Path", document_.scopeOfSubnet(layerA_));
-    ASSERT_EQ(name(path), "Freehand Path");
-    document_.connectGraphNodes(path, a2_, 0);   // stands in front of a2's fill, so a2's chain starts with it
-    const NodeRef copy = document_.duplicateItems({a2_}, 1.0f, 1.0f).copies.front();
+    curvy::SketchDocument::PathLook look;
+    look.hasFill = false;
+    look.hasStroke = true;
+    const NodeRef path = item(document_.addPath(layerA_, {{0.0f, 0.0f, 1.0f}, {50.0f, 20.0f, 1.0f}}, false, false, look, "Freehand Path"));
+    ASSERT_EQ(name(path), "Freehand Path");   // the name the Freehand tool gives
+    const NodeRef copy = document_.duplicateItems({path}, 1.0f, 1.0f).copies.front();
     EXPECT_EQ(name(copy), "Freehand_Path_copy");
 }
 
@@ -169,7 +173,7 @@ TEST_F(DuplicateItemsTest, aCopiedOrPastedStrokeCarriesItsOwnShapeKey) {
     };
     ASSERT_EQ(keyOfPath(drawn), document_.shapeKeyOf(drawn));
 
-    const NodeRef duplicated = document_.duplicateItems({drawn}, 5.0f, 5.0f).copies.front();
+    const NodeRef duplicated = generator(document_.duplicateItems({drawn}, 5.0f, 5.0f).copies.front());
     EXPECT_EQ(keyOfPath(duplicated), document_.shapeKeyOf(duplicated));
     EXPECT_EQ(document_.nodeForShapeKey(keyOfPath(duplicated)), duplicated);
 
@@ -199,7 +203,7 @@ TEST_F(DuplicateItemsTest, keysComeAlongAndAKeyedMoveIsKeyed) {
     document_.setGraphKey(document_.localTransformOf(a1_), "tx", 0.0f);
 
     const NodeRef copy = document_.duplicateItems({a1_}, 10.0f, 0.0f).copies.front();
-    EXPECT_EQ(document_.node(copy).keyframes("radius").size(), 2u);
+    EXPECT_EQ(document_.node(generator(copy)).keyframes("radius").size(), 2u);
     const NodeRef local = document_.localTransformOf(copy);
     ASSERT_TRUE(local.valid());
     EXPECT_EQ(document_.node(local).keyframes("tx").size(), 1u) << "the keyed tx took the move as a key at the current time";
@@ -214,29 +218,34 @@ TEST_F(DuplicateItemsTest, autoKeyKeysTheMove) {
 }
 
 TEST_F(DuplicateItemsTest, anExpressionPointsAtTheCopysOwnNodesAndOneOutsideStays) {
+    // Inside a shape object the fill reads its own circle; the shape object itself reads a2's, beside it in the layer.
     const NodeRef fill = a1_;
     const std::string own = name(generator(a1_));
-    const std::string outside = name(generator(a2_));
-    ASSERT_TRUE(document_.setGraphExpression(fill, "alpha", own + ".radius / 100 + " + outside + ".radius / 1000").empty());
+    const std::string outside = name(item(a2_));
+    ASSERT_TRUE(document_.setGraphExpression(fill, "alpha", own + ".radius / 100").empty());
+    ASSERT_TRUE(document_.setGraphExpression(item(a1_), "ty", outside + ".ty").empty());
     const NodeRef copy = document_.duplicateItems({a1_}, 1.0f, 1.0f).copies.front();
-    const NodeRef copiedFill = itemOfCopy(copy);
-    EXPECT_EQ(document_.node(copiedFill).expression("alpha"), name(copy) + ".radius / 100 + " + outside + ".radius / 1000");
-    EXPECT_EQ(document_.node(fill).expression("alpha"), own + ".radius / 100 + " + outside + ".radius / 1000") << "the original's stays";
+    const NodeRef copiedFill = lastOf(copy);
+    EXPECT_NE(copiedFill.scope, fill.scope);
+    EXPECT_EQ(document_.node(copiedFill).expression("alpha"), name(generator(copy)) + ".radius / 100") << "the copy's own circle";
+    EXPECT_EQ(document_.node(copy).expression("ty"), outside + ".ty") << "one outside stays";
+    EXPECT_EQ(document_.node(fill).expression("alpha"), own + ".radius / 100") << "the original's stays";
 }
 
 TEST_F(DuplicateItemsTest, anExpressionInsideACopiedGroupPointsAtTheCopy) {
-    const std::string first = name(generator(g1_));
-    ASSERT_TRUE(document_.setGraphExpression(generator(g2_), "cy", first + ".cy + 5").empty());
+    // The group's shape objects sit side by side in its network: the second reads the first.
+    const std::string first = name(item(g1_));
+    ASSERT_TRUE(document_.setGraphExpression(item(g2_), "ty", first + ".ty + 5").empty());
     const NodeRef copy = document_.duplicateItems({group_}, 1.0f, 1.0f).copies.front();
     jitnodes::Network* inner = &document_.networkOf(document_.scopeOfSubnet(copy));
     const jitnodes::NodeId copiedFirst = inner->findNode(first);
     ASSERT_NE(copiedFirst, jitnodes::invalidNodeId) << "the copy's own first circle, by the same name in its own network";
-    inner->node(copiedFirst).setFloat("cy", 300.0f);
-    const jitnodes::NodeId copiedSecond = inner->findNode(name(generator(g2_)));
-    EXPECT_EQ(inner->node(copiedSecond).expression("cy"), first + ".cy + 5");
-    EXPECT_FLOAT_EQ(inner->paramValue(copiedSecond, "cy"), 305.0f) << "it follows the copy, not the original";
-    const NodeRef original = generator(g2_);
-    EXPECT_FLOAT_EQ(document_.networkOf(original.scope).paramValue(original.id, "cy"), 55.0f);
+    inner->node(copiedFirst).setFloat("ty", 300.0f);
+    const jitnodes::NodeId copiedSecond = inner->findNode(name(item(g2_)));
+    EXPECT_EQ(inner->node(copiedSecond).expression("ty"), first + ".ty + 5");
+    EXPECT_FLOAT_EQ(inner->paramValue(copiedSecond, "ty"), 305.0f) << "it follows the copy, not the original";
+    const NodeRef original = item(g2_);
+    EXPECT_FLOAT_EQ(document_.networkOf(original.scope).paramValue(original.id, "ty"), 5.0f);
 }
 
 TEST_F(DuplicateItemsTest, aSwatchTieStaysWithTheCopy) {
@@ -245,13 +254,13 @@ TEST_F(DuplicateItemsTest, aSwatchTieStaysWithTheCopy) {
     const std::string tag = curvy::swatchlinks::tag(document_.palettes()[0].swatches[index].link, "color");
     document_.node(a1_).addTag(tag);
     const NodeRef copy = document_.duplicateItems({a1_}, 1.0f, 1.0f).copies.front();
-    EXPECT_TRUE(document_.node(itemOfCopy(copy)).hasTag(tag));
+    EXPECT_TRUE(document_.node(lastOf(copy)).hasTag(tag));
 
     curvy::Swatch green;
     green.g = 1.0f;
     document_.replaceSwatch(0, index, green);
-    EXPECT_FLOAT_EQ(document_.node(itemOfCopy(copy)).getFloat("g"), 1.0f) << "the copy follows the swatch";
-    EXPECT_FLOAT_EQ(document_.node(itemOfCopy(copy)).getFloat("r"), 0.0f);
+    EXPECT_FLOAT_EQ(document_.node(lastOf(copy)).getFloat("g"), 1.0f) << "the copy follows the swatch";
+    EXPECT_FLOAT_EQ(document_.node(lastOf(copy)).getFloat("r"), 0.0f);
 }
 
 // ---- The repeat of the last move (DuplicateController) ----
@@ -352,4 +361,29 @@ TEST_F(DuplicateRepeatTest, severalCopiesMovedTogetherRepeatTheirMove) {
     document_.writeGraphFloat(document_.localTransformOf(result.copies[0]), "tx", 100.0f);
     document_.commitGraphEdit(again, "Move");
     EXPECT_FALSE(duplicates_->repeatOffset().has_value());
+}
+
+TEST_F(DuplicateItemsTest, aParameterPathBetweenShapesDuplicatedTogetherReadsTheCopy) {
+    // a1's circle reads a2's radius through a path: up out of its shape object, across the layer, down into a2's.
+    const NodeRef reader = generator(a1_);
+    const std::string target = name(generator(a2_));
+    const auto pathTo = [&](const std::string& shape) { return "ch(\"../../" + shape + "/" + target + "/radius\") * 2"; };
+    ASSERT_TRUE(document_.setGraphExpression(reader, "radius", pathTo(name(item(a2_)))).empty());
+    EXPECT_FLOAT_EQ(document_.networkOf(reader.scope).paramValue(reader.id, "radius"), 20.0f);
+
+    const std::vector<NodeRef> both = document_.duplicateItems({a1_, a2_}, 1.0f, 1.0f).copies;
+    ASSERT_EQ(both.size(), 2u);
+    const NodeRef copyReader = generator(both[0]);
+    EXPECT_EQ(document_.node(copyReader).expression("radius"), pathTo(name(both[1]))) << "the copy reads the other copy";
+    document_.node(generator(both[1])).setFloat("radius", 30.0f);
+    EXPECT_FLOAT_EQ(document_.networkOf(copyReader.scope).paramValue(copyReader.id, "radius"), 60.0f);
+    EXPECT_EQ(document_.node(reader).expression("radius"), pathTo(name(item(a2_)))) << "the original's stays";
+
+    const NodeRef alone = document_.duplicateItems({a1_}, 1.0f, 1.0f).copies.front();
+    EXPECT_EQ(document_.node(generator(alone)).expression("radius"), pathTo(name(item(a2_)))) << "copied alone it reads the original";
+
+    document_.renameGraphNode(item(a2_), "Target");
+    EXPECT_EQ(document_.node(reader).expression("radius"), pathTo("Target")) << "a rename is followed";
+    EXPECT_EQ(document_.node(generator(alone)).expression("radius"), pathTo("Target"));
+    EXPECT_FLOAT_EQ(document_.networkOf(reader.scope).paramValue(reader.id, "radius"), 20.0f);
 }

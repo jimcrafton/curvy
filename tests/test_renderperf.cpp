@@ -1,5 +1,6 @@
 #include "curvy/ui/canvas/canvasview.h"
 #include "curvy/document/objectnode.h"
+#include "curvy/document/selectionmodel.h"
 #include "curvy/document/sketchdocument.h"
 #include "testowner.h"
 
@@ -38,7 +39,7 @@ namespace {
                     }
                     const curvy::NodeRef groupRef(document_.scopeOfSubnet(layer), groupId);
                     const std::uint32_t scope = document_.scopeOfSubnet(groupRef);
-                    groups_.push_back({groupRef, curvy::NodeRef(scope, first)});
+                    groups_.push_back({groupRef, curvy::shapeEntryOf(document_, curvy::NodeRef(scope, first))});   // the circle's shape object shows its fill
                 }
             }
             const auto replaced = Clock::now();

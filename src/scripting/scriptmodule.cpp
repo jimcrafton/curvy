@@ -881,7 +881,7 @@ namespace curvy {
         }
 
         void bindObject(py::module_& module) {
-            py::class_<ScriptObject>(module, "Object", "A layer or a group. Edits are undo steps of the document.")
+            py::class_<ScriptObject>(module, "Object", "A layer, a group or a shape object (is_shape). Edits are undo steps of the document.")
                 .def_property("name", [](const ScriptObject& o) { return o.node().name(); },
                               [](const ScriptObject& o, const std::string& name) { o.document().renameGraphNode(o.ref(), name); })
                 .def_property_readonly("id", [](const ScriptObject& o) { return o.ref().id; })
@@ -909,6 +909,8 @@ namespace curvy {
                     const auto& tags = o.node().tags();
                     return std::find(tags.begin(), tags.end(), std::string(layerTag)) != tags.end();
                 })
+                .def_property_readonly("is_shape", [](const ScriptObject& o) { return o.node().hasTag(shapeTag); },
+                                       "A shape object: one shape's chain (its generator, local transform and looks) inside an object of its own.")
                 .def_property_readonly("network", [](const ScriptObject& o) {
                     SketchDocument& doc = o.document();
                     (void)o.node();
@@ -932,7 +934,7 @@ namespace curvy {
                         }
                     }
                     return result;
-                }, "Everything directly inside, bottom first: groups (Object) and, for each shape, the last node of its chain.")
+                }, "Everything directly inside, bottom first, as Object: groups and shape objects (a hand-built bare chain is its last node).")
                 .def_property("visible", [](const ScriptObject& o) { return o.document().objectVisible(o.ref()); },
                               [](const ScriptObject& o, bool visible) { o.document().setObjectVisible(o.ref(), visible); },
                               "False hides it (the object is bypassed, so nothing in it is drawn or picked); setting it is one undo step.")
@@ -1078,7 +1080,7 @@ namespace curvy {
                          return released;
                      },
                      "The group gives way to its items, which keep what they draw (its transform goes into their offsets, an animated one "
-                     "rewrites their values). One undo step. Returns the items (a shape's last node, an Object for a group), bottom first. "
+                     "rewrites their values). One undo step. Returns the items (an Object for a shape object or group, a bare chain's last node), bottom first. "
                      "RuntimeError with the reason when it cannot (an expression would break, an item cannot keep its place).")
                 .def("remove", [](const ScriptObject& o) { o.document().removeGraphNode(o.ref()); })
                 .def("__eq__", [](const ScriptObject& a, const ScriptObject& b) { return a.ref() == b.ref(); })
@@ -1237,7 +1239,13 @@ namespace curvy {
                          SketchDocument& doc = d.get();
                          return wrapNode(doc, doc.addGraphNode(type, name, scopeFor(doc, parent)));
                      }, py::arg("type"), py::arg("name") = "", py::arg("parent") = py::none(),
-                     "Adds a node to the document's graph, or inside `parent` (a layer or group).")
+                     "Adds a node to the document's graph, or inside `parent` (a layer, group or shape object).")
+                .def("item_of", [](const ScriptDocument& d, const py::object& node) {
+                         SketchDocument& doc = d.get();
+                         return wrapOptional(d.guard(), doc.itemOf(refOf(doc, node)));
+                     }, py::arg("node"),
+                     "The item a node stands for: its shape object (an Object) for any node of a shape's chain, the layer or group "
+                     "itself, a hand-built bare chain's last node; None for anything else.")
                 .def_property_readonly("assets", [](const ScriptDocument& d) { return ScriptAssets(d.guard()); },
                                        "Asset operations that rewrite nodes (update_instances, unlock) as undo steps of the document.")
                 .def("remove_node", [](const ScriptDocument& d, const py::object& node) { d.get().removeGraphNode(refOf(d.get(), node)); })
@@ -1372,10 +1380,14 @@ namespace curvy {
                      "The box (x0, y0, x1, y1) of what the items draw, their paths without their strokes, in document units; None when they "
                      "draw nothing.")
                 .def("transform_offset", [](const ScriptDocument& d, const py::object& item) {
-                         const jitnodes::Matrix2D m = d.get().transformOffset(refOf(d.get(), item));
+                         SketchDocument& doc = d.get();
+                         const NodeRef ref = refOf(doc, item);
+                         const jitnodes::Matrix2D m = doc.hasNode(ref) && dynamic_cast<const ObjectNode*>(&doc.node(ref)) != nullptr
+                             ? doc.node(ref).transformOffset() : doc.transformOffset(ref);
                          return py::make_tuple(m.a, m.b, m.c, m.d, m.e, m.f);
                      }, py::arg("item"),
-                     "The transform offset of a layer, group or shape (any node of its chain): (a, b, c, d, e, f), applied after the transform's "
+                     "The transform offset of an Object (a layer, group or shape object: its own, as Object.transform is), or of a shape's "
+                     "local transform (any node of its chain): (a, b, c, d, e, f), applied after the transform's "
                      "values (x' = a x + c y + e, y' = b x + d y + f). The identity (1, 0, 0, 1, 0, 0) when it has none.")
                 .def("zero_transforms", [](const ScriptDocument& d, const py::iterable& items, const std::string& part) {
                          SketchDocument& doc = d.get();

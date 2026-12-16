@@ -215,7 +215,14 @@ TEST(GraphViewTest, whatReactsToPastedNodesJoinsThePasteUndoStep) {
     EXPECT_EQ(f.countOf("line"), 1u);
 }
 
-class GraphOverlayTest : public curvytest::WorkspaceTest {};
+class GraphOverlayTest : public curvytest::WorkspaceTest {
+protected:
+    // Enters `group` and then the shape object of its first shape, where that shape's chain is.
+    bool enterFirstShape(const curvy::NodeRef& group) {
+        const std::vector<curvy::NodeRef> items = window().document().itemsOf(group);
+        return window().graph().enter(group) && !items.empty() && window().graph().enter(items.front());
+    }
+};
 
 TEST_F(GraphOverlayTest, theGraphViewReplacesTheCanvasUntilToggledBack) {
     window().toggleGraph();
@@ -256,7 +263,7 @@ TEST_F(GraphOverlayTest, theDataPopupShowsTheSelectedNodesPointsPrimitivesAndInp
 
     curvy::SketchDocument& document = window().document();
     const curvy::NodeRef group = document.childrenOf(document.childrenOf()[0])[0];
-    ASSERT_TRUE(window().graph().enter(group));
+    ASSERT_TRUE(enterFirstShape(group));
     curvy::NodeRef fill;
     for (const jitnodes::NodeId id : document.networkOf(window().graph().scope()).nodeIds()) {
         if (document.networkOf(window().graph().scope()).node(id).typeName() == "curvyFill") {
@@ -413,7 +420,7 @@ TEST_F(GraphOverlayTest, groupingFromTheGraphWrapsTheSelectedShape) {
     window().toggleGraph();
     curvy::SketchDocument& document = window().document();
     const curvy::NodeRef group = document.childrenOf(document.childrenOf()[0])[0];
-    ASSERT_TRUE(window().graph().enter(group));
+    ASSERT_TRUE(enterFirstShape(group));
     curvy::NodeRef fill;
     for (const jitnodes::NodeId id : document.networkOf(window().graph().scope()).nodeIds()) {
         if (document.networkOf(window().graph().scope()).node(id).typeName() == "curvyFill") {
@@ -424,7 +431,7 @@ TEST_F(GraphOverlayTest, groupingFromTheGraphWrapsTheSelectedShape) {
     window().runGraphCommandFor("graph.group");
     EXPECT_TRUE(document.node(window().graph().selected()).hasTag(curvy::groupTag));
     window().runGraphCommandFor("graph.ungroup");
-    EXPECT_EQ(document.node(window().graph().selected()).typeName(), "curvyFill");
+    EXPECT_TRUE(document.node(window().graph().selected()).hasTag(curvy::shapeTag)) << "the fill's shape object was grouped, and comes back";
 }
 
 TEST_F(GraphOverlayTest, thePanelShowsEveryParameterOfATransformAndFoldsAFillsRgbIntoOneColour) {
@@ -435,7 +442,7 @@ TEST_F(GraphOverlayTest, thePanelShowsEveryParameterOfATransformAndFoldsAFillsRg
     curvy::SketchDocument& document = window().document();
     const curvy::NodeRef group = document.childrenOf(document.childrenOf()[0])[0];
     ASSERT_TRUE(document.ensureLocalTransformLive(document.itemsOf(group).front()).valid());
-    ASSERT_TRUE(window().graph().enter(group));
+    ASSERT_TRUE(enterFirstShape(group));
     const jitnodes::Network& network = document.networkOf(window().graph().scope());
     curvy::NodeRef transform, fill;
     for (const jitnodes::NodeId id : network.nodeIds()) {
@@ -508,7 +515,7 @@ TEST_F(GraphOverlayTest, minAndMaxTagsKeepATypedNumberInRange) {
     window().toggleGraph();
     curvy::SketchDocument& document = window().document();
     const curvy::NodeRef group = document.childrenOf(document.childrenOf()[0])[0];
-    ASSERT_TRUE(window().graph().enter(group));
+    ASSERT_TRUE(enterFirstShape(group));
     const jitnodes::Network& network = document.networkOf(window().graph().scope());
     curvy::NodeRef fill;
     for (const jitnodes::NodeId id : network.nodeIds()) {
@@ -547,7 +554,7 @@ TEST_F(GraphOverlayTest, theColourSwatchOpensAWheelThatEditsTheColourAsOneUndoSt
     window().toggleGraph();
     curvy::SketchDocument& document = window().document();
     const curvy::NodeRef group = document.childrenOf(document.childrenOf()[0])[0];
-    ASSERT_TRUE(window().graph().enter(group));
+    ASSERT_TRUE(enterFirstShape(group));
     const jitnodes::Network& network = document.networkOf(window().graph().scope());
     curvy::NodeRef fill, other;
     for (const jitnodes::NodeId id : network.nodeIds()) {
@@ -612,7 +619,7 @@ TEST_F(GraphOverlayTest, usingALinkedSwatchTiesTheColourToItAndAHandEditUntiesIt
     window().toggleGraph();
     curvy::SketchDocument& document = window().document();
     const curvy::NodeRef group = document.childrenOf(document.childrenOf()[0])[0];
-    ASSERT_TRUE(window().graph().enter(group));
+    ASSERT_TRUE(enterFirstShape(group));
     const jitnodes::Network& network = document.networkOf(window().graph().scope());
     curvy::NodeRef fill;
     for (const jitnodes::NodeId id : network.nodeIds()) {
@@ -655,7 +662,7 @@ TEST_F(GraphOverlayTest, keysOneToEightApplyTheRecentColoursWhileTheColourCardIs
     window().toggleGraph();
     curvy::SketchDocument& document = window().document();
     const curvy::NodeRef group = document.childrenOf(document.childrenOf()[0])[0];
-    ASSERT_TRUE(window().graph().enter(group));
+    ASSERT_TRUE(enterFirstShape(group));
     const jitnodes::Network& network = document.networkOf(window().graph().scope());
     curvy::NodeRef fill;
     for (const jitnodes::NodeId id : network.nodeIds()) {
@@ -696,7 +703,7 @@ TEST_F(GraphOverlayTest, theColourCardShowsThePalettesAndASwatchClickEditsTheCol
     window().toggleGraph();
     curvy::SketchDocument& document = window().document();
     const curvy::NodeRef group = document.childrenOf(document.childrenOf()[0])[0];
-    ASSERT_TRUE(window().graph().enter(group));
+    ASSERT_TRUE(enterFirstShape(group));
     const jitnodes::Network& network = document.networkOf(window().graph().scope());
     curvy::NodeRef fill;
     for (const jitnodes::NodeId id : network.nodeIds()) {

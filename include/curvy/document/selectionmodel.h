@@ -114,7 +114,9 @@ namespace curvy {
         NodeRef stroke() const { return find(Role::Stroke); }
         NodeRef shape() const { return find(Role::Shape); }
 
-        // The nodes around `from` in flow order, from the source to the node before the merge (a shape's chain); empty for an object.
+        // The nodes around `from` in flow order, from the source to the node before the merge (a shape's chain); empty for a layer or group.
+        // A shape object gives the chain it shows. Layers and groups are the objects of Role::Object, Layer and ObjectXform: a shape object is
+        // passed over there (until DG-38 decides what Object mode changes).
         std::vector<NodeRef> chainOf(const NodeRef& from) const;
 
     private:
@@ -133,6 +135,9 @@ namespace curvy {
         NodeRef activeLayer_;
     };
 
+    // A shape object stands for the chain it shows: its display node. Any other node stands for itself; kNoNode for one the document does
+    // not have or a shape object that shows nothing.
+    NodeRef shapeEntryOf(const GraphDocument& document, const NodeRef& ref);
     // The chain parts without a SelectionModel, for the document's own edits.
     // SelectionModel::chainOf: the nodes around `from` in flow order; empty for an object or a node the document does not have.
     std::vector<NodeRef> shapeChainOf(const GraphDocument& document, const NodeRef& from);

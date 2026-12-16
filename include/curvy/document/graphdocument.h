@@ -96,8 +96,8 @@ namespace curvy {
 
         // Scopes: the networks of the document. Scope 0 is the root; every subnet that holds nodes has one, named by the path of subnet ids from the root.
         // A scope number is never reused, so a NodeRef survives an undo that recreates its subnet under the same id.
-        std::uint32_t scopeOf(const std::vector<jitnodes::NodeId>& path);
-        std::uint32_t scopeOfSubnet(const NodeRef& subnet) { return scopeOf(childPath(subnet)); }
+        std::uint32_t scopeOf(const std::vector<jitnodes::NodeId>& path) const;
+        std::uint32_t scopeOfSubnet(const NodeRef& subnet) const { return scopeOf(childPath(subnet)); }
         // The scope of a network of this document, interned when it has none yet; nothing for any other network.
         std::optional<std::uint32_t> scopeOfNetwork(const jitnodes::Network* network);
         std::uint32_t scopeCount() const { return std::uint32_t(scopePaths_.size()); }
@@ -326,8 +326,9 @@ namespace curvy {
         static bool findPath(const jitnodes::Network& from, const jitnodes::Network* target, std::vector<jitnodes::NodeId>& path);
         std::unordered_map<std::uint32_t, NodeRef> uidIndex_;
         std::vector<jitnodes::NodeId> childPath(const NodeRef& subnet) const;
-        std::vector<std::vector<jitnodes::NodeId>> scopePaths_{std::vector<jitnodes::NodeId>{}};
-        std::map<std::vector<jitnodes::NodeId>, std::uint32_t> scopeIndex_{{std::vector<jitnodes::NodeId>{}, 0}};
+        // Mutable: interning a scope (scopeOf) changes no node and no NodeRef already handed out.
+        mutable std::vector<std::vector<jitnodes::NodeId>> scopePaths_{std::vector<jitnodes::NodeId>{}};
+        mutable std::map<std::vector<jitnodes::NodeId>, std::uint32_t> scopeIndex_{{std::vector<jitnodes::NodeId>{}, 0}};
 
         // One thread: documents are created freely (clipboard, symbols) and live shapes are small. Held by pointer so documents stay movable.
         std::unique_ptr<jitnodes::Network> network_ = std::make_unique<jitnodes::Network>(1);

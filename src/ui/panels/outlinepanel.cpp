@@ -22,7 +22,7 @@ namespace curvy {
         constexpr float kButtonWidth = 78.0f;
 
         bool isObject(SketchDocument& document, const NodeRef& node) {
-            return document.hasNode(node) && dynamic_cast<const ObjectNode*>(&document.node(node)) != nullptr;
+            return document.hasNode(node) && objecttree::asContainer(document.node(node)) != nullptr;
         }
     }
 
@@ -403,7 +403,10 @@ namespace curvy {
             if (row == nullptr || row->kind == OutlineRow::Kind::Link) {
                 continue;
             }
-            if (row->kind == OutlineRow::Kind::Shape) {
+            const NodeRef item = row->kind == OutlineRow::Kind::Shape ? document_.itemOf(row->node) : kNoNode;
+            if (item.valid() && document_.hasNode(item) && document_.node(item).hasTag(shapeTag)) {
+                add(item);   // a shape object goes whole
+            } else if (row->kind == OutlineRow::Kind::Shape) {
                 for (const NodeRef& node : selection_.chainOf(row->node)) {
                     add(node);
                 }

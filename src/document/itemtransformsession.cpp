@@ -41,7 +41,7 @@ namespace curvy {
             }
             std::size_t shapes = 0, groups = 0, layers = 0;
             for (const NodeRef& item : items) {
-                if (dynamic_cast<const ObjectNode*>(&document.node(item)) == nullptr) {
+                if (objecttree::asContainer(document.node(item)) == nullptr) {
                     ++shapes;
                 } else if (document.node(item).hasTag(layerTag)) {
                     ++layers;
@@ -57,18 +57,29 @@ namespace curvy {
     }
 
     bool SketchDocument::readItemTarget(const NodeRef& item, ItemTarget& out, std::string& why) {
-        const NodeRef parent = item.scope == 0 ? kNoNode : parentOfScope(item.scope);
         const double t = network().time();
         out = ItemTarget();
         out.item = item;
+        out.xform = itemTransform(item);
+        // The space the transform works in: the network it sits in (for a shape object, the one inside it).
+        const NodeRef parent = out.xform.valid() && out.xform.scope != 0 ? parentOfScope(out.xform.scope)
+                               : !out.xform.valid() && item.scope != 0  ? parentOfScope(item.scope)
+                                                                        : kNoNode;
         out.parent = parent.valid() ? contentToDocumentAt(parent, t) : Matrix2D();
         if (!out.parent.invertible()) {
             why = "'" + node(parent).name() + "' around it is scaled to nothing";
             return false;
         }
-        out.xform = itemTransform(item);
         if (!out.xform.valid()) {
             out.xform = ensureLocalTransformLive(item);
+            const NodeRef inner = out.xform.scope != 0 ? parentOfScope(out.xform.scope) : kNoNode;
+            if (inner != parent) {
+                out.parent = inner.valid() ? contentToDocumentAt(inner, t) : Matrix2D();
+                if (!out.parent.invertible()) {
+                    why = "'" + node(inner).name() + "' around it is scaled to nothing";
+                    return false;
+                }
+            }
         }
         centrePivotIfIdentity(item);
         jitnodes::Network& net = networkOf(out.xform.scope);

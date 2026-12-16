@@ -14,11 +14,19 @@ namespace {
             group_ = document_.childrenOf(layer_)[0];
         }
 
+        // The first node of `type` in `object`, looking into its shape objects.
         curvy::NodeRef find(const curvy::NodeRef& object, const std::string& type) {
             const std::uint32_t scope = document_.scopeOfSubnet(object);
             for (const jitnodes::NodeId id : document_.networkOf(scope).nodeIds()) {
-                if (document_.networkOf(scope).node(id).typeName() == type) {
-                    return curvy::NodeRef(scope, id);
+                const curvy::NodeRef ref(scope, id);
+                if (document_.node(ref).typeName() == type) {
+                    return ref;
+                }
+                if (document_.node(ref).hasTag(curvy::shapeTag)) {
+                    const curvy::NodeRef inside = find(ref, type);
+                    if (inside.valid()) {
+                        return inside;
+                    }
                 }
             }
             return curvy::NodeRef();
@@ -63,29 +71,39 @@ TEST_F(SketchNodesTest, displayingALayerShowsOnlyItsShapes) {
     EXPECT_EQ(circles(), 2u);   // Layer1 holds Group1 and Group2
     document_.undoStack().undo();
     EXPECT_EQ(circles(), 4u);
-    EXPECT_THROW(document_.setNodeDisplayed(find(group_, "curvyFill")), std::runtime_error);
+    const curvy::NodeRef fill = find(group_, "curvyFill");
+    const curvy::NodeRef shape = document_.itemOf(fill);
+    EXPECT_THROW(document_.setNodeDisplayed(shape), std::runtime_error) << "a group shows its merge";
+
+    const curvy::NodeRef circle = find(group_, "circle");
+    document_.setNodeDisplayed(circle);   // a shape object shows any node of its chain
+    EXPECT_EQ(document_.networkOf(circle.scope).displayNode(), circle.id);
+    document_.undoStack().undo();
+    EXPECT_EQ(document_.networkOf(fill.scope).displayNode(), fill.id);
 }
 
 TEST_F(SketchNodesTest, groupingAShapeChainWrapsItAndUngroupingGivesItBack) {
     const curvy::NodeRef fill = find(group_, "curvyFill");
-    const std::size_t before = document_.networkOf(fill.scope).nodeCount();
+    const std::uint32_t scope = document_.scopeOfSubnet(group_);
+    const std::size_t before = document_.networkOf(scope).nodeCount();
 
     const curvy::NodeRef inner = document_.groupNode(fill);
     EXPECT_TRUE(document_.node(inner).hasTag(curvy::groupTag));
-    EXPECT_EQ(document_.networkOf(fill.scope).nodeCount(), before - 2 + 1);   // the circle and the fill went inside, a group took their place
+    EXPECT_EQ(document_.networkOf(scope).nodeCount(), before);   // the fill's shape object went inside, a group took its place
     EXPECT_EQ(circles(), 4u);
     EXPECT_EQ(document_.childrenOf(group_).size(), 1u);
 
     const std::vector<curvy::NodeRef> back = document_.ungroup(inner);
     ASSERT_EQ(back.size(), 1u);
-    EXPECT_EQ(document_.networkOf(fill.scope).nodeCount(), before);
-    EXPECT_EQ(document_.node(back.front()).typeName(), "curvyFill");
+    EXPECT_EQ(document_.networkOf(scope).nodeCount(), before);
+    EXPECT_TRUE(document_.node(back.front()).hasTag(curvy::shapeTag));
+    EXPECT_TRUE(find(back.front(), "curvyFill").valid());
     EXPECT_EQ(circles(), 4u);
 
     document_.undoStack().undo();
     EXPECT_EQ(document_.childrenOf(group_).size(), 1u);
     document_.undoStack().undo();
-    EXPECT_EQ(document_.networkOf(fill.scope).nodeCount(), before);
+    EXPECT_EQ(document_.networkOf(scope).nodeCount(), before);
 }
 
 TEST_F(SketchNodesTest, aLayerOrAGroupCannotBeGroupedAndAMovedGroupIsUngroupedIntoItsItemsOffsets) {
@@ -97,7 +115,7 @@ TEST_F(SketchNodesTest, aLayerOrAGroupCannotBeGroupedAndAMovedGroupIsUngroupedIn
     document_.setGraphFloats(group_, {{"tx", 10.0f}}, "Move");
     const std::vector<curvy::NodeRef> released = document_.ungroup(group_);   // ED-04: the move goes into the items' offsets
     ASSERT_EQ(released.size(), 1u);
-    const jitnodes::Matrix2D offset = document_.transformOffset(released.front());
+    const jitnodes::Matrix2D offset = document_.node(document_.ownTransformOf(released.front())).transformOffset();
     EXPECT_NEAR(offset.e, 10.0, 1e-4);
 }
 

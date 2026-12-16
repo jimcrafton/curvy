@@ -40,7 +40,7 @@ namespace curvy {
         return path;
     }
 
-    std::uint32_t GraphDocument::scopeOf(const std::vector<jitnodes::NodeId>& path) {
+    std::uint32_t GraphDocument::scopeOf(const std::vector<jitnodes::NodeId>& path) const {
         const auto found = scopeIndex_.find(path);
         if (found != scopeIndex_.end()) {
             return found->second;

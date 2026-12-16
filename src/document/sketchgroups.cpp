@@ -8,9 +8,11 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace curvy {
@@ -30,11 +32,18 @@ namespace curvy {
 
     }
 
+    NodeRef SketchDocument::ownTransformOf(const NodeRef& node) {
+        if (hasNode(node) && dynamic_cast<const ObjectNode*>(&this->node(node)) != nullptr) {
+            return node;   // a layer's, group's or shape object's transform is its own
+        }
+        return itemTransform(node);
+    }
+
     Matrix2D SketchDocument::contentToDocumentAt(const NodeRef& object, double t, double* rotation) {
         Matrix2D m;
         double turned = 0.0;
         for (NodeRef up = object; up.valid() && hasNode(up); up = parentOfScope(up.scope)) {
-            const NodeRef xform = itemTransform(up);
+            const NodeRef xform = ownTransformOf(up);
             if (xform.valid() && hasNode(xform)) {
                 m = m.then(transformMatrixAt(xform, t));
                 turned += networkOf(xform.scope).paramValueAt(xform.id, "rot", t);
@@ -53,7 +62,7 @@ namespace curvy {
     bool SketchDocument::chainAnimation(const NodeRef& object, std::set<double>& keyTimes) {
         bool animated = false;
         for (NodeRef up = object; up.valid() && hasNode(up); up = parentOfScope(up.scope)) {
-            const NodeRef xform = itemTransform(up);
+            const NodeRef xform = ownTransformOf(up);
             if (xform.valid() && hasNode(xform)) {
                 animated = transformAnimation(xform, keyTimes) || animated;
             }
@@ -67,7 +76,7 @@ namespace curvy {
         if (!animated && nearIdentity(now)) {
             return true;
         }
-        NodeRef xform = itemTransform(item);
+        NodeRef xform = ownTransformOf(item);   // a shape object's own: after its looks, so a scaled parent's effect on its stroke cancels too
         if (!xform.valid()) {
             xform = ensureLocalTransformLive(item);
         }
@@ -110,6 +119,15 @@ namespace curvy {
                 }
             }
         }
+        std::vector<NodeRef> leaving;
+        for (const NodeRef& item : moving) {
+            if (!(parentOfScope(item.scope) == target)) {
+                leaving.push_back(item);
+            }
+        }
+        if (const std::string broken = brokenPaths(leaving, NodeRef()); !broken.empty()) {
+            return broken;
+        }
         for (const std::uint32_t scope : scopes) {
             const jitnodes::Network& net = networkOf(scope);
             for (const jitnodes::NodeId id : net.nodeIds()) {
@@ -129,6 +147,71 @@ namespace curvy {
 
     namespace {
 
+        using NetNode = std::pair<const jitnodes::Network*, jitnodes::NodeId>;
+
+        bool insideAny(const jitnodes::Network* net, jitnodes::NodeId id, const std::set<NetNode>& items) {
+            while (net != nullptr) {
+                if (items.count({net, id}) != 0) {
+                    return true;
+                }
+                id = net->ownerNode();
+                net = net->parent();
+            }
+            return false;
+        }
+
+        std::string brokenPathIn(const jitnodes::Network& net, const std::set<NetNode>& moving, const NetNode& gone) {
+            for (const jitnodes::NodeId id : net.nodeIds()) {
+                const jitnodes::Node& reader = net.node(id);
+                for (const std::string& param : reader.floatNames()) {
+                    const std::string& expression = reader.expression(param);
+                    if (expression.empty()) {
+                        continue;
+                    }
+                    for (const jitnodes::PathSpan& span : jitnodes::pathSpansIn(expression)) {
+                        const std::string text = expression.substr(span.begin, span.end - span.begin);
+                        const std::optional<jitnodes::ParamPath> path = jitnodes::parseParamPath(text);
+                        if (!path) {
+                            continue;
+                        }
+                        const NetNode target = net.pathTarget(id, *path);
+                        if (target.first == nullptr) {
+                            continue;
+                        }
+                        if (target == gone) {
+                            return "'" + reader.name() + "' reads " + text + ", which would go";
+                        }
+                        if (insideAny(&net, id, moving) != insideAny(target.first, target.second, moving)) {
+                            return "'" + reader.name() + "' reads " + text + ", which would then lead somewhere else";
+                        }
+                    }
+                }
+                const jitnodes::Network* child = reader.isAssetInstance() ? nullptr : reader.childNetwork();
+                if (child != nullptr) {
+                    if (std::string broken = brokenPathIn(*child, moving, gone); !broken.empty()) {
+                        return broken;
+                    }
+                }
+            }
+            return std::string();
+        }
+
+    }  // namespace
+
+    std::string SketchDocument::brokenPaths(const std::vector<NodeRef>& moving, const NodeRef& gone) {
+        std::set<NetNode> items;
+        for (const NodeRef& item : moving) {
+            items.insert({&networkOf(item.scope), item.id});
+        }
+        const NetNode goneNode = gone.valid() ? NetNode(&networkOf(gone.scope), gone.id) : NetNode(nullptr, jitnodes::invalidNodeId);
+        if (items.empty() && !gone.valid()) {
+            return std::string();
+        }
+        return brokenPathIn(network(), items, goneNode);
+    }
+
+    namespace {
+
         // The items `wanted` holds, bottom first in the document's order.
         std::vector<NodeRef> inDocumentOrder(SketchDocument& document, const std::set<NodeRef>& wanted) {
             std::vector<NodeRef> ordered;
@@ -136,7 +219,7 @@ namespace curvy {
                 for (const NodeRef& item : document.itemsOf(parent)) {
                     if (wanted.count(item) != 0) {
                         ordered.push_back(item);
-                    } else if (dynamic_cast<const ObjectNode*>(&document.node(item)) != nullptr) {
+                    } else if (objecttree::asContainer(document.node(item)) != nullptr) {
                         collect(item);
                     }
                 }
@@ -185,7 +268,7 @@ namespace curvy {
 
     std::vector<NodeRef> SketchDocument::moveItemsInto(const std::vector<NodeRef>& nodes, const NodeRef& parent) {
         requireUnlocked();
-        const ObjectNode* owner = hasNode(parent) ? dynamic_cast<const ObjectNode*>(&node(parent)) : nullptr;
+        const ObjectNode* owner = hasNode(parent) ? objecttree::asContainer(node(parent)) : nullptr;
         if (owner == nullptr) {
             throw std::runtime_error("items move into a layer or group");
         }

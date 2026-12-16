@@ -37,7 +37,7 @@ namespace curvy {
         }
 
         bool shownTag(const std::string& tag) {
-            return !tag.empty() && tag.find(':') == std::string::npos && tag != layerTag && tag != groupTag;
+            return !tag.empty() && tag.find(':') == std::string::npos && tag != layerTag && tag != groupTag && tag != shapeTag;
         }
 
         void addTags(const jitnodes::Node& node, std::vector<std::string>& into) {

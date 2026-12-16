@@ -26,6 +26,7 @@ namespace curvy {
         ObjectNode();
 
         jitnodes::NodeId mergeId() const;
+        bool isShape() const { return hasTag(shapeTag); }
 
         // Empty when the object is sound; otherwise what is wrong (a missing or doubled merge, or the merge not shown; for a shape object, a
         // merge, or a display node that is not one of its nodes).
@@ -42,6 +43,11 @@ namespace curvy {
     // writing them.
     namespace objecttree {
         ObjectNode* objectAt(jitnodes::Network& network, jitnodes::NodeId id);
+        // A layer or group (an object with a merge that holds items), null for anything else, a shape object included.
+        ObjectNode* asContainer(jitnodes::Node& node);
+        const ObjectNode* asContainer(const jitnodes::Node& node);
+        // A shape object, null for anything else.
+        const ObjectNode* asShapeObject(const jitnodes::Node& node);
         // The wired inputs of a merge, bottom first (gaps skipped).
         std::vector<jitnodes::NodeId> mergeInputs(const jitnodes::Network& network, jitnodes::NodeId merge);
         // Wires `order` into inputs 0.. of the merge, in that order, unwiring everything else.
@@ -52,7 +58,10 @@ namespace curvy {
         jitnodes::NodeId rootRenderOf(const jitnodes::Network& network);
         // Makes the root merge and the render node that follows it (and shows it) when missing; returns the merge.
         jitnodes::NodeId ensureRootMerge(jitnodes::Network& network);
-        // Adds a circle node feeding a fill node and wires the fill on top of `merge`'s inputs; returns the fill.
+        // Adds an empty shape object named `name` (made unique; blank: "shape") on top of `merge`'s inputs. The caller builds its chain in
+        // its network and shows the chain's end.
+        ObjectNode& addShapeObject(jitnodes::Network& network, jitnodes::NodeId merge, const std::string& name);
+        // Adds a shape object holding a circle node feeding a fill node on top of `merge`'s inputs; returns the shape object.
         jitnodes::NodeId addCircle(jitnodes::Network& network, jitnodes::NodeId merge, float cx, float cy, float radius, const newui::Color& fill);
         // Adds an object tagged `role` (layerTag or groupTag) on top of `merge`'s inputs. A blank name gets the next free "Layer1" / "Group1".
         jitnodes::NodeId addObject(jitnodes::Network& network, jitnodes::NodeId merge, const char* role, const std::string& name);

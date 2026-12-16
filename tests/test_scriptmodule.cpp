@@ -437,7 +437,7 @@ TEST(ScriptModule, anObjectIsHiddenAndLockedAndListsItsItems) {
                       "except ValueError:\n"
                       "    print('refused')\n");
     EXPECT_TRUE(result.ok) << result.error;
-    EXPECT_EQ(result.output, "['Object', 'Node'] True False\nNone\nA\nB\nrefused\n");
+    EXPECT_EQ(result.output, "['Object', 'Object'] True False\nNone\nA\nB\nrefused\n") << "a group, and the circle's shape object";
 
     result = run("a = doc.layers[0]\n"
                  "a.visible = False\n"
@@ -539,6 +539,21 @@ TEST(ScriptModule, removeItemsDeletesWholeShapesAndObjectsAndLeavesLockedOnes) {
     EXPECT_TRUE(document.itemsOf(document.childrenOf()[0]).empty()) << "nothing of the circle's chain is left";
 }
 
+TEST(ScriptModule, aShapesNodesStandForItsShapeObject) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Items", 100.0f, 100.0f);
+    const auto result = runOn(document, "a = doc.add_layer('A')\n"
+                                        "c = a.add_circle(5, 5, 2)\n"
+                                        "s = doc.item_of(c)\n"
+                                        "print(type(c).__name__, type(s).__name__, s.is_shape, a.is_shape)\n"
+                                        "print(s == a.items[0], doc.item_of(doc.shape_node(c)) == s, doc.item_of(a) == a)\n"
+                                        "n = doc.add_node('transform', 'nudge', parent=s)\n"
+                                        "print(doc.item_of(n) == s)\n");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "Node Object True False\nTrue True True\nTrue\n");
+}
+
 TEST(ScriptModule, arrangeAndReorderItemsMoveShapesWithinTheirLayer) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();
@@ -546,11 +561,11 @@ TEST(ScriptModule, arrangeAndReorderItemsMoveShapesWithinTheirLayer) {
     const auto result = runOn(document, "a = doc.add_layer('A')\n"
                                         "c1 = a.add_circle(5, 5, 2)\n"
                                         "c2 = a.add_circle(9, 9, 2)\n"
-                                        "nm = lambda n: n.name() if callable(n.name) else n.name\n"
+                                        "s1, s2 = [n.name for n in a.items]\n"
                                         "print(doc.arrange([c1], 'front'))\n"
-                                        "print([nm(n) for n in a.items] == [nm(c2), nm(c1)])\n"
+                                        "print([n.name for n in a.items] == [s2, s1])\n"
                                         "doc.reorder_items([c1, c2], a)\n"
-                                        "print([nm(n) for n in a.items] == [nm(c1), nm(c2)])\n"
+                                        "print([n.name for n in a.items] == [s1, s2])\n"
                                         "try:\n"
                                         "    doc.arrange([c1], 'up')\n"
                                         "except ValueError:\n"

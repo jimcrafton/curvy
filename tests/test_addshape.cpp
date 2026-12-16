@@ -53,12 +53,15 @@ TEST_F(AddShapeTest, aShapeIsItsGeneratorAndLookOnTopOfTheLayerAsOneStep) {
     EXPECT_EQ(document_.node(generator).name(), "star");
     EXPECT_FLOAT_EQ(document_.node(generator).getFloat("points"), 7.0f);
     ASSERT_EQ(document_.itemsOf(layer_).size(), 1u);
-    EXPECT_EQ(document_.itemsOf(layer_).front(), last);
+    const NodeRef item = document_.itemsOf(layer_).front();
+    EXPECT_TRUE(document_.node(item).hasTag(curvy::shapeTag)) << "the shape is a shape object";
+    EXPECT_EQ(document_.itemOf(last), item);
+    EXPECT_EQ(document_.parentOfScope(generator.scope), item) << "its chain is inside it";
     EXPECT_EQ(document_.outlinePoints(last).size(), 84u) << "fourteen corners, two anchors and two sides' worth of handles each";
 
     const NodeRef named = document_.addShape(layer_, "rect", {}, look(true, false), "Card");
     EXPECT_EQ(document_.node(document_.shapeGenerator(named)).name(), "Card");
-    EXPECT_EQ(document_.itemsOf(layer_).back(), named) << "on top";
+    EXPECT_EQ(document_.itemsOf(layer_).back(), document_.itemOf(named)) << "on top";
 
     document_.undoStack().undo();
     document_.undoStack().undo();
@@ -110,7 +113,7 @@ TEST_F(AddShapeTest, convertToPathKeepsTheOutlineAndTheChainAsOneStep) {
         EXPECT_NEAR(points[i].x, outline[i].x, 1e-4);
         EXPECT_NEAR(points[i].y, outline[i].y, 1e-4);
     }
-    EXPECT_EQ(document_.itemsOf(layer_).front(), last);
+    EXPECT_EQ(document_.itemsOf(layer_).front(), document_.itemOf(last));
     EXPECT_THROW(document_.convertToPath(last), std::runtime_error) << "a path is no generator";
 
     document_.undoStack().undo();
@@ -123,10 +126,13 @@ TEST_F(AddShapeTest, aBareShapeInTheMergeIsConvertedInPlace) {
     const NodeRef bare = document_.addShape(layer_, "polygon", {}, none);
     document_.addShape(layer_, "rect", {}, look(true, false));
     EXPECT_EQ(document_.node(bare).typeName(), "polygon");
+    const NodeRef item = document_.itemOf(bare);
     const NodeRef path = document_.convertToPath(bare);
     const std::vector<NodeRef> items = document_.itemsOf(layer_);
     ASSERT_EQ(items.size(), 3u);
-    EXPECT_EQ(items[1], path) << "it keeps its place in the merge";
+    EXPECT_EQ(items[1], item) << "it keeps its place in the merge";
+    EXPECT_EQ(document_.itemOf(path), item);
+    EXPECT_EQ(static_cast<const curvy::ObjectNode&>(document_.node(item)).network().displayNode(), path.id) << "the points node is shown";
 }
 
 TEST_F(AddShapeTest, drawingTargetIsTheIsolatedObjectTheActiveLayerTheTopmostOrANewLayer) {

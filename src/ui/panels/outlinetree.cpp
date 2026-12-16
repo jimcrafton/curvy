@@ -62,8 +62,9 @@ namespace curvy {
             return "icons/node-effect.svg";
         }
 
+        // A layer or group; a shape object is listed as a shape.
         const ObjectNode* objectOf(SketchDocument& document, const NodeRef& ref) {
-            return dynamic_cast<const ObjectNode*>(&document.node(ref));
+            return objecttree::asContainer(document.node(ref));
         }
 
         void describeObject(SketchDocument& document, const SelectionModel& selection, const NodeRef& ref, OutlineRow& row) {
@@ -186,7 +187,7 @@ namespace curvy {
                 }
                 shown.insert(ref);
                 rows.push_back(row);
-                if (object) {
+                if (object || objecttree::asShapeObject(n) != nullptr) {
                     network(document.scopeOfSubnet(ref), depth + 1, row.key);
                     return;
                 }

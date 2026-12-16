@@ -105,6 +105,21 @@ namespace curvy {
         return network.hasNode(id) ? dynamic_cast<ObjectNode*>(&network.node(id)) : nullptr;
     }
 
+    ObjectNode* objecttree::asContainer(jitnodes::Node& node) {
+        auto* object = dynamic_cast<ObjectNode*>(&node);
+        return object != nullptr && !object->isShape() ? object : nullptr;
+    }
+
+    const ObjectNode* objecttree::asContainer(const jitnodes::Node& node) {
+        const auto* object = dynamic_cast<const ObjectNode*>(&node);
+        return object != nullptr && !object->isShape() ? object : nullptr;
+    }
+
+    const ObjectNode* objecttree::asShapeObject(const jitnodes::Node& node) {
+        const auto* object = dynamic_cast<const ObjectNode*>(&node);
+        return object != nullptr && object->isShape() ? object : nullptr;
+    }
+
     std::vector<NodeId> objecttree::mergeInputs(const jitnodes::Network& network, NodeId merge) {
         std::vector<NodeId> inputs;
         const int count = network.node(merge).inputCount();
@@ -186,24 +201,35 @@ namespace curvy {
         object.repair();
     }
 
-    NodeId objecttree::addCircle(jitnodes::Network& network, NodeId merge, float cx, float cy, float radius, const newui::Color& fill) {
-        const NodeId circle = network.addNode("circle", network.uniqueName("circle"));
+    ObjectNode& objecttree::addShapeObject(jitnodes::Network& network, NodeId merge, const std::string& name) {
+        const NodeId id = network.addNode(objectNodeType, network.uniqueName(name.empty() ? std::string("shape") : name));
+        ObjectNode& shape = *objectAt(network, id);
+        shape.addTag(shapeTag);
+        shape.repair();   // its merge goes
+        std::vector<NodeId> order = mergeInputs(network, merge);
+        order.push_back(id);
+        setMergeInputs(network, merge, order);
+        return shape;
+    }
+
+    NodeId objecttree::addCircle(jitnodes::Network& outer, NodeId merge, float cx, float cy, float radius, const newui::Color& fill) {
+        ObjectNode& shape = addShapeObject(outer, merge, "circle");
+        jitnodes::Network& network = shape.network();
+        const NodeId circle = network.addNode("circle", shape.name());
         jitnodes::Node& circleNode = network.node(circle);
         circleNode.setFloat("count", 96.0f);
         circleNode.setFloat("cx", cx);
         circleNode.setFloat("cy", cy);
         circleNode.setFloat("radius", radius);
-        const NodeId look = network.addNode(fillNodeType, network.uniqueName("fill"));
+        const NodeId look = network.addNode(fillNodeType, "fill");
         jitnodes::Node& lookNode = network.node(look);
         lookNode.setFloat("r", fill.r);
         lookNode.setFloat("g", fill.g);
         lookNode.setFloat("b", fill.b);
         lookNode.setFloat("alpha", fill.a);
         network.connect(circle, look);
-        std::vector<NodeId> order = mergeInputs(network, merge);
-        order.push_back(look);
-        setMergeInputs(network, merge, order);
-        return look;
+        network.setDisplayNode(look);
+        return shape.id();
     }
 
     void registerObjectNodes() {

@@ -127,7 +127,8 @@ There are two kinds of shape, both a chain wired on top of the object's merge an
 
 The new arguments (`rotation` on rect and ellipse, `corner_radius`, `name`) come after `stroke_width`, so older positional calls keep
 their meaning. `add_polygon` / `add_star` keep their own `rotation` meaning (the first vertex's angle, -90 straight up); the generator's
-`rotation` is that plus 90. Each returns the last node of the chain (stroke, else fill, else the source node). Fill and stroke are
+`rotation` is that plus 90. Each makes the chain inside a shape object of its own (DG-37) and returns the chain's last node (stroke,
+else fill, else the source node); `doc.item_of(node)` gives the shape object, an `Object` whose `is_shape` is True. Fill and stroke are
 `(r, g, b, a)` or `None`. A path gets the shape key `keyPrefix + uidText` at creation (the same key a generator's cook gives), so the canvas
 can select either kind; `shapeKeyOf` stays correct because the key is made from the node's own uid.
 
@@ -214,7 +215,7 @@ items, and raises `RuntimeError` for damaged text, for shapes or groups without 
 
 ## Grouping: `doc.group_items(items)`, `doc.move_items_into(items, parent)`, `Object.ungroup()`
 
-ED-04 (`SketchDocument::groupItems`, `moveItemsInto`, `ungroup`). `doc.group_items(items)` is Ctrl+G: shapes (any node of one) and groups go into a new group in the topmost item's layer or group, where that item was, and it returns the group (`Object`). `doc.move_items_into(items, parent)` moves them into the layer or group `parent`, on top of what it holds; items already there stay; it returns the moved items (a shape's generator node, an `Object` for a group). `Object.ungroup()` replaces the group by its items and returns them (a shape's last node, an `Object` for a group). Each is one undo step and keeps what every item draws on every frame: the change of space goes into the items' transform offsets (into a group whose transform is G the offset becomes G^-1 x offset; out of it G x offset), an animated group rewrites their values. A refusal raises `RuntimeError` with the reason and changes nothing: layers, nothing to group, a locked parent, a parent scaled to nothing, an expression that would read something else afterwards, an item that cannot keep its place.
+ED-04 (`SketchDocument::groupItems`, `moveItemsInto`, `ungroup`). `doc.group_items(items)` is Ctrl+G: shapes (any node of one) and groups go into a new group in the topmost item's layer or group, where that item was, and it returns the group (`Object`). `doc.move_items_into(items, parent)` moves them into the layer or group `parent`, on top of what it holds; items already there stay; it returns the moved items (an `Object`: a shape object or a group). `Object.ungroup()` replaces the group by its items and returns them (likewise). Each is one undo step and keeps what every item draws on every frame: the change of space goes into the items' transform offsets (into a group whose transform is G the offset becomes G^-1 x offset; out of it G x offset), an animated group rewrites their values. A refusal raises `RuntimeError` with the reason and changes nothing: layers, nothing to group, a locked parent, a parent scaled to nothing, an expression that would read something else afterwards (also a parameter path, `ch("../../circle2/circle2/radius")`, whose reader and target the move would separate), an item that cannot keep its place.
 
 ## Moving, scaling and rotating items: `doc.transform_items(items, matrix)`, `doc.move_items(items, dx, dy)`, `doc.scale_items(items, sx, sy, about=None)`, `doc.rotate_items(items, degrees, about=None)`, `doc.items_box(items)`
 
@@ -225,6 +226,8 @@ ED-06 (`SketchDocument::transformItems`). All four go through `transform_items`,
 
 The transform offset (AN-16, `docs/animation-layers-plan.md`) is a static matrix on an item's transform node (a layer or group itself, a
 shape's local one), applied after the values. `doc.transform_offset(item)` returns it as `(a, b, c, d, e, f)` (`x' = a x + c y + e`,
+for an `Object`, a shape object included, its own offset, where a move into or out of a group puts the change of space;
+for a node of a shape's chain, its local transform's),
 `y' = b x + d y + f`), the identity when the item has none or no transform node. `doc.zero_transforms(items, part)` zeroes `'all'`,
 `'move'`, `'rotate'` or `'scale'` (scale and skew) of each item's values as they are at the current time and keeps it in the offset, so
 nothing moves on any frame (`SketchDocument::zeroTransforms`; keyed values are rewritten and checked); another `part` raises
@@ -237,7 +240,7 @@ was left as it was (a value driven by an expression would have to change, its an
 `doc.arrange(items, how)` is the Arrange commands (ED-05, `SketchDocument::arrangeItems`): `how` is `'front'`, `'forward'`, `'backward'` or
 `'back'` (anything else raises `ValueError`); items are read as `remove_items` reads them and move only within their own layer or group.
 One undo step; returns `(moved, skipped)`. `doc.reorder_items(order, parent=None)` puts the items of a layer or group (`parent.items`;
-`None`: the layers, `doc.layers`) in the given order, bottom first (`SketchDocument::reorderItems`); an order that is not a permutation of
+`None`: the layers, `doc.layers`) in the given order, bottom first (`SketchDocument::reorderItems`; any node of a shape stands for it); an order that is not a permutation of
 them raises `RuntimeError`. `Object.reorder_groups(order)` and `doc.reorder_layers(order)` (groups or layers only) keep the shapes in their places.
 
 ## Files: `doc.path`, `doc.save()`, `doc.open()`
@@ -320,9 +323,12 @@ or `jitnodes` `Node` (`wrapAny`). Members: `items`, `primary`, `len`, iteration,
 `active_layer` reads and sets `SelectionModel::activeLayer` (where new shapes go; `ValueError` for a node that is not a layer).
 Changing the selection is not an undo step.
 
-An `Object` (layer or group) also has `visible` (False is the object bypassed: nothing in it is drawn or picked), `locked` (a click or a
-marquee on the canvas passes over its shapes) and `items` (everything its merge takes, bottom first: `Object`s for groups, the last node of
-each shape's chain otherwise; `SketchDocument::itemsOf`). Setting `visible` or `locked` is an edit like any other, so within one script run it
+An `Object` (layer, group or shape object; `is_layer`, `is_shape`) also has `visible` (False is the object bypassed: nothing in it is
+drawn or picked), `locked` (a click or a marquee on the canvas passes over its shapes) and `items` (everything its merge takes, bottom
+first: `Object`s for groups and shape objects, the last node of a hand-built bare chain; `SketchDocument::itemsOf`). `doc.item_of(node)`
+is the item any node stands for (`SketchDocument::itemOf`): the shape object of a node of its chain, a layer or group itself, None for a
+node that is no item's. A shape object is not a container: `add_*` on it and `parent=` for its groups are refused, but `doc.add_node(type,
+name, parent=shape_object)` adds a node beside its chain, as `brushCorners.py` does. Setting `visible` or `locked` is an edit like any other, so within one script run it
 joins the run's single undo step.
 
 ### Finding shapes
@@ -483,7 +489,7 @@ If a new C++ class needs to appear in Python, give its wrapper a `DocumentGuard`
 - `tests/test_scriptconsole.cpp`: running code, output capture, errors, document lifetime, foreign-node refusal, cancel (a loop that never ends,
   `except Exception` cannot swallow it, a cancel with nothing running, edits before the cancel stay and undo, a late cancel). The Escape key
   itself is not covered by a unit test.
-- `tests/test_scriptmodule.cpp`: page settings, layers and groups, `add_circle` and `artwork`, nodes inside an object, palettes, gone objects,
+- `tests/test_scriptmodule.cpp`: page settings, layers and groups, `add_circle` and `artwork`, shape objects (`item_of`, `is_shape`), nodes inside an object, palettes, gone objects,
   the shape methods, point editing (undo, curve layout rules, errors) and the selection (read, change, `None` without an editor, a document
   that went away).
 - `tests/test_pyconsolepanel.cpp` and `tests/gui/test_curvy_pyconsole.py`: the panel (including the "running" line).

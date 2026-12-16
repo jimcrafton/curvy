@@ -183,8 +183,11 @@ TEST_F(NodePanelTest, theInputsAndUsersNameTheNodesInsteadOfShowingABareNumber) 
         return label != nullptr ? label->text() : std::string("(no label)");
     };
     EXPECT_EQ(text("graphInput0"), "circle") << "one input: no number, just what feeds it";
-    EXPECT_NE(text("graphUsed0").find("merge"), std::string::npos);
-    EXPECT_NE(text("graphUsed0"), "0  merge") << "the old form read like a count";
+
+    const std::string fillName = window().document().node(look_).name();
+    window().graph().select(curvy::shapeOf(window().document(), look_));   // the circle feeds the fill
+    EXPECT_NE(text("graphUsed0").find(fillName), std::string::npos) << text("graphUsed0");
+    EXPECT_NE(text("graphUsed0"), "0  " + fillName) << "the old form read like a count";
 
     window().graph().select(layer_);   // the layer feeds the root merge
     EXPECT_NE(text("graphUsed0"), "(not used)");

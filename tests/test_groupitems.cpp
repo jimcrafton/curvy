@@ -98,7 +98,7 @@ TEST_F(GroupItemsTest, groupingAcrossLayersKeepsWhatTheItemsDraw) {
     const std::vector<NodeRef> inside = document_.itemsOf(group);
     ASSERT_EQ(inside.size(), 2u);
     expectSameBox(box(inside[0]), before);
-    EXPECT_FALSE(document_.transformOffset(inside[0]) == Matrix2D()) << "the move into B's space is the item's offset";
+    EXPECT_FALSE(document_.node(document_.ownTransformOf(inside[0])).transformOffset() == Matrix2D()) << "the move into B's space is the item's offset";
 }
 
 TEST_F(GroupItemsTest, intoATransformedGroupTheOffsetBecomesTheGroupsInverse) {
@@ -110,7 +110,7 @@ TEST_F(GroupItemsTest, intoATransformedGroupTheOffsetBecomesTheGroupsInverse) {
     ASSERT_EQ(moved.size(), 1u);
     EXPECT_EQ(lastStep(), "Move Into G");
     EXPECT_EQ(document_.itemsOf(group_).size(), 2u);
-    const Matrix2D offset = document_.transformOffset(moved[0]);
+    const Matrix2D offset = document_.node(document_.ownTransformOf(moved[0])).transformOffset();
     const Matrix2D expected = g.inverse();
     EXPECT_NEAR(offset.a, expected.a, 1e-5);
     EXPECT_NEAR(offset.b, expected.b, 1e-5);
@@ -150,9 +150,9 @@ TEST_F(GroupItemsTest, ungroupingAnAnimatedGroupRewritesItsItemsSoEveryFrameStay
     const std::vector<NodeRef> released = document_.ungroup(group_);
     ASSERT_EQ(released.size(), 1u);
     EXPECT_EQ(lastStep(), "Ungroup");
-    const NodeRef local = document_.itemTransform(released[0]);
-    ASSERT_TRUE(local.valid());
-    EXPECT_FALSE(document_.node(local).keyframes("rot").empty()) << "the group's turn is now the item's";
+    const NodeRef own = document_.ownTransformOf(released[0]);
+    ASSERT_TRUE(own.valid());
+    EXPECT_FALSE(document_.node(own).keyframes("rot").empty()) << "the group's turn is now the item's";
     for (std::size_t i = 0; i < before.size(); ++i) {
         expectSameBox(box(released[0], kFrames[i]), before[i]);
     }
@@ -175,8 +175,9 @@ TEST_F(GroupItemsTest, movingIntoAnAnimatedGroupKeepsEveryFrame) {
 }
 
 TEST_F(GroupItemsTest, expressionsThatWouldReadSomethingElseAreRefused) {
-    jitnodes::Node& inner = document_.node(generator(g1_));
-    inner.setExpression("radius", "parent.tx + 10");
+    // A shape object's own parameters sit in the group's network: they read the group (parent.) and the items beside them.
+    jitnodes::Node& inner = document_.node(document_.itemOf(g1_));
+    inner.setExpression("tx", "parent.tx + 10");
     const std::size_t steps = document_.undoStack().depth();
     try {
         document_.ungroup(group_);
@@ -184,10 +185,10 @@ TEST_F(GroupItemsTest, expressionsThatWouldReadSomethingElseAreRefused) {
     } catch (const std::runtime_error& refused) {
         EXPECT_NE(std::string(refused.what()).find("parent."), std::string::npos) << refused.what();
     }
-    inner.setExpression("radius", "");
+    inner.setExpression("tx", "");
 
-    const std::string other = document_.node(generator(a2_)).name();
-    document_.node(generator(a1_)).setExpression("radius", other + ".radius");
+    const std::string other = document_.node(document_.itemOf(a2_)).name();
+    document_.node(document_.itemOf(a1_)).setExpression("tx", other + ".tx");
     try {
         document_.moveItemsInto({a1_}, group_);
         FAIL() << "a1 reads a2, which stays behind";
@@ -212,4 +213,49 @@ TEST_F(GroupItemsTest, movingAGroupUnderAnotherKeepsWhatItDraws) {
     EXPECT_EQ(lastStep(), "Move Group");
     expectSameBox(box(moved), before);
     EXPECT_FALSE(document_.transformOffset(moved) == Matrix2D()) << "B's transform is undone by the group's offset";
+}
+
+TEST_F(GroupItemsTest, aParameterPathRefusesAMoveThatWouldSeparateItsEndsAndGoesAlongWithBoth) {
+    const NodeRef reader = generator(a1_);
+    const std::string shapeName = document_.node(document_.itemOf(a2_)).name();
+    const std::string targetName = document_.node(generator(a2_)).name();
+    const std::string path = "../../" + shapeName + "/" + targetName + "/radius";
+    document_.node(reader).setExpression("radius", "ch(\"" + path + "\") * 2");
+    const std::size_t steps = document_.undoStack().depth();
+    for (const NodeRef& moving : {a1_, a2_}) {
+        try {
+            document_.moveItemsInto({moving}, group_);
+            FAIL() << "the path would lead somewhere else";
+        } catch (const std::runtime_error& refused) {
+            EXPECT_NE(std::string(refused.what()).find(shapeName), std::string::npos) << refused.what();
+        }
+    }
+    EXPECT_EQ(document_.undoStack().depth(), steps);
+
+    const NodeRef inGroup = generator(g1_);
+    document_.node(inGroup).setExpression("radius", "ch(\"../../../" + shapeName + "/" + targetName + "/radius\")");
+    try {
+        document_.ungroup(group_);
+        FAIL() << "a path out of the group would climb one level too few";
+    } catch (const std::runtime_error& refused) {
+        EXPECT_NE(std::string(refused.what()).find(shapeName), std::string::npos) << refused.what();
+    }
+    document_.node(inGroup).setExpression("radius", "");
+
+    // Moved together beside g1, which has a2's name in the group: a2 is renamed there and the path follows it, not g1.
+    document_.node(generator(a2_)).setFloat("radius", 7.0f);
+    document_.moveItemsInto({a1_, a2_}, group_);
+    jitnodes::Network* readerNet = nullptr;
+    jitnodes::NodeId readerId = jitnodes::invalidNodeId;
+    for (const NodeRef& movedItem : document_.itemsOf(group_)) {
+        jitnodes::Network& inside = document_.networkOf(document_.scopeOfSubnet(movedItem));
+        for (const jitnodes::NodeId id : inside.nodeIds()) {
+            if (inside.node(id).hasFloat("radius") && inside.node(id).expression("radius").find("ch(\"../../") != std::string::npos) {
+                readerNet = &inside;
+                readerId = id;
+            }
+        }
+    }
+    ASSERT_NE(readerNet, nullptr) << "moved together, the path goes along";
+    EXPECT_FLOAT_EQ(readerNet->paramValue(readerId, "radius"), 14.0f);
 }

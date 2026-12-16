@@ -103,6 +103,8 @@ namespace curvy {
         // The node that made the shape when exactly one shape is selected (a lone shape inside a selected group counts); else invalid.
         NodeRef singleShape();
         Affine aboveOf(const NodeRef& object) const;
+        // What is above a shape's local transform: its layer's and groups' transforms and, for a shape object, the object's own.
+        Affine shapeAboveOf(const NodeRef& shape) const;
         bool refuse(const std::string& text);
         static BLPoint through(const Affine& m, double x, double y);
         // Starts the edit session for `targets_` once they are known; shared by a size edit and a pivot move.

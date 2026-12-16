@@ -230,7 +230,7 @@ TEST_F(TransformOffsetTest, ungroupCarriesAGroupsOffsetIntoItsItems) {
     EXPECT_FALSE(document_.transformOffset(group_) == Matrix2D());
     const std::vector<NodeRef> released = document_.ungroup(group_);
     ASSERT_EQ(released.size(), 1u);
-    EXPECT_NEAR(document_.transformOffset(released.front()).e, 10.0, 1e-4);
+    EXPECT_NEAR(document_.node(document_.ownTransformOf(released.front())).transformOffset().e, 10.0, 1e-4);
 }
 
 TEST(TransformPartNames, readTheFourParts) {

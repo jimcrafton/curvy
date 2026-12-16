@@ -106,18 +106,21 @@ namespace curvy {
         if (!hasNode(ref)) {
             throw std::runtime_error("no such node");
         }
-        if (ref.scope != 0) {
-            throw std::runtime_error("the display node of a layer or group is its merge; only the document's graph can show another node");
+        if (ref.scope != 0 && objecttree::asShapeObject(node(parentOfScope(ref.scope))) == nullptr) {
+            throw std::runtime_error("the display node of a layer or group is its merge; only the document's graph and a shape object can show another node");
         }
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        network().setDisplayNode(ref.id);
+        networkOf(ref.scope).setDisplayNode(ref.id);
         commitGraphEdit(before, "Display Node");
     }
 
-    NodeRef SketchDocument::groupNode(const NodeRef& ref) {
-        if (!hasNode(ref)) {
+    NodeRef SketchDocument::groupNode(const NodeRef& node) {
+        if (!hasNode(node)) {
             throw std::runtime_error("no such node");
         }
+        // A node of a shape object's chain groups the shape object.
+        const NodeRef holder = node.scope != 0 ? parentOfScope(node.scope) : kNoNode;
+        const NodeRef ref = holder.valid() && hasNode(holder) && objecttree::asShapeObject(this->node(holder)) != nullptr ? holder : node;
         Network& net = networkOf(ref.scope);
         const NodeUsers users(net);
 
@@ -141,7 +144,7 @@ namespace curvy {
         }
         for (const NodeId id : members) {
             const jitnodes::Node& member = net.node(id);
-            if (NodeUsers::isStructural(member) || dynamic_cast<const ObjectNode*>(&member) != nullptr) {
+            if (NodeUsers::isStructural(member) || objecttree::asContainer(member) != nullptr) {
                 throw std::runtime_error("layers, groups and their merge cannot be put in a group this way");
             }
             if (id != ref.id) {
@@ -216,6 +219,9 @@ namespace curvy {
             if (id != ref.id && names.count(groupName) != 0) {
                 throw std::runtime_error("an expression would break: '" + net.node(id).name() + "' reads the group '" + groupName + "', which goes");
             }
+        }
+        if (const std::string broken = brokenPaths(itemsOf(ref), ref); !broken.empty()) {
+            throw std::runtime_error("an expression would break: " + broken);
         }
 
         const jitnodes::GraphSnapshot before = snapshotGraph();

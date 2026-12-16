@@ -245,6 +245,18 @@ namespace curvy {
         return total;
     }
 
+    DimensionEditor::Affine DimensionEditor::shapeAboveOf(const NodeRef& shape) const {
+        const Affine above = aboveOf(selection_.find(SelectionModel::Role::Object, shape));
+        NodeRef holder = shape;
+        if (objecttree::asShapeObject(document_.node(holder)) == nullptr) {
+            holder = shape.scope != 0 ? document_.parentOfScope(shape.scope) : kNoNode;
+        }
+        if (holder.valid() && document_.hasNode(holder) && objecttree::asShapeObject(document_.node(holder)) != nullptr) {
+            return multiply(above, fromNode(document_.node(holder)));
+        }
+        return above;
+    }
+
     bool DimensionEditor::begin(DimensionItem::Kind kind) {
         if (editing_) {
             cancel();
@@ -276,20 +288,18 @@ namespace curvy {
         try {
             for (const NodeRef& node : nodes) {
                 Target target;
-                NodeRef above;
-                if (dynamic_cast<const ObjectNode*>(&document_.node(node)) != nullptr) {
+                if (objecttree::asContainer(document_.node(node)) != nullptr) {
                     target.xform = selection_.find(SelectionModel::Role::ObjectXform, node);
-                    above = selection_.enclosing(node);
+                    target.above = aboveOf(selection_.enclosing(node));
                     document_.centrePivotIfIdentity(node);
                 } else if (selection_.find(SelectionModel::Role::Shape, node).valid()) {
                     target.xform = document_.ensureLocalTransformLive(node);
-                    above = selection_.find(SelectionModel::Role::Object, node);
+                    target.above = shapeAboveOf(node);
                     document_.centrePivotIfIdentity(node);
                 }
                 if (!target.xform.valid() || !document_.hasNode(target.xform)) {
                     continue;
                 }
-                target.above = aboveOf(above);
                 target.original = fromNode(document_.node(target.xform));
                 target.offsetInverse = offsetInverseOf(document_.node(target.xform));
                 target.px = document_.node(target.xform).getFloat("px");
@@ -359,7 +369,7 @@ namespace curvy {
         };
         for (const NodeRef& item : editableNodes()) {
             const NodeRef standsFor = document_.transformItemOf(item);   // an object's own transform node is that object
-            if (standsFor.valid() && dynamic_cast<const ObjectNode*>(&document_.node(standsFor)) != nullptr) {
+            if (standsFor.valid() && objecttree::asContainer(document_.node(standsFor)) != nullptr) {
                 addObject(standsFor);
                 continue;
             }
@@ -371,12 +381,12 @@ namespace curvy {
             if (local.valid() && document_.hasNode(local)) {
                 double px = 0.0, py = 0.0;
                 pivotOf(item, document_.node(local), px, py);
-                add(PivotMark::Level::Shape, item, local, multiply(aboveOf(object), fromNode(document_.node(local))), px, py);
+                add(PivotMark::Level::Shape, item, local, multiply(shapeAboveOf(item), fromNode(document_.node(local))), px, py);
             } else if (const auto centre = document_.defaultPivot(item)) {
                 PivotMark mark;   // no local transform yet: where its pivot will be once it has one
                 mark.level = PivotMark::Level::Shape;
                 mark.owner = item;
-                mark.at = through(aboveOf(object), centre->first, centre->second);
+                mark.at = through(shapeAboveOf(item), centre->first, centre->second);
                 marks.push_back(mark);
             }
             addObject(object);

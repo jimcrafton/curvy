@@ -26,8 +26,8 @@
 #pragma comment(lib, "psapi.lib")
 #endif
 
-// Measures a document of many shapes in two layouts: "chain" (a shape is a chain in its layer, as now) and "container" (every shape in its
-// own object subnet, built with addGroup, which makes the same curvyObject with a merge and an xform). Disabled: run it by hand with
+// Measures a document of many shapes in two layouts: "chain" (a shape in its layer; since DG-37 a shape object) and "container" (every
+// shape inside a group of its own as well, built with addGroup). Disabled: run it by hand with
 //   curvyTests.exe --gtest_also_run_disabled_tests --gtest_filter=ShapeObjectPerf.*
 // It prints the numbers; it checks only that every stage worked.
 
@@ -411,10 +411,9 @@ TEST(ShapeObjectPerf, DISABLED_whereAGroupsMemoryGoes) {
     std::printf("[perf] private memory now %.0f MB (live heap %.0f MB)\n", privateBefore, liveHeapKilobytes() / 1024.0);
 }
 
-// Freehand strokes as the Freehand tool makes them (addPath of fitted cubic controls, a stroke look), in 10 layers: "chain" puts each in its
-// layer, "container" each in a group of its own, "shape" each in a shape object (the group made one with objecttree::makeShape: no merge).
-// CURVY_PERF_STROKES: the counts (default "1000,10000").
-// Memory is live heap (undo cleared); the edit moves one stroke (its local transform in a chain, its group's own transform in a container).
+// Freehand strokes as the Freehand tool makes them (addPath of fitted cubic controls, a stroke look), in 10 layers: "shape" puts each in its
+// layer (a shape object, as addPath makes it), "container" each in a group of its own as well. CURVY_PERF_STROKES: the counts (default
+// "1000,10000"). Memory is live heap (undo cleared); the edit moves one stroke (its local transform; its group's own transform in a container).
 TEST(ShapeObjectPerf, DISABLED_freehandStrokes) {
     const char* wanted = std::getenv("CURVY_PERF_STROKES");
     std::string text = wanted != nullptr ? wanted : "1000,10000";
@@ -429,9 +428,8 @@ TEST(ShapeObjectPerf, DISABLED_freehandStrokes) {
     look.hasStroke = true;
     look.strokeWidth = 3.0f;
     for (const std::size_t strokes : sizes) {
-        for (const char* layout : {"chain", "container", "shape"}) {
-            const bool container = std::string(layout) != "chain";
-            const bool shape = std::string(layout) == "shape";
+        for (const char* layout : {"shape", "container"}) {
+            const bool container = std::string(layout) == "container";
             TestOwner owner;
             auto& document = *owner.make<curvy::SketchDocument>();
             document.newBlank("Strokes", 4000.0f, 4000.0f);
@@ -454,9 +452,6 @@ TEST(ShapeObjectPerf, DISABLED_freehandStrokes) {
                 const Clock::time_point t = Clock::now();
                 const NodeRef parent = container ? document.addGroup(layers[i % layers.size()]) : layers[i % layers.size()];
                 const NodeRef path = document.addPath(parent, controls, false, true, look, "Freehand Path");
-                if (shape) {
-                    curvy::objecttree::makeShape(*curvy::objecttree::objectAt(document.networkOf(parent.scope), parent.id));
-                }
                 addMs.push_back(msSince(t));
                 if (i % (strokes / 20) == 0) {
                     movers.push_back(container ? parent : document.ensureLocalTransformLive(path));

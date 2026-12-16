@@ -1163,6 +1163,18 @@ namespace curvy {
             const auto byte = [](float v) { return std::uint32_t(std::lround(std::clamp(v, 0.0f, 1.0f) * 255.0f)); };
             return (byte(color.r) << 24) | (byte(color.g) << 16) | (byte(color.b) << 8) | byte(color.a);
         }
+
+        // The scope of the layer or group a row's shape is in: a shape object's own scope stands for the one it is in.
+        std::uint32_t holderScopeOf(const SketchDocument& document, const NodeRef& node) {
+            if (node.scope == 0) {
+                return 0;
+            }
+            const NodeRef holder = document.parentOfScope(node.scope);
+            if (holder.valid() && document.hasNode(holder) && objecttree::asShapeObject(document.node(holder)) != nullptr) {
+                return holder.scope;
+            }
+            return node.scope;
+        }
     }
 
     std::vector<ColorUse> SketchDocument::colorsInUse(bool onlyInNoPalette) {
@@ -1191,7 +1203,7 @@ namespace curvy {
                 scopes.emplace_back();
             }
             ++uses[it->second].rows;
-            scopes[it->second].insert(row.node.scope);
+            scopes[it->second].insert(holderScopeOf(*this, row.node));
         }
         for (std::size_t i = 0; i < uses.size(); ++i) {
             uses[i].groups = scopes[i].size();
@@ -1213,7 +1225,7 @@ namespace curvy {
                 continue;
             }
             ++use.rows;
-            scopes.insert(row.node.scope);
+            scopes.insert(holderScopeOf(*this, row.node));
             if (users != nullptr && std::find(users->begin(), users->end(), row.node) == users->end()) {
                 users->push_back(row.node);
             }

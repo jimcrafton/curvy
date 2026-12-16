@@ -179,6 +179,50 @@ strokes: chain 7.1 KB, shape object 12.4 KB per stroke: a shape object adds **5.
 1.97 / 2.08 ms (chain / shape), the 200-edit trace at 2000 shapes 0.50 / 0.54 ms (was 0.52 / 0.52); first cook 80 / 108 ms (was 99 /
 163) and load 1.7 / 2.7 s (was 2.2 / 3.5), from one allocation per node for its parameters instead of one per parameter.
 
+**DG-37 done 2026-12-15 (owner: "start DG-37"; uncommitted).** `addShape` (and `addCircle`, `objecttree::addCircle`), `addPath` and
+`addStroke` make a shape object (`objecttree::addShapeObject`) on top of the merge and the chain inside it, named after it (the shape
+object takes the unique name, its first node the same name). They still return the chain's last node, as documented before; the item is
+`SketchDocument::itemOf(node)`, now public. Freehand, the shape tools, the stroke session, duplicate and paste (which copy the shape object
+whole) and the Python `add_*` all go through them. What changed around it:
+- `objecttree::asContainer` (a layer or group) replaces "any `ObjectNode`" wherever a container was meant: the selection's Object / Layer /
+  ObjectXform roles, `enclosing`, isolation and entering, `childrenOf`, `drawingTarget`, `addGroup`, reorders, visibility and locks,
+  pivots, the dimension editor, the timeline rows, the clipboard's owner, the Outline's folders, Duplicate's repeat. `shapeEntryOf` maps a
+  shape object to its display node, so the chain walks (`shapeChainOf`, `chainOf`, `strokeAssetOf`) start inside it.
+- An item: `itemsOf` lists the shape object; delete, arrange, duplicate, copy / cut / paste (kind "shape", copied whole), group and
+  ungroup take it whole; `reorderItems` and `arrangeItems` take any node of a shape. `groupNode` from a node inside a shape groups the shape
+  object. The Outline's Delete removes a shape object whole.
+- Transforms: moves and keys of a shape go to its local transform (inside), as before. Carrying an item into another parent (group,
+  ungroup, move into) goes on its own transform (`ownTransformOf`: an object itself, else its local transform), so a shape carried out
+  of a scaled group keeps its stroke (the object transform is after the looks). Python `doc.transform_offset(Object)` reads that one.
+- The graph view: a shape object is a subnet node; double-click enters it; `setNodeDisplayed` may choose any node of its chain.
+- Python: `Object.is_shape`, `doc.item_of(node)`; `Object.items`, `move_items_into`, `ungroup`, `duplicate_items`, `paste_items` give
+  shape objects as `Object`s. `brushCorners.py` adds its brush with `parent=doc.item_of(shape)`.
+- Colours in use count a shape object's layer or group (not its own scope); the Select panel does not list the `shape` tag.
+- Files: kFileVersion stays 4 (the shape object is an ordinary `curvyObject` with a tag); a hand-built bare chain in a merge still works
+  everywhere. The repo's samples were rebuilt as shape objects: layersAndGroups (and its damaged twin) by their generator test, the other
+  six (1-strokecurvy, lots-o-shapes, perf1, perf2, timelineDemo, tests/data/largeDocument) by a temporary test that grouped each bare
+  chain and made the group a shape object, then removed. `largeDocument` grew from 7.1 to 13.3 MB (7,500 shape objects, each writing its
+  object fields and child graph header).
+- Decision 6 (Outline): one row, as before. A shape object is listed as its shape (icon, colour chip, chain under it); not a folder. In
+  the graph-flow rows it opens to its chain like a group.
+
+Measured (10,000 freehand strokes, each a shape object as `addPath` now makes it): 12.4 KB per stroke live, edit+cook 2.13 ms, step+cook
+2.54 ms, undo+cook 2.09 ms, first cook 124 ms, save 0.9 s, load 2.8 s (the chain before DG-37: 7.1 KB, 1.97 ms, 80 ms, 1.7 s). Each also
+inside a group of its own: 18.7 KB, 2.21 ms, load 7.7 s.
+
+**Open (owner): expressions across shapes.** A jitnodes expression names nodes of its own network or `parent.<param>`. Inside a shape object
+that is its own chain and the shape object; a generator can no longer read another shape's generator (`circle2.radius`), which it could
+when both chains sat in the layer's network. The shape objects' own parameters (in the layer's network) can read each other. Tests that
+read across shapes now put the expression on the shape objects (GroupItems, Clipboard, Duplicate, CanvasSelect's refused group). Ways on:
+leave it (expressions across shapes go through the shape objects); or a relative path in jitnodes expressions (`../circle2/radius`,
+Houdini's `ch("../...")`), with renames, copy, paste and the reference checks following it. **Chosen (2026-12-15): relative paths.**
+jitnodes expressions read `ch("../../circle2/circle2/radius")` (jitnodes `docs/wrangle.md`, `graph/paramPath.h`); a change at the target
+recooks the reader through the subnets' aggregated references; rename rewrites every path through the node; paste, `duplicateItems` and
+`pasteItems` point paths between items copied together at the copies; `brokenPaths` refuses a move or ungroup that would separate a
+path's ends. Tests: jitnodes `paramPaths*`, `paths*`, `renamingANodeRewritesThePathsThatStepThroughIt`,
+`pastingNodesPointsTheirPathsAtTheCopies`, `pathReferencesSurviveSnapshotsAndFiles`; curvy DuplicateItems, ClipboardItems and GroupItems
+`aParameterPath*`.
+
 ### DG-38 Finding what to change from a pick
 
 One function the tools share, in the document layer (`SelectionModel` or a small resolver beside it):
@@ -232,7 +276,10 @@ DG-40 later, with Direct Select. AN-17 (animation layers) after DG-39: its layer
    "Animate" whenever the timeline is shown)?
 5. **Clicking a shape inside a group** (DG-38): keep today's isolation rule (a click picks the whole group; double-click enters it; then
    clicks pick shapes), with Ctrl+click picking the innermost object directly, as Illustrator's direct selection within groups?
-6. **A shape object in the Outline panel** (DG-37): one row, as today, even though it is now a subnet?
+6. **A shape object in the Outline panel** (DG-37): one row, as today, even though it is now a subnet? Chosen in DG-37: one row (the
+   owner can change it).
+7. **Expressions across shapes** (after DG-37): leave them going through the shape objects, or add relative paths to jitnodes expressions?
+   Chosen: relative paths, `ch("../...")`, done 2026-12-15 (see DG-37's "Open (owner)" paragraph).
 
 ## 8. Tracker
 

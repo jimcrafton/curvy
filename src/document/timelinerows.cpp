@@ -77,7 +77,7 @@ namespace curvy {
             if (!document_.hasNode(item)) {
                 continue;
             }
-            const bool isObject = dynamic_cast<const ObjectNode*>(&document_.node(item)) != nullptr;
+            const bool isObject = objecttree::asContainer(document_.node(item)) != nullptr;
             const NodeRef object = isObject ? item : selection_.enclosing(item);
             if (object.valid()) {
                 objects.insert(object);
@@ -217,6 +217,16 @@ namespace curvy {
         const std::uint32_t scope = document_.scopeOfSubnet(object);
         const jitnodes::Network& network = document_.networkOf(scope);
         for (jitnodes::NodeId id : network.nodeIds()) {
+            if (const ObjectNode* shape = objecttree::asShapeObject(network.node(id))) {
+                // A shape object's rows are its object's: its own parameters, then its chain's, as a chain's were.
+                const NodeRef shapeRef(scope, id);
+                addNode(shapeRef, false);
+                const std::uint32_t inner = document_.scopeOfSubnet(shapeRef);
+                for (const jitnodes::NodeId part : shape->network().nodeIds()) {
+                    addNode(NodeRef(inner, part), false);
+                }
+                continue;
+            }
             if (dynamic_cast<const ObjectNode*>(&network.node(id)) != nullptr) {
                 continue;
             }

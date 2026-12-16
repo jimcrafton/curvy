@@ -31,7 +31,7 @@ namespace {
         }
 
         NodeRef circle(const NodeRef& layer, float x) {
-            return document_.addCircle(layer, x, 50.0f, 10.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+            return document_.itemOf(document_.addCircle(layer, x, 50.0f, 10.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f)));
         }
         std::vector<NodeRef> itemsOfA() { return document_.itemsOf(layerA_); }
         std::size_t depth() { return document_.undoStack().depth(); }

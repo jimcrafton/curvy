@@ -19,7 +19,7 @@ import newui_guitest
 from curvyCase import CurvyCase
 
 SAMPLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Resources", "samples")
-OBJECT_XFORM = "object:xform"     # every layer and group has one; the damaged sample is missing Group2's
+OBJECT_MERGE = "object:merge"     # every layer and group has one (a shape object none); the damaged sample is missing Group2's
 
 
 class Samples(CurvyCase):
@@ -75,9 +75,9 @@ class Samples(CurvyCase):
     def wait_until_open(self):
         self.app.wait_until(lambda: self.doc_name() not in ("", "Untitled"), "the sample to open")
 
-    def xforms_in_file(self):
+    def merges_in_file(self):
         with open(self.path, encoding="utf-8") as f:
-            return f.read().count(OBJECT_XFORM)
+            return f.read().count(OBJECT_MERGE)
 
     def wait_until_saved(self):
         # The file is written on a worker thread, which wait_idle does not wait for.
@@ -105,7 +105,7 @@ class SoundSample(Samples):
         self.wait_until_open()
         self.assertFalse(self.question_is_up(), "a dialog came up for a sound file")
         self.save()
-        self.assertEqual(self.xforms_in_file(), 7)
+        self.assertEqual(self.merges_in_file(), 7)
 
 
 class DamagedSampleRepaired(Samples):
@@ -117,7 +117,7 @@ class DamagedSampleRepaired(Samples):
         self.app.key_raw("y")
         self.wait_until_open()
         self.save()
-        self.assertEqual(self.xforms_in_file(), 7)
+        self.assertEqual(self.merges_in_file(), 7)
 
 
 class DamagedSampleLeftAlone(Samples):
@@ -129,7 +129,7 @@ class DamagedSampleLeftAlone(Samples):
         self.app.key_raw("n")
         self.wait_until_open()
         self.save()
-        self.assertEqual(self.xforms_in_file(), 6)
+        self.assertEqual(self.merges_in_file(), 6)
 
 
 if __name__ == "__main__":

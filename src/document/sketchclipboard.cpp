@@ -231,7 +231,7 @@ namespace curvy {
             for (const NodeRef& item : itemsOf(parent)) {
                 if (wanted.count(item) != 0) {
                     ordered.push_back(item);
-                } else if (dynamic_cast<const ObjectNode*>(&node(item)) != nullptr) {
+                } else if (objecttree::asContainer(node(item)) != nullptr) {
                     collect(item);
                 }
             }
@@ -267,7 +267,7 @@ namespace curvy {
                 clips.push_back(jitnodes::copyNode(net, part.id));
             }
             b.push_object();
-            b["kind"] = b.new_string(!object ? "shape" : found.hasTag(layerTag) ? "layer" : "group");
+            b["kind"] = b.new_string(!object || found.hasTag(shapeTag) ? "shape" : found.hasTag(layerTag) ? "layer" : "group");
             b["nodes"] = b.new_string(jitnodes::clipsToText(clips));
             b += b.pop();
         }
@@ -315,7 +315,7 @@ namespace curvy {
         const bool intoParent = std::any_of(copied.items.begin(), copied.items.end(), [](const CopiedItem& item) { return item.kind != "layer"; });
         ObjectNode* owner = nullptr;
         if (intoParent) {
-            owner = hasNode(parent) ? dynamic_cast<ObjectNode*>(&node(parent)) : nullptr;
+            owner = hasNode(parent) ? objecttree::asContainer(node(parent)) : nullptr;
             if (owner == nullptr) {
                 throw std::runtime_error("shapes and groups are pasted into a layer or group");
             }
@@ -329,6 +329,8 @@ namespace curvy {
         std::size_t shapes = 0;
         std::size_t groups = 0;
         std::size_t layers = 0;
+        std::map<jitnodes::Network*, std::map<std::string, std::string>> renames;
+        std::map<jitnodes::Network*, std::vector<jitnodes::NodeId>> addedTo;
         try {
             for (const CopiedItem& item : copied.items) {
                 const bool layer = item.kind == "layer";
@@ -340,7 +342,7 @@ namespace curvy {
                     checkSwatchTies(palettes_, net.node(id));
                 }
                 const ObjectNode* object = dynamic_cast<const ObjectNode*>(&net.node(added.front()));
-                const bool fits = item.kind == "shape" ? object == nullptr : object != nullptr && object->hasTag(layer ? layerTag : groupTag);
+                const bool fits = item.kind == "shape" ? object == nullptr || object->isShape() : object != nullptr && object->hasTag(layer ? layerTag : groupTag);
                 if (!fits) {
                     throw std::runtime_error("a copied " + item.kind + " holds something else");
                 }
@@ -349,6 +351,14 @@ namespace curvy {
                 objecttree::setMergeInputs(net, merge, order);
                 pasted.push_back(NodeRef(scope, added.front()));
                 ++(item.kind == "shape" ? shapes : layer ? layers : groups);
+                renames[&net][item.clips.front().name] = net.node(added.front()).name();
+                addedTo[&net].insert(addedTo[&net].end(), added.begin(), added.end());
+            }
+            // Expressions and parameter paths between items pasted together read the pasted ones.
+            for (const auto& [net, ids] : addedTo) {
+                for (const jitnodes::NodeId id : ids) {
+                    net->rewriteReferences(id, renames[net]);
+                }
             }
             double mx = dx;
             double my = dy;

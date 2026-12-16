@@ -253,7 +253,7 @@ namespace curvy {
         // `order` is a permutation of the children (layers or groups) of `parent`; the shapes among them keep their places. One undo step
         // through reorderItems.
         void reorderChildren(const NodeRef& parent, const std::vector<NodeRef>& order);
-        // `order` is a permutation of itemsOf(parent): its shapes (the last node of each chain), groups and layers, bottom first. One undo
+        // `order` is a permutation of itemsOf(parent): its shapes (any node of a shape stands for it), groups and layers, bottom first. One undo
         // step, "Reorder"; nothing when the order is the same. Throws std::runtime_error when `parent` is no layer or group (kNoNode: the
         // document's layers) or `order` is not a permutation.
         void reorderItems(const NodeRef& parent, const std::vector<NodeRef>& order);
@@ -404,8 +404,8 @@ namespace curvy {
         // layer's or group's node), bottom first.
         std::vector<NodeRef> moveItemsInto(const std::vector<NodeRef>& nodes, const NodeRef& parent);
 
-        // Adds a filled circle (a circle node into a fill node, wired into the object's merge on top of what is there) as one undo step. Only
-        // a layer's or group's own merge is touched, so reorderChildren on that object would drop the shape - shapes need their own reorder.
+        // Adds a filled circle (a circle node into a fill node, in a shape object wired into the object's merge on top of what is there) as one
+        // undo step; returns the fill.
         NodeRef addCircle(const NodeRef& object, float cx, float cy, float radius, const newui::Color& fill);
 
         // The transform of a whole layer or group: the parameters of its transform node (tx ty rot sx sy skew px py; degrees, pivot in the
@@ -448,6 +448,11 @@ namespace curvy {
         // The transform node an item's offset is on: an object's own, or the shape's local transform; invalid when the shape has none or
         // `item` is neither.
         NodeRef itemTransform(const NodeRef& item);
+        // The item `node` stands for (a shape object, a layer or group, a hand-built bare chain's last node), or kNoNode; see removeItems.
+        NodeRef itemOf(const NodeRef& node);
+        // The transform an object (layer, group or shape object) applies to its contents, which is the object itself; for anything else,
+        // itemTransform. What the space of an object's contents is made of (contentToDocumentAt) and what carries an item into a new parent.
+        NodeRef ownTransformOf(const NodeRef& node);
         // The item's offset; the identity when it has no transform node.
         jitnodes::Matrix2D transformOffset(const NodeRef& item);
         // The matrix the transform node `xform` applies at time t (its values, then its offset).
@@ -534,7 +539,8 @@ namespace curvy {
         // Used by addPath and addStroke, and by the stroke session to build its preview chain.
         static jitnodes::NodeId appendLook(jitnodes::Network& net, jitnodes::NodeId from, const PathLook& look);
         // Adds a `geometry` node holding `raw` (one polyline of at least two points, with whatever point attributes the stroke recorded) and the
-        // look after it, wired on top of the object's merge, as one undo step. Returns the last node. Throws when `object` is not a layer or group,
+        // look after it, in a shape object on top of the object's merge, as one undo step. Returns the last node of the
+        // chain. Throws when `object` is not a layer or group,
         // `raw` is not one polyline, or the input asset is not installed.
         NodeRef addStroke(const NodeRef& object, const jitnodes::GeometryHandle& raw, const PathLook& look, const std::string& name = "");
         // The node type of the input asset instance in `node`'s stroke chain (a stroke added with an input asset), looking upstream and then,
@@ -544,13 +550,13 @@ namespace curvy {
         // undo step; returns how many. 0 leaves the undo stack alone.
         std::size_t reprocessStrokes(const std::string& assetType);
         // Adds a `geometry` node holding one primitive through `points` (a polyline, or with `cubic` Bezier control points in SVG order: anchor,
-        // out handle, in handle, anchor ...; 3n+1 points open, 3n closed), a fill and/or stroke after it, wired on top of the object's merge, as
-        // one undo step. Returns the last node of the chain (the one in the merge). Throws when `object` is not a layer or group or the points do
+        // out handle, in handle, anchor ...; 3n+1 points open, 3n closed), a fill and/or stroke after it, in a shape object on top of the object's
+        // merge, as one undo step. Returns the last node of the chain. Throws when `object` is not a layer or group or the points do
         // not fit the primitive.
         NodeRef addPath(const NodeRef& object, const std::vector<PathPoint>& points, bool closed, bool cubic, const PathLook& look, const std::string& name = "");
         // Adds a generator of the shape types (shapeTypes: rect, ellipse, polygon, star, circle) with `params` set, a fill and/or stroke after it
-        // (appendLook), wired on top of `object`'s merge, as one undo step "Add <title>" (shapeTitle). The generator is named `name`, else after
-        // its type ("rect1"). Returns the last node of the chain. Throws std::runtime_error, changing nothing, when `object` is not a layer or
+        // (appendLook), in a shape object on top of `object`'s merge, as one undo step "Add <title>" (shapeTitle). The generator is named `name`, else
+        // after its type ("rect1"). Returns the last node of the chain. Throws std::runtime_error, changing nothing, when `object` is not a layer or
         // group, the type is not a shape type, or a parameter is not one of the generator's floats.
         NodeRef addShape(const NodeRef& object, const std::string& type, const std::map<std::string, float>& params, const PathLook& look,
                          const std::string& name = "");
@@ -639,8 +645,6 @@ namespace curvy {
         bool writeToFile(const std::string& path) override;
 
     private:
-        // The item (a shape's last node, a layer or group) `node` stands for, or kNoNode; see removeItems.
-        NodeRef itemOf(const NodeRef& node);
         // The item is locked, or a layer or group it is in is.
         bool lockedWithin(const NodeRef& item);
         void setItemOrder(const NodeRef& parent, const std::vector<NodeRef>& order, const std::string& description);
@@ -690,6 +694,9 @@ namespace curvy {
         // The reason a move of `moving` (items, each with its nodes) out of their network into `target`'s would break an expression; empty
         // when none would.
         std::string brokenReferences(const std::vector<NodeRef>& moving, const NodeRef& target);
+        // The reason moving `moving` (items that change network) would break a parameter path: one whose reader is inside a moving item
+        // and its target not, or the other way round, or whose target is `gone` (a group that ungrouping takes away). Empty when none would.
+        std::string brokenPaths(const std::vector<NodeRef>& moving, const NodeRef& gone);
         // The refusals of a move of `items` into `parent` (an expression that would break, a parent scaled to nothing), then carryItem for
         // each, live; a refusal restores the graph to `before` and throws std::runtime_error with the reason.
         void carryInto(const std::vector<NodeRef>& items, const NodeRef& parent, const jitnodes::GraphSnapshot& before);

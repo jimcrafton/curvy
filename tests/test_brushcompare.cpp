@@ -198,7 +198,7 @@ TEST_P(BrushCompareCurve, everyStrokeOfPerf2StaysCloseToItsOldHullUnionInOneOutl
     double worst = 0.0, oldArea = 0.0, newArea = 0.0;
     std::size_t strokes = 0, oldPrims = 0, newPrims = 0, oldPoints = 0, newPoints = 0, taps = 0;
     std::function<void(const curvy::NodeRef&)> walk = [&](const curvy::NodeRef& parent) {
-        for (const curvy::NodeRef& ref : document.childrenOf(parent)) {
+        for (const curvy::NodeRef& ref : document.itemsOf(parent)) {   // layers, groups and shape objects
             if (auto* object = dynamic_cast<curvy::ObjectNode*>(&document.node(ref))) {
                 jitnodes::Network& net = object->network();
                 for (const jitnodes::NodeId id : net.nodeIds()) {
@@ -267,7 +267,7 @@ TEST_F(BrushCompare, perf2PointsAndErrorForTheTwoTolerances) {
         double worst = 0.0, oldArea = 0.0, newArea = 0.0;
         std::size_t points = 0, strokeIndex = 0;
         std::function<void(const curvy::NodeRef&)> walk = [&](const curvy::NodeRef& parent) {
-            for (const curvy::NodeRef& ref : document.childrenOf(parent)) {
+            for (const curvy::NodeRef& ref : document.itemsOf(parent)) {   // layers, groups and shape objects
                 if (auto* object = dynamic_cast<curvy::ObjectNode*>(&document.node(ref))) {
                     jitnodes::Network& net = object->network();
                     for (const jitnodes::NodeId id : net.nodeIds()) {
@@ -326,7 +326,7 @@ TEST_F(BrushCompare, perf2StartOfTheTrajectoryHoldsStillWhileTheStrokeGrows) {
     double worstOverall = 0.0;
     std::size_t strokes = 0, holds = 0, stillCount = 0;
     std::function<void(const curvy::NodeRef&)> walk = [&](const curvy::NodeRef& parent) {
-        for (const curvy::NodeRef& ref : document.childrenOf(parent)) {
+        for (const curvy::NodeRef& ref : document.itemsOf(parent)) {   // layers, groups and shape objects
             if (auto* object = dynamic_cast<curvy::ObjectNode*>(&document.node(ref))) {
                 jitnodes::Network& net = object->network();
                 for (const jitnodes::NodeId id : net.nodeIds()) {
@@ -407,7 +407,7 @@ TEST_P(BrushCompareCurve, perf2StartOfTheOutlineHoldsStillWhileTheStrokeGrows) {
     double worstOverall = 0.0;
     std::size_t strokes = 0, still = 0;
     std::function<void(const curvy::NodeRef&)> walk = [&](const curvy::NodeRef& parent) {
-        for (const curvy::NodeRef& ref : document.childrenOf(parent)) {
+        for (const curvy::NodeRef& ref : document.itemsOf(parent)) {   // layers, groups and shape objects
             if (auto* object = dynamic_cast<curvy::ObjectNode*>(&document.node(ref))) {
                 jitnodes::Network& net = object->network();
                 for (const jitnodes::NodeId id : net.nodeIds()) {
@@ -526,7 +526,7 @@ TEST_F(BrushCompare, snapshotOfTheWorstSpotsAtTwoOutlineTolerances) {
         ASSERT_TRUE(document.load(sample("perf2.curvy"))) << document.lastError();
         std::size_t index = 0;
         std::function<void(const curvy::NodeRef&)> walk = [&](const curvy::NodeRef& parent) {
-            for (const curvy::NodeRef& ref : document.childrenOf(parent)) {
+            for (const curvy::NodeRef& ref : document.itemsOf(parent)) {   // layers, groups and shape objects
                 if (auto* object = dynamic_cast<curvy::ObjectNode*>(&document.node(ref))) {
                     jitnodes::Network& net = object->network();
                     for (const jitnodes::NodeId id : net.nodeIds()) {

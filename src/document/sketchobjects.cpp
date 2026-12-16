@@ -40,7 +40,7 @@ namespace curvy {
     }
 
     NodeRef SketchDocument::addGroup(const NodeRef& parent, const std::string& name) {
-        ObjectNode* owner = hasNode(parent) ? dynamic_cast<ObjectNode*>(&node(parent)) : nullptr;
+        ObjectNode* owner = hasNode(parent) ? objecttree::asContainer(node(parent)) : nullptr;
         if (owner == nullptr) {
             throw std::runtime_error("a group goes into a layer or another group");
         }
@@ -53,7 +53,7 @@ namespace curvy {
     std::vector<NodeRef> SketchDocument::childrenOf(const NodeRef& parent) {
         std::vector<NodeRef> children;
         for (const NodeRef& item : itemsOf(parent)) {
-            if (dynamic_cast<const ObjectNode*>(&node(item)) != nullptr) {
+            if (objecttree::asContainer(node(item)) != nullptr) {
                 children.push_back(item);
             }
         }
@@ -69,7 +69,7 @@ namespace curvy {
             net = &network();
             merge = objecttree::rootMergeOf(*net);
         } else if (hasNode(parent)) {
-            if (auto* owner = dynamic_cast<ObjectNode*>(&node(parent))) {
+            if (auto* owner = objecttree::asContainer(node(parent))) {
                 net = &owner->network();
                 merge = owner->mergeId();
                 scope = scopeOfSubnet(parent);
@@ -99,7 +99,7 @@ namespace curvy {
         std::vector<NodeRef> items = itemsOf(parent);
         std::size_t next = 0;
         for (NodeRef& item : items) {
-            if (dynamic_cast<const ObjectNode*>(&node(item)) != nullptr) {
+            if (objecttree::asContainer(node(item)) != nullptr) {
                 item = order[next++];
             }
         }
@@ -107,14 +107,19 @@ namespace curvy {
     }
 
     void SketchDocument::reorderItems(const NodeRef& parent, const std::vector<NodeRef>& order) {
-        setItemOrder(parent, order, "Reorder");
+        std::vector<NodeRef> items;
+        for (const NodeRef& node : order) {
+            const NodeRef item = hasNode(node) ? itemOf(node) : kNoNode;
+            items.push_back(item.valid() ? item : node);   // any node of a shape stands for it
+        }
+        setItemOrder(parent, items, "Reorder");
     }
 
     void SketchDocument::setItemOrder(const NodeRef& parent, const std::vector<NodeRef>& order, const std::string& description) {
         Network* net = &network();
         NodeId merge = objecttree::rootMergeOf(*net);
         if (parent.valid()) {
-            ObjectNode* owner = hasNode(parent) ? dynamic_cast<ObjectNode*>(&node(parent)) : nullptr;
+            ObjectNode* owner = hasNode(parent) ? objecttree::asContainer(node(parent)) : nullptr;
             if (owner == nullptr) {
                 throw std::runtime_error("only a layer or a group holds items to reorder");
             }
@@ -145,7 +150,7 @@ namespace curvy {
         if (!hasNode(group) || !node(group).hasTag(groupTag)) {
             throw std::runtime_error("only a group can be moved");
         }
-        ObjectNode* target = hasNode(parent) ? dynamic_cast<ObjectNode*>(&node(parent)) : nullptr;
+        ObjectNode* target = hasNode(parent) ? objecttree::asContainer(node(parent)) : nullptr;
         if (target == nullptr) {
             throw std::runtime_error("a group goes into a layer or another group");
         }
@@ -221,7 +226,7 @@ namespace curvy {
     }
 
     void SketchDocument::setObjectVisible(const NodeRef& object, bool visible) {
-        if (!hasNode(object) || dynamic_cast<const ObjectNode*>(&node(object)) == nullptr) {
+        if (!hasNode(object) || objecttree::asContainer(node(object)) == nullptr) {
             throw std::runtime_error("only a layer or a group can be hidden");
         }
         if (objectVisible(object) == visible) {
@@ -241,7 +246,15 @@ namespace curvy {
             return kNoNode;
         }
         if (dynamic_cast<const ObjectNode*>(&node(ref)) != nullptr) {
-            return ref;
+            return ref;   // a layer, group or shape object
+        }
+        for (NodeRef owner = parentOfScope(ref.scope); owner.valid() && hasNode(owner); owner = parentOfScope(owner.scope)) {
+            if (objecttree::asShapeObject(node(owner)) != nullptr) {
+                return owner;   // a node inside a shape object stands for it
+            }
+            if (objecttree::asContainer(node(owner)) != nullptr) {
+                break;
+            }
         }
         if (!shapeOf(*this, ref).valid()) {
             return kNoNode;   // structural nodes, and a chain without a source, are no item
@@ -270,7 +283,7 @@ namespace curvy {
     }
 
     SketchDocument::RemoveResult SketchDocument::removeItems(const std::vector<NodeRef>& nodes) {
-        const auto isObject = [this](const NodeRef& ref) { return hasNode(ref) && dynamic_cast<const ObjectNode*>(&node(ref)) != nullptr; };
+        const auto isObject = [this](const NodeRef& ref) { return hasNode(ref) && objecttree::asContainer(node(ref)) != nullptr; };
         std::set<NodeRef> items;
         for (const NodeRef& ref : nodes) {
             const NodeRef item = itemOf(ref);
@@ -303,8 +316,12 @@ namespace curvy {
             }
             if (!isObject(item)) {
                 ++shapes;
-                const std::vector<NodeRef> chain = shapeChainOf(*this, item);
-                removing.insert(removing.end(), chain.begin(), chain.end());
+                if (objecttree::asShapeObject(node(item)) != nullptr) {
+                    removing.push_back(item);
+                } else {
+                    const std::vector<NodeRef> chain = shapeChainOf(*this, item);
+                    removing.insert(removing.end(), chain.begin(), chain.end());
+                }
                 continue;
             }
             if (node(item).hasTag(layerTag)) {
@@ -407,7 +424,7 @@ namespace curvy {
     }
 
     void SketchDocument::setObjectLocked(const NodeRef& object, bool locked) {
-        if (!hasNode(object) || dynamic_cast<const ObjectNode*>(&node(object)) == nullptr) {
+        if (!hasNode(object) || objecttree::asContainer(node(object)) == nullptr) {
             throw std::runtime_error("only a layer or a group can be locked");
         }
         if (objectLocked(object) == locked) {
@@ -508,6 +525,9 @@ namespace curvy {
                 }
             }
             network.connect(after.id, made, 0);
+            if (network.displayNode() == after.id) {
+                network.setDisplayNode(made);   // the end of a shape object's chain
+            }
             return NodeRef(after.scope, made);
         }
 
@@ -645,7 +665,7 @@ namespace curvy {
             if (!document.hasNode(node)) {
                 return NodeRef();
             }
-            if (dynamic_cast<ObjectNode*>(&document.node(node)) != nullptr) {
+            if (objecttree::asContainer(document.node(node)) != nullptr) {
                 try {
                     return objectXformRef(document, node);
                 } catch (const std::runtime_error&) {
@@ -716,7 +736,7 @@ namespace curvy {
     }
 
     std::optional<std::pair<float, float>> SketchDocument::defaultPivot(const NodeRef& from) {
-        const bool isObject = hasNode(from) && dynamic_cast<ObjectNode*>(&node(from)) != nullptr;
+        const bool isObject = hasNode(from) && objecttree::asContainer(node(from)) != nullptr;
         try {
             return pivotCentre(*this, isObject ? from : shapeGeneratorOf(*this, from), isObject);
         } catch (const std::runtime_error&) {
@@ -725,7 +745,7 @@ namespace curvy {
     }
 
     bool SketchDocument::centrePivotIfIdentity(const NodeRef& from) {
-        const bool isObject = hasNode(from) && dynamic_cast<ObjectNode*>(&node(from)) != nullptr;
+        const bool isObject = hasNode(from) && objecttree::asContainer(node(from)) != nullptr;
         const NodeRef owner = isObject ? from : shapeGeneratorOf(*this, from);
         const NodeRef xform = isObject ? objectXformRef(*this, from) : findLocalTransform(*this, owner);
         if (!xform.valid() || !isIdentityTransform(node(xform))) {
@@ -821,7 +841,7 @@ namespace curvy {
             if (!hasNode(from)) {
                 continue;
             }
-            if (dynamic_cast<ObjectNode*>(&node(from)) != nullptr) {
+            if (objecttree::asContainer(node(from)) != nullptr) {
                 if (std::find(visited.begin(), visited.end(), from) != visited.end()) {
                     continue;
                 }
@@ -988,6 +1008,8 @@ namespace curvy {
             }
             const std::uint32_t scope = parent.valid() ? scopeOfSubnet(parent) : 0;
             std::vector<NodeId> order;
+            std::map<std::string, std::string> renames;
+            std::vector<NodeId> copiedIds;
             for (const NodeRef& item : itemsOf(parent)) {
                 order.push_back(item.id);
                 if (copying.count(item) == 0) {
@@ -1008,9 +1030,11 @@ namespace curvy {
                 // The copy's first node is what names it (a shape's generator, the object itself); its last goes into the merge.
                 const NodeRef named(scope, added.front());
                 net->renameNode(named.id, copyName(*net, node(object ? item : shapeOf(*this, item)).name()));
+                renames[node(object ? item : shapeOf(*this, item)).name()] = net->node(named.id).name();
+                copiedIds.insert(copiedIds.end(), added.begin(), added.end());
                 order.push_back(added.back());
                 result.copies.push_back(named);
-                if (!object) {
+                if (!object || objecttree::asShapeObject(node(item)) != nullptr) {
                     ++shapes;
                 } else if (node(item).hasTag(layerTag)) {
                     ++layers;
@@ -1019,6 +1043,10 @@ namespace curvy {
                 }
             }
             objecttree::setMergeInputs(*net, merge, order);
+            // Expressions and parameter paths between items duplicated together read the copies.
+            for (const NodeId id : copiedIds) {
+                net->rewriteReferences(id, renames);
+            }
         }
         // After the merges are set: a shape's new local transform takes the generator's place in what consumes it.
         for (const NodeRef& copy : result.copies) {
@@ -1169,7 +1197,7 @@ namespace curvy {
     }
 
     NodeRef SketchDocument::addStroke(const NodeRef& object, const jitnodes::GeometryHandle& raw, const PathLook& look, const std::string& name) {
-        ObjectNode* owner = hasNode(object) ? dynamic_cast<ObjectNode*>(&node(object)) : nullptr;
+        ObjectNode* owner = hasNode(object) ? objecttree::asContainer(node(object)) : nullptr;
         if (owner == nullptr) {
             throw std::runtime_error("a stroke goes into a layer or a group");
         }
@@ -1180,20 +1208,24 @@ namespace curvy {
             throw std::runtime_error("the input asset '" + look.inputAsset + "' is not installed");
         }
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        Network& net = owner->network();
-        const NodeId pathId = net.addNode(pathGeometryType, net.uniqueName(name.empty() ? "stroke" : name));
+        const std::string chainName = name.empty() ? "stroke" : name;
+        ObjectNode& shape = objecttree::addShapeObject(owner->network(), owner->mergeId(), chainName);
+        Network& net = shape.network();
+        const NodeId pathId = net.addNode(pathGeometryType, shape.name());
         auto keyed = std::make_shared<jitnodes::Geometry>(*raw);
         keyed->setShapeKey(0, net.keyPrefix() + net.node(pathId).uidText());
         net.node(pathId).setGeometryParam(pathGeometryParam, keyed);
         const NodeId last = appendLook(net, pathId, look);
-        std::vector<NodeId> order = objecttree::mergeInputs(net, owner->mergeId());
-        order.push_back(last);
-        objecttree::setMergeInputs(net, owner->mergeId(), order);
+        net.setDisplayNode(last);
         commitGraphEdit(before, "Add Stroke");
-        return NodeRef(scopeOfSubnet(object), last);
+        return NodeRef(scopeOfSubnet(NodeRef(scopeOfSubnet(object), shape.id())), last);
     }
 
-    std::string SketchDocument::strokeAssetOf(const NodeRef& start) const {
+    std::string SketchDocument::strokeAssetOf(const NodeRef& node) const {
+        if (!hasNode(node)) {
+            return std::string();
+        }
+        const NodeRef start = shapeEntryOf(*this, node);
         if (!hasNode(start)) {
             return std::string();
         }
@@ -1242,14 +1274,16 @@ namespace curvy {
     }
 
     NodeRef SketchDocument::addPath(const NodeRef& object, const std::vector<PathPoint>& points, bool closed, bool cubic, const PathLook& look, const std::string& name) {
-        ObjectNode* owner = hasNode(object) ? dynamic_cast<ObjectNode*>(&node(object)) : nullptr;
+        ObjectNode* owner = hasNode(object) ? objecttree::asContainer(node(object)) : nullptr;
         if (owner == nullptr) {
             throw std::runtime_error("a path goes into a layer or a group");
         }
         checkPathPrimitive(points.size(), closed, cubic);
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        Network& net = owner->network();
-        const NodeId pathId = net.addNode(pathGeometryType, net.uniqueName(name.empty() ? "path" : name));
+        const std::string chainName = name.empty() ? "path" : name;
+        ObjectNode& shape = objecttree::addShapeObject(owner->network(), owner->mergeId(), chainName);
+        Network& net = shape.network();
+        const NodeId pathId = net.addNode(pathGeometryType, shape.name());
         jitnodes::Primitive prim;
         prim.count = std::uint32_t(points.size());
         prim.closed = closed;
@@ -1257,11 +1291,9 @@ namespace curvy {
         net.node(pathId).setGeometryParam(pathGeometryParam, makePathGeometry(points, {prim}, net.keyPrefix() + net.node(pathId).uidText()));
 
         const NodeId last = appendLook(net, pathId, look);
-        std::vector<NodeId> order = objecttree::mergeInputs(net, owner->mergeId());
-        order.push_back(last);
-        objecttree::setMergeInputs(net, owner->mergeId(), order);
+        net.setDisplayNode(last);
         commitGraphEdit(before, "Add Path");
-        return NodeRef(scopeOfSubnet(object), last);
+        return NodeRef(scopeOfSubnet(NodeRef(scopeOfSubnet(object), shape.id())), last);
     }
 
     const std::vector<std::string>& shapeTypes() {
@@ -1278,7 +1310,7 @@ namespace curvy {
 
     NodeRef SketchDocument::addShape(const NodeRef& object, const std::string& type, const std::map<std::string, float>& params, const PathLook& look,
                                      const std::string& name) {
-        ObjectNode* owner = hasNode(object) ? dynamic_cast<ObjectNode*>(&node(object)) : nullptr;
+        ObjectNode* owner = hasNode(object) ? objecttree::asContainer(node(object)) : nullptr;
         if (owner == nullptr) {
             throw std::runtime_error("a shape goes into a layer or a group");
         }
@@ -1287,8 +1319,10 @@ namespace curvy {
             throw std::runtime_error("'" + type + "' is not a shape type");
         }
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        Network& net = owner->network();
-        const NodeId shape = net.addNode(type, net.uniqueName(name.empty() ? type : name));
+        const std::string chainName = name.empty() ? type : name;
+        ObjectNode& holder = objecttree::addShapeObject(owner->network(), owner->mergeId(), chainName);
+        Network& net = holder.network();
+        const NodeId shape = net.addNode(type, holder.name());
         jitnodes::Node& generator = net.node(shape);
         for (const auto& [param, value] : params) {
             if (!generator.hasFloat(param)) {
@@ -1303,11 +1337,9 @@ namespace curvy {
             generator.setFloat(param, value);
         }
         const NodeId last = appendLook(net, shape, look);
-        std::vector<NodeId> order = objecttree::mergeInputs(net, owner->mergeId());
-        order.push_back(last);
-        objecttree::setMergeInputs(net, owner->mergeId(), order);
+        net.setDisplayNode(last);
         commitGraphEdit(before, "Add " + title);
-        return NodeRef(scopeOfSubnet(object), last);
+        return NodeRef(scopeOfSubnet(NodeRef(scopeOfSubnet(object), holder.id())), last);
     }
 
     NodeRef SketchDocument::shapeGenerator(const NodeRef& node) const {
@@ -1348,11 +1380,15 @@ namespace curvy {
             }
         }
         const std::string name = net.node(generator.id).name();
+        const bool shown = net.displayNode() == generator.id;
         net.removeNode(generator.id);
         const NodeId pathId = net.addNode(pathGeometryType, net.uniqueName(name));
         net.node(pathId).setGeometryParam(pathGeometryParam, makePathGeometry(points, {prim}, net.keyPrefix() + net.node(pathId).uidText()));
         for (const auto& [user, index] : users) {
             net.connect(pathId, user, index);
+        }
+        if (shown) {
+            net.setDisplayNode(pathId);   // a shape object of the generator alone
         }
         commitGraphEdit(before, "Convert to Path");
         return NodeRef(generator.scope, pathId);
@@ -1377,7 +1413,7 @@ namespace curvy {
 
     NodeRef SketchDocument::drawingTarget(const SelectionModel& selection, bool create) {
         const NodeRef& isolated = selection.isolation();
-        if (isolated.valid() && hasNode(isolated) && dynamic_cast<const ObjectNode*>(&node(isolated)) != nullptr) {
+        if (isolated.valid() && hasNode(isolated) && objecttree::asContainer(node(isolated)) != nullptr) {
             return isolated;
         }
         const NodeRef& active = selection.activeLayer();
