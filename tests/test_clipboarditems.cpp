@@ -263,3 +263,32 @@ TEST_F(ClipboardItemsTest, cutCopiesWhatItRemovesAsOneStepAndLeavesTheLocked) {
     EXPECT_EQ(document_.itemsOf(layerA_), (std::vector<NodeRef>{item(a1_), group_, item(a2_)}));
     EXPECT_TRUE(document_.cutItems({b1_}).text.empty());
 }
+
+TEST_F(ClipboardItemsTest, aKeyedAndDrivenShapeCarriesItsParametersToAnotherDocument) {
+    jitnodes::Node& circleNode = document_.node(generator(a1_));
+    circleNode.setKeyframes("radius", {{0.0, 10.0f, jitnodes::KeyInterp::linear}, {2.0, 30.0f, jitnodes::KeyInterp::linear}});
+    circleNode.setExpression("cy", "50 + time");
+    const std::string text = document_.copyItems({a1_});
+    const std::string nodes = text.substr(text.find("nodes"));
+    for (const char* empty : {"floats: {}", "strings: {}", "inputs: []", "tags: []"}) {
+        EXPECT_EQ(nodes.find(empty), std::string::npos) << empty << " is left out";
+    }
+
+    TestOwner owner;
+    auto& other = *owner.make<curvy::SketchDocument>();
+    other.newBlank("Other", 400.0f, 400.0f);
+    const NodeRef layer = other.addLayer("L");
+    const std::vector<NodeRef> pasted = other.pasteItems(text, layer, 0.0f, 0.0f);
+    ASSERT_EQ(pasted.size(), 1u);
+    const jitnodes::Node& copy = other.node(curvy::shapeOf(other, pasted[0]));
+    EXPECT_EQ(copy.keyframes("radius").size(), 2u);
+    EXPECT_EQ(copy.expression("cy"), "50 + time");
+    EXPECT_EQ(copy.baseFloat("cx"), circleNode.baseFloat("cx"));
+    for (double t : {0.0, 1.0, 2.0}) {
+        document_.setTime(t);
+        other.setTime(t);
+        Box there{};
+        ASSERT_TRUE(curvy::SketchDocument::copiedItemsBounds(other.copyItems({pasted[0]}), there[0], there[1], there[2], there[3]));
+        expectBox(there, boxOf({a1_}), "the same shape at the same time");
+    }
+}

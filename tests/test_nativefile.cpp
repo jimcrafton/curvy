@@ -1,7 +1,12 @@
+#include "curvy/document/selectionmodel.h"
 #include "curvy/document/sketchdocument.h"
 
 #include "testowner.h"
 #include "testsupport.h"
+
+#include <jitnodes/graph/network.h>
+#include <jitnodes/graph/serialize.h>
+#include <jitnodes/graph/subnet.h>
 
 #include <filesystem>
 #include <fstream>
@@ -229,4 +234,135 @@ TEST_F(NativeFile, TheParameterTagsAPersonAddedAreSavedAndTheDeclaredOnesAreNot)
     EXPECT_EQ((std::vector<std::string>{"unit:0.01", "hot"}), back.paramTags("sx"));
     EXPECT_EQ((std::vector<std::string>{"group:color", "channel:r"}), back.paramTags("mine"));
     EXPECT_TRUE(back.paramTags("sy") == std::vector<std::string>{"unit:0.01"});
+}
+
+namespace {
+
+    std::string readText(const std::string& path) {
+        std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
+        std::ostringstream buffer;
+        buffer << in.rdbuf();
+        return buffer.str();
+    }
+
+    void expectSamePicture(const jitnodes::GeometryHandle& a, const jitnodes::GeometryHandle& b, double time) {
+        ASSERT_TRUE(a && b) << "at " << time;
+        ASSERT_EQ(a->pointCount(), b->pointCount()) << "at " << time;
+        ASSERT_EQ(a->primitiveCount(), b->primitiveCount()) << "at " << time;
+        for (std::size_t i = 0; i < a->pointCount(); ++i) {
+            EXPECT_EQ(a->x()[i], b->x()[i]) << "point " << i << " at " << time;
+            EXPECT_EQ(a->y()[i], b->y()[i]) << "point " << i << " at " << time;
+        }
+    }
+
+    // A layer of four circles: one at its defaults, one with a keyed radius, one with an expression, one drawn through an asset whose
+    // parameter stays at the asset's default.
+    void buildMixedDocument(SketchDocument& document) {
+        jitnodes::Network rig(1);
+        const jitnodes::NodeId sub = rig.addNode("subnet", "scaleRig");
+        jitnodes::Network& inner = dynamic_cast<jitnodes::SubnetNode&>(rig.node(sub)).network();
+        const jitnodes::NodeId in = inner.addNode("subnetInput", "in");
+        const jitnodes::NodeId xf = inner.addNode("transform", "xf");
+        inner.connect(in, xf);
+        inner.setDisplayNode(xf);
+        rig.node(sub).addSpareFloat("gain", 0.5f);
+        inner.node(xf).setExpression("sx", "parent.gain * 2");
+        jitnodes::registerAsset(jitnodes::saveAsset(rig, sub, "nativeFileScaleAssetT"));
+
+        const newui::Color red(1.0f, 0.0f, 0.0f, 1.0f);
+        const curvy::NodeRef layer = document.addLayer("L");
+        document.addCircle(layer, 50.0f, 50.0f, 10.0f, red);
+        const curvy::NodeRef keyed = curvy::shapeOf(document, document.addCircle(layer, 100.0f, 50.0f, 10.0f, red));
+        document.node(keyed).setKeyframes("radius", {{0.0, 10.0f, jitnodes::KeyInterp::linear}, {2.0, 30.0f, jitnodes::KeyInterp::linear}});
+        const curvy::NodeRef driven = curvy::shapeOf(document, document.addCircle(layer, 150.0f, 50.0f, 10.0f, red));
+        document.node(driven).setExpression("cy", "50 + time * 4");
+        const curvy::NodeRef scaled = curvy::shapeOf(document, document.addCircle(layer, 200.0f, 50.0f, 10.0f, red));
+        jitnodes::Network& net = document.networkOf(scaled.scope);
+        for (const jitnodes::NodeId id : net.nodeIds()) {
+            if (net.node(id).inputCount() > 0 && net.inputOf(id, 0) == scaled.id) {
+                const jitnodes::NodeId asset = net.addNode("nativeFileScaleAssetT", "scale");
+                net.connect(scaled.id, asset);
+                net.connect(asset, id, 0);
+                break;
+            }
+        }
+    }
+}
+
+TEST_F(NativeFile, SaveLoadSaveGivesTheSameTextAndTheSamePicture) {
+    buildMixedDocument(saved_);
+    ASSERT_TRUE(saved_.save(file_));
+    const std::string first = text();
+    EXPECT_NE(first.find("nativeFileScaleAssetT"), std::string::npos) << "the asset is embedded";
+
+    TestOwner owner;
+    auto& loaded = *owner.make<SketchDocument>();
+    ASSERT_TRUE(loaded.load(file_)) << loaded.lastError();
+    const std::string again = curvytest::tempFile("curvy_test_native_again.curvy").u8string();
+    ASSERT_TRUE(loaded.save(again));
+    EXPECT_EQ(readText(again), first);
+    std::filesystem::remove(std::filesystem::u8path(again));
+
+    for (double t : {0.0, 1.0, 2.5}) {
+        saved_.setTime(t);
+        loaded.setTime(t);
+        expectSamePicture(saved_.artwork(), loaded.artwork(), t);
+    }
+}
+
+TEST_F(NativeFile, EachShapesNodesAreOneLineAndEmptySectionsAreLeftOut) {
+    buildMixedDocument(saved_);
+    ASSERT_TRUE(saved_.save(file_));
+    const std::string content = text();
+    for (const char* empty : {"floats: {}", "strings: {}", "inputs: []", "tags: []", "geometries: {}"}) {
+        EXPECT_EQ(content.find(empty), std::string::npos) << empty << " is left out";
+    }
+    const std::size_t circle = content.find("type: \"circle\"");
+    ASSERT_NE(circle, std::string::npos);
+    const std::size_t lineEnd = content.find('\n', circle);
+    EXPECT_LT(content.find("radius:", circle), lineEnd) << "a node's record is one line";
+    EXPECT_EQ(content.find("\n" + std::string(30, ' ')), std::string::npos) << "no deep indentation";
+    std::size_t fpsKeys = 0;
+    for (std::size_t at = content.find("fps:"); at != std::string::npos; at = content.find("fps:", at + 1)) {
+        ++fpsKeys;
+    }
+    EXPECT_LE(fpsKeys, 2u) << "the root graph's and the embedded asset's, not one per shape";
+}
+
+TEST(NativeFileNodeTypes, EveryNodeTypeReadsBackAtItsDefaultsWhenTheyAreLeftOut) {
+    TestOwner owner;
+    owner.make<SketchDocument>()->newBlank("Types", 100.0f, 100.0f);   // registers curvy's node types
+    std::size_t checked = 0;
+    for (const std::string& type : jitnodes::NodeRegistry::instance().typeNames()) {
+        jitnodes::Network net(1);
+        jitnodes::NodeId id = jitnodes::invalidNodeId;
+        try {
+            id = net.addNode(type, "n");
+        } catch (const std::exception&) {
+            continue;
+        }
+        const std::unique_ptr<jitnodes::Node> fresh = jitnodes::NodeRegistry::instance().create(type);
+        jitnodes::Network loaded(1);
+        try {
+            jitnodes::loadNetwork(loaded, jitnodes::saveNetwork(net));
+        } catch (const std::exception& problem) {
+            ADD_FAILURE() << type << ": " << problem.what();
+            continue;
+        }
+        const jitnodes::Node& back = loaded.node(id);
+        EXPECT_EQ(back.floatNames(), fresh->floatNames()) << type;
+        EXPECT_EQ(back.stringNames(), fresh->stringNames()) << type;
+        for (const std::string& name : fresh->floatNames()) {
+            EXPECT_TRUE(back.hasFloat(name) && back.baseFloat(name) == fresh->baseFloat(name)) << type << "." << name;
+        }
+        for (const std::string& name : fresh->stringNames()) {
+            EXPECT_TRUE(back.hasString(name) && back.getString(name) == fresh->getString(name)) << type << "." << name;
+        }
+        ++checked;
+    }
+    EXPECT_GT(checked, 80u);
+    for (const char* type : {"curvyObject", "curvyFill", "curvyStroke", "curvyRender"}) {
+        EXPECT_TRUE(jitnodes::NodeRegistry::instance().has(type)) << type;
+    }
+    std::printf("  %zu node types read back at their defaults\n", checked);
 }

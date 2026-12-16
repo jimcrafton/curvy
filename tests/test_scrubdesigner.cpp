@@ -8,6 +8,7 @@
 #include "curvy/ui/workspace/scrubscontroller.h"
 
 #include <newui/rootview.h>
+#include <newui/uiinputmanager.h>
 
 #include <gtest/gtest.h>
 
@@ -218,4 +219,28 @@ TEST_F(ScrubDesignerTest, useScrubsMakesASetTheOneInUseAsSaveDoes) {
     set.resetAll();
     controller().useScrubs(set);
     EXPECT_FALSE(std::filesystem::exists(folder_ / "scrubs.json5")) << "no overrides: no file";
+}
+
+TEST_F(ScrubDesignerTest, backspaceInTheDesignersKeyFieldIsTheFieldsWhileTheCanvasHasTheMainWindowsFocus) {
+    window().newDocument("Keys", 612.0f, 792.0f);
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef layer = document.addLayer();
+    const curvy::NodeRef circle = document.addCircle(layer, 100.0f, 100.0f, 30.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+    window().graph().selectionModel().set(document.itemOf(circle));
+    window().runCommand("tool.select");
+    frame_.rootView().setFocusedSubView(&window().canvas());
+
+    curvy::ScrubDesigner& designer = open();
+    newui::RootView* root = designer.preview().rootView();
+    ASSERT_NE(root, nullptr);
+    ASSERT_NE(root, &frame_.rootView()) << "the designer is a window of its own";
+    auto* keyField = dynamic_cast<newui::SubView*>(designer.findView("entryKey"));
+    ASSERT_NE(keyField, nullptr);
+    root->setFocusedSubView(keyField);
+
+    newui::UIInputManager& input = newui::UIInputManager::instance();
+    EXPECT_FALSE(input.routeHotkeyDown(root, 0, newui::vkBackSpace)) << "the key goes on to the field";
+    EXPECT_FALSE(input.routeHotkeyDown(root, 0, newui::vkDelete));
+    EXPECT_TRUE(document.hasNode(circle)) << "the canvas selection is not deleted";
+    EXPECT_FALSE(window().graph().selectionModel().empty());
 }

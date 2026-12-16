@@ -49,6 +49,11 @@ class CurvyCase(AppTestCase):
         self.app.wait_until(lambda: "running..." not in self.app.text_of("pyConsoleOutput"), "the script to finish", timeout)
         self.app.wait_idle()
 
+    def press_alt_f4(self):
+        """Alt+F4 to the app's main window (key_raw refuses it if the app is not in front: a stray one once closed Visual Studio)."""
+        self.app.bring_to_front()
+        self.app.key_raw("alt+f4")
+
     def ring_open(self):
         return self.app.find("radialMenu").visible
 

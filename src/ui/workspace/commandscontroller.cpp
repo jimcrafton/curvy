@@ -66,14 +66,14 @@ namespace curvy {
             if (!UIInputManager::inWindowOf(target, frame_.rootView())) {
                 return SyncReturn(SyncReturn::Ignored);
             }
-            contexts = activeContexts();
+            contexts = activeContexts(target);
             return SyncReturn(SyncReturn::Handled);
         });
         connect(input.keyClaimed, [this](UIInputManager&, const View* target, std::uint32_t mask, std::uint32_t key, bool& claimed) {
             if (!UIInputManager::inWindowOf(target, frame_.rootView())) {
                 return SyncReturn(SyncReturn::Ignored);
             }
-            const std::vector<ActionContext> contexts = activeContexts();
+            const std::vector<ActionContext> contexts = activeContexts(target);
             if (contexts.size() == 1 && (contexts.front() == ActionContext("canvas") || contexts.front() == ActionContext("trace"))) {
                 canvasClaimsKey.syncCallFirst(*this, mask, key, claimed);
             }
@@ -214,7 +214,17 @@ namespace curvy {
 
     // The most specific contexts the key goes to. A text control with the focus gets its own undo (single-line panel fields commit to the document as
     // they change, but they are text controls too and keep their own undo); the canvas and graph only count while they have the focus.
-    std::vector<ActionContext> CommandsController::activeContexts() {
+    std::vector<ActionContext> CommandsController::activeContexts(const View* target) {
+        const RootView* root = target == nullptr ? nullptr : dynamic_cast<const RootView*>(target);
+        if (target != nullptr && root == nullptr) {
+            root = target->rootView();
+        }
+        if (root != nullptr && root != &frame_.rootView()) {   // a window the main one owns: only its own focus counts
+            if (dynamic_cast<const TextControl*>(root->focusedSubView()) != nullptr) {
+                return {ActionContext("textInput")};
+            }
+            return {};
+        }
         bool ring = false;
         ringOpen.syncCallFirst(*this, ring);
         if (ring) {

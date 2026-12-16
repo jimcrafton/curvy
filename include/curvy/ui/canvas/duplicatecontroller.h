@@ -45,7 +45,7 @@ namespace curvy {
         bool tracking_ = false;
         bool selecting_ = false;
         std::vector<NodeRef> copies_;
-        std::vector<NodeRef> selected_;                          // the selection's items right after the copies were selected
+        std::vector<NodeRef> selected_;                          // the items selected right after the copies were (itemOf each)
         std::vector<std::map<std::string, float>> transforms_;   // each copy's transform when last checked
         std::size_t depth_ = 0;                                  // the undo depth when last checked
         float dx_ = 0.0f;                                        // the copies' offset from their originals

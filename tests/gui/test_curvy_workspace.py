@@ -65,12 +65,12 @@ class Closing(CurvyCase):
         self.assertEqual(0, self.exit_code())
 
     def test_closing_with_nothing_open_exits_cleanly(self):
-        self.app.key_raw("alt+f4")
+        self.press_alt_f4()
         self.wait_exit()
 
     def test_closing_an_unmodified_document_exits_cleanly(self):
         self.new_a4()
-        self.app.key_raw("alt+f4")
+        self.press_alt_f4()
         self.wait_exit()
 
 

@@ -17,9 +17,16 @@ namespace curvy {
 
         bool same(float a, float b) { return std::abs(a - b) <= kTolerance * std::max(1.0f, std::max(std::abs(a), std::abs(b))); }
 
-        std::vector<NodeRef> sorted(std::vector<NodeRef> refs) {
-            std::sort(refs.begin(), refs.end());
-            return refs;
+        // The items a selection stands for: a shape object picked whole or by a node inside it is the same item.
+        std::vector<NodeRef> itemsOf(SketchDocument& document, const std::vector<NodeRef>& refs) {
+            std::vector<NodeRef> items;
+            for (const NodeRef& ref : refs) {
+                const NodeRef item = document.hasNode(ref) ? document.itemOf(ref) : NodeRef();
+                items.push_back(item.valid() ? item : ref);
+            }
+            std::sort(items.begin(), items.end());
+            items.erase(std::unique(items.begin(), items.end()), items.end());
+            return items;
         }
     }
 
@@ -35,7 +42,7 @@ namespace curvy {
             return SyncReturn(SyncReturn::Ignored);
         });
         connect(selection_.onChanged, [this](newui::Model&) {
-            if (tracking_ && !selecting_ && sorted(selection_.items()) != selected_) {
+            if (tracking_ && !selecting_ && itemsOf(document_, selection_.items()) != selected_) {
                 forget();
             }
             return SyncReturn(SyncReturn::Ignored);
@@ -43,7 +50,7 @@ namespace curvy {
     }
 
     std::optional<std::pair<float, float>> DuplicateController::repeatOffset() const {
-        if (!tracking_ || document_.undoStack().depth() != depth_ || sorted(selection_.items()) != selected_) {
+        if (!tracking_ || document_.undoStack().depth() != depth_ || itemsOf(document_, selection_.items()) != selected_) {
             return std::nullopt;
         }
         return std::make_pair(dx_, dy_);
@@ -63,7 +70,7 @@ namespace curvy {
         selection_.selectNodes(result.copies, SelectionModel::Combine::Replace);
         selecting_ = false;
         copies_ = result.copies;
-        selected_ = sorted(selection_.items());
+        selected_ = itemsOf(document_, selection_.items());
         dx_ = dx;
         dy_ = dy;
         depth_ = document_.undoStack().depth();
@@ -77,7 +84,7 @@ namespace curvy {
             return;
         }
         copies_ = copies;
-        selected_ = sorted(selection_.items());
+        selected_ = itemsOf(document_, selection_.items());
         dx_ = dx;
         dy_ = dy;
         depth_ = document_.undoStack().depth();

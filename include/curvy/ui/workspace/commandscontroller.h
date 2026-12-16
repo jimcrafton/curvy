@@ -82,7 +82,8 @@ namespace curvy {
         // The Action of a command, null when there is none.
         newui::Action* actionFor(const std::string& command);
         std::string keyMapPath() const;
-        std::vector<newui::ActionContext> activeContexts();
+        // The contexts of a key sent to target, a view of the main window or of a window it owns.
+        std::vector<newui::ActionContext> activeContexts(const newui::View* target);
 
         newui::Frame& frame_;
         WorkspaceModel& model_;

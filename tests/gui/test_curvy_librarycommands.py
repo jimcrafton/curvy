@@ -26,7 +26,7 @@ class LibraryCommandCase(publish.LibraryPublishCase):
         if not os.path.exists(path):
             return []
         with open(path, encoding="utf-8") as f:
-            return re.findall(r'"type":\s*"subnet",\s*"name":\s*"([^"]*)"', f.read())
+            return re.findall(r'"?type"?:\s*"subnet",\s*"?name"?:\s*"([^"]*)"', f.read())
 
     def select_the_subnet(self):
         self.app.click_at(self.app.find("graphNodes").center)

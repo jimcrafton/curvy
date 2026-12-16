@@ -2990,3 +2990,20 @@ TEST(ScriptModule, theTimelineModuleWorksThroughTheScriptTimelineInterface) {
     curvy::clearScriptTimelineHost(&host);
     EXPECT_FALSE(runOn(document, "curvy.timeline.mode()").ok) << "the host is cleared";
 }
+
+TEST(ScriptModule, pointsOfAShapeObjectAreThoseOfItsShape) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Points", 200.0f, 200.0f);
+    const auto result = runOn(document,
+                              "layer = doc.add_layer()\n"
+                              "r = layer.add_rect(10, 10, 40, 20)\n"
+                              "item = layer.items[0]\n"
+                              "print(item.is_shape, doc.points(item) == doc.points(r), len(doc.points(item)))\n"
+                              "try:\n"
+                              "    doc.points(layer)\n"
+                              "except RuntimeError as e:\n"
+                              "    print('refused')\n");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "True True 24\nrefused\n");
+}

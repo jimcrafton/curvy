@@ -391,3 +391,36 @@ TEST_F(LibraryWorkspaceTest, restoreDefaultPutsTheShippedAssetBackAndUpdateStrok
     window().runCommand("library.restoreDefault");
     EXPECT_FALSE(window().libraryGraphShown()) << "restoring needs the library graph";
 }
+
+TEST_F(LibraryWorkspaceTest, selectingInsideALibrarySubnetLeavesTheOutlineOfTheDocumentAlone) {
+    curvy::StrokeData stroke;
+    for (int i = 0; i <= 80; ++i) {
+        curvy::InputSample sample;
+        sample.x = 100.0 + 5.0 * double(i);
+        sample.y = 300.0;
+        sample.time = 0.001 * double(i);
+        sample.pen = true;
+        stroke.samples.push_back(sample);
+    }
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef layer = document.addLayer();
+    curvy::SketchDocument::PathLook look;
+    look.inputAsset = "inputSpeedToWidth";
+    const curvy::NodeRef drawn = document.addStroke(layer, curvy::InputAttributePipeline::standard().build(stroke), look);
+    window().graph().selectionModel().set(document.itemOf(drawn));
+    frame_.rootView().updateLayout();
+
+    window().runCommand("library.show");
+    const curvy::NodeRef subnet = window().libraryDocument()->openAsset("inputSpeedToWidth");
+    ASSERT_TRUE(subnet.valid());
+    window().graph().selectionModel().set(subnet);
+    ASSERT_NO_THROW(window().graph().enter(subnet)) << "the outline walks the document, not the library the selection is in";
+    const std::uint32_t scope = window().libraryDocument()->scopeOfSubnet(subnet);
+    jitnodes::Network* inner = window().libraryDocument()->node(subnet).childNetwork();
+    for (const jitnodes::NodeId id : inner->nodeIds()) {
+        ASSERT_NO_THROW(window().graph().selectionModel().set(curvy::NodeRef(scope, id)));
+        frame_.rootView().updateLayout();
+    }
+    window().runCommand("library.back");
+    EXPECT_TRUE(document.hasNode(drawn));
+}

@@ -1,5 +1,20 @@
 # Native file format: `.curvy` (design note, 2026-11-06)
 
+**Smaller files (2026-12-16, DG-43, file version stays 4).** The text is still JSON5 and diffable, written by jitnodes' `tidyJson5`
+(`jitnodes/core/tidyJson.h`), which the graph, clips, asset definitions, the clipboard (`curvy-items 1`) and the settings, key map and ring
+files use too: an object or array on one line when it fits in 120 columns from its indent, each node's record on one line however long, long
+arrays of numbers or strings packed, two-space indent, unquoted keys. Left out because the reader restores them: a parameter equal to its node
+type's default (an asset's: its definition's) unless keyed or expression-driven, empty `floats` / `strings` / `inputs` / `tags` /
+`geometries`, and a subnet graph's `fps` equal to its parent's. Changing a node type's default therefore changes files that left it out (jitnodes
+`docs/design.md`). Older files read as before. The repo's files were resaved and draw identically: largeDocument 13.3 -> 4.9 MB,
+lots-o-shapes 5.2 -> 1.8 MB, 1-strokecurvy 303 -> 101 KB (58-67% smaller; three quarters of the old size was indentation). Load profile
+(`ShapeObjectPerf.DISABLED_whereALoadsTimeGoes`): json5 parsing is 3-5% of load plus first cook (numbers at most 1%), building the nodes
+82-89%. Tests: `NativeFile.SaveLoadSaveGivesTheSameTextAndTheSamePicture`, `NativeFile.EachShapesNodesAreOneLineAndEmptySectionsAreLeftOut`,
+`NativeFileNodeTypes.*`, `ClipboardItemsTest.aKeyedAndDrivenShapeCarriesItsParametersToAnotherDocument`; jitnodes `tidyJson*`,
+`savedNodesLeaveOutDefaultsAndEmptySections`, `aSubnetLeavesOutAnFpsEqualToItsParents`, `assetParametersAtTheirDefault*`,
+`anOlderAssetVersionsLeftOutParametersReadAsThatVersionsDefaults`, `everyNodeTypeReadsBackAtItsDefaultsWhenTheyAreLeftOut`,
+`clipsLeaveOutDefaultsAndPasteIntoAnotherGraph`.
+
 **Bezier keys (2026-12-02, AN-04, additive, file version stays 3).** A key in a graph node's `keyframes` may have `interp: "bezier"` and
 the handle fields `tangent: "auto"`, `inSlope`, `inInfluence`, `outSlope`, `outInfluence` (slopes in value per second, influences 0..1
 of the segment). Each is written only when it differs from a new key's (free, slopes 0, influences 1/3), so a file without bezier keys is
@@ -63,7 +78,7 @@ chunk holding the graph text). Problems with SVG as the native file:
 ## The format
 
 One UTF-8 text file, JSON5, extension `.curvy`. JSON5 because newui already parses it for `.newui` files, it allows unquoted keys, comments and trailing commas, and a person can
-open it. Writers emit it deterministically (sorted keys where the model is a map, fixed order otherwise, two-space indent, **one node per line**) so a version-control diff of
+open it. Writers emit it deterministically (sorted keys where the model is a map, fixed order otherwise, two-space indent, **one node per line**; since DG-43 `tidyJson5`) so a version-control diff of
 two saves shows only what changed.
 
 ```json5

@@ -27,6 +27,7 @@ target_compile_options(jitnodes PRIVATE /utf-8)
 # jitnodes' own test suite, built here at C++17 (jitnodes itself builds as C++20).
 add_executable(jitnodesTests ${JITNODES_DIR}/tests/testMain.cpp)
 target_link_libraries(jitnodesTests PRIVATE jitnodes::jitnodes)
+target_include_directories(jitnodesTests SYSTEM PRIVATE ${JITNODES_DIR}/3rdparty/json5/include)
 target_compile_definitions(jitnodesTests PRIVATE JITNODES_SOURCE_DIR="${JITNODES_DIR}")
 add_test(NAME jitnodesTests COMMAND jitnodesTests)
 

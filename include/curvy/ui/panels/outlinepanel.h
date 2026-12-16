@@ -56,6 +56,7 @@ namespace curvy {
     private:
         void layoutAll();
         void showSelection();
+        bool ownsSelection() const;
         void treeSelectionChanged();
         void say(const std::string& text);
         newui::ToolbarButton* button(const char* name, const char* icon, const char* text);

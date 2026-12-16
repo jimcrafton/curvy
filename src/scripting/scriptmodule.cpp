@@ -1496,7 +1496,7 @@ namespace curvy {
                      "starts with a fill, stroke or transform.")
                 .def("points", [](const ScriptDocument& d, const py::object& node) { return pointListOf(d.get().outlinePoints(refOf(d.get(), node))); },
                      py::arg("node"),
-                     "The (x, y) points of a path: every anchor and handle of a curve. `node` is any node of the path's chain. For a live generator "
+                     "The (x, y) points of a path: every anchor and handle of a curve. `node` is any node of the path's chain, or its shape object. For a live generator "
                      "shape (add_rect and the like) the points it makes now, to read only: doc.to_path makes them editable.")
                 .def("to_path", [](const ScriptDocument& d, const py::object& node) { return wrapNode(d.get(), d.get().convertToPath(refOf(d.get(), node))); },
                      py::arg("node"),

@@ -572,8 +572,9 @@ namespace curvy {
         // generator was, under the generator's name, as one undo step "Convert to Path"; its points can then be edited. Returns the path node.
         // Throws std::runtime_error, changing nothing, when `node`'s chain starts with no generator of shapeTypes.
         NodeRef convertToPath(const NodeRef& node);
-        // The points of the outline `node`'s chain starts with: a path's (pathPoints), or what its generator makes now (read only).
-        std::vector<PathPoint> outlinePoints(const NodeRef& node);
+        // The points of the outline `item`'s chain starts with (a shape object: its shape's): a path's (pathPoints), or what its generator
+        // makes now (read only).
+        std::vector<PathPoint> outlinePoints(const NodeRef& item);
         // The `geometry` node that feeds `node` along input 0 (the node itself when it is one); an invalid ref when there is none.
         NodeRef pathNodeOf(const NodeRef& node) const;
         // Points of a `geometry` node, all primitives in order.

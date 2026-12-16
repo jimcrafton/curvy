@@ -5,6 +5,7 @@
 #include <jitnodes/graph/network.h>
 #include <jitnodes/jit/kernel.h>
 #include <jitnodes/graph/subnet.h>
+#include <json5/json5_input.hpp>
 
 #include <gtest/gtest.h>
 
@@ -13,7 +14,11 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <cctype>
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <map>
 #include <string>
 #include <vector>
@@ -584,4 +589,136 @@ TEST(ShapeObjectPerf, DISABLED_theLargeSampleDocumentForComparison) {
     ASSERT_TRUE(document.artwork());
     const double cookMs = msSince(t);
     std::printf("\n[perf] largeDocument.curvy: %zu nodes, load %.0f ms, first cook %.1f ms\n", countNodes(document, document.network()), loadMs, cookMs);
+}
+
+namespace {
+
+    std::string fileText(const std::string& path) {
+        std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
+        std::ostringstream buffer;
+        buffer << in.rdbuf();
+        return buffer.str();
+    }
+
+    // The text with every number outside a string turned into 0: the same structure for the parser, without the digits to convert.
+    std::string numbersZeroed(const std::string& text, std::size_t& numbers, std::size_t& digits) {
+        std::string out;
+        out.reserve(text.size());
+        bool inString = false;
+        for (std::size_t i = 0; i < text.size(); ++i) {
+            const char c = text[i];
+            if (inString) {
+                out += c;
+                if (c == '\\' && i + 1 < text.size()) {
+                    out += text[++i];
+                } else if (c == '"') {
+                    inString = false;
+                }
+                continue;
+            }
+            if (c == '"') {
+                inString = true;
+                out += c;
+                continue;
+            }
+            const bool starts = std::isdigit(static_cast<unsigned char>(c)) || ((c == '-' || c == '.') && i + 1 < text.size() &&
+                                                                               std::isdigit(static_cast<unsigned char>(text[i + 1])));
+            const bool inName = !out.empty() && (std::isalnum(static_cast<unsigned char>(out.back())) || out.back() == '_');
+            if (starts && !inName) {
+                std::size_t end = i;
+                while (end < text.size() && (std::isdigit(static_cast<unsigned char>(text[end])) || std::strchr("+-.eE", text[end]) != nullptr)) {
+                    ++end;
+                }
+                ++numbers;
+                digits += end - i;
+                out += '0';
+                i = end - 1;
+                continue;
+            }
+            out += c;
+        }
+        return out;
+    }
+
+    double parseMs(const std::string& text) {
+        std::vector<double> times;
+        for (int run = 0; run < 3; ++run) {
+            json5::document doc;
+            const Clock::time_point t = Clock::now();
+            EXPECT_FALSE(json5::from_string(text, doc));
+            times.push_back(msSince(t));
+        }
+        return median(times);
+    }
+
+    // DG-43: the load of a file split into reading the bytes, json5 parsing (and how much of that the numbers take), building the document
+    // from the parsed value (load minus reading and parsing), and the first cook.
+    void profileLoad(const std::string& label, const std::string& path) {
+        Clock::time_point t = Clock::now();
+        const std::string text = fileText(path);
+        const double readMs = msSince(t);
+        std::size_t numbers = 0, digits = 0;
+        const std::string zeroed = numbersZeroed(text, numbers, digits);
+        const double parse = parseMs(text);
+        const double parseZeroed = parseMs(zeroed);
+        std::vector<double> loads, cooks;
+        for (int run = 0; run < 3; ++run) {
+            TestOwner owner;
+            auto& document = *owner.make<curvy::SketchDocument>();
+            t = Clock::now();
+            ASSERT_TRUE(document.load(path)) << document.lastError();
+            loads.push_back(msSince(t));
+            t = Clock::now();
+            ASSERT_TRUE(document.artwork());
+            cooks.push_back(msSince(t));
+        }
+        const double load = median(loads);
+        const double build = load - readMs - parse;
+        std::printf("\n[perf] %s: %.1f MB, %zu numbers (%.1f MB of digits)\n", label.c_str(), double(text.size()) / 1048576.0, numbers,
+                    double(digits) / 1048576.0);
+        std::printf("[perf]   load %.0f ms = read %.0f + json5 parse %.0f (numbers %.0f of it) + build nodes %.0f | first cook %.0f ms\n", load, readMs,
+                    parse, parse - parseZeroed, build, median(cooks));
+        std::printf("[perf]   of load + cook: parse %.0f%% (numbers %.0f%%), build %.0f%%, cook %.0f%%\n", 100.0 * parse / (load + median(cooks)),
+                    100.0 * (parse - parseZeroed) / (load + median(cooks)), 100.0 * build / (load + median(cooks)),
+                    100.0 * median(cooks) / (load + median(cooks)));
+        std::fflush(stdout);
+    }
+}
+
+TEST(ShapeObjectPerf, DISABLED_whereALoadsTimeGoes) {
+    profileLoad("largeDocument.curvy", (std::filesystem::path(__FILE__).parent_path() / "data" / "largeDocument.curvy").u8string());
+
+    curvy::SketchDocument::PathLook look;
+    look.hasFill = false;
+    look.hasStroke = true;
+    look.strokeWidth = 3.0f;
+    const std::filesystem::path path = std::filesystem::temp_directory_path() / "curvyPerf-loadStrokes.curvy";
+    {
+        TestOwner owner;
+        auto& document = *owner.make<curvy::SketchDocument>();
+        document.newBlank("Strokes", 4000.0f, 4000.0f);
+        std::vector<NodeRef> layers;
+        for (int i = 0; i < 10; ++i) {
+            layers.push_back(document.addLayer());
+        }
+        for (std::size_t i = 0; i < 10000; ++i) {
+            const float x = float(i % 100) * 40.0f;
+            const float y = float(i / 100) * 4.0f;
+            std::vector<curvy::SketchDocument::PathPoint> controls;
+            for (int k = 0; k < 25; ++k) {
+                controls.push_back({x + float(k) * 1.2f, y + 6.0f * float(std::sin(k * 0.4)), 1.0f});
+            }
+            document.addPath(layers[i % layers.size()], controls, false, true, look, "Freehand Path");
+            if (i % 500 == 499) {
+                document.undoStack().clear();
+            }
+        }
+        ASSERT_TRUE(document.save(path.u8string())) << document.lastError();
+    }
+    profileLoad("10k freehand strokes", path.u8string());
+    if (std::getenv("CURVY_PERF_KEEP") != nullptr) {
+        std::printf("[perf] kept %s\n", path.u8string().c_str());
+    } else {
+        std::filesystem::remove(path);
+    }
 }

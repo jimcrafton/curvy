@@ -111,8 +111,8 @@ namespace curvy {
                     addDocumentItems(document, selection, item, depth + 1, rows);
                     continue;
                 }
-                const std::vector<NodeRef> chain = selection.chainOf(item);
-                const NodeRef shape = selection.find(SelectionModel::Role::Shape, item);
+                const std::vector<NodeRef> chain = shapeChainOf(document, item);
+                const NodeRef shape = findInShape(document, SelectionModel::Role::Shape, item);
                 row.kind = OutlineRow::Kind::Shape;
                 row.node = shape.valid() ? shape : item;
                 row.text = document.node(row.node).name();

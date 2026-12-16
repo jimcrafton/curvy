@@ -91,7 +91,7 @@ class Docks(CurvyCase):
 
         self.new_a4()
         self.toggle_properties()                                 # one change this session: the right area
-        self.app.key_raw("alt+f4")
+        self.press_alt_f4()
         self.app.wait_until(lambda: not self.app.running, "the app to exit", timeout=10)
         with open(self.settings_file) as f:
             saved = f.read()
@@ -154,7 +154,7 @@ class Docks(CurvyCase):
         screen_width = ctypes.windll.user32.GetSystemMetrics(0)
         self.app.wait_until(lambda: self.app.find("rootview").w > 1100, "the window to be maximized", timeout=10)
         self.assertGreater(self.app.find("rootview").w, screen_width * 0.9, "it fills the screen it is on")
-        self.app.key_raw("alt+f4")
+        self.press_alt_f4()
         self.app.wait_until(lambda: not self.app.running, "the app to exit", timeout=10)
         with open(self.settings_file) as f:
             text = f.read()

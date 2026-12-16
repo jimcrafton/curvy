@@ -6,6 +6,7 @@
 #include "curvy/document/rendernode.h"
 
 #include <jitnodes/graph/serializeValue.h>
+#include <jitnodes/core/tidyJson.h>
 #include <json5/json5.hpp>
 #include <json5/json5_builder.hpp>
 #include <json5/json5_input.hpp>
@@ -1588,17 +1589,14 @@ namespace curvy {
             }
             step(taskProgress_, 0.05f);
 
-            b["graph"] = jitnodes::saveNetworkValue(b, network(), true, true);
+            b["graph"] = jitnodes::saveNetworkValue(b, network(), true);
             b.pop();
             step(taskProgress_, 0.5f);
 
-            json5::writer_params params;
-            std::ostringstream os;
-            os << std::setprecision(9);
-            json5::to_stream(os, out, params);
+            const std::string text = jitnodes::tidyJson5(out);
             step(taskProgress_, 0.85f);
 
-            if (!writeAtomically(path, os.str())) {
+            if (!writeAtomically(path, text)) {
                 lastError_ = "the file could not be written";
                 return false;
             }

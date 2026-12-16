@@ -1,5 +1,6 @@
 #include "curvy/services/ringset.h"
 
+#include <jitnodes/core/tidyJson.h>
 #include <json5/json5.hpp>
 #include <json5/json5_builder.hpp>
 #include <json5/json5_input.hpp>
@@ -551,10 +552,7 @@ namespace curvy {
             b["userRings"] = b.pop();
         }
         b.pop();
-        json5::writer_params params;
-        std::ostringstream os;
-        json5::to_stream(os, out, params);
-        return os.str();
+        return jitnodes::tidyJson5(out);
     }
 
     std::string RingSet::toText() const {
@@ -577,10 +575,7 @@ namespace curvy {
         }
         b["rings"] = b.pop();
         b.pop();
-        json5::writer_params params;
-        std::ostringstream os;
-        json5::to_stream(os, out, params);
-        return os.str();
+        return jitnodes::tidyJson5(out);
     }
 
     void RingSet::overridesFromText(const std::string& source) {

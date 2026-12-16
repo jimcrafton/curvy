@@ -295,8 +295,13 @@ namespace curvy {
         return std::nullopt;
     }
 
+    bool OutlinePanel::ownsSelection() const {
+        return selection_.document() == &document_;
+    }
+
     void OutlinePanel::showSelection() {
-        const std::vector<NodeRef>& items = selection_.items();
+        static const std::vector<NodeRef> none;
+        const std::vector<NodeRef>& items = ownsSelection() ? selection_.items() : none;
         const std::vector<OutlineRow>& rows = model_->rows();
         const bool reveal = items != shownSelection_;
         shownSelection_ = items;
@@ -316,6 +321,10 @@ namespace curvy {
     }
 
     void OutlinePanel::treeSelectionChanged() {
+        if (!ownsSelection()) {
+            showSelection();
+            return;
+        }
         std::vector<NodeRef> nodes;
         for (const std::vector<std::size_t>& path : tree_->selectedPaths()) {
             if (const OutlineRow* row = model_->rowAt(path)) {
@@ -407,7 +416,7 @@ namespace curvy {
             if (item.valid() && document_.hasNode(item) && document_.node(item).hasTag(shapeTag)) {
                 add(item);   // a shape object goes whole
             } else if (row->kind == OutlineRow::Kind::Shape) {
-                for (const NodeRef& node : selection_.chainOf(row->node)) {
+                for (const NodeRef& node : shapeChainOf(document_, row->node)) {
                     add(node);
                 }
             } else {

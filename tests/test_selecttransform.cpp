@@ -127,6 +127,9 @@ TEST_F(SelectTransformTest, altDragMovesACopyAsOneDuplicateStepAndCtrlDRepeatsIt
     expectBox(box(first_), {70.0, 70.0, 130.0, 130.0});
     const curvy::NodeRef copy = selection().primary();
     expectBox(box(copy), {110.0, 70.0, 170.0, 130.0});
+    press(155.0, 100.0);   // a click on the copy picks the node inside its shape object: the same item, still repeated
+    release(155.0, 100.0);
+    EXPECT_EQ(document().itemOf(selection().primary()), document().itemOf(copy));
 
     frame_.rootView().setFocusedSubView(&canvas());
     EXPECT_TRUE(input.routeHotkeyDown(&frame_.rootView(), newui::kmCtrl, newui::vkLetterD));

@@ -198,7 +198,9 @@ for it merged into the one step ("Add Rectangle"); the shape is selected and the
   `newui::Action` per entry, registered with newui's `UIInputManager` with the window's root view as its scope; the run loop hands every
   key-down, with the root view of the window it was sent to, to `UIInputManager::routeHotkeyDown`. That matches only the Actions of that window (its own
   windows: the frame and the windows it owns) in the contexts that window's `CommandsController` names (its `activeContexts` query, which
-  ignores keys sent to other windows; `UIInputManager::inWindowOf`) and runs the action, which runs the command. So a second workspace
+  ignores keys sent to other windows; `UIInputManager::inWindowOf`) and runs the action, which runs the command. The contexts come from the
+  focus of the window the key was sent to: in an owned window (the scrub and ring designers) a focused text control is text input and
+  anything else leaves only the global commands, so the main window's canvas focus never turns a key typed there into a canvas command. So a second workspace
   window keeps its own hotkeys, and a key sequence started in one window never completes in another. A key sequence (Ctrl+K, then C) shows "Ctrl+K, ..." in the hint bar through `onWaitingForSecondKey`. `CommandsController::run` refuses a command
   while a task is busy and reports one that is unwired or still planned.
 - Before matching, `routeHotkeyDown` asks `UIInputManager::keyClaimed`; a claimed key is not matched and goes on to the focused view as an
@@ -295,7 +297,8 @@ scripting layer never includes `ui`. How the wrapper works and what to change wh
 
 - The native `.curvy` file (format version 4, older versions refused with a message: meta, page and the non-node parts, an optional view, the node graph) is read and written by
   `SketchDocument::readFromFile` / `writeToFile`; `DocumentsController` runs the dialogs and the load and save tasks. Format:
-  `native-format.md`. Before a save it renders the page snapshot (`document/pagesnapshot.h`) into `SketchDocument::setSnapshot`; after an Open
+  `native-format.md`. The text is laid out by jitnodes' `tidyJson5` (also the clipboard's, settings', key map's and rings' writer), and
+  parameters at their node type's default are left out (DG-43). Before a save it renders the page snapshot (`document/pagesnapshot.h`) into `SketchDocument::setSnapshot`; after an Open
   or a Save it puts the file first in `Settings::recentDocuments` and fires `onRecentDocumentsChanged`, on which the workspace writes the
   settings. The recent documents' view (S8 stage 3) reads the list through `Settings::existingRecentDocuments` and each file with
   `readCurvyFileInfo`.

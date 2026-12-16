@@ -8,17 +8,15 @@
 #include <jitnodes/geo/geometry.h>
 #include <jitnodes/graph/network.h>
 #include <jitnodes/graph/serialize.h>
+#include <jitnodes/core/tidyJson.h>
 
 #include <json5/json5.hpp>
 #include <json5/json5_builder.hpp>
 #include <json5/json5_input.hpp>
-#include <json5/json5_output.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <functional>
-#include <iomanip>
-#include <sstream>
 #include <stdexcept>
 
 namespace curvy {
@@ -273,11 +271,7 @@ namespace curvy {
         }
         b["items"] = b.pop();
         b.pop();
-        json5::writer_params params;
-        std::ostringstream os;
-        os << std::setprecision(9);
-        json5::to_stream(os, out, params);
-        return std::string(kItemsMarker) + "\n" + os.str();
+        return std::string(kItemsMarker) + "\n" + jitnodes::tidyJson5(out);
     }
 
     SketchDocument::CutResult SketchDocument::cutItems(const std::vector<NodeRef>& nodes) {

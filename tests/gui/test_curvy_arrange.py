@@ -45,7 +45,7 @@ class ArrangeOnCanvas(CurvyCase):
 
     def order(self):
         """The names of the layer's items, bottom first."""
-        return self.read("' '.join(nm(n) for n in doc.layers[0].items)").split()
+        return self.read("'|'.join(nm(n) for n in doc.layers[0].items)").split("|")     # a name may hold spaces ("Freehand Path")
 
     def test_the_arrange_keys_move_the_selected_stroke_and_undo_puts_it_back(self):
         self.app.click_at(self.canvas_point(0.1, 0.9))

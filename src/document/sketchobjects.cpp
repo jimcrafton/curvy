@@ -1394,7 +1394,14 @@ namespace curvy {
         return NodeRef(generator.scope, pathId);
     }
 
-    std::vector<SketchDocument::PathPoint> SketchDocument::outlinePoints(const NodeRef& node) {
+    std::vector<SketchDocument::PathPoint> SketchDocument::outlinePoints(const NodeRef& item) {
+        // A shape object stands for its shape.
+        const bool object = findNetwork(item.scope) != nullptr && networkOf(item.scope).hasNode(item.id) &&
+                            dynamic_cast<const ObjectNode*>(&node(item)) != nullptr;
+        const NodeRef node = object ? shapeOf(*this, item) : item;
+        if (!node.valid()) {
+            throw std::runtime_error("the node has no path (points node) or shape generator upstream");
+        }
         const NodeRef path = pathNodeOf(node);
         if (path.valid()) {
             return pathPoints(path);
