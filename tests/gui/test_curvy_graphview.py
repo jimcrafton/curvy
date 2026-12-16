@@ -16,6 +16,9 @@ import newui_guitest
 from test_curvy_samples import Samples
 
 
+CIRCLE_ID = "2"     # the circle that feeds the first fill, in the id numbering of its shape object's network
+
+
 class GraphViewCase(Samples):
     sample = "layersAndGroups.curvy"
     shots = os.path.join(tempfile.gettempdir(), "curvyGraphShots")
@@ -25,7 +28,8 @@ class GraphViewCase(Samples):
     # with the left dock hidden, so the suite starts with the toolbox hidden.
     settings_text = "{ docks: { left: { collapsed: true } } }"
     LAYER1 = (338, 258)            # the Layer1 box at the root level
-    GROUP1 = (328, 404)            # the Group1 box inside Layer1
+    GROUP1 = (432, 405)            # the Group1 box inside Layer1
+    SHAPE = (432, 431)             # the circle shape object inside Group1
 
     def shot(self, name):
         os.makedirs(self.shots, exist_ok=True)
@@ -72,18 +76,20 @@ class GraphViewCase(Samples):
 
 
 class GraphEditing(GraphViewCase):
-    """Delete and wire-drag in Group1 of the sample: circle > fill > merge > xform, boxes at fixed places once the view is fitted."""
+    """Delete and wire-drag in the circle shape object of Group1 in the sample: circle > fill, boxes at fixed places once the view is fitted."""
 
-    FILL = (437, 430)
-    FILL_INPUT = (362, 431)
-    CIRCLE_OUTPUT = (302, 429)      # one column (150 + 60) left of the fill, same row; the output dot is at the right middle
+    FILL = (642, 437)
+    FILL_INPUT = (568, 438)
+    CIRCLE_OUTPUT = (508, 437)      # one column (150 + 60) left of the fill, same row; the output dot is at the right middle
 
-    def enter_group(self):
+    def enter_shape(self):
         layer = self.open_graph()
         self.app.double_click(layer)                        # Layer1
         self.app.wait_idle()
         root = self.app.find("rootview")
         self.app.double_click((root.x + self.GROUP1[0], root.y + self.GROUP1[1]))   # Group1
+        self.app.wait_idle()
+        self.app.double_click((root.x + self.SHAPE[0], root.y + self.SHAPE[1]))     # its circle shape object
         self.app.wait_idle()
         return root
 
@@ -97,7 +103,7 @@ class GraphEditing(GraphViewCase):
         return re.sub(r"\s", "", found.group(1)) if found else None
 
     def test_delete_removes_the_selected_node_and_undo_brings_it_back(self):
-        root = self.enter_group()
+        root = self.enter_shape()
         self.app.click_at((root.x + self.FILL[0], root.y + self.FILL[1]))
         self.app.key("delete")
         self.app.wait_idle()
@@ -109,17 +115,17 @@ class GraphEditing(GraphViewCase):
         self.assertEqual(4, self.fills_in_file())
 
     def test_dragging_a_wire_off_an_input_dot_unwires_it_and_undo_rewires(self):
-        root = self.enter_group()
+        root = self.enter_shape()
         wired = self.first_fill_inputs_after_save()
-        self.assertEqual("3", wired)
+        self.assertEqual(CIRCLE_ID, wired)
         self.app.drag((root.x + self.FILL_INPUT[0], root.y + self.FILL_INPUT[1]), (root.x + 300, root.y + 600))
         self.app.wait_idle()
         self.save()
-        self.assertNotEqual("3", self.first_fill_inputs(), "the wire is off")
+        self.assertNotEqual(CIRCLE_ID, self.first_fill_inputs(), "the wire is off")
         self.app.key("ctrl+z")
         self.app.wait_idle()
         self.save()
-        self.assertEqual("3", self.first_fill_inputs(), "undo puts it back")
+        self.assertEqual(CIRCLE_ID, self.first_fill_inputs(), "undo puts it back")
 
     def first_fill_tags(self):
         with open(self.path, encoding="utf-8") as f:
@@ -138,7 +144,7 @@ class GraphEditing(GraphViewCase):
         self.app.wait_idle()
 
     def test_typing_tags_in_the_panel_sets_them_and_undo_takes_them_back(self):
-        root = self.enter_group()
+        root = self.enter_shape()
         self.assertEqual([], self.first_fill_tags())
         self.type_tags(root, "hot warm hot")
         self.save()
@@ -150,7 +156,7 @@ class GraphEditing(GraphViewCase):
         self.assertEqual([], self.first_fill_tags(), "one undo")
 
     def test_reserved_tags_are_refused(self):
-        root = self.enter_group()
+        root = self.enter_shape()
         self.type_tags(root, "hot layer")
         self.save()
         self.assertEqual([], self.first_fill_tags(), "the whole edit is refused")
@@ -158,7 +164,7 @@ class GraphEditing(GraphViewCase):
     def test_the_graph_view_comes_back_when_the_file_is_opened_again(self):
         """The file's "view" section: level, zoom, pan and selection. The save hides the graph first, so this is the graph-hidden case;
         the graph-open flag is covered by the unit tests (with the graph up, Space opens the node ring and swallows the S of Save)."""
-        root = self.enter_group()
+        root = self.enter_shape()
         self.app.click_at((root.x + self.FILL[0], root.y + self.FILL[1]))
         self.app.wheel("graphNodes", 2)                     # a drag on empty space would clear the selection
         self.app.wait_idle()
@@ -175,12 +181,12 @@ class GraphEditing(GraphViewCase):
         self.app.wait_idle()
         self.toggle_graph()
         self.app.wait_idle()
-        self.assertEqual("Group1", self.crumb(), "the level")
+        self.assertEqual("circle", self.crumb(), "the level")
         self.assertEqual(zoom, self.app.prop("graphZoom", "text"), "the zoom")
         self.assertEqual("fill", self.app.text_of("graphNameField"), "the selected node")
 
     def test_ctrl_z_works_with_the_focus_still_in_a_panel_field(self):
-        root = self.enter_group()
+        root = self.enter_shape()
         self.type_tags(root, "hot")
         self.assertEqual("graphTagsField", self.app.focused_name(), "the test is about a key pressed while the field has focus")
         self.app.key("ctrl+z")
@@ -189,7 +195,7 @@ class GraphEditing(GraphViewCase):
         self.assertEqual([], self.first_fill_tags())
 
     def test_ctrl_z_undoes_one_step_at_a_time(self):
-        root = self.enter_group()
+        root = self.enter_shape()
         self.type_tags(root, "hot")
         self.type_tags(root, "hot warm")
         self.app.key("ctrl+z")
@@ -198,7 +204,7 @@ class GraphEditing(GraphViewCase):
         self.assertEqual(["hot"], self.first_fill_tags(), "only the second edit is undone")
 
     def test_ctrl_y_redoes_with_the_focus_in_a_panel_field(self):
-        root = self.enter_group()
+        root = self.enter_shape()
         self.type_tags(root, "hot")
         self.app.key("ctrl+z")
         self.app.key("ctrl+y")
@@ -207,7 +213,7 @@ class GraphEditing(GraphViewCase):
         self.assertEqual(["hot"], self.first_fill_tags())
 
     def test_ctrl_shift_z_redoes_too(self):
-        root = self.enter_group()
+        root = self.enter_shape()
         self.type_tags(root, "hot")
         self.app.key("ctrl+z")
         self.app.key("ctrl+shift+z")
@@ -216,7 +222,7 @@ class GraphEditing(GraphViewCase):
         self.assertEqual(["hot"], self.first_fill_tags())
 
     def test_ctrl_z_and_ctrl_y_with_nothing_to_do_change_nothing(self):
-        root = self.enter_group()
+        root = self.enter_shape()
         self.app.key("ctrl+y")                              # nothing to redo yet
         self.type_tags(root, "hot")
         self.app.key("ctrl+y")                              # still nothing to redo
@@ -236,7 +242,7 @@ class GraphEditing(GraphViewCase):
         self.app.wait_idle()
 
     def test_dragging_from_an_output_dot_to_an_input_dot_wires_it_and_undo_unwires(self):
-        root = self.enter_group()
+        root = self.enter_shape()
         fill = (root.x + self.FILL[0], root.y + self.FILL[1])
         self.app.drag(fill, (fill[0], fill[1] + 100))           # the first move pins every box, so the unwired fill stays put
         self.app.wait_idle()
@@ -245,19 +251,19 @@ class GraphEditing(GraphViewCase):
         self.app.drag(input_dot, (root.x + 300, root.y + 700))
         self.app.wait_idle()
         self.save()
-        self.assertNotEqual("3", self.first_fill_inputs(), "the wire is off")
+        self.assertNotEqual(CIRCLE_ID, self.first_fill_inputs(), "the wire is off")
         self.app.drag(circle_output, input_dot)
         self.app.wait_idle()
         self.save()
-        self.assertEqual("3", self.first_fill_inputs(), "the new wire is saved")
+        self.assertEqual(CIRCLE_ID, self.first_fill_inputs(), "the new wire is saved")
         self.app.key("ctrl+z")
         self.app.wait_idle()
         self.save()
-        self.assertNotEqual("3", self.first_fill_inputs(), "one undo takes the new wire off")
+        self.assertNotEqual(CIRCLE_ID, self.first_fill_inputs(), "one undo takes the new wire off")
 
     def test_shift_dragging_a_marquee_selects_the_boxes_it_touches(self):
-        root = self.enter_group()
-        self.drag_holding("shift", (root.x + 340, root.y + 380), (root.x + 530, root.y + 470))
+        root = self.enter_shape()
+        self.drag_holding("shift", (root.x + 550, root.y + 390), (root.x + 740, root.y + 480))
         self.app.key("delete")
         self.app.wait_idle()
         self.save()
@@ -273,10 +279,10 @@ class GraphEditing(GraphViewCase):
 
 
 class CopyPaste(GraphViewCase):
-    """Ctrl+C, Ctrl+X and Ctrl+V in Group1. These use the real system clipboard, so they replace whatever it holds."""
+    """Ctrl+C, Ctrl+X and Ctrl+V in Group1's circle shape object. These use the real system clipboard, so they replace whatever it holds."""
 
     FILL = GraphEditing.FILL
-    enter_group = GraphEditing.enter_group
+    enter_shape = GraphEditing.enter_shape
     fills_in_file = GraphEditing.fills_in_file
 
     def setUp(self):
@@ -287,7 +293,7 @@ class CopyPaste(GraphViewCase):
         super().setUp()
 
     def select_fill(self):
-        root = self.enter_group()
+        root = self.enter_shape()
         self.app.click_at((root.x + self.FILL[0], root.y + self.FILL[1]))
         self.app.wait_idle()
         return root
@@ -431,13 +437,8 @@ class ColourCard(GraphViewCase):
             return len(re.findall(r"\blink:", f.read()))
 
     def open_colour_card_of_the_first_fill(self):
-        layer = self.open_graph()
-        self.app.double_click(layer)                    # Layer1
-        self.app.wait_idle()
-        root = self.app.find("rootview")
-        self.app.double_click((root.x + self.GROUP1[0], root.y + self.GROUP1[1]))   # Group1: circle > fill > merge > xform
-        self.app.wait_idle()
-        self.app.click_at((root.x + 437, root.y + 430))    # the fill box
+        root = GraphEditing.enter_shape(self)            # Group1's circle shape object: circle > fill
+        self.app.click_at((root.x + GraphEditing.FILL[0], root.y + GraphEditing.FILL[1]))    # the fill box
         self.app.wait_idle()
         self.app.click("nodeSwatch0")                      # the colour swatch of the Node panel: the fill's first parameter
         self.app.wait_idle()

@@ -152,6 +152,19 @@
       ]
     }
   },
+  view: {
+    graph: {
+      open: 1,
+      zoom: 1,
+      pan: [
+        160.5,
+        297.5
+      ],
+      selected: [
+        5
+      ]
+    }
+  },
   graph: {
     format: "jitnodes",
     version: 1,
@@ -164,6 +177,10 @@
         type: "merge",
         name: "layers",
         uid: 1,
+        pos: [
+          210,
+          0
+        ],
         tags: [
           "document:merge"
         ],
@@ -181,6 +198,10 @@
         type: "curvyRender",
         name: "render",
         uid: 2,
+        pos: [
+          420,
+          0
+        ],
         tags: [
           "document:render"
         ],
@@ -198,6 +219,10 @@
         type: "curvyObject",
         name: "Layer1",
         uid: 3,
+        pos: [
+          97,
+          -127
+        ],
         tags: [
           "layer"
         ],
@@ -414,6 +439,10 @@
         type: "curvyObject",
         name: "Layer2",
         uid: 12,
+        pos: [
+          0,
+          64
+        ],
         tags: [
           "layer"
         ],
@@ -540,6 +569,10 @@
         type: "curvyObject",
         name: "Layer3",
         uid: 17,
+        pos: [
+          -75,
+          302
+        ],
         tags: [
           "layer"
         ],
