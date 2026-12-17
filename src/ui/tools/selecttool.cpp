@@ -41,7 +41,7 @@ namespace curvy {
         return hit;
     }
 
-    bool selectShapeAt(const ToolContext& context, const Point& pt, bool additive) {
+    bool selectShapeAt(const ToolContext& context, const Point& pt, bool additive, bool innermost) {
         SelectionModel& selection = context.selection;
         const std::optional<ShapeHit> hit = pickableShapeAt(context, pt);
         if (!hit.has_value() || hit->key.empty()) {   // an anonymous shape has no node to name
@@ -51,7 +51,7 @@ namespace curvy {
             selection.clear();
             return true;
         }
-        const NodeRef pick = selection.pickShapeKey(hit->key);
+        const NodeRef pick = innermost ? selection.pickInnermostShapeKey(hit->key) : selection.pickShapeKey(hit->key);
         bool changed = false;
         if (additive) {
             changed = pick.valid() && (selection.contains(pick) ? selection.setPrimary(pick) : selection.add(pick));
@@ -168,23 +168,27 @@ namespace curvy {
         handle_ = BoxHandle();
         const bool mayStart = marqueeMayStart(pt);
         const bool subtract = (event.keys & kmAlt) != 0;
-        const bool additive = (event.keys & (kmShift | kmCtrl)) != 0;
+        const bool additive = (event.keys & kmShift) != 0;
+        const bool innermost = (event.keys & kmCtrl) != 0;
         SelectionModel& selection = context_.selection;
         const std::optional<ShapeHit> hit = mayStart ? std::nullopt : hitAt(pt);
-        const NodeRef pick = hit.has_value() && !hit->key.empty() ? selection.pickShapeKey(hit->key) : NodeRef();
+        NodeRef pick;
+        if (hit.has_value() && !hit->key.empty()) {
+            pick = innermost ? selection.pickInnermostShapeKey(hit->key) : selection.pickShapeKey(hit->key);
+        }
         bool used = true;
         const bool inside = pick.valid() && !selection.contains(pick) && withinSelectedObject(pick);
         if (pick.valid() && !additive && (selection.contains(pick) || inside)) {
             // the press keeps the selection, so a drag moves all of it; a click alone then selects what was clicked
             clickSelectsAlone_ = inside || selection.items().size() > 1;
         } else {
-            used = selectAt(pt, additive || (subtract && mayStart));
+            used = selectAt(pt, additive || (subtract && mayStart), innermost);
         }
         if (mayStart) {
             beginMarquee(pt, false, event.keys);
         } else if (pick.valid() && (selection.contains(pick) || withinSelectedObject(pick))) {
             double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
-            if (context_.document.itemsBox(selection.items(), x0, y0, x1, y1)) {
+            if (context_.document.itemsBox(selection.items(), x0, y0, x1, y1, selection.transformMode())) {
                 gestureBox_ = BLBox(x0, y0, x1, y1);
                 drag_ = Drag::Pressed;
             }
@@ -206,7 +210,7 @@ namespace curvy {
         SketchDocument& document = context_.document;
         SelectionModel& selection = context_.selection;
         const bool duplicate = handle_.valid == false && (pressKeys_ & kmAlt) != 0;
-        std::vector<NodeRef> items = document.transformItemsOf(selection.items());
+        std::vector<NodeRef> items = document.transformItemsOf(selection.items(), selection.transformMode());
         originals_.clear();
         copies_.clear();
         if (duplicate) {
@@ -230,7 +234,7 @@ namespace curvy {
             selection.selectNodes(copies_, SelectionModel::Combine::Replace);
             items = copies_;
         }
-        if (!session_.begin(items)) {
+        if (!session_.begin(items, selection.transformMode())) {
             context_.say(session_.message());
             if (duplicate) {
                 document.undoStack().rollbackTo(duplicateMark_);
@@ -414,7 +418,7 @@ namespace curvy {
             }
         }
         double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
-        if (unlocked.empty() || !context_.document.itemsBox(unlocked, x0, y0, x1, y1)) {
+        if (unlocked.empty() || !context_.document.itemsBox(unlocked, x0, y0, x1, y1, context_.selection.transformMode())) {
             return std::nullopt;
         }
         return BLBox(x0, y0, x1, y1);
@@ -428,7 +432,7 @@ namespace curvy {
     }
 
     bool SelectTool::withinSelectedObject(const NodeRef& node) const {
-        const std::vector<NodeRef> targets = context_.document.transformItemsOf(context_.selection.items());
+        const std::vector<NodeRef> targets = context_.document.transformItemsOf(context_.selection.items(), context_.selection.transformMode());
         for (NodeRef up = context_.selection.enclosing(node); up.valid(); up = context_.selection.enclosing(up)) {
             if (std::find(targets.begin(), targets.end(), up) != targets.end()) {
                 return true;
@@ -439,12 +443,12 @@ namespace curvy {
 
     std::vector<DimensionEditor::PivotMark> SelectTool::selectedPivots() const {
         SketchDocument& document = context_.document;
-        const std::vector<NodeRef> targets = document.transformItemsOf(context_.selection.items());
+        const std::vector<NodeRef> targets = document.transformItemsOf(context_.selection.items(), context_.selection.transformMode());
         DimensionEditor editor(document, context_.selection);
         std::vector<DimensionEditor::PivotMark> marks = editor.pivots();
         marks.erase(std::remove_if(marks.begin(), marks.end(),
                                    [&](const DimensionEditor::PivotMark& mark) {
-                                       const NodeRef item = document.transformItemOf(mark.owner);
+                                       const NodeRef item = document.transformItemOf(mark.owner, context_.selection.transformMode());
                                        return std::find(targets.begin(), targets.end(), item) == targets.end() || document.itemLocked(item);
                                    }),
                     marks.end());
@@ -488,7 +492,7 @@ namespace curvy {
         const std::size_t mark = inRun ? nudgeMark_ : stack.depth();
         SketchDocument::TransformResult result;
         try {
-            result = document.transformItems(items, jitnodes::Matrix2D::translation(dx * step, dy * step), "Nudge");
+            result = document.transformItems(items, jitnodes::Matrix2D::translation(dx * step, dy * step), "Nudge", context_.selection.transformMode());
         } catch (const std::runtime_error& problem) {
             context_.say(problem.what());
             return false;
@@ -759,12 +763,25 @@ namespace curvy {
         return true;
     }
 
+    void SelectTool::setTransformMode(TransformMode mode) {
+        cancelDrag();
+        context_.selection.setTransformMode(mode);
+        context_.say(mode == TransformMode::Object ? "Object mode: changes the object's own transform (` for Local)"
+                                                   : "Local mode: changes the shape's local transform (` for Object)");
+        context_.canvas.style().markDirty();
+    }
+
+    void SelectTool::toggleTransformMode() {
+        setTransformMode(context_.selection.transformMode() == TransformMode::Object ? TransformMode::Local : TransformMode::Object);
+    }
+
     void SelectTool::paintOverlay(BLContext& ctx) const {
         scrub_.paint(ctx);
         const BLPoint documentOrigin = context_.canvas.toView(BLPoint(0.0, 0.0));
         const double zoom = double(context_.canvas.zoom());
         if (const std::optional<BLBox> box = handleBox()) {
-            boxhandles::paint(ctx, *box, documentOrigin, zoom);
+            const Theme& theme = Theme::current();
+            boxhandles::paint(ctx, *box, documentOrigin, zoom, context_.selection.transformMode() == TransformMode::Object ? theme.objectMode : theme.accent);
         }
         boxhandles::paintPivots(ctx, pivotMarks(), documentOrigin, zoom);
         if (dragging()) {
@@ -808,6 +825,16 @@ namespace curvy {
         Settings& settings = context_.settings;
         const auto save = [this] { context_.saveSettings(); };
         std::vector<ToolOption> list;
+
+        ToolOption mode;
+        mode.id = "transformMode";
+        mode.label = "Changes (`)";
+        mode.kind = ToolOption::Kind::Choice;
+        mode.choices = {"Object", "Local"};
+        mode.reset = 1.0;
+        mode.get = [this] { return context_.selection.transformMode() == TransformMode::Object ? 0.0 : 1.0; };
+        mode.set = [this](double v) { setTransformMode(v < 0.5 ? TransformMode::Object : TransformMode::Local); };
+        list.push_back(mode);
 
         ToolOption region;
         region.id = "region";

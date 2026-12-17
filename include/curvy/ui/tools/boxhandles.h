@@ -33,8 +33,8 @@ namespace curvy {
         // The handle under `document`, the knob first, then corners, then edges; none when the pointer is elsewhere. A scale handle on an axis
         // where the box has no extent is not offered.
         BoxHandle at(const BLBox& box, const BLPoint& document, double zoom);
-        // The box, the knob and the handles; `origin` is where the document's (0, 0) is on screen.
-        void paint(BLContext& ctx, const BLBox& box, const BLPoint& origin, double zoom);
+        // The box, the knob and the handles in `tone` (0xRRGGBB); `origin` is where the document's (0, 0) is on screen.
+        void paint(BLContext& ctx, const BLBox& box, const BLPoint& origin, double zoom, std::uint32_t tone);
         // The cursor that says what the handle does.
         newui::CursorKind cursor(const BoxHandle& handle);
 

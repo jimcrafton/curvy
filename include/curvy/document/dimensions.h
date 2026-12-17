@@ -107,8 +107,9 @@ namespace curvy {
         Affine shapeAboveOf(const NodeRef& shape) const;
         bool refuse(const std::string& text);
         static BLPoint through(const Affine& m, double x, double y);
-        // Starts the edit session for `targets_` once they are known; shared by a size edit and a pivot move.
-        bool open(const std::vector<NodeRef>& items);
+        // Starts the edit session for `targets_` once they are known; shared by a size edit and a pivot move. `mode` says which transform
+        // of each item changes (the selection's for a size edit, the mark's level for a pivot move).
+        bool open(const std::vector<NodeRef>& items, TransformMode mode);
 
         SketchDocument& document_;
         SelectionModel& selection_;

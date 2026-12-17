@@ -181,7 +181,8 @@ strokes: chain 7.1 KB, shape object 12.4 KB per stroke: a shape object adds **5.
 
 **DG-37 done 2026-12-15 (owner: "start DG-37"; uncommitted).** `addShape` (and `addCircle`, `objecttree::addCircle`), `addPath` and
 `addStroke` make a shape object (`objecttree::addShapeObject`) on top of the merge and the chain inside it, named after it (the shape
-object takes the unique name, its first node the same name). They still return the chain's last node, as documented before; the item is
+object takes the unique name, its first node the same name; since 2026-12-16 (owner) that node is `<name>_geo`,
+`objecttree::geometryNameOf`, and the Outline row of a shape object stands for the object, the rows under it for its chain). They still return the chain's last node, as documented before; the item is
 `SketchDocument::itemOf(node)`, now public. Freehand, the shape tools, the stroke session, duplicate and paste (which copy the shape object
 whole) and the Python `add_*` all go through them. What changed around it:
 - `objecttree::asContainer` (a layer or group) replaces "any `ObjectNode`" wherever a container was meant: the selection's Object / Layer /
@@ -269,6 +270,25 @@ which is what ED-06 did; picking is unchanged (decision 5 still open). Python: `
 - Python: `curvy.select_mode()` / `set_select_mode("object" | "local")`; the `doc.transform_items` family takes `mode=`.
 - GUI tests: the same drag in each mode changes the expected node; a stroke keeps its width in Local and scales in Object; switching the
   workspace switches the default.
+
+**Done 2026-12-16** (docs/architecture.md, "The Object / Local mode"). As built, with these differences from the plan above:
+- The mode lives on `SelectionModel` (document layer), so the Transform panel, the timeline's K and the offsets read the same value. Every
+  change goes through the generic resolver (`transformObjectOf`, `hasObjectTransform`), not through shape-object tags, so a hand-built
+  subnet with an object transform behaves as a shape object does (`TransformModeTest.aHandBuiltSubnetWithAnObjectTransformIsTheObjectInObjectMode`).
+- The key is `` ` `` (`select.transformMode`): Shift+Tab already cycles the selection backwards. There is no context strip yet (WR-33 is
+  deferred), so the toggle is the options card's first row ("Changes (`)"), plus `select.objectMode` / `select.localMode`.
+- The workspace is a Draw / Animate choice at the top of the View menu (`workspace.draw`, `workspace.animate`), saved as
+  `workspace.workspaceKind`. Draw hides the timeline and sets Local; Animate shows it and sets Object.
+- The Transform panel's Object page now shows the shape object (before, the layer) and marks the page of the active mode.
+- Ctrl+click picks the innermost shape (decision 5). Shift adds; Ctrl+Shift adds the innermost; in a marquee Ctrl still adds.
+- Python: `doc.selection.transform_mode` (read and set) instead of module functions, since the mode is the selection's; `mode=` on
+  `transform_items`, `move_items`, `scale_items`, `rotate_items`, `key_transforms`, `unkey_transforms`.
+- Not done: the scrub chip still walks the shape's chain whatever the mode. The "stroke scales in Object" GUI check is left for the GUI run.
+- Tests: `tests/test_transformmode.cpp` (6), `SelectTransformTest.inObjectModeADragMovesTheShapeObjectAndInLocalModeTheLocalTransform`,
+  `IsolationTest.aCtrlClickPicksTheShapeInsideTheGroupWithoutEnteringItAndCtrlShiftAddsOne`,
+  `PanelsMenuTest.TheViewMenuChoosesTheWorkspaceWhichSetsTheTimelineAndTheSelectToolsMode`,
+  `ScriptModule.theTransformModePicksWhatTransformsAndKeysChange`; GUI `test_ctrl_click_picks_the_shape_inside_a_group` in
+  `tests/gui/test_curvy_canvasselect.py`.
 
 ### DG-40 Point edits: the edit node (later)
 

@@ -28,6 +28,7 @@ namespace curvy {
         std::uint32_t expression;    // a parameter value an expression drives (a keyed one is the accent)
         std::uint32_t on;            // a switch that is on: a ring slot whose command is checked (green fill and a tick)
         std::uint32_t danger;        // something broken: a ring slot whose command does not exist (the ring designer)
+        std::uint32_t objectMode;    // the Select tool's handles in Object mode (Local mode's are the accent)
         bool isDark;
 
         // textPrimary as a newui colour; a text field's caret defaults to black, which is invisible on the dark fields.
@@ -36,11 +37,11 @@ namespace curvy {
         }
 
         static const Theme& dark() {
-            static const Theme theme{0x121212, 0x1E1E1E, 0x2A2A2A, 0x2E2E2E, 0x4A4A4A, 0xF0F0F0, 0xA0A0A0, 0xC5C5C5, 0xFFB454, 0xFFC77A, 0x101010, 0xFFB454, 0x4FC3F7, 0xC792EA, 0x4CAF50, 0xF2726B, true};
+            static const Theme theme{0x121212, 0x1E1E1E, 0x2A2A2A, 0x2E2E2E, 0x4A4A4A, 0xF0F0F0, 0xA0A0A0, 0xC5C5C5, 0xFFB454, 0xFFC77A, 0x101010, 0xFFB454, 0x4FC3F7, 0xC792EA, 0x4CAF50, 0xF2726B, 0xF48FB1, true};
             return theme;
         }
         static const Theme& light() {
-            static const Theme theme{0xF5F5F5, 0xFFFFFF, 0xEAEAEA, 0xF0F0F0, 0xC8C8C8, 0x1A1A1A, 0x636363, 0x4A4A4A, 0xB35C00, 0x8F4A00, 0xFFFFFF, 0xB35C00, 0x0277BD, 0x7B3FB0, 0x2E7D32, 0xC62828, false};
+            static const Theme theme{0xF5F5F5, 0xFFFFFF, 0xEAEAEA, 0xF0F0F0, 0xC8C8C8, 0x1A1A1A, 0x636363, 0x4A4A4A, 0xB35C00, 0x8F4A00, 0xFFFFFF, 0xB35C00, 0x0277BD, 0x7B3FB0, 0x2E7D32, 0xC62828, 0xAD1457, false};
             return theme;
         }
         static const Theme*& currentPointer() {

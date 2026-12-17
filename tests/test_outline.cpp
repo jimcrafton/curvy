@@ -1,3 +1,4 @@
+#include "curvy/document/objectnode.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/ui/graph/graphview.h"
 #include "curvy/ui/panels/outlinepanel.h"
@@ -69,8 +70,8 @@ TEST_F(OutlineTest, theRowsFollowEditsAndUndo) {
     EXPECT_TRUE(rowOf(layer)->toggles);
 
     const curvy::NodeRef circle = document().addCircle(layer, 100.0f, 100.0f, 30.0f, kRed);
-    const curvy::OutlineRow* shape = rowOf(shapeOf(circle));
-    ASSERT_NE(nullptr, shape);
+    const curvy::OutlineRow* shape = rowOf(document().itemOf(circle));
+    ASSERT_NE(nullptr, shape) << "the shape object's row";
     EXPECT_EQ(Kind::Shape, shape->kind);
     EXPECT_EQ(1u, shape->depth) << "inside its layer";
     EXPECT_TRUE(shape->chip);
@@ -100,7 +101,32 @@ TEST_F(OutlineTest, aFillWithNothingFeedingItIsListedWithoutAChipAndUndoStillWor
     EXPECT_FALSE(row->chip);
     ASSERT_NO_THROW(document().undoStack().undo());
     EXPECT_EQ(1u, count(Kind::Shape));
-    EXPECT_TRUE(rowOf(shapeOf(fill)) != nullptr && rowOf(shapeOf(fill))->chip) << "the circle is a shape again, with its colour";
+    const curvy::OutlineRow* again = rowOf(document().itemOf(fill));
+    EXPECT_TRUE(again != nullptr && again->kind == Kind::Shape && again->chip) << "the circle is a shape again, with its colour";
+}
+
+TEST_F(OutlineTest, aShapeObjectsRowSelectsTheObjectAndTheRowsUnderItTheNodesInside) {
+    const curvy::NodeRef layer = document().addLayer();
+    const curvy::NodeRef circle = document().addCircle(layer, 100.0f, 100.0f, 30.0f, kRed);
+    const curvy::NodeRef object = document().itemOf(circle);
+    ASSERT_TRUE(document().node(object).hasTag(curvy::shapeTag));
+    ASSERT_NE(object, shapeOf(circle));
+
+    selection().set(shapeOf(circle));
+    ASSERT_EQ(1u, panel().tree().selectedPaths().size()) << "a canvas pick shows on the source's row only, not on the object's";
+    EXPECT_EQ(*panel().pathOfNode(shapeOf(circle)), *panel().tree().selectedPaths().begin());
+    EXPECT_EQ(Kind::Shape, rowOf(object)->kind);
+    EXPECT_LT(indexOf(object), indexOf(shapeOf(circle))) << "the object's row is above its chain";
+
+    const std::optional<std::vector<std::size_t>> objectPath = panel().pathOfNode(object);
+    ASSERT_TRUE(objectPath.has_value());
+    panel().tree().setSelectedPath(*objectPath);
+    EXPECT_EQ(std::vector<curvy::NodeRef>{object}, selection().items()) << "a click on the object's row selects the shape object";
+    EXPECT_EQ(1u, panel().tree().selectedPaths().size());
+
+    selection().set(shapeOf(circle));
+    EXPECT_TRUE(panel().deleteSelected());
+    EXPECT_FALSE(document().hasNode(object)) << "Delete on the source's row removes the whole shape object";
 }
 
 TEST_F(OutlineTest, theEyeHidesALayerByBypassingItAsOneUndoStep) {

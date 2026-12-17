@@ -21,6 +21,8 @@ namespace {
         curvy::CanvasView& canvas() { return window().canvas(); }
         curvy::TransformPanel& panel() { return window().transformPanel(); }
         curvy::SelectionModel& selection() { return window().graph().selectionModel(); }
+        // What the Object page edits: the object transform Object mode changes (the shape object around a shape).
+        curvy::NodeRef object() { return curvy::transformObjectOf(window().document(), selection().primary(), curvy::TransformMode::Object); }
         bool click(double x, double y) {
             const BLPoint p = canvas().toView(BLPoint(x, y));
             return window().pressed(pen_, newui::Point(float(p.x), float(p.y)), newui::mbmLeftButton, 0);
@@ -53,7 +55,7 @@ TEST_F(TransformPanelTest, nothingIsShownUntilSomethingIsSelected) {
 
 TEST_F(TransformPanelTest, aSelectedShapeShowsItsObjectTransformAndOffersALocalOne) {
     ASSERT_TRUE(click(100.0, 100.0));
-    EXPECT_TRUE(panel().hasNode(Part::Object)) << "the layer around the shape";
+    EXPECT_TRUE(panel().hasNode(Part::Object)) << "the shape object's own transform";
     EXPECT_EQ(panel().value(Part::Object, "sx"), "1");
     EXPECT_EQ(panel().value(Part::Object, "tx"), "0");
     EXPECT_FALSE(panel().hasNode(Part::Local));
@@ -70,7 +72,7 @@ TEST_F(TransformPanelTest, lengthsAndAnglesFollowTheDocumentsUnits) {
     EXPECT_NEAR(firstX(), before + 72.0f, 1e-2f) << "25.4 mm is one inch";
     EXPECT_EQ(panel().value(Part::Object, "tx"), "25.4");
     panel().setValue(Part::Object, "rot", "1");
-    const curvy::NodeRef object = window().graph().selectionModel().objectXform();
+    const curvy::NodeRef object = this->object();
     EXPECT_NEAR(window().document().node(object).getFloat("rot"), 57.29578f, 1e-3f) << "stored in degrees";
     EXPECT_EQ(panel().value(Part::Object, "rot"), "1");
     panel().setValue(Part::Object, "sx", "2");
@@ -79,8 +81,12 @@ TEST_F(TransformPanelTest, lengthsAndAnglesFollowTheDocumentsUnits) {
 
 TEST_F(TransformPanelTest, theTabsNameWhichTransformTheyEdit) {
     ASSERT_TRUE(click(100.0, 100.0));
-    EXPECT_EQ(panel().note(Part::Object), "Object transform: Layer1") << "the transform of the whole layer, not of the shape";
+    EXPECT_EQ(panel().note(Part::Object), "Object transform: circle") << "the shape object's, not the layer's";
     ASSERT_TRUE(panel().addLocalTransform());
+    EXPECT_EQ(panel().note(Part::Local), "Local transform: localXform (the Select tool's mode)") << "drawing starts in Local mode";
+    selection().setTransformMode(curvy::TransformMode::Object);
+    panel().refresh();
+    EXPECT_EQ(panel().note(Part::Object), "Object transform: circle (the Select tool's mode)");
     EXPECT_EQ(panel().note(Part::Local), "Local transform: localXform");
 }
 
@@ -111,7 +117,7 @@ TEST_F(TransformPanelTest, textThatIsNeitherANumberNorAnExpressionIsRefusedAndCh
 TEST_F(TransformPanelTest, otherTextIsAnExpressionShownInItsOwnColour) {
     ASSERT_TRUE(click(100.0, 100.0));
     panel().setValue(Part::Object, "tx", "frame * 3");
-    const curvy::NodeRef xform = selection().objectXform();
+    const curvy::NodeRef xform = object();
     EXPECT_EQ(window().document().node(xform).expression("tx"), "frame * 3");
     EXPECT_EQ(panel().value(Part::Object, "tx"), "frame * 3");
     EXPECT_FALSE(panel().keyDiamond(Part::Object, "tx").isVisible()) << "an expression cannot be keyed";
@@ -189,11 +195,11 @@ TEST_F(TransformPanelTest, eachRowHasAKeyDiamondThatShowsAndTogglesTheKeyAtThePl
     EXPECT_EQ(panel().keyDiamond(Part::Local, "tx").state(), State::OnKey);
     EXPECT_EQ(panel().keyDiamond(Part::Local, "skew").state(), State::OnKey) << "K keys the whole transform";
     EXPECT_EQ(panel().keyDiamond(Part::Local, "px").state(), State::NotKeyed) << "but not the pivot";
-    EXPECT_EQ(tx.state(), State::Between) << "the layer's transform is not the shape's";
+    EXPECT_EQ(tx.state(), State::Between) << "in Local mode K keys the local transform, not the object's";
     window().runCommand("timeline.unkey");
     EXPECT_EQ(panel().keyDiamond(Part::Local, "tx").state(), State::NotKeyed);
 
-    ASSERT_EQ(window().document().setGraphExpression(window().graph().selectionModel().objectXform(), "rot", "frame"), "");
+    ASSERT_EQ(window().document().setGraphExpression(object(), "rot", "frame"), "");
     panel().refresh();
     EXPECT_FALSE(panel().keyDiamond(Part::Object, "rot").isVisible()) << "an expression drives it: nothing to key";
 }

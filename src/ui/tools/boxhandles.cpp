@@ -73,11 +73,11 @@ namespace curvy::boxhandles {
         return BoxHandle();
     }
 
-    void paint(BLContext& ctx, const BLBox& box, const BLPoint& origin, double zoom) {
-        const BLRgba32 accent(Theme::argb(Theme::current().accent));
+    void paint(BLContext& ctx, const BLBox& box, const BLPoint& origin, double zoom, std::uint32_t tone) {
+        const BLRgba32 accent(Theme::argb(tone));
         const BLRect outline(origin.x + box.x0 * zoom, origin.y + box.y0 * zoom, (box.x1 - box.x0) * zoom, (box.y1 - box.y0) * zoom);
         ctx.set_stroke_width(1.0);
-        ctx.set_stroke_style(BLRgba32((Theme::argb(Theme::current().accent) & 0x00FFFFFFu) | 0x90000000u));
+        ctx.set_stroke_style(BLRgba32((Theme::argb(tone) & 0x00FFFFFFu) | 0x90000000u));
         ctx.stroke_rect(outline);
         const BLPoint knob(origin.x + (box.x0 + box.x1) / 2.0 * zoom, origin.y + box.y0 * zoom - kRotateOffset);
         ctx.stroke_line(BLPoint(knob.x, outline.y), knob);

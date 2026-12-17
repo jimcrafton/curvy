@@ -412,9 +412,13 @@ namespace curvy {
             if (row == nullptr || row->kind == OutlineRow::Kind::Link) {
                 continue;
             }
-            const NodeRef item = row->kind == OutlineRow::Kind::Shape ? document_.itemOf(row->node) : kNoNode;
+            NodeRef item = document_.itemOf(row->node);
+            const bool source = item.valid() && shapeOf(document_, item) == row->node;
+            if (row->kind != OutlineRow::Kind::Shape && !source) {
+                item = kNoNode;
+            }
             if (item.valid() && document_.hasNode(item) && document_.node(item).hasTag(shapeTag)) {
-                add(item);   // a shape object goes whole
+                add(item);   // a shape object goes whole, also from the row of its source
             } else if (row->kind == OutlineRow::Kind::Shape) {
                 for (const NodeRef& node : shapeChainOf(document_, row->node)) {
                     add(node);

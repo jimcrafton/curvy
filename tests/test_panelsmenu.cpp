@@ -147,8 +147,34 @@ TEST_F(PanelsMenuTest, EveryLineOfTheTopBarMenusIsARegisteredCommand) {
         EXPECT_TRUE(entry.separator || !entry.command.empty()) << entry.text;
     }
     for (const PanelMenuEntry& entry : window().viewMenuEntries()) {
-        EXPECT_FALSE(entry.command.empty()) << entry.text;
+        EXPECT_TRUE(entry.separator || !entry.command.empty()) << entry.text;
     }
+}
+
+TEST_F(PanelsMenuTest, TheViewMenuChoosesTheWorkspaceWhichSetsTheTimelineAndTheSelectToolsMode) {
+    window().newDocument("Poster", 400.0f, 300.0f);
+    curvy::SelectionModel& selection = window().graph().selectionModel();
+    ASSERT_NE(nullptr, line(window().viewMenuEntries(), "Animate workspace"));
+    EXPECT_TRUE(line(window().viewMenuEntries(), "Draw workspace")->checked) << "drawing first";
+    EXPECT_EQ(curvy::TransformMode::Local, selection.transformMode());
+
+    line(window().viewMenuEntries(), "Animate workspace")->run();
+    EXPECT_EQ(curvy::Settings::WorkspaceKind::Animate, settings_.workspaceKind);
+    EXPECT_TRUE(line(window().viewMenuEntries(), "Animate workspace")->checked);
+    EXPECT_TRUE(window().timeline().isShown());
+    EXPECT_EQ(curvy::TransformMode::Object, selection.transformMode());
+
+    window().runCommand("select.transformMode");
+    EXPECT_EQ(curvy::TransformMode::Local, selection.transformMode()) << "` switches by hand";
+    EXPECT_EQ(curvy::Settings::WorkspaceKind::Animate, settings_.workspaceKind) << "the workspace stays";
+
+    window().runCommand("workspace.draw");
+    EXPECT_FALSE(window().timeline().isShown());
+    EXPECT_EQ(curvy::TransformMode::Local, selection.transformMode());
+    window().runCommand("select.objectMode");
+    EXPECT_EQ(curvy::TransformMode::Object, selection.transformMode());
+    window().runCommand("workspace.draw");
+    EXPECT_EQ(curvy::TransformMode::Local, selection.transformMode()) << "choosing the workspace again sets its mode again";
 }
 
 TEST_F(PanelsMenuTest, ThePanelCommandTicksAndTogglesItsPanel) {

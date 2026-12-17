@@ -782,8 +782,32 @@ namespace curvy {
     }
 
     std::vector<PanelMenuEntry> WorkspaceController::viewMenuEntries() {
-        return {commands_->menuEntry("view.toolbar", "Toolbox"), commands_->menuEntry("view.graph", "Graph"),
+        PanelMenuEntry line;
+        line.separator = true;
+        return {commands_->menuEntry("workspace.draw", "Draw workspace"), commands_->menuEntry("workspace.animate", "Animate workspace"), line,
+                commands_->menuEntry("view.toolbar", "Toolbox"), commands_->menuEntry("view.graph", "Graph"),
                 commands_->menuEntry("view.timeline", "Timeline")};
+    }
+
+    void WorkspaceController::registerWorkspaceCommands() {
+        commands_->add(*this, "workspace.draw", "Draw workspace: timeline hidden, Select tool in Local mode", "View",
+                       [this] { setWorkspace(Settings::WorkspaceKind::Draw); })
+            .checked = [this] { return settings_.workspaceKind == Settings::WorkspaceKind::Draw; };
+        commands_->add(*this, "workspace.animate", "Animate workspace: timeline shown, Select tool in Object mode", "View",
+                       [this] { setWorkspace(Settings::WorkspaceKind::Animate); })
+            .checked = [this] { return settings_.workspaceKind == Settings::WorkspaceKind::Animate; };
+    }
+
+    void WorkspaceController::setWorkspace(Settings::WorkspaceKind kind) {
+        const bool animate = kind == Settings::WorkspaceKind::Animate;
+        settings_.workspaceKind = kind;
+        saveSettings();
+        graphView_->selectionModel().setTransformMode(animate ? TransformMode::Object : TransformMode::Local);
+        if (timeline_ != nullptr && timeline_->isShown() != animate) {
+            timeline_->setShown(animate);
+        }
+        model_->say(animate ? "Animate workspace: the Select tool changes objects (` for Local)"
+                            : "Draw workspace: the Select tool changes local transforms (` for Object)");
     }
 
     std::vector<PanelMenuEntry> WorkspaceController::panelsMenuEntries() {
@@ -918,6 +942,7 @@ namespace curvy {
         textHistory("text.undo", "Undo text", false, vkLetterZ, kmCtrl);
         textHistory("text.redo", "Redo text", true, vkLetterY, kmCtrl)->bindings.push_back({"textInput", vkLetterZ, kmCtrl | kmShift});
         input_->registerSelectAllCommand();
+        input_->registerTransformModeCommands();
         input_->registerDeleteCommand();
         input_->registerArrangeCommands();
         input_->registerDuplicateCommand();
@@ -943,6 +968,9 @@ namespace curvy {
         input_->registerGuideCommands();
 
         registerPanelCommands();
+        registerWorkspaceCommands();
+        graphView_->selectionModel().setTransformMode(settings_.workspaceKind == Settings::WorkspaceKind::Animate ? TransformMode::Object
+                                                                                                                  : TransformMode::Local);
         commands_->add(*this, "app.about", "About curvy: versions, memory and timings", "View", [this] { toggleAbout(); }).allowedWhileBusy = true;
         scripting_->registerCommands();
         commands_->add(*this, "select.by", "Select by...", "Select", [this] { showSelectPanel(); });

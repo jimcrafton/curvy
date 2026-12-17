@@ -339,7 +339,7 @@ namespace curvy {
         return animated;
     }
 
-    SketchDocument::OffsetResult SketchDocument::editOffsets(const std::vector<NodeRef>& items, const std::string& description,
+    SketchDocument::OffsetResult SketchDocument::editOffsets(const std::vector<NodeRef>& items, const std::string& description, TransformMode mode,
                                                             const std::function<bool(const NodeRef&, std::string&)>& edit) {
         requireUnlocked();
         OffsetResult result;
@@ -349,7 +349,7 @@ namespace curvy {
             if (!hasNode(item)) {
                 continue;
             }
-            const NodeRef xform = itemTransform(item);
+            const NodeRef xform = itemTransform(item, mode);
             if (!xform.valid() || !hasNode(xform) || !done.insert(xform).second) {
                 continue;
             }
@@ -380,12 +380,12 @@ namespace curvy {
         return xform.valid() && hasNode(xform) ? node(xform).transformOffset() : Matrix2D();
     }
 
-    SketchDocument::OffsetResult SketchDocument::zeroTransforms(const std::vector<NodeRef>& items, TransformPart part) {
+    SketchDocument::OffsetResult SketchDocument::zeroTransforms(const std::vector<NodeRef>& items, TransformPart part, TransformMode mode) {
         const char* description = part == TransformPart::Move     ? "Zero Move"
                                   : part == TransformPart::Rotate ? "Zero Rotation"
                                   : part == TransformPart::Scale  ? "Zero Scale"
                                                                   : "Zero Transform";
-        return editOffsets(items, description, [&](const NodeRef& xform, std::string& why) {
+        return editOffsets(items, description, mode, [&](const NodeRef& xform, std::string& why) {
             jitnodes::Network& net = networkOf(xform.scope);
             const TransformValues c = valuesAt(net, xform.id, net.time());
             const double qx = c.px + c.tx, qy = c.py + c.ty;   // where the pivot shows
@@ -425,8 +425,8 @@ namespace curvy {
         });
     }
 
-    SketchDocument::OffsetResult SketchDocument::extractOffsets(const std::vector<NodeRef>& items) {
-        return editOffsets(items, "Extract Offset", [&](const NodeRef& xform, std::string& why) {
+    SketchDocument::OffsetResult SketchDocument::extractOffsets(const std::vector<NodeRef>& items, TransformMode mode) {
+        return editOffsets(items, "Extract Offset", mode, [&](const NodeRef& xform, std::string& why) {
             jitnodes::Network& net = networkOf(xform.scope);
             const Matrix2D offset = net.node(xform.id).transformOffset();
             if (isIdentity(offset)) {
@@ -438,8 +438,8 @@ namespace curvy {
         });
     }
 
-    SketchDocument::OffsetResult SketchDocument::resetOffsets(const std::vector<NodeRef>& items) {
-        return editOffsets(items, "Reset Offset", [&](const NodeRef& xform, std::string&) {
+    SketchDocument::OffsetResult SketchDocument::resetOffsets(const std::vector<NodeRef>& items, TransformMode mode) {
+        return editOffsets(items, "Reset Offset", mode, [&](const NodeRef& xform, std::string&) {
             node(xform).setTransformOffset(Matrix2D());
             return true;
         });

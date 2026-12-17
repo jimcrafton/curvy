@@ -183,4 +183,23 @@ namespace curvy {
         return refused(quoted(document, picked) + " is in no object");
     }
 
+    NodeRef transformObjectOf(const GraphDocument& document, const NodeRef& picked, TransformMode mode) {
+        const TransformTarget target = resolveTransformTarget(document, picked, mode);
+        return target.kind == TransformTarget::Kind::Object ? target.transform : kNoNode;
+    }
+
+    const char* transformModeName(TransformMode mode) {
+        return mode == TransformMode::Object ? "object" : "local";
+    }
+
+    std::optional<TransformMode> transformModeFromName(const std::string& name) {
+        if (name == "object") {
+            return TransformMode::Object;
+        }
+        if (name == "local") {
+            return TransformMode::Local;
+        }
+        return std::nullopt;
+    }
+
 }

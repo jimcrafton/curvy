@@ -62,7 +62,7 @@ namespace curvy {
             return "icons/node-effect.svg";
         }
 
-        // A layer or group; a shape object is listed as a shape.
+        // A layer or group; a shape object is listed as a shape (its row stands for the object, the rows under it for its chain).
         const ObjectNode* objectOf(SketchDocument& document, const NodeRef& ref) {
             return objecttree::asContainer(document.node(ref));
         }
@@ -114,9 +114,10 @@ namespace curvy {
                 const std::vector<NodeRef> chain = shapeChainOf(document, item);
                 const NodeRef shape = findInShape(document, SelectionModel::Role::Shape, item);
                 row.kind = OutlineRow::Kind::Shape;
-                row.node = shape.valid() ? shape : item;
+                const bool shapeObject = objecttree::asShapeObject(document.node(item)) != nullptr;
+                row.node = shapeObject || !shape.valid() ? item : shape;
                 row.text = document.node(row.node).name();
-                row.icon = iconForType(document.node(row.node).typeName());
+                row.icon = iconForType(document.node(shape.valid() ? shape : item).typeName());
                 row.hidden = document.node(item).bypassed();
                 addChip(document, item, row);
                 rows.push_back(row);

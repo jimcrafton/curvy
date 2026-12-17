@@ -228,8 +228,13 @@ DG-38 (`resolveTransformTarget`, docs/architecture.md, "What a change writes to"
 (`node` is the subnet whose own transform it is: a layer, group, shape object or asset instance), `'local'` (`node` is the shape's last
 `transform` node), `'make_local'` (no transform yet: one would go on the wire from `after` to `before`; `before` None means after the
 display node) or `'refused'`; `message` says why it was refused, or what is changed instead of what the mode asks for (a layer or group
-in `'local'` mode, a node inside an asset instance). `mode` is `'object'` or `'local'` (`ValueError` otherwise). `transform_items` uses
-`'local'`.
+in `'local'` mode, a node inside an asset instance). `mode` is `'object'` or `'local'` (`ValueError` otherwise).
+
+**Modes (DG-39).** `transform_items`, `move_items`, `scale_items`, `rotate_items`, `key_transforms` and `unkey_transforms` take
+`mode='local'` (the default: a shape's local transform, made when it has none) or `mode='object'` (the transform of the shape object, or
+of any subnet with an object transform, including a hand-built one, `transformObjectOf`). `doc.selection.transform_mode` reads and sets the
+editor's mode (`SelectionModel::transformMode`, what the Select tool, the Transform panel's active page and the dimensions use; `` ` ``
+switches it on the canvas). The bindings parse the name with `transformModeFromName` (`transformModeArg` in `scriptmodule.cpp`).
 
 ## Transform offsets: `doc.transform_offset(item)`, `doc.zero_transforms(items, part='all')`, `doc.extract_offsets(items)`, `doc.reset_offsets(items)`
 
@@ -324,7 +329,7 @@ picked and a script's pick shows in the canvas, graph view and panels. `ScriptCo
 (null in tests and for a run without an editor: `selection` is then `None`); `PyConsolePanel::setSelection` is wired to
 the graph view's `selectionModel()` in `ScriptingController`. `ScriptSelection` holds the `DocumentGuard` and re-checks
 `model.document() == &guard.get()` on every call, because the model outlives a closed document. Items come back as `Object` (layer/group)
-or `jitnodes` `Node` (`wrapAny`). Members: `items`, `primary`, `len`, iteration, `in`, `set`, `add`, `remove`, `toggle`, `replace`,
+or `jitnodes` `Node` (`wrapAny`). Members: `transform_mode` (`'local'` or `'object'`, DG-39; settable), `items`, `primary`, `len`, iteration, `in`, `set`, `add`, `remove`, `toggle`, `replace`,
 `clear`, `step_up`, `isolation`, `enter_group(group)`, `exit_group()` (the group being edited on the canvas, see `docs/tools.md`),
 `isolation_path` (the layer and groups around the isolated group, outermost first, ending with it; `[]` at the top level), `exit_to(level=None)`
 (goes up to one of them, None or a layer being the top level, in one step, selecting the group left; the top bar's path does this),

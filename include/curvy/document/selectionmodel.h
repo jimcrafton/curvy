@@ -2,6 +2,7 @@
 
 #include "curvy/document/graphdocument.h"
 #include "curvy/document/noderef.h"
+#include "curvy/document/transformtarget.h"
 
 #include <newui/delegate.h>
 #include <newui/models.h>
@@ -61,6 +62,9 @@ namespace curvy {
         // What a click on a shape with this key selects at the current level: the outermost group inside the isolated group (or inside the
         // layer at the top level), or the shape's own node when no group is left. kNoNode for a shape outside the isolated group.
         NodeRef pickShapeKey(const std::string& key) const;
+        // DG-39, Ctrl+click: the shape's own node however deep it sits in groups, without entering them. kNoNode for a locked shape and one
+        // outside the isolated group.
+        NodeRef pickInnermostShapeKey(const std::string& key) const;
         // Enters the group a click on this shape would pick and selects what is under the pointer one level down. False (nothing
         // changes) when the click would pick a shape rather than a group.
         bool enterGroupAt(const std::string& key);
@@ -92,6 +96,11 @@ namespace curvy {
         const NodeRef& activeLayer() const { return activeLayer_; }
         // False (nothing changes) for a node that is not a layer; fires onChanged when it changes.
         bool setActiveLayer(const NodeRef& layer);
+        // DG-39: what a move, scale or rotate of the selection changes (resolveTransformTarget): Local (the shape's local transform) or
+        // Object (the shape object's own transform). The Select tool, the Transform panel, the dimensions and the keys follow it. Editor
+        // state, not an edit: kept when the document changes; fires onChanged when it changes.
+        TransformMode transformMode() const { return transformMode_; }
+        bool setTransformMode(TransformMode mode);
         // Drops the nodes the document no longer has (done by itself on onGraphChanged).
         bool prune();
         // The nearest object (layer or group) that contains `node`, not the node itself; kNoNode at the top level.
@@ -133,6 +142,7 @@ namespace curvy {
         NodeRef primary_;
         NodeRef isolation_;
         NodeRef activeLayer_;
+        TransformMode transformMode_ = TransformMode::Local;
     };
 
     // A shape object stands for the chain it shows: its display node. Any other node stands for itself; kNoNode for one the document does

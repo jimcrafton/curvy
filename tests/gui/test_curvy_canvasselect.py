@@ -96,12 +96,14 @@ class CanvasSelectBase(CurvyCase):
 
     # ---- input with a key or modifier held -----------------------------------------------------------------------
 
-    def click_holding(self, point, vk):
+    def click_holding(self, point, *vks):
         app = self.app
         app.bring_to_front()
         app._require_ours_at(point)
         app._move_to(point)
-        app._send([app._key(vk), app._mouse(w.MOUSEEVENTF_LEFTDOWN), app._mouse(w.MOUSEEVENTF_LEFTUP), app._key(vk, up=True)])
+        downs = [app._key(vk) for vk in vks]
+        ups = [app._key(vk, up=True) for vk in reversed(vks)]
+        app._send(downs + [app._mouse(w.MOUSEEVENTF_LEFTDOWN), app._mouse(w.MOUSEEVENTF_LEFTUP)] + ups)
         app.wait_idle()
 
     def drag_holding(self, a, b, vk):
@@ -152,13 +154,18 @@ class CanvasSelect(CanvasSelectBase):
         self.click_shape(175, 340)
         self.expect(1, "r", "the rectangle")
 
-    def test_shift_and_ctrl_click_add_to_the_selection(self):
+    def test_shift_and_ctrl_shift_click_add_to_the_selection(self):
         self.scene()
         self.click_shape(150, 150)
         self.click_holding(self.screen(300, 150), VK_SHIFT)
         self.assertEqual(2, self.selection()[0], "shift adds the second circle")
-        self.click_holding(self.screen(175, 340), VK_CONTROL)
-        self.assertEqual(3, self.selection()[0], "ctrl adds the rectangle")
+        self.click_holding(self.screen(175, 340), VK_CONTROL, VK_SHIFT)
+        self.assertEqual(3, self.selection()[0], "ctrl+shift adds the rectangle")
+
+    def test_ctrl_click_picks_the_shape_inside_a_group(self):
+        self.scene()
+        self.click_holding(self.screen(450, 350), VK_CONTROL)
+        self.expect(1, "inner", "the circle, not the group around it")
 
     def test_a_click_on_empty_canvas_clears_the_selection(self):
         self.scene()

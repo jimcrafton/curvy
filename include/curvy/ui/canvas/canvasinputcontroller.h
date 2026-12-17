@@ -45,6 +45,7 @@ namespace curvy {
 
         // The command list keeps its order, so each block is registered by itself.
         void registerSelectAllCommand();   // edit.selectAll
+        void registerTransformModeCommands();   // select.transformMode (` toggles), select.objectMode, select.localMode
         void registerDeleteCommand();      // edit.delete
         void registerArrangeCommands();    // arrange.bringToFront, bringForward, sendBackward, sendToBack
         void registerDuplicateCommand();   // edit.duplicate (its state: DuplicateController)

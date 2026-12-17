@@ -50,7 +50,7 @@ TEST_F(AddShapeTest, aShapeIsItsGeneratorAndLookOnTopOfTheLayerAsOneStep) {
     const NodeRef generator = document_.shapeGenerator(last);
     ASSERT_TRUE(generator.valid());
     EXPECT_EQ(document_.node(generator).typeName(), "star");
-    EXPECT_EQ(document_.node(generator).name(), "star");
+    EXPECT_EQ(document_.node(generator).name(), "star_geo") << "named after its shape object";
     EXPECT_FLOAT_EQ(document_.node(generator).getFloat("points"), 7.0f);
     ASSERT_EQ(document_.itemsOf(layer_).size(), 1u);
     const NodeRef item = document_.itemsOf(layer_).front();
@@ -60,7 +60,8 @@ TEST_F(AddShapeTest, aShapeIsItsGeneratorAndLookOnTopOfTheLayerAsOneStep) {
     EXPECT_EQ(document_.outlinePoints(last).size(), 84u) << "fourteen corners, two anchors and two sides' worth of handles each";
 
     const NodeRef named = document_.addShape(layer_, "rect", {}, look(true, false), "Card");
-    EXPECT_EQ(document_.node(document_.shapeGenerator(named)).name(), "Card");
+    EXPECT_EQ(document_.node(document_.itemOf(named)).name(), "Card");
+    EXPECT_EQ(document_.node(document_.shapeGenerator(named)).name(), "Card_geo");
     EXPECT_EQ(document_.itemsOf(layer_).back(), document_.itemOf(named)) << "on top";
 
     document_.undoStack().undo();

@@ -571,6 +571,32 @@ TEST(ScriptModule, transformTargetSaysWhatAMoveWouldChange) {
     EXPECT_EQ(result.output, "make_local None True True\nobject True True\nobject True True\n");
 }
 
+TEST(ScriptModule, theTransformModePicksWhatTransformsAndKeysChange) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Modes", 100.0f, 100.0f);
+    curvy::SelectionModel selection(&document);
+    const auto result = curvytest::sharedConsole().run("a = doc.add_layer('A')\n"
+                                                      "c = a.add_circle(5, 5, 2)\n"
+                                                      "s = doc.item_of(c)\n"
+                                                      "print(selection.transform_mode)\n"
+                                                      "print(doc.move_items([c], 10, 0, mode='object'))\n"
+                                                      "print(round(s.transform['tx']), doc.transform_target(c)['kind'])\n"
+                                                      "doc.move_items([c], 3, 0)\n"
+                                                      "print(round(s.transform['tx']), doc.transform_target(c)['kind'])\n"
+                                                      "print(doc.key_transforms([c], mode='object'), doc.unkey_transforms([c], mode='object'))\n"
+                                                      "selection.transform_mode = 'object'\n"
+                                                      "print(selection.transform_mode)\n"
+                                                      "try:\n"
+                                                      "    doc.move_items([c], 1, 1, mode='world')\n"
+                                                      "except ValueError as e:\n"
+                                                      "    print('ValueError', 'object' in str(e))\n",
+                                                      &document, &selection);
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "local\n(1, 0)\n10 make_local\n10 local\n1 1\nobject\nValueError True\n");
+    EXPECT_EQ(selection.transformMode(), curvy::TransformMode::Object);
+}
+
 TEST(ScriptModule, arrangeAndReorderItemsMoveShapesWithinTheirLayer) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();
@@ -871,7 +897,7 @@ TEST(ScriptModule, shapesAreLiveGeneratorsAndToPathMakesTheirPointsEditable) {
     EXPECT_EQ(result.output, "['rect', 'ellipse', 'polygon', 'star', 'circle']\n"
                              "rect None 24\n"
                              "24\n"
-                             "Spark 84\n"
+                             "Spark_geo 84\n"
                              "[100.0, 80.0]\n"
                              "refused True\n"
                              "geometry (1.0, 1.0) True\n"

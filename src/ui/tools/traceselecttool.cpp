@@ -247,7 +247,7 @@ namespace curvy {
         if (!moving && mode_ != Mode::Marquee) {
             const std::optional<BLBox> box = selectionBox();
             if (box.has_value()) {
-                boxhandles::paint(ctx, *box, origin, zoom);
+                boxhandles::paint(ctx, *box, origin, zoom, Theme::current().accent);
             }
         }
         if (mode_ == Mode::Marquee) {

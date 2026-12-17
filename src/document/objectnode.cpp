@@ -212,10 +212,14 @@ namespace curvy {
         return shape;
     }
 
+    std::string objecttree::geometryNameOf(const ObjectNode& shape) {
+        return shape.name() + "_geo";
+    }
+
     NodeId objecttree::addCircle(jitnodes::Network& outer, NodeId merge, float cx, float cy, float radius, const newui::Color& fill) {
         ObjectNode& shape = addShapeObject(outer, merge, "circle");
         jitnodes::Network& network = shape.network();
-        const NodeId circle = network.addNode("circle", shape.name());
+        const NodeId circle = network.addNode("circle", geometryNameOf(shape));
         jitnodes::Node& circleNode = network.node(circle);
         circleNode.setFloat("count", 96.0f);
         circleNode.setFloat("cx", cx);

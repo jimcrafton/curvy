@@ -216,10 +216,13 @@ namespace curvy {
 
     std::vector<NodeRef> DimensionEditor::editableNodes() const {
         std::vector<NodeRef> nodes;
-        for (const NodeRef& item : selection_.items()) {
-            if (!document_.hasNode(item)) {
+        for (const NodeRef& picked : selection_.items()) {
+            if (!document_.hasNode(picked)) {
                 continue;
             }
+            // In Object mode a pick stands for the object whose transform changes.
+            const NodeRef object = selection_.transformMode() == TransformMode::Object ? transformObjectOf(document_, picked, TransformMode::Object) : kNoNode;
+            const NodeRef item = object.valid() ? object : picked;
             bool covered = false;   // a group and one of its members both selected: the group's transform moves both
             for (NodeRef up = selection_.enclosing(item); up.valid(); up = selection_.enclosing(up)) {
                 if (selection_.contains(up)) {
@@ -270,7 +273,7 @@ namespace curvy {
         if (!bounds(box_)) {
             return refuse("nothing selected");
         }
-        if (!open(editableNodes())) {
+        if (!open(editableNodes(), selection_.transformMode())) {
             return false;
         }
         kind_ = kind;
@@ -282,16 +285,16 @@ namespace curvy {
         return BLPoint(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f);
     }
 
-    bool DimensionEditor::open(const std::vector<NodeRef>& nodes) {
+    bool DimensionEditor::open(const std::vector<NodeRef>& nodes, TransformMode mode) {
         before_ = document_.snapshotGraph();
         targets_.clear();
         try {
             for (const NodeRef& node : nodes) {
                 Target target;
-                if (objecttree::asContainer(document_.node(node)) != nullptr) {
-                    target.xform = selection_.find(SelectionModel::Role::ObjectXform, node);
-                    target.above = aboveOf(selection_.enclosing(node));
-                    document_.centrePivotIfIdentity(node);
+                if (const NodeRef object = transformObjectOf(document_, node, mode); object.valid()) {
+                    target.xform = object;
+                    target.above = aboveOf(selection_.enclosing(object));
+                    document_.centrePivotIfIdentity(object, TransformMode::Object);
                 } else if (selection_.find(SelectionModel::Role::Shape, node).valid()) {
                     target.xform = document_.ensureLocalTransformLive(node);
                     target.above = shapeAboveOf(node);
@@ -340,7 +343,7 @@ namespace curvy {
             marks.push_back(mark);
         };
         // A transform that does nothing yet has its pivot where it will be put on first use (SketchDocument::centrePivotIfIdentity).
-        const auto pivotOf = [&](const NodeRef& owner, const jitnodes::Node& node, double& px, double& py) {
+        const auto pivotOf = [&](const NodeRef& owner, const jitnodes::Node& node, TransformMode level, double& px, double& py) {
             px = node.getFloat("px");
             py = node.getFloat("py");
             jitnodes::TransformValues v;
@@ -353,24 +356,26 @@ namespace curvy {
             const jitnodes::Matrix2D m = jitnodes::transformValuesMatrix(v);
             const bool identity = px == 0.0 && py == 0.0 && m.a == 1.0 && m.b == 0.0 && m.c == 0.0 && m.d == 1.0 && m.e == 0.0 && m.f == 0.0;
             if (identity) {
-                if (const auto centre = document_.defaultPivot(owner)) {
+                if (const auto centre = document_.defaultPivot(owner, level)) {
                     px = centre->first;
                     py = centre->second;
                 }
             }
         };
+        // An object transform is its subnet's own; a pick inside a layer or group shows its container's too.
         const auto addObject = [&](const NodeRef& object) {
-            const NodeRef xform = selection_.find(SelectionModel::Role::ObjectXform, object);
+            const NodeRef xform = document_.hasNode(object) && document_.node(object).hasObjectTransform() ? object
+                                                                                                           : selection_.find(SelectionModel::Role::ObjectXform, object);
             if (xform.valid() && document_.hasNode(xform)) {
                 double px = 0.0, py = 0.0;
-                pivotOf(object, document_.node(xform), px, py);
-                add(PivotMark::Level::Object, object, xform, multiply(aboveOf(selection_.enclosing(object)), fromNode(document_.node(xform))), px, py);
+                pivotOf(xform, document_.node(xform), TransformMode::Object, px, py);
+                add(PivotMark::Level::Object, xform, xform, multiply(aboveOf(selection_.enclosing(xform)), fromNode(document_.node(xform))), px, py);
             }
         };
+        const TransformMode mode = selection_.transformMode();
         for (const NodeRef& item : editableNodes()) {
-            const NodeRef standsFor = document_.transformItemOf(item);   // an object's own transform node is that object
-            if (standsFor.valid() && objecttree::asContainer(document_.node(standsFor)) != nullptr) {
-                addObject(standsFor);
+            if (const NodeRef object = transformObjectOf(document_, item, mode); object.valid()) {
+                addObject(object);
                 continue;
             }
             const NodeRef object = selection_.find(SelectionModel::Role::Object, item);
@@ -380,7 +385,7 @@ namespace curvy {
             const NodeRef local = selection_.find(SelectionModel::Role::LocalTransform, item);
             if (local.valid() && document_.hasNode(local)) {
                 double px = 0.0, py = 0.0;
-                pivotOf(item, document_.node(local), px, py);
+                pivotOf(item, document_.node(local), TransformMode::Local, px, py);
                 add(PivotMark::Level::Shape, item, local, multiply(shapeAboveOf(item), fromNode(document_.node(local))), px, py);
             } else if (const auto centre = document_.defaultPivot(item)) {
                 PivotMark mark;   // no local transform yet: where its pivot will be once it has one
@@ -399,7 +404,8 @@ namespace curvy {
             cancel();
         }
         message_.clear();
-        if (!document_.hasNode(mark.owner) || !open({mark.owner})) {
+        const TransformMode level = mark.level == PivotMark::Level::Object ? TransformMode::Object : TransformMode::Local;
+        if (!document_.hasNode(mark.owner) || !open({mark.owner}, level)) {
             return false;
         }
         Target& target = targets_.front();

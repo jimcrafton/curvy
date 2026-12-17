@@ -124,7 +124,16 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   after a join (it also moves the other geometry). A layer or group in Local mode gives its object transform, with a note in `message`;
   a node inside an asset instance gives the outermost instance in either mode (definitions are not edited from the canvas). Reading a
   target changes nothing. `readItemTarget` (so `transformItems`, `ItemTransformSession` and the Select tool), `ensureLocalTransformLive`
-  (keys, carries, dimensions) and `setShapeTransform` go through it in Local mode; DG-39 adds the Object / Local choice to the Select tool.
+  (keys, carries, dimensions) and `setShapeTransform` go through it in Local mode.
+- **The Object / Local mode** (DG-39): `SelectionModel::transformMode()` holds it (it fires `onChanged`, and is kept across documents).
+  The `SketchDocument` functions that change or read an item's transform (`transformItems`, `itemsBox`, `transformItemsOf`,
+  `keyTransforms` / `unkeyTransforms`, the offsets, `itemTransform`, `defaultPivot`, `ItemTransformSession::begin`, `DimensionEditor::open`)
+  take a `TransformMode` defaulting to Local; the UI passes the selection's. Object mode uses `transformObjectOf(document, picked, mode)`,
+  the resolver's object (any subnet with `hasObjectTransform()`, so a hand-built subnet works the same as a shape object), and falls back
+  to the Local path when there is none. Set by the Select tool's options card and `` ` `` (`select.transformMode`), and by the View menu's
+  Draw / Animate workspace (`Settings::workspaceKind`, applied at start-up; a hand switch lasts until the workspace is chosen again). The
+  handles take the theme's `objectMode` colour in Object mode. Ctrl+click picks the innermost shape (`SelectionModel::pickInnermostShapeKey`)
+  without entering its groups.
 - **Strokes and transforms.** A shape's local transform sits before its fill and stroke (made after the last geometry node before them), so scaling a shape
   (a handle drag, `scale_items`) scales its path and keeps its stroke width. A layer's, group's or shape object's own transform comes
   after the looks of what it holds, so scaling a group scales its strokes with everything else, and a shape carried out of a scaled

@@ -95,6 +95,28 @@ TEST_F(SelectTransformTest, aDragOnOneOfSeveralSelectedMovesThemAllAndAClickSele
     EXPECT_EQ(selection().items().size(), 1u) << "a click without a drag selects that one alone";
 }
 
+TEST_F(SelectTransformTest, inObjectModeADragMovesTheShapeObjectAndInLocalModeTheLocalTransform) {
+    window().runCommand("select.objectMode");
+    ASSERT_EQ(selection().transformMode(), curvy::TransformMode::Object);
+    const curvy::NodeRef object = document().itemOf(first_);
+    drag({{115.0, 100.0}, {125.0, 105.0}, {135.0, 110.0}});   // off the pivot mark at the centre
+    expectBox(box(first_), {90.0, 80.0, 150.0, 140.0});
+    EXPECT_NEAR(document().node(object).getFloat("tx"), 20.0f, 0.6f);
+    EXPECT_NEAR(document().node(object).getFloat("ty"), 10.0f, 0.6f);
+    EXPECT_FALSE(document().localTransformOf(first_).valid()) << "nothing is added inside the shape object";
+    const std::vector<curvy::DimensionEditor::PivotMark> marks = tool().pivotMarks();
+    ASSERT_EQ(marks.size(), 1u);
+    EXPECT_EQ(marks.front().owner, object) << "the object's own pivot";
+
+    window().runCommand("select.transformMode");
+    ASSERT_EQ(selection().transformMode(), curvy::TransformMode::Local);
+    drag({{135.0, 110.0}, {145.0, 110.0}});
+    EXPECT_NEAR(document().node(object).getFloat("tx"), 20.0f, 0.6f) << "Local mode leaves the object transform";
+    const curvy::NodeRef local = document().localTransformOf(first_);
+    ASSERT_TRUE(local.valid());
+    EXPECT_NEAR(document().node(local).getFloat("tx"), 10.0f, 0.6f);
+}
+
 TEST_F(SelectTransformTest, shiftKeepsTheMoveToFortyFiveDegreeSteps) {
     drag({{100.0, 100.0}, {150.0, 110.0}}, newui::kmShift);
     expectBox(box(first_), {120.0, 70.0, 180.0, 130.0});

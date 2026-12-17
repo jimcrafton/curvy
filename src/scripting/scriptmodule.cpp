@@ -621,6 +621,14 @@ namespace curvy {
             SelectionModel* model_;
         };
 
+        TransformMode transformModeArg(const std::string& mode) {
+            const std::optional<TransformMode> found = transformModeFromName(mode);
+            if (!found) {
+                throw py::value_error("mode is 'object' or 'local', not '" + mode + "'");
+            }
+            return *found;
+        }
+
         py::list selectionItems(const ScriptSelection& s) {
             py::list list;
             for (const NodeRef& ref : s.model().items()) {
@@ -652,6 +660,10 @@ namespace curvy {
                          return result;
                      }, "The pivots of the selection the canvas marks, as (level, x, y) tuples in points: level is 'shape' (the shape's own transform) or 'object' "
                         "(its layer or group).")
+                .def_property("transform_mode", [](const ScriptSelection& s) { return std::string(transformModeName(s.model().transformMode())); },
+                              [](const ScriptSelection& s, const std::string& mode) { s.model().setTransformMode(transformModeArg(mode)); },
+                              "What the Select tool's drags, the Transform panel's active page, the dimensions and K change: 'local' (a shape's "
+                              "local transform) or 'object' (the shape object's own transform). The editor's, shared with the canvas (` switches it).")
                 .def_property_readonly("items", &selectionItems, "The selected objects and nodes, in selection order.")
                 .def_property_readonly("primary", [](const ScriptSelection& s) { return wrapOptional(s.guard(), s.model().primary()); },
                                        "The one the panels show, or None.")
@@ -868,9 +880,10 @@ namespace curvy {
             return BLPoint((x0 + x1) / 2.0, (y0 + y1) / 2.0);
         }
 
-        py::tuple transformItemsBy(const ScriptDocument& d, const py::iterable& items, const jitnodes::Matrix2D& m, const std::string& description) {
+        py::tuple transformItemsBy(const ScriptDocument& d, const py::iterable& items, const jitnodes::Matrix2D& m, const std::string& description,
+                                   const std::string& mode) {
             SketchDocument& doc = d.get();
-            const SketchDocument::TransformResult result = doc.transformItems(itemRefs(doc, items), m, description);
+            const SketchDocument::TransformResult result = doc.transformItems(itemRefs(doc, items), m, description, transformModeArg(mode));
             return py::make_tuple(result.changed, result.skipped);
         }
 
@@ -1248,11 +1261,7 @@ namespace curvy {
                      "itself, a hand-built bare chain's last node; None for anything else.")
                 .def("transform_target", [](const ScriptDocument& d, const py::object& node, const std::string& mode) {
                          SketchDocument& doc = d.get();
-                         if (mode != "object" && mode != "local") {
-                             throw py::value_error("mode is 'object' or 'local'");
-                         }
-                         const TransformTarget target =
-                             resolveTransformTarget(doc, refOf(doc, node), mode == "object" ? TransformMode::Object : TransformMode::Local);
+                         const TransformTarget target = resolveTransformTarget(doc, refOf(doc, node), transformModeArg(mode));
                          static const char* const kinds[] = {"object", "local", "make_local", "refused"};
                          py::dict result;
                          result["kind"] = kinds[int(target.kind)];
@@ -1365,28 +1374,30 @@ namespace curvy {
                      "whose transform is G each item's offset becomes G^-1 x offset (an animated G rewrites their values). One undo step; "
                      "returns the moved items (a shape's generator, an Object for a group). RuntimeError with the reason (a locked parent, one "
                      "scaled to nothing, a layer among the items, an expression would break).")
-                .def("transform_items", [](const ScriptDocument& d, const py::iterable& items, const py::sequence& matrix) {
-                         return transformItemsBy(d, items, matrixFrom(matrix), "Transform");
-                     }, py::arg("items"), py::arg("matrix"),
+                .def("transform_items", [](const ScriptDocument& d, const py::iterable& items, const py::sequence& matrix, const std::string& mode) {
+                         return transformItemsBy(d, items, matrixFrom(matrix), "Transform", mode);
+                     }, py::arg("items"), py::arg("matrix"), py::arg("mode") = "local",
                      "Transforms shapes (any node of one stands for it), groups and layers by `matrix` (a, b, c, d, e, f) in document space "
                      "(x' = a x + c y + e, y' = b x + d y + f), as the Select tool's drags do: each item's transform gets new values, through "
                      "the layers and groups around it; a keyed value gets a key at the current time. One undo step; locked items are left. "
-                     "Returns (changed, skipped). RuntimeError when a value to change is driven by an expression or the matrix scales to nothing.")
-                .def("move_items", [](const ScriptDocument& d, const py::iterable& items, double dx, double dy) {
-                         return transformItemsBy(d, items, jitnodes::Matrix2D::translation(dx, dy), "Move");
-                     }, py::arg("items"), py::arg("dx"), py::arg("dy"),
+                     "Returns (changed, skipped). RuntimeError when a value to change is driven by an expression or the matrix scales to nothing. "
+                     "mode: 'local' (a shape's local transform, made when it has none) or 'object' (the shape object's own transform, which "
+                     "scales its stroke), as the Select tool's modes; doc.selection.transform_mode is the editor's.")
+                .def("move_items", [](const ScriptDocument& d, const py::iterable& items, double dx, double dy, const std::string& mode) {
+                         return transformItemsBy(d, items, jitnodes::Matrix2D::translation(dx, dy), "Move", mode);
+                     }, py::arg("items"), py::arg("dx"), py::arg("dy"), py::arg("mode") = "local",
                      "Moves the items by (dx, dy) in document units, as a drag on the canvas does (transform_items). Returns (changed, skipped).")
-                .def("scale_items", [](const ScriptDocument& d, const py::iterable& items, double sx, double sy, const py::object& about) {
+                .def("scale_items", [](const ScriptDocument& d, const py::iterable& items, double sx, double sy, const py::object& about, const std::string& mode) {
                          const BLPoint at = aboutPoint(d, items, about);
-                         return transformItemsBy(d, items, aroundPoint(jitnodes::Matrix2D::scaling(sx, sy), at), "Scale");
-                     }, py::arg("items"), py::arg("sx"), py::arg("sy"), py::arg("about") = py::none(),
+                         return transformItemsBy(d, items, aroundPoint(jitnodes::Matrix2D::scaling(sx, sy), at), "Scale", mode);
+                     }, py::arg("items"), py::arg("sx"), py::arg("sy"), py::arg("about") = py::none(), py::arg("mode") = "local",
                      "Scales the items by (sx, sy) about the point `about` (x, y), by default the centre of their box (their paths, not their "
                      "strokes). A shape keeps its stroke width; a group or layer scales its strokes. Returns (changed, skipped).")
-                .def("rotate_items", [](const ScriptDocument& d, const py::iterable& items, double degrees, const py::object& about) {
+                .def("rotate_items", [](const ScriptDocument& d, const py::iterable& items, double degrees, const py::object& about, const std::string& mode) {
                          const BLPoint at = aboutPoint(d, items, about);
                          constexpr double kRadians = 3.14159265358979323846 / 180.0;
-                         return transformItemsBy(d, items, aroundPoint(jitnodes::Matrix2D::rotation(degrees * kRadians), at), "Rotate");
-                     }, py::arg("items"), py::arg("degrees"), py::arg("about") = py::none(),
+                         return transformItemsBy(d, items, aroundPoint(jitnodes::Matrix2D::rotation(degrees * kRadians), at), "Rotate", mode);
+                     }, py::arg("items"), py::arg("degrees"), py::arg("about") = py::none(), py::arg("mode") = "local",
                      "Rotates the items by `degrees` (clockwise on the page, y pointing down) about the point `about` (x, y), by default the "
                      "centre of their box. Returns (changed, skipped).")
                 .def("items_box", [](const ScriptDocument& d, const py::iterable& items) -> py::object {
@@ -1936,13 +1947,16 @@ namespace curvy {
                               [](const ScriptDocument& d, bool on) { d.get().setAutoKey(on); },
                               "While True, an edit of a float parameter that is not keyed keys it at the current time (one driven by an expression is "
                               "changed as before). Not saved, not undoable.")
-                .def("key_transforms", [](const ScriptDocument& d, const py::sequence& nodes) { return d.get().keyTransforms(refsOf(d.get(), nodes)); },
-                     py::arg("nodes"),
+                .def("key_transforms", [](const ScriptDocument& d, const py::sequence& nodes, const std::string& mode) {
+                         return d.get().keyTransforms(refsOf(d.get(), nodes), transformModeArg(mode));
+                     }, py::arg("nodes"), py::arg("mode") = "local",
                      "Keys tx, ty, rot, sx, sy and skew of each layer's or group's transform, or of each shape's local transform (made when the shape "
-                     "has none), at the current time. Any node of a shape stands for the shape; other nodes are skipped. Returns how many transforms "
-                     "gained a key.")
-                .def("unkey_transforms", [](const ScriptDocument& d, const py::sequence& nodes) { return d.get().unkeyTransforms(refsOf(d.get(), nodes)); },
-                     py::arg("nodes"), "Removes the keys key_transforms makes at the current time. Returns how many transforms lost one.")
+                     "has none), at the current time; with mode='object', of each shape object's own transform instead. Any node of a shape stands "
+                     "for the shape; other nodes are skipped. Returns how many transforms gained a key.")
+                .def("unkey_transforms", [](const ScriptDocument& d, const py::sequence& nodes, const std::string& mode) {
+                         return d.get().unkeyTransforms(refsOf(d.get(), nodes), transformModeArg(mode));
+                     }, py::arg("nodes"), py::arg("mode") = "local",
+                     "Removes the keys key_transforms makes at the current time (the same mode). Returns how many transforms lost one.")
                 .def_property_readonly("output_node", [](const ScriptDocument& d) -> py::object {
                          SketchDocument& doc = d.get();
                          const NodeRef output = doc.outputNode();

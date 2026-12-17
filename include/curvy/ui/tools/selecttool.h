@@ -21,14 +21,15 @@ namespace curvy {
     // The shape under a canvas point, leaving out what is dimmed (outside the group being edited).
     std::optional<ShapeHit> pickableShapeAt(const ToolContext& context, const newui::Point& pt);
     // Selects the shape (the node that made it) under a canvas point, or clears the selection on empty canvas; `additive` adds instead.
+    // `innermost` (Ctrl) takes the shape itself instead of the outermost group around it (SelectionModel::pickInnermostShapeKey).
     // True when the press did something.
-    bool selectShapeAt(const ToolContext& context, const newui::Point& pt, bool additive);
+    bool selectShapeAt(const ToolContext& context, const newui::Point& pt, bool additive, bool innermost = false);
 
     // The default tool: a click selects what is under the pointer at the current level (a whole group, or a shape that is in no group; see
     // SelectionModel::pickShapeKey), a double-click on a group enters it (Illustrator's isolation: the rest is dimmed and not pickable),
     // Escape or a double-click on empty canvas leaves it, and a drag on empty canvas is a marquee. Settings::selectRegion, selectTwoButton and selectContainment are its options. Primary button
-    // = takes what the region fully contains, secondary = what it touches (selectTwoButton; off: both use selectContainment). Shift/Ctrl add,
-    // Alt subtracts. The polygon takes one press per corner and closes with Enter or a press on its first corner; Escape cancels a region.
+    // = takes what the region fully contains, secondary = what it touches (selectTwoButton; off: both use selectContainment). Shift adds,
+    // Ctrl+click picks the innermost shape (Ctrl+Shift adds it), Ctrl still adds in a marquee, Alt subtracts. The polygon takes one press per corner and closes with Enter or a press on its first corner; Escape cancels a region.
     // Also here, because they are selection commands of this tool: Ctrl+A / Tab cycling (selectAll, cycle), Shift+M cycles the region, Escape clears.
     // Resting the pointer on a shape's outline or fill shows its scrub chip (SelectScrub, Settings::scrubKeys and scrubHints).
     // ED-06 (docs/editing-and-shapes-plan.md): a press on a selected item (an unselected one is selected first, as a click does) and a drag
@@ -72,13 +73,17 @@ namespace curvy {
         // The keys of the shapes the marquee would take now (what the canvas outlines while the region is being drawn).
         const std::vector<std::string>& marqueeHits() const { return marqueeHits_; }
         // selectShapeAt with this tool's context.
-        bool selectAt(const newui::Point& pt, bool additive) { return selectShapeAt(context_, pt, additive); }
+        bool selectAt(const newui::Point& pt, bool additive, bool innermost = false) { return selectShapeAt(context_, pt, additive, innermost); }
         // Cycles the region shape (Rectangle, Ellipse, Freehand, Polygon) and says which.
         void cycleRegion();
         // Every shape of the document (its nodes) replaces the selection.
         void selectAll();
         // The next / previous shape in drawing order replaces the selection (wrapping round). False when no shape is selected.
         bool cycle(int step);
+        // DG-39: Object or Local (SelectionModel::transformMode) for what a drag, a nudge and the pivots change; says which. A workspace
+        // change sets it again (WorkspaceController).
+        void setTransformMode(TransformMode mode);
+        void toggleTransformMode();
 
         // The box the handles are on (the selected items' paths, not their strokes) while they show: no drag, marquee or scrub running and
         // something unlocked selected.

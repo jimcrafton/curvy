@@ -397,6 +397,19 @@ TEST_F(IsolationTest, aClickOnAGroupedShapeSelectsTheWholeGroup) {
     EXPECT_FALSE(selection().isolation().valid());
 }
 
+TEST_F(IsolationTest, aCtrlClickPicksTheShapeInsideTheGroupWithoutEnteringItAndCtrlShiftAddsOne) {
+    EXPECT_TRUE(press(450.0, 400.0, newui::kmCtrl));
+    ASSERT_EQ(selection().items().size(), 1u);
+    EXPECT_NE(selection().primary(), group_);
+    EXPECT_EQ(primaryType(), "circle");
+    EXPECT_FALSE(selection().isolation().valid()) << "the group is not entered";
+
+    EXPECT_TRUE(press(520.0, 400.0, newui::kmCtrl | newui::kmShift));
+    EXPECT_EQ(selection().items().size(), 2u);
+    EXPECT_EQ(primaryType(), "circle");
+    EXPECT_FALSE(selection().contains(group_));
+}
+
 TEST_F(IsolationTest, aDoubleClickEntersTheGroupAndSelectsTheShapeUnderThePointer) {
     press(450.0, 400.0);
     EXPECT_TRUE(doubleClick(450.0, 400.0));
@@ -976,27 +989,33 @@ TEST_F(CanvasSelectTest, theSelectToolIsRegisteredAndCurrent) {
 
 TEST_F(CanvasSelectTest, theSelectToolOffersItsSettingsAsOptions) {
     std::vector<curvy::ToolOption> options = window().tools().find("select")->options();
-    ASSERT_EQ(options.size(), 6u);
-    EXPECT_EQ(options[3].kind, curvy::ToolOption::Kind::Action);
-    EXPECT_EQ(options[4].id, "scrubKeys");
-    EXPECT_EQ(options[5].id, "scrubHints");
-    EXPECT_TRUE(options[5].enabled());
-    options[5].set(1.0);
+    ASSERT_EQ(options.size(), 7u);
+    EXPECT_EQ(options[0].id, "transformMode");
+    EXPECT_EQ(options[0].get(), 1.0) << "Local";
+    options[0].set(0.0);
+    EXPECT_EQ(window().graph().selectionModel().transformMode(), curvy::TransformMode::Object);
+    EXPECT_EQ(options[0].reset, 1.0) << "Reset puts Local back";
+    options[0].set(1.0);
+    EXPECT_EQ(options[4].kind, curvy::ToolOption::Kind::Action);
+    EXPECT_EQ(options[5].id, "scrubKeys");
+    EXPECT_EQ(options[6].id, "scrubHints");
+    EXPECT_TRUE(options[6].enabled());
+    options[6].set(1.0);
     EXPECT_EQ(settings_.scrubHints, curvy::Settings::ScrubHints::KeysOnly);
-    options[4].set(0.0);
+    options[5].set(0.0);
     EXPECT_FALSE(settings_.scrubKeys);
-    EXPECT_FALSE(options[5].enabled()) << "hints only matter while the keys scrub";
-    EXPECT_EQ(options[0].id, "region");
-    EXPECT_EQ(options[0].choices.size(), 4u);
-    EXPECT_EQ(options[0].get(), 0.0);
-    options[0].set(3.0);
+    EXPECT_FALSE(options[6].enabled()) << "hints only matter while the keys scrub";
+    EXPECT_EQ(options[1].id, "region");
+    EXPECT_EQ(options[1].choices.size(), 4u);
+    EXPECT_EQ(options[1].get(), 0.0);
+    options[1].set(3.0);
     EXPECT_EQ(settings_.selectRegion, curvy::Settings::SelectRegion::Polygon);
 
-    EXPECT_FALSE(options[2].enabled()) << "containment only matters when the two buttons are off";
-    options[1].set(0.0);
+    EXPECT_FALSE(options[3].enabled()) << "containment only matters when the two buttons are off";
+    options[2].set(0.0);
     EXPECT_FALSE(settings_.selectTwoButton);
-    EXPECT_TRUE(options[2].enabled());
-    options[2].set(1.0);
+    EXPECT_TRUE(options[3].enabled());
+    options[3].set(1.0);
     EXPECT_EQ(settings_.selectContainment, curvy::Settings::SelectContainment::Touches);
 }
 
@@ -1007,27 +1026,32 @@ TEST_F(CanvasSelectTest, theOptionsCardIsBuiltFromTheOptionsAndChangesTheSetting
     ASSERT_TRUE(window().showToolOptions("select", newui::Point(10.0f, 10.0f)));
     curvy::ToolOptionsCard& card = window().optionsCard();
     EXPECT_TRUE(card.isOpen());
-    EXPECT_EQ(card.rowCount(), 6u);
-    EXPECT_EQ(card.value(1), 1.0);
+    EXPECT_EQ(card.rowCount(), 7u);
+    EXPECT_EQ(card.value(2), 1.0);
     for (std::size_t row = 0; row < card.rowCount(); ++row) {
         ASSERT_NE(card.controlOf(row), nullptr);
         EXPECT_TRUE(card.controlOf(row)->isVisible()) << "row " << row << ": a view made in code starts hidden";
     }
 
-    auto* region = dynamic_cast<newui::SegmentedControl*>(card.controlOf(0));
+    auto* mode = dynamic_cast<newui::SegmentedControl*>(card.controlOf(0));
+    ASSERT_NE(mode, nullptr);
+    mode->setSelectedIndex(0);
+    EXPECT_EQ(window().graph().selectionModel().transformMode(), curvy::TransformMode::Object) << "the mode's segment switches it";
+
+    auto* region = dynamic_cast<newui::SegmentedControl*>(card.controlOf(1));
     ASSERT_NE(region, nullptr);
     region->setSelectedIndex(2);
     EXPECT_EQ(settings_.selectRegion, curvy::Settings::SelectRegion::Freehand) << "a click on the segment sets the option";
 
-    auto* two = dynamic_cast<newui::Toggle*>(card.controlOf(1));
+    auto* two = dynamic_cast<newui::Toggle*>(card.controlOf(2));
     ASSERT_NE(two, nullptr);
     two->setChecked(false);
     EXPECT_FALSE(settings_.selectTwoButton);
 
-    card.apply(2, 1.0);
+    card.apply(3, 1.0);
     EXPECT_EQ(settings_.selectContainment, curvy::Settings::SelectContainment::Touches);
-    card.apply(1, 1.0);
-    card.apply(2, 0.0);
+    card.apply(2, 1.0);
+    card.apply(3, 0.0);
     EXPECT_EQ(settings_.selectContainment, curvy::Settings::SelectContainment::Touches) << "greyed while the two buttons decide";
 }
 
@@ -1054,8 +1078,8 @@ TEST_F(CanvasSelectTest, theCardIsAViewOfTheCanvasAndItsCloseButtonGivesTheKeysB
 TEST_F(CanvasSelectTest, theCardsSelectByRowHasTwoButtonsAndResetLeavesItAlone) {
     ASSERT_TRUE(window().showToolOptions("select", newui::Point(10.0f, 10.0f)));
     curvy::ToolOptionsCard& card = window().optionsCard();
-    ASSERT_EQ(card.rowCount(), 6u);
-    const newui::View* by = card.controlOf(3);
+    ASSERT_EQ(card.rowCount(), 7u);
+    const newui::View* by = card.controlOf(4);
     ASSERT_NE(by, nullptr);
     EXPECT_EQ(by->name(), "option_selectBy");
     ASSERT_NE(card.footView(), nullptr);
@@ -1064,7 +1088,7 @@ TEST_F(CanvasSelectTest, theCardsSelectByRowHasTwoButtonsAndResetLeavesItAlone) 
     EXPECT_TRUE(similar->isVisible());
     EXPECT_GT(similar->bounds().left(), by->bounds().right() - 0.5f) << "the two buttons sit side by side";
 
-    card.apply(3, 1.0);   // Similar: runs the command, which has nothing to say about the options themselves
+    card.apply(4, 1.0);   // Similar: runs the command, which has nothing to say about the options themselves
     EXPECT_TRUE(card.isOpen());
 }
 

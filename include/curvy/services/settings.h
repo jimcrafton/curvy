@@ -29,6 +29,7 @@ namespace curvy {
         enum class SelectRegion { Rectangle, Ellipse, Freehand, Polygon };
         enum class SelectContainment { Inside, Touches };
         enum class MiddleMode { PathAndSearch, RecentDocuments };
+        enum class WorkspaceKind { Draw, Animate };
         enum class ScrubHints { Full, KeysOnly };
         enum class UiTextSize { Small, Medium, Large };
 
@@ -87,6 +88,9 @@ namespace curvy {
         const std::vector<std::string>& existingRecentDocuments(bool* changed = nullptr);
         // What the middle of the top bar shows (docs/shell-plan.md S8); file key workspace.topBarMiddle, "path" or "recent".
         MiddleMode topBarMiddle = MiddleMode::RecentDocuments;
+        // DG-39: what the editor is set up for, chosen in the View menu; file key workspace.workspaceKind, "draw" or "animate". Draw hides
+        // the timeline and starts the Select tool in Local mode, Animate shows it and starts it in Object mode.
+        WorkspaceKind workspaceKind = WorkspaceKind::Draw;
         // The units the next new document starts with (file keys workspace.defaultLength / defaultAngle). A document keeps its own, saved with it.
         DocumentUnits defaultUnits;
 

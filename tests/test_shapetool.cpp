@@ -78,7 +78,8 @@ TEST_F(ShapeToolTest, aDragAddsALiveRectangleAsOneUndoStepSelectedAndTheToolStay
     const NodeRef shape = tool().lastShape();
     ASSERT_TRUE(shape.valid());
     EXPECT_EQ(document().node(document().shapeGenerator(shape)).typeName(), "rect");
-    EXPECT_EQ(document().node(document().shapeGenerator(shape)).name(), "Rectangle1");
+    EXPECT_EQ(document().node(document().itemOf(shape)).name(), "Rectangle1");
+    EXPECT_EQ(document().node(document().shapeGenerator(shape)).name(), "Rectangle1_geo");
     EXPECT_NEAR(param(shape, "x"), 100.0, 0.6);
     EXPECT_NEAR(param(shape, "y"), 150.0, 0.6);
     EXPECT_NEAR(param(shape, "width"), 200.0, 0.6);
@@ -88,7 +89,7 @@ TEST_F(ShapeToolTest, aDragAddsALiveRectangleAsOneUndoStepSelectedAndTheToolStay
     EXPECT_EQ(window().tools().current()->id(), "rect") << "the tool stays, so several can be drawn in a row";
 
     drag(350.0, 150.0, 450.0, 200.0, newui::kmCtrl);
-    EXPECT_EQ(document().node(document().shapeGenerator(tool().lastShape())).name(), "Rectangle2");
+    EXPECT_EQ(document().node(document().shapeGenerator(tool().lastShape())).name(), "Rectangle2_geo");
 }
 
 TEST_F(ShapeToolTest, theFirstShapeMakesItsLayerInTheSameUndoStepAndUndoRedoAreExact) {
@@ -163,7 +164,7 @@ TEST_F(ShapeToolTest, theEllipseFillsTheBoxAndShiftAltMakesACircleAboutThePress)
     document().addLayer();
     drag(100.0, 150.0, 300.0, 250.0, newui::kmCtrl);
     NodeRef shape = tool().lastShape();
-    EXPECT_EQ(document().node(document().shapeGenerator(shape)).name(), "Ellipse1");
+    EXPECT_EQ(document().node(document().shapeGenerator(shape)).name(), "Ellipse1_geo");
     EXPECT_EQ(undo().undoDescription(), "Add Ellipse");
     EXPECT_NEAR(param(shape, "cx"), 200.0, 0.6);
     EXPECT_NEAR(param(shape, "cy"), 200.0, 0.6);

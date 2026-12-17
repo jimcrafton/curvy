@@ -300,6 +300,9 @@ namespace curvy {
         // instead). Each line but a script file runs a registered command.
         std::vector<PanelMenuEntry> viewMenuEntries();
         std::vector<PanelMenuEntry> panelsMenuEntries();
+        // DG-39: Draw (timeline hidden, Select tool in Local mode) or Animate (timeline shown, Object mode), kept in the settings. Changing
+        // the mode by hand afterwards lasts until the workspace is chosen again.
+        void setWorkspace(Settings::WorkspaceKind kind);
         std::vector<PanelMenuEntry> scriptsMenuEntries() { return scripting_ ? scripting_->menuEntries() : std::vector<PanelMenuEntry>(); }
         std::vector<PanelMenuEntry> rulerMenuEntries() { return rings_ ? rings_->rulerMenuEntries() : std::vector<PanelMenuEntry>(); }
         std::filesystem::path userScriptsFolder() const { return scripting_ ? scripting_->userScriptsFolder() : std::filesystem::path(); }
@@ -519,6 +522,8 @@ namespace curvy {
         void registerCommands();
         // panels.<id> for each row of the panel table, and panels.resetLayout.
         void registerPanelCommands();
+        // DG-39: workspace.draw, workspace.animate (the View menu's first lines).
+        void registerWorkspaceCommands();
         CommandsController* commands_ = nullptr;   // built before context_, which refers to its registry
     };
 

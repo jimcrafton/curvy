@@ -63,6 +63,15 @@ namespace curvy {
         return true;
     }
 
+    bool SelectionModel::setTransformMode(TransformMode mode) {
+        if (mode == transformMode_) {
+            return false;
+        }
+        transformMode_ = mode;
+        onChanged(*this);
+        return true;
+    }
+
     bool SelectionModel::isShapeKeyLocked(const std::string& key) const {
         if (!document_) {
             return false;
@@ -164,6 +173,13 @@ namespace curvy {
             if (known(ref) && objecttree::asContainer(document_->node(ref)) != nullptr && !document_->node(ref).hasTag(layerTag)) {
                 return ref;
             }
+        }
+        return document_->nodeForShapeKey(key);
+    }
+
+    NodeRef SelectionModel::pickInnermostShapeKey(const std::string& key) const {
+        if (!known(pickShapeKey(key))) {
+            return kNoNode;
         }
         return document_->nodeForShapeKey(key);
     }

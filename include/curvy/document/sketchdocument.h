@@ -354,10 +354,11 @@ namespace curvy {
             std::size_t skipped = 0;   // locked items, or items in a locked layer or group, left as they were
         };
         // The item whose transform `node` stands for: the item removeItems reads (a shape for any node of its chain, its local transform
-        // included; a layer or group for itself, whose transform is its own); kNoNode for none. DG-38 resolves picks here.
-        NodeRef transformItemOf(const NodeRef& node);
+        // included; a layer or group for itself, whose transform is its own); kNoNode for none. DG-39: in Object mode, the node whose object
+        // transform a change writes to (transformObjectOf: the shape object, or any subnet with an object transform) when there is one.
+        NodeRef transformItemOf(const NodeRef& node, TransformMode mode = TransformMode::Local);
         // transformItemOf of each, leaving out those that stand for no item.
-        std::vector<NodeRef> transformItemsOf(const std::vector<NodeRef>& nodes);
+        std::vector<NodeRef> transformItemsOf(const std::vector<NodeRef>& nodes, TransformMode mode = TransformMode::Local);
         // ED-06: moves, scales or turns the items `nodes` stand for (read with transformItemOf) by `m`, a matrix in document space, as ONE
         // undo step: `description` ("Move", "Scale", "Rotate") for one item, with the count for more ("Move 3 shapes"; groups, layers, items).
         // - Each item's transform (a layer's or group's own, a shape's local one, which a shape without one is given) gets the values
@@ -370,11 +371,14 @@ namespace curvy {
         // - Refused (std::runtime_error with the reason, nothing changed) when a value that would change is driven by an expression, or when
         //   `m` (or a parent's transform) is scaled to nothing.
         // - Locked items are skipped and counted. Nothing changed: no undo step.
-        TransformResult transformItems(const std::vector<NodeRef>& nodes, const jitnodes::Matrix2D& m, const std::string& description);
+        // - `mode` (DG-39) says which transform changes (resolveTransformTarget): Local as above; Object the object transform of the
+        //   shape object (or subnet) the item is in, which comes after its look, so a stroke scales.
+        TransformResult transformItems(const std::vector<NodeRef>& nodes, const jitnodes::Matrix2D& m, const std::string& description,
+                                       TransformMode mode = TransformMode::Local);
         // The item `node` stands for (transformItemOf) is locked, or is in a locked layer or group; false for a node that is no item.
         bool itemLocked(const NodeRef& node);
         // The box of what the items `nodes` stand for (transformItemOf) draw (their paths, not their strokes) in document units; false when nothing.
-        bool itemsBox(const std::vector<NodeRef>& nodes, double& x0, double& y0, double& x1, double& y1);
+        bool itemsBox(const std::vector<NodeRef>& nodes, double& x0, double& y0, double& x1, double& y1, TransformMode mode = TransformMode::Local);
 
         // ---- Node operations of the graph view ----
         // Each is one undo step and throws std::runtime_error when refused.
@@ -418,10 +422,10 @@ namespace curvy {
         // Keys the move, turn, scale and skew (keyedTransformParams) of each node's transform at the current time, as one undo step: a layer's
         // or group's object transform, or a shape's local transform, which a shape without one is given first. Any node of a shape's chain
         // stands for the shape; a node that is neither is skipped, and so is a parameter driven by an expression. Returns how many
-        // transforms gained a key.
-        std::size_t keyTransforms(const std::vector<NodeRef>& nodes);
+        // transforms gained a key. In Object mode (DG-39) a shape's keys go on the object transform of the shape object it is in.
+        std::size_t keyTransforms(const std::vector<NodeRef>& nodes, TransformMode mode = TransformMode::Local);
         // Removes those parameters' keys at the current time, as one undo step; returns how many transforms lost one.
-        std::size_t unkeyTransforms(const std::vector<NodeRef>& nodes);
+        std::size_t unkeyTransforms(const std::vector<NodeRef>& nodes, TransformMode mode = TransformMode::Local);
         static const std::vector<std::string>& keyedTransformParams();
 
         // The transform of one shape: a transform node ("localXform") right after the shape's generator, before its fill and stroke. `node` is any
@@ -439,10 +443,11 @@ namespace curvy {
         // A transform that does nothing yet has its pivot at the origin of the space it works in, which is a poor place to rotate or scale from. This moves
         // the pivot of the layer's or group's transform (or of the shape's local one, when it has one) to the centre of what it holds, and does nothing
         // (false) when the transform already changes something or has a pivot of its own. No undo step: it changes no result, and the caller's step covers it.
-        bool centrePivotIfIdentity(const NodeRef& objectOrShape);
+        // The transform is the one `mode` picks (transformObjectOf: an object transform, else the shape's local one).
+        bool centrePivotIfIdentity(const NodeRef& objectOrShape, TransformMode mode = TransformMode::Local);
         // Where that centre is: in the space the transform's pivot is in (the layer's or group's contents, or the shape's own), or nothing when
         // it holds no shape. Reads only.
-        std::optional<std::pair<float, float>> defaultPivot(const NodeRef& objectOrShape);
+        std::optional<std::pair<float, float>> defaultPivot(const NodeRef& objectOrShape, TransformMode mode = TransformMode::Local);
         // The parameters (as objectTransform); the identity values when the shape has no transform node yet. Does not create one.
         std::map<std::string, float> shapeTransform(const NodeRef& node);
         // Sets the named parameters, making the transform node first when needed, all as one undo step; an unknown name throws and changes nothing.
@@ -452,7 +457,7 @@ namespace curvy {
         // values. An item is a layer or group (its object transform) or a shape (its local transform; any node of its chain stands for it).
         // The transform node an item's offset is on: an object's own, or the shape's local transform; invalid when the shape has none or
         // `item` is neither.
-        NodeRef itemTransform(const NodeRef& item);
+        NodeRef itemTransform(const NodeRef& item, TransformMode mode = TransformMode::Local);
         // The item `node` stands for (a shape object, a layer or group, a hand-built bare chain's last node), or kNoNode; see removeItems.
         NodeRef itemOf(const NodeRef& node);
         // The transform an object (layer, group or shape object) applies to its contents, which is the object itself; for anything else,
@@ -473,9 +478,10 @@ namespace curvy {
         // an item that cannot be kept so (a value driven by an expression would have to change, the check fails) is refused and left as it
         // was. Reset: the offset becomes the identity and the values stay, so the item moves. One undo step for the items changed, none when
         // nothing changed; an item with nothing to do counts neither as changed nor as refused.
-        OffsetResult zeroTransforms(const std::vector<NodeRef>& items, TransformPart part);
-        OffsetResult extractOffsets(const std::vector<NodeRef>& items);
-        OffsetResult resetOffsets(const std::vector<NodeRef>& items);
+        // `mode` picks the transform as transformItems does (Object: the object transform of the shape object around a shape).
+        OffsetResult zeroTransforms(const std::vector<NodeRef>& items, TransformPart part, TransformMode mode = TransformMode::Local);
+        OffsetResult extractOffsets(const std::vector<NodeRef>& items, TransformMode mode = TransformMode::Local);
+        OffsetResult resetOffsets(const std::vector<NodeRef>& items, TransformMode mode = TransformMode::Local);
         static std::optional<TransformPart> transformPartFromName(const std::string& name);   // all, move, rotate, scale
 
         // The fill and stroke of one shape: the curvyFill / curvyStroke node in its chain (`node` is any node of it; throws std::runtime_error
@@ -671,7 +677,7 @@ namespace curvy {
         };
         // Reads the item's transform at the current time, giving a shape a local transform (live) when it has none and centring a pivot that
         // does nothing yet. False with `why` when its parent is scaled to nothing.
-        bool readItemTarget(const NodeRef& item, ItemTarget& out, std::string& why);
+        bool readItemTarget(const NodeRef& item, ItemTarget& out, std::string& why, TransformMode mode = TransformMode::Local);
         // The values that make the item drawn through `m` too; `changed` says which of tx ty rot sx sy skew differ from what was read. False
         // with `why` when the result flattens or a value to change is driven by an expression.
         bool solveItemTarget(const ItemTarget& target, const jitnodes::Matrix2D& m, jitnodes::TransformValues& out, bool changed[6], std::string& why);
@@ -706,7 +712,7 @@ namespace curvy {
         // The refusals of a move of `items` into `parent` (an expression that would break, a parent scaled to nothing), then carryItem for
         // each, live; a refusal restores the graph to `before` and throws std::runtime_error with the reason.
         void carryInto(const std::vector<NodeRef>& items, const NodeRef& parent, const jitnodes::GraphSnapshot& before);
-        OffsetResult editOffsets(const std::vector<NodeRef>& items, const std::string& description,
+        OffsetResult editOffsets(const std::vector<NodeRef>& items, const std::string& description, TransformMode mode,
                                  const std::function<bool(const NodeRef& xform, std::string& why)>& edit);
         // pasteItems; with `place` false the items stay where their nodes put them (a move between parents, which carryItem made exact).
         std::vector<NodeRef> pasteCopiedItems(const std::string& text, const NodeRef& parent, float dx, float dy, bool place);

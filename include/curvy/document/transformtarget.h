@@ -3,6 +3,7 @@
 #include "curvy/document/graphdocument.h"
 #include "curvy/document/noderef.h"
 
+#include <optional>
 #include <string>
 
 namespace curvy {
@@ -29,5 +30,12 @@ namespace curvy {
     };
 
     TransformTarget resolveTransformTarget(const GraphDocument& document, const NodeRef& picked, TransformMode mode);
+
+    // The node whose own object transform a change of `picked` in `mode` writes to (a layer, group, shape object, asset instance or any
+    // subnet with an object transform); kNoNode when it goes to a local transform node or is refused.
+    NodeRef transformObjectOf(const GraphDocument& document, const NodeRef& picked, TransformMode mode);
+
+    const char* transformModeName(TransformMode mode);   // "object", "local"
+    std::optional<TransformMode> transformModeFromName(const std::string& name);
 
 }

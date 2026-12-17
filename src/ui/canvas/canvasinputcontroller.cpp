@@ -190,6 +190,19 @@ namespace curvy {
         selectAll.bindings = {{"canvas", vkLetterA, kmCtrl}};
     }
 
+    void CanvasInputController::registerTransformModeCommands() {
+        CommandRegistry::Entry& toggle = commands_.add(*this, "select.transformMode", "Switch between Object and Local mode", "Select",
+                                                       [this] { selectTool_->toggleTransformMode(); });
+        toggle.checked = [this] { return graph_.selectionModel().transformMode() == TransformMode::Object; };
+        toggle.bindings = {{"canvas", vkLeftApostrophe, kmUndefined}};
+        CommandRegistry::Entry& object = commands_.add(*this, "select.objectMode", "Object mode: change the object's own transform", "Select",
+                                                       [this] { selectTool_->setTransformMode(TransformMode::Object); });
+        object.checked = [this] { return graph_.selectionModel().transformMode() == TransformMode::Object; };
+        CommandRegistry::Entry& local = commands_.add(*this, "select.localMode", "Local mode: change the shape's local transform", "Select",
+                                                      [this] { selectTool_->setTransformMode(TransformMode::Local); });
+        local.checked = [this] { return graph_.selectionModel().transformMode() == TransformMode::Local; };
+    }
+
     void CanvasInputController::registerDeleteCommand() {
         CommandRegistry::Entry& entry = commands_.add(*this, "edit.delete", "Delete", "Edit", [this] { deleteSelection(); });
         entry.enabled = [this] { return context_.model.documentOpen() && !graph_.selectionModel().empty(); };
@@ -364,12 +377,13 @@ namespace curvy {
         }
         SketchDocument::OffsetResult result;
         try {
+            const TransformMode mode = graph_.selectionModel().transformMode();
             if (what == "extract") {
-                result = context_.document.extractOffsets(items);
+                result = context_.document.extractOffsets(items, mode);
             } else if (what == "reset") {
-                result = context_.document.resetOffsets(items);
+                result = context_.document.resetOffsets(items, mode);
             } else if (const auto part = SketchDocument::transformPartFromName(what)) {
-                result = context_.document.zeroTransforms(items, *part);
+                result = context_.document.zeroTransforms(items, *part, mode);
             } else {
                 return;
             }

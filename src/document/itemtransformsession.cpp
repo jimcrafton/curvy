@@ -56,12 +56,11 @@ namespace curvy {
 
     }
 
-    bool SketchDocument::readItemTarget(const NodeRef& item, ItemTarget& out, std::string& why) {
+    bool SketchDocument::readItemTarget(const NodeRef& item, ItemTarget& out, std::string& why, TransformMode mode) {
         const double t = network().time();
         out = ItemTarget();
         out.item = item;
-        // DG-38: a layer or group changes its object transform, a shape its last local transform (one is made when it has none).
-        const TransformTarget resolved = resolveTransformTarget(*this, item, TransformMode::Local);
+        const TransformTarget resolved = resolveTransformTarget(*this, item, mode);
         if (resolved.kind == TransformTarget::Kind::Refused) {
             why = resolved.message;
             return false;
@@ -74,8 +73,8 @@ namespace curvy {
             why = "'" + node(parent).name() + "' around it is scaled to nothing";
             return false;
         }
-        out.xform = resolved.kind == TransformTarget::Kind::MakeLocal ? transformTargetLive(item, TransformMode::Local) : resolved.transform;
-        centrePivotIfIdentity(item);
+        out.xform = resolved.kind == TransformTarget::Kind::MakeLocal ? transformTargetLive(item, mode) : resolved.transform;
+        centrePivotIfIdentity(item, mode);
         jitnodes::Network& net = networkOf(out.xform.scope);
         TransformValues& v = out.start;
         v.tx = net.paramValueAt(out.xform.id, "tx", t);
@@ -138,11 +137,12 @@ namespace curvy {
         writeItemTarget(target, values, changed);
     }
 
-    SketchDocument::TransformResult SketchDocument::transformItems(const std::vector<NodeRef>& nodes, const Matrix2D& m, const std::string& description) {
+    SketchDocument::TransformResult SketchDocument::transformItems(const std::vector<NodeRef>& nodes, const Matrix2D& m, const std::string& description,
+                                                                   TransformMode mode) {
         requireUnlocked();
         ItemTransformSession session(*this);
         TransformResult result;
-        if (!session.begin(nodes)) {
+        if (!session.begin(nodes, mode)) {
             result.skipped = session.skipped();
             if (session.foundNothing()) {
                 return result;
@@ -167,11 +167,11 @@ namespace curvy {
         return item.valid() && lockedWithin(item);
     }
 
-    std::vector<NodeRef> SketchDocument::transformItemsOf(const std::vector<NodeRef>& nodes) {
+    std::vector<NodeRef> SketchDocument::transformItemsOf(const std::vector<NodeRef>& nodes, TransformMode mode) {
         std::vector<NodeRef> items;
         items.reserve(nodes.size());
         for (const NodeRef& node : nodes) {
-            const NodeRef item = transformItemOf(node);
+            const NodeRef item = transformItemOf(node, mode);
             if (item.valid()) {
                 items.push_back(item);
             }
@@ -179,8 +179,8 @@ namespace curvy {
         return items;
     }
 
-    bool SketchDocument::itemsBox(const std::vector<NodeRef>& nodes, double& x0, double& y0, double& x1, double& y1) {
-        const std::set<NodeRef> top = topItems(transformItemsOf(nodes), false);
+    bool SketchDocument::itemsBox(const std::vector<NodeRef>& nodes, double& x0, double& y0, double& x1, double& y1, TransformMode mode) {
+        const std::set<NodeRef> top = topItems(transformItemsOf(nodes, mode), false);
         return itemsBounds(std::vector<NodeRef>(top.begin(), top.end()), x0, y0, x1, y1);
     }
 
@@ -197,14 +197,14 @@ namespace curvy {
         return result;
     }
 
-    bool ItemTransformSession::begin(const std::vector<NodeRef>& nodes) {
+    bool ItemTransformSession::begin(const std::vector<NodeRef>& nodes, TransformMode mode) {
         cancel();
         message_.clear();
         skipped_ = 0;
         changed_ = false;
         foundNothing_ = false;
         std::vector<NodeRef> items;
-        for (const NodeRef& item : document_.topItems(document_.transformItemsOf(nodes), true)) {
+        for (const NodeRef& item : document_.topItems(document_.transformItemsOf(nodes, mode), true)) {
             if (document_.lockedWithin(item)) {
                 ++skipped_;
                 continue;
@@ -220,7 +220,7 @@ namespace curvy {
             for (const NodeRef& item : items) {
                 SketchDocument::ItemTarget target;
                 std::string why;
-                if (!document_.readItemTarget(item, target, why)) {
+                if (!document_.readItemTarget(item, target, why, mode)) {
                     document_.restoreGraph(*before_);
                     before_.reset();
                     targets_.clear();

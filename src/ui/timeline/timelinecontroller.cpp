@@ -206,7 +206,7 @@ namespace curvy {
             return;
         }
         try {
-            const std::size_t keyed = context_.document.keyTransforms(selection_.items());
+            const std::size_t keyed = context_.document.keyTransforms(selection_.items(), selection_.transformMode());
             if (keyed == 0) {
                 context_.model.say("Nothing to key: it is keyed at this frame already, or is not a shape, layer or group");
             } else {
@@ -225,7 +225,7 @@ namespace curvy {
             return;
         }
         try {
-            const std::size_t unkeyed = context_.document.unkeyTransforms(selection_.items());
+            const std::size_t unkeyed = context_.document.unkeyTransforms(selection_.items(), selection_.transformMode());
             context_.model.say(unkeyed == 0 ? "No key at frame " + std::to_string(frame())
                                             : "Removed the key of " + std::to_string(unkeyed) + (unkeyed == 1 ? " transform" : " transforms"));
             if (unkeyed > 0) {

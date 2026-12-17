@@ -170,7 +170,11 @@ namespace curvy {
     }
 
     NodeRef TransformPanel::nodeFor(Part part) const {
-        return part == Part::Object ? selection_.objectXform() : selection_.localTransform();
+        if (part == Part::Local) {
+            return selection_.localTransform();
+        }
+        const NodeRef primary = selection_.primary();
+        return primary.valid() && document_.hasNode(primary) ? transformObjectOf(document_, primary, TransformMode::Object) : NodeRef();
     }
 
     void TransformPanel::refresh() {
@@ -189,7 +193,9 @@ namespace curvy {
             page.hasOffset = !(offset == jitnodes::Matrix2D());
             page.offset->setText(page.hasOffset ? describeOffset(offset) : std::string());
             if (page.shown) {
-                page.note->setText((part == Part::Object ? "Object transform: " : "Local transform: ") + document_.node(node).name());
+                const bool active = (part == Part::Object) == (selection_.transformMode() == TransformMode::Object);
+                page.note->setText((part == Part::Object ? "Object transform: " : "Local transform: ") + document_.node(node).name() +
+                                   (active ? " (the Select tool's mode)" : ""));
             } else if (selection_.empty()) {
                 page.note->setText("Nothing selected");
             } else if (part == Part::Object) {
@@ -416,18 +422,19 @@ namespace curvy {
 
     bool TransformPanel::offsetAction(Part part, const std::string& what) {
         Page& page = pages_[index(part)];
-        const NodeRef item = part == Part::Object ? selection_.object() : selection_.shape();
+        const NodeRef item = part == Part::Object ? page.node : selection_.shape();
+        const TransformMode mode = part == Part::Object ? TransformMode::Object : TransformMode::Local;
         if (!page.shown || !item.valid() || !document_.hasNode(item)) {
             return false;
         }
         SketchDocument::OffsetResult result;
         try {
             if (what == "extract") {
-                result = document_.extractOffsets({item});
+                result = document_.extractOffsets({item}, mode);
             } else if (what == "reset") {
-                result = document_.resetOffsets({item});
+                result = document_.resetOffsets({item}, mode);
             } else if (const auto zeroPart = SketchDocument::transformPartFromName(what)) {
-                result = document_.zeroTransforms({item}, *zeroPart);
+                result = document_.zeroTransforms({item}, *zeroPart, mode);
             } else {
                 return false;
             }

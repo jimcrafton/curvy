@@ -36,6 +36,7 @@ namespace curvy {
         constexpr const char* containmentNames[] = {"inside", "touches"};
         constexpr const char* scrubHintNames[] = {"full", "keys"};
         constexpr const char* topBarMiddleNames[] = {"path", "recent"};
+        constexpr const char* workspaceKindNames[] = {"draw", "animate"};
         constexpr const char* uiTextSizeNames[] = {"small", "medium", "large"};
         constexpr float defaultDockSize[Settings::dockCount] = {64.0f, 220.0f, 268.0f, 120.0f};
         constexpr bool defaultDockCollapsed[Settings::dockCount] = {true, false, true, true};   // the left dock holds the toolbox
@@ -278,6 +279,7 @@ namespace curvy {
                 hintsFade = defaults.hintsFade;
                 recentLength = defaults.recentLength;
                 topBarMiddle = defaults.topBarMiddle;
+                workspaceKind = defaults.workspaceKind;
                 for (int i = 0; i < dockCount; ++i) {
                     docks[i] = defaults.docks[i];
                 }
@@ -373,6 +375,7 @@ namespace curvy {
         flag("hintsFade", hintsFade);
         number("recentLength", recentLength);
         text("topBarMiddle", topBarMiddleNames[int(topBarMiddle)]);
+        text("workspaceKind", workspaceKindNames[int(workspaceKind)]);
         b.push_array();
         for (const std::string& path : recentDocuments) {
             b += b.new_string(path);
@@ -529,6 +532,9 @@ namespace curvy {
             choice = int(topBarMiddle);
             readChoice(g, "topBarMiddle", choice, topBarMiddleNames);
             topBarMiddle = MiddleMode(choice);
+            choice = int(workspaceKind);
+            readChoice(g, "workspaceKind", choice, workspaceKindNames);
+            workspaceKind = WorkspaceKind(choice);
             json5::value recentFiles;
             if (find(g, "recentDocuments", recentFiles)) {
                 recentDocuments.clear();

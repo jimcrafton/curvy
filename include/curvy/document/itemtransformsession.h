@@ -22,8 +22,8 @@ namespace curvy {
 
         bool active() const { return before_.has_value(); }
         // Reads the items `nodes` stand for; locked ones are skipped (skipped()). False (no session, nothing changed) when no item can be
-        // transformed; the reason is in message().
-        bool begin(const std::vector<NodeRef>& nodes);
+        // transformed; the reason is in message(). `mode` says which transform each item changes (resolveTransformTarget).
+        bool begin(const std::vector<NodeRef>& nodes, TransformMode mode = TransformMode::Local);
         // False when `m` is refused (scaled to nothing, a value driven by an expression); the reason is in message() and the last preview stays.
         bool preview(const jitnodes::Matrix2D& m);
         // Records the previews as one undo step named `description` (with the count for more than one item, as transformItems names it) and

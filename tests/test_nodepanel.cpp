@@ -182,7 +182,7 @@ TEST_F(NodePanelTest, theInputsAndUsersNameTheNodesInsteadOfShowingABareNumber) 
         const auto* label = dynamic_cast<const newui::Label*>(window().nodePanel().findView(id));
         return label != nullptr ? label->text() : std::string("(no label)");
     };
-    EXPECT_EQ(text("graphInput0"), "circle") << "one input: no number, just what feeds it";
+    EXPECT_EQ(text("graphInput0"), "circle_geo") << "one input: no number, just what feeds it";
 
     const std::string fillName = window().document().node(look_).name();
     window().graph().select(curvy::shapeOf(window().document(), look_));   // the circle feeds the fill

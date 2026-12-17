@@ -22,7 +22,7 @@ namespace curvy {
         if (dimensions_.press(event.view)) {
             return true;
         }
-        return selectShapeAt(context_, event.view, (event.keys & (kmShift | kmCtrl)) != 0);
+        return selectShapeAt(context_, event.view, (event.keys & kmShift) != 0, (event.keys & kmCtrl) != 0);
     }
 
     bool DimensionTool::inputDoubleClick(const ToolEvent& event) {

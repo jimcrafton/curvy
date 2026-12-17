@@ -263,9 +263,14 @@ namespace curvy {
         return chain.empty() ? kNoNode : chain.back();
     }
 
-    NodeRef SketchDocument::transformItemOf(const NodeRef& ref) {
+    NodeRef SketchDocument::transformItemOf(const NodeRef& ref, TransformMode mode) {
         if (!ref.valid() || !hasNode(ref)) {
             return kNoNode;
+        }
+        if (mode == TransformMode::Object) {
+            if (const NodeRef object = transformObjectOf(*this, ref, mode); object.valid()) {
+                return object;
+            }
         }
         return itemOf(ref);
     }
@@ -466,13 +471,17 @@ namespace curvy {
 
         const char* const objectTransformParams[] = {"tx", "ty", "rot", "sx", "sy", "skew", "px", "py"};
 
-        // A layer's or group's transform is the subnet's own parameters and offset, so the object stands for its transform.
+        // An object transform is the subnet's own parameters and offset, so the subnet stands for its transform.
         NodeRef objectXformRef(SketchDocument& document, const NodeRef& object) {
-            const ObjectNode* owner = document.hasNode(object) ? dynamic_cast<const ObjectNode*>(&document.node(object)) : nullptr;
-            if (owner == nullptr) {
-                throw std::runtime_error("a transform belongs to a layer or a group");
+            if (!document.hasNode(object) || !document.node(object).hasObjectTransform()) {
+                throw std::runtime_error("an object transform belongs to a layer, a group or another subnet that has one");
             }
             return object;
+        }
+
+        // What a change of `from` in `mode` writes to when it is an object transform; kNoNode when it is a local transform node.
+        NodeRef transformObjectIn(SketchDocument& document, const NodeRef& from, TransformMode mode) {
+            return document.hasNode(from) ? transformObjectOf(document, from, mode) : kNoNode;
         }
 
     }
@@ -680,16 +689,15 @@ namespace curvy {
     namespace {
         // The transform a key of `node` goes on: an object's own, or the local transform of the shape it is part of (made when `make` and
         // the shape has none). Invalid for anything else.
-        NodeRef transformToKey(SketchDocument& document, const NodeRef& node, bool make) {
+        NodeRef transformToKey(SketchDocument& document, const NodeRef& node, bool make, TransformMode mode) {
             if (!document.hasNode(node)) {
                 return NodeRef();
             }
-            if (objecttree::asContainer(document.node(node)) != nullptr) {
-                try {
-                    return objectXformRef(document, node);
-                } catch (const std::runtime_error&) {
-                    return NodeRef();
-                }
+            if (const NodeRef object = transformObjectIn(document, node, mode); object.valid()) {
+                return object;
+            }
+            if (mode == TransformMode::Object) {
+                return NodeRef();   // in no object
             }
             try {
                 return make ? document.ensureLocalTransformLive(node) : document.localTransformOf(node);
@@ -699,17 +707,17 @@ namespace curvy {
         }
     }
 
-    NodeRef SketchDocument::itemTransform(const NodeRef& item) {
-        return transformToKey(*this, item, false);
+    NodeRef SketchDocument::itemTransform(const NodeRef& item, TransformMode mode) {
+        return transformToKey(*this, item, false, mode);
     }
 
-    std::size_t SketchDocument::keyTransforms(const std::vector<NodeRef>& nodes) {
+    std::size_t SketchDocument::keyTransforms(const std::vector<NodeRef>& nodes, TransformMode mode) {
         requireUnlocked();
         const jitnodes::GraphSnapshot before = snapshotGraph();
         std::vector<NodeRef> done;
         std::size_t keyed = 0;
         for (const NodeRef& node : nodes) {
-            const NodeRef xform = transformToKey(*this, node, true);
+            const NodeRef xform = transformToKey(*this, node, true, mode);
             if (!xform.valid() || std::find(done.begin(), done.end(), xform) != done.end()) {
                 continue;
             }
@@ -728,12 +736,12 @@ namespace curvy {
         return keyed;
     }
 
-    std::size_t SketchDocument::unkeyTransforms(const std::vector<NodeRef>& nodes) {
+    std::size_t SketchDocument::unkeyTransforms(const std::vector<NodeRef>& nodes, TransformMode mode) {
         requireUnlocked();
         std::vector<ParamRef> params;
         std::vector<NodeRef> done;
         for (const NodeRef& node : nodes) {
-            const NodeRef xform = transformToKey(*this, node, false);
+            const NodeRef xform = transformToKey(*this, node, false, mode);
             if (!xform.valid() || std::find(done.begin(), done.end(), xform) != done.end()) {
                 continue;
             }
@@ -754,19 +762,20 @@ namespace curvy {
         return unkeyed;
     }
 
-    std::optional<std::pair<float, float>> SketchDocument::defaultPivot(const NodeRef& from) {
-        const bool isObject = hasNode(from) && objecttree::asContainer(node(from)) != nullptr;
+    std::optional<std::pair<float, float>> SketchDocument::defaultPivot(const NodeRef& from, TransformMode mode) {
+        const NodeRef object = transformObjectIn(*this, from, mode);
         try {
-            return pivotCentre(*this, isObject ? from : shapeGeneratorOf(*this, from), isObject);
+            return object.valid() ? pivotCentre(*this, object, true) : pivotCentre(*this, shapeGeneratorOf(*this, from), false);
         } catch (const std::runtime_error&) {
             return std::nullopt;   // a selected node that is part of no shape (a fill whose input was unwired): the canvas paints this, so it must not throw
         }
     }
 
-    bool SketchDocument::centrePivotIfIdentity(const NodeRef& from) {
-        const bool isObject = hasNode(from) && objecttree::asContainer(node(from)) != nullptr;
-        const NodeRef owner = isObject ? from : shapeGeneratorOf(*this, from);
-        const NodeRef xform = isObject ? objectXformRef(*this, from) : findLocalTransform(*this, owner);
+    bool SketchDocument::centrePivotIfIdentity(const NodeRef& from, TransformMode mode) {
+        const NodeRef object = transformObjectIn(*this, from, mode);
+        const bool isObject = object.valid();
+        const NodeRef owner = isObject ? object : shapeGeneratorOf(*this, from);
+        const NodeRef xform = isObject ? object : findLocalTransform(*this, owner);
         if (!xform.valid() || !isIdentityTransform(node(xform))) {
             return false;
         }
@@ -1233,7 +1242,7 @@ namespace curvy {
         const std::string chainName = name.empty() ? "stroke" : name;
         ObjectNode& shape = objecttree::addShapeObject(owner->network(), owner->mergeId(), chainName);
         Network& net = shape.network();
-        const NodeId pathId = net.addNode(pathGeometryType, shape.name());
+        const NodeId pathId = net.addNode(pathGeometryType, objecttree::geometryNameOf(shape));
         auto keyed = std::make_shared<jitnodes::Geometry>(*raw);
         keyed->setShapeKey(0, net.keyPrefix() + net.node(pathId).uidText());
         net.node(pathId).setGeometryParam(pathGeometryParam, keyed);
@@ -1305,7 +1314,7 @@ namespace curvy {
         const std::string chainName = name.empty() ? "path" : name;
         ObjectNode& shape = objecttree::addShapeObject(owner->network(), owner->mergeId(), chainName);
         Network& net = shape.network();
-        const NodeId pathId = net.addNode(pathGeometryType, shape.name());
+        const NodeId pathId = net.addNode(pathGeometryType, objecttree::geometryNameOf(shape));
         jitnodes::Primitive prim;
         prim.count = std::uint32_t(points.size());
         prim.closed = closed;
@@ -1344,7 +1353,7 @@ namespace curvy {
         const std::string chainName = name.empty() ? type : name;
         ObjectNode& holder = objecttree::addShapeObject(owner->network(), owner->mergeId(), chainName);
         Network& net = holder.network();
-        const NodeId shape = net.addNode(type, holder.name());
+        const NodeId shape = net.addNode(type, objecttree::geometryNameOf(holder));
         jitnodes::Node& generator = net.node(shape);
         for (const auto& [param, value] : params) {
             if (!generator.hasFloat(param)) {
