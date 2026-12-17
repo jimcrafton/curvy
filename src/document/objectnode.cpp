@@ -239,7 +239,8 @@ namespace curvy {
     void registerObjectNodes() {
         static std::once_flag once;
         std::call_once(once, [] {
-            jitnodes::NodeRegistry::instance().registerType(objectNodeType, [] { return std::make_unique<ObjectNode>(); });
+            jitnodes::NodeRegistry::instance().registerType(objectNodeType, [] { return std::make_unique<ObjectNode>(); },
+                                                            "A layer, group or shape object: a subnet with its own transform");
         });
     }
 

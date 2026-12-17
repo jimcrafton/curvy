@@ -63,6 +63,18 @@ namespace curvy {
         std::optional<jitnodes::KeyTangent> tangent;
     };
 
+    // GD-15: what a node added by hand is wired to, in its network: `from`'s output into its first input, or (when `into` is set) put into the
+    // wire that feeds `into`'s input `input`: that wire's source into the new node's first input, the new node's output into that input.
+    // A wire of a network is named the same way (`into`, `input`).
+    // @reflect ignore=true
+    struct GraphWiring {
+        jitnodes::NodeId from = jitnodes::invalidNodeId;
+        jitnodes::NodeId into = jitnodes::invalidNodeId;
+        int input = -1;
+        bool empty() const { return from == jitnodes::invalidNodeId && into == jitnodes::invalidNodeId; }
+        bool isWire() const { return into != jitnodes::invalidNodeId; }
+    };
+
     struct ScrubTemplate;
     using ScrubTypes = std::map<std::string, std::vector<ScrubTemplate>>;   // as scrubtags.h declares it
 
@@ -125,6 +137,12 @@ namespace curvy {
 
         // Each of these is one undo step. New nodes go into `scope`.
         NodeRef addGraphNode(const std::string& type, const std::string& name = {}, std::uint32_t scope = 0);
+        // GD-14: adds a node of `type` to `scope` placed at (x, y) in the graph view, wired as `wiring` says, all one undo step ("Add <type>").
+        // A node that takes no input is added unwired (`wired` false; an insertion then leaves the wire as it was). Throws std::runtime_error
+        // and changes nothing when the type is unknown, the document refuses (refuseGraphAdd: a locked layer or group; refuseGraphEdit on
+        // the node an insertion rewires) or a wire would make a cycle.
+        NodeRef addGraphNodeAt(const std::string& type, std::uint32_t scope, float x, float y, const std::string& name = {},
+                               const GraphWiring& wiring = {}, bool* wired = nullptr);
         // The nodes as clipboard text (the jitnodes "jitnodes-nodes" document), connections between them kept. Nodes the document does not let
         // be copied are left out (`skipped` counts them); the text is empty when nothing was left. Nodes must be in `scope`.
         std::string copyGraphNodes(std::uint32_t scope, const std::vector<jitnodes::NodeId>& ids, std::size_t* skipped = nullptr) const;
@@ -290,6 +308,12 @@ namespace curvy {
         virtual std::string refuseGraphEdit(const NodeRef& node, bool removing) const {
             (void)node;
             (void)removing;
+            return {};
+        }
+        // Why the document will not add a node of `type` to `scope`; empty when it is allowed.
+        virtual std::string refuseGraphAdd(std::uint32_t scope, const std::string& type) const {
+            (void)scope;
+            (void)type;
             return {};
         }
         // Why the document will not copy `node` to the clipboard (a node it relies on cannot exist twice); empty when it is allowed.

@@ -30,6 +30,8 @@ namespace curvy {
         std::vector<RadialSlot> slots;
         int bottomSlot = -1;          // turns the ring so this slot sits at the bottom; -1 leaves slot 0 at the top
         bool openAtParent = false;    // opens where the ring that opened it opened (the timeline's sub-rings), not at the pointer
+        // Slots made by the editor each time the ring opens, after the file's: "assets" (GD-15) lists the recent installed assets. "" for none.
+        std::string dynamic;
         // The ring's turn as a fraction of a full circle, for radiallayout.
         double phase() const { return bottomSlot >= 0 && !slots.empty() ? 0.5 - double(bottomSlot) / double(slots.size()) : 0.0; }
     };
@@ -162,5 +164,10 @@ namespace curvy {
         std::map<std::string, std::string> contexts_;   // context name -> ring id
         std::vector<Problem> problems_;
     };
+
+    // The slots of a `dynamic: "assets"` ring (GD-15), after the ring's own: the assets in `recent` order first (the newest first), then the
+    // rest by name, up to eleven in all, each "node.add.<name>" keyed by the first letter or digit of its name no other slot uses; then
+    // "More..." (`moreCommand`). Room is what maxSlots leaves after the ring's own slots.
+    void fillAssetSlots(RadialRing& ring, std::vector<std::string> assets, const std::vector<std::string>& recent, const std::string& moreCommand);
 
 }

@@ -41,7 +41,8 @@ namespace curvy {
             {"object.flipHorizontal", "Flip horizontally", "Object"}, {"object.lock", "Lock the selection", "Object"},
             {"edit.duplicate", "Duplicate", "Edit"}, {"edit.delete", "Delete", "Edit"},
             {"arrange.bringToFront", "Bring to front", "Arrange"}, {"arrange.bringForward", "Bring forward", "Arrange"},
-            {"arrange.sendBackward", "Send backward", "Arrange"}, {"arrange.sendToBack", "Send to back", "Arrange"}};
+            {"arrange.sendBackward", "Send backward", "Arrange"}, {"arrange.sendToBack", "Send to back", "Arrange"},
+            {"graph.browseNodes", "Browse the node types...", "Add node"}};
         for (const Planned& entry : planned) {
             if (registry_.has(entry.id)) {
                 continue;

@@ -7,6 +7,7 @@
 #include <json5/json5_output.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <set>
@@ -72,6 +73,11 @@ namespace curvy {
             ring.caption = text(entry["caption"]);
             ring.hubCommand = text(entry["hub"]);
             ring.openAtParent = text(entry["openAt"]) == "parent";
+            ring.dynamic = text(entry["dynamic"]);
+            if (!ring.dynamic.empty() && ring.dynamic != "assets") {
+                problems.push_back({id, "dynamic \"" + ring.dynamic + "\" is not one the editor fills; the ring shows only its own slots"});
+                ring.dynamic.clear();
+            }
             if (entry.find("bottomSlot") != entry.end() && entry["bottomSlot"].is_number()) {
                 ring.bottomSlot = entry["bottomSlot"].get<int>(-1);
             }
@@ -118,6 +124,9 @@ namespace curvy {
             if (ring.openAtParent) {
                 b["openAt"] = b.new_string("parent");
             }
+            if (!ring.dynamic.empty()) {
+                b["dynamic"] = b.new_string(ring.dynamic);
+            }
             if (ring.bottomSlot >= 0) {
                 b["bottomSlot"] = json5::value(ring.bottomSlot);
             }
@@ -145,7 +154,7 @@ namespace curvy {
     }
 
     const std::vector<std::string>& RingSet::contexts() {
-        static const std::vector<std::string> names = {"timeline", "node", "noDocument", "tracing", "overShape", "page", "workspace"};
+        static const std::vector<std::string> names = {"timeline", "node", "graphEmpty", "noDocument", "tracing", "overShape", "page", "workspace"};
         return names;
     }
 
@@ -842,7 +851,7 @@ namespace curvy {
                     anyUsable = true;
                 }
             }
-            if (!anyUsable) {
+            if (!anyUsable && ring.dynamic.empty()) {
                 found.push_back({ring.id, "no slot runs a built command", true});
             }
         }
@@ -873,6 +882,47 @@ namespace curvy {
             }
         }
         return found;
+    }
+
+    void fillAssetSlots(RadialRing& ring, std::vector<std::string> assets, const std::vector<std::string>& recent, const std::string& moreCommand) {
+        std::sort(assets.begin(), assets.end());
+        std::vector<std::string> ordered;
+        for (const std::string& type : recent) {
+            if (std::find(assets.begin(), assets.end(), type) != assets.end() && std::find(ordered.begin(), ordered.end(), type) == ordered.end()) {
+                ordered.push_back(type);
+            }
+        }
+        for (const std::string& type : assets) {
+            if (std::find(ordered.begin(), ordered.end(), type) == ordered.end()) {
+                ordered.push_back(type);
+            }
+        }
+        std::set<std::string> used;
+        for (const RadialSlot& slot : ring.slots) {
+            if (!slot.key.empty()) {
+                used.insert(slot.key);
+            }
+        }
+        const int room = RingSet::maxSlots - int(ring.slots.size()) - 1;
+        for (int i = 0; i < room && i < int(ordered.size()); ++i) {
+            RadialSlot slot;
+            slot.label = ordered[std::size_t(i)];
+            slot.command = "node.add." + ordered[std::size_t(i)];
+            for (const char c : slot.label) {
+                const std::string key(1, char(std::toupper(static_cast<unsigned char>(c))));
+                if (validKey(key) && used.insert(key).second) {
+                    slot.key = key;
+                    break;
+                }
+            }
+            ring.slots.push_back(slot);
+        }
+        if (int(ring.slots.size()) < RingSet::maxSlots) {
+            RadialSlot more;
+            more.label = "More...";
+            more.command = moreCommand;
+            ring.slots.push_back(more);
+        }
     }
 
 }

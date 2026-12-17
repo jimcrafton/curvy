@@ -21,7 +21,8 @@ HEADING = "## 2. The rings and their slots"
 # The order RingsController::openRing checks the contexts, and what each means.
 CONTEXTS = [
     ("timeline", "a document open, the mouse over the timeline"),
-    ("node", "node graph shown, a node selected"),
+    ("node", "node graph shown, the pointer over a node (or, with no pointer over the graph, a node selected)"),
+    ("graphEmpty", "node graph shown, the pointer over empty graph or a wire; graph.addAfter; a wire dropped on empty graph"),
     ("noDocument", "no document open"),
     ("tracing", "a trace tool is current"),
     ("overShape", "pointer over a shape"),
@@ -161,6 +162,8 @@ def section(data):
             facts.append("The title {} is filled in when it opens.".format(code(title)))
         if ring.get("openAt") == "parent":
             facts.append("Opens where the ring that opened it opened.")
+        if ring.get("dynamic") == "assets":
+            facts.append("Its slots are made when it opens: the installed assets, recent first, then by name, up to eleven, then More...")
         if isinstance(ring.get("bottomSlot"), int) and ring["bottomSlot"] >= 0:
             facts.append("Turned so slot {} sits at the bottom.".format(ring["bottomSlot"]))
         lines.append(" ".join(facts))

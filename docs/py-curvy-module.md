@@ -105,6 +105,14 @@ exception, so a cancel inside a block takes that block back (edits made before i
 (`mergeSince` and `rollbackTo` ignore a mark at or beyond the current depth). Not undone by a rollback: the non-undoable setters above.
 `rollbackTo` was added to newui's `UndoStack` (carry to `D:\code\newui`).
 
+## Node types: `curvy.node_types()`, `curvy.node_description(type)`
+
+GD-14 (docs/add-nodes-plan.md). `node_types()` lists every type `doc.add_node` takes, read from jitnodes' `NodeRegistry` (assets
+included): dicts with `type`, `description` (the one-line text registered with the type, `NodeRegistry::description`; an asset's from its
+definition) and `asset`. `node_description(type)` is that text alone (`''` when the type has none; `ValueError` for an unknown type). The
+Add node browser shows the same text. The editor's catalogue (`Resources/nodes.json5`: categories, labels, hidden types) is not reachable
+from Python yet; its commands are, as `curvy.commands.run("node.add.<type>")`.
+
 ## Shapes, paths and points
 
 There are two kinds of shape, both a chain wired on top of the object's merge and ending in a `curvyFill` and/or `curvyStroke`:
@@ -967,7 +975,8 @@ check is still to do.
 The ring menus (`RingSet`, `include/curvy/services/ringset.h`; docs/ring-menus.md, docs/ring-menu-designer-plan.md stage 2): the shipped rings from
 `Resources/rings.json5` with the user's overrides on top. A submodule made by `bindRings` and put in `sys.modules["curvy.rings"]`, like `curvy.commands`.
 
-- `rings.list()` returns `Ring` snapshots (`id`, `title`, `caption`, `hub`, `open_at` `'pointer'` / `'parent'`, `bottom_slot`, `overridden`, `slots`:
+- `rings.list()` returns `Ring` snapshots (`id`, `title`, `caption`, `hub`, `open_at` `'pointer'` / `'parent'`, `dynamic` (`'assets'` for a ring
+  whose slots the editor adds when it opens, else `''`; read only), `bottom_slot`, `overridden`, `slots`:
   `Slot` (`label`, `key`, `command`, `options`) or None for a gap, clockwise from the top). `rings.get(id, shipped=False)` returns one; `shipped=True` gives it
   as the file has it, without the user's changes. ValueError for an unknown id.
 - `rings.set_slot(ring, index, command=None, label='', key='', options='')` replaces one slot (`RingSet::setSlot`): no command makes a gap, an index past

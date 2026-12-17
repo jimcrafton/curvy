@@ -2721,7 +2721,7 @@ namespace curvy {
         };
 
         struct ScriptRing {
-            std::string id, title, caption, hub, openAt;
+            std::string id, title, caption, hub, openAt, dynamic;
             int bottomSlot = -1;
             bool overridden = false;
             bool user = false;
@@ -2735,6 +2735,7 @@ namespace curvy {
             result.caption = ring.caption;
             result.hub = ring.hubCommand;
             result.openAt = ring.openAtParent ? "parent" : "pointer";
+            result.dynamic = ring.dynamic;
             result.bottomSlot = ring.bottomSlot;
             result.overridden = set.isOverridden(ring.id);
             result.user = set.isUserRing(ring.id);
@@ -2774,6 +2775,8 @@ namespace curvy {
                 .def_readonly("caption", &ScriptRing::caption, "What the hub's '...' says it opens.")
                 .def_readonly("hub", &ScriptRing::hub, "The command tapping the hub runs.")
                 .def_readonly("open_at", &ScriptRing::openAt, "'pointer', or 'parent': where the ring that opened it opened.")
+                .def_readonly("dynamic", &ScriptRing::dynamic,
+                              "'assets' for a ring whose slots the editor adds each time it opens (the installed assets, recent first), else ''.")
                 .def_readonly("bottom_slot", &ScriptRing::bottomSlot, "The slot turned to the bottom; -1 leaves slot 0 at the top.")
                 .def_readonly("overridden", &ScriptRing::overridden)
                 .def_readonly("user", &ScriptRing::user, "True for a ring of your own (add_ring), False for one the editor ships.")
@@ -3504,6 +3507,27 @@ namespace curvy {
                    py::arg("points"), py::arg("unit"), py::arg("ppi") = 72.0, "The inverse of to_points.");
         module.def("blend_modes", []() { return blendmodes::names(); }, "The blend modes an object offers, as names (Normal first).");
         module.def("shape_types", []() { return shapeTypes(); }, "The generator types Object.add_shape makes: rect, ellipse, polygon, star, circle.");
+        module.def("node_types", []() {
+                       const jitnodes::NodeRegistry& registry = jitnodes::NodeRegistry::instance();
+                       const std::vector<std::string> assets = registry.assetNames();
+                       py::list result;
+                       for (const std::string& type : registry.typeNames()) {
+                           py::dict entry;
+                           entry["type"] = type;
+                           entry["description"] = registry.description(type);
+                           entry["asset"] = std::find(assets.begin(), assets.end(), type) != assets.end();
+                           result.append(entry);
+                       }
+                       return result;
+                   },
+                   "Every node type doc.add_node takes, assets included, by name: dicts with type, description (one line) and asset (True for an "
+                   "installed asset). The editor's Add node commands are node.add.<type>.");
+        module.def("node_description", [](const std::string& type) {
+                       if (!jitnodes::NodeRegistry::instance().has(type)) {
+                           throw py::value_error("there is no node type '" + type + "'");
+                       }
+                       return jitnodes::NodeRegistry::instance().description(type);
+                   }, py::arg("type"), "The node type's one-line description, as the node browser shows it ('' when it has none).");
         module.def("wrangle_functions", []() {
             std::vector<std::tuple<std::string, int>> functions;
             for (const WrangleFunction& function : wrangleFunctions()) {

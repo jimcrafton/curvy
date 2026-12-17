@@ -286,6 +286,7 @@ namespace curvy {
             }
         }
         GraphView& graph() { return graph_->view(); }
+        GraphController& graphController() { return *graph_; }
         // The playhead and its strip in the bottom dock (view.timeline; hidden until shown).
         TimelineController& timeline() { return *timeline_; }
 

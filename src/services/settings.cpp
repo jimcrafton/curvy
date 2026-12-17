@@ -184,6 +184,17 @@ namespace curvy {
         return false;
     }
 
+    void Settings::addRecentNode(const std::string& type) {
+        if (type.empty()) {
+            return;
+        }
+        recentNodes.erase(std::remove(recentNodes.begin(), recentNodes.end(), type), recentNodes.end());
+        recentNodes.insert(recentNodes.begin(), type);
+        if (recentNodes.size() > kRecentNodes) {
+            recentNodes.resize(kRecentNodes);
+        }
+    }
+
     void Settings::addRecentScript(const std::string& path) {
         if (path.empty()) {
             return;
@@ -460,6 +471,14 @@ namespace curvy {
         b["toolUsage"] = b.pop();
 
         b.push_object();
+        b.push_array();
+        for (const std::string& type : recentNodes) {
+            b += b.new_string(type);
+        }
+        b["recentNodes"] = b.pop();
+        b["graph"] = b.pop();
+
+        b.push_object();
         text("fill", lookColorText(nextFill));
         text("stroke", lookColorText(nextStroke));
         b["nextShape"] = b.pop();
@@ -663,6 +682,18 @@ namespace curvy {
                 const double value = uses.is_number() ? uses.get<double>() : 0.0;
                 if (!std::string_view(tool).empty() && std::isfinite(value) && value > 0.0) {
                     toolUsage[std::string(std::string_view(tool))] = value;
+                }
+            }
+        }
+        if (group(root, "graph", g)) {
+            json5::value recent;
+            if (find(g, "recentNodes", recent)) {
+                recentNodes.clear();
+                const json5::array_view list(recent);
+                for (std::size_t i = 0; list.is_valid() && i < list.size() && recentNodes.size() < kRecentNodes; ++i) {
+                    if (list[i].is_string() && *list[i].get_c_str() != '\0') {
+                        recentNodes.push_back(list[i].get_c_str());
+                    }
                 }
             }
         }

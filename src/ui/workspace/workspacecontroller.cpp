@@ -211,6 +211,13 @@ namespace curvy {
             if (assets_) {
                 assets_->refreshModel();
             }
+            if (commands_ != nullptr) {
+                graph_->registerAddNodeCommands(*commands_);
+            }
+        });
+        listen(graph_->onNodeAdded, [this](const std::string& type) {
+            settings_.addRecentNode(type);
+            saveSettings();
         });
     }
 
@@ -1022,6 +1029,8 @@ namespace curvy {
         input_->registerSnapCommands();
 
         graph_->registerNodeCommands(*commands_);
+        graph_->loadNodeCatalogue(*commands_, activity_->log());
+        graph_->registerAddNodeCommands(*commands_);
 
         timeline_->registerCommands(commands_->registry());
         color_->registerCommands(commands_->registry());

@@ -3,6 +3,7 @@
 #include "curvy/base/units.h"
 #include "curvy/scripting/scriptconsole.h"
 
+#include <jitnodes/graph/network.h>
 #include <newui/automation.h>
 #include <newui/dialogs.h>
 #include <newui/keyboard_constants.h>
@@ -37,6 +38,22 @@ namespace curvy {
         });
         connect(input_.onRingRequested, [this](CanvasInputController&, bool byPress) {
             openRing(byPress);
+            return SyncReturn::Handled;
+        });
+        connect(menu_->onCancelled, [this](RadialMenu&) {
+            graph_.cancelAdd();
+            return SyncReturn::Handled;
+        });
+        connect(graph_.onWireDropped, [this](GraphView&, const Point& at, jitnodes::NodeId from) {
+            if (!rings_.ringFor("graphEmpty")) {
+                return SyncReturn::Ignored;
+            }
+            GraphWiring wiring;
+            wiring.from = from;
+            graph_.beginAdd(graph_.graphPointOf(at), wiring);
+            const Point canvasPoint = graph_.mapTo(context_.canvas, at);
+            input_.setPointer(canvasPoint);
+            showContext("graphEmpty", canvasPoint, false);
             return SyncReturn::Handled;
         });
         connect(input_.onRulerMenuRequested, [this](CanvasInputController&, const Point& at) {
@@ -85,6 +102,10 @@ namespace curvy {
                 checkRings();
                 context_.model.say("Rings read again");
             });
+        }
+        if (!context_.commands.has("graph.addAfter")) {
+            CommandRegistry::Entry& addAfter = commands_.add(*this, "graph.addAfter", "Add a node after the selected one", "Node graph", [this] { openAddAfter(); });
+            addAfter.enabled = [this] { return context_.model.documentOpen(); };
         }
         if (!context_.commands.has("rings.designer")) {
             commands_.add(*this, "rings.designer", "Design the ring menus", "Rings", [this] { openDesigner(); });
@@ -194,6 +215,21 @@ namespace curvy {
         }
     }
 
+    void RingsController::openAddAfter() {
+        bool graph = false;
+        graphShown.syncCallFirst(*this, graph);
+        const NodeRef selected = graph_.selected();
+        if (!graph || !selected.valid() || !context_.document.hasNode(selected)) {
+            context_.model.say("Select a node in the graph first");
+            return;
+        }
+        if (!graph_.beginAddAfter(selected)) {
+            context_.model.say("The selected node is not in the network shown");
+            return;
+        }
+        showContext("graphEmpty", ringPoint(), false);
+    }
+
     void RingsController::openTimelineRing(const Point& at) {
         showContext("timeline", at, false);
     }
@@ -233,6 +269,9 @@ namespace curvy {
         connect(menu_->onCommand, [this](RadialMenu&, const std::string& command) {
             context_.model.setRing(std::string());
             commands_.run(command);
+            if (!menu_->isOpen()) {
+                graph_.cancelAdd();   // a pending add lasts while one ring leads to the next; addNode used it up already
+            }
             if (command != "graph.rename") {   // the name field keeps the keyboard
                 onCommandDone(*this);
             }
@@ -248,6 +287,9 @@ namespace curvy {
     void RingsController::showRing(const RadialRing& ring, const Point& at, bool byPress) {
         RadialRing shown = ring;
         shown.title = fillTitle(ring.title);
+        if (shown.dynamic == "assets") {
+            fillAssetSlots(shown, jitnodes::NodeRegistry::instance().assetNames(), context_.settings.recentNodes, "graph.browseNodes");
+        }
         fillSlots(shown);
         openedAt_ = at;
         menu_->open(shown, at, byPress);
@@ -374,13 +416,33 @@ namespace curvy {
         }
         bool graph = false;
         graphShown.syncCallFirst(*this, graph);
+        graph_.cancelAdd();
         if (graph) {
+            // Over a node: the node ring for it. Over empty graph (or a wire): the Add node ring, adding where it opened (into the wire).
+            // With no pointer over the graph (a key from elsewhere): the node ring for the selected node.
+            const std::optional<Point> pointer = input_.pointer();
+            const Point at = ringPoint();
+            const Point local = context_.canvas.mapTo(graph_, at);
+            const bool overGraph = pointer.has_value() && graph_.getClientBounds().contains(local);
+            const NodeRef over = overGraph ? graph_.nodeAt(local) : NodeRef();
+            if (over.valid()) {
+                if (!graph_.selectionModel().contains(over)) {
+                    graph_.selectionModel().set(over);
+                }
+                showContext("node", at, byPress);
+                return;
+            }
+            if (overGraph && rings_.ringFor("graphEmpty") != nullptr && context_.model.documentOpen()) {
+                graph_.beginAdd(graph_.graphPointOf(local), graph_.wireAt(local));
+                showContext("graphEmpty", at, byPress);
+                return;
+            }
             const NodeRef selected = graph_.selected();
             if (!selected.valid() || !document.hasNode(selected)) {
                 context_.model.say("Select a node first");
                 return;
             }
-            showContext("node", ringPoint(), byPress);
+            showContext("node", at, byPress);
             return;
         }
         if (!context_.model.documentOpen()) {

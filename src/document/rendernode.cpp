@@ -206,8 +206,10 @@ namespace curvy {
     void registerRenderNode() {
         static std::once_flag once;
         std::call_once(once, [] {
-            jitnodes::NodeRegistry::instance().registerType(renderNodeType, [] { return std::make_unique<RenderNode>(); });
-            jitnodes::NodeRegistry::instance().registerType(proxyRenderNodeType, [] { return std::make_unique<ProxyRenderNode>(); });
+            jitnodes::NodeRegistry::instance().registerType(renderNodeType, [] { return std::make_unique<RenderNode>(); },
+                                                            "Draw the shapes with their fills, strokes, opacity and blend into a picture");
+            jitnodes::NodeRegistry::instance().registerType(proxyRenderNodeType, [] { return std::make_unique<ProxyRenderNode>(); },
+                                                            "Draw every shape as a hairline outline, for fast previews");
         });
     }
 

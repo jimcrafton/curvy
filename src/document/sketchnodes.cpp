@@ -54,6 +54,17 @@ namespace curvy {
         return target.hasTag(rootRenderTag) ? "the input of the document's render is fixed" : std::string();
     }
 
+    std::string SketchDocument::refuseGraphAdd(std::uint32_t scope, const std::string& type) const {
+        (void)type;
+        for (NodeRef owner = parentOfScope(scope); owner.valid(); owner = parentOfScope(owner.scope)) {
+            const jitnodes::Node& subnet = node(owner);
+            if (dynamic_cast<const ObjectNode*>(&subnet) != nullptr && subnet.getFloat("locked") >= 0.5f) {
+                return subnet.name() + " is locked";
+            }
+        }
+        return {};
+    }
+
     std::string SketchDocument::refuseGraphCopy(const NodeRef& ref) const {
         const jitnodes::Node& target = node(ref);
         if (NodeUsers::isStructural(target) || target.hasTag(layerTag) || target.hasTag(groupTag)) {

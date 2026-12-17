@@ -158,6 +158,12 @@ namespace curvy {
         std::vector<std::string> recentScripts;
         // Puts `path` first in recentScripts (once), dropping the oldest past kRecentScripts.
         void addRecentScript(const std::string& path);
+        // GD-14: the node types (and assets) last added by hand in the graph, newest first, once each, at most kRecentNodes; file group
+        // graph, key recentNodes. Not a preference, so a page reset keeps it.
+        static constexpr std::size_t kRecentNodes = 8;
+        std::vector<std::string> recentNodes;
+        // Puts `type` first in recentNodes (once), dropping the oldest past kRecentNodes.
+        void addRecentNode(const std::string& type);
         // How often each tool (by id) was chosen, leaning on recent use: the current tool button's list of the most used (docs/shell-plan.md S2).
         std::map<std::string, double> toolUsage;
         static constexpr double kToolUsageDecay = 0.98;

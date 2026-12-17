@@ -8,6 +8,8 @@
 #include "curvy/ui/workspace/panelscontroller.h"
 #include "curvy/ui/graph/pointtable.h"
 #include "curvy/document/sketchdocument.h"
+#include "curvy/services/messagelog.h"
+#include "curvy/services/nodecatalogue.h"
 #include "curvy/ui/workspace/workspacemodel.h"
 
 #include <newui/controllers.h>
@@ -38,6 +40,16 @@ namespace curvy {
         // The command list keeps its order, so each block is registered by itself.
         void registerShowCommand(CommandsController& commands);    // view.graph
         void registerNodeCommands(CommandsController& commands);   // graph.*
+        // GD-14: reads Resources/nodes.json5 (or `path`) and the user's nodes.json5 beside the settings; what it found wrong, and what the
+        // catalogue asks of the registered types, goes to `log`.
+        void loadNodeCatalogue(CommandsController& commands, MessageLog& log, const std::string& path = std::string());
+        const NodeCatalogue& nodeCatalogue() const { return catalogue_; }
+        // node.add.<type> for every registered type the catalogue does not hide, assets included. Run again when the installed assets
+        // changed: it adds the new types' commands and removes those of types that are gone.
+        void registerAddNodeCommands(CommandsController& commands);
+        // Adds a node of `type` to the network the graph shows, at its add point (GraphView::addPoint), showing the graph first; fires
+        // onNodeAdded. False when refused (the status line says why).
+        bool addNode(const std::string& type);
 
         bool shown() const { return overlay_->isVisible(); }
         void show(bool show);
@@ -78,6 +90,8 @@ namespace curvy {
         newui::Delegate<GraphController> onFocusReleased;
         // The graph view came up over the canvas.
         newui::Delegate<GraphController> onShown;
+        // A node of this type was added by hand (addNode): the recent list takes it.
+        newui::Delegate<GraphController, const std::string&> onNodeAdded;
 
     protected:
         // The data window frees itself once its window is gone (the main window took it down); its table goes with it.
@@ -101,6 +115,8 @@ namespace curvy {
         newui::ToolFrame* pointFrame_ = nullptr;   // owned by this
         PointTable* pointTable_ = nullptr;         // the data window's root view owns it
         NodePanel& nodePanel_;   // owned by the root view, made before this
+        NodeCatalogue catalogue_;
+        std::vector<std::string> addNodeTypes_;   // the types with a node.add.<type> command registered by this
     };
 
 }

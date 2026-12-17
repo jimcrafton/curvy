@@ -2,7 +2,7 @@
 
 The ring (`RadialMenu`, `include/curvy/ui/workspace/radialmenu.h`) is the editor's only menu. Right press (pen barrel or mouse), a Space tap, or a click that the Select
 tool treats as a "ring click" opens it at the pointer. Which ring opens depends only on context; it is decided in one place,
-`RingsController::openRing` (`src/ui/workspace/ringscontroller.cpp`), which names a context (`timeline`, `node`, `noDocument`, `tracing`,
+`RingsController::openRing` (`src/ui/workspace/ringscontroller.cpp`), which names a context (`timeline`, `node`, `graphEmpty`, `noDocument`, `tracing`,
 `overShape`, `page`, `workspace`); `contexts` in `Resources/rings.json5` says which ring each one opens. Ring contents are data in that same file
 (`RingSet`, `include/curvy/services/ringset.h`; plan and schema in `docs/ring-menu-designer-plan.md`): edit the file, not C++, and run
 `rings.reload` to see a change without restarting. A `null` slot is an empty position. Problems in the file go to the message log (source `rings`).
@@ -27,8 +27,10 @@ Checked in this order, first match wins:
 | # | Context | Ring | Hub tap |
 |---|---|---|---|
 | 0 | A document open, the mouse over the timeline (Space) | **Timeline** (see "The timeline ring") | Rows... |
-| 1 | Node graph shown, a node selected | **Node** (title = node name) | Data... |
-| 1b | Node graph shown, no node selected | none ("Select a node first") | |
+| 1 | Node graph shown, the pointer over a node (selected first unless it already is) | **Node** (title = node name) | Data... |
+| 1a | Node graph shown, the pointer over empty graph or a wire (GD-15) | **Add node** (`ring.nodes`, context `graphEmpty`); the node goes where it opened, into the wire | Browse... |
+| 1b | Node graph shown, the pointer not over it, a node selected | **Node** | Data... |
+| 1c | Node graph shown, the pointer not over it, no node selected | none ("Select a node first") | |
 | 2 | No document open | **New** | Create... (new-document dialog) |
 | 3 | Pointer over a shape that is not dimmed | **Object** (selects the shape first unless it is already selected) | Properties... |
 | 4 | Pointer on the page, no shape | **Create** | Shape options... |
@@ -46,7 +48,8 @@ Which ring each context opens (in the order `openRing` checks them):
 | Context | When | Ring |
 |---|---|---|
 | `timeline` | a document open, the mouse over the timeline | `ring.timeline` |
-| `node` | node graph shown, a node selected | `ring.node` |
+| `node` | node graph shown, the pointer over a node (or, with no pointer over the graph, a node selected) | `ring.node` |
+| `graphEmpty` | node graph shown, the pointer over empty graph or a wire; graph.addAfter; a wire dropped on empty graph | `ring.nodes` |
 | `noDocument` | no document open | `ring.new` |
 | `tracing` | a trace tool is current | `ring.trace` |
 | `overShape` | pointer over a shape | `ring.object` |
@@ -121,6 +124,193 @@ Opened by the context `node`. Hub: "Data..." -> `graph.data`. The title `{node}`
 | 5 | Ungroup | U | `graph.ungroup` |  |
 | 6 | Enter | E | `graph.enter` |  |
 | 7 | Exit | X | `graph.exit` |  |
+| 8 | Add after | A | `graph.addAfter` |  |
+
+### Add node (`ring.nodes`)
+
+Opened by the context `graphEmpty`. Hub: "Browse..." -> `graph.browseNodes`.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | Shapes | S | `ring.nodes.shapes` |  |
+| 1 | Paint | P | `ring.nodes.paint` |  |
+| 2 | Deform | D | `ring.nodes.deform` |  |
+| 3 | Topology | T | `ring.nodes.topology` |  |
+| 4 | Generate | G | `ring.nodes.generate` |  |
+| 5 | Pattern | N | `ring.nodes.pattern` |  |
+| 6 | Simulate | M | `ring.nodes.simulate` |  |
+| 7 | Attributes | A | `ring.nodes.attributes` |  |
+| 8 | Utility | U | `ring.nodes.utility` |  |
+| 9 | Files | F | `ring.nodes.files` |  |
+| 10 | Audio | O | `ring.nodes.audio` |  |
+| 11 | Assets | K | `ring.nodes.assets` |  |
+
+### Shapes (`ring.nodes.shapes`)
+
+Opened from `ring.nodes`, slot 0 (Shapes). Hub: "Back" -> `ring.nodes`. Opens where the ring that opened it opened.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | circle | C | `node.add.circle` |  |
+| 1 | rect | R | `node.add.rect` |  |
+| 2 | ellipse | E | `node.add.ellipse` |  |
+| 3 | polygon | P | `node.add.polygon` |  |
+| 4 | star | S | `node.add.star` |  |
+| 5 | line | L | `node.add.line` |  |
+
+### Paint (`ring.nodes.paint`)
+
+Opened from `ring.nodes`, slot 1 (Paint). Hub: "Back" -> `ring.nodes`. Opens where the ring that opened it opened.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | Fill | F | `node.add.curvyFill` |  |
+| 1 | Stroke | S | `node.add.curvyStroke` |  |
+| 2 | calligraphy | C | `node.add.calligraphy` |  |
+| 3 | strokeScatter | T | `node.add.strokeScatter` |  |
+| 4 | strokeClean | N | `node.add.strokeClean` |  |
+| 5 | pathMotion | M | `node.add.pathMotion` |  |
+
+### Deform (`ring.nodes.deform`)
+
+Opened from `ring.nodes`, slot 2 (Deform). Hub: "Back" -> `ring.nodes`. Opens where the ring that opened it opened.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | transform | T | `node.add.transform` |  |
+| 1 | shapeTransform | H | `node.add.shapeTransform` |  |
+| 2 | twist | W | `node.add.twist` |  |
+| 3 | peak | K | `node.add.peak` |  |
+| 4 | lattice | L | `node.add.lattice` |  |
+| 5 | polar | P | `node.add.polar` |  |
+| 6 | mirror | M | `node.add.mirror` |  |
+| 7 | smooth | S | `node.add.smooth` |  |
+| 8 | offset | O | `node.add.offset` |  |
+| 9 | bevel | B | `node.add.bevel` |  |
+
+### Topology (`ring.nodes.topology`)
+
+Opened from `ring.nodes`, slot 3 (Topology). Hub: "Back" -> `ring.nodes`. Opens where the ring that opened it opened.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | resample | R | `node.add.resample` |  |
+| 1 | subdivide | S | `node.add.subdivide` |  |
+| 2 | flatten | F | `node.add.flatten` |  |
+| 3 | blast | B | `node.add.blast` |  |
+| 4 | copyToPoints | C | `node.add.copyToPoints` |  |
+| 5 | join | J | `node.add.join` |  |
+| 6 | sort | O | `node.add.sort` |  |
+
+### Generate (`ring.nodes.generate`)
+
+Opened from `ring.nodes`, slot 4 (Generate). Hub: "Back" -> `ring.nodes`. Opens where the ring that opened it opened.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | generate | G | `node.add.generate` |  |
+| 1 | scatter | S | `node.add.scatter` |  |
+| 2 | grow | R | `node.add.grow` |  |
+| 3 | streamlines | T | `node.add.streamlines` |  |
+| 4 | colonize | C | `node.add.colonize` |  |
+| 5 | lsystem | L | `node.add.lsystem` |  |
+| 6 | curveSample | A | `node.add.curveSample` |  |
+| 7 | ribbon | B | `node.add.ribbon` |  |
+| 8 | trail | I | `node.add.trail` |  |
+
+### Pattern (`ring.nodes.pattern`)
+
+Opened from `ring.nodes`, slot 5 (Pattern). Hub: "Back" -> `ring.nodes`. Opens where the ring that opened it opened.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | noise | N | `node.add.noise` |  |
+| 1 | warp | W | `node.add.warp` |  |
+| 2 | colorRamp | C | `node.add.colorRamp` |  |
+| 3 | voronoi | V | `node.add.voronoi` |  |
+| 4 | lloyd | L | `node.add.lloyd` |  |
+| 5 | relax | X | `node.add.relax` |  |
+| 6 | remap | R | `node.add.remap` |  |
+| 7 | attractor | A | `node.add.attractor` |  |
+| 8 | flow | F | `node.add.flow` |  |
+| 9 | wave | E | `node.add.wave` |  |
+| 10 | oscillator | O | `node.add.oscillator` |  |
+| 11 | reactionDiffusion | D | `node.add.reactionDiffusion` |  |
+
+### Simulate (`ring.nodes.simulate`)
+
+Opened from `ring.nodes`, slot 6 (Simulate). Hub: "Back" -> `ring.nodes`. Opens where the ring that opened it opened.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | particles | P | `node.add.particles` |  |
+| 1 | boids | B | `node.add.boids` |  |
+| 2 | springs | S | `node.add.springs` |  |
+| 3 | fluid | F | `node.add.fluid` |  |
+| 4 | gasField | G | `node.add.gasField` |  |
+| 5 | solver | O | `node.add.solver` |  |
+| 6 | foreach | E | `node.add.foreach` |  |
+
+### Attributes (`ring.nodes.attributes`)
+
+Opened from `ring.nodes`, slot 7 (Attributes). Hub: "Back" -> `ring.nodes`. Opens where the ring that opened it opened.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | attribCreate | C | `node.add.attribCreate` |  |
+| 1 | attribString | S | `node.add.attribString` |  |
+| 2 | groupByString | G | `node.add.groupByString` |  |
+| 3 | attribBlur | B | `node.add.attribBlur` |  |
+| 4 | wrangle | W | `node.add.wrangle` |  |
+| 5 | python | P | `node.add.python` |  |
+
+### Utility (`ring.nodes.utility`)
+
+Opened from `ring.nodes`, slot 8 (Utility). Hub: "Back" -> `ring.nodes`. Opens where the ring that opened it opened.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | merge | M | `node.add.merge` |  |
+| 1 | mix | X | `node.add.mix` |  |
+| 2 | switch | S | `node.add.switch` |  |
+| 3 | null | N | `node.add.null` |  |
+| 4 | subnet | B | `node.add.subnet` |  |
+| 5 | render | R | `node.add.render` |  |
+| 6 | Curvy render | C | `node.add.curvyRender` |  |
+| 7 | imageOut | I | `node.add.imageOut` |  |
+
+### Files (`ring.nodes.files`)
+
+Opened from `ring.nodes`, slot 9 (Files). Hub: "Back" -> `ring.nodes`. Opens where the ring that opened it opened.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | geometry | G | `node.add.geometry` |  |
+| 1 | fileRead | R | `node.add.fileRead` |  |
+| 2 | fileCache | C | `node.add.fileCache` |  |
+| 3 | fileTrail | T | `node.add.fileTrail` |  |
+
+### Audio (`ring.nodes.audio`)
+
+Opened from `ring.nodes`, slot 10 (Audio). Hub: "Back" -> `ring.nodes`. Opens where the ring that opened it opened.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | samplePlayer | P | `node.add.samplePlayer` |  |
+| 1 | voices | V | `node.add.voices` |  |
+| 2 | adsr | A | `node.add.adsr` |  |
+| 3 | biquad | B | `node.add.biquad` |  |
+| 4 | fir | F | `node.add.fir` |  |
+| 5 | delay | D | `node.add.delay` |  |
+| 6 | fbSource | S | `node.add.fbSource` |  |
+| 7 | fbSink | K | `node.add.fbSink` |  |
+
+### Assets (`ring.nodes.assets`)
+
+Opened from `ring.nodes`, slot 11 (Assets). Hub: "Back" -> `ring.nodes`. Opens where the ring that opened it opened. Its slots are made when it opens: the installed assets, recent first, then by name, up to eleven, then More...
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
 
 ### New (`ring.new`)
 
@@ -189,9 +379,6 @@ Opened by the context `overShape`. Hub: "Properties..." -> `dialog.object`.
 | 5 | Delete | X | `edit.delete` |  |
 | 6 | Flip | F | `object.flipHorizontal` |  |
 | 7 | Lock | K | `object.lock` |  |
-
-Color and Stroke work since the colour button (shell plan S3): they open its card on the Fill or the Stroke tab, under the top bar's button.
-The ring's X (Delete) is a key of the open ring only; X on the canvas is `color.swap`.
 
 ### Arrange (`ring.arrange`)
 
@@ -385,6 +572,22 @@ Slots whose tool or switch is not built (Dimension was built 2026-11-20 as `trac
 The Document ring's `Select` slot became `Trace` (-> `tool.traceLine`); the Rulers ring is back to five slots. `ring.select` (By..., Similar) is still
 registered and its commands still work, but no ring links to it any more: the Select tool options card now has By... / Similar buttons (2026-11-21), and
 the Select by panel stays the only place with the property list. `ring.select` itself is dead and can be removed. No "keep open" ring flag was needed.
+
+## The Add node rings (built 2026-12-17, GD-15)
+
+- `ring.nodes` holds the twelve categories of `Resources/nodes.json5` (same order, labels and keys); each opens `ring.nodes.<id>`, whose
+  slots run `node.add.<type>` with the catalogue's labels and keys and whose hub goes back to `ring.nodes`. They were written into
+  `rings.json5` by hand from the catalogue; from then on they are ordinary rings the designer edits. The test
+  `NodeCatalogue.theShippedAddNodeRingsFollowTheShippedCatalogue` fails when the shipped files drift apart.
+- How it opens: the ring key (or a right press) over empty graph or a wire (context `graphEmpty`); `graph.addAfter` (Node ring, A); a wire
+  dragged from an output and let go over empty graph. Each sets a pending add on `GraphView` (`beginAdd`: the graph point, and the node to
+  wire from or the wire to insert into); the category ring's slot uses it up through `GraphView::addNode` ->
+  `GraphDocument::addGraphNodeAt`, which adds, places and wires in one undo step. A node that takes no input is added unwired.
+- Esc, a press outside the ring (`RadialMenu::onCancelled`) or a slot that runs anything but another ring forgets the pending add.
+- `ring.nodes.assets` is `dynamic: "assets"`: `RingsController::showRing` adds its slots when it opens (`fillAssetSlots`: recent assets
+  from Settings `recentNodes` first, then by name, up to eleven, then More... -> `graph.browseNodes`). `dynamic` is the one small
+  `RingSet` feature for this; an unknown kind is a load warning, and such a ring is not warned about for having no built slot.
+- `graph.browseNodes` (the hub of `ring.nodes`, and More...) is a planned command until the browser (GD-16).
 
 ## The timeline ring (built 2026-12-02, AN-15 stage 4)
 

@@ -36,19 +36,77 @@ namespace {
 TEST(RingSet, theShippedFileLoadsWithoutProblems) {
     const curvy::RingSet set = shipped();
     EXPECT_TRUE(set.problems().empty()) << set.problems().front().message;
-    EXPECT_EQ(set.rings().size(), 17u);
+    EXPECT_EQ(set.rings().size(), 30u);
     for (const curvy::RadialRing& ring : set.rings()) {
-        EXPECT_FALSE(ring.slots.empty()) << ring.id;
+        EXPECT_EQ(ring.slots.empty(), !ring.dynamic.empty()) << ring.id << ": only a ring the editor fills ships empty";
         const bool timeline = ring.id.rfind("ring.timeline", 0) == 0;
-        EXPECT_EQ(ring.openAtParent, timeline) << ring.id;
+        const bool category = ring.id.rfind("ring.nodes.", 0) == 0;
+        EXPECT_EQ(ring.openAtParent, timeline || category) << ring.id;
     }
+    ASSERT_NE(set.find("ring.nodes.assets"), nullptr);
+    EXPECT_EQ(set.find("ring.nodes.assets")->dynamic, "assets");
+}
+
+TEST(RingSet, aDynamicRingIsReadWrittenAndNeedsNoBuiltSlot) {
+    curvy::RingSet set = parsed("{ id: 'ring.a', title: 'A', hub: 'x', dynamic: 'assets', slots: [] },"
+                                "{ id: 'ring.b', title: 'B', hub: 'x', dynamic: 'weather', slots: [{ label: 'X', command: 'x' }] }",
+                                "page: 'ring.a', workspace: 'ring.b'");
+    ASSERT_NE(set.find("ring.a"), nullptr);
+    EXPECT_EQ(set.find("ring.a")->dynamic, "assets");
+    EXPECT_EQ(set.find("ring.b")->dynamic, "") << "a kind the editor does not fill is dropped";
+    EXPECT_TRUE(mentions(set.problems(), "dynamic \"weather\""));
+    TestOwner owner;
+    curvy::CommandRegistry registry;
+    registry.add(owner.component(), "x", "X", "Test", [] {});
+    const std::vector<curvy::RingSet::Problem> found = set.check(registry);
+    EXPECT_FALSE(std::any_of(found.begin(), found.end(), [](const curvy::RingSet::Problem& p) {
+        return p.ring == "ring.a" && p.message.find("no slot runs") != std::string::npos;
+    }));
+    curvy::RingSet again;
+    again.fromText(set.toText());
+    ASSERT_NE(again.find("ring.a"), nullptr);
+    EXPECT_EQ(again.find("ring.a")->dynamic, "assets");
+}
+
+TEST(RingSet, theAssetSlotsListRecentAssetsFirstThenByNameUpToElevenThenMore) {
+    curvy::RadialRing ring;
+    ring.id = "ring.nodes.assets";
+    std::vector<std::string> assets;
+    for (const char* name : {"zebra", "apple", "banana", "avocado", "cherry", "date", "elder", "fig", "grape", "kiwi", "lemon", "mango", "nut"}) {
+        assets.push_back(name);
+    }
+    curvy::fillAssetSlots(ring, assets, {"mango", "circle", "zebra", "mango"}, "graph.browseNodes");
+    ASSERT_EQ(int(ring.slots.size()), curvy::RingSet::maxSlots);
+    EXPECT_EQ(ring.slots[0].label, "mango") << "the newest recent asset first; a recent type that is no asset is left out";
+    EXPECT_EQ(ring.slots[0].command, "node.add.mango");
+    EXPECT_EQ(ring.slots[1].label, "zebra");
+    EXPECT_EQ(ring.slots[2].label, "apple") << "then the rest by name";
+    EXPECT_EQ(ring.slots[3].label, "avocado");
+    EXPECT_EQ(ring.slots[10].label, "kiwi") << "eleven assets in all";
+    EXPECT_EQ(ring.slots[11].label, "More...");
+    EXPECT_EQ(ring.slots[11].command, "graph.browseNodes");
+    std::vector<std::string> keys;
+    for (const curvy::RadialSlot& slot : ring.slots) {
+        if (!slot.key.empty()) {
+            EXPECT_EQ(std::count(keys.begin(), keys.end(), slot.key), 0) << slot.key;
+            keys.push_back(slot.key);
+        }
+    }
+    EXPECT_EQ(ring.slots[0].key, "M");
+    EXPECT_EQ(ring.slots[2].key, "A");
+    EXPECT_EQ(ring.slots[3].key, "V") << "avocado: A is taken, so its next letter";
+
+    curvy::RadialRing none;
+    curvy::fillAssetSlots(none, {}, {}, "graph.browseNodes");
+    ASSERT_EQ(none.slots.size(), 1u);
+    EXPECT_EQ(none.slots[0].label, "More...");
 }
 
 TEST(RingSet, eachContextOpensTheRingOpenRingShowedBefore) {
     const curvy::RingSet set = shipped();
     const std::vector<std::pair<std::string, std::string>> expected = {
         {"timeline", "ring.timeline"}, {"node", "ring.node"}, {"noDocument", "ring.new"}, {"tracing", "ring.trace"},
-        {"overShape", "ring.object"}, {"page", "ring.create"}, {"workspace", "ring.document"}};
+        {"overShape", "ring.object"}, {"page", "ring.create"}, {"workspace", "ring.document"}, {"graphEmpty", "ring.nodes"}};
     for (const auto& [context, id] : expected) {
         const curvy::RadialRing* ring = set.ringFor(context);
         ASSERT_NE(ring, nullptr) << context;

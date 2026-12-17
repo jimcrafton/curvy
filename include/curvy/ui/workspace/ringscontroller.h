@@ -56,8 +56,11 @@ namespace curvy {
         // Keeps the menu the canvas's size and runs what its slots name.
         void bindViews();
 
-        // The ring that belongs where the pointer is: the node ring over the graph, else one for the document, tool, shape or page.
+        // The ring that belongs where the pointer is: over the graph the node ring (over a node) or the Add node ring (graphEmpty: empty
+        // graph or a wire, adding where it opened); else one for the document, tool, shape or page.
         void openRing(bool byPress);
+        // graph.addAfter: the Add node ring at the pointer, its node going right of the selected one and wired from its output.
+        void openAddAfter();
         // A key while the ring is open. Escape or Space closes it, says so and calls `refocus`; any other key picks a slot.
         void handleKey(std::uint32_t vk, bool shift, const std::function<void()>& refocus);
         RadialMenu& menu() { return *menu_; }

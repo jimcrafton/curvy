@@ -189,6 +189,22 @@ for it merged into the one step ("Add Rectangle"); the shape is selected and the
   beside the settings, the user's own rings included), owned by `RingsController`, which registers a `ring.*` command per ring (later ones through
   `CommandsController::define`) and is the `curvy.rings` host. It also owns the ring designer, a `ToolFrame` holding a `RingDesigner` view that
   edits a `RingDesignModel` draft until Save (`docs/ring-menus.md`, `docs/ring-menu-designer-plan.md`).
+- Adding nodes by hand (GD-14, `docs/add-nodes-plan.md`): `NodeCatalogue` (`services/nodecatalogue.h`, plain values) is
+  `Resources/nodes.json5` (categories in order with their node types, labels and keys, and the hidden types) plus the user's `nodes.json5`
+  beside the settings (a category replaces the default with its id or is added; a `hidden` list replaces the default's). `GraphController`
+  owns it, logs its problems and what it asks of the registry (unknown types are errors, uncatalogued ones warnings: the browser's
+  "Other"), and registers `node.add.<type>` for every registered type it does not hide, assets included; the workspace runs that again
+  when the asset library changes, which also removes the commands of types that are gone. A command adds through
+  `GraphView::addNode` (at `addPoint()`: the point a ring set, else the middle of the view) and `GraphDocument::addGraphNodeAt` (one undo
+  step; `refuseGraphAdd` lets `SketchDocument` refuse a locked layer, group or shape object), then `onNodeAdded` puts the type in
+  `Settings::recentNodes`. Descriptions live on the node types (`jitnodes::NodeRegistry::description`), not in the catalogue.
+  The Add node rings (GD-15, `docs/ring-menus.md`) are ordinary rings (`ring.nodes`, `ring.nodes.<category>`) opened by the ring
+  context `graphEmpty`. What opens them leaves a pending add on `GraphView` (`beginAdd(point, GraphWiring)`: where the node goes and
+  the node to wire from or the wire to put it into; `GraphWiring` is in `document/graphdocument.h`); `addNode` uses it up and
+  `addGraphNodeAt` adds, places and wires in one undo step. `RingsController` sets it (ring key over empty graph or a wire, which
+  `GraphView::nodeAt` / `wireAt` tell apart; `graph.addAfter`; `GraphView::onWireDropped` from `endWire`) and clears it when the ring
+  closes without a choice (`RadialMenu::onCancelled`) or a slot runs something that is not another ring. A ring marked
+  `dynamic: "assets"` gets its slots from `fillAssetSlots` (`services/ringset.h`) each time it opens.
 - The scrub keys (the selection chip's letters and the keys held while dragging) are data too. `ScrubSet` (`services/scrubset.h`) is
   `Resources/scrubs.json5` (the entries per node type) plus the user's `scrubs.json5` beside the settings, and is owned by value by
   `ScrubsController` (`ui/workspace/scrubscontroller.h`, a `Controller` the workspace makes next to `RingsController`), which registers

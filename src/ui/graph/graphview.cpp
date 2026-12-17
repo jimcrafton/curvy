@@ -493,6 +493,8 @@ namespace curvy {
                 }
             } else if (target.valid()) {
                 document_->connectGraphNodes(NodeRef(scope_, source), NodeRef(scope_, target.id), target.input);
+            } else if (source != jitnodes::invalidNodeId && !nodeAt(pt).valid()) {
+                onWireDropped(*this, pt, source);
             }
         } catch (const std::exception& e) {
             say(std::string("Cannot wire: ") + e.what());
@@ -626,6 +628,126 @@ namespace curvy {
         style().markDirty();
         say(pasted.size() == 1 ? "Node pasted" : std::to_string(pasted.size()) + " nodes pasted");
         return true;
+    }
+
+    BLPoint GraphView::addPoint() const {
+        if (addPoint_.has_value()) {
+            return *addPoint_;
+        }
+        const BLRect seen = visibleRect();
+        return BLPoint(seen.x + seen.w * 0.5, seen.y + seen.h * 0.5);
+    }
+
+    void GraphView::beginAdd(const BLPoint& graphPoint, const GraphWiring& wiring) {
+        addPoint_ = graphPoint;
+        addWiring_ = wiring;
+    }
+
+    bool GraphView::beginAddAfter(const NodeRef& node) {
+        const jitnodes::Network* network = document_ != nullptr ? document_->findNetwork(scope_) : nullptr;
+        if (network == nullptr || node.scope != scope_ || !network->hasNode(node.id)) {
+            return false;
+        }
+        for (const Box& box : boxes(*network)) {
+            if (box.id == node.id) {
+                GraphWiring wiring;
+                wiring.from = node.id;
+                beginAdd(BLPoint(box.x + box.w + 60.0 + kBoxWidth * 0.5, box.y + 20.0), wiring);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void GraphView::cancelAdd() {
+        addPoint_.reset();
+        addWiring_ = GraphWiring();
+    }
+
+    NodeRef GraphView::addNode(const std::string& type) {
+        if (document_ == nullptr) {
+            return kNoNode;
+        }
+        const BLPoint at = addPoint();
+        const GraphWiring wiring = addWiring_;
+        cancelAdd();
+        NodeRef added;
+        bool wired = false;
+        try {
+            added = document_->addGraphNodeAt(type, scope_, float(at.x - kBoxWidth * 0.5), float(at.y - 20.0), std::string(), wiring, &wired);
+        } catch (const std::exception& e) {
+            say("Cannot add " + type + ": " + e.what());
+            return kNoNode;
+        }
+        model_->set(added);
+        style().markDirty();
+        const std::string name = document_->node(added).name();
+        if (wiring.empty()) {
+            say("Added " + name);
+        } else if (!wired) {
+            say("Added " + name + ", not wired: it takes no input");
+        } else {
+            say(wiring.into != jitnodes::invalidNodeId ? "Added " + name + " into the wire" : "Added " + name + ", wired");
+        }
+        return added;
+    }
+
+    NodeRef GraphView::nodeAt(const Point& viewPoint) const {
+        const jitnodes::Network* network = document_ != nullptr ? document_->findNetwork(scope_) : nullptr;
+        if (network == nullptr) {
+            return kNoNode;
+        }
+        const std::vector<Box> all = boxes(*network);
+        const Box* box = boxAt(all, toGraph(viewPoint));
+        return box != nullptr ? NodeRef(scope_, box->id) : kNoNode;
+    }
+
+    GraphWiring GraphView::wireAt(const Point& viewPoint) const {
+        const jitnodes::Network* network = document_ != nullptr ? document_->findNetwork(scope_) : nullptr;
+        if (network == nullptr) {
+            return GraphWiring();
+        }
+        const std::vector<Box> all = boxes(*network);
+        std::map<jitnodes::NodeId, const Box*> byId;
+        for (const Box& box : all) {
+            byId[box.id] = &box;
+        }
+        constexpr double kReach = 6.0;   // pixels either side of the drawn curve
+        constexpr int kSteps = 32;
+        const double px = double(viewPoint.x), py = double(viewPoint.y);
+        GraphWiring best;
+        double nearest = kReach;
+        for (const Box& box : all) {
+            for (int i = 0; i < network->node(box.id).inputCount(); ++i) {
+                const jitnodes::NodeId from = network->inputOf(box.id, i);
+                if (from == jitnodes::invalidNodeId || byId.count(from) == 0) {
+                    continue;
+                }
+                const Box& source = *byId[from];
+                // The same curve paint() draws.
+                const BLPoint a = toView(source.x + source.w, source.y + source.h * 0.5);
+                const BLPoint b = toView(box.x, box.y + kPortTop + kPortStep * i);
+                const double pull = (std::max)(30.0, std::abs(b.x - a.x) * 0.5);
+                const BLPoint c1(a.x + pull, a.y), c2(b.x - pull, b.y);
+                BLPoint previous = a;
+                for (int s = 1; s <= kSteps; ++s) {
+                    const double t = double(s) / double(kSteps), u = 1.0 - t;
+                    const BLPoint p(u * u * u * a.x + 3.0 * u * u * t * c1.x + 3.0 * u * t * t * c2.x + t * t * t * b.x,
+                                    u * u * u * a.y + 3.0 * u * u * t * c1.y + 3.0 * u * t * t * c2.y + t * t * t * b.y);
+                    const double dx = p.x - previous.x, dy = p.y - previous.y;
+                    const double length = dx * dx + dy * dy;
+                    const double along = length > 0.0 ? std::clamp(((px - previous.x) * dx + (py - previous.y) * dy) / length, 0.0, 1.0) : 0.0;
+                    const double distance = std::hypot(previous.x + along * dx - px, previous.y + along * dy - py);
+                    if (distance <= nearest) {
+                        nearest = distance;
+                        best.into = box.id;
+                        best.input = i;
+                    }
+                    previous = p;
+                }
+            }
+        }
+        return best;
     }
 
     void GraphView::endDrag() {

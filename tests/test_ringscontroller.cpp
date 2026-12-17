@@ -1,3 +1,5 @@
+#include "curvy/ui/graph/graphcontroller.h"
+#include "pythonconsole.h"
 #include "testsupport.h"
 
 #include <newui/keyboard_constants.h>
@@ -85,6 +87,9 @@ TEST_F(RingsControllerTest, namesTheKeysTheSlotsUse) {
 }
 
 TEST_F(RingsControllerTest, theShippedRingsNameOnlyRegisteredCommands) {
+    // As in the app, where the console (and with it the python node type) exists before the add-node commands are registered.
+    curvytest::sharedConsole();
+    window().graphController().registerAddNodeCommands(window().commandsController());
     for (const curvy::RingSet::Problem& problem : controller().rings().check(window().commands())) {
         EXPECT_TRUE(problem.warning) << problem.ring << ": " << problem.message;
     }

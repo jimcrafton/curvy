@@ -167,6 +167,7 @@ namespace curvy {
             return false;
         }
         close();
+        onCancelled(*this);
         return true;
     }
 
@@ -189,6 +190,7 @@ namespace curvy {
         const int hit = hitAt(pt);
         if (hit == radiallayout::outside) {
             close();
+            onCancelled(*this);
         } else {
             choose(hit);
         }

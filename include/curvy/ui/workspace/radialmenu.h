@@ -54,6 +54,8 @@ namespace curvy {
         bool handleEscape();
 
         newui::Delegate<RadialMenu, const std::string&> onCommand;
+        // The ring closed with no choice: Escape, or a press outside it.
+        newui::Delegate<RadialMenu> onCancelled;
         // Asked for every command of the ring when it is drawn and chosen. A command it refuses is shown dimmed and does nothing (the ring
         // stays open); the answer starts true. Nobody answers: every command is enabled.
         newui::Delegate<RadialMenu, const std::string&, bool&> isEnabled;

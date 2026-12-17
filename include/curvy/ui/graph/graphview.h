@@ -64,6 +64,36 @@ namespace curvy {
         // Adds what the clipboard holds (if it is a copy of nodes) to the shown network as one undo step, selects the new nodes and fires
         // onPasted inside the step; false when there was nothing to paste or the paste failed (the message says why).
         bool pasteClipboard();
+        // GD-14: where the next added node goes, in graph units: the point set with setAddPoint (where a ring opened), else the middle of what
+        // is in view. A node is centred on it.
+        // @reflect ignore=true
+        BLPoint addPoint() const;
+        // @reflect ignore=true
+        void setAddPoint(const std::optional<BLPoint>& graphPoint) { addPoint_ = graphPoint; }
+        // GD-15: the next addNode goes at `graphPoint`, wired as `wiring` says; cancelAdd forgets it all (a ring closed without a choice).
+        // @reflect ignore=true
+        void beginAdd(const BLPoint& graphPoint, const GraphWiring& wiring);
+        void cancelAdd();
+        // beginAdd for "Add after": the point right of `node`'s box, wired from its output. False when the node is not in the shown network.
+        // @reflect ignore=true
+        bool beginAddAfter(const NodeRef& node);
+        // @reflect ignore=true
+        const GraphWiring& pendingWiring() const { return addWiring_; }
+        // Adds a node of `type` to the shown network at addPoint(), wired as beginAdd said, as one undo step and selects it; what beginAdd
+        // set is used up. An invalid ref when it is refused (the message says why).
+        // @reflect ignore=true
+        NodeRef addNode(const std::string& type);
+        // What lies under a point of this view: the node's box, a wire (within a few pixels of its curve), in graph units.
+        // @reflect ignore=true
+        NodeRef nodeAt(const newui::Point& viewPoint) const;
+        // The wire as GraphWiring names one (`into`, `input`); empty for none.
+        // @reflect ignore=true
+        GraphWiring wireAt(const newui::Point& viewPoint) const;
+        // @reflect ignore=true
+        BLPoint graphPointOf(const newui::Point& viewPoint) const { return toGraph(viewPoint); }
+        // GD-15: a wire dragged from an output was let go over nothing (no port, no node): the point in this view and the node it came from.
+        // Nobody answers: the wire is dropped as before.
+        newui::Delegate<GraphView, const newui::Point&, jitnodes::NodeId> onWireDropped;
         // The clipboard as UTF-8 text; the system clipboard unless a listener (a test) returns Handled.
         newui::Delegate<GraphView, const std::string&> setClipboard;
         newui::Delegate<GraphView, std::string&> getClipboard;
@@ -156,6 +186,8 @@ namespace curvy {
 
         GraphDocument* document_ = nullptr;
         std::uint32_t scope_ = 0;
+        std::optional<BLPoint> addPoint_;
+        GraphWiring addWiring_;
         SelectionModel* ownModel_ = nullptr;   // owned by this view, made in the constructor; used when no selection model is set
         SelectionModel* model_ = nullptr;
         newui::Connection modelConnection_;

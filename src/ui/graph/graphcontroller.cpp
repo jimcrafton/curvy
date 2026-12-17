@@ -1,6 +1,9 @@
 #include "curvy/ui/graph/graphcontroller.h"
 
+#include "curvy/scripting/scriptconsole.h"
 #include "curvy/ui/workspace/ringscontroller.h"
+
+#include <jitnodes/graph/network.h>
 
 #include <newui/automation.h>
 #include <newui/bundle.h>
@@ -9,6 +12,7 @@
 #include <newui/mouse_constants.h>
 #include <newui/rootview.h>
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <vector>
@@ -197,6 +201,65 @@ namespace curvy {
         graph("graph.enter", "Enter the layer or group");
         graph("graph.exit", "Leave the current network");
         graph("graph.data", "Point table of the node");
+    }
+
+    void GraphController::loadNodeCatalogue(CommandsController& commands, MessageLog& log, const std::string& path) {
+        const std::string file = path.empty() ? (executableDirectory() / "Resources" / "nodes.json5").u8string() : path;
+        catalogue_.load(file);
+        catalogue_.loadOverrides(commands.userFilePath("nodes.json5"));
+        std::vector<NodeCatalogue::Problem> problems = catalogue_.problems();
+        const jitnodes::NodeRegistry& registry = jitnodes::NodeRegistry::instance();
+        for (const NodeCatalogue::Problem& problem : catalogue_.check(registry.typeNames(), registry.assetNames())) {
+            problems.push_back(problem);
+        }
+        for (const NodeCatalogue::Problem& problem : problems) {
+            log.add(problem.warning ? Severity::warning : Severity::error, "nodes",
+                    problem.where.empty() ? problem.message : problem.where + ": " + problem.message);
+        }
+    }
+
+    void GraphController::registerAddNodeCommands(CommandsController& commands) {
+        const jitnodes::NodeRegistry& registry = jitnodes::NodeRegistry::instance();
+        const std::vector<std::string> assets = registry.assetNames();
+        std::vector<std::string> wanted;
+        for (const std::string& type : registry.typeNames()) {
+            if (!catalogue_.isHidden(type)) {
+                wanted.push_back(type);
+            }
+        }
+        for (const std::string& type : addNodeTypes_) {
+            if (std::find(wanted.begin(), wanted.end(), type) == wanted.end()) {
+                commands.registry().remove("node.add." + type);
+            }
+        }
+        for (const std::string& type : wanted) {
+            const std::string id = "node.add." + type;
+            if (commands.registry().has(id)) {
+                continue;
+            }
+            const bool asset = std::find(assets.begin(), assets.end(), type) != assets.end();
+            CommandRegistry::Entry& entry =
+                commands.add(*this, id, (asset ? "Add asset: " : "Add node: ") + catalogue_.labelOf(type), "Add node", [this, type] { addNode(type); });
+            entry.enabled = [this] { return model_.documentOpen(); };
+        }
+        addNodeTypes_ = wanted;
+    }
+
+    bool GraphController::addNode(const std::string& type) {
+        if (!model_.documentOpen()) {
+            model_.say("Open or start a document first");
+            return false;
+        }
+        if (!shown()) {
+            show(true);
+        }
+        if (!view_->addNode(type).valid()) {
+            return false;
+        }
+        markViews();
+        onNodeAdded(*this, type);
+        onGraphCommandDone(*this);
+        return true;
     }
 
     void GraphController::layoutOverlay() {

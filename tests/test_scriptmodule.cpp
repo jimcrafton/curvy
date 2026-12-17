@@ -571,6 +571,22 @@ TEST(ScriptModule, transformTargetSaysWhatAMoveWouldChange) {
     EXPECT_EQ(result.output, "make_local None True True\nobject True True\nobject True True\n");
 }
 
+TEST(ScriptModule, nodeTypesListEveryTypeWithItsDescription) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Types", 100.0f, 100.0f);
+    const auto result = runOn(document, "types = {t['type']: t for t in curvy.node_types()}\n"
+                                        "print(types['circle']['description'] == curvy.node_description('circle') != '')\n"
+                                        "print(types['curvyFill']['asset'], 'curvyObject' in types)\n"
+                                        "try:\n"
+                                        "    curvy.node_description('noSuchType')\n"
+                                        "except ValueError:\n"
+                                        "    print('ValueError')\n"
+                                        "print(doc.add_node('circle', 'c').name())\n");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "True\nFalse True\nValueError\nc\n");
+}
+
 TEST(ScriptModule, theTransformModePicksWhatTransformsAndKeysChange) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();
@@ -2262,7 +2278,7 @@ namespace {
                 { id: "ring.create", title: "Create", caption: "Options...", hub: "dialog.shape", slots: [
                     { label: "Rect", key: "R", command: "tool.rect" }, null, { label: "Line", key: "L", command: "tool.line", options: "options.line" } ] },
                 { id: "ring.document", title: "Document", slots: [ { label: "Open", key: "O", command: "file.open" } ] },
-                { id: "ring.timeline", title: "{timeline}", openAt: "parent", bottomSlot: 0, slots: [ { label: "Key", key: "K", command: "timeline.key" } ] } ] })");
+                { id: "ring.timeline", title: "{timeline}", openAt: "parent", bottomSlot: 0, dynamic: "assets", slots: [ { label: "Key", key: "K", command: "timeline.key" } ] } ] })");
             curvy::setScriptRingsHost(this);
         }
         ~RingsHostFixture() override { curvy::clearScriptRingsHost(this); }
@@ -2290,7 +2306,7 @@ TEST(ScriptModule, ringsListAndGetDescribeTheRings) {
                         "s = r.slots[2]\n"
                         "print(s.label, s.key, s.command, s.options)\n"
                         "t = rings.get('ring.timeline')\n"
-                        "print(t.title, t.open_at, t.bottom_slot)\n"
+                        "print(t.title, t.open_at, t.bottom_slot, repr(t.dynamic), repr(r.dynamic))\n"
                         "print(rings.contexts())");
     EXPECT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output,
@@ -2298,7 +2314,7 @@ TEST(ScriptModule, ringsListAndGetDescribeTheRings) {
               "Create Options... dialog.shape pointer -1 False\n"
               "[Slot('Rect', 'tool.rect'), None, Slot('Line', 'tool.line')]\n"
               "Line L tool.line options.line\n"
-              "{timeline} parent 0\n"
+              "{timeline} parent 0 'assets' ''\n"
               "{'page': 'ring.create', 'workspace': 'ring.document'}\n");
     EXPECT_FALSE(runOn(document, "curvy.rings.get('ring.nope')").ok);
     EXPECT_EQ(fixture.changes, 0);
