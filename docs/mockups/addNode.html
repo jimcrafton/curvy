@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Curvy: adding nodes by hand (ring and node browser)</title>
+<style>
+  :root { --bg:#1e1f22; --panel:#26272b; --graph:#1b1c1f; --text:#e6e7ea; --muted:#9a9ea8; --accent:#4c8dff; --amber:#ffb454; --slot:#313338; --line:#4a4d55; --wire:#8a8f99; --green:#4caf50; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.4 "Segoe UI", system-ui, sans-serif; }
+  header { padding:12px 16px; background:var(--panel); border-bottom:1px solid #000; }
+  header h1 { margin:0 0 4px; font-size:15px; }
+  header p { margin:0; color:var(--muted); max-width:1150px; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; padding:10px 16px; background:#222327; border-bottom:1px solid #000; align-items:center; }
+  .controls span { color:var(--muted); margin-right:4px; }
+  button { background:var(--slot); color:var(--text); border:1px solid var(--line); border-radius:14px; padding:3px 12px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--amber); }
+  #wrap { display:flex; gap:16px; padding:16px; align-items:flex-start; justify-content:center; flex-wrap:wrap; }
+  #stage { position:relative; width:860px; height:560px; background:var(--graph); border:1px solid #000; overflow:hidden; user-select:none;
+           background-image:radial-gradient(#2c2e33 1px, transparent 1px); background-size:20px 20px; }
+  #crumbs { position:absolute; left:0; right:0; top:0; height:26px; background:var(--panel); border-bottom:1px solid #000; padding:4px 10px; color:var(--muted); font-size:12px; }
+  #crumbs b { color:var(--text); }
+  #wires { position:absolute; left:0; top:0; pointer-events:none; }
+  .gnode { position:absolute; width:128px; height:34px; border-radius:6px; background:#2b2d33; border:1px solid #5a5d66; display:flex; align-items:center; gap:7px; padding:0 9px; font-size:12px; }
+  .gnode .ic { width:16px; height:16px; border-radius:4px; flex:none; }
+  .gnode.display { border-color:#3f7fd9; box-shadow:0 0 0 1px #3f7fd9; }
+  .gnode.fresh { border-color:var(--amber); box-shadow:0 0 0 2px #ffb45466; }
+  .gnode .in, .gnode .out { position:absolute; left:58px; width:10px; height:10px; border-radius:50%; background:#8a8f99; border:1px solid #000; }
+  .gnode .in { top:-6px; } .gnode .out { bottom:-6px; cursor:crosshair; }
+  .gnode .out:hover { background:var(--amber); }
+  #ring { position:absolute; width:0; height:0; z-index:8; display:none; }
+  #ring .hub { position:absolute; left:-44px; top:-44px; width:88px; height:88px; border-radius:50%; background:#17181bf0; border:1px solid #5a5d66; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; cursor:pointer; font-weight:600; }
+  #ring .hub:hover { border-color:var(--amber); }
+  #ring .hub small { color:var(--muted); font-size:10px; font-weight:400; }
+  #ring .slot { position:absolute; transform:translate(-50%,-50%); min-width:118px; height:30px; display:flex; align-items:center; gap:6px; padding:0 8px; border-radius:15px; background:#17181bf0; border:1px solid #5a5d66; cursor:pointer; white-space:nowrap; }
+  #ring .slot:hover { border-color:var(--amber); background:#2b2d33; }
+  #ring .slot.sub { padding-right:22px; }
+  #ring .slot.sub::after { content:"\203A"; position:absolute; right:9px; color:var(--amber); font-weight:700; }
+  #ring .slot .n { color:var(--muted); font-size:10px; margin-left:auto; }
+  .key { display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 4px; border-radius:6px; background:#3a3d43; border:1px solid #5a5d66; font:600 11px "Segoe UI"; color:var(--amber); }
+  #tip { position:absolute; display:none; width:230px; padding:7px 10px; background:#17181bf8; border:1px solid #5a5d66; border-radius:8px; z-index:9; font-size:12px; color:var(--muted); pointer-events:none; }
+  #tip b { color:var(--text); }
+  #hint { position:absolute; left:0; right:0; bottom:0; height:28px; background:var(--panel); border-top:1px solid #000; color:var(--muted); padding:4px 10px; font-size:12px; }
+  #hint b { color:var(--amber); }
+  /* node browser card */
+  #browser { position:absolute; display:none; left:150px; top:60px; width:560px; height:430px; background:#202125f8; border:1px solid #5a5d66; border-radius:10px; z-index:10; box-shadow:0 8px 30px #000a; flex-direction:column; }
+  #browser .top { display:flex; gap:8px; align-items:center; padding:8px 10px; border-bottom:1px solid #000; }
+  #browser .top b { font-size:13px; }
+  #search { flex:1; background:#121212; color:#f0f0f0; border:1px solid #4a4a4a; border-radius:5px; padding:4px 8px; font:inherit; }
+  #search:focus { outline:1px solid var(--amber); }
+  #browser .x { border-radius:6px; padding:1px 8px; }
+  #recent { display:flex; gap:6px; padding:6px 10px; border-bottom:1px solid #000; align-items:center; flex-wrap:wrap; }
+  #recent span.l { color:var(--muted); font-size:11px; }
+  .chip { padding:1px 9px; border-radius:10px; background:#17181b; border:1px solid #5a5d66; font-size:12px; cursor:pointer; }
+  .chip:hover { border-color:var(--amber); }
+  #browser .body { display:flex; flex:1; min-height:0; }
+  #cats { width:132px; border-right:1px solid #000; overflow:auto; padding:4px 0; }
+  #cats div { padding:3px 10px; cursor:pointer; display:flex; justify-content:space-between; font-size:12px; }
+  #cats div:hover { background:#2b2d33; }
+  #cats div.on { background:#2f3a4f; color:#fff; }
+  #cats div small { color:var(--muted); }
+  #list { flex:1; overflow:auto; padding:4px 0; }
+  .row { display:flex; gap:8px; align-items:flex-start; padding:5px 10px; cursor:pointer; border-left:2px solid transparent; }
+  .row:hover, .row.sel { background:#2b2d33; border-left-color:var(--amber); }
+  .row .ic { width:16px; height:16px; border-radius:4px; flex:none; margin-top:2px; }
+  .row .nm { font-weight:600; }
+  .row .ds { color:var(--muted); font-size:12px; }
+  .row .cat { color:#6a6e78; font-size:11px; margin-left:6px; font-weight:400; }
+  .row mark { background:none; color:var(--amber); }
+  #browser .foot { padding:6px 10px; border-top:1px solid #000; color:var(--muted); font-size:12px; display:flex; gap:12px; }
+  #side { width:340px; display:flex; flex-direction:column; gap:12px; }
+  .card { background:var(--panel); border:1px solid #000; border-radius:8px; padding:10px 12px; }
+  .card h2 { margin:0 0 6px; font-size:13px; }
+  .card ol, .card ul { margin:0; padding-left:18px; color:var(--muted); }
+  .card li { margin-bottom:4px; }
+  .card li b { color:var(--text); }
+  #log { max-height:150px; overflow:auto; color:var(--muted); font-size:12px; }
+  #log b { color:var(--text); }
+  #notes { max-width:1220px; margin:0 auto; padding:0 16px 28px; color:var(--muted); }
+  #notes h2 { color:var(--text); font-size:14px; margin:18px 0 6px; }
+  #notes li { margin-bottom:4px; }
+  #notes b { color:var(--text); }
+  #notes code { color:#cfd3da; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Adding nodes by hand: the Add node ring and the node browser</h1>
+  <p>Interactive mockup for the graph view (docs/add-nodes-plan.md). Click empty graph space (or press the ring key) for the <b>Add node</b> ring: twelve
+  categories, each a ring of nodes. The hub opens the <b>node browser</b>: every node type and asset, searchable. Drag from a node's output port into empty
+  space to add a node already wired to it. Node descriptions here are drafts.</p>
+</header>
+<div class="controls">
+  <span>Try:</span>
+  <button onclick="openAt(430,300,null)">Ring over empty graph</button>
+  <button onclick="wireDemo()">Wire dropped in empty space</button>
+  <button onclick="openBrowser('')">Node browser</button>
+  <button onclick="openBrowser('sca')">Browser, typing "sca"</button>
+  <button onclick="nodeRing()">Ring over a selected node (today's Node ring)</button>
+  <button onclick="reset()">Reset</button>
+</div>
+<div id="wrap">
+  <div id="stage">
+    <div id="crumbs">Graph: <b>Layer 1</b> &rsaquo; <b>Star1</b> (shape object)</div>
+    <svg id="wires" width="860" height="560"></svg>
+    <div id="nodes"></div>
+    <div id="ring"></div>
+    <div id="tip"></div>
+    <div id="browser">
+      <div class="top"><b>Add node</b><input id="search" placeholder="Search nodes, assets, descriptions..." autocomplete="off"><button class="x" onclick="closeBrowser()">Esc</button></div>
+      <div id="recent"></div>
+      <div class="body"><div id="cats"></div><div id="list"></div></div>
+      <div class="foot"><span><b style="color:var(--text)">Enter</b> add at the pointer</span><span><b style="color:var(--text)">Up / Down</b> move</span><span><b style="color:var(--text)">Drag</b> a row into the graph</span><span><b style="color:var(--text)">Tab</b> next category</span></div>
+    </div>
+    <div id="hint">Ring key over <b>empty graph</b>: Add node. Over a <b>node</b>: the Node ring. Output port dragged into <b>empty space</b>: Add node, wired.</div>
+  </div>
+  <div id="side">
+    <div class="card">
+      <h2>Three ways to pick a node</h2>
+      <ol>
+        <li><b>Ring:</b> category, then node. Two flicks or two letters (S then C: a circle). Fastest once learnt.</li>
+        <li><b>Browser:</b> the ring's hub, or start typing while the ring is open. Search names, categories and descriptions; every type and every asset.</li>
+        <li><b>Wire drop:</b> drag from an output into empty space; the ring opens there and the new node is wired to that output.</li>
+      </ol>
+    </div>
+    <div class="card"><h2>What happened</h2><div id="log">Nothing yet.</div></div>
+  </div>
+</div>
+<div id="notes">
+  <h2>Design notes</h2>
+  <ul>
+    <li><b>Contexts:</b> today the ring key over the graph opens the Node ring only when a node is selected, else says "Select a node first". New: over <b>empty graph</b> it opens the Add node ring (context <code>graphEmpty</code>); over a node, the Node ring as now. The Node ring gains an <b>Add after</b> slot (adds a node wired to this one's output).</li>
+    <li><b>Commands:</b> every node type gets a command <code>node.add.&lt;type&gt;</code>, generated from the registry, so rings, keys and the command palette all work, and the ring designer can rearrange them like any ring. The category rings live in <code>rings.json5</code> like the others (<code>ring.nodes</code>, <code>ring.nodes.shapes</code>...).</li>
+    <li><b>Twelve slots:</b> twelve categories fill the Add node ring exactly. No category has more than twelve nodes; one that grows past that gets a "More..." slot that opens the browser on that category.</li>
+    <li><b>Assets</b> change with the library, so the Assets ring is filled when it opens: the most recently used assets, then "More..." (the browser on Assets).</li>
+    <li><b>Hidden types:</b> internals never offered: <code>subnet0/2/3/4</code>, <code>subnetInput</code>, <code>proxyRender</code>, and <code>curvyObject</code> (made by Group / shape tools, not by hand; "Subnet" is offered in Utility).</li>
+    <li><b>Where it lands:</b> at the pointer where the ring opened, snapped to the grid; inside whatever network the graph shows (a layer, a group, a shape object). One undo step. Dropped on a wire: inserted into it.</li>
+    <li><b>Descriptions</b> come from the node types (jitnodes), so Python's help and the browser read the same text; categories, labels, order and hidden types from a curvy data file (<code>Resources/nodes.json5</code>), overridable beside the settings like rings and scrubs.</li>
+  </ul>
+</div>
+<script>
+const el = id => document.getElementById(id);
+const COL = { Shapes:"#f5a623", Paint:"#e05d8a", Deform:"#7e57c2", Topology:"#26a69a", Generate:"#66bb6a", Pattern:"#29b6f6", Simulate:"#ef5350", Attributes:"#ffca28", Utility:"#90a4ae", Files:"#8d6e63", Audio:"#ab47bc", Assets:"#ffb454" };
+const CATS = [
+  ["Shapes","S",[["circle","C","Polygon circle of N points"],["rect","R","Rectangle, optional rounded corners"],["ellipse","E","Ellipse as four cubic arcs"],["polygon","P","Regular polygon: sides, corner radius"],["star","S","Star: points, inner radius, rounding"],["line","L","Line of N points along x"]]],
+  ["Paint","P",[["curvyFill","F","Fill look: colour, gradient, swatch link"],["curvyStroke","S","Stroke look: width, caps, joins, dashes"],["calligraphy","C","Pressure and angle shaped stroke outline"],["strokeScatter","T","Scatter copies along strokes"],["strokeClean","N","Simplify and smooth drawn strokes"],["pathMotion","M","Move a point along a path over time"]]],
+  ["Deform","D",[["transform","T","Move, rotate, scale, skew the geometry"],["shapeTransform","H","Transform each shape about its own centre"],["twist","W","Twist around a centre"],["peak","K","Push points along their normals"],["lattice","L","Bend with a lattice cage"],["polar","P","Wrap into polar coordinates"],["mirror","M","Mirror across a line"],["smooth","S","Relax corners into curves"],["offset","O","Offset outlines in or out"],["bevel","B","Bevel or round corners"]]],
+  ["Topology","T",[["resample","R","Even point spacing along curves"],["subdivide","S","Add points between points"],["flatten","F","Curves to straight segments"],["blast","B","Delete points or shapes by group"],["copyToPoints","C","Copy geometry onto points"],["join","J","Join open paths end to end"],["sort","O","Reorder points or shapes"]]],
+  ["Generate","G",[["generate","G","Points from an expression"],["scatter","S","Random points inside shapes"],["grow","R","Grow branching curves"],["streamlines","T","Curves that follow a field"],["colonize","C","Space colonisation branches"],["lsystem","L","L-system curves"],["curveSample","A","Points sampled on curves"],["ribbon","B","Ribbon along a curve"],["trail","I","Trail of a moving point"]]],
+  ["Pattern","N",[["noise","N","Noise field on points"],["warp","W","Warp points through a field"],["colorRamp","C","Map a value to colours"],["voronoi","V","Voronoi cells"],["lloyd","L","Relax points evenly (Lloyd)"],["relax","X","Push points apart"],["remap","R","Remap an attribute's range"],["attractor","A","Pull points to attractors"],["flow","F","Flow field from shapes"],["wave","E","Wave displacement"],["oscillator","O","Oscillating value over time"],["reactionDiffusion","D","Reaction-diffusion pattern"]]],
+  ["Simulate","M",[["particles","P","Particle system"],["boids","B","Flocking"],["springs","S","Spring network"],["fluid","F","2D fluid"],["solver","O","Feed last frame back in"],["foreach","E","Run a network per piece"]]],
+  ["Attributes","A",[["attribCreate","C","Create or set an attribute"],["attribString","S","String attribute"],["groupByString","G","Group by a string attribute"],["attribBlur","B","Blur an attribute across neighbours"],["wrangle","W","Per point code"]]],
+  ["Utility","U",[["merge","M","Combine inputs"],["mix","X","Blend two inputs"],["switch","S","Pick one input"],["null","N","Pass through, a named tap"],["subnet","B","A network of its own"],["render","R","Render to an image"],["imageOut","I","Image output"]]],
+  ["Files","F",[["geometry","G","Geometry stored in the node"],["fileRead","R","Read geometry from a file"],["fileCache","C","Cache to disk per frame"],["fileTrail","T","Trail of cached frames"]]],
+  ["Audio","O",[["samplePlayer","P","Play a sample"],["voices","V","Polyphonic voices"],["adsr","A","Envelope"],["biquad","B","Filter"],["fir","F","FIR filter"],["delay","D","Delay line"],["fbSource","S","Feedback source"],["fbSink","K","Feedback sink"]]],
+  ["Assets","K",[["Hatching","H","Asset: hatching inside shapes (my library)"],["Brush: charcoal","C","Asset: charcoal stroke"],["Halftone","T","Asset: halftone dots"],["More...","M","Open the browser on Assets"]]],
+];
+let recent = ["transform","merge","noise","scatter","curvyStroke"];
+const nodes = [
+  {id:"star", name:"Star1_geo", type:"star", x:120, y:90},
+  {id:"xf", name:"transform1", type:"transform", x:120, y:180},
+  {id:"fill", name:"fill", type:"curvyFill", x:120, y:270},
+  {id:"str", name:"stroke", type:"curvyStroke", x:120, y:360, display:true},
+];
+let wires = [["star","xf"],["xf","fill"],["fill","str"]];
+let fresh = null, pendingWire = null, ringAt = null, count = 0;
+function catOf(type) { for (const c of CATS) for (const n of c[2]) if (n[0] === type) return c[0]; return "Utility"; }
+function descOf(type) { for (const c of CATS) for (const n of c[2]) if (n[0] === type) return n[2]; return ""; }
+function draw() {
+  const box = el("nodes"); box.innerHTML = "";
+  for (const n of nodes) {
+    const d = document.createElement("div");
+    d.className = "gnode" + (n.display ? " display" : "") + (n.id === fresh ? " fresh" : "");
+    d.style.left = n.x + "px"; d.style.top = n.y + "px";
+    d.innerHTML = '<span class="ic" style="background:' + COL[catOf(n.type)] + '"></span>' + n.name + '<span class="in"></span><span class="out" title="drag a wire"></span>';
+    d.querySelector(".out").onmousedown = e => { e.stopPropagation(); startWire(n, e); };
+    d.onclick = e => e.stopPropagation();
+    box.appendChild(d);
+  }
+  const svg = el("wires"); let s = "";
+  for (const [a,b] of wires) { const A = nodes.find(n=>n.id===a), B = nodes.find(n=>n.id===b); s += path(A.x+63, A.y+40, B.x+63, B.y-6, false); }
+  if (pendingWire) s += path(pendingWire.from.x+63, pendingWire.from.y+40, pendingWire.x, pendingWire.y, true);
+  svg.innerHTML = s;
+}
+function path(x1,y1,x2,y2,dash) {
+  const m = (y1+y2)/2;
+  return '<path d="M'+x1+','+y1+' C'+x1+','+m+' '+x2+','+m+' '+x2+','+y2+'" fill="none" stroke="'+(dash?"#ffb454":"#8a8f99")+'" stroke-width="2"'+(dash?' stroke-dasharray="5 4"':'')+'/>';
+}
+function log(h) { const L = el("log"); if (L.textContent === "Nothing yet.") L.innerHTML = ""; L.innerHTML = "<div>" + h + "</div>" + L.innerHTML; }
+function openRing(title, caption, slots, hubFn, at) {
+  const r = el("ring"); r.innerHTML = ""; el("tip").style.display = "none";
+  const hub = document.createElement("div"); hub.className = "hub"; hub.innerHTML = title + "<small>" + caption + "</small>";
+  hub.onclick = e => { e.stopPropagation(); hubFn(); }; r.appendChild(hub);
+  const n = slots.length, radius = n > 8 ? 172 : 128, rx = n > 8 ? 250 : 150;
+  slots.forEach((s, i) => {
+    const a = i / n * Math.PI * 2;
+    const d = document.createElement("div"); d.className = "slot" + (s.sub ? " sub" : "");
+    d.style.left = Math.sin(a) * rx + "px"; d.style.top = -Math.cos(a) * radius + "px";
+    d.innerHTML = '<span class="key">' + s.key + '</span>' + (s.color ? '<span style="width:10px;height:10px;border-radius:3px;background:'+s.color+'"></span>' : '') + s.label + (s.n ? '<span class="n">' + s.n + '</span>' : '');
+    d.onclick = e => { e.stopPropagation(); s.go(); };
+    if (s.tip) { d.onmouseenter = () => tip(s.tip, at, a, radius); d.onmouseleave = () => el("tip").style.display = "none"; }
+    r.appendChild(d);
+  });
+  r.style.left = at.x + "px"; r.style.top = at.y + "px"; r.style.display = "block";
+}
+function tip(html, at, a, radius) {
+  const t = el("tip"); t.innerHTML = html; t.style.display = "block";
+  t.style.left = Math.min(610, Math.max(10, at.x + Math.sin(a) * radius + (Math.sin(a) < 0 ? -300 : 80))) + "px";
+  t.style.top = Math.min(470, Math.max(30, at.y - Math.cos(a) * radius - 18)) + "px";
+}
+function closeRing() { el("ring").style.display = "none"; el("tip").style.display = "none"; }
+function openAt(x, y, wire) {
+  closeBrowser(); ringAt = {x:Math.min(Math.max(x,320),540), y:Math.min(Math.max(y,215),345)}; pendingWire = wire; draw();
+  const slots = CATS.map(c => ({ key:c[1], label:c[0], color:COL[c[0]], n:c[0]==="Assets" ? "" : c[2].length, sub:true, go:() => openCat(c),
+                                 tip:"<b>" + c[0] + "</b><br>" + c[2].slice(0,5).map(n=>n[0]).join(", ") + (c[2].length>5?"...":"") }));
+  openRing("Add node", "Browse...", slots, () => openBrowser(""), ringAt);
+  log(wire ? "Wire dropped from <b>" + wire.from.name + "</b>: Add node ring opens there" : "Ring over empty graph: <b>Add node</b> ring");
+}
+function openCat(c) {
+  const slots = c[2].map(n => ({ key:n[1], label:n[0], go:() => n[0]==="More..." ? openBrowser("", "Assets") : add(n[0]),
+                                 tip:"<b>" + n[0] + "</b><br>" + n[2] + "<br><span style='color:#6a6e78'>node.add." + n[0] + "</span>" }));
+  openRing(c[0], "Back", slots, () => openAt(ringAt.x, ringAt.y, pendingWire), ringAt);
+  log("Category <b>" + c[0] + "</b> (" + c[1] + ")");
+}
+function add(type) {
+  closeRing(); closeBrowser();
+  const id = "n" + (++count), base = type.replace(/[^A-Za-z]/g,"");
+  const n = { id, name:base + count, type, x:Math.min(ringAt.x - 64, 700), y:Math.min(ringAt.y - 17, 480) };
+  nodes.push(n); fresh = id;
+  if (pendingWire) { wires.push([pendingWire.from.id, id]); log("Added <b>" + n.name + "</b>, wired from <b>" + pendingWire.from.name + "</b> (one undo step)"); }
+  else log("Added <b>" + n.name + "</b> at the pointer (one undo step)");
+  pendingWire = null;
+  recent = [type].concat(recent.filter(t => t !== type)).slice(0, 6);
+  draw();
+}
+function startWire(n, e) {
+  const st = el("stage").getBoundingClientRect();
+  pendingWire = { from:n, x:e.clientX - st.left, y:e.clientY - st.top }; draw();
+  const mv = ev => { pendingWire.x = ev.clientX - st.left; pendingWire.y = ev.clientY - st.top; draw(); };
+  const up = ev => { document.removeEventListener("mousemove", mv); document.removeEventListener("mouseup", up); openAt(pendingWire.x, pendingWire.y, pendingWire); };
+  document.addEventListener("mousemove", mv); document.addEventListener("mouseup", up);
+}
+function wireDemo() { const from = nodes.find(n=>n.id==="xf"); const w = {from, x:470, y:250}; pendingWire = w; openAt(470, 250, w); }
+function nodeRing() {
+  closeBrowser(); pendingWire = null; ringAt = {x:420, y:260};
+  const s = [["D","Display"],["B","Bypass"],["F","Freeze"],["R","Rename"],["A","Add after",1],["G","Group"],["U","Ungroup"],["E","Enter"],["X","Exit"]]
+    .map(([k,l,sub]) => ({ key:k, label:l, sub:!!sub, go: sub ? () => { pendingWire = {from:nodes.find(n=>n.id==="xf")}; openAt(420,260,pendingWire); } : () => { closeRing(); log("Node ring: <b>" + l + "</b>"); } }));
+  openRing("transform1", "Data...", s, () => { closeRing(); log("Node ring hub: point table"); }, ringAt);
+  log("Ring over the selected node <b>transform1</b>: the Node ring, with a new <b>Add after</b> slot");
+}
+let curCat = null, sel = 0, shown = [];
+function openBrowser(q, cat) {
+  closeRing(); if (!ringAt) ringAt = {x:430, y:300};
+  el("browser").style.display = "flex"; curCat = cat || null;
+  el("search").value = q; renderBrowser(); el("search").focus();
+  log("Node browser" + (q ? ", search <b>" + q + "</b>" : ""));
+}
+function closeBrowser() { el("browser").style.display = "none"; }
+function renderBrowser() {
+  const q = el("search").value.trim().toLowerCase();
+  el("recent").innerHTML = '<span class="l">Recent</span>' + recent.map(t => '<span class="chip" onclick="add(\'' + t + '\')">' + t + '</span>').join("");
+  const all = []; for (const c of CATS) for (const n of c[2]) if (n[0] !== "More...") all.push({type:n[0], cat:c[0], desc:n[2]});
+  el("cats").innerHTML = '<div class="' + (curCat ? "" : "on") + '" onclick="pick(null)">All <small>' + all.length + '</small></div>' +
+    CATS.map(c => '<div class="' + (curCat===c[0] ? "on" : "") + '" onclick="pick(\'' + c[0] + '\')"><span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;background:' + COL[c[0]] + '"></span>' + c[0] + '</span><small>' + c[2].filter(n=>n[0]!=="More...").length + '</small></div>').join("");
+  shown = all.filter(n => (!curCat || n.cat === curCat) && (!q || n.type.toLowerCase().includes(q) || n.desc.toLowerCase().includes(q) || n.cat.toLowerCase().includes(q)));
+  shown.sort((a,b) => (q ? (b.type.toLowerCase().startsWith(q) - a.type.toLowerCase().startsWith(q)) : 0));
+  sel = Math.min(sel, Math.max(0, shown.length - 1));
+  const hl = s => q ? s.replace(new RegExp("(" + q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig"), "<mark>$1</mark>") : s;
+  el("list").innerHTML = shown.length ? shown.map((n,i) => '<div class="row' + (i===sel ? " sel" : "") + '" onclick="add(\'' + n.type + '\')"><span class="ic" style="background:' + COL[n.cat] + '"></span><div><div class="nm">' + hl(n.type) + (curCat ? "" : '<span class="cat">' + n.cat + '</span>') + '</div><div class="ds">' + hl(n.desc) + '</div></div></div>').join("")
+    : '<div style="padding:10px;color:var(--muted)">No node matches. Assets from other libraries: Assets panel.</div>';
+}
+function pick(c) { curCat = c; sel = 0; renderBrowser(); el("search").focus(); }
+el("search").addEventListener("input", () => { sel = 0; renderBrowser(); });
+el("search").addEventListener("keydown", e => {
+  if (e.key === "ArrowDown") { sel = Math.min(sel + 1, shown.length - 1); renderBrowser(); e.preventDefault(); }
+  else if (e.key === "ArrowUp") { sel = Math.max(sel - 1, 0); renderBrowser(); e.preventDefault(); }
+  else if (e.key === "Enter" && shown[sel]) add(shown[sel].type);
+  else if (e.key === "Escape") closeBrowser();
+  else if (e.key === "Tab") { const i = CATS.findIndex(c => c[0] === curCat); pick(i + 1 < CATS.length ? CATS[i + 1][0] : null); e.preventDefault(); }
+});
+el("stage").addEventListener("click", e => {
+  if (el("browser").contains(e.target)) return;
+  const st = el("stage").getBoundingClientRect();
+  if (el("ring").style.display === "block") { closeRing(); pendingWire = null; draw(); return; }
+  openAt(e.clientX - st.left, e.clientY - st.top, null);
+});
+document.addEventListener("keydown", e => {
+  if (el("ring").style.display !== "block" || document.activeElement === el("search")) return;
+  if (e.key === "Escape") { closeRing(); pendingWire = null; draw(); return; }
+  if (e.key.length === 1 && /[a-z]/i.test(e.key)) {
+    const slot = [...el("ring").querySelectorAll(".slot")].find(s => s.querySelector(".key").textContent.toLowerCase() === e.key.toLowerCase());
+    if (slot) slot.click();
+  }
+});
+function reset() { nodes.splice(4); wires = [["star","xf"],["xf","fill"],["fill","str"]]; fresh = null; pendingWire = null; closeRing(); closeBrowser(); el("log").textContent = "Nothing yet."; draw(); }
+draw();
+</script>
+</body>
+</html>
