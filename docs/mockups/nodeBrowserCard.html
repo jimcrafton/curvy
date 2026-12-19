@@ -1,0 +1,103 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy node browser card</title>
+<!-- The node browser (GD-16, docs/add-nodes-plan.md), variation E of docs/mockups/nodeBrowserVariations.html, the part that is converted to
+     Resources/nodeBrowser.newui. It is drawn here in its list view; the tile view hides nodeBrowserDetail and shows nodeBrowserStrip (code sets
+     which is visible: the converter cannot write a hidden view, so both are in the tree and both show here).
+     Drawn in code: nodeBrowserCategories (the category column), nodeBrowserResults (rows or tiles), the three icon holders. nodeBrowserRecent is
+     filled in code (one chip per recent type). The elements marked data-newui-skip are sample content for looking at the mockup, not converted.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/nodeBrowserCard.html -o Resources/nodeBrowser.newui --name nodeBrowser --fragment -->
+<link rel="stylesheet" href="preview.css">
+<style>
+  * { box-sizing: border-box; }
+  body { width: 560px; height: 480px; margin: 0; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; background: #2A2A2A; }
+  #nodeBrowserCard { display: flex; flex-direction: column; width: 560px; height: 480px; background: #1E1E1EF2; border: 1px solid #4A4A4A; }
+  #nodeBrowserHead { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 34px; padding: 6px; background: #2E2E2EF2; }
+  #nodeBrowserTitle { font-weight: 700; width: 64px; }
+  #nodeBrowserSearch { flex-grow: 1; background: #121212; color: #F0F0F0; }
+  #nodeBrowserListView, #nodeBrowserTileView, #nodeBrowserClose { width: 24px; height: 22px; }
+  #nodeBrowserRecentRow { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 30px; padding: 4px; }
+  #nodeBrowserRecentLabel { color: #A0A0A0; font-size: 11px; width: 44px; }
+  #nodeBrowserRecent { display: flex; flex-direction: row; align-items: center; gap: 6px; flex-grow: 1; height: 22px; }
+  .chip { padding: 1px 9px; border-radius: 10px; background: #121212; border: 1px solid #4A4A4A; }
+  #nodeBrowserBody { display: flex; flex-direction: row; flex-grow: 1; }
+  #nodeBrowserCategories { width: 132px; background: #191919; }
+  #nodeBrowserMiddle { display: flex; flex-direction: column; flex-grow: 1; }
+  #nodeBrowserResults { flex-grow: 1; }
+  #nodeBrowserStrip { display: flex; flex-direction: row; align-items: center; gap: 10px; height: 50px; padding: 8px; background: #191919; }
+  #nodeBrowserStripIcon { width: 32px; height: 32px; }
+  #nodeBrowserStripText { display: flex; flex-direction: column; flex-grow: 1; gap: 2px; }
+  #nodeBrowserStripName { font-weight: 600; }
+  #nodeBrowserStripAbout { color: #A0A0A0; }
+  #nodeBrowserDetail { display: flex; flex-direction: column; gap: 6px; width: 210px; padding: 10px; background: #191919; }
+  #nodeBrowserDetailIcon { width: 56px; height: 56px; }
+  #nodeBrowserDetailName { font-size: 14px; font-weight: 700; }
+  #nodeBrowserDetailAbout { color: #A0A0A0; height: 64px; }
+  #nodeBrowserDetailPorts { color: #A0A0A0; font-size: 11px; height: 30px; }
+  .meta { display: flex; flex-direction: row; gap: 6px; height: 16px; font-size: 11px; }
+  .metaCap { width: 58px; color: #6A6E78; }
+  .metaValue { flex-grow: 1; }
+  #nodeBrowserFoot { display: flex; flex-direction: row; align-items: center; gap: 12px; height: 24px; padding: 4px; }
+  .help { color: #A0A0A0; }
+  .cat { display: flex; justify-content: space-between; padding: 3px 10px; }
+  .cat.on { background: #2F3A4F; }
+</style>
+</head>
+<body>
+  <div id="nodeBrowserCard">
+    <div id="nodeBrowserHead">
+      <span id="nodeBrowserTitle">Add node</span>
+      <input id="nodeBrowserSearch" type="text" value="" placeholder="Search nodes, assets, descriptions...">
+      <canvas id="nodeBrowserListView" data-newui-type="ToolbarButton"></canvas>
+      <canvas id="nodeBrowserTileView" data-newui-type="ToolbarButton"></canvas>
+      <canvas id="nodeBrowserClose" data-newui-type="ToolbarButton"></canvas>
+    </div>
+    <div id="nodeBrowserRecentRow">
+      <span id="nodeBrowserRecentLabel">Recent</span>
+      <div id="nodeBrowserRecent">
+        <span class="chip" data-newui-skip>circle</span><span class="chip" data-newui-skip>scatter</span><span class="chip" data-newui-skip>noise</span>
+      </div>
+    </div>
+    <div id="nodeBrowserBody">
+      <div id="nodeBrowserCategories" data-newui-type="SubView">
+        <div data-newui-skip>
+          <div class="cat"><span>All</span><span>98</span></div>
+          <div class="cat"><span>Shapes</span><span>6</span></div>
+          <div class="cat on"><span>Generate</span><span>9</span></div>
+          <div class="cat"><span>Pattern</span><span>12</span></div>
+        </div>
+      </div>
+      <div id="nodeBrowserMiddle">
+        <canvas id="nodeBrowserResults" data-newui-type="SubView"></canvas>
+        <div id="nodeBrowserStrip">
+          <canvas id="nodeBrowserStripIcon" data-newui-type="SubView"></canvas>
+          <div id="nodeBrowserStripText">
+            <span id="nodeBrowserStripName">scatter</span>
+            <span id="nodeBrowserStripAbout">Random points inside shapes and along lines</span>
+          </div>
+        </div>
+      </div>
+      <div id="nodeBrowserDetail">
+        <canvas id="nodeBrowserDetailIcon" data-newui-type="SubView"></canvas>
+        <span id="nodeBrowserDetailName">scatter</span>
+        <p id="nodeBrowserDetailAbout">Random points inside shapes and along lines</p>
+        <p id="nodeBrowserDetailPorts">1 input: geometry. Output: geometry</p>
+        <div class="meta"><span class="metaCap">Category</span><span id="nodeBrowserMetaCategory" class="metaValue">Generate</span></div>
+        <div class="meta"><span class="metaCap">Author</span><span id="nodeBrowserMetaAuthor" class="metaValue">jitnodes</span></div>
+        <div class="meta"><span class="metaCap">Version</span><span id="nodeBrowserMetaVersion" class="metaValue">1</span></div>
+        <div class="meta"><span class="metaCap">Added</span><span id="nodeBrowserMetaCreated" class="metaValue">-</span></div>
+        <div class="meta"><span class="metaCap">Changed</span><span id="nodeBrowserMetaModified" class="metaValue">-</span></div>
+        <div class="meta"><span class="metaCap">Tags</span><span id="nodeBrowserMetaTags" class="metaValue">-</span></div>
+      </div>
+    </div>
+    <div id="nodeBrowserFoot">
+      <span class="help">Enter adds at the pointer</span>
+      <span id="nodeBrowserFootMove" class="help">Up / Down move</span>
+      <span class="help">Tab next category</span>
+      <span class="help">Ctrl+L list / tiles</span>
+    </div>
+  </div>
+</body>
+</html>

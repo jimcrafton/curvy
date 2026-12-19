@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ring layout for rings with more than eight slots (mockup)</title>
+<style>
+  :root {
+    --bg: #262626; --disc: rgba(0, 0, 0, 0.19); --surface: #333333; --border: #4a4a4a; --text: #e8e8e8; --muted: #9a9a9a;
+    --accent: #ffb454; --accentText: #1d1d1d; --bad: #ff5a5a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #1c1c1c; color: var(--text); font: 13px "Segoe UI", system-ui, sans-serif; }
+  header { padding: 14px 20px 6px; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  p.lead { margin: 0; color: var(--muted); max-width: 1100px; line-height: 1.45; }
+  .controls { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; padding: 10px 20px; border-bottom: 1px solid #333; }
+  .controls label { display: flex; gap: 8px; align-items: center; color: var(--muted); }
+  .controls select, .controls input[type=range] { accent-color: var(--accent); }
+  .controls output { color: var(--text); min-width: 30px; display: inline-block; }
+  .panes { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+  .pane { position: relative; border-right: 1px solid #333; }
+  .pane h2 { position: absolute; left: 16px; top: 10px; margin: 0; font-size: 13px; font-weight: 600; z-index: 3; }
+  .pane .facts { position: absolute; left: 16px; top: 30px; color: var(--muted); z-index: 3; line-height: 1.5; }
+  .pane .facts .bad { color: var(--bad); }
+  .stage { position: relative; height: 640px; background: var(--bg); overflow: hidden; }
+  svg.guides { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .hub { position: absolute; width: 92px; height: 92px; margin: -46px 0 0 -46px; border-radius: 50%; background: var(--surface);
+         border: 2px solid var(--accent); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 2; }
+  .hub b { font-size: 13px; }
+  .hub span { color: var(--muted); font-size: 11px; line-height: 1.1; }
+  .pill { position: absolute; height: 34px; border-radius: 17px; background: var(--surface); border: 1px solid var(--border);
+          display: flex; align-items: center; gap: 8px; padding: 0 14px; font-weight: 600; white-space: nowrap; z-index: 1; }
+  .pill .key { min-width: 20px; height: 20px; border-radius: 4px; background: #222; color: var(--muted); font-size: 11px; font-weight: 500;
+               display: flex; align-items: center; justify-content: center; }
+  .pill .arrow { color: var(--accent); }
+  .pill.left { flex-direction: row-reverse; }
+  .pill.hot { background: var(--accent); color: var(--accentText); border-color: var(--accent); z-index: 2; }
+  .pill.hot .key { background: rgba(0, 0, 0, 0.12); color: var(--accentText); }
+  .pill.hot .arrow { color: var(--accentText); }
+  .pill.overlap { outline: 2px solid var(--bad); }
+  .anchor { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--accent); opacity: 0.6; z-index: 3; }
+  .notes { padding: 14px 20px 30px; color: var(--muted); line-height: 1.5; max-width: 1100px; }
+  .notes b { color: var(--text); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ring layout for rings with more than eight slots</h1>
+  <p class="lead">Left: the ring as it is drawn now (pills centred on a circle of radius 118). Right: the proposal, for rings of nine to twelve
+    slots only: an even count turned half a slot so no slot sits straight up or down (an odd count keeps its top slot, centred), each other
+    pill pushed outward so the two halves read as columns (a long label grows outward only), and a slightly larger radius. Rings of eight or fewer stay as they are. Move the pointer over either ring: the slot it would pick is
+    lit, chosen by direction exactly as <code>radiallayout::slotAt</code> does (the faint lines are the wedges between slots). A red outline
+    marks pills that overlap.</p>
+</header>
+
+<div class="controls">
+  <label>Ring
+    <select id="ring"></select>
+  </label>
+  <label>Proposed radius <input id="radius" type="range" min="118" max="220" step="2" value="146"> <output id="radiusOut"></output></label>
+  <label>Pill pushed out by <input id="push" type="range" min="0" max="66" step="2" value="36"> <output id="pushOut"></output></label>
+  <label><input id="halfStep" type="checkbox" checked> half-slot turn (even counts)</label>
+  <label><input id="wedges" type="checkbox" checked> show wedges and pointer reach</label>
+</div>
+
+<div class="panes">
+  <div class="pane"><h2>Now</h2><div class="facts" id="factsNow"></div><div class="stage" id="now"></div></div>
+  <div class="pane"><h2>Proposed</h2><div class="facts" id="factsNew"></div><div class="stage" id="proposed"></div></div>
+</div>
+
+<div class="notes">
+  <p><b>What changes in code</b> (only when a ring has more than eight slots): <code>radiallayout::slotCenter</code> takes the count's radius
+    and the half-slot turn; the pill is drawn with its inner end near the slot's point instead of centred on it (<code>slotOnLeft</code>
+    already says which side); <code>optionBoxCenter</code> and <code>reach</code> follow the pill. <code>slotAt</code> keeps choosing by
+    direction, so each slot's wedge stays 360 / n degrees. Keys are unchanged. The ring files do not change; the ring designer's preview
+    draws through the same code.</p>
+  <p><b>Rings this touches today:</b> Add node (12), Pattern (12), Deform (10), Generate (9), Create (9), and the Node ring (9 since
+    GD-15 gave it "Add after"). The width numbers are the drawn ring from the leftmost to the rightmost pill.</p>
+</div>
+
+<script>
+const RINGS = {
+  "Add node (12)": { title: "Add node", caption: "Browse...", sub: true, slots: [
+    ["Shapes", "S"], ["Paint", "P"], ["Deform", "D"], ["Topology", "T"], ["Generate", "G"], ["Pattern", "N"], ["Simulate", "M"],
+    ["Attributes", "A"], ["Utility", "U"], ["Files", "F"], ["Audio", "O"], ["Assets", "K"]] },
+  "Pattern (12)": { title: "Pattern", caption: "Back", slots: [
+    ["noise", "N"], ["warp", "W"], ["colorRamp", "C"], ["voronoi", "V"], ["lloyd", "L"], ["relax", "X"], ["remap", "R"], ["attractor", "A"],
+    ["flow", "F"], ["wave", "E"], ["oscillator", "O"], ["reactionDiffusion", "D"]] },
+  "Deform (10)": { title: "Deform", caption: "Back", slots: [
+    ["transform", "T"], ["shapeTransform", "H"], ["twist", "W"], ["peak", "K"], ["lattice", "L"], ["polar", "P"], ["mirror", "M"],
+    ["smooth", "S"], ["offset", "O"], ["bevel", "B"]] },
+  "Node (9)": { title: "circle1", caption: "Data...", slots: [
+    ["Display", "D"], ["Bypass", "B"], ["Freeze", "F"], ["Rename", "R"], ["Group", "G"], ["Ungroup", "U"], ["Enter", "E"], ["Exit", "X"],
+    ["Add after", "A"]] },
+  "Create (9)": { title: "Create", caption: "Shape options...", slots: [
+    ["Rectangle", "R"], ["Ellipse", "E"], ["Polygon", "P"], ["Star", "S"], ["Line", "L"], ["Freehand", "B"], ["Text", "T"], ["Select", "V"],
+    ["Dimension", "M"]] },
+  "Shapes (6, unchanged)": { title: "Shapes", caption: "Back", slots: [
+    ["circle", "C"], ["rect", "R"], ["ellipse", "E"], ["polygon", "P"], ["star", "S"], ["line", "L"]] },
+};
+
+const NOW = { radius: 118, reach: 200 };
+const SLOT_W = 132, SLOT_H = 34, HUB_R = 46;
+const $ = (id) => document.getElementById(id);
+
+for (const name of Object.keys(RINGS)) {
+  const option = document.createElement("option");
+  option.textContent = name;
+  $("ring").appendChild(option);
+}
+
+function layout(ring, proposed) {
+  const n = ring.slots.length;
+  const big = proposed && n > 8;
+  const radius = big ? +$("radius").value : NOW.radius;
+  const push = big ? +$("push").value : 0;
+  // An even count turned half a slot has no slot straight up or down; an odd count always has one, so it is not turned.
+  const phase = big && $("halfStep").checked && n % 2 === 0 ? 0.5 / n : 0;
+  const pills = ring.slots.map(([label, key], i) => {
+    const angle = -Math.PI / 2 + 2 * Math.PI * (i / n + phase);
+    const ax = radius * Math.cos(angle), ay = radius * Math.sin(angle);
+    const left = ax < -0.2 * radius;
+    const right = ax > 0.2 * radius;
+    let cx = ax;
+    if (big && Math.abs(ax) > 0.2 * radius) {   // a slot straight up or down stays centred on its point
+      // The pill's inner end sits `push` short of the centred position's inner end: it grows outward from the slot's point.
+      const side = ax < 0 ? -1 : 1;
+      cx = ax + side * push;
+      const inner = cx - side * SLOT_W / 2;
+      if (side * inner < 6) {
+        cx += side * (6 - side * inner);   // never across the vertical middle line
+      }
+      cx += side * (measure(label) - SLOT_W) / 2;   // a long label makes the pill longer outward only
+    }
+    return { label, key, angle, ax, ay, cx, cy: ay, left, right, w: measure(label) };
+  });
+  let minX = 0, maxX = 0;
+  for (const p of pills) {
+    minX = Math.min(minX, p.cx - p.w / 2);
+    maxX = Math.max(maxX, p.cx + p.w / 2);
+  }
+  const reach = Math.max(NOW.reach, ...pills.map((p) => Math.hypot(Math.abs(p.cx) + p.w / 2, Math.abs(p.cy) + SLOT_H / 2)) );
+  return { pills, radius, phase, n, big, width: Math.round(maxX - minX), reach: big ? Math.round(reach + 8) : NOW.reach };
+}
+
+const measurer = document.createElement("canvas").getContext("2d");
+function measure(label) {
+  measurer.font = "600 13px Segoe UI";
+  return Math.max(SLOT_W, Math.ceil(measurer.measureText(label).width) + 28 + 20 + 8 + 22);
+}
+
+function overlaps(pills) {
+  const bad = new Set();
+  for (let i = 0; i < pills.length; i++) {
+    for (let j = i + 1; j < pills.length; j++) {
+      const a = pills[i], b = pills[j];
+      if (Math.abs(a.cx - b.cx) < (a.w + b.w) / 2 - 1 && Math.abs(a.cy - b.cy) < SLOT_H - 1) {
+        bad.add(i);
+        bad.add(j);
+      }
+    }
+  }
+  return bad;
+}
+
+function slotAt(dx, dy, n, phase, reach) {
+  const d = Math.hypot(dx, dy);
+  if (d < HUB_R) {
+    return -1;
+  }
+  if (d > reach) {
+    return -2;
+  }
+  let turns = (Math.atan2(dy, dx) + Math.PI / 2) / (2 * Math.PI) - phase;
+  turns -= Math.floor(turns);
+  return Math.round(turns * n) % n;
+}
+
+function draw(stageId, factsId, proposed, hot) {
+  const stage = $(stageId);
+  const ring = RINGS[$("ring").value];
+  const L = layout(ring, proposed);
+  const bad = overlaps(L.pills);
+  const W = stage.clientWidth, H = stage.clientHeight;
+  const ox = W / 2, oy = H / 2 + 20;
+  stage.innerHTML = "";
+  stage.dataset.ox = ox;
+  stage.dataset.oy = oy;
+
+  const disc = document.createElement("div");
+  const discR = L.radius + 50;
+  Object.assign(disc.style, { position: "absolute", left: (ox - discR) + "px", top: (oy - discR) + "px", width: 2 * discR + "px",
+                              height: 2 * discR + "px", borderRadius: "50%", background: "var(--disc)" });
+  stage.appendChild(disc);
+
+  if ($("wedges").checked) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("class", "guides");
+    for (let i = 0; i < L.n; i++) {
+      const a = -Math.PI / 2 + 2 * Math.PI * ((i + 0.5) / L.n + L.phase);
+      const line = document.createElementNS(ns, "line");
+      line.setAttribute("x1", ox + HUB_R * Math.cos(a));
+      line.setAttribute("y1", oy + HUB_R * Math.sin(a));
+      line.setAttribute("x2", ox + L.reach * Math.cos(a));
+      line.setAttribute("y2", oy + L.reach * Math.sin(a));
+      line.setAttribute("stroke", "rgba(255,255,255,0.08)");
+      svg.appendChild(line);
+    }
+    const reach = document.createElementNS(ns, "circle");
+    reach.setAttribute("cx", ox);
+    reach.setAttribute("cy", oy);
+    reach.setAttribute("r", L.reach);
+    reach.setAttribute("fill", "none");
+    reach.setAttribute("stroke", "rgba(255,180,84,0.25)");
+    reach.setAttribute("stroke-dasharray", "4 4");
+    svg.appendChild(reach);
+    stage.appendChild(svg);
+  }
+
+  L.pills.forEach((p, i) => {
+    const pill = document.createElement("div");
+    pill.className = "pill" + (p.left ? " left" : "") + (i === hot ? " hot" : "") + (bad.has(i) ? " overlap" : "");
+    pill.style.left = (ox + p.cx - p.w / 2) + "px";
+    pill.style.top = (oy + p.cy - SLOT_H / 2) + "px";
+    pill.style.width = p.w + "px";
+    pill.style.justifyContent = p.left ? "flex-start" : "flex-start";
+    pill.innerHTML = (ring.sub ? '<span class="arrow">&rarr;</span>' : "") + '<span class="key">' + p.key + "</span><span>" + p.label + "</span>";
+    stage.appendChild(pill);
+    if (L.big && $("wedges").checked) {
+      const dot = document.createElement("div");
+      dot.className = "anchor";
+      dot.style.left = (ox + p.ax) + "px";
+      dot.style.top = (oy + p.ay) + "px";
+      stage.appendChild(dot);
+    }
+  });
+
+  const hub = document.createElement("div");
+  hub.className = "hub";
+  hub.style.left = ox + "px";
+  hub.style.top = oy + "px";
+  hub.innerHTML = "<b>" + ring.title + "</b><span>...</span><span>" + ring.caption + "</span>";
+  stage.appendChild(hub);
+
+  const changed = proposed && !L.big ? " (eight or fewer: unchanged)" : "";
+  $(factsId).innerHTML = "radius " + L.radius + ", width " + L.width + " px, pointer reach " + L.reach + changed + "<br>" +
+    "each slot's wedge " + (360 / L.n).toFixed(0) + "&deg;; " +
+    (bad.size ? '<span class="bad">' + bad.size + " pills overlap</span>" : "no pills overlap");
+  return L;
+}
+
+let hotNow = -2, hotNew = -2;
+function redraw() {
+  $("radiusOut").textContent = $("radius").value;
+  $("pushOut").textContent = $("push").value;
+  draw("now", "factsNow", false, hotNow);
+  draw("proposed", "factsNew", true, hotNew);
+}
+
+for (const [stageId, proposed] of [["now", false], ["proposed", true]]) {
+  $(stageId).addEventListener("mousemove", (e) => {
+    const stage = $(stageId);
+    const box = stage.getBoundingClientRect();
+    const L = layout(RINGS[$("ring").value], proposed);
+    const hit = slotAt(e.clientX - box.left - +stage.dataset.ox, e.clientY - box.top - +stage.dataset.oy, L.n, L.phase, L.reach);
+    if (proposed) {
+      if (hit !== hotNew) {
+        hotNew = hit;
+        redraw();
+      }
+    } else if (hit !== hotNow) {
+      hotNow = hit;
+      redraw();
+    }
+  });
+}
+for (const id of ["ring", "radius", "push", "halfStep", "wedges"]) {
+  $(id).addEventListener("input", redraw);
+}
+window.addEventListener("resize", redraw);
+const wanted = decodeURIComponent(location.hash.slice(1));
+for (const option of $("ring").options) {
+  if (wanted && option.textContent.startsWith(wanted)) {
+    $("ring").value = option.textContent;
+  }
+}
+redraw();
+</script>
+</body>
+</html>

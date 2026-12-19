@@ -1,0 +1,859 @@
+{
+  meta: {
+    author: "",
+    date: "2026-12-19",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 560, height: 480 }
+  },
+  visible: true,
+  name: "nodeBrowser",
+  style: {
+    type: "ViewStyle",
+    backgroundFill: { type: "Fill", kind: "Color", color: "#2a2a2a" }
+  },
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 560, height: 480 }
+      },
+      visible: true,
+      name: "nodeBrowserCard",
+      layout: { type: "FlexLayout", orientation: "Vertical" },
+      style: {
+        type: "ViewStyle",
+        backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1ef2" },
+        borderWidth: 1,
+        borderFill: "#4a4a4a"
+      },
+      desiredSize: { type: "Size", width: 560, height: 480 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 0 },
+            size: { type: "Size", width: 560, height: 34 }
+          },
+          visible: true,
+          name: "nodeBrowserHead",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6,
+            padding: 6
+          },
+          style: {
+            type: "ViewStyle",
+            backgroundFill: { type: "Fill", kind: "Color", color: "#2e2e2ef2" }
+          },
+          desiredSize: { type: "Size", width: 560, height: 34 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "Add node",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 6, y: 8 },
+                size: { type: "Size", width: 64, height: 17 }
+              },
+              name: "nodeBrowserTitle",
+              style: {
+                type: "LabelStyle",
+                text: "Add node",
+                wordWrap: true,
+                font: { type: "Font", name: "", bold: true },
+                textColor: "#f0f0f0",
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 64, height: 17 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "TextField",
+              placeholder: "Search nodes, assets, descriptions...",
+              textColor: "#f0f0f0",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 76, y: 5 },
+                size: { type: "Size", width: 388, height: 24 }
+              },
+              name: "nodeBrowserSearch",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 }
+            },
+            {
+              type: "ToolbarButton",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 470, y: 6 },
+                size: { type: "Size", width: 24, height: 22 }
+              },
+              name: "nodeBrowserListView",
+              desiredSize: { type: "Size", width: 24, height: 22 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "ToolbarButton",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 500, y: 6 },
+                size: { type: "Size", width: 24, height: 22 }
+              },
+              name: "nodeBrowserTileView",
+              desiredSize: { type: "Size", width: 24, height: 22 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "ToolbarButton",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 530, y: 6 },
+                size: { type: "Size", width: 24, height: 22 }
+              },
+              name: "nodeBrowserClose",
+              desiredSize: { type: "Size", width: 24, height: 22 },
+              desiredSizeOverride: true
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 34 },
+            size: { type: "Size", width: 560, height: 30 }
+          },
+          visible: true,
+          name: "nodeBrowserRecentRow",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6,
+            padding: 4
+          },
+          desiredSize: { type: "Size", width: 560, height: 30 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "Recent",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 4, y: 7 },
+                size: { type: "Size", width: 44, height: 16 }
+              },
+              name: "nodeBrowserRecentLabel",
+              style: {
+                type: "LabelStyle",
+                text: "Recent",
+                wordWrap: true,
+                font: { type: "Font", name: "", size: 11 },
+                textColor: "#a0a0a0",
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 44, height: 16 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 54, y: 4 },
+                size: { type: "Size", width: 502, height: 22 }
+              },
+              visible: true,
+              name: "nodeBrowserRecent",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              desiredSize: { type: "Size", width: 502, height: 22 },
+              desiredSizeOverride: true,
+              childViews: []
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 64 },
+            size: { type: "Size", width: 560, height: 392 }
+          },
+          visible: true,
+          name: "nodeBrowserBody",
+          layout: { type: "FlexLayout", orientation: "Horizontal" },
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          childViews: [
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 0 },
+                size: { type: "Size", width: 132, height: 392 }
+              },
+              visible: true,
+              name: "nodeBrowserCategories",
+              style: {
+                type: "ViewStyle",
+                backgroundFill: { type: "Fill", kind: "Color", color: "#191919" }
+              },
+              desiredSize: { type: "Size", width: 132, height: 392 },
+              desiredSizeOverride: true,
+              childViews: []
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 132, y: 0 },
+                size: { type: "Size", width: 218, height: 392 }
+              },
+              visible: true,
+              name: "nodeBrowserMiddle",
+              layout: { type: "FlexLayout", orientation: "Vertical" },
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              childViews: [
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 0 },
+                    size: { type: "Size", width: 218, height: 342 }
+                  },
+                  visible: true,
+                  name: "nodeBrowserResults",
+                  layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                  style: {
+                    type: "ViewStyle",
+                    backgroundFill: { type: "Fill", kind: "Color", color: "#8080801a" }
+                  },
+                  childViews: []
+                },
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 0, y: 342 },
+                    size: { type: "Size", width: 218, height: 50 }
+                  },
+                  visible: true,
+                  name: "nodeBrowserStrip",
+                  layout: {
+                    type: "FlexLayout",
+                    orientation: "Horizontal",
+                    crossAxisAlignment: "Center",
+                    spacing: 10,
+                    padding: 8
+                  },
+                  style: {
+                    type: "ViewStyle",
+                    backgroundFill: { type: "Fill", kind: "Color", color: "#191919" }
+                  },
+                  desiredSize: { type: "Size", width: 218, height: 50 },
+                  desiredSizeOverride: true,
+                  childViews: [
+                    {
+                      type: "SubView",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 8, y: 9 },
+                        size: { type: "Size", width: 32, height: 32 }
+                      },
+                      visible: true,
+                      name: "nodeBrowserStripIcon",
+                      style: {
+                        type: "ViewStyle",
+                        backgroundFill: { type: "Fill", kind: "Color", color: "#8080801a" }
+                      },
+                      desiredSize: { type: "Size", width: 32, height: 32 },
+                      desiredSizeOverride: true,
+                      childViews: []
+                    },
+                    {
+                      type: "SubView",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 50, y: 7 },
+                        size: { type: "Size", width: 160, height: 37 }
+                      },
+                      visible: true,
+                      name: "nodeBrowserStripText",
+                      layout: { type: "FlexLayout", orientation: "Vertical", spacing: 2 },
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      childViews: [
+                        {
+                          type: "Label",
+                          text: "scatter",
+                          textAlignment: "Left",
+                          bounds: {
+                            type: "Rect",
+                            pos: { type: "Point", x: 0, y: 0 },
+                            size: { type: "Size", width: 160, height: 12 }
+                          },
+                          name: "nodeBrowserStripName",
+                          style: {
+                            type: "LabelStyle",
+                            text: "scatter",
+                            wordWrap: true,
+                            font: { type: "Font", name: "", bold: true },
+                            textColor: "#f0f0f0",
+                            textAlignment: "Left"
+                          }
+                        },
+                        {
+                          type: "Label",
+                          text: "Random points inside shapes and along lines",
+                          textAlignment: "Left",
+                          bounds: {
+                            type: "Rect",
+                            pos: { type: "Point", x: 0, y: 14 },
+                            size: { type: "Size", width: 160, height: 23 }
+                          },
+                          name: "nodeBrowserStripAbout",
+                          style: {
+                            type: "LabelStyle",
+                            text: "Random points inside shapes and along lines",
+                            wordWrap: true,
+                            textColor: "#a0a0a0",
+                            textAlignment: "Left"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              type: "SubView",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 350, y: 0 },
+                size: { type: "Size", width: 210, height: 392 }
+              },
+              visible: true,
+              name: "nodeBrowserDetail",
+              layout: {
+                type: "FlexLayout",
+                orientation: "Vertical",
+                spacing: 6,
+                padding: 10
+              },
+              style: {
+                type: "ViewStyle",
+                backgroundFill: { type: "Fill", kind: "Color", color: "#191919" }
+              },
+              desiredSize: { type: "Size", width: 210, height: 392 },
+              desiredSizeOverride: true,
+              childViews: [
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 10, y: 10 },
+                    size: { type: "Size", width: 56, height: 56 }
+                  },
+                  visible: true,
+                  name: "nodeBrowserDetailIcon",
+                  style: {
+                    type: "ViewStyle",
+                    backgroundFill: { type: "Fill", kind: "Color", color: "#8080801a" }
+                  },
+                  desiredSize: { type: "Size", width: 56, height: 56 },
+                  desiredSizeOverride: true,
+                  childViews: []
+                },
+                {
+                  type: "Label",
+                  text: "scatter",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 10, y: 72 },
+                    size: { type: "Size", width: 190, height: 20 }
+                  },
+                  name: "nodeBrowserDetailName",
+                  style: {
+                    type: "LabelStyle",
+                    text: "scatter",
+                    wordWrap: true,
+                    font: { type: "Font", name: "", size: 14, bold: true },
+                    textColor: "#f0f0f0",
+                    textAlignment: "Left"
+                  }
+                },
+                {
+                  type: "Label",
+                  text: "Random points inside shapes and along lines",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 10, y: 98 },
+                    size: { type: "Size", width: 190, height: 64 }
+                  },
+                  name: "nodeBrowserDetailAbout",
+                  style: {
+                    type: "LabelStyle",
+                    text: "Random points inside shapes and along lines",
+                    wordWrap: true,
+                    textColor: "#a0a0a0",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 190, height: 64 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "Label",
+                  text: "1 input: geometry. Output: geometry",
+                  textAlignment: "Left",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 10, y: 168 },
+                    size: { type: "Size", width: 190, height: 30 }
+                  },
+                  name: "nodeBrowserDetailPorts",
+                  style: {
+                    type: "LabelStyle",
+                    text: "1 input: geometry. Output: geometry",
+                    wordWrap: true,
+                    font: { type: "Font", name: "", size: 11 },
+                    textColor: "#a0a0a0",
+                    textAlignment: "Left"
+                  },
+                  desiredSize: { type: "Size", width: 190, height: 30 },
+                  desiredSizeOverride: true
+                },
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 10, y: 204 },
+                    size: { type: "Size", width: 190, height: 16 }
+                  },
+                  visible: true,
+                  layout: { type: "FlexLayout", orientation: "Horizontal", spacing: 6 },
+                  desiredSize: { type: "Size", width: 190, height: 16 },
+                  desiredSizeOverride: true,
+                  childViews: [
+                    {
+                      type: "Label",
+                      text: "Category",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 0 },
+                        size: { type: "Size", width: 58, height: 16 }
+                      },
+                      style: {
+                        type: "LabelStyle",
+                        text: "Category",
+                        wordWrap: true,
+                        font: { type: "Font", name: "", size: 11 },
+                        textColor: "#6a6e78",
+                        textAlignment: "Left"
+                      },
+                      desiredSize: { type: "Size", width: 58, height: 16 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "Label",
+                      text: "Generate",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 64, y: 0 },
+                        size: { type: "Size", width: 126, height: 16 }
+                      },
+                      name: "nodeBrowserMetaCategory",
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      style: {
+                        type: "LabelStyle",
+                        text: "Generate",
+                        wordWrap: true,
+                        font: { type: "Font", name: "", size: 11 },
+                        textColor: "#f0f0f0",
+                        textAlignment: "Left"
+                      }
+                    }
+                  ]
+                },
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 10, y: 226 },
+                    size: { type: "Size", width: 190, height: 16 }
+                  },
+                  visible: true,
+                  layout: { type: "FlexLayout", orientation: "Horizontal", spacing: 6 },
+                  desiredSize: { type: "Size", width: 190, height: 16 },
+                  desiredSizeOverride: true,
+                  childViews: [
+                    {
+                      type: "Label",
+                      text: "Author",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 0 },
+                        size: { type: "Size", width: 58, height: 16 }
+                      },
+                      style: {
+                        type: "LabelStyle",
+                        text: "Author",
+                        wordWrap: true,
+                        font: { type: "Font", name: "", size: 11 },
+                        textColor: "#6a6e78",
+                        textAlignment: "Left"
+                      },
+                      desiredSize: { type: "Size", width: 58, height: 16 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "Label",
+                      text: "jitnodes",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 64, y: 0 },
+                        size: { type: "Size", width: 126, height: 16 }
+                      },
+                      name: "nodeBrowserMetaAuthor",
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      style: {
+                        type: "LabelStyle",
+                        text: "jitnodes",
+                        wordWrap: true,
+                        font: { type: "Font", name: "", size: 11 },
+                        textColor: "#f0f0f0",
+                        textAlignment: "Left"
+                      }
+                    }
+                  ]
+                },
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 10, y: 248 },
+                    size: { type: "Size", width: 190, height: 16 }
+                  },
+                  visible: true,
+                  layout: { type: "FlexLayout", orientation: "Horizontal", spacing: 6 },
+                  desiredSize: { type: "Size", width: 190, height: 16 },
+                  desiredSizeOverride: true,
+                  childViews: [
+                    {
+                      type: "Label",
+                      text: "Version",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 0 },
+                        size: { type: "Size", width: 58, height: 16 }
+                      },
+                      style: {
+                        type: "LabelStyle",
+                        text: "Version",
+                        wordWrap: true,
+                        font: { type: "Font", name: "", size: 11 },
+                        textColor: "#6a6e78",
+                        textAlignment: "Left"
+                      },
+                      desiredSize: { type: "Size", width: 58, height: 16 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "Label",
+                      text: "1",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 64, y: 0 },
+                        size: { type: "Size", width: 126, height: 16 }
+                      },
+                      name: "nodeBrowserMetaVersion",
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      style: {
+                        type: "LabelStyle",
+                        text: "1",
+                        wordWrap: true,
+                        font: { type: "Font", name: "", size: 11 },
+                        textColor: "#f0f0f0",
+                        textAlignment: "Left"
+                      }
+                    }
+                  ]
+                },
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 10, y: 270 },
+                    size: { type: "Size", width: 190, height: 16 }
+                  },
+                  visible: true,
+                  layout: { type: "FlexLayout", orientation: "Horizontal", spacing: 6 },
+                  desiredSize: { type: "Size", width: 190, height: 16 },
+                  desiredSizeOverride: true,
+                  childViews: [
+                    {
+                      type: "Label",
+                      text: "Added",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 0 },
+                        size: { type: "Size", width: 58, height: 16 }
+                      },
+                      style: {
+                        type: "LabelStyle",
+                        text: "Added",
+                        wordWrap: true,
+                        font: { type: "Font", name: "", size: 11 },
+                        textColor: "#6a6e78",
+                        textAlignment: "Left"
+                      },
+                      desiredSize: { type: "Size", width: 58, height: 16 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "Label",
+                      text: "-",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 64, y: 0 },
+                        size: { type: "Size", width: 126, height: 16 }
+                      },
+                      name: "nodeBrowserMetaCreated",
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      style: {
+                        type: "LabelStyle",
+                        text: "-",
+                        wordWrap: true,
+                        font: { type: "Font", name: "", size: 11 },
+                        textColor: "#f0f0f0",
+                        textAlignment: "Left"
+                      }
+                    }
+                  ]
+                },
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 10, y: 292 },
+                    size: { type: "Size", width: 190, height: 16 }
+                  },
+                  visible: true,
+                  layout: { type: "FlexLayout", orientation: "Horizontal", spacing: 6 },
+                  desiredSize: { type: "Size", width: 190, height: 16 },
+                  desiredSizeOverride: true,
+                  childViews: [
+                    {
+                      type: "Label",
+                      text: "Changed",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 0 },
+                        size: { type: "Size", width: 58, height: 16 }
+                      },
+                      style: {
+                        type: "LabelStyle",
+                        text: "Changed",
+                        wordWrap: true,
+                        font: { type: "Font", name: "", size: 11 },
+                        textColor: "#6a6e78",
+                        textAlignment: "Left"
+                      },
+                      desiredSize: { type: "Size", width: 58, height: 16 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "Label",
+                      text: "-",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 64, y: 0 },
+                        size: { type: "Size", width: 126, height: 16 }
+                      },
+                      name: "nodeBrowserMetaModified",
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      style: {
+                        type: "LabelStyle",
+                        text: "-",
+                        wordWrap: true,
+                        font: { type: "Font", name: "", size: 11 },
+                        textColor: "#f0f0f0",
+                        textAlignment: "Left"
+                      }
+                    }
+                  ]
+                },
+                {
+                  type: "SubView",
+                  bounds: {
+                    type: "Rect",
+                    pos: { type: "Point", x: 10, y: 314 },
+                    size: { type: "Size", width: 190, height: 16 }
+                  },
+                  visible: true,
+                  layout: { type: "FlexLayout", orientation: "Horizontal", spacing: 6 },
+                  desiredSize: { type: "Size", width: 190, height: 16 },
+                  desiredSizeOverride: true,
+                  childViews: [
+                    {
+                      type: "Label",
+                      text: "Tags",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 0, y: 0 },
+                        size: { type: "Size", width: 58, height: 16 }
+                      },
+                      style: {
+                        type: "LabelStyle",
+                        text: "Tags",
+                        wordWrap: true,
+                        font: { type: "Font", name: "", size: 11 },
+                        textColor: "#6a6e78",
+                        textAlignment: "Left"
+                      },
+                      desiredSize: { type: "Size", width: 58, height: 16 },
+                      desiredSizeOverride: true
+                    },
+                    {
+                      type: "Label",
+                      text: "-",
+                      textAlignment: "Left",
+                      bounds: {
+                        type: "Rect",
+                        pos: { type: "Point", x: 64, y: 0 },
+                        size: { type: "Size", width: 126, height: 16 }
+                      },
+                      name: "nodeBrowserMetaTags",
+                      layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      style: {
+                        type: "LabelStyle",
+                        text: "-",
+                        wordWrap: true,
+                        font: { type: "Font", name: "", size: 11 },
+                        textColor: "#f0f0f0",
+                        textAlignment: "Left"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 456 },
+            size: { type: "Size", width: 560, height: 24 }
+          },
+          visible: true,
+          name: "nodeBrowserFoot",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 12,
+            padding: 4
+          },
+          desiredSize: { type: "Size", width: 560, height: 24 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "Enter adds at the pointer",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 4, y: 3 },
+                size: { type: "Size", width: 170, height: 17 }
+              },
+              style: {
+                type: "LabelStyle",
+                text: "Enter adds at the pointer",
+                wordWrap: true,
+                textColor: "#a0a0a0",
+                textAlignment: "Left"
+              }
+            },
+            {
+              type: "Label",
+              text: "Up / Down move",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 186, y: 3 },
+                size: { type: "Size", width: 96, height: 17 }
+              },
+              name: "nodeBrowserFootMove",
+              style: {
+                type: "LabelStyle",
+                text: "Up / Down move",
+                wordWrap: true,
+                textColor: "#a0a0a0",
+                textAlignment: "Left"
+              }
+            },
+            {
+              type: "Label",
+              text: "Tab next category",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 294, y: 3 },
+                size: { type: "Size", width: 116, height: 17 }
+              },
+              style: {
+                type: "LabelStyle",
+                text: "Tab next category",
+                wordWrap: true,
+                textColor: "#a0a0a0",
+                textAlignment: "Left"
+              }
+            },
+            {
+              type: "Label",
+              text: "Ctrl+L list / tiles",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 422, y: 3 },
+                size: { type: "Size", width: 130, height: 17 }
+              },
+              style: {
+                type: "LabelStyle",
+                text: "Ctrl+L list / tiles",
+                wordWrap: true,
+                textColor: "#a0a0a0",
+                textAlignment: "Left"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

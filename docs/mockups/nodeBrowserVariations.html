@@ -1,0 +1,307 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy node browser: four variations</title>
+<!-- GD-16 (docs/add-nodes-plan.md): four ways to lay out the node browser card, all with node icons. Not converted: the chosen one becomes a static
+     card mockup (as docs/mockups/nodeBrowserCard.html) that is. The icons are drawn here for the look only; where they come from is in the notes. -->
+<style>
+  :root { --bg:#2A2A2A; --card:#1E1E1EF2; --head:#2E2E2EF2; --line:#4A4A4A; --field:#121212; --text:#F0F0F0; --muted:#A0A0A0; --faint:#6A6E78; --amber:#FFB454; --sel:#2B2D33; --on:#2F3A4F; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#161616; color:var(--text); font:12px/1.35 "Segoe UI", sans-serif; }
+  header { padding:14px 20px 6px; }
+  header h1 { margin:0 0 4px; font-size:16px; }
+  header p { margin:0; color:var(--muted); max-width:1180px; font-size:13px; }
+  .grid { display:grid; grid-template-columns:repeat(2, 600px); gap:22px 26px; padding:16px 20px 10px; justify-content:start; }
+  .variant h2 { margin:0 0 2px; font-size:14px; }
+  .variant h2 span { color:var(--amber); margin-right:6px; }
+  .variant p.what { margin:0 0 8px; color:var(--muted); font-size:12px; min-height:32px; }
+  .card { width:560px; height:430px; background:var(--card); border:1px solid var(--line); display:flex; flex-direction:column; overflow:hidden; }
+  .head { display:flex; align-items:center; gap:8px; height:34px; padding:0 8px; background:var(--head); flex:none; }
+  .head b { width:64px; }
+  .search { flex:1; height:22px; background:var(--field); border:1px solid var(--line); color:var(--text); padding:2px 7px; display:flex; align-items:center; }
+  .search .caret { width:1px; height:13px; background:var(--amber); margin-left:1px; }
+  .search .ph { color:var(--faint); }
+  .x { width:22px; height:20px; border:1px solid var(--line); border-radius:3px; color:var(--muted); display:flex; align-items:center; justify-content:center; }
+  .recent { display:flex; align-items:center; gap:6px; height:30px; padding:0 8px; border-bottom:1px solid var(--field); flex:none; }
+  .recent .l { color:var(--muted); font-size:11px; width:44px; }
+  .chip { display:flex; align-items:center; gap:5px; padding:1px 9px 1px 4px; border-radius:11px; background:var(--field); border:1px solid var(--line); }
+  .body { display:flex; flex:1; min-height:0; }
+  .cats { width:132px; background:#191919; border-right:1px solid var(--field); padding:4px 0; flex:none; }
+  .cat { display:flex; align-items:center; gap:6px; padding:3px 10px; }
+  .cat .n { margin-left:auto; color:var(--muted); font-size:11px; }
+  .cat.on { background:var(--on); }
+  .list { flex:1; padding:4px 0; overflow:hidden; }
+  .row { display:flex; gap:9px; padding:5px 10px; border-left:2px solid transparent; align-items:flex-start; }
+  .row.sel { background:var(--sel); border-left-color:var(--amber); }
+  .nm { font-weight:600; }
+  .nm b, .ds b { color:var(--amber); }
+  .in { color:var(--faint); font-size:11px; font-weight:400; margin-left:6px; }
+  .ds { color:var(--muted); }
+  .foot { display:flex; gap:12px; align-items:center; height:24px; padding:0 10px; border-top:1px solid var(--field); color:var(--muted); flex:none; }
+  .foot b { color:var(--text); font-weight:600; }
+  /* icon tiles */
+  .ico { position:relative; flex:none; border-radius:5px; display:flex; align-items:center; justify-content:center; }
+  .ico svg { display:block; }
+  .ico .badge { position:absolute; right:-3px; bottom:-3px; width:9px; height:9px; border-radius:50%; background:var(--amber); border:2px solid #1E1E1E; }
+  /* B: tiles */
+  .tiles { flex:1; display:flex; flex-wrap:wrap; align-content:flex-start; gap:6px; padding:8px; overflow:hidden; }
+  .tile { width:84px; height:78px; border:1px solid transparent; border-radius:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; }
+  .tile.sel { background:var(--sel); border-color:var(--amber); }
+  .tile .t { font-size:11px; text-align:center; max-width:80px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .strip { display:flex; gap:10px; align-items:center; height:50px; padding:0 10px; border-top:1px solid var(--field); background:#191919; flex:none; }
+  .catbar { display:flex; gap:4px; padding:6px 8px; border-bottom:1px solid var(--field); flex-wrap:wrap; flex:none; }
+  .pill { display:flex; align-items:center; gap:5px; padding:1px 8px; border-radius:10px; border:1px solid var(--line); color:var(--muted); font-size:11px; }
+  .pill.on { background:var(--on); border-color:#4C6A9A; color:var(--text); }
+  .pill i { display:inline-block; width:7px; height:7px; border-radius:2px; }
+  /* C: detail */
+  .compact .row { padding:3px 10px; align-items:center; }
+  .detail { width:210px; border-left:1px solid var(--field); background:#191919; padding:12px; display:flex; flex-direction:column; gap:8px; flex:none; }
+  .detail h3 { margin:0; font-size:14px; }
+  .meta { display:grid; grid-template-columns:62px 1fr; gap:3px 6px; font-size:11px; }
+  .meta span:nth-child(odd) { color:var(--faint); }
+  .ports { display:flex; flex-direction:column; gap:2px; font-size:11px; color:var(--muted); }
+  .ports div::before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:#8a8f99; margin-right:6px; }
+  /* D: palette */
+  .pal .row { align-items:center; padding:4px 10px; }
+  .pal .tag { margin-left:auto; display:flex; align-items:center; gap:5px; color:var(--faint); font-size:11px; }
+  .pal .key { font:600 10px "Segoe UI"; color:var(--muted); border:1px solid var(--line); border-radius:3px; padding:0 4px; }
+  .pal .group { color:var(--faint); font-size:10px; letter-spacing:.06em; padding:6px 12px 2px; }
+  .pal .row.sel .ds { display:block; }
+  .views { display:flex; flex:none; }
+  .views span { width:24px; height:22px; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; color:var(--muted); cursor:pointer; }
+  .views span:first-child { border-radius:3px 0 0 3px; }
+  .views span:last-child { border-radius:0 3px 3px 0; border-left:none; }
+  .views span.on { background:var(--on); border-color:#4C6A9A; color:var(--text); }
+  .tiles4 { flex:1; display:flex; flex-wrap:wrap; align-content:flex-start; gap:6px; padding:8px; overflow:hidden; }
+  .tiles4 .tile { width:96px; cursor:pointer; }
+  .mid { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .clickable .row { cursor:pointer; }
+  .notes { max-width:1230px; padding:4px 20px 30px; color:var(--muted); font-size:13px; }
+  .notes h2 { color:var(--text); font-size:14px; margin:16px 0 6px; }
+  .notes li { margin-bottom:4px; }
+  .notes b { color:var(--text); }
+  .notes code { color:#cfd3da; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Node browser: four variations (GD-16)</h1>
+  <p>Same data in each: the catalogue's categories and colours, every type and asset, Recent, search over names, categories and descriptions. All four
+    have node icons (a line drawing in the category's colour on a tinted tile; an asset has its own icon and a small amber dot). Keys in all of them:
+    Up / Down (Left / Right too in B), Enter adds at the pointer, Tab / Shift+Tab step categories, Esc closes, drag a row into the graph.</p>
+</header>
+
+<div class="grid">
+  <div class="variant"><h2><span>A</span>List with icons</h2><p class="what">The approved card with a 24 px icon in place of the colour square. Two lines a row: what you read most is the description. Shown: typing "sca".</p><div id="cardA"></div></div>
+  <div class="variant"><h2><span>B</span>Icon tiles</h2><p class="what">A grid of tiles, icon first; categories as pills across the top; the picked tile's description and ports in a strip at the bottom. Shown: the Generate category.</p><div id="cardB"></div></div>
+  <div class="variant"><h2><span>C</span>Compact list and detail</h2><p class="what">One-line rows (more fit), and a detail pane for the picked node: large icon, description, inputs and outputs, and the node's metadata. Shown: scatter picked.</p><div id="cardC"></div></div>
+  <div class="variant"><h2><span>D</span>Palette</h2><p class="what">Like the command palette: no category column, results grouped by category with headings, the ring keys shown so the browser teaches the rings. Shown: typing "no".</p><div id="cardD"></div></div>
+</div>
+
+<header><h1>E: B and C in one card, with a view toggle</h1>
+  <p>The two buttons beside the search field switch the middle of the card between C (compact list and a detail pane) and B (icon tiles and a
+    strip under them). The search, Recent and the category column stay put, so only the results change; the card remembers the last view.
+    Click the toggles, a row or a tile; both cards below are the same card, one in each view.</p></header>
+<div class="grid">
+  <div class="variant"><h2><span>E</span>List view</h2><p class="what">C's layout. Shown: Generate, scatter picked.</p><div id="cardE1"></div></div>
+  <div class="variant"><h2><span>E</span>Tile view</h2><p class="what">B's tiles, four to a row beside the category column. Shown: the same.</p><div id="cardE2"></div></div>
+</div>
+
+<div class="notes">
+  <h2>Where the icons and the metadata come from (proposal, see the reply in the session)</h2>
+  <ul>
+    <li><b>Today:</b> a built-in node type has only a description (<code>NodeRegistry::registerType(name, creator, description)</code>). An asset's
+      definition already carries <code>label</code>, <code>category</code>, <code>author</code>, <code>icon</code>, <code>help</code> and
+      <code>version</code>; <code>icon</code> is read and written but nothing shows it. No type has dates.</li>
+    <li><b>Proposed:</b> the registry keeps a <code>NodeTypeInfo</code> per type (description, icon, author, version, created, modified, tags,
+      help) instead of a description alone; built-ins fill what they know, an asset fills it from its definition (which gains <code>created</code>,
+      <code>modified</code> and <code>tags</code>). An icon is a name looked up in curvy's icon folder (<code>icons/nodes/scatter.svg</code>), or an
+      asset's own SVG text; a type with none shows its category's icon.</li>
+  </ul>
+</div>
+
+<script>
+const CAT = {
+  Shapes:"#F5A623", Paint:"#E05D8A", Deform:"#7E57C2", Topology:"#26A69A", Generate:"#66BB6A", Pattern:"#29B6F6",
+  Simulate:"#EF5350", Attributes:"#FFCA28", Utility:"#90A4AE", Files:"#8D6E63", Audio:"#AB47BC", Assets:"#FFB454" };
+const COUNTS = { Shapes:6, Paint:6, Deform:10, Topology:7, Generate:9, Pattern:12, Simulate:7, Attributes:6, Utility:8, Files:4, Audio:8, Assets:3 };
+
+const ICON = {
+  circle:'<circle cx="12" cy="12" r="7"/>',
+  rect:'<rect x="5" y="6.5" width="14" height="11" rx="1"/>',
+  star:'<path d="M12 3.5l2.5 5.3 5.8.7-4.3 4 1.1 5.8L12 16.5l-5.1 2.8 1.1-5.8-4.3-4 5.8-.7z"/>',
+  polygon:'<path d="M12 4l7 4v8l-7 4-7-4V8z"/>',
+  fill:'<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" fill-opacity=".35"/>',
+  stroke:'<path d="M4 17c3-9 6 3 9-4s5-6 7-8" stroke-width="2.6"/>',
+  strokeScatter:'<path d="M4 18c4-8 9-2 16-11" stroke-dasharray="1 3.2" stroke-width="2.4"/>',
+  transform:'<rect x="4" y="9" width="9" height="9"/><path d="M14 4h6v6M20 4l-8 8"/>',
+  twist:'<path d="M12 12a1.5 1.5 0 1 1 1.5 1.5A3.5 3.5 0 1 1 17 10a6 6 0 1 1-6-6"/>',
+  scatter:'<circle cx="7" cy="7" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="11" cy="12" r="1.6"/><circle cx="18" cy="13" r="1.6"/><circle cx="6" cy="17" r="1.6"/><circle cx="14" cy="18" r="1.6"/>',
+  grow:'<path d="M12 20V11M12 11c0-4 3-6 7-6 0 4-3 6-7 6zM12 14c0-3-2-5-6-5 0 3 2 5 6 5z"/>',
+  streamlines:'<path d="M3 8c5-3 9 3 18 0M3 13c5-3 9 3 18 0M3 18c5-3 9 3 18 0"/>',
+  lsystem:'<path d="M12 21v-7M12 14l-5-5M12 14l5-5M7 9l-2-4M7 9l2-4M17 9l-2-4M17 9l2-4"/>',
+  copyToPoints:'<rect x="3.5" y="3.5" width="6" height="6"/><rect x="14.5" y="6.5" width="6" height="6"/><rect x="7.5" y="14.5" width="6" height="6"/>',
+  noise:'<path d="M3 14l3-5 3 6 3-8 3 6 3-5 3 4"/>',
+  voronoi:'<path d="M4 4l6 5-2 6-4 2M10 9l6-2 4 4M16 7l2-3M8 15l6 1 2 4M14 16l6-5"/>',
+  wave:'<path d="M3 12c2.2-5 4.3-5 6.5 0s4.3 5 6.5 0 3-3.5 5-2"/>',
+  oscillator:'<path d="M3 15h3V8h4v8h4V8h4v7h3"/>',
+  particles:'<circle cx="16" cy="8" r="2"/><circle cx="9" cy="15" r="2"/><path d="M4 12l3 1M9 4l5 2M3 19l4-2"/>',
+  merge:'<path d="M6 4v5l6 5M18 4v5l-6 5M12 14v6"/>',
+  subnet:'<rect x="3.5" y="5" width="17" height="14" rx="2"/><rect x="8" y="9" width="8" height="6"/>',
+  fileRead:'<path d="M6 3h8l4 4v14H6zM14 3v4h4"/><path d="M9 13h6M9 16h4"/>',
+  resample:'<path d="M3 16c4-9 14-9 18 0"/><circle cx="5.3" cy="12" r="1.3"/><circle cx="12" cy="9.2" r="1.3"/><circle cx="18.7" cy="12" r="1.3"/>',
+  colonize:'<path d="M12 20V13M12 13l-6-6M12 13l6-6M6 7l-2-3M18 7l2-3"/><circle cx="12" cy="20" r="1.4"/>',
+  generate:'<path d="M12 4v4M12 16v4M4 12h4M16 12h4M6.5 6.5l2.5 2.5M15 15l2.5 2.5M6.5 17.5L9 15M15 9l2.5-2.5"/>',
+  ribbon:'<path d="M3 9c5-5 9 5 18 0v6c-9 5-13-5-18 0z"/>',
+  trail:'<path d="M4 19c3-2 4-7 8-9s5-5 8-6" stroke-dasharray="2 2.5"/><circle cx="20" cy="4" r="1.6"/>',
+  curveSample:'<path d="M3 17C7 5 17 5 21 17"/><path d="M12 8v8" stroke-dasharray="1.5 2"/>',
+  halftone:'<circle cx="6" cy="6" r="2.4" fill="currentColor"/><circle cx="12" cy="6" r="1.7" fill="currentColor"/><circle cx="18" cy="6" r="1" fill="currentColor"/><circle cx="6" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="6" cy="18" r="1" fill="currentColor"/>',
+  noiseField:'<path d="M3 9l3-3 3 4 3-5 3 4 3-3 3 3M3 17l3-3 3 4 3-5 3 4 3-3 3 3"/>',
+};
+const CATICON = { Shapes:"star", Paint:"stroke", Deform:"twist", Topology:"copyToPoints", Generate:"scatter", Pattern:"noise", Simulate:"particles",
+  Attributes:"curveSample", Utility:"merge", Files:"fileRead", Audio:"wave", Assets:"subnet" };
+const N = (type, cat, desc, icon, extra) => Object.assign({ type, cat, desc, icon: icon || type }, extra || {});
+const NODES = {
+  scatter: N("scatter", "Generate", "Scatters points over shapes or inside them."),
+  strokeScatter: N("strokeScatter", "Paint", "Scatters marks along a stroke."),
+  transform: N("transform", "Deform", "Moves, rotates and scales geometry."),
+  halftone: N("Halftone", "Assets", "Asset: halftone dots, scaled by brightness.", "halftone", { asset:true }),
+  generate: N("generate", "Generate", "Runs a generator over the input to make new shapes."),
+  grow: N("grow", "Generate", "Grows branches from seed points."),
+  streamlines: N("streamlines", "Generate", "Traces lines along a vector field."),
+  colonize: N("colonize", "Generate", "Space colonisation: branches that grow towards attractors."),
+  lsystem: N("lsystem", "Generate", "Builds shapes from an L-system's rules."),
+  curveSample: N("curveSample", "Generate", "Places points at even steps along curves."),
+  ribbon: N("ribbon", "Generate", "Turns a curve into a ribbon of varying width."),
+  trail: N("trail", "Generate", "Keeps the past positions of moving points as curves."),
+  noise: N("noise", "Pattern", "Adds noise to positions or an attribute.", "noise"),
+  noiseAsset: N("Noise field", "Assets", "Asset: layered noise as a field (my library).", "noiseField", { asset:true }),
+  oscillator: N("oscillator", "Pattern", "A value that swings over time (sine, square, saw).", "oscillator"),
+  copyToPoints: N("copyToPoints", "Topology", "Copies the first input onto every point of the second."),
+  circle: N("circle", "Shapes", "A circle, from a centre and a radius."),
+  star: N("star", "Shapes", "A star with inner and outer radii."),
+  voronoi: N("voronoi", "Pattern", "Voronoi cells around the input points."),
+  wave: N("wave", "Pattern", "Moves points along a travelling wave."),
+};
+
+function icon(n, size, tile) {
+  const c = CAT[n.cat];
+  const px = Math.round(size * 0.7);
+  return '<span class="ico" style="width:' + size + 'px;height:' + size + 'px;background:' + c + (tile ? "2E" : "24") + ';color:' + c + '">' +
+    '<svg width="' + px + '" height="' + px + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+    ICON[n.icon] + '</svg>' + (n.asset ? '<span class="badge"></span>' : '') + '</span>';
+}
+const hl = (s, q) => q ? s.replace(new RegExp("(" + q + ")", "i"), "<b>$1</b>") : s;
+function head(q) {
+  return '<div class="head"><b>Add node</b><div class="search">' + (q ? q + '<span class="caret"></span>' : '<span class="caret"></span><span class="ph">Search nodes, assets, descriptions...</span>') +
+    '</div><span class="x">&#x2715;</span></div>';
+}
+function recent() {
+  return '<div class="recent"><span class="l">Recent</span>' + ["circle", "scatter", "noise", "transform"].map(t =>
+    '<span class="chip">' + icon(NODES[t], 16) + NODES[t].type + '</span>').join("") + '</div>';
+}
+function cats(on) {
+  return '<div class="cats">' + '<div class="cat' + (on ? "" : " on") + '">All<span class="n">98</span></div>' +
+    Object.keys(CAT).map(c => '<div class="cat' + (on === c ? " on" : "") + '">' + icon({ cat:c, icon:CATICON[c] }, 16) + c + '<span class="n">' + COUNTS[c] + '</span></div>').join("") +
+    '<div class="cat"><span class="ico" style="width:12px;height:12px;background:#6A6E7840"></span>Other<span class="n">2</span></div></div>';
+}
+const foot = (parts) => '<div class="foot">' + parts.map(p => '<span><b>' + p[0] + '</b> ' + p[1] + '</span>').join("") + '</div>';
+
+// A
+(function () {
+  const q = "sca";
+  const rows = ["scatter", "strokeScatter", "transform", "halftone"].map((k, i) => {
+    const n = NODES[k];
+    return '<div class="row' + (i === 0 ? " sel" : "") + '">' + icon(n, 24) + '<div><div class="nm">' + hl(n.type, q) + '<span class="in">' + n.cat + '</span></div><div class="ds">' + hl(n.desc, q) + '</div></div></div>';
+  }).join("");
+  document.getElementById("cardA").innerHTML = '<div class="card">' + head(q) + recent() + '<div class="body">' + cats() + '<div class="list">' + rows + '</div></div>' +
+    foot([["Enter", "add at the pointer"], ["Up / Down", "move"], ["Tab", "next category"], ["Drag", "a row into the graph"]]) + '</div>';
+})();
+
+// B
+(function () {
+  const pills = '<div class="catbar"><span class="pill">All</span>' + Object.keys(CAT).map(c => '<span class="pill' + (c === "Generate" ? " on" : "") + '"><i style="background:' + CAT[c] + '"></i>' + c + '</span>').join("") + '</div>';
+  const keys = ["generate", "scatter", "grow", "streamlines", "colonize", "lsystem", "curveSample", "ribbon", "trail"];
+  const tiles = keys.map((k, i) => '<div class="tile' + (i === 1 ? " sel" : "") + '">' + icon(NODES[k], 40, true) + '<span class="t">' + NODES[k].type + '</span></div>').join("");
+  const n = NODES.scatter;
+  const strip = '<div class="strip">' + icon(n, 32, true) + '<div><div class="nm">scatter <span class="in">Generate &middot; 1 input &rarr; points</span></div><div class="ds">' + n.desc + '</div></div></div>';
+  document.getElementById("cardB").innerHTML = '<div class="card">' + head("") + pills + '<div class="tiles">' + tiles + '</div>' + strip +
+    foot([["Arrows", "move"], ["Enter", "add"], ["Tab", "next category"], ["Drag", "a tile into the graph"]]) + '</div>';
+})();
+
+// C
+(function () {
+  const keys = ["generate", "scatter", "grow", "streamlines", "colonize", "lsystem", "curveSample", "ribbon", "trail"];
+  const rows = keys.map((k, i) => '<div class="row' + (i === 1 ? " sel" : "") + '">' + icon(NODES[k], 20) + '<span class="nm" style="font-weight:' + (i === 1 ? 600 : 400) + '">' + NODES[k].type + '</span></div>').join("");
+  const n = NODES.scatter;
+  const detail = '<div class="detail">' + icon(n, 56, true) + '<h3>scatter</h3><div class="ds">' + n.desc + ' Density can come from an attribute or an image.</div>' +
+    '<div class="ports"><div>in: shapes (geometry)</div><div>out: points</div></div>' +
+    '<div class="meta"><span>Category</span><span>Generate</span><span>Author</span><span>jitnodes (built-in)</span><span>Version</span><span>3</span>' +
+    '<span>Added</span><span>2026-08-14</span><span>Changed</span><span>2026-11-30</span><span>Tags</span><span>points, distribute, random</span></div></div>';
+  document.getElementById("cardC").innerHTML = '<div class="card">' + head("") + recent() + '<div class="body">' + cats("Generate") + '<div class="list compact">' + rows + '</div>' + detail + '</div>' +
+    foot([["Enter", "add at the pointer"], ["Up / Down", "move"], ["Tab", "next category"], ["F1", "full help"]]) + '</div>';
+})();
+
+// D
+(function () {
+  const q = "no";
+  const groups = [["Pattern", [["noise", "N N"], ["oscillator", "N O"]]], ["Assets", [["noiseAsset", "K N"]]], ["Shapes", [["polygonNo", "S P"]]]];
+  NODES.polygonNo = N("polygon", "Shapes", "A regular polygon with any number of sides (no fill of its own).", "polygon");
+  let first = true;
+  const body = groups.map(g => '<div class="group">' + g[0].toUpperCase() + '</div>' + g[1].map(([k, key]) => {
+    const n = NODES[k];
+    const row = '<div class="row' + (first ? " sel" : "") + '">' + icon(n, 22) + '<div style="min-width:0"><div class="nm">' + hl(n.type, q) + '</div><div class="ds">' + hl(n.desc, q) + '</div></div>' +
+      '<span class="tag">' + key.split(" ").map(k => '<span class="key">' + k + '</span>').join("") + '</span></div>';
+    first = false;
+    return row;
+  }).join("")).join("");
+  document.getElementById("cardD").innerHTML = '<div class="card pal">' + head(q) + '<div class="list" style="padding-top:2px">' + body + '</div>' +
+    foot([["Enter", "add"], ["Up / Down", "move"], ["Ctrl+Tab", "next category"], ["Keys", "the ring keys that reach it"]]) + '</div>';
+})();
+
+// E: one card, a view toggle between C (list + detail) and B (tiles + strip)
+const LIST_GLYPH = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg>';
+const TILE_GLYPH = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg>';
+const GEN = ["generate", "scatter", "grow", "streamlines", "colonize", "lsystem", "curveSample", "ribbon", "trail"];
+const PORTS = { scatter:["shapes (geometry)", "points"], generate:["geometry", "geometry"], grow:["seed points", "curves"], streamlines:["field", "curves"],
+  colonize:["seeds, attractors", "curves"], lsystem:["(none)", "curves"], curveSample:["curves", "points"], ribbon:["curves", "shapes"], trail:["points", "curves"] };
+function detailPane(n) {
+  const p = PORTS[n.type] || ["geometry", "geometry"];
+  return '<div class="detail">' + icon(n, 56, true) + '<h3>' + n.type + '</h3><div class="ds">' + n.desc + '</div>' +
+    '<div class="ports"><div>in: ' + p[0] + '</div><div>out: ' + p[1] + '</div></div>' +
+    '<div class="meta"><span>Category</span><span>' + n.cat + '</span><span>Author</span><span>jitnodes (built-in)</span><span>Version</span><span>3</span>' +
+    '<span>Added</span><span>2026-08-14</span><span>Changed</span><span>2026-11-30</span><span>Tags</span><span>points, distribute</span></div></div>';
+}
+function strip(n) {
+  const p = PORTS[n.type] || ["geometry", "geometry"];
+  return '<div class="strip">' + icon(n, 32, true) + '<div><div class="nm">' + n.type + ' <span class="in">' + n.cat + ' &middot; ' + p[0] + ' &rarr; ' + p[1] +
+    '</span></div><div class="ds">' + n.desc + '</div></div></div>';
+}
+function cardE(id, state) {
+  const n = NODES[state.picked];
+  const toggle = '<div class="views"><span data-v="list" class="' + (state.view === "list" ? "on" : "") + '" title="List">' + LIST_GLYPH + '</span>' +
+    '<span data-v="tiles" class="' + (state.view === "tiles" ? "on" : "") + '" title="Tiles">' + TILE_GLYPH + '</span></div>';
+  const top = head("").replace('<span class="x">', toggle + '<span class="x">');
+  let middle;
+  if (state.view === "list") {
+    const rows = GEN.map(k => '<div class="row' + (k === state.picked ? " sel" : "") + '" data-k="' + k + '">' + icon(NODES[k], 20) +
+      '<span class="nm" style="font-weight:' + (k === state.picked ? 600 : 400) + '">' + NODES[k].type + '</span></div>').join("");
+    middle = '<div class="list compact clickable">' + rows + '</div>' + detailPane(n);
+  } else {
+    const tiles = GEN.map(k => '<div class="tile' + (k === state.picked ? " sel" : "") + '" data-k="' + k + '">' + icon(NODES[k], 40, true) +
+      '<span class="t">' + NODES[k].type + '</span></div>').join("");
+    middle = '<div class="mid"><div class="tiles4">' + tiles + '</div>' + strip(n) + '</div>';
+  }
+  const keys = state.view === "list" ? [["Enter", "add at the pointer"], ["Up / Down", "move"], ["Tab", "next category"], ["Ctrl+L", "list / tiles"]]
+                                     : [["Enter", "add at the pointer"], ["Arrows", "move"], ["Tab", "next category"], ["Ctrl+L", "list / tiles"]];
+  const el = document.getElementById(id);
+  el.innerHTML = '<div class="card">' + top + recent() + '<div class="body">' + cats("Generate") + middle + '</div>' + foot(keys) + '</div>';
+  el.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { state.view = b.dataset.v; cardE(id, state); });
+  el.querySelectorAll("[data-k]").forEach(r => r.onclick = () => { state.picked = r.dataset.k; cardE(id, state); });
+}
+cardE("cardE1", { view:"list", picked:"scatter" });
+cardE("cardE2", { view:"tiles", picked:"scatter" });
+</script>
+</body>
+</html>
