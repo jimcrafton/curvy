@@ -2,6 +2,7 @@
 
 #include "curvy/document/noderef.h"
 #include "curvy/document/shapegeometry.h"
+#include "curvy/document/transformtarget.h"
 
 #include <newui/color.h>
 
@@ -47,6 +48,10 @@ namespace curvy {
         std::vector<double> snaps;
         bool expression = false;   // an expression drives it, so a scrub would not stick: not scrubbed
         ScrubParts part = ScrubParts::Default;
+        // DG-45: a move, rotate or scale parameter (transformParamNames) of a transform: which one it writes (the chip shows it); None for
+        // any other parameter.
+        enum class Transform { None, Local, Object };
+        Transform transform = Transform::None;
 
         bool isColor() const { return channel != Channel::Value; }
         // The value kept in range and, when `snap`, moved to the nearest snap.
@@ -92,6 +97,13 @@ namespace curvy {
     // What a part of the shape that `node` belongs to scrubs, in chain order: the stroke nodes' entries for the outline, the fill nodes' for the
     // fill, and the shape's other nodes (generator, transforms) for both. Of two entries with one key, the one later in the chain wins.
     std::vector<ScrubEntry> scrubEntries(const GraphDocument& document, const NodeRef& node, ShapePart part);
+    // DG-45: the same, for the Select tool's mode. Local: as above, the entries on the shape's transform node marked Transform::Local. Object:
+    // the transform entries (move, rotate, scale: transformParamNames) write the object transform the handles write (transformObjectOf: the
+    // shape object, a group, a layer, an asset instance) instead of the local transform: the object's own transform entries, then the local
+    // transform's keys, then the `transform` type's (Resources/scrubs.json5), each on the object's parameter of the same name (its keys,
+    // auto-key and expression as that parameter's), marked Transform::Object and placed last (the object transform comes after the look, so
+    // a look's entry with the same key gives way). No object (refused): the transform entries go. Other entries are as in Local mode.
+    std::vector<ScrubEntry> scrubEntries(const GraphDocument& document, const NodeRef& node, ShapePart part, TransformMode mode);
 
     // A node's own scrub keys (the Node panel's key field, docs/scrub-designer-plan.md stage 4). `name` is a float parameter, or a kind:color
     // group: a parameter has at most one key (a letter or digit), a group any of H, S and B (its hue, saturation, brightness), in that order.

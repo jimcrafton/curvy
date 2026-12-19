@@ -420,6 +420,76 @@ namespace curvy {
         return entries;
     }
 
+    namespace {
+
+        constexpr const char* const transformType = "transform";
+
+        bool isTransformEntry(const ScrubEntry& entry) {
+            return entry.channel == ScrubEntry::Channel::Value && jitnodes::isTransformParam(entry.param);
+        }
+
+        // Adds `entry` unless an entry already there has its key.
+        void addNew(std::vector<ScrubEntry>& entries, ScrubEntry entry) {
+            if (std::none_of(entries.begin(), entries.end(), [&entry](const ScrubEntry& e) { return e.key == entry.key; })) {
+                entries.push_back(std::move(entry));
+            }
+        }
+
+    }
+
+    std::vector<ScrubEntry> scrubEntries(const GraphDocument& document, const NodeRef& node, ShapePart part, TransformMode mode) {
+        std::vector<ScrubEntry> entries = scrubEntries(document, node, part);
+        std::vector<ScrubEntry> local;
+        for (auto it = entries.begin(); it != entries.end();) {
+            if (isTransformEntry(*it) && document.hasNode(it->node) && document.node(it->node).typeName() == transformType) {
+                it->transform = ScrubEntry::Transform::Local;
+                if (mode == TransformMode::Object) {
+                    local.push_back(*it);
+                    it = entries.erase(it);
+                    continue;
+                }
+            }
+            ++it;
+        }
+        if (mode == TransformMode::Local || part == ShapePart::None) {
+            return entries;
+        }
+        const NodeRef object = transformObjectOf(document, node, TransformMode::Object);
+        if (!object.valid() || !document.hasNode(object)) {
+            return entries;
+        }
+        const jitnodes::Node& objectNode = document.node(object);
+        std::vector<ScrubEntry> moved;
+        for (ScrubEntry& entry : scrubEntriesOf(document, object)) {
+            if (isTransformEntry(entry)) {
+                addNew(moved, std::move(entry));
+            }
+        }
+        for (ScrubEntry entry : local) {
+            entry.node = object;
+            entry.expression = !objectNode.expression(entry.param).empty();
+            addNew(moved, std::move(entry));
+        }
+        const ScrubTypes* types = document.scrubTypes();
+        const auto type = types != nullptr ? types->find(transformType) : ScrubTypes::const_iterator();
+        if (types != nullptr && type != types->end()) {
+            for (const ScrubTemplate& t : type->second) {
+                if (t.key == 0 || t.channel != ScrubEntry::Channel::Value || !jitnodes::isTransformParam(t.param) || !objectNode.hasFloat(t.param)) {
+                    continue;
+                }
+                ScrubEntry entry = scrubEntryFrom(objectNode, t);
+                entry.node = object;
+                addNew(moved, std::move(entry));
+            }
+        }
+        for (ScrubEntry& entry : moved) {
+            entry.transform = ScrubEntry::Transform::Object;
+            entries.erase(std::remove_if(entries.begin(), entries.end(), [&entry](const ScrubEntry& e) { return e.key == entry.key; }), entries.end());
+            entries.push_back(std::move(entry));
+        }
+        return entries;
+    }
+
     newui::Color scrubColor(GraphDocument& document, const ScrubEntry& entry) {
         swatchlinks::Channels channels;
         if (!document.hasNode(entry.node) || !swatchlinks::channels(document.node(entry.node), entry.param, channels)) {

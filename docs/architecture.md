@@ -133,7 +133,8 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   to the Local path when there is none. Set by the Select tool's options card and `` ` `` (`select.transformMode`), and by the View menu's
   Draw / Animate workspace (`Settings::workspaceKind`, applied at start-up; a hand switch lasts until the workspace is chosen again). The
   handles take the theme's `objectMode` colour in Object mode. Ctrl+click picks the innermost shape (`SelectionModel::pickInnermostShapeKey`)
-  without entering its groups.
+  without entering its groups. The scrub chip reads its entries with `scrubEntries(document, node, part, mode)` (DG-45): in Object mode its
+  move, rotate and scale entries are moved onto the same object (`ScrubEntry::transform` says which), drawn in the handles' colour.
 - **Strokes and transforms.** A shape's local transform sits before its fill and stroke (made after the last geometry node before them), so scaling a shape
   (a handle drag, `scale_items`) scales its path and keeps its stroke width. A layer's, group's or shape object's own transform comes
   after the looks of what it holds, so scaling a group scales its strokes with everything else, and a shape carried out of a scaled

@@ -64,6 +64,33 @@ namespace curvy {
 
         const char* partName(ShapePart part) { return part == ShapePart::Outline ? "Outline" : "Fill"; }
 
+        // Which transform a move / rotate / scale entry writes, as the hint says it: " (object)", " (local)", or nothing.
+        std::string transformNote(const ScrubEntry& entry) {
+            switch (entry.transform) {
+                case ScrubEntry::Transform::Object:
+                    return " (object)";
+                case ScrubEntry::Transform::Local:
+                    return " (local)";
+                case ScrubEntry::Transform::None:
+                    break;
+            }
+            return std::string();
+        }
+
+        // The handles' colour for a transform entry (Object mode's, else the accent); 0 for any other entry.
+        std::uint32_t transformColor(const ScrubEntry& entry) {
+            const Theme& theme = Theme::current();
+            switch (entry.transform) {
+                case ScrubEntry::Transform::Object:
+                    return theme.objectMode;
+                case ScrubEntry::Transform::Local:
+                    return theme.accent;
+                case ScrubEntry::Transform::None:
+                    break;
+            }
+            return 0;
+        }
+
         void text(BLContext& ctx, const Font& font, float x, float y, const std::string& value) {
             BLFont* blFont = font.blFont();
             if (blFont != nullptr && blFont->is_valid()) {
@@ -144,7 +171,9 @@ namespace curvy {
             return;
         }
         if (hit->key == shapeKey_ && part == part_) {
-            if (chip_) {
+            if (chip_ && mode_ != context_.selection.transformMode()) {
+                settle();   // the mode changed while the chip showed
+            } else if (chip_) {
                 context_.canvas.style().markDirty();   // the chip follows the pointer
             }
             return;
@@ -163,7 +192,8 @@ namespace curvy {
             return;
         }
         node_ = context_.document.nodeForShapeKey(shapeKey_);
-        entries_ = node_.valid() ? scrubEntries(context_.document, node_, part_) : std::vector<ScrubEntry>();
+        mode_ = context_.selection.transformMode();
+        entries_ = node_.valid() ? scrubEntries(context_.document, node_, part_, mode_) : std::vector<ScrubEntry>();
         chip_ = !entries_.empty();
         context_.canvas.style().markDirty();
     }
@@ -239,7 +269,7 @@ namespace curvy {
         drag_.start(float(travel(pointer_)), startValue_);
         scrubbing_ = true;
         hidePointer();
-        context_.say(std::string(partName(part_)) + ": " + entry.label + " " + entry.format(value_) +
+        context_.say(std::string(partName(part_)) + ": " + entry.label + transformNote(entry) + " " + entry.format(value_) +
                      std::string(context_.settings.scrubAxis == Settings::ScrubAxis::Vertical ? " - move up or down" : " - move sideways") +
                      ", Shift snaps, release keeps, Esc puts it back");
         context_.canvas.style().markDirty();
@@ -280,7 +310,7 @@ namespace curvy {
         }
         before_ = jitnodes::GraphSnapshot();
         if (chip_ && node_.valid() && document.hasNode(node_)) {
-            entries_ = scrubEntries(document, node_, part_);
+            entries_ = scrubEntries(document, node_, part_, mode_);
         }
         context_.canvas.style().markDirty();
     }
@@ -336,7 +366,7 @@ namespace curvy {
         for (const ScrubEntry& entry : entries_) {
             width += kKeySize + 4.0f;
             if (full) {
-                width += font.measureText(lowered(entry.label)).width + kChipPad;
+                width += font.measureText(lowered(entry.label) + transformNote(entry)).width + kChipPad;
             }
         }
         width += kChipPad - 4.0f;
@@ -366,16 +396,20 @@ namespace curvy {
         for (const ScrubEntry& entry : entries_) {
             const std::uint32_t alpha = entry.expression ? 0x70 : 0xFF;
             const float top = y + (kChipHeight - kKeySize) * 0.5f;
+            const std::uint32_t handles = transformColor(entry);
             ctx.set_fill_style(rgb(theme.slot, alpha));
             ctx.fill_round_rect(BLRoundRect(double(at), double(top), double(kKeySize), double(kKeySize), 4.0));
-            ctx.stroke_round_rect(BLRoundRect(double(at) + 0.5, double(top) + 0.5, double(kKeySize) - 1.0, double(kKeySize) - 1.0, 4.0), rgb(theme.border, alpha));
+            ctx.set_stroke_width(handles != 0 ? 2.0 : 1.0);
+            ctx.stroke_round_rect(BLRoundRect(double(at) + 0.5, double(top) + 0.5, double(kKeySize) - 1.0, double(kKeySize) - 1.0, 4.0),
+                                  rgb(handles != 0 ? handles : theme.border, alpha));
+            ctx.set_stroke_width(1.0);
             const std::string key(1, entry.key);
             ctx.set_fill_style(rgb(theme.textPrimary, alpha));
             text(ctx, font, at + (kKeySize - font.measureText(key).width) * 0.5f, baseline, key);
             at += kKeySize + 4.0f;
             if (full) {
-                const std::string label = lowered(entry.label);
-                ctx.set_fill_style(rgb(entry.expression ? theme.expression : theme.textMuted));
+                const std::string label = lowered(entry.label) + transformNote(entry);
+                ctx.set_fill_style(rgb(entry.expression ? theme.expression : handles != 0 ? handles : theme.textMuted));
                 text(ctx, font, at, baseline, label);
                 at += font.measureText(label).width + kChipPad;
             }
@@ -426,7 +460,7 @@ namespace curvy {
         const float baseline = y + 20.0f;
         if (context_.settings.scrubHints == Settings::ScrubHints::Full) {
             ctx.set_fill_style(rgb(theme.textPrimary));
-            text(ctx, font, x + 12.0f, baseline, std::string(partName(part_)) + " \xC2\xB7 " + scrubbed_.label);
+            text(ctx, font, x + 12.0f, baseline, std::string(partName(part_)) + " \xC2\xB7 " + scrubbed_.label + transformNote(scrubbed_));
         } else {
             const std::string key(1, scrubbed_.key);
             ctx.set_fill_style(rgb(theme.highlight));

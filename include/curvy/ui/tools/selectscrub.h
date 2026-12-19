@@ -21,7 +21,8 @@ namespace curvy {
     // (scrubEntries). While the chip shows, one of its keys is taken from the key map: holding it and moving along the scrub axis (sideways by
     // default, Settings::scrubAxis) scrubs that parameter from where the key went down, Shift snaps, the release makes one undo step and Esc
     // puts the value back. The pointer is hidden while scrubbing and put back where the key went down. The card with the value and its slider
-    // stays where the key went down.
+    // stays where the key went down. DG-45: the move, rotate and scale keys follow the Select tool's Object / Local mode (scrubEntries with
+    // the mode): their key boxes are drawn in the handles' colour of that mode and the hint names "(object)" or "(local)".
     // @reflect ignore=true
     // @ui role=tool: the Select tool's scrub chip and card: handles the held key and the pointer while scrubbing, paints the part's outline, the chip and the card
     class SelectScrub {
@@ -98,6 +99,7 @@ namespace curvy {
         ShapePart part_ = ShapePart::None;
         NodeRef node_;
         std::vector<ScrubEntry> entries_;
+        TransformMode mode_ = TransformMode::Local;   // the Select tool's mode the entries were read for
         bool chip_ = false;
         std::uintptr_t timer_ = 0;
 

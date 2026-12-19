@@ -284,6 +284,13 @@ which is what ED-06 did; picking is unchanged (decision 5 still open). Python: `
 - Python: `doc.selection.transform_mode` (read and set) instead of module functions, since the mode is the selection's; `mode=` on
   `transform_items`, `move_items`, `scale_items`, `rotate_items`, `key_transforms`, `unkey_transforms`.
 - Not done: the scrub chip still walks the shape's chain whatever the mode. The "stroke scales in Object" GUI check is left for the GUI run.
+  **Done 2026-12-19 in DG-45:** `scrubEntries(document, node, part, mode)`. In Object mode the move, rotate and scale entries (the shape's
+  `transform` node's, plus the `transform` type's keys from the scrub set) write `transformObjectOf`'s object instead (the object's own
+  transform entries first; placed after the look's); its keys, auto-key and expression are that parameter's. The chip draws their key boxes in
+  the handles' colour (`objectMode` / accent) and the hint says "(object)" / "(local)"; other keys are the same in both modes. Python
+  `doc.scrubs` / `doc.scrub` take `mode=`. No move / rotate / scale keys ship in `Resources/scrubs.json5`: a person gives the `transform`
+  type keys in the scrub designer (or a node its own). Tests: `TransformScrubTest` (4), `ScriptModule.aShapesScrubKeysAreListedAndSet`,
+  GUI `test_curvy_scrub.py` `test_the_move_key_follows_the_object_local_mode`.
 - Tests: `tests/test_transformmode.cpp` (6), `SelectTransformTest.inObjectModeADragMovesTheShapeObjectAndInLocalModeTheLocalTransform`,
   `IsolationTest.aCtrlClickPicksTheShapeInsideTheGroupWithoutEnteringItAndCtrlShiftAddsOne`,
   `PanelsMenuTest.TheViewMenuChoosesTheWorkspaceWhichSetsTheTimelineAndTheSelectToolsMode`,

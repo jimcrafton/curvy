@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -85,6 +86,115 @@ namespace {
         curvy::NodeRef fill_;
     };
 
+}
+
+namespace {
+
+    // DG-45: X moves and T turns (the `transform` type's keys), as a person could give them in the scrub designer.
+    class TransformScrubTest : public SelectScrubTest {
+    protected:
+        void SetUp() override {
+            SelectScrubTest::SetUp();
+            auto types = std::make_shared<curvy::ScrubTypes>(*document().scrubTypes());
+            curvy::ScrubTemplate move;
+            move.key = 'X';
+            move.param = "tx";
+            curvy::ScrubTemplate turn;
+            turn.key = 'T';
+            turn.param = "rot";
+            (*types)["transform"] = {move, turn};
+            document().setScrubTypes(types);
+            object_ = curvy::transformObjectOf(document(), fill_, curvy::TransformMode::Object);
+            ASSERT_TRUE(object_.valid());
+        }
+
+        float param(const curvy::NodeRef& node, const char* name) { return document().networkOf(node.scope).paramValue(node.id, name); }
+        void setMode(curvy::TransformMode mode) { window().graph().selectionModel().setTransformMode(mode); }
+
+        // Holds `key` on the fill and moves 40 pixels right.
+        void scrubRight(std::uint32_t vk) {
+            restOn(100.0, 100.0);
+            const newui::Point start = at(100.0, 100.0);
+            ASSERT_TRUE(keyDown(vk));
+            moveTo(newui::Point(start.x + 40.0f, start.y));
+            keyUp(vk);
+        }
+
+        const curvy::ScrubEntry* chipEntry(char key) {
+            for (const curvy::ScrubEntry& e : scrub().entries()) {
+                if (e.key == key) {
+                    return &e;
+                }
+            }
+            return nullptr;
+        }
+
+        curvy::NodeRef object_;
+    };
+
+}
+
+TEST_F(TransformScrubTest, inLocalModeTheMoveKeyWritesTheLocalTransformAsOneUndoStep) {
+    const curvy::NodeRef local = document().addLocalTransform(fill_);
+    setMode(curvy::TransformMode::Local);
+    const std::size_t depth = document().undoStack().depth();
+    scrubRight(newui::vkLetterX);
+    EXPECT_NEAR(40.0f, param(local, "tx"), 0.5f);
+    EXPECT_FLOAT_EQ(0.0f, param(object_, "tx")) << "the object transform is left alone";
+    EXPECT_EQ(depth + 1, document().undoStack().depth());
+    ASSERT_NE(chipEntry('X'), nullptr);
+    EXPECT_EQ(curvy::ScrubEntry::Transform::Local, chipEntry('X')->transform);
+    document().undoStack().undo();
+    EXPECT_FLOAT_EQ(0.0f, param(local, "tx"));
+}
+
+TEST_F(TransformScrubTest, inObjectModeTheSameScrubWritesTheObjectTransformAsOneUndoStep) {
+    const curvy::NodeRef local = document().addLocalTransform(fill_);
+    setMode(curvy::TransformMode::Object);
+    const std::size_t depth = document().undoStack().depth();
+    scrubRight(newui::vkLetterX);
+    EXPECT_NEAR(40.0f, param(object_, "tx"), 0.5f);
+    EXPECT_FLOAT_EQ(0.0f, param(local, "tx")) << "the local transform is left alone";
+    EXPECT_EQ(depth + 1, document().undoStack().depth());
+    ASSERT_NE(chipEntry('X'), nullptr);
+    EXPECT_EQ(curvy::ScrubEntry::Transform::Object, chipEntry('X')->transform);
+    EXPECT_EQ(object_, chipEntry('X')->node);
+    document().undoStack().undo();
+    EXPECT_FLOAT_EQ(0.0f, param(object_, "tx"));
+}
+
+TEST_F(TransformScrubTest, theOtherKeysAreTheSameInBothModesAndObjectModeNeedsNoLocalTransform) {
+    setMode(curvy::TransformMode::Local);
+    restOn(100.0, 100.0);
+    EXPECT_EQ("ROHB", chipKeys()) << "no local transform yet: no move keys in Local mode, as before";
+    setMode(curvy::TransformMode::Object);
+    moveTo(at(101.0, 100.0));   // the same part: the chip reads its keys again for the new mode
+    EXPECT_EQ("ROHBXT", chipKeys()) << "the object transform's keys come last";
+    ASSERT_NE(chipEntry('R'), nullptr);
+    EXPECT_EQ(curvy::ScrubEntry::Transform::None, chipEntry('R')->transform);
+
+    const std::size_t depth = document().undoStack().depth();
+    scrubRight(newui::vkLetterR);
+    EXPECT_NEAR(50.0, value('R', curvy::ShapePart::Fill), 0.5) << "the radius scrubs as in Local mode (30 + 0.5 pt a pixel)";
+    EXPECT_EQ(depth + 1, document().undoStack().depth());
+    EXPECT_FALSE(document().localTransformOf(fill_).valid()) << "and no local transform was made";
+}
+
+TEST_F(TransformScrubTest, inObjectModeAutoKeyKeysTheObjectAndAnExpressionStopsTheScrub) {
+    setMode(curvy::TransformMode::Object);
+    ASSERT_EQ("", document().setGraphExpression(object_, "tx", "5"));
+    restOn(105.0, 100.0);
+    ASSERT_NE(chipEntry('X'), nullptr);
+    EXPECT_TRUE(chipEntry('X')->expression);
+    EXPECT_FALSE(scrub().claims(curvy::ToolKeyEvent{newui::vkLetterX, 0})) << "refused, as the handles refuse it";
+    ASSERT_EQ("", document().setGraphExpression(object_, "tx", ""));
+
+    restOn(130.0, 100.0);   // another part first, so the chip reads its keys again
+    document().setAutoKey(true);
+    scrubRight(newui::vkLetterT);
+    EXPECT_NEAR(40.0f, param(object_, "rot"), 0.5f);
+    EXPECT_TRUE(document().node(object_).isAnimated("rot")) << "auto-key keys the object's rotation, as the knob does";
+    document().setAutoKey(false);
 }
 
 TEST_F(SelectScrubTest, theChipShowsTheRestingPartsKeysAndHidesOffTheShape) {

@@ -1681,12 +1681,15 @@ namespace curvy {
                          d.get().setShapeLook(refOf(d.get(), node), SketchDocument::LookKind::Stroke, values);
                      }, py::arg("node"), py::arg("color"), py::arg("width") = py::none(), py::arg("opacity") = py::none(),
                      "Sets the stroke as (r, g, b, a); None hides it. Makes the stroke node when the shape has none. One undo step.")
-                .def("scrubs", [](const ScriptDocument& d, const py::object& node, const std::string& part) {
+                .def("scrubs", [](const ScriptDocument& d, const py::object& node, const std::string& part, const std::string& mode) {
                          py::list list;
-                         for (const ScrubEntry& entry : scrubEntries(d.get(), refOf(d.get(), node), scrubPartOf(part))) {
+                         for (const ScrubEntry& entry : scrubEntries(d.get(), refOf(d.get(), node), scrubPartOf(part), transformModeArg(mode))) {
                              py::dict item;
                              item["key"] = std::string(1, entry.key);
                              item["label"] = entry.label;
+                             item["transform"] = entry.transform == ScrubEntry::Transform::Object  ? py::cast("object")
+                                                 : entry.transform == ScrubEntry::Transform::Local ? py::cast("local")
+                                                                                                    : py::object(py::none());
                              item["value"] = scrubValue(d.get(), entry);
                              item["text"] = entry.format(scrubValue(d.get(), entry));
                              item["minimum"] = entry.minimum ? py::cast(*entry.minimum) : py::none();
@@ -1695,11 +1698,14 @@ namespace curvy {
                              list.append(item);
                          }
                          return list;
-                     }, py::arg("node"), py::arg("part"),
+                     }, py::arg("node"), py::arg("part"), py::arg("mode") = "local",
                      "What the Select tool's scrub chip offers on the shape's 'outline' or 'fill': a list of dicts (key, label, value and text in "
-                     "shown units, minimum, maximum, expression), from the parameters tagged scrub:<key>.")
-                .def("scrub", [](const ScriptDocument& d, const py::object& node, const std::string& part, const std::string& key, double value) {
-                         for (const ScrubEntry& entry : scrubEntries(d.get(), refOf(d.get(), node), scrubPartOf(part))) {
+                     "shown units, minimum, maximum, expression, transform), from the parameters tagged scrub:<key>. `mode` is the Select tool's "
+                     "('object' or 'local', as doc.selection.transform_mode): in 'object' the move, rotate and scale keys write the object "
+                     "transform; `transform` says which an entry writes ('object', 'local', or None for any other parameter).")
+                .def("scrub", [](const ScriptDocument& d, const py::object& node, const std::string& part, const std::string& key, double value,
+                                 const std::string& mode) {
+                         for (const ScrubEntry& entry : scrubEntries(d.get(), refOf(d.get(), node), scrubPartOf(part), transformModeArg(mode))) {
                              if (key.size() == 1 && entry.key == char(std::toupper(static_cast<unsigned char>(key[0])))) {
                                  if (entry.expression) {
                                      throw py::value_error(entry.label + " is driven by an expression");
@@ -1709,9 +1715,9 @@ namespace curvy {
                              }
                          }
                          throw py::value_error("the " + part + " has no scrub key '" + key + "'");
-                     }, py::arg("node"), py::arg("part"), py::arg("key"), py::arg("value"),
+                     }, py::arg("node"), py::arg("part"), py::arg("key"), py::arg("value"), py::arg("mode") = "local",
                      "Sets what a held-key scrub of `key` on the shape's 'outline' or 'fill' sets, in shown units (percent, degrees, points), kept "
-                     "in its range. One undo step.")
+                     "in its range; `mode` as in scrubs. One undo step.")
                 .def("scrub_keys", [](const ScriptDocument& d, const py::object& node, const std::string& name) {
                          const NodeRef ref = refOf(d.get(), node);
                          if (!d.get().hasNode(ref)) {

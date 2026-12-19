@@ -1154,6 +1154,21 @@ TEST(ScriptModule, aShapesScrubKeysAreListedAndSet) {
 
     EXPECT_FALSE(runOn(document, "doc.scrub(c, 'fill', 'W', 3)").ok) << "W is the outline's";
     EXPECT_FALSE(runOn(document, "doc.scrubs(c, 'middle')").ok);
+
+    // DG-45: a move key on the local transform writes the object transform in Object mode.
+    result = runOn(document, "doc.set_shape_transform(c, tx=0)\n"
+                             "local = doc.transform_target(c)['node']\n"
+                             "obj = doc.transform_target(c, mode='object')['node']\n"
+                             "doc.set_scrub_keys(local, 'tx', 'X')\n"
+                             "print([(s['key'], s['transform']) for s in doc.scrubs(c, 'fill') if s['transform']])\n"
+                             "print([(s['key'], s['transform']) for s in doc.scrubs(c, 'fill', mode='object') if s['transform']])\n"
+                             "doc.scrub(c, 'fill', 'X', 7, mode='object')\n"
+                             "print(obj.node['tx'], local['tx'])\n"
+                             "doc.scrub(c, 'fill', 'X', 3)\n"
+                             "print(obj.node['tx'], local['tx'])");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "[('X', 'local')]\n[('X', 'object')]\n7.0 0.0\n7.0 3.0\n");
+    EXPECT_FALSE(runOn(document, "doc.scrubs(c, 'fill', mode='both')").ok);
 }
 
 TEST(ScriptModule, aNodesOwnScrubKeysAreReadAndSetAsTheNodePanelsKeyFieldDoes) {

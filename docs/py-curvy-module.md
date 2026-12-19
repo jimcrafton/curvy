@@ -201,7 +201,9 @@ the stroke node stores but the canvas does not draw yet (it reads only `stroke.w
 Scrub keys (the Select tool's hold-key scrubbing, `scrubtags.h`): `scrubs(node, part)` lists what the chip offers on a shape's `'outline'` or
 `'fill'` as dicts (`key`, `label`, `value` and `text` in shown units, `minimum`, `maximum`, `expression`), and `scrub(node, part, key, value)`
 sets one in shown units (percent, degrees, points), kept in its range, as one undo step (`SketchDocument::setScrubValue`). An unknown part or
-key, or an expression-driven parameter, raises `ValueError`.
+key, or an expression-driven parameter, raises `ValueError`. Both take `mode='local'` (DG-45, as the Select tool's mode,
+`doc.selection.transform_mode`): with `'object'` the move, rotate and scale keys write the object transform the handles write
+(`transformObjectOf`) instead of the local one; each dict's `transform` says which (`'object'`, `'local'`, or None for any other parameter).
 
 ## Deleting items: `doc.remove_items(items)`
 
