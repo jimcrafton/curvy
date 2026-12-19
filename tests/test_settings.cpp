@@ -41,6 +41,8 @@ namespace {
         changed.polygonSides = 7;
         changed.starPoints = 9;
         changed.cornerRadius = 30.5;
+        changed.polygonCornerRadius = 4.5;
+        changed.starCornerRadius = 2.25;
         changed.starInner = 35;
         changed.pencilSmoothing = 80;
         changed.pencilInputAsset = "inputPressureCurve";
@@ -122,6 +124,8 @@ TEST(SettingsFile, EverySettingRoundTrips) {
     EXPECT_EQ(7, back.polygonSides);
     EXPECT_EQ(9, back.starPoints);
     EXPECT_EQ(30.5, back.cornerRadius);
+    EXPECT_EQ(4.5, back.polygonCornerRadius);
+    EXPECT_EQ(2.25, back.starCornerRadius);
     EXPECT_EQ(35, back.starInner);
     EXPECT_EQ(80, back.pencilSmoothing);
     EXPECT_EQ("inputPressureCurve", back.pencilInputAsset);

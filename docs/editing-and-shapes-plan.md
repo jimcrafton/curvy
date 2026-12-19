@@ -262,9 +262,31 @@ as `circle` is:
 - Polygon and star: drag from the centre out (the drag sets the radius and the rotation; Shift keeps the rotation upright). Options
   (`options.polygon`: sides; `options.star`: points, inner %) on the options card and in the context strip, kept in the settings for the next
   shape. While dragging, Up / Down change the sides or points (Illustrator's habit).
-- Line: drag from one end to the other; Shift constrains to 45 degrees; an open path with a stroke only, not the `line` node (decision 4,
-  decided 2026-12-14), so its ends can be edited as points later.
+- Line: drag from one end to the other; Shift constrains to 45 degrees; a live `line` shape with a stroke only (decision 4, changed
+  2026-12-19); its points are edited after Convert to Path.
 - `tool.polygon`, `tool.star`, `tool.line`, `options.polygon`, `options.star` registered for real.
+- **Built 2026-12-19.**
+  - jitnodes `line` is `x1 y1 x2 y2` (`quantity:length`) and `count` (default 2, min 2), an open polyline; every use was updated (jitnodes
+    tests, stress test, editor, examples and example graphs, Python tests, docs; curvy tests). `line` is in `shapeTypes()` ("Line"), so
+    `addShape`, Convert to Path (an open two-point path) and `doc.add_line(x1, y1, x2, y2, ...)` (a live shape now) take it.
+    `scrubs.json5` gets `line` `C` points (waiting for the owner's review).
+  - The shared drag helper: `BoxDragTool` takes a `DragGesture` (`box`, `centre`, `segment`) and hands its subclasses a `DragSpan`
+    (press, pointer, keys, in the target's content space); `dragBox(span)` is the box rule (Shift square, Alt centred). Snapping on both
+    ends as before; with Shift the pointer snaps only on the locked line (the box's diagonal, the segment's 45-degree ray). A drag shorter
+    than 2 screen pixels (both sides of a box; the length of a centre or segment drag) adds nothing.
+  - `ShapeKind` has the gesture, `params(span, settings)`, the `count` setting Up / Down change (3..64, saved; `ShapeTool::claimsKey`
+    takes the arrows only while dragging), and `strokeOnly`. `polygonShape()`: the centre is the press, the radius the drag's length, the
+    rotation puts the first corner under the pointer (Shift: 0, upright); sides from `Settings::polygonSides`, corner radius from
+    `Settings::polygonCornerRadius` (new). `starShape()` likewise, inner = outer x `Settings::starInner` %, corner radius
+    `Settings::starCornerRadius` (new). `lineShape()`: x1 y1 x2 y2, stroke only: the next stroke, else the next fill's colour, else black.
+    Options: Polygon "Sides" (3..64), "Corner radius"; Star "Points" (3..64), "Inner %" (10..90), "Corner radius"; the Line has none.
+  - Readout: radius and angle (the star adds its points); the line's length and angle (degrees anticlockwise from the right).
+  - Y / Shift+Y / \ in the "canvas" context; the placeholders left commandscontroller's planned list; the toolbox's buttons and the Create
+    ring's P / S / L light up. Names Polygon1 / Star1 / Line1 with `_geo` generators.
+  - Tests: `tests/test_shapetool.cpp` (+8: each tool's drag, Shift, Up / Down kept, options kept, a turned layer, the line moved, turned in
+    Object mode and scaled, then converted to an open path, the keys); jitnodes `lineRunsBetweenItsEndpointsWithCountPointsAtLeastTwo`;
+    newui `TranslateVirtualKey` backslash. GUI `test_curvy_shapetools.py` (+3: Y / Shift+Y / \ draw and undo, Shift for each, Up / Down
+    on a star), `test_curvy_toolbox.py` (the shape buttons choose their tools; Pen is now the unbuilt example).
 
 ### TC-16 After drawing
 
@@ -286,9 +308,14 @@ rotate on the canvas, before TC-14, so drawn shapes can be moved; then TC-14, TC
    Select, P is taken. Proposed: R rectangle, E ellipse, Y polygon, Shift+Y star, \ line (Illustrator's), each checked against the key map.
    Decided 2026-12-14: R rectangle and E ellipse in the "canvas" key context (the "trace" context keeps R / E for its trace tools; the Create
    ring already uses R / E). The polygon, star and line keys are decided at TC-15.
+   Decided 2026-12-19 (owner): Y polygon, Shift+Y star, \ line, in the "canvas" key context. newui did not map the backslash key
+   (`VK_OEM_5`); it now does (`translateVirtualKey`, as ED-05 did the brackets, with a test). The Create ring keeps P polygon, S star, L line.
 2. **Duplicate repeats the last move** (Ctrl+D after moving a copy moves the next copy as much again): decided 2026-12-14: yes.
 3. **Ungroup of a transformed group:** decided 2026-12-14: a plain group just goes; a static transform goes into each item's transform offset (AN-16); an animated one rewrites the items' keys (exact, else every frame), checked at every frame, else refused and logged (`docs/animation-layers-plan.md`, section 2).
-4. **The drawn line:** an open path (editable ends later) or the `line` node. Decided 2026-12-14: an open path.
+4. **The drawn line:** an open path (editable ends later) or the `line` node. Decided 2026-12-14: an open path. **Changed 2026-12-19
+   (owner):** the drawn line is a live shape. The jitnodes `line` node changes to endpoints `x1 y1 x2 y2` (`quantity:length`) plus `count`
+   (points along it, default 2, min 2); `length` and `y` go, with no compatibility (every use updated in the same step). Point editing goes
+   through Convert to Path, as for rect / ellipse.
 5. **Several open documents** (not part of this plan, but it shapes paste and later import): stay with one document at a time?
 6. **Scaling a live shape** (rect, ellipse, polygon, star): scale its transform (ED-06 as written; rounded corners stretch), or write the
    generator's size (width / height, rx / ry, radius) when the scale is not rotated relative to the shape (corners stay round).

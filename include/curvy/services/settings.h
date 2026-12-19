@@ -121,8 +121,11 @@ namespace curvy {
         bool toolDefaultsInDocument = false;
         int polygonSides = 5;   // the tool defaults kept per user (in the document instead when toolDefaultsInDocument)
         int starPoints = 5;
-        // The other tool-option card values; always per user. cornerRadius: the Rectangle tool's next corner radius (document units).
+        // The other tool-option card values; always per user. cornerRadius: the Rectangle tool's next corner radius (document units);
+        // polygonCornerRadius and starCornerRadius the Polygon and Star tools' (TC-15). starInner: the inner radius as a % of the outer.
         double cornerRadius = 0.0;
+        double polygonCornerRadius = 0.0;
+        double starCornerRadius = 0.0;
         int starInner = 50;
         int pencilSmoothing = 40;
         std::string pencilInputAsset;       // the input asset (node type) each freehand-family tool draws through; empty: none

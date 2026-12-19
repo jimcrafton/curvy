@@ -72,7 +72,7 @@ TEST_F(AddShapeTest, aShapeIsItsGeneratorAndLookOnTopOfTheLayerAsOneStep) {
 TEST_F(AddShapeTest, anUnknownTypeOrParameterOrPlaceIsRefusedAndNothingChanges) {
     const std::size_t steps = document_.undoStack().depth();
     const std::size_t nodes = document_.networkOf(document_.scopeOfSubnet(layer_)).nodeCount();
-    EXPECT_THROW(document_.addShape(layer_, "line", {}, look(true, false)), std::runtime_error);
+    EXPECT_THROW(document_.addShape(layer_, "noise", {}, look(true, false)), std::runtime_error);
     try {
         document_.addShape(layer_, "rect", {{"widht", 4.0f}}, look(true, false));
         FAIL() << "a misspelt parameter must be refused";

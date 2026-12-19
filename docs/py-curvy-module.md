@@ -124,9 +124,9 @@ feeds `into`. The node's first input and its output must be free and it must not
 
 There are two kinds of shape, both a chain wired on top of the object's merge and ending in a `curvyFill` and/or `curvyStroke`:
 
-- **Live shapes** (TC-13): a jitnodes generator (`rect`, `ellipse`, `polygon`, `star`, `circle`; `curvy.shape_types()`), built by
+- **Live shapes** (TC-13): a jitnodes generator (`rect`, `ellipse`, `polygon`, `star`, `circle`, `line`; `curvy.shape_types()`), built by
   `SketchDocument::addShape(object, type, params, look, name)` as one undo step "Add Rectangle" and so on. Their values (width, corner
-  radius, points ...) stay parameters, editable, keyable and driven by expressions; the outline is a closed cubic path the generator makes.
+  radius, points ...) stay parameters, editable, keyable and driven by expressions; the outline is a closed cubic path the generator makes (a `line`'s is an open polyline from `x1 y1` to `x2 y2`).
 - **Paths**: a **`geometry` node** whose `geometry` parameter holds the points and one primitive (`SketchDocument::addPath`).
 
 | `Object` method | What it makes |
@@ -137,7 +137,7 @@ There are two kinds of shape, both a chain wired on top of the object's merge an
 | `add_star(cx, cy, outer, inner, points=5, rotation=-90, fill, stroke, stroke_width, corner_radius=0, name='')` | `star` generator, 3..64 points |
 | `add_shape(type, fill, stroke, stroke_width, name='', **params)` | any generator of `shape_types()` with its parameters by name |
 | `add_circle(cx, cy, radius, fill)` | `circle` generator (96 points), fill only |
-| `add_line(x1, y1, x2, y2, stroke, stroke_width)` | path: open, 2 points, no fill |
+| `add_line(x1, y1, x2, y2, stroke, stroke_width, name='')` | `line` generator (TC-15): open, its ends `x1 y1 x2 y2`, `count` points (2), stroke only |
 | `add_path(points, closed=False, curve=False, fill=None, stroke, stroke_width, name)` | path: the points as given; `curve=True` takes Bezier control points in SVG order (3n+1 open, 3n closed) |
 
 The new arguments (`rotation` on rect and ellipse, `corner_radius`, `name`) come after `stroke_width`, so older positional calls keep

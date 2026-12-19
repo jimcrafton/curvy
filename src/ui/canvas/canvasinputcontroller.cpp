@@ -141,6 +141,9 @@ namespace curvy {
         tools_.add(std::make_unique<DimensionTool>(context));
         tools_.add(std::make_unique<ShapeTool>(context, rectangleShape()));
         tools_.add(std::make_unique<ShapeTool>(context, ellipseShape()));
+        tools_.add(std::make_unique<ShapeTool>(context, polygonShape()));
+        tools_.add(std::make_unique<ShapeTool>(context, starShape()));
+        tools_.add(std::make_unique<ShapeTool>(context, lineShape()));
         tools_.add(std::make_unique<TraceRectTool>(context));
         tools_.add(std::make_unique<TraceEllipseTool>(context));
         tools_.add(std::make_unique<TracePolyLineTool>(context));
@@ -595,6 +598,13 @@ namespace curvy {
         tool("tool.rect", "Rectangle", "rect", "Rectangle: drag a box (Shift square, Alt from the centre, Ctrl no snapping)").bindings = {{"canvas", vkLetterR, kmUndefined}};
         options("options.rect", "Rectangle options", "rect");
         tool("tool.ellipse", "Ellipse", "ellipse", "Ellipse: drag a box (Shift circle, Alt from the centre, Ctrl no snapping)").bindings = {{"canvas", vkLetterE, kmUndefined}};
+        tool("tool.polygon", "Polygon", "polygon", "Polygon: drag from the centre out (Shift upright, Up / Down more or fewer sides, Ctrl no snapping)")
+            .bindings = {{"canvas", vkLetterY, kmUndefined}};
+        options("options.polygon", "Polygon options", "polygon");
+        tool("tool.star", "Star", "star", "Star: drag from the centre out (Shift upright, Up / Down more or fewer points, Ctrl no snapping)")
+            .bindings = {{"canvas", vkLetterY, kmShift}};
+        options("options.star", "Star options", "star");
+        tool("tool.line", "Line", "line", "Line: drag from one end to the other (Shift on 45-degree steps, Ctrl no snapping)").bindings = {{"canvas", vkBackSlash, kmUndefined}};
         tool("tool.traceRect", "Trace rectangle", "traceRect", "Trace rectangle: drag on the canvas (Shift square, Alt from the centre)").bindings = {{"trace", vkLetterR, kmUndefined}};
         tool("tool.traceEllipse", "Trace ellipse", "traceEllipse", "Trace ellipse: drag on the canvas (Shift circle, Alt from the centre)").bindings = {{"trace", vkLetterE, kmUndefined}};
         tool("tool.tracePolyline", "Trace polyline", "tracePolyline",

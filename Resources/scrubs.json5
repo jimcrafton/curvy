@@ -29,5 +29,8 @@
       { key: "I", param: "inner", name: "Inner radius", low: 0, rate: 0.5, unit: " pt", digits: 1, part: "both" },
       { key: "R", param: "cornerRadius", name: "Corner radius", low: 0, rate: 0.5, unit: " pt", digits: 1, part: "both" },
     ],
+    line: [
+      { key: "C", param: "count", name: "Points", range: [2, 1000], rate: 0.05, digits: 0, part: "both" },
+    ],
   },
 }

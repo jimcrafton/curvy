@@ -27,8 +27,7 @@ namespace curvy {
             const char* category;
         };
         const Planned planned[] = {
-            {"tool.polygon", "Polygon", "Tools"}, {"options.polygon", "Polygon options", "Tools"},
-            {"tool.star", "Star", "Tools"}, {"options.star", "Star options", "Tools"}, {"tool.line", "Line", "Tools"}, {"tool.pencil", "Freehand", "Tools"},
+            {"tool.pencil", "Freehand", "Tools"},
             {"options.pencil", "Freehand options", "Tools"}, {"tool.text", "Text", "Tools"}, {"dialog.shape", "Shape options...", "Tools"},
             {"tool.directSelect", "Direct select", "Tools"}, {"tool.pen", "Pen", "Tools"}, {"tool.scissors", "Scissors", "Tools"},
             {"tool.eraser", "Eraser", "Tools"}, {"tool.shapeBuilder", "Shape builder", "Tools"}, {"tool.eyedropper", "Eyedropper", "Tools"},

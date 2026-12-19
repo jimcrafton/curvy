@@ -987,10 +987,13 @@ namespace curvy {
                      "Adds a curvy.input.Stroke as a path drawn by a round nib whose width follows the stroke's `w` attribute, and returns the last node of its chain. "
                      "With `asset` (an input asset's node type, see curvy.input.assets()) the raw samples go through an instance of it in the graph; "
                      "with none, a stroke that went through curvy.input.process is added as it came out. ValueError for fewer than two samples or an asset that is not installed.")
-                .def("add_line", [](const ScriptObject& o, float x1, float y1, float x2, float y2, const OptionalRgba& stroke, float strokeWidth) {
-                         return wrapNode(o.document(), o.document().addPath(o.ref(), pathPointsOf({{x1, y1}, {x2, y2}}), false, false, lookOf(std::nullopt, stroke, strokeWidth)));
+                .def("add_line", [](const ScriptObject& o, float x1, float y1, float x2, float y2, const OptionalRgba& stroke, float strokeWidth,
+                                    const std::string& name) {
+                         return addShapeTo(o, "line", {{"x1", x1}, {"y1", y1}, {"x2", x2}, {"y2", y2}}, std::nullopt, stroke, strokeWidth, name);
                      }, py::arg("x1"), py::arg("y1"), py::arg("x2"), py::arg("y2"), py::arg("stroke") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)),
-                     py::arg("stroke_width") = 1.0f)
+                     py::arg("stroke_width") = 1.0f, py::arg("name") = "",
+                     "Adds a straight line from (x1, y1) to (x2, y2) as a `line` generator (its ends stay editable values; its `count` puts more points "
+                     "along it), stroked, never filled. doc.to_path makes its points editable. Returns the last node of its chain.")
                 .def("add_rect", [](const ScriptObject& o, float x, float y, float width, float height, float radius, const OptionalRgba& fill,
                                     const OptionalRgba& stroke, float strokeWidth, float rotation, const std::string& name) {
                          return addShapeTo(o, "rect", {{"x", x}, {"y", y}, {"width", width}, {"height", height}, {"radius", radius}, {"rotation", rotation}},
@@ -3518,7 +3521,7 @@ namespace curvy {
         module.def("from_points", [](double points, const std::string& unit, double ppi) { return units::fromPoints(points, lengthUnitFrom(unit), ppi); },
                    py::arg("points"), py::arg("unit"), py::arg("ppi") = 72.0, "The inverse of to_points.");
         module.def("blend_modes", []() { return blendmodes::names(); }, "The blend modes an object offers, as names (Normal first).");
-        module.def("shape_types", []() { return shapeTypes(); }, "The generator types Object.add_shape makes: rect, ellipse, polygon, star, circle.");
+        module.def("shape_types", []() { return shapeTypes(); }, "The generator types Object.add_shape makes: rect, ellipse, polygon, star, circle, line.");
         module.def("node_types", []() {
                        const jitnodes::NodeRegistry& registry = jitnodes::NodeRegistry::instance();
                        const std::vector<std::string> assets = registry.assetNames();

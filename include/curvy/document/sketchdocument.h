@@ -565,7 +565,7 @@ namespace curvy {
         // merge, as one undo step. Returns the last node of the chain. Throws when `object` is not a layer or group or the points do
         // not fit the primitive.
         NodeRef addPath(const NodeRef& object, const std::vector<PathPoint>& points, bool closed, bool cubic, const PathLook& look, const std::string& name = "");
-        // Adds a generator of the shape types (shapeTypes: rect, ellipse, polygon, star, circle) with `params` set, a fill and/or stroke after it
+        // Adds a generator of the shape types (shapeTypes: rect, ellipse, polygon, star, circle, line) with `params` set, a fill and/or stroke after it
         // (appendLook), in a shape object on top of `object`'s merge, as one undo step "Add <title>" (shapeTitle). The generator is named `name`, else
         // after its type ("rect1"). Returns the last node of the chain. Throws std::runtime_error, changing nothing, when `object` is not a layer or
         // group, the type is not a shape type, or a parameter is not one of the generator's floats.

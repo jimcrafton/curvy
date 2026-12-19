@@ -1328,13 +1328,13 @@ namespace curvy {
     }
 
     const std::vector<std::string>& shapeTypes() {
-        static const std::vector<std::string> types = {"rect", "ellipse", "polygon", "star", "circle"};
+        static const std::vector<std::string> types = {"rect", "ellipse", "polygon", "star", "circle", "line"};
         return types;
     }
 
     std::string shapeTitle(const std::string& type) {
         static const std::map<std::string, std::string> titles = {
-            {"rect", "Rectangle"}, {"ellipse", "Ellipse"}, {"polygon", "Polygon"}, {"star", "Star"}, {"circle", "Circle"}};
+            {"rect", "Rectangle"}, {"ellipse", "Ellipse"}, {"polygon", "Polygon"}, {"star", "Star"}, {"circle", "Circle"}, {"line", "Line"}};
         const auto found = titles.find(type);
         return found == titles.end() ? std::string() : found->second;
     }
@@ -1387,7 +1387,7 @@ namespace curvy {
     NodeRef SketchDocument::convertToPath(const NodeRef& node) {
         const NodeRef generator = shapeGenerator(node);
         if (!generator.valid()) {
-            throw std::runtime_error("only a rect, ellipse, polygon, star or circle shape becomes a path");
+            throw std::runtime_error("only a rect, ellipse, polygon, star, circle or line shape becomes a path");
         }
         const jitnodes::GeometryHandle made = cook(generator);
         if (!made || made->primitiveCount() != 1) {

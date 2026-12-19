@@ -948,16 +948,23 @@ TEST(ScriptModule, shapesAreLiveGeneratorsAndToPathMakesTheirPointsEditable) {
                               "try:\n"
                               "    layer.add_shape('blob')\n"
                               "except RuntimeError as e:\n"
-                              "    print('refused', e)\n");
+                              "    print('refused', e)\n"
+                              "l = layer.add_line(0, 0, 30, 40, name='Edge')\n"
+                              "g = doc.shape_node(l)\n"
+                              "print(g.type_name(), g.name(), doc.points(l), doc.fill(l), doc.stroke(l) is not None, doc.is_closed(l))\n"
+                              "doc.to_path(l)\n"
+                              "print(doc.shape_node(l).type_name(), doc.points(l), doc.is_closed(l))\n");
     ASSERT_TRUE(result.ok) << result.error;
-    EXPECT_EQ(result.output, "['rect', 'ellipse', 'polygon', 'star', 'circle']\n"
+    EXPECT_EQ(result.output, "['rect', 'ellipse', 'polygon', 'star', 'circle', 'line']\n"
                              "rect None 24\n"
                              "24\n"
                              "Spark_geo 84\n"
                              "[100.0, 80.0]\n"
                              "refused True\n"
                              "geometry (1.0, 1.0) True\n"
-                             "refused 'blob' is not a shape type\n");
+                             "refused 'blob' is not a shape type\n"
+                             "line Edge_geo [(0.0, 0.0), (30.0, 40.0)] None True False\n"
+                             "geometry [(0.0, 0.0), (30.0, 40.0)] False\n");
 }
 
 TEST(ScriptModule, curvedShapesAreCubicAndTheCountsAreChecked) {

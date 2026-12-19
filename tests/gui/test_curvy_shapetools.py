@@ -1,6 +1,8 @@
 r"""GUI check of the Rectangle and Ellipse tools (TC-14) with the real mouse and keyboard: R and E pick them on the canvas, a drag draws a live
 shape that shows in the Outline panel as Rectangle1, Ellipse1 ..., Shift keeps it square, Alt grows it from the press, the press snaps to a trace
-rectangle's corner, two can be drawn in a row, and Ctrl+Z takes the last one away.
+rectangle's corner, two can be drawn in a row, and Ctrl+Z takes the last one away. TC-15: Y, Shift+Y and \ pick the Polygon, Star and Line
+tools; the polygon and star drag from the centre (Shift upright), the line from end to end (Shift on 45 degrees, stroke only); Up / Down
+while dragging a star change its points for the next star too; Ctrl+Z takes each away.
 
     python tests\gui\test_curvy_shapetools.py --exe out\build\x64-release\curvy.exe
 
@@ -20,6 +22,9 @@ from test_curvy_keyboard import KeyboardCase
 
 VK_SHIFT = 0x10
 VK_ALT = 0x12
+VK_UP = 0x26
+VK_DOWN = 0x28
+VK_BACKSLASH = 0xDC
 
 
 class ShapeTools(KeyboardCase):
@@ -128,6 +133,99 @@ class ShapeTools(KeyboardCase):
         x, y = self.params(0, "x", "y")
         self.assertAlmostEqual(200.0, x, delta=0.01, msg="snapped onto the corner")
         self.assertAlmostEqual(180.0, y, delta=0.01)
+
+    def drag_pressing(self, keys, start, end, steps=12):
+        """A drag that presses the virtual keys `keys` (one after another) halfway, with the button held."""
+        app = self.app
+        app.bring_to_front()
+        app._require_ours_at(start)
+        app._move_to(start)
+        app._send([app._mouse(w.MOUSEEVENTF_LEFTDOWN)])
+        for i in range(1, steps + 1):
+            app._move_to((start[0] + (end[0] - start[0]) * i // steps, start[1] + (end[1] - start[1]) * i // steps))
+            app.wait_idle()
+            if i == steps // 2:
+                for vk in keys:
+                    app._send([app._key(vk), app._key(vk, up=True)])
+                    app.wait_idle()
+        app._send([app._mouse(w.MOUSEEVENTF_LEFTUP)])
+        app.wait_idle()
+
+    def test_y_shift_y_and_backslash_draw_a_polygon_a_star_and_a_line_that_undo(self):
+        self.choose("y", "Polygon")
+        self.app.drag(self.screen(200, 200), self.screen(260, 200), steps=12)
+        self.app.wait_idle()
+        cx, cy, radius, rotation = self.params(0, "cx", "cy", "radius", "rotation")
+        self.assertAlmostEqual(200.0, cx, delta=1.5, msg="the press is the centre")
+        self.assertAlmostEqual(200.0, cy, delta=1.5)
+        self.assertAlmostEqual(60.0, radius, delta=1.5)
+        self.assertAlmostEqual(90.0, rotation, delta=2.0, msg="the first corner points at the pointer, to the right")
+        self.assertEqual("Add Polygon", self.read("doc.undo_description"))
+
+        self.choose("shift+y", "Star")
+        self.app.drag(self.screen(400, 200), self.screen(400, 150), steps=12)
+        self.app.wait_idle()
+        outer, rotation = self.params(1, "outer", "rotation")
+        self.assertAlmostEqual(50.0, outer, delta=1.5)
+        self.assertAlmostEqual(0.0, rotation, delta=2.0, msg="dragged straight up: a tip straight up")
+        self.assertEqual("Add Star", self.read("doc.undo_description"))
+
+        self.choose(VK_BACKSLASH, "Line")
+        self.app.drag(self.screen(100, 350), self.screen(220, 380), steps=12)
+        self.app.wait_idle()
+        x1, y1, x2, y2 = self.params(2, "x1", "y1", "x2", "y2")
+        self.assertAlmostEqual(100.0, x1, delta=1.5)
+        self.assertAlmostEqual(350.0, y1, delta=1.5)
+        self.assertAlmostEqual(220.0, x2, delta=1.5)
+        self.assertAlmostEqual(380.0, y2, delta=1.5)
+        self.assertEqual("Add Line", self.read("doc.undo_description"))
+        self.assertEqual("True", self.read("doc.fill(doc.layers[0].items[2]) is None and doc.stroke(doc.layers[0].items[2]) is not None"),
+                         "a line is stroke only")
+        self.app.wait_until(lambda: any("Line1" in n for n in self.outline_names()), "Line1 in the Outline")
+        names = self.outline_names()
+        self.assertTrue(any("Polygon1" in n for n in names), names)
+        self.assertTrue(any("Star1" in n for n in names), names)
+        self.assertEqual("Line", self.hint_tool(), "the tool stays current")
+
+        for left in (2, 1, 0):
+            self.undo()
+            self.assertEqual(left, self.item_count())
+
+    def test_shift_keeps_the_polygon_and_star_upright_and_the_line_on_45_degrees(self):
+        self.choose("y", "Polygon")
+        self.drag_holding(VK_SHIFT, self.screen(200, 200), self.screen(250, 230))
+        radius, rotation = self.params(0, "radius", "rotation")
+        self.assertAlmostEqual(0.0, rotation, delta=0.01, msg="upright")
+        self.assertAlmostEqual((50.0 ** 2 + 30.0 ** 2) ** 0.5, radius, delta=1.5)
+
+        self.choose("shift+y", "Star")
+        self.drag_holding(VK_SHIFT, self.screen(400, 200), self.screen(440, 240))
+        (rotation,) = self.params(1, "rotation")
+        self.assertAlmostEqual(0.0, rotation, delta=0.01)
+
+        self.choose(VK_BACKSLASH, "Line")
+        self.drag_holding(VK_SHIFT, self.screen(100, 350), self.screen(200, 362))
+        x2, y2 = self.params(2, "x2", "y2")
+        self.assertAlmostEqual(350.0, y2, delta=0.5, msg="nearly level is level")
+        self.assertAlmostEqual(200.0, x2, delta=1.5)
+        self.drag_holding(VK_SHIFT, self.screen(100, 450), self.screen(170, 512))
+        x1, y1, x2, y2 = self.params(3, "x1", "y1", "x2", "y2")
+        self.assertAlmostEqual(x2 - x1, y2 - y1, delta=0.5, msg="on the 45-degree ray")
+
+    def test_up_and_down_while_dragging_a_star_change_its_points_and_the_next_star_keeps_them(self):
+        self.choose("shift+y", "Star")
+        self.app.drag(self.screen(200, 200), self.screen(200, 150), steps=12)
+        self.app.wait_idle()
+        (before,) = self.params(0, "points")
+        self.drag_pressing([VK_UP, VK_UP, VK_UP, VK_DOWN], self.screen(400, 200), self.screen(400, 150))
+        (points,) = self.params(1, "points")
+        self.assertEqual(before + 2, points)
+        self.assertEqual(2, self.item_count(), "the arrows did not nudge the shape the drag will make, nor the one before")
+        x0 = self.params(0, "cx")[0]
+        self.assertAlmostEqual(200.0, x0, delta=1.5, msg="the first star did not move")
+        self.app.drag(self.screen(300, 350), self.screen(300, 300), steps=12)
+        self.app.wait_idle()
+        self.assertEqual(points, self.params(2, "points")[0], "kept for the next star")
 
     def test_two_in_a_row_and_ctrl_z_takes_the_last_away(self):
         self.choose("r", "Rectangle")

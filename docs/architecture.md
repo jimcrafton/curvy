@@ -170,11 +170,14 @@ mark's drag (begin / preview / commit, "Move Pivot") and its double-click (`cent
 Which transform a selected node means is `SketchDocument::transformItemOf`: a layer or group is its own transform, any node of a
 shape's chain is the shape; the Select tool shows the marks of those items only.
 
-The tools that drag out a box derive from `BoxDragTool` (`ui/tools/boxdragtool.h`): it owns the gesture (press, the snapped corners,
-Shift square, Alt from the centre, Ctrl no snapping, Esc, the drag threshold and the smallest side) and the snap mark, and asks its
-subclass for the box space (`boxSpace`), what a finished box does (`finishBox`) and how the preview is drawn (`paintBox`).
-`TraceRectTool` / `TraceEllipseTool` add a trace item. `ShapeTool` (TC-14) is configured by a `ShapeKind` (id, title, generator type, the
-box to parameters, the preview outline, the options; `rectangleShape()`, `ellipseShape()`): its box space is the drawing target's content
+The tools that drag out a shape derive from `BoxDragTool` (`ui/tools/boxdragtool.h`): it owns the gesture (press, the snapped ends, Ctrl
+no snapping, Esc, the drag threshold and the smallest size) and the snap mark for one of three `DragGesture`s: `box` (Shift square, Alt
+from the centre: `dragBox(span)`), `centre` (from the centre out) and `segment` (end to end, Shift on 45-degree steps). With Shift the pointer
+snaps only on the locked line. It hands the subclass a `DragSpan` (press, pointer, keys, in the box space) and asks for the box space
+(`boxSpace`), what a finished drag does (`finishDrag`; for a box `finishBox`) and how the preview is drawn (`paintDrag`; `paintBox`).
+`TraceRectTool` / `TraceEllipseTool` add a trace item. `ShapeTool` (TC-14, TC-15) is configured by a `ShapeKind` (id, title, generator
+type, gesture, the span to parameters, the preview outline, the options, the count Up / Down change while dragging, stroke only;
+`rectangleShape()`, `ellipseShape()`, `polygonShape()`, `starShape()`, `lineShape()`): its box space is the drawing target's content
 space (`SketchDocument::drawingTarget(selection, false)`, `contentToDocument`), so a box drawn in a turned layer is a box of that layer's
 axes and the preview, drawn through the same matrix, is what is added. Release: `addShape` into `drawingTarget(selection)`, a layer made
 for it merged into the one step ("Add Rectangle"); the shape is selected and the tool stays.

@@ -71,7 +71,7 @@ TEST_F(RingsControllerTest, escapeAndSpaceCloseTheRingAndHandTheKeyboardBack) {
 }
 
 TEST_F(RingsControllerTest, aSlotThatCannotRunIsRefused) {
-    EXPECT_FALSE(controller().menu().commandEnabled("tool.polygon"));
+    EXPECT_FALSE(controller().menu().commandEnabled("tool.text"));
     EXPECT_TRUE(controller().menu().commandEnabled("ring.view"));
 }
 

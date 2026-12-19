@@ -323,6 +323,8 @@ namespace curvy {
                 polygonSides = defaults.polygonSides;
                 starPoints = defaults.starPoints;
                 cornerRadius = defaults.cornerRadius;
+                polygonCornerRadius = defaults.polygonCornerRadius;
+                starCornerRadius = defaults.starCornerRadius;
                 starInner = defaults.starInner;
                 pencilSmoothing = defaults.pencilSmoothing;
                 pencilInputAsset = defaults.pencilInputAsset;
@@ -431,6 +433,8 @@ namespace curvy {
         number("polygonSides", polygonSides);
         number("starPoints", starPoints);
         number("cornerRadius", cornerRadius);
+        number("polygonCornerRadius", polygonCornerRadius);
+        number("starCornerRadius", starCornerRadius);
         number("starInner", starInner);
         number("pencilSmoothing", pencilSmoothing);
         text("pencilInputAsset", pencilInputAsset);
@@ -621,9 +625,11 @@ namespace curvy {
             readColor(g, "snapMarkerColor", traceLook.snapColor);
             readReal(g, "snapMarkerSize", traceLook.snapSize, TraceLook::kMinSnapSize, TraceLook::kMaxSnapSize);
             readBool(g, "toolDefaultsInDocument", toolDefaultsInDocument);
-            readInt(g, "polygonSides", polygonSides, 3, 60);
-            readInt(g, "starPoints", starPoints, 3, 40);
+            readInt(g, "polygonSides", polygonSides, 3, 64);
+            readInt(g, "starPoints", starPoints, 3, 64);
             readReal(g, "cornerRadius", cornerRadius, 0.0, 1000.0);
+            readReal(g, "polygonCornerRadius", polygonCornerRadius, 0.0, 1000.0);
+            readReal(g, "starCornerRadius", starCornerRadius, 0.0, 1000.0);
             readInt(g, "starInner", starInner, 10, 90);
             readInt(g, "pencilSmoothing", pencilSmoothing, 0, 100);
             for (auto field : {std::make_pair("pencilInputAsset", &pencilInputAsset), std::make_pair("paintbrushInputAsset", &paintbrushInputAsset),

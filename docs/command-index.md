@@ -4,7 +4,7 @@ The master list of editor commands (the strings `WorkspaceController::runCommand
 renamed, rebound, wired or removed.** Tools are described in `docs/tool-index.md`, the rings in `docs/ring-menus.md`, the planned command
 registry and Keyboard settings page in `docs/actions-plan.md` (tracker AC-01).
 
-Last updated 2026-12-19 (GD-17: `graph.browseNodes.favourites`, Ctrl+B in the node browser, six Add node ring keys changed with the new labels; GD-16: `graph.browseNodes` wired, `graph.browseNodes.<category>`, Ctrl+L in the node browser; before that GD-15: `graph.addAfter` (A), `graph.browseNodes` planned, `ring.nodes` and its category rings; before that GD-14: the `node.add.<type>` family; before that 2026-12-16 DG-39: `select.transformMode` (`` ` ``, canvas), `select.objectMode`, `select.localMode`, `workspace.draw`,
+Last updated 2026-12-19 (TC-15: `tool.polygon` (Y, canvas), `tool.star` (Shift+Y, canvas), `tool.line` (\, canvas), `options.polygon` and `options.star` wired and out of the planned list; GD-17: `graph.browseNodes.favourites`, Ctrl+B in the node browser, six Add node ring keys changed with the new labels; GD-16: `graph.browseNodes` wired, `graph.browseNodes.<category>`, Ctrl+L in the node browser; before that GD-15: `graph.addAfter` (A), `graph.browseNodes` planned, `ring.nodes` and its category rings; before that GD-14: the `node.add.<type>` family; before that 2026-12-16 DG-39: `select.transformMode` (`` ` ``, canvas), `select.objectMode`, `select.localMode`, `workspace.draw`,
 `workspace.animate`; before that 2026-12-14 TC-14: `tool.rect` (R, canvas) and `tool.ellipse` (E, canvas) wired and out of the planned list, `options.rect` added; before that ED-06: `edit.duplicate` repeats a Select tool Alt-drag; before that 2026-12-13 scrub designer stage 3: `scrubs.designer`; stage 1: `scrubs.reload`; before that 2026-12-12 the Outline panel, shell plan S6: `panels.outline`, `outline.newLayer`, `outline.newGroup`, `outline.delete`; before that the colour button, shell plan S3: `card.color` and `card.stroke` wired, `color.swap` (X) added; before that the shell S1/S4 review: `panel.activity`, `panel.preview`, `panel.xsheet` removed, `panels.<id>` expands the panel it shows,
 the Timeline panel is titled "Frame range"; before that the toolbox, shell plan S4: planned `tool.directSelect`, `tool.pen`, `tool.scissors`, `tool.eraser`, `tool.shapeBuilder`,
 `tool.eyedropper`, `tool.lasso`, `tool.artboard`, `tool.rotate`, `tool.scale`, `tool.reflect`, `tool.hand`, `tool.zoom`; before that the top bar, shell plan S1: `app.about`, `panels.<id>`, `panels.resetLayout`, `script.run`, `script.openFolder`; `view.toolbar`, `view.graph`, `view.timeline` are switches now; before that 2026-12-11: `rings.import`, `rings.export` and the Settings dialog's Rings page; `rings.designer`, the user's own `ring.*`, switch commands report on / off to the rings; `rings.resetAll`; before that 2026-12-10: `ring.node`, `rings.reload`, rings from `Resources/rings.json5`, `tool.dimension`, `view.toggleDimensions`). Since 2026-11-22 a command is **wired** when it is registered in `CommandRegistry`
@@ -98,11 +98,11 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `tool.rect` | Rectangle tool (drag a live rectangle; TC-14) | R (canvas); Create ring R; toolbox | wired |
 | `options.rect` | Rectangle options (corner radius for the next rectangle) | command palette | wired |
 | `tool.ellipse` | Ellipse tool (drag a live ellipse; TC-14) | E (canvas); Create ring E; toolbox | wired |
-| `tool.polygon` | Polygon | Create ring P | dimmed |
-| `options.polygon` | Polygon options | Create ring Shift+P | dimmed |
-| `tool.star` | Star | Create ring S | dimmed |
-| `options.star` | Star options | Create ring Shift+S | dimmed |
-| `tool.line` | Line | Create ring L | dimmed |
+| `tool.polygon` | Polygon tool (drag a live polygon from its centre; TC-15) | Y (canvas); Create ring P; toolbox | wired |
+| `options.polygon` | Polygon options (sides and corner radius for the next polygon) | Create ring Shift+P | wired |
+| `tool.star` | Star tool (drag a live star from its centre; TC-15) | Shift+Y (canvas); Create ring S; toolbox | wired |
+| `options.star` | Star options (points, inner % and corner radius for the next star) | Create ring Shift+S | wired |
+| `tool.line` | Line tool (drag a live line from end to end; TC-15) | \ (canvas); Create ring L; toolbox | wired |
 | `tool.pencil` | Freehand | B (canvas); Create ring B | wired |
 | `options.pencil` | Freehand options | Create ring Shift+B | wired |
 | `tool.paintbrush` | Paintbrush (calligraphic nib) | Shift+B (canvas) | wired |

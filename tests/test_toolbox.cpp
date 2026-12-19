@@ -73,10 +73,11 @@ TEST_F(ToolboxTest, everyButtonIsARegisteredToolCommandAndOnlyTheBuiltOnesTakeAC
         EXPECT_EQ(window().toolbox().button(command)->isEnabled(), !entry->planned) << command;
         EXPECT_FALSE(window().toolbox().button(command)->icon().empty()) << command;
     }
-    for (const char* built : {"tool.select", "tool.dimension", "tool.rect", "tool.ellipse", "tool.pencil", "tool.paintbrush", "tool.scatter"}) {
+    for (const char* built : {"tool.select", "tool.dimension", "tool.rect", "tool.ellipse", "tool.polygon", "tool.star", "tool.line", "tool.pencil",
+                              "tool.paintbrush", "tool.scatter"}) {
         EXPECT_TRUE(window().toolbox().button(built)->isEnabled()) << built;
     }
-    for (const char* planned : {"tool.polygon", "tool.pen", "tool.hand", "tool.zoom", "tool.shapeBuilder"}) {
+    for (const char* planned : {"tool.pen", "tool.hand", "tool.zoom", "tool.shapeBuilder"}) {
         EXPECT_FALSE(window().toolbox().button(planned)->isEnabled()) << planned;
     }
 }
@@ -101,42 +102,45 @@ TEST_F(ToolboxTest, aClickChoosesTheToolAndOnlyTheCurrentToolIsMarked) {
 
 TEST_F(ToolboxTest, aPlannedToolTakesNoClickAndItsHintSaysItIsNotBuilt) {
     open();
-    click(*window().toolbox().button("tool.polygon"));
+    click(*window().toolbox().button("tool.pen"));
     EXPECT_EQ(window().tools().current()->id(), "select");
-    EXPECT_EQ(window().toolboxHint("tool.polygon"), "Polygon: not built yet");
+    EXPECT_EQ(window().toolboxHint("tool.pen"), "Pen: not built yet");
     EXPECT_EQ(window().toolboxHint("tool.rect"), "Rectangle (R)");
+    EXPECT_EQ(window().toolboxHint("tool.polygon"), "Polygon (Y)");
+    EXPECT_EQ(window().toolboxHint("tool.star"), "Star (Shift+Y)");
+    EXPECT_EQ(window().toolboxHint("tool.line"), "Line (\\)");
     EXPECT_EQ(window().toolboxHint("tool.select"), "Select tool (V)");
     EXPECT_EQ(window().toolboxHint("tool.paintbrush"), "Paintbrush (Shift+B)");
 }
 
 TEST_F(ToolboxTest, aRealPointerOnAPlannedToolSaysItIsNotBuilt) {
     open();
-    newui::ToolbarButton& polygon = *window().toolbox().button("tool.polygon");
-    ASSERT_FALSE(polygon.isEnabled());
-    const newui::Rect box = polygon.getClientBounds();
-    const newui::Point at = polygon.mapTo(frame_.rootView(), newui::Point(box.left() + box.width() * 0.5f, box.top() + box.height() * 0.5f));
+    newui::ToolbarButton& pen = *window().toolbox().button("tool.pen");
+    ASSERT_FALSE(pen.isEnabled());
+    const newui::Rect box = pen.getClientBounds();
+    const newui::Point at = pen.mapTo(frame_.rootView(), newui::Point(box.left() + box.width() * 0.5f, box.top() + box.height() * 0.5f));
     ::SendMessage(frame_.rootView().windowHandle(), WM_MOUSEMOVE, 0, MAKELPARAM(int(at.x), int(at.y)));
-    EXPECT_EQ(window().workspace().hintKeys(), "Polygon: not built yet");
+    EXPECT_EQ(window().workspace().hintKeys(), "Pen: not built yet");
 }
 
 TEST_F(ToolboxTest, aToolRegisteredLaterLightsUpAndGoesDarkWhenItGoes) {
     open();
-    newui::ToolbarButton& polygon = *window().toolbox().button("tool.polygon");
-    ASSERT_FALSE(polygon.isEnabled());
+    newui::ToolbarButton& pen = *window().toolbox().button("tool.pen");
+    ASSERT_FALSE(pen.isEnabled());
     {
         TestOwner owner;
-        window().commandsController().registry().replace(owner.component(), "tool.polygon", "Polygon", "Tools", [] {});
-        EXPECT_TRUE(polygon.isEnabled()) << "built where the planned one stood";
-        EXPECT_EQ(window().toolboxHint("tool.polygon"), "Polygon");
+        window().commandsController().registry().replace(owner.component(), "tool.pen", "Pen", "Tools", [] {});
+        EXPECT_TRUE(pen.isEnabled()) << "built where the planned one stood";
+        EXPECT_EQ(window().toolboxHint("tool.pen"), "Pen");
     }
-    EXPECT_FALSE(polygon.isEnabled()) << "its owner went, and the command with it";
+    EXPECT_FALSE(pen.isEnabled()) << "its owner went, and the command with it";
 }
 
 TEST_F(ToolboxTest, theHoverLineGoesWhenThePointerLeavesUnlessSomethingElseWasSaidSince) {
     curvy::Toolbox& toolbox = window().toolbox();
-    newui::ToolbarButton& rect = *toolbox.button("tool.polygon");
+    newui::ToolbarButton& rect = *toolbox.button("tool.pen");
     rect.onMouseEntered(rect, newui::Point(), 0, 0);
-    EXPECT_EQ(window().workspace().hintKeys(), "Polygon: not built yet");
+    EXPECT_EQ(window().workspace().hintKeys(), "Pen: not built yet");
     rect.onMouseLeft(rect, newui::Point(), 0, 0);
     EXPECT_EQ(window().workspace().hintKeys(), "");
 

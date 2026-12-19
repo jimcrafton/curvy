@@ -73,7 +73,7 @@ TEST_F(ObjectNodeTest, theObjectsTransformAnimatesAndItsContentsReadItAsParent) 
     const NodeId line = addLineTo(obj, 4.0f);
     obj.setKeyframes("tx", {{0.0, 0.0f, jitnodes::KeyInterp::linear}, {2.0, 20.0f, jitnodes::KeyInterp::linear}});
     obj.setTransformOffset(jitnodes::Matrix2D::translation(1.0, 2.0));
-    obj.network().node(line).setExpression("y", "parent.tx / 10");
+    obj.network().node(line).setExpression("y1", "parent.tx / 10");
     net.setDisplayNode(id);
     net.setTime(1.0);
     const auto geo = net.cookDisplay();

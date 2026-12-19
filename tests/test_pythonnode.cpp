@@ -42,7 +42,7 @@ namespace {
         NodeId addLine(Network& network, int count) {
             const NodeId line = network.addNode("line");
             network.node(line).setFloat("count", static_cast<float>(count));
-            network.node(line).setFloat("length", 10.0f);
+            network.node(line).setFloat("x2", 10.0f);
             return line;
         }
 
