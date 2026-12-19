@@ -1,0 +1,127 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy node browser: favourites (GD-17)</title>
+<!-- GD-17 (docs/add-nodes-plan.md): two ways to show favourite node types in the node browser (card E, docs/mockups/nodeBrowserCard.html).
+     Static, for the owner to pick from; not converted. In both, a favourite is toggled by the star beside the name in the detail pane (or
+     the strip in the tile view), by a right click on a row or tile, or by Ctrl+B in the search field, and kept in the settings like Recent. -->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; background: #2A2A2A; }
+  h2 { font-size: 14px; margin: 0 0 4px 0; }
+  .what { color: #A0A0A0; width: 560px; margin: 0 0 10px 0; line-height: 1.45; }
+  .pair { display: flex; gap: 30px; align-items: flex-start; }
+  .card { display: flex; flex-direction: column; width: 560px; height: 400px; background: #1E1E1E; border: 1px solid #4A4A4A; }
+  .head { display: flex; align-items: center; gap: 6px; height: 34px; padding: 6px; background: #2E2E2E; }
+  .title { font-weight: 700; width: 64px; }
+  .search { flex-grow: 1; height: 22px; background: #121212; border: 1px solid #4A4A4A; padding: 2px 6px; color: #A0A0A0; }
+  .btn { width: 24px; height: 22px; text-align: center; color: #A0A0A0; }
+  .btn.on { background: #3A3D45; color: #F0F0F0; border-radius: 3px; }
+  .recentRow { display: flex; align-items: center; gap: 6px; height: 30px; padding: 4px; }
+  .recentLabel { color: #A0A0A0; font-size: 11px; width: 54px; }
+  .chip { padding: 1px 9px; border-radius: 10px; background: #121212; border: 1px solid #4A4A4A; white-space: nowrap; }
+  .chip.fav { border-color: #C9A227; }
+  .chip.fav::before { content: "\2605  "; color: #F2C94C; }
+  .sep { width: 1px; height: 16px; background: #4A4A4A; }
+  .body { display: flex; flex-grow: 1; }
+  .cats { width: 132px; background: #191919; padding-top: 4px; }
+  .cat { display: flex; justify-content: space-between; padding: 3px 10px; }
+  .cat.on { background: #2F3A4F; }
+  .cat .n { color: #A0A0A0; font-size: 11px; }
+  .cat .star { color: #F2C94C; }
+  .results { flex-grow: 1; padding-top: 4px; }
+  .row { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 10px; }
+  .row.sel { background: #2B2D33; box-shadow: inset 2px 0 #4C8DFF; font-weight: 600; }
+  .ico { width: 20px; height: 20px; border-radius: 4px; }
+  .rowStar { margin-left: auto; color: #F2C94C; }
+  .rowCat { color: #6A6E78; font-size: 11px; }
+  .detail { width: 200px; padding: 10px; background: #191919; display: flex; flex-direction: column; gap: 6px; }
+  .detailIcon { width: 56px; height: 56px; border-radius: 8px; }
+  .nameLine { display: flex; align-items: center; justify-content: space-between; }
+  .name { font-size: 14px; font-weight: 700; }
+  .starBtn { font-size: 16px; color: #F2C94C; }
+  .about { color: #A0A0A0; }
+  .foot { display: flex; gap: 12px; height: 24px; padding: 4px; color: #A0A0A0; }
+  .gen { background: #66bb6a40; } .pat { background: #29b6f640; } .shp { background: #f5a62340; } .dfm { background: #7e57c240; }
+</style>
+</head>
+<body>
+
+<div class="pair">
+  <div>
+    <h2>F1: a Favourites category</h2>
+    <p class="what">Favourites is the second row of the category column, under All, with a star; it lists the starred types in the
+      order they were starred, and Tab reaches it like any category. Starred rows show a star at their right. The Recent row stays as it is.
+      The star beside the name in the detail pane switches it.</p>
+    <div class="card">
+      <div class="head"><span class="title">Add node</span><span class="search">Search nodes, assets, descriptions...</span>
+        <span class="btn on">&#9776;</span><span class="btn">&#9638;</span><span class="btn">&#10005;</span></div>
+      <div class="recentRow"><span class="recentLabel">Recent</span>
+        <span class="chip">Circle</span><span class="chip">Scatter</span><span class="chip">Noise</span><span class="chip">Transform</span></div>
+      <div class="body">
+        <div class="cats">
+          <div class="cat"><span>All</span><span class="n">83</span></div>
+          <div class="cat on"><span><span class="star">&#9733;</span> Favourites</span><span class="n">4</span></div>
+          <div class="cat"><span>Shapes</span><span class="n">6</span></div>
+          <div class="cat"><span>Paint</span><span class="n">6</span></div>
+          <div class="cat"><span>Deform</span><span class="n">10</span></div>
+          <div class="cat"><span>Generate</span><span class="n">9</span></div>
+          <div class="cat"><span>Pattern</span><span class="n">12</span></div>
+        </div>
+        <div class="results">
+          <div class="row sel"><span class="ico gen"></span>Scatter<span class="rowCat">Generate</span><span class="rowStar">&#9733;</span></div>
+          <div class="row"><span class="ico pat"></span>Noise<span class="rowCat">Pattern</span><span class="rowStar">&#9733;</span></div>
+          <div class="row"><span class="ico dfm"></span>Twist<span class="rowCat">Deform</span><span class="rowStar">&#9733;</span></div>
+          <div class="row"><span class="ico shp"></span>Star<span class="rowCat">Shapes</span><span class="rowStar">&#9733;</span></div>
+        </div>
+        <div class="detail">
+          <div class="detailIcon gen"></div>
+          <div class="nameLine"><span class="name">Scatter</span><span class="starBtn" title="Favourite (Ctrl+B)">&#9733;</span></div>
+          <div class="about">Random points inside shapes and along lines</div>
+        </div>
+      </div>
+      <div class="foot"><span>Enter adds</span><span>Tab next category</span><span>Ctrl+B favourite</span><span>Ctrl+L list / tiles</span></div>
+    </div>
+  </div>
+
+  <div>
+    <h2>F2: favourites lead the Recent row</h2>
+    <p class="what">No new category: the row under the search shows the favourites first (gold edge and star), then a divider, then the
+      recent types that are not favourites. One click adds, as a Recent chip does now. Starred rows still show a star. Fewer favourites
+      fit (the row is one line), so it suits a handful.</p>
+    <div class="card">
+      <div class="head"><span class="title">Add node</span><span class="search">Search nodes, assets, descriptions...</span>
+        <span class="btn on">&#9776;</span><span class="btn">&#9638;</span><span class="btn">&#10005;</span></div>
+      <div class="recentRow"><span class="recentLabel">Quick</span>
+        <span class="chip fav">Scatter</span><span class="chip fav">Noise</span><span class="chip fav">Twist</span><span class="sep"></span>
+        <span class="chip">Circle</span><span class="chip">Transform</span></div>
+      <div class="body">
+        <div class="cats">
+          <div class="cat on"><span>All</span><span class="n">83</span></div>
+          <div class="cat"><span>Shapes</span><span class="n">6</span></div>
+          <div class="cat"><span>Paint</span><span class="n">6</span></div>
+          <div class="cat"><span>Deform</span><span class="n">10</span></div>
+          <div class="cat"><span>Generate</span><span class="n">9</span></div>
+          <div class="cat"><span>Pattern</span><span class="n">12</span></div>
+        </div>
+        <div class="results">
+          <div class="row"><span class="ico shp"></span>Circle<span class="rowCat">Shapes</span></div>
+          <div class="row"><span class="ico shp"></span>Rectangle<span class="rowCat">Shapes</span></div>
+          <div class="row sel"><span class="ico gen"></span>Scatter<span class="rowCat">Generate</span><span class="rowStar">&#9733;</span></div>
+          <div class="row"><span class="ico pat"></span>Noise<span class="rowCat">Pattern</span><span class="rowStar">&#9733;</span></div>
+          <div class="row"><span class="ico dfm"></span>Transform<span class="rowCat">Deform</span></div>
+        </div>
+        <div class="detail">
+          <div class="detailIcon gen"></div>
+          <div class="nameLine"><span class="name">Scatter</span><span class="starBtn" title="Favourite (Ctrl+B)">&#9733;</span></div>
+          <div class="about">Random points inside shapes and along lines</div>
+        </div>
+      </div>
+      <div class="foot"><span>Enter adds</span><span>Tab next category</span><span>Ctrl+B favourite</span><span>Ctrl+L list / tiles</span></div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
