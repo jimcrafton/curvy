@@ -81,10 +81,16 @@ namespace curvy {
         static std::once_flag once;
         std::call_once(once, [] {
             auto& registry = jitnodes::NodeRegistry::instance();
+            const auto info = [](const char* description) {
+                jitnodes::NodeTypeInfo result;
+                result.description = description;
+                result.author = "curvy";
+                return result;
+            };
             registry.registerType(fillNodeType, [] { return std::make_unique<AppearanceNode>(fillNodeType, AppearanceNode::Kind::Fill); },
-                                  "Fill look: colour, gradient or swatch, opacity");
+                                  info("Fill look: colour, gradient or swatch, opacity"));
             registry.registerType(strokeNodeType, [] { return std::make_unique<AppearanceNode>(strokeNodeType, AppearanceNode::Kind::Stroke); },
-                                  "Stroke look: colour, width, caps, joins and dashes");
+                                  info("Stroke look: colour, width, caps, joins and dashes"));
         });
     }
 

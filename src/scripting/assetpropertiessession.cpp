@@ -42,6 +42,52 @@ namespace curvy {
     void AssetPropertiesSession::setAuthor(const std::string& author) { working_.author = author; }
     void AssetPropertiesSession::setDescription(const std::string& description) { working_.description = description; }
     void AssetPropertiesSession::setHelp(const std::string& help) { working_.help = help; }
+    void AssetPropertiesSession::setIcon(const std::string& icon) { working_.icon = icon; }
+
+    void AssetPropertiesSession::setTags(const std::vector<std::string>& tags) {
+        working_.tags.clear();
+        for (const std::string& tag : tags) {
+            const std::size_t first = tag.find_first_not_of(" \t");
+            if (first == std::string::npos) {
+                continue;
+            }
+            const std::string kept = tag.substr(first, tag.find_last_not_of(" \t") - first + 1);
+            if (std::find(working_.tags.begin(), working_.tags.end(), kept) == working_.tags.end()) {
+                working_.tags.push_back(kept);
+            }
+        }
+    }
+
+    std::string AssetPropertiesSession::tagsText() const {
+        std::string text;
+        for (const std::string& tag : working_.tags) {
+            text += (text.empty() ? "" : ", ") + tag;
+        }
+        return text;
+    }
+
+    void AssetPropertiesSession::setTagsText(const std::string& text) {
+        std::vector<std::string> tags;
+        std::size_t start = 0;
+        while (start <= text.size()) {
+            const std::size_t comma = text.find(',', start);
+            const std::size_t end = comma == std::string::npos ? text.size() : comma;
+            tags.push_back(text.substr(start, end - start));
+            start = end + 1;
+        }
+        setTags(tags);
+    }
+
+    std::string AssetPropertiesSession::datesText() const {
+        if (working_.created.empty() && working_.modified.empty()) {
+            return "Dated when saved";
+        }
+        std::string text = "Created " + (working_.created.empty() ? std::string("-") : working_.created);
+        if (!working_.modified.empty() && working_.modified != working_.created) {
+            text += ", changed " + working_.modified;
+        }
+        return text;
+    }
 
     void AssetPropertiesSession::setInputs(int inputs) {
         working_.inputs = inputs;

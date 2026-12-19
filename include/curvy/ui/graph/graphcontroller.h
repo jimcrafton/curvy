@@ -4,6 +4,7 @@
 #include "curvy/ui/workspace/commandscontroller.h"
 #include "curvy/ui/graph/graphcrumbs.h"
 #include "curvy/ui/graph/graphview.h"
+#include "curvy/ui/graph/nodebrowsercard.h"
 #include "curvy/ui/panels/nodepanel.h"
 #include "curvy/ui/workspace/panelscontroller.h"
 #include "curvy/ui/graph/pointtable.h"
@@ -19,7 +20,9 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace curvy {
 
@@ -50,6 +53,13 @@ namespace curvy {
         // Adds a node of `type` to the network the graph shows, at its add point (GraphView::addPoint), showing the graph first; fires
         // onNodeAdded. False when refused (the status line says why).
         bool addNode(const std::string& type);
+        // GD-16: graph.browseNodes and graph.browseNodes.<category id> for each category of the catalogue (the browser opened on it).
+        void registerBrowseCommands(CommandsController& commands);
+        // Opens the node browser (showing the graph first) with `text` searched and `category` (an id, empty for All) picked, where the
+        // pointer last was over the graph; an add the rings left pending (its point, a wire) is what a choice uses. `recent` fills its
+        // Recent row and `tiles` picks its view.
+        void browseNodes(const std::string& text, const std::string& category, const std::vector<std::string>& recent, bool tiles);
+        NodeBrowserCard& nodeBrowser() { return *browser_; }
 
         bool shown() const { return overlay_->isVisible(); }
         void show(bool show);
@@ -92,6 +102,11 @@ namespace curvy {
         newui::Delegate<GraphController> onShown;
         // A node of this type was added by hand (addNode): the recent list takes it.
         newui::Delegate<GraphController, const std::string&> onNodeAdded;
+        // The node browser was asked for by a command (graph.browseNodes...): the owner opens it with the recent types and the view kept
+        // in the settings (browseNodes).
+        newui::Delegate<GraphController, const std::string&, const std::string&> onBrowseRequested;
+        // The node browser's view was switched: true for tiles.
+        newui::Delegate<GraphController, bool> onBrowserViewChanged;
 
     protected:
         // The data window frees itself once its window is gone (the main window took it down); its table goes with it.
@@ -99,6 +114,7 @@ namespace curvy {
 
     private:
         void buildOverlay();
+        void buildBrowser();
         void buildPointTable();
         void layoutOverlay();
         void connectNodePanel();
@@ -115,6 +131,8 @@ namespace curvy {
         newui::ToolFrame* pointFrame_ = nullptr;   // owned by this
         PointTable* pointTable_ = nullptr;         // the data window's root view owns it
         NodePanel& nodePanel_;   // owned by the root view, made before this
+        NodeBrowserCard* browser_ = nullptr;   // owned by the graph view
+        std::optional<newui::Point> pointer_;  // where the pointer last was over the graph view (its coordinates)
         NodeCatalogue catalogue_;
         std::vector<std::string> addNodeTypes_;   // the types with a node.add.<type> command registered by this
     };

@@ -485,6 +485,110 @@
                     ]
                   },
                   {
+                    type: "SubView",
+                    bounds: {
+                      type: "Rect",
+                      pos: { type: "Point", x: 0, y: 152 },
+                      size: { type: "Size", width: 544, height: 24 }
+                    },
+                    visible: true,
+                    layout: {
+                      type: "FlexLayout",
+                      orientation: "Horizontal",
+                      crossAxisAlignment: "Center",
+                      spacing: 8
+                    },
+                    desiredSize: { type: "Size", width: 544, height: 24 },
+                    desiredSizeOverride: true,
+                    childViews: [
+                      {
+                        type: "Label",
+                        text: "Tags",
+                        textAlignment: "Left",
+                        bounds: {
+                          type: "Rect",
+                          pos: { type: "Point", x: 0, y: 3 },
+                          size: { type: "Size", width: 90, height: 17 }
+                        },
+                        style: {
+                          type: "LabelStyle",
+                          text: "Tags",
+                          wordWrap: true,
+                          font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                          textRole: "MutedText",
+                          textAlignment: "Left"
+                        },
+                        desiredSize: { type: "Size", width: 90, height: 17 },
+                        desiredSizeOverride: true
+                      },
+                      {
+                        type: "TextField",
+                        placeholder: "Words to find it by, separated by commas",
+                        font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                        textRole: "ControlText",
+                        bounds: {
+                          type: "Rect",
+                          pos: { type: "Point", x: 98, y: 1 },
+                          size: { type: "Size", width: 446, height: 22 }
+                        },
+                        name: "typeTags",
+                        layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      }
+                    ]
+                  },
+                  {
+                    type: "SubView",
+                    bounds: {
+                      type: "Rect",
+                      pos: { type: "Point", x: 0, y: 180 },
+                      size: { type: "Size", width: 544, height: 24 }
+                    },
+                    visible: true,
+                    layout: {
+                      type: "FlexLayout",
+                      orientation: "Horizontal",
+                      crossAxisAlignment: "Center",
+                      spacing: 8
+                    },
+                    desiredSize: { type: "Size", width: 544, height: 24 },
+                    desiredSizeOverride: true,
+                    childViews: [
+                      {
+                        type: "Label",
+                        text: "Icon",
+                        textAlignment: "Left",
+                        bounds: {
+                          type: "Rect",
+                          pos: { type: "Point", x: 0, y: 3 },
+                          size: { type: "Size", width: 90, height: 17 }
+                        },
+                        style: {
+                          type: "LabelStyle",
+                          text: "Icon",
+                          wordWrap: true,
+                          font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                          textRole: "MutedText",
+                          textAlignment: "Left"
+                        },
+                        desiredSize: { type: "Size", width: 90, height: 17 },
+                        desiredSizeOverride: true
+                      },
+                      {
+                        type: "TextField",
+                        placeholder: "An icon name (Resources/icons/nodes) or SVG text; empty uses the category's",
+                        font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                        textRole: "ControlText",
+                        bounds: {
+                          type: "Rect",
+                          pos: { type: "Point", x: 98, y: 1 },
+                          size: { type: "Size", width: 446, height: 22 }
+                        },
+                        name: "typeIcon",
+                        layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                      }
+                    ]
+                  },
+                  {
                     type: "Label",
                     text: "NODE",
                     textAlignment: "Left",
@@ -623,6 +727,65 @@
                         style: {
                           type: "LabelStyle",
                           text: "2 (Save writes 3)",
+                          wordWrap: true,
+                          font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                          textRole: "ControlText",
+                          textAlignment: "Left"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    type: "SubView",
+                    bounds: {
+                      type: "Rect",
+                      pos: { type: "Point", x: 0, y: 284 },
+                      size: { type: "Size", width: 544, height: 24 }
+                    },
+                    visible: true,
+                    layout: {
+                      type: "FlexLayout",
+                      orientation: "Horizontal",
+                      crossAxisAlignment: "Center",
+                      spacing: 8
+                    },
+                    desiredSize: { type: "Size", width: 544, height: 24 },
+                    desiredSizeOverride: true,
+                    childViews: [
+                      {
+                        type: "Label",
+                        text: "Dates",
+                        textAlignment: "Left",
+                        bounds: {
+                          type: "Rect",
+                          pos: { type: "Point", x: 0, y: 3 },
+                          size: { type: "Size", width: 90, height: 17 }
+                        },
+                        style: {
+                          type: "LabelStyle",
+                          text: "Dates",
+                          wordWrap: true,
+                          font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                          textRole: "MutedText",
+                          textAlignment: "Left"
+                        },
+                        desiredSize: { type: "Size", width: 90, height: 17 },
+                        desiredSizeOverride: true
+                      },
+                      {
+                        type: "Label",
+                        text: "Created 2026-12-01, changed 2026-12-19",
+                        textAlignment: "Left",
+                        bounds: {
+                          type: "Rect",
+                          pos: { type: "Point", x: 98, y: 3 },
+                          size: { type: "Size", width: 300, height: 17 }
+                        },
+                        name: "datesText",
+                        layoutParams: { type: "FlexLayoutParams", weight: 1 },
+                        style: {
+                          type: "LabelStyle",
+                          text: "Created 2026-12-01, changed 2026-12-19",
                           wordWrap: true,
                           font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                           textRole: "ControlText",

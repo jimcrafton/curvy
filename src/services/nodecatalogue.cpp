@@ -76,6 +76,7 @@ namespace curvy {
                 category.key.clear();
             }
             category.color = text(entry["color"]);
+            category.icon = text(entry["icon"]);
             const json5::value assets = entry["assets"];
             category.assets = assets.is_boolean() && assets.get_bool();
             std::set<std::string> keys;

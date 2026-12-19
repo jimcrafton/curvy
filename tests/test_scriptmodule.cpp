@@ -587,6 +587,23 @@ TEST(ScriptModule, nodeTypesListEveryTypeWithItsDescription) {
     EXPECT_EQ(result.output, "True\nFalse True\nValueError\nc\n");
 }
 
+TEST(ScriptModule, nodeInfoGivesWhatTheBrowserShowsAboutAType) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Info", 100.0f, 100.0f);
+    const auto result = runOn(document, "info = curvy.node_info('circle')\n"
+                                        "print(sorted(info.keys()))\n"
+                                        "print(info['type'], info['author'], info['version'], info['tags'])\n"
+                                        "print(info['description'] == curvy.node_description('circle'))\n"
+                                        "try:\n"
+                                        "    curvy.node_info('noSuchType')\n"
+                                        "except ValueError:\n"
+                                        "    print('ValueError')\n");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "['author', 'created', 'description', 'help', 'icon', 'modified', 'tags', 'type', 'version']\n"
+                             "circle jitnodes 1 []\nTrue\nValueError\n");
+}
+
 TEST(ScriptModule, theTransformModePicksWhatTransformsAndKeysChange) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

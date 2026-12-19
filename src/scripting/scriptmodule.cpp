@@ -3528,6 +3528,26 @@ namespace curvy {
                        }
                        return jitnodes::NodeRegistry::instance().description(type);
                    }, py::arg("type"), "The node type's one-line description, as the node browser shows it ('' when it has none).");
+        module.def("node_info", [](const std::string& type) {
+                       const jitnodes::NodeRegistry& registry = jitnodes::NodeRegistry::instance();
+                       if (!registry.has(type)) {
+                           throw py::value_error("there is no node type '" + type + "'");
+                       }
+                       const jitnodes::NodeTypeInfo info = registry.info(type);
+                       py::dict result;
+                       result["type"] = type;
+                       result["description"] = info.description;
+                       result["icon"] = info.icon;
+                       result["author"] = info.author;
+                       result["version"] = info.version;
+                       result["created"] = info.created;
+                       result["modified"] = info.modified;
+                       result["tags"] = info.tags;
+                       result["help"] = info.help;
+                       return result;
+                   }, py::arg("type"),
+                   "What the node browser shows about a type, as a dict: type, description, icon (an icon name, SVG text or ''), author, version, "
+                   "created and modified ('YYYY-MM-DD' or ''), tags (a list) and help. An asset's come from its definition.");
         module.def("wrangle_functions", []() {
             std::vector<std::tuple<std::string, int>> functions;
             for (const WrangleFunction& function : wrangleFunctions()) {

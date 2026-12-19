@@ -49,6 +49,7 @@ add_library(curvy_core STATIC
     src/ui/workspace/commandpalette.cpp
     src/services/keymap.cpp
     src/services/nodecatalogue.cpp
+    src/services/nodesearch.cpp
     src/services/ringset.cpp
     src/services/ringdesignmodel.cpp
     src/services/scrubset.cpp
@@ -90,6 +91,9 @@ add_library(curvy_core STATIC
     src/ui/widgets/numberscrubber.cpp
     src/ui/widgets/placeholder.cpp
     src/ui/graph/graphview.cpp
+    src/ui/graph/nodebrowsercard.cpp
+    src/ui/graph/nodebrowserviews.cpp
+    src/ui/graph/nodeicons.cpp
     src/ui/graph/pointtable.cpp
     src/document/sketchnodes.cpp
     src/document/rendernode.cpp

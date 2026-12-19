@@ -110,7 +110,9 @@ exception, so a cancel inside a block takes that block back (edits made before i
 GD-14 (docs/add-nodes-plan.md). `node_types()` lists every type `doc.add_node` takes, read from jitnodes' `NodeRegistry` (assets
 included): dicts with `type`, `description` (the one-line text registered with the type, `NodeRegistry::description`; an asset's from its
 definition) and `asset`. `node_description(type)` is that text alone (`''` when the type has none; `ValueError` for an unknown type). The
-Add node browser shows the same text. The editor's catalogue (`Resources/nodes.json5`: categories, labels, hidden types) is not reachable
+Add node browser shows the same text. `node_info(type)` (GD-16) is everything the browser shows about a type, from
+`NodeRegistry::info`: a dict with `type`, `description`, `icon` (an icon name under `Resources/icons/nodes`, SVG text, or `''`), `author`,
+`version`, `created` and `modified` (`'YYYY-MM-DD'` or `''`), `tags` (a list) and `help`; `ValueError` for an unknown type. The editor's catalogue (`Resources/nodes.json5`: categories, labels, hidden types) is not reachable
 from Python yet; its commands are, as `curvy.commands.run("node.add.<type>")`.
 
 ## Shapes, paths and points

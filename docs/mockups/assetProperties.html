@@ -83,9 +83,12 @@
         <div class="row"><span class="cap">Label</span><input id="typeLabel" class="grow" type="text" value="Wobble"></div>
         <div class="row"><span class="cap">Category</span><input id="typeCategory" class="grow" type="text" value="Deform" placeholder="Category"></div>
         <div class="row"><span class="cap">Author</span><input id="typeAuthor" class="grow" type="text" value=""></div>
+        <div class="row"><span class="cap">Tags</span><input id="typeTags" class="grow" type="text" value="" placeholder="Words to find it by, separated by commas"></div>
+        <div class="row"><span class="cap">Icon</span><input id="typeIcon" class="grow" type="text" value="" placeholder="An icon name (Resources/icons/nodes) or SVG text; empty uses the category's"></div>
         <span class="sectionLabel">NODE</span>
         <div class="row"><span class="cap">Inputs</span><input id="inputCount" class="field" type="text" value="1"><span class="unit">0 to 16</span></div>
         <div class="row"><span class="cap">Version</span><span id="versionText">2 (Save writes 3)</span></div>
+        <div class="row"><span class="cap">Dates</span><span id="datesText" class="grow">Created 2026-12-01, changed 2026-12-19</span></div>
       </div>
 
       <div id="pageParameters" class="page">
@@ -184,10 +187,11 @@ amount: how far; speed: how fast it animates.</textarea>
   function blankDefinition() {
     setText('propsTitle', 'New asset');
     setText('propsKind', 'not saved yet');
-    ['typeName', 'typeLabel', 'typeAuthor', 'paramName', 'paramLabel', 'paramMin', 'paramMax', 'paramGroup', 'paramTooltip', 'helpSummary', 'helpText'].forEach(function (id) { setValue(id, ''); });
+    ['typeName', 'typeLabel', 'typeAuthor', 'typeTags', 'typeIcon', 'paramName', 'paramLabel', 'paramMin', 'paramMax', 'paramGroup', 'paramTooltip', 'helpSummary', 'helpText'].forEach(function (id) { setValue(id, ''); });
     setValue('inputCount', '0');
     setValue('paramDefault', '');
     setText('versionText', '1 (new)');
+    setText('datesText', 'Dated when saved');
     document.querySelectorAll('.paramRow').forEach(function (row) { row.remove(); });
     document.querySelectorAll('.fileRow').forEach(function (row) { row.remove(); });
     setText('contentsInfo', 'Empty: no nodes yet. Save creates the asset; then Add it to a graph and press Edit to build the contents.');

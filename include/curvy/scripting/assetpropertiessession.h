@@ -52,6 +52,15 @@ namespace curvy {
         void setDescription(const std::string& description);
         void setHelp(const std::string& help);
         void setInputs(int inputs);
+        // GD-16: what the node browser shows and searches. Tags are kept trimmed, without empty or repeated ones.
+        void setTags(const std::vector<std::string>& tags);
+        // The tags as the dialog's field shows them ("noise, organic"), and the field's text read back (split at commas).
+        std::string tagsText() const;
+        void setTagsText(const std::string& text);
+        // An icon name under Resources/icons/nodes, or SVG text; empty uses the type's or its category's.
+        void setIcon(const std::string& icon);
+        // "Created 2026-12-01, changed 2026-12-19"; "Dated when saved" for a definition that has no dates yet.
+        std::string datesText() const;
         // The type names of the library's categories, for the dropdown.
         static std::vector<std::string> knownCategories();
 

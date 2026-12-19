@@ -178,6 +178,8 @@ namespace curvy::assetpropsdialog {
             text("typeLabel", [this] { return state_.working().label; }, [this](const std::string& v) { state_.setLabel(v); });
             text("typeCategory", [this] { return state_.working().category; }, [this](const std::string& v) { state_.setCategory(v); });
             text("typeAuthor", [this] { return state_.working().author; }, [this](const std::string& v) { state_.setAuthor(v); });
+            text("typeTags", [this] { return state_.tagsText(); }, [this](const std::string& v) { state_.setTagsText(v); });
+            text("typeIcon", [this] { return state_.working().icon; }, [this](const std::string& v) { state_.setIcon(v); });
             text("helpSummary", [this] { return state_.working().description; }, [this](const std::string& v) { state_.setDescription(v); });
             text("inputCount", [this] { return std::to_string(state_.working().inputs); },
                  [this](const std::string& v) {
@@ -277,6 +279,7 @@ namespace curvy::assetpropsdialog {
                                       ? "asset, version " + std::to_string(working.version)
                                       : std::string("not saved yet"));
             setLabel("versionText", state_.versionText());
+            setLabel("datesText", state_.datesText());
             const std::size_t nodes = state_.nodeCount();
             setLabel("contentsInfo", nodes == 0 ? std::string("Empty: no nodes yet. Create it, then add it to a graph and press Edit to build the contents.")
                                                 : std::to_string(nodes) + " nodes. Instances cannot be entered.");

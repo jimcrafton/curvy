@@ -574,6 +574,38 @@ TEST_F(AssetDialogTest, aBlankDialogNeedsANameAndCreatesTheAsset) {
     EXPECT_EQ(closedCancel_, 1);
 }
 
+TEST_F(AssetDialogTest, tagsAndIconReachTheNodeBrowsersInfoAndTheDatesAreShown) {
+    open(curvy::AssetPropertiesSession::blank());
+    EXPECT_EQ(find<newui::Label>("datesText")->text(), "Dated when saved");
+    type("typeName", "adTestTags");
+    names_.push_back("adTestTags");
+    type("typeTags", "noise,  organic , noise,,");
+    type("typeIcon", "wave");
+    EXPECT_EQ(state_->working().tags, (std::vector<std::string>{"noise", "organic"})) << "trimmed, no empty or repeated tags";
+    EXPECT_EQ(state_->tagsText(), "noise, organic");
+    EXPECT_EQ(state_->working().icon, "wave");
+    EXPECT_EQ(ui_->footerText(), "Unsaved changes");
+
+    click("propsApply");
+    const jitnodes::NodeTypeInfo info = jitnodes::NodeRegistry::instance().info("adTestTags");
+    EXPECT_EQ(info.tags, (std::vector<std::string>{"noise", "organic"}));
+    EXPECT_EQ(info.icon, "wave");
+    EXPECT_EQ(textOf("typeTags"), "noise, organic") << "Apply shows the tags as they were kept";
+
+    type("typeTags", "other");
+    click("propsRevert");
+    EXPECT_EQ(textOf("typeTags"), "noise, organic");
+
+    jitnodes::AssetDefinition dated = state_->working();
+    dated.created = "2026-12-01";
+    dated.modified = "2026-12-19";
+    EXPECT_EQ(curvy::AssetPropertiesSession(dated, curvy::AssetPropertiesSession::Kind::asset).datesText(),
+              "Created 2026-12-01, changed 2026-12-19");
+    dated.modified = dated.created;
+    EXPECT_EQ(curvy::AssetPropertiesSession(dated, curvy::AssetPropertiesSession::Kind::asset).datesText(), "Created 2026-12-01");
+    click("propsCancel");
+}
+
 TEST_F(AssetDialogTest, saveAsksForTheFileWritesItAndClosesTheDialog) {
     open(curvy::AssetPropertiesSession::blank());
     type("typeName", "adTestSave");

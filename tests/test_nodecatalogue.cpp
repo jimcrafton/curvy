@@ -122,6 +122,7 @@ TEST(NodeCatalogue, checkReportsUnknownTypesAndListsTheUncataloguedAsOther) {
 
 TEST(NodeCatalogue, theShippedFileCataloguesOrHidesEveryRegisteredType) {
     curvytest::sharedConsole();   // registers the python node, as the app's console does before the window loads
+    const jitnodes::Network first(1);   // the first network registers jitnodes' built-in types; a test run alone may have made none yet
     curvy::registerAppearanceNodes();
     curvy::registerObjectNodes();
     curvy::registerRenderNode();

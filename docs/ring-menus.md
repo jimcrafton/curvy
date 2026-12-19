@@ -585,9 +585,11 @@ the Select by panel stays the only place with the property list. `ring.select` i
   `GraphDocument::addGraphNodeAt`, which adds, places and wires in one undo step. A node that takes no input is added unwired.
 - Esc, a press outside the ring (`RadialMenu::onCancelled`) or a slot that runs anything but another ring forgets the pending add.
 - `ring.nodes.assets` is `dynamic: "assets"`: `RingsController::showRing` adds its slots when it opens (`fillAssetSlots`: recent assets
-  from Settings `recentNodes` first, then by name, up to eleven, then More... -> `graph.browseNodes`). `dynamic` is the one small
+  from Settings `recentNodes` first, then by name, up to eleven, then More... -> `graph.browseNodes.assets`). `dynamic` is the one small
   `RingSet` feature for this; an unknown kind is a load warning, and such a ring is not warned about for having no built slot.
-- `graph.browseNodes` (the hub of `ring.nodes`, and More...) is a planned command until the browser (GD-16).
+- `graph.browseNodes` (the hub of `ring.nodes`) and `graph.browseNodes.assets` (More...) open the node browser (GD-16). A letter that is
+  no slot's key while a `ring.nodes*` ring is open closes the ring and opens the browser searching for it, keeping the pending add
+  (`RingsController::onBrowseTyped`).
 
 ## The timeline ring (built 2026-12-02, AN-15 stage 4)
 

@@ -219,6 +219,13 @@ namespace curvy {
             settings_.addRecentNode(type);
             saveSettings();
         });
+        listen(graph_->onBrowseRequested, [this](const std::string& text, const std::string& category) {
+            graph_->browseNodes(text, category, settings_.recentNodes, settings_.nodeBrowserTiles);
+        });
+        listen(graph_->onBrowserViewChanged, [this](bool tiles) {
+            settings_.nodeBrowserTiles = tiles;
+            saveSettings();
+        });
     }
 
     void WorkspaceController::createScriptingController() {
@@ -258,6 +265,9 @@ namespace curvy {
         listen(graph_->onPointerReleased, [this](const Point& pt, std::uint32_t buttons, std::uint32_t keys) { input_->mouseReleased(pt, buttons, keys); });
         listen(input_->onFocusReleased, [this]() { focusCanvas(); });
         listen(rings_->onCommandDone, [this]() { focusSurface(); });
+        listen(rings_->onBrowseTyped, [this](const std::string& letter) {
+            graph_->browseNodes(letter, std::string(), settings_.recentNodes, settings_.nodeBrowserTiles);
+        });
         listen(rings_->onUnitsChanged, [this]() { documentPanel_->refresh(); });
     }
 
@@ -1031,6 +1041,7 @@ namespace curvy {
         graph_->registerNodeCommands(*commands_);
         graph_->loadNodeCatalogue(*commands_, activity_->log());
         graph_->registerAddNodeCommands(*commands_);
+        graph_->registerBrowseCommands(*commands_);
 
         timeline_->registerCommands(commands_->registry());
         color_->registerCommands(commands_->registry());

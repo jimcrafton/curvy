@@ -9,6 +9,7 @@
 #include <newui/keyboard_constants.h>
 #include <newui/rootview.h>
 
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -269,8 +270,8 @@ namespace curvy {
         connect(menu_->onCommand, [this](RadialMenu&, const std::string& command) {
             context_.model.setRing(std::string());
             commands_.run(command);
-            if (!menu_->isOpen()) {
-                graph_.cancelAdd();   // a pending add lasts while one ring leads to the next; addNode used it up already
+            if (!menu_->isOpen() && command.rfind("graph.browseNodes", 0) != 0) {
+                graph_.cancelAdd();   // a pending add lasts while one ring leads to the next (or to the node browser); addNode used it up already
             }
             if (command != "graph.rename") {   // the name field keeps the keyboard
                 onCommandDone(*this);
@@ -288,7 +289,7 @@ namespace curvy {
         RadialRing shown = ring;
         shown.title = fillTitle(ring.title);
         if (shown.dynamic == "assets") {
-            fillAssetSlots(shown, jitnodes::NodeRegistry::instance().assetNames(), context_.settings.recentNodes, "graph.browseNodes");
+            fillAssetSlots(shown, jitnodes::NodeRegistry::instance().assetNames(), context_.settings.recentNodes, "graph.browseNodes.assets");
         }
         fillSlots(shown);
         openedAt_ = at;
@@ -477,7 +478,14 @@ namespace curvy {
             context_.model.say("Ring closed");
             refocus();
         } else {
-            menu_->handleKey(keyName(vk), shift);
+            const std::string key = keyName(vk);
+            const bool addNodeRing = menu_->isOpen() && menu_->ring().id.rfind("ring.nodes", 0) == 0;
+            if (!menu_->handleKey(key, shift) && addNodeRing && key.size() == 1 && std::isalpha(static_cast<unsigned char>(key[0]))) {
+                // A letter no slot has: the node browser, searching for it; the add the ring left pending stays for it.
+                menu_->close();
+                context_.model.setRing(std::string());
+                onBrowseTyped(*this, std::string(1, char(std::tolower(static_cast<unsigned char>(key[0])))));
+            }
         }
     }
 

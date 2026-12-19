@@ -3,11 +3,12 @@
 // not here: a category there replaces the one with the same id (or is added), and a `hidden` list there replaces this one.
 // A node's label defaults to its type name; its description comes from the node type (jitnodes NodeRegistry::description).
 // A registered type in no category and not hidden is listed under "Other" in the browser. `assets: true` marks the category that holds
-// the installed assets, filled from the asset library.
+// the installed assets, filled from the asset library. `icon` names the picture (Resources/icons/nodes/<icon>.svg) its nodes show when
+// they have none of their own (a node's own is Resources/icons/nodes/<type>.svg, or an asset's definition's icon).
 {
   version: 1,
   categories: [
-    { id: "shapes", label: "Shapes", key: "S", color: "#f5a623", nodes: [
+    { id: "shapes", label: "Shapes", key: "S", color: "#f5a623", icon: "star", nodes: [
       { type: "circle", key: "C" },
       { type: "rect", key: "R" },
       { type: "ellipse", key: "E" },
@@ -15,7 +16,7 @@
       { type: "star", key: "S" },
       { type: "line", key: "L" },
     ] },
-    { id: "paint", label: "Paint", key: "P", color: "#e05d8a", nodes: [
+    { id: "paint", label: "Paint", key: "P", color: "#e05d8a", icon: "curvyStroke", nodes: [
       { type: "curvyFill", label: "Fill", key: "F" },
       { type: "curvyStroke", label: "Stroke", key: "S" },
       { type: "calligraphy", key: "C" },
@@ -23,7 +24,7 @@
       { type: "strokeClean", key: "N" },
       { type: "pathMotion", key: "M" },
     ] },
-    { id: "deform", label: "Deform", key: "D", color: "#7e57c2", nodes: [
+    { id: "deform", label: "Deform", key: "D", color: "#7e57c2", icon: "twist", nodes: [
       { type: "transform", key: "T" },
       { type: "shapeTransform", key: "H" },
       { type: "twist", key: "W" },
@@ -35,7 +36,7 @@
       { type: "offset", key: "O" },
       { type: "bevel", key: "B" },
     ] },
-    { id: "topology", label: "Topology", key: "T", color: "#26a69a", nodes: [
+    { id: "topology", label: "Topology", key: "T", color: "#26a69a", icon: "copyToPoints", nodes: [
       { type: "resample", key: "R" },
       { type: "subdivide", key: "S" },
       { type: "flatten", key: "F" },
@@ -44,7 +45,7 @@
       { type: "join", key: "J" },
       { type: "sort", key: "O" },
     ] },
-    { id: "generate", label: "Generate", key: "G", color: "#66bb6a", nodes: [
+    { id: "generate", label: "Generate", key: "G", color: "#66bb6a", icon: "scatter", nodes: [
       { type: "generate", key: "G" },
       { type: "scatter", key: "S" },
       { type: "grow", key: "R" },
@@ -55,7 +56,7 @@
       { type: "ribbon", key: "B" },
       { type: "trail", key: "I" },
     ] },
-    { id: "pattern", label: "Pattern", key: "N", color: "#29b6f6", nodes: [
+    { id: "pattern", label: "Pattern", key: "N", color: "#29b6f6", icon: "noise", nodes: [
       { type: "noise", key: "N" },
       { type: "warp", key: "W" },
       { type: "colorRamp", key: "C" },
@@ -69,7 +70,7 @@
       { type: "oscillator", key: "O" },
       { type: "reactionDiffusion", key: "D" },
     ] },
-    { id: "simulate", label: "Simulate", key: "M", color: "#ef5350", nodes: [
+    { id: "simulate", label: "Simulate", key: "M", color: "#ef5350", icon: "particles", nodes: [
       { type: "particles", key: "P" },
       { type: "boids", key: "B" },
       { type: "springs", key: "S" },
@@ -78,7 +79,7 @@
       { type: "solver", key: "O" },
       { type: "foreach", key: "E" },
     ] },
-    { id: "attributes", label: "Attributes", key: "A", color: "#ffca28", nodes: [
+    { id: "attributes", label: "Attributes", key: "A", color: "#ffca28", icon: "attribCreate", nodes: [
       { type: "attribCreate", key: "C" },
       { type: "attribString", key: "S" },
       { type: "groupByString", key: "G" },
@@ -86,7 +87,7 @@
       { type: "wrangle", key: "W" },
       { type: "python", key: "P" },
     ] },
-    { id: "utility", label: "Utility", key: "U", color: "#90a4ae", nodes: [
+    { id: "utility", label: "Utility", key: "U", color: "#90a4ae", icon: "merge", nodes: [
       { type: "merge", key: "M" },
       { type: "mix", key: "X" },
       { type: "switch", key: "S" },
@@ -96,13 +97,13 @@
       { type: "curvyRender", label: "Curvy render", key: "C" },
       { type: "imageOut", key: "I" },
     ] },
-    { id: "files", label: "Files", key: "F", color: "#8d6e63", nodes: [
+    { id: "files", label: "Files", key: "F", color: "#8d6e63", icon: "fileRead", nodes: [
       { type: "geometry", key: "G" },
       { type: "fileRead", key: "R" },
       { type: "fileCache", key: "C" },
       { type: "fileTrail", key: "T" },
     ] },
-    { id: "audio", label: "Audio", key: "O", color: "#ab47bc", nodes: [
+    { id: "audio", label: "Audio", key: "O", color: "#ab47bc", icon: "adsr", nodes: [
       { type: "samplePlayer", key: "P" },
       { type: "voices", key: "V" },
       { type: "adsr", key: "A" },
@@ -112,7 +113,7 @@
       { type: "fbSource", key: "S" },
       { type: "fbSink", key: "K" },
     ] },
-    { id: "assets", label: "Assets", key: "K", color: "#ffb454", assets: true, nodes: [] },
+    { id: "assets", label: "Assets", key: "K", color: "#ffb454", icon: "asset", assets: true, nodes: [] },
   ],
   hidden: ["subnet0", "subnet2", "subnet3", "subnet4", "subnetInput", "curvyProxyRender", "curvyObject"],
 }

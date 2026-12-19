@@ -131,7 +131,7 @@ reaches everything. Rings stay data: nothing about categories is hard-coded in C
 - "Add after" places the node right of the selected one, not at the pointer; the ring opens at the pointer.
 - Insertion happens for the ring opened over a wire (the ring key or a right press); a node added from the command palette is not
   inserted. Dragging an existing node onto a wire is not built (tracker GD-18).
-- `graph.browseNodes` is a planned command until GD-16. The Assets ring's slot keys are the first free letter of each name.
+- `graph.browseNodes` was a planned command until GD-16 (built). The Assets ring's slot keys are the first free letter of each name.
 - Python: `Ring.dynamic` (read only). Tests: `AddNodeTest` (8 new), `RingSet` (2 new, 2 changed), the shipped-ring test above.
   GUI: `tests/gui/test_curvy_addnode.py` (ring key over empty graph then S, C; wire drop then D, T and one undo; Esc after a wire
   drop; the designer shows `ring.nodes` and the empty `ring.nodes.assets`).
@@ -148,6 +148,34 @@ reaches everything. Rings stay data: nothing about categories is hard-coded in C
 - Search order: name starts with the text, then name contains it, then description / category; ties in catalogue order.
 - **Tests:** filtering and order, keys, adding from it (with a pending wire too), More... opens the category. GUI: open from the hub, type
   "sca", Enter adds scatter.
+
+**Built 2026-12-19** (owner picked variation E of `docs/mockups/nodeBrowserVariations.html`: the list of B and the tiles of C in one card
+with a toggle; `docs/mockups/nodeBrowserCard.html` -> `Resources/nodeBrowser.newui`):
+- `NodeBrowserCard` (`ui/graph/nodebrowsercard.h`, a SubView owned by the graph view) with the drawn views of
+  `ui/graph/nodebrowserviews.h` (category column, results as rows or tiles, Recent chips, icon) in the `.newui`'s placeholders. The list
+  view has a detail pane (icon, description, ports from an instance the registry makes, and the type's metadata); the tile view has a
+  strip under the tiles. Ctrl+L or the two buttons switch; Settings `graph.nodeBrowserTiles` keeps the choice.
+- A press picks, a double click or Enter adds, a result dragged out of the card is added where it was let go (onto a wire it inserts).
+  Up / Down move, Left / Right also in the tiles, Tab / Shift+Tab step through All, the categories and Other, Esc closes and forgets the
+  pending add.
+- Commands `graph.browseNodes` and `graph.browseNodes.<category id>`; the Assets ring's More... is `graph.browseNodes.assets`. A letter
+  that is no slot's key in an open `ring.nodes*` ring closes it and opens the browser searching for that letter (the pending add stays).
+- Search (`services/nodesearch.h`, plain values): label or type starts with the text, then contains it, then description, category label
+  or a tag; ties in catalogue order.
+- Node metadata, added in jitnodes for this: `NodeTypeInfo` (description, icon, author, version, created, modified, tags, help) in
+  `NodeRegistry` (`info(type)`); built-in types are authored "jitnodes", curvy's "curvy"; an asset's comes from its definition, which
+  gained `created`, `modified` and `tags` (`AssetLibrary::save` dates it). Icons: `Resources/icons/nodes/<name>.svg`, white, tinted
+  with the category colour; a type's `icon` (a name, or SVG text for an asset), else its type name, else its category's `icon` in
+  `nodes.json5`, else `node.svg` (`ui/graph/nodeicons.h`).
+- Python: `curvy.node_info(type)`.
+- The search field opens with its text selected, so the character of a letter typed in a ring replaces the letter instead of doubling
+  it; while the card is open, `GraphController::focus` gives the keyboard to it (a ring command hands the keyboard back to the graph).
+- Tests: `tests/test_nodebrowser.cpp` (search, keys, toggle, choose with a pending wire, ring typing, category commands); GUI
+  `tests/gui/test_curvy_nodebrowser.py` (hub then "sca" Enter adds scatter; a typed letter then "ave", Ctrl+L, Enter adds wave; Esc).
+- Asset Properties dialog (owner's go-ahead 2026-12-19): Basic page rows Tags (`typeTags`, comma separated, kept trimmed and once
+  each), Icon (`typeIcon`) and Dates (`datesText`, read only: "Dated when saved" until Save dates it). Added by hand to
+  `Resources/assetProperties.newui` (hand-edited past its mockup, so not reconverted) and to `docs/mockups/assetProperties.html`, in
+  step; `AssetPropertiesSession::setTags / tagsText / setTagsText / setIcon / datesText`.
 
 ### GD-17 Polish (after the owner has used it)
 

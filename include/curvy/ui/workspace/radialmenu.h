@@ -21,17 +21,31 @@ namespace curvy {
         constexpr double slotHeight = 34.0;
         constexpr int hub = -1;
         constexpr int outside = -2;
+        // Rings of more than denseCount slots use the dense layout (docs/mockups/ringLayout.html): a larger radius, the side pills pushed
+        // outward into two columns, a long label growing the pill outward, and an even count turned half a slot.
+        constexpr int denseCount = 8;
+        constexpr double denseRadius = 146.0;
+        constexpr double densePush = 36.0;
 
-        // Slot i of n sits at the top for i = 0 and goes clockwise.
+        bool dense(int count);
+        double radiusFor(int count);
+        // The turn a ring is drawn with: its bottomSlot's, else half a slot for a dense ring of an even count, else none.
+        double phaseOf(const RadialRing& ring);
+
+        // Slot i of n has its point on the ring's circle, at the top for i = 0 and going clockwise.
         // `phase` turns the whole ring clockwise by that fraction of a circle.
         newui::Point slotCenter(int index, int count, double phase = 0.0);
-        // The slot nearest to the direction of (dx, dy) from the ring's centre, the hub, or outside.
-        int slotAt(double dx, double dy, int count, double phase = 0.0);
+        // The centre of the slot's pill, `width` wide: on the slot's point, or pushed outward in a dense ring.
+        newui::Point pillCenter(int index, int count, double phase = 0.0, double width = slotWidth);
+        // The slot nearest to the direction of (dx, dy) from the ring's centre, the hub, or outside (past `reachLimit`).
+        int slotAt(double dx, double dy, int count, double phase = 0.0, double reachLimit = reach);
         // Where a slot's option box sits relative to the ring's centre: inside the slot's pill, at its outer end (the left end for a slot on
         // the left side of the ring, the right end otherwise), as in docs/mockups/tooloptions.html.
-        newui::Point optionBoxCenter(int index, int count, double phase = 0.0);
+        newui::Point optionBoxCenter(int index, int count, double phase = 0.0, double width = slotWidth);
         // True when the slot's outer end is its left end.
         bool slotOnLeft(int index, int count, double phase = 0.0);
+        // The pill width for a label `labelWidth` pixels wide: slotWidth, or longer in a dense ring.
+        double pillWidth(int count, double labelWidth);
         constexpr double optionBoxReach = 13.0;   // the box's tap target, a pen-sized circle
     }
 
@@ -48,6 +62,9 @@ namespace curvy {
         bool isOpen() const { return open_; }
         const RadialRing& ring() const { return ring_; }
         int hot() const { return hot_; }
+        const newui::Point& center() const { return center_; }
+        // How far from the centre the pointer still picks a slot: radiallayout::reach, or past the farthest pill of a dense ring.
+        double reachLimit() const { return reach_; }
 
         // Keys while open; returns true when the key was used. With `options` (Shift held) a slot that has options runs its optionsCommand.
         bool handleKey(const std::string& key, bool options = false);
@@ -92,8 +109,14 @@ namespace curvy {
         void choose(int hit, bool options = false);
         int optionBoxAt(const newui::Point& pt) const;
         int hitAt(const newui::Point& pt) const;
+        void measureSlots();
+        double widthOf(int index) const;
 
         RadialRing ring_;
+        double phase_ = 0.0;
+        double reach_ = radiallayout::reach;
+        newui::Point extent_;                   // half the width and height the pills cover around the centre
+        std::vector<double> widths_;
         newui::Point center_;
         newui::Point optionAnchor_;
         bool open_ = false;

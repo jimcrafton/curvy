@@ -18,6 +18,7 @@ namespace curvy {
         std::string label;
         std::string key;
         std::string color;   // "#rrggbb"
+        std::string icon;    // the icon its nodes without one of their own show: Resources/icons/nodes/<icon>.svg
         bool assets = false;   // holds the installed assets (filled from the asset library, not from the file)
         std::vector<NodeCatalogueEntry> nodes;
     };

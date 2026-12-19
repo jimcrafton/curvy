@@ -164,6 +164,8 @@ namespace curvy {
         std::vector<std::string> recentNodes;
         // Puts `type` first in recentNodes (once), dropping the oldest past kRecentNodes.
         void addRecentNode(const std::string& type);
+        // GD-16: the node browser shows icon tiles instead of the list and detail pane (the view it was last switched to); file group graph.
+        bool nodeBrowserTiles = false;
         // How often each tool (by id) was chosen, leaning on recent use: the current tool button's list of the most used (docs/shell-plan.md S2).
         std::map<std::string, double> toolUsage;
         static constexpr double kToolUsageDecay = 0.98;

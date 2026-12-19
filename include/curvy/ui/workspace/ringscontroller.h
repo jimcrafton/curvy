@@ -88,6 +88,9 @@ namespace curvy {
         newui::Delegate<RingsController> onUnitsChanged;
         // The rings changed (ringsChanged ran: a script, the designer, rings.resetAll).
         newui::Delegate<RingsController> onRingsChanged;
+        // A letter no slot of an Add node ring has was typed while it was open (GD-16): the ring closed, keeping its pending add, and the
+        // node browser should open searching for the letter (lower case).
+        newui::Delegate<RingsController, const std::string&> onBrowseTyped;
 
         // The ring designer (rings.designer): a window of its own over the main one, made the first time. It edits a draft of the rings
         // that becomes the rings in use on Save; it starts from them again each time it is shown.

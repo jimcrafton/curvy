@@ -26,8 +26,40 @@ namespace curvy {
         : frame_(frame), canvas_(canvas), document_(document), model_(model), panels_(panels),
           view_(dynamic_cast<GraphView*>(overlay.findView("graphNodes"))), overlay_(&overlay), nodePanel_(nodePanel) {
         buildOverlay();
+        buildBrowser();
         buildPointTable();
         connectNodePanel();
+    }
+
+    void GraphController::buildBrowser() {
+        browser_ = new NodeBrowserCard();
+        view_->addChild(browser_);
+        connect(browser_->onChosen, [this](NodeBrowserCard&, const std::string& type) {
+            browser_->close();
+            if (!addNode(type)) {
+                view_->cancelAdd();
+            }
+            focus();
+            return SyncReturn::Handled;
+        });
+        connect(browser_->onDropped, [this](NodeBrowserCard&, const std::string& type, const Point& at) {
+            browser_->close();
+            view_->beginAdd(view_->graphPointOf(at), view_->wireAt(at));
+            if (!addNode(type)) {
+                view_->cancelAdd();
+            }
+            focus();
+            return SyncReturn::Handled;
+        });
+        connect(browser_->onDismissed, [this](NodeBrowserCard&) {
+            view_->cancelAdd();
+            focus();
+            return SyncReturn::Handled;
+        });
+        connect(browser_->onModeChanged, [this](NodeBrowserCard&, NodeBrowserCard::Mode mode) {
+            onBrowserViewChanged(*this, mode == NodeBrowserCard::Mode::tiles);
+            return SyncReturn::Handled;
+        });
     }
 
     // Resources/graphView.newui (from docs/mockups/graphView.html) lies over the canvas, hidden until the Graph button or Tab shows it.
@@ -84,6 +116,7 @@ namespace curvy {
             return SyncReturn::Handled;
         });
         connect(view_->onMouseMove, [this](View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
+            pointer_ = pt;
             onPointerMoved(*this, view_->mapTo(canvas_, pt), buttons, keys);
             return SyncReturn::Handled;
         });
@@ -262,6 +295,36 @@ namespace curvy {
         return true;
     }
 
+    void GraphController::registerBrowseCommands(CommandsController& commands) {
+        const auto browse = [this, &commands](const std::string& id, const std::string& title, const std::string& category) {
+            if (commands.registry().has(id)) {
+                return;
+            }
+            CommandRegistry::Entry& entry = commands.add(*this, id, title, "Add node", [this, category] { onBrowseRequested(*this, std::string(), category); });
+            entry.enabled = [this] { return model_.documentOpen(); };
+        };
+        browse("graph.browseNodes", "Browse the node types...", std::string());
+        for (const NodeCategory& category : catalogue_.categories()) {
+            browse("graph.browseNodes." + category.id, "Browse the node types: " + category.label + "...", category.id);
+        }
+    }
+
+    void GraphController::browseNodes(const std::string& text, const std::string& category, const std::vector<std::string>& recent, bool tiles) {
+        if (!model_.documentOpen()) {
+            model_.say("Open or start a document first");
+            return;
+        }
+        if (!shown()) {
+            show(true);
+        }
+        browser_->setMode(tiles ? NodeBrowserCard::Mode::tiles : NodeBrowserCard::Mode::list);
+        browser_->open(catalogue_, recent, text, category);
+        const Rect client = view_->getClientBounds();
+        const Point at = pointer_.value_or(Point(client.width() * 0.5f, client.height() * 0.5f));
+        browser_->moveTo(at.x - browser_->bounds().width() * 0.5f, at.y - 40.0f);
+        model_.say("Add node: type to search, Enter adds, Esc closes");
+    }
+
     void GraphController::layoutOverlay() {
         const Rect client = canvas_.getClientBounds();
         const Rect all(0.0f, 0.0f, client.width(), client.height());
@@ -287,6 +350,10 @@ namespace curvy {
         }
         if (!show) {
             pointTable_->hide();
+            if (browser_->isOpen()) {
+                browser_->close();
+                view_->cancelAdd();
+            }
         }
         overlay_->setVisible(show);
         if (show) {
@@ -303,6 +370,10 @@ namespace curvy {
     }
 
     void GraphController::focus() {
+        if (browser_ != nullptr && browser_->isOpen()) {
+            browser_->focusSearch();   // the open browser keeps the keyboard, also when a ring command hands it back to the graph
+            return;
+        }
         if (RootView* root = view_->rootView()) {
             root->setFocusedSubView(view_);
         }

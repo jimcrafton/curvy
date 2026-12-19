@@ -476,6 +476,7 @@ namespace curvy {
             b += b.new_string(type);
         }
         b["recentNodes"] = b.pop();
+        flag("nodeBrowserTiles", nodeBrowserTiles);
         b["graph"] = b.pop();
 
         b.push_object();
@@ -696,6 +697,7 @@ namespace curvy {
                     }
                 }
             }
+            readBool(g, "nodeBrowserTiles", nodeBrowserTiles);
         }
         if (group(root, "nextShape", g)) {
             readLookColor(g, "fill", nextFill);

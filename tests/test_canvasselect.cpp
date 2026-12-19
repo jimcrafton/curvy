@@ -1407,6 +1407,17 @@ TEST_F(RingChoiceTest, aSlotThatIsNotBuiltDoesNothingAndTheRingStaysOpen) {
     EXPECT_EQ(window().tools().current()->id(), "rect") << "the Create ring's R picks the rectangle tool (TC-14)";
 }
 
+TEST_F(RingChoiceTest, theNineSlotCreateRingIsDenseAndReachesItsOuterPills) {
+    ASSERT_EQ(ringAt(400.0, 500.0), "Create");
+    curvy::RadialMenu& menu = window().menu();
+    ASSERT_EQ(menu.ring().slots.size(), 9u);
+    EXPECT_GT(menu.reachLimit(), curvy::radiallayout::reach);
+    const newui::Point pill = curvy::radiallayout::pillCenter(2, 9);
+    const newui::Point outer(menu.center().x + pill.x + float(curvy::radiallayout::slotWidth) * 0.5f - 4.0f, menu.center().y + pill.y);
+    EXPECT_GT(std::hypot(double(outer.x - menu.center().x), double(outer.y - menu.center().y)), curvy::radiallayout::reach);
+    EXPECT_EQ(menu.slotAtPoint(outer), 2) << "the far end of a pushed-out pill still picks its slot";
+}
+
 TEST(RadialLayoutTest, anOptionBoxSitsInsideTheSlotAtItsOuterEnd) {
     const int count = 8;
     for (int i = 0; i < count; ++i) {
@@ -1422,6 +1433,68 @@ TEST(RadialLayoutTest, anOptionBoxSitsInsideTheSlotAtItsOuterEnd) {
     }
     EXPECT_TRUE(curvy::radiallayout::slotOnLeft(6, count)) << "the slot at nine o'clock is on the left";
     EXPECT_FALSE(curvy::radiallayout::slotOnLeft(2, count));
+}
+
+TEST(RadialLayoutTest, aRingOfEightOrFewerKeepsItsLayout) {
+    using namespace curvy::radiallayout;
+    for (int count = 1; count <= denseCount; ++count) {
+        EXPECT_DOUBLE_EQ(radiusFor(count), ringRadius);
+        EXPECT_DOUBLE_EQ(pillWidth(count, 400.0), slotWidth) << "a long label does not grow the pill";
+        for (int i = 0; i < count; ++i) {
+            const newui::Point at = slotCenter(i, count);
+            const newui::Point pill = pillCenter(i, count, 0.0, 300.0);
+            EXPECT_FLOAT_EQ(pill.x, at.x);
+            EXPECT_FLOAT_EQ(pill.y, at.y);
+        }
+    }
+    curvy::RadialRing ring;
+    ring.slots.resize(8);
+    EXPECT_DOUBLE_EQ(phaseOf(ring), 0.0);
+}
+
+TEST(RadialLayoutTest, aDenseRingIsLargerAndAnEvenOneIsTurnedHalfASlot) {
+    using namespace curvy::radiallayout;
+    curvy::RadialRing ring;
+    ring.slots.resize(12);
+    EXPECT_DOUBLE_EQ(radiusFor(12), denseRadius);
+    EXPECT_DOUBLE_EQ(phaseOf(ring), 0.5 / 12.0);
+    const double phase = phaseOf(ring);
+    for (int i = 0; i < 12; ++i) {
+        EXPECT_GT(std::fabs(slotCenter(i, 12, phase).x), 0.2 * denseRadius) << "no slot straight up or down, slot " << i;
+    }
+    ring.slots.resize(9);
+    EXPECT_DOUBLE_EQ(phaseOf(ring), 0.0) << "an odd count keeps a slot at the top";
+    ring.bottomSlot = 3;
+    EXPECT_DOUBLE_EQ(phaseOf(ring), ring.phase()) << "a ring's own bottomSlot wins";
+}
+
+TEST(RadialLayoutTest, aDenseRingPushesSidePillsOutwardAndGrowsLongLabelsOutwardOnly) {
+    using namespace curvy::radiallayout;
+    const int count = 12;
+    const double phase = 0.5 / count;
+    for (int i = 0; i < count; ++i) {
+        const newui::Point at = slotCenter(i, count, phase);
+        const newui::Point pill = pillCenter(i, count, phase);
+        const double side = at.x < 0.0f ? -1.0 : 1.0;
+        EXPECT_FLOAT_EQ(pill.y, at.y);
+        EXPECT_GE(side * (pill.x - at.x), densePush - 0.01) << "slot " << i;
+        EXPECT_GE(side * pill.x - slotWidth * 0.5, 6.0 - 0.01) << "the pill never crosses the middle, slot " << i;
+        const double wide = slotWidth + 40.0;
+        const newui::Point longer = pillCenter(i, count, phase, wide);
+        EXPECT_NEAR(side * pill.x - slotWidth * 0.5, side * longer.x - wide * 0.5, 0.01) << "the inner end stays put, slot " << i;
+        const newui::Point box = optionBoxCenter(i, count, phase, wide);
+        EXPECT_NEAR(side * (box.x - longer.x), wide * 0.5 - 17.0, 0.01) << "the option box follows the outer end, slot " << i;
+    }
+    const newui::Point top = pillCenter(0, 9, 0.0);
+    EXPECT_FLOAT_EQ(top.x, slotCenter(0, 9).x) << "an odd ring's top slot stays centred";
+    EXPECT_GT(pillWidth(count, 200.0), slotWidth);
+    EXPECT_DOUBLE_EQ(pillWidth(count, 10.0), slotWidth);
+}
+
+TEST(RadialLayoutTest, slotAtPicksPastTheDefaultReachWhenGivenALongerOne) {
+    using namespace curvy::radiallayout;
+    EXPECT_EQ(slotAt(240.0, 0.0, 12, 0.0), outside);
+    EXPECT_EQ(slotAt(240.0, 0.0, 12, 0.0, 260.0), 3);
 }
 
 TEST_F(CanvasSelectTest, theBodyOfTheCardIsAsTallAsItsRowsAndFootSoNothingIsClipped) {

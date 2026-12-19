@@ -189,6 +189,10 @@ for it merged into the one step ("Add Rectangle"); the shape is selected and the
   beside the settings, the user's own rings included), owned by `RingsController`, which registers a `ring.*` command per ring (later ones through
   `CommandsController::define`) and is the `curvy.rings` host. It also owns the ring designer, a `ToolFrame` holding a `RingDesigner` view that
   edits a `RingDesignModel` draft until Save (`docs/ring-menus.md`, `docs/ring-menu-designer-plan.md`).
+- The node browser (GD-16): `NodeBrowserCard` (a child of the graph view) offers the entries of `nodeBrowserEntries` filtered by
+  `searchNodes` (`services/nodesearch.h`); `GraphController` opens it (`browseNodes`, from `graph.browseNodes[.<category>]` through
+  `onBrowseRequested`, or from `RingsController::onBrowseTyped`) with the recent types and the view the workspace keeps in Settings, and
+  adds a choice through `addNode`, so a pending add of the rings is used.
 - Adding nodes by hand (GD-14, `docs/add-nodes-plan.md`): `NodeCatalogue` (`services/nodecatalogue.h`, plain values) is
   `Resources/nodes.json5` (categories in order with their node types, labels and keys, and the hidden types) plus the user's `nodes.json5`
   beside the settings (a category replaces the default with its id or is added; a `hidden` list replaces the default's). `GraphController`
