@@ -143,6 +143,14 @@ namespace curvy {
         // the node an insertion rewires) or a wire would make a cycle.
         NodeRef addGraphNodeAt(const std::string& type, std::uint32_t scope, float x, float y, const std::string& name = {},
                                const GraphWiring& wiring = {}, bool* wired = nullptr);
+        // GD-18: puts an existing node into a wire of its network (`wire` names it as wireAt does: `into`, `input`): the wire's source then
+        // feeds the node's first input and the node's output feeds `into`'s input. One undo step ("Insert <name>"); when `before` is given the
+        // step starts from it, so a drag that moved the node first undoes with the insertion. Throws std::runtime_error (changing nothing
+        // since `before`) when refuseInsert does not allow it or a wire would make a cycle.
+        void insertGraphNode(const NodeRef& node, const GraphWiring& wire, const jitnodes::GraphSnapshot* before = nullptr);
+        // Why `node` cannot go into `wire`, or "" when it can: the node needs a first input that is not wired and an output that feeds
+        // nothing, and must be neither end of the wire; the document must allow both nodes to be rewired (refuseGraphEdit).
+        std::string refuseInsert(const NodeRef& node, const GraphWiring& wire) const;
         // The nodes as clipboard text (the jitnodes "jitnodes-nodes" document), connections between them kept. Nodes the document does not let
         // be copied are left out (`skipped` counts them); the text is empty when nothing was left. Nodes must be in `scope`.
         std::string copyGraphNodes(std::uint32_t scope, const std::vector<jitnodes::NodeId>& ids, std::size_t* skipped = nullptr) const;

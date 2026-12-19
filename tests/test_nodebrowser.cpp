@@ -1,5 +1,6 @@
 #include "curvy/services/nodecatalogue.h"
 #include "curvy/services/nodesearch.h"
+#include "curvy/services/settings.h"
 #include "curvy/ui/graph/graphcontroller.h"
 #include "curvy/ui/graph/graphview.h"
 #include "curvy/ui/graph/nodebrowsercard.h"
@@ -125,8 +126,20 @@ TEST(NodeSearch, labelsThatStartWithTheTextComeFirstThenContainItThenTheRestIgno
     ASSERT_EQ(typesOf(entries, byCategory), (std::vector<std::string>{"merge"})) << "by its category's label";
     EXPECT_EQ(byCategory.front().rank, 2);
     EXPECT_EQ(typesOf(entries, curvy::searchNodes(entries, "", "shapes")), (std::vector<std::string>{"circle", "rect", "star"}));
+    EXPECT_EQ(typesOf(entries, curvy::searchNodes(entries, "s", "")).front(), "star") << "of the labels that start with s, the shortest";
     EXPECT_TRUE(curvy::searchNodes(entries, "r", "utility").size() == 1u) << "merge only, in its category";
     EXPECT_TRUE(curvy::searchNodes(entries, "qqq", "").empty());
+}
+
+TEST(NodeSearch, favouritesListInTheOrderStarredUntilTextRanksThem) {
+    const std::vector<std::string> registered = {"circle", "rect", "star", "merge", "noise"};
+    const std::vector<curvy::NodeBrowserEntry> entries = curvy::nodeBrowserEntries(sampleCatalogue(), registered, {});
+    const std::vector<std::string> starred = {"star", "noise", "rect", "goneType"};
+    EXPECT_EQ(typesOf(entries, curvy::searchFavourites(entries, "", starred)), (std::vector<std::string>{"star", "noise", "rect"}))
+        << "a starred type nobody registers is left out";
+    EXPECT_EQ(typesOf(entries, curvy::searchFavourites(entries, "r", starred)), (std::vector<std::string>{"rect", "star", "noise"}))
+        << "starts with r, contains it, has it in the description; circle has it but is not starred";
+    EXPECT_TRUE(curvy::searchFavourites(entries, "", {}).empty());
 }
 
 TEST(NodeCatalogue, aCategoryCarriesItsIconName) {
@@ -155,14 +168,14 @@ TEST_F(NodeBrowserTest, anIconComesFromTheTypeThenTheCategoryThenTheFallbackAndS
 
 TEST_F(NodeBrowserTest, browseNodesOpensOnTheGraphWithTheTextAndShowsTheDetailOfTheFirstMatch) {
     ASSERT_FALSE(card().isOpen());
-    graph().browseNodes("sca", std::string(), {}, false);
+    graph().browseNodes("sca", std::string(), {}, {}, false);
     EXPECT_TRUE(window().graphShown());
     EXPECT_TRUE(card().isOpen());
     EXPECT_EQ(card().search(), "sca");
-    EXPECT_EQ(card().pickedType(), "scatter") << "it starts with the text; strokeScatter only contains it";
+    EXPECT_EQ(card().pickedType(), "scatter") << "Scatter and Scatter along stroke both start with it: the shorter label first";
     const std::vector<std::string> shown = card().shownTypes();
     EXPECT_NE(std::find(shown.begin(), shown.end(), "strokeScatter"), shown.end());
-    EXPECT_EQ(card().detailText("nodeBrowserDetailName"), "scatter");
+    EXPECT_EQ(card().detailText("nodeBrowserDetailName"), "Scatter") << "the catalogue's label";
     EXPECT_EQ(card().detailText("nodeBrowserMetaCategory"), "Generate");
     EXPECT_EQ(card().detailText("nodeBrowserMetaAuthor"), "jitnodes");
     EXPECT_FALSE(card().detailText("nodeBrowserDetailAbout").empty());
@@ -170,7 +183,7 @@ TEST_F(NodeBrowserTest, browseNodesOpensOnTheGraphWithTheTextAndShowsTheDetailOf
 }
 
 TEST_F(NodeBrowserTest, theKeysMoveStepCategoriesSwitchTheViewAndEscCloses) {
-    graph().browseNodes(std::string(), std::string(), {}, false);
+    graph().browseNodes(std::string(), std::string(), {}, {}, false);
     const std::vector<std::string> shown = card().shownTypes();
     ASSERT_GT(shown.size(), 3u);
     EXPECT_EQ(card().pickedType(), shown[0]);
@@ -182,8 +195,11 @@ TEST_F(NodeBrowserTest, theKeysMoveStepCategoriesSwitchTheViewAndEscCloses) {
     EXPECT_FALSE(key(newui::vkRightArrow)) << "the list leaves Left and Right to the search field";
 
     EXPECT_TRUE(key(newui::vkTab));
-    EXPECT_EQ(card().category(), "shapes") << "after All, the first category";
+    EXPECT_EQ(card().category(), curvy::favouritesCategoryId) << "after All, Favourites";
+    EXPECT_TRUE(key(newui::vkTab));
+    EXPECT_EQ(card().category(), "shapes") << "then the first category";
     EXPECT_EQ(card().shownTypes().front(), "circle");
+    EXPECT_TRUE(key(newui::vkTab, newui::kmShift));
     EXPECT_TRUE(key(newui::vkTab, newui::kmShift));
     EXPECT_EQ(card().category(), "");
     EXPECT_TRUE(key(newui::vkTab, newui::kmShift));
@@ -217,7 +233,7 @@ TEST_F(NodeBrowserTest, theKeysMoveStepCategoriesSwitchTheViewAndEscCloses) {
 TEST_F(NodeBrowserTest, choosingAddsTheTypeAtTheAddPointAsOneUndoStepAndClosesTheCard) {
     const std::uint32_t scope = showEmptyLayer();
     const std::size_t steps = document().undoStack().depth();
-    graph().browseNodes("noise", std::string(), {}, false);
+    graph().browseNodes("noise", std::string(), {}, {}, false);
     ASSERT_EQ(card().pickedType(), "noise");
     EXPECT_TRUE(card().choose());
     EXPECT_FALSE(card().isOpen());
@@ -226,7 +242,7 @@ TEST_F(NodeBrowserTest, choosingAddsTheTypeAtTheAddPointAsOneUndoStepAndClosesTh
     ASSERT_FALSE(settings_.recentNodes.empty());
     EXPECT_EQ(settings_.recentNodes.front(), "noise");
 
-    graph().browseNodes("qqqq", std::string(), {}, false);
+    graph().browseNodes("qqqq", std::string(), {}, {}, false);
     EXPECT_TRUE(card().shownTypes().empty());
     EXPECT_FALSE(card().choose()) << "nothing to choose";
     EXPECT_TRUE(key(newui::vkEscape));
@@ -278,7 +294,7 @@ TEST_F(NodeBrowserTest, escInTheBrowserDropsThePendingWire) {
     view().selectionModel().set(circle);
     window().runCommand("graph.addAfter");
     rings().menu().close();
-    graph().browseNodes(std::string(), std::string(), {}, false);
+    graph().browseNodes(std::string(), std::string(), {}, {}, false);
     EXPECT_EQ(view().pendingWiring().from, circle.id);
     EXPECT_TRUE(key(newui::vkEscape));
     EXPECT_TRUE(view().pendingWiring().empty());
@@ -306,9 +322,55 @@ TEST_F(NodeBrowserTest, theCategoryCommandsOpenTheBrowserOnTheirCategoryAndTheAs
     rings().menu().close();
 }
 
+TEST_F(NodeBrowserTest, starringFillsTheFavouritesRowAndTheSettingsKeepIt) {
+    settings_.favouriteNodes = {"noise"};
+    window().runCommand("graph.browseNodes.favourites");
+    ASSERT_TRUE(card().isOpen());
+    EXPECT_EQ(card().category(), curvy::favouritesCategoryId);
+    EXPECT_EQ(card().shownTypes(), (std::vector<std::string>{"noise"})) << "the settings' favourites";
+    const std::vector<curvy::NodeCategoryList::Row>& rows = card().categories().rows();
+    ASSERT_GE(rows.size(), 2u);
+    EXPECT_EQ(rows[1].id, curvy::favouritesCategoryId) << "under All";
+    EXPECT_EQ(rows[1].count, 1u);
+
+    card().pickCategory(std::string());
+    card().setSearch("scatter");
+    ASSERT_EQ(card().pickedType(), "scatter");
+    EXPECT_TRUE(key(newui::vkLetterB, newui::kmCtrl));
+    EXPECT_TRUE(card().isFavourite("scatter"));
+    EXPECT_EQ(settings_.favouriteNodes, (std::vector<std::string>{"noise", "scatter"})) << "in the order starred, kept at once";
+    EXPECT_TRUE(card().results().items().front().favourite) << "the row shows its star";
+
+    card().setSearch("twist");
+    card().results().onContextPressed(card().results(), 0);   // a right press on the row
+    EXPECT_TRUE(card().isFavourite("twist"));
+
+    auto* star = dynamic_cast<newui::ToolbarButton*>(card().findView("nodeBrowserFavourite"));
+    ASSERT_NE(star, nullptr);
+    star->onClick(*star);                                     // the detail pane's star takes it off again
+    EXPECT_FALSE(card().isFavourite("twist"));
+
+    card().setSearch(std::string());
+    card().pickCategory(curvy::favouritesCategoryId);
+    EXPECT_EQ(card().shownTypes(), (std::vector<std::string>{"noise", "scatter"}));
+    EXPECT_TRUE(key(newui::vkLetterB, newui::kmCtrl));         // unstar the picked one: it leaves the list
+    EXPECT_EQ(card().shownTypes(), (std::vector<std::string>{"scatter"}));
+    EXPECT_EQ(settings_.favouriteNodes, (std::vector<std::string>{"scatter"}));
+    EXPECT_TRUE(key(newui::vkEscape));
+    settings_.favouriteNodes.clear();
+}
+
+TEST(NodeBrowserSettings, favouritesAreWrittenAndReadBackInOrder) {
+    curvy::Settings written;
+    written.favouriteNodes = {"scatter", "noise", "star"};
+    curvy::Settings read;
+    read.fromText(written.toText());
+    EXPECT_EQ(read.favouriteNodes, written.favouriteNodes);
+}
+
 TEST_F(NodeBrowserTest, aRecentChipChoosesItsType) {
     const std::uint32_t scope = showEmptyLayer();
-    graph().browseNodes(std::string(), std::string(), {"star", "noSuchType", "merge"}, false);
+    graph().browseNodes(std::string(), std::string(), {"star", "noSuchType", "merge"}, {}, false);
     card().recent().onPicked(card().recent(), "star");
     EXPECT_FALSE(card().isOpen());
     EXPECT_EQ(countOfType(scope, "star"), 1u);

@@ -752,8 +752,24 @@ namespace curvy {
 
     void GraphView::endDrag() {
         if (dragMoved_ && dragBefore_ && document_ != nullptr) {
-            document_->commitGraphEdit(*dragBefore_, "Move Node");
+            bool inserted = false;
+            if (dropWire_.isWire()) {
+                try {
+                    document_->insertGraphNode(NodeRef(scope_, dragId_), dropWire_, &*dragBefore_);
+                    inserted = true;
+                    say("Inserted " + document_->networkOf(scope_).node(dragId_).name() + " into the wire");
+                } catch (const std::exception& e) {
+                    say(std::string("Not inserted: ") + e.what());
+                }
+            }
+            if (!inserted) {
+                document_->commitGraphEdit(*dragBefore_, "Move Node");
+            }
         }
+        if (dropWire_.isWire()) {
+            style().markDirty();
+        }
+        dropWire_ = GraphWiring();
         dragId_ = jitnodes::invalidNodeId;
         dragMoved_ = false;
         dragBefore_.reset();
@@ -809,6 +825,14 @@ namespace curvy {
                         moved[id] = {float(origin.x + dx / zoom_), float(origin.y + dy / zoom_)};
                     }
                     document_->setGraphPositionsLive(scope_, moved);
+                    GraphWiring under;
+                    if (dragOrigins_.size() == 1) {
+                        under = wireAt(pt);
+                        if (under.isWire() && !document_->refuseInsert(NodeRef(scope_, dragId_), under).empty()) {
+                            under = GraphWiring();
+                        }
+                    }
+                    dropWire_ = under;
                     style().markDirty();
                 }
             }
@@ -980,10 +1004,13 @@ namespace curvy {
                 BLPath wire;
                 wire.move_to(a);
                 wire.cubic_to(BLPoint(a.x + pull, a.y), BLPoint(b.x - pull, b.y), b);
-                ctx.set_stroke_style(BLRgba32(Theme::argb(theme.textMuted, 200)));
+                const bool lit = dropWire_.into == box.id && dropWire_.input == i;   // a dragged node would go into it
+                ctx.set_stroke_width(lit ? 3.5 : 1.5);
+                ctx.set_stroke_style(lit ? BLRgba32(Theme::argb(theme.accent)) : BLRgba32(Theme::argb(theme.textMuted, 200)));
                 ctx.stroke_path(wire);
             }
         }
+        ctx.set_stroke_width(1.5);
         for (const Box& box : all) {
             paintNode(ctx, network, box);
         }

@@ -42,9 +42,15 @@ namespace curvy {
     // The same for what the jitnodes registry holds now.
     std::vector<NodeBrowserEntry> nodeBrowserEntries(const NodeCatalogue& catalogue);
 
-    // The entries in `category` (empty: all) that `text` matches, ignoring case: labels that start with it, then labels that contain it, then
-    // the rest that match in the description, category or tags; ties keep the entries' order. Empty text matches every entry in the category.
+    // The entries in `category` (empty: all) that `text` matches, ignoring case: labels that start with it (shorter labels first), then labels
+    // that contain it, then the rest that match in the description, category or tags; other ties keep the entries' order. Empty text matches
+    // every entry in the category.
     std::vector<NodeBrowserMatch> searchNodes(const std::vector<NodeBrowserEntry>& entries, const std::string& text, const std::string& category);
+    // GD-17: the browser's Favourites row, which lists the starred types; no entry has it as its category.
+    inline constexpr const char* favouritesCategoryId = "favourites";
+    // The entries among `favourites` (types) that `text` matches: with no text in the order they were starred, else as searchNodes orders them.
+    std::vector<NodeBrowserMatch> searchFavourites(const std::vector<NodeBrowserEntry>& entries, const std::string& text,
+                                                   const std::vector<std::string>& favourites);
     // How many entries are in `category` (empty: all).
     std::size_t countInCategory(const std::vector<NodeBrowserEntry>& entries, const std::string& category);
 

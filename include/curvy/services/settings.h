@@ -166,6 +166,9 @@ namespace curvy {
         void addRecentNode(const std::string& type);
         // GD-16: the node browser shows icon tiles instead of the list and detail pane (the view it was last switched to); file group graph.
         bool nodeBrowserTiles = false;
+        // GD-17: the node types (and assets) starred in the node browser, in the order they were starred; file group graph, key
+        // favouriteNodes. Not a preference, so a page reset keeps it.
+        std::vector<std::string> favouriteNodes;
         // How often each tool (by id) was chosen, leaning on recent use: the current tool button's list of the most used (docs/shell-plan.md S2).
         std::map<std::string, double> toolUsage;
         static constexpr double kToolUsageDecay = 0.98;

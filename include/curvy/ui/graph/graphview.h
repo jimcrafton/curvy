@@ -89,6 +89,9 @@ namespace curvy {
         // The wire as GraphWiring names one (`into`, `input`); empty for none.
         // @reflect ignore=true
         GraphWiring wireAt(const newui::Point& viewPoint) const;
+        // GD-18: the wire a node being dragged would go into if let go now (empty for none).
+        // @reflect ignore=true
+        const GraphWiring& dropWire() const { return dropWire_; }
         // @reflect ignore=true
         BLPoint graphPointOf(const newui::Point& viewPoint) const { return toGraph(viewPoint); }
         // GD-15: a wire dragged from an output was let go over nothing (no port, no node): the point in this view and the node it came from.
@@ -209,6 +212,9 @@ namespace curvy {
         bool marquee_ = false;
         newui::Point marqueeStart_;
         std::optional<jitnodes::GraphSnapshot> dragBefore_;
+        // GD-18: the wire under the pointer while a single node is dragged that can go into it (GraphDocument::refuseInsert); let go there,
+        // the node is inserted. Drawn lit.
+        GraphWiring dropWire_;
     };
 
 }

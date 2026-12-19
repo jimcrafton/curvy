@@ -45,6 +45,27 @@ namespace curvy {
             return x + width(font, after);
         }
 
+        constexpr std::uint32_t favouriteGold = 0xF2C94C;
+
+        // A five-pointed star of outer radius `r` about (cx, cy), for a favourite.
+        void paintStar(BLContext& ctx, double cx, double cy, double r) {
+            BLPath star;
+            for (int i = 0; i < 10; ++i) {
+                const double angle = -1.5707963267948966 + double(i) * 0.6283185307179586;
+                const double radius = (i % 2) == 0 ? r : r * 0.45;
+                const double x = cx + std::cos(angle) * radius;
+                const double y = cy + std::sin(angle) * radius;
+                if (i == 0) {
+                    star.move_to(x, y);
+                } else {
+                    star.line_to(x, y);
+                }
+            }
+            star.close();
+            ctx.set_fill_style(rgb(favouriteGold));
+            ctx.fill_path(star);
+        }
+
         // Cuts `s` to fit `room` pixels, ending it with "...".
         std::string fitted(const Font& font, const std::string& s, double room) {
             if (width(font, s) <= room) {
@@ -148,6 +169,18 @@ namespace curvy {
         style().markDirty();
     }
 
+    void NodeResultsView::setEmptyText(const std::string& text) {
+        emptyText_ = text;
+        style().markDirty();
+    }
+
+    void NodeResultsView::setFavourite(std::size_t index, bool favourite) {
+        if (index < items_.size()) {
+            items_[index].favourite = favourite;
+            style().markDirty();
+        }
+    }
+
     void NodeResultsView::pick(std::size_t index) {
         if (index >= items_.size() || index == picked_) {
             return;
@@ -237,10 +270,15 @@ namespace curvy {
     SyncReturn NodeResultsView::handleMouseDown(View&, const Point& pt, std::uint32_t buttons, std::uint32_t) {
         pressed_ = std::string::npos;
         dragging_ = false;
+        const std::size_t hit = itemAt(pt);
+        if ((buttons & mbmRightButton) != 0 && hit < items_.size()) {
+            pick(hit);
+            onContextPressed(*this, hit);
+            return SyncReturn::Handled;
+        }
         if ((buttons & mbmLeftButton) == 0) {
             return SyncReturn::Handled;
         }
-        const std::size_t hit = itemAt(pt);
         if (hit < items_.size()) {
             pick(hit);
             pressed_ = hit;
@@ -300,6 +338,10 @@ namespace curvy {
         const Font font = uiFont(*this, 12.0f, picked);
         const Font categoryFont = uiFont(*this, 11.0f);
         double right = r.x + r.w - 10.0;
+        if (item.favourite) {
+            paintStar(ctx, right - 6.0, r.y + r.h * 0.5, 6.0);
+            right -= 18.0;
+        }
         if (showCategory_ && !item.categoryLabel.empty()) {
             const double w = width(categoryFont, item.categoryLabel);
             text(ctx, categoryFont, item.categoryLabel, right - w, r.y + 17.0, rgb(0x6A6E78));
@@ -321,6 +363,9 @@ namespace curvy {
             ctx.stroke_round_rect(BLRoundRect(r.x + 0.5, r.y + 0.5, r.w - 1.0, r.h - 1.0, 6.0));
         }
         paintNodeIcon(ctx, BLRect(r.x + (r.w - 40.0) * 0.5, r.y + 9.0, 40.0, 40.0), item.icon, item.color, item.asset);
+        if (item.favourite) {
+            paintStar(ctx, r.x + r.w - 10.0, r.y + 10.0, 6.0);
+        }
         const Font font = uiFont(*this, 11.0f);
         const std::string label = fitted(font, item.label, r.w - 8.0);
         const double w = width(font, label);
@@ -332,7 +377,7 @@ namespace curvy {
         const Rect client = getClientBounds();
         if (items_.empty()) {
             const Font font = uiFont(*this, 12.0f);
-            text(ctx, font, "No node matches", 12.0, 24.0, rgb(Theme::current().textMuted));
+            text(ctx, font, emptyText_, 12.0, 24.0, rgb(Theme::current().textMuted));
             return;
         }
         ctx.save();

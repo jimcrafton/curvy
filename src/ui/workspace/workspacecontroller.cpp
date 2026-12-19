@@ -220,10 +220,14 @@ namespace curvy {
             saveSettings();
         });
         listen(graph_->onBrowseRequested, [this](const std::string& text, const std::string& category) {
-            graph_->browseNodes(text, category, settings_.recentNodes, settings_.nodeBrowserTiles);
+            graph_->browseNodes(text, category, settings_.recentNodes, settings_.favouriteNodes, settings_.nodeBrowserTiles);
         });
         listen(graph_->onBrowserViewChanged, [this](bool tiles) {
             settings_.nodeBrowserTiles = tiles;
+            saveSettings();
+        });
+        listen(graph_->onFavouritesChanged, [this](const std::vector<std::string>& favourites) {
+            settings_.favouriteNodes = favourites;
             saveSettings();
         });
     }
@@ -266,7 +270,7 @@ namespace curvy {
         listen(input_->onFocusReleased, [this]() { focusCanvas(); });
         listen(rings_->onCommandDone, [this]() { focusSurface(); });
         listen(rings_->onBrowseTyped, [this](const std::string& letter) {
-            graph_->browseNodes(letter, std::string(), settings_.recentNodes, settings_.nodeBrowserTiles);
+            graph_->browseNodes(letter, std::string(), settings_.recentNodes, settings_.favouriteNodes, settings_.nodeBrowserTiles);
         });
         listen(rings_->onUnitsChanged, [this]() { documentPanel_->refresh(); });
     }

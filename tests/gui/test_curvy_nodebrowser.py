@@ -20,6 +20,7 @@ class NodeBrowser(addnode.AddNodeRings):
     test_the_ring_key_over_empty_graph_then_s_c_adds_a_circle = None
     test_a_wire_dropped_on_empty_graph_adds_a_wired_node_in_one_undo_step = None
     test_escape_after_a_wire_drop_adds_nothing = None
+    test_a_loose_node_dragged_onto_a_wire_goes_into_it_in_one_undo_step = None
 
     def browser_open(self):
         try:
@@ -53,7 +54,7 @@ class NodeBrowser(addnode.AddNodeRings):
         self.app.wait_idle()
         self.app.type("sca")
         self.wait_search("sca", "the search field to take the typing")
-        self.assertEqual("scatter", self.app.prop("nodeBrowserDetailName", "text"), "scatter starts with sca, strokeScatter only has it")
+        self.assertEqual("Scatter", self.app.prop("nodeBrowserDetailName", "text"), "the shorter of the labels that start with sca")
         self.app.key("enter")
         self.app.wait_until(lambda: not self.browser_open(), "the browser to close")
         self.app.wait_until(lambda: self.hint_keys().startswith("Added scatter"), "the add to be reported")
@@ -71,7 +72,7 @@ class NodeBrowser(addnode.AddNodeRings):
         self.wait_search("w", "the letter in the search field")
         self.app.type("ave")
         self.wait_search("wave", "the search field to keep the caret at its end")
-        self.assertEqual("wave", self.app.prop("nodeBrowserDetailName", "text"))
+        self.assertEqual("Wave", self.app.prop("nodeBrowserDetailName", "text"))
         self.app.key("ctrl+l")
         self.app.wait_until(lambda: not self.app.find("nodeBrowserDetail").visible, "the tile view to hide the detail pane")
         self.assertTrue(self.app.find("nodeBrowserStrip").visible)
@@ -81,6 +82,25 @@ class NodeBrowser(addnode.AddNodeRings):
         self.app.wait_until(lambda: not self.browser_open(), "the browser to close")
         self.save()
         self.assertEqual(waves + 1, self.count_of("wave"))
+
+    def test_ctrl_b_stars_a_node_and_the_favourites_row_lists_it(self):
+        root = self.enter_shape()
+        self.open_add_node_ring(root)
+        self.app.key("w")
+        self.app.wait_until(self.browser_open, "the browser to open")
+        self.app.type("ave")
+        self.wait_search("wave", "the search")
+        self.app.key("ctrl+b")
+        self.app.wait_idle()
+        self.app.key("ctrl+a")                              # empty the search, so Favourites lists what is starred
+        self.app.key("backspace")
+        self.wait_search("", "the search to empty")
+        self.app.key("tab")                                 # from All to Favourites
+        self.app.wait_until(lambda: self.app.prop("nodeBrowserDetailName", "text") == "Wave", "Favourites to list the starred Wave")
+        self.app.key("ctrl+b")                              # unstarred, it leaves the list
+        self.app.wait_until(lambda: self.app.prop("nodeBrowserDetailName", "text") == "", "the Favourites list to empty")
+        self.app.key("escape")
+        self.app.wait_until(lambda: not self.browser_open(), "the browser to close")
 
     def test_escape_closes_the_browser_and_adds_nothing(self):
         root = self.enter_shape()

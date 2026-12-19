@@ -32,10 +32,12 @@ namespace curvy {
         // Throws std::runtime_error when Resources/nodeBrowser.newui does not load.
         NodeBrowserCard();
 
-        // Shows the card with `text` in the search field and `category` (an id; empty for All) picked, offering what `catalogue` and the
-        // jitnodes registry hold now; `recent` fills the Recent row. The search field takes the keyboard, its text selected, so that the
-        // character of the key that opened the card (a letter typed in a ring) replaces it instead of doubling it.
-        void open(const NodeCatalogue& catalogue, const std::vector<std::string>& recent, const std::string& text, const std::string& category);
+        // Shows the card with `text` in the search field and `category` (an id; empty for All, favouritesCategoryId for the starred types)
+        // picked, offering what `catalogue` and the jitnodes registry hold now; `recent` fills the Recent row and `favourites` are the starred
+        // types. The search field takes the keyboard, its text selected, so that the character of the key that opened the card (a letter
+        // typed in a ring) replaces it instead of doubling it.
+        void open(const NodeCatalogue& catalogue, const std::vector<std::string>& recent, const std::vector<std::string>& favourites,
+                  const std::string& text, const std::string& category);
         void close();
         bool isOpen() const { return open_; }
         // Gives the search field the keyboard.
@@ -61,6 +63,11 @@ namespace curvy {
         std::string detailText(const std::string& id) const;
         // Chooses the picked type (Enter): fires onChosen. False when nothing is shown.
         bool choose();
+        // GD-17: the starred types, in the order they were starred. Starring or unstarring (the star button, a right press on a result,
+        // Ctrl+B) fires onFavouritesChanged.
+        const std::vector<std::string>& favourites() const { return favourites_; }
+        bool isFavourite(const std::string& type) const;
+        void toggleFavourite(const std::string& type);
         // A key the card uses; true when it took it.
         bool handleKey(std::uint32_t vk, std::uint32_t mask);
 
@@ -76,6 +83,8 @@ namespace curvy {
         newui::Delegate<NodeBrowserCard> onDismissed;
         // The toggle or Ctrl+L switched the view; the owner keeps the choice.
         newui::Delegate<NodeBrowserCard, Mode> onModeChanged;
+        // A type was starred or unstarred; the owner keeps the list.
+        newui::Delegate<NodeBrowserCard, const std::vector<std::string>&> onFavouritesChanged;
 
     private:
         // Puts `child` into the placeholder view `name`, filling it as it changes size; false (and `child` freed) when there is none.
@@ -84,6 +93,7 @@ namespace curvy {
         void refreshCategories();
         void showPicked();
         void showModeButtons();
+        void showFavouriteButtons(const std::string& type);
         std::string portsText(const std::string& type) const;
         void setLabel(newui::Label* label, const std::string& text);
 
@@ -91,6 +101,8 @@ namespace curvy {
         newui::TextField* searchField_ = nullptr;
         newui::ToolbarButton* listButton_ = nullptr;
         newui::ToolbarButton* tileButton_ = nullptr;
+        newui::ToolbarButton* favouriteButton_ = nullptr;
+        newui::ToolbarButton* stripFavouriteButton_ = nullptr;
         newui::Label* footMove_ = nullptr;
         newui::View* detail_ = nullptr;
         newui::View* strip_ = nullptr;
@@ -103,6 +115,7 @@ namespace curvy {
         std::vector<NodeBrowserEntry> entries_;
         std::vector<NodeBrowserMatch> matches_;
         std::vector<std::string> categoryIcons_;   // per entry: its category's icon name
+        std::vector<std::string> favourites_;
         std::string search_;
         std::string category_;
         bool open_ = false;

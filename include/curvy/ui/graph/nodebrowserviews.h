@@ -61,6 +61,7 @@ namespace curvy {
             bool asset = false;
             std::size_t labelAt = std::string::npos;   // where the searched text starts in the label, for lighting it
             std::size_t matchLength = 0;
+            bool favourite = false;                    // shows a star
         };
 
         static constexpr float rowHeight = 26.0f;
@@ -84,9 +85,15 @@ namespace curvy {
         // The item at a point of this view; items().size() for none.
         std::size_t itemAt(const newui::Point& pt) const;
         float scroll() const { return scroll_; }
+        // What the view says when it has no items.
+        void setEmptyText(const std::string& text);
+        // Marks one item a favourite or not, keeping the rest.
+        void setFavourite(std::size_t index, bool favourite);
 
         newui::Delegate<NodeResultsView, std::size_t> onPicked;
         newui::Delegate<NodeResultsView, std::size_t> onActivated;
+        // A right press on an item (it is picked first).
+        newui::Delegate<NodeResultsView, std::size_t> onContextPressed;
         newui::Delegate<NodeResultsView, std::size_t, const newui::Point&> onDropped;
 
         void paint(BLContext& ctx) override;
@@ -105,6 +112,7 @@ namespace curvy {
         void paintTile(BLContext& ctx, std::size_t index, const BLRect& r);
 
         std::vector<Item> items_;
+        std::string emptyText_ = "No node matches";
         std::size_t picked_ = 0;
         bool showCategory_ = false;
         Mode mode_ = Mode::list;

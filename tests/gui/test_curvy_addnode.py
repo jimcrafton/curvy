@@ -18,6 +18,7 @@ class AddNodeRings(graphview.GraphViewCase):
     """In the circle shape object of Group1 in the sample (circle > fill), at the places test_curvy_graphview measured."""
 
     CIRCLE_OUTPUT = (508, 437)
+    FILL_INPUT = (568, 438)
     EMPTY = (300, 600)              # empty graph, below and left of the shape object's boxes
 
     def enter_shape(self):
@@ -79,6 +80,31 @@ class AddNodeRings(graphview.GraphViewCase):
         self.app.wait_idle()
         self.save()
         self.assertEqual(0, self.count_of("transform"), "one undo takes the node and its wire")
+
+    def test_a_loose_node_dragged_onto_a_wire_goes_into_it_in_one_undo_step(self):
+        """GD-18: a transform added on empty graph, dragged onto the circle > fill wire."""
+        root = self.enter_shape()
+        self.app.click_at(self.at(root, self.EMPTY))
+        self.app.wait_idle()
+        self.tap_space()
+        self.wait_ring("Add node")
+        self.app.key("d")
+        self.wait_ring("Deform")
+        self.app.key("t")
+        self.app.wait_until(lambda: not self.ring_open(), "the ring to close")
+        self.save()
+        self.assertEqual(1, self.count_of("transform"))
+        self.assertNotEqual(graphview.CIRCLE_ID, self.transform_inputs(), "added unwired")
+        on_wire = ((self.CIRCLE_OUTPUT[0] + self.FILL_INPUT[0]) // 2, self.CIRCLE_OUTPUT[1])
+        self.app.drag(self.at(root, self.EMPTY), self.at(root, on_wire))
+        self.app.wait_until(lambda: self.hint_keys().startswith("Inserted"), "the insertion to be reported")
+        self.save()
+        self.assertEqual(graphview.CIRCLE_ID, self.transform_inputs(), "the circle now feeds the transform")
+        self.app.key("ctrl+z")
+        self.app.wait_idle()
+        self.save()
+        self.assertNotEqual(graphview.CIRCLE_ID, self.transform_inputs(), "one undo takes the insertion and the move")
+        self.assertEqual(1, self.count_of("transform"))
 
     def test_escape_after_a_wire_drop_adds_nothing(self):
         root = self.enter_shape()

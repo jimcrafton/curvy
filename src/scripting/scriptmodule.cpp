@@ -1486,6 +1486,18 @@ namespace curvy {
                 .def("connect", [](const ScriptDocument& d, const py::object& from, const py::object& to, int input) {
                          d.get().connectGraphNodes(refOf(d.get(), from), refOf(d.get(), to), input);
                      }, py::arg("from_node"), py::arg("to_node"), py::arg("input") = 0)
+                .def("insert_node", [](const ScriptDocument& d, const py::object& node, const py::object& into, int input) {
+                         const NodeRef ref = refOf(d.get(), node), target = refOf(d.get(), into);
+                         if (ref.scope != target.scope) {
+                             throw std::runtime_error("a node can only go into a wire of its own subnet");
+                         }
+                         GraphWiring wire;
+                         wire.into = target.id;
+                         wire.input = input;
+                         d.get().insertGraphNode(ref, wire);
+                     }, py::arg("node"), py::arg("into"), py::arg("input") = 0,
+                     "Puts `node` into the wire that feeds input `input` of `into`: that wire's source feeds node's first input and node's "
+                     "output feeds the input. The node's first input and its output must be free. One undo step.")
                 .def("disconnect", [](const ScriptDocument& d, const py::object& to, int input) { d.get().disconnectGraphNode(refOf(d.get(), to), input); })
                 .def("set_param", [](const ScriptDocument& d, const py::object& node, const std::string& name, float value) {
                     d.get().setGraphParam(refOf(d.get(), node), name, value);

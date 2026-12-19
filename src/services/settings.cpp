@@ -477,6 +477,11 @@ namespace curvy {
         }
         b["recentNodes"] = b.pop();
         flag("nodeBrowserTiles", nodeBrowserTiles);
+        b.push_array();
+        for (const std::string& type : favouriteNodes) {
+            b += b.new_string(type);
+        }
+        b["favouriteNodes"] = b.pop();
         b["graph"] = b.pop();
 
         b.push_object();
@@ -698,6 +703,17 @@ namespace curvy {
                 }
             }
             readBool(g, "nodeBrowserTiles", nodeBrowserTiles);
+            json5::value favourites;
+            if (find(g, "favouriteNodes", favourites)) {
+                favouriteNodes.clear();
+                const json5::array_view list(favourites);
+                for (std::size_t i = 0; list.is_valid() && i < list.size(); ++i) {
+                    const std::string type = list[i].is_string() ? std::string(list[i].get_c_str()) : std::string();
+                    if (!type.empty() && std::find(favouriteNodes.begin(), favouriteNodes.end(), type) == favouriteNodes.end()) {
+                        favouriteNodes.push_back(type);
+                    }
+                }
+            }
         }
         if (group(root, "nextShape", g)) {
             readLookColor(g, "fill", nextFill);

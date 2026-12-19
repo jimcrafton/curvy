@@ -151,7 +151,65 @@ namespace curvy {
                 return SyncReturn::Handled;
             });
         }
+        favouriteButton_ = find<ToolbarButton>(*content_, "nodeBrowserFavourite");
+        stripFavouriteButton_ = find<ToolbarButton>(*content_, "nodeBrowserStripFavourite");
+        for (ToolbarButton* star : {favouriteButton_, stripFavouriteButton_}) {
+            if (star == nullptr) {
+                continue;
+            }
+            star->setIcon("icons/favourite-off.svg");
+            star->setIconSize(14.0f);
+            connect(star->onClick, [this](Control&) {
+                toggleFavourite(pickedType());
+                return SyncReturn::Handled;
+            });
+        }
+        connect(results_->onContextPressed, [this](NodeResultsView&, std::size_t index) {
+            if (index < matches_.size()) {
+                toggleFavourite(entries_[matches_[index].entry].type);
+            }
+            return SyncReturn::Handled;
+        });
         setMode(Mode::list);
+    }
+
+    bool NodeBrowserCard::isFavourite(const std::string& type) const {
+        return std::find(favourites_.begin(), favourites_.end(), type) != favourites_.end();
+    }
+
+    void NodeBrowserCard::toggleFavourite(const std::string& type) {
+        if (type.empty()) {
+            return;
+        }
+        const auto it = std::find(favourites_.begin(), favourites_.end(), type);
+        if (it != favourites_.end()) {
+            favourites_.erase(it);
+        } else {
+            favourites_.push_back(type);
+        }
+        refreshCategories();
+        if (category_ == favouritesCategoryId) {
+            refresh(type);
+        } else {
+            for (std::size_t i = 0; i < matches_.size(); ++i) {
+                if (entries_[matches_[i].entry].type == type) {
+                    results_->setFavourite(i, isFavourite(type));
+                }
+            }
+            showFavouriteButtons(pickedType());
+        }
+        onFavouritesChanged(*this, favourites_);
+    }
+
+    void NodeBrowserCard::showFavouriteButtons(const std::string& type) {
+        const bool starred = isFavourite(type);
+        for (ToolbarButton* star : {favouriteButton_, stripFavouriteButton_}) {
+            if (star == nullptr) {
+                continue;
+            }
+            star->setIcon(starred ? "icons/favourite-on.svg" : "icons/favourite-off.svg");
+            star->setEnabled(!type.empty());
+        }
     }
 
     bool NodeBrowserCard::fillHolder(const std::string& name, SubView* child) {
@@ -169,8 +227,9 @@ namespace curvy {
         return true;
     }
 
-    void NodeBrowserCard::open(const NodeCatalogue& catalogue, const std::vector<std::string>& recent, const std::string& text,
-                               const std::string& category) {
+    void NodeBrowserCard::open(const NodeCatalogue& catalogue, const std::vector<std::string>& recent, const std::vector<std::string>& favourites,
+                               const std::string& text, const std::string& category) {
+        favourites_ = favourites;
         entries_ = nodeBrowserEntries(catalogue);
         categoryIcons_.clear();
         for (const NodeBrowserEntry& entry : entries_) {
@@ -357,13 +416,19 @@ namespace curvy {
             onModeChanged(*this, next);
             return true;
         }
+        if (vk == vkLetterB && ctrl) {
+            toggleFavourite(pickedType());
+            return true;
+        }
         return false;
     }
 
     void NodeBrowserCard::refreshCategories() {
         std::vector<NodeCategoryList::Row> rows;
         rows.push_back({std::string(), "All", entries_.size(), 0, {}});
-        std::vector<std::string> seen;
+        rows.push_back({favouritesCategoryId, "Favourites", searchFavourites(entries_, std::string(), favourites_).size(), 0xF2C94C,
+                        nodeIconSource(std::string(), "star")});
+        std::vector<std::string> seen = {favouritesCategoryId};
         for (std::size_t i = 0; i < entries_.size(); ++i) {
             const NodeBrowserEntry& entry = entries_[i];
             if (std::find(seen.begin(), seen.end(), entry.category) != seen.end()) {
@@ -380,7 +445,11 @@ namespace curvy {
     }
 
     void NodeBrowserCard::refresh(const std::string& keepType) {
-        matches_ = searchNodes(entries_, search_, category_);
+        const bool starred = category_ == favouritesCategoryId;
+        matches_ = starred ? searchFavourites(entries_, search_, favourites_) : searchNodes(entries_, search_, category_);
+        results_->setEmptyText(starred && search_.find_first_not_of(" \t") == std::string::npos
+                                   ? "No favourites yet: Ctrl+B or the star marks the picked node"
+                                   : "No node matches");
         const std::string needle = search_.substr(std::min(search_.find_first_not_of(" \t"), search_.size()));
         std::vector<NodeResultsView::Item> items;
         std::size_t picked = 0;
@@ -396,12 +465,13 @@ namespace curvy {
             item.asset = entry.asset;
             item.labelAt = match.labelAt;
             item.matchLength = match.labelAt == NodeBrowserMatch::none ? 0 : std::min(needle.size(), entry.label.size() - match.labelAt);
+            item.favourite = isFavourite(entry.type);
             if (entry.type == keepType) {
                 picked = i;
             }
             items.push_back(std::move(item));
         }
-        results_->setItems(std::move(items), picked, category_.empty());
+        results_->setItems(std::move(items), picked, category_.empty() || starred);
         showPicked();
     }
 
@@ -439,6 +509,7 @@ namespace curvy {
         const auto orDash = [](const std::string& text) { return text.empty() ? std::string("-") : text; };
         const NodeIconSource icon = entry != nullptr ? nodeIconSource(entry->type, categoryIcons_[matches_[picked].entry]) : NodeIconSource();
         const std::uint32_t color = entry != nullptr ? colorOf(entry->color) : 0;
+        showFavouriteButtons(entry != nullptr ? entry->type : std::string());
         if (results_->mode() == Mode::list) {
             setLabel(find<Label>(*content_, "nodeBrowserDetailName"), entry != nullptr ? entry->label : std::string());
             setLabel(find<Label>(*content_, "nodeBrowserDetailAbout"), entry != nullptr ? info.description : std::string());

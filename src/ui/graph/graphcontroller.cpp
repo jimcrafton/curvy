@@ -60,6 +60,10 @@ namespace curvy {
             onBrowserViewChanged(*this, mode == NodeBrowserCard::Mode::tiles);
             return SyncReturn::Handled;
         });
+        connect(browser_->onFavouritesChanged, [this](NodeBrowserCard&, const std::vector<std::string>& favourites) {
+            onFavouritesChanged(*this, favourites);
+            return SyncReturn::Handled;
+        });
     }
 
     // Resources/graphView.newui (from docs/mockups/graphView.html) lies over the canvas, hidden until the Graph button or Tab shows it.
@@ -304,12 +308,14 @@ namespace curvy {
             entry.enabled = [this] { return model_.documentOpen(); };
         };
         browse("graph.browseNodes", "Browse the node types...", std::string());
+        browse("graph.browseNodes.favourites", "Browse the node types: Favourites...", favouritesCategoryId);
         for (const NodeCategory& category : catalogue_.categories()) {
             browse("graph.browseNodes." + category.id, "Browse the node types: " + category.label + "...", category.id);
         }
     }
 
-    void GraphController::browseNodes(const std::string& text, const std::string& category, const std::vector<std::string>& recent, bool tiles) {
+    void GraphController::browseNodes(const std::string& text, const std::string& category, const std::vector<std::string>& recent,
+                                      const std::vector<std::string>& favourites, bool tiles) {
         if (!model_.documentOpen()) {
             model_.say("Open or start a document first");
             return;
@@ -318,7 +324,7 @@ namespace curvy {
             show(true);
         }
         browser_->setMode(tiles ? NodeBrowserCard::Mode::tiles : NodeBrowserCard::Mode::list);
-        browser_->open(catalogue_, recent, text, category);
+        browser_->open(catalogue_, recent, favourites, text, category);
         const Rect client = view_->getClientBounds();
         const Point at = pointer_.value_or(Point(client.width() * 0.5f, client.height() * 0.5f));
         browser_->moveTo(at.x - browser_->bounds().width() * 0.5f, at.y - 40.0f);

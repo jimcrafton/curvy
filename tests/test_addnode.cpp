@@ -345,6 +345,97 @@ TEST_F(AddNodeTest, theRingKeyOverAWireInsertsTheNewNodeIntoIt) {
     EXPECT_EQ(undo().depth(), steps + 1);
 }
 
+TEST_F(AddNodeTest, theDocumentInsertsAnExistingNodeIntoAWireAsOneUndoStepOrRefuses) {
+    const std::uint32_t scope = showEmptyLayer();
+    const jitnodes::Network& network = document().networkOf(scope);
+    const curvy::NodeRef circle = document().addGraphNodeAt("circle", scope, 0.0f, 0.0f);
+    const curvy::NodeRef last = document().addGraphNodeAt("transform", scope, 400.0f, 0.0f);
+    document().connectGraphNodes(circle, last, 0);
+    const curvy::NodeRef twist = document().addGraphNodeAt("twist", scope, 200.0f, 200.0f);
+    curvy::GraphWiring wire;
+    wire.into = last.id;
+    wire.input = 0;
+
+    EXPECT_EQ(document().refuseInsert(twist, wire), "");
+    const std::size_t steps = undo().depth();
+    document().insertGraphNode(twist, wire);
+    EXPECT_EQ(network.inputOf(twist.id, 0), circle.id);
+    EXPECT_EQ(network.inputOf(last.id, 0), twist.id);
+    EXPECT_EQ(undo().depth(), steps + 1);
+    EXPECT_EQ(undo().undoDescription(), "Insert " + network.node(twist.id).name());
+    EXPECT_FALSE(document().refuseInsert(twist, wire).empty()) << "it is now an end of that wire";
+    undo().undo();
+    EXPECT_EQ(network.inputOf(last.id, 0), circle.id) << "undo puts the wire back";
+    EXPECT_EQ(network.inputOf(twist.id, 0), jitnodes::invalidNodeId);
+
+    const curvy::NodeRef star = document().addGraphNodeAt("star", scope, 200.0f, 300.0f);
+    EXPECT_FALSE(document().refuseInsert(star, wire).empty()) << "a star takes no input";
+    EXPECT_THROW(document().insertGraphNode(star, wire), std::runtime_error);
+    EXPECT_FALSE(document().refuseInsert(circle, wire).empty()) << "the wire's own source";
+    const curvy::NodeRef smooth = document().addGraphNodeAt("smooth", scope, 600.0f, 300.0f);
+    document().connectGraphNodes(twist, smooth, 0);
+    EXPECT_FALSE(document().refuseInsert(twist, wire).empty()) << "its output already feeds a node";
+    curvy::GraphWiring gone;
+    gone.into = smooth.id;
+    gone.input = 3;
+    EXPECT_FALSE(document().refuseInsert(star, gone).empty());
+    EXPECT_EQ(network.inputOf(last.id, 0), circle.id) << "nothing refused changed the wire";
+}
+
+TEST_F(AddNodeTest, draggingALooseNodeOntoAWireLightsItAndLettingGoInsertsTheNodeInOneStep) {
+    const std::uint32_t scope = showEmptyLayer();
+    const newui::Rect client = view().getClientBounds();
+    const float middle = client.top() + client.height() * 0.5f;
+    const curvy::NodeRef circle = addAt(scope, "circle", newui::Point(client.left() + 60.0f, middle));
+    const curvy::NodeRef last = addAt(scope, "transform", newui::Point(client.right() - 260.0f, middle));
+    document().connectGraphNodes(circle, last, 0);
+    const curvy::NodeRef twist = addAt(scope, "twist", newui::Point(client.left() + client.width() * 0.4f, client.bottom() - 90.0f));
+    frame_.rootView().updateLayout();
+    const std::optional<newui::Point> grab = spot([this, twist](const newui::Point& pt) { return view().nodeAt(pt) == twist; });
+    const std::optional<newui::Point> onWire =
+        spot([this, last](const newui::Point& pt) { return !view().nodeAt(pt).valid() && view().wireAt(pt).into == last.id; });
+    ASSERT_TRUE(grab.has_value());
+    ASSERT_TRUE(onWire.has_value());
+    const jitnodes::Network& network = document().networkOf(scope);
+    const jitnodes::Node& moved = network.node(twist.id);
+    const HWND target = frame_.rootView().windowHandle();
+    const auto at = [this](const newui::Point& viewPoint) {
+        const newui::Point inRoot = view().mapTo(frame_.rootView(), viewPoint);
+        return MAKELPARAM(int(inRoot.x), int(inRoot.y));
+    };
+
+    const std::size_t steps = undo().depth();
+    ::SendMessage(target, WM_LBUTTONDOWN, MK_LBUTTON, at(*grab));
+    ::SendMessage(target, WM_MOUSEMOVE, MK_LBUTTON, at(newui::Point(grab->x + 10.0f, grab->y - 10.0f)));
+    EXPECT_FALSE(view().dropWire().isWire());
+    ::SendMessage(target, WM_MOUSEMOVE, MK_LBUTTON, at(*onWire));
+    EXPECT_EQ(view().dropWire().into, last.id) << "the wire under the pointer is lit";
+    ::SendMessage(target, WM_LBUTTONUP, 0, at(*onWire));
+
+    EXPECT_FALSE(view().dropWire().isWire());
+    EXPECT_EQ(network.inputOf(twist.id, 0), circle.id);
+    EXPECT_EQ(network.inputOf(last.id, 0), twist.id);
+    EXPECT_EQ(undo().depth(), steps + 1) << "the move and the insertion are one step";
+    const float movedX = moved.posX();
+    undo().undo();
+    EXPECT_EQ(network.inputOf(last.id, 0), circle.id);
+    EXPECT_NE(moved.posX(), movedX) << "undo takes the move back too";
+
+    // A node whose output is wired already only moves.
+    const curvy::NodeRef smooth = addAt(scope, "smooth", newui::Point(client.right() - 100.0f, client.bottom() - 60.0f));
+    document().connectGraphNodes(twist, smooth, 0);
+    frame_.rootView().updateLayout();
+    const std::optional<newui::Point> grabAgain = spot([this, twist](const newui::Point& pt) { return view().nodeAt(pt) == twist; });
+    ASSERT_TRUE(grabAgain.has_value());
+    ::SendMessage(target, WM_LBUTTONDOWN, MK_LBUTTON, at(*grabAgain));
+    ::SendMessage(target, WM_MOUSEMOVE, MK_LBUTTON, at(newui::Point(grabAgain->x + 10.0f, grabAgain->y - 10.0f)));
+    ::SendMessage(target, WM_MOUSEMOVE, MK_LBUTTON, at(*onWire));
+    EXPECT_FALSE(view().dropWire().isWire()) << "nothing is lit for a node that cannot go in";
+    ::SendMessage(target, WM_LBUTTONUP, 0, at(*onWire));
+    EXPECT_EQ(network.inputOf(last.id, 0), circle.id);
+    EXPECT_EQ(undo().undoDescription(), "Move Node");
+}
+
 TEST_F(AddNodeTest, addAfterOpensAddNodeWiredFromTheSelectedNode) {
     const std::uint32_t scope = showEmptyLayer();
     const newui::Rect client = view().getClientBounds();

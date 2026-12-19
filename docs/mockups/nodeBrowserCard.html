@@ -33,7 +33,9 @@
   #nodeBrowserStripAbout { color: #A0A0A0; }
   #nodeBrowserDetail { display: flex; flex-direction: column; gap: 6px; width: 210px; padding: 10px; background: #191919; }
   #nodeBrowserDetailIcon { width: 56px; height: 56px; }
-  #nodeBrowserDetailName { font-size: 14px; font-weight: 700; }
+  #nodeBrowserDetailNameRow { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 24px; }
+  #nodeBrowserDetailName { font-size: 14px; font-weight: 700; flex-grow: 1; }
+  #nodeBrowserFavourite, #nodeBrowserStripFavourite { width: 24px; height: 22px; }
   #nodeBrowserDetailAbout { color: #A0A0A0; height: 64px; }
   #nodeBrowserDetailPorts { color: #A0A0A0; font-size: 11px; height: 30px; }
   .meta { display: flex; flex-direction: row; gap: 6px; height: 16px; font-size: 11px; }
@@ -77,11 +79,15 @@
             <span id="nodeBrowserStripName">scatter</span>
             <span id="nodeBrowserStripAbout">Random points inside shapes and along lines</span>
           </div>
+          <canvas id="nodeBrowserStripFavourite" data-newui-type="ToolbarButton"></canvas>
         </div>
       </div>
       <div id="nodeBrowserDetail">
         <canvas id="nodeBrowserDetailIcon" data-newui-type="SubView"></canvas>
-        <span id="nodeBrowserDetailName">scatter</span>
+        <div id="nodeBrowserDetailNameRow">
+          <span id="nodeBrowserDetailName">Scatter</span>
+          <canvas id="nodeBrowserFavourite" data-newui-type="ToolbarButton"></canvas>
+        </div>
         <p id="nodeBrowserDetailAbout">Random points inside shapes and along lines</p>
         <p id="nodeBrowserDetailPorts">1 input: geometry. Output: geometry</p>
         <div class="meta"><span class="metaCap">Category</span><span id="nodeBrowserMetaCategory" class="metaValue">Generate</span></div>
@@ -96,6 +102,7 @@
       <span class="help">Enter adds at the pointer</span>
       <span id="nodeBrowserFootMove" class="help">Up / Down move</span>
       <span class="help">Tab next category</span>
+      <span class="help">Ctrl+B favourite</span>
       <span class="help">Ctrl+L list / tiles</span>
     </div>
   </div>

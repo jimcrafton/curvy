@@ -800,6 +800,59 @@ namespace curvy {
         return NodeRef(scope, id);
     }
 
+    std::string GraphDocument::refuseInsert(const NodeRef& node, const GraphWiring& wire) const {
+        const jitnodes::Network* network = findNetwork(node.scope);
+        if (network == nullptr || !network->hasNode(node.id)) {
+            return "the node is gone";
+        }
+        if (!wire.isWire() || !network->hasNode(wire.into) || wire.input < 0 || wire.input >= network->node(wire.into).inputCount()) {
+            return "the wire is gone";
+        }
+        const jitnodes::NodeId source = network->inputOf(wire.into, wire.input);
+        if (source == jitnodes::invalidNodeId) {
+            return "the wire is gone";
+        }
+        if (node.id == source || node.id == wire.into) {
+            return "a node cannot go into its own wire";
+        }
+        const jitnodes::Node& moved = network->node(node.id);
+        if (moved.inputCount() == 0 && !moved.hasVariableInputs()) {
+            return moved.name() + " takes no input";
+        }
+        if (moved.inputCount() > 0 && network->inputOf(node.id, 0) != jitnodes::invalidNodeId) {
+            return moved.name() + "'s first input is already wired";
+        }
+        for (const jitnodes::NodeId other : network->nodeIds()) {
+            for (int i = 0; i < network->node(other).inputCount(); ++i) {
+                if (network->inputOf(other, i) == node.id) {
+                    return moved.name() + "'s output already feeds a node";
+                }
+            }
+        }
+        if (std::string why = refuseGraphEdit(node, false); !why.empty()) {
+            return why;
+        }
+        return refuseGraphEdit(NodeRef(node.scope, wire.into), false);
+    }
+
+    void GraphDocument::insertGraphNode(const NodeRef& node, const GraphWiring& wire, const jitnodes::GraphSnapshot* before) {
+        if (const std::string why = refuseInsert(node, wire); !why.empty()) {
+            throw std::runtime_error(why);
+        }
+        const jitnodes::GraphSnapshot start = before != nullptr ? *before : snapshotGraph();
+        const jitnodes::GraphSnapshot rewired = snapshotGraph();
+        jitnodes::Network& network = networkOf(node.scope);
+        const jitnodes::NodeId source = network.inputOf(wire.into, wire.input);
+        try {
+            network.connect(source, node.id, 0);
+            network.connect(node.id, wire.into, wire.input);
+        } catch (...) {
+            restoreGraph(rewired);
+            throw;
+        }
+        commitGraphEdit(start, "Insert " + network.node(node.id).name());
+    }
+
     std::string GraphDocument::copyGraphNodes(std::uint32_t scope, const std::vector<jitnodes::NodeId>& ids, std::size_t* skipped) const {
         if (skipped != nullptr) {
             *skipped = 0;

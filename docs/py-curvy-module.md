@@ -115,6 +115,11 @@ Add node browser shows the same text. `node_info(type)` (GD-16) is everything th
 `version`, `created` and `modified` (`'YYYY-MM-DD'` or `''`), `tags` (a list) and `help`; `ValueError` for an unknown type. The editor's catalogue (`Resources/nodes.json5`: categories, labels, hidden types) is not reachable
 from Python yet; its commands are, as `curvy.commands.run("node.add.<type>")`.
 
+`doc.insert_node(node, into, input=0)` (GD-18) puts an existing node into the wire that feeds input `input` of `into`, as a drag onto
+that wire does in the graph view (`GraphDocument::insertGraphNode`): the wire's source feeds the node's first input, the node's output
+feeds `into`. The node's first input and its output must be free and it must not be an end of the wire (`refuseInsert` says why;
+`RuntimeError` with that text). Inside a script it is part of the script's one undo step.
+
 ## Shapes, paths and points
 
 There are two kinds of shape, both a chain wired on top of the object's merge and ending in a `curvyFill` and/or `curvyStroke`:

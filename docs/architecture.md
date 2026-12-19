@@ -208,7 +208,9 @@ for it merged into the one step ("Add Rectangle"); the shape is selected and the
   `addGraphNodeAt` adds, places and wires in one undo step. `RingsController` sets it (ring key over empty graph or a wire, which
   `GraphView::nodeAt` / `wireAt` tell apart; `graph.addAfter`; `GraphView::onWireDropped` from `endWire`) and clears it when the ring
   closes without a choice (`RadialMenu::onCancelled`) or a slot runs something that is not another ring. A ring marked
-  `dynamic: "assets"` gets its slots from `fillAssetSlots` (`services/ringset.h`) each time it opens.
+  `dynamic: "assets"` gets its slots from `fillAssetSlots` (`services/ringset.h`) each time it opens. Dragging one node (GD-18) keeps
+  `GraphView::dropWire()`, the wire under the pointer that `GraphDocument::refuseInsert` lets it go into, drawn lit; let go there,
+  `endDrag` calls `insertGraphNode` with the snapshot taken before the drag, so the move and the insertion are one undo step.
 - The scrub keys (the selection chip's letters and the keys held while dragging) are data too. `ScrubSet` (`services/scrubset.h`) is
   `Resources/scrubs.json5` (the entries per node type) plus the user's `scrubs.json5` beside the settings, and is owned by value by
   `ScrubsController` (`ui/workspace/scrubscontroller.h`, a `Controller` the workspace makes next to `RingsController`), which registers

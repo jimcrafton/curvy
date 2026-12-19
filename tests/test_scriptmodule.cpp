@@ -480,6 +480,29 @@ TEST(ScriptModule, nodesInsideAnObject) {
     EXPECT_EQ(result.output, "inner True\n");
 }
 
+TEST(ScriptModule, insertNodePutsANodeIntoAWireAsOneStep) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Insert", 100.0f, 100.0f);
+    auto result = runOn(document,
+                        "c = doc.add_node('circle', 'c')\n"
+                        "t = doc.add_node('transform', 'last')\n"
+                        "w = doc.add_node('twist', 'w')\n"
+                        "s = doc.add_node('star', 's')\n"
+                        "doc.connect(c, t)\n"
+                        "doc.insert_node(w, t)\n"
+                        "try:\n"
+                        "    doc.insert_node(s, t)\n"
+                        "except RuntimeError as e:\n"
+                        "    print('refused', e)\n");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "refused s takes no input\n");
+    const jitnodes::Network& network = document.networkOf(0);
+    const jitnodes::NodeId c = network.findNode("c"), last = network.findNode("last"), w = network.findNode("w");
+    EXPECT_EQ(network.inputOf(w, 0), c);
+    EXPECT_EQ(network.inputOf(last, 0), w);
+}
+
 TEST(ScriptModule, palettesAndSwatches) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

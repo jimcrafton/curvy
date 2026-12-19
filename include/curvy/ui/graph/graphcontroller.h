@@ -53,12 +53,14 @@ namespace curvy {
         // Adds a node of `type` to the network the graph shows, at its add point (GraphView::addPoint), showing the graph first; fires
         // onNodeAdded. False when refused (the status line says why).
         bool addNode(const std::string& type);
-        // GD-16: graph.browseNodes and graph.browseNodes.<category id> for each category of the catalogue (the browser opened on it).
+        // GD-16: graph.browseNodes and graph.browseNodes.<category id> for each category of the catalogue (the browser opened on it), and
+        // graph.browseNodes.favourites (GD-17).
         void registerBrowseCommands(CommandsController& commands);
         // Opens the node browser (showing the graph first) with `text` searched and `category` (an id, empty for All) picked, where the
         // pointer last was over the graph; an add the rings left pending (its point, a wire) is what a choice uses. `recent` fills its
-        // Recent row and `tiles` picks its view.
-        void browseNodes(const std::string& text, const std::string& category, const std::vector<std::string>& recent, bool tiles);
+        // Recent row, `favourites` are the starred types and `tiles` picks its view.
+        void browseNodes(const std::string& text, const std::string& category, const std::vector<std::string>& recent,
+                         const std::vector<std::string>& favourites, bool tiles);
         NodeBrowserCard& nodeBrowser() { return *browser_; }
 
         bool shown() const { return overlay_->isVisible(); }
@@ -107,6 +109,8 @@ namespace curvy {
         newui::Delegate<GraphController, const std::string&, const std::string&> onBrowseRequested;
         // The node browser's view was switched: true for tiles.
         newui::Delegate<GraphController, bool> onBrowserViewChanged;
+        // A type was starred or unstarred in the node browser: the starred types, in order.
+        newui::Delegate<GraphController, const std::vector<std::string>&> onFavouritesChanged;
 
     protected:
         // The data window frees itself once its window is gone (the main window took it down); its table goes with it.

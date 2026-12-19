@@ -109,7 +109,35 @@ namespace curvy {
             }
             matches.push_back(match);
         }
-        std::stable_sort(matches.begin(), matches.end(), [](const NodeBrowserMatch& a, const NodeBrowserMatch& b) { return a.rank < b.rank; });
+        if (needle.empty()) {
+            return matches;   // every entry, in the catalogue's order
+        }
+        std::stable_sort(matches.begin(), matches.end(), [&entries](const NodeBrowserMatch& a, const NodeBrowserMatch& b) {
+            if (a.rank != b.rank) {
+                return a.rank < b.rank;
+            }
+            if (a.rank == 0) {
+                return entries[a.entry].label.size() < entries[b.entry].label.size();   // "Scatter" before "Scatter along stroke"
+            }
+            return false;
+        });
+        return matches;
+    }
+
+    std::vector<NodeBrowserMatch> searchFavourites(const std::vector<NodeBrowserEntry>& entries, const std::string& text,
+                                                   const std::vector<std::string>& favourites) {
+        const auto starredAt = [&favourites](const std::string& type) {
+            return std::size_t(std::find(favourites.begin(), favourites.end(), type) - favourites.begin());
+        };
+        std::vector<NodeBrowserMatch> matches = searchNodes(entries, text, std::string());
+        matches.erase(std::remove_if(matches.begin(), matches.end(),
+                                     [&](const NodeBrowserMatch& m) { return starredAt(entries[m.entry].type) == favourites.size(); }),
+                      matches.end());
+        if (trimmed(text).empty()) {
+            std::stable_sort(matches.begin(), matches.end(), [&](const NodeBrowserMatch& a, const NodeBrowserMatch& b) {
+                return starredAt(entries[a.entry].type) < starredAt(entries[b.entry].type);
+            });
+        }
         return matches;
     }
 

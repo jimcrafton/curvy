@@ -130,7 +130,7 @@ reaches everything. Rings stay data: nothing about categories is hard-coded in C
   A node that takes no input is added unwired (an insertion leaves the wire); the message says so.
 - "Add after" places the node right of the selected one, not at the pointer; the ring opens at the pointer.
 - Insertion happens for the ring opened over a wire (the ring key or a right press); a node added from the command palette is not
-  inserted. Dragging an existing node onto a wire is not built (tracker GD-18).
+  inserted. Dragging an existing node onto a wire was split off as GD-18 (built 2026-12-19, below).
 - `graph.browseNodes` was a planned command until GD-16 (built). The Assets ring's slot keys are the first free letter of each name.
 - Python: `Ring.dynamic` (read only). Tests: `AddNodeTest` (8 new), `RingSet` (2 new, 2 changed), the shipped-ring test above.
   GUI: `tests/gui/test_curvy_addnode.py` (ring key over empty graph then S, C; wire drop then D, T and one undo; Esc after a wire
@@ -181,6 +181,28 @@ with a toggle; `docs/mockups/nodeBrowserCard.html` -> `Resources/nodeBrowser.new
 
 - Friendlier labels, icons per category or node, descriptions reviewed, keys reviewed in the ring designer, the node's inputs / outputs
   shown in the browser row, favourites. Decide from use; not planned in detail.
+
+**Built 2026-12-19** (owner picked labels, favourites and the key review; icons and ports came with GD-16; descriptions not now):
+- Labels: every catalogue entry has one, as approved in `docs/node-labels-review.md`, in `nodes.json5` and on the Add node rings'
+  slots in `rings.json5`; six keys changed (Simplify stroke I, Push along normals N, Delete group D, Random points P, Grow G, Motion
+  trail M). Search also puts the shorter of the labels that start with the text first ("Scatter" before "Scatter along stroke").
+- Favourites, variation F1 of `docs/mockups/nodeBrowserFavourites.html`: a Favourites row under All in the category column (the starred
+  types in the order starred; searched as the others are), a star on favourite rows and tiles, and a star button beside the name in the
+  detail pane and in the strip. Ctrl+B, the star or a right press on a result stars or unstars the picked node. Settings
+  `graph.favouriteNodes` keeps them; `graph.browseNodes.favourites` opens the browser on them.
+- Tests: `NodeSearch.favourites...`, `NodeBrowserTest.starringFillsTheFavouritesRowAndTheSettingsKeepIt`,
+  `NodeBrowserSettings.favouritesAreWrittenAndReadBackInOrder`; GUI `test_curvy_nodebrowser.py` Ctrl+B then Tab to Favourites.
+
+### GD-18 Drag an existing node onto a wire
+
+**Built 2026-12-19.** While one node (not a multiple selection) is dragged, the wire under the pointer is drawn lit (accent, thicker)
+when the node can go into it; let go there, the node goes in: the wire's source feeds its first input and its output feeds the
+wire's target. The move and the insertion are one undo step ("Insert <name>"); the status line says "Inserted <name> into the wire".
+A node can go in when it has a first input that is not wired, its output feeds nothing, and it is neither end of the wire
+(`GraphDocument::refuseInsert`); otherwise nothing is lit and the drag is a plain move. Python: `doc.insert_node(node, into, input=0)`.
+Tests: `AddNodeTest.theDocumentInsertsAnExistingNode...`, `AddNodeTest.draggingALooseNodeOntoAWire...`,
+`ScriptModule.insertNodePutsANodeIntoAWireAsOneStep`; GUI `test_curvy_addnode.py` (a transform added on empty graph, dragged onto
+the circle > fill wire, one undo).
 
 ## 6. Order
 
