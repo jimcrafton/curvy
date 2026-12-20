@@ -314,7 +314,7 @@
                 pos: { type: "Point", x: 0, y: 2 },
                 size: { type: "Size", width: 18, height: 18 }
               },
-              name: "timelineAutoKey"
+              name: "timelinePanelAutoKey"
             },
             {
               type: "Label",
@@ -325,7 +325,7 @@
                 pos: { type: "Point", x: 24, y: 2 },
                 size: { type: "Size", width: 56, height: 17 }
               },
-              name: "timelineAutoKeyCaption",
+              name: "timelinePanelAutoKeyCaption",
               style: {
                 type: "LabelStyle",
                 text: "Auto-key",

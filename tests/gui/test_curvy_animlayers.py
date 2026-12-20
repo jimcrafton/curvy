@@ -81,8 +81,8 @@ class AnimLayersGui(CurvyCase):
         self.assertEqual(1, self.layer_count())
         self.assertIn("Keying Layer", self.app.prop("hintInfo", "text"))
 
-        # The Frame range panel's toggle has the bar button's name too (found first), so auto-key goes on through the console.
-        self.run_line("doc.auto_key = True")
+        self.app.click("timelineAutoKey")
+        self.app.wait_until(lambda: self.read("doc.auto_key") == "True", "auto-key to go on")
         self.type_into("objectXform_tx", "20")
         self.type_into("timelineFrame", "10")
         self.type_into("objectXform_tx", "50")

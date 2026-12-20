@@ -232,8 +232,8 @@ layer or group (group), must keep G x L:
 - Timeline: a row on a layer has its tag ("[Walk]") and keys in the layer's colour, a muted layer's rows are dimmed; a "Layer weights"
   group after the objects with a row per keyed weight drawing its curve (0 at the bottom, 1 at the top) and its value; shown only.
 - Not done: the scrub chip's mark (the chip has no room for the caption; the Transform panel's field shows it next to the chip's
-  parameter). The Frame range panel's Auto-key toggle and the timeline bar's Auto-key button share the name `timelineAutoKey`, so the
-  GUI test turns auto-key on through the console.
+  parameter). The Frame range panel's Auto-key switch was renamed `timelinePanelAutoKey` (it shared `timelineAutoKey` with the bar's
+  button, which a GUI lookup found first).
 
 **Order (2026-12-20):** AN-17, AN-18, AN-19 (the feature, usable end to end); then AN-21 (cheap) and AN-23; then the rest of AN-20 and AN-22.
 AN-17 and AN-18 can be one session each; AN-19 starts with a mockup for the owner.

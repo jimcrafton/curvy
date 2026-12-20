@@ -474,6 +474,14 @@ TEST_F(TimelineTest, theKeyAndAutoKeyButtonsKeyAndSwitch) {
     EXPECT_FALSE(part<newui::Button>("timelineAutoKey").isChecked()) << "the button follows the document";
 }
 
+TEST_F(TimelineTest, theBarsAutoKeyButtonAndTheFrameRangePanelsSwitchHaveNamesOfTheirOwn) {
+    newui::View* bar = frame_.rootView().findView("timelineAutoKey");
+    newui::View* panel = frame_.rootView().findView("timelinePanelAutoKey");
+    ASSERT_NE(bar, nullptr);
+    EXPECT_EQ(bar, &part<newui::Button>("timelineAutoKey"));
+    EXPECT_EQ(panel, &timeline().panel().autoKeyToggle()) << "a GUI test finds each one by its name";
+}
+
 TEST(TimelineScaleTest, mapsFramesAcrossTheWidthAndBack) {
     const curvy::TimelineScale scale = curvy::TimelineScale::fit(curvy::FrameRange{0, 48}, 500.0f, 10.0f);
     EXPECT_FLOAT_EQ(scale.x(0), 10.0f);

@@ -51,8 +51,8 @@ namespace curvy {
                 return SyncReturn::Handled;
             });
         }
-        autoKey_ = dynamic_cast<Toggle*>(content->findView("timelineAutoKey"));
-        auto* autoKeyCaption = dynamic_cast<Label*>(content->findView("timelineAutoKeyCaption"));
+        autoKey_ = dynamic_cast<Toggle*>(content->findView("timelinePanelAutoKey"));
+        auto* autoKeyCaption = dynamic_cast<Label*>(content->findView("timelinePanelAutoKeyCaption"));
         if (autoKey_ == nullptr || autoKeyCaption == nullptr) {
             throw std::runtime_error("TimelinePanel: timelinePanel.newui lacks a view it should have");
         }
