@@ -7,7 +7,10 @@ jitnodes bindings) and `docs/py_scripting_plan.md` (the whole feature). User-fac
 
 | File | Role |
 |---|---|
-| `src/scripting/scriptmodule.cpp`, `include/curvy/scripting/scriptmodule.h` | The `curvy` module: `Document`, `Object`, `Selection`, `Swatch`, `Palette`, and the `curvy.commands`, `curvy.rings` and `curvy.scrubs` submodules. Hand-written pybind11. |
+| `src/scripting/scriptmodule.cpp`, `include/curvy/scripting/scriptmodule.h` | The `curvy` module: `registerCurvyModule`, the host setters, the main-thread poster and the guards (`callOnMain`, `guarded`, `guardClass`), the file hook and progress. Hand-written pybind11. |
+| `src/scripting/scriptmoduleinternal.h` (private), `scriptmoduleinternal.cpp` | What the module's files share, in `curvy::scripting::detail`: `DocumentGuard`, `HistoryChange`, `ScriptDocument`, `ScriptAssets`, `ScriptObject`, `ScriptSelection`, `ScriptStroke`; the conversions (`refOf`, `wrapNode` / `wrapObject` / `wrapAny`, `keyTuples`, `colorOf` ...); the bind functions' declarations. |
+| `src/scripting/script<area>.cpp` | One bind function each: `scriptswatches` (`Swatch`, `Palette`, `SnapOptions`, `Dimension`, `Guide`, trace items), `scriptselection`, `scriptobject`, `scriptcommands`, `scriptrings`, `scriptscrubs`, `scriptactivity`, `scripttimeline`, `scriptinput`. `curvy.Document` is made in `scriptdocument.cpp` (core: page, files, layers, nodes, assets; then ruler, palettes, undo), which calls the files that add its methods by area, in this order: `scriptdocumentitems` (items, clipboard, groups, transforms, arrange, graph edits), `scriptdocumentshapes` (selection, points, shape transforms, looks, scrubs, finding shapes, dimensions, pivots), `scriptdocumenttrace` (artwork, guides, trace layer, snapping, perspective), `scriptdocumentanimation` (frame range, keys, animation layers, output node, expressions and references, swatch ties, key editing). Each takes the class with `documentClass(module)`. |
+| `tools/dumpPythonApi.py`, `tests/test_scriptapi.cpp`, `tests/data/curvyPythonApi.txt` | The whole module as sorted text (submodules, classes, functions, properties, docstrings with the overload signatures) against a checked-in snapshot. A change to the Python API updates the snapshot on purpose, in the same commit: run `curvyTests` with `CURVY_UPDATE_PYTHON_API=1` and read the snapshot's diff. |
 | `src/scripting/scriptconsole.cpp`, `include/curvy/scripting/scriptconsole.h` | `ScriptConsole`: starts the interpreter, owns the one scope console input runs in, runs code with `doc` and `network` bound. |
 | `src/ui/scripting/pyconsolepanel.cpp`, `include/curvy/ui/scripting/pyconsolepanel.h` | The right-dock panel that feeds `ScriptConsole::run`. |
 | `src/ui/scripting/scripteditorpanel.cpp`, `include/curvy/ui/scripting/scripteditorpanel.h` | The script editor panel (open, save, run through the console, scratch file, title); the editor itself is a `CodeEditorView`. |
@@ -251,7 +254,7 @@ in `'local'` mode, a node inside an asset instance). `mode` is `'object'` or `'l
 `mode='local'` (the default: a shape's local transform, made when it has none) or `mode='object'` (the transform of the shape object, or
 of any subnet with an object transform, including a hand-built one, `transformObjectOf`). `doc.selection.transform_mode` reads and sets the
 editor's mode (`SelectionModel::transformMode`, what the Select tool, the Transform panel's active page and the dimensions use; `` ` ``
-switches it on the canvas). The bindings parse the name with `transformModeFromName` (`transformModeArg` in `scriptmodule.cpp`).
+switches it on the canvas). The bindings parse the name with `transformModeFromName` (`transformModeArg` in `scriptmoduleinternal.cpp`).
 
 ## Transform offsets: `doc.transform_offset(item)`, `doc.zero_transforms(items, part='all')`, `doc.extract_offsets(items)`, `doc.reset_offsets(items)`
 
@@ -548,8 +551,9 @@ Not done: an installer/zip step, code signing, the remaining licence notices, an
 
 When a `SketchDocument` or graph feature should be scriptable:
 
-1. Add the method or property in `bindDocument` or `bindObject` in `src/scripting/scriptmodule.cpp`. Call `d.get()` (or `o.document()`) inside the
-   lambda, never capture a `SketchDocument&`.
+1. Add the method or property to the `Document` file of its area (`scriptdocument*.cpp`, see "Pieces") or to `bindObject` in
+   `scriptobject.cpp`; a helper more than one file needs goes in `scriptmoduleinternal.h` / `.cpp`. Call `d.get()` (or `o.document()`) inside
+   the lambda, never capture a `SketchDocument&`. Then update `tests/data/curvyPythonApi.txt` (`CURVY_UPDATE_PYTHON_API=1`).
 2. Convert node arguments with `refOf` and node results with `wrapNode` / `wrapObject`; colours with `colorOf` / `rgbaOf`.
 3. Use snake_case names, keyword arguments with defaults where the C++ has them, and a short docstring for anything non-obvious.
 4. Add a test to `tests/test_scriptmodule.cpp` (it shares one console through `tests/pythonconsole.h`, because CPython starts once per
@@ -893,7 +897,7 @@ whether anything changed; `ValueError` for `last < first` or an unknown paramete
 **The timeline (2026-12-01): `curvy.timeline`.** A submodule that reaches the window's timeline through `ScriptTimelineHost`
 (`include/curvy/scripting/scriptmodule.h`), which `TimelineController` sets while it lives and clears in `beforeDestruction` (the same pattern as
 `ScriptActivityHost`); without a window the calls raise "the editor's timeline is not available here". The host holds a `ScriptTimeline*`,
-an interface in `scriptmodule.h` with exactly the calls the submodule makes; `TimelineController` implements it, so `scriptmodule.cpp`
+an interface in `scriptmodule.h` with exactly the calls the submodule makes; `TimelineController` implements it, so `scripttimeline.cpp`
 does not include the controller (2026-12-07, `docs/reorganize-plan.md` R4). A call the submodule needs from the timeline goes on that
 interface first. Test with a stand-in timeline: `ScriptModule.theTimelineModuleWorksThroughTheScriptTimelineInterface`. Every call runs on the main thread
 (`guarded`). `rows()` gives `curvy.timeline.Row` snapshots (`kind` 'document' / 'layer' / 'group' / 'param', `depth`, `label`, `object` and
@@ -966,7 +970,7 @@ everything on. Test: `ScriptModule.theSnapFlagsAreSharedWithTheEditorAndSnapPoin
 ### Commands: `curvy.commands` (2026-11-22, AC-01 phase 7)
 
 The editor's commands (`CommandRegistry`, docs/actions-plan.md, docs/command-index.md) and their keyboard shortcuts (`KeyMap`). It is a submodule
-(`import curvy.commands as commands`, or `curvy.commands`) made by `bindCommands` in `scriptmodule.cpp` and put in `sys.modules["curvy.commands"]`.
+(`import curvy.commands as commands`, or `curvy.commands`) made by `bindCommands` in `scriptcommands.cpp` and put in `sys.modules["curvy.commands"]`.
 
 - `commands.list(search=None)` returns `Command` snapshots in registration order (`id`, `title`, `category`, `enabled`, `shortcuts`: context to key names);
   `search` is `CommandRegistry::search` (every word, case-insensitive). `commands.get(id)` returns one (ValueError for an unknown id).
@@ -1141,7 +1145,7 @@ Tests: `ScriptModule.theUiTextSizeIsReadAndSetByName`, `SettingsControllerTest.a
 
 ## Input strokes: `curvy.input`
 
-`bindInput` in `src/scripting/scriptmodule.cpp` builds the submodule `curvy.input` (registered in `sys.modules` like `curvy.commands`). Everything in it is a
+`bindInput` in `src/scripting/scriptinput.cpp` builds the submodule `curvy.input` (registered in `sys.modules` like `curvy.commands`). Everything in it is a
 plain copy that touches no document, so none of it needs the lifetime guard; only `assets` and `process` are wrapped with `guarded()` because they
 read the process-global asset library and create nodes.
 

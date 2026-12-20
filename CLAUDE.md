@@ -26,9 +26,10 @@ designed with that in mind.
   checkout: never edit it and never carry edits there. Older notes in `docs/` that say "carry to `D:\code\jitnodes`" are obsolete.
 
 ## Python scripting
-- The `curvy` Python module (`src/scripting/scriptmodule.cpp`, `include/curvy/scripting/scriptmodule.h`) is a hand-written pybind11 wrapper, not generated. It does
+- The `curvy` Python module (`src/scripting/scriptmodule.cpp` and the `script<area>.cpp` files beside it, `include/curvy/scripting/scriptmodule.h`) is a hand-written pybind11 wrapper, not generated. It does
   not follow the C++ API automatically: when a feature is added to `SketchDocument`, layers/groups, palettes or the graph operations that
-  scripts should reach, update the wrapper (and its tests in `tests/test_scriptmodule.cpp`) in the same task.
+  scripts should reach, update the wrapper (and its tests in `tests/test_scriptmodule.cpp`, and the API snapshot `tests/data/curvyPythonApi.txt`
+  that `ScriptApiTest` compares) in the same task.
 - Keep developer documentation for it in `docs/` (how the wrapper works: the lifetime guard, `NodeRef`/handle conversion, the undo-step rule,
   how `ScriptConsole` runs code) and update it whenever the wrapper changes. Write it when the module is next touched if it does not exist yet.
 

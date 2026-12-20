@@ -177,6 +177,21 @@ add_library(curvy_core STATIC
     src/scripting/assetevents.cpp
     src/scripting/pythonnodetrust.cpp
     src/scripting/scriptmodule.cpp
+    src/scripting/scriptmoduleinternal.cpp
+    src/scripting/scriptswatches.cpp
+    src/scripting/scriptselection.cpp
+    src/scripting/scriptobject.cpp
+    src/scripting/scriptdocument.cpp
+    src/scripting/scriptdocumentitems.cpp
+    src/scripting/scriptdocumentshapes.cpp
+    src/scripting/scriptdocumenttrace.cpp
+    src/scripting/scriptdocumentanimation.cpp
+    src/scripting/scriptcommands.cpp
+    src/scripting/scriptinput.cpp
+    src/scripting/scriptrings.cpp
+    src/scripting/scriptscrubs.cpp
+    src/scripting/scriptactivity.cpp
+    src/scripting/scripttimeline.cpp
     src/ui/scripting/pyconsolepanel.cpp
     src/ui/scripting/codelanguage.cpp
     src/ui/scripting/codeeditorview.cpp
@@ -241,10 +256,6 @@ add_library(curvy_core STATIC
 
 target_include_directories(curvy_core PUBLIC include)
 target_include_directories(curvy_core PRIVATE src)
-# The pybind11 module has more sections than an object file holds by default.
-if(MSVC)
-    set_source_files_properties(src/scripting/scriptmodule.cpp PROPERTIES COMPILE_OPTIONS /bigobj)
-endif()
 target_compile_definitions(curvy_core PUBLIC CURVY_VERSION="${PROJECT_VERSION}")
 # The About card's commits, read on every build into a header only systemstats.cpp includes (rewritten only when a commit changed, so
 # then only that file rebuilds).

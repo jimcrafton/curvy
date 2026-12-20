@@ -404,7 +404,8 @@ Subscriptions go through `connect()`. No weak references: a reference that could
 ## 9. Scripting
 
 `registerCurvyModule()` (`scripting/scriptmodule.cpp`, hand-written pybind11) registers `curvy` (Document, Object, Selection, Swatch,
-Palette). `ScriptConsole` is the embedded CPython, one per process, on the main thread; a script gets the document as an argument
+Palette); the bind functions are in one file per area (`script<area>.cpp`, the shared classes and helpers in the private
+`scriptmoduleinternal.h`, docs/py-curvy-module.md "Pieces"), and `ScriptApiTest` compares the whole module with `tests/data/curvyPythonApi.txt`. `ScriptConsole` is the embedded CPython, one per process, on the main thread; a script gets the document as an argument
 (`run(code, document, selection)`, `runInBackground`). A script on a worker thread reaches the document through a main-thread poster. The
 editor is reachable only through hosts (`ScriptCommandHost`, `ScriptActivityHost`, `ScriptTimelineHost`, the document file hook), so the
 scripting layer never includes `ui`. How the wrapper works and what to change when the C++ side grows: `py-curvy-module.md`.

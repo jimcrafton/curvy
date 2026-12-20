@@ -1,147 +1,189 @@
-# File formats: an io layer, and SVG, PDF and EPS ported onto it (FF-02)
+# File formats and document metadata (FF-02, DG-34)
 
-Status: plan, 2026-12-08, against curvy `v2` at `e219191`. A working brief for Claude. **The owner makes all commits: Claude never
-commits or pushes.** One step per session.
+Status: plan, first written 2026-12-08 (`e219191`), **rewritten 2026-12-20** against curvy `v2` at `1a19911`, after the object transform
+plan (shapes, groups and layers are subnets with their own transforms), labels (TC-16), the clipboard (ED-03), animation layers (AN-17
+to AN-23) and the tidy writer (DG-43). A working brief for Claude. **The owner makes all commits: Claude never commits or pushes.** One step
+per session. Tracker: FF-02 is the umbrella; each step has its own row (section 8).
 
-## Why
+## 1. What this plan does
 
-The v1 io code (`attic/v1-io`: SVG read and write, PDF / Illustrator read, PDF write, EPS write; about 7,600 lines) is free functions,
-and each format made its own rules: progress is a parameter for SVG, an option field for PDF import and missing from the writers;
-failure is a `bool`, an empty string or a `problem` out-parameter; some write a path, some return the file. Nothing can list the formats,
-so every dialog, the CLI and Python would each write the list out again.
+- **The io layer** (unchanged from 2026-12-08, agreed): every format other than `.curvy` goes behind `include/curvy/io/fileformat.h`.
+  `Importer` / `Exporter` work on bytes; `FormatRegistry` does files (by extension or first bytes, options checked, cancel, write to a
+  temporary file and rename); every call returns an `IoResult` (ok / cancelled, one problem, warnings); options are a described key-value
+  map, so one dialog, the CLI and Python offer them without knowing the format. The native `.curvy` file is not a `FileFormat`.
+- **SVG first, both ways,** then the editor (Open, Export, Place), Python and the CLI; PDF and EPS after.
+- **Document metadata** (DG-34, from `docs/editing-and-shapes-plan.md` section 9) before the first export, so exports carry it.
 
-The formats go behind one interface instead, `include/curvy/io/fileformat.h` (agreed 2026-12-08):
+## 2. What changed since 2026-12-08 (read first)
 
-- `Importer` and `Exporter`, tied to a description by `FileFormat`; a format provides one or both.
-- Formats work on bytes. `FormatRegistry` does the files: it picks the format by extension or first bytes, checks the options, turns
-  `TaskCancelled` into a cancelled result, and writes exports to a temporary file renamed over the target.
-- Every call returns an `IoResult`: ok or cancelled, one problem the user can act on, and warnings for what was skipped.
-- Options are a key-value map each format describes (`FormatOption`), so the options dialog, the CLI and Python offer them without
-  knowing the format.
-- An import always fills a new, empty document. Placing a file into the current document is a later UI command that copies across.
-- The native `.curvy` file stays with newui's `Document` (`readFromFile` / `writeToFile`); it is not a `FileFormat`.
-- The registry is a plain object, not a singleton: `WorkspaceController` keeps one and hands it on; the CLI makes its own.
+- **Objects are subnets with transforms** (DG-35 to DG-37). An SVG `<g transform>` becomes a group whose object transform holds it; an
+  element's own `transform` goes on its shape object. Nothing has to be baked into points, so an imported file stays editable the way it
+  was built. Writers can do the reverse: one `<g>` per layer / group with its transform.
+- **Labels** (TC-16): objects have a display label besides their node name. SVG `id` maps to the node name (made an identifier, unique),
+  `inkscape:label` (or `<title>` of a group) to the label; on export, node name to `id`, label to `inkscape:label`.
+- **What v2 can draw today** (ArtworkPainter): a fill colour with even-odd or non-zero rule, a stroke colour and width, object opacity and
+  blend, effects per object, splats. No gradients, patterns, dashes, caps / joins, text or clipping yet. So import maps what v2 can show
+  and **warns** for the rest (a gradient becomes its average colour, text is skipped or outlined when the importer can, a clip path is
+  dropped); export writes everything v2 draws. As v2 gains gradients or text, the importer's warnings become mappings.
+- **The clipboard** (ED-03) copies and pastes items between documents: Place (import into the current document) is now a small step:
+  import into a scratch document, then paste its items.
+- **Animation:** export writes one frame (the current one by default). Animated SVG (SMIL / CSS) or Lottie are later rows.
+- **One document at a time** (decision 1 below): Open of an SVG replaces the current document, asking to save it first, as Open does.
+- **Python lives in split files** after the scriptmodule split (row DG-49 or whatever nextId gave it): the formats' Python goes in its own
+  file (`scriptformats.cpp`), and the API snapshot test changes in the same commit.
+- **The attic:** `attic/v1-io` still holds v1's SVG (2,800 lines in `sketchsvg.cpp`), PDF and EPS code. The format parts carry over; the
+  document mapping is rewritten. Each step deletes what it moved.
+- **No compatibility work** (owner, 2026-12-15): file version bumps are fine.
 
-## What porting means here
+## 3. Rules for every step
 
-The v1 code can't be built as it is: it needs five headers v2 doesn't have (`imagedata`, `gzip`, `textoutline`, `sketchexport`,
-`graphbrush`) and 38 `SketchDocument` members v2 doesn't have (`artboards`, `objects`, `clearObjects`, `setSwatches`, `undoStack` ...).
-v2 is one page and a node graph (`addLayer`, `addGroup`, `addPath(..., PathLook)`), not artboards of flat objects.
+- `CLAUDE.md`, `src/io/CLAUDE.md`. `io` includes `base` and `document` only (no `services`, newui views or `ui`); the check's `layers` rule
+  enforces it.
+- No static-only classes, no free-standing state: a reader's state lives in an object made per call.
+- Readers and writers are tested from strings, with no files (`tests/test_<format>.cpp`). Round trips (write, read back, compare the
+  cooked geometry) for every writer that has a reader.
+- An import is one undo step when it goes into an existing document (Place); into a new document it is the document's starting state.
+- Every step: build (the check runs), its tests, then the full run, its GUI tests, a tracker note. checkViewOwnership, tracker check, git
+  status in curvy and each submodule.
 
-So each format splits in two:
+## 4. Document metadata (DG-34, split)
 
-- **The format itself**: SVG's XML and path syntax, PDF's lexer, object streams, filters, content streams, font programs
-  (`fontprogram.cpp`) and decryption (`pdfcrypt.cpp`), EPS's PostScript. This carries over from `attic/` with little change.
-- **The mapping to the document**: rewritten for v2. Readers build layers, groups and paths with the `SketchDocument` API. Writers read
-  what is drawn: the page's cooked `jitnodes::Geometry` with its `fill.*` / `stroke.*` attributes and the effect map, the same data
-  `ArtworkPainter` paints. Writing what is drawn is what makes an export match the screen, effects and all.
+Everything from `docs/editing-and-shapes-plan.md` section 9 stands; the split:
 
-## Rules for every step
+### MD-1 (DG-34) Metadata in the document
 
-- Follow `CLAUDE.md`; the io layer's own rules are in `src/io/CLAUDE.md`.
-- `io` includes `base` and `document` only: no `services`, no newui views, no `ui`. The check's `layers` rule enforces it.
-- A format has no static-only class and no free-standing state; what it needs while reading lives in an object made per call.
-- Port the format code from `attic/` file by file, and delete what has moved, so `attic/v1-io` shrinks with each step.
-- Every step adds unit tests (`tests/test_<format>.cpp`); readers and writers are tested from strings, with no files.
-- Done when: the build passes (the check runs in it), the affected tests and then the full run pass, the step's GUI scripts pass (ask
-  first, one file at a time, read each `OK` / `FAILED` line), and FF-02 has a note for the step.
+- A `DocumentMetadata` in `SketchDocument` (setup, not graph content): title, authors (a list; the first is "the author"), description,
+  keywords (a list), copyright, licence, created and modified (ISO dates; created set on the first save, modified on every save), custom
+  fields (name, type text / number / date / colour, value), location (latitude, longitude, optional altitude, place name; empty unless
+  the author fills it).
+- Saved in the `.curvy` file's `meta` block beside the snapshot (the reader accepts a file without it); the tidy writer leaves out empty
+  fields. The format version and the build that saved the file are recorded there too and shown read-only.
+- Each edit is one undo step (decision 5) and marks the document modified. Python: `doc.meta` (attributes for the fixed fields,
+  `doc.meta.custom` a dict, `doc.meta.location`), all undoable.
+- A `Settings::defaultAuthor` (empty) fills a new document's author.
+- Tests: save and load each field, a file without metadata, undo of each edit, created set once, modified on save, Python.
 
----
+### MD-2 Metadata in the Document panel
 
-Already in place (2026-12-08): `include/curvy/io/fileformat.h` (declared, not yet implemented), `src/io/CLAUDE.md`, the `io` layer in
-`CLAUDE.md` and in `checkViewOwnership.py`'s `LAYERS`.
+- A mockup in `docs/mockups/` first (a Metadata section or tab on the Document panel: the fields, custom fields added / removed, the
+  location group with its three ways in, the read-only format version and build), then `.newui` with the html-mockup-to-newui skill.
+- Pasting coordinates parses the common forms ("48.8584, 2.2945", degrees-minutes-seconds, a map link that carries them).
+- Tests and a GUI test: edit fields, add a custom field, undo.
 
-### IO-1: the interface and the registry
+### MD-3 Use my name, Locate me, from a photo (later; newui work)
 
-- `include/curvy/io/fileformat.h` as agreed; `src/io/fileformat.cpp` with `FormatRegistry`, `parseOptionValue` and `parsePageList`
-  (the last from v1's `pdfimport.cpp`). `addStandardFormats` adds nothing yet. Add the sources to `curvy_core` in CMake.
-- `readerFor`: the extension (case-insensitive) first, then `recognises()` on the first 1 KB. Filters use `;` between patterns
-  (`*.pdf;*.ai`); Open's first filter is "All readable files".
-- `importFile` / `exportFile`: files opened with `std::filesystem::u8path`; options checked against the format's `FormatOption`s before
-  it runs (an unknown key, a value of the wrong type, a string outside `choices` are a problem, not a crash); `TaskCancelled` caught.
-  `exportFile` writes `<name>.<random>.tmp` next to the target and renames it over; on failure or cancel it removes the temporary file
-  and the target is untouched.
-- Tests (`tests/test_fileformat.cpp`, with fake formats): selection by extension, by case, by first bytes; filters; every option
-  problem; a cancel; an export failing midway leaves the old file as it was and no temporary file behind; `parsePageList` cases from v1.
+- `newui::System::userDisplayName()` and `newui::Location::request()` (a Delegate answer) as section 9 describes, Win32 inside newui only;
+  the photo's EXIF GPS. Their buttons appear in MD-2's panel only when MD-3 is done. Not needed for FF-02.
 
-### IO-2: the registry in the editor
+## 5. Steps
 
-- `WorkspaceController` keeps a `FormatRegistry` (a member, filled by `addStandardFormats`) and puts a pointer in `WorkspaceContext`.
-- Open (`DocumentsController::openFile`): the filters are `*.curvy` and `openFilters()`. A `.curvy` file opens as now. Any other
-  readable file: a new `SketchDocument`, `importFile` on a task through `context_.tasks` (as FF-01 does for `.curvy`: progress in the
-  hint bar, Esc cancels), and on success it becomes the document, untitled and modified, so Save asks for a `.curvy` path. Warnings go
-  to the message log; a problem is reported as open failures are now.
-- File > Export (`file.export`): `exportFilters()`, then the format's options in a dialog, then `exportFile` on a task.
-- The options dialog is one dialog for every format, built from `FormatOption`s: a bool is a checkbox, an int or double a number field,
-  a string with `choices` a dropdown, a page list a text field read with `parsePageList`. A stack `Dialog` with a `Session`, like
-  `NewDocumentDialog`. No dialog when a format has no options.
-- GUI scripts: `test_curvy_native_file.py`, `test_curvy_unsaved.py`; add `test_curvy_import.py` once IO-4 gives it a format to open.
+### IO-1 (FF-03) The interface and the registry
 
-### IO-3: Python and the CLI
+As the 2026-12-08 plan: `src/io/fileformat.cpp` with `FormatRegistry`, `parseOptionValue`, `parsePageList`; `readerFor` by extension
+(case-insensitive) then `recognises()` on the first 1 KB; filters with `;`; `importFile` / `exportFile` with `u8path`, option checking, the
+temporary file renamed over the target (the target untouched on failure or cancel); `TaskCancelled` caught. Tests with fake formats
+(`tests/test_fileformat.cpp`).
 
-- Scripting: a host in `scriptmodule.h` (`ScriptFormatsHost { FormatRegistry* formats; ... }`) registered by the controller that owns
-  the registry and cleared when it goes. `curvy.formats()` lists id, name, extensions, can-read, can-write and the options;
-  `curvy.importFile(path, format=None, **options)` opens into a new document as Open does; `curvy.exportFile(path, format=None,
-  **options)`. Keyword arguments become `OptionValue`s by Python type (bool, int, float, str, list of int). Tests in
-  `tests/test_scriptmodule.cpp`, as `CLAUDE.md` asks.
-- CLI: `curvy --open <file> --export <path> [--format <id>] [--option key=value ...]` (`parseOptionValue` for the values); `--help`
-  lists the formats and their options from the registry.
-- GUI script: `test_curvy_pyfiles.py`.
+### IO-4a (FF-04) SVG import
 
-### IO-4: SVG (read and write)
+- `src/io/svg/`: `SvgFormat : FileFormat, Importer, Exporter`. Port the XML reader, path syntax (all commands, arcs to cubics), transforms,
+  colours (named, hex, rgb(), hsl(), currentColor), `<style>` rules (type, class, id selectors) and `<use>` from v1; write the mapping new:
+  - `<svg>`'s width / height / viewBox set the page (units: px at 96 per inch, mm, cm, in, pt, pc); the viewBox becomes a root transform.
+  - Inkscape layers (`<g inkscape:groupmode="layer">`) become layers; other `<g>` become groups (inside the current layer; top-level
+    non-layer content goes into a layer "Layer 1"); each `transform` goes on the object it is on (layer, group or shape object).
+  - `path`, `rect` (rx / ry as the live rect's corner radius), `circle`, `ellipse`, `line`, `polyline`, `polygon`: **live shapes where
+    there is a matching generator** (rect, ellipse, line; circle as an ellipse) when the element has no skew that the generator can't
+    hold, else paths (decision 2). Each element is a shape object, named from `id`, labelled from `inkscape:label`.
+  - fill and stroke colour, `fill-rule`, `stroke-width`, `opacity` / `fill-opacity` / `stroke-opacity` (on the object or the look),
+    `mix-blend-mode` where v2 has the blend, `display:none` / `visibility` as hidden.
+  - Warnings, not failures, for what v2 cannot show yet: gradients and patterns (average colour), dashes, caps and joins, markers, text
+    (skipped, counted), clip paths and masks (dropped), filters, images (later: placed pictures), unknown elements. One warning line per
+    kind with a count.
+  - `<title>`, `<desc>`, `<metadata>` (RDF / Dublin Core: title, creator, description, subject, rights, date) fill the document's
+    metadata (MD-1).
+- The importer fills a new document; progress per element; cancel between elements.
+- Tests from strings: each element and attribute, units and viewBox, nested transforms (the cooked geometry lands where the SVG says:
+  compare against points computed by hand), styles and `<use>`, Inkscape layers, warnings counted, UTF-8 names. v1's test SVGs where
+  they still apply. A few real files (Inkscape, Illustrator, Figma exports) in `tests/data/svg/` (small, made for the test or clearly free
+  to use; no art of unknown licence).
 
-- `src/io/svg/`: `SvgFormat : public FileFormat, public Importer, public Exporter`. No options to start with.
-- Read: the XML reader, path syntax, transforms, colours, gradients and `<style>` rules carry over. Build layers from `<g>` and paths
-  with `addPath` and a `PathLook`. v1's `data-*` attributes said what plain SVG can't (object type, frame angle, CMYK colours): keep
-  the ones v2 still has a meaning for, and note the dropped ones in FF-02.
-- Write: one `<path>` per cooked shape from the page geometry, gradients as `<linearGradient>` / `<radialGradient>`, effects as v1 did.
-- First find or add the way to get the page's cooked geometry and effects at a frame (what the render node paints). The PDF and EPS
-  writers use the same, and `RenderJob` should end up sharing it.
-- Tests: reading v1's SVG cases; writing then reading back gives the same shapes; non-ASCII names survive (UTF-8 throughout).
+### IO-4b (FF-05) SVG export
 
-### IO-5: PDF and Illustrator (read)
+- Writes **the document as drawn at a frame** (option `frame`, default the current one): the same cooked data the canvas paints
+  (`ArtworkPainter`'s geometry and `effectsOf`), so the export matches the screen. Find or add one shared way to get "the page's cooked
+  geometry and effects at frame f" (RenderJob, the canvas and the writers end up using it).
+- Structure (option `structure`: `layers` default, or `flat`): a `<g>` per layer and group, with `id` from the node name,
+  `inkscape:label` and `inkscape:groupmode="layer"` for layers, its object transform as `transform` (so the file reopens with the same
+  structure); shapes as `<path>` with their own transform; or `flat`: every shape as one `<path>` in page coordinates.
+- Looks: `fill` / `stroke` / `stroke-width` / `fill-rule`, opacity and blend on the group (`opacity`, `mix-blend-mode`), hidden objects
+  left out. Effects and splats: drawn into a PNG `<image>` per object that has them (as v1 did), with a warning, or left out with option
+  `effects` (`image` default / `omit`).
+- Metadata: `<title>`, `<desc>` and `<metadata>` (RDF / Dublin Core) from MD-1, unless option `metadata` is off; location only with
+  option `includeLocation` (default off).
+- Numbers with option `precision` (decimals, default 3); `viewBox` and width / height from the page in its unit.
+- Tests: the round trip (export, import, compare cooked geometry per shape within the precision), structure kept (layers, groups,
+  transforms, names, labels), flat mode, metadata on and off, location off by default, a hidden object left out, effects as image.
 
-- `src/io/pdf/`: the lexer, objects, filters, content streams, `fontprogram`, `pdfcrypt` carry over; the mapping to the document is new.
-- Options: `textAsOutlines` (bool, true), `pages` (page list, empty: every page).
-- v2 has one page and no artboards. **Decide at the start of this step** how several PDF pages come in: v1 made one artboard per page.
-  The likely choice is one top-level layer per page ("Page 3"), side by side, with the document page the size of the first; until v2
-  has artboards. Ask the owner.
-- `recognises()`: `%PDF-` within the first 1 KB. Extensions `.pdf`, `.ai`.
-- Tests: v1's cases (filters, encryption with an empty password, object streams, a damaged cross-reference table, text as outlines and
-  as text, the page list).
+### IO-2 (FF-06) The registry in the editor
 
-### IO-6: PDF (write)
+As the 2026-12-08 plan, with one document at a time: Open lists `*.curvy` and the readable formats; an SVG opens (asking to save the
+current one first, as Open does) into a new untitled, modified document on a background task (progress, Esc cancels); warnings to the
+message log with one hint line ("Opened with 3 warnings: see the log"). File > Export: the format, then its options dialog (one dialog
+for every format, built from `FormatOption`s), then the export on a task. The `file.*` placeholders that apply become real (Export image
+stays the render's); the Document ring's Export / Import slots light up (EX-06). GUI tests: open an SVG, export one, the options dialog.
 
-- One page, the document's page, in points. Paths, colours in the document's colour model, gradients as shading patterns, opacity and
-  blend modes as transparency groups, text as outlines, effects drawn into images as v1 did.
-- Tests: the output parses with the IO-5 reader and gives the same shapes back.
+### IO-9 (FF-07) Place
 
-### IO-7: EPS (write)
+- `file.place` (and the Import ring slot): import into a scratch document, then paste its items into the current one (ED-03's paste,
+  carrying names, labels, paths and layers) at the pointer or the view centre, as one undo step "Place drawing.svg"; the placed items
+  selected. Its metadata is not merged (a note in the log).
+- Tests: placing an SVG into a document with layers, undo, names kept unique.
 
-- The page, PostScript level 2, as v1: no transparency, so opacity mixes with the page colour and effects become images.
-- Tests: the header (`%!PS-Adobe-3.0 EPSF-3.0`, `%%BoundingBox` = the page in points) and the drawing operators per shape kind.
+### IO-3 (FF-08) Python and the CLI
 
-### IO-8: retire the attic
+As the 2026-12-08 plan, in `scriptformats.cpp`: `curvy.formats()`, `curvy.import_file(path, format=None, **options)` (opens, one document
+at a time), `doc.place(path, **options)`, `doc.export_file(path, format=None, **options)`; CLI `--open <file> --export <path> [--format id]
+[--option key=value ...]`, `--help` lists formats and options from the registry. The API snapshot test updated in the same commit.
 
-- `attic/v1-io` is empty by now: delete it, and the `CLAUDE.md` and `src/io/CLAUDE.md` lines about it.
+### Later rows (planned when reached)
 
-### Later
+- **FF-09** PDF / Illustrator read (IO-5): the 2026-12-08 plan stands; its decision (several pages: one layer per page) is asked then.
+- **FF-10** PDF write (IO-6), **FF-11** EPS write (IO-7), **FF-12** retire `attic/v1-io` (IO-8).
+- SVG on the clipboard (ED-03's second format, for pasting into other programs), animated SVG / Lottie, the PNG / EXR writers as
+  `Exporter`s, mappings that replace warnings as v2 gains gradients, dashes, caps and joins, text and clipping.
 
-- The PNG / EXR frame writers `RenderJob` has become `Exporter`s, with the frame range as options, so Export and the CLI offer them too.
-- Place (import into the current document): a UI command that imports into a new document and copies its layers across.
+## 6. Order
 
-## Order
+MD-1 (DG-34), IO-1, IO-4a (SVG import), IO-4b (SVG export), IO-2 (editor), MD-2 (metadata panel), IO-9 (Place), IO-3 (Python, CLI); then
+PDF / EPS. IO-4a comes before the editor so there is something to open; MD-1 before IO-4b so the export has metadata to write.
 
-| # | Step | Size | Depends on |
-|---|------|------|------------|
-| IO-1 | interface and registry | small | |
-| IO-2 | the registry in the editor | medium | IO-1 |
-| IO-3 | Python and the CLI | medium | IO-1 |
-| IO-4 | SVG | large | IO-1 |
-| IO-5 | PDF read | large; one decision | IO-1 |
-| IO-6 | PDF write | medium | IO-4's cooked page |
-| IO-7 | EPS write | medium | IO-4's cooked page |
-| IO-8 | retire the attic | small | IO-4 to IO-7 |
+## 7. Decisions for the owner
 
-IO-2 and IO-3 can come before or after the first format; with no formats they only show `.curvy`. Doing IO-4 right after IO-1 gives
-them something to test with.
+1. **One document at a time** (also decision 5 of `docs/editing-and-shapes-plan.md`): Open and import replace the current document
+   (asking to save), Place adds to it. Recommended: yes, for now.
+2. **Basic SVG shapes import as live shapes** (a `<rect>` becomes a live rectangle, editable by its width and corner radius) where a
+   generator matches, else paths. Recommended: yes.
+3. **Transforms stay on the objects** (`<g transform>` on the group, not baked into points). Recommended: yes.
+4. **No curvy-only data in SVG** (v1 wrote `data-*` attributes to round-trip what SVG can't say). `.curvy` is the native format and SVG is
+   for exchange; only `id`, `inkscape:label`, layers and metadata are written. Recommended: none.
+5. **Metadata edits are undoable** (one step per field). Setup changes like units are not undoable today. Recommended: yes.
+6. **Export defaults:** the current frame, structure `layers`, effects as images, metadata on, location off. Recommended: as listed.
+
+## 8. Tracker
+
+Run `nextId FF` (FF-03 on 2026-12-20) and `nextId DG` first; no `""` arguments.
+
+```
+python tools/projectTracker.py set DG-34 --appendNotes "2026-12-20: planned in docs/io-plan.md (MD-1 here; MD-2 panel and MD-3 Locate me / Use my name as new rows)."
+python tools/projectTracker.py add --id DG-50 --area "Document & graph" --item "Metadata in the Document panel: mockup, fields, custom fields, location typed or pasted (docs/io-plan.md MD-2)" --status "Not Started" --notes "2026-12-20: planned."
+python tools/projectTracker.py add --id DG-51 --area "Document & graph" --item "Metadata helpers: Use my name, Locate me, a photo's GPS (newui userDisplayName and Location; docs/io-plan.md MD-3)" --status "Not Started" --notes "2026-12-20: planned, later."
+python tools/projectTracker.py set FF-02 --appendNotes "2026-12-20: plan rewritten (docs/io-plan.md): steps FF-03 to FF-08 now, FF-09 to FF-12 later."
+python tools/projectTracker.py add --id FF-03 --area "Export & files" --item "io layer: FileFormat interface and FormatRegistry (docs/io-plan.md IO-1)" --status "Not Started" --notes "2026-12-20: planned."
+python tools/projectTracker.py add --id FF-04 --area "Export & files" --item "SVG import: layers, groups and shape objects with their transforms, live shapes, looks, metadata, warnings for the rest (IO-4a)" --status "Not Started" --notes "2026-12-20: planned."
+python tools/projectTracker.py add --id FF-05 --area "Export & files" --item "SVG export: the page as drawn at a frame, layers and groups kept, metadata, options (IO-4b)" --status "Not Started" --notes "2026-12-20: planned."
+python tools/projectTracker.py add --id FF-06 --area "Export & files" --item "Formats in the editor: Open, Export with the options dialog, Document ring slots (IO-2)" --status "Not Started" --notes "2026-12-20: planned."
+python tools/projectTracker.py add --id FF-07 --area "Export & files" --item "Place a file into the current document (import, then paste its items) (IO-9)" --status "Not Started" --notes "2026-12-20: planned."
+python tools/projectTracker.py add --id FF-08 --area "Export & files" --item "Formats from Python and the CLI (IO-3)" --status "Not Started" --notes "2026-12-20: planned."
+```
+
+DG-50 and DG-51 assume DG-49 is the scriptmodule split; use what `nextId DG` gives.

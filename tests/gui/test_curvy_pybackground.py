@@ -125,7 +125,8 @@ class PyBackground(BackgroundCase):
 
 
 class PyBackgroundTimeout(BackgroundCase):
-    SETTINGS = "{ " + CurvyCase.TALL_WINDOW + "panels: { pyeditor: {}, pyconsole: {}, document: { collapsed: true }, node: { collapsed: true }, transform: { collapsed: true }, toolOptions: { hidden: true }, assets: { collapsed: true } }, scriptEditor: { scriptTimeout: true, scriptTimeoutSeconds: 2 } }"
+    # The shared script layout (so later panels that would push the console's input under the status bar stay hidden), plus a 2 s limit.
+    SETTINGS = CurvyCase.SCRIPT_PANELS_SETTINGS.rstrip()[:-1] + ", scriptEditor: { scriptTimeout: true, scriptTimeoutSeconds: 2 } }"
 
     def test_a_script_past_the_time_limit_is_stopped_and_says_so(self):
         self.open_panels()
