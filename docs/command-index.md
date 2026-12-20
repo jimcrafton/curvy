@@ -4,7 +4,7 @@ The master list of editor commands (the strings `WorkspaceController::runCommand
 renamed, rebound, wired or removed.** Tools are described in `docs/tool-index.md`, the rings in `docs/ring-menus.md`, the planned command
 registry and Keyboard settings page in `docs/actions-plan.md` (tracker AC-01).
 
-Last updated 2026-12-20 (AN-19: `layers.add`, `layers.remove`, `layers.mergeDown`, `layers.bake`, `layers.next`, `layers.previous`,
+Last updated 2026-12-20 (AN-22: `param.copyReference`, `param.pasteReference`, `param.pasteReferenceAbsolute`; before that AN-19: `layers.add`, `layers.remove`, `layers.mergeDown`, `layers.bake`, `layers.next`, `layers.previous`,
 `layers.toggleMute`, `layers.toggleSolo`, `layers.toggleLock`, `panels.animLayers`; before that 2026-12-19 TC-15: `tool.polygon` (Y, canvas), `tool.star` (Shift+Y, canvas), `tool.line` (\, canvas), `options.polygon` and `options.star` wired and out of the planned list; GD-17: `graph.browseNodes.favourites`, Ctrl+B in the node browser, six Add node ring keys changed with the new labels; GD-16: `graph.browseNodes` wired, `graph.browseNodes.<category>`, Ctrl+L in the node browser; before that GD-15: `graph.addAfter` (A), `graph.browseNodes` planned, `ring.nodes` and its category rings; before that GD-14: the `node.add.<type>` family; before that 2026-12-16 DG-39: `select.transformMode` (`` ` ``, canvas), `select.objectMode`, `select.localMode`, `workspace.draw`,
 `workspace.animate`; before that 2026-12-14 TC-14: `tool.rect` (R, canvas) and `tool.ellipse` (E, canvas) wired and out of the planned list, `options.rect` added; before that ED-06: `edit.duplicate` repeats a Select tool Alt-drag; before that 2026-12-13 scrub designer stage 3: `scrubs.designer`; stage 1: `scrubs.reload`; before that 2026-12-12 the Outline panel, shell plan S6: `panels.outline`, `outline.newLayer`, `outline.newGroup`, `outline.delete`; before that the colour button, shell plan S3: `card.color` and `card.stroke` wired, `color.swap` (X) added; before that the shell S1/S4 review: `panel.activity`, `panel.preview`, `panel.xsheet` removed, `panels.<id>` expands the panel it shows,
 the Timeline panel is titled "Frame range"; before that the toolbox, shell plan S4: planned `tool.directSelect`, `tool.pen`, `tool.scissors`, `tool.eraser`, `tool.shapeBuilder`,
@@ -280,6 +280,17 @@ These work in the graph view; `D B F R G U E X` are also bare hotkeys there (no 
 | `arrange.bringForward` | Bring forward: each selected item passes the next item above it that is not selected | Ctrl+] (canvas); Arrange ring W | wired |
 | `arrange.sendBackward` | Send backward: each selected item passes the next item below it that is not selected | Ctrl+[ (canvas); Arrange ring B | wired |
 | `arrange.sendToBack` | Send to back: the selected items go below everything in their own layer or group | Ctrl+Shift+[ (canvas); Arrange ring K | wired |
+
+## Parameter references (AN-22; command palette and a number field's right-click menu)
+
+They act on the number field that had the keyboard last, in the Node panel or the Transform panel (whichever was used later); with none,
+the hint line says to click one. The right-click menu of such a field has the same three items for that field.
+
+| Command | Description | Hotkey | Status |
+| --- | --- | --- | --- |
+| `param.copyReference` | Copy reference: puts `ch("/<layer>/<group>/<node>/<param>")` (the parameter's path from the root) on the clipboard (`SketchDocument::parameterReference`) | none | wired |
+| `param.pasteReference` | Paste reference: the field's parameter gets the expression `ch("<path>")` to the copied parameter, relative from the pasting node, as one undo step "Paste Reference"; the field then shows the expression. Refused (in the log) when the clipboard holds no reference, the parameter is not in this document, or it would read itself (`SketchDocument::pasteReference`) | none | wired |
+| `param.pasteReferenceAbsolute` | Paste reference (absolute): the same with the path from the root | none | wired |
 
 ## Transform offset (AN-16; command palette and the Transform panel's buttons)
 

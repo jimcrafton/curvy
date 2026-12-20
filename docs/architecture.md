@@ -67,6 +67,15 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   move's; `ungroup` does the same around the pasted contents. Only a path whose target no longer exists refuses (a path to the group
   an ungroup takes away; `parent.` and the group's own name references still refuse an ungroup). What was rewritten is fired as
   `onPathsRewritten` after the step, and the workspace logs it ("expressions").
+  AN-22, picking a reference (`sketchreferences.cpp`): `parameterReference(node, param)` is the absolute `ch("/A/G/circle2/circle2/radius")`
+  that Copy reference puts on the clipboard (the clipboard holds no relative path, which only means something from its reader);
+  `pasteReference(reader, param, text, absolute)` turns it into a path from the reader (`jitnodes::pathBetween`, relative unless asked for
+  absolute) and sets it with `setGraphExpression`, merged into one step "Paste Reference"; it returns why it refused (not a reference, not
+  in this document, the parameter itself). The Node and Transform panels offer it on a number field's right-click menu
+  (`showReferenceMenu`, `referencemenu.h`) and the `param.*` commands act on the field used last; the panels' `setClipboard` /
+  `getClipboard` queries are asked first, as the canvas's are. A shape's local transform is named after the shape, `circle2_xform`, then
+  `circle2_xform2` (`makeLocalTransform`, and `GraphDocument::defaultNodeName` for a transform added without a name inside a shape
+  object), so a reference reads `circle2_xform/rot`; transforms in older files keep their `localXform<n>` names.
 - The root network's merge (tag `document:merge`) holds the layers in z-order and feeds the `curvyRender` node (`rendernode.h`, tag
   `document:render`), the root's display node.
 - **Addressing.** Node ids are unique only per network, so a node is a `NodeRef{scope, id}` (`noderef.h`): scope 0 is the root, every

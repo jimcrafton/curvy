@@ -8,6 +8,7 @@
 #include "curvy/ui/scripting/pythonhighlight.h"
 #include "curvy/document/renderjob.h"
 #include "curvy/document/scrubtags.h"
+#include "curvy/ui/widgets/referencemenu.h"
 #include "curvy/ui/workspace/theme.h"
 #include "curvy/scripting/wranglecheck.h"
 #include "curvy/ui/scripting/wranglehighlight.h"
@@ -440,6 +441,7 @@ namespace curvy {
             finishSlide();
             closeColorPicker();
             closeRampEditor();
+            lastFieldRow_ = static_cast<std::size_t>(-1);
         }
         node_ = node;
         const bool have = node.valid() && graph().hasNode(node);
@@ -845,6 +847,24 @@ namespace curvy {
             commitParam(index);
             return SyncReturn::Handled;
         };
+        connect(row.field->onGotFocus, [this, index](View&) {
+            lastFieldRow_ = index;
+            onFieldFocused(*this);
+            return SyncReturn::Handled;
+        });
+        connect(row.field->onMouseDown, [this, index](View& field, const Point&, std::uint32_t buttons, std::uint32_t) {
+            if ((buttons & mbmRightButton) == 0 || !referenceRow(index)) {
+                return SyncReturn(SyncReturn::Ignored);
+            }
+            lastFieldRow_ = index;
+            ReferenceMenu menu;
+            menu.copy = [this, index] { copyReference(index); };
+            menu.paste = [this, index] { pasteReference(index, false); };
+            menu.pasteAbsolute = [this, index] { pasteReference(index, true); };
+            menu.canPaste = SketchDocument::isParameterReference(clipboardText());
+            showReferenceMenu(field, menu);
+            return SyncReturn(SyncReturn::Handled);
+        });
         row.scrubber = NumberScrubber::attach(*row.caption, 1.0, -1e9, 1e9);
         row.scrubber->onBegin += [this, index](NumberScrubber&, double& value) {
             if (!paramDraggable(index)) {
@@ -878,6 +898,45 @@ namespace curvy {
             return SyncReturn(SyncReturn::Handled);
         };
         rows_.push_back(row);
+    }
+
+    bool NodePanel::referenceRow(std::size_t row) const {
+        return graph_ == nullptr && row < entries_.size() && entries_[row].kind == jitnodes::ParamKind::scalar && entries_[row].choices.empty() && node_.valid() &&
+               graph().hasNode(node_) && graph().node(node_).hasFloat(entries_[row].name);
+    }
+
+    std::string NodePanel::clipboardText() {
+        std::string text;
+        if (!getClipboard.syncCallFirst(*this, text).handled()) {
+            text = systemClipboardText();
+        }
+        return text;
+    }
+
+    void NodePanel::copyReference(std::size_t row) {
+        if (!referenceRow(row)) {
+            return;
+        }
+        const std::string reference = document_.parameterReference(node_, entries_[row].name);
+        if (!setClipboard.syncCallFirst(*this, reference).handled()) {
+            setSystemClipboardText(reference);
+        }
+        onMessage(*this, "Copied the reference " + reference);
+    }
+
+    void NodePanel::pasteReference(std::size_t row, bool absolute) {
+        if (!referenceRow(row)) {
+            return;
+        }
+        const std::string name = entries_[row].name;
+        const std::string refused = document_.pasteReference(node_, name, clipboardText(), absolute);
+        if (!refused.empty()) {
+            onRefused(*this, "Could not paste the reference: " + refused);
+            return;
+        }
+        fillRow(row);
+        onEdited(*this);
+        onMessage(*this, name + " now reads " + graph().node(node_).expression(name));
     }
 
     bool NodePanel::paramIsChoice(std::size_t row) const {

@@ -425,6 +425,12 @@ namespace curvy {
             (void)type;
             return {};
         }
+        // The name a node of `type` added to `scope` without one gets; empty for the network's own default (the type's name, numbered).
+        virtual std::string defaultNodeName(std::uint32_t scope, const std::string& type) const {
+            (void)scope;
+            (void)type;
+            return {};
+        }
         // Why the document will not copy `node` to the clipboard (a node it relies on cannot exist twice); empty when it is allowed.
         virtual std::string refuseGraphCopy(const NodeRef& node) const {
             (void)node;

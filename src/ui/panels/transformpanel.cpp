@@ -3,7 +3,10 @@
 #include <jitnodes/graph/network.h>
 
 #include "curvy/base/utf8.h"
+#include "curvy/ui/widgets/referencemenu.h"
 #include "curvy/ui/workspace/theme.h"
+
+#include <newui/mouse_constants.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -143,6 +146,29 @@ namespace curvy {
                 commit(part, at);
                 return SyncReturn::Handled;
             };
+            const std::string name = param.name;
+            connect(row.field->onGotFocus, [this, part, name](View&) {
+                hasLastField_ = true;
+                lastPart_ = part;
+                lastParam_ = name;
+                onFieldFocused(*this);
+                return SyncReturn::Handled;
+            });
+            connect(row.field->onMouseDown, [this, part, name](View& field, const Point&, std::uint32_t buttons, std::uint32_t) {
+                if ((buttons & mbmRightButton) == 0 || !pages_[index(part)].shown) {
+                    return SyncReturn(SyncReturn::Ignored);
+                }
+                hasLastField_ = true;
+                lastPart_ = part;
+                lastParam_ = name;
+                ReferenceMenu menu;
+                menu.copy = [this, part, name] { copyReference(part, name); };
+                menu.paste = [this, part, name] { pasteReference(part, name, false); };
+                menu.pasteAbsolute = [this, part, name] { pasteReference(part, name, true); };
+                menu.canPaste = SketchDocument::isParameterReference(clipboardText());
+                showReferenceMenu(field, menu);
+                return SyncReturn(SyncReturn::Handled);
+            });
             row.scrubber = NumberScrubber::attach(*row.caption, param.unit, -1e9, 1e9);
             row.scrubber->onBegin += [this, part, at](NumberScrubber&, double& value) {
                 Page& p = pages_[index(part)];
@@ -374,6 +400,50 @@ namespace curvy {
             onRefused(*this, error.what());
         }
         refresh();
+    }
+
+    std::string TransformPanel::clipboardText() {
+        std::string text;
+        if (!getClipboard.syncCallFirst(*this, text).handled()) {
+            text = systemClipboardText();
+        }
+        return text;
+    }
+
+    void TransformPanel::copyReference(Part part, const std::string& param) {
+        const Page& page = pages_[index(part)];
+        if (!page.shown || !document_.hasNode(page.node)) {
+            return;
+        }
+        const std::string reference = document_.parameterReference(page.node, param);
+        if (!setClipboard.syncCallFirst(*this, reference).handled()) {
+            setSystemClipboardText(reference);
+        }
+        onMessage(*this, "Copied the reference " + reference);
+    }
+
+    void TransformPanel::pasteReference(Part part, const std::string& param, bool absolute) {
+        const NodeRef node = pages_[index(part)].node;
+        if (!pages_[index(part)].shown || !document_.hasNode(node)) {
+            return;
+        }
+        const std::string refused = document_.pasteReference(node, param, clipboardText(), absolute);
+        if (!refused.empty()) {
+            onRefused(*this, "Could not paste the reference: " + refused);
+            return;
+        }
+        refresh();
+        onEdited(*this);
+        onMessage(*this, param + " now reads " + document_.node(node).expression(param));
+    }
+
+    bool TransformPanel::lastField(Part& part, std::string& param) const {
+        if (!hasLastField_) {
+            return false;
+        }
+        part = lastPart_;
+        param = lastParam_;
+        return true;
     }
 
     bool TransformPanel::addButtonShown() const {

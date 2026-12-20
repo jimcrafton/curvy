@@ -83,11 +83,12 @@ TEST_F(TransformPanelTest, theTabsNameWhichTransformTheyEdit) {
     ASSERT_TRUE(click(100.0, 100.0));
     EXPECT_EQ(panel().note(Part::Object), "Object transform: circle") << "the shape object's, not the layer's";
     ASSERT_TRUE(panel().addLocalTransform());
-    EXPECT_EQ(panel().note(Part::Local), "Local transform: localXform (the Select tool's mode)") << "drawing starts in Local mode";
+    EXPECT_EQ(panel().note(Part::Local), "Local transform: circle_xform (the Select tool's mode)")
+        << "drawing starts in Local mode; the transform is named after its shape";
     selection().setTransformMode(curvy::TransformMode::Object);
     panel().refresh();
     EXPECT_EQ(panel().note(Part::Object), "Object transform: circle (the Select tool's mode)");
-    EXPECT_EQ(panel().note(Part::Local), "Local transform: localXform");
+    EXPECT_EQ(panel().note(Part::Local), "Local transform: circle_xform");
 }
 
 TEST_F(TransformPanelTest, aTypedValueMovesTheObjectAsOneUndoStep) {

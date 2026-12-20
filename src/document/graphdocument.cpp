@@ -992,7 +992,7 @@ namespace curvy {
 
     NodeRef GraphDocument::addGraphNode(const std::string& type, const std::string& name, std::uint32_t scope) {
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        const NodeRef ref(scope, networkOf(scope).addNode(type, name));
+        const NodeRef ref(scope, networkOf(scope).addNode(type, name.empty() ? defaultNodeName(scope, type) : name));
         commitGraphEdit(before, "Add " + type);
         return ref;
     }
@@ -1025,7 +1025,7 @@ namespace curvy {
         }
         const jitnodes::GraphSnapshot before = snapshotGraph();
         jitnodes::Network& network = *found;
-        const jitnodes::NodeId id = network.addNode(type, name);
+        const jitnodes::NodeId id = network.addNode(type, name.empty() ? defaultNodeName(scope, type) : name);
         network.node(id).setPosition(x, y);
         const jitnodes::Node& added = network.node(id);
         const bool takesInput = added.inputCount() > 0 || added.hasVariableInputs();

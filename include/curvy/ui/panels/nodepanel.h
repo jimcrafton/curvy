@@ -71,6 +71,24 @@ namespace curvy {
         // false (cancel: nothing changes); true clears the row's animation and ties it to the swatch (SketchDocument::tieSwatch).
         newui::Delegate<NodePanel, const std::string&, bool&> onAskClearAnimation;
 
+        // AN-22, references. A number row (not a colour, a choice or a ramp) can be copied as a reference and given one; a right-click on its
+        // field offers Copy reference, Paste reference and Paste reference (absolute).
+        bool referenceRow(std::size_t row) const;
+        // Puts the row's parameter's reference (SketchDocument::parameterReference) on the clipboard and says so (onMessage).
+        void copyReference(std::size_t row);
+        // Sets the row's parameter to read the clipboard's reference, relative or `absolute` (SketchDocument::pasteReference), one undo step;
+        // the row then shows the expression. A refusal goes to onRefused.
+        void pasteReference(std::size_t row, bool absolute);
+        // The row whose field had the keyboard last since the node was shown, which the param.* reference commands act on; npos for none.
+        std::size_t lastFieldRow() const { return lastFieldRow_; }
+        // Queries for the clipboard, asked first (tests answer them); without an answer the system clipboard is used.
+        newui::Delegate<NodePanel, const std::string&> setClipboard;
+        newui::Delegate<NodePanel, std::string&> getClipboard;
+        // A short message for the hint line (what was copied or pasted).
+        newui::Delegate<NodePanel, const std::string&> onMessage;
+        // Fired when a row's field takes the keyboard.
+        newui::Delegate<NodePanel> onFieldFocused;
+
         // What the panel shows, for tests.
         std::string title() const;
         std::string kind() const;
@@ -105,6 +123,7 @@ namespace curvy {
         std::string paramScrubKeys(std::size_t row) const;
         void setParamScrubKeys(std::size_t row, const std::string& keys);
         newui::TextField& paramScrubKeyField(std::size_t row) { return *rows_.at(row).scrubKey; }
+        newui::TextField& paramField(std::size_t row) { return *rows_.at(row).field; }
 
         // The wrangle code section (Resources/nodePanelCode.newui), shown for a `wrangle` node: a "Code" toggle row, and when it is open a
         // CodeEditorView with Commit, Revert and the class button (Points / Primitives). The editor's text is the node's `code` until it is
@@ -283,6 +302,8 @@ namespace curvy {
         NodeRef node_;
         std::vector<Entry> entries_;
         std::vector<Row> rows_;   // grows to the most parameters any node has shown; the unused ones are hidden
+        std::size_t lastFieldRow_ = static_cast<std::size_t>(-1);
+        std::string clipboardText();
         newui::ScrollView* scroll_ = nullptr;
         newui::SubView* viewport_ = nullptr;
         std::optional<jitnodes::GraphSnapshot> scrubBefore_;

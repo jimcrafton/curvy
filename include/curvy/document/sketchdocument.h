@@ -466,7 +466,8 @@ namespace curvy {
         std::size_t unkeyTransforms(const std::vector<NodeRef>& nodes, TransformMode mode = TransformMode::Local);
         static const std::vector<std::string>& keyedTransformParams();
 
-        // The transform of one shape: a transform node ("localXform") right after the shape's generator, before its fill and stroke. `node` is any
+        // The transform of one shape: a transform node right after the shape's generator, before its fill and stroke, named after the shape
+        // ("circle1_xform", AN-22; older files keep "localXform<n>"). `node` is any
         // node of the shape's chain; these throw std::runtime_error when it is not part of a shape (a layer or group has objectTransform).
         // localTransformOf: the existing transform node, or an invalid ref.
         NodeRef localTransformOf(const NodeRef& node);
@@ -623,6 +624,19 @@ namespace curvy {
         // generator was, under the generator's name, as one undo step "Convert to Path"; its points can then be edited. Returns the path node.
         // Throws std::runtime_error, changing nothing, when `node`'s chain starts with no generator of shapeTypes.
         NodeRef convertToPath(const NodeRef& node);
+
+        // AN-22: references to parameters, what "Copy reference" and "Paste reference" carry.
+        // The expression that reads `param` of `node` from anywhere in the document: `ch("/A/G/circle1/circle1_xform/tx")`. Throws
+        // std::runtime_error for no such node or no such float parameter.
+        std::string parameterReference(const NodeRef& node, const std::string& param) const;
+        // True when `text` is such an expression and nothing else.
+        static bool isParameterReference(const std::string& text);
+        // `reference` as `reader` reads it: `ch()` of the shortest relative path, or of the absolute one when `absolute`. Throws
+        // std::runtime_error when `reference` is no parameterReference text or its parameter is not in this document.
+        std::string referenceFrom(const NodeRef& reader, const std::string& reference, bool absolute);
+        // Sets `param` of `reader` to referenceFrom(reader, reference, absolute), as one undo step "Paste Reference". Returns why not (no
+        // reference, a parameter gone, a parameter reading itself, an expression the parser refuses), empty when done.
+        std::string pasteReference(const NodeRef& reader, const std::string& param, const std::string& reference, bool absolute);
         // TC-16: renames the layer, group or shape object `object` (any node of a shape's chain stands for its shape object) to `label`, as one
         // undo step "Rename": the node name becomes identifierOf(label), made unique in its network (kept when it already is that), through
         // Network::renameNode so expressions that name it follow; a shape object's "<old>_geo" geometry node becomes "<new>_geo"; the label
@@ -703,6 +717,8 @@ namespace curvy {
         std::string refuseGraphCopy(const NodeRef& node) const override;
         // Nothing is added inside a locked layer, group or shape object, or one inside a locked one.
         std::string refuseGraphAdd(std::uint32_t scope, const std::string& type) const override;
+        // AN-22: a `transform` added inside a shape object is named after the shape, "<shape>_xform" (then _xform2 ...).
+        std::string defaultNodeName(std::uint32_t scope, const std::string& type) const override;
         // The tags that mark layers, groups and the document's own nodes cannot be added to or taken off a node: the document finds them by tag.
         std::string refuseTagEdit(const NodeRef& node, const std::vector<std::string>& tags) const override;
         // The .curvy file (format version 3): meta, then the page and other non-node information, the optional view, then the node graph.

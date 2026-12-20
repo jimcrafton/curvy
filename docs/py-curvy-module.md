@@ -422,6 +422,10 @@ A node that made several shapes is listed once. The tests are `shapesAreFoundByP
   message); before it a script could only set one on the jitnodes node, which is no undo step. Keys or an expression on a tied row (through
   `set_expression`, `set_key`, `set_param` with `auto_key`, ...) untie it in the same step, as in the editor. Tests:
   `SwatchAnimationTest.pythonUntiesByItsKeyAndExpressionCallsAndTiesOnlyWhenAskedToClear`.
+- `doc.reference(node, param, relative_to=None)` (AN-22, `SketchDocument::parameterReference` / `referenceFrom`) is the text Copy reference
+  puts on the clipboard: `ch("/A/G/circle2/circle2/radius")`, the path from the root. With `relative_to` (an `Object` or `NodeRef`) it is
+  the path from that node instead, as Paste reference writes it; give either to `set_expression`. A node without that number parameter
+  raises `ValueError`. Test: `ReferencesTest.pythonGivesAReferenceForSetExpression`.
 - `color_mode` maps to `ColorSpace` by name; only `'rgb'` and `'cmyk'` are accepted (the document ignores other spaces).
 - `artwork()` returns the cooked `GeometryHandle` as a `jitnodes.Geometry` (read-only) or `None`. This needs the `jitnodes` module imported
   first so the type is registered; `ScriptConsole`'s constructor does that.

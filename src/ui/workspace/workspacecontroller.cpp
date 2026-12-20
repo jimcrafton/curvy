@@ -93,7 +93,11 @@ namespace curvy {
         documentPanel_ = makePanel<DocumentPanel>(document_);
         nodePanel_ = makePanel<NodePanel>(document_, *canvas_);
         listen(nodePanel_->onAskClearAnimation, [this](const std::string& question, bool& clear) { clear = confirm("Tie to swatch", question); });
+        listen(nodePanel_->onMessage, [this](const std::string& message) { model_->say(message); });
+        listen(nodePanel_->onFieldFocused, [this]() { referenceInTransform_ = false; });
         transformPanel_ = makePanel<TransformPanel>(document_, graphView_->selectionModel());
+        listen(transformPanel_->onMessage, [this](const std::string& message) { model_->say(message); });
+        listen(transformPanel_->onFieldFocused, [this]() { referenceInTransform_ = true; });
         listen(transformPanel_->onRefused, [this](const std::string& message) { reportRefusal("transform", message); });
         listen(transformPanel_->onEdited, [this]() {
             graphView_->style().markDirty();
@@ -953,6 +957,32 @@ namespace curvy {
         return SyncReturn::Handled;
     }
 
+    void WorkspaceController::useReference(int what) {
+        if (!model_->documentOpen()) {
+            return;
+        }
+        if (referenceInTransform_) {
+            TransformPanel::Part part = TransformPanel::Part::Object;
+            std::string param;
+            if (transformPanel_->lastField(part, param)) {
+                if (what == 0) {
+                    transformPanel_->copyReference(part, param);
+                } else {
+                    transformPanel_->pasteReference(part, param, what == 2);
+                }
+                return;
+            }
+        } else if (nodePanel_->referenceRow(nodePanel_->lastFieldRow())) {
+            if (what == 0) {
+                nodePanel_->copyReference(nodePanel_->lastFieldRow());
+            } else {
+                nodePanel_->pasteReference(nodePanel_->lastFieldRow(), what == 2);
+            }
+            return;
+        }
+        model_->say("Click a number field in the Node or Transform panel first");
+    }
+
     void WorkspaceController::registerCommands() {
         documentsController_->registerFileCommands(commands_->registry());
         settingsController_->registerDialogCommand(*commands_, *model_, rings_, scrubs_);
@@ -972,6 +1002,10 @@ namespace curvy {
             return panels_ != nullptr && !panels_->dockCollapsed(DockSide::Left);
         };
         commands_->add(*this, "view.properties", "Show / hide the right dock", "View", [this] { panels_->toggle(DockSide::Right); });
+        commands_->add(*this, "param.copyReference", "Copy reference (the parameter field used last)", "Edit", [this] { useReference(0); });
+        commands_->add(*this, "param.pasteReference", "Paste reference (into the parameter field used last)", "Edit", [this] { useReference(1); });
+        commands_->add(*this, "param.pasteReferenceAbsolute", "Paste reference, absolute (into the parameter field used last)", "Edit",
+                       [this] { useReference(2); });
         if (topBarMiddle_ != nullptr) {
             topBarMiddle_->registerCommands();
         }

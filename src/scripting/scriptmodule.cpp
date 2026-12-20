@@ -2252,6 +2252,20 @@ namespace curvy {
                      "Drives the parameter by the expression `text` (the wrangle language's functions, time, frame, ch(\"path\")...); '' "
                      "removes it. One undo step; RuntimeError with the parser's message when it does not parse. On a colour row tied to a "
                      "swatch it unties the row in the same step.")
+                .def("reference", [](const ScriptDocument& d, const py::object& node, const std::string& param, const py::object& relativeTo) {
+                         SketchDocument& doc = d.get();
+                         const NodeRef ref = refOf(doc, node);
+                         if (!doc.node(ref).hasFloat(param)) {
+                             throw std::invalid_argument("the node has no float parameter '" + param + "'");
+                         }
+                         const std::string reference = doc.parameterReference(ref, param);
+                         if (relativeTo.is_none()) {
+                             return reference;
+                         }
+                         return doc.referenceFrom(refOf(doc, relativeTo), reference, false);
+                     }, py::arg("node"), py::arg("param"), py::arg("relative_to") = py::none(),
+                     "The expression that reads the parameter (AN-22, Copy reference): ch(\"/A/G/circle1/circle1_xform/tx\"), from the "
+                     "document's root; with relative_to, the shortest relative path from that node instead. Give it to set_expression.")
                 .def("tie_swatch", [](const ScriptDocument& d, const py::object& node, const std::string& group, std::size_t palette,
                                       std::size_t index, bool clearAnimation) {
                          SketchDocument& doc = d.get();

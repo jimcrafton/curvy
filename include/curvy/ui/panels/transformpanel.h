@@ -63,6 +63,17 @@ namespace curvy {
         std::string offsetText(Part part) const;
         bool offsetAction(Part part, const std::string& what);
 
+        // AN-22, references, as the Node panel's: a right-click on a field offers Copy reference, Paste reference and Paste reference
+        // (absolute). `param` is the row's parameter; nothing happens when the page shows no node.
+        void copyReference(Part part, const std::string& param);
+        void pasteReference(Part part, const std::string& param, bool absolute);
+        // The field that had the keyboard last (what the param.* reference commands act on); false when none has since the panel was made.
+        bool lastField(Part& part, std::string& param) const;
+        newui::Delegate<TransformPanel, const std::string&> setClipboard;
+        newui::Delegate<TransformPanel, std::string&> getClipboard;
+        newui::Delegate<TransformPanel, const std::string&> onMessage;
+        newui::Delegate<TransformPanel> onFieldFocused;
+
     private:
         struct Row {
             const char* param;
@@ -107,6 +118,10 @@ namespace curvy {
         newui::TabControl* tabs_ = nullptr;
         Page pages_[2];
         std::optional<jitnodes::GraphSnapshot> scrubBefore_;
+        bool hasLastField_ = false;
+        Part lastPart_ = Part::Object;
+        std::string lastParam_;
+        std::string clipboardText();
     };
 
 }

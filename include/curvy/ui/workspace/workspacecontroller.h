@@ -540,6 +540,9 @@ namespace curvy {
         // Shows the right dock and the Select by panel (the ring's "By..." slot).
         void showSelectPanel();
         void registerCommands();
+        // The param.* reference commands: 0 copy, 1 paste, 2 paste absolute, on the number field used last (Node or Transform panel).
+        void useReference(int what);
+        bool referenceInTransform_ = false;   // a Transform panel field had the keyboard after the Node panel's
         // panels.<id> for each row of the panel table, and panels.resetLayout.
         void registerPanelCommands();
         // DG-39: workspace.draw, workspace.animate (the View menu's first lines).

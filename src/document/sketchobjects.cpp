@@ -523,6 +523,16 @@ namespace curvy {
             return findInShape(document, SelectionModel::Role::LocalTransform, shape);
         }
 
+        // "<shape>_xform", then "<shape>_xform2" and on: the first that is free in `network`.
+        std::string shapeTransformName(const jitnodes::Network& network, const std::string& shape) {
+            const std::string base = shape + "_xform";
+            std::string name = base;
+            for (int n = 2; network.findNode(name) != jitnodes::invalidNodeId; ++n) {
+                name = base + std::to_string(n);
+            }
+            return name;
+        }
+
         // Puts a new node of `type` after `after`, taking over what `after` fed; the caller records the undo step.
         NodeRef insertNodeAfter(SketchDocument& document, const NodeRef& after, const char* type, const std::string& name) {
             jitnodes::Network& network = document.networkOf(after.scope);
@@ -611,7 +621,9 @@ namespace curvy {
         // display node, which it then replaces.
         NodeRef makeLocalTransform(SketchDocument& document, const TransformTarget& target) {
             jitnodes::Network& network = document.networkOf(target.after.scope);
-            const NodeId made = network.addNode("transform", network.uniqueName("localXform"));
+            const NodeRef item = document.itemOf(target.after);
+            const std::string shape = item.valid() && document.hasNode(item) ? document.node(item).name() : std::string("shape");
+            const NodeId made = network.addNode("transform", shapeTransformName(network, shape));
             if (target.before.valid()) {
                 for (int input = 0; input < int(network.node(target.before.id).inputCount()); ++input) {
                     if (network.inputOf(target.before.id, input) == target.after.id) {
@@ -711,6 +723,18 @@ namespace curvy {
 
     NodeRef SketchDocument::itemTransform(const NodeRef& item, TransformMode mode) {
         return transformToKey(*this, item, false, mode);
+    }
+
+    std::string SketchDocument::defaultNodeName(std::uint32_t scope, const std::string& type) const {
+        if (type != "transform" || scope == 0) {
+            return {};
+        }
+        const NodeRef owner = parentOfScope(scope);
+        const jitnodes::Network* inside = findNetwork(scope);
+        if (!owner.valid() || inside == nullptr || !hasNode(owner) || !node(owner).hasTag(shapeTag)) {
+            return {};
+        }
+        return shapeTransformName(*inside, node(owner).name());
     }
 
     std::size_t SketchDocument::keyTransforms(const std::vector<NodeRef>& nodes, TransformMode mode) {

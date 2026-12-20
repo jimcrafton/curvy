@@ -90,6 +90,7 @@ add_library(curvy_core STATIC
     src/ui/graph/graphoverviews.cpp
     src/ui/widgets/numberscrubber.cpp
     src/ui/widgets/placeholder.cpp
+    src/ui/widgets/referencemenu.cpp
     src/ui/graph/graphview.cpp
     src/ui/graph/nodebrowsercard.cpp
     src/ui/graph/nodebrowserviews.cpp
@@ -157,6 +158,7 @@ add_library(curvy_core STATIC
     src/document/sketchoffsets.cpp
     src/document/sketchanimlayers.cpp
     src/document/sketchgroups.cpp
+    src/document/sketchreferences.cpp
     src/document/itemtransformsession.cpp
     src/document/transformtarget.cpp
     src/document/sketchdocument.cpp
@@ -239,6 +241,10 @@ add_library(curvy_core STATIC
 
 target_include_directories(curvy_core PUBLIC include)
 target_include_directories(curvy_core PRIVATE src)
+# The pybind11 module has more sections than an object file holds by default.
+if(MSVC)
+    set_source_files_properties(src/scripting/scriptmodule.cpp PROPERTIES COMPILE_OPTIONS /bigobj)
+endif()
 target_compile_definitions(curvy_core PUBLIC CURVY_VERSION="${PROJECT_VERSION}")
 # The About card's commits, read on every build into a header only systemstats.cpp includes (rewritten only when a commit changed, so
 # then only that file rebuilds).
