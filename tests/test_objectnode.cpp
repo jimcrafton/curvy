@@ -169,9 +169,11 @@ TEST_F(ObjectNodeTest, aFileWithAnUnshownMergeIsRepairedOnRequest) {
     Network net;
     const NodeId id = net.addNode(curvy::objectNodeType);
     ObjectNode& obj = object(net, id);
+    const NodeId merge = obj.mergeId();
     const NodeId line = addLineTo(obj, 2.0f);
     obj.network().setDisplayNode(line);
     EXPECT_FALSE(obj.validate().empty());
+    EXPECT_EQ(obj.mergeId(), merge);   // found by its tag when it is not the node shown
 
     Network loaded;
     jitnodes::loadNetwork(loaded, jitnodes::saveNetwork(net));

@@ -1916,7 +1916,7 @@ namespace curvy {
             const json5::value graph = need(root, "graph", "file");
             try {
                 jitnodes::Network scratch(1);
-                jitnodes::loadNetworkValue(scratch, graph);
+                jitnodes::loadNetworkValue(scratch, graph, false);
             } catch (const std::exception& problem) {
                 fail(std::string("graph: ") + problem.what());
             }
@@ -1934,7 +1934,7 @@ namespace curvy {
             guidesVisible_ = guidesVisible;
             viewState_ = readViewSection(root);
             snapshot_ = std::move(snapshot);
-            jitnodes::loadNetworkValue(network(), graph);
+            jitnodes::loadNetworkValue(network(), graph, false);   // the scratch load above has checked this value
             pushPageToRenderer();   // the file header holds the page; a file from before the render node held it has none in the node
             std::vector<jitnodes::NodeId> path;
             findObjectProblems(network(), path);

@@ -4,6 +4,7 @@
 
 #include <jitnodes/graph/network.h>
 #include <jitnodes/jit/kernel.h>
+#include <jitnodes/graph/serializeValue.h>
 #include <jitnodes/graph/subnet.h>
 #include <json5/json5_input.hpp>
 
@@ -683,17 +684,13 @@ namespace {
                     100.0 * median(cooks) / (load + median(cooks)));
         std::fflush(stdout);
     }
-}
 
-TEST(ShapeObjectPerf, DISABLED_whereALoadsTimeGoes) {
-    profileLoad("largeDocument.curvy", (std::filesystem::path(__FILE__).parent_path() / "data" / "largeDocument.curvy").u8string());
-
-    curvy::SketchDocument::PathLook look;
-    look.hasFill = false;
-    look.hasStroke = true;
-    look.strokeWidth = 3.0f;
-    const std::filesystem::path path = std::filesystem::temp_directory_path() / "curvyPerf-loadStrokes.curvy";
-    {
+    // `strokes` freehand strokes in 10 layers, each in a group of its own when `grouped` (DG-42), saved to `path`.
+    void saveStrokes(const std::filesystem::path& path, std::size_t strokes, bool grouped) {
+        curvy::SketchDocument::PathLook look;
+        look.hasFill = false;
+        look.hasStroke = true;
+        look.strokeWidth = 3.0f;
         TestOwner owner;
         auto& document = *owner.make<curvy::SketchDocument>();
         document.newBlank("Strokes", 4000.0f, 4000.0f);
@@ -701,24 +698,134 @@ TEST(ShapeObjectPerf, DISABLED_whereALoadsTimeGoes) {
         for (int i = 0; i < 10; ++i) {
             layers.push_back(document.addLayer());
         }
-        for (std::size_t i = 0; i < 10000; ++i) {
+        for (std::size_t i = 0; i < strokes; ++i) {
             const float x = float(i % 100) * 40.0f;
             const float y = float(i / 100) * 4.0f;
             std::vector<curvy::SketchDocument::PathPoint> controls;
             for (int k = 0; k < 25; ++k) {
                 controls.push_back({x + float(k) * 1.2f, y + 6.0f * float(std::sin(k * 0.4)), 1.0f});
             }
-            document.addPath(layers[i % layers.size()], controls, false, true, look, "Freehand Path");
+            const NodeRef parent = grouped ? document.addGroup(layers[i % layers.size()]) : layers[i % layers.size()];
+            document.addPath(parent, controls, false, true, look, "Freehand Path");
             if (i % 500 == 499) {
                 document.undoStack().clear();
             }
         }
         ASSERT_TRUE(document.save(path.u8string())) << document.lastError();
     }
-    profileLoad("10k freehand strokes", path.u8string());
-    if (std::getenv("CURVY_PERF_KEEP") != nullptr) {
-        std::printf("[perf] kept %s\n", path.u8string().c_str());
-    } else {
-        std::filesystem::remove(path);
+}
+
+// DG-42: the load of 10k strokes with and without a group each, split into the graph's own load (jitnodes::loadNetworkValue into a bare
+// network) and the rest of SketchDocument::load.
+TEST(ShapeObjectPerf, DISABLED_whereAGroupedLoadsTimeGoes) {
+    TestOwner registers;
+    registers.make<curvy::SketchDocument>();
+    for (const bool grouped : {false, true}) {
+        const std::filesystem::path path = std::filesystem::temp_directory_path() / (grouped ? "curvyPerf-loadGrouped.curvy" : "curvyPerf-loadStrokes.curvy");
+        if (!std::filesystem::exists(path)) {
+            saveStrokes(path, 10000, grouped);
+        }
+        const std::string text = fileText(path.u8string());
+        json5::document parsed;
+        ASSERT_FALSE(json5::from_string(text, parsed));
+        const json5::value root = parsed;
+        json5::value graph;
+        ASSERT_TRUE(json5::object_view(root).find("graph") != json5::object_view(root).end());
+        graph = json5::object_view(root)["graph"];
+        std::vector<double> graphMs;
+        for (int run = 0; run < 3; ++run) {
+            jitnodes::Network network(1);
+            const Clock::time_point t = Clock::now();
+            jitnodes::loadNetworkValue(network, graph);
+            graphMs.push_back(msSince(t));
+        }
+        std::vector<double> loadMs;
+        for (int run = 0; run < 3; ++run) {
+            TestOwner owner;
+            auto& document = *owner.make<curvy::SketchDocument>();
+            const Clock::time_point t = Clock::now();
+            ASSERT_TRUE(document.load(path.u8string())) << document.lastError();
+            loadMs.push_back(msSince(t));
+        }
+        std::printf("\n[perf] %s: loadNetworkValue alone %.0f ms | SketchDocument::load %.0f ms\n", grouped ? "grouped" : "strokes", median(graphMs),
+                    median(loadMs));
+        std::fflush(stdout);
+    }
+}
+
+// DG-42: how adding and loading n subnets in one network scales with n: plain jitnodes subnets ("subnet0", empty), and curvy groups
+// (objecttree::addObject, a merge inside), each time per subnet.
+TEST(ShapeObjectPerf, DISABLED_howSubnetsScale) {
+    TestOwner registers;
+    registers.make<curvy::SketchDocument>();
+    // 0 subnet0 alone, 1 subnet0 wired into the holder's merge, 2 curvyObject alone, 3 curvyObject wired, 4 objecttree::addObject (a group)
+    const char* kinds[] = {"subnet0", "subnet0 wired", "curvyObject", "curvyObject wired", "group"};
+    for (int kind = 0; kind < 5; ++kind) {
+        for (const std::size_t n : {1000u, 2000u, 4000u, 8000u}) {
+            jitnodes::Network root(1);
+            const jitnodes::NodeId holder = root.addNode(curvy::objectNodeType, "Holder");
+            auto& object = *curvy::objecttree::objectAt(root, holder);
+            jitnodes::Network& inner = object.network();
+            Clock::time_point t = Clock::now();
+            for (std::size_t i = 0; i < n; ++i) {
+                const std::string name = "n" + std::to_string(i);
+                if (kind == 4) {
+                    curvy::objecttree::addObject(inner, object.mergeId(), curvy::groupTag, name);
+                    continue;
+                }
+                const jitnodes::NodeId id = inner.addNode(kind < 2 ? "subnet0" : curvy::objectNodeType, name);
+                if (kind == 1 || kind == 3) {
+                    inner.connect(id, object.mergeId(), int(inner.node(object.mergeId()).inputCount()));
+                }
+            }
+            const double addUs = msSince(t) * 1000.0 / double(n);
+            const std::string text = jitnodes::saveNetwork(root, true, true);
+            jitnodes::Network loaded(1);
+            t = Clock::now();
+            jitnodes::loadNetwork(loaded, text);
+            const double loadUs = msSince(t) * 1000.0 / double(n);
+            std::printf("[perf] %-18s x %zu: add %.1f us each | loadNetwork %.1f us each (two passes)\n", kinds[kind], n, addUs, loadUs);
+            std::fflush(stdout);
+        }
+    }
+}
+
+// DG-42: what one "Add Group" undo step holds when its layer already has n groups (live heap of 100 steps, divided by 100).
+TEST(ShapeObjectPerf, DISABLED_anAddGroupStepAsTheLayerGrows) {
+    for (const int n : {250, 1000, 4000}) {
+        TestOwner owner;
+        auto& document = *owner.make<curvy::SketchDocument>();
+        document.newBlank("Perf", 2000.0f, 2000.0f);
+        const NodeRef layer = document.addLayer();
+        for (int i = 0; i < n; ++i) {
+            document.addGroup(layer);
+            if (i % 500 == 499) {
+                document.undoStack().clear();
+            }
+        }
+        document.undoStack().clear();
+        for (int i = 0; i < 100; ++i) {
+            document.addGroup(layer);
+        }
+        const double withSteps = liveHeapKilobytes();
+        document.undoStack().clear();
+        const double cleared = liveHeapKilobytes();
+        std::printf("[perf] layer of %d groups: an Add Group step holds %.2f KB\n", n, (withSteps - cleared) / 100.0);
+        std::fflush(stdout);
+    }
+}
+
+TEST(ShapeObjectPerf, DISABLED_whereALoadsTimeGoes) {
+    profileLoad("largeDocument.curvy", (std::filesystem::path(__FILE__).parent_path() / "data" / "largeDocument.curvy").u8string());
+
+    for (const bool grouped : {false, true}) {
+        const std::filesystem::path path = std::filesystem::temp_directory_path() / (grouped ? "curvyPerf-loadGrouped.curvy" : "curvyPerf-loadStrokes.curvy");
+        saveStrokes(path, 10000, grouped);
+        profileLoad(grouped ? "10k freehand strokes, each in a group" : "10k freehand strokes", path.u8string());
+        if (std::getenv("CURVY_PERF_KEEP") != nullptr) {
+            std::printf("[perf] kept %s\n", path.u8string().c_str());
+        } else {
+            std::filesystem::remove(path);
+        }
     }
 }

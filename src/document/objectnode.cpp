@@ -73,6 +73,10 @@ namespace curvy {
     }
 
     NodeId ObjectNode::mergeId() const {
+        const NodeId shown = network().displayNode();
+        if (network().hasNode(shown) && network().node(shown).hasTag(objectMergeTag)) {
+            return shown;   // a sound object shows its merge; the scan below walks every item in it, on every add (DG-42)
+        }
         int count = 0;
         return findByTag(objectMergeTag, count);
     }

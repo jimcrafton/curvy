@@ -34,6 +34,7 @@ namespace curvy {
     public:
         ObjectNode();
 
+        // The merge: the display node when it is one (as in every sound object), else the first node with the merge tag.
         jitnodes::NodeId mergeId() const;
         bool isShape() const { return hasTag(shapeTag); }
 
