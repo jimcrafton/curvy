@@ -1,5 +1,5 @@
 r"""GUI check of the Rectangle and Ellipse tools (TC-14) with the real mouse and keyboard: R and E pick them on the canvas, a drag draws a live
-shape that shows in the Outline panel as Rectangle1, Ellipse1 ..., Shift keeps it square, Alt grows it from the press, the press snaps to a trace
+shape that shows in the Outline panel as "Rectangle 1", "Ellipse 1" ... (TC-16 labels; the nodes are Rectangle1 ...), Shift keeps it square, Alt grows it from the press, the press snaps to a trace
 rectangle's corner, two can be drawn in a row, and Ctrl+Z takes the last one away. TC-15: Y, Shift+Y and \ pick the Polygon, Star and Line
 tools; the polygon and star drag from the centre (Shift upright), the line from end to end (Shift on 45 degrees, stroke only); Up / Down
 while dragging a star change its points for the next star too; Ctrl+Z takes each away.
@@ -104,9 +104,9 @@ class ShapeTools(KeyboardCase):
         self.assertAlmostEqual(350.0, cx, delta=1.5)
         self.assertAlmostEqual(50.0, rx, delta=1.5)
         self.assertAlmostEqual(30.0, ry, delta=1.5)
-        self.app.wait_until(lambda: any("Ellipse1" in n for n in self.outline_names()), "Ellipse1 in the Outline")
+        self.app.wait_until(lambda: any("Ellipse 1" in n for n in self.outline_names()), "Ellipse 1 in the Outline")
         names = self.outline_names()
-        self.assertTrue(any("Rectangle1" in n for n in names), names)
+        self.assertTrue(any("Rectangle 1" in n for n in names), names)
         self.assertEqual("Ellipse", self.hint_tool(), "the tool stays current")
 
     def test_shift_keeps_it_square_and_alt_grows_it_from_the_press(self):
@@ -181,10 +181,10 @@ class ShapeTools(KeyboardCase):
         self.assertEqual("Add Line", self.read("doc.undo_description"))
         self.assertEqual("True", self.read("doc.fill(doc.layers[0].items[2]) is None and doc.stroke(doc.layers[0].items[2]) is not None"),
                          "a line is stroke only")
-        self.app.wait_until(lambda: any("Line1" in n for n in self.outline_names()), "Line1 in the Outline")
+        self.app.wait_until(lambda: any("Line 1" in n for n in self.outline_names()), "Line 1 in the Outline")
         names = self.outline_names()
-        self.assertTrue(any("Polygon1" in n for n in names), names)
-        self.assertTrue(any("Star1" in n for n in names), names)
+        self.assertTrue(any("Polygon 1" in n for n in names), names)
+        self.assertTrue(any("Star 1" in n for n in names), names)
         self.assertEqual("Line", self.hint_tool(), "the tool stays current")
 
         for left in (2, 1, 0):
@@ -234,11 +234,11 @@ class ShapeTools(KeyboardCase):
         self.app.drag(self.screen(250, 100), self.screen(330, 160), steps=12)
         self.app.wait_idle()
         self.assertEqual(2, self.item_count())
-        self.app.wait_until(lambda: any("Rectangle2" in n for n in self.outline_names()), "Rectangle2 in the Outline")
+        self.app.wait_until(lambda: any("Rectangle 2" in n for n in self.outline_names()), "Rectangle 2 in the Outline")
         self.undo()
         self.assertEqual(1, self.item_count())
-        self.app.wait_until(lambda: not any("Rectangle2" in n for n in self.outline_names()), "Rectangle2 to leave the Outline")
-        self.assertTrue(any("Rectangle1" in n for n in self.outline_names()))
+        self.app.wait_until(lambda: not any("Rectangle 2" in n for n in self.outline_names()), "Rectangle 2 to leave the Outline")
+        self.assertTrue(any("Rectangle 1" in n for n in self.outline_names()))
 
 
 if __name__ == "__main__":

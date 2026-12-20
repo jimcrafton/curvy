@@ -23,7 +23,7 @@ VK_P = 0x50
 VK_R = 0x52
 
 
-class LiveShapes(KeyboardCase):
+class LiveShapesBase(KeyboardCase):
     rest_on = scrub.Scrub.rest_on
     hold_and_move = scrub.Scrub.hold_and_move
     canvas_point = shapetools.ShapeTools.canvas_point
@@ -32,9 +32,11 @@ class LiveShapes(KeyboardCase):
     undo = shapetools.ShapeTools.undo
     params = shapetools.ShapeTools.params
     outline_names = shapetools.ShapeTools.outline_names
+    # The right dock holds two panels besides the console: with three, the console's input runs below the screen.
+    PANELS = "node: {}, outline: { hidden: true }, "
 
     def setUp(self):
-        self.make_settings_file("{ " + CurvyCase.TALL_WINDOW + "panels: { outline: {}, node: {}, pyconsole: {}, pyeditor: { hidden: true }, "
+        self.make_settings_file("{ " + CurvyCase.TALL_WINDOW + "panels: { " + self.PANELS + "pyconsole: {}, pyeditor: { hidden: true }, "
                                 "document: { hidden: true }, transform: { hidden: true }, toolOptions: { hidden: true }, select: { hidden: true }, "
                                 "assets: { hidden: true }, timeline: { hidden: true }, activity: { hidden: true }, preview: { hidden: true }, xsheet: { hidden: true } } }")
         CurvyCase.setUp(self)
@@ -68,11 +70,13 @@ class LiveShapes(KeyboardCase):
     def key_count(self, param):
         return int(self.read("len(doc.keys(doc.shape_node(doc.layers[0].items[0]), '%s'))" % param))
 
+
+class LiveShapes(LiveShapesBase):
     def test_a_stars_points_change_from_the_node_panel_and_the_chip_keyed_and_undone(self):
         self.choose("shift+y", "Star")
         self.app.drag(self.screen(300, 300), self.screen(300, 200), steps=12)
         self.app.wait_idle()
-        self.app.wait_until(lambda: "Star 1" in self.outline_names(), "Star 1 in the Outline")
+        self.assertEqual("Star 1", self.read("doc.layers[0].items[0].label"))
         (before,) = self.params(0, "points")
 
         self.choose("v", "Select")
@@ -88,7 +92,7 @@ class LiveShapes(KeyboardCase):
         self.assertEqual(1, self.key_count("points"), "the diamond keys the points")
 
         self.focus_pasteboard()
-        start = self.rest_on(300, 300)
+        start = self.rest_on(300, 200)   # its top tip: stroke only, so the outline is what is picked
         self.hold_and_move(VK_P, start, 60)
         (scrubbed,) = self.params(0, "points")
         self.assertGreater(scrubbed, 7.0, "the chip's P scrubs the points")
@@ -106,15 +110,19 @@ class LiveShapes(KeyboardCase):
         self.choose("r", "Rectangle")
         self.app.drag(self.screen(400, 400), self.screen(560, 500), steps=12)
         self.app.wait_idle()
-        self.app.wait_until(lambda: "Rectangle 1" in self.outline_names(), "Rectangle 1 in the Outline")
+        self.assertEqual("Rectangle 1", self.read("doc.layers[0].items[0].label"))
         self.choose("v", "Select")
         self.focus_pasteboard()
-        start = self.rest_on(480, 450)
+        start = self.rest_on(400, 450)   # its left edge: a new shape here is stroke only, so only its outline is picked
         self.hold_and_move(VK_R, start, 40)
         (radius,) = self.params(0, "radius")
         self.assertGreater(radius, 0.0, "the chip's R rounds the corners")
         self.undo()
         self.assertEqual(0.0, self.params(0, "radius")[0])
+
+
+class OutlineRename(LiveShapesBase):
+    PANELS = "outline: {}, node: { hidden: true }, "
 
     def test_a_double_click_on_an_outline_row_renames_it(self):
         self.choose("y", "Polygon")
