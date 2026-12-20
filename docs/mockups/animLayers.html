@@ -1,0 +1,489 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy animation layers (AN-19 mockup)</title>
+<!-- AN-19: the animation layers UI (docs/animation-layers-plan.md section 3, "AN-18 as built"). Design exploration for the owner to pick a
+     layout; the newui-convertible mockup of the chosen one comes after. Built on the chosen timeline's look (timelineChosen.html,
+     timelineVariations.css) and the current timeline bar (Resources/timeline.newui). -->
+<link rel="stylesheet" href="timelineVariations.css">
+<style>
+  :root { --walk: #5AB0F0; --wiggle: #9CCC65; --hop: #E57373; --base: #A0A0A0; --refuse: #FF7A6B; }
+  .page { width: 1380px; }
+  .tlbox { height: 100%; display: flex; flex-direction: column; }
+  .tlbox .body { flex: 1; min-height: 0; }
+  .heads { width: 260px; }
+  .ldot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; flex: none; }
+  .ltag { display: inline-block; font-size: 10px; line-height: 14px; padding: 0 5px; border-radius: 7px; margin-left: 4px; color: #101010; }
+  .key.layer { background: var(--lc); }
+  .span.layer { background: var(--lc); opacity: .7; }
+  .row.wt .nm { color: var(--muted); font-style: italic; }
+  .wcurve { position: absolute; left: 0; top: 0; }
+
+  /* the active layer chooser in the timeline bar */
+  .chooser { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 3px; border: 1px solid var(--border);
+             background: var(--slot); }
+  .chooser.layerOn { border-color: var(--lc); box-shadow: 0 0 0 1px var(--lc) inset; }
+  .chooser .cap { color: var(--muted); font-size: 11px; }
+  .chooser .lock { color: var(--refuse); font-size: 11px; }
+  .chooser .arrow { color: var(--muted); font-size: 9px; }
+  .keyBtn.layerOn { border-color: var(--lc); color: var(--lc); }
+
+  /* the layer list (shared by the popup, the side column and the panel) */
+  .layers { background: var(--bgSurface); font-size: 12px; }
+  .lrow { display: flex; align-items: center; gap: 5px; height: 28px; padding: 0 6px; border-bottom: 1px solid #2A2A2A; white-space: nowrap; }
+  .lrow.active { background: #5C3D1255; box-shadow: 3px 0 0 var(--lc) inset; }
+  .lrow.dragging { background: #2E2E2E; box-shadow: 0 3px 10px #000A; border: 1px solid var(--border); position: relative; z-index: 3; }
+  .lrow.dropline { height: 0; padding: 0; border-bottom: 2px solid var(--accent); }
+  .lrow .grip { color: var(--disabled); width: 10px; cursor: grab; font-size: 10px; letter-spacing: -2px; }
+  .lrow .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .lrow .nm input { width: 100%; }
+  .lrow.base .nm { color: var(--muted); }
+  .lrow select, .lrow .mode { height: 20px; background: var(--bgApp); color: var(--text); border: 1px solid var(--border); border-radius: 3px; font: inherit;
+                              font-size: 11px; padding: 0 3px; width: 70px; }
+  .lrow .wt { width: 40px; height: 20px; text-align: right; font-size: 11px; }
+  .lrow .kd { width: 12px; text-align: center; color: var(--muted); font-size: 11px; }
+  .lrow .kd.keyed { color: var(--lc); }
+  .lrow .kd.here { color: var(--accent); }
+  .sw { width: 18px; height: 18px; text-align: center; line-height: 18px; font-size: 10px; color: var(--disabled); border-radius: 3px; border: 1px solid #333; flex: none; }
+  .sw.on { color: #101010; background: var(--muted); }
+  .sw.solo.on { background: var(--accent); }
+  .sw.lock.on { background: var(--refuse); }
+  .sw.none { visibility: hidden; }
+  .lfoot { display: flex; gap: 4px; padding: 5px 6px; align-items: center; }
+  .lfoot button { height: 22px; font-size: 11px; padding: 0 7px; }
+  .lfoot button:disabled { color: var(--disabled); }
+  .menu { position: absolute; background: #1E1E1EF8; border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 6px 18px #000C; padding: 4px 0; z-index: 6;
+          font-size: 12px; min-width: 190px; }
+  .menu div { padding: 4px 12px; white-space: nowrap; display: flex; justify-content: space-between; gap: 16px; }
+  .menu div small { color: var(--muted); }
+  .menu div.dis { color: var(--disabled); }
+  .menu div.hot { background: var(--accentDeep); color: var(--accent); }
+  .menu hr { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
+  .popup { position: absolute; width: 410px; border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 8px 22px #000C; z-index: 5; overflow: hidden; }
+
+  /* layout B: a column of layers beside the row headers */
+  .lcol { width: 300px; flex: none; border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+  .lhead { height: 26px; display: flex; align-items: center; gap: 4px; padding: 0 6px; border-bottom: 1px solid var(--border);
+                                color: var(--muted); font-size: 11px; }
+
+  /* the canvas and panels when a layer is active */
+  .canvasLayerFrame { position: absolute; inset: 0; border: 2px solid var(--lc); pointer-events: none; opacity: .55; }
+  .canvasBadge { position: absolute; left: 10px; top: 8px; padding: 2px 8px; border-radius: 10px; font-size: 11px; background: #1E1E1EE0;
+                 border: 1px solid var(--lc); color: var(--lc); }
+  .wsHint .lay { color: var(--lc); }
+  .wsHint.refused { color: var(--refuse); }
+  .fields { padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; }
+  .frow { display: flex; align-items: center; gap: 6px; height: 22px; }
+  .frow .cap { width: 64px; color: var(--muted); }
+  .frow input { width: 70px; height: 20px; text-align: right; }
+  .dia { width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; line-height: 1; }
+  .dia.none { color: var(--disabled); }
+  .dia.baseKeyed { color: #D0D0D0; }
+  .dia.layerKeyed { color: var(--lc); }
+  .dia.layerHere { color: var(--lc); text-shadow: 0 0 4px var(--lc); }
+  .dia.locked { color: var(--refuse); font-size: 10px; }
+  .frow .goes { color: var(--muted); font-size: 10px; }
+  .frow .goes.lay { color: var(--lc); }
+  .legend { display: grid; grid-template-columns: 22px 1fr; gap: 3px 6px; font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .log { font-family: Consolas, monospace; font-size: 11px; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; }
+  .log .w { color: var(--refuse); }
+  .log .src { color: var(--muted); }
+  .flash { position: absolute; padding: 3px 8px; border-radius: 3px; background: #3A1B17; border: 1px solid var(--refuse); color: var(--refuse); font-size: 11px; z-index: 4; white-space: nowrap; }
+  .twoUp { display: flex; gap: 14px; }
+  .twoUp > div { flex: 1; }
+  .q { background: var(--bgSurface); border: 1px solid var(--border); border-radius: 4px; padding: 8px 12px; margin-top: 14px; }
+  .q ol { margin: 4px 0 0; padding-left: 20px; color: var(--muted); }
+  .q b { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Animation layers in the timeline (AN-19): three layouts to choose from</h1>
+  <p class="lead">The document has a stack of animation layers above the <b>Base</b> (AN-18). One is <b>active</b>. Keys go to it: the Key button,
+    the key commands and auto-key. A plain edit goes to it only when that parameter is already animated there; otherwise it goes to the Base as if
+    there were no layers (option B, 2026-12-20). The three layouts differ only in where the <b>layer list</b> lives. These are the same in all three:
+    the rows per layer, the weight rows, how an active layer shows, and refusals (shown once, below the layouts).
+    The scene: Ball's Move X keyed on the Base, a walk cycle on <b>Walk</b> (Add, 60%), a
+    wiggle expression on <b>Wiggle</b> (Add, muted, so its row is dimmed), an empty <b>Hop</b> (Replace). Walk is active.</p>
+
+  <p class="state"><b>A. A chooser in the timeline bar</b>, and the list in its popup (shown open). The bar's chooser sits left of Key and Auto-key.
+    It shows the active layer in that layer's colour, and a lock when the layer is locked. Click it for the list. Drag a row's grip to reorder;
+    double-click a name to rename. The ⋯ menu has Merge down and Bake into Base. The list is out of the way while you animate, and one
+    click away.</p>
+  <div id="a"></div>
+
+  <p class="state"><b>B. A layer column in the timeline</b>, left of the row names. It is always in view, and its rows line up with nothing in the
+    lanes, so it costs about 300 px of lane width. A drag is shown in progress (Hop going below Walk). The weight's own row is in the lanes under
+    "Layer weights".</p>
+  <div id="b"></div>
+
+  <p class="state"><b>C. Its own panel in the right dock</b> ("Anim Layers", like the Outline or Xsheet panels; it collapses and tears off).
+    The timeline bar keeps only the chooser, so both A's quick pick and a full list stay available. The panel is wide enough for the weight
+    field and its key diamond, and the ⋯ menu is open.</p>
+  <div id="c"></div>
+
+  <h2 style="font-size:14px;margin:22px 0 4px">The same in all three</h2>
+  <div class="twoUp">
+    <div>
+      <p class="state"><b>Rows per layer.</b> Each layer a parameter is animated on is its own row. The label gets the layer's name in its colour
+        (Move X [Walk]) and the keys take the layer's colour. Base rows have no tag. A muted layer's rows are dimmed. "Layer weights" groups the
+        keyed weights: the row draws the weight 0..1 as a curve between its keys.</p>
+      <div id="rows"></div>
+    </div>
+    <div>
+      <p class="state"><b>When the active layer is not Base</b>, so a key never lands on a layer by surprise. The canvas gets a thin frame and a
+        badge in the layer's colour, and the hint line says where keys and edits go. The chooser and the Key button take the colour too. In the
+        Transform and Node panels the key diamond says where an edit of that field would go:</p>
+      <div id="cues"></div>
+    </div>
+  </div>
+
+  <div class="twoUp">
+    <div>
+      <p class="state"><b>A refusal: weight 0.</b> Walk's weight is keyed to 0 at frame 30, and the user drags Ball there; Move X is animated on
+        Walk, so the edit goes to Walk. Nothing moves. The hint line says why in the refusal colour, a short flash sits by the cursor, and the
+        Activity log has one line (one per drag, not one per move).</p>
+      <div id="refuseWeight"></div>
+    </div>
+    <div>
+      <p class="state"><b>A refusal: locked layer.</b> Walk is locked. Key (K) and auto-key are refused with the same hint and log line. The
+        chooser shows the lock and the fields' diamonds show a small lock. A plain edit of a parameter Walk does not animate still goes to the Base
+        and is not refused. Walk's own key rows can be selected but not dragged.</p>
+      <div id="refuseLock"></div>
+    </div>
+  </div>
+
+  <div class="cols">
+    <div><h2>Layer list, all layouts</h2><ul>
+      <li>Rows top to bottom are the stack, top layer first; <b>Base is always the last row</b>, with no grip, mode, weight, mute, solo, lock or remove.</li>
+      <li>Click a row to make it active (one undo step, as in AN-18). Double-click the name to rename.</li>
+      <li>Mode: Auto, Replace, Add, Subtract, Multiply, Divide, Min, Max (Screen and Overlay are listed but only apply to 0..1 values).</li>
+      <li>Weight: a 0..1 field with its own key diamond; it keys at the playhead (or auto-key); a keyed weight gets a row in the lanes.</li>
+      <li>M / S / L: mute, solo, lock. + adds a layer above the active one and makes it active; − removes the active one (refused on Base).</li></ul></div>
+    <div><h2>Merge and bake (⋯ menu, and as commands)</h2><ul>
+      <li><b>Merge down</b>: the active layer into the one below it (into Base for the bottom one); keeps every frame, refused with the reason when it cannot.</li>
+      <li><b>Bake into Base</b>: merges down step by step until only the Base holds the result; refused if any layer on the way is locked.</li>
+      <li>Both report "6 parameters, 2 keyed on every frame" in the hint (from <code>MergeResult</code>).</li>
+      <li>Proposed commands: <code>layers.add</code>, <code>layers.remove</code>, <code>layers.mergeDown</code>, <code>layers.bake</code>, <code>layers.next</code> / <code>layers.previous</code> (active), <code>layers.toggleMute</code>.</li></ul></div>
+    <div><h2>Which layout</h2><ul>
+      <li><b>A</b> costs nothing on screen; the list is a popup, so its drag and rename are inside a transient card.</li>
+      <li><b>B</b> is always in view while animating but takes lane width and adds a third column to the timeline.</li>
+      <li><b>C</b> keeps the timeline as it is and gives the list room; it is one more right-dock panel (collapsed when not animating, or shown by
+        the Animate workspace).</li></ul></div>
+  </div>
+
+  <div class="q"><b>For the owner to pick</b><ol>
+    <li>Layout: <b>A</b> (bar chooser + popup), <b>B</b> (column in the timeline) or <b>C</b> (bar chooser + its own panel).</li>
+    <li>Canvas cue for an active layer: the coloured frame and badge, the badge only, or the hint line only.</li>
+    <li>Diamond for "this field is not on the active layer, an edit goes to Base": a hollow diamond in grey, as shown, or the field's caption marked "Base".</li>
+    <li>Layer colours: picked from a fixed set in order of creation, as shown, or chosen per layer.</li></ol></div>
+</div>
+
+<script>
+const PX = 14, FRAMES = 48;
+const L = { base: { name: 'Base', c: 'var(--base)' }, walk: { name: 'Walk', c: 'var(--walk)' }, wiggle: { name: 'Wiggle', c: 'var(--wiggle)' },
+            hop: { name: 'Hop', c: 'var(--hop)' } };
+
+function el(tag, cls, style, text) {
+  const e = document.createElement(tag);
+  if (cls) { e.className = cls; }
+  if (style) { Object.assign(e.style, style); }
+  if (text !== undefined) { e.textContent = text; }
+  return e;
+}
+function add(parent, ...kids) { kids.forEach(k => parent.appendChild(k)); return kids[0]; }
+function html(parent, markup) { const d = el('div'); d.innerHTML = markup; while (d.firstChild) { parent.appendChild(d.firstChild); } return parent.lastChild; }
+function x(f) { return 8 + f * PX; }
+
+// The scene's rows: label, layer, depth, keys (frames), and either an expression or a weight curve.
+function sceneRows() {
+  const muted = true;
+  return [
+    { label: 'Document', depth: 0, sum: [0, 6, 12, 18, 24, 30, 36, 48] },
+    { label: 'Layer weights', depth: 1, tw: '▾' },
+    { label: 'Walk', layer: 'walk', depth: 2, weight: [[0, 0.6], [24, 1.0], [30, 0.0], [48, 0.6]], val: '0.60' },
+    { label: 'Ball', depth: 1, tw: '▾', dot: '#E0A040', sum: [0, 6, 12, 18, 24, 30, 36, 48] },
+    { label: 'Move X', depth: 2, keys: [0, 24, 48], val: '212.0' },
+    { label: 'Move X', layer: 'walk', depth: 2, keys: [6, 12, 18, 30, 36], val: '+14.0' },
+    { label: 'Move Y', layer: 'walk', depth: 2, keys: [0, 6, 12, 18, 24, 30, 36, 48], val: '-6.5' },
+    { label: 'Rotate', layer: 'wiggle', depth: 2, expr: 'wiggle(3, 4)', val: '2.1', dim: muted },
+    { label: 'Scale X', depth: 2, keys: [0, 48], val: '1.00' },
+  ];
+}
+
+function head(row, i) {
+  const r = el('div', 'row' + (i % 2 ? ' stripe' : '') + (row.weight ? ' wt' : ''), { paddingLeft: (6 + row.depth * 12) + 'px', opacity: row.dim ? 0.45 : 1 });
+  add(r, el('span', 'tw', null, row.tw || ''));
+  if (row.dot) { add(r, el('span', 'dot', { background: row.dot })); }
+  const nm = add(r, el('span', 'nm', null, row.weight ? row.label + ' weight' : row.label));
+  if (row.layer && !row.weight) {
+    add(nm, el('span', 'ltag', { background: L[row.layer].c }, L[row.layer].name));
+  }
+  if (row.weight) { nm.prepend(el('span', 'ldot', { background: L[row.layer].c })); }
+  if (row.keys || row.weight) { add(r, el('span', 'kd' + (row.keys && row.keys.includes(18) ? ' here' : ''), null, '◆')); }
+  if (row.val) { add(r, el('span', 'val' + (row.expr ? ' expr' : ''), null, row.val)); }
+  return r;
+}
+
+function lane(row, i) {
+  const ln = el('div', 'lane' + (i % 2 ? ' stripe' : ''), { opacity: row.dim ? 0.45 : 1 });
+  const colour = row.layer ? L[row.layer].c : null;
+  if (colour) { ln.style.setProperty('--lc', colour); }
+  if (row.keys) {
+    for (let k = 0; k + 1 < row.keys.length; ++k) {
+      add(ln, el('div', 'span' + (colour ? ' layer' : ''), { left: x(row.keys[k]) + 'px', width: (row.keys[k + 1] - row.keys[k]) * PX + 'px' }));
+    }
+    row.keys.forEach(f => add(ln, el('div', 'key' + (colour ? ' layer' : ''), { left: x(f) + 'px' })));
+  }
+  if (row.sum) { row.sum.forEach(f => add(ln, el('div', 'key sum', { left: x(f) + 'px' }))); }
+  if (row.expr) { add(ln, el('div', 'exprTrack', { left: x(0) + 'px', width: FRAMES * PX + 'px' }, row.expr)); }
+  if (row.weight) {
+    const w = row.weight;
+    const pts = w.map(([f, v]) => `${x(f)},${21 - v * 18}`).join(' ');
+    html(ln, `<svg class="wcurve" width="${x(FRAMES) + 10}" height="24"><polyline points="${pts}" fill="none" stroke="${getComputedStyle(document.documentElement).getPropertyValue('--walk')}" stroke-width="1.5"/></svg>`);
+    w.forEach(([f]) => add(ln, el('div', 'key layer', { left: x(f) + 'px' })));
+  }
+  return ln;
+}
+
+function ruler(host) {
+  const r = add(host, el('div', 'ruler'));
+  for (let f = 0; f <= FRAMES; f += 2) {
+    add(r, el('div', 'tick' + (f % 6 === 0 ? ' major' : ''), { left: x(f) + 'px' }));
+    if (f % 6 === 0) { add(r, el('div', 'num', { left: x(f) + 'px' }, String(f))); }
+  }
+  add(r, el('div', 'playflag', { left: x(18) + 'px' }, '18'));
+  return r;
+}
+
+function chooser(layer, opts) {
+  const o = opts || {};
+  const c = el('span', 'chooser' + (layer !== 'base' ? ' layerOn' : ''));
+  c.style.setProperty('--lc', L[layer].c);
+  add(c, el('span', 'cap', null, 'Layer'), el('span', 'ldot', { background: L[layer].c }), el('span', null, null, L[layer].name));
+  if (o.locked) { add(c, el('span', 'lock', null, '🔒')); }
+  add(c, el('span', 'arrow', null, '▼'));
+  return c;
+}
+
+function bar(host, layer, opts) {
+  const b = add(host, el('div', 'bar'));
+  add(b, el('span', 'clock', null, '18'), el('span', 'muted', null, '/ 48  24 fps'), el('span', 'sep'));
+  ['|<', '<', 'Play', '>', '>|'].forEach(t => add(b, el('button', t === 'Play' ? null : 'icon', null, t)));
+  add(b, el('button', null, null, 'Loop'), el('span', 'sep'));
+  add(b, chooser(layer, opts));
+  const key = add(b, el('button', 'keyBtn' + (layer !== 'base' ? ' layerOn' : ''), null, 'Key'));
+  key.style.setProperty('--lc', L[layer].c);
+  add(b, el('button', opts && opts.autoKey ? 'on' : null, null, 'Auto-key'), el('span', 'sep'), el('button', 'on', null, 'Keys'), el('button', null, null, 'Fit'));
+  add(b, el('span', 'grow'), el('span', 'muted', null, 'Space: timeline ring'));
+  return b;
+}
+
+function timelineDock(host, opts) {
+  const o = opts || {};
+  const tl = add(host, el('div', 'tlbox'));
+  bar(tl, o.layer || 'walk', o);
+  const body = add(tl, el('div', 'body'));
+  if (o.column) { o.column(body); }
+  const heads = add(body, el('div', 'heads'));
+  add(heads, el('div', 'headTop muted', null, 'Ball selected'));
+  const lanes = add(body, el('div', 'lanes'));
+  ruler(lanes);
+  const rows = sceneRows();
+  rows.forEach((r, i) => { add(heads, head(r, i)); add(lanes, lane(r, i)); });
+  add(lanes, el('div', 'playhead', { left: x(18) + 'px' }));
+  return { tl, lanes, heads, body };
+}
+
+function layerRow(id, opts) {
+  const o = opts || {};
+  const isBase = id === 'base';
+  const r = el('div', 'lrow' + (isBase ? ' base' : '') + (o.active ? ' active' : '') + (o.dragging ? ' dragging' : ''));
+  r.style.setProperty('--lc', L[id].c);
+  add(r, el('span', 'grip', null, isBase ? '' : '⋮⋮'), el('span', 'ldot', { background: L[id].c }));
+  const nm = add(r, el('span', 'nm'));
+  if (o.renaming) {
+    add(nm, Object.assign(el('input', 'field'), { value: L[id].name }));
+  } else {
+    nm.textContent = L[id].name;
+  }
+  if (isBase) {
+    add(r, el('span', 'muted', { width: '160px', fontSize: '11px' }, 'always at the bottom'));
+    return r;
+  }
+  add(r, el('span', 'mode', null, o.mode || 'Add'));
+  if (!o.compact) {
+    add(r, Object.assign(el('input', 'field wt'), { value: o.weight || '1.00' }));
+    add(r, el('span', 'kd' + (o.weightKeyed ? ' keyed' : '') + (o.weightHere ? ' here' : ''), null, '◆'));
+  }
+  add(r, el('span', 'sw' + (o.muted ? ' on' : ''), null, 'M'), el('span', 'sw solo' + (o.solo ? ' on' : ''), null, 'S'),
+      el('span', 'sw lock' + (o.locked ? ' on' : ''), null, 'L'));
+  return r;
+}
+
+function layerList(host, opts) {
+  const o = opts || {};
+  const list = add(host, el('div', 'layers'));
+  if (o.header) { html(list, '<div class="lhead"><span style="flex:1">Layers (top first)</span><span>mode</span><span style="width:62px;text-align:right">weight</span><span style="width:66px;text-align:right">M S L</span></div>'); }
+  const rows = o.rows || [['hop', { mode: 'Replace', weight: '1.00' }], ['wiggle', { muted: true, weight: '0.80' }],
+                          ['walk', { active: true, weight: '0.60', weightKeyed: true }], ['base', {}]];
+  rows.forEach(([id, ro]) => {
+    if (id === 'drop') { add(list, el('div', 'lrow dropline')); return; }
+    add(list, layerRow(id, Object.assign({ compact: o.compact }, ro)));
+  });
+  html(list, '<div class="lfoot"><button>+ Add</button><button>− Remove</button><span class="grow"></span><button>Merge down</button><button>⋯</button></div>');
+  return list;
+}
+
+function layerMenu(host, left, top) {
+  html(host, `<div class="menu" style="left:${left}px;top:${top}px">
+    <div class="hot">Merge down into Base<small>layers.mergeDown</small></div>
+    <div>Bake all into Base<small>layers.bake</small></div><hr>
+    <div>Rename…<small>F2</small></div>
+    <div>Duplicate layer</div>
+    <div>Select keys on this layer</div><hr>
+    <div class="dis">Remove Base</div>
+  </div>`);
+}
+
+function workspace(host, opts) {
+  const o = opts || {};
+  const ws = add(host, el('div', 'ws', { height: (o.height || 640) + 'px' }));
+  ws.style.setProperty('--lc', L[o.layer || 'walk'].c);
+  html(ws, '<div class="wsTop"><b>curvy</b><span class="muted">  ball.curvy</span><span class="grow"></span><span class="muted">Animate</span></div>');
+  const mid = add(ws, el('div', 'wsMid'));
+  const left = add(mid, el('div', 'wsLeft'));
+  const canvas = add(left, el('div', 'wsCanvas'));
+  html(canvas, '<div class="wsPage" style="background:#F4F1EA;position:relative"><div style="position:absolute;left:180px;top:110px;width:46px;height:46px;border-radius:50%;background:#E0A040"></div><div style="position:absolute;left:174px;top:104px;width:56px;height:56px;border:1px solid #2B7CD3"></div></div>');
+  if ((o.layer || 'walk') !== 'base') {
+    add(canvas, el('div', 'canvasLayerFrame'));
+    add(canvas, el('div', 'canvasBadge', null, '● Keying layer Walk (Add)'));
+  }
+  const bottom = add(left, el('div', 'wsBottom', { height: (o.bottomHeight || 290) + 'px' }));
+  const right = o.right === false ? null : add(mid, el('div', 'wsRight', { width: (o.rightWidth || 280) + 'px' }));
+  const hint = add(ws, el('div', 'wsHint' + (o.refused ? ' refused' : '')));
+  hint.innerHTML = o.hint || 'Keys and edits of parameters on <span class="lay">Walk</span> go to <span class="lay">Walk</span>; other edits go to Base   K key   Space ring';
+  return { ws, canvas, bottom, right, hint };
+}
+
+function panel(host, title, open) {
+  const p = add(host, el('div', 'panel'));
+  html(p, `<div class="panelTitle"><span class="muted">${open ? '▾' : '▸'}</span><b>${title}</b></div>`);
+  if (!open) { return null; }
+  return add(p, el('div', 'panelBody'));
+}
+
+function transformFields(host, opts) {
+  const o = opts || {};
+  const f = add(host, el('div', 'fields'));
+  const rows = o.rows || [
+    ['Move X', '226.0', 'layerHere', '◆', 'Walk', true], ['Move Y', '93.5', 'layerKeyed', '◆', 'Walk', true],
+    ['Rotate', '2.1', 'none', '◇', 'Base', false], ['Scale X', '1.00', 'baseKeyed', '◇', 'Base (keyed)', false]];
+  rows.forEach(([cap, val, cls, glyph, goes, lay]) => {
+    const r = add(f, el('div', 'frow'));
+    add(r, el('span', 'cap', null, cap), Object.assign(el('input', 'field'), { value: val }), el('span', 'dia ' + cls, null, glyph),
+        el('span', 'goes' + (lay ? ' lay' : ''), null, '→ ' + goes));
+  });
+  return f;
+}
+
+// A: chooser + popup.
+{
+  const s = workspace(document.getElementById('a'), { height: 660, bottomHeight: 300 });
+  const t = timelineDock(s.bottom, {});
+  const pop = add(t.tl, el('div', 'popup', { left: '378px', top: '-196px' }));
+  layerList(pop, { header: true, compact: false });
+  s.bottom.style.position = 'relative';
+  s.bottom.style.overflow = 'visible';
+  t.tl.style.position = 'relative';
+  transformFields(panel(s.right, 'Transform', true));
+  panel(s.right, 'Node', false);
+  panel(s.right, 'Xsheet', false);
+}
+
+// B: a column in the timeline.
+{
+  const s = workspace(document.getElementById('b'), { height: 640, bottomHeight: 300 });
+  timelineDock(s.bottom, {
+    column: body => {
+      const col = add(body, el('div', 'lcol'));
+      html(col, '<div class="lhead"><span style="flex:1">Layers</span><span>mode</span><span style="width:60px;text-align:right">M S L</span></div>');
+      layerList(col, { compact: true, rows: [['wiggle', { muted: true }], ['walk', { active: true }], ['drop'], ['hop', { mode: 'Replace', dragging: true }], ['base', {}]] });
+      html(col, '<div class="muted" style="padding:4px 8px;font-size:11px">Weight: select a layer, then its weight row in the lanes, or type it in the Node panel.</div>');
+    },
+  });
+  transformFields(panel(s.right, 'Transform', true));
+  panel(s.right, 'Node', false);
+}
+
+// C: its own panel in the right dock.
+{
+  const s = workspace(document.getElementById('c'), { height: 640, bottomHeight: 290, rightWidth: 420 });
+  timelineDock(s.bottom, {});
+  const body = panel(s.right, 'Anim Layers', true);
+  body.style.position = 'relative';
+  body.style.overflow = 'visible';
+  layerList(body, { header: true, rows: [['hop', { mode: 'Replace', weight: '1.00' }], ['wiggle', { muted: true, weight: '0.80', renaming: false }],
+                                         ['walk', { active: true, weight: '0.60', weightKeyed: true, weightHere: false }], ['base', {}]] });
+  layerMenu(body, 200, 150);
+  transformFields(panel(s.right, 'Transform', true));
+  panel(s.right, 'Xsheet', false);
+}
+
+// Rows per layer, close up.
+{
+  const host = add(document.getElementById('rows'), el('div', 'dock', { height: '270px' }));
+  const t = timelineDock(host, {});
+  t.lanes.style.width = '100%';
+}
+
+// The cues of an active layer.
+{
+  const host = document.getElementById('cues');
+  const box = add(host, el('div', 'dock', { padding: '8px' }));
+  box.style.setProperty('--lc', 'var(--walk)');
+  html(box, '<div class="muted" style="font-size:11px;margin-bottom:4px">Timeline bar: the chooser and Key in Walk\'s colour (Base: plain grey)</div>');
+  const b = add(box, el('div', null, { display: 'flex', gap: '6px', alignItems: 'center', marginBottom: '8px' }));
+  add(b, chooser('base'), el('span', 'muted', null, '→'), chooser('walk'));
+  const k = add(b, el('button', 'keyBtn layerOn', null, 'Key'));
+  k.style.setProperty('--lc', 'var(--walk)');
+  html(box, '<div class="muted" style="font-size:11px;margin:6px 0 4px">Canvas: frame, badge and hint line</div>');
+  html(box, '<div style="position:relative;height:70px;background:#2A2A2A;border-radius:3px"><div class="canvasLayerFrame"></div><div class="canvasBadge">● Keying layer Walk (Add)</div></div>');
+  html(box, '<div class="wsHint" style="border:1px solid var(--border);margin-top:4px">Keys and edits of parameters on <span class="lay" style="color:var(--walk)">Walk</span> go to <span class="lay" style="color:var(--walk)">Walk</span>; other edits go to Base</div>');
+  html(box, '<div class="muted" style="font-size:11px;margin:8px 0 2px">Transform panel, Walk active, playhead at 18</div>');
+  const p = add(box, el('div', 'panel'));
+  p.style.setProperty('--lc', 'var(--walk)');
+  transformFields(p);
+  html(box, `<div class="legend">
+    <span class="dia layerHere" style="color:var(--walk);text-shadow:0 0 4px var(--walk)">◆</span><span>keyed on Walk here: an edit changes this key</span>
+    <span class="dia layerKeyed" style="color:var(--walk)">◆</span><span>animated on Walk: an edit adds a Walk key</span>
+    <span class="dia baseKeyed">◇</span><span>not on Walk, keyed on Base: an edit adds a Base key (K would start it on Walk)</span>
+    <span class="dia none">◇</span><span>not animated anywhere: an edit sets the Base value (K or auto-key would key Walk)</span>
+    <span class="dia locked">🔒</span><span>the active layer is locked: K and auto-key are refused here</span></div>`);
+}
+
+// Refusal: weight 0.
+{
+  const s = workspace(document.getElementById('refuseWeight'), { height: 470, bottomHeight: 170, right: false, refused: true,
+    hint: 'Ball Move X cannot be set on layer \'Walk\': its weight is 0 at frame 30' });
+  html(s.canvas, '<div class="flash" style="left:300px;top:120px">⊘ Walk\'s weight is 0 here</div>');
+  const t = timelineDock(s.bottom, {});
+  t.lanes.querySelector('.playflag').textContent = '30';
+  const log = add(s.ws, el('div', 'panel', { margin: '4px' }));
+  html(log, '<div class="panelTitle"><span class="muted">▾</span><b>Activity</b></div>');
+  html(log, '<div class="panelBody log"><div><span class="src">10:42 animation</span> <span class="w">⚠ Ball Move X cannot be set on layer \'Walk\': its weight is 0 at frame 30</span></div></div>');
+}
+
+// Refusal: locked layer.
+{
+  const s = workspace(document.getElementById('refuseLock'), { height: 470, bottomHeight: 170, refused: true, rightWidth: 250,
+    hint: 'layer \'Walk\' is locked: it takes no keys   (unlock it in the layer list, or pick another layer)' });
+  timelineDock(s.bottom, { locked: true });
+  transformFields(panel(s.right, 'Transform', true), { rows: [
+    ['Move X', '226.0', 'locked', '🔒', 'Walk (locked)', true], ['Move Y', '93.5', 'locked', '🔒', 'Walk (locked)', true],
+    ['Rotate', '2.1', 'none', '◇', 'Base', false], ['Scale X', '1.00', 'baseKeyed', '◇', 'Base (keyed)', false]] });
+}
+</script>
+</body>
+</html>
