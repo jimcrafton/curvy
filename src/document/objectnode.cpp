@@ -52,6 +52,8 @@ namespace curvy {
         tagParam("opacity", "unit:0.01");
         tagParam("opacity", "min:0");
         tagParam("opacity", "max:1");
+        tagParam("opacity", "combine:multiply");
+        tagParam("locked", "combine:override");
         tagParam("blend", "min:0");
         tagParam("blend", "max:" + std::to_string(blendmodes::names().size() - 1));
         tagParam("blend", "choices:" + blendmodes::choicesText());

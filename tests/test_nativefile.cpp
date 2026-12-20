@@ -231,9 +231,9 @@ TEST_F(NativeFile, TheParameterTagsAPersonAddedAreSavedAndTheDeclaredOnesAreNot)
     auto& loaded = *owner.make<SketchDocument>();
     ASSERT_TRUE(loaded.load(file_));
     const jitnodes::Node& back = loaded.node(ref);
-    EXPECT_EQ((std::vector<std::string>{"unit:0.01", "hot"}), back.paramTags("sx"));
+    EXPECT_EQ((std::vector<std::string>{"unit:0.01", "combine:multiply", "hot"}), back.paramTags("sx"));
     EXPECT_EQ((std::vector<std::string>{"group:color", "channel:r"}), back.paramTags("mine"));
-    EXPECT_TRUE(back.paramTags("sy") == std::vector<std::string>{"unit:0.01"});
+    EXPECT_TRUE((back.paramTags("sy") == std::vector<std::string>{"unit:0.01", "combine:multiply"}));
 }
 
 namespace {

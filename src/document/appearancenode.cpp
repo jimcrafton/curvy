@@ -30,6 +30,8 @@ namespace curvy {
             tagParam(unitRange, "min:0");
             tagParam(unitRange, "max:1");
         }
+        tagParam("opacity", "combine:multiply");
+        tagParam("visible", "combine:override");
         if (kind_ == Kind::Fill) {
             declareFloat("evenOdd", 0.0f);
             tagParam("evenOdd", "min:0");

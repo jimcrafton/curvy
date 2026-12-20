@@ -1662,6 +1662,33 @@ print(kept.default, loose.name)
     EXPECT_EQ(result.output, "first A other 2.0 A\nother <AssetParam (removed)>\nstale\n3.0 loose\n");
 }
 
+TEST(ScriptModule, jitnodesAnimationLayersAreReachedFromPython) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Layers", 100.0f, 100.0f);
+    const auto result = runOn(document, R"py(
+import jitnodes as jn
+net = jn.Network()
+xf = net.add_node('transform', 'mover')
+xf.tx = 10
+walk = net.add_anim_layer('Walk')
+hop = net.add_anim_layer('Hop', jn.AnimLayerMode.replace)
+key = jn.Keyframe()
+key.value = 4.0
+xf.set_layer_keyframes('tx', walk, [key])
+print(net.param_value(xf, 'tx'), [l.name for l in net.anim_layers()], xf.anim_layers_of('tx'))
+ok, value, why = net.layer_value_for(xf, 'tx', walk, 20.0, 0.0)
+print(ok, value)
+net.set_anim_layer_muted(walk, True)
+print(net.param_value(xf, 'tx'), net.anim_layers()[0].muted)
+ok, value, why = net.layer_value_for(xf, 'tx', walk, 20.0, 0.0)
+print(ok, why)
+print(net.param_combine(xf, 'sx') == jn.ParamCombine.multiply, jn.AnimLayerMode.overlay)
+)py");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "14.0 ['Walk', 'Hop'] [1]\nTrue 10.0\n10.0 True\nFalse the layer is muted\nTrue AnimLayerMode.overlay\n");
+}
+
 TEST(ScriptModule, aNodeReachedThroughChildNetworkIsPartOfTheDocument) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();
