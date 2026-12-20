@@ -1,6 +1,7 @@
 #include "curvy/base/timetext.h"
 #include "curvy/document/pagesnapshot.h"
 #include "curvy/document/sketchdocument.h"
+#include "curvy/ui/workspace/autosavecontroller.h"
 #include "curvy/ui/workspace/dockgeometry.h"
 #include "curvy/ui/workspace/recentdocumentscontroller.h"
 #include "curvy/ui/workspace/recentdocumentsview.h"
@@ -10,6 +11,7 @@
 #include "testowner.h"
 #include "testsupport.h"
 
+#include <newui/filelock.h>
 #include <newui/rootview.h>
 #include <newui/runloop.h>
 
@@ -18,9 +20,14 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <functional>
+#include <iterator>
+#include <optional>
 #include <string>
 #include <vector>
+
+#include <windows.h>
 
 using curvy::DockMetrics;
 using newui::Point;
@@ -274,6 +281,146 @@ TEST_F(RecentDocumentsTest, aFileSavedWithoutASnapshotGetsOneDrawnFromItsArtwork
     snapshot.get_data(&data);
     const auto* row = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(data.pixel_data) + intptr_t(snapshot.height() / 2) * data.stride);
     EXPECT_EQ(row[snapshot.width() / 2], 0xFFFF0000u) << "the circle, not a blank page";
+}
+
+namespace {
+
+    constexpr std::filesystem::perms anyWrite =
+        std::filesystem::perms::owner_write | std::filesystem::perms::group_write | std::filesystem::perms::others_write;
+
+    std::string fileText(const std::filesystem::path& file) {
+        std::ifstream in(file, std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    }
+
+    // The drawn snapshot written back into the file (WR-36): each test has a settings folder of its own, so the autosave folder beside it
+    // is real and empty.
+    class StoredSnapshotTest : public RecentDocumentsTest {
+    protected:
+        void SetUp() override {
+            const ::testing::TestInfo* info = ::testing::UnitTest::GetInstance()->current_test_info();
+            folder_ = std::filesystem::temp_directory_path() / ("curvyStoredSnapshot-" + std::to_string(::GetCurrentProcessId()) + "-" + info->name());
+            std::filesystem::remove_all(folder_);
+            std::filesystem::create_directories(folder_);
+            RecentDocumentsTest::SetUp();
+        }
+
+        void TearDown() override {
+            RecentDocumentsTest::TearDown();
+            std::error_code problem;
+            std::filesystem::permissions(document_, anyWrite, std::filesystem::perm_options::add, problem);
+            std::filesystem::remove_all(folder_, problem);
+        }
+
+        std::string settingsPath() const override { return (folder_ / "settings.json5").u8string(); }
+
+        // A document with a red circle saved outside the app (no snapshot in its meta), listed in the recent documents.
+        std::filesystem::path withoutSnapshot() {
+            document_ = folder_ / "noSnapshot.curvy";
+            {
+                TestOwner owner;
+                curvy::SketchDocument& document = *owner.make<curvy::SketchDocument>();
+                document.newBlank("No snapshot", 200.0f, 200.0f);
+                document.addCircle(document.addLayer(), 100.0f, 100.0f, 80.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+                EXPECT_TRUE(document.save(document_.u8string())) << document.lastError();
+            }
+            settings_.recentDocuments.push_back(document_.u8string());
+            controller().refresh();
+            return document_;
+        }
+
+        std::filesystem::path folder_;
+        std::filesystem::path document_;
+    };
+
+}
+
+TEST_F(StoredSnapshotTest, aDrawnSnapshotIsWrittenIntoTheFileAndNothingElseInItChanges) {
+    const std::filesystem::path file = withoutSnapshot();
+    const std::string before = fileText(file);
+    const std::filesystem::file_time_type written = std::filesystem::last_write_time(file);
+    const std::optional<curvy::CurvyFileInfo> old = curvy::readCurvyFileInfo(file.u8string());
+    ASSERT_TRUE(old.has_value() && old->snapshot.is_empty());
+
+    EXPECT_TRUE(controller().drawNextSnapshot());
+    ASSERT_TRUE(controller().lastStored().has_value());
+    EXPECT_EQ(*controller().lastStored(), curvy::StoredSnapshot::Written);
+
+    const std::string after = fileText(file);
+    const std::optional<curvy::CurvyFileInfo> stored = curvy::readCurvyFileInfo(file.u8string());
+    ASSERT_TRUE(stored.has_value());
+    EXPECT_EQ(stored->snapshot.width(), curvy::kSnapshotSide) << "the snapshot is in the meta";
+    EXPECT_EQ(stored->saved, old->saved) << "saved when it was, by the curvy that saved it";
+    EXPECT_EQ(stored->appVersion, old->appVersion);
+    EXPECT_EQ(after.substr(0, after.find("meta:")), before.substr(0, before.find("meta:"))) << "format and version as they were";
+    EXPECT_EQ(after.substr(after.find("\n  document:")), before.substr(before.find("\n  document:"))) << "everything after the meta as it was";
+    EXPECT_EQ(std::filesystem::last_write_time(file), written) << "the modified time is kept";
+    EXPECT_FALSE(std::filesystem::exists(std::filesystem::path(file).concat(".snapshot.tmp")));
+
+    // The next start: the file is read again (here because its time moved) and its snapshot comes from the meta, nothing is drawn.
+    std::filesystem::last_write_time(file, written + std::chrono::seconds(2));
+    controller().refresh();
+    EXPECT_FALSE(controller().drawNextSnapshot());
+    EXPECT_EQ(view().entries()[0].snapshot.width(), curvy::kSnapshotSide);
+}
+
+TEST_F(StoredSnapshotTest, aReadOnlyFileKeepsItsTextAndItsSnapshotOnlyInMemory) {
+    const std::filesystem::path file = withoutSnapshot();
+    const std::string before = fileText(file);
+    std::filesystem::permissions(file, anyWrite, std::filesystem::perm_options::remove);   // Windows: the read-only attribute
+    ASSERT_EQ(std::filesystem::status(file).permissions() & std::filesystem::perms::owner_write, std::filesystem::perms::none);
+
+    EXPECT_TRUE(controller().drawNextSnapshot());
+    ASSERT_TRUE(controller().lastStored().has_value());
+    EXPECT_EQ(*controller().lastStored(), curvy::StoredSnapshot::ReadOnly);
+    EXPECT_EQ(fileText(file), before);
+    controller().refresh();
+    EXPECT_EQ(view().entries()[0].snapshot.width(), curvy::kSnapshotSide) << "shown from memory";
+}
+
+TEST_F(StoredSnapshotTest, aFileAnotherRunningCurvyKeepsIsLeftAlone) {
+    const std::filesystem::path file = withoutSnapshot();
+    const std::string before = fileText(file);
+    // What another curvy with the file open and changed holds: an autosave whose .source names the file, and the lock beside it.
+    const std::filesystem::path autosave = folder_ / "autosave" / "noSnapshot-other.curvy";
+    std::filesystem::create_directories(autosave.parent_path());
+    std::ofstream(autosave, std::ios::binary) << "{}";
+    std::ofstream(std::filesystem::path(autosave).concat(".source"), std::ios::binary) << file.u8string();
+    newui::FileLock lock;
+    ASSERT_TRUE(lock.acquire(std::filesystem::path(autosave).concat(".lock").u8string()));
+    ASSERT_TRUE(window().autosave().keptByRunningCurvy(file.u8string()));
+
+    EXPECT_TRUE(controller().drawNextSnapshot());
+    EXPECT_FALSE(controller().lastStored().has_value()) << "not even tried";
+    EXPECT_EQ(fileText(file), before);
+}
+
+TEST_F(StoredSnapshotTest, aFileThatChangedOnDiskOrIsNotThisFormatsOwnTextIsLeftAlone) {
+    const std::filesystem::path file = withoutSnapshot();
+    const std::string original = fileText(file);
+    const std::filesystem::file_time_type written = std::filesystem::last_write_time(file);
+    TestOwner owner;
+    curvy::SketchDocument& document = *owner.make<curvy::SketchDocument>();
+    ASSERT_TRUE(document.load(file.u8string())) << document.lastError();
+    const std::string png = curvy::encodePng(curvy::renderPageSnapshot(document));
+
+    // Changed on disk since it was read: another text, or the same text written again later.
+    const std::string edited = original + "\n";
+    std::ofstream(file, std::ios::binary | std::ios::trunc) << edited;
+    EXPECT_EQ(curvy::storeSnapshotInFile(document, file.u8string(), original, written, png), curvy::StoredSnapshot::Changed);
+    EXPECT_EQ(fileText(file), edited);
+    std::ofstream(file, std::ios::binary | std::ios::trunc) << original;
+    std::filesystem::last_write_time(file, written + std::chrono::seconds(2));
+    EXPECT_EQ(curvy::storeSnapshotInFile(document, file.u8string(), original, written, png), curvy::StoredSnapshot::Changed);
+    EXPECT_EQ(fileText(file), original);
+
+    // Text this format's writer would not give back (a comment), and another format version.
+    const std::string commented = "// kept by hand\n" + original;
+    EXPECT_EQ(curvy::storeSnapshotInFile(document, file.u8string(), commented, written, png), curvy::StoredSnapshot::NotRoundTrip);
+    std::string older = original;
+    older.replace(older.find("version: 4"), 10, "version: 3");
+    EXPECT_EQ(curvy::storeSnapshotInFile(document, file.u8string(), older, written, png), curvy::StoredSnapshot::OtherVersion);
+    EXPECT_EQ(fileText(file), original);
 }
 
 TEST_F(RecentDocumentsTest, aFileThatIsGoneIsDroppedFromTheList) {

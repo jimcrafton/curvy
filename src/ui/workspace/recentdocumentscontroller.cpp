@@ -3,6 +3,7 @@
 #include "curvy/base/timetext.h"
 #include "curvy/document/pagesnapshot.h"
 #include "curvy/document/sketchdocument.h"
+#include "curvy/ui/workspace/autosavecontroller.h"
 #include "curvy/ui/workspace/commandscontroller.h"
 #include "curvy/ui/workspace/documentscontroller.h"
 #include "curvy/ui/workspace/settingscontroller.h"
@@ -10,6 +11,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <fstream>
+#include <iterator>
 #include <system_error>
 #include <utility>
 
@@ -33,9 +36,9 @@ namespace curvy {
 
     }
 
-    RecentDocumentsController::RecentDocumentsController(WorkspaceContext& context, DocumentsController& documents, CommandsController& commands,
-                                                         SettingsController& settings, RecentDocumentsView& view)
-        : context_(context), documents_(documents), commands_(commands), settingsController_(settings), view_(view) {
+    RecentDocumentsController::RecentDocumentsController(WorkspaceContext& context, DocumentsController& documents, const AutosaveController& autosave,
+                                                         CommandsController& commands, SettingsController& settings, RecentDocumentsView& view)
+        : context_(context), documents_(documents), autosave_(autosave), commands_(commands), settingsController_(settings), view_(view) {
         connect(view_.onOpen, [this](RecentDocumentsView&, const std::string& path) {
             open(path);
             return SyncReturn(SyncReturn::Handled);
@@ -144,6 +147,9 @@ namespace curvy {
         }
         try {
             context_.loop.postDelayed(this, std::chrono::milliseconds(50), [this]() {
+                if (documents_.busy()) {
+                    return false;   // a load, save or autosave runs: try again at the next tick
+                }
                 drawPosted_ = false;
                 if (drawNextSnapshot()) {
                     refresh();   // shows it, and posts the next file's
@@ -164,11 +170,25 @@ namespace curvy {
             }
             FileInfo& info = found->second;
             info.toDraw = false;   // drawn once per change of the file, whether or not it loads
+            lastStored_.reset();
             if (scratch_ == nullptr) {
                 scratch_ = createOwned<SketchDocument>();
             }
+            const std::filesystem::path file = std::filesystem::u8path(path);
+            std::error_code problem;
+            const std::filesystem::file_time_type written = std::filesystem::last_write_time(file, problem);
+            std::string original;
+            {
+                std::ifstream in(file, std::ios::binary);
+                original.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+            }
             if (scratch_->load(path)) {
                 info.snapshot = renderPageSnapshot(*scratch_);
+                const std::string current = currentPath();
+                const bool openHere = !current.empty() && normalized(path) == current;
+                if (!problem && !info.snapshot.is_empty() && !openHere && !documents_.busy() && !autosave_.keptByRunningCurvy(path)) {
+                    lastStored_ = storeSnapshotInFile(*scratch_, path, original, written, encodePng(info.snapshot));
+                }
             }
             scratch_->newBlank("scratch", 1.0f, 1.0f);   // lets the loaded graph go
             return true;

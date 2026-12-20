@@ -346,8 +346,8 @@ namespace curvy {
         }
         topBarMiddle_ = frame_.rootView().createOwned<TopBarMiddleController>(*context_, *graphView_, *graph_, *commands_, *settingsController_, *middle);
         listen(topBarMiddle_->onSearchRequested, [this](const std::string& text) { openPalette(text); });
-        recentDocuments_ = frame_.rootView().createOwned<RecentDocumentsController>(*context_, *documentsController_, *commands_, *settingsController_,
-                                                                                    middle->recentDocuments());
+        recentDocuments_ = frame_.rootView().createOwned<RecentDocumentsController>(*context_, *documentsController_, *autosave_, *commands_,
+                                                                                    *settingsController_, middle->recentDocuments());
         listen(recentDocuments_->onMenu, [this](const std::vector<PanelMenuEntry>& entries, const Point& screen) {
             panels_->presentMenu(entries, screen);
             focusSurface();

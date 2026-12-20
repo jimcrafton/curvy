@@ -358,7 +358,13 @@ scripting layer never includes `ui`. How the wrapper works and what to change wh
   gets the pointer. Snapshot frames have rounded corners (`paintRecentSnapshot`). `RecentDocumentsController` (a `Controller` the
   workspace makes after the middle's) gives the view its entries: the list from `existingRecentDocuments` (a file that is gone is dropped
   and the settings saved), each file's snapshot and saved time cached per path until its write time changes, the open and unsaved flags; it
-  refreshes on `onRecentDocumentsChanged`, `onShown`, the workspace model and `onApplied`. A chosen document goes through
+  refreshes on `onRecentDocumentsChanged`, `onShown`, the workspace model and `onApplied`. A file whose meta has no snapshot (WR-36) gets one
+  drawn, one file per 50 ms post and not while `DocumentsController::busy()`: `drawNextSnapshot` loads it into an owned scratch
+  `SketchDocument`, draws it with `renderPageSnapshot` and writes it into the file with `storeSnapshotInFile` (`document/pagesnapshot.h`),
+  so later starts read it from the meta. That changes only the meta: the file must be writable, of the current version, unchanged on disk
+  since it was read, and give back its own text exactly from `SketchDocument::fileText` with its own `appVersion` and `saved` (FileStamp);
+  the new text goes to `<file>.snapshot.tmp` and is renamed over it, the modified time kept. It is not written, the snapshot kept in memory
+  only, when it is the open document or `AutosaveController::keptByRunningCurvy` (another curvy holds the lock of an autosave of it). A chosen document goes through
   `DocumentsController::openFile` (the open one only says so); + and the caret raise `onMenu`, which the workspace shows with `presentMenu`.
 - Autosave and recovery (DG-19): `AutosaveController` (`ui/workspace/autosavecontroller.h`, a `Controller` the workspace makes after the
   `DocumentsController`) keeps an `autosave` folder beside the settings file (none without a settings path, as in most unit tests). A

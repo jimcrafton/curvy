@@ -12,6 +12,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string_view>
 
 namespace curvy {
@@ -191,6 +192,72 @@ namespace curvy {
         return image;
     }
 
+    namespace {
+
+        // `text` read from the start of a file, `scan` fed with it, `found` whether it reached meta's end.
+        std::optional<CurvyFileInfo> infoOf(const std::string& text, const MetaScan& scan, bool found);
+
+        std::string readWhole(const std::filesystem::path& file) {
+            std::ifstream in(file, std::ios::binary);
+            return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        }
+
+    }
+
+    StoredSnapshot storeSnapshotInFile(SketchDocument& document, const std::string& path, const std::string& original,
+                                       std::filesystem::file_time_type written, const std::string& png) {
+        const std::filesystem::path file = std::filesystem::u8path(path);
+        std::error_code problem;
+        const std::filesystem::file_status status = std::filesystem::status(file, problem);
+        if (problem || (status.permissions() & std::filesystem::perms::owner_write) == std::filesystem::perms::none) {
+            return StoredSnapshot::ReadOnly;
+        }
+        MetaScan scan;
+        const bool found = scan.feed(original);
+        const std::optional<CurvyFileInfo> info = infoOf(original, scan, found);
+        if (!info || info->version != kCurvyFileVersion) {
+            return StoredSnapshot::OtherVersion;
+        }
+
+        const SketchDocument::FileStamp stamp{info->appVersion, info->saved};
+        std::string text;
+        try {
+            document.setSnapshot(std::string());
+            if (document.fileText(path, &stamp) != original) {
+                document.setSnapshot(png);
+                return StoredSnapshot::NotRoundTrip;
+            }
+            document.setSnapshot(png);
+            text = document.fileText(path, &stamp);
+        } catch (const std::exception&) {
+            return StoredSnapshot::NotRoundTrip;
+        }
+
+        const std::filesystem::file_time_type now = std::filesystem::last_write_time(file, problem);
+        if (problem || now != written || readWhole(file) != original) {
+            return StoredSnapshot::Changed;
+        }
+        std::filesystem::path temporary = file;
+        temporary += ".snapshot.tmp";
+        {
+            std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
+            out << text;
+            out.flush();
+            if (!out) {
+                out.close();
+                std::filesystem::remove(temporary, problem);
+                return StoredSnapshot::WriteFailed;
+            }
+        }
+        std::filesystem::last_write_time(temporary, written, problem);   // the rename keeps it: the file reads as saved when it was
+        std::filesystem::rename(temporary, file, problem);
+        if (problem) {
+            std::filesystem::remove(temporary, problem);
+            return StoredSnapshot::WriteFailed;
+        }
+        return StoredSnapshot::Written;
+    }
+
     std::optional<CurvyFileInfo> readCurvyFileInfo(const std::string& path) {
         std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
         if (!in) {
@@ -205,6 +272,12 @@ namespace curvy {
             text.append(chunk, std::size_t(in.gcount()));
             found = scan.feed(text);
         }
+        return infoOf(text, scan, found);
+    }
+
+    namespace {
+
+    std::optional<CurvyFileInfo> infoOf(const std::string& text, const MetaScan& scan, bool found) {
         // From the start to meta's end, closed: format, version and meta. Without a meta the whole file is parsed.
         const std::string head = found ? text.substr(0, scan.end()) + "}" : text;
         json5::document parsed;
@@ -216,12 +289,17 @@ namespace curvy {
             return std::nullopt;
         }
         CurvyFileInfo info;
+        const json5::value version = valueIn(root, "version");
+        info.version = version.is_number() ? int(version.get<double>()) : 0;
         const json5::value meta = valueIn(root, "meta");
         info.saved = stringIn(meta, "saved");
+        info.appVersion = stringIn(meta, "appVersion");
         if (const std::optional<std::string> png = decodeBase64(stringIn(meta, "snapshot"))) {
             info.snapshot = decodePng(*png);
         }
         return info;
+    }
+
     }
 
 }

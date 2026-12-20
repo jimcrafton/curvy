@@ -27,6 +27,9 @@ namespace curvy {
     struct ScrubEntry;
     class SelectionModel;
 
+    // The format version a .curvy file is written in (4: a layer's or group's transform is the subnet's own).
+    inline constexpr int kCurvyFileVersion = 4;
+
     // The generator types addShape makes, and the name a person sees for each ("Rectangle"); shapeTitle is empty for another type.
     const std::vector<std::string>& shapeTypes();
     std::string shapeTitle(const std::string& type);
@@ -231,6 +234,16 @@ namespace curvy {
         // so not on the save worker). Empty writes none.
         const std::string& snapshot() const { return snapshot_; }
         void setSnapshot(std::string png) { snapshot_ = std::move(png); }
+
+        // What a file's meta says about the program that wrote it; fileText writes these instead of this program's version and now.
+        // @reflect ignore=true
+        struct FileStamp {
+            std::string appVersion;
+            std::string saved;
+        };
+        // The text a save to `path` writes (the path only places the trace pictures' links), with `stamp` when given. Throws
+        // std::runtime_error when the document cannot be written.
+        std::string fileText(const std::string& path, const FileStamp* stamp = nullptr);
 
         // Replaces everything with an empty, unmodified document: no graph, no undo history, a blank page of this size.
         void newBlank(const std::string& name, float width, float height, float ppi = 72.0f, ColorSpace colorMode = ColorSpace::RGB,

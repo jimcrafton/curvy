@@ -34,7 +34,7 @@ namespace curvy {
 
     namespace {
 
-        constexpr int kFileVersion = 4;   // 4: a layer's or group's transform is the subnet's own
+        constexpr int kFileVersion = kCurvyFileVersion;
 
         void step(TaskProgress* progress, float fraction) {
             if (progress != nullptr) {
@@ -1417,6 +1417,25 @@ namespace curvy {
         lastError_.clear();
         try {
             step(taskProgress_, 0.02f);
+            const std::string text = fileText(path);
+            step(taskProgress_, 0.85f);
+
+            if (!writeAtomically(path, text)) {
+                lastError_ = "the file could not be written";
+                return false;
+            }
+            step(taskProgress_, 1.0f);
+            return true;
+        } catch (const TaskCancelled&) {
+            return false;   // nothing was written: the old file stays as it was
+        } catch (const std::exception& problem) {
+            lastError_ = problem.what();
+            return false;
+        }
+    }
+
+    std::string SketchDocument::fileText(const std::string& path, const FileStamp* stamp) {
+        {
             json5::document out;
             json5::builder b(out);
             b.push_object();
@@ -1425,8 +1444,8 @@ namespace curvy {
 
             b.push_object();
             b["app"] = b.new_string("curvy");
-            b["appVersion"] = b.new_string(CURVY_VERSION);
-            b["saved"] = b.new_string(utcNow());
+            b["appVersion"] = b.new_string(stamp != nullptr ? stamp->appVersion : std::string(CURVY_VERSION));
+            b["saved"] = b.new_string(stamp != nullptr ? stamp->saved : utcNow());
             if (!snapshot_.empty()) {
                 b["snapshot"] = b.new_string(encodeBase64(snapshot_));
             }
@@ -1593,20 +1612,7 @@ namespace curvy {
             b.pop();
             step(taskProgress_, 0.5f);
 
-            const std::string text = jitnodes::tidyJson5(out);
-            step(taskProgress_, 0.85f);
-
-            if (!writeAtomically(path, text)) {
-                lastError_ = "the file could not be written";
-                return false;
-            }
-            step(taskProgress_, 1.0f);
-            return true;
-        } catch (const TaskCancelled&) {
-            return false;   // nothing was written: the old file stays as it was
-        } catch (const std::exception& problem) {
-            lastError_ = problem.what();
-            return false;
+            return jitnodes::tidyJson5(out);
         }
     }
 

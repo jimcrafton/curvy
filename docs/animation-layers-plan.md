@@ -1,6 +1,8 @@
 # Transform offset and animation layers: plan
 
-Planned 2026-12-14 with the owner, after research (sources at the end). Two features that work together:
+Planned 2026-12-14 with the owner, after research (sources at the end). **Refreshed 2026-12-20** against curvy `v2` at `2bdd3dd`
+(after the object transform plan, DG-35 to DG-39, and DG-41's relative paths): section 0 says what changed; the rest is updated in
+place. All decisions in section 5 stand. Two features that work together:
 
 1. **Transform offset** (AN-16): a static matrix on every transform node that sits between the parent and the visible values, so the
    values can read zero ("zero out", "freeze") while the item stays where it is. Group and ungroup (ED-04) put the change of space there.
@@ -12,6 +14,29 @@ every keyable parameter (combined per number). One never takes the other's name.
 
 **Naming:** curvy already has *layers* (the drawing's layers in the Outline panel). These are **animation layers** in the UI ("Anim
 layers") and `AnimLayer` in code, everywhere, so the two never mix.
+
+## 0. What changed since 2026-12-14 (read first)
+
+- **Built:** AN-16 (transform offset) and ED-04 (group and ungroup, including the inverse case: moving an item into a transformed group
+  writes the inverse of the new parent's space; a group scaled to nothing refuses).
+- **Object transforms are built into subnets** (DG-35 to DG-37, `docs/object-transform-plan.md`): every layer, group and shape object is a
+  subnet whose own parameters are the object transform (`tx ty rot sx sy skew px py`) plus the AN-16 offset. The `transform` node is now the
+  *local* transform inside a shape. Animation layers apply to **every keyable float**, so they cover both kinds without special code; the
+  combine tags must be on both (section 3).
+- **Object / Local mode** (DG-38, DG-39, DG-45): the Select tool's handles, the Transform panel and the scrub chip write either the object
+  transform or the last local `transform` node, through one resolver. Keying into an animation layer happens below that choice: whatever
+  parameter the mode picks, the write goes through the layer keying path.
+- **Animate workspace** (DG-39): defaults the Select tool to Object mode and shows the timeline: the natural home for the layer controls.
+- **References** (AN-20) are partly built by DG-41: `ch("../circle2/radius")`, relative, Houdini style, rewritten on rename, followed by
+  copy / paste / duplicate, refused by moves that would split them. Still missing: absolute paths and the page-position functions. DG-41
+  follows names by rewriting them rather than resolving by uid; that works and stays (the uid idea in section 4 is dropped).
+- **Names:** a shape's geometry node is `<name>_geo`; a local transform created by a drag is still `localXform<n>` (AN-22 renames it).
+  The examples in section 4 use `localXform`: read them as "the shape's local transform node".
+- **Files:** version 4, no compatibility work (owner, 2026-12-15). The tidy writer (DG-43) leaves out empty fields, so a parameter with no
+  layered animation writes nothing new.
+- **Undo memory:** DG-47 (a merge's inputs copied whole per step) is deferred; layer edits must not make it worse (one table, not per node).
+- **Splats** (DG-48) ignore a group's opacity and an object's scale: an animated group of splats will show it. Not part of this plan; note
+  it when AN-19's GUI tests animate a group.
 
 ## 1. What other programs do (summary of the research)
 
@@ -44,7 +69,8 @@ and solo; keys go to one active layer; a way to bake the stack down; discrete va
 
 Decided by the owner: a **full 2D matrix**; **zero per group** (move, rotate, scale) as well as all.
 
-- **Where:** on the jitnodes `transform` node (a shape's local transform, a layer's or group's own transform, later a bone): six numbers
+- **Where:** on the jitnodes `transform` node and, since DG-35, on every subnet with an object transform (layers, groups, shape objects;
+  later a bone): six numbers
   (a, b, c, d, e, f), identity by default. Applied after the values: points are transformed by the values (pivot, scale, skew, rotate,
   move), then by the offset, then by the parent. A file without them loads as identity.
 - **Static:** the offset is never keyed, never driven by an expression, never in the timeline, never on an animation layer. It is
@@ -89,7 +115,8 @@ layer or group (group), must keep G x L:
   - override: `v = mix(v, layer(t), w)`
   - discrete parameters (choices, switches; and booleans when typed keys arrive) are always override, with the weight read as on/off
   - how a parameter combines comes from its tags (`combine:add`, `combine:multiply`, `combine:override`); without one: add for numbers,
-    override for choices. `sx`, `sy` and opacity-like parameters are tagged `combine:multiply`. Colours add per channel unless tagged.
+    override for choices. `sx`, `sy` and opacity-like parameters are tagged `combine:multiply`, on the `transform` node **and** on the
+    subnet's built-in object transform (DG-35 shares one parameter list: tag it once there). Colours add per channel unless tagged.
 - **Layer modes** (decided 2026-12-14: this list; Screen and Overlay only for colour channels and 0..1 parameters). Every mode is `result = mix(below, below op layer, w)`
   (Blender's NLA formula), so a mode is one operation and its inverse (for keying):
 
@@ -111,10 +138,13 @@ layer or group (group), must keep G x L:
 - **2D transforms are easy:** rotation is one angle, so per-channel addition is exact and the order of layers does not matter (Maya's
   quaternion question does not arise).
 - **Keying:** a key goes to the active layer. On an additive layer the key stores what makes the result equal the value set:
-  `layer = (wanted - below) / w` (or the ratio for multiply); on override the value itself. Auto-key, scrubs and the Transform panel all
+  `layer = (wanted - below) / w` (or the ratio for multiply); on override the value itself. **Refused with a hint** (nothing written)
+  when the inverse does not exist: the active layer's weight is 0 at that time (its keyed weight may pass through 0), the layer is muted,
+  or the mode cannot reach the value (Multiply with `below` 0, Min above `below`). Auto-key, scrubs and the Transform panel all
   go through this. A locked layer takes no keys. The base is a layer in the list ("Base"), always at the bottom, never removed.
-- **Merge / bake down:** layers fold into the layer below or into the base: exact where the keys line up (sum of curves with the same key
-  times and default handles), otherwise a key on every frame; checked by sampling, as with the transform offset.
+- **Merge / bake down:** layers fold into the layer below or into the base. Exact (keys at the union of key times) only for Add and
+  Subtract at a constant weight; every other mode, or an animated weight, goes straight to a key on every frame. Always checked by
+  sampling, as with the transform offset.
 - **Undo, copy, paste, files:** layer table edits are undo steps; a parameter's layered animation travels with its node (copy and paste,
   duplicate, the clipboard's items carry the layer ids and names; pasting into a document without that layer makes it, by name).
 
@@ -124,8 +154,12 @@ layer or group (group), must keep G x L:
 - The timeline shows a row per layer that has animation for a parameter (or a layer filter), the active layer picked in the timeline's
   header; the Curves view draws the result and the active layer's curve.
 - The transform offset is outside all of this: what you see = parent x offset x values, and the values are the stacked result.
-- ED-04's rewrite of an item's values (case 3 above) works on the base when the item's transform has no layered animation; otherwise it
-  bakes every frame into the base and clears those channels' layers, checked as always.
+- ED-04's rewrite of an item's values (case 3 above, `carryItem` / `rewriteTransform`) works on the base when the item's transform has
+  no layered animation; otherwise it bakes every frame into the base and clears those channels' layers, checked as always.
+- **Live previews** (ED-06's `ItemTransformSession`, the scrub chip, the Node panel while dragging) write through the same layer keying
+  path as the commit, so the preview and the result match on any layer.
+- Everything that reads keys today must read the stack: the timeline rows (`timelinerows.cpp`), the Curves view, the Xsheet, DimensionEditor,
+  `dependsOnTime`, the sampling checks (AN-16, ED-04), duplicate's repeat-move, Python's key calls.
 
 ### Steps
 
@@ -135,11 +169,14 @@ layer or group (group), must keep G x L:
 | ED-04 | Group and ungroup | on AN-16, as in section 2 |
 | AN-17 | Animation layers in jitnodes | layer table in the root network, per-parameter layered animation, evaluation with modes, weight, mute, solo, combine tags; save, load, snapshots, copy and paste; jitnodes Python; tests |
 | AN-18 | Animation layers in the document | `SketchDocument` API (add, remove, rename, reorder, active, mode, weight, mute, solo, lock), keying into the active layer everywhere keys are written, merge and bake with the sampling check; curvy Python; tests |
-| AN-20 | References across layers and groups | path references resolved by uid (followed on rename, group, ungroup, paste, duplicate), page-position functions; ED-04 and the clipboard rewrite instead of refusing |
+| AN-20 | References across layers and groups | **partly done by DG-41** (relative `ch()` paths, rename / copy / paste / duplicate followed, splitting moves refused). Left: absolute paths (`/Layer1/G/node/tx`), page-position functions (`worldx` ...), and rewriting instead of refusing when a move splits a path |
 | AN-21 | More expression functions | tan, asin, acos, atan, atan2, radians, degrees, fmod, fract, smoothstep, fit, hsv, hsl |
 | AN-23 | Swatch ties and animated colours | an expression or keys on a tied colour row unties it (hint); tying a swatch to an animated row asks to clear the animation |
 | AN-22 | Picking references | Copy reference / Paste reference on parameter fields; transform nodes named after their shape |
-| AN-19 | Animation layers in the UI | timeline header (active layer, list with mode, weight, mute, solo, lock), rows per layer, weight curve, merge command; GUI tests |
+| AN-19 | Animation layers in the UI | timeline header (active layer, list with mode, weight, mute, solo, lock), rows per layer, weight curve, merge command; a mockup in `docs/mockups/` first; GUI tests |
+
+**Order (2026-12-20):** AN-17, AN-18, AN-19 (the feature, usable end to end); then AN-21 (cheap) and AN-23; then the rest of AN-20 and AN-22.
+AN-17 and AN-18 can be one session each; AN-19 starts with a mockup for the owner.
 
 ## 4. Expressions that read other parameters
 
@@ -150,8 +187,8 @@ one's move (`localXform` is the name a shape's local transform node gets). Depen
 its `tx`, update the second; the expression counts as time-dependent through the reference.
 
 **What does not work today, and what to add:**
-1. **Across layers and groups** (AN-20). Every layer and group is its own network, and an expression only reaches nodes of its own network
-   (plus `parent.param`, a promoted parameter of the owning subnet). A shape cannot read a shape in another layer, a shape in a group cannot
+1. **Across layers and groups** (AN-20; relative paths done by DG-41, see section 0). Every layer and group is its own network, and
+   `node.param` only reaches nodes of its own network (plus `parent.param`); `ch("../...")` now reaches the rest. A shape cannot read a shape in another layer, a shape in a group cannot
    read one outside, and nothing outside a group reads its `objectXform`. Add **path references** (a decision below: a path like
    `/Layer1/G/localXform.tx` or `../localXform.tx`), resolved by node uid underneath and shown as names, so that a rename, a group,
    an ungroup, a paste or a duplicate keeps the reference pointing at the same node instead of breaking it. With that, ED-04 and the

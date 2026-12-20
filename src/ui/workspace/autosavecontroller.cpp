@@ -244,6 +244,20 @@ namespace curvy {
         return files;
     }
 
+    bool AutosaveController::keptByRunningCurvy(const std::string& documentPath) const {
+        if (folder_.empty()) {
+            return false;
+        }
+        std::error_code problem;
+        for (const auto& entry : std::filesystem::directory_iterator(pathOf(folder_), problem)) {
+            if (entry.is_regular_file(problem) && entry.path().extension() == ".curvy" && samePath(readSource(entry.path()), documentPath) &&
+                inUse(entry.path())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     void AutosaveController::offerRecovery() {
         const std::vector<AutosaveFile> files = leftovers();
         if (files.empty()) {

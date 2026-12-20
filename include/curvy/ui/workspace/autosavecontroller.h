@@ -57,6 +57,9 @@ namespace curvy {
         // The autosave files in the folder that are left over: not the open document's, and not one another running curvy keeps (it holds
         // the <autosave>.lock beside it), newest first.
         std::vector<AutosaveFile> leftovers() const;
+        // Whether a running curvy (this one or another) keeps an autosave of `documentPath` (it holds the lock beside it): that curvy has
+        // the file open with changes. A file open without changes leaves no trace here.
+        bool keptByRunningCurvy(const std::string& documentPath) const;
         // When autosaves are left (a crash), asks once whether to recover them: yes opens the newest (the others are offered again at the
         // next start), no deletes them all. The workspace posts it at start.
         void offerRecovery();
