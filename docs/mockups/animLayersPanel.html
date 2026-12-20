@@ -1,0 +1,112 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy animation layers: the panel and the chooser popup (AN-19, layout C)</title>
+<!-- AN-19, the owner's pick (2026-12-20, docs/mockups/animLayers.html "Owner's decisions"): layout C. Static views of what is built: the
+     "Anim Layers" panel of the right dock, the layer chooser in the timeline bar and the popup it opens (the same list), and the ⋯ menu with
+     its Colour choices. The convertible parts are animLayerList.html and animLayerRow.html. -->
+<link rel="stylesheet" href="timelineVariations.css">
+<style>
+  :root { --walk: #5AB0F0; --wiggle: #9CCC65; --hop: #E57373; --base: #A0A0A0; --refuse: #FF7A6B; }
+  .page { width: 1100px; }
+  .twoUp { display: flex; gap: 22px; align-items: flex-start; }
+  .ldot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .layers { background: var(--bgSurface); font-size: 12px; width: 330px; }
+  .lhead { height: 22px; display: flex; align-items: center; gap: 4px; padding: 0 6px; color: var(--muted); font-size: 11px; }
+  .lrows { background: #121212; }
+  .lrow { display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px; border-bottom: 1px solid #2A2A2A; white-space: nowrap; }
+  .lrow.active { background: #5C3D1255; box-shadow: 3px 0 0 var(--lc) inset; }
+  .lrow .grip { color: var(--disabled); width: 10px; font-size: 10px; letter-spacing: -2px; }
+  .lrow .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .lrow.base .nm { color: var(--muted); }
+  .lrow.muted .nm { color: var(--muted); }
+  .lrow .mode { height: 20px; width: 76px; background: var(--bgApp); border: 1px solid var(--border); border-radius: 3px; font-size: 11px; padding: 0 4px; line-height: 18px; box-sizing: border-box; }
+  .lrow .wt { width: 44px; height: 20px; text-align: right; font-size: 11px; box-sizing: border-box; }
+  .lrow .kd { width: 14px; text-align: center; color: var(--muted); font-size: 11px; }
+  .lrow .kd.keyed { color: var(--lc); }
+  .sw { width: 22px; height: 22px; text-align: center; line-height: 22px; font-size: 10px; color: var(--disabled); border-radius: 3px; border: 1px solid #333; flex: none; box-sizing: border-box; }
+  .sw.on { color: #101010; background: var(--muted); }
+  .sw.solo.on { background: var(--accent); }
+  .sw.lock.on { background: var(--refuse); }
+  .lfoot { display: flex; gap: 4px; padding: 5px 6px; align-items: center; }
+  .lfoot button { height: 22px; font-size: 11px; padding: 0 7px; }
+  .menu { position: absolute; background: #1E1E1EF8; border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 6px 18px #000C; padding: 4px 0; z-index: 6; font-size: 12px; min-width: 200px; }
+  .menu div { padding: 4px 12px; white-space: nowrap; display: flex; justify-content: space-between; gap: 16px; align-items: center; }
+  .menu div small { color: var(--muted); }
+  .menu div.dis { color: var(--disabled); }
+  .menu div.hot { background: var(--accentDeep); color: var(--accent); }
+  .menu hr { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
+  .chooser { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 3px; border: 1px solid var(--lc); background: var(--slot); box-shadow: 0 0 0 1px var(--lc) inset; color: var(--lc); }
+  .chooser .arrow { color: var(--muted); font-size: 9px; }
+  .keyBtn { border-color: var(--lc) !important; color: var(--lc) !important; }
+  .card { position: absolute; border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 8px 22px #000C; z-index: 5; overflow: hidden; }
+  .panelTitle .muted { margin-right: 4px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Animation layers, layout C: the panel and the chooser</h1>
+  <p class="lead">The owner picked <b>layout C</b> on 2026-12-20: a layer chooser in the timeline bar (left of Key and Auto-key, in the active layer's colour,
+    a lock when locked) and an <b>Anim Layers</b> panel in the right dock (collapsed by default; the Animate workspace shows it, Draw hides it).
+    Both show the same list. Walk is active, Wiggle is muted, Walk's weight is keyed.</p>
+
+  <div class="twoUp">
+    <div>
+      <p class="state"><b>The panel</b> (right dock). Rows top first, Base last and fixed. Grip to reorder, double-click a name to rename, mode, weight
+        and its key diamond (click: key the weight at the playhead), M / S / L. + adds above the active layer and makes it active; − removes the active one.</p>
+      <div class="panel" style="width:332px;position:relative">
+        <div class="panelTitle"><span class="muted">▾</span><b>Anim Layers</b></div>
+        <div class="layers">
+          <div class="lhead"><span style="flex:1">Layers (top first)</span><span style="width:76px">mode</span><span style="width:62px">weight</span><span style="width:74px;text-align:right">M  S  L</span></div>
+          <div class="lrows">
+            <div class="lrow" style="--lc:var(--hop)"><span class="grip">⋮⋮</span><span class="ldot" style="background:var(--hop)"></span><span class="nm">Hop</span><span class="mode">Replace</span><input class="field wt" value="1.00"><span class="kd">◇</span><span class="sw">M</span><span class="sw solo">S</span><span class="sw lock">L</span></div>
+            <div class="lrow muted" style="--lc:var(--wiggle)"><span class="grip">⋮⋮</span><span class="ldot" style="background:var(--wiggle)"></span><span class="nm">Wiggle</span><span class="mode">Add</span><input class="field wt" value="0.80"><span class="kd">◇</span><span class="sw on">M</span><span class="sw solo">S</span><span class="sw lock">L</span></div>
+            <div class="lrow active" style="--lc:var(--walk)"><span class="grip">⋮⋮</span><span class="ldot" style="background:var(--walk)"></span><span class="nm">Walk</span><span class="mode">Add</span><input class="field wt" value="0.60"><span class="kd keyed">◆</span><span class="sw">M</span><span class="sw solo">S</span><span class="sw lock">L</span></div>
+            <div class="lrow base" style="--lc:var(--base)"><span class="grip"></span><span class="ldot" style="background:var(--base)"></span><span class="nm">Base</span></div>
+          </div>
+          <div class="lfoot"><button>+ Add</button><button>− Remove</button><span class="grow"></span><button>Merge down</button><button>⋯</button></div>
+        </div>
+        <div class="menu" style="left:150px;top:166px">
+          <div class="hot">Merge down<small>layers.mergeDown</small></div>
+          <div>Bake into Base<small>layers.bake</small></div><hr>
+          <div>Rename…</div>
+          <div>Duplicate layer</div>
+          <div>Colour <small><span class="ldot" style="background:#5AB0F0"></span> <span class="ldot" style="background:#9CCC65"></span> <span class="ldot" style="background:#E57373"></span> <span class="ldot" style="background:#FFB74D"></span> ▸</small></div>
+          <div>Select keys on this layer</div>
+        </div>
+      </div>
+      <p class="state" style="margin-top:150px"><b>Colour</b> opens the fixed set (Blue, Green, Red, Orange, Purple, Cyan, Pink, Lime); a new layer takes the
+        next one in order of creation. The colour is kept in the layer table and saved.</p>
+    </div>
+
+    <div style="flex:1">
+      <p class="state"><b>The chooser in the timeline bar</b>, and the popup it opens: the same list in a card above the bar. Click a row to make it active;
+        Esc or a click outside closes it.</p>
+      <div class="dock" style="position:relative;height:330px;overflow:visible">
+        <div class="card" style="left:300px;top:0px">
+          <div class="layers">
+            <div class="lhead"><span style="flex:1">Layers (top first)</span><span style="width:76px">mode</span><span style="width:62px">weight</span><span style="width:74px;text-align:right">M  S  L</span></div>
+            <div class="lrows">
+              <div class="lrow" style="--lc:var(--hop)"><span class="grip">⋮⋮</span><span class="ldot" style="background:var(--hop)"></span><span class="nm">Hop</span><span class="mode">Replace</span><input class="field wt" value="1.00"><span class="kd">◇</span><span class="sw">M</span><span class="sw solo">S</span><span class="sw lock">L</span></div>
+              <div class="lrow muted" style="--lc:var(--wiggle)"><span class="grip">⋮⋮</span><span class="ldot" style="background:var(--wiggle)"></span><span class="nm">Wiggle</span><span class="mode">Add</span><input class="field wt" value="0.80"><span class="kd">◇</span><span class="sw on">M</span><span class="sw solo">S</span><span class="sw lock">L</span></div>
+              <div class="lrow active" style="--lc:var(--walk)"><span class="grip">⋮⋮</span><span class="ldot" style="background:var(--walk)"></span><span class="nm">Walk</span><span class="mode">Add</span><input class="field wt" value="0.60"><span class="kd keyed">◆</span><span class="sw">M</span><span class="sw solo">S</span><span class="sw lock">L</span></div>
+              <div class="lrow base"><span class="grip"></span><span class="ldot" style="background:var(--base)"></span><span class="nm">Base</span></div>
+            </div>
+            <div class="lfoot"><button>+ Add</button><button>− Remove</button><span class="grow"></span><button>Merge down</button><button>⋯</button></div>
+          </div>
+        </div>
+        <div class="bar" style="position:absolute;left:0;right:0;top:220px;--lc:var(--walk)">
+          <span class="clock">18</span><span class="muted">/ 48  24 fps</span><span class="sep"></span>
+          <button class="icon">|&lt;</button><button class="icon">&lt;</button><button>Play</button><button class="icon">&gt;</button><button class="icon">&gt;|</button><button>Loop</button><span class="sep"></span>
+          <span class="chooser"><span class="ldot" style="background:var(--walk)"></span>Walk<span class="arrow">▼</span></span>
+          <button class="keyBtn">Key</button><button>Auto-key</button><span class="sep"></span><button class="on">Keys</button>
+          <span class="grow"></span><span class="muted">Space: timeline ring</span>
+        </div>
+      </div>
+      <p class="state">With the Base active the chooser and Key are plain grey and read "Base". Locked: <span class="chooser" style="--lc:var(--walk)"><span class="ldot" style="background:var(--walk)"></span>Walk 🔒<span class="arrow">▼</span></span></p>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy animation layer list (static layout for conversion)</title>
+<!-- AN-19, layout C (docs/mockups/animLayers.html, owner's decisions 2026-12-20): the layer list. The same list fills the right dock's
+     "Anim Layers" panel (under the panel's own title bar) and the popup the timeline bar's layer chooser opens. AnimLayerList
+     (src/ui/timeline/animlayerlist.cpp) empties animLayerRows and puts one row per layer in it, top layer first and the Base last
+     (each row from animLayerRow.html). The footer: + adds a layer above the active one and makes it active, − removes the active one
+     (refused on the Base), Merge down folds the active layer into the one below, ⋯ opens the menu (Merge down, Bake into Base, Rename,
+     Duplicate layer, Colour, Select keys on this layer).
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/animLayerList.html -o Resources/animLayerList.newui --name animLayerList --fragment -->
+<link rel="stylesheet" href="preview.css">
+<style>
+  body { margin: 0; width: 330px; background: #1E1E1E; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; display: flex; flex-direction: column; }
+  #animLayersHead { display: flex; flex-direction: row; align-items: center; gap: 4px; height: 22px; padding: 0 6px; }
+  #animLayersHeadName { flex-grow: 1; color: #A0A0A0; font-size: 11px; }
+  #animLayersHeadMode { width: 76px; color: #A0A0A0; font-size: 11px; }
+  #animLayersHeadWeight { width: 62px; color: #A0A0A0; font-size: 11px; }
+  #animLayersHeadSwitches { width: 74px; color: #A0A0A0; font-size: 11px; text-align: right; }
+  #animLayerRows { display: flex; flex-direction: column; height: 112px; background: #121212; }
+  #animLayersFoot { display: flex; flex-direction: row; align-items: center; gap: 4px; padding: 5px 6px; }
+  #animLayersFoot .grow { flex-grow: 1; }
+  .row { display: flex; flex-direction: row; align-items: center; height: 28px; padding: 0 6px; color: #A0A0A0; }
+</style>
+</head>
+<body>
+  <div id="animLayersHead">
+    <span id="animLayersHeadName">Layers (top first)</span>
+    <span id="animLayersHeadMode">mode</span>
+    <span id="animLayersHeadWeight">weight</span>
+    <span id="animLayersHeadSwitches">M  S  L</span>
+  </div>
+  <div id="animLayerRows">
+    <div class="row">Hop</div>
+    <div class="row">Wiggle</div>
+    <div class="row">Walk</div>
+    <div class="row">Base</div>
+  </div>
+  <div id="animLayersFoot">
+    <button id="animLayersAdd">+ Add</button>
+    <button id="animLayersRemove">− Remove</button>
+    <span class="grow"></span>
+    <button id="animLayersMerge">Merge down</button>
+    <button id="animLayersMore">⋯</button>
+  </div>
+</body>
+</html>

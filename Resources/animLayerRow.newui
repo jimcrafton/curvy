@@ -1,0 +1,176 @@
+{
+  meta: {
+    author: "",
+    date: "2026-12-20",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 330, height: 200 }
+  },
+  visible: true,
+  name: "animLayerRow",
+  style: {
+    type: "ViewStyle",
+    backgroundFill: { type: "Fill", kind: "Color", color: "#121212" }
+  },
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 330, height: 28 }
+      },
+      visible: true,
+      name: "animLayerRow",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 4,
+        padding: 3
+      },
+      desiredSize: { type: "Size", width: 330, height: 28 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "⋮⋮",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 3, y: 0 },
+            size: { type: "Size", width: 10, height: 29 }
+          },
+          name: "animLayerGrip",
+          style: {
+            type: "LabelStyle",
+            text: "⋮⋮",
+            wordWrap: true,
+            font: { type: "Font", name: "", size: 10 },
+            textColor: "#6a6a6a",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 10, height: 29 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 17, y: 9 },
+            size: { type: "Size", width: 10, height: 10 }
+          },
+          visible: true,
+          name: "animLayerDot",
+          style: {
+            type: "ViewStyle",
+            backgroundFill: { type: "Fill", kind: "Color", color: "#5ab0f0" },
+            rectRadius: 5
+          },
+          desiredSize: { type: "Size", width: 10, height: 10 },
+          desiredSizeOverride: true,
+          childViews: []
+        },
+        {
+          type: "Label",
+          text: "Walk",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 31, y: 5 },
+            size: { type: "Size", width: 72, height: 17 }
+          },
+          name: "animLayerName",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          style: {
+            type: "LabelStyle",
+            text: "Walk",
+            wordWrap: true,
+            textColor: "#f0f0f0",
+            textAlignment: "Left"
+          }
+        },
+        {
+          type: "DropDownList",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 107, y: 2 },
+            size: { type: "Size", width: 76, height: 24 }
+          },
+          name: "animLayerMode",
+          desiredSize: { type: "Size", width: 76, height: 24 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "TextField",
+          text: "0.60",
+          textColor: "#f0f0f0",
+          textAlignment: "Right",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 187, y: 2 },
+            size: { type: "Size", width: 44, height: 24 }
+          },
+          name: "animLayerWeight",
+          desiredSize: { type: "Size", width: 44, height: 24 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 235, y: 4 },
+            size: { type: "Size", width: 14, height: 20 }
+          },
+          visible: true,
+          name: "animLayerWeightKey",
+          style: {
+            type: "ViewStyle",
+            backgroundFill: { type: "Fill", kind: "Color", color: "#8080801a" }
+          },
+          desiredSize: { type: "Size", width: 14, height: 20 },
+          desiredSizeOverride: true,
+          childViews: []
+        },
+        {
+          type: "ToolbarButton",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 253, y: 3 },
+            size: { type: "Size", width: 22, height: 22 }
+          },
+          name: "animLayerMute",
+          desiredSize: { type: "Size", width: 22, height: 22 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "ToolbarButton",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 279, y: 3 },
+            size: { type: "Size", width: 22, height: 22 }
+          },
+          name: "animLayerSolo",
+          desiredSize: { type: "Size", width: 22, height: 22 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "ToolbarButton",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 305, y: 3 },
+            size: { type: "Size", width: 22, height: 22 }
+          },
+          name: "animLayerLock",
+          desiredSize: { type: "Size", width: 22, height: 22 },
+          desiredSizeOverride: true
+        }
+      ]
+    }
+  ]
+}

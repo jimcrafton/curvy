@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy animation layer row (static layout for conversion)</title>
+<!-- AN-19: one row of the layer list (animLayerList.html). AnimLayerRow (src/ui/timeline/animlayerlist.cpp) fills it: the grip (drag to
+     reorder), the layer's colour dot, the name (double-click to rename in place), the mode, the weight with its key diamond (the
+     placeholder animLayerWeightKey becomes a KeyDiamond) and M / S / L (mute, solo, lock; toggles). The active layer's row has a bar in the
+     layer's colour at its left and a tinted background. The Base row hides the grip, mode, weight and switches.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/animLayerRow.html -o Resources/animLayerRow.newui --name animLayerRow --fragment -->
+<link rel="stylesheet" href="preview.css">
+<style>
+  body { margin: 0; width: 330px; background: #121212; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
+  #animLayerRow { display: flex; flex-direction: row; align-items: center; gap: 4px; height: 28px; padding: 0 6px; }
+  #animLayerGrip { width: 10px; color: #6A6A6A; font-size: 10px; }
+  #animLayerDot { width: 10px; height: 10px; border-radius: 5px; background: #5AB0F0; }
+  #animLayerName { flex-grow: 1; }
+  #animLayerMode { width: 76px; }
+  #animLayerWeight { width: 44px; text-align: right; }
+  #animLayerWeightKey { width: 14px; height: 20px; }
+  #animLayerMute, #animLayerSolo, #animLayerLock { width: 22px; height: 22px; }
+</style>
+</head>
+<body>
+  <div id="animLayerRow">
+    <span id="animLayerGrip">⋮⋮</span>
+    <div id="animLayerDot"></div>
+    <span id="animLayerName">Walk</span>
+    <select id="animLayerMode"><option>Add</option></select>
+    <input id="animLayerWeight" type="text" value="0.60">
+    <canvas id="animLayerWeightKey" data-newui-type="SubView"></canvas>
+    <canvas id="animLayerMute" data-newui-type="ToolbarButton"></canvas>
+    <canvas id="animLayerSolo" data-newui-type="ToolbarButton"></canvas>
+    <canvas id="animLayerLock" data-newui-type="ToolbarButton"></canvas>
+  </div>
+</body>
+</html>
