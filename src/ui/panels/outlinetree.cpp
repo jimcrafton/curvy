@@ -62,6 +62,8 @@ namespace curvy {
             return "icons/node-effect.svg";
         }
 
+        const char* const shapeObjectIcon = "icons/node-object.svg";
+
         // A layer or group; a shape object is listed as a shape (its row stands for the object, the rows under it for its chain).
         const ObjectNode* objectOf(SketchDocument& document, const NodeRef& ref) {
             return objecttree::asContainer(document.node(ref));
@@ -117,7 +119,7 @@ namespace curvy {
                 const bool shapeObject = objecttree::asShapeObject(document.node(item)) != nullptr;
                 row.node = shapeObject || !shape.valid() ? item : shape;
                 row.text = objectLabel(document.node(row.node));
-                row.icon = iconForType(document.node(shape.valid() ? shape : item).typeName());
+                row.icon = shapeObject ? shapeObjectIcon : iconForType(document.node(shape.valid() ? shape : item).typeName());
                 row.hidden = document.node(item).bypassed();
                 addChip(document, item, row);
                 rows.push_back(row);
@@ -172,9 +174,9 @@ namespace curvy {
                 row.key = via + "/" + keyOf(ref);
                 row.text = objectLabel(n);
                 row.summary = n.typeName();
-                row.icon = iconForType(row.summary);
+                row.icon = objecttree::asShapeObject(n) != nullptr ? shapeObjectIcon : iconForType(row.summary);
                 row.hidden = n.bypassed();
-                const bool object = objectOf(document, ref) != nullptr;
+                const bool object =objectOf(document, ref) != nullptr;
                 if (object) {
                     describeObject(document, selection, ref, row);
                     row.kind = n.hasTag(layerTag) ? OutlineRow::Kind::Layer : OutlineRow::Kind::Group;

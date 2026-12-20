@@ -5,8 +5,12 @@
 #include "curvy/document/shapegeometry.h"
 #include "curvy/document/sketchdocument.h"
 
+#include <jitnodes/geo/raster.h>
+
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <thread>
 #include <vector>
 
 namespace curvy {
@@ -31,6 +35,12 @@ namespace curvy {
             }
         }
 
+        void paintShapes(BLContext& ctx, const jitnodes::Geometry& geo, double pageWidth, double pageHeight, double originX, double originY,
+                         double scale, const ArtworkPainter::EffectMap& effectMap, const std::function<bool(const std::string&)>& dimmed,
+                         const BLBox* visible);
+        void paintSplats(BLContext& ctx, const jitnodes::Geometry& geo, double pageWidth, double pageHeight, double originX, double originY,
+                         double scale);
+
     }
 
     ArtworkPainter::EffectMap ArtworkPainter::effectsOf(const jitnodes::Network& root) {
@@ -41,6 +51,63 @@ namespace curvy {
 
     void ArtworkPainter::paint(BLContext& ctx, const jitnodes::Geometry& geo, double pageWidth, double pageHeight, double originX, double originY,
                                double scale, const EffectMap& effectMap, const std::function<bool(const std::string&)>& dimmed, const BLBox* visible) {
+        paintShapes(ctx, geo, pageWidth, pageHeight, originX, originY, scale, effectMap, dimmed, visible);
+        paintSplats(ctx, geo, pageWidth, pageHeight, originX, originY, scale);
+    }
+
+    namespace {
+
+    // The document's graph cooks on one thread; the sprites, hundreds of thousands at a time, are drawn on a pool of their own that every
+    // renderer shares (parallelFor may be called from several threads at once).
+    jitnodes::ThreadPool& splatPool() {
+        static jitnodes::ThreadPool pool(std::clamp<std::size_t>(std::thread::hardware_concurrency(), 2, 8) - 1);
+        return pool;
+    }
+
+    void paintSplats(BLContext& ctx, const jitnodes::Geometry& geo, double pageWidth, double pageHeight, double originX, double originY,
+                     double scale) {
+        if (!jitnodes::hasRenderSettings(geo) || geo.findAttrib(jitnodes::AttribClass::point, "radius") == nullptr || !(scale > 0.0)) {
+            return;
+        }
+        // The page's pixels inside the target: the sprites are drawn for those only, so a page zoomed far past the window costs nothing more.
+        const int x0 = int((std::max)(std::floor(originX), 0.0));
+        const int y0 = int((std::max)(std::floor(originY), 0.0));
+        const int x1 = int((std::min)(std::ceil(originX + pageWidth * scale), ctx.target_width()));
+        const int y1 = int((std::min)(std::ceil(originY + pageHeight * scale), ctx.target_height()));
+        if (x1 <= x0 || y1 <= y0) {
+            return;
+        }
+        jitnodes::RenderSettings settings = jitnodes::renderSettingsFromDetails(geo, x1 - x0, y1 - y0);
+        settings.minX = float((x0 - originX) / scale);
+        settings.maxX = float((x1 - originX) / scale);
+        settings.minY = float((y0 - originY) / scale);
+        settings.maxY = float((y1 - originY) / scale);
+        settings.yDown = true;
+        settings.transparent = true;
+        settings.fillShapes = false;   // the shapes are curvy's to draw
+        settings.bloomRadius = float(double(settings.bloomRadius) * scale);   // in page points, so the glow keeps its size at every zoom
+        const jitnodes::Image sprites = jitnodes::renderSplats(geo, settings, &splatPool());
+
+        BLImage image(sprites.width, sprites.height, BL_FORMAT_PRGB32);
+        BLImageData data;
+        if (image.make_mutable(&data) != BL_SUCCESS) {
+            return;
+        }
+        for (int row = 0; row < sprites.height; ++row) {
+            std::memcpy(static_cast<std::uint8_t*>(data.pixel_data) + intptr_t(row) * data.stride, sprites.pixels.data() + std::size_t(row) * std::size_t(sprites.width),
+                        std::size_t(sprites.width) * sizeof(std::uint32_t));
+        }
+        ctx.save();
+        ctx.clip_to_rect(BLRect(originX, originY, pageWidth * scale, pageHeight * scale));
+        ctx.set_comp_op(settings.additive ? BL_COMP_OP_PLUS : BL_COMP_OP_SRC_OVER);
+        ctx.blit_image(BLPointI(x0, y0), image);
+        ctx.restore();
+    }
+
+    void paintShapes(BLContext& ctx, const jitnodes::Geometry& geo, double pageWidth, double pageHeight, double originX, double originY,
+                     double scale, const ArtworkPainter::EffectMap& effectMap, const std::function<bool(const std::string&)>& dimmed,
+                     const BLBox* visible) {
+        using Effect = ArtworkPainter::Effect;
         if (geo.primitiveCount() == 0 || !geo.hasPointAttrib("x")) {
             return;
         }
@@ -189,6 +256,8 @@ namespace curvy {
             paintRange(ctx, 0, shapes.size(), 0, BLBox(originX, originY, originX + w, originY + h));
         }
         ctx.restore();
+    }
+
     }
 
 }

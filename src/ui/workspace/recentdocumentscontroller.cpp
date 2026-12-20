@@ -8,6 +8,7 @@
 #include "curvy/ui/workspace/settingscontroller.h"
 #include "curvy/ui/workspace/workspacemodel.h"
 
+#include <algorithm>
 #include <chrono>
 #include <system_error>
 #include <utility>
@@ -78,6 +79,7 @@ namespace curvy {
         if (std::optional<CurvyFileInfo> read = readCurvyFileInfo(path)) {
             info.saved = read->saved;
             info.snapshot = read->snapshot;
+            info.toDraw = info.snapshot.is_empty();
         }
         if (info.saved.empty() && !problem) {
             info.saved = formatIsoUtc(toTime(written));
@@ -117,14 +119,67 @@ namespace curvy {
             entry.current = !current.empty() && normalized(path) == current;
             entry.unsaved = entry.current && unsaved;
             signature.push_back(path + "|" + info.saved + "|" + std::to_string(info.written.time_since_epoch().count()) + "|" +
-                                (entry.current ? "c" : "") + (entry.unsaved ? "u" : ""));
+                                (entry.current ? "c" : "") + (entry.unsaved ? "u" : "") + (entry.snapshot.is_empty() ? "" : "s"));
             entries.push_back(std::move(entry));
         }
+        listed_ = paths;
+        drawSnapshotsLater();
         if (signature == shownSignature_ && signature.size() == view_.entries().size()) {
             return;
         }
         shownSignature_ = std::move(signature);
         view_.setEntries(std::move(entries));
+    }
+
+    void RecentDocumentsController::drawSnapshotsLater() {
+        if (drawPosted_) {
+            return;
+        }
+        const bool anyToDraw = std::any_of(listed_.begin(), listed_.end(), [this](const std::string& path) {
+            const auto found = files_.find(path);
+            return found != files_.end() && found->second.toDraw;
+        });
+        if (!anyToDraw) {
+            return;
+        }
+        try {
+            context_.loop.postDelayed(this, std::chrono::milliseconds(50), [this]() {
+                drawPosted_ = false;
+                if (drawNextSnapshot()) {
+                    refresh();   // shows it, and posts the next file's
+                }
+                return true;
+            });
+            drawPosted_ = true;
+        } catch (const std::exception&) {
+            // postDelayed throws before the loop runs (a window under test): drawNextSnapshot is then called directly
+        }
+    }
+
+    bool RecentDocumentsController::drawNextSnapshot() {
+        for (const std::string& path : listed_) {
+            auto found = files_.find(path);
+            if (found == files_.end() || !found->second.toDraw) {
+                continue;
+            }
+            FileInfo& info = found->second;
+            info.toDraw = false;   // drawn once per change of the file, whether or not it loads
+            if (scratch_ == nullptr) {
+                scratch_ = createOwned<SketchDocument>();
+            }
+            if (scratch_->load(path)) {
+                info.snapshot = renderPageSnapshot(*scratch_);
+            }
+            scratch_->newBlank("scratch", 1.0f, 1.0f);   // lets the loaded graph go
+            return true;
+        }
+        return false;
+    }
+
+    void RecentDocumentsController::beforeDestruction() {
+        context_.loop.cancelPosts(this);
+        drawPosted_ = false;
+        Controller::beforeDestruction();
     }
 
     void RecentDocumentsController::documentStateChanged() {

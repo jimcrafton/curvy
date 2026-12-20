@@ -150,7 +150,8 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
 `CanvasView` (`ui/canvas/canvasview.h`, a `newui::SubView`) paints the pasteboard, the page and the cooked artwork. `paintRender` gives
 the render node the visible window, cooks it and blits the picture; without a render node it shows a notice. `RenderNode` (a
 `jitnodes::RendererNode`) draws the page and the shapes from their fill and stroke attributes, with layer opacity and blend, and supports
-isolation and a preview mode. The proxy renderer draws outlines only. Tool overlays, guides and the trace layer are painted by the
+isolation and a preview mode; geometry a jitnodes `render` node set up also has its points drawn as soft sprites (`docs/splats.md`).
+The proxy renderer draws outlines only. Tool overlays, guides and the trace layer are painted by the
 canvas and the tools on top; the rulers are views of their own (`RulerView`).
 
 ## 6. Tools

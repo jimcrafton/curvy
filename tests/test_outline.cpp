@@ -146,6 +146,8 @@ TEST_F(OutlineTest, aShapeObjectsRowSelectsTheObjectAndTheRowsUnderItTheNodesIns
     EXPECT_EQ(*panel().pathOfNode(shapeOf(circle)), *panel().tree().selectedPaths().begin());
     EXPECT_EQ(Kind::Shape, rowOf(object)->kind);
     EXPECT_LT(indexOf(object), indexOf(shapeOf(circle))) << "the object's row is above its chain";
+    EXPECT_EQ("icons/node-object.svg", rowOf(object)->icon);
+    EXPECT_EQ("icons/node-shape.svg", rowOf(shapeOf(circle))->icon) << "the object and its shape node have different icons";
 
     const std::optional<std::vector<std::size_t>> objectPath = panel().pathOfNode(object);
     ASSERT_TRUE(objectPath.has_value());

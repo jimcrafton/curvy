@@ -14,6 +14,9 @@ namespace curvy {
 
     // Draws cooked artwork (each shape as a path, filled and stroked from its fill.* and stroke.* attributes) into a Blend2D context. The render
     // node draws with it, and so does the canvas's older direct path until the canvas shows the render node's image.
+    // Geometry a jitnodes `render` node set up (render.* details) has its points with a `radius` drawn as soft sprites by jitnodes' splat
+    // renderer, over the shapes and clipped to the page: additive ones added to what is below, the others composited over it
+    // (docs/splats.md).
     // @reflect ignore=true
     class ArtworkPainter {
     public:

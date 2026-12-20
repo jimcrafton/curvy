@@ -7,6 +7,7 @@
 #include "curvy/ui/workspace/topbarmiddle.h"
 #include "curvy/ui/workspace/workspacecontroller.h"
 #include "curvy/ui/workspace/workspacemodel.h"
+#include "testowner.h"
 #include "testsupport.h"
 
 #include <newui/rootview.h>
@@ -245,6 +246,34 @@ TEST_F(RecentDocumentsTest, savedDocumentsShowNewestFirstWithSnapshotsAndTheOpen
     EXPECT_EQ(list[0].text, "curvyRecentTall");
     EXPECT_TRUE(list[0].checked);
     EXPECT_EQ(list[1].shortcut, "saved just now");
+}
+
+TEST_F(RecentDocumentsTest, aFileSavedWithoutASnapshotGetsOneDrawnFromItsArtwork) {
+    const std::filesystem::path file = curvytest::tempFile("curvyRecentNoSnapshot.curvy");
+    std::filesystem::remove(file);
+    files_.push_back(file);
+    {
+        TestOwner owner;
+        curvy::SketchDocument& document = *owner.make<curvy::SketchDocument>();
+        document.newBlank("No snapshot", 200.0f, 200.0f);
+        document.addCircle(document.addLayer(), 100.0f, 100.0f, 80.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+        ASSERT_TRUE(document.save(file.u8string())) << document.lastError();
+    }
+    ASSERT_TRUE(curvy::readCurvyFileInfo(file.u8string())->snapshot.is_empty()) << "saved outside the app: no snapshot in its meta";
+    settings_.recentDocuments.push_back(file.u8string());
+    controller().refresh();
+    ASSERT_EQ(view().entries().size(), 1u);
+    EXPECT_TRUE(view().entries()[0].snapshot.is_empty());
+
+    EXPECT_TRUE(controller().drawNextSnapshot());
+    EXPECT_FALSE(controller().drawNextSnapshot()) << "drawn once per change of the file";
+    controller().refresh();
+    const BLImage& snapshot = view().entries()[0].snapshot;
+    ASSERT_EQ(snapshot.width(), curvy::kSnapshotSide);
+    BLImageData data;
+    snapshot.get_data(&data);
+    const auto* row = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(data.pixel_data) + intptr_t(snapshot.height() / 2) * data.stride);
+    EXPECT_EQ(row[snapshot.width() / 2], 0xFFFF0000u) << "the circle, not a blank page";
 }
 
 TEST_F(RecentDocumentsTest, aFileThatIsGoneIsDroppedFromTheList) {
