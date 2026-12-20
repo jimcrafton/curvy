@@ -69,6 +69,9 @@ namespace curvy {
     class TimelinePanel;
     class PreviewPanel;
     class XsheetPanel;
+    class AnimLayersPanel;
+    class AnimLayersCard;
+    class AnimLayersController;
     class Panel;
     class ToolOptionsCard;
     class ToolOptionsPanel;
@@ -192,6 +195,8 @@ namespace curvy {
         // @reflect ignore=true
         XsheetPanel& xsheetPanel() { return *xsheetPanel_; }
         // @reflect ignore=true
+        AnimLayersPanel& animLayersPanel() { return *animLayersPanel_; }
+        // @reflect ignore=true
         void showDockPanel(Panel* panel);
 
         // The node graph view over the canvas (the Graph button, Tab and the View ring's Graph slot toggle it).
@@ -289,6 +294,7 @@ namespace curvy {
         GraphController& graphController() { return *graph_; }
         // The playhead and its strip in the bottom dock (view.timeline; hidden until shown).
         TimelineController& timeline() { return *timeline_; }
+        AnimLayersController& animLayers() { return *animLayers_; }
 
         SketchDocument& document() { return document_; }
         WorkspaceModel& workspace() { return *model_; }
@@ -431,6 +437,7 @@ namespace curvy {
         // animation layers keep refusing logs it once).
         void reportRefusal(const std::string& source, const std::string& message);
         std::string lastRefusal_;
+        bool hintRefusedShown_ = false;   // the hint line is in the refusal colour
         void placeTraceImage();
 
         void bindViews();
@@ -480,6 +487,8 @@ namespace curvy {
         ActivityPanel* activityPanel_ = nullptr;
         PreviewPanel* previewPanel_ = nullptr;
         XsheetPanel* xsheetPanel_ = nullptr;
+        AnimLayersPanel* animLayersPanel_ = nullptr;
+        AnimLayersCard* animLayersCard_ = nullptr;   // owned by the canvas
         // How the Preview panel and the right dock were before the full view opened them.
         // @reflect ignore=true
         struct PreviewBefore {
@@ -491,6 +500,7 @@ namespace curvy {
         // What the feature controllers refer to.
         std::optional<WorkspaceContext> context_;
         TimelineController* timeline_ = nullptr;
+        AnimLayersController* animLayers_ = nullptr;
         LibraryController* library_ = nullptr;
         AssetsController* assets_ = nullptr;
         ScriptConsole* scriptConsole_ = nullptr;   // the application's, outlives the window

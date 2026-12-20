@@ -37,7 +37,21 @@ namespace curvy {
 
     void WorkspaceModel::say(const std::string& text) {
         message_ = text;
+        refused_ = false;
         touch();
+    }
+
+    void WorkspaceModel::sayRefused(const std::string& text) {
+        message_ = text;
+        refused_ = true;
+        touch();
+    }
+
+    void WorkspaceModel::setLayerHint(const std::string& text) {
+        if (text != layerHint_) {
+            layerHint_ = text;
+            touch();
+        }
     }
 
     void WorkspaceModel::setTool(const std::string& title) {
@@ -74,7 +88,7 @@ namespace curvy {
         }
         char text[32];
         std::snprintf(text, sizeof(text), zoomPercent_ < 10.0 ? "%.1f%%" : "%.0f%%", zoomPercent_);
-        return text;
+        return layerHint_.empty() ? std::string(text) : layerHint_ + "   " + text;
     }
 
 }

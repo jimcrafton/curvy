@@ -21,6 +21,12 @@ namespace curvy {
         void setRing(const std::string& title);   // "" when no ring is open
         void setSpaceDown(bool down);
         void say(const std::string& text);
+        // The same in the refusal colour (an edit an animation layer refused), until the next say.
+        void sayRefused(const std::string& text);
+        bool hintRefused() const { return refused_; }
+        // Shown at the right of the hint bar before the zoom while a document is open: where keys go ("Keying Walk"), "" for none.
+        void setLayerHint(const std::string& text);
+        const std::string& layerHint() const { return layerHint_; }
         void setTool(const std::string& title);   // the current tool, named at the left of the hint bar while a document is open
         void setZoom(double percent);   // shown at the right of the hint bar while a document is open
 
@@ -39,6 +45,8 @@ namespace curvy {
         bool spaceDown_ = false;
         double zoomPercent_ = 100.0;
         std::string message_ = "Tap Space to start";
+        bool refused_ = false;
+        std::string layerHint_;
     };
 
 }

@@ -80,7 +80,8 @@ TEST_F(PanelTableTest, hasThePanelsInOrderWithTheirDefaults) {
         "activity | Activity | collapsed",
         "preview | Preview | collapsed",
         "xsheet | Xsheet | collapsed",
-        "outline | Outline"};
+        "outline | Outline",
+        "animLayers | Anim Layers | collapsed"};
     EXPECT_EQ(lines(), expected);
     for (const curvy::PanelInfo& info : window().panelLayout().panels()) {
         EXPECT_EQ(info.side, curvy::DockSide::Right) << info.id;
@@ -120,6 +121,7 @@ TEST_F(PanelTableTest, savesEveryPanelAsTheUserLeftIt) {
         "activity collapsed",
         "preview collapsed",
         "xsheet collapsed",
-        "outline"};
+        "outline",
+        "animLayers collapsed"};
     EXPECT_EQ(saved(), expected);
 }

@@ -427,6 +427,7 @@ namespace curvy {
     }
 
     void CanvasView::setPointer(const Point& viewPoint, std::optional<CursorKind> toolCursor) {
+        pointer_ = viewPoint;
         topRuler_->setMarker(viewPoint.x);
         leftRuler_->setMarker(viewPoint.y);
         CursorKind kind = toolCursor.value_or(CursorKind::Arrow);

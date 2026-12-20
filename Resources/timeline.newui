@@ -278,6 +278,22 @@
             },
             {
               type: "Button",
+              text: "Base",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 587, y: 4 },
+                size: { type: "Size", width: 90, height: 26 }
+              },
+              name: "timelineLayer",
+              style: {
+                type: "ThemedButtonStyle",
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              },
+              desiredSize: { type: "Size", width: 90, height: 26 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "Button",
               text: "Key",
               bounds: {
                 type: "Rect",

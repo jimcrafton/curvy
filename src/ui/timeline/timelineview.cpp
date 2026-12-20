@@ -61,6 +61,8 @@ namespace curvy {
         play_ = find<Button>(*content_, "timelinePlay");
         loop_ = find<Button>(*content_, "timelineLoop");
         autoKey_ = find<Button>(*content_, "timelineAutoKey");
+        layer_ = find<Button>(*content_, "timelineLayer");
+        key_ = find<Button>(*content_, "timelineKey");
         field_ = find<TextField>(*content_, "timelineFrame");
         range_ = find<Label>(*content_, "timelineRange");
         loop_->setToggleButton(true);
@@ -153,7 +155,8 @@ namespace curvy {
                                        Binding{"timelinePlay", Action::PlayStop}, Binding{"timelineNext", Action::Next},
                                        Binding{"timelineLast", Action::Last}, Binding{"timelineLoop", Action::Loop},
                                        Binding{"timelineKey", Action::Key}, Binding{"timelineAutoKey", Action::AutoKey},
-                                       Binding{"timelineNormalise", Action::Normalise}, Binding{"timelineFit", Action::Fit}}) {
+                                       Binding{"timelineNormalise", Action::Normalise}, Binding{"timelineFit", Action::Fit},
+                                       Binding{"timelineLayer", Action::ChooseLayer}}) {
             connect(find<Button>(*content_,binding.button)->onClick, [this, action = binding.action](Control&) {
                 onAction(*this, action);
                 show(state_);   // a toggle button flips itself on the click; the state says what it is
@@ -405,6 +408,26 @@ namespace curvy {
             }
         }
         return std::nullopt;
+    }
+
+    void TimelineView::showLayer(const std::string& name, std::optional<std::uint32_t> colour, bool locked) {
+        const std::string text = "\xE2\x97\x8F " + name + (locked ? " \xC2\xB7 locked" : "") + "  \xE2\x96\xBE";   // ● name · locked ▾
+        if (layer_->text() != text) {
+            layer_->setText(text);
+            const float width = std::ceil(layer_->style().resolvedFont().measureText(text).width) + 24.0f;
+            layer_->setDesiredSize(Size((std::max)(width, 70.0f), layer_->desiredSize().height));
+            if (layer_->parent() != nullptr) {
+                layer_->parent()->updateLayout();
+            }
+        }
+        layerColour_ = colour;
+        for (Button* button : {layer_, key_}) {
+            if (colour) {
+                button->setTextColor(BLRgba32(Theme::argb(*colour)));
+            } else {
+                button->setTextRole("ControlText");
+            }
+        }
     }
 
     void TimelineView::restyle() {

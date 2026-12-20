@@ -31,6 +31,8 @@
 #include "curvy/ui/timeline/timelinepanel.h"
 #include "curvy/ui/panels/previewpanel.h"
 #include "curvy/ui/timeline/xsheetpanel.h"
+#include "curvy/ui/timeline/animlayerscontroller.h"
+#include "curvy/ui/timeline/animlayerspanel.h"
 #include "curvy/ui/tools/traceimagetool.h"
 #include "curvy/ui/tools/tooloptionspanel.h"
 #include "curvy/ui/panels/transformpanel.h"
@@ -116,6 +118,7 @@ namespace curvy {
         activityPanel_ = makePanel<ActivityPanel>(activity_->tasks(), activity_->log());
         previewPanel_ = makePanel<PreviewPanel>(document_, graphView_->selectionModel());
         xsheetPanel_ = makePanel<XsheetPanel>();
+        animLayersPanel_ = makePanel<AnimLayersPanel>(document_);
         auto* bottom = dynamic_cast<SubView*>(frame_.rootView().findView("bottomAreaBody"));
         if (bottom == nullptr) {
             throw std::runtime_error("WorkspaceController: the window has no view named \"bottomAreaBody\"");
@@ -151,7 +154,10 @@ namespace curvy {
         activityPanel_ = nullptr;
         previewPanel_ = nullptr;
         xsheetPanel_ = nullptr;
+        animLayersPanel_ = nullptr;
+        animLayersCard_ = nullptr;
         timeline_ = nullptr;
+        animLayers_ = nullptr;
         library_ = nullptr;
         assets_ = nullptr;
         scripting_ = nullptr;
@@ -438,6 +444,17 @@ namespace curvy {
         createInputControllers();
         timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, *panels_,*timelineView_, *timelinePanel_, *xsheetPanel_,
                                                                        graphView_->selectionModel());
+        animLayersCard_ = new AnimLayersCard(document_);
+        canvas_->addChild(animLayersCard_);   // after the graph overlay, so it draws and takes presses above it
+        animLayers_ = frame_.rootView().createOwned<AnimLayersController>(*context_, *panels_, *timelineView_, *animLayersPanel_, *animLayersCard_);
+        listen(animLayers_->onTargetsChanged, [this]() {
+            nodePanel_->show(graphView_->selectionModel().primary());
+            transformPanel_->refresh();
+        });
+        listen(animLayers_->onSelectKeys, [this](const std::vector<KeyRef>& keys) {
+            timeline_->setShown(true);
+            timeline_->setSelectedKeys(keys);
+        });
         listen(timeline_->canMoveTime, [this](bool& can) {
             if (busy()) {
                 can = false;
@@ -520,6 +537,8 @@ namespace curvy {
         panels_->add({"xsheet", "Xsheet", DockSide::Right, true, xsheetPanel_});
         // Shell plan S6, last for the same reason.
         panels_->add({"outline", "Outline", DockSide::Right, false, outlinePanel_});
+        // AN-19, last for the same reason; the Animate workspace shows it, Draw hides it.
+        panels_->add({"animLayers", "Anim Layers", DockSide::Right, true, animLayersPanel_});
     }
 
     void WorkspaceController::createPanels() {
@@ -826,6 +845,13 @@ namespace curvy {
         if (timeline_ != nullptr && timeline_->isShown() != animate) {
             timeline_->setShown(animate);
         }
+        if (panels_ != nullptr && animLayersPanel_ != nullptr) {
+            if (animate) {
+                showDockPanel(animLayersPanel_);
+            } else {
+                panels_->layout().setUserHidden(animLayersPanel_->id(), true);
+            }
+        }
         model_->say(animate ? "Animate workspace: the Select tool changes objects (` for Local)"
                             : "Draw workspace: the Select tool changes local transforms (` for Object)");
     }
@@ -904,6 +930,14 @@ namespace curvy {
         };
         show(hintTool_, model_->hintTool(), true);
         show(hintKeys_, model_->hintKeys(), false);
+        if (hintKeys_ != nullptr && model_->hintRefused() != hintRefusedShown_) {
+            hintRefusedShown_ = model_->hintRefused();
+            if (hintRefusedShown_) {
+                hintKeys_->setTextColor(rgb(Theme::current().danger));
+            } else {
+                hintKeys_->setTextRole("MutedText");
+            }
+        }
         show(hintInfo_, model_->hintInfo(), false);
         show(documentName_, model_->documentName(), true);
         show(documentUnsaved_, model_->documentUnsaved() ? "\xE2\x80\xA2" : "", true);   // the amber dot, U+2022
@@ -1047,6 +1081,7 @@ namespace curvy {
         graph_->registerBrowseCommands(*commands_);
 
         timeline_->registerCommands(commands_->registry());
+        animLayers_->registerCommands(commands_->registry());
         color_->registerCommands(commands_->registry());
         commands_->registerPlannedCommands();
         rings_->checkRings();
@@ -1089,7 +1124,10 @@ namespace curvy {
     }
 
     void WorkspaceController::reportRefusal(const std::string& source, const std::string& message) {
-        model_->say(message);
+        model_->sayRefused(message);
+        if (animLayers_ != nullptr) {
+            animLayers_->flashRefusal(message);
+        }
         if (message != lastRefusal_) {
             activity_->log().warning(source, message);
             lastRefusal_ = message;
@@ -1143,6 +1181,10 @@ namespace curvy {
             return false;
         }
         const bool shift = (mask & kmShift) != 0;
+        if (vk == vkEscape && animLayersCard_ != nullptr && animLayersCard_->isOpen()) {
+            animLayersCard_->close();
+            return true;
+        }
         if (busy() && vk == vkEscape && !menu().isOpen()) {
             if (!scripting_ || !scripting_->cancelRunning()) {
                 documentsController_->cancelTask();
@@ -1216,6 +1258,9 @@ namespace curvy {
             }
             if (input_ && input_->tools().current() != nullptr) {
                 input_->tools().current()->paintOverlay(ctx);
+            }
+            if (animLayers_ != nullptr) {
+                animLayers_->paintCanvasCue(ctx);
             }
             return;
         }

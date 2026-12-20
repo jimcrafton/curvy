@@ -71,6 +71,9 @@ namespace curvy {
         // `toolCursor` when given (the current tool's), else a guide's resize cursor over a guide, else the arrow.
         // @reflect ignore=true
         void setPointer(const newui::Point& viewPoint, std::optional<newui::CursorKind> toolCursor = std::nullopt);
+        // The last place setPointer was given; none before the first.
+        // @reflect ignore=true
+        std::optional<newui::Point> pointer() const { return pointer_; }
         // @reflect ignore=true
         rulers::Region rulerAt(const newui::Point& viewPoint) const;
         // The guide near a view point (within `tolerancePx`; the rulers' own strips never hit one): the nearest, the last added on a tie. None
@@ -153,6 +156,7 @@ namespace curvy {
         RulerView* leftRuler_ = nullptr;
         bool rulersVisible_ = false;
         std::optional<GuidePreview> guidePreview_;
+        std::optional<newui::Point> pointer_;
         std::optional<BLPoint> originPreview_;
         // The buttons of the "no render node" notice, in view pixels; empty while a renderer exists.
         std::optional<BLRect> createRenderButton_;

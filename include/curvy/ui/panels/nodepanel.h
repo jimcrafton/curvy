@@ -206,6 +206,7 @@ namespace curvy {
             newui::DropDownList* choice = nullptr;
             newui::TextField* scrubKey = nullptr;
             NumberScrubber* scrubber = nullptr;   // owned by the caption
+            newui::Label* goes = nullptr;         // where an edit goes while an animation layer is active (showEditTarget)
         };
         void buildCodeSection();
         void layoutCode();
@@ -243,6 +244,7 @@ namespace curvy {
         void makeRow();
         void layoutRows();
         void fillRow(std::size_t row);
+        void fillRowParts(std::size_t row);
         static double clampTo(const Entry& entry, double value);
         std::string displayText(const Entry& entry, double stored) const;
         static std::string limitText(const Entry& entry);

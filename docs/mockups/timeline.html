@@ -7,14 +7,17 @@
      timeline A (rows = the node tree with summary rows) with exposure cells inline, one thin bar, no tool row, verbs in the timeline ring.
      The same view sits in the bottom dock and, for the full dope sheet, in the canvas area (the way the graph view takes over); the crumb row is
      shown only there. Keys / Curves is a mode of the rows; Normalise, Fit and the key readout are shown only in Curves.
-     Bar: crumb (Canvas > Dope sheet), the current frame (type a frame), "/ end  fps", First / Previous / Play / Next / Last, Loop, Key, Auto-key, the mode
+     Bar: crumb (Canvas > Dope sheet), the current frame (type a frame), "/ end  fps", First / Previous / Play / Next / Last, Loop, the animation
+     layer chooser (AN-19: the active layer in its colour, a lock when locked; a click opens the layer list, docs/mockups/animLayersPanel.html), Key, Auto-key, the mode
      in words, Curves-only Normalise / Fit / readout, and the ring hint at the right end.
      Drawn in code (placeholders here): timelineHeaders (row tree: twirl, colour chip, name, eye / solo / lock, the value at the playhead and the key
      diamond), timelineRuler (frame ticks and numbers, work range bar, markers, onion range, playhead flag), timelineRows (summary keys, key spans,
      exposure cells, expression tracks, curves, box selection, playhead). The timeline ring (Space, the pen's barrel button, a press on a selected key) is
      a RadialMenu made in code: Ease, Copy, Paste, Scale, Delete, Key, Keys / Curves, Full view.
      Colours come from the theme at run time (text roles are set in code or in the .newui).
-     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/timeline.html -o Resources/timeline.newui --name timeline --fragment -->
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/timeline.html -o Resources/timeline.newui --name timeline --fragment
+     The .newui has hand edits since (the bar's controlSize Mini, muted text roles, button styles); the AN-19 chooser (timelineLayer) was added to
+     it by hand rather than reconverting, so a reconversion has to carry those edits over. -->
 <link rel="stylesheet" href="preview.css">
 <style>
   body { width: 1060px; height: 300px; margin: 0; font-family: "Segoe UI", sans-serif; font-size: 12px; }
@@ -27,6 +30,7 @@
   #timelineRange { width: 80px; }
   .step { width: 30px; }
   #timelinePlay { width: 60px; }
+  #timelineLayer { width: 90px; }
   .gap { width: 8px; }
   #timelineMode { width: 50px; }
   #timelineReadout { width: 160px; }
@@ -59,6 +63,7 @@
       <button id="timelineLast" class="step">&gt;|</button>
       <button id="timelineLoop">Loop</button>
       <span id="timelineGap1" class="gap"></span>
+      <button id="timelineLayer">Base</button>
       <button id="timelineKey">Key</button>
       <button id="timelineAutoKey">Auto-key</button>
       <span id="timelineGap2" class="gap"></span>

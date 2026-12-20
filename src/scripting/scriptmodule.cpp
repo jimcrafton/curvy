@@ -2037,12 +2037,48 @@ namespace curvy {
                              row["muted"] = layer.muted;
                              row["solo"] = layer.solo;
                              row["locked"] = layer.locked;
+                             row["colour"] = doc.animLayerColour(layer.id);
                              out.append(row);
                          }
                          return out;
                      },
                      "The animation layers, bottom first (the base is not a row), each a dict: id, name, mode ('auto', 'replace', 'add', "
-                     "'subtract', 'multiply', 'divide', 'min', 'max', 'screen', 'overlay'), weight, weight_keys [(frame, weight)], muted, solo, locked.")
+                     "'subtract', 'multiply', 'divide', 'min', 'max', 'screen', 'overlay'), weight, weight_keys [(frame, weight)], muted, solo, locked, "
+                     "colour (0xRRGGBB).")
+                .def("set_anim_layer_colour", [](const ScriptDocument& d, const py::object& layer, const py::object& colour) {
+                         std::uint32_t value = 0;
+                         if (py::isinstance<py::str>(colour)) {
+                             std::string text = colour.cast<std::string>();
+                             if (!text.empty() && text[0] == '#') {
+                                 text.erase(0, 1);
+                             }
+                             std::size_t used = 0;
+                             try {
+                                 value = static_cast<std::uint32_t>(std::stoul(text, &used, 16));
+                             } catch (const std::exception&) {
+                                 used = 0;
+                             }
+                             if (text.size() != 6 || used != 6) {
+                                 throw std::invalid_argument("a layer colour is '#RRGGBB' or 0xRRGGBB");
+                             }
+                         } else {
+                             value = colour.cast<std::uint32_t>();
+                             if (value > 0xFFFFFFu) {
+                                 throw std::invalid_argument("a layer colour is '#RRGGBB' or 0xRRGGBB");
+                             }
+                         }
+                         d.get().setAnimLayerColour(layerArg(d.get(), layer), value);
+                     }, py::arg("layer"), py::arg("colour"),
+                     "The colour the editor shows the layer in: '#RRGGBB' or 0xRRGGBB. Saved with the document; one undo step.")
+                .def("duplicate_anim_layer", [](const ScriptDocument& d, const py::object& layer) {
+                         return d.get().duplicateAnimLayer(layerArg(d.get(), layer));
+                     }, py::arg("layer"),
+                     "Copies the layer, directly above it ('Walk copy', the next colour), with every parameter's animation on it; returns the new "
+                     "id. One undo step.")
+                .def("anim_layer_keys", [](const ScriptDocument& d, const py::object& layer) {
+                         return keyTuples(d.get(), d.get().animLayerKeys(layerArg(d.get(), layer)));
+                     }, py::arg("layer"),
+                     "Every key on the layer, each (node, param, frame, layer): what curvy.timeline.select_keys takes.")
                 .def("add_anim_layer", [](const ScriptDocument& d, const std::string& name, const std::string& mode) {
                          const std::optional<jitnodes::AnimLayerMode> found = jitnodes::animLayerModeFromName(mode);
                          if (!found) {
@@ -2051,6 +2087,11 @@ namespace curvy {
                          return d.get().addAnimLayer(name, *found);
                      }, py::arg("name") = "Layer", py::arg("mode") = "auto",
                      "Adds an animation layer at the top (the name made unique) and returns its id. One undo step.")
+                .def("add_anim_layer_above", [](const ScriptDocument& d, const py::object& layer, const std::string& name) {
+                         return d.get().addAnimLayerAbove(layerArg(d.get(), layer), name);
+                     }, py::arg("layer"), py::arg("name") = "Layer",
+                     "Adds a layer directly above `layer` (id or name; None or 'Base' for the bottom) and makes it the active layer, as the Anim "
+                     "Layers panel's + does; returns its id. One undo step.")
                 .def("remove_anim_layer", [](const ScriptDocument& d, const py::object& layer) { d.get().removeAnimLayer(layerArg(d.get(), layer)); },
                      py::arg("layer"), "Removes the layer (id or name) and every parameter's animation on it. One undo step.")
                 .def("rename_anim_layer", [](const ScriptDocument& d, const py::object& layer, const std::string& name) {
@@ -2111,6 +2152,15 @@ namespace curvy {
                      }, py::arg("layer"),
                      "Folds the layer into the one below it (the base for the bottom one) and removes it, keeping every parameter's result; "
                      "returns {into, params, every_frame}. One undo step; RuntimeError with the reason when it cannot.")
+                .def("bake_anim_layer", [](const ScriptDocument& d, const py::object& layer) {
+                         const SketchDocument::MergeResult result = d.get().bakeAnimLayer(layerArg(d.get(), layer));
+                         py::dict out;
+                         out["params"] = result.params;
+                         out["every_frame"] = result.everyFrame;
+                         return out;
+                     }, py::arg("layer"),
+                     "Merges the layer down step by step until the base holds the result of it and of every layer below it; returns {params, "
+                     "every_frame} over the steps. One undo step; RuntimeError with the reason when any step cannot.")
                 .def_property_readonly("output_node", [](const ScriptDocument& d) -> py::object {
                          SketchDocument& doc = d.get();
                          const NodeRef output = doc.outputNode();
@@ -3450,7 +3500,8 @@ namespace curvy {
             std::string kind, label, param, expression;
             int depth = 0;
             std::uint32_t layer = 0;
-            bool open = true, stepped = false;
+            std::uint32_t layerColour = 0;
+            bool open = true, stepped = false, muted = false;
             py::object object, node;
             std::vector<double> frames;
         };
@@ -3463,6 +3514,10 @@ namespace curvy {
                     return "layer";
                 case TimelineRowKind::Group:
                     return "group";
+                case TimelineRowKind::Weights:
+                    return "weights";
+                case TimelineRowKind::Weight:
+                    return "weight";
                 case TimelineRowKind::Param:
                     break;
             }
@@ -3472,7 +3527,7 @@ namespace curvy {
         void bindTimeline(py::module_& curvy) {
             py::module_ timeline = curvy.def_submodule("timeline", "The editor's timeline: its rows and the keys picked in it.");
             py::class_<ScriptTimelineRow>(timeline, "Row", "One row of the timeline (a snapshot).")
-                .def_readonly("kind", &ScriptTimelineRow::kind, "'document', 'layer', 'group' or 'param'.")
+                .def_readonly("kind", &ScriptTimelineRow::kind, "'document', 'layer', 'group', 'param', 'weights' (the Layer weights group) or 'weight' (a layer's keyed weight; `layer` says which).")
                 .def_readonly("depth", &ScriptTimelineRow::depth)
                 .def_readonly("label", &ScriptTimelineRow::label)
                 .def_readonly("object", &ScriptTimelineRow::object, "The layer or group (a node handle); None for the document.")
@@ -3480,6 +3535,9 @@ namespace curvy {
                 .def_readonly("param", &ScriptTimelineRow::param)
                 .def_readonly("layer", &ScriptTimelineRow::layer, "The animation layer whose keys a parameter row shows (its id; 0 the base).")
                 .def_readonly("open", &ScriptTimelineRow::open)
+                .def_readonly("layer_colour", &ScriptTimelineRow::layerColour,
+                              "The animation layer's colour (0xRRGGBB) its keys and tag are drawn in; 0 on the base.")
+                .def_readonly("muted", &ScriptTimelineRow::muted, "The row's animation layer is muted (the row is drawn dimmed).")
                 .def_readonly("frames", &ScriptTimelineRow::frames, "The frames that hold a key (summary rows: every key under the row).")
                 .def_readonly("expression", &ScriptTimelineRow::expression)
                 .def_readonly("stepped", &ScriptTimelineRow::stepped, "Every key holds its value: the row is drawn as exposure cells.")
@@ -3495,6 +3553,8 @@ namespace curvy {
                     out.depth = row.depth;
                     out.param = row.param;
                     out.layer = row.layer;
+                    out.layerColour = row.layerColour;
+                    out.muted = row.muted;
                     out.expression = row.expression;
                     out.open = row.open;
                     out.stepped = row.stepped;

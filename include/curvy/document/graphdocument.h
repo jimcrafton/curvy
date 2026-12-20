@@ -52,6 +52,12 @@ namespace curvy {
         using std::runtime_error::runtime_error;
     };
 
+    // Animation layer colours (AN-19, 0xRRGGBB): the Base's, and the fixed set a new layer takes its colour from by its id (the order the
+    // layers were made in), repeating after the last.
+    constexpr std::uint32_t kBaseLayerColour = 0xA0A0A0;
+    std::uint32_t defaultAnimLayerColour(std::uint32_t id);
+    const std::vector<std::uint32_t>& animLayerColourSet();
+
     // A parameter's keys and expression on an animation layer (0: the base, Node::keyframes and Node::expression).
     const std::vector<jitnodes::Keyframe>& keysOnLayer(const jitnodes::Node& node, const std::string& name, std::uint32_t layer);
     const std::string& expressionOnLayer(const jitnodes::Node& node, const std::string& name, std::uint32_t layer);
@@ -299,6 +305,8 @@ namespace curvy {
         std::string animLayerName(std::uint32_t id) const;
         // Adds a layer at the top (the name made unique) and returns its id. It does not become the active layer.
         std::uint32_t addAnimLayer(const std::string& name, jitnodes::AnimLayerMode mode = jitnodes::AnimLayerMode::automatic);
+        // AN-19: a new layer directly above `below` (0: at the bottom, above the Base) that becomes the active layer, as one undo step.
+        std::uint32_t addAnimLayerAbove(std::uint32_t below, const std::string& name);
         // Removes the layer and every parameter's animation on it; when it was the active layer the base is.
         void removeAnimLayer(std::uint32_t id);
         void renameAnimLayer(std::uint32_t id, const std::string& name);
@@ -319,6 +327,16 @@ namespace curvy {
         void setAnimLayerSolo(std::uint32_t id, bool solo);
         // A locked layer takes no keys: writes into it are refused (LayerRefusal), and so are key edits on it.
         void setAnimLayerLocked(std::uint32_t id, bool locked);
+        // The colour the editor shows the layer in, 0xRRGGBB: the one it was given, else the fixed set's colour for its id (layers made
+        // before colours were kept); kBaseLayerColour for 0.
+        std::uint32_t animLayerColour(std::uint32_t id) const;
+        void setAnimLayerColour(std::uint32_t id, std::uint32_t colour);
+        // A copy of the layer directly above it ("Walk copy", the next colour of the set) with every parameter's animation on it; returns
+        // its id. It does not become the active layer.
+        std::uint32_t duplicateAnimLayer(std::uint32_t id);
+        // Every key on the layer, of every node in the document (the weight's keys are not parameter keys and are left out); none for the
+        // Base (0).
+        std::vector<KeyRef> animLayerKeys(std::uint32_t id) const;
         // SketchDocument::mergeAnimLayer folds a layer into the one below.
 
         // Root-scope shortcuts for code that only deals with the document's top graph; code that can meet a node inside a subnet uses the NodeRef forms.
@@ -355,6 +373,9 @@ namespace curvy {
         // (jitnodes::Network::layerValueFor); otherwise into the base as above. When the layer it goes to cannot take it
         // (refuseGraphFloat) it fires onLayerRefused and throws LayerRefusal, and writes nothing.
         void writeGraphFloat(const NodeRef& ref, const std::string& name, float value);
+        // The animation layer writeGraphFloat would write the parameter into now (0: the base); `key` true for an explicit key, which
+        // always goes to the active layer.
+        std::uint32_t editLayerOf(const NodeRef& ref, const std::string& name, bool key = false) const;
         // Why writeGraphFloat would refuse `value` now, "" when it would take it: the layer it goes to is locked, muted or not soloed, its
         // weight is 0 here, its mode cannot reach the value, or a layer above it animates the parameter too. Fires nothing.
         std::string refuseGraphFloat(const NodeRef& ref, const std::string& name, float value);

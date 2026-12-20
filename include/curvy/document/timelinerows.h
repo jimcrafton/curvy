@@ -19,7 +19,8 @@ namespace curvy {
     class SelectionModel;
 
     // @reflect ignore=true
-    enum class TimelineRowKind { Document, Layer, Group, Param };
+    // Weights is the "Layer weights" group, Weight one animation layer's keyed weight in it (shown only; its keys are not picked).
+    enum class TimelineRowKind { Document, Layer, Group, Param, Weights, Weight };
 
     // Which objects the timeline lists: those of the selection (with the layers and groups around them), or every one.
     // @reflect ignore=true
@@ -47,6 +48,8 @@ namespace curvy {
         std::uint32_t layer = 0;         // the animation layer whose keys (or expression) a parameter row shows; 0 the base
         bool open = true;               // a layer or group twirled open
         std::uint32_t colour = 0;        // a layer or group's label colour, 0xRRGGBB
+        std::uint32_t layerColour = 0;   // the animation layer's colour (a row on a layer, a weight row), 0xRRGGBB; 0 on the base
+        bool muted = false;              // the animation layer is muted
         std::vector<double> keyFrames;   // the frames that hold a key: a parameter's own, or (summary rows) every key under the row
         std::vector<TimelineKey> keys;   // a parameter row's keys
         std::vector<jitnodes::Keyframe> keyframes;   // the same keys as the parameter stores them (handles included), for Curves
@@ -67,7 +70,8 @@ namespace curvy {
     // every float parameter with keys or an expression, of the object's own node and the nodes in its network (not those of the groups
     // inside it, which have their own rows): one row for the base when it is animated and one per animation layer that animates the
     // parameter, in the table's order ("Move X [Walk]"); each shows that layer's keys and the value the parameter shows. Layers come
-    // front first, as on the canvas. With TimelineScope::Selected and something
+    // front first, as on the canvas; after them a "Layer weights" group with a row per animation layer whose weight is keyed (every
+    // scope lists it). With TimelineScope::Selected and something
     // selected, only the objects the selection is in (and the layers and groups around and inside them) are listed; with nothing
     // selected every object is. A closed object keeps its summary row and hides what is under it. rebuild() reads the document again.
     // @reflect ignore=true
@@ -107,6 +111,7 @@ namespace curvy {
         std::vector<TimelineRow> paramRowsOf(const NodeRef& object, int depth, bool sample = false);
         std::vector<std::pair<double, float>> sampleExpression(const NodeRef& node, const std::string& param);
         std::vector<double> keyFramesUnder(const NodeRef& object);
+        void addWeightRows();
 
         SketchDocument& document_;
         const SelectionModel& selection_;

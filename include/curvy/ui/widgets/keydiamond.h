@@ -27,6 +27,17 @@ namespace curvy {
         State state() const { return state_; }
         void setState(State state);
 
+        // AN-19: where an edit of the number goes while an animation layer other than the Base is active. On that layer: the diamond in
+        // the layer's colour (a small lock instead when the layer is locked); to the Base: a hollow grey diamond.
+        struct Target {
+            std::uint32_t colour = 0;   // 0xRRGGBB, the layer's
+            bool onLayer = false;
+            bool locked = false;
+            bool operator==(const Target& other) const { return colour == other.colour && onLayer == other.onLayer && locked == other.locked; }
+        };
+        const std::optional<Target>& target() const { return target_; }
+        void setTarget(const std::optional<Target>& target);
+
         // A left click on it.
         newui::Delegate<KeyDiamond> onClicked;
 
@@ -34,6 +45,7 @@ namespace curvy {
 
     private:
         State state_ = State::NotKeyed;
+        std::optional<Target> target_;
     };
 
     // What drives a float parameter, which decides the colour of its field (Theme: accent for keys, `expression` for an expression).
@@ -51,5 +63,10 @@ namespace curvy {
 
     // Shows keyStateOf() on the diamond, or hides it.
     void showKeyState(KeyDiamond& diamond, const GraphDocument& document, const NodeRef& node, const std::string& name);
+    // AN-19: the diamond's Target and the caption beside the field ("→ Walk", "→ Base", "→ Walk (locked)") while a layer other than the
+    // Base is active (GraphDocument::editLayerOf); neither shows otherwise. True when they show.
+    bool showEditTarget(KeyDiamond& diamond, newui::Label* goes, const GraphDocument& document, const NodeRef& node, const std::string& name);
+    // How wide the caption is given.
+    constexpr float kEditTargetWidth = 64.0f;
 
 }

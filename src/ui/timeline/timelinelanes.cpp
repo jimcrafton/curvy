@@ -142,8 +142,8 @@ namespace curvy {
     }
 
     bool TimelineHeaders::onTwirl(std::size_t row, float x) const {
-        if (shown_ == nullptr || row >= shown_->rows.size() || shown_->rows[row].kind == TimelineRowKind::Param ||
-            shown_->rows[row].kind == TimelineRowKind::Document) {
+        if (shown_ == nullptr || row >= shown_->rows.size() ||
+            (shown_->rows[row].kind != TimelineRowKind::Layer && shown_->rows[row].kind != TimelineRowKind::Group)) {
             return false;
         }
         const float left = getClientBounds().left() + 4.0f + float(shown_->rows[row].depth) * kIndent;
@@ -190,6 +190,11 @@ namespace curvy {
                 ctx.set_fill_style(colour(row.colour));
                 ctx.fill_round_rect(BLRoundRect(x, cy - 5.0, 10.0, 10.0, 2.0));
                 x += 16.0;
+            } else if (row.kind == TimelineRowKind::Weights || row.kind == TimelineRowKind::Weight) {
+                x += 16.0;
+                ctx.set_fill_style(colour(row.colour, row.muted ? 0x60 : 0xFF));
+                ctx.fill_round_rect(BLRoundRect(x, cy - 5.0, 10.0, 10.0, 2.0));
+                x += 16.0;
             } else if (row.kind == TimelineRowKind::Param) {
                 if (shown_->curves && timelinecurves::isCurve(row)) {
                     const CurveId id = timelinecurves::idOf(row);
@@ -211,6 +216,12 @@ namespace curvy {
                 x += 16.0;
             }
             double labelRight = right;
+            if (row.kind == TimelineRowKind::Weight && i < shown_->values.size()) {
+                const std::string& text = shown_->values[i].text;
+                const double width = textWidth(*base, text);
+                drawText(ctx, *base, right - 16.0 - width, cy, text, colour(row.layerColour, row.muted ? 0x60 : 0xFF));
+                labelRight = right - 16.0 - width - 8.0;
+            }
             if (row.kind == TimelineRowKind::Param && i < shown_->values.size()) {
                 const TimelineRowValue& value = shown_->values[i];
                 if (value.keyState >= 0) {
@@ -231,9 +242,17 @@ namespace curvy {
                 drawText(ctx, *base, valueRight - width, cy, value.text, colour(valueColour));
                 labelRight = valueRight - width - 8.0;
             }
-            std::uint32_t labelColour = row.kind == TimelineRowKind::Param ? theme.textMuted : theme.textPrimary;
-            std::uint32_t labelAlpha = 0xFF;
+            std::uint32_t labelColour = row.kind == TimelineRowKind::Param || row.kind == TimelineRowKind::Weight ? theme.textMuted : theme.textPrimary;
+            std::uint32_t labelAlpha = row.muted ? 0x60 : 0xFF;
             std::string label = row.label;
+            std::string tag;   // " [Walk]", drawn in the layer's colour
+            if (row.kind == TimelineRowKind::Param && row.layerColour != 0) {
+                const std::size_t open = label.rfind(" [");
+                if (open != std::string::npos) {
+                    tag = label.substr(open);
+                    label.erase(open);
+                }
+            }
             if (shown_->curves && row.kind == TimelineRowKind::Param) {
                 const CurveId id = timelinecurves::idOf(row);
                 if (shown_->edited == id) {
@@ -246,6 +265,9 @@ namespace curvy {
             ctx.save();
             ctx.clip_to_rect(BLRect(x, top, (std::max)(labelRight - x, 0.0), kRowHeight));
             drawText(ctx, *base, x, cy, label, colour(labelColour, labelAlpha));
+            if (!tag.empty()) {
+                drawText(ctx, *base, x + textWidth(*base, label), cy, tag, colour(row.layerColour, labelAlpha));
+            }
             ctx.restore();
         }
         ctx.restore();
@@ -727,6 +749,34 @@ namespace curvy {
             if (top + kRowHeight < bounds.top() || top > bounds.bottom()) {
                 continue;
             }
+            if (row.kind == TimelineRowKind::Weights) {
+                continue;
+            }
+            if (row.kind == TimelineRowKind::Weight) {
+                const std::uint32_t alpha = row.muted ? 0x60 : 0xFF;
+                const double low = top + kRowHeight - 4.0, span = kRowHeight - 8.0;   // weight 0 at the bottom, 1 at the top
+                const auto yOfWeight = [low, span](float weight) { return low - span * double((std::min)((std::max)(weight, 0.0f), 1.0f)); };
+                BLPath path;
+                if (!row.keys.empty()) {
+                    path.move_to(rangeLeft, yOfWeight(row.keys.front().value));
+                    for (std::size_t k = 0; k < row.keys.size(); ++k) {
+                        const TimelineKey& key = row.keys[k];
+                        if (k > 0 && row.keys[k - 1].interp == jitnodes::KeyInterp::constant) {
+                            path.line_to(at.x(key.frame), yOfWeight(row.keys[k - 1].value));
+                        }
+                        path.line_to(at.x(key.frame), yOfWeight(key.value));
+                    }
+                    path.line_to(rangeRight, yOfWeight(row.keys.back().value));
+                }
+                ctx.set_stroke_style(colour(row.layerColour, alpha));
+                ctx.set_stroke_width(1.5);
+                ctx.stroke_path(path);
+                ctx.set_fill_style(colour(row.layerColour, alpha));
+                for (const TimelineKey& key : row.keys) {
+                    ctx.fill_circle(BLCircle(at.x(key.frame), yOfWeight(key.value), 3.0));
+                }
+                continue;
+            }
             if (row.kind != TimelineRowKind::Param) {
                 if (row.kind != TimelineRowKind::Document) {
                     ctx.set_fill_style(colour(row.colour, 0x48));
@@ -789,7 +839,8 @@ namespace curvy {
             for (const TimelineKey& key : row.keys) {
                 const double x = at.x(key.frame);
                 const bool selected = shown_->selected.count(KeyRef{row.node, row.param, key.time, row.layer}) != 0;
-                const BLRgba32 ink = colour(selected ? theme.accent : theme.textPrimary);
+                const std::uint32_t plain = row.layerColour != 0 ? row.layerColour : theme.textPrimary;
+                const BLRgba32 ink = colour(selected ? theme.accent : plain, row.muted && !selected ? 0x60 : 0xFF);
                 ctx.set_fill_style(ink);
                 if (std::fabs(key.frame - double(state.frame)) < 0.5) {
                     ctx.set_stroke_style(colour(theme.accent));

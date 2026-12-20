@@ -70,6 +70,7 @@ namespace curvy {
             newui::Label* caption = nullptr;
             newui::TextField* field = nullptr;
             NumberScrubber* scrubber = nullptr;   // owned by the caption
+            newui::Label* goes = nullptr;         // where an edit goes while an animation layer is active (showEditTarget)
         };
         struct Page {
             newui::TabPage* tab = nullptr;
@@ -84,6 +85,7 @@ namespace curvy {
             std::vector<Row> rows;
             NodeRef node;
             bool shown = false;
+            bool targets = false;   // the rows show where an edit goes (an animation layer is active)
         };
 
         static std::size_t index(Part part) { return part == Part::Object ? 0 : 1; }

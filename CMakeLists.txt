@@ -113,6 +113,9 @@ add_library(curvy_core STATIC
     src/document/timelinerows.cpp
     src/ui/panels/previewpanel.cpp
     src/ui/timeline/xsheetpanel.cpp
+    src/ui/timeline/animlayerlist.cpp
+    src/ui/timeline/animlayerspanel.cpp
+    src/ui/timeline/animlayerscontroller.cpp
     src/document/timelinecurves.cpp
     src/ui/timeline/timelinelanes.cpp
     src/ui/timeline/timelinepanel.cpp

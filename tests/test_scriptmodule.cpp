@@ -1758,6 +1758,45 @@ print(doc.anim_layers, doc.active_anim_layer)
     EXPECT_EQ(document.undoStack().depth(), depth);
 }
 
+TEST(ScriptModule, animationLayerColoursDuplicatesKeysAndBakeFromPython) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Layers", 100.0f, 100.0f);
+    const curvy::NodeRef layer = document.addLayer("A");
+    const curvy::NodeRef circle = document.addCircle(layer, 50.0f, 50.0f, 10.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+    document.setShapeTransform(circle, {{"tx", 10.0f}});
+    const auto result = runOn(document, R"py(
+c = doc.layers[0].items[0]
+xf = doc.transform_target(c, 'local')['node']
+walk = doc.add_anim_layer('Walk', 'add')
+print('%06X' % doc.anim_layers[0]['colour'])
+doc.set_anim_layer_colour(walk, '#BA68C8')
+print('%06X' % doc.anim_layers[0]['colour'])
+doc.set_anim_layer_colour('Walk', 0x4DD0E1)
+print('%06X' % doc.anim_layers[0]['colour'])
+mid = doc.add_anim_layer_above(None)
+print([l['name'] for l in doc.anim_layers], doc.active_anim_layer == mid)
+doc.active_anim_layer = 'Walk'
+doc.set_key(xf, 'tx', 25)
+keys = doc.anim_layer_keys('Walk')
+print(len(keys), keys[0][1], keys[0][3] == walk)
+copy = doc.duplicate_anim_layer('Walk')
+print([l['name'] for l in doc.anim_layers], doc.keys(xf, 'tx', layer=copy))
+doc.remove_anim_layer(copy)
+r = doc.bake_anim_layer('Walk')
+print(r['params'], doc.anim_layers, doc.keys(xf, 'tx'))
+)py");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output,
+              "5AB0F0\n"
+              "BA68C8\n"
+              "4DD0E1\n"
+              "['Layer', 'Walk'] True\n"
+              "1 tx True\n"
+              "['Layer', 'Walk', 'Walk copy'] [(0.0, 15.0, 'linear')]\n"
+              "2 [] [(0.0, 25.0, 'linear')]\n");   // two steps: Walk into Layer, Layer into the base
+}
+
 TEST(ScriptModule, aNodeReachedThroughChildNetworkIsPartOfTheDocument) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

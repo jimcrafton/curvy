@@ -5,6 +5,8 @@
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/sketchdocument.h"
 
+#include <jitnodes/graph/animLayers.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -158,7 +160,41 @@ namespace curvy {
         for (const NodeRef& layer : layers) {
             walk(layer, 1, false);
         }
+        addWeightRows();
         onChanged(*this);
+    }
+
+    void TimelineRowModel::addWeightRows() {
+        const double fps = document_.network().fps();
+        bool any = false;
+        const std::vector<jitnodes::AnimLayer>& table = document_.animLayers();
+        for (auto layer = table.rbegin(); layer != table.rend(); ++layer) {
+            if (layer->weightKeys.empty()) {
+                continue;
+            }
+            if (!any) {
+                any = true;
+                TimelineRow group;
+                group.kind = TimelineRowKind::Weights;
+                group.label = "Layer weights";
+                group.colour = kBaseLayerColour;
+                rows_.push_back(std::move(group));
+            }
+            TimelineRow row;
+            row.kind = TimelineRowKind::Weight;
+            row.depth = 1;
+            row.label = layer->name + " weight";
+            row.layer = layer->id;
+            row.colour = document_.animLayerColour(layer->id);
+            row.layerColour = row.colour;
+            row.muted = layer->muted;
+            row.keyframes = layer->weightKeys;
+            for (const jitnodes::Keyframe& key : row.keyframes) {
+                row.keys.push_back(TimelineKey{key.time * fps, key.time, key.value, key.interp});
+                row.keyFrames.push_back(key.time * fps);
+            }
+            rows_.push_back(std::move(row));
+        }
     }
 
     std::vector<std::pair<double, float>> TimelineRowModel::sampleExpression(const NodeRef& node, const std::string& param) {
@@ -199,6 +235,9 @@ namespace curvy {
                     row.label = captionOnly ? captionOf(name) : objectLabel(node) + " " + captionOf(name);
                     if (layer != 0) {
                         row.label += " [" + document_.animLayerName(layer) + "]";
+                        row.layerColour = document_.animLayerColour(layer);
+                        const jitnodes::AnimLayer* found = document_.findAnimLayer(layer);
+                        row.muted = found != nullptr && found->muted;
                     }
                     row.object = object;
                     row.node = ref;
@@ -246,6 +285,14 @@ namespace curvy {
         std::vector<TimelineRowValue> values(rows_.size());
         for (std::size_t i = 0; i < rows_.size(); ++i) {
             const TimelineRow& row = rows_[i];
+            if (row.kind == TimelineRowKind::Weight) {
+                if (const jitnodes::AnimLayer* layer = document_.findAnimLayer(row.layer)) {
+                    char text[32];
+                    std::snprintf(text, sizeof(text), "%.2f", double(jitnodes::animLayerWeightAt(*layer, document_.time())));
+                    values[i].text = text;
+                }
+                continue;
+            }
             if (row.kind != TimelineRowKind::Param || !document_.hasNode(row.node)) {
                 continue;
             }
@@ -276,6 +323,9 @@ namespace curvy {
         };
         if (row.kind == TimelineRowKind::Param) {
             addRow(row);
+            return keys;
+        }
+        if (row.kind == TimelineRowKind::Weights || row.kind == TimelineRowKind::Weight) {
             return keys;
         }
         std::vector<NodeRef> objects;

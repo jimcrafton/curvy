@@ -9,6 +9,7 @@
 
 #include <array>
 #include <cmath>
+#include <filesystem>
 #include <string>
 #include <utility>
 #include <vector>
@@ -632,4 +633,118 @@ TEST_F(AnimLayersTest, duplicateMovesTheCopyThroughTheActiveLayer) {
     EXPECT_THROW(document_.duplicateItems({circle_}, 20.0f, 0.0f), std::runtime_error);
     EXPECT_EQ(document_.undoStack().depth(), depth);
     EXPECT_EQ(document_.itemsOf(layer_).size(), items) << "a refused move leaves no copy behind";
+}
+
+TEST_F(AnimLayersTest, layersTakeColoursInOrderAndAChangedColourIsOneStepAndSaved) {
+    const std::uint32_t walk = document_.addAnimLayer("Walk");
+    const std::uint32_t hop = document_.addAnimLayer("Hop");
+    const std::vector<std::uint32_t>& set = curvy::animLayerColourSet();
+    ASSERT_GE(set.size(), 2u);
+    EXPECT_EQ(document_.animLayerColour(walk), set[0]);
+    EXPECT_EQ(document_.animLayerColour(hop), set[1]);
+    EXPECT_EQ(document_.animLayerColour(0), curvy::kBaseLayerColour);
+
+    const std::size_t depth = document_.undoStack().depth();
+    document_.setAnimLayerColour(walk, set[4]);
+    EXPECT_EQ(document_.animLayerColour(walk), set[4]);
+    EXPECT_EQ(document_.undoStack().depth(), depth + 1);
+    document_.setAnimLayerColour(walk, set[4]);
+    EXPECT_EQ(document_.undoStack().depth(), depth + 1) << "the same colour again makes no step";
+    document_.undoStack().undo();
+    EXPECT_EQ(document_.animLayerColour(walk), set[0]);
+    document_.undoStack().redo();
+
+    const std::filesystem::path path = std::filesystem::temp_directory_path() / "curvy_test_animlayer_colour.curvy";
+    std::filesystem::remove(path);
+    ASSERT_TRUE(document_.save(path.u8string()));
+    curvy::SketchDocument& loaded = *owner_.make<curvy::SketchDocument>();
+    ASSERT_TRUE(loaded.load(path.u8string())) << loaded.lastError();
+    EXPECT_EQ(loaded.animLayerColour(walk), set[4]);
+    EXPECT_EQ(loaded.animLayerColour(hop), set[1]);
+    std::filesystem::remove(path);
+}
+
+TEST_F(AnimLayersTest, aLayerAddedAboveTheActiveOneBecomesActiveInOneStep) {
+    const std::uint32_t walk = document_.addAnimLayer("Walk");
+    const std::uint32_t hop = document_.addAnimLayer("Hop");
+    const std::size_t depth = document_.undoStack().depth();
+    const std::uint32_t mid = document_.addAnimLayerAbove(walk, "Layer");
+    EXPECT_EQ(document_.undoStack().depth(), depth + 1);
+    ASSERT_EQ(document_.animLayers().size(), 3u);
+    EXPECT_EQ(document_.animLayers()[0].id, walk);
+    EXPECT_EQ(document_.animLayers()[1].id, mid);
+    EXPECT_EQ(document_.animLayers()[2].id, hop);
+    EXPECT_EQ(document_.activeAnimLayer(), mid);
+    const std::uint32_t bottom = document_.addAnimLayerAbove(0, "Layer");
+    EXPECT_EQ(document_.animLayers()[0].id, bottom);
+    document_.undoStack().undo();
+    document_.undoStack().undo();
+    EXPECT_EQ(document_.animLayers().size(), 2u);
+    EXPECT_EQ(document_.activeAnimLayer(), 0u);
+    EXPECT_THROW(document_.addAnimLayerAbove(99, "Layer"), std::runtime_error);
+}
+
+TEST_F(AnimLayersTest, duplicatingALayerCopiesItsAnimationAndKeysListOnlyThatLayer) {
+    const std::uint32_t walk = document_.addAnimLayer("Walk", AnimLayerMode::add);
+    key(walk, "tx", {{0.0, 0.0f}, {1.0, 5.0f}});
+    key(0, "ty", {{0.0, 1.0f}, {2.0, 3.0f}});
+    document_.setAnimLayerColour(walk, curvy::animLayerColourSet()[3]);
+    const std::size_t depth = document_.undoStack().depth();
+    const std::uint32_t copy = document_.duplicateAnimLayer(walk);
+    EXPECT_EQ(document_.undoStack().depth(), depth + 1);
+    EXPECT_EQ(lastStep(), "Duplicate Layer Walk");
+    EXPECT_EQ(document_.animLayerName(copy), "Walk copy");
+    EXPECT_EQ(document_.findAnimLayer(copy)->mode, AnimLayerMode::add);
+    EXPECT_NE(document_.animLayerColour(copy), document_.animLayerColour(walk)) << "the copy takes the next colour of the set";
+    EXPECT_EQ(layerKeys("tx", copy).size(), 2u);
+
+    const std::vector<curvy::KeyRef> keys = document_.animLayerKeys(walk);
+    ASSERT_EQ(keys.size(), 2u);
+    for (const curvy::KeyRef& key : keys) {
+        EXPECT_EQ(key.layer, walk);
+        EXPECT_EQ(key.param, "tx");
+        EXPECT_EQ(key.node, xform_);
+    }
+    EXPECT_TRUE(document_.animLayerKeys(0).empty()) << "the Base lists none";
+    document_.undoStack().undo();
+    EXPECT_EQ(document_.findAnimLayer(copy), nullptr);
+}
+
+TEST_F(AnimLayersTest, bakeFoldsTheLayerAndThoseBelowIntoTheBaseInOneStep) {
+    const std::uint32_t walk = document_.addAnimLayer("Walk", AnimLayerMode::add);
+    const std::uint32_t hop = document_.addAnimLayer("Hop", AnimLayerMode::add);
+    key(walk, "tx", {{0.0, 1.0f}, {1.0, 2.0f}});
+    key(hop, "tx", {{0.0, 3.0f}, {1.0, 4.0f}});
+    const float at0 = value("tx", 0.0), at1 = value("tx", 1.0);
+    document_.setActiveAnimLayer(hop);
+    const std::size_t depth = document_.undoStack().depth();
+    const curvy::SketchDocument::MergeResult result = document_.bakeAnimLayer(hop);
+    EXPECT_EQ(document_.undoStack().depth(), depth + 1);
+    EXPECT_EQ(lastStep(), "Bake Layer Hop into Base");
+    EXPECT_EQ(result.params, 2);
+    EXPECT_TRUE(document_.animLayers().empty());
+    EXPECT_EQ(document_.activeAnimLayer(), 0u);
+    EXPECT_NEAR(value("tx", 0.0), at0, 1e-3f);
+    EXPECT_NEAR(value("tx", 1.0), at1, 1e-3f);
+    document_.undoStack().undo();
+    EXPECT_EQ(document_.animLayers().size(), 2u);
+    EXPECT_EQ(document_.activeAnimLayer(), hop);
+
+    document_.setAnimLayerLocked(walk, true);
+    EXPECT_THROW(document_.bakeAnimLayer(hop), std::runtime_error);
+    EXPECT_EQ(document_.undoStack().depth(), depth + 1) << "a refused step leaves nothing changed";
+    EXPECT_EQ(document_.animLayers().size(), 2u);
+    EXPECT_EQ(layerKeys("tx", hop).size(), 2u);
+}
+
+TEST_F(AnimLayersTest, editLayerOfSaysWhereAnEditGoes) {
+    const std::uint32_t walk = document_.addAnimLayer("Walk", AnimLayerMode::add);
+    EXPECT_EQ(document_.editLayerOf(xform_, "tx"), 0u) << "the base active";
+    document_.setActiveAnimLayer(walk);
+    EXPECT_EQ(document_.editLayerOf(xform_, "tx"), 0u) << "walk does not animate tx: a plain edit goes to the base";
+    EXPECT_EQ(document_.editLayerOf(xform_, "tx", true), walk) << "a key goes to the active layer";
+    key(walk, "tx", {{0.0, 1.0f}});
+    EXPECT_EQ(document_.editLayerOf(xform_, "tx"), walk);
+    document_.setAutoKey(true);
+    EXPECT_EQ(document_.editLayerOf(xform_, "ty"), walk) << "auto-key keys the active layer";
 }

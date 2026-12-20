@@ -134,6 +134,16 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
     refuses the item). `SketchDocument::mergeAnimLayer(id)` folds a layer into the one below (the base for the bottom one): keys at
     the union of key times when both are Add / Subtract (or the base) at a constant weight without expressions, else a linear key on
     every frame, checked against the stacked value at every frame, key and midpoint; a failure refuses and changes nothing.
+    `bakeAnimLayer(id)` repeats that fold (`foldAnimLayer`, the merge without its step) down to the base as one step.
+  - **In the editor** (AN-19, layout C; `src/ui/timeline/animlayer*.cpp`). Each layer has a colour (`AnimLayer::colour`, from
+    `animLayerColourSet()` in order of creation unless changed). `AnimLayersController` (owned by the root view) registers the
+    `layers.*` commands and drives the timeline bar's chooser (`TimelineView::showLayer`), the Anim Layers panel (`AnimLayersPanel`, right
+    dock, shown by the Animate workspace) and the chooser's popup (`AnimLayersCard`, a child of the canvas); both hold an `AnimLayerList`,
+    which edits the document directly (one step per change) and asks the controller for commands and the ⋯ menu through its delegates.
+    The controller paints the frame, the badge and a refusal's flash from `WorkspaceController::paintTop`, sets the hint bar's layer
+    text (`WorkspaceModel::setLayerHint`), and fires `onTargetsChanged` when the active layer, its lock or auto-key change, so the
+    Transform and Node panels show where an edit goes again (`showEditTarget` over `GraphDocument::editLayerOf`). A refusal reaches
+    `reportRefusal`, which uses `sayRefused` (the hint line in the refusal colour) and the controller's flash.
 - **Moving, scaling and rotating items** (ED-06, `src/document/itemtransformsession.cpp`): `SketchDocument::transformItems(nodes, M,
   description)` takes a matrix M in document space. For each top item (read as `removeItems` reads them, locked ones skipped) with
   values V, offset O and parent content-to-document matrix P (`contentToDocumentAt`), the new values are decompose(V x O x P x M x P^-1 x

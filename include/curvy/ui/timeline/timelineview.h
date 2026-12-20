@@ -21,7 +21,7 @@ namespace curvy {
     class TimelineView : public newui::SubView {
     public:
         // @reflect ignore=true
-        enum class Action { First, Previous, PlayStop, Next, Last, Loop, Key, AutoKey, Normalise, Fit, LeaveFullView };
+        enum class Action { First, Previous, PlayStop, Next, Last, Loop, Key, AutoKey, Normalise, Fit, LeaveFullView, ChooseLayer };
 
         // Loads timeline.newui as its own child and fills the space its parent's layout gives it. Throws std::runtime_error when the
         // resource does not load.
@@ -43,6 +43,11 @@ namespace curvy {
         void restyle();
         // Where the pointer is over the ruler or the rows (this view's coordinates), when the mouse is over the timeline; for Space there.
         std::optional<newui::Point> pointer() const;
+        // AN-19: the animation layer chooser left of Key (Action::ChooseLayer opens the layer list). Shows the active layer's name with a
+        // lock when it is locked; for a layer other than the Base the chooser and Key take its colour (0xRRGGBB), for the Base they are plain.
+        void showLayer(const std::string& name, std::optional<std::uint32_t> colour, bool locked);
+        newui::Button& layerChooser() { return *layer_; }
+        newui::Button& keyButton() { return *key_; }
 
         // Curves mode, Normalise on or off. Entering Curves frames the curves (fitCurves).
         void showCurves(bool curves, bool normalise);
@@ -84,6 +89,9 @@ namespace curvy {
         newui::Button* play_ = nullptr;
         newui::Button* loop_ = nullptr;
         newui::Button* autoKey_ = nullptr;
+        newui::Button* layer_ = nullptr;
+        newui::Button* key_ = nullptr;
+        std::optional<std::uint32_t> layerColour_;
         newui::TextField* field_ = nullptr;
         newui::Label* range_ = nullptr;
         newui::Label* caption_ = nullptr;

@@ -273,20 +273,29 @@ script builds). A `layer` argument is an id or a name; `None` or `'Base'` is the
 raises `ValueError` for a name or id the table lacks). Modes are jitnodes' names: `'auto'`, `'replace'`, `'add'`, `'subtract'`,
 `'multiply'`, `'divide'`, `'min'`, `'max'`, `'screen'`, `'overlay'`.
 
-- `doc.anim_layers`: the table bottom first, each a dict `{id, name, mode, weight, weight_keys [(frame, weight)], muted, solo, locked}`.
-- `add_anim_layer(name='Layer', mode='auto')` returns the id; `remove_anim_layer`, `rename_anim_layer(layer, name)`,
+- `doc.anim_layers`: the table bottom first, each a dict `{id, name, mode, weight, weight_keys [(frame, weight)], muted, solo, locked,
+  colour}` (`colour` an int 0xRRGGBB: the one the editor shows the layer in, from a fixed set in order of creation unless changed).
+- `add_anim_layer(name='Layer', mode='auto')` returns the id; `add_anim_layer_above(layer, name='Layer')` adds one directly above
+  `layer` (`None` for the bottom) and makes it active, as the Anim Layers panel's + does; `remove_anim_layer`, `rename_anim_layer(layer, name)`,
   `move_anim_layer(layer, index)`, `set_anim_layer_mode`, `set_anim_layer_weight` (a key when the weight is keyed or auto-key is on),
   `key_anim_layer_weight`, `set_anim_layer_weight_keys(layer, [(frame, weight)])`, `set_anim_layer_muted / _solo / _locked(layer,
-  on=True)`. Each is one undo step (inside a script run, part of the run's one step).
+  on=True)`, `set_anim_layer_colour(layer, colour)` (`'#RRGGBB'` or an int; no step when unchanged), `duplicate_anim_layer(layer)`
+  (a copy directly above it, "Walk copy", with every parameter's animation on it; returns its id). Each is one undo step (inside a
+  script run, part of the run's one step).
+- `doc.anim_layer_keys(layer)`: every key on the layer, of every node, as `(node, param, frame, layer)` tuples (what
+  `curvy.timeline.select_keys` takes; the Anim Layers ⋯ menu's "Select keys on this layer"); none for the base.
 - `doc.active_anim_layer`: the id of the layer keys go into; set it by id or name. `doc.set_key(node, param, value)`, `key_transforms`
   and any write while `doc.auto_key` is on key the active layer; a plain write (`set_param`, `set_transform`, ...) with auto-key off goes
   to it only when the parameter is already animated there, else to the base as if there were no layers. A write the layer cannot take
   raises `RuntimeError` with the reason and changes nothing.
 - `doc.merge_anim_layer(layer)` folds it into the layer below (the base for the bottom one) and returns `{into, params, every_frame}`.
+  `doc.bake_anim_layer(layer)` merges it down step by step until the base holds it and every layer below it, one undo step; it returns
+  `{params, every_frame}` added up over the steps.
 - Keys: `doc.keys(node, param, layer=None)` and `doc.key_handles(..., layer=None)` read one layer (the base by default);
   `doc.animated_layers(node, param)` lists the layers that animate it (0 first when the base does); `doc.set_exposure(..., layer=None)`
   writes one layer. Key tuples taken by the key calls may carry the layer as a 4th element, and those returned carry it when it is not
-  the base. `curvy.timeline.rows()` rows have `layer`.
+  the base. `curvy.timeline.rows()` rows have `layer`, `layer_colour` (0 on the base) and `muted`; a keyed layer weight adds a
+  `'weights'` row ("Layer weights") and a `'weight'` row per such layer (its `layer`), shown only: their keys are not picked.
 
 ## Arranging items: `doc.arrange(items, how)`, `doc.reorder_items(order, parent=None)`
 

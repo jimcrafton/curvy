@@ -19,6 +19,51 @@ namespace curvy {
             path.close();
             return path;
         }
+
+        // A small padlock centred on (cx, cy): a shackle over a body.
+        void paintLock(BLContext& ctx, double cx, double cy, BLRgba32 colour) {
+            ctx.set_stroke_style(colour);
+            ctx.set_stroke_width(1.3);
+            BLPath shackle;
+            shackle.move_to(cx - 2.5, cy);
+            shackle.line_to(cx - 2.5, cy - 2.5);
+            shackle.arc_to(cx, cy - 2.5, 2.5, 2.5, 3.14159265358979, 3.14159265358979);
+            shackle.line_to(cx + 2.5, cy);
+            ctx.stroke_path(shackle);
+            ctx.set_fill_style(colour);
+            ctx.fill_rect(BLRect(cx - 4.0, cy - 0.5, 8.0, 5.5));
+        }
+    }
+
+    bool showEditTarget(KeyDiamond& diamond, Label* goes, const GraphDocument& document, const NodeRef& node, const std::string& name) {
+        const std::uint32_t active = document.activeAnimLayer();
+        if (active == 0 || !document.hasNode(node) || !document.node(node).hasFloat(name)) {
+            diamond.setTarget(std::nullopt);
+            if (goes != nullptr) {
+                goes->setVisible(false);
+            }
+            return false;
+        }
+        KeyDiamond::Target target;
+        target.onLayer = document.editLayerOf(node, name) == active;
+        target.colour = document.animLayerColour(active);
+        const jitnodes::AnimLayer* layer = document.findAnimLayer(active);
+        target.locked = layer != nullptr && layer->locked;
+        diamond.setTarget(target);
+        if (goes != nullptr) {
+            const Theme& theme = Theme::current();
+            std::string text = "\xE2\x86\x92 ";   // U+2192
+            if (target.onLayer) {
+                text += document.animLayerName(active) + (target.locked ? " (locked)" : "");
+                goes->setTextColor(BLRgba32(Theme::argb(target.locked ? theme.danger : target.colour)));
+            } else {
+                text += document.node(node).isAnimated(name) && !document.node(node).keyframes(name).empty() ? "Base (keyed)" : "Base";
+                goes->setTextColor(BLRgba32(Theme::argb(theme.textMuted)));
+            }
+            goes->setText(text);
+            goes->setVisible(true);
+        }
+        return true;
     }
 
     KeyDiamond::KeyDiamond() {
@@ -40,14 +85,37 @@ namespace curvy {
         style().markDirty();
     }
 
+    void KeyDiamond::setTarget(const std::optional<Target>& target) {
+        if (target == target_) {
+            return;
+        }
+        target_ = target;
+        style().markDirty();
+    }
+
     void KeyDiamond::paint(BLContext& ctx) {
         const Rect bounds = getClientBounds();
         const double cx = double(bounds.left()) + double(bounds.width()) * 0.5;
         const double cy = double(bounds.top()) + double(bounds.height()) * 0.5;
         const Theme& theme = Theme::current();
-        const BLRgba32 colour(Theme::argb(state_ == State::NotKeyed ? theme.textMuted : theme.accent));
+        BLRgba32 colour(Theme::argb(state_ == State::NotKeyed ? theme.textMuted : theme.accent));
         const BLPath outline = diamondPath(cx, cy, 4.5);
         ctx.save();
+        if (target_ && target_->onLayer && target_->locked) {
+            paintLock(ctx, cx, cy, BLRgba32(Theme::argb(theme.danger)));
+            ctx.restore();
+            return;
+        }
+        if (target_ && !target_->onLayer) {
+            ctx.set_stroke_style(BLRgba32(Theme::argb(state_ == State::NotKeyed ? theme.textMuted : theme.textPrimary, 170)));
+            ctx.set_stroke_width(1.2);
+            ctx.stroke_path(outline);
+            ctx.restore();
+            return;
+        }
+        if (target_) {
+            colour = BLRgba32(Theme::argb(target_->colour));
+        }
         if (state_ == State::OnKey) {
             ctx.set_fill_style(colour);
             ctx.fill_path(outline);

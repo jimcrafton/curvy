@@ -181,7 +181,7 @@ layer or group (group), must keep G x L:
 | AN-21 | More expression functions | tan, asin, acos, atan, atan2, radians, degrees, fmod, fract, smoothstep, fit, hsv, hsl |
 | AN-23 | Swatch ties and animated colours | an expression or keys on a tied colour row unties it (hint); tying a swatch to an animated row asks to clear the animation |
 | AN-22 | Picking references | Copy reference / Paste reference on parameter fields; transform nodes named after their shape |
-| AN-19 | Animation layers in the UI | timeline header (active layer, list with mode, weight, mute, solo, lock), rows per layer, weight curve, merge command; a mockup in `docs/mockups/` first; GUI tests |
+| AN-19 | Animation layers in the UI | timeline header (active layer, list with mode, weight, mute, solo, lock), rows per layer, weight curve, merge command; a mockup in `docs/mockups/` first; GUI tests. **Owner's decisions 2026-12-20** (`docs/mockups/animLayers.html`, end): (1) layout C, a layer chooser in the timeline bar left of Key / Auto-key (in the active layer's colour, a lock when locked) and its own right-dock panel "Anim Layers" (collapsed by default; the Animate workspace shows it, Draw hides it); (2) when the active layer is not Base, a thin frame and a badge ("Keying layer Walk (Add)") on the canvas in the layer's colour, plus the hint line, nothing for Base; (3) field marks as in the mockup: the Transform and Node panels' key diamonds say where an edit goes (filled in the layer colour + "→ Walk", hollow grey + "→ Base", a small lock when locked); (4) layer colours from a fixed set in order of creation, changeable per layer from the panel's ⋯ menu (kept in the layer table, saved). **Built 2026-12-20** (see "AN-19 as built" below) |
 
 **AN-17 as built (2026-12-20):**
 - The table is `std::vector<AnimLayer>` on the root `Network` (shared, replaced on each edit, so undo snapshots share it); the Base is
@@ -210,6 +210,30 @@ layer or group (group), must keep G x L:
 - Still on the base only, left for AN-19 or later: `setGraphExpression` writes the base's expression; the Curves view's hidden / edited
   state is per parameter (`CurveId` has no layer), so it is shared by a parameter's layer rows; the timeline's expression sampling draws
   the stacked value; an Xsheet layer column with no keys holds the typed value from the run's start.
+
+**AN-19 as built (2026-12-20):**
+- jitnodes: `AnimLayer::colour` (0xRRGGBB, 0 for none; saved, pasted, compared), `Network::setAnimLayerColour` (no dirtying, like lock)
+  and `duplicateAnimLayer` (a "<name> copy" directly above, with mode, weight and its keys, colour and mute, and every parameter's keys
+  or expression on the layer, in every network).
+- Document: `animLayerColourSet()` (eight colours; a layer takes `set[(id - 1) % 8]` when added, the Base is `kBaseLayerColour`),
+  `animLayerColour` / `setAnimLayerColour`, `addAnimLayerAbove(below, name)` (added and made active in one step), `duplicateAnimLayer`,
+  `animLayerKeys(id)` (every key on a layer, for "Select keys on this layer"), `editLayerOf(ref, name, key)` (where an edit or a key
+  would go, the field marks' question), `SketchDocument::bakeAnimLayer` (merge down to the Base in one step; `foldAnimLayer` is the merge
+  without its step). Python: `colour` in `doc.anim_layers`, `set_anim_layer_colour`, `add_anim_layer_above`, `duplicate_anim_layer`,
+  `anim_layer_keys`, `bake_anim_layer`; timeline rows have `layer_colour`, `muted` and the kinds `'weights'` / `'weight'`.
+- UI (`src/ui/timeline/`): `AnimLayerList` (the list, from `Resources/animLayerList.newui` / `animLayerRow.newui`) fills `AnimLayersPanel`
+  (right dock, id `animLayers`) and `AnimLayersCard` (the chooser's popup, on the canvas above the chooser; a press outside or Esc closes
+  it). `AnimLayersController` registers the `layers.*` commands, wires the ⋯ menu (Merge down, Bake into Base, Rename..., Duplicate layer,
+  Select keys on this layer, the eight colours), shows the chooser (`TimelineView::showLayer`), the hint ("Keying Walk"), and paints the
+  frame, the badge and a refusal's flash (1.6 s by the pointer) over the canvas. A refusal also turns the hint line the refusal colour
+  (`WorkspaceModel::sayRefused`) and logs once per message until the next edit.
+- Field marks: `KeyDiamond::setTarget` and `showEditTarget` (`keydiamond.h`) in the Transform and Node panels: a caption after the field
+  ("→ Walk", "→ Base", "→ Base (keyed)", "→ Walk (locked)"), shown only while a layer other than the Base is active.
+- Timeline: a row on a layer has its tag ("[Walk]") and keys in the layer's colour, a muted layer's rows are dimmed; a "Layer weights"
+  group after the objects with a row per keyed weight drawing its curve (0 at the bottom, 1 at the top) and its value; shown only.
+- Not done: the scrub chip's mark (the chip has no room for the caption; the Transform panel's field shows it next to the chip's
+  parameter). The Frame range panel's Auto-key toggle and the timeline bar's Auto-key button share the name `timelineAutoKey`, so the
+  GUI test turns auto-key on through the console.
 
 **Order (2026-12-20):** AN-17, AN-18, AN-19 (the feature, usable end to end); then AN-21 (cheap) and AN-23; then the rest of AN-20 and AN-22.
 AN-17 and AN-18 can be one session each; AN-19 starts with a mockup for the owner.

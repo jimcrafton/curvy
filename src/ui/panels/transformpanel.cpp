@@ -129,6 +129,11 @@ namespace curvy {
             row.caption->setText(param.caption);
             row.caption->setTextAlignment(TextAlignment::Left);
             page.scroll->addChild(row.caption);
+            row.goes = new Label();
+            row.goes->setName(std::string(part == Part::Object ? "objectXformGoes_" : "localXformGoes_") + param.name);
+            row.goes->setTextAlignment(TextAlignment::Left);
+            row.goes->setVisible(false);
+            page.scroll->addChild(row.goes);
             row.field = new TextField();
             row.field->setName(std::string(part == Part::Object ? "objectXform_" : "localXform_") + param.name);
             row.field->caret().setColor(theme.textColor());
@@ -231,12 +236,20 @@ namespace curvy {
     }
 
     void TransformPanel::showKeys(Page& page) {
+        bool targets = false;
         for (Row& row : page.rows) {
             if (page.shown) {
                 showKeyState(*row.key, document_, page.node, row.param);
+                targets = showEditTarget(*row.key, row.goes, document_, page.node, row.param) || targets;
+            } else {
+                row.goes->setVisible(false);
             }
             row.key->setVisible(page.shown && row.key->isVisible());
             colourParamField(*row.field, page.shown ? driveOf(document_, page.node, row.param) : ParamDrive::Plain);
+        }
+        if (targets != page.targets) {
+            page.targets = targets;
+            layoutParts();
         }
     }
 
@@ -315,12 +328,15 @@ namespace curvy {
             buttonRow(page.zero, page.shown);
             buttonRow(page.offsetButtons, page.shown && page.hasOffset);
             constexpr float keyWidth = KeyDiamond::kWidth + 2.0f;
+            const float goesWidth = page.targets ? kEditTargetWidth + 4.0f : 0.0f;
             for (Row& row : page.rows) {
                 row.caption->setVisible(page.shown);
                 row.field->setVisible(page.shown);
                 row.key->setBounds(Rect(kPad, y, KeyDiamond::kWidth, kLine - 4.0f));
                 row.caption->setBounds(Rect(kPad + keyWidth, y, kLabelWidth, kLine));
-                row.field->setBounds(Rect(kPad + keyWidth + kLabelWidth, y, (std::max)(width - keyWidth - kLabelWidth, 40.0f), kLine - 4.0f));
+                const float fieldWidth = (std::max)(width - keyWidth - kLabelWidth - goesWidth, 40.0f);
+                row.field->setBounds(Rect(kPad + keyWidth + kLabelWidth, y, fieldWidth, kLine - 4.0f));
+                row.goes->setBounds(Rect(kPad + keyWidth + kLabelWidth + fieldWidth + 4.0f, y, kEditTargetWidth, kLine));
                 y += kLine;
             }
             page.contentHeight = y + kPad;

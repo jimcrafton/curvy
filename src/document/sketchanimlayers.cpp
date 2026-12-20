@@ -46,6 +46,40 @@ namespace curvy {
     }
 
     SketchDocument::MergeResult SketchDocument::mergeAnimLayer(std::uint32_t id) {
+        const std::string name = animLayerName(id);
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        MergeResult result;
+        try {
+            result = foldAnimLayer(id);
+        } catch (...) {
+            restoreGraph(before);
+            throw;
+        }
+        commitGraphEdit(before, "Merge Layer " + name);
+        return result;
+    }
+
+    SketchDocument::MergeResult SketchDocument::bakeAnimLayer(std::uint32_t id) {
+        const std::string name = animLayerName(id);
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        MergeResult total;
+        try {
+            std::uint32_t layer = id;
+            do {
+                const MergeResult step = foldAnimLayer(layer);
+                total.params += step.params;
+                total.everyFrame += step.everyFrame;
+                layer = step.into;
+            } while (layer != 0);
+        } catch (...) {
+            restoreGraph(before);
+            throw;
+        }
+        commitGraphEdit(before, "Bake Layer " + name + " into Base");
+        return total;
+    }
+
+    SketchDocument::MergeResult SketchDocument::foldAnimLayer(std::uint32_t id) {
         jitnodes::Network& root = network();
         const jitnodes::AnimLayer* found = root.findAnimLayer(id);
         if (found == nullptr) {
@@ -229,29 +263,22 @@ namespace curvy {
         MergeResult result;
         result.into = into;
         const bool wasActive = root.activeAnimLayer() == id;
-        const jitnodes::GraphSnapshot before = snapshotGraph();
-        try {
-            for (Folded& fold : folded) {
-                jitnodes::Node& n = fold.net->node(fold.id);
-                if (into == 0 && !n.expression(fold.name).empty()) {
-                    n.setExpression(fold.name, "");
-                }
-                jitnodes::sortKeyframes(fold.keys);
-                setKeysOnLayer(n, fold.name, into, std::move(fold.keys));
-                n.clearLayerAnimation(fold.name, id);
-                fold.net->markDirty(fold.id);
-                ++result.params;
-                result.everyFrame += fold.everyFrame ? 1 : 0;
+        for (Folded& fold : folded) {
+            jitnodes::Node& n = fold.net->node(fold.id);
+            if (into == 0 && !n.expression(fold.name).empty()) {
+                n.setExpression(fold.name, "");
             }
-            root.removeAnimLayer(id);
-            if (wasActive) {
-                root.setActiveAnimLayer(into);
-            }
-        } catch (...) {
-            restoreGraph(before);
-            throw;
+            jitnodes::sortKeyframes(fold.keys);
+            setKeysOnLayer(n, fold.name, into, std::move(fold.keys));
+            n.clearLayerAnimation(fold.name, id);
+            fold.net->markDirty(fold.id);
+            ++result.params;
+            result.everyFrame += fold.everyFrame ? 1 : 0;
         }
-        commitGraphEdit(before, "Merge Layer " + upper.name);
+        root.removeAnimLayer(id);
+        if (wasActive) {
+            root.setActiveAnimLayer(into);
+        }
         return result;
     }
 

@@ -251,6 +251,16 @@ namespace curvy {
         afterEdit(*this, description);
     }
 
+    const std::vector<std::uint32_t>& animLayerColourSet() {
+        static const std::vector<std::uint32_t> set = {0x5AB0F0, 0x9CCC65, 0xE57373, 0xFFB74D, 0xBA68C8, 0x4DD0E1, 0xF06292, 0xDCE775};
+        return set;
+    }
+
+    std::uint32_t defaultAnimLayerColour(std::uint32_t id) {
+        const std::vector<std::uint32_t>& set = animLayerColourSet();
+        return set[(id == 0 ? 0 : id - 1) % set.size()];
+    }
+
     const std::vector<jitnodes::Keyframe>& keysOnLayer(const jitnodes::Node& node, const std::string& name, std::uint32_t layer) {
         return layer == 0 ? node.keyframes(name) : node.layerKeyframes(name, layer);
     }
@@ -324,16 +334,18 @@ namespace curvy {
         // Where a write of `wanted` goes and the value that makes the parameter show it; the reason when it cannot. A key (`keyLayer`: an
         // explicit key or auto-key) goes to the active layer of `root`'s table; a plain write goes there only when the parameter is
         // already animated on it, else to the base.
+        std::uint32_t writeLayer(const jitnodes::Network& root, const jitnodes::Node& node, const std::string& name, bool keyLayer) {
+            const std::uint32_t layer = root.activeAnimLayer();
+            if (layer != 0 && !keyLayer && node.layerKeyframes(name, layer).empty() && node.layerExpression(name, layer).empty()) {
+                return 0;
+            }
+            return layer;
+        }
+
         std::string layerWrite(jitnodes::Network& root, jitnodes::Network& net, jitnodes::NodeId id, const std::string& name, float wanted, double time,
                                bool keyLayer, std::uint32_t& layer, float& value) {
-            layer = root.activeAnimLayer();
+            layer = writeLayer(root, net.node(id), name, keyLayer);
             value = wanted;
-            if (layer != 0 && !keyLayer) {
-                const jitnodes::Node& node = net.node(id);
-                if (node.layerKeyframes(name, layer).empty() && node.layerExpression(name, layer).empty()) {
-                    layer = 0;
-                }
-            }
             if (root.animLayers().empty()) {
                 return {};
             }
@@ -398,6 +410,10 @@ namespace curvy {
             refuseLayerWrite(why);
         }
         writeFloat(net, ref.id, name, layered, network_->time(), autoKey_, layer);
+    }
+
+    std::uint32_t GraphDocument::editLayerOf(const NodeRef& ref, const std::string& name, bool key) const {
+        return writeLayer(*network_, node(ref), name, key || autoKey_);
     }
 
     std::string GraphDocument::refuseGraphFloat(const NodeRef& ref, const std::string& name, float value) {
@@ -1200,8 +1216,82 @@ namespace curvy {
 
     std::uint32_t GraphDocument::addAnimLayer(const std::string& name, jitnodes::AnimLayerMode mode) {
         std::uint32_t id = 0;
-        editAnimLayers("Add Animation Layer", [&](jitnodes::Network& net) { id = net.addAnimLayer(name, mode); });
+        editAnimLayers("Add Animation Layer", [&](jitnodes::Network& net) {
+            id = net.addAnimLayer(name, mode);
+            net.setAnimLayerColour(id, defaultAnimLayerColour(id));
+        });
         return id;
+    }
+
+    std::uint32_t GraphDocument::addAnimLayerAbove(std::uint32_t below, const std::string& name) {
+        if (below != 0) {
+            animLayerName(below);   // throws for an id not in the table
+        }
+        std::uint32_t id = 0;
+        editAnimLayers("Add Animation Layer", [&](jitnodes::Network& net) {
+            id = net.addAnimLayer(name);
+            net.setAnimLayerColour(id, defaultAnimLayerColour(id));
+            const std::vector<jitnodes::AnimLayer>& table = net.animLayers();
+            const auto at = std::find_if(table.begin(), table.end(), [below](const jitnodes::AnimLayer& layer) { return layer.id == below; });
+            net.moveAnimLayer(id, below == 0 ? 0 : int(at - table.begin()) + 1);
+            net.setActiveAnimLayer(id);
+        });
+        return id;
+    }
+
+    std::uint32_t GraphDocument::duplicateAnimLayer(std::uint32_t id) {
+        std::uint32_t copy = 0;
+        editAnimLayers("Duplicate Layer " + animLayerName(id), [&](jitnodes::Network& net) {
+            copy = net.duplicateAnimLayer(id);
+            net.setAnimLayerColour(copy, defaultAnimLayerColour(copy));
+        });
+        return copy;
+    }
+
+    std::uint32_t GraphDocument::animLayerColour(std::uint32_t id) const {
+        if (id == 0) {
+            return kBaseLayerColour;
+        }
+        const jitnodes::AnimLayer* layer = network_->findAnimLayer(id);
+        if (layer == nullptr) {
+            throw std::runtime_error("no animation layer with id " + std::to_string(id));
+        }
+        return layer->colour != 0 ? layer->colour : defaultAnimLayerColour(id);
+    }
+
+    void GraphDocument::setAnimLayerColour(std::uint32_t id, std::uint32_t colour) {
+        const jitnodes::AnimLayer* layer = network_->findAnimLayer(id);
+        if (layer != nullptr && layer->colour == (colour & 0xFFFFFFu)) {
+            return;
+        }
+        editAnimLayers("Layer Colour " + animLayerName(id), [&](jitnodes::Network& net) { net.setAnimLayerColour(id, colour); });
+    }
+
+    std::vector<KeyRef> GraphDocument::animLayerKeys(std::uint32_t id) const {
+        animLayerName(id);   // throws for an id not in the table
+        std::vector<KeyRef> keys;
+        std::vector<jitnodes::NodeId> path;
+        const std::function<void(const jitnodes::Network&)> collect = [&](const jitnodes::Network& net) {
+            const std::uint32_t scope = scopeOf(path);
+            for (const jitnodes::NodeId nodeId : net.nodeIds()) {
+                const jitnodes::Node& n = net.node(nodeId);
+                if (id != 0 && n.usesAnimLayer(id)) {
+                    for (const std::string& param : n.floatNames()) {
+                        for (const jitnodes::Keyframe& key : n.layerKeyframes(param, id)) {
+                            keys.push_back(KeyRef{NodeRef(scope, nodeId), param, key.time, id});
+                        }
+                    }
+                }
+                if (const jitnodes::Network* child = n.childNetwork()) {
+                    path.push_back(nodeId);
+                    collect(*child);
+                    path.pop_back();
+                }
+            }
+        };
+        collect(*network_);
+        std::sort(keys.begin(), keys.end());
+        return keys;
     }
 
     void GraphDocument::removeAnimLayer(std::uint32_t id) {

@@ -436,6 +436,10 @@ namespace curvy {
         // either layer is locked or does not apply (muted, or another layer is soloed), the layer below cannot take a value (its weight is
         // 0 at a frame, its mode cannot reach the value), or the animation spans too many frames to check.
         MergeResult mergeAnimLayer(std::uint32_t id);
+        // AN-19: merges the layer down step by step (into the one below, that into the next, ...) until the Base holds the result of it
+        // and of every layer below it, as one undo step ("Bake Layer <name> into Base"); the counts add up the steps. Refused as
+        // mergeAnimLayer refuses any step (nothing changed).
+        MergeResult bakeAnimLayer(std::uint32_t id);
 
         // Adds a filled circle (a circle node into a fill node, in a shape object wired into the object's merge on top of what is there) as one
         // undo step; returns the fill.
@@ -700,6 +704,8 @@ namespace curvy {
         bool writeToFile(const std::string& path) override;
 
     private:
+        // mergeAnimLayer's work without its undo step; throws (leaving the graph part-changed: the caller restores it) when refused.
+        MergeResult foldAnimLayer(std::uint32_t id);
         NodeRef relabelObject(const NodeRef& node, const std::string& text, bool rename);
         // The item is locked, or a layer or group it is in is.
         bool lockedWithin(const NodeRef& item);

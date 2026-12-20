@@ -819,6 +819,11 @@ namespace curvy {
             return SyncReturn::Handled;
         };
         viewport_->addChild(row.choice);
+        row.goes = new Label();
+        row.goes->setName("nodeGoes" + std::to_string(index));
+        row.goes->setTextAlignment(TextAlignment::Left);
+        row.goes->setVisible(false);
+        viewport_->addChild(row.goes);
         row.scrubKey = new TextField();
         row.scrubKey->setName("nodeScrubKey" + std::to_string(index));
         row.scrubKey->setPlaceholder("key");
@@ -931,12 +936,22 @@ namespace curvy {
     }
 
     void NodePanel::fillRow(std::size_t index) {
+        const bool goesWasShown = rows_[index].goes->isVisible();
+        fillRowParts(index);
+        if (rows_[index].goes->isVisible() != goesWasShown) {
+            layoutRows();
+        }
+    }
+
+    void NodePanel::fillRowParts(std::size_t index) {
         Row& row = rows_[index];
         const bool used = index < entries_.size() && node_.valid() && graph().hasNode(node_);
         if (used && paramDraggable(index)) {
             showKeyState(*row.key, graph(), node_, entries_[index].name);
+            showEditTarget(*row.key, row.goes, graph(), node_, entries_[index].name);
         } else {
             row.key->setVisible(false);
+            row.goes->setVisible(false);
         }
         row.caption->setVisible(used);
         row.field->setVisible(used);
@@ -1036,6 +1051,11 @@ namespace curvy {
             if (row.scrubKey->isVisible()) {
                 right -= kScrubKeyWidth;
                 row.scrubKey->setBounds(Rect(right, y + 2.0f, kScrubKeyWidth, 20.0f));
+                right -= 4.0f;
+            }
+            if (row.goes->isVisible()) {
+                right -= kEditTargetWidth;
+                row.goes->setBounds(Rect(right, y + 3.0f, kEditTargetWidth, 18.0f));
                 right -= 4.0f;
             }
             row.key->setBounds(Rect(margin, y + 2.0f, KeyDiamond::kWidth, 20.0f));

@@ -178,6 +178,17 @@
     <li>Canvas cue for an active layer: the coloured frame and badge, the badge only, or the hint line only.</li>
     <li>Diamond for "this field is not on the active layer, an edit goes to Base": a hollow diamond in grey, as shown, or the field's caption marked "Base".</li>
     <li>Layer colours: picked from a fixed set in order of creation, as shown, or chosen per layer.</li></ol></div>
+
+  <div class="q"><b>Owner's decisions (2026-12-20)</b><ol>
+    <li>Layout <b>C</b>: a layer chooser in the timeline bar (left of Key / Auto-key, in the active layer's colour, a lock when locked) and its own
+      right-dock panel "Anim Layers" (collapsed by default; the Animate workspace shows it, Draw hides it).</li>
+    <li>Canvas cue when the active layer is not Base: the thin frame and the badge ("Keying layer Walk (Add)") in the layer's colour, plus the hint
+      line. Nothing when Base is active.</li>
+    <li>Field marks as in this mockup: the Transform and Node panels' key diamonds say where an edit goes (filled in the layer colour + "→ Walk",
+      hollow grey + "→ Base", a small lock when the layer is locked).</li>
+    <li>Layer colours: from a fixed set in order of creation, changeable per layer from the panel's ⋯ menu (kept in the layer table, saved).</li></ol>
+    The panel and the chooser's popup as built: <code>animLayersPanel.html</code> (static), <code>animLayerList.html</code> and
+    <code>animLayerRow.html</code> (converted to <code>Resources/animLayerList.newui</code> and <code>animLayerRow.newui</code>).</div>
 </div>
 
 <script>
