@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <stdexcept>
+#include <tuple>
 
 namespace curvy {
 
@@ -250,26 +251,64 @@ namespace curvy {
         afterEdit(*this, description);
     }
 
+    const std::vector<jitnodes::Keyframe>& keysOnLayer(const jitnodes::Node& node, const std::string& name, std::uint32_t layer) {
+        return layer == 0 ? node.keyframes(name) : node.layerKeyframes(name, layer);
+    }
+
+    const std::string& expressionOnLayer(const jitnodes::Node& node, const std::string& name, std::uint32_t layer) {
+        return layer == 0 ? node.expression(name) : node.layerExpression(name, layer);
+    }
+
+    void setKeysOnLayer(jitnodes::Node& node, const std::string& name, std::uint32_t layer, std::vector<jitnodes::Keyframe> keys) {
+        if (layer == 0) {
+            node.setKeyframes(name, std::move(keys));
+        } else {
+            node.setLayerKeyframes(name, layer, std::move(keys));
+        }
+    }
+
+    std::vector<std::uint32_t> animatedLayersOf(const jitnodes::Network& network, const jitnodes::Node& node, const std::string& name) {
+        std::vector<std::uint32_t> layers;
+        if (!node.keyframes(name).empty() || !node.expression(name).empty()) {
+            layers.push_back(0);
+        }
+        const std::vector<std::uint32_t> own = node.animLayersOf(name);
+        for (const jitnodes::AnimLayer& layer : network.animLayers()) {
+            if (std::find(own.begin(), own.end(), layer.id) != own.end()) {
+                layers.push_back(layer.id);
+            }
+        }
+        return layers;
+    }
+
     namespace {
         constexpr double kKeyTolerance = 1e-6;
 
-        void putKey(jitnodes::Node& node, const std::string& name, double time, float value) {
-            std::vector<jitnodes::Keyframe> keys = node.keyframes(name);
+        void putKey(jitnodes::Node& node, const std::string& name, double time, float value, std::uint32_t layer = 0) {
+            std::vector<jitnodes::Keyframe> keys = keysOnLayer(node, name, layer);
             for (jitnodes::Keyframe& key : keys) {
                 if (std::abs(key.time - time) < kKeyTolerance) {
                     key.value = value;
-                    node.setKeyframes(name, std::move(keys));
+                    setKeysOnLayer(node, name, layer, std::move(keys));
                     return;
                 }
             }
             keys.push_back({time, value, jitnodes::KeyInterp::linear});
-            node.setKeyframes(name, std::move(keys));
+            jitnodes::sortKeyframes(keys);
+            setKeysOnLayer(node, name, layer, std::move(keys));
         }
 
-        // A number written to a parameter an expression drives replaces the expression (as the jitnodes editor does). A keyed parameter
-        // takes an edit as a key at the current time, and so does any other while auto-key is on; otherwise the edit is its stored value.
-        void writeFloat(jitnodes::Network& network, jitnodes::NodeId id, const std::string& name, float value, double time, bool autoKey) {
+        // On the base: a number written to a parameter an expression drives replaces the expression (as the jitnodes editor does). A keyed
+        // parameter takes an edit as a key at the current time, and so does any other while auto-key is on; otherwise the edit is its
+        // stored value. On an animation layer the write is always a key (which replaces an expression there).
+        void writeFloat(jitnodes::Network& network, jitnodes::NodeId id, const std::string& name, float value, double time, bool autoKey,
+                        std::uint32_t layer) {
             jitnodes::Node& node = network.node(id);
+            if (layer != 0) {
+                putKey(node, name, time, value, layer);
+                network.markDirty(id);
+                return;
+            }
             if (!node.expression(name).empty()) {
                 node.setExpression(name, "");
             }
@@ -282,6 +321,28 @@ namespace curvy {
             network.markDirty(id);
         }
 
+        // Where a write of `wanted` goes (the active layer of `root`'s table) and the value that makes the parameter show it; the reason
+        // when it cannot.
+        std::string layerWrite(jitnodes::Network& root, jitnodes::Network& net, jitnodes::NodeId id, const std::string& name, float wanted, double time,
+                               std::uint32_t& layer, float& value) {
+            layer = root.activeAnimLayer();
+            value = wanted;
+            if (root.animLayers().empty()) {
+                return {};
+            }
+            const jitnodes::AnimLayer* target = layer != 0 ? root.findAnimLayer(layer) : nullptr;
+            const std::string what = net.node(id).name() + " " + name + " cannot be set on " +
+                                     (target != nullptr ? "layer '" + target->name + "'" : std::string("the base")) + ": ";
+            if (target != nullptr && target->locked) {
+                return what + "the layer is locked";
+            }
+            std::string why;
+            if (!net.layerValueFor(id, name, layer, wanted, time, value, why)) {
+                return what + why;
+            }
+            return {};
+        }
+
         const jitnodes::Keyframe* keyAt(const std::vector<jitnodes::Keyframe>& keys, double time) {
             for (const jitnodes::Keyframe& key : keys) {
                 if (std::abs(key.time - time) < kKeyTolerance) {
@@ -291,32 +352,73 @@ namespace curvy {
             return nullptr;
         }
 
-        // The key at `time` goes; the last one leaves the parameter a plain number at the value it had.
-        bool dropKey(jitnodes::Node& node, const std::string& name, double time) {
-            std::vector<jitnodes::Keyframe> keys = node.keyframes(name);
+        // The key at `time` goes; the base's last one leaves the parameter a plain number at the value it had, a layer's last one takes
+        // the parameter off that layer.
+        bool dropKey(jitnodes::Node& node, const std::string& name, double time, std::uint32_t layer = 0) {
+            std::vector<jitnodes::Keyframe> keys = keysOnLayer(node, name, layer);
             const auto at = std::find_if(keys.begin(), keys.end(), [&](const jitnodes::Keyframe& key) { return std::abs(key.time - time) < kKeyTolerance; });
             if (at == keys.end()) {
                 return false;
             }
             keys.erase(at);
-            if (keys.empty()) {
+            if (keys.empty() && layer == 0) {
                 const float held = jitnodes::evaluateKeyframes(node.keyframes(name), time);
-                node.clearAnimation(name);
+                node.setKeyframes(name, {});
                 node.setFloat(name, held);
             } else {
-                node.setKeyframes(name, std::move(keys));
+                setKeysOnLayer(node, name, layer, std::move(keys));
             }
             return true;
         }
     }
 
-    void GraphDocument::setGraphFloatLive(const NodeRef& ref, const std::string& name, float value) {
-        writeGraphFloat(ref, name, value);
+    bool GraphDocument::setGraphFloatLive(const NodeRef& ref, const std::string& name, float value) {
+        try {
+            writeGraphFloat(ref, name, value);
+        } catch (const LayerRefusal&) {
+            return false;
+        }
         graphChanged();
+        return true;
     }
 
     void GraphDocument::writeGraphFloat(const NodeRef& ref, const std::string& name, float value) {
-        writeFloat(networkOf(ref.scope), ref.id, name, value, network_->time(), autoKey_);
+        jitnodes::Network& net = networkOf(ref.scope);
+        std::uint32_t layer = 0;
+        float layered = value;
+        const std::string why = layerWrite(*network_, net, ref.id, name, value, network_->time(), layer, layered);
+        if (!why.empty()) {
+            refuseLayerWrite(why);
+        }
+        writeFloat(net, ref.id, name, layered, network_->time(), autoKey_, layer);
+    }
+
+    std::string GraphDocument::refuseGraphFloat(const NodeRef& ref, const std::string& name, float value) {
+        std::uint32_t layer = 0;
+        float layered = value;
+        return layerWrite(*network_, networkOf(ref.scope), ref.id, name, value, network_->time(), layer, layered);
+    }
+
+    void GraphDocument::refuseLayerWrite(const std::string& message) {
+        onLayerRefused(*this, message);
+        throw LayerRefusal(message);
+    }
+
+    void GraphDocument::refuseLockedLayers(const std::vector<std::uint32_t>& layers) {
+        for (const std::uint32_t id : layers) {
+            const jitnodes::AnimLayer* layer = id != 0 ? network_->findAnimLayer(id) : nullptr;
+            if (layer != nullptr && layer->locked) {
+                refuseLayerWrite("layer '" + layer->name + "' is locked: it takes no keys");
+            }
+        }
+    }
+
+    void GraphDocument::refuseLockedKeys(const std::vector<KeyRef>& keys) {
+        std::vector<std::uint32_t> layers;
+        for (const KeyRef& key : keys) {
+            layers.push_back(key.layer);
+        }
+        refuseLockedLayers(layers);
     }
 
     std::size_t GraphDocument::keyGraphParams(const std::vector<ParamRef>& params, const std::string& description) {
@@ -330,26 +432,54 @@ namespace curvy {
 
     std::size_t GraphDocument::keyGraphParamsLive(const std::vector<ParamRef>& params) {
         const double time = network_->time();
-        std::size_t keyed = 0;
-        for (const auto& [ref, name] : params) {
+        const std::uint32_t layer = network_->activeAnimLayer();
+        // The value each key keeps the parameter at: the base's own value on the base; on a layer the layer's own value where it has keys,
+        // else the value that leaves what the parameter shows as it is. All are worked out before anything is written.
+        std::vector<std::pair<std::size_t, float>> keys;
+        for (std::size_t i = 0; i < params.size(); ++i) {
+            const auto& [ref, name] = params[i];
             jitnodes::Network& net = networkOf(ref.scope);
-            jitnodes::Node& node = net.node(ref.id);
-            if (!node.expression(name).empty() || keyAt(node.keyframes(name), time) != nullptr) {
+            const jitnodes::Node& node = net.node(ref.id);
+            const std::vector<jitnodes::Keyframe>& own = keysOnLayer(node, name, layer);
+            if (!expressionOnLayer(node, name, layer).empty() || keyAt(own, time) != nullptr) {
                 continue;
             }
-            putKey(node, name, time, net.paramValue(ref.id, name));
-            net.markDirty(ref.id);
-            ++keyed;
+            refuseLockedLayers({layer});
+            float value = 0.0f;
+            if (layer == 0) {
+                value = net.paramValueBelowLayer(ref.id, name, 0, time);
+            } else if (!own.empty()) {
+                value = jitnodes::evaluateKeyframes(own, time);
+            } else {
+                std::uint32_t into = 0;
+                const std::string why = layerWrite(*network_, net, ref.id, name, net.paramValue(ref.id, name), time, into, value);
+                if (!why.empty()) {
+                    refuseLayerWrite(why);
+                }
+            }
+            keys.emplace_back(i, value);
         }
-        return keyed;
+        for (const auto& [index, value] : keys) {
+            const auto& [ref, name] = params[index];
+            jitnodes::Network& net = networkOf(ref.scope);
+            putKey(net.node(ref.id), name, time, value, layer);
+            net.markDirty(ref.id);
+        }
+        return keys.size();
     }
 
     std::size_t GraphDocument::removeGraphKeys(const std::vector<ParamRef>& params, const std::string& description) {
+        const std::uint32_t layer = network_->activeAnimLayer();
+        for (const auto& [ref, name] : params) {
+            if (keyAt(keysOnLayer(node(ref), name, layer), network_->time()) != nullptr) {
+                refuseLockedLayers({layer});
+            }
+        }
         const jitnodes::GraphSnapshot before = snapshotGraph();
         std::size_t removed = 0;
         for (const auto& [ref, name] : params) {
             jitnodes::Network& net = networkOf(ref.scope);
-            if (dropKey(net.node(ref.id), name, network_->time())) {
+            if (dropKey(net.node(ref.id), name, network_->time(), layer)) {
                 net.markDirty(ref.id);
                 ++removed;
             }
@@ -469,18 +599,25 @@ namespace curvy {
         return result;
     }
 
-    bool GraphDocument::setGraphExposure(const NodeRef& ref, const std::string& name, int first, int last, float value, bool held, const std::string& description) {
+    bool GraphDocument::setGraphExposure(const NodeRef& ref, const std::string& name, int first, int last, float value, bool held, const std::string& description,
+                                         std::uint32_t layer) {
         jitnodes::Network& net = networkOf(ref.scope);
         jitnodes::Node& node = net.node(ref.id);
         if (!node.hasFloat(name)) {
             throw std::invalid_argument("the node has no number parameter '" + name + "'");
         }
+        if (layer != 0 && network_->findAnimLayer(layer) == nullptr) {
+            throw std::runtime_error("no animation layer with id " + std::to_string(layer));
+        }
+        refuseLockedLayers({layer});
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        std::vector<jitnodes::Keyframe> keys = exposeKeyframes(node.keyframes(name), network_->fps(), first, last, value, held, node.baseFloat(name));
-        if (!node.expression(name).empty()) {
+        // A layer without keys holds the value after the run (it did nothing before, so there is no value of its own to go back to).
+        const float plain = layer == 0 ? node.baseFloat(name) : value;
+        std::vector<jitnodes::Keyframe> keys = exposeKeyframes(keysOnLayer(node, name, layer), network_->fps(), first, last, value, held, plain);
+        if (layer == 0 && !node.expression(name).empty()) {
             node.setExpression(name, "");
         }
-        node.setKeyframes(name, std::move(keys));
+        setKeysOnLayer(node, name, layer, std::move(keys));
         net.markDirty(ref.id);
         graphChanged();
         const std::size_t depth = undoStack_.depth();
@@ -488,35 +625,38 @@ namespace curvy {
         return undoStack_.depth() != depth;
     }
 
-    void GraphDocument::setGraphKeyframesLive(const NodeRef& ref, const std::string& name, std::vector<jitnodes::Keyframe> keys) {
+    void GraphDocument::setGraphKeyframesLive(const NodeRef& ref, const std::string& name, std::vector<jitnodes::Keyframe> keys, std::uint32_t layer) {
+        refuseLockedLayers({layer});
         jitnodes::Network& net = networkOf(ref.scope);
-        net.node(ref.id).setKeyframes(name, std::move(keys));
+        setKeysOnLayer(net.node(ref.id), name, layer, std::move(keys));
         net.markDirty(ref.id);
         graphChanged();
     }
 
     std::vector<KeyRef> GraphDocument::retimeGraphKeys(const std::vector<KeyRef>& keys, double offset, double factor, double pivot,
                                                        const std::string& description) {
+        refuseLockedKeys(keys);
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        std::map<std::pair<NodeRef, std::string>, std::vector<std::size_t>> byParam;
+        std::map<std::tuple<NodeRef, std::string, std::uint32_t>, std::vector<std::size_t>> byParam;
         for (std::size_t i = 0; i < keys.size(); ++i) {
-            byParam[{keys[i].node, keys[i].param}].push_back(i);
+            byParam[{keys[i].node, keys[i].param, keys[i].layer}].push_back(i);
         }
         std::vector<KeyRef> result = keys;
         const double fps = network_->fps();
         for (const auto& [param, indices] : byParam) {
-            if (!hasNode(param.first)) {
+            const auto& [ref, name, layer] = param;
+            if (!hasNode(ref)) {
                 continue;
             }
-            jitnodes::Network& net = networkOf(param.first.scope);
-            jitnodes::Node& node = net.node(param.first.id);
+            jitnodes::Network& net = networkOf(ref.scope);
+            jitnodes::Node& node = net.node(ref.id);
             std::vector<double> moving;
             for (std::size_t index : indices) {
                 moving.push_back(keys[index].time);
             }
             std::vector<double> moved;
-            node.setKeyframes(param.second, retimeKeyframes(node.keyframes(param.second), moving, offset, factor, pivot, fps, &moved));
-            net.markDirty(param.first.id);
+            setKeysOnLayer(node, name, layer, retimeKeyframes(keysOnLayer(node, name, layer), moving, offset, factor, pivot, fps, &moved));
+            net.markDirty(ref.id);
             for (std::size_t i = 0; i < indices.size(); ++i) {
                 result[indices[i]].time = moved[i];
             }
@@ -526,6 +666,7 @@ namespace curvy {
     }
 
     std::size_t GraphDocument::deleteGraphKeys(const std::vector<KeyRef>& keys, const std::string& description) {
+        refuseLockedKeys(keys);
         const jitnodes::GraphSnapshot before = snapshotGraph();
         std::size_t removed = 0;
         for (const KeyRef& key : keys) {
@@ -533,7 +674,7 @@ namespace curvy {
                 continue;
             }
             jitnodes::Network& net = networkOf(key.node.scope);
-            if (dropKey(net.node(key.node.id), key.param, key.time)) {
+            if (dropKey(net.node(key.node.id), key.param, key.time, key.layer)) {
                 net.markDirty(key.node.id);
                 ++removed;
             }
@@ -546,6 +687,7 @@ namespace curvy {
 
     std::size_t GraphDocument::editGraphKeys(const std::vector<KeyRef>& keys, const std::string& description,
                                              const std::function<bool(std::vector<jitnodes::Keyframe>&, std::size_t)>& edit) {
+        refuseLockedKeys(keys);
         const jitnodes::GraphSnapshot before = snapshotGraph();
         std::size_t changed = 0;
         for (const KeyRef& ref : keys) {
@@ -554,10 +696,10 @@ namespace curvy {
             }
             jitnodes::Network& net = networkOf(ref.node.scope);
             jitnodes::Node& node = net.node(ref.node.id);
-            std::vector<jitnodes::Keyframe> list = node.keyframes(ref.param);
+            std::vector<jitnodes::Keyframe> list = keysOnLayer(node, ref.param, ref.layer);
             const auto at = std::find_if(list.begin(), list.end(), [&ref](const jitnodes::Keyframe& key) { return std::abs(key.time - ref.time) < kKeyTolerance; });
             if (at != list.end() && edit(list, std::size_t(at - list.begin()))) {
-                node.setKeyframes(ref.param, std::move(list));
+                setKeysOnLayer(node, ref.param, ref.layer, std::move(list));
                 net.markDirty(ref.node.id);
                 ++changed;
             }
@@ -636,10 +778,10 @@ namespace curvy {
             if (!hasNode(ref.node)) {
                 continue;
             }
-            const jitnodes::Keyframe* key = keyAt(node(ref.node).keyframes(ref.param), ref.time);
+            const jitnodes::Keyframe* key = keyAt(keysOnLayer(node(ref.node), ref.param, ref.layer), ref.time);
             if (key != nullptr) {
                 copies.push_back(KeyCopy{ref.node, ref.param, key->time, key->value, key->interp, key->tangent, key->inSlope, key->inInfluence,
-                                         key->outSlope, key->outInfluence});
+                                         key->outSlope, key->outInfluence, ref.layer});
             }
         }
         if (copies.empty()) {
@@ -654,6 +796,15 @@ namespace curvy {
     }
 
     std::vector<KeyRef> GraphDocument::pasteGraphKeys(const std::vector<KeyCopy>& keys, double at, const std::string& description) {
+        // A key goes back on the layer it came from; when that layer is gone, on the active one.
+        const auto layerOf = [this](const KeyCopy& copy) {
+            return copy.layer == 0 || network_->findAnimLayer(copy.layer) != nullptr ? copy.layer : network_->activeAnimLayer();
+        };
+        std::vector<std::uint32_t> layers;
+        for (const KeyCopy& copy : keys) {
+            layers.push_back(layerOf(copy));
+        }
+        refuseLockedLayers(layers);
         const jitnodes::GraphSnapshot before = snapshotGraph();
         const double fps = network_->fps();
         std::vector<KeyRef> pasted;
@@ -661,14 +812,15 @@ namespace curvy {
             if (!hasNode(copy.node)) {
                 continue;
             }
+            const std::uint32_t layer = layerOf(copy);
             jitnodes::Network& net = networkOf(copy.node.scope);
             jitnodes::Node& target = net.node(copy.node.id);
-            if (!target.expression(copy.param).empty()) {
+            if (!expressionOnLayer(target, copy.param, layer).empty()) {
                 continue;
             }
             const double time = std::round((at + copy.offset) * fps) / fps;
-            putKey(target, copy.param, time, copy.value);
-            std::vector<jitnodes::Keyframe> list = target.keyframes(copy.param);
+            putKey(target, copy.param, time, copy.value, layer);
+            std::vector<jitnodes::Keyframe> list = keysOnLayer(target, copy.param, layer);
             for (jitnodes::Keyframe& key : list) {
                 if (std::abs(key.time - time) < kKeyTolerance) {
                     key.interp = copy.interp;
@@ -679,9 +831,9 @@ namespace curvy {
                     key.outInfluence = copy.outInfluence;
                 }
             }
-            target.setKeyframes(copy.param, std::move(list));
+            setKeysOnLayer(target, copy.param, layer, std::move(list));
             net.markDirty(copy.node.id);
-            pasted.push_back(KeyRef{copy.node, copy.param, time});
+            pasted.push_back(KeyRef{copy.node, copy.param, time, layer});
         }
         if (!pasted.empty()) {
             commitGraphEdit(before, description);
@@ -712,9 +864,15 @@ namespace curvy {
     }
 
     void GraphDocument::setGraphKey(const NodeRef& ref, const std::string& name, float value) {
-        const jitnodes::GraphSnapshot before = snapshotGraph();
         jitnodes::Network& net = networkOf(ref.scope);
-        putKey(net.node(ref.id), name, network_->time(), value);
+        std::uint32_t layer = 0;
+        float layered = value;
+        const std::string why = layerWrite(*network_, net, ref.id, name, value, network_->time(), layer, layered);
+        if (!why.empty()) {
+            refuseLayerWrite(why);
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        putKey(net.node(ref.id), name, network_->time(), layered, layer);
         net.markDirty(ref.id);
         commitGraphEdit(before, "Set Key " + name);
     }
@@ -724,7 +882,7 @@ namespace curvy {
     }
 
     bool GraphDocument::hasKeyAtTime(const NodeRef& ref, const std::string& name) const {
-        return keyAt(node(ref).keyframes(name), network_->time()) != nullptr;
+        return keyAt(keysOnLayer(node(ref), name, network_->activeAnimLayer()), network_->time()) != nullptr;
     }
 
     void GraphDocument::toggleGraphKey(const NodeRef& ref, const std::string& name) {
@@ -993,16 +1151,112 @@ namespace curvy {
 
     void GraphDocument::setGraphParam(const NodeRef& ref, const std::string& name, float value) {
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        writeFloat(networkOf(ref.scope), ref.id, name, value, network_->time(), autoKey_);
+        writeGraphFloat(ref, name, value);
         commitGraphEdit(before, "Change " + name);
     }
 
     void GraphDocument::setGraphFloats(const NodeRef& ref, const std::map<std::string, float>& values, const std::string& description) {
+        for (const auto& [name, value] : values) {
+            const std::string why = refuseGraphFloat(ref, name, value);
+            if (!why.empty()) {
+                refuseLayerWrite(why);
+            }
+        }
         const jitnodes::GraphSnapshot before = snapshotGraph();
         for (const auto& [name, value] : values) {
-            writeFloat(networkOf(ref.scope), ref.id, name, value, network_->time(), autoKey_);
+            writeGraphFloat(ref, name, value);
         }
         commitGraphEdit(before, description);
+    }
+
+    std::string GraphDocument::animLayerName(std::uint32_t id) const {
+        if (id == 0) {
+            return "Base";
+        }
+        const jitnodes::AnimLayer* layer = network_->findAnimLayer(id);
+        if (layer == nullptr) {
+            throw std::runtime_error("no animation layer with id " + std::to_string(id));
+        }
+        return layer->name;
+    }
+
+    void GraphDocument::editAnimLayers(const std::string& description, const std::function<void(jitnodes::Network&)>& edit) {
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        try {
+            edit(*network_);
+        } catch (...) {
+            restoreGraph(before);
+            throw;
+        }
+        commitGraphEdit(before, description);
+    }
+
+    std::uint32_t GraphDocument::addAnimLayer(const std::string& name, jitnodes::AnimLayerMode mode) {
+        std::uint32_t id = 0;
+        editAnimLayers("Add Animation Layer", [&](jitnodes::Network& net) { id = net.addAnimLayer(name, mode); });
+        return id;
+    }
+
+    void GraphDocument::removeAnimLayer(std::uint32_t id) {
+        const std::string name = animLayerName(id);
+        editAnimLayers("Delete Layer " + name, [id](jitnodes::Network& net) { net.removeAnimLayer(id); });
+    }
+
+    void GraphDocument::renameAnimLayer(std::uint32_t id, const std::string& name) {
+        const std::string was = animLayerName(id);
+        editAnimLayers("Rename Layer " + was, [&](jitnodes::Network& net) { net.renameAnimLayer(id, name); });
+    }
+
+    void GraphDocument::moveAnimLayer(std::uint32_t id, int index) {
+        editAnimLayers("Move Layer " + animLayerName(id), [&](jitnodes::Network& net) { net.moveAnimLayer(id, index); });
+    }
+
+    void GraphDocument::setActiveAnimLayer(std::uint32_t id) {
+        editAnimLayers("Set Active Layer " + animLayerName(id), [id](jitnodes::Network& net) { net.setActiveAnimLayer(id); });
+    }
+
+    void GraphDocument::setAnimLayerMode(std::uint32_t id, jitnodes::AnimLayerMode mode) {
+        editAnimLayers("Layer Mode " + animLayerName(id), [&](jitnodes::Network& net) { net.setAnimLayerMode(id, mode); });
+    }
+
+    void GraphDocument::setAnimLayerWeight(std::uint32_t id, float weight) {
+        const std::string name = animLayerName(id);
+        if (autoKey_ || !network_->findAnimLayer(id)->weightKeys.empty()) {
+            keyAnimLayerWeight(id, weight);
+            return;
+        }
+        editAnimLayers("Layer Weight " + name, [&](jitnodes::Network& net) { net.setAnimLayerWeight(id, std::clamp(weight, 0.0f, 1.0f)); });
+    }
+
+    void GraphDocument::keyAnimLayerWeight(std::uint32_t id, float weight) {
+        const std::string name = animLayerName(id);
+        std::vector<jitnodes::Keyframe> keys = network_->findAnimLayer(id)->weightKeys;
+        const double time = network_->time();
+        const float value = std::clamp(weight, 0.0f, 1.0f);
+        const auto at = std::find_if(keys.begin(), keys.end(), [time](const jitnodes::Keyframe& key) { return std::abs(key.time - time) < kKeyTolerance; });
+        if (at != keys.end()) {
+            at->value = value;
+        } else {
+            keys.push_back({time, value, jitnodes::KeyInterp::linear});
+            jitnodes::sortKeyframes(keys);
+        }
+        editAnimLayers("Key Layer Weight " + name, [&](jitnodes::Network& net) { net.setAnimLayerWeightKeys(id, std::move(keys)); });
+    }
+
+    void GraphDocument::setAnimLayerWeightKeys(std::uint32_t id, std::vector<jitnodes::Keyframe> keys) {
+        editAnimLayers("Layer Weight " + animLayerName(id), [&](jitnodes::Network& net) { net.setAnimLayerWeightKeys(id, std::move(keys)); });
+    }
+
+    void GraphDocument::setAnimLayerMuted(std::uint32_t id, bool muted) {
+        editAnimLayers((muted ? "Mute Layer " : "Unmute Layer ") + animLayerName(id), [&](jitnodes::Network& net) { net.setAnimLayerMuted(id, muted); });
+    }
+
+    void GraphDocument::setAnimLayerSolo(std::uint32_t id, bool solo) {
+        editAnimLayers((solo ? "Solo Layer " : "Unsolo Layer ") + animLayerName(id), [&](jitnodes::Network& net) { net.setAnimLayerSolo(id, solo); });
+    }
+
+    void GraphDocument::setAnimLayerLocked(std::uint32_t id, bool locked) {
+        editAnimLayers((locked ? "Lock Layer " : "Unlock Layer ") + animLayerName(id), [&](jitnodes::Network& net) { net.setAnimLayerLocked(id, locked); });
     }
 
     std::string GraphDocument::setGraphExpression(const NodeRef& ref, const std::string& name, const std::string& expression) {

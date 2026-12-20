@@ -507,6 +507,13 @@ namespace curvy {
             } else if (!old.keyframes(name).empty()) {
                 fresh->setKeyframes(name, old.keyframes(name));
             }
+            for (const std::uint32_t layer : old.animLayersOf(name)) {
+                if (!old.layerExpression(name, layer).empty()) {
+                    fresh->setLayerExpression(name, layer, old.layerExpression(name, layer));
+                } else {
+                    fresh->setLayerKeyframes(name, layer, old.layerKeyframes(name, layer));
+                }
+            }
         }
         std::vector<jitnodes::NodeId> inputs;
         for (int i = 0; i < old.inputCount(); ++i) {

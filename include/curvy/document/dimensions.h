@@ -6,6 +6,7 @@
 
 #include <blend2d/blend2d.h>
 
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -106,6 +107,8 @@ namespace curvy {
         // What is above a shape's local transform: its layer's and groups' transforms and, for a shape object, the object's own.
         Affine shapeAboveOf(const NodeRef& shape) const;
         bool refuse(const std::string& text);
+        // Whether the active animation layer refuses any of these writes (GraphDocument::refuseGraphFloat); the refusal is reported then.
+        bool refusedByLayers(const NodeRef& xform, const std::map<std::string, float>& values);
         static BLPoint through(const Affine& m, double x, double y);
         // Starts the edit session for `targets_` once they are known; shared by a size edit and a pivot move. `mode` says which transform
         // of each item changes (the selection's for a size edit, the mark's level for a pivot move).

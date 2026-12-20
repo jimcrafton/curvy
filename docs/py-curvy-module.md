@@ -266,6 +266,26 @@ nothing moves on any frame (`SketchDocument::zeroTransforms`; keyed values are r
 Each is one undo step (none when nothing changed) and returns `(changed, refused)`: refused is a list of lines, an item's name and why it
 was left as it was (a value driven by an expression would have to change, its animation cannot be kept with keys, it is locked).
 
+## Animation layers: `doc.anim_layers`, `doc.add_anim_layer(name, mode)`, `doc.active_anim_layer`, `doc.merge_anim_layer(layer)`
+
+The document's animation layers (AN-18, `docs/architecture.md` "Animation layers"; jitnodes' own `jn.Network` calls are for networks a
+script builds). A `layer` argument is an id or a name; `None` or `'Base'` is the base (id 0) where a call takes it (`layerArg`, which
+raises `ValueError` for a name or id the table lacks). Modes are jitnodes' names: `'auto'`, `'replace'`, `'add'`, `'subtract'`,
+`'multiply'`, `'divide'`, `'min'`, `'max'`, `'screen'`, `'overlay'`.
+
+- `doc.anim_layers`: the table bottom first, each a dict `{id, name, mode, weight, weight_keys [(frame, weight)], muted, solo, locked}`.
+- `add_anim_layer(name='Layer', mode='auto')` returns the id; `remove_anim_layer`, `rename_anim_layer(layer, name)`,
+  `move_anim_layer(layer, index)`, `set_anim_layer_mode`, `set_anim_layer_weight` (a key when the weight is keyed or auto-key is on),
+  `key_anim_layer_weight`, `set_anim_layer_weight_keys(layer, [(frame, weight)])`, `set_anim_layer_muted / _solo / _locked(layer,
+  on=True)`. Each is one undo step (inside a script run, part of the run's one step).
+- `doc.active_anim_layer`: the id of the layer every write and key goes into; set it by id or name. A write the layer cannot take raises
+  `RuntimeError` with the reason and changes nothing.
+- `doc.merge_anim_layer(layer)` folds it into the layer below (the base for the bottom one) and returns `{into, params, every_frame}`.
+- Keys: `doc.keys(node, param, layer=None)` and `doc.key_handles(..., layer=None)` read one layer (the base by default);
+  `doc.animated_layers(node, param)` lists the layers that animate it (0 first when the base does); `doc.set_exposure(..., layer=None)`
+  writes one layer. Key tuples taken by the key calls may carry the layer as a 4th element, and those returned carry it when it is not
+  the base. `curvy.timeline.rows()` rows have `layer`.
+
 ## Arranging items: `doc.arrange(items, how)`, `doc.reorder_items(order, parent=None)`
 
 `doc.arrange(items, how)` is the Arrange commands (ED-05, `SketchDocument::arrangeItems`): `how` is `'front'`, `'forward'`, `'backward'` or

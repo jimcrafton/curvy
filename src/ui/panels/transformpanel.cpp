@@ -145,7 +145,8 @@ namespace curvy {
                     return SyncReturn(SyncReturn::Ignored);
                 }
                 scrubBefore_ = document_.snapshotGraph();
-                value = units::toDisplay(double(document_.node(p.node).getFloat(p.rows[at].param)), quantityOf(p.rows[at].param), document_.units(), double(document_.ppi()));
+                const double shown = double(document_.networkOf(p.node.scope).paramValue(p.node.id, p.rows[at].param));
+                value = units::toDisplay(shown, quantityOf(p.rows[at].param), document_.units(), double(document_.ppi()));
                 return SyncReturn(SyncReturn::Handled);
             };
             row.scrubber->onChange += [this, part, at](NumberScrubber&, double value) {

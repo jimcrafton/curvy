@@ -109,6 +109,17 @@ namespace curvy {
                 return false;
             }
         }
+        // What writeItemTarget will write must all go into the active animation layer, or nothing is written.
+        for (int i = 0; i < kValueCount; ++i) {
+            if (changed[i] || target.written[i]) {
+                const float value = float(changed[i] ? valueAt(out, i) : valueAt(target.start, i));
+                why = refuseGraphFloat(target.xform, valueNames[i], value);
+                if (!why.empty()) {
+                    onLayerRefused(*this, why);
+                    return false;
+                }
+            }
+        }
         return true;
     }
 
@@ -184,7 +195,7 @@ namespace curvy {
         }
         const jitnodes::Node& generator = node(target.generator);
         for (const auto& [name, value] : out) {
-            if (std::fabs(double(value) - at(name.c_str())) > 1e-5 && !generator.expression(name).empty()) {
+            if (std::fabs(double(value) - at(name.c_str())) > 1e-5 && (!generator.expression(name).empty() || !refuseGraphFloat(target.generator, name, value).empty())) {
                 out.clear();
                 return false;
             }

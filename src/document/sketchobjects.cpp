@@ -497,10 +497,12 @@ namespace curvy {
             }
         }
 
-        std::map<std::string, float> transformValues(const jitnodes::Node& xform) {
+        // What the parameters show now (the animation layers stacked on the base).
+        std::map<std::string, float> transformValues(SketchDocument& document, const NodeRef& xform) {
             std::map<std::string, float> values;
+            jitnodes::Network& net = document.networkOf(xform.scope);
             for (const char* name : objectTransformParams) {
-                values[name] = xform.getFloat(name);
+                values[name] = net.paramValue(xform.id, name);
             }
             return values;
         }
@@ -665,7 +667,7 @@ namespace curvy {
     }
 
     std::map<std::string, float> SketchDocument::objectTransform(const NodeRef& object) {
-        return transformValues(node(objectXformRef(*this, object)));
+        return transformValues(*this, objectXformRef(*this, object));
     }
 
     void SketchDocument::setObjectTransform(const NodeRef& object, const std::map<std::string, float>& values) {
@@ -716,19 +718,24 @@ namespace curvy {
         const jitnodes::GraphSnapshot before = snapshotGraph();
         std::vector<NodeRef> done;
         std::size_t keyed = 0;
-        for (const NodeRef& node : nodes) {
-            const NodeRef xform = transformToKey(*this, node, true, mode);
-            if (!xform.valid() || std::find(done.begin(), done.end(), xform) != done.end()) {
-                continue;
+        try {
+            for (const NodeRef& node : nodes) {
+                const NodeRef xform = transformToKey(*this, node, true, mode);
+                if (!xform.valid() || std::find(done.begin(), done.end(), xform) != done.end()) {
+                    continue;
+                }
+                done.push_back(xform);
+                std::vector<ParamRef> params;
+                for (const std::string& name : keyedTransformParams()) {
+                    params.emplace_back(xform, name);
+                }
+                if (keyGraphParamsLive(params) > 0) {
+                    ++keyed;
+                }
             }
-            done.push_back(xform);
-            std::vector<ParamRef> params;
-            for (const std::string& name : keyedTransformParams()) {
-                params.emplace_back(xform, name);
-            }
-            if (keyGraphParamsLive(params) > 0) {
-                ++keyed;
-            }
+        } catch (...) {
+            restoreGraph(before);
+            throw;
         }
         if (!done.empty()) {
             commitGraphEdit(before, "Key Transform");   // also when only a local transform was added: it is part of the step
@@ -820,7 +827,7 @@ namespace curvy {
     std::map<std::string, float> SketchDocument::shapeTransform(const NodeRef& from) {
         const NodeRef local = localTransformOf(from);
         if (local.valid()) {
-            return transformValues(node(local));
+            return transformValues(*this, local);
         }
         return {{"tx", 0.0f}, {"ty", 0.0f}, {"rot", 0.0f}, {"sx", 1.0f}, {"sy", 1.0f}, {"skew", 0.0f}, {"px", 0.0f}, {"py", 0.0f}};
     }
@@ -905,6 +912,12 @@ namespace curvy {
             if (!look.valid()) {
                 look = insertLook(document, shape, kind);
             }
+            for (const auto& [param, value] : std::map<std::string, float>{{"visible", 1.0f}, {"r", color->r}, {"g", color->g}, {"b", color->b}, {"alpha", color->a}}) {
+                const std::string why = document.refuseGraphFloat(look, param, value);
+                if (!why.empty()) {
+                    document.refuseLayerWrite(why);
+                }
+            }
             swatchlinks::untie(document.node(look), "color");   // as the Node panel does for a colour set by hand
             document.writeGraphFloat(look, "visible", 1.0f);
             document.writeGraphFloat(look, "r", color->r);
@@ -915,18 +928,29 @@ namespace curvy {
 
     }
 
-    void SketchDocument::setShapesColorLive(const std::vector<NodeRef>& shapes, LookKind kind, const std::optional<newui::Color>& color) {
+    bool SketchDocument::setShapesColorLive(const std::vector<NodeRef>& shapes, LookKind kind, const std::optional<newui::Color>& color) {
+        bool written = true;
         for (const NodeRef& shape : shapes) {
             if (hasNode(shape)) {
-                writeShapeColor(*this, shapeGeneratorOf(*this, shape), kind, color);
+                try {
+                    writeShapeColor(*this, shapeGeneratorOf(*this, shape), kind, color);
+                } catch (const LayerRefusal&) {
+                    written = false;
+                }
             }
         }
         graphChanged();
+        return written;
     }
 
-    void SketchDocument::setScrubValueLive(const ScrubEntry& entry, double value, const newui::HSVColor& start) {
-        writeScrubValue(*this, entry, value, start);
+    bool SketchDocument::setScrubValueLive(const ScrubEntry& entry, double value, const newui::HSVColor& start) {
+        try {
+            writeScrubValue(*this, entry, value, start);
+        } catch (const LayerRefusal&) {
+            return false;
+        }
         graphChanged();
+        return true;
     }
 
     void SketchDocument::setScrubValue(const ScrubEntry& entry, double value) {
@@ -938,25 +962,35 @@ namespace curvy {
 
     void SketchDocument::setShapesColor(const std::vector<NodeRef>& shapes, LookKind kind, const std::optional<newui::Color>& color) {
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        for (const NodeRef& shape : shapes) {
-            if (hasNode(shape)) {
-                writeShapeColor(*this, shapeGeneratorOf(*this, shape), kind, color);
+        try {
+            for (const NodeRef& shape : shapes) {
+                if (hasNode(shape)) {
+                    writeShapeColor(*this, shapeGeneratorOf(*this, shape), kind, color);
+                }
             }
+        } catch (...) {
+            restoreGraph(before);
+            throw;
         }
         commitGraphEdit(before, kind == LookKind::Fill ? "Change Fill" : "Change Stroke");
     }
 
     void SketchDocument::swapShapesColors(const std::vector<NodeRef>& shapes) {
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        for (const NodeRef& shape : shapes) {
-            if (!hasNode(shape)) {
-                continue;
+        try {
+            for (const NodeRef& shape : shapes) {
+                if (!hasNode(shape)) {
+                    continue;
+                }
+                const NodeRef generator = shapeGeneratorOf(*this, shape);
+                const std::optional<newui::Color> fill = shapeColor(generator, LookKind::Fill);
+                const std::optional<newui::Color> stroke = shapeColor(generator, LookKind::Stroke);
+                writeShapeColor(*this, generator, LookKind::Fill, stroke);
+                writeShapeColor(*this, generator, LookKind::Stroke, fill);
             }
-            const NodeRef generator = shapeGeneratorOf(*this, shape);
-            const std::optional<newui::Color> fill = shapeColor(generator, LookKind::Fill);
-            const std::optional<newui::Color> stroke = shapeColor(generator, LookKind::Stroke);
-            writeShapeColor(*this, generator, LookKind::Fill, stroke);
-            writeShapeColor(*this, generator, LookKind::Stroke, fill);
+        } catch (...) {
+            restoreGraph(before);
+            throw;
         }
         commitGraphEdit(before, "Swap Fill and Stroke");
     }
@@ -1083,8 +1117,13 @@ namespace curvy {
             }
         }
         // After the merges are set: a shape's new local transform takes the generator's place in what consumes it.
-        for (const NodeRef& copy : result.copies) {
-            moveItemBy(copy, dx, dy);
+        try {
+            for (const NodeRef& copy : result.copies) {
+                moveItemBy(copy, dx, dy);
+            }
+        } catch (...) {
+            restoreGraph(before);
+            throw;
         }
         const std::size_t count = result.copies.size();
         std::string description = "Duplicate";

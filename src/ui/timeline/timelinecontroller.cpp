@@ -639,7 +639,7 @@ namespace curvy {
     }
 
     void TimelineController::moveSelectedKeys(int frames) {
-        if (keys_.empty() || frames == 0 || !canMove()) {
+        if (keys_.empty() || frames == 0 || !canMove() || refusedOnLockedLayer(selectedKeys())) {
             return;
         }
         const std::vector<KeyRef> moved = context_.document.retimeGraphKeys(selectedKeys(), double(frames) / fps(), 1.0, 0.0, "Move Keys");
@@ -650,7 +650,7 @@ namespace curvy {
     }
 
     void TimelineController::scaleSelectedKeys(double factor) {
-        if (keys_.empty() || !(factor > 0.0) || !canMove()) {
+        if (keys_.empty() || !(factor > 0.0) || !canMove() || refusedOnLockedLayer(selectedKeys())) {
             return;
         }
         const std::vector<KeyRef> moved = context_.document.retimeGraphKeys(selectedKeys(), 0.0, factor, double(frame()) / fps(), "Scale Keys");
@@ -659,7 +659,7 @@ namespace curvy {
     }
 
     void TimelineController::deleteSelectedKeys() {
-        if (keys_.empty() || !canMove()) {
+        if (keys_.empty() || !canMove() || refusedOnLockedLayer(selectedKeys())) {
             return;
         }
         const std::size_t removed = context_.document.deleteGraphKeys(selectedKeys(), "Delete Keys");
@@ -669,21 +669,21 @@ namespace curvy {
     }
 
     void TimelineController::setSelectedInterp(jitnodes::KeyInterp interp) {
-        if (keys_.empty() || !canMove()) {
+        if (keys_.empty() || !canMove() || refusedOnLockedLayer(selectedKeys())) {
             return;
         }
         context_.document.setGraphKeyInterp(selectedKeys(), interp, "Key Interpolation");
     }
 
     void TimelineController::easeSelectedKeys(bool easeIn, bool easeOut) {
-        if (keys_.empty() || !canMove()) {
+        if (keys_.empty() || !canMove() || refusedOnLockedLayer(selectedKeys())) {
             return;
         }
         context_.document.easeGraphKeys(selectedKeys(), easeIn, easeOut, kEaseInfluence, "Ease Keys");
     }
 
     void TimelineController::autoTangentSelectedKeys() {
-        if (keys_.empty() || !canMove()) {
+        if (keys_.empty() || !canMove() || refusedOnLockedLayer(selectedKeys())) {
             return;
         }
         KeyHandleEdit edit;
@@ -709,7 +709,12 @@ namespace curvy {
             return;
         }
         const int at = frame.value_or(this->frame());
-        const std::vector<KeyRef> pasted = context_.document.pasteGraphKeys(copied_, double(at) / fps(), "Paste Keys");
+        std::vector<KeyRef> pasted;
+        try {
+            pasted = context_.document.pasteGraphKeys(copied_, double(at) / fps(), "Paste Keys");
+        } catch (const LayerRefusal&) {
+            return;   // reported by the document
+        }
         keys_ = std::set<KeyRef>(pasted.begin(), pasted.end());
         pruneKeys();
         context_.model.say(pasted.empty() ? "Nothing to paste: the copied keys' parameters are gone or driven by expressions"
@@ -757,10 +762,14 @@ namespace curvy {
         }
         SketchDocument& document = context_.document;
         if (!dragging_) {
+            std::vector<KeyRef> keys = selectedKeys();
+            if (refusedOnLockedLayer(keys)) {
+                return;
+            }
             startDrag(valueOffset != nullptr ? "Move Keys" : "Retime Keys");
-            dragKeys_ = selectedKeys();
+            dragKeys_ = std::move(keys);
             for (const KeyRef& key : dragKeys_) {
-                dragOriginals_.emplace(std::make_pair(key.node, key.param), document.node(key.node).keyframes(key.param));
+                dragOriginals_.emplace(std::make_tuple(key.node, key.param, key.layer), keysOnLayer(document.node(key.node), key.param, key.layer));
             }
         }
         const double rate = fps();
@@ -776,14 +785,15 @@ namespace curvy {
         }
         std::set<KeyRef> moved;
         for (const auto& [param, original] : dragOriginals_) {
+            const auto& [node, name, layer] = param;
             std::vector<double> moving;
             for (const KeyRef& key : dragKeys_) {
-                if (key.node == param.first && key.param == param.second) {
+                if (key.node == node && key.param == name && key.layer == layer) {
                     moving.push_back(key.time);
                 }
             }
             std::vector<jitnodes::Keyframe> shifted = original;
-            const auto found = valueOffset != nullptr ? valueOffset->find(param) : std::map<CurveId, double>::const_iterator();
+            const auto found = valueOffset != nullptr ? valueOffset->find(CurveId(node, name)) : std::map<CurveId, double>::const_iterator();
             if (valueOffset != nullptr && found != valueOffset->end() && found->second != 0.0) {
                 for (jitnodes::Keyframe& key : shifted) {
                     if (std::find(moving.begin(), moving.end(), key.time) != moving.end()) {
@@ -794,9 +804,9 @@ namespace curvy {
             std::vector<double> placed;
             std::vector<jitnodes::Keyframe> keys = GraphDocument::retimeKeyframes(shifted, moving, offset, factor, pivot, rate, &placed);
             for (double time : placed) {
-                moved.insert(KeyRef{param.first, param.second, time});
+                moved.insert(KeyRef{node, name, time, layer});
             }
-            document.setGraphKeyframesLive(param.first, param.second, std::move(keys));
+            document.setGraphKeyframesLive(node, name, std::move(keys), layer);
         }
         keys_ = std::move(moved);
         showKeys();
@@ -807,10 +817,13 @@ namespace curvy {
             return;
         }
         SketchDocument& document = context_.document;
-        const CurveId param(drag.key.node, drag.key.param);
+        const auto param = std::make_tuple(drag.key.node, drag.key.param, drag.key.layer);
         if (!dragging_) {
+            if (refusedOnLockedLayer({drag.key})) {
+                return;
+            }
             startDrag("Shape Key Handle");
-            dragOriginals_.emplace(param, document.node(drag.key.node).keyframes(drag.key.param));
+            dragOriginals_.emplace(param, keysOnLayer(document.node(drag.key.node), drag.key.param, drag.key.layer));
         }
         const auto found = dragOriginals_.find(param);
         if (found == dragOriginals_.end()) {
@@ -820,7 +833,7 @@ namespace curvy {
         for (std::size_t i = 0; i < keys.size(); ++i) {
             if (std::fabs(keys[i].time - drag.key.time) < 1e-9) {
                 timelinecurves::setHandle(keys, i, drag.out, drag.to, fps(), drag.broken);
-                document.setGraphKeyframesLive(param.first, param.second, std::move(keys));
+                document.setGraphKeyframesLive(drag.key.node, drag.key.param, std::move(keys), drag.key.layer);
                 return;
             }
         }
@@ -878,6 +891,7 @@ namespace curvy {
             column.colour = row.colour;
             column.node = row.node;
             column.param = row.param;
+            column.layer = row.layer;
             column.held = row.stepped;
             column.keyframes = row.keyframes;
             columns.push_back(std::move(column));
@@ -893,7 +907,7 @@ namespace curvy {
         const XsheetColumn target = columns[column];
         try {
             const bool changed = context_.document.setGraphExposure(target.node, target.param, first, last, value, target.held,
-                                                                    target.held ? "Expose" : "Key Frames");
+                                                                    target.held ? "Expose" : "Key Frames", target.layer);
             if (changed) {
                 const std::string frames = first == last ? "frame " + std::to_string(first) : "frames " + std::to_string(first) + "-" + std::to_string(last);
                 char number[32];
@@ -933,6 +947,20 @@ namespace curvy {
     void TimelineController::beforeDestruction() {
         clearScriptTimelineHost(&scriptHost_);
         cancelTimer();
+    }
+
+    bool TimelineController::refusedOnLockedLayer(const std::vector<KeyRef>& keys) {
+        try {
+            for (const KeyRef& key : keys) {
+                const jitnodes::AnimLayer* layer = key.layer != 0 ? context_.document.findAnimLayer(key.layer) : nullptr;
+                if (layer != nullptr && layer->locked) {
+                    context_.document.refuseLayerWrite("layer '" + layer->name + "' is locked: it takes no keys");
+                }
+            }
+        } catch (const LayerRefusal&) {
+            return true;
+        }
+        return false;
     }
 
     bool TimelineController::canMove() {

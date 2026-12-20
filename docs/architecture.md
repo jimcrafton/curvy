@@ -105,6 +105,32 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   transforms below. The Transform panel shows the offset under the note with Zero / Move /
   Rotate / Scale and, while there is one, Extract and Reset; the `transform.*` commands do the same for the selection and put refusals in
   the message log.
+- **Animation layers** (AN-18, `graphdocument.cpp`, `src/document/sketchanimlayers.cpp`; jitnodes' side in
+  `3rdparty/jitnodes/docs/animLayers.md`, plan in `docs/animation-layers-plan.md`). The table lives on the root `Network`;
+  `GraphDocument` edits it (`addAnimLayer`, `removeAnimLayer`, `renameAnimLayer`, `moveAnimLayer`, `setActiveAnimLayer`,
+  `setAnimLayerMode`, `setAnimLayerWeight` / `keyAnimLayerWeight` / `setAnimLayerWeightKeys`, `setAnimLayerMuted` / `Solo` / `Locked`),
+  each one undo step through `editAnimLayers`; the active layer is in the graph snapshots, so choosing it is undone too.
+  - **Writes.** Every float write goes through `writeGraphFloat`: the value is first turned into what the active layer must hold
+    (`Network::layerValueFor`, the inverse of the layer's mode and weight over what is below it). On the base that is the old write
+    (a key when keyed or auto-key is on, else the plain value); on another layer it is always a key at the current time. A refusal
+    (locked, muted, another soloed, weight 0, a mode that cannot reach the value, a layer above animating the parameter too) fires
+    `onLayerRefused(message)` and throws `LayerRefusal`; nothing is written. Writes of several values check them all first
+    (`refuseGraphFloat`): `setGraphFloats`, the colour (`writeShapeColor`), the scrub chip (`writeScrubValue`), ED-06's
+    `solveItemTarget` (preview and commit alike) and DimensionEditor's previews. The live forms (`setGraphFloatLive`,
+    `setShapesColorLive`, `setScrubValueLive`) return false instead of throwing. The workspace shows a refusal as a hint and logs it
+    once (source `animation`) until the next edit.
+  - **Keys.** `KeyRef` and `KeyCopy` carry the layer. Edits named by `KeyRef` (retime, delete, interpolation, ease, paste) act on each
+    key's own layer and refuse a locked one; edits named by parameter (`toggleGraphKey`, `keyGraphParams`, `removeGraphKeys`,
+    `hasKeyAtTime`, the Xsheet's exposure) act on the active layer. `keysOnLayer` / `setKeysOnLayer` / `expressionOnLayer` /
+    `animatedLayersOf` read and write one layer of a parameter (0 the base).
+  - **Readers.** Timeline rows are one per animated layer of a parameter (`TimelineRow::layer`, labelled `Move X [Walk]`), with
+    their own keys and key state; the Curves view and the Xsheet take the row's layer; the key diamonds read the active layer. Values
+    shown (row values, the Node and Transform panels, DimensionEditor) are the stacked result.
+  - **Baking.** `rewriteTransform` (AN-16's zero / extract, ED-04's carries) gathers key times from every layer and the weight keys; a
+    channel it changes that has layered animation is written into the base on every frame and its layers are cleared (a locked one
+    refuses the item). `SketchDocument::mergeAnimLayer(id)` folds a layer into the one below (the base for the bottom one): keys at
+    the union of key times when both are Add / Subtract (or the base) at a constant weight without expressions, else a linear key on
+    every frame, checked against the stacked value at every frame, key and midpoint; a failure refuses and changes nothing.
 - **Moving, scaling and rotating items** (ED-06, `src/document/itemtransformsession.cpp`): `SketchDocument::transformItems(nodes, M,
   description)` takes a matrix M in document space. For each top item (read as `removeItems` reads them, locked ones skipped) with
   values V, offset O and parent content-to-document matrix P (`contentToDocumentAt`), the new values are decompose(V x O x P x M x P^-1 x

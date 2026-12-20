@@ -422,6 +422,21 @@ namespace curvy {
         // layer's or group's node), bottom first.
         std::vector<NodeRef> moveItemsInto(const std::vector<NodeRef>& nodes, const NodeRef& parent);
 
+        // ---- Animation layers (AN-18; the table and its edits are GraphDocument's) ----
+        struct MergeResult {
+            std::uint32_t into = 0;          // the layer it went into (0: the base)
+            std::size_t params = 0;          // parameters whose animation was folded
+            std::size_t everyFrame = 0;      // of them, those keyed on every frame (the rest got keys at the union of both key times)
+        };
+        // Folds the layer into the one directly below it (the base for the bottom layer) and removes it, as one undo step ("Merge Layer
+        // <name>"). Each parameter it animates gets, on the layer below, what makes the parameter come out the same there: keys at the union
+        // of both key times when the layer adds or subtracts (Add, Subtract, or automatic on an additive parameter) at a weight that is not
+        // keyed, else a key on every frame of the frame range and of the keys. Each is checked by sampling every frame, every key and the
+        // middle between keys; keys at the union that fail it become a key on every frame. Throws std::runtime_error (nothing changed) when
+        // either layer is locked or does not apply (muted, or another layer is soloed), the layer below cannot take a value (its weight is
+        // 0 at a frame, its mode cannot reach the value), or the animation spans too many frames to check.
+        MergeResult mergeAnimLayer(std::uint32_t id);
+
         // Adds a filled circle (a circle node into a fill node, in a shape object wired into the object's merge on top of what is there) as one
         // undo step; returns the fill.
         NodeRef addCircle(const NodeRef& object, float cx, float cy, float radius, const newui::Color& fill);
@@ -515,11 +530,13 @@ namespace curvy {
         // auto-key is on, gets a key at the current time. A colour unties the part from a linked swatch (swatchlinks::untie).
         // The live one records no undo step (a drag: snapshot before, commitGraphEdit at the end).
         void setShapesColor(const std::vector<NodeRef>& shapes, LookKind kind, const std::optional<newui::Color>& color);
-        void setShapesColorLive(const std::vector<NodeRef>& shapes, LookKind kind, const std::optional<newui::Color>& color);
+        // A write the active animation layer refuses throws LayerRefusal from setShapesColor (nothing changed); the live one, as the live
+        // scrub below, returns false instead (onLayerRefused has reported it) so a drag goes on.
+        bool setShapesColorLive(const std::vector<NodeRef>& shapes, LookKind kind, const std::optional<newui::Color>& color);
         // A scrub entry (scrubtags.h) set to a shown value: writeScrubValue, then everything that depends on the graph follows. The live one
         // records no undo step (a held-key scrub: snapshot before, commitGraphEdit at the end); `start` is the colour's HSB when the scrub
         // began. setScrubValue is one undo step ("Scrub <label>") from the colour as it is now.
-        void setScrubValueLive(const ScrubEntry& entry, double value, const newui::HSVColor& start);
+        bool setScrubValueLive(const ScrubEntry& entry, double value, const newui::HSVColor& start);
         void setScrubValue(const ScrubEntry& entry, double value);
         // Swaps the fill and stroke colours (none included) of every shape of `shapes`, as one undo step.
         void swapShapesColors(const std::vector<NodeRef>& shapes);

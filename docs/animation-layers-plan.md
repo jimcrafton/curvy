@@ -168,7 +168,7 @@ layer or group (group), must keep G x L:
 | AN-16 | Transform offset | jitnodes matrix on `transform`; curvy API (offset, zero per group, extract, reset) with the sampling check; Transform panel line and commands; Python; files; tests. **Built 2026-12-14** (`docs/architecture.md`, "Transform offset") |
 | ED-04 | Group and ungroup | on AN-16, as in section 2 |
 | AN-17 | Animation layers in jitnodes | layer table in the root network, per-parameter layered animation, evaluation with modes, weight, mute, solo, combine tags; save, load, snapshots, copy and paste; jitnodes Python; tests. **Built 2026-12-20** (`3rdparty/jitnodes/docs/animLayers.md`; see "AN-17 as built" below) |
-| AN-18 | Animation layers in the document | `SketchDocument` API (add, remove, rename, reorder, active, mode, weight, mute, solo, lock), keying into the active layer everywhere keys are written, merge and bake with the sampling check; curvy Python; tests |
+| AN-18 | Animation layers in the document | `SketchDocument` API (add, remove, rename, reorder, active, mode, weight, mute, solo, lock), keying into the active layer everywhere keys are written, merge and bake with the sampling check; curvy Python; tests. **Built 2026-12-20** (`docs/architecture.md`, "Animation layers"; see "AN-18 as built" below) |
 | AN-20 | References across layers and groups | **partly done by DG-41** (relative `ch()` paths, rename / copy / paste / duplicate followed, splitting moves refused). Left: absolute paths (`/Layer1/G/node/tx`), page-position functions (`worldx` ...), and rewriting instead of refusing when a move splits a path |
 | AN-21 | More expression functions | tan, asin, acos, atan, atan2, radians, degrees, fmod, fract, smoothstep, fit, hsv, hsl |
 | AN-23 | Swatch ties and animated colours | an expression or keys on a tied colour row unties it (hint); tying a swatch to an animated row asks to clear the animation |
@@ -187,6 +187,19 @@ layer or group (group), must keep G x L:
   locked layers to the caller. `Node::keyframes` / `expression` are still the base only: everything in curvy that reads keys reads the
   base until AN-18 changes it.
 - Undo: a table edit replaces one shared table (no per-node copies), so it does not add to DG-47.
+
+**AN-18 as built (2026-12-20):**
+- `GraphDocument` holds the layer API (each call one step; the active layer is now in `GraphSnapshot`, so it is undone too) and
+  `SketchDocument::mergeAnimLayer`. Every float write goes through `writeGraphFloat` into the active layer; refusals throw
+  `LayerRefusal` after `onLayerRefused` (hint + message log), nothing written. A locked active layer refuses every write and key edit.
+- Changed to read the stack or a row's layer: timeline rows (a row per animated layer), Curves view and lanes (`KeyRef::layer`), the Xsheet
+  (`XsheetColumn::layer`), the key diamonds and key state (active layer), `isAnimated` for "keyed" in the parameter fields, the Transform
+  panel's scrub start value, AN-16 / ED-04's `rewriteTransform` (key times of every layer and of weights; layered channels baked into
+  the base on every frame, their layers cleared), `brokenPaths` (layer expressions), the asset instance swap (copies layer keys).
+  Duplicate's repeat-move and DimensionEditor already read the stacked values.
+- Still on the base only, left for AN-19 or later: `setGraphExpression` writes the base's expression; the Curves view's hidden / edited
+  state is per parameter (`CurveId` has no layer), so it is shared by a parameter's layer rows; the timeline's expression sampling draws
+  the stacked value; an Xsheet layer column with no keys holds the typed value from the run's start.
 
 **Order (2026-12-20):** AN-17, AN-18, AN-19 (the feature, usable end to end); then AN-21 (cheap) and AN-23; then the rest of AN-20 and AN-22.
 AN-17 and AN-18 can be one session each; AN-19 starts with a mockup for the owner.

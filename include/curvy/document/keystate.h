@@ -11,8 +11,8 @@ namespace curvy {
     // @reflect ignore=true
     enum class KeyState { NotKeyed, Between, OnKey };
 
-    // The key state of a parameter at the document's current time; nothing for one that cannot be keyed (not a float parameter
-    // of the node, or driven by an expression).
+    // The key state of a parameter at the document's current time on the active animation layer; nothing for one that cannot be keyed
+    // (not a float parameter of the node, or driven by an expression on that layer).
     std::optional<KeyState> keyStateOf(const GraphDocument& document, const NodeRef& node, const std::string& name);
 
 }

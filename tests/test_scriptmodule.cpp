@@ -1689,6 +1689,62 @@ print(net.param_combine(xf, 'sx') == jn.ParamCombine.multiply, jn.AnimLayerMode.
     EXPECT_EQ(result.output, "14.0 ['Walk', 'Hop'] [1]\nTrue 10.0\n10.0 True\nFalse the layer is muted\nTrue AnimLayerMode.overlay\n");
 }
 
+TEST(ScriptModule, theDocumentsAnimationLayersAreEditedAndKeyedFromPython) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Layers", 100.0f, 100.0f);
+    const curvy::NodeRef layer = document.addLayer("A");
+    const curvy::NodeRef circle = document.addCircle(layer, 50.0f, 50.0f, 10.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+    document.setShapeTransform(circle, {{"tx", 10.0f}});
+    const std::size_t depth = document.undoStack().depth();
+    const auto result = runOn(document, R"py(
+c = doc.layers[0].items[0]
+xf = doc.transform_target(c, 'local')['node']
+walk = doc.add_anim_layer('Walk', 'add')
+hop = doc.add_anim_layer('Hop')
+doc.rename_anim_layer(hop, 'Jump')
+doc.move_anim_layer('Jump', 0)
+print([l['name'] for l in doc.anim_layers], doc.anim_layers[1]['mode'])
+doc.active_anim_layer = 'Walk'
+doc.set_param(xf, 'tx', 25)
+print(doc.active_anim_layer == walk, doc.keys(xf, 'tx', layer='Walk'), doc.keys(xf, 'tx'), doc.animated_layers(xf, 'tx'))
+doc.set_anim_layer_weight(walk, 0.5)
+doc.key_anim_layer_weight(walk, 0.5)
+doc.set_anim_layer_weight_keys(walk, [(0, 0.5), (10, 1.0)])
+print(doc.anim_layers[1]['weight_keys'])
+doc.set_anim_layer_locked(walk)
+try:
+    doc.set_param(xf, 'tx', 40)
+except RuntimeError as e:
+    print('refused:', str(e).endswith("tx cannot be set on layer 'Walk': the layer is locked"))
+doc.set_anim_layer_locked(walk, False)
+doc.set_anim_layer_muted(walk)
+doc.set_anim_layer_solo('Jump')
+doc.set_anim_layer_solo('Jump', False)
+doc.set_anim_layer_muted(walk, False)
+doc.set_anim_layer_mode(walk, 'subtract')
+doc.set_anim_layer_mode(walk, 'add')
+doc.set_anim_layer_weight_keys(walk, [])
+doc.set_anim_layer_weight(walk, 1.0)
+print(doc.merge_anim_layer('Walk')['into'] == hop, [l['name'] for l in doc.anim_layers], doc.keys(xf, 'tx', layer=hop))
+doc.remove_anim_layer('Jump')
+doc.active_anim_layer = None
+print(doc.anim_layers, doc.active_anim_layer)
+)py");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output,
+              "['Jump', 'Walk'] add\n"
+              "True [(0.0, 15.0, 'linear')] [] [1]\n"
+              "[(0.0, 0.5), (10.0, 1.0)]\n"
+              "refused: True\n"
+              "True ['Jump'] [(0.0, 15.0, 'linear')]\n"
+              "[] 0\n");
+    EXPECT_EQ(document.undoStack().depth(), depth + 1) << "a script run is one step";
+    document.undoStack().undo();
+    EXPECT_TRUE(document.animLayers().empty());
+    EXPECT_EQ(document.undoStack().depth(), depth);
+}
+
 TEST(ScriptModule, aNodeReachedThroughChildNetworkIsPartOfTheDocument) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

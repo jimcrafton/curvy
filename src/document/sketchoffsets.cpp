@@ -95,14 +95,7 @@ namespace curvy {
         const double fps = frameRate() > 0.0 ? frameRate() : 24.0;
 
         std::set<double> keyTimes;
-        bool anyExpression = false;
-        for (const char* name : {"tx", "ty", "rot", "sx", "sy", "skew", "px", "py"}) {
-            for (const jitnodes::Keyframe& key : node.keyframes(name)) {
-                keyTimes.insert(key.time);
-            }
-            anyExpression = anyExpression || !node.expression(name).empty();
-        }
-        const bool animated = !keyTimes.empty() || anyExpression || !moreKeyTimes.empty() || wantedAnimated;
+        const bool animated = transformAnimation(xform, keyTimes) || !moreKeyTimes.empty() || wantedAnimated;
         keyTimes.insert(moreKeyTimes.begin(), moreKeyTimes.end());
 
         // Every frame of the frame range, every key and the middle between keys; the current time in any case.
@@ -184,10 +177,21 @@ namespace curvy {
             node.setTransformOffset(offset);
             return true;
         }
+        // A changed value with animation on animation layers is baked into the base (its layers' animation of it goes), which a locked
+        // layer does not allow.
+        bool layered[kValueCount] = {};
         for (int i = 0; i < kValueCount; ++i) {
             if (changed[i] && !node.expression(valueNames[i]).empty()) {
                 why = std::string("its ") + valueCaptions[i] + " is driven by an expression";
                 return false;
+            }
+            for (const std::uint32_t id : changed[i] ? node.animLayersOf(valueNames[i]) : std::vector<std::uint32_t>()) {
+                layered[i] = true;
+                const jitnodes::AnimLayer* layer = net.findAnimLayer(id);
+                if (layer != nullptr && layer->locked) {
+                    why = std::string("its ") + valueCaptions[i] + " is animated on locked layer '" + layer->name + "'";
+                    return false;
+                }
             }
         }
 
@@ -295,7 +299,7 @@ namespace curvy {
         bool kept = false;
         if (keyed.empty() || !keyTimes.empty()) {
             for (auto& [index, keys] : keyed) {
-                keys = keysAtKeyTimes(index);
+                keys = layered[index] ? keysEveryFrame(index) : keysAtKeyTimes(index);
             }
             kept = check();
         }
@@ -310,6 +314,11 @@ namespace curvy {
             return false;
         }
 
+        for (int i = 0; i < kValueCount; ++i) {
+            for (const std::uint32_t id : layered[i] ? node.animLayersOf(valueNames[i]) : std::vector<std::uint32_t>()) {
+                node.clearLayerAnimation(valueNames[i], id);
+            }
+        }
         for (const auto& [index, value] : plain) {
             node.setFloat(valueNames[index], float(value));
         }
@@ -328,13 +337,21 @@ namespace curvy {
 
     bool SketchDocument::transformAnimation(const NodeRef& xform, std::set<double>& keyTimes) {
         const jitnodes::Node& found = node(xform);
+        const jitnodes::Network& net = networkOf(xform.scope);
         bool animated = false;
         for (const char* name : {"tx", "ty", "rot", "sx", "sy", "skew", "px", "py"}) {
-            for (const jitnodes::Keyframe& key : found.keyframes(name)) {
-                keyTimes.insert(key.time);
+            // The base's keys and those of the animation layers that animate the value, with the keys of their weights.
+            for (const std::uint32_t layer : animatedLayersOf(net, found, name)) {
+                for (const jitnodes::Keyframe& key : keysOnLayer(found, name, layer)) {
+                    keyTimes.insert(key.time);
+                }
+                if (const jitnodes::AnimLayer* row = layer != 0 ? net.findAnimLayer(layer) : nullptr) {
+                    for (const jitnodes::Keyframe& key : row->weightKeys) {
+                        keyTimes.insert(key.time);
+                    }
+                }
                 animated = true;
             }
-            animated = animated || !found.expression(name).empty();
         }
         return animated;
     }

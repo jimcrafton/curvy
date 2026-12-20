@@ -538,6 +538,12 @@ namespace curvy {
             hsv.v = float(value / 100.0);
         }
         const newui::Color color = newui::Color::fromHSV(hsv);
+        for (const auto& [param, channel] : {std::make_pair(&channels.r, color.r), std::make_pair(&channels.g, color.g), std::make_pair(&channels.b, color.b)}) {
+            const std::string why = document.refuseGraphFloat(entry.node, *param, channel);
+            if (!why.empty()) {
+                document.refuseLayerWrite(why);
+            }
+        }
         document.writeGraphFloat(entry.node, channels.r, color.r);
         document.writeGraphFloat(entry.node, channels.g, color.g);
         document.writeGraphFloat(entry.node, channels.b, color.b);

@@ -329,15 +329,39 @@ namespace curvy {
             throw std::invalid_argument("tangent is 'free' or 'auto', not '" + name + "'");
         }
 
+        // An animation layer named by its id or its name; None and "Base" are the base (0).
+        std::uint32_t layerArg(SketchDocument& document, const py::handle& layer) {
+            if (layer.is_none()) {
+                return 0;
+            }
+            if (py::isinstance<py::str>(layer)) {
+                const std::string name = layer.cast<std::string>();
+                if (name == "Base") {
+                    return 0;
+                }
+                const std::uint32_t id = document.network().animLayerId(name);
+                if (id == 0) {
+                    throw std::invalid_argument("no animation layer named '" + name + "'");
+                }
+                return id;
+            }
+            const std::uint32_t id = layer.cast<std::uint32_t>();
+            if (id != 0 && document.findAnimLayer(id) == nullptr) {
+                throw std::invalid_argument("no animation layer with id " + std::to_string(id));
+            }
+            return id;
+        }
+
         std::vector<KeyRef> keyRefsOf(SketchDocument& document, const py::iterable& keys) {
             const double fps = document.network().fps();
             std::vector<KeyRef> refs;
             for (const py::handle item : keys) {
                 const py::sequence key = py::reinterpret_borrow<py::sequence>(item);
-                if (key.size() != 3) {
-                    throw std::invalid_argument("a key is (node, param, frame)");
+                if (key.size() != 3 && key.size() != 4) {
+                    throw std::invalid_argument("a key is (node, param, frame) or (node, param, frame, layer)");
                 }
-                refs.push_back(KeyRef{refOf(document, key[0]), key[1].cast<std::string>(), key[2].cast<double>() / fps});
+                refs.push_back(KeyRef{refOf(document, key[0]), key[1].cast<std::string>(), key[2].cast<double>() / fps,
+                                      key.size() == 4 ? layerArg(document, key[3]) : 0u});
             }
             return refs;
         }
@@ -346,7 +370,12 @@ namespace curvy {
             const double fps = document.network().fps();
             py::list out;
             for (const KeyRef& key : keys) {
-                out.append(py::make_tuple(wrapNode(document, key.node), key.param, std::round(key.time * fps * 1e6) / 1e6));
+                const double frame = std::round(key.time * fps * 1e6) / 1e6;
+                if (key.layer != 0) {
+                    out.append(py::make_tuple(wrapNode(document, key.node), key.param, frame, key.layer));
+                } else {
+                    out.append(py::make_tuple(wrapNode(document, key.node), key.param, frame));
+                }
             }
             return out;
         }
@@ -1990,6 +2019,98 @@ namespace curvy {
                          return d.get().unkeyTransforms(refsOf(d.get(), nodes), transformModeArg(mode));
                      }, py::arg("nodes"), py::arg("mode") = "local",
                      "Removes the keys key_transforms makes at the current time (the same mode). Returns how many transforms lost one.")
+                .def_property_readonly("anim_layers", [](const ScriptDocument& d) {
+                         SketchDocument& doc = d.get();
+                         const double fps = doc.network().fps();
+                         py::list out;
+                         for (const jitnodes::AnimLayer& layer : doc.animLayers()) {
+                             py::dict row;
+                             row["id"] = layer.id;
+                             row["name"] = layer.name;
+                             row["mode"] = jitnodes::animLayerModeName(layer.mode);
+                             row["weight"] = layer.weight;
+                             py::list weightKeys;
+                             for (const jitnodes::Keyframe& key : layer.weightKeys) {
+                                 weightKeys.append(py::make_tuple(std::round(key.time * fps * 1e6) / 1e6, key.value));
+                             }
+                             row["weight_keys"] = weightKeys;
+                             row["muted"] = layer.muted;
+                             row["solo"] = layer.solo;
+                             row["locked"] = layer.locked;
+                             out.append(row);
+                         }
+                         return out;
+                     },
+                     "The animation layers, bottom first (the base is not a row), each a dict: id, name, mode ('auto', 'replace', 'add', "
+                     "'subtract', 'multiply', 'divide', 'min', 'max', 'screen', 'overlay'), weight, weight_keys [(frame, weight)], muted, solo, locked.")
+                .def("add_anim_layer", [](const ScriptDocument& d, const std::string& name, const std::string& mode) {
+                         const std::optional<jitnodes::AnimLayerMode> found = jitnodes::animLayerModeFromName(mode);
+                         if (!found) {
+                             throw std::invalid_argument("no layer mode '" + mode + "'");
+                         }
+                         return d.get().addAnimLayer(name, *found);
+                     }, py::arg("name") = "Layer", py::arg("mode") = "auto",
+                     "Adds an animation layer at the top (the name made unique) and returns its id. One undo step.")
+                .def("remove_anim_layer", [](const ScriptDocument& d, const py::object& layer) { d.get().removeAnimLayer(layerArg(d.get(), layer)); },
+                     py::arg("layer"), "Removes the layer (id or name) and every parameter's animation on it. One undo step.")
+                .def("rename_anim_layer", [](const ScriptDocument& d, const py::object& layer, const std::string& name) {
+                         d.get().renameAnimLayer(layerArg(d.get(), layer), name);
+                     }, py::arg("layer"), py::arg("name"), "One undo step; raises for an empty name or one another layer has.")
+                .def("move_anim_layer", [](const ScriptDocument& d, const py::object& layer, int index) {
+                         d.get().moveAnimLayer(layerArg(d.get(), layer), index);
+                     }, py::arg("layer"), py::arg("index"), "Moves the layer to `index` in the table (0 the bottom). One undo step.")
+                .def_property("active_anim_layer", [](const ScriptDocument& d) { return d.get().activeAnimLayer(); },
+                              [](const ScriptDocument& d, const py::object& layer) { d.get().setActiveAnimLayer(layerArg(d.get(), layer)); },
+                              "The id of the layer keys and edits go into, 0 the base; set it by id or name (None or 'Base' for the base). One undo "
+                              "step. Edits the layer cannot take (locked, muted, weight 0, a mode that cannot reach the value, a layer above "
+                              "animating the parameter too) raise RuntimeError with the reason and change nothing.")
+                .def("set_anim_layer_mode", [](const ScriptDocument& d, const py::object& layer, const std::string& mode) {
+                         const std::optional<jitnodes::AnimLayerMode> found = jitnodes::animLayerModeFromName(mode);
+                         if (!found) {
+                             throw std::invalid_argument("no layer mode '" + mode + "'");
+                         }
+                         d.get().setAnimLayerMode(layerArg(d.get(), layer), *found);
+                     }, py::arg("layer"), py::arg("mode"), "One undo step.")
+                .def("set_anim_layer_weight", [](const ScriptDocument& d, const py::object& layer, float weight) {
+                         d.get().setAnimLayerWeight(layerArg(d.get(), layer), weight);
+                     }, py::arg("layer"), py::arg("weight"),
+                     "The weight (0..1) as a parameter is written: a key at the current time when the weight is keyed or auto_key is on. One undo step.")
+                .def("key_anim_layer_weight", [](const ScriptDocument& d, const py::object& layer, float weight) {
+                         d.get().keyAnimLayerWeight(layerArg(d.get(), layer), weight);
+                     }, py::arg("layer"), py::arg("weight"), "Keys the weight at the current time. One undo step.")
+                .def("set_anim_layer_weight_keys", [](const ScriptDocument& d, const py::object& layer, const py::iterable& keys) {
+                         SketchDocument& doc = d.get();
+                         const double fps = doc.network().fps();
+                         std::vector<jitnodes::Keyframe> list;
+                         for (const py::handle item : keys) {
+                             const py::sequence key = py::reinterpret_borrow<py::sequence>(item);
+                             if (key.size() != 2) {
+                                 throw std::invalid_argument("a weight key is (frame, weight)");
+                             }
+                             list.push_back({key[0].cast<double>() / fps, key[1].cast<float>(), jitnodes::KeyInterp::linear});
+                         }
+                         jitnodes::sortKeyframes(list);
+                         doc.setAnimLayerWeightKeys(layerArg(doc, layer), std::move(list));
+                     }, py::arg("layer"), py::arg("keys"), "The weight's keys, (frame, weight) each; [] goes back to the plain weight. One undo step.")
+                .def("set_anim_layer_muted", [](const ScriptDocument& d, const py::object& layer, bool on) {
+                         d.get().setAnimLayerMuted(layerArg(d.get(), layer), on);
+                     }, py::arg("layer"), py::arg("muted") = true, "One undo step.")
+                .def("set_anim_layer_solo", [](const ScriptDocument& d, const py::object& layer, bool on) {
+                         d.get().setAnimLayerSolo(layerArg(d.get(), layer), on);
+                     }, py::arg("layer"), py::arg("solo") = true, "One undo step.")
+                .def("set_anim_layer_locked", [](const ScriptDocument& d, const py::object& layer, bool on) {
+                         d.get().setAnimLayerLocked(layerArg(d.get(), layer), on);
+                     }, py::arg("layer"), py::arg("locked") = true, "A locked layer takes no keys. One undo step.")
+                .def("merge_anim_layer", [](const ScriptDocument& d, const py::object& layer) {
+                         const SketchDocument::MergeResult result = d.get().mergeAnimLayer(layerArg(d.get(), layer));
+                         py::dict out;
+                         out["into"] = result.into;
+                         out["params"] = result.params;
+                         out["every_frame"] = result.everyFrame;
+                         return out;
+                     }, py::arg("layer"),
+                     "Folds the layer into the one below it (the base for the bottom one) and removes it, keeping every parameter's result; "
+                     "returns {into, params, every_frame}. One undo step; RuntimeError with the reason when it cannot.")
                 .def_property_readonly("output_node", [](const ScriptDocument& d) -> py::object {
                          SketchDocument& doc = d.get();
                          const NodeRef output = doc.outputNode();
@@ -2029,7 +2150,7 @@ namespace curvy {
                      "document stay as they are; returns the paths written. path/start/end/step, when given, replace the node's own for this "
                      "render only (the node is not changed). Blocks until done. Not an undo step.")
 
-                .def("keys", [](const ScriptDocument& d, const py::object& node, const std::string& param) {
+                .def("keys", [](const ScriptDocument& d, const py::object& node, const std::string& param, const py::object& layer) {
                          SketchDocument& doc = d.get();
                          const NodeRef ref = refOf(doc, node);
                          if (!doc.node(ref).hasFloat(param)) {
@@ -2037,13 +2158,25 @@ namespace curvy {
                          }
                          const double fps = doc.network().fps();
                          py::list out;
-                         for (const jitnodes::Keyframe& key : doc.node(ref).keyframes(param)) {
+                         for (const jitnodes::Keyframe& key : keysOnLayer(doc.node(ref), param, layerArg(doc, layer))) {
                              out.append(py::make_tuple(std::round(key.time * fps * 1e6) / 1e6, key.value, interpName(key.interp)));
                          }
                          return out;
-                     }, py::arg("node"), py::arg("param"),
+                     }, py::arg("node"), py::arg("param"), py::arg("layer") = py::none(),
                      "The keys of a float parameter as (frame, value, interpolation) tuples, in time order; interpolation is 'constant', "
-                     "'linear', 'smooth' or 'bezier' (how the segment after the key goes; key_handles has a bezier key's handles).")
+                     "'linear', 'smooth' or 'bezier' (how the segment after the key goes; key_handles has a bezier key's handles). `layer` "
+                     "(an animation layer's id or name; None or 'Base' the base) picks the layer whose keys these are; a layer's keys hold its "
+                     "own values.")
+                .def("animated_layers", [](const ScriptDocument& d, const py::object& node, const std::string& param) {
+                         SketchDocument& doc = d.get();
+                         const NodeRef ref = refOf(doc, node);
+                         if (!doc.node(ref).hasFloat(param)) {
+                             throw std::invalid_argument("the node has no float parameter '" + param + "'");
+                         }
+                         return animatedLayersOf(doc.networkOf(ref.scope), doc.node(ref), param);
+                     }, py::arg("node"), py::arg("param"),
+                     "The ids of the animation layers the parameter has keys or an expression on, in the table's order; 0 (the base) first when "
+                     "the base is animated.")
                 .def("retime_keys", [](const ScriptDocument& d, const py::iterable& keys, double offset, double factor, double pivot) {
                          SketchDocument& doc = d.get();
                          const double fps = doc.network().fps();
@@ -2057,13 +2190,16 @@ namespace curvy {
                      }, py::arg("keys"),
                      "Removes keys, each (node, param, frame), as one undo step; a parameter's last key leaves it a plain number. Returns how many went.")
                 .def("set_exposure", [](const ScriptDocument& d, const py::object& node, const std::string& param, int first, int last, float value,
-                                        bool held) {
+                                        bool held, const py::object& layer) {
                          SketchDocument& doc = d.get();
-                         return doc.setGraphExposure(refOf(doc, node), param, first, last, value, held, held ? "Expose" : "Key Frames");
+                         return doc.setGraphExposure(refOf(doc, node), param, first, last, value, held, held ? "Expose" : "Key Frames",
+                                                     layerArg(doc, layer));
                      }, py::arg("node"), py::arg("param"), py::arg("first"), py::arg("last"), py::arg("value"), py::arg("held") = true,
+                     py::arg("layer") = py::none(),
                      "Gives a parameter `value` over frames first..last, as typing over Xsheet cells does. held: one held key at `first`, the keys "
                      "inside go, and a key at last + 1 keeps what followed. Not held: a key on every frame of the run. One undo step; returns whether "
-                     "anything changed. Raises ValueError for last < first or an unknown parameter.")
+                     "anything changed. Raises ValueError for last < first or an unknown parameter. `layer` (id or name) writes that animation "
+                     "layer's own values; a locked layer raises RuntimeError.")
                 .def("set_key_interp", [](const ScriptDocument& d, const py::iterable& keys, const std::string& interp) {
                          SketchDocument& doc = d.get();
                          return doc.setGraphKeyInterp(keyRefsOf(doc, keys), interpFrom(interp), "Key Interpolation");
@@ -2076,14 +2212,14 @@ namespace curvy {
                      }, py::arg("keys"), py::arg("ease_in") = true, py::arg("ease_out") = true, py::arg("influence") = 0.5f,
                      "Eases into (ease_in) and / or out of (ease_out) each key, (node, param, frame): the segments on that side become bezier "
                      "and the key's handle there goes flat, reaching `influence` (0..1) of the segment. One undo step; returns how many changed.")
-                .def("key_handles", [](const ScriptDocument& d, const py::object& node, const std::string& param) {
+                .def("key_handles", [](const ScriptDocument& d, const py::object& node, const std::string& param, const py::object& layer) {
                          SketchDocument& doc = d.get();
                          const NodeRef ref = refOf(doc, node);
                          if (!doc.node(ref).hasFloat(param)) {
                              throw std::invalid_argument("the node has no float parameter '" + param + "'");
                          }
                          const double fps = doc.network().fps();
-                         const std::vector<jitnodes::Keyframe>& list = doc.node(ref).keyframes(param);
+                         const std::vector<jitnodes::Keyframe>& list = keysOnLayer(doc.node(ref), param, layerArg(doc, layer));
                          py::list out;
                          for (std::size_t i = 0; i < list.size(); ++i) {
                              const jitnodes::KeySlopes slopes = jitnodes::keySlopes(list, i);
@@ -2097,10 +2233,10 @@ namespace curvy {
                              out.append(handles);
                          }
                          return out;
-                     }, py::arg("node"), py::arg("param"),
+                     }, py::arg("node"), py::arg("param"), py::arg("layer") = py::none(),
                      "Each key's bezier handles as a dict: frame, tangent ('free' or 'auto'), in_slope / out_slope (value per frame; an "
                      "'auto' key's worked-out slopes) and in_influence / out_influence (how far the handle reaches, 0..1 of the segment). "
-                     "Handles shape a segment only when the key that starts it is 'bezier'.")
+                     "Handles shape a segment only when the key that starts it is 'bezier'. `layer` as in keys.")
                 .def("set_key_handles", [](const ScriptDocument& d, const py::iterable& keys, std::optional<float> inSlope, std::optional<float> inInfluence,
                                            std::optional<float> outSlope, std::optional<float> outInfluence, std::optional<std::string> tangent) {
                          SketchDocument& doc = d.get();
@@ -3302,6 +3438,7 @@ namespace curvy {
         struct ScriptTimelineRow {
             std::string kind, label, param, expression;
             int depth = 0;
+            std::uint32_t layer = 0;
             bool open = true, stepped = false;
             py::object object, node;
             std::vector<double> frames;
@@ -3330,6 +3467,7 @@ namespace curvy {
                 .def_readonly("object", &ScriptTimelineRow::object, "The layer or group (a node handle); None for the document.")
                 .def_readonly("node", &ScriptTimelineRow::node, "A parameter row's node (a node handle), else None.")
                 .def_readonly("param", &ScriptTimelineRow::param)
+                .def_readonly("layer", &ScriptTimelineRow::layer, "The animation layer whose keys a parameter row shows (its id; 0 the base).")
                 .def_readonly("open", &ScriptTimelineRow::open)
                 .def_readonly("frames", &ScriptTimelineRow::frames, "The frames that hold a key (summary rows: every key under the row).")
                 .def_readonly("expression", &ScriptTimelineRow::expression)
@@ -3345,6 +3483,7 @@ namespace curvy {
                     out.label = row.label;
                     out.depth = row.depth;
                     out.param = row.param;
+                    out.layer = row.layer;
                     out.expression = row.expression;
                     out.open = row.open;
                     out.stepped = row.stepped;

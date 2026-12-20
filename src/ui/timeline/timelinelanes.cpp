@@ -450,7 +450,7 @@ namespace curvy {
             const TimelineRow& row = shown_->rows[i];
             const TimelineValueRange range = *rangeOf(timelinecurves::idOf(row));
             for (std::size_t k = 0; k < row.keyframes.size(); ++k) {
-                if (shown_->selected.count(KeyRef{row.node, row.param, row.keyframes[k].time}) == 0) {
+                if (shown_->selected.count(KeyRef{row.node, row.param, row.keyframes[k].time, row.layer}) == 0) {
                     continue;
                 }
                 const TimelineKeyHandles handles = timelinecurves::handlesOf(row.keyframes, k, shown_->state.fps);
@@ -542,7 +542,7 @@ namespace curvy {
         }
         pressed_ = *hit;
         const TimelineRow& row = shown_->rows[hit->row];
-        pressedKey_ = KeyRef{row.node, row.param, row.keyframes[hit->key].time};
+        pressedKey_ = KeyRef{row.node, row.param, row.keyframes[hit->key].time, row.layer};
         if (hit->handle) {
             gesture_ = Gesture::DragHandle;
             return;
@@ -604,7 +604,7 @@ namespace curvy {
             const TimelineRow& row = shown_->rows[i];
             for (std::size_t k = 0; k < row.keyframes.size(); ++k) {
                 if (box_.contains(keyPoint(i, k))) {
-                    picked.keys.push_back(KeyRef{row.node, row.param, row.keyframes[k].time});
+                    picked.keys.push_back(KeyRef{row.node, row.param, row.keyframes[k].time, row.layer});
                 }
             }
         }
@@ -669,7 +669,7 @@ namespace curvy {
             }
             for (std::size_t k = 0; k < row.keyframes.size(); ++k) {
                 const Point point = keyPoint(i, k);
-                const bool selected = !thin && shown_->selected.count(KeyRef{row.node, row.param, row.keyframes[k].time}) != 0;
+                const bool selected = !thin && shown_->selected.count(KeyRef{row.node, row.param, row.keyframes[k].time, row.layer}) != 0;
                 if (selected) {
                     const TimelineKeyHandles handles = timelinecurves::handlesOf(row.keyframes, k, fps);
                     for (const std::optional<TimelineCurvePoint>& handle : {handles.in, handles.out}) {
@@ -788,7 +788,7 @@ namespace curvy {
             }
             for (const TimelineKey& key : row.keys) {
                 const double x = at.x(key.frame);
-                const bool selected = shown_->selected.count(KeyRef{row.node, row.param, key.time}) != 0;
+                const bool selected = shown_->selected.count(KeyRef{row.node, row.param, key.time, row.layer}) != 0;
                 const BLRgba32 ink = colour(selected ? theme.accent : theme.textPrimary);
                 ctx.set_fill_style(ink);
                 if (std::fabs(key.frame - double(state.frame)) < 0.5) {

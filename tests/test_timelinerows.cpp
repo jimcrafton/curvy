@@ -165,6 +165,44 @@ TEST_F(TimelineRowsTest, theRowsFollowEditsAndUndo) {
     EXPECT_EQ(window().timeline().view().rowsShown().rows.size(), rows().rows().size());
 }
 
+TEST_F(TimelineRowsTest, eachAnimationLayerThatAnimatesAParameterIsItsOwnRow) {
+    const curvy::NodeRef layer = document().addLayer("Front");
+    keyLayer(layer, 0, 10);
+    const std::uint32_t walk = document().addAnimLayer("Walk", jitnodes::AnimLayerMode::add);
+    document().setActiveAnimLayer(walk);
+    window().timeline().setFrame(5);
+    document().setGraphKey(xformOf(layer), "tx", 80.0f);
+    EXPECT_EQ(labels(), (std::vector<std::string>{"Document", "  Front", "    Move X", "    Move X [Walk]", "    Move Y"}));
+
+    const TimelineRow& base = *find("Move X");
+    const TimelineRow& onWalk = *find("Move X [Walk]");
+    EXPECT_EQ(base.layer, 0u);
+    EXPECT_EQ(onWalk.layer, walk);
+    EXPECT_EQ(base.keys.size(), 2u);
+    ASSERT_EQ(onWalk.keys.size(), 1u);
+    EXPECT_DOUBLE_EQ(onWalk.keys[0].frame, 5.0);
+    EXPECT_FLOAT_EQ(onWalk.keys[0].value, 30.0f) << "the layer holds what is added to the base's 50";
+    EXPECT_EQ(find("Front")->keyFrames, (std::vector<double>{0.0, 5.0, 10.0}));
+
+    document().removeAnimLayer(walk);
+    EXPECT_EQ(find("Move X [Walk]"), nullptr);
+}
+
+TEST_F(TimelineRowsTest, aRefusedWriteSaysWhyOnceAndLogsIt) {
+    const curvy::NodeRef layer = document().addLayer("Front");
+    keyLayer(layer, 0, 10);
+    const std::uint32_t walk = document().addAnimLayer("Walk", jitnodes::AnimLayerMode::add);
+    document().setActiveAnimLayer(walk);
+    document().setAnimLayerLocked(walk, true);
+    curvy::MessageLog& log = window().activity().log();
+    const std::size_t logged = log.messages().size();
+    EXPECT_FALSE(document().setGraphFloatLive(xformOf(layer), "tx", 20.0f));
+    EXPECT_FALSE(document().setGraphFloatLive(xformOf(layer), "tx", 21.0f));
+    EXPECT_NE(window().workspace().hintKeys().find("on layer 'Walk': the layer is locked"), std::string::npos) << window().workspace().hintKeys();
+    ASSERT_EQ(log.messages().size(), logged + 1) << "a drag refused on every move is logged once";
+    EXPECT_NE(log.messages().back().text.find("tx cannot be set on layer 'Walk'"), std::string::npos) << log.messages().back().text;
+}
+
 TEST_F(TimelineRowsTest, theHeadersTwirlOpensAndClosesAndTheWheelScrolls) {
     const curvy::NodeRef layer = document().addLayer("Layer");
     keyLayer(layer, 0, 10);

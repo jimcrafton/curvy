@@ -114,7 +114,11 @@ namespace curvy {
         if (selected.empty()) {
             setNextColor(target, color);
         } else {
-            context_.document.setShapesColor(selected, kindOf(target), color);
+            try {
+                context_.document.setShapesColor(selected, kindOf(target), color);
+            } catch (const LayerRefusal&) {
+                // the document reported it
+            }
         }
         refresh();
     }
@@ -127,7 +131,12 @@ namespace curvy {
             context_.settings.nextStroke = fill;
             context_.model.say("Next shape: fill and stroke swapped");
         } else {
-            context_.document.swapShapesColors(selected);
+            try {
+                context_.document.swapShapesColors(selected);
+            } catch (const LayerRefusal&) {
+                refresh();   // the document reported it
+                return;
+            }
             context_.model.say(selected.size() == 1 ? std::string("Fill and stroke swapped") : "Fill and stroke swapped on " + std::to_string(selected.size()) + " shapes");
         }
         refresh();

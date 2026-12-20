@@ -26,6 +26,7 @@ namespace curvy {
         std::uint32_t colour = 0;   // the object's label colour, 0xRRGGBB
         NodeRef node;
         std::string param;
+        std::uint32_t layer = 0;    // the animation layer whose keys the column shows (and typing writes)
         bool held = false;
         std::vector<jitnodes::Keyframe> keyframes;
     };

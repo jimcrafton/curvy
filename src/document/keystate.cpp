@@ -7,10 +7,11 @@ namespace curvy {
             return std::nullopt;
         }
         const jitnodes::Node& shown = document.node(node);
-        if (!shown.hasFloat(name) || !shown.expression(name).empty()) {
+        const std::uint32_t layer = document.activeAnimLayer();
+        if (!shown.hasFloat(name) || !expressionOnLayer(shown, name, layer).empty()) {
             return std::nullopt;
         }
-        if (shown.keyframes(name).empty()) {
+        if (keysOnLayer(shown, name, layer).empty()) {
             return KeyState::NotKeyed;
         }
         return document.hasKeyAtTime(node, name) ? KeyState::OnKey : KeyState::Between;

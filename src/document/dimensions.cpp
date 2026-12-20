@@ -138,6 +138,18 @@ namespace curvy {
         return false;
     }
 
+    bool DimensionEditor::refusedByLayers(const NodeRef& xform, const std::map<std::string, float>& values) {
+        for (const auto& [name, value] : values) {
+            const std::string why = document_.refuseGraphFloat(xform, name, value);
+            if (!why.empty()) {
+                document_.onLayerRefused(document_, why);
+                refuse(why);
+                return true;
+            }
+        }
+        return false;
+    }
+
     bool DimensionEditor::bounds(BLBox& box) {
         const jitnodes::GeometryHandle artwork = selection_.empty() ? nullptr : document_.artwork();
         if (artwork == nullptr) {
@@ -492,6 +504,10 @@ namespace curvy {
         const BLPoint shown = through(inverseAbove, at.x, at.y);
         const BLPoint input = through(inverseNode, shown.x, shown.y);
         const BLPoint beforeOffset = through(target.offsetInverse, shown.x, shown.y);
+        if (refusedByLayers(target.xform, {{"px", float(input.x)}, {"py", float(input.y)}, {"tx", float(beforeOffset.x - input.x)},
+                                           {"ty", float(beforeOffset.y - input.y)}})) {
+            return false;
+        }
         document_.setGraphFloatLive(target.xform, "px", float(input.x));
         document_.setGraphFloatLive(target.xform, "py", float(input.y));
         document_.setGraphFloatLive(target.xform, "tx", float(beforeOffset.x - input.x));
@@ -568,6 +584,12 @@ namespace curvy {
             r.tx = float(m.e - target.px + m.a * target.px + m.c * target.py);
             r.ty = float(m.f - target.py + m.b * target.px + m.d * target.py);
             results.push_back(r);
+        }
+        for (std::size_t i = 0; i < targets_.size(); ++i) {
+            const Result& r = results[i];
+            if (refusedByLayers(targets_[i].xform, {{"sx", r.sx}, {"sy", r.sy}, {"rot", r.rot}, {"skew", r.skew}, {"tx", r.tx}, {"ty", r.ty}})) {
+                return false;
+            }
         }
         for (std::size_t i = 0; i < targets_.size(); ++i) {
             const NodeRef& xform = targets_[i].xform;

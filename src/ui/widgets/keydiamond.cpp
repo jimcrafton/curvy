@@ -71,7 +71,7 @@ namespace curvy {
         if (!shown.expression(name).empty()) {
             return ParamDrive::Expression;
         }
-        return shown.keyframes(name).empty() ? ParamDrive::Plain : ParamDrive::Keyed;
+        return shown.isAnimated(name) ? ParamDrive::Keyed : ParamDrive::Plain;   // keys on the base or on any animation layer
     }
 
     void colourParamField(TextField& field, ParamDrive drive) {
@@ -95,7 +95,7 @@ namespace curvy {
             return shown.expression(name);
         }
         double value = double(shown.getFloat(name));
-        if (!shown.keyframes(name).empty()) {
+        if (shown.isAnimated(name)) {
             value = double(document.networkOf(node.scope).paramValue(node.id, name));
         }
         return format(value);
@@ -126,12 +126,20 @@ namespace curvy {
             } catch (const std::exception&) {   // an expression that does not evaluate keeps the stored value
                 held = document.node(node).getFloat(name);
             }
-            document.setGraphParam(node, name, held);
+            try {
+                document.setGraphParam(node, name, held);
+            } catch (const LayerRefusal& refused) {
+                return refused.what();
+            }
             return {};
         }
         double number = 0.0;
         if (!asExpression && parse(typed, number)) {
-            document.setGraphParam(node, name, float(number));
+            try {
+                document.setGraphParam(node, name, float(number));
+            } catch (const LayerRefusal& refused) {
+                return refused.what();
+            }
             return {};
         }
         const std::string error = document.setGraphExpression(node, name, typed);

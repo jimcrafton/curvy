@@ -890,7 +890,12 @@ namespace curvy {
         if (row >= entries_.size() || index >= entries_[row].choices.size() || !node_.valid() || !graph().hasNode(node_)) {
             return;
         }
-        graph().setGraphParam(node_, entries_[row].name, float(index));
+        try {
+            graph().setGraphParam(node_, entries_[row].name, float(index));
+        } catch (const LayerRefusal&) {
+            show(node_);   // the document reported it
+            return;
+        }
         onEdited(*this);
         show(node_);
     }
@@ -1512,7 +1517,12 @@ namespace curvy {
             if (limited != number) {
                 onRefused(*this, entries_[row].name + " is limited to " + limitText(entries_[row]));
             }
-            graph().setGraphParam(node_, entries_[row].name, float(limited));
+            try {
+                graph().setGraphParam(node_, entries_[row].name, float(limited));
+            } catch (const LayerRefusal&) {
+                show(node_);   // the document reported it
+                return;
+            }
         }
         onEdited(*this);
         show(node_);

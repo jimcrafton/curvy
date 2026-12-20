@@ -18,6 +18,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -179,6 +180,8 @@ namespace curvy {
 
     private:
         bool canMove();
+        // Whether any of the keys is on a locked animation layer; the document then reports it (onLayerRefused).
+        bool refusedOnLockedLayer(const std::vector<KeyRef>& keys);
         void cancelTimer();
         void refresh();   // the strip and the panel show the document as it is
         void showRows();
@@ -203,7 +206,7 @@ namespace curvy {
         bool dragging_ = false;
         std::string dragDescription_;
         jitnodes::GraphSnapshot dragBefore_;
-        std::map<std::pair<NodeRef, std::string>, std::vector<jitnodes::Keyframe>> dragOriginals_;
+        std::map<std::tuple<NodeRef, std::string, std::uint32_t>, std::vector<jitnodes::Keyframe>> dragOriginals_;   // by node, parameter, animation layer
         std::vector<KeyRef> dragKeys_;
         bool loop_ = true;
         bool curves_ = false;

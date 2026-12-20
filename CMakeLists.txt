@@ -152,6 +152,7 @@ add_library(curvy_core STATIC
     src/document/sketchclipboard.cpp
     src/document/sketchobjects.cpp
     src/document/sketchoffsets.cpp
+    src/document/sketchanimlayers.cpp
     src/document/sketchgroups.cpp
     src/document/itemtransformsession.cpp
     src/document/transformtarget.cpp

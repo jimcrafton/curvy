@@ -44,7 +44,8 @@ namespace curvy {
         NodeRef object;                  // the layer or group the row is, or holds the parameter; kNoNode for the document
         NodeRef node;                    // a parameter row's node
         std::string param;               // a parameter row's float parameter
-        bool open = true;                // a layer or group twirled open
+        std::uint32_t layer = 0;         // the animation layer whose keys (or expression) a parameter row shows; 0 the base
+        bool open = true;               // a layer or group twirled open
         std::uint32_t colour = 0;        // a layer or group's label colour, 0xRRGGBB
         std::vector<double> keyFrames;   // the frames that hold a key: a parameter's own, or (summary rows) every key under the row
         std::vector<TimelineKey> keys;   // a parameter row's keys
@@ -64,7 +65,9 @@ namespace curvy {
 
     // The rows of the timeline, built from the document's layers and groups and the animated parameters inside them. Parameter rows list
     // every float parameter with keys or an expression, of the object's own node and the nodes in its network (not those of the groups
-    // inside it, which have their own rows). Layers come front first, as on the canvas. With TimelineScope::Selected and something
+    // inside it, which have their own rows): one row for the base when it is animated and one per animation layer that animates the
+    // parameter, in the table's order ("Move X [Walk]"); each shows that layer's keys and the value the parameter shows. Layers come
+    // front first, as on the canvas. With TimelineScope::Selected and something
     // selected, only the objects the selection is in (and the layers and groups around and inside them) are listed; with nothing
     // selected every object is. A closed object keeps its summary row and hides what is under it. rebuild() reads the document again.
     // @reflect ignore=true

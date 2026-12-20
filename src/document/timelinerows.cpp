@@ -187,30 +187,37 @@ namespace curvy {
         std::vector<TimelineRow> rows;
         const auto addNode = [&](const NodeRef& ref, bool captionOnly) {
             const jitnodes::Node& node = document_.node(ref);
+            const jitnodes::Network& net = document_.networkOf(ref.scope);
             for (const std::string& name : node.floatNames()) {
                 if (!node.isAnimated(name)) {
                     continue;
                 }
-                TimelineRow row;
-                row.kind = TimelineRowKind::Param;
-                row.depth = depth;
-                row.label = captionOnly ? captionOf(name) : objectLabel(node) + " " + captionOf(name);
-                row.object = object;
-                row.node = ref;
-                row.param = name;
-                row.expression = node.expression(name);
-                if (sample && !row.expression.empty()) {
-                    row.samples = sampleExpression(ref, name);
+                for (const std::uint32_t layer : animatedLayersOf(net, node, name)) {
+                    TimelineRow row;
+                    row.kind = TimelineRowKind::Param;
+                    row.depth = depth;
+                    row.label = captionOnly ? captionOf(name) : objectLabel(node) + " " + captionOf(name);
+                    if (layer != 0) {
+                        row.label += " [" + document_.animLayerName(layer) + "]";
+                    }
+                    row.object = object;
+                    row.node = ref;
+                    row.param = name;
+                    row.layer = layer;
+                    row.expression = expressionOnLayer(node, name, layer);
+                    if (sample && !row.expression.empty()) {
+                        row.samples = sampleExpression(ref, name);
+                    }
+                    bool allHeld = true;
+                    row.keyframes = keysOnLayer(node, name, layer);
+                    for (const jitnodes::Keyframe& key : row.keyframes) {
+                        row.keys.push_back(TimelineKey{key.time * fps, key.time, key.value, key.interp});
+                        row.keyFrames.push_back(key.time * fps);
+                        allHeld = allHeld && key.interp == jitnodes::KeyInterp::constant;
+                    }
+                    row.stepped = !row.keys.empty() && allHeld;
+                    rows.push_back(std::move(row));
                 }
-                bool allHeld = true;
-                row.keyframes = node.keyframes(name);
-                for (const jitnodes::Keyframe& key : row.keyframes) {
-                    row.keys.push_back(TimelineKey{key.time * fps, key.time, key.value, key.interp});
-                    row.keyFrames.push_back(key.time * fps);
-                    allHeld = allHeld && key.interp == jitnodes::KeyInterp::constant;
-                }
-                row.stepped = !row.keys.empty() && allHeld;
-                rows.push_back(std::move(row));
             }
         };
         addNode(object, true);   // its own parameters, its transform among them
@@ -250,9 +257,10 @@ namespace curvy {
             char text[32];
             std::snprintf(text, sizeof(text), std::fabs(value) < 10.0f ? "%.2f" : "%.1f", double(value));
             values[i].text = text;
-            if (const std::optional<KeyState> state = keyStateOf(document_, row.node, row.param)) {
-                values[i].keyState = int(*state);
-            }
+            // The row's own layer's keys, not the active layer's.
+            const std::vector<jitnodes::Keyframe>& keys = keysOnLayer(document_.node(row.node), row.param, row.layer);
+            const bool onKey = std::any_of(keys.begin(), keys.end(), [this](const jitnodes::Keyframe& key) { return std::fabs(key.time - document_.time()) < 1e-6; });
+            values[i].keyState = int(keys.empty() ? KeyState::NotKeyed : onKey ? KeyState::OnKey : KeyState::Between);
         }
         return values;
     }
@@ -262,7 +270,7 @@ namespace curvy {
         const auto addRow = [&keys, &frame](const TimelineRow& param) {
             for (const TimelineKey& key : param.keys) {
                 if (!frame || std::fabs(key.frame - *frame) < 1e-6) {
-                    keys.push_back(KeyRef{param.node, param.param, key.time});
+                    keys.push_back(KeyRef{param.node, param.param, key.time, param.layer});
                 }
             }
         };
@@ -300,7 +308,10 @@ namespace curvy {
         if (!node.hasFloat(key.param)) {
             return false;
         }
-        const std::vector<jitnodes::Keyframe>& keys = node.keyframes(key.param);
+        if (key.layer != 0 && document_.findAnimLayer(key.layer) == nullptr) {
+            return false;
+        }
+        const std::vector<jitnodes::Keyframe>& keys = keysOnLayer(node, key.param, key.layer);
         return std::any_of(keys.begin(), keys.end(), [&key](const jitnodes::Keyframe& at) { return std::fabs(at.time - key.time) < 1e-6; });
     }
 

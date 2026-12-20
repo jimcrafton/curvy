@@ -163,8 +163,14 @@ namespace curvy {
         std::string brokenPathIn(const jitnodes::Network& net, const std::set<NetNode>& moving, const NetNode& gone) {
             for (const jitnodes::NodeId id : net.nodeIds()) {
                 const jitnodes::Node& reader = net.node(id);
+                // The base's expressions and those on animation layers.
+                std::vector<std::string> expressions;
                 for (const std::string& param : reader.floatNames()) {
-                    const std::string& expression = reader.expression(param);
+                    for (const std::uint32_t layer : animatedLayersOf(net, reader, param)) {
+                        expressions.push_back(expressionOnLayer(reader, param, layer));
+                    }
+                }
+                for (const std::string& expression : expressions) {
                     if (expression.empty()) {
                         continue;
                     }

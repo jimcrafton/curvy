@@ -427,6 +427,10 @@ namespace curvy {
             });
         }
         void followTime();   // the side panels show the values at the document's new time
+        // A refused edit: a hint, and a warning in the message log unless it is the one logged last since the last edit (a drag the
+        // animation layers keep refusing logs it once).
+        void reportRefusal(const std::string& source, const std::string& message);
+        std::string lastRefusal_;
         void placeTraceImage();
 
         void bindViews();

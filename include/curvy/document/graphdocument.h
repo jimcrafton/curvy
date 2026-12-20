@@ -11,20 +11,25 @@
 #include <memory>
 #include <map>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 namespace curvy {
 
-    // One key of a float parameter, named by its time in seconds (a parameter has at most one key at a time).
+    // One key of a float parameter, named by its time in seconds (a parameter has at most one key at a time on each animation layer) and
+    // the animation layer it is on (0: the base).
     // @reflect ignore=true
     struct KeyRef {
         NodeRef node;
         std::string param;
         double time = 0.0;
+        std::uint32_t layer = 0;
 
-        bool operator==(const KeyRef& other) const { return node == other.node && param == other.param && time == other.time; }
+        bool operator==(const KeyRef& other) const {
+            return node == other.node && param == other.param && time == other.time && layer == other.layer;
+        }
         bool operator<(const KeyRef& other) const {
             if (node != other.node) {
                 return node < other.node;
@@ -32,9 +37,28 @@ namespace curvy {
             if (param != other.param) {
                 return param < other.param;
             }
+            if (layer != other.layer) {
+                return layer < other.layer;
+            }
             return time < other.time;
         }
     };
+
+    // A write the active animation layer cannot take (GraphDocument::refuseGraphFloat), or an edit of keys on a locked layer. The document
+    // has fired onLayerRefused with the same reason before it throws this; nothing was written.
+    // @reflect ignore=true
+    class LayerRefusal : public std::runtime_error {
+    public:
+        using std::runtime_error::runtime_error;
+    };
+
+    // A parameter's keys and expression on an animation layer (0: the base, Node::keyframes and Node::expression).
+    const std::vector<jitnodes::Keyframe>& keysOnLayer(const jitnodes::Node& node, const std::string& name, std::uint32_t layer);
+    const std::string& expressionOnLayer(const jitnodes::Node& node, const std::string& name, std::uint32_t layer);
+    // Replaces them (empty keys on a layer remove the parameter from it; on the base they leave its value as it is).
+    void setKeysOnLayer(jitnodes::Node& node, const std::string& name, std::uint32_t layer, std::vector<jitnodes::Keyframe> keys);
+    // The layers a parameter has animation on, in the table's order, the base first when it has keys or an expression.
+    std::vector<std::uint32_t> animatedLayersOf(const jitnodes::Network& network, const jitnodes::Node& node, const std::string& name);
 
     // A key copied from the timeline: the parameter it came from, its time after the earliest key copied, its value, interpolation and
     // bezier handles.
@@ -50,6 +74,7 @@ namespace curvy {
         float inInfluence = 1.0f / 3.0f;
         float outSlope = 0.0f;
         float outInfluence = 1.0f / 3.0f;
+        std::uint32_t layer = 0;   // the animation layer it came from
     };
 
     // New bezier handles for keys (GraphDocument::setGraphKeyHandles): the parts that are set change, the rest stay. Slopes in value
@@ -195,6 +220,9 @@ namespace curvy {
         // when the expression is not valid, and changes nothing then.
         std::string setGraphExpression(const NodeRef& ref, const std::string& name, const std::string& expression);
 
+        // The key edits named by a parameter (setGraphKey to removeGraphKeys) work on the active animation layer: a layer's keys hold its own
+        // values, and setGraphKey's `value` is what the parameter shows (written as writeGraphFloat writes). Those named by KeyRef work on
+        // each key's own layer. Keys on a locked layer are refused (LayerRefusal, nothing changed).
         // Keys a float parameter at the current time with `value` (making it keyed if it was not); one undo step. Editing a keyed parameter
         // (setGraphParam, setGraphFloatLive) does the same. Removing the last key leaves the parameter a plain number at the value it had.
         void setGraphKey(const NodeRef& ref, const std::string& name, float value);
@@ -242,12 +270,14 @@ namespace curvy {
         // same value. Not held: a key at every frame of the run (one already there keeps its ease, a new one takes the ease of the key before
         // it, linear without one). An expression on the parameter is replaced, as any typed number replaces it. Throws
         // std::invalid_argument for last < first or a parameter the node does not have.
-        bool setGraphExposure(const NodeRef& ref, const std::string& name, int first, int last, float value, bool held, const std::string& description);
+        // On an animation layer (`layer`, the Xsheet column's) the values are the layer's own; a locked layer refuses (LayerRefusal).
+        bool setGraphExposure(const NodeRef& ref, const std::string& name, int first, int last, float value, bool held, const std::string& description,
+                              std::uint32_t layer = 0);
         // What setGraphExposure does to one parameter's keys; `plain` is the parameter's value when it has no keys.
         static std::vector<jitnodes::Keyframe> exposeKeyframes(const std::vector<jitnodes::Keyframe>& keys, double fps, int first, int last, float value,
                                                                bool held, float plain);
         // One step of a key drag (no undo step; the drag records it with commitGraphEdit): replaces a parameter's keys.
-        void setGraphKeyframesLive(const NodeRef& ref, const std::string& name, std::vector<jitnodes::Keyframe> keys);
+        void setGraphKeyframesLive(const NodeRef& ref, const std::string& name, std::vector<jitnodes::Keyframe> keys, std::uint32_t layer = 0);
         // What retimeGraphKeys does to one parameter's keys: `moving` are the times (seconds) of the keys that move, `fps` the frame rate.
         // Returns the new keys, sorted by time, and in `moved` where each moving key went (same order as `moving`).
         static std::vector<jitnodes::Keyframe> retimeKeyframes(const std::vector<jitnodes::Keyframe>& keys, const std::vector<double>& moving, double offset,
@@ -261,6 +291,36 @@ namespace curvy {
         // Fired after setAutoKey changed it.
         newui::Delegate<GraphDocument> onAutoKeyChanged;
 
+        // Animation layers (AN-18; jitnodes' table on the root network, docs/architecture.md "Animation layers"). Each change is one undo
+        // step; an id that is not in the table throws std::runtime_error (0, the base, is not a row). Edits that change nothing make no step.
+        const std::vector<jitnodes::AnimLayer>& animLayers() const { return network_->animLayers(); }
+        const jitnodes::AnimLayer* findAnimLayer(std::uint32_t id) const { return network_->findAnimLayer(id); }
+        // The layer's name, "Base" for 0.
+        std::string animLayerName(std::uint32_t id) const;
+        // Adds a layer at the top (the name made unique) and returns its id. It does not become the active layer.
+        std::uint32_t addAnimLayer(const std::string& name, jitnodes::AnimLayerMode mode = jitnodes::AnimLayerMode::automatic);
+        // Removes the layer and every parameter's animation on it; when it was the active layer the base is.
+        void removeAnimLayer(std::uint32_t id);
+        void renameAnimLayer(std::uint32_t id, const std::string& name);
+        // To `index` in the table, bottom first.
+        void moveAnimLayer(std::uint32_t id, int index);
+        // Where keys go; 0 is the base.
+        std::uint32_t activeAnimLayer() const { return network_->activeAnimLayer(); }
+        void setActiveAnimLayer(std::uint32_t id);
+        void setAnimLayerMode(std::uint32_t id, jitnodes::AnimLayerMode mode);
+        // The weight (kept within 0..1) as a parameter is written: a key at the current time when the weight is keyed or auto-key is on,
+        // otherwise the plain weight.
+        void setAnimLayerWeight(std::uint32_t id, float weight);
+        // A key of the weight at the current time, whether it was keyed or not.
+        void keyAnimLayerWeight(std::uint32_t id, float weight);
+        // The weight's keys (empty: back to the plain weight).
+        void setAnimLayerWeightKeys(std::uint32_t id, std::vector<jitnodes::Keyframe> keys);
+        void setAnimLayerMuted(std::uint32_t id, bool muted);
+        void setAnimLayerSolo(std::uint32_t id, bool solo);
+        // A locked layer takes no keys: writes into it are refused (LayerRefusal), and so are key edits on it.
+        void setAnimLayerLocked(std::uint32_t id, bool locked);
+        // SketchDocument::mergeAnimLayer folds a layer into the one below.
+
         // Root-scope shortcuts for code that only deals with the document's top graph; code that can meet a node inside a subnet uses the NodeRef forms.
         void removeGraphNode(jitnodes::NodeId id) { removeGraphNode(NodeRef(id)); }
         void connectGraphNodes(jitnodes::NodeId from, jitnodes::NodeId to, int inputIndex = 0) { connectGraphNodes(NodeRef(from), NodeRef(to), inputIndex); }
@@ -273,7 +333,7 @@ namespace curvy {
         void setGraphKey(jitnodes::NodeId id, const std::string& name, float value) { setGraphKey(NodeRef(id), name, value); }
         void removeGraphKey(jitnodes::NodeId id, const std::string& name) { removeGraphKey(NodeRef(id), name); }
         bool hasKeyAtTime(jitnodes::NodeId id, const std::string& name) const { return hasKeyAtTime(NodeRef(id), name); }
-        void setGraphFloatLive(jitnodes::NodeId id, const std::string& name, float value) { setGraphFloatLive(NodeRef(id), name, value); }
+        bool setGraphFloatLive(jitnodes::NodeId id, const std::string& name, float value) { return setGraphFloatLive(NodeRef(id), name, value); }
         jitnodes::GeometryHandle cook(jitnodes::NodeId id) { return cook(NodeRef(id)); }
 
         // The time (seconds) expressions and keys are evaluated at. Moving it is not an undo step; everything that depends on it follows.
@@ -284,11 +344,24 @@ namespace curvy {
         // Only the nodes edited since the previous snapshot are written out again; the rest share its text.
         jitnodes::GraphSnapshot snapshotGraph() const;
         void commitGraphEdit(const jitnodes::GraphSnapshot& before, const std::string& description);
-        // One step of such a drag: sets the parameter and lets everything that depends on the graph follow, without an undo step.
-        void setGraphFloatLive(const NodeRef& ref, const std::string& name, float value);
+        // One step of such a drag: sets the parameter and lets everything that depends on the graph follow, without an undo step. When the
+        // active animation layer cannot take it (refuseGraphFloat) it fires onLayerRefused, writes nothing and returns false; it does not
+        // throw, so a drag goes on.
+        bool setGraphFloatLive(const NodeRef& ref, const std::string& name, float value);
         // Writes the parameter as setGraphFloatLive does (a key at the current time when it is keyed or auto-key is on; an expression is
         // replaced) but fires nothing: for several writes between snapshotGraph and commitGraphEdit, or before one graphChanged.
+        // Every write of a float goes into the active animation layer (docs/architecture.md, "Animation layers"): on the base as above; on
+        // a layer as a key at the current time with the value that makes the parameter show `value` (jitnodes::Network::layerValueFor).
+        // When the layer cannot take it (refuseGraphFloat) it fires onLayerRefused and throws LayerRefusal, and writes nothing.
         void writeGraphFloat(const NodeRef& ref, const std::string& name, float value);
+        // Why writeGraphFloat would refuse `value` now, "" when it would take it: the active layer is locked, muted or not soloed, its
+        // weight is 0 here, its mode cannot reach the value, or a layer above it animates the parameter too. Fires nothing.
+        std::string refuseGraphFloat(const NodeRef& ref, const std::string& name, float value);
+        // Fires onLayerRefused with `message` and throws LayerRefusal with it.
+        [[noreturn]] void refuseLayerWrite(const std::string& message);
+        // Fired when a write or key edit is refused by the animation layers, with the reason (before LayerRefusal is thrown, or before an
+        // edit session gives up on it). The editor shows it as a hint and logs it.
+        newui::Delegate<GraphDocument, const std::string&> onLayerRefused;
         // The same for a string parameter (a ramp being dragged in the ramp editor).
         void setGraphStringLive(const NodeRef& ref, const std::string& name, const std::string& value);
 
@@ -354,6 +427,11 @@ namespace curvy {
         // step. Returns how many keys changed.
         std::size_t editGraphKeys(const std::vector<KeyRef>& keys, const std::string& description,
                                   const std::function<bool(std::vector<jitnodes::Keyframe>&, std::size_t)>& edit);
+        // refuseLayerWrite when any of the layers is locked.
+        void refuseLockedLayers(const std::vector<std::uint32_t>& layers);
+        void refuseLockedKeys(const std::vector<KeyRef>& keys);
+        // One undo step around a change of the layer table.
+        void editAnimLayers(const std::string& description, const std::function<void(jitnodes::Network&)>& edit);
         void indexUids(jitnodes::Network& net, std::vector<jitnodes::NodeId>& path);
         static bool findPath(const jitnodes::Network& from, const jitnodes::Network* target, std::vector<jitnodes::NodeId>& path);
         std::unordered_map<std::uint32_t, NodeRef> uidIndex_;
