@@ -194,6 +194,7 @@ TEST_F(TimelineRowsTest, aRefusedWriteSaysWhyOnceAndLogsIt) {
     const std::uint32_t walk = document().addAnimLayer("Walk", jitnodes::AnimLayerMode::add);
     document().setActiveAnimLayer(walk);
     document().setAnimLayerLocked(walk, true);
+    document().setAutoKey(true);
     curvy::MessageLog& log = window().activity().log();
     const std::size_t logged = log.messages().size();
     EXPECT_FALSE(document().setGraphFloatLive(xformOf(layer), "tx", 20.0f));

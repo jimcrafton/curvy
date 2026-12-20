@@ -321,12 +321,19 @@ namespace curvy {
             network.markDirty(id);
         }
 
-        // Where a write of `wanted` goes (the active layer of `root`'s table) and the value that makes the parameter show it; the reason
-        // when it cannot.
+        // Where a write of `wanted` goes and the value that makes the parameter show it; the reason when it cannot. A key (`keyLayer`: an
+        // explicit key or auto-key) goes to the active layer of `root`'s table; a plain write goes there only when the parameter is
+        // already animated on it, else to the base.
         std::string layerWrite(jitnodes::Network& root, jitnodes::Network& net, jitnodes::NodeId id, const std::string& name, float wanted, double time,
-                               std::uint32_t& layer, float& value) {
+                               bool keyLayer, std::uint32_t& layer, float& value) {
             layer = root.activeAnimLayer();
             value = wanted;
+            if (layer != 0 && !keyLayer) {
+                const jitnodes::Node& node = net.node(id);
+                if (node.layerKeyframes(name, layer).empty() && node.layerExpression(name, layer).empty()) {
+                    layer = 0;
+                }
+            }
             if (root.animLayers().empty()) {
                 return {};
             }
@@ -386,7 +393,7 @@ namespace curvy {
         jitnodes::Network& net = networkOf(ref.scope);
         std::uint32_t layer = 0;
         float layered = value;
-        const std::string why = layerWrite(*network_, net, ref.id, name, value, network_->time(), layer, layered);
+        const std::string why = layerWrite(*network_, net, ref.id, name, value, network_->time(), autoKey_, layer, layered);
         if (!why.empty()) {
             refuseLayerWrite(why);
         }
@@ -396,7 +403,7 @@ namespace curvy {
     std::string GraphDocument::refuseGraphFloat(const NodeRef& ref, const std::string& name, float value) {
         std::uint32_t layer = 0;
         float layered = value;
-        return layerWrite(*network_, networkOf(ref.scope), ref.id, name, value, network_->time(), layer, layered);
+        return layerWrite(*network_, networkOf(ref.scope), ref.id, name, value, network_->time(), autoKey_, layer, layered);
     }
 
     void GraphDocument::refuseLayerWrite(const std::string& message) {
@@ -452,7 +459,7 @@ namespace curvy {
                 value = jitnodes::evaluateKeyframes(own, time);
             } else {
                 std::uint32_t into = 0;
-                const std::string why = layerWrite(*network_, net, ref.id, name, net.paramValue(ref.id, name), time, into, value);
+                const std::string why = layerWrite(*network_, net, ref.id, name, net.paramValue(ref.id, name), time, true, into, value);
                 if (!why.empty()) {
                     refuseLayerWrite(why);
                 }
@@ -867,7 +874,7 @@ namespace curvy {
         jitnodes::Network& net = networkOf(ref.scope);
         std::uint32_t layer = 0;
         float layered = value;
-        const std::string why = layerWrite(*network_, net, ref.id, name, value, network_->time(), layer, layered);
+        const std::string why = layerWrite(*network_, net, ref.id, name, value, network_->time(), true, layer, layered);
         if (!why.empty()) {
             refuseLayerWrite(why);
         }

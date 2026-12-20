@@ -2177,6 +2177,17 @@ namespace curvy {
                      }, py::arg("node"), py::arg("param"),
                      "The ids of the animation layers the parameter has keys or an expression on, in the table's order; 0 (the base) first when "
                      "the base is animated.")
+                .def("set_key", [](const ScriptDocument& d, const py::object& node, const std::string& param, float value) {
+                         SketchDocument& doc = d.get();
+                         const NodeRef ref = refOf(doc, node);
+                         if (!doc.node(ref).hasFloat(param)) {
+                             throw std::invalid_argument("the node has no float parameter '" + param + "'");
+                         }
+                         doc.setGraphKey(ref, param, value);
+                     }, py::arg("node"), py::arg("param"), py::arg("value"),
+                     "Keys the parameter at the current time so it shows `value`, always on the active animation layer (set_param keys a layer "
+                     "only when auto_key is on or the parameter is already animated there). One undo step; RuntimeError when the layer "
+                     "cannot take it.")
                 .def("retime_keys", [](const ScriptDocument& d, const py::iterable& keys, double offset, double factor, double pivot) {
                          SketchDocument& doc = d.get();
                          const double fps = doc.network().fps();

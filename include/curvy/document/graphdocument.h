@@ -350,11 +350,12 @@ namespace curvy {
         bool setGraphFloatLive(const NodeRef& ref, const std::string& name, float value);
         // Writes the parameter as setGraphFloatLive does (a key at the current time when it is keyed or auto-key is on; an expression is
         // replaced) but fires nothing: for several writes between snapshotGraph and commitGraphEdit, or before one graphChanged.
-        // Every write of a float goes into the active animation layer (docs/architecture.md, "Animation layers"): on the base as above; on
-        // a layer as a key at the current time with the value that makes the parameter show `value` (jitnodes::Network::layerValueFor).
-        // When the layer cannot take it (refuseGraphFloat) it fires onLayerRefused and throws LayerRefusal, and writes nothing.
+        // Where it goes (docs/architecture.md, "Animation layers"): with auto-key on, or when the parameter is already animated on the
+        // active layer, into the active layer as a key at the current time with the value that makes the parameter show `value`
+        // (jitnodes::Network::layerValueFor); otherwise into the base as above. When the layer it goes to cannot take it
+        // (refuseGraphFloat) it fires onLayerRefused and throws LayerRefusal, and writes nothing.
         void writeGraphFloat(const NodeRef& ref, const std::string& name, float value);
-        // Why writeGraphFloat would refuse `value` now, "" when it would take it: the active layer is locked, muted or not soloed, its
+        // Why writeGraphFloat would refuse `value` now, "" when it would take it: the layer it goes to is locked, muted or not soloed, its
         // weight is 0 here, its mode cannot reach the value, or a layer above it animates the parameter too. Fires nothing.
         std::string refuseGraphFloat(const NodeRef& ref, const std::string& name, float value);
         // Fires onLayerRefused with `message` and throws LayerRefusal with it.

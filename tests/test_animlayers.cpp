@@ -52,9 +52,11 @@ namespace {
             }
             net().markDirty(xform_.id);
         }
-        std::uint32_t activeLayer(const std::string& name, AnimLayerMode mode) {
+        // Adds a layer, makes it active and turns auto-key on, so every write keys it.
+        std::uint32_t autoKeyLayer(const std::string& name, AnimLayerMode mode) {
             const std::uint32_t id = document_.addAnimLayer(name, mode);
             document_.setActiveAnimLayer(id);
+            document_.setAutoKey(true);
             return id;
         }
         // The circle's points as its transform node draws them at time t.
@@ -156,7 +158,7 @@ TEST_F(AnimLayersTest, eachTableEditIsOneUndoStep) {
 }
 
 TEST_F(AnimLayersTest, removingTheActiveLayerMakesTheBaseActiveAndAnUnknownIdThrows) {
-    const std::uint32_t walk = activeLayer("Walk", AnimLayerMode::add);
+    const std::uint32_t walk = autoKeyLayer("Walk", AnimLayerMode::add);
     document_.setGraphParam(xform_, "tx", 30.0f);
     document_.removeAnimLayer(walk);
     EXPECT_EQ(document_.activeAnimLayer(), 0u);
@@ -184,7 +186,7 @@ TEST_F(AnimLayersTest, aWriteKeysTheActiveLayerSoTheParameterShowsTheValueInEver
         {AnimLayerMode::max, "tx", 25.0f, 25.0f},
     };
     for (const Case& c : cases) {
-        const std::uint32_t layer = activeLayer("L", c.mode);
+        const std::uint32_t layer = autoKeyLayer("L", c.mode);
         document_.setGraphParam(xform_, c.param, c.wanted);
         EXPECT_NEAR(value(c.param), c.wanted, 1e-4f) << jitnodes::animLayerModeName(c.mode) << " " << c.param;
         ASSERT_EQ(layerKeys(c.param, layer).size(), 1u) << "a write on a layer is always a key";
@@ -195,8 +197,112 @@ TEST_F(AnimLayersTest, aWriteKeysTheActiveLayerSoTheParameterShowsTheValueInEver
     EXPECT_TRUE(refusals_.empty());
 }
 
+TEST_F(AnimLayersTest, aPlainEditOfAParameterTheActiveLayerDoesNotAnimateChangesTheBase) {
+    const std::uint32_t walk = document_.addAnimLayer("Walk", AnimLayerMode::add);
+    document_.setActiveAnimLayer(walk);
+    document_.setGraphParam(xform_, "tx", 25.0f);
+    EXPECT_NEAR(value("tx"), 25.0f, 1e-4f);
+    EXPECT_NEAR(document_.node(xform_).baseFloat("tx"), 25.0f, 1e-4f) << "the base's plain value, as with no layers";
+    EXPECT_TRUE(layerKeys("tx", walk).empty());
+    EXPECT_TRUE(document_.node(xform_).keyframes("tx").empty());
+
+    // A keyed base takes a key, by the base's own rule.
+    key(0, "ty", {{0.0, 0.0f}, {1.0, 10.0f}});
+    document_.setTime(0.5);
+    document_.setGraphParam(xform_, "ty", 40.0f);
+    EXPECT_EQ(document_.node(xform_).keyframes("ty").size(), 3u);
+    EXPECT_NEAR(value("ty"), 40.0f, 1e-4f);
+    EXPECT_TRUE(layerKeys("ty", walk).empty());
+
+    // A locked active layer takes no keys, but a plain edit that goes to the base is not its business.
+    document_.setAnimLayerLocked(walk, true);
+    document_.setGraphParam(xform_, "tx", 30.0f);
+    EXPECT_NEAR(document_.node(xform_).baseFloat("tx"), 30.0f, 1e-4f);
+    EXPECT_TRUE(refusals_.empty());
+}
+
+TEST_F(AnimLayersTest, aPlainEditOfAParameterTheActiveLayerAnimatesKeysThatLayer) {
+    const std::uint32_t walk = document_.addAnimLayer("Walk", AnimLayerMode::add);
+    document_.setActiveAnimLayer(walk);
+    key(walk, "tx", {{0.0, 0.0f}});
+    document_.setTime(0.5);
+    document_.setGraphParam(xform_, "tx", 25.0f);
+    ASSERT_EQ(layerKeys("tx", walk).size(), 2u);
+    EXPECT_NEAR(layerKeys("tx", walk)[1].value, 15.0f, 1e-4f);
+    EXPECT_NEAR(document_.node(xform_).baseFloat("tx"), 10.0f, 1e-4f) << "the base stays";
+
+    // An expression on the layer counts as animation there too: the write replaces it with a key.
+    document_.node(xform_).setLayerExpression("ty", walk, "2");
+    document_.setGraphParam(xform_, "ty", 7.0f);
+    EXPECT_TRUE(document_.node(xform_).layerExpression("ty", walk).empty());
+    ASSERT_EQ(layerKeys("ty", walk).size(), 1u);
+    EXPECT_NEAR(value("ty"), 7.0f, 1e-4f);
+
+    // Refusals apply where the write goes to the layer, and nothing is written.
+    document_.setAnimLayerWeight(walk, 0.0f);
+    refusals_.clear();
+    EXPECT_THROW(document_.setGraphParam(xform_, "tx", 40.0f), curvy::LayerRefusal);
+    ASSERT_EQ(refusals_.size(), 1u);
+    EXPECT_NE(refusals_[0].find("on layer 'Walk'"), std::string::npos) << refusals_[0];
+    document_.setAnimLayerWeight(walk, 1.0f);
+    document_.setAnimLayerLocked(walk, true);
+    EXPECT_THROW(document_.setGraphParam(xform_, "tx", 40.0f), curvy::LayerRefusal);
+    EXPECT_EQ(layerKeys("tx", walk).size(), 2u);
+    EXPECT_NEAR(value("tx"), 25.0f, 1e-4f);
+}
+
+TEST_F(AnimLayersTest, autoKeyAndExplicitKeysAlwaysKeyTheActiveLayer) {
+    const std::uint32_t walk = document_.addAnimLayer("Walk", AnimLayerMode::add);
+    document_.setActiveAnimLayer(walk);
+    document_.setGraphKey(xform_, "tx", 25.0f);
+    ASSERT_EQ(layerKeys("tx", walk).size(), 1u) << "an explicit key goes to the layer though it did not animate tx";
+    EXPECT_NEAR(layerKeys("tx", walk)[0].value, 15.0f, 1e-4f);
+
+    document_.keyGraphParams({{xform_, "ty"}}, "Key");
+    EXPECT_EQ(layerKeys("ty", walk).size(), 1u) << "the Key button and key commands too";
+    EXPECT_EQ(document_.keyTransforms({circle_}), 1u);
+    EXPECT_FALSE(layerKeys("rot", walk).empty());
+    EXPECT_TRUE(document_.node(xform_).keyframes("rot").empty());
+
+    document_.setAutoKey(true);
+    document_.setGraphParam(xform_, "skew", 5.0f);
+    ASSERT_EQ(layerKeys("skew", walk).size(), 1u) << "with auto-key on a plain edit keys the layer";
+    EXPECT_NEAR(document_.node(xform_).baseFloat("skew"), 0.0f, 1e-4f);
+    EXPECT_TRUE(document_.node(xform_).keyframes("skew").empty());
+
+    // A key on a layer that cannot take it is refused.
+    document_.setAnimLayerMuted(walk, true);
+    refusals_.clear();
+    const std::vector<jitnodes::Keyframe> before = layerKeys("sy", walk);
+    document_.setTime(0.5);
+    EXPECT_THROW(document_.setGraphKey(xform_, "sy", 3.0f), curvy::LayerRefusal);
+    EXPECT_EQ(refusals_.size(), 1u);
+    EXPECT_EQ(layerKeys("sy", walk).size(), before.size());
+}
+
+TEST_F(AnimLayersTest, aMultiValueEditDecidesWhereEachParameterGoes) {
+    const std::uint32_t walk = document_.addAnimLayer("Walk", AnimLayerMode::add);
+    document_.setActiveAnimLayer(walk);
+    key(walk, "tx", {{0.0, 0.0f}});
+    document_.transformItems({circle_}, jitnodes::Matrix2D::translation(5.0, 8.0), "Move");
+    EXPECT_NEAR(value("tx"), 15.0f, 1e-3f);
+    EXPECT_NEAR(value("ty"), 8.0f, 1e-3f);
+    ASSERT_EQ(layerKeys("tx", walk).size(), 1u);
+    EXPECT_NEAR(layerKeys("tx", walk)[0].value, 5.0f, 1e-3f) << "tx is animated on Walk: keyed there";
+    EXPECT_TRUE(layerKeys("ty", walk).empty());
+    EXPECT_NEAR(document_.node(xform_).baseFloat("ty"), 8.0f, 1e-3f) << "ty is not: the base's value";
+
+    // A refusal of the layered one stops the whole edit before any write.
+    document_.setAnimLayerLocked(walk, true);
+    refusals_.clear();
+    EXPECT_THROW(document_.setGraphFloats(xform_, {{"tx", 1.0f}, {"ty", 2.0f}}, "Set"), curvy::LayerRefusal);
+    EXPECT_EQ(refusals_.size(), 1u);
+    EXPECT_NEAR(value("tx"), 15.0f, 1e-3f);
+    EXPECT_NEAR(value("ty"), 8.0f, 1e-3f);
+}
+
 TEST_F(AnimLayersTest, aLayerAtHalfWeightStoresWhatGivesTheValueThroughTheWeight) {
-    const std::uint32_t layer = activeLayer("Half", AnimLayerMode::add);
+    const std::uint32_t layer = autoKeyLayer("Half", AnimLayerMode::add);
     document_.setAnimLayerWeight(layer, 0.5f);
     document_.setGraphParam(xform_, "tx", 20.0f);
     EXPECT_NEAR(value("tx"), 20.0f, 1e-4f);
@@ -214,7 +320,7 @@ TEST_F(AnimLayersTest, refusalsWriteNothingAndAreReported) {
         EXPECT_FALSE(document_.setGraphFloatLive(xform_, "tx", 25.0f)) << "a live write does not throw";
         EXPECT_NEAR(value("tx"), 10.0f, 1e-4f);
     };
-    const std::uint32_t walk = activeLayer("Walk", AnimLayerMode::add);
+    const std::uint32_t walk = autoKeyLayer("Walk", AnimLayerMode::add);
     const std::size_t steps = document_.undoStack().depth();
 
     document_.setAnimLayerLocked(walk, true);
@@ -253,7 +359,7 @@ TEST_F(AnimLayersTest, refusalsWriteNothingAndAreReported) {
 }
 
 TEST_F(AnimLayersTest, theItemTransformSessionChecksEveryValueBeforeItWritesAny) {
-    const std::uint32_t walk = activeLayer("Walk", AnimLayerMode::add);
+    const std::uint32_t walk = autoKeyLayer("Walk", AnimLayerMode::add);
     document_.transformItems({circle_}, jitnodes::Matrix2D::translation(5.0, 0.0), "Move");
     EXPECT_NEAR(value("tx"), 15.0f, 1e-3f);
     ASSERT_EQ(layerKeys("tx", walk).size(), 1u) << "the drag keyed the active layer";
@@ -270,7 +376,7 @@ TEST_F(AnimLayersTest, theItemTransformSessionChecksEveryValueBeforeItWritesAny)
 
 TEST_F(AnimLayersTest, theScrubAndTheColourGoThroughTheActiveLayer) {
     using Kind = curvy::SketchDocument::LookKind;
-    const std::uint32_t walk = activeLayer("Walk", AnimLayerMode::add);
+    const std::uint32_t walk = autoKeyLayer("Walk", AnimLayerMode::add);
     document_.setShapesColor({circle_}, Kind::Fill, newui::Color(0.0f, 1.0f, 0.0f, 1.0f));
     ASSERT_TRUE(document_.shapeColor(circle_, Kind::Fill).has_value());
     EXPECT_NEAR(document_.shapeColor(circle_, Kind::Fill)->g, 1.0f, 1e-4f);
@@ -285,7 +391,8 @@ TEST_F(AnimLayersTest, theScrubAndTheColourGoThroughTheActiveLayer) {
 
 TEST_F(AnimLayersTest, keyAndUnkeyWorkOnTheActiveLayerAndKeepWhatIsShown) {
     key(0, "tx", {{0.0, 10.0f}, {1.0, 30.0f}});
-    const std::uint32_t walk = activeLayer("Walk", AnimLayerMode::add);
+    const std::uint32_t walk = document_.addAnimLayer("Walk", AnimLayerMode::add);
+    document_.setActiveAnimLayer(walk);
     document_.setTime(0.5);
     EXPECT_FALSE(document_.hasKeyAtTime(xform_, "tx"));
     document_.toggleGraphKey(xform_, "tx");
@@ -511,7 +618,7 @@ TEST_F(AnimLayersTest, mergeRefusesLockedMutedAndUnreachable) {
 }
 
 TEST_F(AnimLayersTest, duplicateMovesTheCopyThroughTheActiveLayer) {
-    const std::uint32_t walk = activeLayer("Walk", AnimLayerMode::add);
+    const std::uint32_t walk = autoKeyLayer("Walk", AnimLayerMode::add);
     const curvy::SketchDocument::DuplicateResult copies = document_.duplicateItems({circle_}, 20.0f, 0.0f);
     ASSERT_EQ(copies.copies.size(), 1u);
     const NodeRef copy = document_.itemTransform(copies.copies[0]);

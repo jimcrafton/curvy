@@ -1706,8 +1706,18 @@ doc.rename_anim_layer(hop, 'Jump')
 doc.move_anim_layer('Jump', 0)
 print([l['name'] for l in doc.anim_layers], doc.anim_layers[1]['mode'])
 doc.active_anim_layer = 'Walk'
-doc.set_param(xf, 'tx', 25)
+doc.set_param(xf, 'ty', 3)
+print(doc.animated_layers(xf, 'ty'), doc.shape_transform(c)['ty'])
+doc.set_key(xf, 'tx', 25)
 print(doc.active_anim_layer == walk, doc.keys(xf, 'tx', layer='Walk'), doc.keys(xf, 'tx'), doc.animated_layers(xf, 'tx'))
+doc.set_param(xf, 'tx', 30)
+print(doc.keys(xf, 'tx', layer='Walk'))
+doc.auto_key = True
+doc.set_param(xf, 'sy', 2)
+doc.auto_key = False
+doc.key_transforms([c])
+print(doc.animated_layers(xf, 'sy'), doc.animated_layers(xf, 'rot'), doc.keys(xf, 'tx', layer='Walk'))
+doc.set_param(xf, 'tx', 25)
 doc.set_anim_layer_weight(walk, 0.5)
 doc.key_anim_layer_weight(walk, 0.5)
 doc.set_anim_layer_weight_keys(walk, [(0, 0.5), (10, 1.0)])
@@ -1734,7 +1744,10 @@ print(doc.anim_layers, doc.active_anim_layer)
     ASSERT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output,
               "['Jump', 'Walk'] add\n"
+              "[] 3.0\n"
               "True [(0.0, 15.0, 'linear')] [] [1]\n"
+              "[(0.0, 20.0, 'linear')]\n"
+              "[1] [1] [(0.0, 20.0, 'linear')]\n"
               "[(0.0, 0.5), (10.0, 1.0)]\n"
               "refused: True\n"
               "True ['Jump'] [(0.0, 15.0, 'linear')]\n"

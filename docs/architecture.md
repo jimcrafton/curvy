@@ -110,7 +110,10 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   `GraphDocument` edits it (`addAnimLayer`, `removeAnimLayer`, `renameAnimLayer`, `moveAnimLayer`, `setActiveAnimLayer`,
   `setAnimLayerMode`, `setAnimLayerWeight` / `keyAnimLayerWeight` / `setAnimLayerWeightKeys`, `setAnimLayerMuted` / `Solo` / `Locked`),
   each one undo step through `editAnimLayers`; the active layer is in the graph snapshots, so choosing it is undone too.
-  - **Writes.** Every float write goes through `writeGraphFloat`: the value is first turned into what the active layer must hold
+  - **Writes.** Every float write goes through `writeGraphFloat`, and `layerWrite` picks where it goes (the owner's option B,
+    `docs/animation-layers-plan.md` "Keying"): to the active layer when auto-key is on or the parameter is already animated (keys or
+    an expression) on that layer, else to the base; explicit keys (`setGraphKey`, `keyGraphParams`, so the Key button, key commands,
+    `keyTransforms` and Python's `set_key`) always go to the active layer. The value is then turned into what that layer must hold
     (`Network::layerValueFor`, the inverse of the layer's mode and weight over what is below it). On the base that is the old write
     (a key when keyed or auto-key is on, else the plain value); on another layer it is always a key at the current time. A refusal
     (locked, muted, another soloed, weight 0, a mode that cannot reach the value, a layer above animating the parameter too) fires

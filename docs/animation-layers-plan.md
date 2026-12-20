@@ -142,6 +142,14 @@ layer or group (group), must keep G x L:
   when the inverse does not exist: the active layer's weight is 0 at that time (its keyed weight may pass through 0), the layer is muted,
   or the mode cannot reach the value (Multiply with `below` 0, Min above `below`). Auto-key, scrubs and the Transform panel all
   go through this. A locked layer takes no keys. The base is a layer in the list ("Base"), always at the bottom, never removed.
+  **Where a plain edit goes** (owner, 2026-12-20, option B), with a layer other than Base active:
+  - a write to a parameter that already has animation (keys or an expression) on the active layer goes to that layer;
+  - a write to a parameter with no animation on the active layer, with auto-key off and not an explicit key, changes the base as if
+    there were no layers (the base's own rules: a keyed base gets a key, else the value; the base's own refusal when a layer above
+    animates the parameter);
+  - auto-key on, the Key button and key commands, and Python's key calls (`set_key`, `key_transforms`) always key the active layer.
+  The refusals apply wherever the write goes to the layer (a locked active layer does not stop a plain edit that goes to the base).
+  Multi-value edits (a drag, the Transform panel, a colour) decide per parameter, and check every value before writing any.
 - **Merge / bake down:** layers fold into the layer below or into the base. Exact (keys at the union of key times) only for Add and
   Subtract at a constant weight; every other mode, or an animated weight, goes straight to a key on every frame. Always checked by
   sampling, as with the transform offset.
@@ -190,8 +198,10 @@ layer or group (group), must keep G x L:
 
 **AN-18 as built (2026-12-20):**
 - `GraphDocument` holds the layer API (each call one step; the active layer is now in `GraphSnapshot`, so it is undone too) and
-  `SketchDocument::mergeAnimLayer`. Every float write goes through `writeGraphFloat` into the active layer; refusals throw
-  `LayerRefusal` after `onLayerRefused` (hint + message log), nothing written. A locked active layer refuses every write and key edit.
+  `SketchDocument::mergeAnimLayer`. Every float write goes through `writeGraphFloat`; refusals throw `LayerRefusal` after
+  `onLayerRefused` (hint + message log), nothing written. Where it goes is option B ("Keying" above, added 2026-12-20 after AN-18):
+  the active layer for keys, auto-key and parameters already animated there, else the base. A locked layer refuses every write and key
+  edit that goes to it. Python gained `doc.set_key(node, param, value)` for an explicit key.
 - Changed to read the stack or a row's layer: timeline rows (a row per animated layer), Curves view and lanes (`KeyRef::layer`), the Xsheet
   (`XsheetColumn::layer`), the key diamonds and key state (active layer), `isAnimated` for "keyed" in the parameter fields, the Transform
   panel's scrub start value, AN-16 / ED-04's `rewriteTransform` (key times of every layer and of weights; layered channels baked into

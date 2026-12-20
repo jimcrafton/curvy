@@ -278,8 +278,10 @@ raises `ValueError` for a name or id the table lacks). Modes are jitnodes' names
   `move_anim_layer(layer, index)`, `set_anim_layer_mode`, `set_anim_layer_weight` (a key when the weight is keyed or auto-key is on),
   `key_anim_layer_weight`, `set_anim_layer_weight_keys(layer, [(frame, weight)])`, `set_anim_layer_muted / _solo / _locked(layer,
   on=True)`. Each is one undo step (inside a script run, part of the run's one step).
-- `doc.active_anim_layer`: the id of the layer every write and key goes into; set it by id or name. A write the layer cannot take raises
-  `RuntimeError` with the reason and changes nothing.
+- `doc.active_anim_layer`: the id of the layer keys go into; set it by id or name. `doc.set_key(node, param, value)`, `key_transforms`
+  and any write while `doc.auto_key` is on key the active layer; a plain write (`set_param`, `set_transform`, ...) with auto-key off goes
+  to it only when the parameter is already animated there, else to the base as if there were no layers. A write the layer cannot take
+  raises `RuntimeError` with the reason and changes nothing.
 - `doc.merge_anim_layer(layer)` folds it into the layer below (the base for the bottom one) and returns `{into, params, every_frame}`.
 - Keys: `doc.keys(node, param, layer=None)` and `doc.key_handles(..., layer=None)` read one layer (the base by default);
   `doc.animated_layers(node, param)` lists the layers that animate it (0 first when the base does); `doc.set_exposure(..., layer=None)`
