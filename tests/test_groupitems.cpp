@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cmath>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -174,7 +175,7 @@ TEST_F(GroupItemsTest, movingIntoAnAnimatedGroupKeepsEveryFrame) {
     }
 }
 
-TEST_F(GroupItemsTest, expressionsThatWouldReadSomethingElseAreRefused) {
+TEST_F(GroupItemsTest, nameReferencesAMoveSplitsBecomePathsAndOnlyTheGroupsOwnRefuseAnUngroup) {
     // A shape object's own parameters sit in the group's network: they read the group (parent.) and the items beside them.
     jitnodes::Node& inner = document_.node(document_.itemOf(g1_));
     inner.setExpression("tx", "parent.tx + 10");
@@ -187,15 +188,21 @@ TEST_F(GroupItemsTest, expressionsThatWouldReadSomethingElseAreRefused) {
     }
     inner.setExpression("tx", "");
 
-    const std::string other = document_.node(document_.itemOf(a2_)).name();
-    document_.node(document_.itemOf(a1_)).setExpression("tx", other + ".tx");
-    try {
-        document_.moveItemsInto({a1_}, group_);
-        FAIL() << "a1 reads a2, which stays behind";
-    } catch (const std::runtime_error& refused) {
-        EXPECT_NE(std::string(refused.what()).find(other), std::string::npos) << refused.what();
-    }
     EXPECT_EQ(document_.undoStack().depth(), steps);
+
+    // a1 reads a2, which stays behind: the reference becomes a path that still reads a2, in the move's one step.
+    const NodeRef a2Object = document_.itemOf(a2_);
+    const std::string other = document_.node(a2Object).name();
+    document_.setObjectTransform(a2Object, {{"tx", 12.0f}});
+    const std::size_t before = document_.undoStack().depth();
+    document_.node(document_.itemOf(a1_)).setExpression("tx", other + ".tx + 1");
+    const std::vector<NodeRef> moved = document_.moveItemsInto({a1_}, group_);
+    ASSERT_EQ(moved.size(), 1u);
+    EXPECT_EQ(document_.undoStack().depth(), before + 1);
+    EXPECT_EQ(document_.node(moved[0]).expression("tx"), "ch(\"../../" + other + "/tx\") + 1");
+    EXPECT_FLOAT_EQ(document_.networkOf(moved[0].scope).paramValue(moved[0].id, "tx"), 13.0f);
+    document_.setObjectTransform(a2Object, {{"tx", 20.0f}});
+    EXPECT_FLOAT_EQ(document_.networkOf(moved[0].scope).paramValue(moved[0].id, "tx"), 21.0f);
 }
 
 TEST_F(GroupItemsTest, layersAndNothingCannotBeGrouped) {
@@ -215,32 +222,63 @@ TEST_F(GroupItemsTest, movingAGroupUnderAnotherKeepsWhatItDraws) {
     EXPECT_FALSE(document_.transformOffset(moved) == Matrix2D()) << "B's transform is undone by the group's offset";
 }
 
-TEST_F(GroupItemsTest, aParameterPathRefusesAMoveThatWouldSeparateItsEndsAndGoesAlongWithBoth) {
+TEST_F(GroupItemsTest, aParameterPathIsRewrittenWhenAMoveSeparatesItsEndsAndGoesAlongWithBoth) {
     const NodeRef reader = generator(a1_);
     const std::string shapeName = document_.node(document_.itemOf(a2_)).name();
     const std::string targetName = document_.node(generator(a2_)).name();
     const std::string path = "../../" + shapeName + "/" + targetName + "/radius";
     document_.node(reader).setExpression("radius", "ch(\"" + path + "\") * 2");
+    document_.node(generator(a2_)).setFloat("radius", 6.0f);
+    std::vector<std::string> logged;
+    document_.onPathsRewritten.add([&logged](curvy::GraphDocument&, const std::string& message) {
+        logged.push_back(message);
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
+    // The reader whose radius expression holds a path, wherever the moves left it, and what it shows.
+    const auto readerValue = [this](std::string& expression) {
+        float value = -1.0f;
+        const std::function<void(jitnodes::Network&)> visit = [&](jitnodes::Network& net) {
+            for (const jitnodes::NodeId id : net.nodeIds()) {
+                jitnodes::Node& n = net.node(id);
+                if (n.hasFloat("radius") && n.expression("radius").find("ch(\"") != std::string::npos) {
+                    expression = n.expression("radius");
+                    value = net.paramValue(id, "radius");
+                }
+                if (jitnodes::Network* child = n.childNetwork(); child != nullptr && child->nodeCount() > 0) {
+                    visit(*child);
+                }
+            }
+        };
+        visit(document_.network());
+        return value;
+    };
+    std::string expression;
+    EXPECT_FLOAT_EQ(readerValue(expression), 12.0f);
     const std::size_t steps = document_.undoStack().depth();
+    // The reader moves into G, then the target does: either way the path still reads a2's radius, and the move is one step.
     for (const NodeRef& moving : {a1_, a2_}) {
-        try {
-            document_.moveItemsInto({moving}, group_);
-            FAIL() << "the path would lead somewhere else";
-        } catch (const std::runtime_error& refused) {
-            EXPECT_NE(std::string(refused.what()).find(shapeName), std::string::npos) << refused.what();
-        }
+        document_.moveItemsInto({moving}, group_);
+        EXPECT_EQ(document_.undoStack().depth(), steps + 1);
+        EXPECT_FLOAT_EQ(readerValue(expression), 12.0f) << expression;
+        EXPECT_NE(expression, "ch(\"" + path + "\") * 2");
+        ASSERT_FALSE(logged.empty());
+        EXPECT_NE(logged.back().find("Rewrote a parameter path"), std::string::npos) << logged.back();
+        document_.undoStack().undo();
+        EXPECT_EQ(document_.node(reader).expression("radius"), "ch(\"" + path + "\") * 2");
     }
     EXPECT_EQ(document_.undoStack().depth(), steps);
 
+    // Out of the group, a path from inside it climbs one level fewer.
     const NodeRef inGroup = generator(g1_);
+    document_.node(reader).setExpression("radius", "");
     document_.node(inGroup).setExpression("radius", "ch(\"../../../" + shapeName + "/" + targetName + "/radius\")");
-    try {
-        document_.ungroup(group_);
-        FAIL() << "a path out of the group would climb one level too few";
-    } catch (const std::runtime_error& refused) {
-        EXPECT_NE(std::string(refused.what()).find(shapeName), std::string::npos) << refused.what();
-    }
+    EXPECT_FLOAT_EQ(readerValue(expression), 6.0f);
+    document_.ungroup(group_);
+    EXPECT_FLOAT_EQ(readerValue(expression), 6.0f);
+    EXPECT_EQ(expression, "ch(\"../../" + shapeName + "/" + targetName + "/radius\")");
+    document_.undoStack().undo();
     document_.node(inGroup).setExpression("radius", "");
+    document_.node(reader).setExpression("radius", "ch(\"" + path + "\") * 2");
 
     // Moved together beside g1, which has a2's name in the group: a2 is renamed there and the path follows it, not g1.
     document_.node(generator(a2_)).setFloat("radius", 7.0f);

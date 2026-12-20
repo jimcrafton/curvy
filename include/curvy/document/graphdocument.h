@@ -387,6 +387,9 @@ namespace curvy {
         // Fired after an edit's undo step when the edit left keys or an expression on a colour row tied to a swatch: commitGraphEdit
         // untied the row in that same step (swatchlinks::untie). The message names the rows; the editor shows it as a hint.
         newui::Delegate<GraphDocument, const std::string&> onSwatchUntied;
+        // Fired after an edit's undo step when the edit (a group, an ungroup, a move into another layer or group, a paste) rewrote parameter
+        // paths so they still read the same nodes. The message lists them; the editor logs it.
+        newui::Delegate<GraphDocument, const std::string&> onPathsRewritten;
         // The same for a string parameter (a ramp being dragged in the ramp editor).
         void setGraphStringLive(const NodeRef& ref, const std::string& name, const std::string& value);
 

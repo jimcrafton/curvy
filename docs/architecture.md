@@ -56,8 +56,17 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   beside it. A node inside one reads another shape's node through a jitnodes parameter path, `ch("../../circle2/circle2/radius")`
   (up out of its shape object, down into `circle2`'s); renames rewrite paths, and `duplicateItems` and `pasteItems` rewrite the paths
   and `name.param` references between items copied together so the copies read each other (one copied alone keeps reading the
-  original). `brokenPaths` (`sketchgroups.cpp`) refuses a move into another parent, and an ungroup, that would put a path's reader and
-  its target on different sides of a moving item, or whose target is the group that goes.
+  original). Absolute paths (`ch("/A/G/circle2/circle2/radius")`) and the page-position functions (`worldx("/A/G/circle2")` ...)
+  come from jitnodes; a shape object's page position is its origin after its own object transform and those of the groups and layer
+  around it, as `contentToDocument` gives (its local `transform` nodes move its outline, not its origin: name one to include it).
+  AN-20 rewrites instead of refusing: `copyItems` writes each item's `from` (the names of the layers and groups it was in), and
+  `pasteCopiedItems` relinks the pasted readers' paths from there (`jitnodes::relinkPaths`): a path to something pasted with it reads
+  the copy, one to something not pasted reads the original while it exists (else it is left as written). `moveItemsInto` (so
+  `groupItems`) first turns the `name.param` / `parent.param` references the move splits into paths (`splitReferencesToPaths`),
+  records every path of the document, and after the paste relinks them all (`relinkMovedPaths`), its own undo step merged into the
+  move's; `ungroup` does the same around the pasted contents. Only a path whose target no longer exists refuses (a path to the group
+  an ungroup takes away; `parent.` and the group's own name references still refuse an ungroup). What was rewritten is fired as
+  `onPathsRewritten` after the step, and the workspace logs it ("expressions").
 - The root network's merge (tag `document:merge`) holds the layers in z-order and feeds the `curvyRender` node (`rendernode.h`, tag
   `document:render`), the root's display node.
 - **Addressing.** Node ids are unique only per network, so a node is a `NodeRef{scope, id}` (`noderef.h`): scope 0 is the root, every

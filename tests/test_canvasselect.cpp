@@ -1541,16 +1541,26 @@ TEST_F(CanvasSelectTest, ctrlGGroupsTheSelectionAndCtrlShiftGUngroupsItKeepingTh
     }
 }
 
-TEST_F(CanvasSelectTest, aRefusedGroupSaysWhyAndLogsIt) {
+TEST_F(CanvasSelectTest, aGroupLogsThePathsItRewritesAndARefusedUngroupSaysWhy) {
     curvy::SketchDocument& document = window().document();
     ASSERT_TRUE(press(100.0, 100.0));
-    document.node(document.itemOf(look_)).setExpression("tx", "parent.missing + 30");   // the shape object reads its layer
+    document.node(document.itemOf(look_)).setExpression("tx", "parent.ty + 30");   // the shape object reads its layer
     curvy::MessageLog& log = window().activity().log();
-    const std::size_t logged = log.messages().size();
+    std::size_t logged = log.messages().size();
     window().runCommand("object.group");
-    EXPECT_EQ(document.itemsOf(layer_).size(), 2u) << "nothing was grouped";
+    ASSERT_EQ(selection().items().size(), 1u);
+    const curvy::NodeRef group = selection().items().front();
+    ASSERT_TRUE(document.node(group).hasTag(curvy::groupTag)) << "grouped: the expression is rewritten, not refused";
+    ASSERT_EQ(document.itemsOf(group).size(), 1u);
+    const curvy::NodeRef item = document.itemsOf(group).front();
+    EXPECT_EQ(document.node(item).expression("tx"), "ch(\"../../ty\") + 30") << "it still reads the layer";
+    ASSERT_GT(log.messages().size(), logged);
+    EXPECT_NE(log.messages().back().text.find("Rewrote a parameter path"), std::string::npos) << log.messages().back().text;
+
+    document.node(item).setExpression("tx", "parent.tx + 30");   // now it reads the group, which an ungroup takes away
+    logged = log.messages().size();
+    window().runCommand("object.ungroup");
+    EXPECT_TRUE(document.hasNode(group) && document.node(group).hasTag(curvy::groupTag)) << "nothing was ungrouped";
     ASSERT_EQ(log.messages().size(), logged + 1);
     EXPECT_NE(log.messages().back().text.find("parent."), std::string::npos) << log.messages().back().text;
-    window().runCommand("object.ungroup");
-    EXPECT_EQ(window().workspace().hintKeys(), "Select a group to ungroup");
 }

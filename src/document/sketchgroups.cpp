@@ -94,7 +94,7 @@ namespace curvy {
         return rewriteTransform(xform, offset, wanted, shift, keyTimes, true, why);
     }
 
-    std::string SketchDocument::brokenReferences(const std::vector<NodeRef>& moving, const NodeRef& target) {
+    void SketchDocument::splitReferencesToPaths(const std::vector<NodeRef>& moving, const NodeRef& target) {
         std::set<NodeRef> nodes;
         std::set<std::uint32_t> scopes;
         for (const NodeRef& item : moving) {
@@ -104,29 +104,21 @@ namespace curvy {
                 scopes.insert(part.scope);
             }
         }
+        std::map<NodeRef, std::vector<std::string>> split;
         for (const NodeRef& part : nodes) {
-            const jitnodes::Network& net = networkOf(part.scope);
+            jitnodes::Network& net = networkOf(part.scope);
             for (const std::string& name : node(part).referencedNodes()) {
                 if (name == "parent") {
                     if (!(parentOfScope(part.scope) == target)) {
-                        return "'" + node(part).name() + "' reads parent., which would then be another layer or group";
+                        split[part].push_back(name);
                     }
                     continue;
                 }
                 const jitnodes::NodeId other = net.findNode(name);
                 if (other != jitnodes::invalidNodeId && nodes.count(NodeRef(part.scope, other)) == 0) {
-                    return "'" + node(part).name() + "' reads '" + name + "', which stays where it is";
+                    split[part].push_back(name);
                 }
             }
-        }
-        std::vector<NodeRef> leaving;
-        for (const NodeRef& item : moving) {
-            if (!(parentOfScope(item.scope) == target)) {
-                leaving.push_back(item);
-            }
-        }
-        if (const std::string broken = brokenPaths(leaving, NodeRef()); !broken.empty()) {
-            return broken;
         }
         for (const std::uint32_t scope : scopes) {
             const jitnodes::Network& net = networkOf(scope);
@@ -137,83 +129,45 @@ namespace curvy {
                 for (const std::string& name : net.node(id).referencedNodes()) {
                     const jitnodes::NodeId other = name == "parent" ? jitnodes::invalidNodeId : net.findNode(name);
                     if (other != jitnodes::invalidNodeId && nodes.count(NodeRef(scope, other)) != 0) {
-                        return "'" + net.node(id).name() + "' reads '" + name + "', which would move away from it";
+                        split[NodeRef(scope, id)].push_back(name);
                     }
                 }
             }
         }
-        return std::string();
+        for (const auto& [reader, names] : split) {
+            jitnodes::referencesToPaths(networkOf(reader.scope), reader.id, names);
+        }
     }
 
-    namespace {
-
-        using NetNode = std::pair<const jitnodes::Network*, jitnodes::NodeId>;
-
-        bool insideAny(const jitnodes::Network* net, jitnodes::NodeId id, const std::set<NetNode>& items) {
-            while (net != nullptr) {
-                if (items.count({net, id}) != 0) {
-                    return true;
-                }
-                id = net->ownerNode();
-                net = net->parent();
-            }
-            return false;
+    void SketchDocument::relinkMovedPaths(const std::vector<jitnodes::PathLink>& links, const jitnodes::ChainMoves& moves) {
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        const jitnodes::Relinked relinked = jitnodes::relinkPaths(network(), links, moves);
+        if (!relinked.lost.empty()) {
+            throw std::runtime_error("an expression would break: " + relinked.lost.front());
         }
-
-        std::string brokenPathIn(const jitnodes::Network& net, const std::set<NetNode>& moving, const NetNode& gone) {
-            for (const jitnodes::NodeId id : net.nodeIds()) {
-                const jitnodes::Node& reader = net.node(id);
-                // The base's expressions and those on animation layers.
-                std::vector<std::string> expressions;
-                for (const std::string& param : reader.floatNames()) {
-                    for (const std::uint32_t layer : animatedLayersOf(net, reader, param)) {
-                        expressions.push_back(expressionOnLayer(reader, param, layer));
-                    }
-                }
-                for (const std::string& expression : expressions) {
-                    if (expression.empty()) {
-                        continue;
-                    }
-                    for (const jitnodes::PathSpan& span : jitnodes::pathSpansIn(expression)) {
-                        const std::string text = expression.substr(span.begin, span.end - span.begin);
-                        const std::optional<jitnodes::ParamPath> path = jitnodes::parseParamPath(text);
-                        if (!path) {
-                            continue;
-                        }
-                        const NetNode target = net.pathTarget(id, *path);
-                        if (target.first == nullptr) {
-                            continue;
-                        }
-                        if (target == gone) {
-                            return "'" + reader.name() + "' reads " + text + ", which would go";
-                        }
-                        if (insideAny(&net, id, moving) != insideAny(target.first, target.second, moving)) {
-                            return "'" + reader.name() + "' reads " + text + ", which would then lead somewhere else";
-                        }
-                    }
-                }
-                const jitnodes::Network* child = reader.isAssetInstance() ? nullptr : reader.childNetwork();
-                if (child != nullptr) {
-                    if (std::string broken = brokenPathIn(*child, moving, gone); !broken.empty()) {
-                        return broken;
-                    }
-                }
-            }
-            return std::string();
+        if (relinked.changed.empty()) {
+            return;
         }
+        reportRewrites(relinked);
+        commitGraphEdit(before, "Rewrite Paths");
+    }
 
-    }  // namespace
+    void SketchDocument::reportRewrites(const jitnodes::Relinked& relinked) {
+        pendingRewrites_.insert(pendingRewrites_.end(), relinked.changed.begin(), relinked.changed.end());
+    }
 
-    std::string SketchDocument::brokenPaths(const std::vector<NodeRef>& moving, const NodeRef& gone) {
-        std::set<NetNode> items;
-        for (const NodeRef& item : moving) {
-            items.insert({&networkOf(item.scope), item.id});
+    void SketchDocument::flushRewrites() {
+        if (pendingRewrites_.empty()) {
+            return;
         }
-        const NetNode goneNode = gone.valid() ? NetNode(&networkOf(gone.scope), gone.id) : NetNode(nullptr, jitnodes::invalidNodeId);
-        if (items.empty() && !gone.valid()) {
-            return std::string();
+        std::string message = pendingRewrites_.size() == 1 ? "Rewrote a parameter path so it still reads the same node: "
+                                                           : "Rewrote " + std::to_string(pendingRewrites_.size()) +
+                                                                 " parameter paths so they still read the same nodes: ";
+        for (std::size_t i = 0; i < pendingRewrites_.size(); ++i) {
+            message += (i == 0 ? "" : "; ") + pendingRewrites_[i];
         }
-        return brokenPathIn(network(), items, goneNode);
+        pendingRewrites_.clear();
+        onPathsRewritten(*this, message);
     }
 
     namespace {
@@ -237,11 +191,9 @@ namespace curvy {
     }
 
     void SketchDocument::carryInto(const std::vector<NodeRef>& items, const NodeRef& parent, const jitnodes::GraphSnapshot& before) {
-        if (const std::string broken = brokenReferences(items, parent); !broken.empty()) {
-            throw std::runtime_error("an expression would break: " + broken);
-        }
         const double now = network().time();
         if (!contentToDocumentAt(parent, now).invertible()) {
+            restoreGraph(before);
             throw std::runtime_error("'" + node(parent).name() + "' is scaled to nothing, so what goes into it cannot keep its place");
         }
         std::set<double> parentTimes;
@@ -304,14 +256,21 @@ namespace curvy {
         const std::size_t mark = undoStack().depth();
         try {
             const jitnodes::GraphSnapshot before = snapshotGraph();
+            // Expressions that the move splits are rewritten, not refused: name references become paths, and every path is relinked after.
+            splitReferencesToPaths(items, parent);
+            const std::vector<jitnodes::PathLink> links = jitnodes::allPathLinks(network());
             carryInto(items, parent, before);
             commitGraphEdit(before, "Move Into");
             const std::string text = copyItems(items);
             removeItems(items);
-            const std::vector<NodeRef> moved = pasteCopiedItems(text, parent, 0.0f, 0.0f, false);
+            jitnodes::ChainMoves moves;
+            const std::vector<NodeRef> moved = pasteCopiedItems(text, parent, 0.0f, 0.0f, false, &moves);
+            relinkMovedPaths(links, moves);
             undoStack().mergeSince(mark, "Move Into " + node(parent).name());
+            flushRewrites();
             return moved;
         } catch (...) {
+            pendingRewrites_.clear();
             undoStack().rollbackTo(mark);
             throw;
         }

@@ -231,9 +231,9 @@ namespace curvy {
                 throw std::runtime_error("an expression would break: '" + net.node(id).name() + "' reads the group '" + groupName + "', which goes");
             }
         }
-        if (const std::string broken = brokenPaths(itemsOf(ref), ref); !broken.empty()) {
-            throw std::runtime_error("an expression would break: " + broken);
-        }
+        // Paths that cross the group's edge are relinked afterwards; only one to the group itself, which goes, refuses.
+        const std::vector<jitnodes::PathLink> links = jitnodes::allPathLinks(network());
+        const jitnodes::NodeChain groupChain = jitnodes::nodeChain(net, ref.id);
 
         const jitnodes::GraphSnapshot before = snapshotGraph();
         // What the items draw stays where it is: the group's transform goes into each of them.
@@ -300,8 +300,23 @@ namespace curvy {
         if (net.displayNode() == ref.id && !replacement.empty()) {
             net.setDisplayNode(replacement.front());
         }
+        jitnodes::ChainMoves moves;
+        for (std::size_t i = 0; i < contents.size(); ++i) {
+            jitnodes::NodeChain from = groupChain;
+            from.push_back(clips[i].name);
+            jitnodes::NodeChain to = groupChain;
+            to.back() = net.node(pasted[i]).name();
+            moves[from] = to;
+        }
         net.removeNode(ref.id);
+        const jitnodes::Relinked relinked = jitnodes::relinkPaths(network(), links, moves);
+        if (!relinked.lost.empty()) {
+            restoreGraph(before);
+            throw std::runtime_error("an expression would break: " + relinked.lost.front());
+        }
+        reportRewrites(relinked);
         commitGraphEdit(before, "Ungroup");
+        flushRewrites();
 
         std::vector<NodeRef> result;
         for (const NodeId id : replacement) {

@@ -500,6 +500,7 @@ namespace curvy {
             model_->say(message);
             activity_->log().info("swatches", message);
         });
+        listen(document_.onPathsRewritten, [this](const std::string& message) { activity_->log().info("expressions", message); });
         listen(document_.afterEdit, [this](const std::string&) { lastRefusal_.clear(); });
         listen(timeline_->onControlUsed, [this]() { focusSurface(); });
         listen(timeline_->onEdited, [this]() {

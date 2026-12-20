@@ -11,6 +11,7 @@
 #include "curvy/base/units.h"
 #include "curvy/document/viewstate.h"
 
+#include <jitnodes/graph/pathLinks.h>
 #include <newui/color.h>
 #include <newui/delegate.h>
 
@@ -709,6 +710,7 @@ namespace curvy {
         bool writeToFile(const std::string& path) override;
 
     private:
+        std::vector<std::string> pendingRewrites_;
         // mergeAnimLayer's work without its undo step; throws (leaving the graph part-changed: the caller restores it) when refused.
         MergeResult foldAnimLayer(std::uint32_t id);
         NodeRef relabelObject(const NodeRef& node, const std::string& text, bool rename);
@@ -770,19 +772,25 @@ namespace curvy {
         // kNoNode); `animated` and `keyTimes` gather their animation, `rotation` the sum of their rotations at t.
         jitnodes::Matrix2D contentToDocumentAt(const NodeRef& object, double t, double* rotation = nullptr);
         bool chainAnimation(const NodeRef& object, std::set<double>& keyTimes);
-        // The reason a move of `moving` (items, each with its nodes) out of their network into `target`'s would break an expression; empty
-        // when none would.
-        std::string brokenReferences(const std::vector<NodeRef>& moving, const NodeRef& target);
-        // The reason moving `moving` (items that change network) would break a parameter path: one whose reader is inside a moving item
-        // and its target not, or the other way round, or whose target is `gone` (a group that ungrouping takes away). Empty when none would.
-        std::string brokenPaths(const std::vector<NodeRef>& moving, const NodeRef& gone);
-        // The refusals of a move of `items` into `parent` (an expression that would break, a parent scaled to nothing), then carryItem for
-        // each, live; a refusal restores the graph to `before` and throws std::runtime_error with the reason.
+        // Before a move of `moving` (items, each with its nodes) out of their network into `target`'s: the `node.param` and `parent.param`
+        // references the move would split (a moving node reading one that stays, or the other way round, or parent. that would read another
+        // layer or group) become paths to the same parameters, live, so relinkMovedPaths can follow them.
+        void splitReferencesToPaths(const std::vector<NodeRef>& moving, const NodeRef& target);
+        // After an edit that moved nodes (`moves`, from jitnodes::allPathLinks's `links` taken before it): points every path at its target's
+        // new place as its own undo step (merged by the caller), or throws std::runtime_error, changing nothing, when a target is gone.
+        void relinkMovedPaths(const std::vector<jitnodes::PathLink>& links, const jitnodes::ChainMoves& moves);
+        // Keeps what relinkPaths rewrote for onPathsRewritten, which flushRewrites fires (after the edit's undo step) and forgets.
+        void reportRewrites(const jitnodes::Relinked& relinked);
+        void flushRewrites();
+        // The refusal of a move of `items` into `parent` (a parent scaled to nothing), then carryItem for each, live; a refusal restores the
+        // graph to `before` and throws std::runtime_error with the reason.
         void carryInto(const std::vector<NodeRef>& items, const NodeRef& parent, const jitnodes::GraphSnapshot& before);
         OffsetResult editOffsets(const std::vector<NodeRef>& items, const std::string& description, TransformMode mode,
                                  const std::function<bool(const NodeRef& xform, std::string& why)>& edit);
         // pasteItems; with `place` false the items stay where their nodes put them (a move between parents, which carryItem made exact).
-        std::vector<NodeRef> pasteCopiedItems(const std::string& text, const NodeRef& parent, float dx, float dy, bool place);
+        // `moves`, when given, is set to where each copied node went (from where it was copied, as copyItems wrote it).
+        std::vector<NodeRef> pasteCopiedItems(const std::string& text, const NodeRef& parent, float dx, float dy, bool place,
+                                              jitnodes::ChainMoves* moves = nullptr);
         // The box of what the items (a shape's generator, a layer's or group's node) draw in the cooked artwork; false when nothing.
         bool itemsBounds(const std::vector<NodeRef>& items, double& x0, double& y0, double& x1, double& y1);
         // Locks the document for as long as it lives, so readFromFile / writeToFile set it first and release it on the way out.

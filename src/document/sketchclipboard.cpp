@@ -27,6 +27,8 @@ namespace curvy {
         struct CopiedItem {
             std::string kind;
             std::vector<jitnodes::NodeClip> clips;
+            bool hasFrom = false;
+            jitnodes::NodeChain from;   // the names of the layers and groups the item was copied from
         };
 
         struct CopiedItems {
@@ -100,6 +102,16 @@ namespace curvy {
                 item.kind = kind.get_c_str();
                 if (item.kind != "shape" && item.kind != "group" && item.kind != "layer") {
                     throw std::runtime_error("a copied item is of an unknown kind '" + item.kind + "'");
+                }
+                json5::value from;
+                if (member(entry, "from", from) && from.is_array()) {
+                    item.hasFrom = true;
+                    for (const json5::value& name : json5::array_view(from)) {
+                        if (!name.is_string()) {
+                            throw std::runtime_error("a copied item is damaged");
+                        }
+                        item.from.push_back(name.get_c_str());
+                    }
                 }
                 if (withClips) {
                     item.clips = jitnodes::clipsFromText(nodes.get_c_str());
@@ -267,6 +279,13 @@ namespace curvy {
             b.push_object();
             b["kind"] = b.new_string(!object || found.hasTag(shapeTag) ? "shape" : found.hasTag(layerTag) ? "layer" : "group");
             b["nodes"] = b.new_string(jitnodes::clipsToText(clips));
+            jitnodes::NodeChain from = jitnodes::nodeChain(net, item.id);
+            from.pop_back();
+            b.push_array();
+            for (const std::string& name : from) {
+                b += b.new_string(name);
+            }
+            b["from"] = b.pop();
             b += b.pop();
         }
         b["items"] = b.pop();
@@ -301,7 +320,8 @@ namespace curvy {
         return pasteCopiedItems(text, parent, dx, dy, true);
     }
 
-    std::vector<NodeRef> SketchDocument::pasteCopiedItems(const std::string& text, const NodeRef& parent, float dx, float dy, bool place) {
+    std::vector<NodeRef> SketchDocument::pasteCopiedItems(const std::string& text, const NodeRef& parent, float dx, float dy, bool place,
+                                                          jitnodes::ChainMoves* movesOut) {
         CopiedItems copied;
         if (!readCopiedItems(text, copied, true) || copied.items.empty()) {
             return {};
@@ -325,6 +345,8 @@ namespace curvy {
         std::size_t layers = 0;
         std::map<jitnodes::Network*, std::map<std::string, std::string>> renames;
         std::map<jitnodes::Network*, std::vector<jitnodes::NodeId>> addedTo;
+        jitnodes::ChainMoves moves;
+        std::vector<jitnodes::PathLink> links;   // of the pasted nodes, read from where they were copied
         try {
             for (const CopiedItem& item : copied.items) {
                 const bool layer = item.kind == "layer";
@@ -347,6 +369,18 @@ namespace curvy {
                 ++(item.kind == "shape" ? shapes : layer ? layers : groups);
                 renames[&net][item.clips.front().name] = net.node(added.front()).name();
                 addedTo[&net].insert(addedTo[&net].end(), added.begin(), added.end());
+                if (item.hasFrom) {
+                    const jitnodes::NodeChain into = layer ? jitnodes::NodeChain() : jitnodes::nodeChain(networkOf(parent.scope), parent.id);
+                    for (std::size_t i = 0; i < added.size() && i < item.clips.size(); ++i) {
+                        jitnodes::NodeChain source = item.from;
+                        source.push_back(item.clips[i].name);
+                        jitnodes::NodeChain target = into;
+                        target.push_back(net.node(added[i]).name());
+                        const std::vector<jitnodes::PathLink> found = jitnodes::pathLinksOf(net, added[i], source);
+                        links.insert(links.end(), found.begin(), found.end());
+                        moves[source] = target;
+                    }
+                }
             }
             // Expressions and parameter paths between items pasted together read the pasted ones.
             for (const auto& [net, ids] : addedTo) {
@@ -354,6 +388,14 @@ namespace curvy {
                     net->rewriteReferences(id, renames[net]);
                 }
             }
+            // A path to something not pasted with it still reads that: the original, when it is still there; else it is left as written.
+            std::vector<jitnodes::PathLink> kept;
+            for (jitnodes::PathLink& link : links) {
+                if (!link.target.empty() && jitnodes::findChain(network(), jitnodes::movedChain(link.target, moves)).first != nullptr) {
+                    kept.push_back(std::move(link));
+                }
+            }
+            reportRewrites(jitnodes::relinkPaths(network(), kept, moves));
             double mx = dx;
             double my = dy;
             double x0 = 0.0;
@@ -375,6 +417,9 @@ namespace curvy {
                 moveItemBy(item, float(mx), float(my));
             }
         } catch (...) {
+            if (movesOut == nullptr) {
+                pendingRewrites_.clear();
+            }
             restoreGraph(before);
             throw;
         }
@@ -385,6 +430,11 @@ namespace curvy {
             description += " " + std::to_string(count) + kind;
         }
         commitGraphEdit(before, description);
+        if (movesOut != nullptr) {
+            *movesOut = std::move(moves);
+        } else {
+            flushRewrites();
+        }
         return pasted;
     }
 }
