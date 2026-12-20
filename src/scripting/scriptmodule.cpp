@@ -2238,6 +2238,36 @@ namespace curvy {
                      "Keys the parameter at the current time so it shows `value`, always on the active animation layer (set_param keys a layer "
                      "only when auto_key is on or the parameter is already animated there). One undo step; RuntimeError when the layer "
                      "cannot take it.")
+                .def("set_expression", [](const ScriptDocument& d, const py::object& node, const std::string& param, const std::string& text) {
+                         SketchDocument& doc = d.get();
+                         const NodeRef ref = refOf(doc, node);
+                         if (!doc.node(ref).hasFloat(param)) {
+                             throw std::invalid_argument("the node has no float parameter '" + param + "'");
+                         }
+                         const std::string error = doc.setGraphExpression(ref, param, text);
+                         if (!error.empty()) {
+                             throw std::runtime_error(error);
+                         }
+                     }, py::arg("node"), py::arg("param"), py::arg("text"),
+                     "Drives the parameter by the expression `text` (the wrangle language's functions, time, frame, ch(\"path\")...); '' "
+                     "removes it. One undo step; RuntimeError with the parser's message when it does not parse. On a colour row tied to a "
+                     "swatch it unties the row in the same step.")
+                .def("tie_swatch", [](const ScriptDocument& d, const py::object& node, const std::string& group, std::size_t palette,
+                                      std::size_t index, bool clearAnimation) {
+                         SketchDocument& doc = d.get();
+                         if (palette >= doc.palettes().size() || index >= doc.palettes()[palette].swatches.size()) {
+                             throw py::index_error("no swatch " + std::to_string(index) + " in palette " + std::to_string(palette));
+                         }
+                         const std::uint32_t link = doc.palettes()[palette].swatches[index].link;
+                         if (link == 0) {
+                             throw std::runtime_error("the swatch is not linked: only a linked swatch can be tied to");
+                         }
+                         doc.tieSwatch(refOf(doc, node), group, link, clearAnimation);
+                     }, py::arg("node"), py::arg("group"), py::arg("palette"), py::arg("index"), py::arg("clear_animation") = false,
+                     "Ties the colour row `group` (such as 'color') of the node to the linked swatch `index` of palette `palette`: the row "
+                     "takes its colour as plain values, and later changes of the swatch recolour it. One undo step. A row with keys or an "
+                     "expression on a channel raises RuntimeError with the reason unless clear_animation=True, which clears that animation "
+                     "in the same step.")
                 .def("retime_keys", [](const ScriptDocument& d, const py::iterable& keys, double offset, double factor, double pivot) {
                          SketchDocument& doc = d.get();
                          const double fps = doc.network().fps();

@@ -655,6 +655,74 @@ TEST_F(GraphOverlayTest, usingALinkedSwatchTiesTheColourToItAndAHandEditUntiesIt
     EXPECT_FALSE(document.node(fill).hasTag(tag));
 }
 
+TEST_F(GraphOverlayTest, aLinkedSwatchOnAnAnimatedColourAsksFirstAndAKeyedColourUntiesWithAHint) {
+    window().newDocument("Graph", 612.0f, 792.0f);
+    window().document().buildSampleLayers();
+    frame_.rootView().updateLayout();
+    window().toggleGraph();
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef group = document.childrenOf(document.childrenOf()[0])[0];
+    ASSERT_TRUE(enterFirstShape(group));
+    const jitnodes::Network& network = document.networkOf(window().graph().scope());
+    curvy::NodeRef fill;
+    for (const jitnodes::NodeId id : network.nodeIds()) {
+        if (network.node(id).typeName() == "curvyFill") {
+            fill = curvy::NodeRef(window().graph().scope(), id);
+        }
+    }
+    window().graph().select(fill);
+    curvy::NodePanel& panel = window().nodePanel();
+    document.setSwatchLinked(0, 5, true);
+    const std::string tag = curvy::swatchlinks::tag(document.palettes()[0].swatches[5].link, "color");
+    std::vector<std::string> questions;
+    bool answer = false;
+    window().onConfirm.add([&](curvy::WorkspaceController&, const std::string&, const std::string& question, bool& yes) {
+        questions.push_back(question);
+        yes = answer;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
+
+    document.setGraphKey(fill, "g", 0.5f);
+    panel.toggleColorPicker(0);
+    ASSERT_TRUE(panel.colorPickerOpen());
+    const std::size_t depth = document.undoStack().depth();
+    panel.colorPicker()->swatchStrip().onUse(panel.colorPicker()->swatchStrip(), 5);   // cancelled: nothing changes
+    ASSERT_EQ(questions.size(), 1u);
+    EXPECT_NE(questions[0].find("keys or an expression"), std::string::npos) << questions[0];
+    EXPECT_NE(questions[0].find("\"Red\""), std::string::npos) << questions[0];
+    EXPECT_FALSE(document.node(fill).hasTag(tag));
+    EXPECT_TRUE(document.node(fill).isAnimated("g"));
+    EXPECT_EQ(document.undoStack().depth(), depth);
+
+    answer = true;
+    panel.colorPicker()->swatchStrip().onUse(panel.colorPicker()->swatchStrip(), 5);   // clear the animation and tie: one step
+    EXPECT_EQ(questions.size(), 2u);
+    EXPECT_TRUE(document.node(fill).hasTag(tag));
+    EXPECT_FALSE(document.node(fill).isAnimated("g"));
+    EXPECT_FLOAT_EQ(document.node(fill).getFloat("g"), document.palettes()[0].swatches[5].g);
+    EXPECT_EQ(document.undoStack().depth(), depth + 1);
+    document.undoStack().undo();
+    EXPECT_TRUE(document.node(fill).isAnimated("g"));
+    EXPECT_FALSE(document.node(fill).hasTag(tag));
+    document.undoStack().redo();
+
+    document.setAutoKey(true);   // an unanimated row is tied without asking, and never as keys
+    document.undoStack().undo();
+    document.undoStack().undo();
+    ASSERT_FALSE(document.node(fill).isAnimated("g"));
+    panel.colorPicker()->swatchStrip().onUse(panel.colorPicker()->swatchStrip(), 5);
+    EXPECT_EQ(questions.size(), 2u);
+    EXPECT_TRUE(document.node(fill).hasTag(tag));
+    EXPECT_FALSE(document.node(fill).isAnimated("r"));
+
+    document.setTime(0.5);   // a plain colour picked with auto-key on keys the row: it is untied, and the hint says so
+    panel.colorPicker()->swatchStrip().onUse(panel.colorPicker()->swatchStrip(), 0);
+    EXPECT_FALSE(document.node(fill).hasTag(tag));
+    EXPECT_TRUE(document.node(fill).isAnimated("r"));
+    EXPECT_NE(window().workspace().hintKeys().find("from its swatch"), std::string::npos) << window().workspace().hintKeys();
+    document.setAutoKey(false);
+}
+
 TEST_F(GraphOverlayTest, keysOneToEightApplyTheRecentColoursWhileTheColourCardIsOpen) {
     window().newDocument("Graph", 612.0f, 792.0f);
     window().document().buildSampleLayers();

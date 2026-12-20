@@ -496,6 +496,64 @@ class ColourCard(GraphViewCase):
         self.save()
         self.assertEqual(0, self.links_in_file(), "unlinking removes it")
 
+    def count_in_file(self, pattern):
+        with open(self.path, encoding="utf-8") as f:
+            return len(re.findall(pattern, f.read()))
+
+    def palette_open(self):
+        try:
+            return self.app.find("paletteSearch").w > 0
+        except newui_guitest.GuiTestError:
+            return False
+
+    def toggle_auto_key(self):
+        """timeline.autoKey through the command palette: the timeline bar is not on screen in this layout."""
+        self.app.key("ctrl+shift+p")
+        self.app.wait_until(self.palette_open, "the command palette to open")
+        self.app.wait_idle()
+        self.app.type("auto-key")
+        self.app.wait_until(lambda: "Auto-key on / off" in self.app.prop("paletteHint", "text"), "the palette to offer Auto-key")
+        self.app.key("enter")
+        self.app.wait_until(lambda: not self.palette_open(), "the palette to close")
+        self.app.wait_idle()
+
+    def reopen_colour_card(self):
+        root = self.app.find("rootview")
+        self.app.click_at((root.x + GraphEditing.FILL[0], root.y + GraphEditing.FILL[1]))
+        self.app.wait_idle()
+        self.app.click("nodeSwatch0")
+        self.app.wait_idle()
+        self.assertTrue(self.app.find("SwatchTiles").visible)
+
+    def answer_tie_question(self, key):
+        """Clicks the linked red swatch on a keyed colour: a native Yes / No box asks first."""
+        self.app.click_at(self.tile_point(5), settle=False)
+        self.app.wait_for_dialog()
+        time.sleep(0.4)
+        self.app.key_raw(key)
+        time.sleep(0.4)
+        self.app.wait_idle()
+
+    def test_a_linked_swatch_on_a_keyed_colour_asks_before_it_clears_the_keys(self):
+        self.open_colour_card_of_the_first_fill()
+        self.pick_from_swatch_menu(tile=5, downs=4)      # Link the red swatch
+        self.toggle_auto_key()                           # on
+        self.reopen_colour_card()
+        self.app.click_at(self.tile_point(0))            # black, keyed by auto-key
+        self.app.wait_idle()
+        self.save()
+        self.toggle_auto_key()                           # off
+        self.assertGreaterEqual(self.count_in_file(r"\bkeyframes:"), 1, "auto-key keyed the colour")
+        self.reopen_colour_card()                        # the save closed it
+
+        self.answer_tie_question("n")                    # No: nothing changes
+        self.assert_panel_shows_tile(0, "cancelled: the colour stays black")
+        self.answer_tie_question("y")                    # Yes: the keys go and the row is tied
+        self.assert_panel_shows_tile(5, "tied: the swatch's colour")
+        self.save()
+        self.assertEqual(0, self.count_in_file(r"\bkeyframes:"), "the animation was cleared")
+        self.assertEqual(1, self.count_in_file(r'"swatch:\d+:color"'), "the row is tied")
+
 
 if __name__ == "__main__":
     newui_guitest.main()

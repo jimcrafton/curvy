@@ -414,6 +414,14 @@ A node that made several shapes is listed once. The tests are `shapesAreFoundByP
 
 - Colours are `(r, g, b, a)` tuples in 0..1 (`Rgba` in the source). `Swatch` is the C++ struct bound directly; palettes come back as copies, so
   editing a returned `Swatch` changes nothing in the document: use `replace_swatch`.
+- `doc.tie_swatch(node, group, palette, index, clear_animation=False)` (AN-23, `SketchDocument::tieSwatch`) ties the colour row `group`
+  ('color' for a fill or stroke node) to a linked swatch: its colour as plain values, never keys, as one undo step. A row with keys or an
+  expression on a channel raises `RuntimeError` with the reason unless `clear_animation=True`, which clears that animation in the same step
+  (not on a locked layer: that raises too); a plain swatch raises. `doc.set_expression(node, param, text)` drives a parameter by an
+  expression as one undo step (`GraphDocument::setGraphExpression`; '' removes it; a parse error raises `RuntimeError` with the parser's
+  message); before it a script could only set one on the jitnodes node, which is no undo step. Keys or an expression on a tied row (through
+  `set_expression`, `set_key`, `set_param` with `auto_key`, ...) untie it in the same step, as in the editor. Tests:
+  `SwatchAnimationTest.pythonUntiesByItsKeyAndExpressionCallsAndTiesOnlyWhenAskedToClear`.
 - `color_mode` maps to `ColorSpace` by name; only `'rgb'` and `'cmyk'` are accepted (the document ignores other spaces).
 - `artwork()` returns the cooked `GeometryHandle` as a `jitnodes.Geometry` (read-only) or `None`. This needs the `jitnodes` module imported
   first so the type is registered; `ScriptConsole`'s constructor does that.

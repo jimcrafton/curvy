@@ -35,6 +35,10 @@ namespace curvy {
             std::string r, g, b, a;
         };
         bool channels(const jitnodes::Node& node, const std::string& group, Channels& out);
+        // The colour rows of the node that are tied to a swatch (their groups).
+        std::vector<std::string> tiedGroups(const jitnodes::Node& node);
+        // Whether a channel of the colour row has keys or an expression, on the base or on an animation layer.
+        bool animated(const jitnodes::Node& node, const std::string& group);
     }
 
     // How a colour is used in the graph: `rows` colour rows (a fill's or a stroke's colour) have it, in `groups` different networks (a layer's or a

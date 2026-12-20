@@ -212,6 +212,11 @@ namespace curvy {
         // The colour rows a swatch is used by: for a linked swatch those tied to it, for a plain one those with its colour. `users` gets one node
         // per row (a node with two colour rows is listed once).
         ColorUse swatchUse(std::size_t palette, std::size_t index, std::vector<NodeRef>* users = nullptr);
+        // Ties the colour row `group` of the node to the linked swatch `link`: the row takes the swatch's colour as plain values (never keys,
+        // whatever auto-key says) and the tie tag, as one undo step. A row with keys or an expression on a channel (any animation layer) is
+        // refused unless `clearAnimation`, which clears that animation in the same step. Throws std::runtime_error with the reason (no such
+        // linked swatch, no such colour row, animated without `clearAnimation`, animation on a locked layer) and changes nothing.
+        void tieSwatch(const NodeRef& node, const std::string& group, std::uint32_t link, bool clearAnimation);
 
         // The colours applied lately, newest first, without repeats (at most kRecentLimit). Held for the session: not saved, not an undo step and
         // not a change of the document.

@@ -1142,9 +1142,6 @@ namespace curvy {
         });
         connect(picker_->onDragFinished, [this](ColorPickerCard&) {
             if (pickerBefore_ && pickerRow_ < entries_.size()) {
-                if (pendingLink_ != 0 && node_.valid() && graph().hasNode(node_)) {
-                    graph().node(node_).addTag(swatchlinks::tag(pendingLink_, entries_[pickerRow_].name));
-                }
                 graph().commitGraphEdit(*pickerBefore_, "Change " + entries_[pickerRow_].name);
             }
             pickerBefore_.reset();
@@ -1155,9 +1152,11 @@ namespace curvy {
         picker_->setSwatchesVisible(true);
         swatches_ = picker_->createOwned<SwatchPaletteController>(document_, picker_->swatchStrip());
         connect(swatches_->onUse, [this](SwatchPaletteController&, const Swatch& swatch) {
-            pendingLink_ = swatch.link;
-            picker_->applyColor(swatch.r, swatch.g, swatch.b, swatch.a);
-            pendingLink_ = 0;
+            if (swatch.link != 0 && graph_ == nullptr) {
+                useLinkedSwatch(swatch);
+            } else {
+                picker_->applyColor(swatch.r, swatch.g, swatch.b, swatch.a);
+            }
             return SyncReturn::Handled;
         });
         connect(swatches_->onMessage, [this](SwatchPaletteController&, const std::string& message) {
@@ -1375,6 +1374,37 @@ namespace curvy {
         if (!entry.a.empty()) {
             graph().setGraphFloatLive(node_, entry.a, float(picker_->alpha()));
         }
+        fillRow(pickerRow_);
+        onEdited(*this);
+    }
+
+    // A linked swatch ties the row as plain values (SketchDocument::tieSwatch), never as keys; an animated row asks first.
+    void NodePanel::useLinkedSwatch(const Swatch& swatch) {
+        if (pickerRow_ >= entries_.size() || !entries_[pickerRow_].isColor() || !node_.valid() || !document_.hasNode(node_)) {
+            return;
+        }
+        const Entry& entry = entries_[pickerRow_];
+        const jitnodes::Node& target = document_.node(node_);
+        const bool animated = swatchlinks::animated(target, entry.name);
+        if (animated) {
+            bool clear = false;
+            const std::string row = target.name() + "'s " + entry.name;
+            onAskClearAnimation.syncCallFirst(*this, row + " has keys or an expression. Tying it to the swatch " +
+                                                         (swatch.name.empty() ? std::string() : "\"" + swatch.name + "\" ") +
+                                                         "clears them.\n\nClear the animation and tie it?", clear);
+            if (!clear) {
+                return;
+            }
+        }
+        try {
+            document_.tieSwatch(node_, entry.name, swatch.link, animated);
+        } catch (const std::exception& error) {
+            onRefused(*this, error.what());
+            return;
+        }
+        picker_->setColor(swatch.r, swatch.g, swatch.b, swatch.a, !entry.a.empty());
+        swatches_->setCurrent(swatch);
+        document_.noteRecentColor(Swatch{swatch.r, swatch.g, swatch.b, swatch.a, ""});
         fillRow(pickerRow_);
         onEdited(*this);
     }

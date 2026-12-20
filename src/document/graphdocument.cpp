@@ -3,6 +3,7 @@
 #include "curvy/document/appearancenode.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/rendernode.h"
+#include "curvy/document/swatchpalettes.h"
 
 #include <jitnodes/graph/animation.h>
 
@@ -229,10 +230,75 @@ namespace curvy {
         return snapshot;
     }
 
+    namespace {
+        // Unties the colour rows tied to a swatch that have animation, on the nodes `after` holds anew (not shared with `before`).
+        void untieAnimatedRows(const jitnodes::GraphSnapshot& after, const jitnodes::GraphSnapshot* before, jitnodes::Network& network,
+                               std::vector<std::string>& untied) {
+            for (const auto& [key, chunk] : after.nodes.chunks()) {
+                if (before != nullptr) {
+                    const jitnodes::SnapshotNodes::Chunks& old = before->nodes.chunks();
+                    const auto at = std::lower_bound(old.begin(), old.end(), key,
+                                                     [](const jitnodes::SnapshotNodes::Chunks::value_type& c, std::uint32_t k) { return c.first < k; });
+                    if (at != old.end() && at->first == key && at->second == chunk) {
+                        continue;
+                    }
+                }
+                for (const auto& [id, snapshot] : chunk->entries) {
+                    const jitnodes::NodeSnapshot* old = nullptr;
+                    if (before != nullptr) {
+                        const auto it = before->nodes.find(id);
+                        if (it != before->nodes.end()) {
+                            old = &(*it).second;
+                        }
+                    }
+                    if ((old != nullptr && old->sharesAllWith(snapshot)) || !network.hasNode(id)) {
+                        continue;
+                    }
+                    jitnodes::Node& node = network.node(id);
+                    if (snapshot.child) {
+                        if (jitnodes::Network* child = node.childNetwork()) {
+                            untieAnimatedRows(*snapshot.child, old != nullptr ? old->child.get() : nullptr, *child, untied);
+                        }
+                    }
+                    const std::vector<std::string> tied = swatchlinks::tiedGroups(node);
+                    for (const std::string& group : tied) {
+                        if (swatchlinks::animated(node, group)) {
+                            swatchlinks::untie(node, group);
+                            untied.push_back(node.name() + "'s " + group);
+                        }
+                    }
+                    // A colour set by hand unties its row before auto-key keys it (the Node panel, the scrub chip): still said.
+                    if (old != nullptr && old->state) {
+                        for (const std::string& group : swatchlinks::tiedGroups(*old->state)) {
+                            if (std::find(tied.begin(), tied.end(), group) == tied.end() && swatchlinks::animated(node, group) &&
+                                !swatchlinks::animated(*old->state, group)) {
+                                untied.push_back(node.name() + "'s " + group);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        std::string untiedMessage(const std::vector<std::string>& rows) {
+            std::string list;
+            for (const std::string& row : rows) {
+                list += (list.empty() ? "" : ", ") + row;
+            }
+            return "Untied " + list + (rows.size() == 1 ? " from its swatch" : " from their swatches") +
+                   ": a colour with keys or an expression does not follow a swatch";
+        }
+    }
+
     void GraphDocument::commitGraphEdit(const jitnodes::GraphSnapshot& before, const std::string& description) {
         jitnodes::GraphSnapshot after = jitnodes::snapshotNetwork(*network_, &before);
         if (jitnodes::sameGraph(before, after)) {
             return;
+        }
+        std::vector<std::string> untied;
+        untieAnimatedRows(after, &before, *network_, untied);
+        if (!untied.empty()) {
+            after = jitnodes::snapshotNetwork(*network_, &before);
         }
         auto b = std::make_shared<const jitnodes::GraphSnapshot>(before);
         auto a = std::make_shared<const jitnodes::GraphSnapshot>(std::move(after));
@@ -249,6 +315,9 @@ namespace curvy {
             },
             [this, a, b]() { jitnodes::restoreSnapshot(*network_, *b, a.get()); graphChanged(); }});
         afterEdit(*this, description);
+        if (!untied.empty()) {
+            onSwatchUntied(*this, untiedMessage(untied));
+        }
     }
 
     const std::vector<std::uint32_t>& animLayerColourSet() {

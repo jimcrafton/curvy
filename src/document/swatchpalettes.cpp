@@ -1,5 +1,6 @@
 #include "curvy/document/swatchpalettes.h"
 
+#include <algorithm>
 #include <iterator>
 #include <string>
 
@@ -48,6 +49,29 @@ namespace curvy {
             (channel == "r" ? out.r : channel == "g" ? out.g : channel == "b" ? out.b : out.a) = name;
         }
         return !out.r.empty() && !out.g.empty() && !out.b.empty();
+    }
+
+    std::vector<std::string> swatchlinks::tiedGroups(const jitnodes::Node& node) {
+        std::vector<std::string> groups;
+        for (const std::string& tag : node.tags()) {
+            std::uint32_t link = 0;
+            std::string group;
+            if (parse(tag, link, group) && std::find(groups.begin(), groups.end(), group) == groups.end()) {
+                groups.push_back(group);
+            }
+        }
+        return groups;
+    }
+
+    bool swatchlinks::animated(const jitnodes::Node& node, const std::string& group) {
+        Channels found;
+        channels(node, group, found);
+        for (const std::string* name : {&found.r, &found.g, &found.b, &found.a}) {
+            if (!name->empty() && node.isAnimated(*name)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     Palette makeDefaultPalette() {

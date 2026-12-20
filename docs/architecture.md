@@ -347,6 +347,17 @@ them in step: the button shows the selected shapes' fill and stroke (`SketchDocu
 Node panel, and untie the part from a linked swatch; a selected layer or group stands for the shapes inside it. It registers `card.color`,
 `card.stroke` and `color.swap`.
 
+**Swatch ties and animation** (AN-23): a colour row tied to a linked swatch (`swatchlinks::tag`) is never animated. `GraphDocument::commitGraphEdit`
+looks at the nodes the step changed (those its snapshot does not share with the one before) and unties every tied row that now has keys or an
+expression on a channel, on the base or any animation layer (`swatchlinks::animated`), inside the same step, then fires `onSwatchUntied` with a
+message naming the rows; the workspace shows it as a hint and logs it. A row a colour set by hand untied in the same edit (the Node panel's picker,
+the scrub chip) that auto-key then keyed is named too. So every path that adds keys or an expression (the Node panel, the scrub chip, auto-key,
+the Key button and diamonds, animation layers, Python) is covered by the one place they all commit through. Tying goes the other way through
+`SketchDocument::tieSwatch(node, group, link, clearAnimation)`: the swatch's colour as plain values (never keys, whatever auto-key says) and the
+tag in one step; an animated row is refused unless `clearAnimation`, and animation on a locked layer is never cleared. The Node panel asks first
+(`NodePanel::onAskClearAnimation`, answered by `WorkspaceController::confirm`, a Yes / No message box unless an `onConfirm` listener answers, as
+tests do). A linked swatch used while the panel shows the library graph applies its colour without a tie.
+
 **The Outline** (shell plan S6): `OutlinePanel` (`ui/panels/outlinepanel.h`, a `Panel` in the right dock) shows the graph as a `TreeView`
 whose `OutlineTreeModel` holds flat `OutlineRow`s built by `outlineDocumentRows` (layers, groups, shapes and their chains) or
 `outlineFlowRows` (the wiring from the render node), filtered by `filterOutlineRows`. It subscribes to `onGraphChanged` and the

@@ -384,6 +384,9 @@ namespace curvy {
         // Fired when a write or key edit is refused by the animation layers, with the reason (before LayerRefusal is thrown, or before an
         // edit session gives up on it). The editor shows it as a hint and logs it.
         newui::Delegate<GraphDocument, const std::string&> onLayerRefused;
+        // Fired after an edit's undo step when the edit left keys or an expression on a colour row tied to a swatch: commitGraphEdit
+        // untied the row in that same step (swatchlinks::untie). The message names the rows; the editor shows it as a hint.
+        newui::Delegate<GraphDocument, const std::string&> onSwatchUntied;
         // The same for a string parameter (a ramp being dragged in the ramp editor).
         void setGraphStringLive(const NodeRef& ref, const std::string& name, const std::string& value);
 

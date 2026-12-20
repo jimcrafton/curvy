@@ -95,6 +95,11 @@ namespace curvy {
         WorkspaceController(const WorkspaceController&) = delete;
         WorkspaceController& operator=(const WorkspaceController&) = delete;
 
+        // A yes / no question the workspace asks the user (the title and the question; the answer, filled with false). Asked first: a
+        // listener that handles it answers instead of the message box (tests do).
+        newui::Delegate<WorkspaceController, const std::string&, const std::string&, bool&> onConfirm;
+        bool confirm(const std::string& title, const std::string& question);
+
         // Chooses the colour set from the tokens in theme.h; call it before the window is built. setDarkTheme switches a window that is up.
         static void applyTheme(bool dark) { SettingsController::applyTheme(dark); }
         void setDarkTheme(bool dark) {

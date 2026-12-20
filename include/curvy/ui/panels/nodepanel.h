@@ -67,6 +67,9 @@ namespace curvy {
         newui::Delegate<NodePanel> onEdited;
         // Fired after an edit was refused (the text says why).
         newui::Delegate<NodePanel, const std::string&> onRefused;
+        // Asked before a linked swatch is used on a colour row that has keys or an expression: the question and the answer, filled with
+        // false (cancel: nothing changes); true clears the row's animation and ties it to the swatch (SketchDocument::tieSwatch).
+        newui::Delegate<NodePanel, const std::string&, bool&> onAskClearAnimation;
 
         // What the panel shows, for tests.
         std::string title() const;
@@ -257,7 +260,7 @@ namespace curvy {
         void commitRamp(std::size_t row, const std::string& text);
         void makePicker();
         void applyPicker();
-        std::uint32_t pendingLink_ = 0;   // the linked swatch being used, so the end of its gesture ties the colour to it
+        void useLinkedSwatch(const Swatch& swatch);
 
         newui::SubView& loadContent();
         void layoutContent();

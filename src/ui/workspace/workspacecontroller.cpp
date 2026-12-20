@@ -92,6 +92,7 @@ namespace curvy {
     void WorkspaceController::makePanels() {
         documentPanel_ = makePanel<DocumentPanel>(document_);
         nodePanel_ = makePanel<NodePanel>(document_, *canvas_);
+        listen(nodePanel_->onAskClearAnimation, [this](const std::string& question, bool& clear) { clear = confirm("Tie to swatch", question); });
         transformPanel_ = makePanel<TransformPanel>(document_, graphView_->selectionModel());
         listen(transformPanel_->onRefused, [this](const std::string& message) { reportRefusal("transform", message); });
         listen(transformPanel_->onEdited, [this]() {
@@ -495,6 +496,10 @@ namespace curvy {
         createScriptingController();
         listen(document_.onTimeMoved, [this]() { followTime(); });
         listen(document_.onLayerRefused, [this](const std::string& message) { reportRefusal("animation", message); });
+        listen(document_.onSwatchUntied, [this](const std::string& message) {
+            model_->say(message);
+            activity_->log().info("swatches", message);
+        });
         listen(document_.afterEdit, [this](const std::string&) { lastRefusal_.clear(); });
         listen(timeline_->onControlUsed, [this]() { focusSurface(); });
         listen(timeline_->onEdited, [this]() {
@@ -1121,6 +1126,14 @@ namespace curvy {
         selectPanel_->setCollapsed(false);
         selectPanel_->refresh();
         model_->say("Select by: choose a property, then a value");
+    }
+
+    bool WorkspaceController::confirm(const std::string& title, const std::string& question) {
+        bool answer = false;
+        if (onConfirm.syncCallFirst(*this, title, question, answer).handled()) {
+            return answer;
+        }
+        return Dialog::showMessageBox(frame_.frameHandle(), question, title, MessageBoxButtons::YesNo, MessageBoxIcon::Question) == DialogResult::Yes;
     }
 
     void WorkspaceController::reportRefusal(const std::string& source, const std::string& message) {

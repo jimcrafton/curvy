@@ -1235,6 +1235,60 @@ namespace curvy {
         return use;
     }
 
+    void SketchDocument::tieSwatch(const NodeRef& ref, const std::string& group, std::uint32_t link, bool clearAnimation) {
+        requireUnlocked();
+        const Swatch* swatch = nullptr;
+        for (const Palette& palette : palettes_) {
+            for (const Swatch& candidate : palette.swatches) {
+                if (link != 0 && candidate.link == link) {
+                    swatch = &candidate;
+                }
+            }
+        }
+        if (swatch == nullptr) {
+            throw std::runtime_error("no linked swatch has the link " + std::to_string(link));
+        }
+        if (!hasNode(ref)) {
+            throw std::runtime_error("the node is not in the document");
+        }
+        jitnodes::Node& target = node(ref);
+        swatchlinks::Channels channels;
+        if (!swatchlinks::channels(target, group, channels)) {
+            throw std::runtime_error(target.name() + " has no colour row '" + group + "'");
+        }
+        const std::string row = target.name() + "'s " + group;
+        if (swatchlinks::animated(target, group)) {
+            if (!clearAnimation) {
+                throw std::runtime_error(row + " has keys or an expression: tying it to a swatch clears them (clear_animation)");
+            }
+            for (const std::string* name : {&channels.r, &channels.g, &channels.b, &channels.a}) {
+                if (name->empty()) {
+                    continue;
+                }
+                for (std::uint32_t layer : target.animLayersOf(*name)) {
+                    const jitnodes::AnimLayer* found = network().findAnimLayer(layer);
+                    if (found != nullptr && found->locked) {
+                        throw std::runtime_error(row + " is animated on the locked animation layer " + found->name);
+                    }
+                }
+            }
+        }
+        const bool cleared = swatchlinks::animated(target, group);
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        const std::pair<const std::string*, float> values[] = {
+            {&channels.r, swatch->r}, {&channels.g, swatch->g}, {&channels.b, swatch->b}, {&channels.a, swatch->a}};
+        for (const auto& [name, value] : values) {
+            if (!name->empty()) {
+                target.clearAnimation(*name);
+                target.setFloat(*name, value);
+            }
+        }
+        swatchlinks::untie(target, group);
+        target.addTag(swatchlinks::tag(link, group));
+        networkOf(ref.scope).markDirty(ref.id);
+        commitGraphEdit(before, cleared ? "Clear Animation and Tie Swatch" : "Tie Swatch");
+    }
+
     std::size_t SketchDocument::duplicatePalette(std::size_t index) {
         Palette copy = paletteAt(index);
         for (Swatch& swatch : copy.swatches) {
