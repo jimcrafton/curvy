@@ -14,6 +14,35 @@
 
 namespace curvy {
 
+    std::string objectLabel(const jitnodes::Node& node) {
+        const std::optional<std::string> label = node.tagValue(labelTagKey);
+        return label.has_value() && !label->empty() ? *label : node.name();
+    }
+
+    std::string identifierOf(const std::string& label) {
+        std::string name;
+        bool gap = false;
+        for (const char c : label) {
+            const bool word = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+            if (!word) {
+                gap = true;
+                continue;
+            }
+            if (gap && !name.empty()) {
+                name += '_';
+            }
+            gap = false;
+            name += c;
+        }
+        if (name.empty()) {
+            return "object";
+        }
+        if (name[0] >= '0' && name[0] <= '9') {
+            name.insert(name.begin(), '_');
+        }
+        return name;
+    }
+
     using jitnodes::NodeId;
 
     ObjectNode::ObjectNode() : SubnetNode(objectNodeType, 0) {

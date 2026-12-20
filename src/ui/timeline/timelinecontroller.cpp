@@ -873,7 +873,7 @@ namespace curvy {
                 continue;
             }
             XsheetColumn column;
-            const std::string object = context_.document.hasNode(row.object) ? context_.document.node(row.object).name() : std::string();
+            const std::string object = context_.document.itemLabel(row.object);
             column.title = object.empty() ? row.label : object + " " + row.label;
             column.colour = row.colour;
             column.node = row.node;

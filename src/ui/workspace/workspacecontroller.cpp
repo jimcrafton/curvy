@@ -737,7 +737,7 @@ namespace curvy {
         if (!chosen.command.empty()) {
             runCommand(chosen.command);
         } else if (chosen.node.valid() && selection.reveal(chosen.node)) {
-            model_->say("Selected " + document_.node(chosen.node).name());
+            model_->say("Selected " + document_.itemLabel(chosen.node));
             focusSurface();
         }
     }

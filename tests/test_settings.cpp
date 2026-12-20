@@ -30,7 +30,8 @@ namespace {
         changed.gridSize = 12.5;
         changed.duplicateOffset = -4.5;
         changed.nudgeDistance = 2.5;
-        changed.snap = {false, false, false, true, false, false, true};
+        changed.scaleShapeSize = true;
+        changed.snap ={false, false, false, true, false, false, true};
         changed.traceLook.lineColor = 0x112233;
         changed.traceLook.lineOpacity = 0.5;
         changed.traceLook.guideColor = 0x445566;
@@ -107,6 +108,8 @@ TEST(SettingsFile, EverySettingRoundTrips) {
     EXPECT_EQ(12.5, back.gridSize);
     EXPECT_EQ(-4.5, back.duplicateOffset);
     EXPECT_EQ(2.5, back.nudgeDistance);
+    EXPECT_TRUE(back.scaleShapeSize);
+    EXPECT_FALSE(Settings().scaleShapeSize) << "off by default";
     EXPECT_FALSE(back.snap.enabled);
     EXPECT_FALSE(back.snap.points);
     EXPECT_FALSE(back.snap.edges);

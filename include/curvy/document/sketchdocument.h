@@ -583,6 +583,17 @@ namespace curvy {
         // generator was, under the generator's name, as one undo step "Convert to Path"; its points can then be edited. Returns the path node.
         // Throws std::runtime_error, changing nothing, when `node`'s chain starts with no generator of shapeTypes.
         NodeRef convertToPath(const NodeRef& node);
+        // TC-16: renames the layer, group or shape object `object` (any node of a shape's chain stands for its shape object) to `label`, as one
+        // undo step "Rename": the node name becomes identifierOf(label), made unique in its network (kept when it already is that), through
+        // Network::renameNode so expressions that name it follow; a shape object's "<old>_geo" geometry node becomes "<new>_geo"; the label
+        // tag (objectLabel) is kept only while the label differs from the new name. Leading and trailing spaces are dropped. Returns the
+        // object. Throws std::runtime_error, changing nothing, for an empty label or a node that stands for no object.
+        NodeRef renameObject(const NodeRef& object, const std::string& label);
+        // Gives the object `label` and keeps its node name (what the shape tools do: Rectangle1 shows as "Rectangle 1"), as one undo step
+        // "Rename"; the tag goes when the label is the name. Throws as renameObject.
+        NodeRef setObjectLabel(const NodeRef& object, const std::string& label);
+        // What the hints call `node`: the label (objectLabel) of the object it is or stands for (itemOf), else its own name; "" for no node.
+        std::string itemLabel(const NodeRef& node);
         // The points of the outline `item`'s chain starts with (a shape object: its shape's): a path's (pathPoints), or what its generator
         // makes now (read only).
         std::vector<PathPoint> outlinePoints(const NodeRef& item);
@@ -659,6 +670,7 @@ namespace curvy {
         bool writeToFile(const std::string& path) override;
 
     private:
+        NodeRef relabelObject(const NodeRef& node, const std::string& text, bool rename);
         // The item is locked, or a layer or group it is in is.
         bool lockedWithin(const NodeRef& item);
         void setItemOrder(const NodeRef& parent, const std::vector<NodeRef>& order, const std::string& description);
@@ -676,7 +688,19 @@ namespace curvy {
             jitnodes::Matrix2D parent;            // its parent's content to the document
             jitnodes::TransformValues start;
             bool written[6] = {false, false, false, false, false, false};   // tx ty rot sx sy skew written since it was read
+            // TC-16: a rect / ellipse / polygon / star generator whose size a scale writes instead of the transform (scaleShapeSize), its
+            // parameters as read, and whether they were written since.
+            NodeRef generator;
+            std::map<std::string, float> sizeStart;
+            bool sizeWritten = false;
         };
+        // TC-16: the generator parameters that make the item's shape drawn through `m` (document space) by changing its size and place
+        // instead of its transform: only when `m` scales (a move is no size change), the scale is axis-aligned in the generator's own space,
+        // and the shape keeps its kind (an unturned rect or ellipse; a polygon or star scaled the same both ways, not mirrored), and no value
+        // to change is driven by an expression. False otherwise: the transform takes it.
+        bool solveShapeSize(const ItemTarget& target, const jitnodes::Matrix2D& m, std::map<std::string, float>& out);
+        // Writes them (writeGraphFloat), or with null puts back those written before.
+        void writeShapeSize(ItemTarget& target, const std::map<std::string, float>* values);
         // Reads the item's transform at the current time, giving a shape a local transform (live) when it has none and centring a pivot that
         // does nothing yet. False with `why` when its parent is scaled to nothing.
         bool readItemTarget(const NodeRef& item, ItemTarget& out, std::string& why, TransformMode mode = TransformMode::Local);

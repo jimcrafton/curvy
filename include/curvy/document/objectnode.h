@@ -14,6 +14,15 @@ namespace curvy {
     inline const char* const layerTag = "layer";
     inline const char* const groupTag = "group";
     inline const char* const shapeTag = "shape";
+    // TC-16: an object's display label, as the tag "label:<text>" on its subnet, kept only while it differs from the node name.
+    inline const char* const labelTagKey = "label";
+
+    // The label a node shows (Outline, graph view, timeline, hints): its label tag, else its name. Expressions use the name.
+    std::string objectLabel(const jitnodes::Node& node);
+    // A node name for `label`: letters, digits and underscores (every other run of characters one underscore, ends trimmed), not starting
+    // with a digit (an underscore goes first); "object" when nothing is left. "Rectangle 1" -> "Rectangle_1".
+    std::string identifierOf(const std::string& label);
+
     // On the root network's merge, which holds the layers in z-order and is the root's display node.
     inline const char* const rootMergeTag = "document:merge";
 

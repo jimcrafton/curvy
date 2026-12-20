@@ -501,6 +501,39 @@ TEST_F(SelectScrubTest, theSettingsKeepScrubKeysAndHints) {
     EXPECT_EQ(curvy::Settings::ScrubHints::KeysOnly, read.scrubHints);
 }
 
+TEST_F(TransformScrubTest, aLiveStarsPointsAndARectsCornerRadiusScrubAsOneKeyedUndoStep) {
+    const curvy::NodeRef layer = document().childrenOf().front();
+    const curvy::NodeRef star = document().addShape(layer, "star", {{"cx", 300.0f}, {"cy", 300.0f}, {"outer", 60.0f}, {"inner", 30.0f}},
+                                                    curvy::SketchDocument::PathLook());
+    const curvy::NodeRef generator = document().shapeGenerator(star);
+    document().setGraphKey(generator, "points", 5.0f);
+    document().setTime(1.0);
+    restOn(300.0, 300.0);
+    ASSERT_NE(chipEntry('P'), nullptr) << "the star's points are on the chip";
+    const std::size_t depth = document().undoStack().depth();
+    const newui::Point start = at(300.0, 300.0);
+    ASSERT_TRUE(keyDown(newui::vkLetterP));
+    moveTo(newui::Point(start.x + 40.0f, start.y));
+    keyUp(newui::vkLetterP);
+    EXPECT_EQ(depth + 1, document().undoStack().depth());
+    EXPECT_EQ(7.0f, param(generator, "points"));
+    EXPECT_TRUE(document().hasKeyAtTime(generator, "points")) << "a keyed parameter gets a key where the scrub ends";
+    document().undoStack().undo();
+    EXPECT_EQ(5.0f, param(generator, "points"));
+    EXPECT_FALSE(document().hasKeyAtTime(generator, "points"));
+
+    document().setTime(0.0);
+    const curvy::NodeRef rect = document().addShape(layer, "rect", {{"x", 400.0f}, {"y", 100.0f}, {"width", 100.0f}, {"height", 80.0f}},
+                                                    curvy::SketchDocument::PathLook());
+    restOn(450.0, 140.0);
+    ASSERT_NE(chipEntry('R'), nullptr) << "the rect's corner radius is on the chip";
+    const newui::Point corner = at(450.0, 140.0);
+    ASSERT_TRUE(keyDown(newui::vkLetterR));
+    moveTo(newui::Point(corner.x + 20.0f, corner.y));
+    keyUp(newui::vkLetterR);
+    EXPECT_NEAR(10.0f, param(document().shapeGenerator(rect), "radius"), 0.5f);
+}
+
 TEST_F(SelectScrubTest, aScriptSetsAScrubValueAsOneUndoStep) {
     const std::size_t depth = document().undoStack().depth();
     document().setScrubValue(entry('B', curvy::ShapePart::Fill), 50.0);

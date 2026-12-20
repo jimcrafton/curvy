@@ -753,6 +753,15 @@ read and set the layer's or group's `opacity` and `blend` parameters as one undo
 `curvyObject` node (`doc.set_param(layer, "blend", 1)` works too; `blend` is the index into `blendmodes::names()` in `blendmodes.h`).
 Test: `ScriptModule.anObjectsOpacityAndBlendAreParametersOfItsNode`.
 
+## Object name and label (TC-16, 2026-12-19)
+
+`Object.name` is the node name (an identifier, unique among its siblings, what expressions use; setting it is `renameGraphNode`).
+`Object.label` is what the Outline, the graph view and the timeline show: `objectLabel` (the object's `label:` tag, else its name).
+Setting it calls `SketchDocument::renameObject`, as the Outline's rename does: the label becomes the text and the name the text made an
+identifier (`identifierOf`), unique, with expressions following; one undo step. An empty text raises `ValueError` (the C++
+`runtime_error` is turned into one in the setter). Test: `ScriptModule.layersAndGroups` (the label part follows the name
+checks).
+
 ### Units (2026-11-18)
 
 `doc.unit` ('px', 'pt', 'mm', 'cm', 'in', 'pc', 'm', 'ft', 'dip') and `doc.angle_unit` ('deg', 'rad') are the units the document is worked in

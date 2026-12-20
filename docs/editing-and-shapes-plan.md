@@ -251,7 +251,8 @@ as `circle` is:
   lives in the drawing target's content space (`SketchDocument::contentToDocument`), so in a turned or skewed layer it follows the layer's
   axes and the preview, drawn through the same matrix with the next shape's look, matches the result. One undo step (a layer made for it
   included), the shape selected, the tool kept; Escape with no drag does nothing, as Freehand. Names: node names are identifiers, so the
-  shapes are `Rectangle1`, `Ellipse1` ... (the Outline shows the node name; "Rectangle 1" with a space would need a display label, TC-16).
+  shapes are `Rectangle1`, `Ellipse1` ... (the Outline shows the node name; "Rectangle 1" with a space would need a display label, TC-16,
+  built 2026-12-19).
   The readout is W × H in document units (`boxhandles::paintReadout`, shared with ED-06), shown while `Settings::showDimensions` is on
   (`view.toggleDimensions`, View ring D; the owner's rule of 2026-12-10 in CQ-07: dimensions in shape tools follow that switch). Typing a size while dragging: TC-18.
   The Snapper reaches trace shapes and guides, not the artwork, so "snap to an existing shape" means a trace shape for now (TC-19).
@@ -297,6 +298,30 @@ as `circle` is:
   transform when the scale is not rotated relative to the shape, so rounded corners stay round. ED-06 scales the transform.
 - GUI tests: draw each shape with and without Shift / Alt, with snapping, undo, the context strip and the chip on the new shape.
 
+Built 2026-12-19:
+- **Display labels.** An object (shape object, group, layer) may carry a `label:<text>` tag on its subnet, saved with it and only when the
+  text differs from the node name (`objectnode.h`: `labelTagKey`, `objectLabel(node)` = the label, else the name; `identifierOf(text)`).
+  The Outline rows, the graph view (node title, crumbs, the selected node's description), the timeline rows and Xsheet titles, and the
+  hints (`SketchDocument::itemLabel(node)`: the label of the object a node stands for) show it. Expressions keep using node names.
+- **New shapes** are named `Rectangle1`, `Star2` ... as before and labelled "Rectangle 1", "Star 2" (`setObjectLabel`, inside the shape
+  tool's one "Add Rectangle" step).
+- **Renaming.** `SketchDocument::renameObject(object, text)` sets the label and makes the node name `identifierOf(text)`, unique among
+  its siblings (a shape object's `<name>_geo` generator follows; expressions follow `Network::renameNode`); one "Rename" step, an empty
+  text throws. The Outline renames on a double-click on a layer, group or shape row: a text field over the row (`OutlinePanel::
+  beginRename`, `renameRow`), Enter renames, Esc or leaving it drops it. Python `Object.label` reads and sets it.
+- **Scaling a live shape changes its size** (Settings, Drawing page, `scaleShapeSize`, off by default): in Local mode a handle scale of a
+  rect, ellipse, polygon or star writes its generator's place and size (`SketchDocument::solveShapeSize`, read by `ItemTransformSession`)
+  where the shape keeps its kind: a rect or ellipse whose `rotation` is 0 (each way on its own; a mirror keeps the size positive), a
+  polygon or star scaled the same both ways. Otherwise (turned, skewed, uneven on a polygon / star, a size driven by an expression, a move,
+  Object mode) the transform takes it as before. Written with `writeGraphFloat`, so keys and auto-key behave as for any parameter.
+- **Live parameters:** the Node panel lists every generator parameter (a field and a key diamond each; the field is now named
+  `nodeField<n>` for the GUI tests); the chip offers what `scrubs.json5` gives (rect R corner radius, polygon S / R, star P / I / R, line
+  C; none for the ellipse). The context strip is still deferred (WR-33), so the owner chose the Node panel in its place (2026-12-19).
+- Tests: `test_objectlabels.cpp` (7), `test_transformitems.cpp` `ScaleShapeSizeTest` (7), `test_outline.cpp` (rename, labels),
+  `test_shapetool.cpp` (labels in the add step), `test_selectscrub.cpp` (star points and rect corner radius from the chip, keyed, one
+  step), `test_settings.cpp`, `test_scriptmodule.cpp` (`Object.label`). GUI `test_curvy_liveshapes.py` (star from the Node panel and the
+  chip, keyed, undone; rect corner radius from the chip; Outline double-click rename).
+
 ## 6. Order
 
 ED-01 delete, ED-05 arrange, ED-02 duplicate, ED-03 clipboard, ED-04 group, TC-12, TC-13 (all done 2026-12-14); then ED-06 move, scale and
@@ -320,7 +345,7 @@ rotate on the canvas, before TC-14, so drawn shapes can be moved; then TC-14, TC
 6. **Scaling a live shape** (rect, ellipse, polygon, star): scale its transform (ED-06 as written; rounded corners stretch), or write the
    generator's size (width / height, rx / ry, radius) when the scale is not rotated relative to the shape (corners stay round).
    Decided 2026-12-14: (A) ED-06 scales the transform for every item, live shapes included; writing the generator's size instead becomes an
-   option in TC-16.
+   option in TC-16. Built 2026-12-19: the Drawing page's "Scaling a live shape changes its size" (off by default; section 5, TC-16).
 7. **Where the pivots show (ED-07):** with the Select tool's box always, or only while a key is held / a View toggle is on (they add marks
    to every selection). Decided 2026-12-14: always shown with the box.
 8. **Which pivot the knob turns about (ED-07):** the shown pivot by default and Alt for the box centre (Illustrator's habit), or the box

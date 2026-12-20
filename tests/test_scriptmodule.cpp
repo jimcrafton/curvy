@@ -413,6 +413,21 @@ TEST(ScriptModule, layersAndGroups) {
     result = runOn(document, "a.name = 'Bottom'\nprint(a.name)\ndoc.undo()\nprint(a.name)");
     EXPECT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output, "Bottom\nBack\n");
+
+    result = runOn(document,
+                   "print(a.label)\n"
+                   "a.label = 'Far back'\n"
+                   "print(a.label, a.name)\n"
+                   "g.label = 'Front'\n"
+                   "print(g.label, g.name != 'Front')\n"
+                   "doc.undo()\n"
+                   "print(g.label)\n"
+                   "try:\n"
+                   "    a.label = '  '\n"
+                   "except ValueError as e:\n"
+                   "    print('refused:', e)\n");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "Back\nFar back Far_back\nFront False\nInner\nrefused: a name cannot be empty\n");
 }
 
 TEST(ScriptModule, anObjectIsHiddenAndLockedAndListsItsItems) {

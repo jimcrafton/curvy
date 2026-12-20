@@ -60,7 +60,7 @@ namespace curvy {
         }
         if (changed && selection.primary().valid()) {
             context.showSelection();
-            context.say(context.document.node(selection.primary()).name());
+            context.say(context.document.itemLabel(selection.primary()));
         }
         return true;
     }
@@ -114,7 +114,7 @@ namespace curvy {
             if (!selection.enterGroupAt(hit->key)) {
                 return false;
             }
-            context_.say("Editing " + context_.document.node(selection.isolation()).name() + ", Esc leaves it");
+            context_.say("Editing " + context_.document.itemLabel(selection.isolation()) + ", Esc leaves it");
             context_.showSelection();
             return true;
         }
@@ -234,6 +234,7 @@ namespace curvy {
             selection.selectNodes(copies_, SelectionModel::Combine::Replace);
             items = copies_;
         }
+        session_.setScaleShapeSize(context_.settings.scaleShapeSize);
         if (!session_.begin(items, selection.transformMode())) {
             context_.say(session_.message());
             if (duplicate) {

@@ -92,6 +92,35 @@ TEST_F(OutlineTest, theRowsFollowEditsAndUndo) {
     EXPECT_EQ(1u, count(Kind::Shape));
 }
 
+TEST_F(OutlineTest, rowsShowLabelsAndARenameSetsTheLabelAndTheNameAsOneUndoStep) {
+    const curvy::NodeRef layer = document().addLayer("Ink");
+    const curvy::NodeRef circle = document().addCircle(layer, 100.0f, 100.0f, 30.0f, kRed);
+    const curvy::NodeRef object = document().itemOf(circle);
+    document().setObjectLabel(object, "Big dot");
+    ASSERT_NE(nullptr, rowOf(object));
+    EXPECT_EQ("Big dot", rowOf(object)->text);
+
+    panel().body().setBounds(newui::Rect(0.0f, 0.0f, 260.0f, 400.0f));   // the hidden test window leaves the dock 0 wide; the field needs a row to lie over
+    ASSERT_TRUE(panel().beginRename(indexOf(object)));
+    ASSERT_TRUE(panel().renaming().has_value());
+    EXPECT_EQ(*panel().renaming(), indexOf(object));
+    EXPECT_TRUE(panel().renameField()->isVisible());
+    EXPECT_EQ(L"Big dot", panel().renameField()->text());
+    EXPECT_FALSE(panel().beginRename(indexOf(circle))) << "a node inside a shape is no object to rename";
+
+    const std::size_t steps = document().undoStack().depth();
+    EXPECT_TRUE(panel().renameRow(indexOf(layer), "Ink & paint"));
+    EXPECT_EQ(document().undoStack().depth(), steps + 1);
+    EXPECT_FALSE(panel().renameField()->isVisible());
+    EXPECT_EQ("Ink & paint", rowOf(layer)->text);
+    EXPECT_EQ("Ink_paint", document().node(layer).name());
+
+    EXPECT_FALSE(panel().renameRow(indexOf(object), "  ")) << "refused, and said";
+    EXPECT_EQ(document().undoStack().depth(), steps + 1);
+    document().undoStack().undo();
+    EXPECT_EQ("Ink", rowOf(layer)->text);
+}
+
 TEST_F(OutlineTest, aFillWithNothingFeedingItIsListedWithoutAChipAndUndoStillWorks) {
     const curvy::NodeRef layer = document().addLayer();
     const curvy::NodeRef fill = document().addCircle(layer, 100.0f, 100.0f, 30.0f, kRed);

@@ -123,6 +123,93 @@ namespace curvy {
         }
     }
 
+    namespace {
+
+        // The parameters of each sizeable generator a scale may write: its place and size, and the rotation that must be 0 for a rect or ellipse.
+        const std::map<std::string, std::vector<std::string>>& sizeParams() {
+            static const std::map<std::string, std::vector<std::string>> params = {
+                {"rect", {"x", "y", "width", "height", "rotation"}},
+                {"ellipse", {"cx", "cy", "rx", "ry", "rotation"}},
+                {"polygon", {"cx", "cy", "radius"}},
+                {"star", {"cx", "cy", "outer", "inner"}}};
+            return params;
+        }
+
+    }
+
+    bool SketchDocument::solveShapeSize(const ItemTarget& target, const Matrix2D& m, std::map<std::string, float>& out) {
+        out.clear();
+        if (!target.generator.valid() || !hasNode(target.generator)) {
+            return false;
+        }
+        const Matrix2D toDocument = target.values.then(target.offset).then(target.parent);
+        if (!toDocument.invertible()) {
+            return false;
+        }
+        const Matrix2D g = toDocument.then(m).then(toDocument.inverse());
+        const double size = (std::max)(std::fabs(g.a), std::fabs(g.d));
+        if (size <= 0.0 || std::fabs(g.b) > 1e-6 * size || std::fabs(g.c) > 1e-6 * size) {
+            return false;   // turned or skewed in the shape's own space
+        }
+        if (std::fabs(g.a - 1.0) < 1e-9 && std::fabs(g.d - 1.0) < 1e-9) {
+            return false;   // a move: the transform takes it
+        }
+        const std::map<std::string, float>& s = target.sizeStart;
+        const auto at = [&s](const char* name) { return double(s.at(name)); };
+        const std::string& type = node(target.generator).typeName();
+        if (type == "rect" || type == "ellipse") {
+            if (std::fabs(at("rotation")) > 1e-6) {
+                return false;
+            }
+        } else if (g.a <= 0.0 || g.d <= 0.0 || std::fabs(g.a - g.d) > 1e-4 * size) {
+            return false;   // a polygon or star stays one only when scaled the same both ways
+        }
+        if (type == "rect") {
+            const auto [x0, y0] = g.apply(at("x"), at("y"));
+            const auto [x1, y1] = g.apply(at("x") + at("width"), at("y") + at("height"));
+            out = {{"x", float((std::min)(x0, x1))}, {"y", float((std::min)(y0, y1))}, {"width", float(std::fabs(x1 - x0))},
+                   {"height", float(std::fabs(y1 - y0))}};
+        } else {
+            const auto [cx, cy] = g.apply(at("cx"), at("cy"));
+            out = {{"cx", float(cx)}, {"cy", float(cy)}};
+            if (type == "ellipse") {
+                out["rx"] = float(at("rx") * std::fabs(g.a));
+                out["ry"] = float(at("ry") * std::fabs(g.d));
+            } else if (type == "polygon") {
+                out["radius"] = float(at("radius") * g.a);
+            } else {
+                out["outer"] = float(at("outer") * g.a);
+                out["inner"] = float(at("inner") * g.a);
+            }
+        }
+        const jitnodes::Node& generator = node(target.generator);
+        for (const auto& [name, value] : out) {
+            if (std::fabs(double(value) - at(name.c_str())) > 1e-5 && !generator.expression(name).empty()) {
+                out.clear();
+                return false;
+            }
+        }
+        return true;
+    }
+
+    void SketchDocument::writeShapeSize(ItemTarget& target, const std::map<std::string, float>* values) {
+        if (values != nullptr) {
+            for (const auto& [name, value] : *values) {
+                writeGraphFloat(target.generator, name, value);
+            }
+            target.sizeWritten = true;
+            return;
+        }
+        if (target.sizeWritten) {
+            for (const auto& [name, value] : target.sizeStart) {
+                if (name != "rotation") {
+                    writeGraphFloat(target.generator, name, value);
+                }
+            }
+            target.sizeWritten = false;
+        }
+    }
+
     void SketchDocument::moveItemBy(const NodeRef& item, float dx, float dy) {
         if (dx == 0.0f && dy == 0.0f) {
             return;
@@ -226,6 +313,16 @@ namespace curvy {
                     targets_.clear();
                     return refuse(why);
                 }
+                const NodeRef generator = scaleShapeSize_ && mode == TransformMode::Local ? document_.shapeGenerator(item) : NodeRef();
+                const auto sizeable = generator.valid() ? sizeParams().find(document_.node(generator).typeName()) : sizeParams().end();
+                if (sizeable != sizeParams().end()) {
+                    target.generator = generator;
+                    jitnodes::Network& net = document_.networkOf(generator.scope);
+                    const double t = document_.network().time();
+                    for (const std::string& name : sizeable->second) {
+                        target.sizeStart[name] = net.paramValueAt(generator.id, name, t);
+                    }
+                }
                 targets_.push_back(target);
             }
         } catch (const std::exception& error) {
@@ -248,9 +345,16 @@ namespace curvy {
         struct Solved {
             TransformValues values;
             bool changed[6] = {};
+            std::map<std::string, float> size;
+            bool bySize = false;
         };
         std::vector<Solved> solved(targets_.size());
         for (std::size_t i = 0; i < targets_.size(); ++i) {
+            if (document_.solveShapeSize(targets_[i], m, solved[i].size)) {
+                solved[i].bySize = true;
+                solved[i].values = targets_[i].start;
+                continue;
+            }
             std::string why;
             if (!document_.solveItemTarget(targets_[i], m, solved[i].values, solved[i].changed, why)) {
                 return refuse(why);
@@ -258,7 +362,9 @@ namespace curvy {
         }
         bool any = false;
         for (std::size_t i = 0; i < targets_.size(); ++i) {
-            document_.writeItemTarget(targets_[i], solved[i].values, solved[i].changed);
+            document_.writeShapeSize(targets_[i], solved[i].bySize ? &solved[i].size : nullptr);
+            document_.writeItemTarget(targets_[i], solved[i].values, solved[i].changed);   // by size: the transform's values are put back
+            any = any || solved[i].bySize;
             for (const bool one : solved[i].changed) {
                 any = any || one;
             }

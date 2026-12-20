@@ -896,7 +896,19 @@ namespace curvy {
         void bindObject(py::module_& module) {
             py::class_<ScriptObject>(module, "Object", "A layer, a group or a shape object (is_shape). Edits are undo steps of the document.")
                 .def_property("name", [](const ScriptObject& o) { return o.node().name(); },
-                              [](const ScriptObject& o, const std::string& name) { o.document().renameGraphNode(o.ref(), name); })
+                              [](const ScriptObject& o, const std::string& name) { o.document().renameGraphNode(o.ref(), name); },
+                              "The node name: an identifier, unique among its siblings, what expressions use.")
+                .def_property("label", [](const ScriptObject& o) { return objectLabel(o.node()); },
+                              [](const ScriptObject& o, const std::string& label) {
+                                  try {
+                                      o.document().renameObject(o.ref(), label);
+                                  } catch (const std::runtime_error& error) {
+                                      throw py::value_error(error.what());
+                                  }
+                              },
+                              "What the Outline, the graph view and the timeline show ('Rectangle 1'); the name when it has none of its own. "
+                              "Setting it renames the object as the Outline does: the name becomes the label made into an identifier, made unique, "
+                              "and expressions follow. One undo step.")
                 .def_property_readonly("id", [](const ScriptObject& o) { return o.ref().id; })
                 .def_property("opacity", [](const ScriptObject& o) { return o.node().getFloat("opacity"); },
                               [](const ScriptObject& o, float opacity) { o.document().setGraphParam(o.ref(), "opacity", std::clamp(opacity, 0.0f, 1.0f)); },

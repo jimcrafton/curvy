@@ -1691,6 +1691,52 @@
                         childViews: [
                           {
                             type: "Label",
+                            text: "Scaling a live shape changes its size",
+                            textAlignment: "Left",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 0, y: 4 },
+                              size: { type: "Size", width: 216, height: 17 }
+                            },
+                            style: {
+                              type: "LabelStyle",
+                              text: "Scaling a live shape changes its size",
+                              wordWrap: true,
+                              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },                              textAlignment: "Left"
+                            },
+                            desiredSize: { type: "Size", width: 216, height: 17 },
+                            desiredSizeOverride: true
+                          },
+                          {
+                            type: "Toggle",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 224, y: 4 },
+                              size: { type: "Size", width: 18, height: 18 }
+                            },
+                            name: "scaleShapeSize"
+                          }
+                        ]
+                      },
+                      {
+                        type: "SubView",
+                        bounds: {
+                          type: "Rect",
+                          pos: { type: "Point", x: 14, y: 106 },
+                          size: { type: "Size", width: 542, height: 26 }
+                        },
+                        visible: true,
+                        layout: {
+                          type: "FlexLayout",
+                          orientation: "Horizontal",
+                          crossAxisAlignment: "Center",
+                          spacing: 8
+                        },
+                        desiredSize: { type: "Size", width: 542, height: 26 },
+                        desiredSizeOverride: true,
+                        childViews: [
+                          {
+                            type: "Label",
                             text: "Tool option defaults",
                             textAlignment: "Left",
                             bounds: {

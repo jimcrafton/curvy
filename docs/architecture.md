@@ -314,7 +314,9 @@ whose `OutlineTreeModel` holds flat `OutlineRow`s built by `outlineDocumentRows`
 workspace refreshes it when a document is shown, since a load fires no graph change). Selection goes both ways through the
 `SelectionModel`; the eye and lock take the press through `TreeView::onRowPressed` and edit the document (`setObjectVisible` is a bypass,
 `setObjectLocked` the object's `locked` parameter, which picking honours). The active layer is the `SelectionModel`'s and is saved in the
-view state.
+view state. Rows show an object's display label (`objectLabel`: a `label:` tag on the subnet, else the node name; TC-16), as do the graph
+view, the timeline rows and the hints (`SketchDocument::itemLabel`); a double-click on a layer, group or shape row lays a `TextField`
+(a child of the tree) over it, and Enter calls `SketchDocument::renameObject`, which sets the label and an identifier node name as one step.
 
 **The toolbox** (shell plan S4): a `Toolbox` (`ui/tools/toolbox.h`, a `SubView` loading `Resources/toolDock.newui`) in the left dock's
 `leftAreaBody`, which owns it. Its buttons only fire `onChosen` with their `tool.*` command and `onHover`; `bindToolbox()` runs the command,

@@ -103,7 +103,7 @@ namespace curvy {
                 row.key = "d/" + keyOf(item);
                 if (objectOf(document, item) != nullptr) {
                     row.node = item;
-                    row.text = document.node(item).name();
+                    row.text = objectLabel(document.node(item));
                     describeObject(document, selection, item, row);
                     const std::size_t count = document.itemsOf(item).size();
                     row.summary = count == 0 ? std::string() : std::to_string(count);
@@ -116,7 +116,7 @@ namespace curvy {
                 row.kind = OutlineRow::Kind::Shape;
                 const bool shapeObject = objecttree::asShapeObject(document.node(item)) != nullptr;
                 row.node = shapeObject || !shape.valid() ? item : shape;
-                row.text = document.node(row.node).name();
+                row.text = objectLabel(document.node(row.node));
                 row.icon = iconForType(document.node(shape.valid() ? shape : item).typeName());
                 row.hidden = document.node(item).bypassed();
                 addChip(document, item, row);
@@ -170,7 +170,7 @@ namespace curvy {
                 row.depth = depth;
                 row.node = ref;
                 row.key = via + "/" + keyOf(ref);
-                row.text = n.name();
+                row.text = objectLabel(n);
                 row.summary = n.typeName();
                 row.icon = iconForType(row.summary);
                 row.hidden = n.bypassed();

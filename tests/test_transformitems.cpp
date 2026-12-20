@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cmath>
+#include <map>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -239,4 +240,126 @@ TEST_F(TransformItemsTest, aGroupsTransformIsItsOwn) {
     EXPECT_FALSE(document_.itemLocked(xform));
     document_.setObjectLocked(group_, true);
     EXPECT_TRUE(document_.itemLocked(xform));
+}
+
+namespace {
+
+    // TC-16, "Scaling a live shape changes its size": a scale of a rect, ellipse, polygon or star writes its generator's size where the shape
+    // keeps its kind, and its transform where it cannot.
+    class ScaleShapeSizeTest : public TransformItemsTest {
+    protected:
+        NodeRef shape(const std::string& type, const std::map<std::string, float>& params) {
+            return document_.addShape(layer_, type, params, curvy::SketchDocument::PathLook());
+        }
+        float param(const NodeRef& shape, const char* name) { return document_.node(document_.shapeGenerator(shape)).getFloat(name); }
+        float xform(const NodeRef& shape, const char* name) {
+            const NodeRef local = document_.itemTransform(shape);
+            return local.valid() ? document_.node(local).getFloat(name) : (std::string(name) == "sx" || std::string(name) == "sy" ? 1.0f : 0.0f);
+        }
+        bool scale(const NodeRef& shape, double sx, double sy, double x, double y, bool bySize) {
+            curvy::ItemTransformSession session(document_);
+            session.setScaleShapeSize(bySize);
+            if (!session.begin({shape})) {
+                return false;
+            }
+            if (!session.preview(about(Matrix2D::scaling(sx, sy), x, y))) {
+                session.cancel();
+                return false;
+            }
+            return session.commit("Scale");
+        }
+    };
+
+}
+
+TEST_F(ScaleShapeSizeTest, offAScaleWritesTheTransformAndLeavesTheSize) {
+    const NodeRef rect = shape("rect", {{"x", 10.0f}, {"y", 20.0f}, {"width", 100.0f}, {"height", 50.0f}, {"radius", 8.0f}});
+    ASSERT_TRUE(scale(rect, 2.0, 3.0, 10.0, 20.0, false));
+    EXPECT_FLOAT_EQ(param(rect, "width"), 100.0f);
+    EXPECT_NEAR(xform(rect, "sx"), 2.0, 1e-4);
+    EXPECT_NEAR(xform(rect, "sy"), 3.0, 1e-4);
+}
+
+TEST_F(ScaleShapeSizeTest, onARectGetsItsSizeAndPlaceAsOneUndoStepAndKeepsItsCorners) {
+    const NodeRef rect = shape("rect", {{"x", 10.0f}, {"y", 20.0f}, {"width", 100.0f}, {"height", 50.0f}, {"radius", 8.0f}});
+    const auto before = box(rect);
+    const std::size_t steps = document_.undoStack().depth();
+    ASSERT_TRUE(scale(rect, 2.0, 3.0, 60.0, 45.0, true));
+    EXPECT_EQ(document_.undoStack().depth(), steps + 1);
+    EXPECT_NEAR(param(rect, "width"), 200.0, 1e-3);
+    EXPECT_NEAR(param(rect, "height"), 150.0, 1e-3);
+    EXPECT_NEAR(param(rect, "x"), -40.0, 1e-3);
+    EXPECT_NEAR(param(rect, "y"), -30.0, 1e-3);
+    EXPECT_FLOAT_EQ(param(rect, "radius"), 8.0f) << "the corners stay round";
+    EXPECT_NEAR(xform(rect, "sx"), 1.0, 1e-6);
+    EXPECT_NEAR(xform(rect, "sy"), 1.0, 1e-6);
+
+    document_.undoStack().undo();
+    EXPECT_FLOAT_EQ(param(rect, "width"), 100.0f);
+    expectBox(box(rect), before);
+}
+
+TEST_F(ScaleShapeSizeTest, aMirrorKeepsAPositiveSizeAndAMoveStillWritesTheTransform) {
+    const NodeRef rect = shape("rect", {{"x", 10.0f}, {"y", 20.0f}, {"width", 100.0f}, {"height", 50.0f}});
+    ASSERT_TRUE(scale(rect, -1.0, 1.0, 10.0, 20.0, true));
+    EXPECT_NEAR(param(rect, "x"), -90.0, 1e-3);
+    EXPECT_NEAR(param(rect, "width"), 100.0, 1e-3);
+
+    curvy::ItemTransformSession session(document_);
+    session.setScaleShapeSize(true);
+    ASSERT_TRUE(session.begin({rect}));
+    ASSERT_TRUE(session.preview(Matrix2D::translation(5.0, 0.0)));
+    ASSERT_TRUE(session.commit("Move"));
+    EXPECT_NEAR(param(rect, "x"), -90.0, 1e-3);
+    EXPECT_NEAR(xform(rect, "tx"), 5.0, 1e-4);
+}
+
+TEST_F(ScaleShapeSizeTest, anEllipseScalesItsRadiiEachWay) {
+    const NodeRef ellipse = shape("ellipse", {{"cx", 50.0f}, {"cy", 50.0f}, {"rx", 40.0f}, {"ry", 20.0f}});
+    ASSERT_TRUE(scale(ellipse, 0.5, 2.0, 10.0, 30.0, true));
+    EXPECT_NEAR(param(ellipse, "rx"), 20.0, 1e-3);
+    EXPECT_NEAR(param(ellipse, "ry"), 40.0, 1e-3);
+    EXPECT_NEAR(param(ellipse, "cx"), 30.0, 1e-3);
+    EXPECT_NEAR(param(ellipse, "cy"), 70.0, 1e-3);
+}
+
+TEST_F(ScaleShapeSizeTest, aPolygonOrStarTakesAnEvenScaleAndAnUnevenOneGoesToTheTransform) {
+    const NodeRef star = shape("star", {{"cx", 50.0f}, {"cy", 50.0f}, {"outer", 40.0f}, {"inner", 20.0f}});
+    ASSERT_TRUE(scale(star, 1.5, 1.5, 50.0, 50.0, true));
+    EXPECT_NEAR(param(star, "outer"), 60.0, 1e-3);
+    EXPECT_NEAR(param(star, "inner"), 30.0, 1e-3);
+    EXPECT_NEAR(xform(star, "sx"), 1.0, 1e-6);
+
+    ASSERT_TRUE(scale(star, 2.0, 1.0, 50.0, 50.0, true));
+    EXPECT_NEAR(param(star, "outer"), 60.0, 1e-3) << "a star scaled one way is no star of its generator";
+    EXPECT_NEAR(xform(star, "sx"), 2.0, 1e-4);
+
+    const NodeRef polygon = shape("polygon", {{"cx", 0.0f}, {"cy", 0.0f}, {"radius", 30.0f}});
+    ASSERT_TRUE(scale(polygon, 0.5, 0.5, 0.0, 0.0, true));
+    EXPECT_NEAR(param(polygon, "radius"), 15.0, 1e-3);
+}
+
+TEST_F(ScaleShapeSizeTest, aTurnedRectOrADrivenSizeGoesToTheTransform) {
+    const NodeRef turned = shape("rect", {{"x", 0.0f}, {"y", 0.0f}, {"width", 100.0f}, {"height", 50.0f}, {"rotation", 30.0f}});
+    ASSERT_TRUE(scale(turned, 2.0, 2.0, 0.0, 0.0, true));
+    EXPECT_FLOAT_EQ(param(turned, "width"), 100.0f);
+    EXPECT_NEAR(xform(turned, "sx"), 2.0, 1e-4);
+
+    const NodeRef driven = shape("rect", {{"x", 0.0f}, {"y", 0.0f}, {"width", 100.0f}, {"height", 50.0f}});
+    ASSERT_TRUE(document_.setGraphExpression(document_.shapeGenerator(driven), "width", "100").empty());
+    ASSERT_TRUE(scale(driven, 2.0, 2.0, 0.0, 0.0, true));
+    EXPECT_FALSE(document_.node(document_.shapeGenerator(driven)).expression("width").empty()) << "the expression stays";
+    EXPECT_NEAR(xform(driven, "sx"), 2.0, 1e-4);
+}
+
+TEST_F(ScaleShapeSizeTest, aKeyedSizeIsKeyedAtTheCurrentTime) {
+    const NodeRef rect = shape("rect", {{"x", 0.0f}, {"y", 0.0f}, {"width", 100.0f}, {"height", 50.0f}});
+    const NodeRef generator = document_.shapeGenerator(rect);
+    document_.setGraphKey(generator, "width", 100.0f);
+    document_.setTime(1.0);
+    ASSERT_TRUE(scale(rect, 2.0, 2.0, 0.0, 0.0, true));
+    EXPECT_TRUE(document_.hasKeyAtTime(generator, "width"));
+    EXPECT_EQ(document_.node(generator).keyframes("width").size(), 2u);
+    EXPECT_FALSE(document_.hasKeyAtTime(generator, "height")) << "an unkeyed size is set plainly";
+    EXPECT_NEAR(param(rect, "height"), 100.0, 1e-3);
 }

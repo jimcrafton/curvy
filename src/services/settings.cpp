@@ -317,6 +317,7 @@ namespace curvy {
                 gridSize = defaults.gridSize;
                 duplicateOffset = defaults.duplicateOffset;
                 nudgeDistance = defaults.nudgeDistance;
+                scaleShapeSize = defaults.scaleShapeSize;
                 snap = defaults.snap;
                 traceLook = defaults.traceLook;
                 toolDefaultsInDocument = defaults.toolDefaultsInDocument;
@@ -416,6 +417,7 @@ namespace curvy {
         number("gridSize", gridSize);
         number("duplicateOffset", duplicateOffset);
         number("nudgeDistance", nudgeDistance);
+        flag("scaleShapeSize", scaleShapeSize);
         flag("snapEnabled", snap.enabled);
         flag("snapPoints", snap.points);
         flag("snapEdges", snap.edges);
@@ -611,6 +613,7 @@ namespace curvy {
             readReal(g, "gridSize", gridSize, 0.001, 1000.0);
             readReal(g, "duplicateOffset", duplicateOffset, -1000.0, 1000.0);
             readReal(g, "nudgeDistance", nudgeDistance, 0.001, 1000.0);
+            readBool(g, "scaleShapeSize", scaleShapeSize);
             readBool(g, "snapEnabled", snap.enabled);
             readBool(g, "snapPoints", snap.points);
             readBool(g, "snapEdges", snap.edges);

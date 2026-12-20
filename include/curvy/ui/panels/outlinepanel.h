@@ -49,6 +49,14 @@ namespace curvy {
         bool newLayer();
         bool newGroup();
         bool deleteSelected();
+        // TC-16: renaming a layer, group or shape row (a double-click on it, or this): a text field over the row holding its label; Enter
+        // renames (SketchDocument::renameObject, one undo step), Esc or leaving the field drops it. False for a row that is no object.
+        bool beginRename(std::size_t row);
+        // Renames the row's object to `label` as Enter does; false (with the reason said) when refused.
+        bool renameRow(std::size_t row, const std::string& label);
+        // The row being renamed while the field shows.
+        std::optional<std::size_t> renaming() const;
+        newui::TextField* renameField() { return renameField_; }
 
         // A refusal or a result for the window's status line.
         newui::Delegate<OutlinePanel, const std::string&> onMessage;
@@ -71,6 +79,10 @@ namespace curvy {
         newui::SubView* buttons_ = nullptr;
         newui::Label* status_ = nullptr;
         newui::TreeView* tree_ = nullptr;
+        newui::TextField* renameField_ = nullptr;   // a child of the tree, shown over the row being renamed
+        NodeRef renameNode_;                        // the row's node while the field shows
+        std::optional<std::vector<std::size_t>> pressedPath_;   // the last row pressed, which a double-click renames
+        void endRename(bool keep);
         OutlineTreeController* controller_ = nullptr;
         OutlineTreeModel* model_ = nullptr;
 

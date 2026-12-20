@@ -1,3 +1,4 @@
+#include "curvy/document/objectnode.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/sizetext.h"
 #include "curvy/ui/tools/shapetool.h"
@@ -81,6 +82,7 @@ TEST_F(ShapeToolTest, aDragAddsALiveRectangleAsOneUndoStepSelectedAndTheToolStay
     ASSERT_TRUE(shape.valid());
     EXPECT_EQ(document().node(document().shapeGenerator(shape)).typeName(), "rect");
     EXPECT_EQ(document().node(document().itemOf(shape)).name(), "Rectangle1");
+    EXPECT_EQ(curvy::objectLabel(document().node(document().itemOf(shape))), "Rectangle 1") << "TC-16: the label the Outline shows";
     EXPECT_EQ(document().node(document().shapeGenerator(shape)).name(), "Rectangle1_geo");
     EXPECT_NEAR(param(shape, "x"), 100.0, 0.6);
     EXPECT_NEAR(param(shape, "y"), 150.0, 0.6);
@@ -92,6 +94,11 @@ TEST_F(ShapeToolTest, aDragAddsALiveRectangleAsOneUndoStepSelectedAndTheToolStay
 
     drag(350.0, 150.0, 450.0, 200.0, newui::kmCtrl);
     EXPECT_EQ(document().node(document().shapeGenerator(tool().lastShape())).name(), "Rectangle2_geo");
+    EXPECT_EQ(document().itemLabel(tool().lastShape()), "Rectangle 2");
+    EXPECT_EQ(undo().undoDescription(), "Add Rectangle") << "the label is part of the one step";
+    undo().undo();
+    ASSERT_EQ(document().childrenOf().size(), 1u);
+    EXPECT_EQ(document().itemsOf(document().childrenOf()[0]).size(), 1u) << "one undo takes the second shape and its label away";
 }
 
 TEST_F(ShapeToolTest, theFirstShapeMakesItsLayerInTheSameUndoStepAndUndoRedoAreExact) {

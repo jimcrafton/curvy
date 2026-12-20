@@ -746,6 +746,7 @@ namespace curvy {
         row.caption->setName("nodeCaption" + std::to_string(index));
         viewport_->addChild(row.caption);
         row.field = new TextField();
+        row.field->setName("nodeField" + std::to_string(index));
         row.field->caret().setColor(Theme::current().textColor());
         viewport_->addChild(row.field);
         row.swatch = new SubView();

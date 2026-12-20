@@ -133,7 +133,7 @@ namespace curvy {
                 TimelineRow row;
                 row.kind = node.hasTag(layerTag) ? TimelineRowKind::Layer : TimelineRowKind::Group;
                 row.depth = depth;
-                row.label = node.name();
+                row.label = objectLabel(node);
                 row.object = object;
                 row.open = open;
                 row.colour = kLabelColours[node.uid() % std::size(kLabelColours)];
@@ -194,7 +194,7 @@ namespace curvy {
                 TimelineRow row;
                 row.kind = TimelineRowKind::Param;
                 row.depth = depth;
-                row.label = captionOnly ? captionOf(name) : node.name() + " " + captionOf(name);
+                row.label = captionOnly ? captionOf(name) : objectLabel(node) + " " + captionOf(name);
                 row.object = object;
                 row.node = ref;
                 row.param = name;

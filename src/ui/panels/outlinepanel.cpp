@@ -5,6 +5,8 @@
 #include "curvy/ui/workspace/uifont.h"
 
 #include <newui/bundle.h>
+#include <newui/keyboard_constants.h>
+#include <newui/rootview.h>
 
 #include <algorithm>
 #include <stdexcept>
@@ -95,6 +97,7 @@ namespace curvy {
             }
             const OutlineHit hit = outlineHitAt(*row, rect->width(), inRow.x);
             if (hit == OutlineHit::Row) {
+                pressedPath_ = path;
                 return SyncReturn(SyncReturn::Ignored);
             }
             const auto& all = model_->rows();
@@ -106,6 +109,34 @@ namespace curvy {
             }
             claimed = true;
             return SyncReturn(SyncReturn::Handled);
+        });
+
+        renameField_ = new TextField();
+        renameField_->setName("outlineRenameField");
+        renameField_->setTextRole("ControlText");
+        renameField_->setVisible(false);
+        tree_->addChild(renameField_);
+        connect(renameField_->onReturnPressed, [this](TextField&) {
+            endRename(true);
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(renameField_->onKeyDown, [this](View&, std::uint32_t, int, int, std::uint32_t vk) {
+            if (vk == vkEscape) {
+                endRename(false);
+                return SyncReturn(SyncReturn::Handled);
+            }
+            return SyncReturn(SyncReturn::Ignored);
+        });
+        connect(renameField_->onLostFocus, [this](View&) {
+            endRename(false);
+            return SyncReturn(SyncReturn::Ignored);
+        });
+        connect(tree_->onMouseDblClick, [this](View&, const Point&, std::uint32_t, std::uint32_t) {
+            const OutlineRow* row = pressedPath_ ? model_->rowAt(*pressedPath_) : nullptr;
+            if (row == nullptr) {
+                return SyncReturn(SyncReturn::Ignored);
+            }
+            return SyncReturn(beginRename(std::size_t(row - model_->rows().data())) ? SyncReturn::Handled : SyncReturn::Ignored);
         });
 
         if (ToolbarButton* add = button("outlineNewLayer", "icons/layer-add.svg", "Layer")) {
@@ -392,12 +423,88 @@ namespace curvy {
             }
             const NodeRef group = document_.addGroup(parent);
             selection_.set(group);
-            say("Added " + document_.node(group).name() + " to " + document_.node(selection_.find(SelectionModel::Role::Layer, group)).name());
+            say("Added " + document_.node(group).name() + " to " + document_.itemLabel(selection_.find(SelectionModel::Role::Layer, group)));
         } catch (const std::exception& error) {
             say(error.what());
             return false;
         }
         return true;
+    }
+
+    bool OutlinePanel::beginRename(std::size_t row) {
+        const std::vector<OutlineRow>& all = model_->rows();
+        if (row >= all.size() || all[row].kind == OutlineRow::Kind::Node || all[row].kind == OutlineRow::Kind::Link) {
+            return false;
+        }
+        const NodeRef node = all[row].node;
+        if (!document_.hasNode(node) || dynamic_cast<const ObjectNode*>(&document_.node(node)) == nullptr) {
+            return false;
+        }
+        const std::vector<std::size_t> path = model_->pathOf(row);
+        for (std::size_t depth = 1; depth < path.size(); ++depth) {
+            controller_->setExpanded(std::vector<std::size_t>(path.begin(), path.begin() + std::ptrdiff_t(depth)), true);
+        }
+        if (RootView* rootView = tree_->rootView()) {
+            rootView->updateLayout();
+        }
+        const std::optional<Rect> rect = tree_->rectForPath(path);
+        if (!rect) {
+            return false;
+        }
+        renameNode_ = node;
+        renameField_->setBounds(*rect);
+        renameField_->setText(utf8ToWide(objectLabel(document_.node(node))));
+        renameField_->setVisible(true);
+        if (RootView* rootView = renameField_->rootView()) {
+            rootView->setFocusedSubView(renameField_);
+        }
+        renameField_->selectAll();
+        return true;
+    }
+
+    std::optional<std::size_t> OutlinePanel::renaming() const {
+        if (!renameField_->isVisible() || !renameNode_.valid()) {
+            return std::nullopt;
+        }
+        const std::vector<OutlineRow>& all = model_->rows();
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            if (all[i].node == renameNode_ && all[i].kind != OutlineRow::Kind::Node && all[i].kind != OutlineRow::Kind::Link) {
+                return i;
+            }
+        }
+        return std::nullopt;
+    }
+
+    void OutlinePanel::endRename(bool keep) {
+        if (!renameField_->isVisible()) {
+            return;
+        }
+        const NodeRef node = renameNode_;
+        const std::string label = wideToUtf8(renameField_->text());
+        renameNode_ = NodeRef();
+        renameField_->setVisible(false);   // first: renaming rebuilds the rows, and losing the focus comes back here
+        if (keep && node.valid() && document_.hasNode(node) && label != objectLabel(document_.node(node))) {
+            try {
+                document_.renameObject(node, label);
+                say("Renamed " + label);
+            } catch (const std::exception& error) {
+                say(error.what());
+            }
+        }
+        if (RootView* rootView = tree_->rootView()) {
+            rootView->setFocusedSubView(tree_);
+        }
+    }
+
+    bool OutlinePanel::renameRow(std::size_t row, const std::string& label) {
+        if (!beginRename(row)) {
+            say("Only a layer, a group or a shape can be renamed");
+            return false;
+        }
+        renameField_->setText(utf8ToWide(label));
+        const std::size_t depth = document_.undoStack().depth();
+        endRename(true);
+        return document_.undoStack().depth() > depth;
     }
 
     bool OutlinePanel::deleteSelected() {

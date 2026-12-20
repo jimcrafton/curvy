@@ -1384,6 +1384,77 @@ namespace curvy {
         return shape;
     }
 
+    namespace {
+
+        std::string trimmedLabel(const std::string& label) {
+            const std::size_t first = label.find_first_not_of(" \t");
+            const std::string text = first == std::string::npos ? std::string() : label.substr(first, label.find_last_not_of(" \t") - first + 1);
+            if (text.empty()) {
+                throw std::runtime_error("a name cannot be empty");
+            }
+            return text;
+        }
+
+    }
+
+    NodeRef SketchDocument::setObjectLabel(const NodeRef& node, const std::string& label) {
+        return relabelObject(node, trimmedLabel(label), false);
+    }
+
+    NodeRef SketchDocument::renameObject(const NodeRef& node, const std::string& label) {
+        return relabelObject(node, trimmedLabel(label), true);
+    }
+
+    std::string SketchDocument::itemLabel(const NodeRef& node) {
+        if (!node.valid() || !hasNode(node)) {
+            return std::string();
+        }
+        if (dynamic_cast<const ObjectNode*>(&this->node(node)) != nullptr) {
+            return objectLabel(this->node(node));
+        }
+        const NodeRef item = itemOf(node);
+        if (item.valid() && hasNode(item) && dynamic_cast<const ObjectNode*>(&this->node(item)) != nullptr) {
+            return objectLabel(this->node(item));
+        }
+        return this->node(node).name();
+    }
+
+    NodeRef SketchDocument::relabelObject(const NodeRef& node, const std::string& text, bool rename) {
+        const NodeRef object = hasNode(node) && dynamic_cast<const ObjectNode*>(&this->node(node)) != nullptr ? node : itemOf(node);
+        if (!object.valid() || !hasNode(object) || dynamic_cast<const ObjectNode*>(&this->node(object)) == nullptr) {
+            throw std::runtime_error("only a layer, a group or a shape can be renamed here");
+        }
+        auto& subnet = static_cast<ObjectNode&>(this->node(object));
+        jitnodes::Network& network = networkOf(object.scope);
+        const std::string oldName = subnet.name();
+        const std::string wanted = rename ? identifierOf(text) : oldName;
+        const std::string newName = wanted == oldName ? oldName : network.uniqueName(wanted);
+        std::vector<std::string> tags;
+        for (const std::string& tag : subnet.tags()) {
+            if (tag.rfind(std::string(labelTagKey) + ":", 0) != 0) {
+                tags.push_back(tag);
+            }
+        }
+        if (text != newName) {
+            tags.push_back(std::string(labelTagKey) + ":" + text);
+        }
+        if (newName == oldName && tags == subnet.tags()) {
+            return object;
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        if (newName != oldName) {
+            network.renameNode(object.id, newName);
+            jitnodes::Network& inner = subnet.network();
+            const jitnodes::NodeId geometry = inner.findNode(oldName + "_geo");
+            if (subnet.isShape() && geometry != jitnodes::invalidNodeId && inner.findNode(newName + "_geo") == jitnodes::invalidNodeId) {
+                inner.renameNode(geometry, newName + "_geo");
+            }
+        }
+        subnet.setTags(tags);
+        commitGraphEdit(before, "Rename");
+        return object;
+    }
+
     NodeRef SketchDocument::convertToPath(const NodeRef& node) {
         const NodeRef generator = shapeGenerator(node);
         if (!generator.valid()) {

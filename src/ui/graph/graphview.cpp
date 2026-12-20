@@ -1,5 +1,6 @@
 #include "curvy/ui/graph/graphview.h"
 
+#include "curvy/document/objectnode.h"
 #include "curvy/ui/graph/graphoverviews.h"
 #include "curvy/ui/workspace/theme.h"
 #include "curvy/ui/workspace/uifont.h"
@@ -183,7 +184,7 @@ namespace curvy {
             if (!document_->hasNode(owner)) {
                 break;
             }
-            names.push_back(document_->node(owner).name());
+            names.push_back(objectLabel(document_->node(owner)));
             s = owner.scope;
         }
         names.push_back("root");
@@ -213,7 +214,7 @@ namespace curvy {
             return "";
         }
         const jitnodes::Node& node = document_->node(selected);
-        std::string text = node.name() + " (" + node.typeName() + ")";
+        std::string text = objectLabel(node) + " (" + node.typeName() + ")";
         if (node.bypassed()) {
             text += ", bypassed";
         }
@@ -959,7 +960,8 @@ namespace curvy {
         ctx.save();
         ctx.clip_to_rect(BLRect(topLeft.x + 10.0 * zoom_, topLeft.y, w - 20.0 * zoom_, h));
         ctx.set_fill_style(BLRgba32(Theme::argb(theme.textPrimary, alpha)));
-        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(topLeft.x + 12.0 * zoom_, topLeft.y + 14.0 * zoom_)), *blFont, node.name().c_str(), node.name().size());
+        const std::string title = objectLabel(node);
+        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(topLeft.x + 12.0 * zoom_, topLeft.y + 14.0 * zoom_)), *blFont, title.c_str(), title.size());
         ctx.set_fill_style(BLRgba32(Theme::argb(theme.textMuted, alpha)));
         const std::string kind = node.typeName() + (node.frozen() ? " (frozen)" : "");
         ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(topLeft.x + 12.0 * zoom_, topLeft.y + h - 8.0 * zoom_)), *blSmall, kind.c_str(), kind.size());
