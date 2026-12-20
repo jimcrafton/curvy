@@ -692,7 +692,9 @@ carried in `LexState` (so a line can be lexed on its own); `@` first on a line i
 
 `curvy.check_wrangle(code)` compiles wrangle code (`checkWrangle` in `wranglecheck.h`, which runs `jitnodes::parseWrangle`) without running it
 and returns `None` when it parses, else `(line, column, message)` (1-based, the message without the parser's offset prefix); the Node panel's
-Code editor shows the same problem under the text. `curvy.wrangle_functions()` lists `(name, arity)` of the language's functions. A script
+Code editor shows the same problem under the text. `curvy.wrangle_functions()` lists `(name, arity)` of the language's functions (26 since AN-21; `wrangleFunctions()` is kept in step with
+the parser by `WrangleCheck.theFunctionListMatchesTheParser`). Parameter expressions share the parser, so scripts reach the same functions
+by setting an expression on a node (`Object.node`); there is no separate API for them. A script
 sets a wrangle's text with the existing `doc.set_string(node, "code", text)` (declared `| name = v(min, max) |` parameters appear as the
 node's spare floats), and `Resources/samples/scripts/wrangleNode.py` shows it. Test: `ScriptModule.checkWrangleNamesTheFirstProblemAndListsTheFunctions`.
 

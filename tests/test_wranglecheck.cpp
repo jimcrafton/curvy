@@ -27,9 +27,9 @@ TEST(WrangleCheck, theProblemSaysWhereAndWhat) {
     EXPECT_EQ(missing.column, 6);   // just after the last character
     EXPECT_EQ(missing.message, "expected ';'");
 
-    const curvy::SyntaxProblem stray = problemOf("x = 1 % 2;");
+    const curvy::SyntaxProblem stray = problemOf("x = 1 ^ 2;");
     EXPECT_EQ(stray.line, 1);
-    EXPECT_EQ(stray.column, 7);   // the '%'
+    EXPECT_EQ(stray.column, 7);   // the '^'
     EXPECT_EQ(stray.message, "expected ';'");
 }
 
@@ -84,5 +84,5 @@ TEST(WrangleCheck, theFunctionListMatchesTheParser) {
         EXPECT_FALSE(curvy::checkWrangle(call + ");")) << function.name;
         EXPECT_TRUE(curvy::checkWrangle(call + ", x);").has_value()) << function.name;
     }
-    EXPECT_EQ(curvy::wrangleFunctions().size(), 13u);
+    EXPECT_EQ(curvy::wrangleFunctions().size(), 26u);
 }
