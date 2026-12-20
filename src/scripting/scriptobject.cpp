@@ -1,0 +1,240 @@
+#include "scriptmoduleinternal.h"
+
+#include "curvy/document/blendmodes.h"
+#include "curvy/document/objectnode.h"
+
+#include <algorithm>
+#include <cctype>
+
+namespace curvy {
+
+    namespace scripting::detail {
+
+        void bindObject(py::module_& module) {
+            py::class_<ScriptObject>(module, "Object", "A layer, a group or a shape object (is_shape). Edits are undo steps of the document.")
+                .def_property("name", [](const ScriptObject& o) { return o.node().name(); },
+                              [](const ScriptObject& o, const std::string& name) { o.document().renameGraphNode(o.ref(), name); },
+                              "The node name: an identifier, unique among its siblings, what expressions use.")
+                .def_property("label", [](const ScriptObject& o) { return objectLabel(o.node()); },
+                              [](const ScriptObject& o, const std::string& label) {
+                                  try {
+                                      o.document().renameObject(o.ref(), label);
+                                  } catch (const std::runtime_error& error) {
+                                      throw py::value_error(error.what());
+                                  }
+                              },
+                              "What the Outline, the graph view and the timeline show ('Rectangle 1'); the name when it has none of its own. "
+                              "Setting it renames the object as the Outline does: the name becomes the label made into an identifier, made unique, "
+                              "and expressions follow. One undo step.")
+                .def_property_readonly("id", [](const ScriptObject& o) { return o.ref().id; })
+                .def_property("opacity", [](const ScriptObject& o) { return o.node().getFloat("opacity"); },
+                              [](const ScriptObject& o, float opacity) { o.document().setGraphParam(o.ref(), "opacity", std::clamp(opacity, 0.0f, 1.0f)); },
+                              "0 to 1; the object's shapes fade together.")
+                .def_property("blend", [](const ScriptObject& o) {
+                                  const auto& names = blendmodes::names();
+                                  const long index = std::lround(o.node().getFloat("blend"));
+                                  return names[std::size_t(std::clamp<long>(index, 0, long(names.size()) - 1))];
+                              },
+                              [](const ScriptObject& o, const std::string& name) {
+                                  const auto& names = blendmodes::names();
+                                  const auto found = std::find_if(names.begin(), names.end(), [&](const std::string& candidate) {
+                                      return candidate.size() == name.size() &&
+                                             std::equal(candidate.begin(), candidate.end(), name.begin(), [](char a, char b) { return std::tolower(a) == std::tolower(b); });
+                                  });
+                                  if (found == names.end()) {
+                                      throw py::value_error("unknown blend mode '" + name + "'; see curvy.blend_modes()");
+                                  }
+                                  o.document().setGraphParam(o.ref(), "blend", float(found - names.begin()));
+                              },
+                              "The blend mode's name, one of curvy.blend_modes() (case does not matter).")
+                .def_property_readonly("is_layer", [](const ScriptObject& o) {
+                    const auto& tags = o.node().tags();
+                    return std::find(tags.begin(), tags.end(), std::string(layerTag)) != tags.end();
+                })
+                .def_property_readonly("is_shape", [](const ScriptObject& o) { return o.node().hasTag(shapeTag); },
+                                       "A shape object: one shape's chain (its generator, local transform and looks) inside an object of its own.")
+                .def_property_readonly("network", [](const ScriptObject& o) {
+                    SketchDocument& doc = o.document();
+                    (void)o.node();
+                    return jitnodes::python::wrapNetwork(doc.networkOf(doc.scopeOfSubnet(o.ref())));
+                }, "The graph inside the object, as a jitnodes network.")
+                .def_property_readonly("node", [](const ScriptObject& o) {
+                    SketchDocument& doc = o.document();
+                    (void)o.node();
+                    return jitnodes::python::wrapNetwork(doc.networkOf(o.ref().scope)).attr("node")(o.ref().id);
+                }, "The object's own node in the graph around it, as a jitnodes node; its transform is its parameters tx ty rot sx sy skew px py.")
+                .def_property_readonly("groups", [](const ScriptObject& o) {
+                    return wrapObjects(o.guard(), o.document().childrenOf(o.ref()));
+                }, "The groups directly inside, bottom first.")
+                .def_property_readonly("items", [](const ScriptObject& o) {
+                    py::list result;
+                    for (const NodeRef& item : o.document().itemsOf(o.ref())) {
+                        if (dynamic_cast<const ObjectNode*>(&o.document().node(item)) != nullptr) {
+                            result.append(wrapObject(o.guard(), item));
+                        } else {
+                            result.append(wrapNode(o.document(), item));
+                        }
+                    }
+                    return result;
+                }, "Everything directly inside, bottom first, as Object: groups and shape objects (a hand-built bare chain is its last node).")
+                .def_property("visible", [](const ScriptObject& o) { return o.document().objectVisible(o.ref()); },
+                              [](const ScriptObject& o, bool visible) { o.document().setObjectVisible(o.ref(), visible); },
+                              "False hides it (the object is bypassed, so nothing in it is drawn or picked); setting it is one undo step.")
+                .def_property("locked", [](const ScriptObject& o) { return o.document().objectLocked(o.ref()); },
+                              [](const ScriptObject& o, bool locked) { o.document().setObjectLocked(o.ref(), locked); },
+                              "True keeps a click or a marquee on the canvas from picking its shapes; setting it is one undo step.")
+                .def("add_group", [](const ScriptObject& o, const std::string& name) {
+                         return wrapObject(o.guard(), o.document().addGroup(o.ref(), name));
+                     }, py::arg("name") = "")
+                .def("add_circle", [](const ScriptObject& o, float cx, float cy, float radius, const Rgba& fill) {
+                         return wrapNode(o.document(), o.document().addCircle(o.ref(), cx, cy, radius, colorOf(fill)));
+                     }, py::arg("cx"), py::arg("cy"), py::arg("radius"), py::arg("fill") = Rgba(0.0f, 0.0f, 0.0f, 1.0f),
+                     "Adds a filled circle on top and returns its fill node.")
+                .def("add_path", [](const ScriptObject& o, const PointList& points, bool closed, bool curve, const OptionalRgba& fill,
+                                    const OptionalRgba& stroke, float strokeWidth, const std::string& name) {
+                         return wrapNode(o.document(), o.document().addPath(o.ref(), pathPointsOf(points), closed, curve, lookOf(fill, stroke, strokeWidth), name));
+                     }, py::arg("points"), py::arg("closed") = false, py::arg("curve") = false, py::arg("fill") = py::none(),
+                     py::arg("stroke") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)), py::arg("stroke_width") = 1.0f, py::arg("name") = "",
+                     "Adds a path through (x, y) points on top and returns the last node of its chain (stroke, else fill, else the points node). "
+                     "With curve=True the points are Bezier control points in SVG order: anchor, out handle, in handle, anchor ... "
+                     "(3n+1 points open, 3n closed). fill and stroke are (r, g, b, a) or None.")
+                .def("add_stroke", [](const ScriptObject& o, const ScriptStroke& stroke, const std::string& asset, float width, const Rgba& fill, const std::string& name) {
+                         if (!asset.empty() && !jitnodes::NodeRegistry::instance().has(asset)) {
+                             throw std::invalid_argument("the input asset '" + asset + "' is not installed");
+                         }
+                         SketchDocument::PathLook look;
+                         look.hasFill = true;
+                         look.fill = colorOf(fill);
+                         look.hasStroke = false;
+                         look.calligraphy = true;
+                         look.nibWidth = width;
+                         look.nibAngle = 0.0f;
+                         look.nibRoundness = 100.0f;
+                         look.inputAsset = asset;
+                         return wrapNode(o.document(), o.document().addStroke(o.ref(), strokeForDocument(stroke, !asset.empty()), look, name));
+                     }, py::arg("stroke"), py::arg("asset") = "", py::arg("width") = 2.0f, py::arg("fill") = Rgba(0.0f, 0.0f, 0.0f, 1.0f), py::arg("name") = "",
+                     "Adds a curvy.input.Stroke as a path drawn by a round nib whose width follows the stroke's `w` attribute, and returns the last node of its chain. "
+                     "With `asset` (an input asset's node type, see curvy.input.assets()) the raw samples go through an instance of it in the graph; "
+                     "with none, a stroke that went through curvy.input.process is added as it came out. ValueError for fewer than two samples or an asset that is not installed.")
+                .def("add_line", [](const ScriptObject& o, float x1, float y1, float x2, float y2, const OptionalRgba& stroke, float strokeWidth,
+                                    const std::string& name) {
+                         return addShapeTo(o, "line", {{"x1", x1}, {"y1", y1}, {"x2", x2}, {"y2", y2}}, std::nullopt, stroke, strokeWidth, name);
+                     }, py::arg("x1"), py::arg("y1"), py::arg("x2"), py::arg("y2"), py::arg("stroke") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)),
+                     py::arg("stroke_width") = 1.0f, py::arg("name") = "",
+                     "Adds a straight line from (x1, y1) to (x2, y2) as a `line` generator (its ends stay editable values; its `count` puts more points "
+                     "along it), stroked, never filled. doc.to_path makes its points editable. Returns the last node of its chain.")
+                .def("add_rect", [](const ScriptObject& o, float x, float y, float width, float height, float radius, const OptionalRgba& fill,
+                                    const OptionalRgba& stroke, float strokeWidth, float rotation, const std::string& name) {
+                         return addShapeTo(o, "rect", {{"x", x}, {"y", y}, {"width", width}, {"height", height}, {"radius", radius}, {"rotation", rotation}},
+                                           fill, stroke, strokeWidth, name);
+                     }, py::arg("x"), py::arg("y"), py::arg("width"), py::arg("height"), py::arg("radius") = 0.0f,
+                     py::arg("fill") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)), py::arg("stroke") = py::none(), py::arg("stroke_width") = 1.0f,
+                     py::arg("rotation") = 0.0f, py::arg("name") = "",
+                     "Adds a rectangle as a `rect` generator (its values stay editable): x, y its top-left corner, corner radius (clamped to half the "
+                     "shorter side), rotation in degrees about its centre. Returns the last node of its chain.")
+                .def("add_ellipse", [](const ScriptObject& o, float cx, float cy, float rx, float ry, const OptionalRgba& fill,
+                                       const OptionalRgba& stroke, float strokeWidth, float rotation, const std::string& name) {
+                         return addShapeTo(o, "ellipse", {{"cx", cx}, {"cy", cy}, {"rx", rx}, {"ry", ry}, {"rotation", rotation}}, fill, stroke, strokeWidth, name);
+                     }, py::arg("cx"), py::arg("cy"), py::arg("rx"), py::arg("ry"),
+                     py::arg("fill") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)), py::arg("stroke") = py::none(), py::arg("stroke_width") = 1.0f,
+                     py::arg("rotation") = 0.0f, py::arg("name") = "", "Adds an ellipse as an `ellipse` generator (four cubic arcs). Returns the last node of its chain.")
+                .def("add_polygon", [](const ScriptObject& o, float cx, float cy, float radius, int sides, float rotation, const OptionalRgba& fill,
+                                       const OptionalRgba& stroke, float strokeWidth, float cornerRadius, const std::string& name) {
+                         if (sides < 3 || sides > 64) {
+                             throw std::invalid_argument("a polygon has 3 to 64 sides");
+                         }
+                         return addShapeTo(o, "polygon", {{"cx", cx}, {"cy", cy}, {"radius", radius}, {"sides", float(sides)}, {"rotation", rotation + 90.0f},
+                                                          {"cornerRadius", cornerRadius}}, fill, stroke, strokeWidth, name);
+                     }, py::arg("cx"), py::arg("cy"), py::arg("radius"), py::arg("sides"), py::arg("rotation") = -90.0f,
+                     py::arg("fill") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)), py::arg("stroke") = py::none(), py::arg("stroke_width") = 1.0f,
+                     py::arg("corner_radius") = 0.0f, py::arg("name") = "",
+                     "Adds a regular polygon as a `polygon` generator; rotation is the first vertex's angle in degrees (-90 is straight up; the "
+                     "generator's own `rotation` is this plus 90).")
+                .def("add_star", [](const ScriptObject& o, float cx, float cy, float outer, float inner, int points, float rotation, const OptionalRgba& fill,
+                                    const OptionalRgba& stroke, float strokeWidth, float cornerRadius, const std::string& name) {
+                         if (points < 3 || points > 64 || inner <= 0.0f) {
+                             throw std::invalid_argument("a star needs 3 to 64 points and an inner radius above 0");
+                         }
+                         return addShapeTo(o, "star", {{"cx", cx}, {"cy", cy}, {"outer", outer}, {"inner", inner}, {"points", float(points)},
+                                                       {"rotation", rotation + 90.0f}, {"cornerRadius", cornerRadius}}, fill, stroke, strokeWidth, name);
+                     }, py::arg("cx"), py::arg("cy"), py::arg("outer"), py::arg("inner"), py::arg("points") = 5, py::arg("rotation") = -90.0f,
+                     py::arg("fill") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)), py::arg("stroke") = py::none(), py::arg("stroke_width") = 1.0f,
+                     py::arg("corner_radius") = 0.0f, py::arg("name") = "",
+                     "Adds a star as a `star` generator; rotation is the first tip's angle in degrees (-90 is straight up).")
+                .def("add_shape", [](const ScriptObject& o, const std::string& type, const OptionalRgba& fill, const OptionalRgba& stroke, float strokeWidth,
+                                     const std::string& name, const py::kwargs& values) {
+                         std::map<std::string, float> params;
+                         for (const auto& entry : values) {
+                             params[entry.first.cast<std::string>()] = entry.second.cast<float>();
+                         }
+                         return addShapeTo(o, type, params, fill, stroke, strokeWidth, name);
+                     }, py::arg("type"), py::arg("fill") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)), py::arg("stroke") = py::none(),
+                     py::arg("stroke_width") = 1.0f, py::arg("name") = "",
+                     "Adds a generator shape of curvy.shape_types() with its parameters as keywords, e.g. add_shape('star', cx=50, cy=50, points=7). "
+                     "One undo step; returns the last node of its chain. RuntimeError for another type or an unknown parameter.")
+                .def_property_readonly("transform", [](const ScriptObject& o) { return o.document().objectTransform(o.ref()); },
+                                       "The object's transform as a dict: tx ty rot sx sy skew px py (degrees; pivot in the object's space).")
+                .def("set_transform", [](const ScriptObject& o, const py::kwargs& values) {
+                         std::map<std::string, float> changes;
+                         for (const auto& entry : values) {
+                             changes[entry.first.cast<std::string>()] = entry.second.cast<float>();
+                         }
+                         o.document().setObjectTransform(o.ref(), changes);
+                     }, "Sets the named transform parameters, e.g. set_transform(tx=10, rot=45); the others keep their values. One undo step.")
+                .def("translate", [](const ScriptObject& o, float dx, float dy) {
+                         auto t = o.document().objectTransform(o.ref());
+                         o.document().setObjectTransform(o.ref(), {{"tx", t["tx"] + dx}, {"ty", t["ty"] + dy}});
+                     }, py::arg("dx"), py::arg("dy"), "Moves the whole object by (dx, dy) on top of its current transform.")
+                .def("rotate", [](const ScriptObject& o, float degrees, const std::optional<float>& pivotX, const std::optional<float>& pivotY) {
+                         auto t = o.document().objectTransform(o.ref());
+                         std::map<std::string, float> changes{{"rot", t["rot"] + degrees}};
+                         if (pivotX) {
+                             changes["px"] = *pivotX;
+                         }
+                         if (pivotY) {
+                             changes["py"] = *pivotY;
+                         }
+                         o.document().setObjectTransform(o.ref(), changes);
+                     }, py::arg("degrees"), py::arg("px") = py::none(), py::arg("py") = py::none(),
+                     "Adds to the rotation. px, py move the pivot (object space), which also moves the result if the object already has a transform.")
+                .def("scale", [](const ScriptObject& o, float sx, const std::optional<float>& sy) {
+                         auto t = o.document().objectTransform(o.ref());
+                         o.document().setObjectTransform(o.ref(), {{"sx", t["sx"] * sx}, {"sy", t["sy"] * sy.value_or(sx)}});
+                     }, py::arg("sx"), py::arg("sy") = py::none(), "Multiplies the scale (sy defaults to sx).")
+                .def("reset_transform", [](const ScriptObject& o) {
+                    o.document().setObjectTransform(o.ref(), {{"tx", 0.0f}, {"ty", 0.0f}, {"rot", 0.0f}, {"sx", 1.0f}, {"sy", 1.0f}, {"skew", 0.0f}, {"px", 0.0f}, {"py", 0.0f}});
+                })
+                .def("reorder_groups", [](const ScriptObject& o, const py::sequence& order) {
+                    o.document().reorderChildren(o.ref(), refsOf(o.document(), order));
+                })
+                .def("move_to", [](const ScriptObject& o, const py::object& parent, std::size_t index) {
+                         return wrapObject(o.guard(), o.document().moveGroup(o.ref(), refOf(o.document(), parent), index));
+                     }, py::arg("parent"), py::arg("index") = std::size_t(-1),
+                     "Moves a group under another layer or group; the object gets a new id, so keep the returned one.")
+                .def("group", [](const ScriptObject& o) { return wrapObject(o.guard(), o.document().groupNode(o.ref())); })
+                .def("ungroup", [](const ScriptObject& o) {
+                         SketchDocument& doc = o.document();
+                         py::list released;
+                         for (const NodeRef& item : doc.ungroup(o.ref())) {
+                             if (dynamic_cast<const ObjectNode*>(&doc.node(item)) != nullptr) {
+                                 released.append(wrapObject(o.guard(), item));
+                             } else {
+                                 released.append(wrapNode(doc, item));
+                             }
+                         }
+                         return released;
+                     },
+                     "The group gives way to its items, which keep what they draw (its transform goes into their offsets, an animated one "
+                     "rewrites their values). One undo step. Returns the items (an Object for a shape object or group, a bare chain's last node), bottom first. "
+                     "RuntimeError with the reason when it cannot (an expression would break, an item cannot keep its place).")
+                .def("remove", [](const ScriptObject& o) { o.document().removeGraphNode(o.ref()); })
+                .def("__eq__", [](const ScriptObject& a, const ScriptObject& b) { return a.ref() == b.ref(); })
+                .def("__repr__", [](const ScriptObject& o) {
+                    SketchDocument& doc = o.guard()->get();
+                    return !o.stale() && doc.hasNode(o.ref()) ? "Object('" + doc.node(o.ref()).name() + "')" : std::string("Object(<gone>)");
+                });
+        }
+
+    }
+
+}

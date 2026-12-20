@@ -1,0 +1,1863 @@
+module curvy
+class curvy.Assets(pybind11_builtins.pybind11_object)
+    | doc.assets: update_instances and unlock as undo steps of the document.
+  curvy.Assets.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.Assets._pybind11_conduit_v1_: instancemethod
+  curvy.Assets.publish_input: instancemethod
+    | publish_input(*args, **kwargs) -> object
+    | 
+    | publish_input(self: curvy.Assets, node: object, name: str = '') -> str
+    | 
+    | Publishes a subnet as an input asset (the node's name when `name` is empty): writes it into the library folder and installs it, so curvy.input.process() and Object.add_stroke() can name it. Returns the asset's name; the version goes up when it was published before. ValueError for a node that is not a subnet, an invalid name or an asset without an input. Does not change the document.
+  curvy.Assets.revert_input: instancemethod
+    | revert_input(*args, **kwargs) -> object
+    | 
+    | revert_input(self: curvy.Assets, node: object, name: str) -> None
+    | 
+    | Puts the installed input asset `name` back into the subnet, dropping what was changed. One undo step.
+  curvy.Assets.stroke_asset: instancemethod
+    | stroke_asset(*args, **kwargs) -> object
+    | 
+    | stroke_asset(self: curvy.Assets, node: object) -> str
+    | 
+    | The input asset a stroke's chain uses (give it the last node add_stroke returned), or '' when it has none. update_instances(name) then rebuilds the strokes made with an older version of it.
+  curvy.Assets.unlock: instancemethod
+    | unlock(*args, **kwargs) -> object
+    | 
+    | unlock(self: curvy.Assets, node: object) -> object
+    | 
+    | Turns an asset instance back into an ordinary subnet with a copy of the contents; returns the node. One undo step.
+  curvy.Assets.update_instances: instancemethod
+    | update_instances(*args, **kwargs) -> object
+    | 
+    | update_instances(self: curvy.Assets, name: str | None = None) -> int
+    | 
+    | Rebuilds the instances built from an older version of their asset (all assets, or one); returns how many. One undo step.
+class curvy.Cancelled(builtins.BaseException)
+class curvy.Dimension(pybind11_builtins.pybind11_object)
+    | One measurement of the selection, as the canvas labels it. Values are in points.
+  curvy.Dimension.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.Dimension.__repr__: instancemethod
+    | __repr__(self: curvy.Dimension) -> str
+  curvy.Dimension._pybind11_conduit_v1_: instancemethod
+  curvy.Dimension.anchor: property(get)
+    | Where the label sits, in points.
+  curvy.Dimension.editable: property(get)
+    | (arg0: curvy.Dimension) -> bool
+  curvy.Dimension.kind: property(get)
+    | 'width', 'height', 'radius' (one circle) or 'length' (one other shape).
+  curvy.Dimension.value: property(get)
+    | (arg0: curvy.Dimension) -> float
+class curvy.Document(pybind11_builtins.pybind11_object)
+    | The open document. A whole script run is one undo step.
+  curvy.Document.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.Document._pybind11_conduit_v1_: instancemethod
+  curvy.Document.active_anim_layer: property(get/set)
+    | The id of the layer keys and edits go into, 0 the base; set it by id or name (None or 'Base' for the base). One undo step. Edits the layer cannot take (locked, muted, weight 0, a mode that cannot reach the value, a layer above animating the parameter too) raise RuntimeError with the reason and change nothing.
+  curvy.Document.active_palette: property(get/set)
+    | (*args, **kwargs) -> object
+  curvy.Document.add_anim_layer: instancemethod
+    | add_anim_layer(*args, **kwargs) -> object
+    | 
+    | add_anim_layer(self: curvy.Document, name: str = 'Layer', mode: str = 'auto') -> int
+    | 
+    | Adds an animation layer at the top (the name made unique) and returns its id. One undo step.
+  curvy.Document.add_anim_layer_above: instancemethod
+    | add_anim_layer_above(*args, **kwargs) -> object
+    | 
+    | add_anim_layer_above(self: curvy.Document, layer: object, name: str = 'Layer') -> int
+    | 
+    | Adds a layer directly above `layer` (id or name; None or 'Base' for the bottom) and makes it the active layer, as the Anim Layers panel's + does; returns its id. One undo step.
+  curvy.Document.add_guide: instancemethod
+    | add_guide(*args, **kwargs) -> object
+    | 
+    | add_guide(self: curvy.Document, vertical: bool, position: typing.SupportsFloat | typing.SupportsIndex) -> int
+    | 
+    | Adds a guide (position in points from the page's top left) and returns its index. One undo step.
+  curvy.Document.add_layer: instancemethod
+    | add_layer(*args, **kwargs) -> object
+    | 
+    | add_layer(self: curvy.Document, name: str = '') -> object
+  curvy.Document.add_node: instancemethod
+    | add_node(*args, **kwargs) -> object
+    | 
+    | add_node(self: curvy.Document, type: str, name: str = '', parent: object = None) -> object
+    | 
+    | Adds a node to the document's graph, or inside `parent` (a layer, group or shape object).
+  curvy.Document.add_palette: instancemethod
+    | add_palette(*args, **kwargs) -> object
+    | 
+    | add_palette(self: curvy.Document, arg0: str) -> int
+  curvy.Document.add_swatch: instancemethod
+    | add_swatch(*args, **kwargs) -> object
+    | 
+    | add_swatch(self: curvy.Document, arg0: typing.SupportsInt | typing.SupportsIndex, arg1: curvy.Swatch) -> int
+  curvy.Document.add_trace_image: instancemethod
+    | add_trace_image(*args, **kwargs) -> object
+    | 
+    | add_trace_image(self: curvy.Document, path: str) -> int
+    | 
+    | Links an image file (PNG, JPEG, BMP, QOI), fits it inside the page and centres it, and returns its index. One undo step. Raises when the file is not an image or the layer is locked.
+  curvy.Document.add_trace_item: instancemethod
+    | add_trace_item(*args, **kwargs) -> object
+    | 
+    | add_trace_item(self: curvy.Document, item: curvy.TraceItem) -> int
+    | 
+    | Adds a shape to the trace layer and returns its index. One undo step. Raises when the shape has no size or the layer is locked.
+  curvy.Document.add_vanishing_point: instancemethod
+    | add_vanishing_point(*args, **kwargs) -> object
+    | 
+    | add_vanishing_point(self: curvy.Document, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex) -> int
+    | 
+    | Adds a vanishing point and returns its index. One undo step. Raises for a fourth point, a non-finite position or a locked layer.
+  curvy.Document.angle_unit: property(get/set)
+    | 'deg' or 'rad'; shown angles only, stored angles stay in degrees.
+  curvy.Document.anim_layer_keys: instancemethod
+    | anim_layer_keys(*args, **kwargs) -> object
+    | 
+    | anim_layer_keys(self: curvy.Document, layer: object) -> list
+    | 
+    | Every key on the layer, each (node, param, frame, layer): what curvy.timeline.select_keys takes.
+  curvy.Document.anim_layers: property(get)
+    | The animation layers, bottom first (the base is not a row), each a dict: id, name, mode ('auto', 'replace', 'add', 'subtract', 'multiply', 'divide', 'min', 'max', 'screen', 'overlay'), weight, weight_keys [(frame, weight)], muted, solo, locked, colour (0xRRGGBB).
+  curvy.Document.animated_layers: instancemethod
+    | animated_layers(*args, **kwargs) -> object
+    | 
+    | animated_layers(self: curvy.Document, node: object, param: str) -> list[int]
+    | 
+    | The ids of the animation layers the parameter has keys or an expression on, in the table's order; 0 (the base) first when the base is animated.
+  curvy.Document.arrange: instancemethod
+    | arrange(*args, **kwargs) -> object
+    | 
+    | arrange(self: curvy.Document, items: collections.abc.Iterable, how: str) -> tuple[int, int]
+    | 
+    | Moves shapes, groups or layers within their own layer or group as the Arrange commands do: how is 'front', 'forward', 'backward' or 'back'. One undo step; locked ones are left. Returns (moved, skipped).
+  curvy.Document.artwork: instancemethod
+    | artwork(*args, **kwargs) -> object
+    | 
+    | artwork(self: curvy.Document) -> object
+    | 
+    | What the document draws: the cooked layers as a read-only jitnodes Geometry, or None.
+  curvy.Document.assets: property(get)
+    | Asset operations that rewrite nodes (update_instances, unlock) as undo steps of the document.
+  curvy.Document.auto_key: property(get/set)
+    | While True, an edit of a float parameter that is not keyed keys it at the current time (one driven by an expression is changed as before). Not saved, not undoable.
+  curvy.Document.bake_anim_layer: instancemethod
+    | bake_anim_layer(*args, **kwargs) -> object
+    | 
+    | bake_anim_layer(self: curvy.Document, layer: object) -> dict
+    | 
+    | Merges the layer down step by step until the base holds the result of it and of every layer below it; returns {params, every_frame} over the steps. One undo step; RuntimeError with the reason when any step cannot.
+  curvy.Document.can_redo: instancemethod
+    | can_redo(*args, **kwargs) -> object
+    | 
+    | can_redo(self: curvy.Document) -> bool
+  curvy.Document.can_undo: instancemethod
+    | can_undo(*args, **kwargs) -> object
+    | 
+    | can_undo(self: curvy.Document) -> bool
+  curvy.Document.centre_pivot: instancemethod
+    | centre_pivot(*args, **kwargs) -> object
+    | 
+    | centre_pivot(self: curvy.Document, level: str = 'shape') -> None
+    | 
+    | Puts the selection's pivot (level 'shape' or 'object', as move_pivot) back at the centre of what it belongs to, without moving anything on screen. One undo step; raises when nothing is selected or it has no pivot of that level.
+  curvy.Document.clear_guides: instancemethod
+    | clear_guides(*args, **kwargs) -> object
+    | 
+    | clear_guides(self: curvy.Document) -> bool
+    | 
+    | Removes every guide; False when there were none. Raises when locked.
+  curvy.Document.clear_perspective: instancemethod
+    | clear_perspective(*args, **kwargs) -> object
+    | 
+    | clear_perspective(self: curvy.Document) -> bool
+    | 
+    | Removes every vanishing point; False when there were none.
+  curvy.Document.clear_trace: instancemethod
+    | clear_trace(*args, **kwargs) -> object
+    | 
+    | clear_trace(self: curvy.Document) -> bool
+    | 
+    | Removes every trace shape; False when there were none. Raises when locked.
+  curvy.Document.color_mode: property(get/set)
+    | (*args, **kwargs) -> object
+  curvy.Document.connect: instancemethod
+    | connect(*args, **kwargs) -> object
+    | 
+    | connect(self: curvy.Document, from_node: object, to_node: object, input: typing.SupportsInt | typing.SupportsIndex = 0) -> None
+  curvy.Document.copy_items: instancemethod
+    | copy_items(*args, **kwargs) -> object
+    | 
+    | copy_items(self: curvy.Document, items: collections.abc.Iterable) -> str
+    | 
+    | The clipboard text of shapes (any node of one stands for its whole chain), groups and layers, as Copy on the canvas makes it ('curvy-items 1' and the items). Changes nothing; empty when no item is given.
+  curvy.Document.cut_items: instancemethod
+    | cut_items(*args, **kwargs) -> object
+    | 
+    | cut_items(self: curvy.Document, items: collections.abc.Iterable) -> tuple[str, int, int]
+    | 
+    | copy_items of the items that are not locked, then deletes them as one undo step. Returns (text, cut, skipped).
+  curvy.Document.delete_keys: instancemethod
+    | delete_keys(*args, **kwargs) -> object
+    | 
+    | delete_keys(self: curvy.Document, keys: collections.abc.Iterable) -> int
+    | 
+    | Removes keys, each (node, param, frame), as one undo step; a parameter's last key leaves it a plain number. Returns how many went.
+  curvy.Document.delete_palette: instancemethod
+    | delete_palette(*args, **kwargs) -> object
+    | 
+    | delete_palette(self: curvy.Document, arg0: typing.SupportsInt | typing.SupportsIndex) -> None
+  curvy.Document.delete_swatch: instancemethod
+    | delete_swatch(*args, **kwargs) -> object
+    | 
+    | delete_swatch(self: curvy.Document, arg0: typing.SupportsInt | typing.SupportsIndex, arg1: typing.SupportsInt | typing.SupportsIndex) -> None
+  curvy.Document.disconnect: instancemethod
+    | disconnect(*args, **kwargs) -> object
+    | 
+    | disconnect(self: curvy.Document, arg0: object, arg1: typing.SupportsInt | typing.SupportsIndex) -> None
+  curvy.Document.duplicate_anim_layer: instancemethod
+    | duplicate_anim_layer(*args, **kwargs) -> object
+    | 
+    | duplicate_anim_layer(self: curvy.Document, layer: object) -> int
+    | 
+    | Copies the layer, directly above it ('Walk copy', the next colour), with every parameter's animation on it; returns the new id. One undo step.
+  curvy.Document.duplicate_items: instancemethod
+    | duplicate_items(*args, **kwargs) -> object
+    | 
+    | duplicate_items(self: curvy.Document, items: collections.abc.Iterable, dx: typing.SupportsFloat | typing.SupportsIndex = 0.0, dy: typing.SupportsFloat | typing.SupportsIndex = 0.0) -> list
+    | 
+    | Copies shapes (any node of one stands for its whole chain), groups and layers as Duplicate does: each copy directly above its original, moved by (dx, dy), named '<name>_copy'. One undo step; locked ones are left. Returns the copies (a shape's generator node, an Object for a layer or group).
+  curvy.Document.ease_keys: instancemethod
+    | ease_keys(*args, **kwargs) -> object
+    | 
+    | ease_keys(self: curvy.Document, keys: collections.abc.Iterable, ease_in: bool = True, ease_out: bool = True, influence: typing.SupportsFloat | typing.SupportsIndex = 0.5) -> int
+    | 
+    | Eases into (ease_in) and / or out of (ease_out) each key, (node, param, frame): the segments on that side become bezier and the key's handle there goes flat, reaching `influence` (0..1) of the segment. One undo step; returns how many changed.
+  curvy.Document.ensure_output_node: instancemethod
+    | ensure_output_node(*args, **kwargs) -> object
+    | 
+    | ensure_output_node(self: curvy.Document, path: str) -> object
+    | 
+    | output_node, or a new one wired from the render node writing `path` ($F4 is the frame) over the frame range, as one undo step.
+  curvy.Document.extract_offsets: instancemethod
+    | extract_offsets(*args, **kwargs) -> object
+    | 
+    | extract_offsets(self: curvy.Document, items: collections.abc.Iterable) -> tuple[int, list[str]]
+    | 
+    | Puts each item's offset back into its transform's values, so nothing moves. One undo step. Returns (changed, refused).
+  curvy.Document.fill: instancemethod
+    | fill(*args, **kwargs) -> object
+    | 
+    | fill(self: curvy.Document, node: object) -> object
+    | 
+    | The shape's fill as (r, g, b, a), or None when it has no visible fill. `node` is any node of the shape's chain.
+  curvy.Document.fps: property(get/set)
+    | Frames per second. One undo step; keys keep their times, so their frame numbers change. Raises unless 0 < fps <= 240.
+  curvy.Document.frame_range: property(get/set)
+    | The animation's (first, last) frames, both included ((0, 48) in a new document). One undo step; raises unless 0 <= first < last.
+  curvy.Document.group_items: instancemethod
+    | group_items(*args, **kwargs) -> object
+    | 
+    | group_items(self: curvy.Document, items: collections.abc.Iterable) -> object
+    | 
+    | Groups shapes (any node of one stands for it) and groups as Ctrl+G does: a new group in the topmost item's layer or group, where that item was; items from elsewhere move there and keep what they draw. One undo step; returns the group. RuntimeError with the reason (layers, nothing to group, an expression would break, an item cannot keep its place).
+  curvy.Document.guides: property(get)
+    | Copies of the ruler guides, in the order they were added.
+  curvy.Document.guides_locked: property(get/set)
+    | A locked set cannot be moved or removed. Not undoable.
+  curvy.Document.guides_visible: property(get/set)
+    | Not undoable.
+  curvy.Document.horizon: property(get)
+    | The horizon's y in points, or None while there is no vanishing point.
+  curvy.Document.insert_node: instancemethod
+    | insert_node(*args, **kwargs) -> object
+    | 
+    | insert_node(self: curvy.Document, node: object, into: object, input: typing.SupportsInt | typing.SupportsIndex = 0) -> None
+    | 
+    | Puts `node` into the wire that feeds input `input` of `into`: that wire's source feeds node's first input and node's output feeds the input. The node's first input and its output must be free. One undo step.
+  curvy.Document.insert_point: instancemethod
+    | insert_point(*args, **kwargs) -> object
+    | 
+    | insert_point(self: curvy.Document, node: object, index: typing.SupportsInt | typing.SupportsIndex, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex) -> None
+    | 
+    | Inserts a point before `index` (len(points) appends).
+  curvy.Document.is_closed: instancemethod
+    | is_closed(*args, **kwargs) -> object
+    | 
+    | is_closed(self: curvy.Document, node: object) -> bool
+  curvy.Document.is_curve: instancemethod
+    | is_curve(*args, **kwargs) -> object
+    | 
+    | is_curve(self: curvy.Document, node: object) -> bool
+    | 
+    | True when the path's (or the generator shape's) points are Bezier control points.
+  curvy.Document.is_modified: property(get)
+    | True when the document changed since it was opened or saved (this script's own edits count).
+  curvy.Document.item_of: instancemethod
+    | item_of(*args, **kwargs) -> object
+    | 
+    | item_of(self: curvy.Document, node: object) -> object
+    | 
+    | The item a node stands for: its shape object (an Object) for any node of a shape's chain, the layer or group itself, a hand-built bare chain's last node; None for anything else.
+  curvy.Document.items_box: instancemethod
+    | items_box(*args, **kwargs) -> object
+    | 
+    | items_box(self: curvy.Document, items: collections.abc.Iterable) -> object
+    | 
+    | The box (x0, y0, x1, y1) of what the items draw, their paths without their strokes, in document units; None when they draw nothing.
+  curvy.Document.key_anim_layer_weight: instancemethod
+    | key_anim_layer_weight(*args, **kwargs) -> object
+    | 
+    | key_anim_layer_weight(self: curvy.Document, layer: object, weight: typing.SupportsFloat | typing.SupportsIndex) -> None
+    | 
+    | Keys the weight at the current time. One undo step.
+  curvy.Document.key_handles: instancemethod
+    | key_handles(*args, **kwargs) -> object
+    | 
+    | key_handles(self: curvy.Document, node: object, param: str, layer: object = None) -> list
+    | 
+    | Each key's bezier handles as a dict: frame, tangent ('free' or 'auto'), in_slope / out_slope (value per frame; an 'auto' key's worked-out slopes) and in_influence / out_influence (how far the handle reaches, 0..1 of the segment). Handles shape a segment only when the key that starts it is 'bezier'. `layer` as in keys.
+  curvy.Document.key_transforms: instancemethod
+    | key_transforms(*args, **kwargs) -> object
+    | 
+    | key_transforms(self: curvy.Document, nodes: collections.abc.Sequence, mode: str = 'local') -> int
+    | 
+    | Keys tx, ty, rot, sx, sy and skew of each layer's or group's transform, or of each shape's local transform (made when the shape has none), at the current time; with mode='object', of each shape object's own transform instead. Any node of a shape stands for the shape; other nodes are skipped. Returns how many transforms gained a key.
+  curvy.Document.keys: instancemethod
+    | keys(*args, **kwargs) -> object
+    | 
+    | keys(self: curvy.Document, node: object, param: str, layer: object = None) -> list
+    | 
+    | The keys of a float parameter as (frame, value, interpolation) tuples, in time order; interpolation is 'constant', 'linear', 'smooth' or 'bezier' (how the segment after the key goes; key_handles has a bezier key's handles). `layer` (an animation layer's id or name; None or 'Base' the base) picks the layer whose keys these are; a layer's keys hold its own values.
+  curvy.Document.layers: property(get)
+    | The layers, bottom first.
+  curvy.Document.merge_anim_layer: instancemethod
+    | merge_anim_layer(*args, **kwargs) -> object
+    | 
+    | merge_anim_layer(self: curvy.Document, layer: object) -> dict
+    | 
+    | Folds the layer into the one below it (the base for the bottom one) and removes it, keeping every parameter's result; returns {into, params, every_frame}. One undo step; RuntimeError with the reason when it cannot.
+  curvy.Document.move_anim_layer: instancemethod
+    | move_anim_layer(*args, **kwargs) -> object
+    | 
+    | move_anim_layer(self: curvy.Document, layer: object, index: typing.SupportsInt | typing.SupportsIndex) -> None
+    | 
+    | Moves the layer to `index` in the table (0 the bottom). One undo step.
+  curvy.Document.move_guide: instancemethod
+    | move_guide(*args, **kwargs) -> object
+    | 
+    | move_guide(self: curvy.Document, arg0: typing.SupportsInt | typing.SupportsIndex, arg1: typing.SupportsFloat | typing.SupportsIndex) -> None
+    | 
+    | Raises when the guides are locked.
+  curvy.Document.move_items: instancemethod
+    | move_items(*args, **kwargs) -> object
+    | 
+    | move_items(self: curvy.Document, items: collections.abc.Iterable, dx: typing.SupportsFloat | typing.SupportsIndex, dy: typing.SupportsFloat | typing.SupportsIndex, mode: str = 'local') -> tuple
+    | 
+    | Moves the items by (dx, dy) in document units, as a drag on the canvas does (transform_items). Returns (changed, skipped).
+  curvy.Document.move_items_into: instancemethod
+    | move_items_into(*args, **kwargs) -> object
+    | 
+    | move_items_into(self: curvy.Document, items: collections.abc.Iterable, parent: object) -> list
+    | 
+    | Moves shapes and groups into the layer or group `parent`, on top of what it holds, keeping what they draw: into a group whose transform is G each item's offset becomes G^-1 x offset (an animated G rewrites their values). One undo step; returns the moved items (a shape's generator, an Object for a group). RuntimeError with the reason (a locked parent, one scaled to nothing, a layer among the items, an expression would break).
+  curvy.Document.move_pivot: instancemethod
+    | move_pivot(*args, **kwargs) -> object
+    | 
+    | move_pivot(self: curvy.Document, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex, level: str = 'shape') -> None
+    | 
+    | Moves the selection's pivot (level 'shape': the selected shape's own; 'object': its layer's or group's) to (x, y) in points without moving anything on screen; later rotations and scales turn about it. One undo step; raises when nothing is selected or it has no pivot of that level.
+  curvy.Document.move_points: instancemethod
+    | move_points(*args, **kwargs) -> object
+    | 
+    | move_points(self: curvy.Document, node: object, dx: typing.SupportsFloat | typing.SupportsIndex, dy: typing.SupportsFloat | typing.SupportsIndex, indices: object = None) -> None
+    | 
+    | Moves the given point indices (all when None) by (dx, dy) as one undo step.
+  curvy.Document.move_trace_items: instancemethod
+    | move_trace_items(*args, **kwargs) -> object
+    | 
+    | move_trace_items(self: curvy.Document, indices: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], dx: typing.SupportsFloat | typing.SupportsIndex, dy: typing.SupportsFloat | typing.SupportsIndex) -> None
+    | 
+    | Moves several trace shapes by (dx, dy) points in one undo step. Raises on a bad index, a non-finite distance or a locked layer.
+  curvy.Document.name: property(get/set)
+    | (*args, **kwargs) -> object
+  curvy.Document.new_blank: instancemethod
+    | new_blank(*args, **kwargs) -> object
+    | 
+    | new_blank(self: curvy.Document, name: str, width: typing.SupportsFloat | typing.SupportsIndex, height: typing.SupportsFloat | typing.SupportsIndex, ppi: typing.SupportsFloat | typing.SupportsIndex = 72.0) -> None
+    | 
+    | Replaces everything with an empty document. Not undoable; objects and nodes from before are gone.
+  curvy.Document.open: instancemethod
+    | open(*args, **kwargs) -> object
+    | 
+    | open(self: curvy.Document, path: str, discard_changes: bool = False) -> None
+    | 
+    | Replaces the document with a .curvy file. Refuses while the document has unsaved changes unless discard_changes=True. Not undoable; objects and nodes from before are gone, and a file that cannot be read leaves the document as it was.
+  curvy.Document.output_node: property(get)
+    | The image output node (imageOut) wired from the render node that render_output writes, or None.
+  curvy.Document.page_color: property(get/set)
+    | (r, g, b, a) in 0..1; alpha 0 is a transparent page.
+  curvy.Document.page_height: property(get)
+    | (*args, **kwargs) -> object
+  curvy.Document.page_width: property(get)
+    | (*args, **kwargs) -> object
+  curvy.Document.palettes: property(get)
+    | Copies of the palettes.
+  curvy.Document.paste_items: instancemethod
+    | paste_items(*args, **kwargs) -> object
+    | 
+    | paste_items(self: curvy.Document, text: str, parent: object = None, dx: typing.SupportsFloat | typing.SupportsIndex = 0.0, dy: typing.SupportsFloat | typing.SupportsIndex = 0.0) -> list
+    | 
+    | Pastes copy_items text as one undo step: shapes and groups on top of `parent` (a layer or group), layers on top of the layers. Their box lands where it was copied, moved by (dx, dy). Returns the items (a shape's generator node, an Object for a layer or group); an empty list for text that is not copied items. RuntimeError for damaged text or a locked parent.
+  curvy.Document.path: property(get)
+    | The .curvy file the document was opened from or last saved to, or None when it has none yet.
+  curvy.Document.path_node: instancemethod
+    | path_node(*args, **kwargs) -> object
+    | 
+    | path_node(self: curvy.Document, node: object) -> object
+    | 
+    | The points node ('geometry') that feeds this node, or None (a live generator shape has none: see shape_node).
+  curvy.Document.perspective_active: property(get/set)
+    | The vanishing point the guides come from (an index; 0 while there are none). Not undoable, not saved; raises for an index with no point.
+  curvy.Document.perspective_step: property(get/set)
+    | Degrees between the fan lines drawn from each vanishing point: 0 for none, else 1 to 90 (default 15). One undo step; raises for a non-finite number.
+  curvy.Document.perspective_style: property(get/set)
+    | How the fan lines are shown: 'active' (the active point's fan only, the default), 'faint' (the others very faint), 'cone' (rays toward the setup box), 'fade' (fading away from the pointer) or 'rays' (one ray per point through the pointer; a script has no pointer, so none are drawn). One undo step; raises for another name.
+  curvy.Document.points: instancemethod
+    | points(*args, **kwargs) -> object
+    | 
+    | points(self: curvy.Document, node: object) -> list[tuple[float, float]]
+    | 
+    | The (x, y) points of a path: every anchor and handle of a curve. `node` is any node of the path's chain, or its shape object. For a live generator shape (add_rect and the like) the points it makes now, to read only: doc.to_path makes them editable.
+  curvy.Document.ppi: property(get/set)
+    | (*args, **kwargs) -> object
+  curvy.Document.promote_ramp: instancemethod
+    | promote_ramp(*args, **kwargs) -> object
+    | 
+    | promote_ramp(self: curvy.Document, node: object, name: str) -> str
+    | 
+    | Gives the subnet around the node a ramp with this ramp's curve and makes this one follow it (one undo step). Returns the new ramp's name.
+  curvy.Document.proxy_renderer: property(get/set)
+    | True while the document's render node is the outline-only Proxy Renderer, False for the full Render node (also when there is no render node). Setting it swaps the node (one undo step) and raises RuntimeError when the document has no render node.
+  curvy.Document.redo: instancemethod
+    | redo(*args, **kwargs) -> object
+    | 
+    | redo(self: curvy.Document) -> None
+  curvy.Document.reference: instancemethod
+    | reference(*args, **kwargs) -> object
+    | 
+    | reference(self: curvy.Document, node: object, param: str, relative_to: object = None) -> str
+    | 
+    | The expression that reads the parameter (AN-22, Copy reference): ch("/A/G/circle1/circle1_xform/tx"), from the document's root; with relative_to, the shortest relative path from that node instead. Give it to set_expression.
+  curvy.Document.remove_anim_layer: instancemethod
+    | remove_anim_layer(*args, **kwargs) -> object
+    | 
+    | remove_anim_layer(self: curvy.Document, layer: object) -> None
+    | 
+    | Removes the layer (id or name) and every parameter's animation on it. One undo step.
+  curvy.Document.remove_guide: instancemethod
+    | remove_guide(*args, **kwargs) -> object
+    | 
+    | remove_guide(self: curvy.Document, arg0: typing.SupportsInt | typing.SupportsIndex) -> None
+    | 
+    | Raises when the guides are locked.
+  curvy.Document.remove_items: instancemethod
+    | remove_items(*args, **kwargs) -> object
+    | 
+    | remove_items(self: curvy.Document, items: collections.abc.Iterable) -> tuple[int, int]
+    | 
+    | Deletes shapes (any node of one stands for its whole chain), groups and layers as one undo step, as Delete on the canvas does. Locked ones, and those inside a locked layer or group, are left. Returns (removed, skipped).
+  curvy.Document.remove_node: instancemethod
+    | remove_node(*args, **kwargs) -> object
+    | 
+    | remove_node(self: curvy.Document, arg0: object) -> None
+  curvy.Document.remove_point: instancemethod
+    | remove_point(*args, **kwargs) -> object
+    | 
+    | remove_point(self: curvy.Document, node: object, index: typing.SupportsInt | typing.SupportsIndex) -> None
+  curvy.Document.remove_trace_image: instancemethod
+    | remove_trace_image(*args, **kwargs) -> object
+    | 
+    | remove_trace_image(self: curvy.Document, index: typing.SupportsInt | typing.SupportsIndex) -> None
+    | 
+    | One undo step. Raises when locked.
+  curvy.Document.remove_trace_item: instancemethod
+    | remove_trace_item(*args, **kwargs) -> object
+    | 
+    | remove_trace_item(self: curvy.Document, arg0: typing.SupportsInt | typing.SupportsIndex) -> None
+    | 
+    | Raises when locked.
+  curvy.Document.remove_trace_items: instancemethod
+    | remove_trace_items(*args, **kwargs) -> object
+    | 
+    | remove_trace_items(self: curvy.Document, indices: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> None
+    | 
+    | Removes several trace shapes in one undo step. Raises on a bad index or a locked layer.
+  curvy.Document.remove_vanishing_point: instancemethod
+    | remove_vanishing_point(*args, **kwargs) -> object
+    | 
+    | remove_vanishing_point(self: curvy.Document, index: typing.SupportsInt | typing.SupportsIndex) -> None
+    | 
+    | Removes a vanishing point (later ones move up an index). One undo step.
+  curvy.Document.rename_anim_layer: instancemethod
+    | rename_anim_layer(*args, **kwargs) -> object
+    | 
+    | rename_anim_layer(self: curvy.Document, layer: object, name: str) -> None
+    | 
+    | One undo step; raises for an empty name or one another layer has.
+  curvy.Document.rename_node: instancemethod
+    | rename_node(*args, **kwargs) -> object
+    | 
+    | rename_node(self: curvy.Document, arg0: object, arg1: str) -> None
+  curvy.Document.rename_palette: instancemethod
+    | rename_palette(*args, **kwargs) -> object
+    | 
+    | rename_palette(self: curvy.Document, arg0: typing.SupportsInt | typing.SupportsIndex, arg1: str) -> None
+  curvy.Document.render_output: instancemethod
+    | render_output(*args, **kwargs) -> object
+    | 
+    | render_output(self: curvy.Document, node: object = None, *, path: str | None = None, start: typing.SupportsInt | typing.SupportsIndex | None = None, end: typing.SupportsInt | typing.SupportsIndex | None = None, step: typing.SupportsInt | typing.SupportsIndex | None = None) -> list[str]
+    | 
+    | Renders the output node's frames (start..end every step) to its path from a copy of the graph, so the time and the document stay as they are; returns the paths written. path/start/end/step, when given, replace the node's own for this render only (the node is not changed). Blocks until done. Not an undo step.
+  curvy.Document.reorder_items: instancemethod
+    | reorder_items(*args, **kwargs) -> object
+    | 
+    | reorder_items(self: curvy.Document, order: collections.abc.Sequence, parent: object = None) -> None
+    | 
+    | Puts the items of `parent` (as its `items` gives them; None: the document's layers) in this order, bottom first; one undo step.
+  curvy.Document.reorder_layers: instancemethod
+    | reorder_layers(*args, **kwargs) -> object
+    | 
+    | reorder_layers(self: curvy.Document, arg0: collections.abc.Sequence) -> None
+  curvy.Document.replace_swatch: instancemethod
+    | replace_swatch(*args, **kwargs) -> object
+    | 
+    | replace_swatch(self: curvy.Document, arg0: typing.SupportsInt | typing.SupportsIndex, arg1: typing.SupportsInt | typing.SupportsIndex, arg2: curvy.Swatch) -> None
+  curvy.Document.reset_offsets: instancemethod
+    | reset_offsets(*args, **kwargs) -> object
+    | 
+    | reset_offsets(self: curvy.Document, items: collections.abc.Iterable) -> tuple[int, list[str]]
+    | 
+    | Drops each item's offset; the values stay, so the item moves. One undo step. Returns (changed, refused).
+  curvy.Document.reset_shape_transform: instancemethod
+    | reset_shape_transform(*args, **kwargs) -> object
+    | 
+    | reset_shape_transform(self: curvy.Document, node: object) -> None
+  curvy.Document.retime_keys: instancemethod
+    | retime_keys(*args, **kwargs) -> object
+    | 
+    | retime_keys(self: curvy.Document, keys: collections.abc.Iterable, offset: typing.SupportsFloat | typing.SupportsIndex = 0.0, factor: typing.SupportsFloat | typing.SupportsIndex = 1.0, pivot: typing.SupportsFloat | typing.SupportsIndex = 0.0) -> list
+    | 
+    | Moves and scales keys, each (node, param, frame): a key's new frame is pivot + (frame - pivot) * factor + offset, on the nearest whole frame. A key landing on one that does not move replaces it. One undo step; returns the keys where they are now.
+  curvy.Document.rotate_items: instancemethod
+    | rotate_items(*args, **kwargs) -> object
+    | 
+    | rotate_items(self: curvy.Document, items: collections.abc.Iterable, degrees: typing.SupportsFloat | typing.SupportsIndex, about: object = None, mode: str = 'local') -> tuple
+    | 
+    | Rotates the items by `degrees` (clockwise on the page, y pointing down) about the point `about` (x, y), by default the centre of their box. Returns (changed, skipped).
+  curvy.Document.rotate_shape: instancemethod
+    | rotate_shape(*args, **kwargs) -> object
+    | 
+    | rotate_shape(self: curvy.Document, node: object, degrees: typing.SupportsFloat | typing.SupportsIndex, px: typing.SupportsFloat | typing.SupportsIndex | None = None, py: typing.SupportsFloat | typing.SupportsIndex | None = None) -> None
+    | 
+    | Adds to the rotation; px, py set the pivot in page units (it is the page, not the shape's centre, unless you pass one).
+  curvy.Document.rotate_trace_items: instancemethod
+    | rotate_trace_items(*args, **kwargs) -> object
+    | 
+    | rotate_trace_items(self: curvy.Document, indices: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], pivot: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex], degrees: typing.SupportsFloat | typing.SupportsIndex) -> None
+    | 
+    | Rotates several trace shapes by `degrees` (clockwise on the page) about the point `pivot` (x, y) in one undo step. A rect becomes a closed polyline and an ellipse a closed curve. Raises on a bad index, a non-finite value or a locked layer.
+  curvy.Document.ruler_origin: property(get/set)
+    | Where the rulers read zero, an (x, y) pair in points from the page's top left (0, 0 by default). Not undoable; raises for a non-finite number.
+  curvy.Document.save: instancemethod
+    | save(*args, **kwargs) -> object
+    | 
+    | save(self: curvy.Document, path: str | None = None) -> str
+    | 
+    | Saves the document as a .curvy file and returns the path. Without a path it saves to doc.path; with one it is Save As, and the document belongs to that file from then on. Not an undo step. Raises RuntimeError when it cannot write.
+  curvy.Document.scale_items: instancemethod
+    | scale_items(*args, **kwargs) -> object
+    | 
+    | scale_items(self: curvy.Document, items: collections.abc.Iterable, sx: typing.SupportsFloat | typing.SupportsIndex, sy: typing.SupportsFloat | typing.SupportsIndex, about: object = None, mode: str = 'local') -> tuple
+    | 
+    | Scales the items by (sx, sy) about the point `about` (x, y), by default the centre of their box (their paths, not their strokes). A shape keeps its stroke width; a group or layer scales its strokes. Returns (changed, skipped).
+  curvy.Document.scale_shape: instancemethod
+    | scale_shape(*args, **kwargs) -> object
+    | 
+    | scale_shape(self: curvy.Document, node: object, sx: typing.SupportsFloat | typing.SupportsIndex, sy: typing.SupportsFloat | typing.SupportsIndex | None = None) -> None
+  curvy.Document.scale_trace_items: instancemethod
+    | scale_trace_items(*args, **kwargs) -> object
+    | 
+    | scale_trace_items(self: curvy.Document, indices: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], pivot: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex], sx: typing.SupportsFloat | typing.SupportsIndex, sy: typing.SupportsFloat | typing.SupportsIndex) -> None
+    | 
+    | Scales several trace shapes by (sx, sy) about the point `pivot` (x, y) in one undo step. Raises on a bad index, a factor that is not above zero or a locked layer.
+  curvy.Document.scrub: instancemethod
+    | scrub(*args, **kwargs) -> object
+    | 
+    | scrub(self: curvy.Document, node: object, part: str, key: str, value: typing.SupportsFloat | typing.SupportsIndex, mode: str = 'local') -> None
+    | 
+    | Sets what a held-key scrub of `key` on the shape's 'outline' or 'fill' sets, in shown units (percent, degrees, points), kept in its range; `mode` as in scrubs. One undo step.
+  curvy.Document.scrub_keys: instancemethod
+    | scrub_keys(*args, **kwargs) -> object
+    | 
+    | scrub_keys(self: curvy.Document, node: object, name: str) -> str
+    | 
+    | The node's own scrub keys for a number parameter (one letter or digit) or a colour group (any of 'H', 'S', 'B'), what the Node panel's key field shows; '' when it has none.
+  curvy.Document.scrubs: instancemethod
+    | scrubs(*args, **kwargs) -> object
+    | 
+    | scrubs(self: curvy.Document, node: object, part: str, mode: str = 'local') -> list
+    | 
+    | What the Select tool's scrub chip offers on the shape's 'outline' or 'fill': a list of dicts (key, label, value and text in shown units, minimum, maximum, expression, transform), from the parameters tagged scrub:<key>. `mode` is the Select tool's ('object' or 'local', as doc.selection.transform_mode): in 'object' the move, rotate and scale keys write the object transform; `transform` says which an entry writes ('object', 'local', or None for any other parameter).
+  curvy.Document.select_where: instancemethod
+    | select_where(*args, **kwargs) -> object
+    | 
+    | select_where(self: curvy.Document, combine: str = 'replace', **kwargs) -> list
+    | 
+    | Selects the shapes shapes_where(**criteria) finds (combine: 'replace', 'add' or 'subtract'); returns their nodes. Not an undo step.
+  curvy.Document.selection: property(get)
+    | What is selected in the editor, or None when this run has no editor (tests).
+  curvy.Document.set_anim_layer_colour: instancemethod
+    | set_anim_layer_colour(*args, **kwargs) -> object
+    | 
+    | set_anim_layer_colour(self: curvy.Document, layer: object, colour: object) -> None
+    | 
+    | The colour the editor shows the layer in: '#RRGGBB' or 0xRRGGBB. Saved with the document; one undo step.
+  curvy.Document.set_anim_layer_locked: instancemethod
+    | set_anim_layer_locked(*args, **kwargs) -> object
+    | 
+    | set_anim_layer_locked(self: curvy.Document, layer: object, locked: bool = True) -> None
+    | 
+    | A locked layer takes no keys. One undo step.
+  curvy.Document.set_anim_layer_mode: instancemethod
+    | set_anim_layer_mode(*args, **kwargs) -> object
+    | 
+    | set_anim_layer_mode(self: curvy.Document, layer: object, mode: str) -> None
+    | 
+    | One undo step.
+  curvy.Document.set_anim_layer_muted: instancemethod
+    | set_anim_layer_muted(*args, **kwargs) -> object
+    | 
+    | set_anim_layer_muted(self: curvy.Document, layer: object, muted: bool = True) -> None
+    | 
+    | One undo step.
+  curvy.Document.set_anim_layer_solo: instancemethod
+    | set_anim_layer_solo(*args, **kwargs) -> object
+    | 
+    | set_anim_layer_solo(self: curvy.Document, layer: object, solo: bool = True) -> None
+    | 
+    | One undo step.
+  curvy.Document.set_anim_layer_weight: instancemethod
+    | set_anim_layer_weight(*args, **kwargs) -> object
+    | 
+    | set_anim_layer_weight(self: curvy.Document, layer: object, weight: typing.SupportsFloat | typing.SupportsIndex) -> None
+    | 
+    | The weight (0..1) as a parameter is written: a key at the current time when the weight is keyed or auto_key is on. One undo step.
+  curvy.Document.set_anim_layer_weight_keys: instancemethod
+    | set_anim_layer_weight_keys(*args, **kwargs) -> object
+    | 
+    | set_anim_layer_weight_keys(self: curvy.Document, layer: object, keys: collections.abc.Iterable) -> None
+    | 
+    | The weight's keys, (frame, weight) each; [] goes back to the plain weight. One undo step.
+  curvy.Document.set_bypassed: instancemethod
+    | set_bypassed(*args, **kwargs) -> object
+    | 
+    | set_bypassed(self: curvy.Document, arg0: object, arg1: bool) -> None
+  curvy.Document.set_closed: instancemethod
+    | set_closed(*args, **kwargs) -> object
+    | 
+    | set_closed(self: curvy.Document, node: object, closed: bool = True) -> None
+  curvy.Document.set_dimension: instancemethod
+    | set_dimension(*args, **kwargs) -> object
+    | 
+    | set_dimension(self: curvy.Document, kind: str, value: typing.SupportsFloat | typing.SupportsIndex, about_pivot: bool = False) -> None
+    | 
+    | Resizes the selection so its 'width' or 'height' (scaled about the box's top left) or a lone circle's 'radius' (about its centre) is `value` points. With about_pivot=True the pivot of the transform being edited stays where it is instead. One undo step; raises when the selection cannot be measured that way or the value is not above zero.
+  curvy.Document.set_displayed: instancemethod
+    | set_displayed(*args, **kwargs) -> object
+    | 
+    | set_displayed(self: curvy.Document, arg0: object) -> None
+  curvy.Document.set_exposure: instancemethod
+    | set_exposure(*args, **kwargs) -> object
+    | 
+    | set_exposure(self: curvy.Document, node: object, param: str, first: typing.SupportsInt | typing.SupportsIndex, last: typing.SupportsInt | typing.SupportsIndex, value: typing.SupportsFloat | typing.SupportsIndex, held: bool = True, layer: object = None) -> bool
+    | 
+    | Gives a parameter `value` over frames first..last, as typing over Xsheet cells does. held: one held key at `first`, the keys inside go, and a key at last + 1 keeps what followed. Not held: a key on every frame of the run. One undo step; returns whether anything changed. Raises ValueError for last < first or an unknown parameter. `layer` (id or name) writes that animation layer's own values; a locked layer raises RuntimeError.
+  curvy.Document.set_expression: instancemethod
+    | set_expression(*args, **kwargs) -> object
+    | 
+    | set_expression(self: curvy.Document, node: object, param: str, text: str) -> None
+    | 
+    | Drives the parameter by the expression `text` (the wrangle language's functions, time, frame, ch("path")...); '' removes it. One undo step; RuntimeError with the parser's message when it does not parse. On a colour row tied to a swatch it unties the row in the same step.
+  curvy.Document.set_fill: instancemethod
+    | set_fill(*args, **kwargs) -> object
+    | 
+    | set_fill(self: curvy.Document, node: object, color: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None, opacity: typing.SupportsFloat | typing.SupportsIndex | None = None, even_odd: bool | None = None) -> None
+    | 
+    | Sets the fill as (r, g, b, a); None hides it. Makes the fill node when the shape has none. opacity is 0..1; even_odd picks the even-odd rule for compound paths. One undo step.
+  curvy.Document.set_frozen: instancemethod
+    | set_frozen(*args, **kwargs) -> object
+    | 
+    | set_frozen(self: curvy.Document, arg0: object, arg1: bool) -> None
+  curvy.Document.set_key: instancemethod
+    | set_key(*args, **kwargs) -> object
+    | 
+    | set_key(self: curvy.Document, node: object, param: str, value: typing.SupportsFloat | typing.SupportsIndex) -> None
+    | 
+    | Keys the parameter at the current time so it shows `value`, always on the active animation layer (set_param keys a layer only when auto_key is on or the parameter is already animated there). One undo step; RuntimeError when the layer cannot take it.
+  curvy.Document.set_key_handles: instancemethod
+    | set_key_handles(*args, **kwargs) -> object
+    | 
+    | set_key_handles(self: curvy.Document, keys: collections.abc.Iterable, *, in_slope: typing.SupportsFloat | typing.SupportsIndex | None = None, in_influence: typing.SupportsFloat | typing.SupportsIndex | None = None, out_slope: typing.SupportsFloat | typing.SupportsIndex | None = None, out_influence: typing.SupportsFloat | typing.SupportsIndex | None = None, tangent: str | None = None) -> int
+    | 
+    | Sets the bezier handles of keys, each (node, param, frame); what is left out stays. Slopes in value per frame, influences 0..1 (clamped). tangent='auto' works the slopes out from the neighbouring keys and makes the segments on both sides bezier; 'free' keeps the stored slopes. One undo step; returns how many changed.
+  curvy.Document.set_key_interp: instancemethod
+    | set_key_interp(*args, **kwargs) -> object
+    | 
+    | set_key_interp(self: curvy.Document, keys: collections.abc.Iterable, interp: str) -> int
+    | 
+    | Sets how the segment after each key goes ('constant' holds, 'linear', 'smooth', 'bezier') as one undo step; returns how many changed. 'bezier' keeps the segment's shape and gives it handles (see key_handles).
+  curvy.Document.set_page_size: instancemethod
+    | set_page_size(*args, **kwargs) -> object
+    | 
+    | set_page_size(self: curvy.Document, arg0: typing.SupportsFloat | typing.SupportsIndex, arg1: typing.SupportsFloat | typing.SupportsIndex) -> None
+  curvy.Document.set_param: instancemethod
+    | set_param(*args, **kwargs) -> object
+    | 
+    | set_param(self: curvy.Document, arg0: object, arg1: str, arg2: typing.SupportsFloat | typing.SupportsIndex) -> None
+  curvy.Document.set_point: instancemethod
+    | set_point(*args, **kwargs) -> object
+    | 
+    | set_point(self: curvy.Document, node: object, index: typing.SupportsInt | typing.SupportsIndex, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex) -> None
+  curvy.Document.set_points: instancemethod
+    | set_points(*args, **kwargs) -> object
+    | 
+    | set_points(self: curvy.Document, node: object, points: collections.abc.Sequence[tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex]]) -> None
+    | 
+    | Replaces the points (one undo step). The same count moves them; another count needs a path of one piece, which keeps its kind and closed flag.
+  curvy.Document.set_scrub_keys: instancemethod
+    | set_scrub_keys(*args, **kwargs) -> object
+    | 
+    | set_scrub_keys(self: curvy.Document, node: object, name: str, keys: str) -> None
+    | 
+    | Gives one node its own scrub keys for a number parameter or a colour group ('' takes them away), as the Node panel's key field does: saved with the document, one undo step. ValueError for an unknown parameter or a bad or taken key.
+  curvy.Document.set_shape_transform: instancemethod
+    | set_shape_transform(*args, **kwargs) -> object
+    | 
+    | set_shape_transform(self: curvy.Document, node: object, **kwargs) -> None
+    | 
+    | Sets named transform parameters of one shape, e.g. set_shape_transform(rect, rot=15, tx=10), making its transform node first. One undo step.
+  curvy.Document.set_string: instancemethod
+    | set_string(*args, **kwargs) -> object
+    | 
+    | set_string(self: curvy.Document, arg0: object, arg1: str, arg2: str) -> None
+  curvy.Document.set_stroke: instancemethod
+    | set_stroke(*args, **kwargs) -> object
+    | 
+    | set_stroke(self: curvy.Document, node: object, color: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None, width: typing.SupportsFloat | typing.SupportsIndex | None = None, opacity: typing.SupportsFloat | typing.SupportsIndex | None = None) -> None
+    | 
+    | Sets the stroke as (r, g, b, a); None hides it. Makes the stroke node when the shape has none. One undo step.
+  curvy.Document.set_trace_image: instancemethod
+    | set_trace_image(*args, **kwargs) -> object
+    | 
+    | set_trace_image(self: curvy.Document, index: typing.SupportsInt | typing.SupportsIndex, image: curvy.TraceImage) -> None
+    | 
+    | Replaces a picture's box, opacity or visibility (a different path is read again). One undo step. Raises on a bad index, an invalid box or a locked layer.
+  curvy.Document.set_trace_item: instancemethod
+    | set_trace_item(*args, **kwargs) -> object
+    | 
+    | set_trace_item(self: curvy.Document, index: typing.SupportsInt | typing.SupportsIndex, item: curvy.TraceItem) -> None
+    | 
+    | Replaces a shape. One undo step. Raises when locked.
+  curvy.Document.set_vanishing_point: instancemethod
+    | set_vanishing_point(*args, **kwargs) -> object
+    | 
+    | set_vanishing_point(self: curvy.Document, index: typing.SupportsInt | typing.SupportsIndex, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex) -> None
+    | 
+    | Moves a vanishing point; for the first two the y moves the shared horizon. One undo step.
+  curvy.Document.setup_perspective: instancemethod
+    | setup_perspective(*args, **kwargs) -> object
+    | 
+    | setup_perspective(self: curvy.Document, kind: typing.SupportsInt | typing.SupportsIndex, variant: typing.SupportsInt | typing.SupportsIndex, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex, scale: typing.SupportsFloat | typing.SupportsIndex = 1.0) -> None
+    | 
+    | Replaces the rig's points with a setup: kind 1, 2 or 3 points, variant 1 to 3 (how the horizon sits against the setup box; see docs/perspective-setup.md), the box centred on (x, y), its sizes in pixels times scale (1 / zoom). One undo step; raises for a kind or variant out of range, a bad position or scale, or a locked layer.
+  curvy.Document.shape_at: instancemethod
+    | shape_at(*args, **kwargs) -> object
+    | 
+    | shape_at(self: curvy.Document, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex, tolerance: typing.SupportsFloat | typing.SupportsIndex = 2.0) -> object
+    | 
+    | The node that made the topmost shape under (x, y) in document units (inside its fill, or within `tolerance` of its stroke), or None.
+  curvy.Document.shape_node: instancemethod
+    | shape_node(*args, **kwargs) -> object
+    | 
+    | shape_node(self: curvy.Document, node: object) -> object
+    | 
+    | The node a shape's chain starts with: its generator (rect, ellipse ...) or its points node. None for an object, or a chain that starts with a fill, stroke or transform.
+  curvy.Document.shape_transform: instancemethod
+    | shape_transform(*args, **kwargs) -> object
+    | 
+    | shape_transform(self: curvy.Document, node: object) -> dict[str, float]
+    | 
+    | The transform of one shape as a dict (tx ty rot sx sy skew px py; identity values when it has none). `node` is any node of the shape's chain.
+  curvy.Document.shapes_in_rect: instancemethod
+    | shapes_in_rect(*args, **kwargs) -> object
+    | 
+    | shapes_in_rect(self: curvy.Document, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex, width: typing.SupportsFloat | typing.SupportsIndex, height: typing.SupportsFloat | typing.SupportsIndex, inside: bool = True) -> list
+    | 
+    | The nodes that made the shapes in a rectangle: wholly inside it, or (inside=False) touching it. Drawing order, each node once.
+  curvy.Document.shapes_where: instancemethod
+    | shapes_where(*args, **kwargs) -> object
+    | 
+    | shapes_where(self: curvy.Document, **kwargs) -> list
+    | 
+    | The nodes that made the shapes that match every given criterion: tag='name' (any tag of the shape), fill='#RRGGBB' or None (not filled), stroke=..., width=2.0 (stroke width, to half a unit) or None, type='circle' (node type), layer='name'.
+  curvy.Document.snap_options: property(get/set)
+    | A copy of the editor's snap flags (what the Trace ring's Snap card shows); assign a SnapOptions to change them for the rest of the session (the settings file is written the next time the editor saves its settings). Not an undo step. Raises when the run has no editor settings.
+  curvy.Document.snap_point: instancemethod
+    | snap_point(*args, **kwargs) -> object
+    | 
+    | snap_point(self: curvy.Document, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex, zoom: typing.SupportsFloat | typing.SupportsIndex = 1.0, options: curvy.SnapOptions | None = None) -> tuple[float, float, str]
+    | 
+    | Pulls a point (document points) onto the visible trace shapes and ruler guides within 8 screen pixels at `zoom`. Returns (x, y, kind); kind is 'none' (the point comes back as it was), 'corner', 'midpoint', 'center', 'edge' or 'guide'. Follows `options` (a SnapOptions) when given, else the editor's `snap_options`, else has every snap on.
+  curvy.Document.stroke: instancemethod
+    | stroke(*args, **kwargs) -> object
+    | 
+    | stroke(self: curvy.Document, node: object) -> object
+    | 
+    | The shape's stroke as (r, g, b, a), or None when it has no visible stroke.
+  curvy.Document.stroke_width: instancemethod
+    | stroke_width(*args, **kwargs) -> object
+    | 
+    | stroke_width(self: curvy.Document, node: object) -> object
+    | 
+    | The width of the shape's stroke node, or None when it has none.
+  curvy.Document.tie_swatch: instancemethod
+    | tie_swatch(*args, **kwargs) -> object
+    | 
+    | tie_swatch(self: curvy.Document, node: object, group: str, palette: typing.SupportsInt | typing.SupportsIndex, index: typing.SupportsInt | typing.SupportsIndex, clear_animation: bool = False) -> None
+    | 
+    | Ties the colour row `group` (such as 'color') of the node to the linked swatch `index` of palette `palette`: the row takes its colour as plain values, and later changes of the swatch recolour it. One undo step. A row with keys or an expression on a channel raises RuntimeError with the reason unless clear_animation=True, which clears that animation in the same step.
+  curvy.Document.to_path: instancemethod
+    | to_path(*args, **kwargs) -> object
+    | 
+    | to_path(self: curvy.Document, node: object) -> object
+    | 
+    | Turns a live generator shape (rect, ellipse, polygon, star, circle) into a path holding the outline it makes now, so its points can be edited; its generator's expressions and keys go. One undo step. `node` is any node of the shape's chain, which stays valid; returns the new points node. RuntimeError for another node.
+  curvy.Document.trace_guides_visible: property(get/set)
+    | Whether the perspective guides (vanishing points, horizon, fan) are shown and snapped to. Not undoable.
+  curvy.Document.trace_images: property(get)
+    | Copies of the reference pictures on the trace layer, bottom first.
+  curvy.Document.trace_items: property(get)
+    | Copies of the shapes on the trace layer (guide shapes for snapping; never rendered by the graph), in drawing order.
+  curvy.Document.trace_locked: property(get/set)
+    | A locked layer refuses every edit. Not undoable.
+  curvy.Document.trace_opacity: property(get/set)
+    | How see-through the layer paints, 0.05 to 1 (default 0.6). Not undoable; raises for a non-finite number.
+  curvy.Document.trace_visible: property(get/set)
+    | Not undoable.
+  curvy.Document.transaction: instancemethod
+    | transaction(*args, **kwargs) -> object
+    | 
+    | transaction(self: curvy.Document, name: str = 'Script step') -> curvy.Transaction
+    | 
+    | Use as `with doc.transaction('name'):`. If the block raises, everything it changed is undone and the error continues.
+  curvy.Document.transform_items: instancemethod
+    | transform_items(*args, **kwargs) -> object
+    | 
+    | transform_items(self: curvy.Document, items: collections.abc.Iterable, matrix: collections.abc.Sequence, mode: str = 'local') -> tuple
+    | 
+    | Transforms shapes (any node of one stands for it), groups and layers by `matrix` (a, b, c, d, e, f) in document space (x' = a x + c y + e, y' = b x + d y + f), as the Select tool's drags do: each item's transform gets new values, through the layers and groups around it; a keyed value gets a key at the current time. One undo step; locked items are left. Returns (changed, skipped). RuntimeError when a value to change is driven by an expression or the matrix scales to nothing. mode: 'local' (a shape's local transform, made when it has none) or 'object' (the shape object's own transform, which scales its stroke), as the Select tool's modes; doc.selection.transform_mode is the editor's.
+  curvy.Document.transform_offset: instancemethod
+    | transform_offset(*args, **kwargs) -> object
+    | 
+    | transform_offset(self: curvy.Document, item: object) -> tuple[float, float, float, float, float, float]
+    | 
+    | The transform offset of an Object (a layer, group or shape object: its own, as Object.transform is), or of a shape's local transform (any node of its chain): (a, b, c, d, e, f), applied after the transform's values (x' = a x + c y + e, y' = b x + d y + f). The identity (1, 0, 0, 1, 0, 0) when it has none.
+  curvy.Document.transform_target: instancemethod
+    | transform_target(*args, **kwargs) -> object
+    | 
+    | transform_target(self: curvy.Document, node: object, mode: str = 'local') -> dict
+    | 
+    | What a move, scale or rotate of `node` changes (reads only): a dict with kind ('object': node is the subnet whose own transform it is; 'local': node is the transform node; 'make_local': none yet, one would go on the wire from `after` to `before`, None: after the display node; 'refused'), and message (why it was refused, or what is changed instead).
+  curvy.Document.translate_shape: instancemethod
+    | translate_shape(*args, **kwargs) -> object
+    | 
+    | translate_shape(self: curvy.Document, node: object, dx: typing.SupportsFloat | typing.SupportsIndex, dy: typing.SupportsFloat | typing.SupportsIndex) -> None
+  curvy.Document.undo: instancemethod
+    | undo(*args, **kwargs) -> object
+    | 
+    | undo(self: curvy.Document) -> None
+  curvy.Document.undo_description: property(get)
+    | The name of the step Ctrl+Z would undo ("Move", "Nudge", ...); empty when there is none.
+  curvy.Document.unit: property(get/set)
+    | The unit the document is worked in ('px', 'mm', 'in', ...), saved with the file. Geometry and every script number stay in points; this only changes how the app shows numbers. Not undoable.
+  curvy.Document.unkey_transforms: instancemethod
+    | unkey_transforms(*args, **kwargs) -> object
+    | 
+    | unkey_transforms(self: curvy.Document, nodes: collections.abc.Sequence, mode: str = 'local') -> int
+    | 
+    | Removes the keys key_transforms makes at the current time (the same mode). Returns how many transforms lost one.
+  curvy.Document.vanishing_points: property(get)
+    | The perspective rig's vanishing points as (x, y) pairs, at most three; the first two share the horizon, the third is the vertical one.
+  curvy.Document.work_range: property(get/set)
+    | (first, last) of the frames playback repeats, as far as they lie inside frame_range, or None. Set None to clear it. Not undoable.
+  curvy.Document.zero_transforms: instancemethod
+    | zero_transforms(*args, **kwargs) -> object
+    | 
+    | zero_transforms(self: curvy.Document, items: collections.abc.Iterable, part: str = 'all') -> tuple[int, list[str]]
+    | 
+    | Zeroes part of each item's transform ('all', 'move', 'rotate' or 'scale', which is scale and skew) as it is at the current time, keeping it as the item's offset, so nothing moves on any frame (keys are rewritten and checked). One undo step. Returns (changed, refused): refused lists each item left as it was, with why.
+class curvy.Guide(pybind11_builtins.pybind11_object)
+    | A ruler guide (a copy: edit through the document). `vertical` is True for a line at x = position, False for y = position; position is in points from the page's top left.
+  curvy.Guide.__eq__: instancemethod
+    | __eq__(self: curvy.Guide, arg0: curvy.Guide) -> bool
+  curvy.Guide.__hash__ = None
+  curvy.Guide.__init__: instancemethod
+    | __init__(self: curvy.Guide, vertical: bool, position: typing.SupportsFloat | typing.SupportsIndex) -> None
+  curvy.Guide.__repr__: instancemethod
+    | __repr__(self: curvy.Guide) -> str
+  curvy.Guide._pybind11_conduit_v1_: instancemethod
+  curvy.Guide.position: property(get)
+    | (self: curvy.Guide) -> float
+  curvy.Guide.vertical: property(get)
+    | (self: curvy.Guide) -> bool
+class curvy.Message(pybind11_builtins.pybind11_object)
+    | One entry of the editor's message log (a snapshot).
+  curvy.Message.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.Message.__repr__: instancemethod
+    | __repr__(self: curvy.Message) -> str
+  curvy.Message._pybind11_conduit_v1_: instancemethod
+  curvy.Message.serial: property(get)
+    | (self: curvy.Message) -> int
+  curvy.Message.severity: property(get)
+    | (self: curvy.Message) -> str
+  curvy.Message.source: property(get)
+    | (self: curvy.Message) -> str
+  curvy.Message.text: property(get)
+    | (self: curvy.Message) -> str
+  curvy.Message.time: property(get)
+    | (self: curvy.Message) -> float
+class curvy.Object(pybind11_builtins.pybind11_object)
+    | A layer, a group or a shape object (is_shape). Edits are undo steps of the document.
+  curvy.Object.__eq__: instancemethod
+    | __eq__(*args, **kwargs) -> object
+    | 
+    | __eq__(self: curvy.Object, arg0: curvy.Object) -> bool
+  curvy.Object.__hash__ = None
+  curvy.Object.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.Object.__repr__: instancemethod
+    | __repr__(*args, **kwargs) -> object
+    | 
+    | __repr__(self: curvy.Object) -> str
+  curvy.Object._pybind11_conduit_v1_: instancemethod
+  curvy.Object.add_circle: instancemethod
+    | add_circle(*args, **kwargs) -> object
+    | 
+    | add_circle(self: curvy.Object, cx: typing.SupportsFloat | typing.SupportsIndex, cy: typing.SupportsFloat | typing.SupportsIndex, radius: typing.SupportsFloat | typing.SupportsIndex, fill: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] = (0.0, 0.0, 0.0, 1.0)) -> object
+    | 
+    | Adds a filled circle on top and returns its fill node.
+  curvy.Object.add_ellipse: instancemethod
+    | add_ellipse(*args, **kwargs) -> object
+    | 
+    | add_ellipse(self: curvy.Object, cx: typing.SupportsFloat | typing.SupportsIndex, cy: typing.SupportsFloat | typing.SupportsIndex, rx: typing.SupportsFloat | typing.SupportsIndex, ry: typing.SupportsFloat | typing.SupportsIndex, fill: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = (0.0, 0.0, 0.0, 1.0), stroke: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, stroke_width: typing.SupportsFloat | typing.SupportsIndex = 1.0, rotation: typing.SupportsFloat | typing.SupportsIndex = 0.0, name: str = '') -> object
+    | 
+    | Adds an ellipse as an `ellipse` generator (four cubic arcs). Returns the last node of its chain.
+  curvy.Object.add_group: instancemethod
+    | add_group(*args, **kwargs) -> object
+    | 
+    | add_group(self: curvy.Object, name: str = '') -> object
+  curvy.Object.add_line: instancemethod
+    | add_line(*args, **kwargs) -> object
+    | 
+    | add_line(self: curvy.Object, x1: typing.SupportsFloat | typing.SupportsIndex, y1: typing.SupportsFloat | typing.SupportsIndex, x2: typing.SupportsFloat | typing.SupportsIndex, y2: typing.SupportsFloat | typing.SupportsIndex, stroke: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = (0.0, 0.0, 0.0, 1.0), stroke_width: typing.SupportsFloat | typing.SupportsIndex = 1.0, name: str = '') -> object
+    | 
+    | Adds a straight line from (x1, y1) to (x2, y2) as a `line` generator (its ends stay editable values; its `count` puts more points along it), stroked, never filled. doc.to_path makes its points editable. Returns the last node of its chain.
+  curvy.Object.add_path: instancemethod
+    | add_path(*args, **kwargs) -> object
+    | 
+    | add_path(self: curvy.Object, points: collections.abc.Sequence[tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex]], closed: bool = False, curve: bool = False, fill: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, stroke: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = (0.0, 0.0, 0.0, 1.0), stroke_width: typing.SupportsFloat | typing.SupportsIndex = 1.0, name: str = '') -> object
+    | 
+    | Adds a path through (x, y) points on top and returns the last node of its chain (stroke, else fill, else the points node). With curve=True the points are Bezier control points in SVG order: anchor, out handle, in handle, anchor ... (3n+1 points open, 3n closed). fill and stroke are (r, g, b, a) or None.
+  curvy.Object.add_polygon: instancemethod
+    | add_polygon(*args, **kwargs) -> object
+    | 
+    | add_polygon(self: curvy.Object, cx: typing.SupportsFloat | typing.SupportsIndex, cy: typing.SupportsFloat | typing.SupportsIndex, radius: typing.SupportsFloat | typing.SupportsIndex, sides: typing.SupportsInt | typing.SupportsIndex, rotation: typing.SupportsFloat | typing.SupportsIndex = -90.0, fill: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = (0.0, 0.0, 0.0, 1.0), stroke: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, stroke_width: typing.SupportsFloat | typing.SupportsIndex = 1.0, corner_radius: typing.SupportsFloat | typing.SupportsIndex = 0.0, name: str = '') -> object
+    | 
+    | Adds a regular polygon as a `polygon` generator; rotation is the first vertex's angle in degrees (-90 is straight up; the generator's own `rotation` is this plus 90).
+  curvy.Object.add_rect: instancemethod
+    | add_rect(*args, **kwargs) -> object
+    | 
+    | add_rect(self: curvy.Object, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex, width: typing.SupportsFloat | typing.SupportsIndex, height: typing.SupportsFloat | typing.SupportsIndex, radius: typing.SupportsFloat | typing.SupportsIndex = 0.0, fill: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = (0.0, 0.0, 0.0, 1.0), stroke: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, stroke_width: typing.SupportsFloat | typing.SupportsIndex = 1.0, rotation: typing.SupportsFloat | typing.SupportsIndex = 0.0, name: str = '') -> object
+    | 
+    | Adds a rectangle as a `rect` generator (its values stay editable): x, y its top-left corner, corner radius (clamped to half the shorter side), rotation in degrees about its centre. Returns the last node of its chain.
+  curvy.Object.add_shape: instancemethod
+    | add_shape(*args, **kwargs) -> object
+    | 
+    | add_shape(self: curvy.Object, type: str, fill: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = (0.0, 0.0, 0.0, 1.0), stroke: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, stroke_width: typing.SupportsFloat | typing.SupportsIndex = 1.0, name: str = '', **kwargs) -> object
+    | 
+    | Adds a generator shape of curvy.shape_types() with its parameters as keywords, e.g. add_shape('star', cx=50, cy=50, points=7). One undo step; returns the last node of its chain. RuntimeError for another type or an unknown parameter.
+  curvy.Object.add_star: instancemethod
+    | add_star(*args, **kwargs) -> object
+    | 
+    | add_star(self: curvy.Object, cx: typing.SupportsFloat | typing.SupportsIndex, cy: typing.SupportsFloat | typing.SupportsIndex, outer: typing.SupportsFloat | typing.SupportsIndex, inner: typing.SupportsFloat | typing.SupportsIndex, points: typing.SupportsInt | typing.SupportsIndex = 5, rotation: typing.SupportsFloat | typing.SupportsIndex = -90.0, fill: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = (0.0, 0.0, 0.0, 1.0), stroke: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, stroke_width: typing.SupportsFloat | typing.SupportsIndex = 1.0, corner_radius: typing.SupportsFloat | typing.SupportsIndex = 0.0, name: str = '') -> object
+    | 
+    | Adds a star as a `star` generator; rotation is the first tip's angle in degrees (-90 is straight up).
+  curvy.Object.add_stroke: instancemethod
+    | add_stroke(*args, **kwargs) -> object
+    | 
+    | add_stroke(self: curvy.Object, stroke: curvy::scripting::detail::ScriptStroke, asset: str = '', width: typing.SupportsFloat | typing.SupportsIndex = 2.0, fill: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] = (0.0, 0.0, 0.0, 1.0), name: str = '') -> object
+    | 
+    | Adds a curvy.input.Stroke as a path drawn by a round nib whose width follows the stroke's `w` attribute, and returns the last node of its chain. With `asset` (an input asset's node type, see curvy.input.assets()) the raw samples go through an instance of it in the graph; with none, a stroke that went through curvy.input.process is added as it came out. ValueError for fewer than two samples or an asset that is not installed.
+  curvy.Object.blend: property(get/set)
+    | The blend mode's name, one of curvy.blend_modes() (case does not matter).
+  curvy.Object.group: instancemethod
+    | group(*args, **kwargs) -> object
+    | 
+    | group(self: curvy.Object) -> object
+  curvy.Object.groups: property(get)
+    | The groups directly inside, bottom first.
+  curvy.Object.id: property(get)
+    | (*args, **kwargs) -> object
+  curvy.Object.is_layer: property(get)
+    | (*args, **kwargs) -> object
+  curvy.Object.is_shape: property(get)
+    | A shape object: one shape's chain (its generator, local transform and looks) inside an object of its own.
+  curvy.Object.items: property(get)
+    | Everything directly inside, bottom first, as Object: groups and shape objects (a hand-built bare chain is its last node).
+  curvy.Object.label: property(get/set)
+    | What the Outline, the graph view and the timeline show ('Rectangle 1'); the name when it has none of its own. Setting it renames the object as the Outline does: the name becomes the label made into an identifier, made unique, and expressions follow. One undo step.
+  curvy.Object.locked: property(get/set)
+    | True keeps a click or a marquee on the canvas from picking its shapes; setting it is one undo step.
+  curvy.Object.move_to: instancemethod
+    | move_to(*args, **kwargs) -> object
+    | 
+    | move_to(self: curvy.Object, parent: object, index: typing.SupportsInt | typing.SupportsIndex = 18446744073709551615) -> object
+    | 
+    | Moves a group under another layer or group; the object gets a new id, so keep the returned one.
+  curvy.Object.name: property(get/set)
+    | The node name: an identifier, unique among its siblings, what expressions use.
+  curvy.Object.network: property(get)
+    | The graph inside the object, as a jitnodes network.
+  curvy.Object.node: property(get)
+    | The object's own node in the graph around it, as a jitnodes node; its transform is its parameters tx ty rot sx sy skew px py.
+  curvy.Object.opacity: property(get/set)
+    | 0 to 1; the object's shapes fade together.
+  curvy.Object.remove: instancemethod
+    | remove(*args, **kwargs) -> object
+    | 
+    | remove(self: curvy.Object) -> None
+  curvy.Object.reorder_groups: instancemethod
+    | reorder_groups(*args, **kwargs) -> object
+    | 
+    | reorder_groups(self: curvy.Object, arg0: collections.abc.Sequence) -> None
+  curvy.Object.reset_transform: instancemethod
+    | reset_transform(*args, **kwargs) -> object
+    | 
+    | reset_transform(self: curvy.Object) -> None
+  curvy.Object.rotate: instancemethod
+    | rotate(*args, **kwargs) -> object
+    | 
+    | rotate(self: curvy.Object, degrees: typing.SupportsFloat | typing.SupportsIndex, px: typing.SupportsFloat | typing.SupportsIndex | None = None, py: typing.SupportsFloat | typing.SupportsIndex | None = None) -> None
+    | 
+    | Adds to the rotation. px, py move the pivot (object space), which also moves the result if the object already has a transform.
+  curvy.Object.scale: instancemethod
+    | scale(*args, **kwargs) -> object
+    | 
+    | scale(self: curvy.Object, sx: typing.SupportsFloat | typing.SupportsIndex, sy: typing.SupportsFloat | typing.SupportsIndex | None = None) -> None
+    | 
+    | Multiplies the scale (sy defaults to sx).
+  curvy.Object.set_transform: instancemethod
+    | set_transform(*args, **kwargs) -> object
+    | 
+    | set_transform(self: curvy.Object, **kwargs) -> None
+    | 
+    | Sets the named transform parameters, e.g. set_transform(tx=10, rot=45); the others keep their values. One undo step.
+  curvy.Object.transform: property(get)
+    | The object's transform as a dict: tx ty rot sx sy skew px py (degrees; pivot in the object's space).
+  curvy.Object.translate: instancemethod
+    | translate(*args, **kwargs) -> object
+    | 
+    | translate(self: curvy.Object, dx: typing.SupportsFloat | typing.SupportsIndex, dy: typing.SupportsFloat | typing.SupportsIndex) -> None
+    | 
+    | Moves the whole object by (dx, dy) on top of its current transform.
+  curvy.Object.ungroup: instancemethod
+    | ungroup(*args, **kwargs) -> object
+    | 
+    | ungroup(self: curvy.Object) -> list
+    | 
+    | The group gives way to its items, which keep what they draw (its transform goes into their offsets, an animated one rewrites their values). One undo step. Returns the items (an Object for a shape object or group, a bare chain's last node), bottom first. RuntimeError with the reason when it cannot (an expression would break, an item cannot keep its place).
+  curvy.Object.visible: property(get/set)
+    | False hides it (the object is bypassed, so nothing in it is drawn or picked); setting it is one undo step.
+class curvy.Palette(pybind11_builtins.pybind11_object)
+    | A named list of swatches (a copy: edit through the document).
+  curvy.Palette.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.Palette.__len__: instancemethod
+    | __len__(self: curvy.Palette) -> int
+  curvy.Palette.__repr__: instancemethod
+    | __repr__(self: curvy.Palette) -> str
+  curvy.Palette._pybind11_conduit_v1_: instancemethod
+  curvy.Palette.name: property(get)
+    | (self: curvy.Palette) -> str
+  curvy.Palette.swatches: property(get)
+    | (self: curvy.Palette) -> list[curvy.Swatch]
+class curvy.Selection(pybind11_builtins.pybind11_object)
+    | What is selected in the editor (layers, groups and graph nodes). Changing it is not an undo step.
+  curvy.Selection.__contains__: instancemethod
+    | __contains__(*args, **kwargs) -> object
+    | 
+    | __contains__(self: curvy.Selection, arg0: object) -> bool
+  curvy.Selection.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.Selection.__iter__: instancemethod
+    | __iter__(*args, **kwargs) -> object
+    | 
+    | __iter__(self: curvy.Selection) -> collections.abc.Iterator
+  curvy.Selection.__len__: instancemethod
+    | __len__(*args, **kwargs) -> object
+    | 
+    | __len__(self: curvy.Selection) -> int
+  curvy.Selection.__repr__: instancemethod
+    | __repr__(*args, **kwargs) -> object
+    | 
+    | __repr__(self: curvy.Selection) -> str
+  curvy.Selection._pybind11_conduit_v1_: instancemethod
+  curvy.Selection.active_layer: property(get/set)
+    | The layer new shapes go into (the Outline panel shows it amber), or None. Selecting something makes its layer active.
+  curvy.Selection.add: instancemethod
+    | add(*args, **kwargs) -> object
+    | 
+    | add(self: curvy.Selection, arg0: object) -> bool
+  curvy.Selection.clear: instancemethod
+    | clear(*args, **kwargs) -> object
+    | 
+    | clear(self: curvy.Selection) -> bool
+  curvy.Selection.dimensions: instancemethod
+    | dimensions(*args, **kwargs) -> object
+    | 
+    | dimensions(self: curvy.Selection) -> list[curvy.Dimension]
+    | 
+    | The measurements of the selection: width and height of its box, a circle's radius, a curve's length (the numbers the canvas labels).
+  curvy.Selection.enter_group: instancemethod
+    | enter_group(*args, **kwargs) -> object
+    | 
+    | enter_group(self: curvy.Selection, arg0: object) -> bool
+    | 
+    | Edits inside this group, as a double-click on the canvas does; False for a layer or a non-group.
+  curvy.Selection.exit_group: instancemethod
+    | exit_group(*args, **kwargs) -> object
+    | 
+    | exit_group(self: curvy.Selection) -> bool
+    | 
+    | Goes up one level and selects the group that was left; False at the top level.
+  curvy.Selection.exit_to: instancemethod
+    | exit_to(*args, **kwargs) -> object
+    | 
+    | exit_to(self: curvy.Selection, level: object = None) -> bool
+    | 
+    | Goes up to a level of isolation_path (a layer or None: the top level) and selects the group that was left; False when it is not above the isolated group.
+  curvy.Selection.fill: property(get)
+    | (*args, **kwargs) -> object
+  curvy.Selection.isolation: property(get)
+    | The group being edited (the canvas dims the rest), or None at the top level.
+  curvy.Selection.isolation_path: property(get)
+    | The layer and groups around the isolated group, outermost first, ending with it; [] at the top level.
+  curvy.Selection.items: property(get)
+    | The selected objects and nodes, in selection order.
+  curvy.Selection.layer: property(get)
+    | (*args, **kwargs) -> object
+  curvy.Selection.object: property(get)
+    | The layer or group the primary belongs to, or None.
+  curvy.Selection.pivots: instancemethod
+    | pivots(*args, **kwargs) -> object
+    | 
+    | pivots(self: curvy.Selection) -> list
+    | 
+    | The pivots of the selection the canvas marks, as (level, x, y) tuples in points: level is 'shape' (the shape's own transform) or 'object' (its layer or group).
+  curvy.Selection.primary: property(get)
+    | The one the panels show, or None.
+  curvy.Selection.remove: instancemethod
+    | remove(*args, **kwargs) -> object
+    | 
+    | remove(self: curvy.Selection, arg0: object) -> bool
+  curvy.Selection.replace: instancemethod
+    | replace(*args, **kwargs) -> object
+    | 
+    | replace(self: curvy.Selection, arg0: collections.abc.Sequence) -> bool
+    | 
+    | Selects exactly these; the last becomes the primary.
+  curvy.Selection.reveal: instancemethod
+    | reveal(*args, **kwargs) -> object
+    | 
+    | reveal(self: curvy.Selection, arg0: object) -> bool
+    | 
+    | Selects the node and edits inside the group around it (the top level when it sits in a layer), so it can be picked on the canvas.
+  curvy.Selection.set: instancemethod
+    | set(*args, **kwargs) -> object
+    | 
+    | set(self: curvy.Selection, arg0: object) -> bool
+    | 
+    | Selects just this one.
+  curvy.Selection.shape: property(get)
+    | (*args, **kwargs) -> object
+  curvy.Selection.step_up: instancemethod
+    | step_up(*args, **kwargs) -> object
+    | 
+    | step_up(self: curvy.Selection) -> bool
+    | 
+    | Selects the group or layer around the primary; False at the top level.
+  curvy.Selection.stroke: property(get)
+    | (*args, **kwargs) -> object
+  curvy.Selection.toggle: instancemethod
+    | toggle(*args, **kwargs) -> object
+    | 
+    | toggle(self: curvy.Selection, arg0: object) -> bool
+  curvy.Selection.transform_mode: property(get/set)
+    | What the Select tool's drags, the Transform panel's active page, the dimensions and K change: 'local' (a shape's local transform) or 'object' (the shape object's own transform). The editor's, shared with the canvas (` switches it).
+class curvy.SnapOptions(pybind11_builtins.pybind11_object)
+    | Which snaps are on (a copy: assign it back to `doc.snap_options`). `enabled` is the master switch; points (corners, midpoints, centres), edges, crossings, guides, line_up and perspective switch one kind each. All default to True.
+  curvy.SnapOptions.__init__: instancemethod
+    | __init__(self: curvy.SnapOptions) -> None
+  curvy.SnapOptions.__repr__: instancemethod
+    | __repr__(self: curvy.SnapOptions) -> str
+  curvy.SnapOptions._pybind11_conduit_v1_: instancemethod
+  curvy.SnapOptions.crossings: property(get/set)
+    | (self: curvy.SnapOptions) -> bool
+  curvy.SnapOptions.edges: property(get/set)
+    | (self: curvy.SnapOptions) -> bool
+  curvy.SnapOptions.enabled: property(get/set)
+    | (self: curvy.SnapOptions) -> bool
+  curvy.SnapOptions.guides: property(get/set)
+    | (self: curvy.SnapOptions) -> bool
+  curvy.SnapOptions.line_up: property(get/set)
+    | (self: curvy.SnapOptions) -> bool
+  curvy.SnapOptions.perspective: property(get/set)
+    | (self: curvy.SnapOptions) -> bool
+  curvy.SnapOptions.points: property(get/set)
+    | (self: curvy.SnapOptions) -> bool
+class curvy.Swatch(pybind11_builtins.pybind11_object)
+    | A colour (red, green, blue, alpha in 0..1) with an optional name. Changing one changes a copy only; use the document's swatch calls to edit a palette.
+  curvy.Swatch.__init__: instancemethod
+    | __init__(self: curvy.Swatch, r: typing.SupportsFloat | typing.SupportsIndex, g: typing.SupportsFloat | typing.SupportsIndex, b: typing.SupportsFloat | typing.SupportsIndex, a: typing.SupportsFloat | typing.SupportsIndex = 1.0, name: str = '') -> None
+  curvy.Swatch.__repr__: instancemethod
+    | __repr__(self: curvy.Swatch) -> str
+  curvy.Swatch._pybind11_conduit_v1_: instancemethod
+  curvy.Swatch.a: property(get/set)
+    | (self: curvy.Swatch) -> float
+  curvy.Swatch.b: property(get/set)
+    | (self: curvy.Swatch) -> float
+  curvy.Swatch.g: property(get/set)
+    | (self: curvy.Swatch) -> float
+  curvy.Swatch.link: property(get)
+    | (self: curvy.Swatch) -> int
+  curvy.Swatch.name: property(get/set)
+    | (self: curvy.Swatch) -> str
+  curvy.Swatch.r: property(get/set)
+    | (self: curvy.Swatch) -> float
+class curvy.Task(pybind11_builtins.pybind11_object)
+    | One background task of the editor, such as a render to disk (a snapshot).
+  curvy.Task.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.Task.__repr__: instancemethod
+    | __repr__(self: curvy.Task) -> str
+  curvy.Task._pybind11_conduit_v1_: instancemethod
+  curvy.Task.fraction: property(get)
+    | (self: curvy.Task) -> float
+  curvy.Task.id: property(get)
+    | (self: curvy.Task) -> int
+  curvy.Task.kind: property(get)
+    | (self: curvy.Task) -> str
+  curvy.Task.label: property(get)
+    | (self: curvy.Task) -> str
+  curvy.Task.message: property(get)
+    | (self: curvy.Task) -> str
+  curvy.Task.state: property(get)
+    | (self: curvy.Task) -> str
+class curvy.TraceImage(pybind11_builtins.pybind11_object)
+    | A reference picture on the trace layer, linked by file path (a copy: edit it, then store it with set_trace_image). x, y, width and height are its box in points from the page's top left; opacity runs 0 to 1.
+  curvy.TraceImage.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.TraceImage.__repr__: instancemethod
+    | __repr__(self: curvy.TraceImage) -> str
+  curvy.TraceImage._pybind11_conduit_v1_: instancemethod
+  curvy.TraceImage.height: property(get/set)
+    | (self: curvy.TraceImage) -> float
+  curvy.TraceImage.loaded: property(get)
+    | False while the linked file is missing or unreadable (the picture then shows as a crossed box).
+  curvy.TraceImage.opacity: property(get/set)
+    | (self: curvy.TraceImage) -> float
+  curvy.TraceImage.path: property(get)
+    | (self: curvy.TraceImage) -> str
+  curvy.TraceImage.pixel_height: property(get)
+    | (self: curvy.TraceImage) -> int
+  curvy.TraceImage.pixel_width: property(get)
+    | (self: curvy.TraceImage) -> int
+  curvy.TraceImage.visible: property(get/set)
+    | (self: curvy.TraceImage) -> bool
+  curvy.TraceImage.width: property(get/set)
+    | (self: curvy.TraceImage) -> float
+  curvy.TraceImage.x: property(get/set)
+    | (self: curvy.TraceImage) -> float
+  curvy.TraceImage.y: property(get/set)
+    | (self: curvy.TraceImage) -> float
+class curvy.TraceItem(pybind11_builtins.pybind11_object)
+    | A guide shape on the trace layer (a copy: edit through the document). Kinds 'rect' and 'ellipse' (x, y the top left corner of the box, width and height its size), 'polyline', 'curve' and 'arc' (points and closed; x, y, width, height are its bounding box) and 'line' (x, y its start, width and height the vector to its end; see end_x, end_y), in points from the page's top left.
+  curvy.TraceItem.__eq__: instancemethod
+    | __eq__(self: curvy.TraceItem, arg0: curvy.TraceItem) -> bool
+  curvy.TraceItem.__hash__ = None
+  curvy.TraceItem.__init__: instancemethod
+    | __init__(self: curvy.TraceItem, x1: typing.SupportsFloat | typing.SupportsIndex, y1: typing.SupportsFloat | typing.SupportsIndex, x2: typing.SupportsFloat | typing.SupportsIndex, y2: typing.SupportsFloat | typing.SupportsIndex) -> None
+    | 
+    | A rectangle between two opposite corners.
+  curvy.TraceItem.__repr__: instancemethod
+    | __repr__(self: curvy.TraceItem) -> str
+  curvy.TraceItem._pybind11_conduit_v1_: instancemethod
+  curvy.TraceItem.arc: staticmethod
+    | Convert a function to be a static method.
+    | 
+    | A static method does not receive an implicit first argument.
+    | To declare a static method, use this idiom:
+    | 
+    |      class C:
+    |          @staticmethod
+    |          def f(arg1, arg2, argN):
+    |              ...
+    | 
+    | It can be called either on the class (e.g. C.f()) or on an instance
+    | (e.g. C().f()). Both the class and the instance are ignored, and
+    | neither is passed implicitly as the first argument to the method.
+    | 
+    | Static methods in Python are similar to those found in Java or C++.
+    | For a more advanced concept, see the classmethod builtin.
+  curvy.TraceItem.arc_from_centre: staticmethod
+    | Convert a function to be a static method.
+    | 
+    | A static method does not receive an implicit first argument.
+    | To declare a static method, use this idiom:
+    | 
+    |      class C:
+    |          @staticmethod
+    |          def f(arg1, arg2, argN):
+    |              ...
+    | 
+    | It can be called either on the class (e.g. C.f()) or on an instance
+    | (e.g. C().f()). Both the class and the instance are ignored, and
+    | neither is passed implicitly as the first argument to the method.
+    | 
+    | Static methods in Python are similar to those found in Java or C++.
+    | For a more advanced concept, see the classmethod builtin.
+  curvy.TraceItem.closed: property(get)
+    | (arg0: curvy.TraceItem) -> bool
+  curvy.TraceItem.curve: staticmethod
+    | Convert a function to be a static method.
+    | 
+    | A static method does not receive an implicit first argument.
+    | To declare a static method, use this idiom:
+    | 
+    |      class C:
+    |          @staticmethod
+    |          def f(arg1, arg2, argN):
+    |              ...
+    | 
+    | It can be called either on the class (e.g. C.f()) or on an instance
+    | (e.g. C().f()). Both the class and the instance are ignored, and
+    | neither is passed implicitly as the first argument to the method.
+    | 
+    | Static methods in Python are similar to those found in Java or C++.
+    | For a more advanced concept, see the classmethod builtin.
+  curvy.TraceItem.ellipse: staticmethod
+    | Convert a function to be a static method.
+    | 
+    | A static method does not receive an implicit first argument.
+    | To declare a static method, use this idiom:
+    | 
+    |      class C:
+    |          @staticmethod
+    |          def f(arg1, arg2, argN):
+    |              ...
+    | 
+    | It can be called either on the class (e.g. C.f()) or on an instance
+    | (e.g. C().f()). Both the class and the instance are ignored, and
+    | neither is passed implicitly as the first argument to the method.
+    | 
+    | Static methods in Python are similar to those found in Java or C++.
+    | For a more advanced concept, see the classmethod builtin.
+  curvy.TraceItem.end_x: property(get)
+    | (arg0: curvy.TraceItem) -> float
+  curvy.TraceItem.end_y: property(get)
+    | (arg0: curvy.TraceItem) -> float
+  curvy.TraceItem.figures: instancemethod
+    | figures(self: curvy.TraceItem) -> list[tuple[str, float]]
+    | 
+    | The shape's measurements as (name, value) pairs: lengths in points, angles ('angle', 'sweep') in degrees. rect/ellipse: width, height; line: length, angle; arc: radius, sweep, length; polyline: length1, length2, ...; curve: length.
+  curvy.TraceItem.height: property(get)
+    | (self: curvy.TraceItem) -> float
+  curvy.TraceItem.kind: property(get)
+    | (arg0: curvy.TraceItem) -> str
+  curvy.TraceItem.line: staticmethod
+    | Convert a function to be a static method.
+    | 
+    | A static method does not receive an implicit first argument.
+    | To declare a static method, use this idiom:
+    | 
+    |      class C:
+    |          @staticmethod
+    |          def f(arg1, arg2, argN):
+    |              ...
+    | 
+    | It can be called either on the class (e.g. C.f()) or on an instance
+    | (e.g. C().f()). Both the class and the instance are ignored, and
+    | neither is passed implicitly as the first argument to the method.
+    | 
+    | Static methods in Python are similar to those found in Java or C++.
+    | For a more advanced concept, see the classmethod builtin.
+  curvy.TraceItem.points: property(get)
+    | (arg0: curvy.TraceItem) -> list[tuple[float, float]]
+  curvy.TraceItem.polyline: staticmethod
+    | Convert a function to be a static method.
+    | 
+    | A static method does not receive an implicit first argument.
+    | To declare a static method, use this idiom:
+    | 
+    |      class C:
+    |          @staticmethod
+    |          def f(arg1, arg2, argN):
+    |              ...
+    | 
+    | It can be called either on the class (e.g. C.f()) or on an instance
+    | (e.g. C().f()). Both the class and the instance are ignored, and
+    | neither is passed implicitly as the first argument to the method.
+    | 
+    | Static methods in Python are similar to those found in Java or C++.
+    | For a more advanced concept, see the classmethod builtin.
+  curvy.TraceItem.width: property(get)
+    | (self: curvy.TraceItem) -> float
+  curvy.TraceItem.with_figure: instancemethod
+    | with_figure(self: curvy.TraceItem, name: str, value: typing.SupportsFloat | typing.SupportsIndex) -> curvy.TraceItem
+    | 
+    | A copy with one measurement set (see figures; the rules are in docs/trace-layer.md). Raises when the figure is read-only, unknown or the value does not fit; store the result with set_trace_item.
+  curvy.TraceItem.x: property(get)
+    | (self: curvy.TraceItem) -> float
+  curvy.TraceItem.y: property(get)
+    | (self: curvy.TraceItem) -> float
+class curvy.Transaction(pybind11_builtins.pybind11_object)
+    | Returned by Document.transaction(); use it in a with statement.
+  curvy.Transaction.__enter__: instancemethod
+    | __enter__(*args, **kwargs) -> object
+    | 
+    | __enter__(self: object) -> object
+  curvy.Transaction.__exit__: instancemethod
+    | __exit__(*args, **kwargs) -> object
+    | 
+    | __exit__(self: curvy.Transaction, arg0: object, arg1: object, arg2: object) -> bool
+  curvy.Transaction.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.Transaction._pybind11_conduit_v1_: instancemethod
+class curvy._Output(pybind11_builtins.pybind11_object)
+  curvy._Output.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy._Output._pybind11_conduit_v1_: instancemethod
+  curvy._Output.flush: instancemethod
+    | flush(self: curvy._Output) -> None
+  curvy._Output.isatty: instancemethod
+    | isatty(self: curvy._Output) -> bool
+  curvy._Output.write: instancemethod
+    | write(self: curvy._Output, arg0: str) -> int
+curvy.blend_modes: builtin_function_or_method
+    | blend_modes() -> list[str]
+    | 
+    | The blend modes an object offers, as names (Normal first).
+curvy.check_wrangle: builtin_function_or_method
+    | check_wrangle(code: str) -> object
+    | 
+    | Compiles wrangle code without running it: None when it parses, else (line, column, message), 1-based. What the Node panel's Code editor shows.
+curvy.from_points: builtin_function_or_method
+    | from_points(points: typing.SupportsFloat | typing.SupportsIndex, unit: str, ppi: typing.SupportsFloat | typing.SupportsIndex = 72.0) -> float
+    | 
+    | The inverse of to_points.
+curvy.log: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.messages: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.node_description: builtin_function_or_method
+    | node_description(type: str) -> str
+    | 
+    | The node type's one-line description, as the node browser shows it ('' when it has none).
+curvy.node_info: builtin_function_or_method
+    | node_info(type: str) -> dict
+    | 
+    | What the node browser shows about a type, as a dict: type, description, icon (an icon name, SVG text or ''), author, version, created and modified ('YYYY-MM-DD' or ''), tags (a list) and help. An asset's come from its definition.
+curvy.node_types: builtin_function_or_method
+    | node_types() -> list
+    | 
+    | Every node type doc.add_node takes, assets included, by name: dicts with type, description (one line) and asset (True for an installed asset). The editor's Add node commands are node.add.<type>.
+curvy.progress: builtin_function_or_method
+    | progress(fraction: typing.SupportsFloat | typing.SupportsIndex, message: str = '') -> None
+    | 
+    | Reports how far the script is (0..1, or negative for unknown) and what it is doing; the console panel shows it while the script runs.
+curvy.set_ui_text_size: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.shape_types: builtin_function_or_method
+    | shape_types() -> list[str]
+    | 
+    | The generator types Object.add_shape makes: rect, ellipse, polygon, star, circle, line.
+curvy.tasks: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.to_points: builtin_function_or_method
+    | to_points(value: typing.SupportsFloat | typing.SupportsIndex, unit: str, ppi: typing.SupportsFloat | typing.SupportsIndex = 72.0) -> float
+    | 
+    | A length in 'px', 'pt', 'mm', 'cm', 'in', 'pc', 'm', 'ft' or 'dip' as points (1/72 in), the unit geometry is stored in. 'px' needs the ppi.
+curvy.ui_text_size: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.wrangle_functions: builtin_function_or_method
+    | wrangle_functions() -> list[tuple[str, int]]
+    | 
+    | The functions the wrangle language has, as (name, number of arguments).
+module curvy.commands
+    | The editor's commands (the things its rings, menus and keys run) and their keyboard shortcuts.
+class curvy.commands.Command(pybind11_builtins.pybind11_object)
+    | One editor command (a snapshot). `id` is its stable name ('tool.traceArc'), `shortcuts` maps a context to its key names.
+  curvy.commands.Command.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.commands.Command.__repr__: instancemethod
+    | __repr__(self: curvy.commands.Command) -> str
+  curvy.commands.Command._pybind11_conduit_v1_: instancemethod
+  curvy.commands.Command.category: property(get)
+    | (self: curvy.commands.Command) -> str
+  curvy.commands.Command.checked: property(get)
+    | For a switch (Snapping on / off), whether it is on now: a ring shows it green with a tick. None for a command that is not a switch.
+  curvy.commands.Command.enabled: property(get)
+    | (self: curvy.commands.Command) -> bool
+  curvy.commands.Command.id: property(get)
+    | (self: curvy.commands.Command) -> str
+  curvy.commands.Command.label: property(get)
+    | What a ring slot running this command shows now, when the command reports it (the timeline's Curves / Keys); '' when it does not.
+  curvy.commands.Command.shortcuts: property(get)
+    | (self: curvy.commands.Command) -> dict[str, list[str]]
+  curvy.commands.Command.title: property(get)
+    | (self: curvy.commands.Command) -> str
+curvy.commands._callbacks: dict
+    | dict() -> new empty dictionary
+    | dict(mapping) -> new dictionary initialized from a mapping object's
+    |     (key, value) pairs
+    | dict(iterable) -> new dictionary initialized as if via:
+    |     d = {}
+    |     for k, v in iterable:
+    |         d[k] = v
+    | dict(**kwargs) -> new dictionary initialized with the name=value pairs
+    |     in the keyword argument list.  For example:  dict(one=1, two=2)
+curvy.commands._invoke: builtin_function_or_method
+    | _invoke(id: str, doc: object) -> None
+    | 
+    | Used by the editor to run a registered command's callback.
+curvy.commands.contexts: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.commands.get: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.commands.list: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.commands.register: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.commands.reset: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.commands.run: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.commands.set_shortcut: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.commands.shortcut: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.commands.unregister: builtin_function_or_method
+    | (*args, **kwargs) -> object
+module curvy.input
+    | Pen and mouse strokes with their input attributes, and the input assets that turn them into the points a shape is made from.
+class curvy.input.InputAsset(pybind11_builtins.pybind11_object)
+    | One installed input asset (a copy). `name` is its node type; pass it to process() or Object.add_stroke().
+  curvy.input.InputAsset.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.input.InputAsset.__repr__: instancemethod
+    | __repr__(self: curvy.input.InputAsset) -> str
+  curvy.input.InputAsset._pybind11_conduit_v1_: instancemethod
+  curvy.input.InputAsset.label: property(get)
+    | (self: curvy.input.InputAsset) -> str
+  curvy.input.InputAsset.name: property(get)
+    | (self: curvy.input.InputAsset) -> str
+  curvy.input.InputAsset.source: property(get)
+    | (self: curvy.input.InputAsset) -> str
+  curvy.input.InputAsset.version: property(get)
+    | (self: curvy.input.InputAsset) -> int
+class curvy.input.Stroke(pybind11_builtins.pybind11_object)
+    | The samples of one stroke (a copy that touches no document), and, after process(), what an input asset made of it. attributes() gives every point attribute as a NumPy float32 array: x, y, t (seconds from the start), s (arc length), pressure, w (width profile), tiltX, tiltY, twist, vx, vy, speed, ax, ay, accel, heading, and whatever an asset added.
+  curvy.input.Stroke.__init__: instancemethod
+    | __init__(self: curvy.input.Stroke) -> None
+  curvy.input.Stroke.__len__: instancemethod
+    | __len__(self: curvy.input.Stroke) -> int
+  curvy.input.Stroke.__repr__: instancemethod
+    | __repr__(self: curvy.input.Stroke) -> str
+  curvy.input.Stroke._pybind11_conduit_v1_: instancemethod
+  curvy.input.Stroke.attributes: instancemethod
+    | attributes(self: curvy.input.Stroke) -> dict
+    | 
+    | Every point attribute as {name: float32 array}. Needs NumPy.
+  curvy.input.Stroke.duration: property(get)
+    | Seconds from the first sample to the last.
+  curvy.input.Stroke.from_arrays: staticmethod
+    | Convert a function to be a static method.
+    | 
+    | A static method does not receive an implicit first argument.
+    | To declare a static method, use this idiom:
+    | 
+    |      class C:
+    |          @staticmethod
+    |          def f(arg1, arg2, argN):
+    |              ...
+    | 
+    | It can be called either on the class (e.g. C.f()) or on an instance
+    | (e.g. C().f()). Both the class and the instance are ignored, and
+    | neither is passed implicitly as the first argument to the method.
+    | 
+    | Static methods in Python are similar to those found in Java or C++.
+    | For a more advanced concept, see the classmethod builtin.
+  curvy.input.Stroke.length: property(get)
+    | Length of the polyline through the samples, in points.
+  curvy.input.Stroke.pen: property(get)
+    | True when any sample came from a pen.
+  curvy.input.Stroke.processed: property(get)
+    | True after process(): attributes() then describes the asset's output instead of the raw samples.
+curvy.input.assets: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.input.attributes: builtin_function_or_method
+    | attributes() -> list[tuple[str, str, str]]
+    | 
+    | The attributes a recorded stroke carries, as (name, unit, description).
+curvy.input.process: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.input.test_stroke: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.input.test_strokes: builtin_function_or_method
+    | (*args, **kwargs) -> object
+module curvy.input.library
+    | The user's input asset library folder: copy and restore assets. Publishing a subnet and reverting one are doc.assets.publish_input and revert_input.
+curvy.input.library.duplicate: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.input.library.folder: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.input.library.restore_default: builtin_function_or_method
+    | (*args, **kwargs) -> object
+module curvy.rings
+    | The editor's ring menus: the shipped rings with your changes on top. Changes are saved in rings.json5 next to the settings.
+class curvy.rings.Ring(pybind11_builtins.pybind11_object)
+    | One ring menu (a snapshot). `id` is also the command that opens it ('ring.create'); `slots` lists its slots clockwise from the top, a gap as None; `overridden` is True when you changed it.
+  curvy.rings.Ring.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.rings.Ring.__repr__: instancemethod
+    | __repr__(self: curvy.rings.Ring) -> str
+  curvy.rings.Ring._pybind11_conduit_v1_: instancemethod
+  curvy.rings.Ring.bottom_slot: property(get)
+    | The slot turned to the bottom; -1 leaves slot 0 at the top.
+  curvy.rings.Ring.caption: property(get)
+    | What the hub's '...' says it opens.
+  curvy.rings.Ring.dynamic: property(get)
+    | 'assets' for a ring whose slots the editor adds each time it opens (the installed assets, recent first), else ''.
+  curvy.rings.Ring.hub: property(get)
+    | The command tapping the hub runs.
+  curvy.rings.Ring.id: property(get)
+    | (self: curvy.rings.Ring) -> str
+  curvy.rings.Ring.open_at: property(get)
+    | 'pointer', or 'parent': where the ring that opened it opened.
+  curvy.rings.Ring.overridden: property(get)
+    | (self: curvy.rings.Ring) -> bool
+  curvy.rings.Ring.slots: property(get)
+    | (self: curvy.rings.Ring) -> list
+  curvy.rings.Ring.title: property(get)
+    | The hub's name; '{node}' and '{timeline}' are filled in when the ring opens.
+  curvy.rings.Ring.user: property(get)
+    | True for a ring of your own (add_ring), False for one the editor ships.
+class curvy.rings.Slot(pybind11_builtins.pybind11_object)
+    | One slot of a ring (a snapshot): its label, key (one capital letter or digit, '' for none), command and option-box command.
+  curvy.rings.Slot.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.rings.Slot.__repr__: instancemethod
+    | __repr__(self: curvy.rings.Slot) -> str
+  curvy.rings.Slot._pybind11_conduit_v1_: instancemethod
+  curvy.rings.Slot.command: property(get)
+    | (self: curvy.rings.Slot) -> str
+  curvy.rings.Slot.key: property(get)
+    | (self: curvy.rings.Slot) -> str
+  curvy.rings.Slot.label: property(get)
+    | (self: curvy.rings.Slot) -> str
+  curvy.rings.Slot.options: property(get)
+    | (self: curvy.rings.Slot) -> str
+curvy.rings.add_ring: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.rings.contexts: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.rings.differences: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.rings.export_file: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.rings.get: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.rings.import_file: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.rings.list: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.rings.problems: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.rings.remove_ring: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.rings.reset: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.rings.reset_all: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.rings.reset_context: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.rings.set_context: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.rings.set_ring: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.rings.set_slot: builtin_function_or_method
+    | (*args, **kwargs) -> object
+module curvy.scrubs
+    | The scrub keys per node type: the letters a shape's chip shows and the keys held to scrub a value. The shipped entries with your changes on top; changes are saved in scrubs.json5 next to the settings. A shape's own scrub: tags come first and are not listed here.
+class curvy.scrubs.Entry(pybind11_builtins.pybind11_object)
+    | One scrub entry of a node type (a snapshot). `id` names it in set_entry: the parameter, or '<group>_<channel>' for a colour channel. A field that is None is left to the parameter's tags.
+  curvy.scrubs.Entry.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.scrubs.Entry.__repr__: instancemethod
+    | __repr__(self: curvy.scrubs.Entry) -> str
+  curvy.scrubs.Entry._pybind11_conduit_v1_: instancemethod
+  curvy.scrubs.Entry.channel: property(get)
+    | 'hue', 'saturation' or 'brightness' on a colour group; '' on a parameter.
+  curvy.scrubs.Entry.digits: property(get)
+    | (self: curvy.scrubs.Entry) -> int | None
+  curvy.scrubs.Entry.high: property(get)
+    | (self: curvy.scrubs.Entry) -> float | None
+  curvy.scrubs.Entry.id: property(get)
+    | (self: curvy.scrubs.Entry) -> str
+  curvy.scrubs.Entry.key: property(get)
+    | One capital letter or digit; '' when the entry offers no key.
+  curvy.scrubs.Entry.low: property(get)
+    | (self: curvy.scrubs.Entry) -> float | None
+  curvy.scrubs.Entry.name: property(get)
+    | (self: curvy.scrubs.Entry) -> str | None
+  curvy.scrubs.Entry.overridden: property(get)
+    | True when you changed this entry.
+  curvy.scrubs.Entry.param: property(get)
+    | The parameter, or the colour group.
+  curvy.scrubs.Entry.part: property(get)
+    | 'outline', 'fill' or 'both'; '' leaves it to the node (a stroke the outline, a fill the fill).
+  curvy.scrubs.Entry.rate: property(get)
+    | Stored value per pixel of travel.
+  curvy.scrubs.Entry.scale: property(get)
+    | What the shown value is the stored one times (100 shows 0..1 as %).
+  curvy.scrubs.Entry.snaps: property(get)
+    | The values Shift snaps to, stored values.
+  curvy.scrubs.Entry.unit: property(get)
+    | (self: curvy.scrubs.Entry) -> str | None
+curvy.scrubs.available: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.scrubs.differences: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.scrubs.entries: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.scrubs.export_file: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.scrubs.import_file: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.scrubs.move_entry: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.scrubs.problems: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.scrubs.remove_entry: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.scrubs.reset: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.scrubs.reset_all: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.scrubs.set_entry: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.scrubs.types: builtin_function_or_method
+    | (*args, **kwargs) -> object
+module curvy.timeline
+    | The editor's timeline: its rows and the keys picked in it.
+class curvy.timeline.Row(pybind11_builtins.pybind11_object)
+    | One row of the timeline (a snapshot).
+  curvy.timeline.Row.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.timeline.Row.__repr__: instancemethod
+    | __repr__(self: curvy.timeline.Row) -> str
+  curvy.timeline.Row._pybind11_conduit_v1_: instancemethod
+  curvy.timeline.Row.depth: property(get)
+    | (self: curvy.timeline.Row) -> int
+  curvy.timeline.Row.expression: property(get)
+    | (self: curvy.timeline.Row) -> str
+  curvy.timeline.Row.frames: property(get)
+    | The frames that hold a key (summary rows: every key under the row).
+  curvy.timeline.Row.kind: property(get)
+    | 'document', 'layer', 'group', 'param', 'weights' (the Layer weights group) or 'weight' (a layer's keyed weight; `layer` says which).
+  curvy.timeline.Row.label: property(get)
+    | (self: curvy.timeline.Row) -> str
+  curvy.timeline.Row.layer: property(get)
+    | The animation layer whose keys a parameter row shows (its id; 0 the base).
+  curvy.timeline.Row.layer_colour: property(get)
+    | The animation layer's colour (0xRRGGBB) its keys and tag are drawn in; 0 on the base.
+  curvy.timeline.Row.muted: property(get)
+    | The row's animation layer is muted (the row is drawn dimmed).
+  curvy.timeline.Row.node: property(get)
+    | A parameter row's node (a node handle), else None.
+  curvy.timeline.Row.object: property(get)
+    | The layer or group (a node handle); None for the document.
+  curvy.timeline.Row.open: property(get)
+    | (self: curvy.timeline.Row) -> bool
+  curvy.timeline.Row.param: property(get)
+    | (self: curvy.timeline.Row) -> str
+  curvy.timeline.Row.stepped: property(get)
+    | Every key holds its value: the row is drawn as exposure cells.
+curvy.timeline.copy_keys: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.curve_shown: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.edited_curve: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.fit_curves: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.full_view: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.mode: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.normalised: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.paste_keys: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.pinned: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.rows: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.scope: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.select_keys: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.selected_keys: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.set_curve_shown: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.set_edited_curve: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.set_full_view: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.set_mode: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.set_normalised: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.set_open: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.set_pinned: builtin_function_or_method
+    | (*args, **kwargs) -> object
+curvy.timeline.set_scope: builtin_function_or_method
+    | (*args, **kwargs) -> object
