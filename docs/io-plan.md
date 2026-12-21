@@ -116,7 +116,8 @@ sets all the metadata at once, without an undo step, for a reader. Tests: `tests
   read, CSS selectors not read (descendant, attribute, pseudo, at-rules) and blend modes curvy lacks.
 
 Not done from the plan below: v1 had no test SVGs to carry over, and no real Illustrator or Figma exports were added (only files made for
-the test). The v1 reading code in `attic/v1-io/src/io/svg/sketchsvg.cpp` is still there, waiting on the owner (see the FF-04 notes).
+the test). The v1 reading code was deleted from `attic/v1-io/src/io/svg/sketchsvg.cpp` (2117 lines: the XML and CSS reader, the
+syntax, the v1 mapping and v1's readers of its own data-* attributes) and `documentFromSvg` from its header; the writer is left for IO-4b.
 
 - `src/io/svg/`: `SvgFormat : FileFormat, Importer, Exporter`. Port the XML reader, path syntax (all commands, arcs to cubics), transforms,
   colours (named, hex, rgb(), hsl(), currentColor), `<style>` rules (type, class, id selectors) and `<use>` from v1; write the mapping new:
