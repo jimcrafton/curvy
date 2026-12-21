@@ -61,6 +61,8 @@ namespace curvy {
                     {"colour", "colour that could not be read", "colours that could not be read", "left out"},
                     {"transform", "transform with an error", "transforms with an error", "read up to the error"},
                     {"path", "path with an error in its data", "paths with an error in their data", "drawn up to the error"},
+                    {"stretch", "viewBox stretched unevenly (preserveAspectRatio=\"none\")", "viewBoxes stretched unevenly",
+                     "kept as the top layers' transform"},
                     {"flat", "element whose transform flattens it", "elements whose transform flattens them", "skipped"},
                     {"use", "<use> whose target is missing or refers back to itself", "<use> elements whose target is missing or refers back to itself",
                      "skipped"},
@@ -445,6 +447,7 @@ namespace curvy {
                 const jitnodes::GraphSnapshot before = document_.snapshotGraph();
                 try {
                     readTopLevel(*root);
+                    wireAll();
                 } catch (...) {
                     document_.restoreGraph(before);
                     throw;
@@ -509,6 +512,45 @@ namespace curvy {
                 root_ = viewportMatrix(root, w, h).then(Matrix2D::scaling(svg::kPointsPerPixel));
                 width = w * svg::kPointsPerPixel;
                 height = h * svg::kPointsPerPixel;
+                if (root_.isTranslateScale()) {
+                    units_ = root_;
+                    unitsInverse_ = root_.inverse();
+                } else {
+                    tally_.add("stretch");
+                }
+            }
+
+            // An object's transform as written: conjugated into points when the units are converted, so it acts on point coordinates the
+            // way `own` acts on user units.
+            Matrix2D objectMatrix(const Matrix2D& own) const {
+                return units_ ? unitsInverse_.then(own).then(*units_) : own;
+            }
+
+            BLPoint toPoints(double x, double y) const {
+                if (!units_) {
+                    return BLPoint(x, y);
+                }
+                const auto [px, py] = units_->apply(x, y);
+                return BLPoint(px, py);
+            }
+
+            double toPoints(double length) const {
+                return units_ ? length * units_->a : length;
+            }
+
+
+            // The objects made for each merge, in stacking order; wired once, at the end, by wireAll.
+            void queueWire(Network& net, NodeId merge, NodeId object) {
+                wires_[{&net, merge}].push_back(object);
+            }
+
+            void wireAll() {
+                for (const auto& [where, objects] : wires_) {
+                    std::vector<NodeId> order = objecttree::mergeInputs(*where.first, where.second);
+                    order.insert(order.end(), objects.begin(), objects.end());
+                    objecttree::setMergeInputs(*where.first, where.second, order);
+                }
+                wires_.clear();
             }
 
             NodeId rootMerge() {
@@ -534,9 +576,10 @@ namespace curvy {
                         Target top;
                         top.net = &document_.network();
                         top.merge = rootMerge();
+                        top.ctm = units_ ? root_ : Matrix2D();
                         const Style style = styleFor(*child, rootStyle);
                         noteOwnEffects(style);
-                        if (std::optional<Target> layer = addContainer(top, *child, layerTag, own.then(root_), style)) {
+                        if (std::optional<Target> layer = addContainer(top, *child, layerTag, units_ ? own : own.then(root_), style)) {
                             readChildren(*child, *layer, style);
                         }
                         continue;
@@ -549,10 +592,11 @@ namespace curvy {
             Target& open(Target& target) {
                 if (target.net == nullptr) {
                     Network& net = document_.network();
-                    const NodeId id = objecttree::addObject(net, rootMerge(), layerTag, "");
+                    const NodeId id = objecttree::makeObject(net, layerTag, "");
+                    queueWire(net, rootMerge(), id);
                     ObjectNode& layer = *objecttree::asContainer(net.node(id));
                     jitnodes::TransformValues values;
-                    if (jitnodes::decomposeTransform(root_, 0.0, 0.0, 0.0, values)) {
+                    if (!units_ && jitnodes::decomposeTransform(root_, 0.0, 0.0, 0.0, values)) {
                         writeTransform(layer, values);
                     }
                     target.net = &layer.network();
@@ -581,8 +625,9 @@ namespace curvy {
                 }
             }
 
-            // Opacity, blend, the lock, the label and (a layer or group) display:none, on any object.
-            void applyObjectSettings(ObjectNode& object, const XmlNode& node, const Style& style, bool container) {
+            // Opacity, blend, the lock, the label and hiding, on any object. The element's own display:none or visibility:hidden bypasses
+            // the object, as the Outline's eye hides it; what it holds is hidden with it.
+            void applyObjectSettings(ObjectNode& object, const XmlNode& node, const Style& style) {
                 const double opacity = unitNumber(style.get("opacity"), 1.0);
                 if (opacity < 1.0) {
                     object.setFloat("opacity", float(opacity));
@@ -604,11 +649,10 @@ namespace curvy {
                 if (!label.empty() && label != object.name()) {
                     object.addTag(std::string(labelTagKey) + ":" + label);
                 }
-                if (container) {
-                    const std::string* display = style.get("display");
-                    if (display != nullptr && *display == "none") {
-                        object.setBypassed(true);
-                    }
+                const std::string display = ownProperty(node, "display");
+                const std::string visibility = ownProperty(node, "visibility");
+                if (display == "none" || visibility == "hidden" || visibility == "collapse") {
+                    object.setBypassed(true);
                 }
             }
 
@@ -616,15 +660,16 @@ namespace curvy {
             // flattens it.
             std::optional<Target> addContainer(Target& parent, const XmlNode& node, const char* role, const Matrix2D& own, const Style& style) {
                 jitnodes::TransformValues values;
-                if (!jitnodes::decomposeTransform(own, 0.0, 0.0, 0.0, values)) {
+                if (!jitnodes::decomposeTransform(objectMatrix(own), 0.0, 0.0, 0.0, values)) {
                     tally_.add("flat");
                     return std::nullopt;
                 }
                 Target& into = open(parent);
-                const NodeId id = objecttree::addObject(*into.net, into.merge, role, nameOf(node, ""));
+                const NodeId id = objecttree::makeObject(*into.net, role, nameOf(node, ""));
+                queueWire(*into.net, into.merge, id);
                 ObjectNode& object = *objecttree::asContainer(into.net->node(id));
                 writeTransform(object, values);
-                applyObjectSettings(object, node, style, true);
+                applyObjectSettings(object, node, style);
                 Target inner;
                 inner.net = &object.network();
                 inner.merge = object.mergeId();
@@ -908,30 +953,64 @@ namespace curvy {
                 return geometry;
             }
 
+            // The live shape's numbers in points (positions through the units matrix, sizes scaled).
+            std::map<std::string, float> paramsInPoints(const ShapeSpec& spec) const {
+                std::map<std::string, float> params = spec.params;
+                const auto place = [&](const char* xName, const char* yName) {
+                    const BLPoint p = toPoints(params[xName], params[yName]);
+                    params[xName] = float(p.x);
+                    params[yName] = float(p.y);
+                };
+                const auto size = [&](const char* name) {
+                    params[name] = float(toPoints(params[name]));
+                };
+                if (spec.type == "rect") {
+                    place("x", "y");
+                    size("width");
+                    size("height");
+                    size("radius");
+                } else if (spec.type == "ellipse") {
+                    place("cx", "cy");
+                    size("rx");
+                    size("ry");
+                } else if (spec.type == "line") {
+                    place("x1", "y1");
+                    place("x2", "y2");
+                }
+                return params;
+            }
+
             void readShape(const XmlNode& node, Target& target, const Style& style, const Matrix2D& own) {
                 const std::optional<ShapeSpec> spec = specOf(node);
                 if (!spec) {
                     return;
                 }
                 jitnodes::TransformValues values;
-                if (!jitnodes::decomposeTransform(own, 0.0, 0.0, 0.0, values)) {
+                if (!jitnodes::decomposeTransform(objectMatrix(own), 0.0, 0.0, 0.0, values)) {
                     tally_.add("flat");
                     return;
                 }
                 Target& into = open(target);
                 const std::string fallback = spec->type.empty() ? node.name : (node.name == "circle" ? std::string("circle") : spec->type);
-                ObjectNode& holder = objecttree::addShapeObject(*into.net, into.merge, nameOf(node, fallback));
+                ObjectNode& holder = objecttree::makeShapeObject(*into.net, nameOf(node, fallback));
+                queueWire(*into.net, into.merge, holder.id());
                 writeTransform(holder, values);
                 Network& net = holder.network();
                 NodeId first = jitnodes::invalidNodeId;
                 if (!spec->type.empty()) {
                     first = net.addNode(spec->type, objecttree::geometryNameOf(holder));
-                    for (const auto& [param, value] : spec->params) {
+                    for (const auto& [param, value] : paramsInPoints(*spec)) {
                         net.node(first).setFloat(param, value);
                     }
                 } else {
+                    std::vector<svg::Subpath> subpaths = spec->subpaths;
+                    for (svg::Subpath& subpath : subpaths) {
+                        for (BLPoint& point : subpath.points) {
+                            point = toPoints(point.x, point.y);
+                        }
+                    }
                     first = net.addNode("geometry", objecttree::geometryNameOf(holder));
-                    net.node(first).setGeometryParam("geometry", geometryOf(spec->subpaths, net.keyPrefix() + net.node(first).uidText()));
+                    net.node(first).setGeometryParam("geometry", geometryOf(subpaths, net.keyPrefix() + net.node(first).uidText()));
                 }
 
                 SketchDocument::PathLook look;
@@ -967,22 +1046,15 @@ namespace curvy {
                     }
                 }
                 const NodeId last = SketchDocument::appendLook(net, first, look);
-                const std::string* rule = style.get("fill-rule");
-                const std::string* display = style.get("display");
-                const std::string* visibility = style.get("visibility");
-                const bool hidden = (display != nullptr && *display == "none") || (visibility != nullptr && (*visibility == "hidden" || *visibility == "collapse"));
-                for (const NodeId id : net.nodeIds()) {
-                    jitnodes::Node& look = net.node(id);
-                    const bool isFill = look.typeName() == fillNodeType;
-                    if (isFill && rule != nullptr && *rule == "evenodd") {
-                        look.setFloat("evenOdd", 1.0f);
-                    }
-                    if ((isFill || look.typeName() == strokeNodeType) && hidden) {
-                        look.setFloat("visible", 0.0f);
+                if (const std::string* rule = style.get("fill-rule"); rule != nullptr && *rule == "evenodd") {
+                    for (const NodeId id : net.nodeIds()) {
+                        if (net.node(id).typeName() == fillNodeType) {
+                            net.node(id).setFloat("evenOdd", 1.0f);
+                        }
                     }
                 }
                 net.setDisplayNode(last);
-                applyObjectSettings(holder, node, style, false);
+                applyObjectSettings(holder, node, style);
             }
 
             SketchDocument& document_;
@@ -992,9 +1064,12 @@ namespace curvy {
             std::size_t elements_ = 0;
             std::size_t seen_ = 0;
             Matrix2D root_;
+            std::optional<Matrix2D> units_;   // root_ when it only scales evenly and moves: converted into the numbers, not on the layers
+            Matrix2D unitsInverse_;
             double viewportWidth_ = 816.0;
             double viewportHeight_ = 1056.0;
             NodeId rootMerge_ = jitnodes::invalidNodeId;
+            std::map<std::pair<Network*, NodeId>, std::vector<NodeId>> wires_;
             int useDepth_ = 0;
         };
 

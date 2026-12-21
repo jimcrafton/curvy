@@ -1,10 +1,12 @@
 #include "curvy/document/appearancenode.h"
 #include "curvy/document/objectnode.h"
+#include "curvy/document/selectionmodel.h"
 #include "curvy/document/sketchdocument.h"
 #include "curvy/io/fileformat.h"
 #include "curvy/io/svg/svgformat.h"
 #include "curvy/io/svg/svgsyntax.h"
 #include "curvy/io/svg/svgxml.h"
+#include "curvy/ui/panels/outlinetree.h"
 
 #include "testowner.h"
 
@@ -14,8 +16,13 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <map>
+#include <cstdio>
+#include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <thread>
 
 using curvy::IoResult;
@@ -257,12 +264,12 @@ TEST_F(SvgImport, ShapesBecomeLiveShapesOrPathsInALayer) {
     Network& box = object("box", &layer)->network();
     jitnodes::Node* rect = nodeOfType(box, "rect");
     ASSERT_NE(nullptr, rect);
-    EXPECT_FLOAT_EQ(30.0f, rect->getFloat("width"));
-    EXPECT_FLOAT_EQ(4.0f, rect->getFloat("radius"));
+    EXPECT_FLOAT_EQ(30.0f * 0.75f, rect->getFloat("width")) << "in points";
+    EXPECT_FLOAT_EQ(4.0f * 0.75f, rect->getFloat("radius"));
     EXPECT_NE(nullptr, nodeOfType(box, curvy::fillNodeType));
     EXPECT_EQ(nullptr, nodeOfType(box, curvy::strokeNodeType));
 
-    EXPECT_FLOAT_EQ(5.0f, nodeOfType(object("circle", &layer)->network(), "ellipse")->getFloat("ry"));
+    EXPECT_FLOAT_EQ(5.0f * 0.75f, nodeOfType(object("circle", &layer)->network(), "ellipse")->getFloat("ry"));
     Network& line = object("line", &layer)->network();
     EXPECT_EQ(nullptr, nodeOfType(line, curvy::fillNodeType)) << "a line has no fill";
     EXPECT_NE(nullptr, nodeOfType(line, curvy::strokeNodeType));
@@ -284,10 +291,10 @@ TEST_F(SvgImport, TransformsLandOnTheObjectsAndThePageIsInPoints) {
     ASSERT_TRUE(imported.ok) << imported.problem;
     ObjectNode* layer = object("Layer1");
     ASSERT_NE(nullptr, layer);
-    EXPECT_FLOAT_EQ(0.75f, layer->getFloat("sx")) << "the top level carries the pixel-to-point scale";
+    EXPECT_FLOAT_EQ(1.0f, layer->getFloat("sx")) << "pixels are converted to points in the numbers, not put on the layer";
     ObjectNode* outer = object("outer", &layer->network());
     ASSERT_NE(nullptr, outer);
-    EXPECT_FLOAT_EQ(100.0f, outer->getFloat("tx"));
+    EXPECT_FLOAT_EQ(75.0f, outer->getFloat("tx")) << "100 px in points";
     ObjectNode* r = object("r", &outer->network());
     ASSERT_NE(nullptr, r);
     EXPECT_FLOAT_EQ(2.0f, r->getFloat("sx"));
@@ -353,10 +360,13 @@ TEST_F(SvgImport, StylesAreInheritedAndFoldedIntoTheLooks) {
     EXPECT_FLOAT_EQ(1.0f, stroke->getFloat("b"));
     EXPECT_FLOAT_EQ(4.0f * 2.0f * 0.75f, stroke->getFloat("width")) << "the stroke width is scaled by the whole transform to the page";
 
-    jitnodes::Node* hidden = nodeOfType(object("h", &group->network())->network(), curvy::fillNodeType);
+    ObjectNode* hiddenShape = object("h", &group->network());
+    ASSERT_NE(nullptr, hiddenShape);
+    EXPECT_TRUE(hiddenShape->bypassed()) << "visibility:hidden hides the shape object itself";
+    jitnodes::Node* hidden = nodeOfType(hiddenShape->network(), curvy::fillNodeType);
     ASSERT_NE(nullptr, hidden);
     EXPECT_FLOAT_EQ(1.0f, hidden->getFloat("g"));
-    EXPECT_FLOAT_EQ(0.0f, hidden->getFloat("visible"));
+    EXPECT_FLOAT_EQ(1.0f, hidden->getFloat("visible")) << "the look nodes are left alone";
 }
 
 TEST_F(SvgImport, UseIsFollowedAndPlaced) {
@@ -368,8 +378,8 @@ TEST_F(SvgImport, UseIsFollowedAndPlaced) {
     Network& layer = object("Layer1")->network();
     ObjectNode* dot = object("dot", &layer);
     ASSERT_NE(nullptr, dot);
-    EXPECT_FLOAT_EQ(10.0f, dot->getFloat("tx"));
-    EXPECT_FLOAT_EQ(20.0f, dot->getFloat("ty"));
+    EXPECT_FLOAT_EQ(7.5f, dot->getFloat("tx"));
+    EXPECT_FLOAT_EQ(15.0f, dot->getFloat("ty"));
     ObjectNode* symbol = object("Group1", &layer);
     ASSERT_NE(nullptr, symbol);
     EXPECT_FLOAT_EQ(2.0f, symbol->getFloat("sx")) << "the symbol's viewBox is fitted to the use's size";
@@ -455,7 +465,7 @@ TEST_F(SvgImport, AnInkscapeFileOpensThroughTheRegistry) {
     EXPECT_TRUE(hasTag(*background, "label:Background"));
     ObjectNode* tower = object("layer2");
     EXPECT_NEAR(10.0 * 72.0 / 25.4, tower->getFloat("tx"), 1e-3) << "the layer's transform, in points (one user unit is a millimetre)";
-    EXPECT_NEAR(72.0 / 25.4, tower->getFloat("sx"), 1e-4);
+    EXPECT_FLOAT_EQ(1.0f, tower->getFloat("sx")) << "millimetres are converted into the numbers";
     EXPECT_EQ((std::vector<std::string>{"g1", "path2"}), objectNames(tower->network()));
     ObjectNode* lamp = object("path1", &object("g1", &tower->network())->network());
     ASSERT_NE(nullptr, lamp);
@@ -463,6 +473,151 @@ TEST_F(SvgImport, AnInkscapeFileOpensThroughTheRegistry) {
     ASSERT_NE(nullptr, stroke);
     EXPECT_NEAR(0.5 * 72.0 / 25.4, stroke->getFloat("width"), 1e-4);
     EXPECT_NE(nullptr, nodeOfType(lamp->network(), "ellipse"));
+}
+
+namespace {
+
+    // The same drawing under four roots: plain px, mm with a viewBox, a viewBox moved by its origin and the meet alignment, and a stretch.
+    const char* const kUnitsBody = R"~(<rect id="box" x="10" y="20" width="30" height="15" rx="3" stroke="#000" stroke-width="2"/>
+        <circle cx="60" cy="60" r="10"/><ellipse cx="20" cy="70" rx="8" ry="4" transform="rotate(30 20 70)"/>
+        <line x1="5" y1="5" x2="80" y2="40" stroke="red" stroke-width="1.5"/>
+        <g id="slanted" transform="translate(40 10) rotate(15) skewX(10)"><path d="M0 0 C10 0 20 10 20 20 L0 20 Z"/>
+          <rect x="2" y="2" width="5" height="5" transform="scale(2 1)"/></g>
+        <g inkscape:groupmode="layer" id="L2" transform="translate(5 5)"><polygon points="0,0 10,0 5,8"/></g>)~";
+
+    struct UnitsCase {
+        const char* name;
+        const char* root;
+        double scale;   // points per user unit
+    };
+    const UnitsCase kUnitsCases[] = {
+        {"px", R"~(width="100" height="100")~", 0.75},
+        {"mm", R"~(width="100mm" height="80mm" viewBox="0 0 100 80")~", 72.0 / 25.4},
+        {"translated", R"~(width="200" height="100" viewBox="-20 -10 100 100")~", 0.75},
+        {"stretched", R"~(width="200" height="100" viewBox="0 0 100 100" preserveAspectRatio="none")~", 0.0},
+    };
+
+    std::filesystem::path cookedSnapshot(const char* name) {
+        return std::filesystem::path(__FILE__).parent_path() / "data" / "svg" / "cooked" / (std::string(name) + ".txt");
+    }
+
+    std::vector<double> cookedPoints(const jitnodes::GeometryHandle& art) {
+        std::vector<double> values;
+        if (!art) {
+            return values;
+        }
+        for (std::size_t i = 0; i < art->pointCount(); ++i) {
+            values.push_back(art->x()[i]);
+            values.push_back(art->y()[i]);
+        }
+        return values;
+    }
+
+}
+
+// The cooked points of each case against tests/data/svg/cooked/<case>.txt, recorded from the import as it was before units were converted
+// into the geometry (CURVY_UPDATE_SVG_COOKED=1 records them again).
+TEST_F(SvgImport, ConvertingUnitsLeavesTheCookedGeometryAsItWas) {
+    for (const UnitsCase& unitsCase : kUnitsCases) {
+        TestOwner owner;
+        SketchDocument& doc = *owner.make<SketchDocument>();
+        TaskProgress progress;
+        const IoResult result = format_.read(svgOf(kUnitsBody, unitsCase.root), doc, curvy::FormatOptions(), progress);
+        ASSERT_TRUE(result.ok) << unitsCase.name << ": " << result.problem;
+        const std::vector<double> points = cookedPoints(doc.artwork());
+        ASSERT_FALSE(points.empty()) << unitsCase.name;
+        const std::filesystem::path file = cookedSnapshot(unitsCase.name);
+        if (std::getenv("CURVY_UPDATE_SVG_COOKED") != nullptr) {
+            std::filesystem::create_directories(file.parent_path());
+            std::ofstream out(file);
+            out.precision(9);
+            for (const double value : points) {
+                out << value << "\n";
+            }
+            continue;
+        }
+        std::ifstream in(file);
+        ASSERT_TRUE(in.good()) << "no snapshot " << file.u8string();
+        std::vector<double> expected;
+        double value = 0.0;
+        while (in >> value) {
+            expected.push_back(value);
+        }
+        ASSERT_EQ(expected.size(), points.size()) << unitsCase.name;
+        for (std::size_t i = 0; i < points.size(); ++i) {
+            EXPECT_NEAR(expected[i], points[i], 1e-3) << unitsCase.name << " value " << i;
+        }
+    }
+}
+
+TEST_F(SvgImport, AnEvenRootIsConvertedIntoPointsAndAStretchStaysOnTheLayers) {
+    for (const UnitsCase& unitsCase : kUnitsCases) {
+        TestOwner owner;
+        SketchDocument& doc = *owner.make<SketchDocument>();
+        TaskProgress progress;
+        const IoResult result = format_.read(svgOf(kUnitsBody, unitsCase.root), doc, curvy::FormatOptions(), progress);
+        ASSERT_TRUE(result.ok) << unitsCase.name;
+        Network& root = doc.network();
+        ObjectNode* layer = curvy::objecttree::objectAt(root, root.findNode("Layer1"));
+        ObjectNode* second = curvy::objecttree::objectAt(root, root.findNode("L2"));
+        ASSERT_NE(nullptr, layer) << unitsCase.name;
+        ASSERT_NE(nullptr, second) << unitsCase.name;
+        const bool stretched = unitsCase.scale == 0.0;
+        const bool warned = std::any_of(result.warnings.begin(), result.warnings.end(),
+                                        [](const std::string& line) { return line.find("viewBox stretched unevenly") != std::string::npos; });
+        EXPECT_EQ(stretched, warned) << unitsCase.name;
+        if (stretched) {
+            EXPECT_FLOAT_EQ(1.5f, layer->getFloat("sx")) << "200 px wide showing 100 units, in points";
+            EXPECT_FLOAT_EQ(0.75f, layer->getFloat("sy"));
+            continue;
+        }
+        for (const char* name : {"tx", "ty", "rot", "sx", "sy", "skew"}) {
+            EXPECT_FLOAT_EQ(jitnodes::transformParamDefault(name), layer->getFloat(name)) << unitsCase.name << " " << name;
+        }
+        EXPECT_NEAR(5.0 * unitsCase.scale, second->getFloat("tx"), 1e-4) << unitsCase.name << ": the layer's own move, in points";
+        EXPECT_FLOAT_EQ(1.0f, second->getFloat("sx")) << unitsCase.name;
+        Network& box = curvy::objecttree::objectAt(layer->network(), layer->network().findNode("box"))->network();
+        EXPECT_NEAR(30.0 * unitsCase.scale, nodeOfType(box, "rect")->getFloat("width"), 1e-4) << unitsCase.name;
+        EXPECT_NEAR(3.0 * unitsCase.scale, nodeOfType(box, "rect")->getFloat("radius"), 1e-4) << unitsCase.name;
+        EXPECT_NEAR(2.0 * unitsCase.scale, nodeOfType(box, curvy::strokeNodeType)->getFloat("width"), 1e-4) << unitsCase.name;
+        ObjectNode* slanted = curvy::objecttree::objectAt(layer->network(), layer->network().findNode("slanted"));
+        EXPECT_NEAR(15.0, slanted->getFloat("rot"), 1e-3) << unitsCase.name << ": turns and skews are unchanged";
+        EXPECT_NEAR(10.0, slanted->getFloat("skew"), 1e-3) << unitsCase.name;
+    }
+}
+
+TEST_F(SvgImport, HiddenLayersGroupsAndShapesAreBypassedAsTheOutlineEyeHidesThem) {
+    const IoResult imported = import(svgOf(R"~(<g inkscape:groupmode="layer" id="offLayer" style="display:none"><rect id="inOff" width="1" height="1"/></g>
+        <g inkscape:groupmode="layer" id="onLayer">
+          <g id="offGroup" visibility="hidden"><rect id="inGroup" width="1" height="1"/></g>
+          <rect id="offShape" width="1" height="1" style="display:none"/>
+          <rect id="ghost" width="1" height="1" visibility="collapse"/>
+          <rect id="shown" width="1" height="1" fill="red"/></g>)~"));
+    ASSERT_TRUE(imported.ok) << imported.problem;
+    Network& on = object("onLayer")->network();
+    EXPECT_TRUE(object("offLayer")->bypassed());
+    EXPECT_FALSE(object("onLayer")->bypassed());
+    EXPECT_TRUE(object("offGroup", &on)->bypassed());
+    EXPECT_FALSE(object("inGroup", &object("offGroup", &on)->network())->bypassed()) << "hidden with its group, not on its own";
+    EXPECT_TRUE(object("offShape", &on)->bypassed());
+    EXPECT_TRUE(object("ghost", &on)->bypassed());
+    EXPECT_FALSE(object("shown", &on)->bypassed());
+    EXPECT_FLOAT_EQ(1.0f, nodeOfType(object("offShape", &on)->network(), curvy::fillNodeType)->getFloat("visible")) << "looks untouched";
+
+    curvy::SelectionModel selection(&doc_);
+    std::map<std::string, bool> hidden;
+    for (const curvy::OutlineRow& row : curvy::outlineDocumentRows(doc_, selection)) {
+        if (row.kind != curvy::OutlineRow::Kind::Node && row.kind != curvy::OutlineRow::Kind::Link) {
+            hidden[row.text] = row.hidden;
+        }
+    }
+    EXPECT_TRUE(hidden["offLayer"]);
+    EXPECT_FALSE(hidden["onLayer"]);
+    EXPECT_TRUE(hidden["offGroup"]);
+    EXPECT_TRUE(hidden["offShape"]);
+    EXPECT_TRUE(hidden["ghost"]);
+    EXPECT_FALSE(hidden["shown"]);
+    EXPECT_EQ(1u, hidden.count("shown")) << "the shape has a row of its own";
 }
 
 TEST_F(SvgImport, AnImportRunsOnAWorkerIntoAScratchDocument) {
@@ -489,3 +644,78 @@ TEST_F(SvgImport, ACancelledImportLeavesTheDocumentAsItWas) {
     EXPECT_EQ(0u, doc_.undoStack().depth());
 }
 
+namespace {
+
+    // A real file in tests/data/svg (README.md there says where each comes from) and what importing it gives today.
+    struct RealFile {
+        const char* name;
+        std::vector<std::string> warnings;
+        std::size_t containers;   // layers and groups
+        std::size_t shapes;
+        double pageWidth, pageHeight;
+    };
+
+    void countObjects(Network& net, std::size_t& containers, std::size_t& shapes) {
+        for (const jitnodes::NodeId id : net.nodeIds()) {
+            ObjectNode* object = curvy::objecttree::objectAt(net, id);
+            if (object == nullptr) {
+                continue;
+            }
+            if (curvy::objecttree::asShapeObject(*object) != nullptr) {
+                ++shapes;
+            } else {
+                ++containers;
+                countObjects(object->network(), containers, shapes);
+            }
+        }
+    }
+
+}
+
+// The owner's CC0 files: each opens, with exactly these warnings (a change in them shows here), these many objects, and drawing on its page.
+// The bounds may pass the page edge by 1%: the files' own art does (chinesePaintings' first path bulges to x = -3.6).
+TEST_F(SvgImport, RealFilesOpenWithTheirWarningsAndStayOnTheirPage) {
+    const RealFile files[] = {
+        {"floralLineArt.svg", {"936 gradients drawn as a flat average colour"}, 2, 936, 1321.48, 1255.91},
+        {"colorfulVortex.svg", {}, 2, 30171, 3838.0, 2700.0},
+        {"chinesePaintings.svg", {}, 1, 826, 375.0, 480.0},
+    };
+    curvy::FormatRegistry registry;
+    curvy::addStandardFormats(registry);
+    for (const RealFile& file : files) {
+        TestOwner owner;
+        SketchDocument& doc = *owner.make<SketchDocument>();
+        TaskProgress progress;
+        const std::filesystem::path path = std::filesystem::path(__FILE__).parent_path() / "data" / "svg" / file.name;
+        const auto start = std::chrono::steady_clock::now();
+        const IoResult result = registry.importFile(path.u8string(), doc, curvy::FormatOptions(), progress);
+        const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+        ASSERT_TRUE(result.ok) << file.name << ": " << result.problem;
+        EXPECT_EQ(file.warnings, result.warnings) << file.name;
+        EXPECT_NEAR(file.pageWidth, doc.pageWidth(), 0.01) << file.name;
+        EXPECT_NEAR(file.pageHeight, doc.pageHeight(), 0.01) << file.name;
+        std::size_t containers = 0, shapes = 0;
+        countObjects(doc.network(), containers, shapes);
+        EXPECT_EQ(file.containers, containers) << file.name;
+        EXPECT_EQ(file.shapes, shapes) << file.name;
+
+        double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
+        const jitnodes::GeometryHandle art = doc.artwork();
+        ASSERT_TRUE(art && art->pointCount() > 0) << file.name;
+        x0 = x1 = art->x()[0];
+        y0 = y1 = art->y()[0];
+        for (std::size_t i = 1; i < art->pointCount(); ++i) {
+            x0 = (std::min)(x0, double(art->x()[i]));
+            y0 = (std::min)(y0, double(art->y()[i]));
+            x1 = (std::max)(x1, double(art->x()[i]));
+            y1 = (std::max)(y1, double(art->y()[i]));
+        }
+        const double slackX = doc.pageWidth() * 0.01, slackY = doc.pageHeight() * 0.01;
+        EXPECT_GE(x0, -slackX) << file.name;
+        EXPECT_GE(y0, -slackY) << file.name;
+        EXPECT_LE(x1, doc.pageWidth() + slackX) << file.name;
+        EXPECT_LE(y1, doc.pageHeight() + slackY) << file.name;
+        EXPECT_GT(x1 - x0, doc.pageWidth() * 0.5) << file.name << ": the drawing fills a good part of its page";
+        std::printf("[ time ] %s: %lld ms to import, %zu shapes\n", file.name, static_cast<long long>(took), shapes);
+    }
+}

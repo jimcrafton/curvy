@@ -217,10 +217,15 @@ namespace curvy {
         return merge;
     }
 
-    NodeId objecttree::addObject(jitnodes::Network& network, NodeId merge, const char* role, const std::string& name) {
+    NodeId objecttree::makeObject(jitnodes::Network& network, const char* role, const std::string& name) {
         const std::string fallback = std::string(role) == layerTag ? "Layer1" : "Group1";
         const NodeId id = network.addNode(objectNodeType, network.uniqueName(name.empty() ? fallback : name));
         network.node(id).addTag(role);
+        return id;
+    }
+
+    NodeId objecttree::addObject(jitnodes::Network& network, NodeId merge, const char* role, const std::string& name) {
+        const NodeId id = makeObject(network, role, name);
         std::vector<NodeId> order = mergeInputs(network, merge);
         order.push_back(id);
         setMergeInputs(network, merge, order);
@@ -236,11 +241,17 @@ namespace curvy {
         object.repair();
     }
 
-    ObjectNode& objecttree::addShapeObject(jitnodes::Network& network, NodeId merge, const std::string& name) {
+    ObjectNode& objecttree::makeShapeObject(jitnodes::Network& network, const std::string& name) {
         const NodeId id = network.addNode(objectNodeType, network.uniqueName(name.empty() ? std::string("shape") : name));
         ObjectNode& shape = *objectAt(network, id);
         shape.addTag(shapeTag);
         shape.repair();   // its merge goes
+        return shape;
+    }
+
+    ObjectNode& objecttree::addShapeObject(jitnodes::Network& network, NodeId merge, const std::string& name) {
+        ObjectNode& shape = makeShapeObject(network, name);
+        const NodeId id = shape.id();
         std::vector<NodeId> order = mergeInputs(network, merge);
         order.push_back(id);
         setMergeInputs(network, merge, order);

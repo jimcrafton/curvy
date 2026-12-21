@@ -71,6 +71,10 @@ namespace curvy {
         // Adds an empty shape object named `name` (made unique; blank: "shape") on top of `merge`'s inputs. The caller builds its chain in
         // its network and shows the chain's end.
         ObjectNode& addShapeObject(jitnodes::Network& network, jitnodes::NodeId merge, const std::string& name);
+        // addShapeObject and addObject without wiring the new object into a merge: for a reader adding thousands, which wires each merge
+        // once with setMergeInputs (wiring one at a time reads every input already there).
+        ObjectNode& makeShapeObject(jitnodes::Network& network, const std::string& name);
+        jitnodes::NodeId makeObject(jitnodes::Network& network, const char* role, const std::string& name);
         // The name of the geometry node a new shape object starts its chain with: "Rectangle1" -> "Rectangle1_geo".
         std::string geometryNameOf(const ObjectNode& shape);
         // Adds a shape object holding a circle node feeding a fill node on top of `merge`'s inputs; returns the shape object.

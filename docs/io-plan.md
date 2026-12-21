@@ -113,14 +113,22 @@ temporary file renamed over the target (the target untouched on failure or cance
 exporter comes with IO-4b, and the mapping in a per-call `SvgReader`). `addStandardFormats` adds it. `SketchDocument::installMetadata`
 sets all the metadata at once, without an undo step, for a reader. Tests: `tests/test_svg.cpp` (21), and `tests/data/svg/inkscapeLayers.svg`
 (made for the test). Choices made in the code:
-- The page is in points: a user unit (CSS pixel) is 0.75 pt. The top-level layers carry the viewBox and pixel-to-point matrix as their
-  object transform (with the layer's own transform before it), so a top-level layer's `sx` is 0.75 for a file without a viewBox.
+- The page is in points: a user unit (CSS pixel) is 0.75 pt. When the root transform (units to points, the viewBox and
+  preserveAspectRatio) only scales evenly and moves, it is converted into the numbers (follow-up, owner 2026-12-20): geometry points
+  and live shape positions go through it, sizes (rect width, height, radius; ellipse rx, ry) and stroke widths are scaled, and every
+  object transform M is conjugated, C·M·C⁻¹ (turn, skew and scale unchanged, the move in points). So the top-level layers have an identity
+  transform and every number is in points. Only an uneven stretch (preserveAspectRatio="none") keeps the root as the top layers'
+  transform, with a warning. The cooked geometry is the same as before the change (`ConvertingUnitsLeavesTheCookedGeometryAsItWas`
+  against `tests/data/svg/cooked/`).
 - A rect with rx different from ry, and a path, become geometry nodes (polyline when every segment is straight, otherwise cubic, with
   lines and quads raised to cubics); a rect with one radius, circle, ellipse and line become `rect`, `ellipse` and `line`. A transform
   with skew stays on the object (the object transform holds skew), so no element falls back to a path because of it.
 - The stroke width is multiplied by the uniform scale of the whole transform to the page (curvy does not scale strokes by object
-  transforms). `visibility:hidden` and a shape's `display:none` turn its look nodes' `visible` off; a layer's or group's `display:none`
-  bypasses it.
+  transforms). An element's own `display:none` or `visibility:hidden` / `collapse` bypasses its object, layer, group or shape, as the
+  Outline's eye hides it (owner, 2026-12-20; objects have no visible setting of their own, the eye is a bypass). The look nodes are left
+  alone, and what a hidden group holds is hidden with it, not each on its own.
+- Objects are made unwired (`objecttree::makeObject`, `makeShapeObject`) and each merge is wired once at the end: wiring one at a time
+  read every input already there, so 30 000 shapes took 11.6 s; now 1.6 s (linear).
 - `<use>` of a shape becomes a copy of that shape placed by the use; of a group, `<symbol>` or `<svg>`, a group (a viewport for the
   last two); followed to a depth of 16, a missing target or a loop is a warning. A nested `<svg>` becomes a group with its viewport.
 - Names are `identifierOf` the id, else of the label; the label tag is kept where it differs. A `dc:date` that is a date becomes `created`,
@@ -128,8 +136,9 @@ sets all the metadata at once, without an undo step, for a reader. Tests: `tests
 - Warnings also count transforms and path data with an error (read up to it), elements a transform flattens, colours that cannot be
   read, CSS selectors not read (descendant, attribute, pseudo, at-rules) and blend modes curvy lacks.
 
-Not done from the plan below: v1 had no test SVGs to carry over, and no real Illustrator or Figma exports were added (only files made for
-the test). The v1 reading code was deleted from `attic/v1-io/src/io/svg/sketchsvg.cpp` (2117 lines: the XML and CSS reader, the
+Real files: `tests/data/svg/README.md` lists each file with its source and licence. The owner added three CC0 files from OpenClipart via
+FreeSVG (floralLineArt, colorfulVortex, chinesePaintings), which `RealFilesOpenWithTheirWarningsAndStayOnTheirPage` imports. v1 had no
+test SVGs to carry over, and no Illustrator or Figma exports have been added yet. The v1 reading code was deleted from `attic/v1-io/src/io/svg/sketchsvg.cpp` (2117 lines: the XML and CSS reader, the
 syntax, the v1 mapping and v1's readers of its own data-* attributes) and `documentFromSvg` from its header; the writer is left for IO-4b.
 
 - `src/io/svg/`: `SvgFormat : FileFormat, Importer, Exporter`. Port the XML reader, path syntax (all commands, arcs to cubics), transforms,
