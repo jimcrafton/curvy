@@ -644,6 +644,64 @@ TEST_F(SvgImport, ACancelledImportLeavesTheDocumentAsItWas) {
     EXPECT_EQ(0u, doc_.undoStack().depth());
 }
 
+// IO-2: the editor imports into a scratch document on a worker, then the shown document adopts it on the UI thread.
+TEST_F(SvgImport, TheShownDocumentAdoptsAnImportAsAReplace) {
+    const std::string body = R"~(<g inkscape:groupmode="layer" id="Ink" inkscape:label="Ink"><rect id="box" x="10" y="20" width="30" height="40" fill="#ff0000"/></g>)~";
+    const std::string text = svgOf("<title>Boxes</title>" + body, R"~(width="200" height="100")~");
+    IoResult result;
+    std::thread worker([&]() {
+        result = import(text);
+    });
+    worker.join();
+    ASSERT_TRUE(result.ok) << result.problem;
+
+    TestOwner owner;
+    SketchDocument& shown = *owner.make<SketchDocument>();
+    shown.newBlank("Old", 612.0f, 792.0f);
+    shown.addLayer("Old layer");
+    ASSERT_GT(shown.undoStack().depth(), 0u);
+    const std::uint64_t replaces = shown.replaceCount();
+    shown.adoptImport(doc_, "boxes");
+
+    EXPECT_EQ(replaces + 1, shown.replaceCount());
+    EXPECT_EQ("boxes", shown.name());
+    EXPECT_FALSE(shown.hasFilePath()) << "untitled: Save asks where";
+    EXPECT_TRUE(shown.isModified()) << "closing it asks to save it";
+    EXPECT_EQ(0u, shown.undoStack().depth());
+    EXPECT_NEAR(150.0f, shown.pageWidth(), 0.01f);
+    EXPECT_NEAR(75.0f, shown.pageHeight(), 0.01f);
+    EXPECT_EQ("Boxes", shown.metadata().title);
+    EXPECT_EQ(jitnodes::invalidNodeId, shown.network().findNode("Old_layer"));
+    EXPECT_NE(jitnodes::invalidNodeId, shown.network().findNode("Ink"));
+
+    double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
+    ASSERT_TRUE(artworkBox(x0, y0, x1, y1));
+    const jitnodes::GeometryHandle adopted = shown.artwork();
+    ASSERT_TRUE(adopted && adopted->pointCount() > 0);
+    EXPECT_EQ(doc_.artwork()->pointCount(), adopted->pointCount()) << "the shown document draws what the scratch one drew";
+    EXPECT_NE(jitnodes::invalidNodeId, doc_.network().findNode("Ink")) << "the scratch document is left as it was";
+
+    shown.addLayer("After");
+    EXPECT_EQ(1u, shown.undoStack().depth()) << "the adopted document edits and undoes as any other";
+    shown.undoStack().undo();
+    EXPECT_EQ(jitnodes::invalidNodeId, shown.network().findNode("After"));
+    EXPECT_NE(jitnodes::invalidNodeId, shown.network().findNode("Ink"));
+}
+
+TEST_F(SvgImport, ALockedDocumentRefusesToAdoptAnImport) {
+    ASSERT_TRUE(import(svgOf(R"~(<rect width="10" height="10"/>)~")).ok);
+    TestOwner owner;
+    SketchDocument& shown = *owner.make<SketchDocument>();
+    shown.newBlank("Kept", 300.0f, 200.0f);
+    const std::uint64_t replaces = shown.replaceCount();
+    shown.runLocked([&](const SketchDocument&) {
+        EXPECT_THROW(shown.adoptImport(doc_, "nope"), std::runtime_error);
+    });
+    EXPECT_EQ(replaces, shown.replaceCount());
+    EXPECT_EQ("Kept", shown.name());
+    EXPECT_THROW(shown.adoptImport(shown, "self"), std::runtime_error);
+}
+
 namespace {
 
     // A real file in tests/data/svg (README.md there says where each comes from) and what importing it gives today.

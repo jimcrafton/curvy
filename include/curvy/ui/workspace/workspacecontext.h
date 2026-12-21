@@ -1,5 +1,6 @@
 #pragma once
 
+#include "curvy/io/fileformat.h"
 #include "curvy/ui/canvas/canvasview.h"
 #include "curvy/services/commandregistry.h"
 #include "curvy/ui/workspace/docklayout.h"
@@ -32,6 +33,7 @@ namespace curvy {
         newui::RunLoop& loop;
         MessageLog& log;     // what is kept to be read later (say() is for passing hints)
         TaskCenter& tasks;   // work beside the editor, one task at a time
+        FormatRegistry& formats;   // the file formats other than .curvy (SVG, ...)
     };
 
 }

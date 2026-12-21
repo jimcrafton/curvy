@@ -4,7 +4,7 @@ The master list of editor commands (the strings `WorkspaceController::runCommand
 renamed, rebound, wired or removed.** Tools are described in `docs/tool-index.md`, the rings in `docs/ring-menus.md`, the planned command
 registry and Keyboard settings page in `docs/actions-plan.md` (tracker AC-01).
 
-Last updated 2026-12-20 (AN-22: `param.copyReference`, `param.pasteReference`, `param.pasteReferenceAbsolute`; before that AN-19: `layers.add`, `layers.remove`, `layers.mergeDown`, `layers.bake`, `layers.next`, `layers.previous`,
+Last updated 2026-12-20 (IO-2: `file.import` (New ring I, instead of `file.importPdf`), `file.export`, `file.importSvg` (Import ring S), `file.exportSvg` (Export ring S); `file.open` reads the other formats too; before that AN-22: `param.copyReference`, `param.pasteReference`, `param.pasteReferenceAbsolute`; before that AN-19: `layers.add`, `layers.remove`, `layers.mergeDown`, `layers.bake`, `layers.next`, `layers.previous`,
 `layers.toggleMute`, `layers.toggleSolo`, `layers.toggleLock`, `panels.animLayers`; before that 2026-12-19 TC-15: `tool.polygon` (Y, canvas), `tool.star` (Shift+Y, canvas), `tool.line` (\, canvas), `options.polygon` and `options.star` wired and out of the planned list; GD-17: `graph.browseNodes.favourites`, Ctrl+B in the node browser, six Add node ring keys changed with the new labels; GD-16: `graph.browseNodes` wired, `graph.browseNodes.<category>`, Ctrl+L in the node browser; before that GD-15: `graph.addAfter` (A), `graph.browseNodes` planned, `ring.nodes` and its category rings; before that GD-14: the `node.add.<type>` family; before that 2026-12-16 DG-39: `select.transformMode` (`` ` ``, canvas), `select.objectMode`, `select.localMode`, `workspace.draw`,
 `workspace.animate`; before that 2026-12-14 TC-14: `tool.rect` (R, canvas) and `tool.ellipse` (E, canvas) wired and out of the planned list, `options.rect` added; before that ED-06: `edit.duplicate` repeats a Select tool Alt-drag; before that 2026-12-13 scrub designer stage 3: `scrubs.designer`; stage 1: `scrubs.reload`; before that 2026-12-12 the Outline panel, shell plan S6: `panels.outline`, `outline.newLayer`, `outline.newGroup`, `outline.delete`; before that the colour button, shell plan S3: `card.color` and `card.stroke` wired, `color.swap` (X) added; before that the shell S1/S4 review: `panel.activity`, `panel.preview`, `panel.xsheet` removed, `panels.<id>` expands the panel it shows,
 the Timeline panel is titled "Frame range"; before that the toolbox, shell plan S4: planned `tool.directSelect`, `tool.pen`, `tool.scissors`, `tool.eraser`, `tool.shapeBuilder`,
@@ -22,8 +22,12 @@ disabled). A dimmed command is registered as a disabled `planned` entry, so the 
 
 | Command | Description | Hotkey | Status |
 | --- | --- | --- | --- |
-| `file.open` | Open a document (file dialog) | New ring O; Document ring O | wired |
+| `file.open` | Open a document (file dialog listing `.curvy` and the readable formats); a file of another format (SVG) is imported as `file.import` does | New ring O; Document ring O | wired |
 | `file.save` | Save the document | Document ring S | wired |
+| `file.import` | Import a drawing of another format (SVG) as a new untitled, modified document: asks to save the open one first, reads the file on a background task (progress, Esc cancels), warnings to the message log with a hint line (`docs/io-plan.md` IO-2) | New ring I | wired |
+| `file.importSvg` | `file.import` with the file dialog listing SVG only | Import ring S | wired |
+| `file.export` | Export to another format: the save dialog lists the writable formats (the extension picks one), then the export options dialog built from the format's options (remembered for the session), then the export on a background task with the document locked | - (palette) | wired |
+| `file.exportSvg` | `file.export` with the save dialog listing SVG only | Export ring S | wired |
 | `dialog.new` | New document dialog | New ring hub "Create..." | wired |
 | `dialog.setup` | Document setup dialog | Document ring hub "Setup..." | wired |
 | `dialog.settings` | Settings dialog | New ring S; View ring S | wired |
@@ -31,7 +35,7 @@ disabled). A dimmed command is registered as a disabled `planned` entry, so the 
 | `new.a4` | New document, A4 (595 x 842) | New ring 2 | wired |
 | `new.fullhd` | New document, Full HD (1920 x 1080) | New ring 3 | wired |
 | `new.square` | New document, Square 1080 | New ring 4 | wired |
-| `file.importPdf` | Import PDF / AI | New ring I; Import ring F | dimmed (port from `tmp/`) |
+| `file.importPdf` | Import PDF / AI | Import ring F | dimmed (IO-5) |
 | `file.placeImage` | Place a picture | Import ring P | dimmed |
 | `file.traceImage` | Trace a picture | Import ring T | dimmed |
 | `file.exportImage` | Export image | Export ring I | dimmed (port from `tmp/`) |

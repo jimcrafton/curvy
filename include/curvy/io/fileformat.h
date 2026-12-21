@@ -38,6 +38,11 @@ namespace curvy {
         std::vector<std::string> choices;     // a string option limited to these; empty when free
     };
 
+    // An option value as a person types it: "true" / "false", a number, the text, a page list "1, 3, 4".
+    std::string optionValueText(const OptionValue& value);
+    // What `text` means for `option` (of its default's kind; a choice must be one of its choices); false, `out` untouched, when it is not one.
+    bool parseOptionValue(const FormatOption& option, const std::string& text, OptionValue& out);
+
     // The options one import or export was given. A key not given reads as the format's default.
     // @reflect ignore=true
     class FormatOptions {

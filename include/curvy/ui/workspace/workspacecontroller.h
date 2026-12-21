@@ -467,6 +467,7 @@ namespace curvy {
 
         newui::Frame& frame_;
         Settings& settings_;
+        FormatRegistry formats_;   // the file formats Open, Export and the scripts reach (docs/io-plan.md IO-2)
         // What the root view owns, the feature controllers and the panels, is null before frameDidLoad() and again once the root view
         // starts freeing it (forgetRootOwned). The order they are made in is in frameDidLoad().
         SettingsController* settingsController_ = nullptr;   // made by the constructor, as it is needed before the window exists

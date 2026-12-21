@@ -15,7 +15,7 @@
         { label: "Full HD", key: "3", command: "new.fullhd" },
         { label: "Square", key: "4", command: "new.square" },
         { label: "Open", key: "O", command: "file.open" },
-        { label: "Import", key: "I", command: "file.importPdf" },
+        { label: "Import", key: "I", command: "file.import" },
         { label: "Settings", key: "S", command: "dialog.settings" },
       ],
     },
@@ -54,6 +54,7 @@
         { label: "EPS", key: "E", command: "file.exportEps" },
         { label: "Artboards", key: "A", command: "file.exportArtboards" },
         { label: "Render", key: "R", command: "file.renderOutput" },
+        { label: "SVG", key: "S", command: "file.exportSvg" },
       ],
     },
     {
@@ -62,6 +63,7 @@
         { label: "Picture", key: "P", command: "file.placeImage" },
         { label: "Trace", key: "T", command: "file.traceImage" },
         { label: "PDF / AI", key: "F", command: "file.importPdf" },
+        { label: "SVG", key: "S", command: "file.importSvg" },
       ],
     },
     {

@@ -1589,6 +1589,25 @@ namespace curvy {
         }
     }
 
+    void SketchDocument::adoptImport(const SketchDocument& scratch, const std::string& name) {
+        requireUnlocked();
+        if (&scratch == this) {
+            throw std::runtime_error("a document cannot adopt itself");
+        }
+        const jitnodes::GraphSnapshot graph = jitnodes::snapshotNetwork(scratch.network());
+        install(name, scratch.pageWidth_, scratch.pageHeight_, scratch.ppi_, scratch.colorMode_, scratch.pageColor_, scratch.units_);
+        palettes_ = scratch.palettes_;
+        activePalette_ = scratch.activePalette_;
+        metadata_ = scratch.metadata_;
+        jitnodes::restoreSnapshot(network(), graph);
+        network().setTime(0.0);
+        pushPageToRenderer();
+        std::vector<jitnodes::NodeId> path;
+        findObjectProblems(network(), path);
+        graphReplaced();
+        markModified();
+    }
+
     // ---- The .curvy file ----
 
     bool SketchDocument::writeToFile(const std::string& path) {

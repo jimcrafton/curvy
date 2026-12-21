@@ -1,5 +1,6 @@
 #include "curvy/ui/workspace/documentscontroller.h"
 
+#include "curvy/ui/dialogs/exportoptionsdialog.h"
 #include "curvy/ui/dialogs/newdocumentdialog.h"
 #include "curvy/document/pagesnapshot.h"
 #include "curvy/document/renderjob.h"
@@ -7,8 +8,12 @@
 #include <newui/dialogs.h>
 #include <newui/rootview.h>
 
+#include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <filesystem>
+#include <fstream>
+#include <memory>
 #include <utility>
 
 namespace curvy {
@@ -32,6 +37,24 @@ namespace curvy {
             options.defaultExtension = "curvy";
             options.defaultFileName = documentName + ".curvy";
             return options;
+        }
+
+        // A file one of the formats reads (by its extension, else its first bytes), not a .curvy document.
+        bool isForeignFile(const FormatRegistry& formats, const std::string& path) {
+            std::string extension = std::filesystem::u8path(path).extension().u8string();
+            std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+            if (extension == ".curvy") {
+                return false;
+            }
+            std::string head(1024, '\0');
+            std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
+            in.read(head.data(), std::streamsize(head.size()));
+            head.resize(std::size_t(in.gcount()));
+            return formats.readerFor(path, head) != nullptr;
+        }
+
+        std::string stemOf(const std::string& path) {
+            return std::filesystem::u8path(path).stem().u8string();
         }
 
     }
@@ -75,6 +98,10 @@ namespace curvy {
     void DocumentsController::registerFileCommands(CommandRegistry& commands) {
         commands.add(*this, "file.open", "Open", "File", [this] { openFile(); });
         commands.add(*this, "file.save", "Save", "File", [this] { saveFile(); });
+        commands.add(*this, "file.import", "Import a drawing (SVG, ...) as a new document", "File", [this] { importFile(); });
+        commands.add(*this, "file.export", "Export to another format (SVG, ...)", "File", [this] { exportDialog(); });
+        commands.add(*this, "file.importSvg", "Import SVG as a new document", "File", [this] { importFile(std::string(), "svg"); });
+        commands.add(*this, "file.exportSvg", "Export SVG", "File", [this] { exportDialog("svg"); });
         commands.add(*this, "dialog.new", "New document...", "File", [this] { newDocumentDialog(); });
         commands.add(*this, "dialog.setup", "Document setup...", "File", [this] { documentSetup(); });
         commands.add(*this, "file.renderOutput", "Render output to disk", "File", [this] { renderOutput(); });
@@ -343,11 +370,24 @@ namespace curvy {
         if (file.empty()) {
             FileDialogOptions options;
             options.title = "Open";
+            std::string readable = "*.curvy";
+            const std::vector<FileFilter> formats = context_.formats.openFilters();
+            for (std::size_t i = 1; i < formats.size(); ++i) {   // the first is the formats' own "All readable files"
+                readable += ";" + formats[i].patterns;
+            }
+            options.filters.push_back({"Drawings", readable});
             options.filters.push_back({"curvy documents", "*.curvy"});
+            for (std::size_t i = 1; i < formats.size(); ++i) {
+                options.filters.push_back({formats[i].name, formats[i].patterns});
+            }
             options.filters.push_back({"All Files", "*.*"});
             if (!Dialog::showOpenFile(context_.frame.frameHandle(), options, file) || file.empty()) {
                 return;
             }
+        }
+        if (isForeignFile(context_.formats, file)) {
+            importFile(file);
+            return;
         }
         if (!confirmDiscard()) {
             return;
@@ -404,6 +444,152 @@ namespace curvy {
         } else {
             context_.model.say("Opened " + std::to_string(problems.size()) + " damaged object(s) without repairing them");
         }
+    }
+
+    // ---- Other formats (docs/io-plan.md IO-2) ----
+
+    void DocumentsController::reportOutcome(const std::string& done, const std::vector<std::string>& warnings) {
+        for (const std::string& warning : warnings) {
+            context_.log.add(Severity::warning, "file", done + ": " + warning);
+        }
+        if (warnings.empty()) {
+            context_.model.say(done);
+        } else {
+            context_.model.say(done + " with " + std::to_string(warnings.size()) + (warnings.size() == 1 ? " warning" : " warnings") + ": see the log");
+        }
+    }
+
+    void DocumentsController::importFile(const std::string& path, const std::string& formatId) {
+        if (refuseWhileBusy()) {
+            return;
+        }
+        std::string file = path;
+        if (file.empty()) {
+            FileDialogOptions options;
+            options.title = "Import";
+            const FileFormat* only = formatId.empty() ? nullptr : context_.formats.format(formatId);
+            for (const FileFilter& filter : context_.formats.openFilters()) {
+                if (only == nullptr || filter.name == only->info().name) {
+                    options.filters.push_back({filter.name, filter.patterns});
+                }
+            }
+            options.filters.push_back({"All Files", "*.*"});
+            if (!Dialog::showOpenFile(context_.frame.frameHandle(), options, file) || file.empty()) {
+                return;
+            }
+        }
+        if (!confirmDiscard()) {
+            return;
+        }
+        // The reader fills a scratch document nothing shows; the shown document is not touched until it has finished.
+        SketchDocument* scratch = createOwned<SketchDocument>();
+        auto result = std::make_shared<IoResult>();
+        const FormatRegistry& formats = context_.formats;
+        TaskProgress& progress = task_.progress();
+        runTask("Opening " + fileNameOf(file),
+                [&formats, &progress, scratch, file, result]() {
+                    *result = formats.importFile(file, *scratch, FormatOptions(), progress);
+                    return result->ok;
+                },
+                [this, scratch, file, result](bool ok) {
+                    if (ok) {
+                        try {
+                            context_.document.adoptImport(*scratch, stemOf(file));
+                        } catch (const std::exception& problem) {
+                            ok = false;
+                            result->problem = problem.what();
+                        }
+                    }
+                    scratch->free();
+                    if (ok) {
+                        recovered_ = false;
+                        showDocument();
+                        reportOutcome("Opened " + fileNameOf(file), result->warnings);
+                        onOpened(*this);
+                    } else if (result->cancelled || task_.progress().cancelled()) {
+                        context_.model.say("Open cancelled");
+                    } else {
+                        const std::string problem = "Could not open " + fileNameOf(file) + ": " + result->problem;
+                        context_.log.error("file", problem);
+                        context_.model.say(problem);
+                    }
+                });
+    }
+
+    void DocumentsController::exportDialog(const std::string& formatId) {
+        if (refuseWhileBusy()) {
+            return;
+        }
+        if (!context_.model.documentOpen()) {
+            context_.model.say("Nothing is open to export");
+            return;
+        }
+        const FileFormat* only = formatId.empty() ? nullptr : context_.formats.format(formatId);
+        std::vector<FileFilter> formats;
+        for (const FileFilter& filter : context_.formats.exportFilters()) {
+            if (only == nullptr || filter.name == only->info().name) {
+                formats.push_back(filter);
+            }
+        }
+        if (formats.empty()) {
+            context_.model.say("No format can be exported");
+            return;
+        }
+        FileDialogOptions options;
+        options.title = "Export";
+        for (const FileFilter& filter : formats) {
+            options.filters.push_back({filter.name, filter.patterns});
+        }
+        const std::string extension = formats.front().patterns.substr(formats.front().patterns.find('.') + 1);
+        options.defaultExtension = extension.substr(0, extension.find(';'));
+        options.defaultFileName = context_.document.name() + "." + options.defaultExtension;
+        std::string file;
+        if (!Dialog::showSaveFile(context_.frame.frameHandle(), options, file) || file.empty()) {
+            return;
+        }
+        FileFormat* format = context_.formats.writerFor(file);
+        if (format == nullptr) {
+            context_.model.say("No format writes " + fileNameOf(file) + ": give it one of the extensions the dialog lists");
+            return;
+        }
+        FormatOptions& chosen = exportOptions_[format->info().id];
+        const std::vector<FormatOption> described = format->exporter()->exportOptions();
+        if (!described.empty() && !exportoptionsdialog::run(context_.frame, format->info().name + " options", fileNameOf(file), described, chosen)) {
+            return;
+        }
+        exportFile(file, chosen);
+    }
+
+    void DocumentsController::exportFile(const std::string& path, const FormatOptions& options) {
+        if (refuseWhileBusy()) {
+            return;
+        }
+        if (!context_.model.documentOpen()) {
+            context_.model.say("Nothing is open to export");
+            return;
+        }
+        auto result = std::make_shared<IoResult>();
+        const FormatRegistry& formats = context_.formats;
+        TaskProgress& progress = task_.progress();
+        SketchDocument& document = context_.document;
+        runTask("Exporting " + fileNameOf(path),
+                [&formats, &progress, &document, path, options, result]() {
+                    document.runLocked([&](const SketchDocument& locked) { *result = formats.exportFile(locked, path, options, progress); });
+                    return result->ok;
+                },
+                [this, path, result](bool ok) {
+                    showTitle();
+                    if (ok) {
+                        reportOutcome("Exported " + fileNameOf(path), result->warnings);
+                    } else if (result->cancelled || task_.progress().cancelled()) {
+                        context_.model.say("Export cancelled");
+                    } else {
+                        const std::string problem = "Could not export " + fileNameOf(path) + ": " +
+                                                    (result->problem.empty() ? std::string("the document is busy") : result->problem);
+                        context_.log.error("file", problem);
+                        context_.model.say(problem);
+                    }
+                });
     }
 
     void DocumentsController::saveFile(const std::string& path) {

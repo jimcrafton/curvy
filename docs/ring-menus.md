@@ -151,12 +151,12 @@ Opened from `ring.nodes`, slot 0 (Shapes). Hub: "Back" -> `ring.nodes`. Opens wh
 
 | # | Slot | Key | Command | Option box |
 |---|---|---|---|---|
-| 0 | circle | C | `node.add.circle` |  |
-| 1 | rect | R | `node.add.rect` |  |
-| 2 | ellipse | E | `node.add.ellipse` |  |
-| 3 | polygon | P | `node.add.polygon` |  |
-| 4 | star | S | `node.add.star` |  |
-| 5 | line | L | `node.add.line` |  |
+| 0 | Circle | C | `node.add.circle` |  |
+| 1 | Rectangle | R | `node.add.rect` |  |
+| 2 | Ellipse | E | `node.add.ellipse` |  |
+| 3 | Polygon | P | `node.add.polygon` |  |
+| 4 | Star | S | `node.add.star` |  |
+| 5 | Line | L | `node.add.line` |  |
 
 ### Paint (`ring.nodes.paint`)
 
@@ -166,10 +166,10 @@ Opened from `ring.nodes`, slot 1 (Paint). Hub: "Back" -> `ring.nodes`. Opens whe
 |---|---|---|---|---|
 | 0 | Fill | F | `node.add.curvyFill` |  |
 | 1 | Stroke | S | `node.add.curvyStroke` |  |
-| 2 | calligraphy | C | `node.add.calligraphy` |  |
-| 3 | strokeScatter | T | `node.add.strokeScatter` |  |
-| 4 | strokeClean | N | `node.add.strokeClean` |  |
-| 5 | pathMotion | M | `node.add.pathMotion` |  |
+| 2 | Calligraphy | C | `node.add.calligraphy` |  |
+| 3 | Scatter along stroke | T | `node.add.strokeScatter` |  |
+| 4 | Simplify stroke | I | `node.add.strokeClean` |  |
+| 5 | Stroke motion | M | `node.add.pathMotion` |  |
 
 ### Deform (`ring.nodes.deform`)
 
@@ -177,16 +177,16 @@ Opened from `ring.nodes`, slot 2 (Deform). Hub: "Back" -> `ring.nodes`. Opens wh
 
 | # | Slot | Key | Command | Option box |
 |---|---|---|---|---|
-| 0 | transform | T | `node.add.transform` |  |
-| 1 | shapeTransform | H | `node.add.shapeTransform` |  |
-| 2 | twist | W | `node.add.twist` |  |
-| 3 | peak | K | `node.add.peak` |  |
-| 4 | lattice | L | `node.add.lattice` |  |
-| 5 | polar | P | `node.add.polar` |  |
-| 6 | mirror | M | `node.add.mirror` |  |
-| 7 | smooth | S | `node.add.smooth` |  |
-| 8 | offset | O | `node.add.offset` |  |
-| 9 | bevel | B | `node.add.bevel` |  |
+| 0 | Transform | T | `node.add.transform` |  |
+| 1 | Shape transform | H | `node.add.shapeTransform` |  |
+| 2 | Twist | W | `node.add.twist` |  |
+| 3 | Push along normals | N | `node.add.peak` |  |
+| 4 | Lattice | L | `node.add.lattice` |  |
+| 5 | Polar bend | P | `node.add.polar` |  |
+| 6 | Mirror | M | `node.add.mirror` |  |
+| 7 | Smooth | S | `node.add.smooth` |  |
+| 8 | Offset curves | O | `node.add.offset` |  |
+| 9 | Bevel corners | B | `node.add.bevel` |  |
 
 ### Topology (`ring.nodes.topology`)
 
@@ -194,13 +194,13 @@ Opened from `ring.nodes`, slot 3 (Topology). Hub: "Back" -> `ring.nodes`. Opens 
 
 | # | Slot | Key | Command | Option box |
 |---|---|---|---|---|
-| 0 | resample | R | `node.add.resample` |  |
-| 1 | subdivide | S | `node.add.subdivide` |  |
-| 2 | flatten | F | `node.add.flatten` |  |
-| 3 | blast | B | `node.add.blast` |  |
-| 4 | copyToPoints | C | `node.add.copyToPoints` |  |
-| 5 | join | J | `node.add.join` |  |
-| 6 | sort | O | `node.add.sort` |  |
+| 0 | Resample | R | `node.add.resample` |  |
+| 1 | Subdivide | S | `node.add.subdivide` |  |
+| 2 | Flatten to polylines | F | `node.add.flatten` |  |
+| 3 | Delete group | D | `node.add.blast` |  |
+| 4 | Copy to points | C | `node.add.copyToPoints` |  |
+| 5 | Join curves | J | `node.add.join` |  |
+| 6 | Sort | O | `node.add.sort` |  |
 
 ### Generate (`ring.nodes.generate`)
 
@@ -208,15 +208,15 @@ Opened from `ring.nodes`, slot 4 (Generate). Hub: "Back" -> `ring.nodes`. Opens 
 
 | # | Slot | Key | Command | Option box |
 |---|---|---|---|---|
-| 0 | generate | G | `node.add.generate` |  |
-| 1 | scatter | S | `node.add.scatter` |  |
-| 2 | grow | R | `node.add.grow` |  |
-| 3 | streamlines | T | `node.add.streamlines` |  |
-| 4 | colonize | C | `node.add.colonize` |  |
-| 5 | lsystem | L | `node.add.lsystem` |  |
-| 6 | curveSample | A | `node.add.curveSample` |  |
-| 7 | ribbon | B | `node.add.ribbon` |  |
-| 8 | trail | I | `node.add.trail` |  |
+| 0 | Random points | P | `node.add.generate` |  |
+| 1 | Scatter | S | `node.add.scatter` |  |
+| 2 | Grow | G | `node.add.grow` |  |
+| 3 | Streamlines | T | `node.add.streamlines` |  |
+| 4 | Colonize | C | `node.add.colonize` |  |
+| 5 | L-system | L | `node.add.lsystem` |  |
+| 6 | Sample curves | A | `node.add.curveSample` |  |
+| 7 | Ribbon | B | `node.add.ribbon` |  |
+| 8 | Motion trail | M | `node.add.trail` |  |
 
 ### Pattern (`ring.nodes.pattern`)
 
@@ -224,18 +224,18 @@ Opened from `ring.nodes`, slot 5 (Pattern). Hub: "Back" -> `ring.nodes`. Opens w
 
 | # | Slot | Key | Command | Option box |
 |---|---|---|---|---|
-| 0 | noise | N | `node.add.noise` |  |
-| 1 | warp | W | `node.add.warp` |  |
-| 2 | colorRamp | C | `node.add.colorRamp` |  |
-| 3 | voronoi | V | `node.add.voronoi` |  |
-| 4 | lloyd | L | `node.add.lloyd` |  |
-| 5 | relax | X | `node.add.relax` |  |
-| 6 | remap | R | `node.add.remap` |  |
-| 7 | attractor | A | `node.add.attractor` |  |
-| 8 | flow | F | `node.add.flow` |  |
-| 9 | wave | E | `node.add.wave` |  |
-| 10 | oscillator | O | `node.add.oscillator` |  |
-| 11 | reactionDiffusion | D | `node.add.reactionDiffusion` |  |
+| 0 | Noise | N | `node.add.noise` |  |
+| 1 | Warp | W | `node.add.warp` |  |
+| 2 | Colour ramp | C | `node.add.colorRamp` |  |
+| 3 | Voronoi cells | V | `node.add.voronoi` |  |
+| 4 | Lloyd relax | L | `node.add.lloyd` |  |
+| 5 | Relax | X | `node.add.relax` |  |
+| 6 | Remap | R | `node.add.remap` |  |
+| 7 | Attractor | A | `node.add.attractor` |  |
+| 8 | Flow lines | F | `node.add.flow` |  |
+| 9 | Wave | E | `node.add.wave` |  |
+| 10 | Oscillator | O | `node.add.oscillator` |  |
+| 11 | Reaction-diffusion | D | `node.add.reactionDiffusion` |  |
 
 ### Simulate (`ring.nodes.simulate`)
 
@@ -243,13 +243,13 @@ Opened from `ring.nodes`, slot 6 (Simulate). Hub: "Back" -> `ring.nodes`. Opens 
 
 | # | Slot | Key | Command | Option box |
 |---|---|---|---|---|
-| 0 | particles | P | `node.add.particles` |  |
-| 1 | boids | B | `node.add.boids` |  |
-| 2 | springs | S | `node.add.springs` |  |
-| 3 | fluid | F | `node.add.fluid` |  |
-| 4 | gasField | G | `node.add.gasField` |  |
-| 5 | solver | O | `node.add.solver` |  |
-| 6 | foreach | E | `node.add.foreach` |  |
+| 0 | Particles | P | `node.add.particles` |  |
+| 1 | Boids (flocking) | B | `node.add.boids` |  |
+| 2 | Springs | S | `node.add.springs` |  |
+| 3 | Fluid | F | `node.add.fluid` |  |
+| 4 | Gas field | G | `node.add.gasField` |  |
+| 5 | Solver | O | `node.add.solver` |  |
+| 6 | For each | E | `node.add.foreach` |  |
 
 ### Attributes (`ring.nodes.attributes`)
 
@@ -257,12 +257,12 @@ Opened from `ring.nodes`, slot 7 (Attributes). Hub: "Back" -> `ring.nodes`. Open
 
 | # | Slot | Key | Command | Option box |
 |---|---|---|---|---|
-| 0 | attribCreate | C | `node.add.attribCreate` |  |
-| 1 | attribString | S | `node.add.attribString` |  |
-| 2 | groupByString | G | `node.add.groupByString` |  |
-| 3 | attribBlur | B | `node.add.attribBlur` |  |
-| 4 | wrangle | W | `node.add.wrangle` |  |
-| 5 | python | P | `node.add.python` |  |
+| 0 | Create attribute | C | `node.add.attribCreate` |  |
+| 1 | String attribute | S | `node.add.attribString` |  |
+| 2 | Group by text | G | `node.add.groupByString` |  |
+| 3 | Blur attribute | B | `node.add.attribBlur` |  |
+| 4 | Wrangle | W | `node.add.wrangle` |  |
+| 5 | Python | P | `node.add.python` |  |
 
 ### Utility (`ring.nodes.utility`)
 
@@ -270,14 +270,14 @@ Opened from `ring.nodes`, slot 8 (Utility). Hub: "Back" -> `ring.nodes`. Opens w
 
 | # | Slot | Key | Command | Option box |
 |---|---|---|---|---|
-| 0 | merge | M | `node.add.merge` |  |
-| 1 | mix | X | `node.add.mix` |  |
-| 2 | switch | S | `node.add.switch` |  |
-| 3 | null | N | `node.add.null` |  |
-| 4 | subnet | B | `node.add.subnet` |  |
-| 5 | render | R | `node.add.render` |  |
+| 0 | Merge | M | `node.add.merge` |  |
+| 1 | Mix | X | `node.add.mix` |  |
+| 2 | Switch | S | `node.add.switch` |  |
+| 3 | Null | N | `node.add.null` |  |
+| 4 | Subnet | B | `node.add.subnet` |  |
+| 5 | Render | R | `node.add.render` |  |
 | 6 | Curvy render | C | `node.add.curvyRender` |  |
-| 7 | imageOut | I | `node.add.imageOut` |  |
+| 7 | Image out | I | `node.add.imageOut` |  |
 
 ### Files (`ring.nodes.files`)
 
@@ -285,10 +285,10 @@ Opened from `ring.nodes`, slot 9 (Files). Hub: "Back" -> `ring.nodes`. Opens whe
 
 | # | Slot | Key | Command | Option box |
 |---|---|---|---|---|
-| 0 | geometry | G | `node.add.geometry` |  |
-| 1 | fileRead | R | `node.add.fileRead` |  |
-| 2 | fileCache | C | `node.add.fileCache` |  |
-| 3 | fileTrail | T | `node.add.fileTrail` |  |
+| 0 | Stored geometry | G | `node.add.geometry` |  |
+| 1 | Read file | R | `node.add.fileRead` |  |
+| 2 | File cache | C | `node.add.fileCache` |  |
+| 3 | File trail | T | `node.add.fileTrail` |  |
 
 ### Audio (`ring.nodes.audio`)
 
@@ -296,14 +296,14 @@ Opened from `ring.nodes`, slot 10 (Audio). Hub: "Back" -> `ring.nodes`. Opens wh
 
 | # | Slot | Key | Command | Option box |
 |---|---|---|---|---|
-| 0 | samplePlayer | P | `node.add.samplePlayer` |  |
-| 1 | voices | V | `node.add.voices` |  |
-| 2 | adsr | A | `node.add.adsr` |  |
-| 3 | biquad | B | `node.add.biquad` |  |
-| 4 | fir | F | `node.add.fir` |  |
-| 5 | delay | D | `node.add.delay` |  |
-| 6 | fbSource | S | `node.add.fbSource` |  |
-| 7 | fbSink | K | `node.add.fbSink` |  |
+| 0 | Sample player | P | `node.add.samplePlayer` |  |
+| 1 | Voices | V | `node.add.voices` |  |
+| 2 | ADSR envelope | A | `node.add.adsr` |  |
+| 3 | Biquad filter | B | `node.add.biquad` |  |
+| 4 | FIR filter | F | `node.add.fir` |  |
+| 5 | Delay | D | `node.add.delay` |  |
+| 6 | Feedback source | S | `node.add.fbSource` |  |
+| 7 | Feedback sink | K | `node.add.fbSink` |  |
 
 ### Assets (`ring.nodes.assets`)
 
@@ -323,7 +323,7 @@ Opened by the context `noDocument`. Hub: "Create..." -> `dialog.new`. Turned so 
 | 2 | Full HD | 3 | `new.fullhd` |  |
 | 3 | Square | 4 | `new.square` |  |
 | 4 | Open | O | `file.open` |  |
-| 5 | Import | I | `file.importPdf` |  |
+| 5 | Import | I | `file.import` |  |
 | 6 | Settings | S | `dialog.settings` |  |
 
 ### Trace (`ring.trace`)
@@ -433,6 +433,7 @@ Opened from `ring.document`, slot 4 (Export). Hub: "Back" -> `ring.document`.
 | 2 | EPS | E | `file.exportEps` |  |
 | 3 | Artboards | A | `file.exportArtboards` |  |
 | 4 | Render | R | `file.renderOutput` |  |
+| 5 | SVG | S | `file.exportSvg` |  |
 
 ### Import (`ring.import`)
 
@@ -443,6 +444,7 @@ Opened from `ring.document`, slot 5 (Import). Hub: "Back" -> `ring.document`.
 | 0 | Picture | P | `file.placeImage` |  |
 | 1 | Trace | T | `file.traceImage` |  |
 | 2 | PDF / AI | F | `file.importPdf` |  |
+| 3 | SVG | S | `file.importSvg` |  |
 
 ### View (`ring.view`)
 

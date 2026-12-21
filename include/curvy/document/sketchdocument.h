@@ -285,6 +285,11 @@ namespace curvy {
         void newBlank(const std::string& name, float width, float height, float ppi = 72.0f, ColorSpace colorMode = ColorSpace::RGB,
                       const newui::Color& pageColor = newui::Color(1.0f, 1.0f, 1.0f, 1.0f), const DocumentUnits& units = DocumentUnits(),
                       const std::string& author = std::string());
+        // Replaces everything with what an import put into `scratch` (docs/io-plan.md IO-2): its graph, page, units, palettes and metadata,
+        // named `name`. Like newBlank and load it counts as a replace (replaceCount, graph replaced, no undo history, no file); it is
+        // modified, so closing it asks to save it. `scratch` is left as it was. Throws std::runtime_error, changing nothing, while this
+        // document is locked or when `scratch` is this document.
+        void adoptImport(const SketchDocument& scratch, const std::string& name);
 
         // ---- Layers and groups ----
         // Both are Object subnets (see docs/v2-objects-plan.md). Layers hang off the root merge, groups off another object's merge; the order of

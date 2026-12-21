@@ -5,10 +5,12 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <climits>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <iterator>
 #include <random>
 #include <sstream>
@@ -150,6 +152,104 @@ namespace curvy {
             return fallback;
         }
 
+    }
+
+    std::string optionValueText(const OptionValue& value) {
+        if (const bool* flag = std::get_if<bool>(&value)) {
+            return *flag ? "true" : "false";
+        }
+        if (const int* whole = std::get_if<int>(&value)) {
+            return std::to_string(*whole);
+        }
+        if (const double* number = std::get_if<double>(&value)) {
+            std::ostringstream out;
+            out << std::setprecision(10) << *number;
+            return out.str();
+        }
+        if (const std::string* text = std::get_if<std::string>(&value)) {
+            return *text;
+        }
+        std::string list;
+        for (const int page : std::get<std::vector<int>>(value)) {
+            list += (list.empty() ? "" : ", ") + std::to_string(page);
+        }
+        return list;
+    }
+
+    bool parseOptionValue(const FormatOption& option, const std::string& text, OptionValue& out) {
+        const std::size_t first = text.find_first_not_of(" \t");
+        const std::size_t last = text.find_last_not_of(" \t");
+        const std::string trimmed = first == std::string::npos ? std::string() : text.substr(first, last - first + 1);
+        switch (option.defaultValue.index()) {
+            case 0: {
+                const std::string word = lowered(trimmed);
+                if (word == "true" || word == "yes" || word == "on" || word == "1") {
+                    out = true;
+                    return true;
+                }
+                if (word == "false" || word == "no" || word == "off" || word == "0") {
+                    out = false;
+                    return true;
+                }
+                return false;
+            }
+            case 1: {
+                char* end = nullptr;
+                const long whole = std::strtol(trimmed.c_str(), &end, 10);
+                if (trimmed.empty() || end == nullptr || *end != '\0' || whole < INT_MIN || whole > INT_MAX) {
+                    return false;
+                }
+                out = int(whole);
+                return true;
+            }
+            case 2: {
+                char* end = nullptr;
+                const double number = std::strtod(trimmed.c_str(), &end);
+                if (trimmed.empty() || end == nullptr || *end != '\0' || !std::isfinite(number)) {
+                    return false;
+                }
+                out = number;
+                return true;
+            }
+            case 3:
+                if (!option.choices.empty() && std::find(option.choices.begin(), option.choices.end(), trimmed) == option.choices.end()) {
+                    return false;
+                }
+                out = option.choices.empty() ? text : trimmed;
+                return true;
+            default:
+                break;
+        }
+        std::vector<int> pages;
+        std::string number;
+        const auto flush = [&]() {
+            if (number.empty()) {
+                return true;
+            }
+            const long page = std::strtol(number.c_str(), nullptr, 10);
+            number.clear();
+            if (page < 1 || page > INT_MAX) {
+                return false;
+            }
+            pages.push_back(int(page));
+            return true;
+        };
+        for (const char c : trimmed) {
+            if (c >= '0' && c <= '9') {
+                number += c;
+            } else if (c == ',' || c == ' ' || c == ';') {
+                if (!flush()) {
+                    return false;
+                }
+            } else {
+                return false;
+            }
+        }
+        if (!flush()) {
+            return false;
+        }
+        out = pages;
+        return true;
     }
 
     void FormatRegistry::add(std::unique_ptr<FileFormat> format) {

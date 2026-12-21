@@ -74,6 +74,7 @@ namespace curvy {
     }
 
     WorkspaceController::WorkspaceController(Frame& frame, Settings& settings, const std::string& settingsPath) : FrameController(frame), frame_(frame), settings_(settings), document_(*new SketchDocument()) {
+        addStandardFormats(formats_);
         documents_ = createOwned<DocumentController>();
         documents_->addDocument(&document_);
         loop_ = &RunLoop::current();
@@ -444,7 +445,7 @@ namespace curvy {
         });
         listen(commands_->onCommandRun, [this]() { syncOptionsCard(); });
         context_.emplace(WorkspaceContext{frame_, settings_, document_, *documents_, *model_, *canvas_, commands_->registry(), panels_->layout(), *loop_,
-                                          activity_->log(), activity_->tasks()});
+                                          activity_->log(), activity_->tasks(), formats_});
         createAssetsController();
         createInputControllers();
         timeline_ = frame_.rootView().createOwned<TimelineController>(*context_, *panels_,*timelineView_, *timelinePanel_, *xsheetPanel_,

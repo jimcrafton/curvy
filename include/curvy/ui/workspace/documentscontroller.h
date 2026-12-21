@@ -10,7 +10,9 @@
 #include <newui/delegate.h>
 
 #include <functional>
+#include <map>
 #include <string>
+#include <vector>
 
 namespace curvy {
 
@@ -22,7 +24,7 @@ namespace curvy {
     public:
         DocumentsController(WorkspaceContext& context, GraphView& graph, TimelineController& timeline);
 
-        // file.open, file.save, dialog.new and dialog.setup.
+        // file.open, file.save, file.import, file.export, dialog.new and dialog.setup.
         void registerFileCommands(CommandRegistry& commands);
         // The new.* page sizes.
         void registerPageCommands(CommandRegistry& commands);
@@ -36,8 +38,21 @@ namespace curvy {
         bool documentSetup();
 
         // Opens / saves a .curvy file on a background thread: the hint bar shows the progress and Esc cancels. With an empty path the file
-        // dialog is asked; save with no path writes to the document's own file, asking only when it has none.
+        // dialog is asked; save with no path writes to the document's own file, asking only when it has none. Open lists the readable
+        // formats too: a file of one of them (by its extension, else its first bytes) is imported as importFile does.
         void openFile(const std::string& path = std::string());
+        // Imports a file of another format (SVG, ...) as a new untitled, modified document (docs/io-plan.md IO-2): asks about the open
+        // document's unsaved changes, reads the file into a scratch document on the worker (progress, Esc cancels), then the shown document
+        // adopts it on this thread. The warnings go to the message log and the hint says how many. A cancel or failure leaves the open
+        // document as it was. With an empty path the file dialog lists the formats that can be read, or only `formatId`'s when given.
+        void importFile(const std::string& path = std::string(), const std::string& formatId = std::string());
+        // Asks where to export (the file dialog lists the formats that can be written, or only `formatId`; the file's extension picks the
+        // format), then the format's options in the export options dialog, then exports as exportFile does.
+        void exportDialog(const std::string& formatId = std::string());
+        // Writes the open document to `path` in the format its extension picks, with `options`, on the worker, the document locked for the
+        // whole write (SketchDocument::runLocked): the document's own file and unsaved state stay as they are. The warnings go to the
+        // message log; the outcome is said.
+        void exportFile(const std::string& path, const FormatOptions& options);
         void saveFile(const std::string& path = std::string());
         // Writes the open document to `path` on the worker without making it the document's file: its own file, path and unsaved state stay
         // as they are (the autosave). Nothing happens while busy. Fires onCopySaved with how it went.
@@ -115,6 +130,8 @@ namespace curvy {
         // Runs `work` (a load or save of the document) on the worker, ticking the progress into the hint bar; `finish` runs on the UI
         // thread with whether it succeeded.
         void runTask(const std::string& label, std::function<bool()> work, std::function<void(bool)> finish);
+        // The warnings of an import or export to the message log; the hint `done` ("Opened drawing.svg"), with how many there were.
+        void reportOutcome(const std::string& done, const std::vector<std::string>& warnings);
         bool tickTask();
         void finishTask(bool ok, const std::function<void(bool)>& finish);
         void cancelTimer();
@@ -128,6 +145,7 @@ namespace curvy {
         std::string busyLabel_;
         int taskPercent_ = -1;
         bool recovered_ = false;
+        std::map<std::string, FormatOptions> exportOptions_;   // by format id: what the options dialog showed last, for this session
     };
 
 }

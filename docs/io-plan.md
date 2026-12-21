@@ -219,6 +219,43 @@ The plan as written:
 
 ### IO-2 (FF-06) The registry in the editor
 
+**Done 2026-12-20, uncommitted:** what was built, and the choices made in the code:
+- `WorkspaceController` keeps the `FormatRegistry` (filled by `addStandardFormats` in its constructor) and hands it on as
+  `WorkspaceContext::formats`.
+- `SketchDocument::adoptImport(scratch, name)`: the shown document takes a scratch document's graph (a snapshot restored, so no text
+  is parsed), page, units, palettes and metadata, as a replace. It is untitled and modified, with no undo history, and it is refused while
+  locked. The scratch document is left as it was.
+- `DocumentsController`:
+  - Open's dialog lists "Drawings" (`*.curvy` and every readable format), then each format, then All files. A file that is not
+    `.curvy` and that a format reads (by extension, else its first 1 KB) goes to `importFile`.
+  - `importFile` asks to save the open document first, then makes a scratch `SketchDocument` with `createOwned`. On the worker it runs
+    `formats.importFile` into the scratch document (`runTask`: progress, Esc cancels). Back on the UI thread the shown document
+    calls `adoptImport` with the file's stem as its name, then `showDocument()`. The scratch document is freed either way.
+  - The warnings go to the message log (warning, "file"). The hint says "Opened x.svg" or "Opened x.svg with N warnings: see the log".
+    A cancel says "Open cancelled"; a failure goes to the log and the hint. Imported files are not added to the recent documents
+    (that list is for `.curvy` files and their pictures).
+  - `exportDialog` shows the save dialog with the writable formats (the extension picks the format), then
+    `exportoptionsdialog::run`, then `exportFile`. `exportFile` runs `formats.exportFile` inside `SketchDocument::runLocked` on the
+    worker. The options are remembered per format for the session (not in Settings).
+- The options dialog (`ui/dialogs/exportoptionsdialog.h`, session in `exportoptionsdialogsession.h`; mockup
+  `docs/mockups/exportOptions.html`, `Resources/exportOptions.newui`) builds a row per `FormatOption`. A bool is a checkbox, a choice
+  a drop-down, and a number, text or page list a text field. Each control is named `option_<key>`. A field that does not read keeps the
+  dialog open and says why next to the file name. The dialog grows when a format has more rows than fit. `optionValueText` /
+  `parseOptionValue` (`fileformat.h`) hold the text form of a value, for the CLI too.
+- Commands:
+  - `file.import` replaces the dimmed `file.importPdf` on the New ring (I).
+  - `file.export` is in the palette.
+  - `file.importSvg` / `file.exportSvg` are new SVG slots (S) on the Import and Export rings, so the Document ring's sub-rings have a
+    live slot each (EX-06). `file.importPdf`, `file.exportPdf` and `file.exportEps` stay dimmed until their formats come.
+  - Export image stays the render's.
+- Tests:
+  - `tests/test_svg.cpp`: adoptImport, after an import on a `std::thread`, and refused while locked.
+  - `tests/test_exportoptions.cpp`: the dialog's rows, values, a bad number, cancel; option text.
+  - GUI: `tests/gui/test_curvy_formats.py`: open an SVG, the warning hint, Esc part way through `colorfulVortex.svg`, an export with
+    options, the options remembered, the dialog's rows, cancel, a bad number.
+
+The plan as written:
+
 As the 2026-12-08 plan, with one document at a time: Open lists `*.curvy` and the readable formats; an SVG opens (asking to save the
 current one first, as Open does) into a new untitled, modified document on a background task (progress, Esc cancels); warnings to the
 message log with one hint line ("Opened with 3 warnings: see the log"). File > Export: the format, then its options dialog (one dialog
