@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <thread>
 
 using curvy::IoResult;
 using curvy::ObjectNode;
@@ -462,6 +463,22 @@ TEST_F(SvgImport, AnInkscapeFileOpensThroughTheRegistry) {
     ASSERT_NE(nullptr, stroke);
     EXPECT_NEAR(0.5 * 72.0 / 25.4, stroke->getFloat("width"), 1e-4);
     EXPECT_NE(nullptr, nodeOfType(lamp->network(), "ellipse"));
+}
+
+TEST_F(SvgImport, AnImportRunsOnAWorkerIntoAScratchDocument) {
+    std::string body;
+    for (int i = 0; i < 200; ++i) {
+        body += "<rect id=\"r" + std::to_string(i) + "\" x=\"" + std::to_string(i) + "\" width=\"1\" height=\"1\"/>";
+    }
+    const std::string text = svgOf(body);
+    IoResult result;
+    std::thread worker([&]() {
+        result = import(text);
+    });
+    worker.join();
+    ASSERT_TRUE(result.ok) << result.problem;
+    EXPECT_EQ(200u, objectNames(object("Layer1")->network()).size());
+    EXPECT_FLOAT_EQ(1.0f, progress_.fraction());
 }
 
 TEST_F(SvgImport, ACancelledImportLeavesTheDocumentAsItWas) {

@@ -43,6 +43,19 @@ per session. Tracker: FF-02 is the umbrella; each step has its own row (section 
 - Readers and writers are tested from strings, with no files (`tests/test_<format>.cpp`). Round trips (write, read back, compare the
   cooked geometry) for every writer that has a reader.
 - An import is one undo step when it goes into an existing document (Place); into a new document it is the document's starting state.
+- Threads (decided 2026-12-20, owner): the editor runs every import and export on a worker (`BackgroundTask` through
+  `DocumentsController::runTask`: progress in the status line, Esc cancels), as Open and Save of `.curvy` files do. So, for every format,
+  SVG, PDF / Illustrator, EPS and any later one:
+  - A reader only ever fills a **scratch document** nothing else uses: the editor never shows it, paints it or edits it while the reader
+    runs, so the reader needs no lock. It touches only that document, its own per-call state and the bytes: no `RunLoop`, no posting, no
+    `Settings`, no globals or mutable statics (a `static const` table is fine), no newui views. It reports through the `TaskProgress`
+    it is given and calls `check()` between elements (or pages, or objects), and a cancel or failure leaves the scratch document as it
+    found it.
+  - The swap into what the user sees happens on the UI thread, after the worker has finished (see IO-2), never on the worker.
+  - A writer reads a `const SketchDocument&` that is held still for the whole write: the document locked as Save locks it (its setters
+    throw, the panels check `isLocked()`), never a document the UI can change under the writer.
+  - Each format's tests include one import run on a `std::thread` into a scratch document (as the editor runs it), and one cancelled
+    part way (the scratch document unchanged).
 - Every step: build (the check runs), its tests, then the full run, its GUI tests, a tracker note. checkViewOwnership, tracker check, git
   status in curvy and each submodule.
 
@@ -95,7 +108,7 @@ temporary file renamed over the target (the target untouched on failure or cance
 
 ### IO-4a (FF-04) SVG import
 
-**Done 2026-12-20, not committed:** `include/curvy/io/svg/` and `src/io/svg/`: `svgxml` (the XML reader and `<style>` rules),
+**Done 2026-12-20, committed (curvy 4bb18e0, a30b989):** `include/curvy/io/svg/` and `src/io/svg/`: `svgxml` (the XML reader and `<style>` rules),
 `svgsyntax` (lengths, colours, transforms, path data, subpaths to curvy primitives), `svgformat` (`SvgFormat`, the importer only; the
 exporter comes with IO-4b, and the mapping in a per-call `SvgReader`). `addStandardFormats` adds it. `SketchDocument::installMetadata`
 sets all the metadata at once, without an undo step, for a reader. Tests: `tests/test_svg.cpp` (21), and `tests/data/svg/inkscapeLayers.svg`
@@ -165,6 +178,28 @@ message log with one hint line ("Opened with 3 warnings: see the log"). File > E
 for every format, built from `FormatOption`s), then the export on a task. The `file.*` placeholders that apply become real (Export image
 stays the render's); the Document ring's Export / Import slots light up (EX-06). GUI tests: open an SVG, export one, the options dialog.
 
+Threads (section 3; decided 2026-12-20). The same for every format, so PDF and the later readers and writers plug in with no editor work:
+- **Import.** `DocumentsController` makes a scratch `SketchDocument` with `createOwned` on the UI thread (as
+  `RecentDocumentsController` does for thumbnails), then `runTask("Opening drawing.svg", ...)`. On the worker,
+  `FormatRegistry::importFile(path, scratch, options, task progress)` fills it. Back on the UI thread, in `runTask`'s finish:
+  - ok: the shown document takes the scratch document's content in one step, a **new `SketchDocument::adoptImport(SketchDocument& scratch)`**
+    (document layer). It takes the graph, the page and the metadata, counts as a replace like New and load do (`replaceCount`,
+    `graphReplaced`, the undo stack empty, untitled, modified), and is refused while the shown document is locked. Then
+    `showDocument()`, and the warnings go to the message log with the hint line.
+  - cancelled or failed: the scratch document is thrown away (`free()`), and the shown document was never touched. The problem goes to
+    the status line.
+  - `SvgReader` already does all its work through the document's own calls, so it runs unchanged on a scratch document. Today it calls
+    `setPageSize` and `installMetadata`, which throw on a locked document; that is fine, because a scratch document is never locked.
+- **Export.** `runTask("Exporting drawing.svg", ...)` with the shown document locked for the whole write. `LockGuard` is private to
+  `SketchDocument`, so add a public way to run a write locked, the way `save` does: an `exportTo(registry, path, options, progress)` on
+  the document, or the guard made public. While the task runs, `DocumentsController`'s busy state refuses commands, as it does for Save.
+- **Place (IO-9)** uses the same import into a scratch document; only the UI-thread step differs (a paste instead of `adoptImport`).
+- **Python and the CLI (IO-3)** run on the main thread with no `runTask`, but still import into a scratch document and adopt it, so
+  there is one way in for every caller.
+- Tests (`tests/test_svg.cpp`, then each format's file): an import on a `std::thread` into a scratch document, a cancel part way, and
+  `adoptImport` (replace count, undo empty, page and metadata carried, refused while locked). GUI tests: open a large SVG and press Esc
+  part way, and open one while the canvas is showing another document.
+
 ### IO-9 (FF-07) Place
 
 - `file.place` (and the Import ring slot): import into a scratch document, then paste its items into the current one (ED-03's paste,
@@ -181,7 +216,11 @@ at a time), `doc.place(path, **options)`, `doc.export_file(path, format=None, **
 ### Later rows (planned when reached)
 
 - **FF-09** PDF / Illustrator read (IO-5): the 2026-12-08 plan stands; its decision (several pages: one layer per page) is asked then.
-- **FF-10** PDF write (IO-6), **FF-11** EPS write (IO-7), **FF-12** retire `attic/v1-io` (IO-8).
+  It follows the thread rules in section 3, like SVG: it fills a scratch document on the worker and checks for a cancel between pages
+  and objects; the editor and the scripts get it through IO-2's import path with no change. v1's PDF reader is the one to watch: any
+  font cache or other static state it keeps moves into the per-call reader object.
+- **FF-10** PDF write (IO-6), **FF-11** EPS write (IO-7): writers read the locked document (section 3) through IO-2's export path. An EPS
+  *reader* is not planned; if one is added, the same rules apply. **FF-12** retire `attic/v1-io` (IO-8).
 - SVG on the clipboard (ED-03's second format, for pasting into other programs), animated SVG / Lottie, the PNG / EXR writers as
   `Exporter`s, mappings that replace warnings as v2 gains gradients, dashes, caps and joins, text and clipping.
 
