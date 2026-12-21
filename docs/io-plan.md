@@ -52,6 +52,10 @@ Everything from `docs/editing-and-shapes-plan.md` section 9 stands; the split:
 
 ### MD-1 (DG-34) Metadata in the document
 
+**Done 2026-12-20 (uncommitted):** `document/documentmetadata.h`, `SketchDocument` metadata edits (`sketchmetadata.cpp`), the file's
+`meta` fields (`native-format.md`), `Settings::defaultAuthor` (no Settings dialog row yet: MD-2), `doc.meta` (`scriptdocumentmetadata.cpp`),
+`tests/test_metadata.cpp`. created / modified are stamped by Save only (`SketchDocument::save`), not by an autosave copy.
+
 - A `DocumentMetadata` in `SketchDocument` (setup, not graph content): title, authors (a list; the first is "the author"), description,
   keywords (a list), copyright, licence, created and modified (ISO dates; created set on the first save, modified on every save), custom
   fields (name, type text / number / date / colour, value), location (latitude, longitude, optional altitude, place name; empty unless
@@ -158,6 +162,8 @@ MD-1 (DG-34), IO-1, IO-4a (SVG import), IO-4b (SVG export), IO-2 (editor), MD-2 
 PDF / EPS. IO-4a comes before the editor so there is something to open; MD-1 before IO-4b so the export has metadata to write.
 
 ## 7. Decisions for the owner
+
+**Decided 2026-12-20 (owner): all as recommended** (1, 2, 3 yes; 4 no curvy-only data in SVG; 5 undoable, one step per field; 6 as listed).
 
 1. **One document at a time** (also decision 5 of `docs/editing-and-shapes-plan.md`): Open and import replace the current document
    (asking to save), Place adds to it. Recommended: yes, for now.

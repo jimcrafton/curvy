@@ -9,7 +9,7 @@ jitnodes bindings) and `docs/py_scripting_plan.md` (the whole feature). User-fac
 |---|---|
 | `src/scripting/scriptmodule.cpp`, `include/curvy/scripting/scriptmodule.h` | The `curvy` module: `registerCurvyModule`, the host setters, the main-thread poster and the guards (`callOnMain`, `guarded`, `guardClass`), the file hook and progress. Hand-written pybind11. |
 | `src/scripting/scriptmoduleinternal.h` (private), `scriptmoduleinternal.cpp` | What the module's files share, in `curvy::scripting::detail`: `DocumentGuard`, `HistoryChange`, `ScriptDocument`, `ScriptAssets`, `ScriptObject`, `ScriptSelection`, `ScriptStroke`; the conversions (`refOf`, `wrapNode` / `wrapObject` / `wrapAny`, `keyTuples`, `colorOf` ...); the bind functions' declarations. |
-| `src/scripting/script<area>.cpp` | One bind function each: `scriptswatches` (`Swatch`, `Palette`, `SnapOptions`, `Dimension`, `Guide`, trace items), `scriptselection`, `scriptobject`, `scriptcommands`, `scriptrings`, `scriptscrubs`, `scriptactivity`, `scripttimeline`, `scriptinput`. `curvy.Document` is made in `scriptdocument.cpp` (core: page, files, layers, nodes, assets; then ruler, palettes, undo), which calls the files that add its methods by area, in this order: `scriptdocumentitems` (items, clipboard, groups, transforms, arrange, graph edits), `scriptdocumentshapes` (selection, points, shape transforms, looks, scrubs, finding shapes, dimensions, pivots), `scriptdocumenttrace` (artwork, guides, trace layer, snapping, perspective), `scriptdocumentanimation` (frame range, keys, animation layers, output node, expressions and references, swatch ties, key editing). Each takes the class with `documentClass(module)`. |
+| `src/scripting/script<area>.cpp` | One bind function each: `scriptswatches` (`Swatch`, `Palette`, `SnapOptions`, `Dimension`, `Guide`, trace items), `scriptselection`, `scriptobject`, `scriptcommands`, `scriptrings`, `scriptscrubs`, `scriptactivity`, `scripttimeline`, `scriptinput`. `curvy.Document` is made in `scriptdocument.cpp` (core: page, files, layers, nodes, assets; then ruler, palettes, undo), which calls the files that add its methods by area, in this order: `scriptdocumentitems` (items, clipboard, groups, transforms, arrange, graph edits), `scriptdocumentshapes` (selection, points, shape transforms, looks, scrubs, finding shapes, dimensions, pivots), `scriptdocumenttrace` (artwork, guides, trace layer, snapping, perspective), `scriptdocumentanimation` (frame range, keys, animation layers, output node, expressions and references, swatch ties, key editing), `scriptdocumentmetadata` (`doc.meta`). Each takes the class with `documentClass(module)`. |
 | `tools/dumpPythonApi.py`, `tests/test_scriptapi.cpp`, `tests/data/curvyPythonApi.txt` | The whole module as sorted text (submodules, classes, functions, properties, docstrings with the overload signatures) against a checked-in snapshot. A change to the Python API updates the snapshot on purpose, in the same commit: run `curvyTests` with `CURVY_UPDATE_PYTHON_API=1` and read the snapshot's diff. |
 | `src/scripting/scriptconsole.cpp`, `include/curvy/scripting/scriptconsole.h` | `ScriptConsole`: starts the interpreter, owns the one scope console input runs in, runs code with `doc` and `network` bound. |
 | `src/ui/scripting/pyconsolepanel.cpp`, `include/curvy/ui/scripting/pyconsolepanel.h` | The right-dock panel that feeds `ScriptConsole::run`. |
@@ -801,6 +801,20 @@ script console is set (without a console there is no Python and no policy, so th
 read and set the layer's or group's `opacity` and `blend` parameters as one undo step each. They are ordinary float parameters of the
 `curvyObject` node (`doc.set_param(layer, "blend", 1)` works too; `blend` is the index into `blendmodes::names()` in `blendmodes.h`).
 Test: `ScriptModule.anObjectsOpacityAndBlendAreParametersOfItsNode`.
+
+## Metadata: `doc.meta` (DG-34, 2026-12-20)
+
+`doc.meta` (`Metadata`, `scriptdocumentmetadata.cpp`) wraps `SketchDocument::metadata()` (`document/documentmetadata.h`, docs/io-plan.md MD-1).
+- `title`, `description`, `copyright`, `licence` (str) and `authors`, `keywords` (lists of str; the first author is "the author"; empty names
+  dropped) are read and set; each set is `setMetadataText` / `setAuthors` / `setKeywords`, one undo step (a script run is one step, as always).
+- `custom` (`MetadataFields`) is a mapping of the custom fields in the order added: `custom['hours'] = 2.5` makes a number field, a str a
+  text field, `custom.set(name, value, type='date')` a typed one ('text', 'number', 'date', 'color'); `del custom[name]`, `in`, `len`, `keys()`,
+  `type_of(name)`. A number reads back as a float, every other type as its stored text (a date `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM:SSZ`, a
+  colour `#rrggbb` / `#rrggbbaa` in lower case). A value that is not of its type is `ValueError`; True / False a `TypeError`.
+- `location` is None or a dict (latitude, longitude, altitude or None, place); setting a dict or None is one step; out of range is `ValueError`.
+- Read only: `created` and `modified` (UTC, set by `doc.save()` and the app's Save, never by an edit; None before the first save),
+  `saved_version` and `saved_by` (the format and curvy version of the file last opened or saved; None before).
+- Tests: `Metadata.Python*` in `tests/test_metadata.cpp`.
 
 ## Object name and label (TC-16, 2026-12-19)
 

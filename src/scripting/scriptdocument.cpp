@@ -192,6 +192,7 @@ namespace curvy {
             bindDocumentShapes(module);
             bindDocumentTrace(module);
             bindDocumentAnimation(module);
+            bindDocumentMetadata(module);
 
             documentClass(module)
                 .def_property("ruler_origin",[](const ScriptDocument& d) { return std::make_pair(d.get().rulerOrigin().x, d.get().rulerOrigin().y); },

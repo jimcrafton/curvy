@@ -126,6 +126,119 @@ namespace curvy {
             return newui::Color(c[0], c[1], c[2], c[3]);
         }
 
+        // The metadata's fields in the meta object being built; empty ones are left out.
+        void writeMetadata(json5::builder& b, const DocumentMetadata& meta) {
+            const auto text = [&b](const char* key, const std::string& value) {
+                if (!value.empty()) {
+                    b[key] = b.new_string(value);
+                }
+            };
+            const auto list = [&b](const char* key, const std::vector<std::string>& values) {
+                if (values.empty()) {
+                    return;
+                }
+                b.push_array();
+                for (const std::string& value : values) {
+                    b += b.new_string(value);
+                }
+                b[key] = b.pop();
+            };
+            text("title", meta.title);
+            list("authors", meta.authors);
+            text("description", meta.description);
+            list("keywords", meta.keywords);
+            text("copyright", meta.copyright);
+            text("licence", meta.licence);
+            text("created", meta.created);
+            text("modified", meta.modified);
+            if (!meta.custom.empty()) {
+                b.push_array();
+                for (const MetadataField& field : meta.custom) {
+                    b.push_object();
+                    b["name"] = b.new_string(field.name);
+                    b["type"] = b.new_string(fieldTypeName(field.type));
+                    b["value"] = b.new_string(field.value);
+                    b += b.pop();
+                }
+                b["custom"] = b.pop();
+            }
+            if (meta.location) {
+                b.push_object();
+                b["latitude"] = json5::value(meta.location->latitude);
+                b["longitude"] = json5::value(meta.location->longitude);
+                if (meta.location->altitude) {
+                    b["altitude"] = json5::value(*meta.location->altitude);
+                }
+                text("place", meta.location->placeName);
+                b["location"] = b.pop();
+            }
+        }
+
+        // Lenient like the view: a field of the wrong kind, a custom field that is not of its type and a location out of range are dropped.
+        DocumentMetadata readMetadata(const json5::value& meta) {
+            DocumentMetadata out;
+            const auto text = [&meta](const char* key) {
+                json5::value v;
+                return find(meta, key, v) && v.is_string() ? std::string(v.get_c_str()) : std::string();
+            };
+            const auto list = [&meta](const char* key) {
+                std::vector<std::string> values;
+                json5::value v;
+                if (find(meta, key, v)) {
+                    const json5::array_view entries(v);
+                    for (std::size_t i = 0; entries.is_valid() && i < entries.size(); ++i) {
+                        if (entries[i].is_string() && *entries[i].get_c_str() != '\0') {
+                            values.push_back(entries[i].get_c_str());
+                        }
+                    }
+                }
+                return values;
+            };
+            out.title = text("title");
+            out.authors = list("authors");
+            out.description = text("description");
+            out.keywords = list("keywords");
+            out.copyright = text("copyright");
+            out.licence = text("licence");
+            out.created = text("created");
+            out.modified = text("modified");
+            json5::value customPart;
+            if (find(meta, "custom", customPart)) {
+                const json5::array_view entries(customPart);
+                for (std::size_t i = 0; entries.is_valid() && i < entries.size(); ++i) {
+                    json5::value name, type, value;
+                    if (!find(entries[i], "name", name) || !find(entries[i], "type", type) || !find(entries[i], "value", value) || !name.is_string() ||
+                        !type.is_string() || !value.is_string() || *name.get_c_str() == '\0' || out.field(name.get_c_str()) != nullptr) {
+                        continue;
+                    }
+                    const std::optional<MetadataFieldType> kind = fieldTypeFromName(type.get_c_str());
+                    const std::optional<std::string> stored = kind ? normalisedFieldValue(*kind, value.get_c_str()) : std::nullopt;
+                    if (stored) {
+                        out.custom.push_back(MetadataField{name.get_c_str(), *kind, *stored});
+                    }
+                }
+            }
+            json5::value locationPart;
+            if (find(meta, "location", locationPart) && locationPart.is_object()) {
+                json5::value latitude, longitude, altitude, place;
+                if (find(locationPart, "latitude", latitude) && find(locationPart, "longitude", longitude) && latitude.is_number() && longitude.is_number()) {
+                    GeoLocation location;
+                    location.latitude = latitude.get<double>();
+                    location.longitude = longitude.get<double>();
+                    if (find(locationPart, "altitude", altitude) && altitude.is_number()) {
+                        location.altitude = altitude.get<double>();
+                    }
+                    if (find(locationPart, "place", place) && place.is_string()) {
+                        location.placeName = place.get_c_str();
+                    }
+                    if (locationProblem(location).empty()) {
+                        out.location = location;
+                    }
+                }
+            }
+            return out;
+        }
+
         void writeViewIds(json5::builder& b, const char* key, const std::vector<jitnodes::NodeId>& ids) {
             if (ids.empty()) {
                 return;
@@ -1455,13 +1568,19 @@ namespace curvy {
         rulerOrigin_ = RulerOrigin();
         viewState_ = ViewState();
         snapshot_.clear();
+        metadata_ = DocumentMetadata();
+        savedFormatVersion_ = 0;
+        savedAppVersion_.clear();
         updateAllViews();
     }
 
     void SketchDocument::newBlank(const std::string& name, float width, float height, float ppi, ColorSpace colorMode, const newui::Color& pageColor,
-                                  const DocumentUnits& units) {
+                                  const DocumentUnits& units, const std::string& author) {
         requireUnlocked();
         install(name, width, height, ppi, colorMode, pageColor, units);
+        if (author.find_first_not_of(" \t\r\n") != std::string::npos) {
+            metadata_.authors = {author};
+        }
     }
 
     // ---- The .curvy file ----
@@ -1469,20 +1588,39 @@ namespace curvy {
     bool SketchDocument::writeToFile(const std::string& path) {
         LockGuard lock(*this);
         lastError_.clear();
+        const std::string created = metadata_.created, modified = metadata_.modified;
+        const auto unstamp = [&]() {
+            metadata_.created = created;
+            metadata_.modified = modified;
+        };
         try {
             step(taskProgress_, 0.02f);
+            if (stampingSave_) {
+                const std::string now = utcNow();
+                if (metadata_.created.empty()) {
+                    metadata_.created = now;
+                }
+                metadata_.modified = now;
+            }
             const std::string text = fileText(path);
             step(taskProgress_, 0.85f);
 
             if (!writeAtomically(path, text)) {
                 lastError_ = "the file could not be written";
+                unstamp();
                 return false;
+            }
+            if (stampingSave_) {
+                savedFormatVersion_ = kFileVersion;
+                savedAppVersion_ = CURVY_VERSION;
             }
             step(taskProgress_, 1.0f);
             return true;
         } catch (const TaskCancelled&) {
+            unstamp();
             return false;   // nothing was written: the old file stays as it was
         } catch (const std::exception& problem) {
+            unstamp();
             lastError_ = problem.what();
             return false;
         }
@@ -1500,6 +1638,7 @@ namespace curvy {
             b["app"] = b.new_string("curvy");
             b["appVersion"] = b.new_string(stamp != nullptr ? stamp->appVersion : std::string(CURVY_VERSION));
             b["saved"] = b.new_string(stamp != nullptr ? stamp->saved : utcNow());
+            writeMetadata(b, metadata_);
             if (!snapshot_.empty()) {
                 b["snapshot"] = b.new_string(encodeBase64(snapshot_));
             }
@@ -1709,11 +1848,17 @@ namespace curvy {
 
             std::string snapshot;   // optional and lenient: a damaged one is dropped, never refuses the file
             json5::value meta;
+            DocumentMetadata metadata;
+            std::string appVersion;
             if (find(root, "meta", meta)) {
                 json5::value text;
                 if (find(meta, "snapshot", text) && text.is_string()) {
                     snapshot = decodeBase64(text.get_c_str()).value_or(std::string());
                 }
+                if (find(meta, "appVersion", text) && text.is_string()) {
+                    appVersion = text.get_c_str();
+                }
+                metadata = readMetadata(meta);
             }
             const json5::value info = need(root, "document", "file");
             const std::string name = stringOr(info, "name", "Untitled", "document");
@@ -1994,6 +2139,9 @@ namespace curvy {
             guidesVisible_ = guidesVisible;
             viewState_ = readViewSection(root);
             snapshot_ = std::move(snapshot);
+            metadata_ = std::move(metadata);
+            savedFormatVersion_ = version;
+            savedAppVersion_ = std::move(appVersion);
             jitnodes::loadNetworkValue(network(), graph, false);   // the scratch load above has checked this value
             pushPageToRenderer();   // the file header holds the page; a file from before the render node held it has none in the node
             std::vector<jitnodes::NodeId> path;

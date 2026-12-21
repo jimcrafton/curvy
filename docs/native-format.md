@@ -45,6 +45,14 @@ missing one means none, a damaged one is dropped without refusing the file. `rea
 the rest of the file: `meta` is written right after `format` and `version`, so it reads until meta's closing brace (skipping strings and comments)
 and parses only that much. Tests: `tests/test_pagesnapshot.cpp`.
 
+**Document metadata (2026-12-20, additive, file version stays 4; DG-34, docs/io-plan.md MD-1).** `meta` also holds, each only when not empty, written
+before `snapshot`: `title`, `authors` (list of strings, the first is the author), `description`, `keywords` (list), `copyright`, `licence`,
+`created` and `modified` (UTC ISO 8601; the first save sets `created`, every Save sets `modified`, an autosave copy does not), `custom`
+(`[ { name, type: "text" | "number" | "date" | "color", value } ]`, the value as text in its type's form) and `location`
+(`{ latitude, longitude, altitude?, place? }`). All optional and lenient: a field of the wrong kind, a custom field whose value is not of its
+type (or a second of one name) and a location out of range are dropped without refusing the file. `meta.appVersion` and the root `version` are
+kept as the document's saved format and curvy version (`savedFormatVersion`, `savedAppVersion`). Tests: `tests/test_metadata.cpp`.
+
 **Palettes (2026-11-10, additive, file version stays 3).** `document.palettes` is `{ active: n, list: [ { name, swatches: [ { color: [r, g, b, alpha], name? } ] } ] }`: one or
 more named palettes of plain swatches (a copy of a colour, 0..1 floats, optional name) and the index of the active one. The key is optional: a file without it opens with the
 default palette ("Swatches", 13 colours). A palette with no name, two palettes of one name, an empty list or a colour outside 0..1 refuses the file and leaves the open document

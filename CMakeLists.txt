@@ -186,6 +186,7 @@ add_library(curvy_core STATIC
     src/scripting/scriptdocumentshapes.cpp
     src/scripting/scriptdocumenttrace.cpp
     src/scripting/scriptdocumentanimation.cpp
+    src/scripting/scriptdocumentmetadata.cpp
     src/scripting/scriptcommands.cpp
     src/scripting/scriptinput.cpp
     src/scripting/scriptrings.cpp
@@ -241,6 +242,8 @@ add_library(curvy_core STATIC
     src/ui/tools/traceselecttool.cpp
     src/ui/tools/snaptool.cpp
     src/document/dimensions.cpp
+    src/document/documentmetadata.cpp
+    src/document/sketchmetadata.cpp
     src/ui/canvas/dimensionfield.cpp
     src/ui/canvas/dimensionoverlay.cpp
     src/ui/tools/tooloptionscard.cpp

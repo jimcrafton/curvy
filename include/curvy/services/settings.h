@@ -139,6 +139,8 @@ namespace curvy {
         bool autosave = true;
         int autosaveMinutes = 5;
         std::string exportFolder;
+        // A new document's author (docs/io-plan.md MD-1); empty by default, and then a new document has none.
+        std::string defaultAuthor;
 
         // Script editor (the Python Script Editor panel)
         std::string editorFont;       // a face as newui names it (JetBrainsMono-Medium); empty: the first installed of the editor's preferred ones

@@ -3,6 +3,7 @@
 #include "curvy/base/backgroundtask.h"
 #include "curvy/base/colorspace.h"
 #include "curvy/base/framerange.h"
+#include "curvy/document/documentmetadata.h"
 #include "curvy/document/graphdocument.h"
 #include "curvy/document/guides.h"
 #include "curvy/document/swatchpalettes.h"
@@ -70,6 +71,31 @@ namespace curvy {
 
         const std::string& name() const { return name_; }
         void setName(const std::string& name);
+
+        // ---- Metadata ----
+        // docs/io-plan.md MD-1. Each edit below is one undo step named after the field and marks the document modified; an edit that
+        // changes nothing is not a step. Empty names in a list are dropped. created and modified are set by save() only, never by an edit
+        // or its undo.
+        const DocumentMetadata& metadata() const { return metadata_; }
+        enum class MetadataText { Title, Description, Copyright, Licence };
+        void setMetadataText(MetadataText field, const std::string& value);
+        void setAuthors(const std::vector<std::string>& authors);
+        void setKeywords(const std::vector<std::string>& keywords);
+        // Adds the field, or changes the one with this name in its place. std::invalid_argument for an empty name or a value that is not
+        // of the type (normalisedFieldValue); the value is stored in the type's form.
+        void setCustomField(const std::string& name, MetadataFieldType type, const std::string& value);
+        // std::invalid_argument when there is no field of that name.
+        void removeCustomField(const std::string& name);
+        // nullopt clears it; std::invalid_argument for a location locationProblem refuses.
+        void setLocation(const std::optional<GeoLocation>& location);
+        // The format version and the curvy version of the file the document was last read from or saved to; 0 and empty when it has none.
+        int savedFormatVersion() const { return savedFormatVersion_; }
+        const std::string& savedAppVersion() const { return savedAppVersion_; }
+        // Called after the metadata changed by an edit, undo or redo. Not called by New, a load or a save.
+        newui::Delegate<SketchDocument> onMetadataChanged;
+        // newui::Document::save, stamping the metadata: modified is now, and created too when the document had none. saveCopy (an
+        // autosave) writes the metadata as it is.
+        bool save(const std::string& path = std::string());
 
         // ---- Guides ----
         // Ruler guides, kept beside the graph (saved as document.guides, never a node). Each edit below is one undo step and throws
@@ -251,9 +277,11 @@ namespace curvy {
         // std::runtime_error when the document cannot be written.
         std::string fileText(const std::string& path, const FileStamp* stamp = nullptr);
 
-        // Replaces everything with an empty, unmodified document: no graph, no undo history, a blank page of this size.
+        // Replaces everything with an empty, unmodified document: no graph, no undo history, a blank page of this size, no metadata but
+        // `author` as its author when not empty.
         void newBlank(const std::string& name, float width, float height, float ppi = 72.0f, ColorSpace colorMode = ColorSpace::RGB,
-                      const newui::Color& pageColor = newui::Color(1.0f, 1.0f, 1.0f, 1.0f), const DocumentUnits& units = DocumentUnits());
+                      const newui::Color& pageColor = newui::Color(1.0f, 1.0f, 1.0f, 1.0f), const DocumentUnits& units = DocumentUnits(),
+                      const std::string& author = std::string());
 
         // ---- Layers and groups ----
         // Both are Object subnets (see docs/v2-objects-plan.md). Layers hang off the root merge, groups off another object's merge; the order of
@@ -884,6 +912,12 @@ namespace curvy {
         std::string snapshot_;
         FrameRange frameRange_;
         std::optional<FrameRange> workRange_;   // as set; workRange() clips it
+        DocumentMetadata metadata_;
+        int savedFormatVersion_ = 0;
+        std::string savedAppVersion_;
+        bool stampingSave_ = false;   // save() is writing: writeToFile stamps created / modified
+        // One undo step `description` that gives the metadata the editable fields of `after` (created and modified stay).
+        void editMetadata(const std::string& description, const DocumentMetadata& after);
     };
 
 }

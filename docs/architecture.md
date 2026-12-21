@@ -419,6 +419,10 @@ scripting layer never includes `ui`. How the wrapper works and what to change wh
   or a Save it puts the file first in `Settings::recentDocuments` and fires `onRecentDocumentsChanged`, on which the workspace writes the
   settings. The recent documents' view (S8 stage 3) reads the list through `Settings::existingRecentDocuments` and each file with
   `readCurvyFileInfo`.
+- Document metadata (DG-34, `document/documentmetadata.h`): `SketchDocument::metadata()`, setup beside the graph, written into the file's
+  `meta` (empty fields left out; the reader drops what it cannot use). Each edit is one undo step through `editMetadata`, which never touches
+  `created` / `modified`: `SketchDocument::save` (hiding `newui::Document::save`) stamps those in `writeToFile`, so a `saveCopy` (autosave)
+  and the snapshot rewrite leave them as they are. `Settings::defaultAuthor` reaches `newBlank` on New.
 - The recent documents (S8 stage 3): `RecentDocumentsView` (a painted `Control`) draws the snapshots that fit, newest first, centred in the
   middle, then + and the caret; the pointer on them opens its child `RecentDocumentsDock`, a raised, layout-ignored view (newui README
   "Raised views") that paints the magnified row below the bar, the hovered document's preview card (at most 256 x 256, aspect kept) and

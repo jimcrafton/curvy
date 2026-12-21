@@ -336,6 +336,7 @@ namespace curvy {
                 autosave = defaults.autosave;
                 autosaveMinutes = defaults.autosaveMinutes;
                 exportFolder = defaults.exportFolder;
+                defaultAuthor = defaults.defaultAuthor;
                 break;
             case SettingsPage::ScriptEditor:
                 editorFont = defaults.editorFont;
@@ -448,6 +449,7 @@ namespace curvy {
         flag("autosave", autosave);
         number("autosaveMinutes", autosaveMinutes);
         text("exportFolder", exportFolder);
+        text("defaultAuthor", defaultAuthor);
         b["files"] = b.pop();
 
         b.push_object();
@@ -649,6 +651,10 @@ namespace curvy {
             json5::value folder;
             if (find(g, "exportFolder", folder) && folder.is_string()) {
                 exportFolder = folder.get_c_str();
+            }
+            json5::value author;
+            if (find(g, "defaultAuthor", author) && author.is_string()) {
+                defaultAuthor = author.get_c_str();
             }
         }
         if (group(root, "scriptEditor", g)) {
