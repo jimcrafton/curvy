@@ -82,7 +82,7 @@ Everything from `docs/editing-and-shapes-plan.md` section 9 stands; the split:
 
 ### MD-2 Metadata in the Document panel
 
-**Built 2026-12-20 (DG-50):**
+**Built 2026-12-20 (DG-50), committed (curvy c5c34ba, 902993c):**
 - Mockup `docs/mockups/documentMetadata.html`, generated `Resources/documentMetadata.newui` (a fragment).
 - `ui/panels/metadatatab.h`: `MetadataTab`, a `SubView` in the Document panel's third tab. It puts the form in a ScrollView of its own,
   and the panel asks for the form's height up to its limit.
@@ -280,7 +280,7 @@ The plan as written:
   - GUI: `tests/gui/test_curvy_formats.py`: open an SVG, the warning hint, Esc part way through `colorfulVortex.svg`, an export with
     options, the options remembered, the dialog's rows, cancel, a bad number.
 
-**Polish, built 2026-12-20 (with MD-2):** a `FormatOption` may carry `choiceLabels` (what the dialog shows for each choice, in order;
+**Polish, built 2026-12-20 (with MD-2), committed (c5c34ba):** a `FormatOption` may carry `choiceLabels` (what the dialog shows for each choice, in order;
 `choiceLabel`). The SVG options show "Keep layers and groups" / "Flatten" and "Draw splats as a picture" / "Leave splats out", while the
 values stay `layers` / `flat` and `image` / `omit` for the CLI and Python. The dialog's Frame row shows the current frame number:
 `DocumentsController::exportDialog` fills it from the document when the remembered value is -1. When the frame is left at the current one,
