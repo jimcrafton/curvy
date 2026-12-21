@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy export options (static layout for conversion)</title>
+<!-- The options of one export (docs/io-plan.md IO-2), shown after the save dialog has picked the file and so the format. One dialog serves every
+     format: the rows in "options" are made in code from the format's FormatOptions (a checkbox for a yes / no option, a drop-down for a choice,
+     a text field for a number or text; the option's help is the row's tooltip). The rows here are samples, the SVG options, which the code
+     replaces. Export starts the export with these options, Cancel exports nothing.
+     Convert with: html2newui.py exportOptions.html --name exportOptions -->
+<style>
+  body { margin: 0; padding: 12px; width: 340px; height: 330px; box-sizing: border-box; background: #1E1E1E; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+  .label { width: 110px; color: #A0A0A0; }
+  .muted { color: #A0A0A0; }
+  .buttons { display: flex; flex-direction: row; justify-content: flex-end; gap: 8px; }
+  .buttons button { width: 100px; height: 24px; }
+</style>
+</head>
+<body>
+  <span id="dialogTitle" style="font-size:13px">SVG options</span>
+  <span id="target" class="muted">drawing.svg</span>
+  <div id="options" style="display:flex;flex-direction:column;gap:6px;flex-grow:1">
+    <div class="row"><span class="label">Frame</span><input id="sampleFrame" type="text" value="-1" style="flex-grow:1"></div>
+    <div class="row"><span class="label">Structure</span><select id="sampleStructure" style="flex-grow:1"><option>layers</option><option>flat</option></select></div>
+    <div class="row"><input id="sampleMetadata" type="checkbox" checked><span>Metadata</span></div>
+  </div>
+  <div class="buttons"><button id="cancel">Cancel</button><button id="ok">Export</button></div>
+</body>
+</html>

@@ -1,0 +1,268 @@
+{
+  meta: {
+    author: "",
+    date: "2026-12-20",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "Frame",
+  title: "curvy export options (static layout for conversion)",
+  name: "exportOptions",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 40, y: 40 },
+    size: { type: "Size", width: 340, height: 330 }
+  },
+  rootView: {
+    type: "RootView",
+    bounds: {
+      type: "Rect",
+      pos: { type: "Point", x: 0, y: 0 },
+      size: { type: "Size", width: 340, height: 330 }
+    },
+    visible: true,
+    name: "rootview",
+    layout: {
+      type: "FlexLayout",
+      orientation: "Vertical",
+      spacing: 8,
+      padding: 12
+    },
+    style: {
+      type: "ViewStyle",
+      backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" }
+    },
+    childViews: [
+      {
+        type: "Label",
+        text: "SVG options",
+        textAlignment: "Left",
+        bounds: {
+          type: "Rect",
+          pos: { type: "Point", x: 12, y: 12 },
+          size: { type: "Size", width: 316, height: 19 }
+        },
+        name: "dialogTitle",
+        style: {
+          type: "LabelStyle",
+          text: "SVG options",
+          wordWrap: true,
+          font: { type: "Font", name: "", size: 13 },
+          textColor: "#f0f0f0",
+          textAlignment: "Left"
+        }
+      },
+      {
+        type: "Label",
+        text: "drawing.svg",
+        textAlignment: "Left",
+        bounds: {
+          type: "Rect",
+          pos: { type: "Point", x: 12, y: 39 },
+          size: { type: "Size", width: 316, height: 17 }
+        },
+        name: "target",
+        style: {
+          type: "LabelStyle",
+          text: "drawing.svg",
+          wordWrap: true,
+          textColor: "#a0a0a0",
+          textAlignment: "Left"
+        }
+      },
+      {
+        type: "SubView",
+        bounds: {
+          type: "Rect",
+          pos: { type: "Point", x: 12, y: 64 },
+          size: { type: "Size", width: 316, height: 222 }
+        },
+        visible: true,
+        name: "options",
+        layout: { type: "FlexLayout", orientation: "Vertical", spacing: 6 },
+        layoutParams: { type: "FlexLayoutParams", weight: 1 },
+        childViews: [
+          {
+            type: "SubView",
+            bounds: {
+              type: "Rect",
+              pos: { type: "Point", x: 0, y: 0 },
+              size: { type: "Size", width: 316, height: 24 }
+            },
+            visible: true,
+            layout: {
+              type: "FlexLayout",
+              orientation: "Horizontal",
+              crossAxisAlignment: "Center",
+              spacing: 8
+            },
+            childViews: [
+              {
+                type: "Label",
+                text: "Frame",
+                textAlignment: "Left",
+                bounds: {
+                  type: "Rect",
+                  pos: { type: "Point", x: 0, y: 3 },
+                  size: { type: "Size", width: 110, height: 17 }
+                },
+                style: {
+                  type: "LabelStyle",
+                  text: "Frame",
+                  wordWrap: true,
+                  textColor: "#a0a0a0",
+                  textAlignment: "Left"
+                },
+                desiredSize: { type: "Size", width: 110, height: 17 },
+                desiredSizeOverride: true
+              },
+              {
+                type: "TextField",
+                text: "-1",
+                textColor: "#f0f0f0",
+                bounds: {
+                  type: "Rect",
+                  pos: { type: "Point", x: 118, y: 0 },
+                  size: { type: "Size", width: 198, height: 24 }
+                },
+                name: "sampleFrame",
+                layoutParams: { type: "FlexLayoutParams", weight: 1 }
+              }
+            ]
+          },
+          {
+            type: "SubView",
+            bounds: {
+              type: "Rect",
+              pos: { type: "Point", x: 0, y: 30 },
+              size: { type: "Size", width: 316, height: 24 }
+            },
+            visible: true,
+            layout: {
+              type: "FlexLayout",
+              orientation: "Horizontal",
+              crossAxisAlignment: "Center",
+              spacing: 8
+            },
+            childViews: [
+              {
+                type: "Label",
+                text: "Structure",
+                textAlignment: "Left",
+                bounds: {
+                  type: "Rect",
+                  pos: { type: "Point", x: 0, y: 3 },
+                  size: { type: "Size", width: 110, height: 17 }
+                },
+                style: {
+                  type: "LabelStyle",
+                  text: "Structure",
+                  wordWrap: true,
+                  textColor: "#a0a0a0",
+                  textAlignment: "Left"
+                },
+                desiredSize: { type: "Size", width: 110, height: 17 },
+                desiredSizeOverride: true
+              },
+              {
+                type: "DropDownList",
+                bounds: {
+                  type: "Rect",
+                  pos: { type: "Point", x: 118, y: 0 },
+                  size: { type: "Size", width: 198, height: 24 }
+                },
+                name: "sampleStructure",
+                layoutParams: { type: "FlexLayoutParams", weight: 1 }
+              }
+            ]
+          },
+          {
+            type: "SubView",
+            bounds: {
+              type: "Rect",
+              pos: { type: "Point", x: 0, y: 60 },
+              size: { type: "Size", width: 316, height: 18 }
+            },
+            visible: true,
+            layout: {
+              type: "FlexLayout",
+              orientation: "Horizontal",
+              crossAxisAlignment: "Center",
+              spacing: 8
+            },
+            childViews: [
+              {
+                type: "Toggle",
+                checked: true,
+                bounds: {
+                  type: "Rect",
+                  pos: { type: "Point", x: 0, y: 0 },
+                  size: { type: "Size", width: 18, height: 18 }
+                },
+                name: "sampleMetadata"
+              },
+              {
+                type: "Label",
+                text: "Metadata",
+                textAlignment: "Left",
+                bounds: {
+                  type: "Rect",
+                  pos: { type: "Point", x: 26, y: 0 },
+                  size: { type: "Size", width: 56, height: 17 }
+                },
+                style: {
+                  type: "LabelStyle",
+                  text: "Metadata",
+                  wordWrap: true,
+                  textColor: "#f0f0f0",
+                  textAlignment: "Left"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        type: "SubView",
+        bounds: {
+          type: "Rect",
+          pos: { type: "Point", x: 12, y: 294 },
+          size: { type: "Size", width: 316, height: 24 }
+        },
+        visible: true,
+        layout: {
+          type: "FlexLayout",
+          orientation: "Horizontal",
+          mainAxisAlignment: "End",
+          spacing: 8
+        },
+        childViews: [
+          {
+            type: "Button",
+            text: "Cancel",
+            bounds: {
+              type: "Rect",
+              pos: { type: "Point", x: 108, y: 0 },
+              size: { type: "Size", width: 100, height: 24 }
+            },
+            name: "cancel",
+            desiredSize: { type: "Size", width: 100, height: 24 },
+            desiredSizeOverride: true
+          },
+          {
+            type: "Button",
+            text: "Export",
+            bounds: {
+              type: "Rect",
+              pos: { type: "Point", x: 216, y: 0 },
+              size: { type: "Size", width: 100, height: 24 }
+            },
+            name: "ok",
+            desiredSize: { type: "Size", width: 100, height: 24 },
+            desiredSizeOverride: true
+          }
+        ]
+      }
+    ]
+  }
+}
