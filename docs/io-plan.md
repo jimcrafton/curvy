@@ -164,7 +164,7 @@ syntax, the v1 mapping and v1's readers of its own data-* attributes) and `docum
 
 ### IO-4b (FF-05) SVG export
 
-**Done 2026-12-20, uncommitted:** what was built, and the choices made in the code:
+**Done 2026-12-20, committed (curvy a0cfb5a, ed49c3c):** what was built, and the choices made in the code:
 - The shared way to the page at a frame is `document/pagecopy.h`. `rendererOf` and `pageGeometryOf` hold the rule for what the page
   draws; `SketchDocument::rendererNode()` and `artwork()` (so the canvas) now call them. `copyGraphOf` copies a document's graph from a
   snapshot (`jitnodes::snapshotNetwork` + `restoreSnapshot`): node clones, no text parsed, so no asset definition is registered and any
