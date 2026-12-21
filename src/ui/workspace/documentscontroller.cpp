@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -552,12 +553,24 @@ namespace curvy {
             context_.model.say("No format writes " + fileNameOf(file) + ": give it one of the extensions the dialog lists");
             return;
         }
-        FormatOptions& chosen = exportOptions_[format->info().id];
+        FormatOptions& remembered = exportOptions_[format->info().id];
         const std::vector<FormatOption> described = format->exporter()->exportOptions();
-        if (!described.empty() && !exportoptionsdialog::run(context_.frame, format->info().name + " options", fileNameOf(file), described, chosen)) {
+        const bool hasFrame = std::any_of(described.begin(), described.end(), [](const FormatOption& option) {
+            return option.key == "frame" && std::holds_alternative<int>(option.defaultValue);
+        });
+        const int current = int(std::llround(context_.document.network().time() * context_.document.frameRate()));
+        FormatOptions shown = remembered;
+        if (hasFrame && shown.get<int>("frame", -1) < 0) {
+            shown.set("frame", current);   // the dialog shows the frame number; -1 (the current frame) stays for the CLI and Python
+        }
+        if (!described.empty() && !exportoptionsdialog::run(context_.frame, format->info().name + " options", fileNameOf(file), described, shown)) {
             return;
         }
-        exportFile(file, chosen);
+        remembered = shown;
+        if (hasFrame && shown.get<int>("frame", -1) == current) {
+            remembered.set("frame", -1);   // left at the current frame: the next export follows the document's frame
+        }
+        exportFile(file, shown);
     }
 
     void DocumentsController::exportFile(const std::string& path, const FormatOptions& options) {
@@ -619,6 +632,7 @@ namespace curvy {
             if (ok) {
                 context_.model.say("Saved " + fileNameOf(file));
                 useRecentDocument(file);
+                onSaved(*this);
             } else if (task_.progress().cancelled()) {
                 context_.model.say("Save cancelled");
             } else {

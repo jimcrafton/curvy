@@ -76,9 +76,20 @@ namespace curvy {
         auto* swatchTab = new TabPage();
         swatchTab->setTitle("Swatches");
         swatchPage_ = tabs_->addTab("Swatches", swatchTab);
+        auto* metadataTab = new TabPage();
+        metadataTab->setTitle("Metadata");
+        metadataPage_ = tabs_->addTab("Metadata", metadataTab);
+        metadata_ = new MetadataTab(document_);
+        metadataPage_->addChild(metadata_);
+        connect(metadata_->onContentHeightChanged, [this](MetadataTab&) {
+            fitHeight();
+            return SyncReturn::Handled;
+        });
         tabs_->onTabChanged += [this](TabControl&, std::size_t index) {
-            if (index == 1) {
+            if (index == 1 || index == 2) {
                 layoutParts();   // the page gets its size as it is shown, after the panel last laid out, so it is laid out again now
+            }
+            if (index == 1) {
                 swatchesShown.syncCall(*this);
             }
             fitHeight();
@@ -100,6 +111,9 @@ namespace curvy {
         if (tabs_->selectedIndex() == 1 && swatchesContentHeight.syncCallFirst(*this, swatches).handled()) {
             content = (std::min)(swatches, kMostSwatches);
         }
+        if (tabs_->selectedIndex() == 2 && metadata_ != nullptr && metadata_->contentHeight() > 0.0f) {
+            content = (std::min)(metadata_->contentHeight(), kMostSwatches);
+        }
         setPreferredBodyHeight(kTabStripHeight + content);
     }
 
@@ -114,6 +128,7 @@ namespace curvy {
         angleUnit_->setSelectedIndex(std::size_t(units.angle));
         refreshing_ = false;
         mode_->setText(document_.colorMode() == ColorSpace::CMYK ? "CMYK" : document_.colorMode() == ColorSpace::Gray ? "Gray" : "RGB");
+        metadata_->refresh();
         layoutParts();
     }
 
@@ -133,6 +148,12 @@ namespace curvy {
         if (swatchPage_ != nullptr) {
             const Rect page = swatchPage_->bounds();
             layoutSwatches.syncCall(*this, page.width(), page.height());
+        }
+        if (metadataPage_ != nullptr && metadata_ != nullptr) {
+            const Rect page = metadataPage_->bounds();
+            if (page.width() > 0.0f) {
+                metadata_->layoutFor(page.width(), page.height());
+            }
         }
         fitHeight();
         float y = kPad;

@@ -145,6 +145,7 @@ add_library(curvy_core STATIC
     src/ui/scripting/scriptingcontroller.cpp
     src/ui/swatches/swatchescontroller.cpp
     src/ui/panels/documentpanel.cpp
+    src/ui/panels/metadatatab.cpp
     src/ui/workspace/panelframe.cpp
     src/ui/workspace/paneldock.cpp
     src/ui/workspace/popupmenu.cpp
@@ -228,6 +229,7 @@ add_library(curvy_core STATIC
     src/ui/tools/tracelinetool.cpp
     src/ui/tools/tracepolylinetool.cpp
     src/base/curvefit.cpp
+    src/base/geocoordinates.cpp
     src/ui/tools/freehandtool.cpp
     src/document/scattershapes.cpp
     src/document/inputattributes.cpp

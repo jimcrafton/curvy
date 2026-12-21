@@ -285,6 +285,16 @@ namespace curvy::settingsdialog {
                 folder->onReturnPressed += [commit](TextField&) { commit(); return SyncReturn::Handled; };
                 folder->onLostFocus += [commit](View&) { commit(); return SyncReturn::Handled; };
             }
+            if (auto* author = find<TextField>("defaultAuthor")) {
+                auto commit = [this, author] {
+                    if (!updating_) {
+                        working_.defaultAuthor = wideToUtf8(author->text());
+                        changed_(working_);
+                    }
+                };
+                author->onReturnPressed += [commit](TextField&) { commit(); return SyncReturn::Handled; };
+                author->onLostFocus += [commit](View&) { commit(); return SyncReturn::Handled; };
+            }
         }
 
         void start() {
@@ -347,6 +357,9 @@ namespace curvy::settingsdialog {
             showCanvasColour();
             if (auto* folder = find<TextField>("exportFolder")) {
                 folder->setText(utf8ToWide(working_.exportFolder));
+            }
+            if (auto* author = find<TextField>("defaultAuthor")) {
+                author->setText(utf8ToWide(working_.defaultAuthor));
             }
             refreshSyntaxColors();
             updating_ = false;

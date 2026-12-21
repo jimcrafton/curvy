@@ -1,6 +1,7 @@
 #pragma once
 
 #include "curvy/ui/workspace/panel.h"
+#include "curvy/ui/panels/metadatatab.h"
 #include "curvy/document/sketchdocument.h"
 
 #include <newui/controls.h>
@@ -12,8 +13,8 @@
 namespace curvy {
 
     // The Document panel of the right dock (docs/mockups/dockPanels.html): a Panel (the chrome) whose body is a TabControl with a Document tab (name,
-    // page in the document's unit, colour mode, and the units, which can be changed here) and a Swatches tab, which is empty until the owner puts a SwatchesTab into swatchPage() (and keeps it no longer than the
-    // document). Library and Fonts tabs come later. It is only the view.
+    // page in the document's unit, colour mode, and the units, which can be changed here), a Swatches tab, which is empty until the owner puts a SwatchesTab into swatchPage() (and keeps it no longer than the
+    // document), and a Metadata tab (MetadataTab, docs/io-plan.md MD-2). Library and Fonts tabs come later. It is only the view.
     // @reflect ignore=true
     class DocumentPanel : public Panel {
     public:
@@ -25,6 +26,7 @@ namespace curvy {
         newui::TabControl& tabs() { return *tabs_; }
         // The page of the Swatches tab, for the owner's SwatchesTab.
         newui::SubView& swatchPage() { return *swatchPage_; }
+        MetadataTab& metadata() { return *metadata_; }
         std::string nameText() const;
         std::string pageText() const;
 
@@ -43,6 +45,8 @@ namespace curvy {
         SketchDocument& document_;
         newui::TabControl* tabs_ = nullptr;
         newui::SubView* swatchPage_ = nullptr;
+        newui::SubView* metadataPage_ = nullptr;
+        MetadataTab* metadata_ = nullptr;
         std::vector<newui::Label*> rows_;   // caption, value, caption, value, ...
         newui::Label* name_ = nullptr;
         newui::Label* page_ = nullptr;

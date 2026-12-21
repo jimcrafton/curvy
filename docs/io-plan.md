@@ -82,6 +82,32 @@ Everything from `docs/editing-and-shapes-plan.md` section 9 stands; the split:
 
 ### MD-2 Metadata in the Document panel
 
+**Built 2026-12-20 (DG-50):**
+- Mockup `docs/mockups/documentMetadata.html`, generated `Resources/documentMetadata.newui` (a fragment).
+- `ui/panels/metadatatab.h`: `MetadataTab`, a `SubView` in the Document panel's third tab. It puts the form in a ScrollView of its own,
+  and the panel asks for the form's height up to its limit.
+- Each field is one of MD-1's undoable calls, made on Enter or when the field loses the keyboard. Enter on an unchanged field is no
+  step. The tab reads the document again on `onMetadataChanged` (edits, undo, redo), after New / Open (the panel's refresh) and after a
+  Save (`DocumentsController::onSaved`, on the UI thread: the save's task flips the modified flag on its worker).
+- Authors and keywords are typed separated by commas.
+- Custom fields: a row each (name, value edited in place, remove), plus a name / type / value row to add one. A value that is not of the
+  type, or a name already taken, is said under the rows and nothing changes. Rows are hidden rather than freed, because a row's remove
+  button is still handling its click when the removal reads back.
+- Location: one Coordinates field takes them typed or pasted, read by `parseCoordinates` (`base/geocoordinates.h`):
+  - decimal pairs;
+  - degrees-minutes(-seconds), with N/S/E/W before or after, and typographic primes;
+  - map links: Google `!3d!4d` / `@` / `q=` / `query=`, OpenStreetMap `mlat` / `#map=`, Apple `ll=`, Bing `cp=`, `geo:`.
+
+  It shows them back as six decimals; leaving the field as shown keeps the full values. Altitude and place need coordinates first. An
+  emptied field or Clear removes the location.
+- Created / modified (UTC), and the format version and build, are shown read-only ("not saved yet").
+- Room is left beside Authors and under the location for DG-51's Use my name / Locate me (MD-3), not built.
+- The Settings dialog's Files page has a Default author row (`Settings::defaultAuthor`; added to `settings.html` and by hand to
+  `settings.newui`, which already diverges from its mockup).
+- Tests: `test_geocoordinates.cpp`, `test_metadatatab.cpp`, a `test_settingsdialog.cpp` row test. GUI: `tests/gui/test_curvy_metadata.py`.
+
+The plan as written:
+
 - A mockup in `docs/mockups/` first (a Metadata section or tab on the Document panel: the fields, custom fields added / removed, the
   location group with its three ways in, the read-only format version and build), then `.newui` with the html-mockup-to-newui skill.
 - Pasting coordinates parses the common forms ("48.8584, 2.2945", degrees-minutes-seconds, a map link that carries them).
@@ -253,6 +279,12 @@ The plan as written:
   - `tests/test_exportoptions.cpp`: the dialog's rows, values, a bad number, cancel; option text.
   - GUI: `tests/gui/test_curvy_formats.py`: open an SVG, the warning hint, Esc part way through `colorfulVortex.svg`, an export with
     options, the options remembered, the dialog's rows, cancel, a bad number.
+
+**Polish, built 2026-12-20 (with MD-2):** a `FormatOption` may carry `choiceLabels` (what the dialog shows for each choice, in order;
+`choiceLabel`). The SVG options show "Keep layers and groups" / "Flatten" and "Draw splats as a picture" / "Leave splats out", while the
+values stay `layers` / `flat` and `image` / `omit` for the CLI and Python. The dialog's Frame row shows the current frame number:
+`DocumentsController::exportDialog` fills it from the document when the remembered value is -1. When the frame is left at the current one,
+-1 is remembered, so the next export follows the document. The CLI and Python keep -1 = current.
 
 The plan as written:
 

@@ -96,7 +96,7 @@ namespace curvy::exportoptionsdialog {
                     row.choices->setName("option_" + option.key);
                     auto* items = new StringListModel();
                     for (const std::string& choice : option.choices) {
-                        items->addItem(choice);
+                        items->addItem(choiceLabel(option, choice));
                     }
                     row.choices->setModel(items);
                     const std::string* chosen = std::get_if<std::string>(&value);

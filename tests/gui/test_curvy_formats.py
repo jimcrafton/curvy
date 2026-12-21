@@ -154,6 +154,8 @@ class OptionsDialog(FormatsCase):
         self.assertEqual("never.svg", self.app.prop("target", "text"))
         self.assertTrue(self.app.prop("option_metadata", "checked"))
         self.assertFalse(self.app.prop("option_includeLocation", "checked"), "the location is off by default")
+        self.assertEqual("0", self.app.text_of("option_frame"), "the current frame's number, not -1")
+        self.assertGreaterEqual(self.app.find("option_structure").w, 150, "wide enough for its labels")
         precision = self.app.find("option_precision")
         ok = self.app.find("ok")
         self.assertGreater(ok.y, precision.y, "the buttons come after the rows")

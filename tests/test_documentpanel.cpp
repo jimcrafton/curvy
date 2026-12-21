@@ -16,7 +16,7 @@ namespace {
 TEST_F(DocumentPanelTest, LivesInTheRightDock) {
     EXPECT_EQ(&window().rightDock(), panel().parent());
     EXPECT_EQ(window().panels().dockArea(DockSide::Right), panel().parent()->parent()->parent());
-    EXPECT_EQ(2u, panel().tabs().tabCount());
+    EXPECT_EQ(3u, panel().tabs().tabCount()) << "Document, Swatches, Metadata";
     EXPECT_EQ("Document", panel().titleText());
 }
 

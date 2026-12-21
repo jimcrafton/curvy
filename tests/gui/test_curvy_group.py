@@ -91,6 +91,37 @@ class GroupOnCanvas(CurvyCase):
         self.app.wait_idle()
         self.assertEqual(1, self.item_count(), "undo puts the group back")
 
+    def test_the_object_rings_group_slot_groups_the_whole_selection_in_one_step(self):
+        """GP-01: the ring opened over one of two selected shapes keeps both selected, so Group takes both."""
+        self.app.click_at(self.canvas_point(0.1, 0.9))
+        self.app.key("b")
+        self.app.wait_until(lambda: self.hint_tool() == "Freehand", "Freehand to be the tool")
+        self.app.drag(self.canvas_point(0.25, 0.3), self.canvas_point(0.6, 0.3), steps=24)
+        self.app.wait_idle()
+        self.app.drag(self.canvas_point(0.25, 0.6), self.canvas_point(0.6, 0.6), steps=24)
+        self.app.wait_idle()
+        self.app.key("v")
+        self.app.wait_until(lambda: self.hint_tool() == "Select", "Select to be the tool")
+        self.run_line(NAME_HELPER)
+        self.assertEqual(2, self.item_count())
+
+        self.app.click_at(self.canvas_point(0.42, 0.3))
+        self.app.wait_idle()
+        self.shift_click(self.canvas_point(0.42, 0.6))
+        self.app._move_to(self.canvas_point(0.42, 0.6))     # the pointer over the second stroke: Space opens the Object ring
+        self.tap_space()
+        self.app.wait_until(lambda: self.hint_keys() == "Ring: Object", "the Object ring")
+        self.app.key("2")
+        self.app.wait_until(lambda: self.hint_keys().startswith("Grouped into"), "the ring's Group to group")
+        self.assertEqual(1, self.item_count(), "both strokes went into the group")
+        self.assertEqual("Object", self.read("type(doc.layers[0].items[0]).__name__"))
+        self.assertEqual("2", self.read("len(doc.layers[0].items[0].items)"))
+
+        self.shift_click(self.canvas_point(0.9, 0.85))
+        self.app.key("ctrl+z")
+        self.app.wait_idle()
+        self.assertEqual(2, self.item_count(), "one undo step takes the group away")
+
 
 if __name__ == "__main__":
     newui_guitest.main()

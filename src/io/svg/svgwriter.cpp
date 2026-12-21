@@ -480,9 +480,9 @@ namespace curvy {
         return {
             {"frame", "Frame", "The frame to write, -1 for the current one.", OptionValue(-1), {}},
             {"structure", "Structure", "layers: a group per layer and group with its transform; flat: every shape on the page.",
-             OptionValue(std::string("layers")), {"layers", "flat"}},
+             OptionValue(std::string("layers")), {"layers", "flat"}, {"Keep layers and groups", "Flatten"}},
             {"effects", "Splats", "image: splats drawn into a picture over the shapes; omit: left out.", OptionValue(std::string("image")),
-             {"image", "omit"}},
+             {"image", "omit"}, {"Draw splats as a picture", "Leave splats out"}},
             {"metadata", "Metadata", "Write the title, description and Dublin Core metadata.", OptionValue(true), {}},
             {"includeLocation", "Include location", "Write the document's location with the metadata.", OptionValue(false), {}},
             {"precision", "Precision", "Decimals of the coordinates (0 to 8).", OptionValue(3), {}},

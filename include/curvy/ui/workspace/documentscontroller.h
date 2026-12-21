@@ -107,6 +107,8 @@ namespace curvy {
         newui::Delegate<DocumentsController> onPageChanged;
         // A file was just opened by openFile, before the question about damaged objects.
         newui::Delegate<DocumentsController> onOpened;
+        // Save or Save As wrote the document (its dates and file version are new), on the UI thread after the save's task.
+        newui::Delegate<DocumentsController> onSaved;
         // A file was opened or saved and put first in Settings::recentDocuments: the settings file should be written.
         newui::Delegate<DocumentsController> onRecentDocumentsChanged;
         // saveCopy finished: the path written and whether it was.

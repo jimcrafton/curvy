@@ -104,6 +104,27 @@ TEST_F(ExportOptionsDialogTest, EveryOptionGetsARowOfItsKindShowingItsDefault) {
     EXPECT_FLOAT_EQ(0.0f, session_->overflow()) << "the SVG options fit the dialog";
 }
 
+TEST_F(ExportOptionsDialogTest, AChoiceShowsItsLabelsAndReadsBackItsValue) {
+    open();
+    auto* structure = dynamic_cast<newui::StringListModel*>(session_->choices("structure")->model());
+    ASSERT_NE(nullptr, structure);
+    EXPECT_EQ((std::vector<std::string>{"Keep layers and groups", "Flatten"}), structure->items());
+    auto* effects = dynamic_cast<newui::StringListModel*>(session_->choices("effects")->model());
+    ASSERT_NE(nullptr, effects);
+    EXPECT_EQ((std::vector<std::string>{"Draw splats as a picture", "Leave splats out"}), effects->items());
+    session_->choices("structure")->setSelectedIndex(std::size_t(1));
+    click("ok");
+    EXPECT_EQ("flat", session_->values().get<std::string>("structure", "")) << "the value is stored, not the label";
+}
+
+TEST(FormatOptionText, AChoiceWithoutLabelsShowsItsValue) {
+    const FormatOption labelled{"structure", "Structure", "", curvy::OptionValue(std::string("layers")), {"layers", "flat"}, {"Keep", "Flatten"}};
+    EXPECT_EQ("Flatten", curvy::choiceLabel(labelled, "flat"));
+    EXPECT_EQ("other", curvy::choiceLabel(labelled, "other"));
+    const FormatOption plain{"mode", "Mode", "", curvy::OptionValue(std::string("a")), {"a", "b"}};
+    EXPECT_EQ("b", curvy::choiceLabel(plain, "b"));
+}
+
 TEST_F(ExportOptionsDialogTest, TheValuesGivenAreShownAndTheEditsReadBack) {
     FormatOptions start;
     start.set("structure", std::string("flat"));

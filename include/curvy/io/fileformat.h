@@ -36,7 +36,11 @@ namespace curvy {
         std::string help;                     // one sentence for the dialog's tooltip and --help
         OptionValue defaultValue;
         std::vector<std::string> choices;     // a string option limited to these; empty when free
+        std::vector<std::string> choiceLabels;   // what the dialog shows for each of the choices, in their order; empty: the choices
     };
+
+    // What the dialog shows for `value` of `option`: its label, else the value itself.
+    std::string choiceLabel(const FormatOption& option, const std::string& value);
 
     // An option value as a person types it: "true" / "false", a number, the text, a page list "1, 3, 4".
     std::string optionValueText(const OptionValue& value);

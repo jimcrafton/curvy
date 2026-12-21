@@ -154,6 +154,15 @@ namespace curvy {
 
     }
 
+    std::string choiceLabel(const FormatOption& option, const std::string& value) {
+        for (std::size_t i = 0; i < option.choices.size() && i < option.choiceLabels.size(); ++i) {
+            if (option.choices[i] == value) {
+                return option.choiceLabels[i];
+            }
+        }
+        return value;
+    }
+
     std::string optionValueText(const OptionValue& value) {
         if (const bool* flag = std::get_if<bool>(&value)) {
             return *flag ? "true" : "false";

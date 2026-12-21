@@ -107,6 +107,19 @@ TEST_F(SettingsDialogTest, ThePenPageShowsInThePagesArea) {
     EXPECT_GT(pen->bounds().height(), 100.0f) << "the shown page fills the pages area";
 }
 
+TEST_F(SettingsDialogTest, theFilesPageHasADefaultAuthorRow) {
+    auto* author = find<newui::TextField>("defaultAuthor");
+    ASSERT_NE(nullptr, author);
+    EXPECT_EQ(L"", author->text()) << "empty by default";
+    author->setText(L"Ann Lee");
+    author->onReturnPressed(*author);
+    EXPECT_EQ("Ann Lee", working_.defaultAuthor);
+    EXPECT_EQ("Ann Lee", last_.defaultAuthor) << "applied live like the other rows";
+    working_.defaultAuthor = "Bo";
+    session_->refresh();
+    EXPECT_EQ(L"Bo", author->text());
+}
+
 TEST_F(SettingsDialogTest, TypedNumbersAreTakenOrRefused) {
     auto* navPen = find<newui::Button>("navPen");
     navPen->onClick(*navPen);

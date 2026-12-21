@@ -311,6 +311,7 @@ namespace curvy {
                 swatches_->tab().setDocumentOpen(true);   // New, Open and Setup change the palettes without telling the tab
             }
         });
+        listen(documentsController_->onSaved, [this]() { documentPanel_->metadata().refresh(); });
         listen(documentsController_->onOpened, [this]() {
             assets_->reportMigrationProblems();
             assets_->fireLoadedEvents();

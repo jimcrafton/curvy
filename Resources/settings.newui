@@ -2307,6 +2307,53 @@
                             },
                           }
                         ]
+                      },
+                      {
+                        type: "SubView",
+                        bounds: {
+                          type: "Rect",
+                          pos: { type: "Point", x: 14, y: 106 },
+                          size: { type: "Size", width: 542, height: 26 }
+                        },
+                        visible: true,
+                        layout: {
+                          type: "FlexLayout",
+                          orientation: "Horizontal",
+                          crossAxisAlignment: "Center",
+                          spacing: 8
+                        },
+                        desiredSize: { type: "Size", width: 542, height: 26 },
+                        desiredSizeOverride: true,
+                        childViews: [
+                          {
+                            type: "Label",
+                            text: "Default author",
+                            textAlignment: "Left",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 0, y: 4 },
+                              size: { type: "Size", width: 190, height: 17 }
+                            },
+                            style: {
+                              type: "LabelStyle",
+                              text: "Default author",
+                              wordWrap: true,
+                              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },                              textAlignment: "Left"
+                            },
+                            desiredSize: { type: "Size", width: 190, height: 17 },
+                            desiredSizeOverride: true
+                          },
+                          {
+                            type: "TextField",
+                            placeholder: "Fills a new document's author",
+                            font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 198, y: 1 },
+                              size: { type: "Size", width: 296, height: 24 }
+                            },
+                            name: "defaultAuthor",
+                          }
+                        ]
                       }
                     ]
                   },
