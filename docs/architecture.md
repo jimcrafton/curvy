@@ -419,6 +419,10 @@ scripting layer never includes `ui`. How the wrapper works and what to change wh
   or a Save it puts the file first in `Settings::recentDocuments` and fires `onRecentDocumentsChanged`, on which the workspace writes the
   settings. The recent documents' view (S8 stage 3) reads the list through `Settings::existingRecentDocuments` and each file with
   `readCurvyFileInfo`.
+- Other formats (FF-02, `docs/io-plan.md`): the `io` layer's `FormatRegistry` (`io/fileformat.h`, `src/io/fileformat.cpp`, IO-1) picks a
+  format by extension (any case) or first bytes, checks the options against the format's `FormatOption`s, reads and writes the files
+  (an export through a temporary file renamed over the target) and turns `TaskCancelled` into a result; formats work on bytes. No format
+  is registered yet and nothing in the editor uses it yet (IO-2).
 - Document metadata (DG-34, `document/documentmetadata.h`): `SketchDocument::metadata()`, setup beside the graph, written into the file's
   `meta` (empty fields left out; the reader drops what it cannot use). Each edit is one undo step through `editMetadata`, which never touches
   `created` / `modified`: `SketchDocument::save` (hiding `newui::Document::save`) stamps those in `writeToFile`, so a `saveCopy` (autosave)

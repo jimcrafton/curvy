@@ -2023,46 +2023,6 @@ namespace curvy {
         }
     }
 
-    bool parsePageList(const std::string& text, std::size_t pageCount, std::vector<int>& pages, std::string* problem) {
-        std::vector<int> found;
-        auto fail = [&](const std::string& why) {
-            if (problem != nullptr) { *problem = why; }
-            return false;
-        };
-        std::size_t i = 0;
-        auto skipSeparators = [&]() { while (i < text.size() && (text[i] == ',' || text[i] == ';' || std::isspace((unsigned char)text[i]))) { ++i; } };
-        auto number = [&](long& out) {
-            if (i >= text.size() || !std::isdigit((unsigned char)text[i])) { return false; }
-            out = 0;
-            while (i < text.size() && std::isdigit((unsigned char)text[i])) {
-                out = std::min(out * 10 + (text[i] - '0'), 1000000L);
-                ++i;
-            }
-            return true;
-        };
-        for (skipSeparators(); i < text.size(); skipSeparators()) {
-            long first = 0, last = 0;
-            if (!number(first)) { return fail("\"" + text.substr(i, 1) + "\" is not a page number"); }
-            last = first;
-            while (i < text.size() && text[i] == ' ') { ++i; }
-            if (i < text.size() && (text[i] == '-' || text[i] == ':')) {
-                ++i;
-                while (i < text.size() && text[i] == ' ') { ++i; }
-                if (!number(last)) { return fail("a page range needs an end page"); }
-            }
-            if (first > last) { std::swap(first, last); }
-            if (first < 1 || std::size_t(last) > pageCount) {
-                return fail("page " + std::to_string(first < 1 ? first : last) + " is not in the file's " + std::to_string(pageCount) + " pages");
-            }
-            for (long n = first; n <= last; ++n) { found.push_back(int(n)); }
-        }
-        if (found.empty()) { return fail("no pages were listed"); }
-        std::sort(found.begin(), found.end());
-        found.erase(std::unique(found.begin(), found.end()), found.end());
-        pages = std::move(found);
-        return true;
-    }
-
     bool documentFromPdf(const std::string& data, SketchDocument& document, const PdfImportOptions& options, std::string* problem) {
         try {
             if (!isPdfDocument(data)) {

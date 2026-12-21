@@ -341,7 +341,8 @@ rotate on the canvas, before TC-14, so drawn shapes can be moved; then TC-14, TC
    (owner):** the drawn line is a live shape. The jitnodes `line` node changes to endpoints `x1 y1 x2 y2` (`quantity:length`) plus `count`
    (points along it, default 2, min 2); `length` and `y` go, with no compatibility (every use updated in the same step). Point editing goes
    through Convert to Path, as for rect / ellipse.
-5. **Several open documents** (not part of this plan, but it shapes paste and later import): stay with one document at a time?
+5. **Several open documents** (not part of this plan, but it shapes paste and later import): stay with one document at a time? Decided 2026-12-20: yes, one document at a time for now; Open and
+   import replace the current document (asking to save), Place adds to it (`docs/io-plan.md` section 7, decision 1).
 6. **Scaling a live shape** (rect, ellipse, polygon, star): scale its transform (ED-06 as written; rounded corners stretch), or write the
    generator's size (width / height, rx / ry, radius) when the scale is not rotated relative to the shape (corners stay round).
    Decided 2026-12-14: (A) ED-06 scales the transform for every item, live shapes included; writing the generator's size instead becomes an

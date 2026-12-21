@@ -52,7 +52,7 @@ Everything from `docs/editing-and-shapes-plan.md` section 9 stands; the split:
 
 ### MD-1 (DG-34) Metadata in the document
 
-**Done 2026-12-20 (uncommitted):** `document/documentmetadata.h`, `SketchDocument` metadata edits (`sketchmetadata.cpp`), the file's
+**Done 2026-12-20, committed (curvy eb25367, 78617c0):** `document/documentmetadata.h`, `SketchDocument` metadata edits (`sketchmetadata.cpp`), the file's
 `meta` fields (`native-format.md`), `Settings::defaultAuthor` (no Settings dialog row yet: MD-2), `doc.meta` (`scriptdocumentmetadata.cpp`),
 `tests/test_metadata.cpp`. created / modified are stamped by Save only (`SketchDocument::save`), not by an autosave copy.
 
@@ -82,6 +82,11 @@ Everything from `docs/editing-and-shapes-plan.md` section 9 stands; the split:
 ## 5. Steps
 
 ### IO-1 (FF-03) The interface and the registry
+
+**Done 2026-12-20 (uncommitted):** `src/io/fileformat.cpp`, `tests/test_fileformat.cpp` (fake formats). `fileformat.h` unchanged. Choices
+made in the code: an int given for a number option is accepted as a double (Python and the CLI give whole numbers); `parseOptionValue`
+takes true / false, 1 / 0, yes / no, on / off for a flag, and an empty page list as every page; `parsePageList` with `pageCount` 0 has no
+upper limit. `addStandardFormats` adds nothing until IO-4a. v1's `parsePageList` was deleted from `attic/v1-io` (pdfimport).
 
 As the 2026-12-08 plan: `src/io/fileformat.cpp` with `FormatRegistry`, `parseOptionValue`, `parsePageList`; `readerFor` by extension
 (case-insensitive) then `recognises()` on the first 1 KB; filters with `;`; `importFile` / `exportFile` with `u8path`, option checking, the
