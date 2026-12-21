@@ -219,7 +219,7 @@ The plan as written:
 
 ### IO-2 (FF-06) The registry in the editor
 
-**Done 2026-12-20, uncommitted:** what was built, and the choices made in the code:
+**Done 2026-12-20, committed (curvy 67da80b, 9d044fc):** what was built, and the choices made in the code:
 - `WorkspaceController` keeps the `FormatRegistry` (filled by `addStandardFormats` in its constructor) and hands it on as
   `WorkspaceContext::formats`.
 - `SketchDocument::adoptImport(scratch, name)`: the shown document takes a scratch document's graph (a snapshot restored, so no text
