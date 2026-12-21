@@ -1,0 +1,71 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy - Document panel, Metadata tab</title>
+<!-- The Metadata tab of the Document panel (docs/io-plan.md MD-2, DG-50), the third tab after Document and Swatches in the 300px right dock
+     (docs/mockups/dockPanels.html). A fragment: Resources/documentMetadata.newui is loaded by MetadataTab (ui/panels/metadatatab.h), which puts it in a
+     ScrollView of its own, so the form scrolls when the panel is shorter than it.
+     Each field is one undoable edit (SketchDocument's metadata calls, MD-1), made on Enter or when the field loses the keyboard; undo and every
+     other change of the metadata read back into the fields.
+     - Authors and keywords are lists, typed separated by commas.
+     - Custom fields: metaCustomRows holds one row per field, made in code (the sample row below is removed): the name, its value (edited in
+       place, read in the field's type) and a remove button. The two rows under it add one: a name, a type (Text, Number, Date, Colour), a value.
+       A value that does not read as its type, or a name already taken, is said in metaCustomNote and nothing changes.
+     - Location: metaCoordinates takes them typed or pasted in the common forms ("48.8584, 2.2945", degrees-minutes-seconds, a map link that
+       carries them; parseCoordinates in base/geocoordinates.h) and shows them back as "48.858400, 2.294500". Altitude in metres and the place
+       name need coordinates first. Clear removes the location. metaLocationButtons leaves room for DG-51's "Locate me" (not built).
+     - metaAuthorRow leaves room after the field for DG-51's "Use my name" button (not built).
+     - Created and modified are set by Save; the format version and the curvy build that last saved the file are read-only ("not saved yet").
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/documentMetadata.html -o Resources/documentMetadata.newui --name documentMetadata --fragment -->
+<style>
+  body { margin: 0; padding: 0; width: 296px; height: 760px; display: flex; flex-direction: column; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; background: #1E1E1E; }
+  #metadataForm { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; flex-grow: 1; }
+  .sectionLabel { height: 16px; padding-top: 6px; font-size: 10px; letter-spacing: 0.05em; color: #A0A0A0; }
+  .row { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 26px; }
+  .tall { height: 56px; align-items: flex-start; }
+  .caption { width: 76px; color: #A0A0A0; height: 17px; }
+  .grow { flex-grow: 1; background: #121212; color: #F0F0F0; }
+  .value { flex-grow: 1; height: 17px; }
+  .help { color: #A0A0A0; height: 16px; font-size: 11px; }
+  .warning { color: #FFB454; height: 16px; font-size: 11px; }
+  .remove { width: 26px; }
+  .type { width: 90px; }
+  #metaDescription { height: 52px; }
+  #metaCustomRows { display: flex; flex-direction: column; gap: 4px; }
+  #metaLocationButtons { display: flex; flex-direction: row; gap: 6px; height: 28px; }
+</style>
+</head>
+<body>
+  <div id="metadataForm">
+    <span class="sectionLabel">ABOUT</span>
+    <div class="row"><span class="caption">Title</span><input id="metaTitle" class="grow" type="text"></div>
+    <div id="metaAuthorRow" class="row"><span class="caption">Authors</span><input id="metaAuthors" class="grow" type="text" placeholder="Separate them with commas"></div>
+    <div class="row tall"><span class="caption">Description</span><textarea id="metaDescription" class="grow"></textarea></div>
+    <div class="row"><span class="caption">Keywords</span><input id="metaKeywords" class="grow" type="text" placeholder="Separate them with commas"></div>
+    <div class="row"><span class="caption">Copyright</span><input id="metaCopyright" class="grow" type="text"></div>
+    <div class="row"><span class="caption">Licence</span><input id="metaLicence" class="grow" type="text"></div>
+    <div class="row"><span class="caption">Created</span><span id="metaCreated" class="value">2026-12-20 14:05</span></div>
+    <div class="row"><span class="caption">Modified</span><span id="metaModified" class="value">2026-12-20 16:40</span></div>
+
+    <span class="sectionLabel">CUSTOM FIELDS</span>
+    <div id="metaCustomRows">
+      <div id="sampleCustom" class="row"><span class="caption">Client</span><input class="grow" type="text" value="Acme"><button class="remove">x</button></div>
+    </div>
+    <div class="row"><input id="metaNewName" class="grow" type="text" placeholder="New field name"><select id="metaNewType" class="type"><option>Text</option><option>Number</option><option>Date</option><option>Colour</option></select></div>
+    <div class="row"><input id="metaNewValue" class="grow" type="text" placeholder="Value"><button id="metaAddField" class="type">Add field</button></div>
+    <span id="metaCustomNote" class="warning"></span>
+
+    <span class="sectionLabel">LOCATION</span>
+    <div class="row"><span class="caption">Coordinates</span><input id="metaCoordinates" class="grow" type="text" placeholder="Type or paste, or a map link"></div>
+    <div class="row"><span class="caption">Altitude (m)</span><input id="metaAltitude" class="grow" type="text"></div>
+    <div class="row"><span class="caption">Place</span><input id="metaPlace" class="grow" type="text"></div>
+    <div id="metaLocationButtons"><button id="metaClearLocation" class="type">Clear</button></div>
+    <span id="metaLocationNote" class="warning"></span>
+
+    <span class="sectionLabel">FILE</span>
+    <div class="row"><span class="caption">Format</span><span id="metaFormatVersion" class="value">version 3</span></div>
+    <div class="row"><span class="caption">Saved by</span><span id="metaSavedBy" class="value">curvy 0.1.0</span></div>
+  </div>
+</body>
+</html>
