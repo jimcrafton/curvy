@@ -83,7 +83,7 @@ Everything from `docs/editing-and-shapes-plan.md` section 9 stands; the split:
 
 ### IO-1 (FF-03) The interface and the registry
 
-**Done 2026-12-20 (uncommitted):** `src/io/fileformat.cpp`, `tests/test_fileformat.cpp` (fake formats). `fileformat.h` unchanged. Choices
+**Done 2026-12-20, committed (curvy fb52416, c2026d6):** `src/io/fileformat.cpp`, `tests/test_fileformat.cpp` (fake formats). `fileformat.h` unchanged. Choices
 made in the code: an int given for a number option is accepted as a double (Python and the CLI give whole numbers); `parseOptionValue`
 takes true / false, 1 / 0, yes / no, on / off for a flag, and an empty page list as every page; `parsePageList` with `pageCount` 0 has no
 upper limit. `addStandardFormats` adds nothing until IO-4a. v1's `parsePageList` was deleted from `attic/v1-io` (pdfimport).
