@@ -1,0 +1,496 @@
+#include "curvy/io/svg/svgformat.h"
+
+#include "curvy/base/base64.h"
+#include "curvy/base/units.h"
+#include "curvy/document/artworkpainter.h"
+#include "curvy/document/documentmetadata.h"
+#include "curvy/document/objectnode.h"
+#include "curvy/document/pagecopy.h"
+#include "curvy/document/pagesnapshot.h"
+#include "curvy/document/shapegeometry.h"
+#include "curvy/document/sketchdocument.h"
+#include "curvy/io/svg/svgsyntax.h"
+
+#include <jitnodes/geo/geometry.h>
+#include <jitnodes/graph/network.h>
+#include <jitnodes/graph/subnet.h>
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <set>
+#include <unordered_map>
+
+namespace curvy {
+
+    namespace {
+
+        using jitnodes::Matrix2D;
+
+        struct PageUnit {
+            const char* suffix;
+            double pointsPerUnit;
+        };
+
+        // The page's unit as SVG writes it (CSS units: 96 px and 72 pt to the inch); a unit SVG has no name for becomes its nearest one.
+        PageUnit svgUnitOf(LengthUnit unit) {
+            switch (unit) {
+                case LengthUnit::Pixels:
+                    return {"px", svg::kPointsPerPixel};
+                case LengthUnit::Millimeters:
+                case LengthUnit::Meters:
+                    return {"mm", 72.0 / 25.4};
+                case LengthUnit::Centimeters:
+                    return {"cm", 72.0 / 2.54};
+                case LengthUnit::Inches:
+                case LengthUnit::Feet:
+                    return {"in", 72.0};
+                case LengthUnit::Picas:
+                    return {"pc", 12.0};
+                default:
+                    return {"pt", 1.0};
+            }
+        }
+
+        bool isSimilarity(const Matrix2D& m) {
+            const double scale = std::sqrt(std::fabs(m.determinant()));
+            const double tolerance = 1e-6 * (std::max)(scale, 1.0);
+            const bool rotation = std::fabs(m.a - m.d) < tolerance && std::fabs(m.b + m.c) < tolerance;
+            const bool reflection = std::fabs(m.a + m.d) < tolerance && std::fabs(m.b - m.c) < tolerance;
+            return rotation || reflection;
+        }
+
+        BLMatrix2D toBl(const Matrix2D& m) {
+            return BLMatrix2D(m.a, m.b, m.c, m.d, m.e, m.f);
+        }
+
+        // One write: the options, the copy of the page at the frame, and what is written so far.
+        class SvgWriter {
+        public:
+            SvgWriter(const SketchDocument& document, const FormatOptions& options, TaskProgress& progress)
+                : document_(document), progress_(progress) {
+                frame_ = options.get<int>("frame", -1);
+                layers_ = options.get<std::string>("structure", "layers") != "flat";
+                splatsAsImage_ = options.get<std::string>("effects", "image") != "omit";
+                metadata_ = options.get<bool>("metadata", true);
+                location_ = options.get<bool>("includeLocation", false);
+                decimals_ = std::clamp(options.get<int>("precision", 3), 0, 8);
+            }
+
+            IoResult write(std::string& out) {
+                progress_.set(0.0f);
+                long long frame = frame_;
+                if (frame < 0) {
+                    frame = std::llround(document_.network().time() * document_.frameRate());
+                }
+                PageCopy copy(document_);
+                const CookedPage page = copy.cookAt(frame);
+                progress_.check();
+                indexNodes(copy.network());
+
+                const PageUnit unit = svgUnitOf(document_.units().length);
+                std::string text;
+                text += "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+                text += "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"";
+                text += " xmlns:inkscape=\"http://www.inkscape.org/namespaces/inkscape\"";
+                const std::string metadataText = metadata_ ? metadataBlock() : std::string();
+                if (!metadataText.empty()) {
+                    text += " xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" xmlns:cc=\"http://creativecommons.org/ns#\"";
+                    text += " xmlns:dc=\"http://purl.org/dc/elements/1.1/\"";
+                    if (location_ && document_.metadata().location) {
+                        text += " xmlns:geo=\"http://www.w3.org/2003/01/geo/wgs84_pos#\"";
+                    }
+                }
+                text += " width=\"" + svg::formatNumber(page.pageWidth / unit.pointsPerUnit, 4) + unit.suffix + "\"";
+                text += " height=\"" + svg::formatNumber(page.pageHeight / unit.pointsPerUnit, 4) + unit.suffix + "\"";
+                text += " viewBox=\"0 0 " + svg::formatNumber(page.pageWidth, decimals_) + " " + svg::formatNumber(page.pageHeight, decimals_) + "\">\n";
+                text += metadataText;
+
+                if (page.geometry) {
+                    writeShapes(*page.geometry, page.effects, text);
+                    closeGroups(0, text);
+                    writeSplats(*page.geometry, page.pageWidth, page.pageHeight, text);
+                }
+                text += "</svg>\n";
+
+                IoResult result;
+                result.ok = true;
+                if (stretchedStrokes_ > 0) {
+                    result.warnings.push_back(std::to_string(stretchedStrokes_) +
+                                              " strokes on stretched objects written at their average width");
+                }
+                if (flattenedEffects_) {
+                    result.warnings.push_back("opacity and blend of layers and groups put on each shape (flat structure)");
+                }
+                if (splatsWritten_) {
+                    result.warnings.push_back("splats drawn into a picture (<image>)");
+                }
+                if (splatsLeftOut_) {
+                    result.warnings.push_back("splats left out");
+                }
+                out = std::move(text);
+                progress_.set(1.0f);
+                return result;
+            }
+
+        private:
+            struct OpenGroup {
+                std::uint32_t uid;
+            };
+
+            void indexNodes(jitnodes::Network& network) {
+                for (const jitnodes::NodeId id : network.nodeIds()) {
+                    jitnodes::Node& node = network.node(id);
+                    byUid_[node.uid()] = &node;
+                    if (jitnodes::Network* child = node.childNetwork()) {
+                        indexNodes(*child);
+                    }
+                }
+            }
+
+            static Matrix2D matrixOf(const jitnodes::Node* node) {
+                const auto* subnet = dynamic_cast<const jitnodes::SubnetNode*>(node);
+                return subnet != nullptr ? subnet->objectMatrix() : Matrix2D();
+            }
+
+            std::string uniqueId(const std::string& name) {
+                std::string base = name.empty() ? std::string("shape") : name;
+                std::string id = base;
+                int n = 2;
+                while (ids_.count(id) != 0) {
+                    id = base + "_" + std::to_string(n++);
+                }
+                ids_.insert(id);
+                return id;
+            }
+
+            void closeGroups(std::size_t keep, std::string& text) {
+                while (open_.size() > keep) {
+                    open_.pop_back();
+                    text += std::string(open_.size() * 2 + 2, ' ') + "</g>\n";
+                }
+            }
+
+            static std::string effectAttributes(float opacity, int blend) {
+                std::string text;
+                if (opacity < 1.0f) {
+                    text += " opacity=\"" + svg::formatNumber(opacity, 3) + "\"";
+                }
+                const std::vector<std::string>& blends = svg::cssBlendModes();
+                if (blend > 0 && std::size_t(blend) < blends.size()) {
+                    text += " style=\"mix-blend-mode:" + blends[std::size_t(blend)] + "\"";
+                }
+                return text;
+            }
+
+            void writeShapes(const jitnodes::Geometry& geo, const ArtworkPainter::EffectMap& effects, std::string& text) {
+                if (geo.primitiveCount() == 0 || !geo.hasPointAttrib("x")) {
+                    return;
+                }
+                const auto column = [&](const char* name) -> const float* {
+                    const jitnodes::AttribArray* a = geo.findAttrib(jitnodes::AttribClass::primitive, name);
+                    return a != nullptr ? a->floats().data() : nullptr;
+                };
+                const float* fillR = column("fill.r");
+                const float* fillG = column("fill.g");
+                const float* fillB = column("fill.b");
+                const float* fillA = column("fill.a");
+                const float* strokeR = column("stroke.r");
+                const float* strokeG = column("stroke.g");
+                const float* strokeB = column("stroke.b");
+                const float* strokeA = column("stroke.a");
+                const float* strokeW = column("stroke.width");
+                const float* evenOdd = column("fill.evenOdd");
+
+                const std::vector<jitnodes::ShapeRange> shapes = geo.shapes();
+                const ShapeGeometry shapeGeometry(geo);
+                for (std::size_t s = 0; s < shapes.size(); ++s) {
+                    if (s % 256 == 0) {
+                        progress_.check();
+                        progress_.set(0.1f + 0.8f * float(s) / float(shapes.size()));
+                    }
+                    const jitnodes::ShapeRange& shape = shapes[s];
+                    const std::uint32_t i = shape.first;
+
+                    std::vector<const jitnodes::Node*> chain;
+                    bool hidden = false;
+                    if (!shape.key.empty()) {
+                        const std::vector<std::uint32_t> uids = GraphDocument::uidsOfShapeKey(std::string(shape.key));
+                        for (std::size_t k = 0; k + 1 < uids.size(); ++k) {
+                            const auto found = byUid_.find(uids[k]);
+                            const jitnodes::Node* node = found != byUid_.end() ? found->second : nullptr;
+                            if (node != nullptr && node->bypassed()) {
+                                hidden = true;
+                            }
+                            chain.push_back(node);
+                        }
+                    }
+                    if (hidden) {
+                        continue;
+                    }
+
+                    // The containers (layers and groups) of the chain, each with the matrices of the subnets between it and the one around it.
+                    std::vector<std::size_t> containers;
+                    for (std::size_t k = 0; k < chain.size(); ++k) {
+                        if (chain[k] != nullptr && objecttree::asContainer(*chain[k]) != nullptr) {
+                            containers.push_back(k);
+                        }
+                    }
+                    Matrix2D total;
+                    for (std::size_t k = chain.size(); k > 0; --k) {
+                        total = total.then(matrixOf(chain[k - 1]));
+                    }
+
+                    float opacity = 1.0f;
+                    int blend = 0;
+                    const std::size_t pathFrom = layers_ && !containers.empty() ? containers.back() + 1 : 0;
+                    const auto effectOf = [&](const jitnodes::Node* node) -> const ArtworkPainter::Effect* {
+                        if (node == nullptr) {
+                            return nullptr;
+                        }
+                        const auto found = effects.find(node->uid());
+                        return found != effects.end() ? &found->second : nullptr;
+                    };
+                    for (std::size_t k = pathFrom; k < chain.size(); ++k) {
+                        if (const ArtworkPainter::Effect* effect = effectOf(chain[k])) {
+                            opacity *= effect->opacity;
+                            if (effect->blend != 0) {
+                                blend = effect->blend;
+                            }
+                            if (!layers_ && objecttree::asContainer(*chain[k]) != nullptr) {
+                                flattenedEffects_ = true;
+                            }
+                        }
+                    }
+
+                    Matrix2D pathMatrix;
+                    std::size_t depth = 0;
+                    if (layers_) {
+                        if (!total.invertible()) {
+                            continue;
+                        }
+                        // Keep the groups already open that this shape lies in, close the rest, open its own.
+                        while (depth < open_.size() && depth < containers.size() && chain[containers[depth]]->uid() == open_[depth].uid) {
+                            ++depth;
+                        }
+                        closeGroups(depth, text);
+                        for (std::size_t g = depth; g < containers.size(); ++g) {
+                            const std::size_t at = containers[g];
+                            const std::size_t from = g == 0 ? 0 : containers[g - 1] + 1;
+                            Matrix2D own;
+                            for (std::size_t k = at + 1; k > from; --k) {
+                                own = own.then(matrixOf(chain[k - 1]));
+                            }
+                            const jitnodes::Node& node = *chain[at];
+                            text += std::string(open_.size() * 2 + 2, ' ') + "<g id=\"" + svg::escapeXml(uniqueId(node.name())) + "\"";
+                            text += " inkscape:label=\"" + svg::escapeXml(objectLabel(node)) + "\"";
+                            if (node.hasTag(layerTag)) {
+                                text += " inkscape:groupmode=\"layer\"";
+                            }
+                            const std::string transform = svg::transformText(own, decimals_);
+                            if (!transform.empty()) {
+                                text += " transform=\"" + transform + "\"";
+                            }
+                            if (const ArtworkPainter::Effect* effect = effectOf(&node)) {
+                                text += effectAttributes(effect->opacity, effect->blend);
+                            }
+                            text += ">\n";
+                            open_.push_back(OpenGroup{node.uid()});
+                        }
+                        for (std::size_t k = chain.size(); k > pathFrom; --k) {
+                            pathMatrix = pathMatrix.then(matrixOf(chain[k - 1]));
+                        }
+                    }
+
+                    BLPath path = shapeGeometry.path(shape, 0.0, 0.0, 1.0);
+                    if (path.is_empty()) {
+                        continue;
+                    }
+                    double strokeScale = 1.0;
+                    if (layers_) {
+                        path.transform(toBl(total.inverse()));
+                        strokeScale = std::sqrt(std::fabs(total.determinant()));
+                    }
+
+                    const jitnodes::Node* holder = nullptr;
+                    for (std::size_t k = chain.size(); k > 0; --k) {
+                        if (chain[k - 1] != nullptr && objecttree::asShapeObject(*chain[k - 1]) != nullptr) {
+                            holder = chain[k - 1];
+                            break;
+                        }
+                    }
+                    std::string element = std::string(open_.size() * 2 + 2, ' ') + "<path";
+                    if (holder != nullptr) {
+                        element += " id=\"" + svg::escapeXml(uniqueId(holder->name())) + "\"";
+                        const std::string label = objectLabel(*holder);
+                        if (label != holder->name()) {
+                            element += " inkscape:label=\"" + svg::escapeXml(label) + "\"";
+                        }
+                    }
+                    const std::string transform = svg::transformText(pathMatrix, decimals_);
+                    if (!transform.empty()) {
+                        element += " transform=\"" + transform + "\"";
+                    }
+                    element += " d=\"" + svg::pathText(path, decimals_) + "\"";
+                    if (fillA != nullptr && fillA[i] > 0.0f && fillR != nullptr && fillG != nullptr && fillB != nullptr) {
+                        element += " fill=\"" + svg::hexColor(fillR[i], fillG[i], fillB[i]) + "\"";
+                        if (fillA[i] < 1.0f) {
+                            element += " fill-opacity=\"" + svg::formatNumber(fillA[i], 3) + "\"";
+                        }
+                        if (evenOdd != nullptr && evenOdd[i] != 0.0f) {
+                            element += " fill-rule=\"evenodd\"";
+                        }
+                    } else {
+                        element += " fill=\"none\"";
+                    }
+                    if (strokeA != nullptr && strokeA[i] > 0.0f && strokeW != nullptr && strokeW[i] > 0.0f && strokeR != nullptr &&
+                        strokeG != nullptr && strokeB != nullptr) {
+                        element += " stroke=\"" + svg::hexColor(strokeR[i], strokeG[i], strokeB[i]) + "\"";
+                        if (strokeA[i] < 1.0f) {
+                            element += " stroke-opacity=\"" + svg::formatNumber(strokeA[i], 3) + "\"";
+                        }
+                        const double width = strokeScale > 0.0 ? double(strokeW[i]) / strokeScale : double(strokeW[i]);
+                        element += " stroke-width=\"" + svg::formatNumber(width, (std::max)(decimals_, 3)) + "\"";
+                        if (layers_ && !isSimilarity(total)) {
+                            ++stretchedStrokes_;
+                        }
+                    }
+                    element += effectAttributes(opacity, blend);
+                    element += "/>\n";
+                    text += element;
+                }
+            }
+
+            void writeSplats(const jitnodes::Geometry& geo, double pageWidth, double pageHeight, std::string& text) {
+                if (!ArtworkPainter::hasSplats(geo)) {
+                    return;
+                }
+                if (!splatsAsImage_) {
+                    splatsLeftOut_ = true;
+                    return;
+                }
+                progress_.check();
+                // Two pixels to the point, at most 4096 pixels a side.
+                const double scale = (std::min)(2.0, 4096.0 / (std::max)({pageWidth, pageHeight, 1.0}));
+                const int w = (std::max)(1, int(std::ceil(pageWidth * scale)));
+                const int h = (std::max)(1, int(std::ceil(pageHeight * scale)));
+                BLImage image(w, h, BL_FORMAT_PRGB32);
+                {
+                    BLContext ctx(image);
+                    ctx.clear_all();
+                    ArtworkPainter::paintSplats(ctx, geo, pageWidth, pageHeight, 0.0, 0.0, scale);
+                    ctx.end();
+                }
+                const std::string png = encodePng(image);
+                if (png.empty()) {
+                    splatsLeftOut_ = true;
+                    return;
+                }
+                text += "  <image id=\"" + uniqueId("splats") + "\" x=\"0\" y=\"0\" width=\"" + svg::formatNumber(pageWidth, decimals_) +
+                        "\" height=\"" + svg::formatNumber(pageHeight, decimals_) + "\" preserveAspectRatio=\"none\" xlink:href=\"data:image/png;base64," +
+                        encodeBase64(png) + "\"/>\n";
+                splatsWritten_ = true;
+            }
+
+            std::string metadataBlock() const {
+                const DocumentMetadata& meta = document_.metadata();
+                const bool withLocation = location_ && meta.location.has_value();
+                const bool any = !meta.title.empty() || !meta.authors.empty() || !meta.description.empty() || !meta.keywords.empty() ||
+                                 !meta.copyright.empty() || !meta.licence.empty() || !meta.created.empty() || withLocation;
+                if (!any) {
+                    return std::string();
+                }
+                std::string text;
+                if (!meta.title.empty()) {
+                    text += "  <title>" + svg::escapeXml(meta.title) + "</title>\n";
+                }
+                if (!meta.description.empty()) {
+                    text += "  <desc>" + svg::escapeXml(meta.description) + "</desc>\n";
+                }
+                text += "  <metadata>\n    <rdf:RDF>\n      <cc:Work rdf:about=\"\">\n";
+                const std::string in = "        ";
+                text += in + "<dc:format>image/svg+xml</dc:format>\n";
+                text += in + "<dc:type rdf:resource=\"http://purl.org/dc/dcmitype/StillImage\"/>\n";
+                if (!meta.title.empty()) {
+                    text += in + "<dc:title>" + svg::escapeXml(meta.title) + "</dc:title>\n";
+                }
+                if (!meta.description.empty()) {
+                    text += in + "<dc:description>" + svg::escapeXml(meta.description) + "</dc:description>\n";
+                }
+                for (const std::string& author : meta.authors) {
+                    text += in + "<dc:creator><cc:Agent><dc:title>" + svg::escapeXml(author) + "</dc:title></cc:Agent></dc:creator>\n";
+                }
+                if (!meta.keywords.empty()) {
+                    text += in + "<dc:subject><rdf:Bag>";
+                    for (const std::string& keyword : meta.keywords) {
+                        text += "<rdf:li>" + svg::escapeXml(keyword) + "</rdf:li>";
+                    }
+                    text += "</rdf:Bag></dc:subject>\n";
+                }
+                if (!meta.copyright.empty()) {
+                    text += in + "<dc:rights><cc:Agent><dc:title>" + svg::escapeXml(meta.copyright) + "</dc:title></cc:Agent></dc:rights>\n";
+                }
+                if (!meta.licence.empty()) {
+                    const bool link = meta.licence.find("://") != std::string::npos && meta.licence.find(' ') == std::string::npos;
+                    if (link) {
+                        text += in + "<cc:license rdf:resource=\"" + svg::escapeXml(meta.licence) + "\"/>\n";
+                    } else {
+                        text += in + "<cc:license>" + svg::escapeXml(meta.licence) + "</cc:license>\n";
+                    }
+                }
+                if (!meta.created.empty()) {
+                    text += in + "<dc:date>" + svg::escapeXml(meta.created) + "</dc:date>\n";
+                }
+                if (withLocation) {
+                    const GeoLocation& location = *meta.location;
+                    if (!location.placeName.empty()) {
+                        text += in + "<dc:coverage>" + svg::escapeXml(location.placeName) + "</dc:coverage>\n";
+                    }
+                    text += in + "<geo:Point><geo:lat>" + svg::formatNumber(location.latitude, 7) + "</geo:lat><geo:long>" +
+                            svg::formatNumber(location.longitude, 7) + "</geo:long>";
+                    if (location.altitude) {
+                        text += "<geo:alt>" + svg::formatNumber(*location.altitude, 3) + "</geo:alt>";
+                    }
+                    text += "</geo:Point>\n";
+                }
+                text += "      </cc:Work>\n    </rdf:RDF>\n  </metadata>\n";
+                return text;
+            }
+
+            const SketchDocument& document_;
+            TaskProgress& progress_;
+            int frame_ = -1;
+            bool layers_ = true;
+            bool splatsAsImage_ = true;
+            bool metadata_ = true;
+            bool location_ = false;
+            int decimals_ = 3;
+            std::unordered_map<std::uint32_t, const jitnodes::Node*> byUid_;
+            std::set<std::string> ids_;
+            std::vector<OpenGroup> open_;
+            int stretchedStrokes_ = 0;
+            bool flattenedEffects_ = false;
+            bool splatsWritten_ = false;
+            bool splatsLeftOut_ = false;
+        };
+
+    }
+
+    std::vector<FormatOption> SvgFormat::exportOptions() const {
+        return {
+            {"frame", "Frame", "The frame to write, -1 for the current one.", OptionValue(-1), {}},
+            {"structure", "Structure", "layers: a group per layer and group with its transform; flat: every shape on the page.",
+             OptionValue(std::string("layers")), {"layers", "flat"}},
+            {"effects", "Splats", "image: splats drawn into a picture over the shapes; omit: left out.", OptionValue(std::string("image")),
+             {"image", "omit"}},
+            {"metadata", "Metadata", "Write the title, description and Dublin Core metadata.", OptionValue(true), {}},
+            {"includeLocation", "Include location", "Write the document's location with the metadata.", OptionValue(false), {}},
+            {"precision", "Precision", "Decimals of the coordinates (0 to 8).", OptionValue(3), {}},
+        };
+    }
+
+    IoResult SvgFormat::write(const SketchDocument& document, const FormatOptions& options, std::string& out, TaskProgress& progress) {
+        return SvgWriter(document, options, progress).write(out);
+    }
+
+}
