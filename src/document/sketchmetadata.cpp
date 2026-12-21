@@ -118,6 +118,22 @@ namespace curvy {
         editMetadata(location ? "Change Location" : "Clear Location", after);
     }
 
+    void SketchDocument::installMetadata(const DocumentMetadata& metadata) {
+        requireUnlocked();
+        DocumentMetadata clean = metadata;
+        clean.authors = withoutEmpty(metadata.authors);
+        clean.keywords = withoutEmpty(metadata.keywords);
+        if (clean.location && !locationProblem(*clean.location).empty()) {
+            clean.location.reset();
+        }
+        if (clean == metadata_) {
+            return;
+        }
+        metadata_ = clean;
+        changed();
+        onMetadataChanged(*this);
+    }
+
     bool SketchDocument::save(const std::string& path) {
         stampingSave_ = true;
         const bool ok = newui::Document::save(path);

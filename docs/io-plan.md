@@ -95,6 +95,29 @@ temporary file renamed over the target (the target untouched on failure or cance
 
 ### IO-4a (FF-04) SVG import
 
+**Done 2026-12-20, not committed:** `include/curvy/io/svg/` and `src/io/svg/`: `svgxml` (the XML reader and `<style>` rules),
+`svgsyntax` (lengths, colours, transforms, path data, subpaths to curvy primitives), `svgformat` (`SvgFormat`, the importer only; the
+exporter comes with IO-4b, and the mapping in a per-call `SvgReader`). `addStandardFormats` adds it. `SketchDocument::installMetadata`
+sets all the metadata at once, without an undo step, for a reader. Tests: `tests/test_svg.cpp` (21), and `tests/data/svg/inkscapeLayers.svg`
+(made for the test). Choices made in the code:
+- The page is in points: a user unit (CSS pixel) is 0.75 pt. The top-level layers carry the viewBox and pixel-to-point matrix as their
+  object transform (with the layer's own transform before it), so a top-level layer's `sx` is 0.75 for a file without a viewBox.
+- A rect with rx different from ry, and a path, become geometry nodes (polyline when every segment is straight, otherwise cubic, with
+  lines and quads raised to cubics); a rect with one radius, circle, ellipse and line become `rect`, `ellipse` and `line`. A transform
+  with skew stays on the object (the object transform holds skew), so no element falls back to a path because of it.
+- The stroke width is multiplied by the uniform scale of the whole transform to the page (curvy does not scale strokes by object
+  transforms). `visibility:hidden` and a shape's `display:none` turn its look nodes' `visible` off; a layer's or group's `display:none`
+  bypasses it.
+- `<use>` of a shape becomes a copy of that shape placed by the use; of a group, `<symbol>` or `<svg>`, a group (a viewport for the
+  last two); followed to a depth of 16, a missing target or a loop is a warning. A nested `<svg>` becomes a group with its viewport.
+- Names are `identifierOf` the id, else of the label; the label tag is kept where it differs. A `dc:date` that is a date becomes `created`,
+  anything else a custom field "date". Elements in another namespace (`sodipodi:namedview`) are skipped silently.
+- Warnings also count transforms and path data with an error (read up to it), elements a transform flattens, colours that cannot be
+  read, CSS selectors not read (descendant, attribute, pseudo, at-rules) and blend modes curvy lacks.
+
+Not done from the plan below: v1 had no test SVGs to carry over, and no real Illustrator or Figma exports were added (only files made for
+the test). The v1 reading code in `attic/v1-io/src/io/svg/sketchsvg.cpp` is still there, waiting on the owner (see the FF-04 notes).
+
 - `src/io/svg/`: `SvgFormat : FileFormat, Importer, Exporter`. Port the XML reader, path syntax (all commands, arcs to cubics), transforms,
   colours (named, hex, rgb(), hsl(), currentColor), `<style>` rules (type, class, id selectors) and `<use>` from v1; write the mapping new:
   - `<svg>`'s width / height / viewBox set the page (units: px at 96 per inch, mm, cm, in, pt, pc); the viewBox becomes a root transform.

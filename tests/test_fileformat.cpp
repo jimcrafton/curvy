@@ -186,7 +186,9 @@ TEST_F(FileFormats, OpenFiltersStartWithAllReadableFiles) {
     FormatRegistry empty;
     EXPECT_TRUE(empty.openFilters().empty());
     curvy::addStandardFormats(empty);
-    EXPECT_TRUE(empty.formats().empty()) << "no standard formats yet (IO-4a adds SVG)";
+    ASSERT_EQ(1u, empty.formats().size());
+    EXPECT_EQ("svg", empty.formats()[0]->info().id);
+    EXPECT_EQ(empty.formats()[0].get(), empty.readerFor("drawing.SVG", ""));
 }
 
 TEST_F(FileFormats, ImportReadsTheFileIntoTheDocument) {

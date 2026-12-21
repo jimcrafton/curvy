@@ -88,10 +88,13 @@ namespace curvy {
         void removeCustomField(const std::string& name);
         // nullopt clears it; std::invalid_argument for a location locationProblem refuses.
         void setLocation(const std::optional<GeoLocation>& location);
+        // For a reader filling a new document (an import, docs/io-plan.md IO-4a): all of it, created and modified as given, no undo step.
+        // Empty list entries are dropped and a location locationProblem refuses is left out; marks the document modified.
+        void installMetadata(const DocumentMetadata& metadata);
         // The format version and the curvy version of the file the document was last read from or saved to; 0 and empty when it has none.
         int savedFormatVersion() const { return savedFormatVersion_; }
         const std::string& savedAppVersion() const { return savedAppVersion_; }
-        // Called after the metadata changed by an edit, undo or redo. Not called by New, a load or a save.
+        // Called after the metadata changed by an edit, undo, redo or installMetadata. Not called by New, a load or a save.
         newui::Delegate<SketchDocument> onMetadataChanged;
         // newui::Document::save, stamping the metadata: modified is now, and created too when the document had none. saveCopy (an
         // autosave) writes the metadata as it is.

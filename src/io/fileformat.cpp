@@ -1,5 +1,7 @@
 #include "curvy/io/fileformat.h"
 
+#include "curvy/io/svg/svgformat.h"
+
 #include <algorithm>
 #include <cctype>
 #include <charconv>
@@ -318,7 +320,7 @@ namespace curvy {
     }
 
     void addStandardFormats(FormatRegistry& registry) {
-        (void)registry;
+        registry.add(std::make_unique<SvgFormat>());
     }
 
     bool parseOptionValue(const FormatOption& option, const std::string& text, OptionValue& value, std::string& problem) {

@@ -150,6 +150,9 @@ add_library(curvy_core STATIC
     src/ui/workspace/panel.cpp
     src/services/settings.cpp
     src/io/fileformat.cpp
+    src/io/svg/svgformat.cpp
+    src/io/svg/svgsyntax.cpp
+    src/io/svg/svgxml.cpp
     src/ui/dialogs/settingsdialog.cpp
     src/document/graphdocument.cpp
     src/document/appearancenode.cpp
