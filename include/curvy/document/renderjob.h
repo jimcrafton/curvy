@@ -27,8 +27,8 @@ namespace curvy {
     };
 
     // One render to disk of an image output node (jitnodes imageOut) of the document's root graph: its frames, to its path, in its format
-    // (see docs/render-output.md). The constructor copies the graph on the thread that owns the document; run() then works on the copy only,
-    // so it can go on a worker while the document is left alone, and the document's playhead never moves.
+    // (see docs/render-output.md). The constructor copies the graph (copyGraphOf, as PageCopy does) on the thread that owns the document;
+    // run() then works on the copy only, so it can go on a worker while the document is left alone, and the document's playhead never moves.
     // @reflect ignore=true
     class RenderJob {
     public:

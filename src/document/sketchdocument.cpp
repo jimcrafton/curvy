@@ -393,6 +393,12 @@ namespace curvy {
         }
     }
 
+    void SketchDocument::runLocked(const std::function<void(const SketchDocument&)>& work) {
+        requireUnlocked();
+        LockGuard lock(*this);
+        work(*this);
+    }
+
     void SketchDocument::requireUnlocked() const {
         if (isLocked()) {
             throw std::runtime_error("the document is locked while it loads or saves");

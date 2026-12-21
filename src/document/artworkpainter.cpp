@@ -38,8 +38,8 @@ namespace curvy {
         void paintShapes(BLContext& ctx, const jitnodes::Geometry& geo, double pageWidth, double pageHeight, double originX, double originY,
                          double scale, const ArtworkPainter::EffectMap& effectMap, const std::function<bool(const std::string&)>& dimmed,
                          const BLBox* visible);
-        void paintSplats(BLContext& ctx, const jitnodes::Geometry& geo, double pageWidth, double pageHeight, double originX, double originY,
-                         double scale);
+        void drawSplats(BLContext& ctx, const jitnodes::Geometry& geo, double pageWidth, double pageHeight, double originX, double originY,
+                        double scale);
 
     }
 
@@ -52,7 +52,16 @@ namespace curvy {
     void ArtworkPainter::paint(BLContext& ctx, const jitnodes::Geometry& geo, double pageWidth, double pageHeight, double originX, double originY,
                                double scale, const EffectMap& effectMap, const std::function<bool(const std::string&)>& dimmed, const BLBox* visible) {
         paintShapes(ctx, geo, pageWidth, pageHeight, originX, originY, scale, effectMap, dimmed, visible);
-        paintSplats(ctx, geo, pageWidth, pageHeight, originX, originY, scale);
+        drawSplats(ctx, geo, pageWidth, pageHeight, originX, originY, scale);
+    }
+
+    void ArtworkPainter::paintSplats(BLContext& ctx, const jitnodes::Geometry& geo, double pageWidth, double pageHeight, double originX,
+                                     double originY, double scale) {
+        drawSplats(ctx, geo, pageWidth, pageHeight, originX, originY, scale);
+    }
+
+    bool ArtworkPainter::hasSplats(const jitnodes::Geometry& geo) {
+        return jitnodes::hasRenderSettings(geo) && geo.findAttrib(jitnodes::AttribClass::point, "radius") != nullptr;
     }
 
     namespace {
@@ -64,8 +73,8 @@ namespace curvy {
         return pool;
     }
 
-    void paintSplats(BLContext& ctx, const jitnodes::Geometry& geo, double pageWidth, double pageHeight, double originX, double originY,
-                     double scale) {
+    void drawSplats(BLContext& ctx, const jitnodes::Geometry& geo, double pageWidth, double pageHeight, double originX, double originY,
+                    double scale) {
         if (!jitnodes::hasRenderSettings(geo) || geo.findAttrib(jitnodes::AttribClass::point, "radius") == nullptr || !(scale > 0.0)) {
             return;
         }

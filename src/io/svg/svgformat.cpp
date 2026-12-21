@@ -285,6 +285,8 @@ namespace curvy {
             if (meta.description.empty()) {
                 meta.description = textOf(work->child("description"));
             }
+            std::optional<GeoLocation> point;
+            std::string place;
             for (const auto& child : work->children) {
                 if (child->name == "creator" || child->name == "contributor") {
                     bool agents = false;
@@ -328,6 +330,24 @@ namespace curvy {
                 } else if (child->name == "license") {
                     const std::string* resource = child->attr("rdf:resource");
                     meta.licence = resource != nullptr ? svg::trim(*resource) : textOf(child.get());
+                } else if (child->name == "Point") {
+                    char* end = nullptr;
+                    const std::string lat = textOf(child->child("lat"));
+                    const std::string lon = textOf(child->child("long"));
+                    const std::string alt = textOf(child->child("alt"));
+                    GeoLocation location;
+                    location.latitude = std::strtod(lat.c_str(), &end);
+                    const bool latOk = !lat.empty() && end != nullptr && *end == '\0';
+                    location.longitude = std::strtod(lon.c_str(), &end);
+                    const bool lonOk = !lon.empty() && end != nullptr && *end == '\0';
+                    if (!alt.empty()) {
+                        location.altitude = std::strtod(alt.c_str(), nullptr);
+                    }
+                    if (latOk && lonOk && locationProblem(location).empty()) {
+                        point = location;
+                    }
+                } else if (child->name == "coverage") {
+                    place = textOf(child.get());
                 } else if (child->name == "date") {
                     const std::string date = textOf(child.get());
                     if (const std::optional<std::string> normal = normalisedFieldValue(MetadataFieldType::Date, date)) {
@@ -336,6 +356,10 @@ namespace curvy {
                         meta.custom.push_back(MetadataField{"date", MetadataFieldType::Text, date});
                     }
                 }
+            }
+            if (point) {
+                point->placeName = place;
+                meta.location = point;
             }
             return meta;
         }
@@ -633,13 +657,12 @@ namespace curvy {
                     object.setFloat("opacity", float(opacity));
                 }
                 if (const std::string* blend = style.get("mix-blend-mode"); blend != nullptr && *blend != "normal") {
-                    static const char* const cssNames[] = {"normal",      "multiply",   "screen",     "overlay",    "darken",     "lighten",
-                                                           "color-dodge", "color-burn", "hard-light", "soft-light", "difference", "exclusion"};
-                    const auto found = std::find(std::begin(cssNames), std::end(cssNames), *blend);
-                    if (found == std::end(cssNames)) {
+                    const std::vector<std::string>& cssNames = svg::cssBlendModes();
+                    const auto found = std::find(cssNames.begin(), cssNames.end(), *blend);
+                    if (found == cssNames.end()) {
                         tally_.add("blend");
                     } else {
-                        object.setFloat("blend", float(found - std::begin(cssNames)));
+                        object.setFloat("blend", float(found - cssNames.begin()));
                     }
                 }
                 if (const std::string* insensitive = node.attr("sodipodi:insensitive"); insensitive != nullptr && *insensitive == "true") {

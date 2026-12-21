@@ -3,6 +3,7 @@
 #include "curvy/document/appearancenode.h"
 #include "curvy/document/dimensions.h"
 #include "curvy/document/objectnode.h"
+#include "curvy/document/pagecopy.h"
 #include "curvy/document/rendernode.h"
 #include "curvy/document/renderjob.h"
 #include "curvy/document/scattershapes.h"
@@ -1686,11 +1687,7 @@ namespace curvy {
     }
 
     NodeId SketchDocument::rendererNode() const {
-        const NodeId display = network().displayNode();
-        if (display != jitnodes::invalidNodeId && network().hasNode(display) && network().node(display).outputType() == jitnodes::PortType::image) {
-            return display;
-        }
-        return objecttree::rootRenderOf(network());
+        return rendererOf(network());
     }
 
     NodeId SketchDocument::createRenderNode(bool proxy) {
@@ -1783,21 +1780,7 @@ namespace curvy {
     }
 
     jitnodes::GeometryHandle SketchDocument::artwork() {
-        // A node that outputs geometry and is shown on purpose (Display Node on a layer) is looked at as it is; otherwise what is drawn is what
-        // is wired into the renderer.
-        NodeId source = network().displayNode();
-        if (source == jitnodes::invalidNodeId || !network().hasNode(source) || network().node(source).outputType() != jitnodes::PortType::geometry) {
-            const NodeId render = rendererNode();
-            source = render != jitnodes::invalidNodeId ? network().inputOf(render, 0) : jitnodes::invalidNodeId;
-        }
-        if (source == jitnodes::invalidNodeId) {
-            return nullptr;
-        }
-        try {
-            return network().cook(source);
-        } catch (const std::exception&) {
-            return nullptr;
-        }
+        return pageGeometryOf(network());
     }
 
 }

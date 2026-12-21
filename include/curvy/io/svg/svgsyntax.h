@@ -48,4 +48,17 @@ namespace curvy::svg {
     // of a single point is left out.
     std::vector<Subpath> subpathsOf(const BLPath& path);
 
+    // Writing. A number with at most `decimals` decimals, trailing zeros dropped, "0" for anything that rounds to zero ("-0" never).
+    std::string formatNumber(double value, int decimals);
+    // Text for an attribute value or element content: & < > " and line breaks escaped.
+    std::string escapeXml(const std::string& text);
+    // "#rrggbb" of a colour's red, green and blue (0..1 each).
+    std::string hexColor(float r, float g, float b);
+    // Path data for `path`: M, L, Q, C and Z, absolute, numbers as formatNumber writes them.
+    std::string pathText(const BLPath& path, int decimals);
+    // The CSS mix-blend-mode names, in the order of curvy's blend modes (blendmodes::names()).
+    const std::vector<std::string>& cssBlendModes();
+    // A transform attribute's value for `m` ("translate(10 20)" when it only moves, else "matrix(a b c d e f)"); empty for the identity.
+    std::string transformText(const jitnodes::Matrix2D& m, int decimals);
+
 }

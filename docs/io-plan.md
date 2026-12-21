@@ -164,6 +164,44 @@ syntax, the v1 mapping and v1's readers of its own data-* attributes) and `docum
 
 ### IO-4b (FF-05) SVG export
 
+**Done 2026-12-20, uncommitted:** what was built, and the choices made in the code:
+- The shared way to the page at a frame is `document/pagecopy.h`. `rendererOf` and `pageGeometryOf` hold the rule for what the page
+  draws; `SketchDocument::rendererNode()` and `artwork()` (so the canvas) now call them. `copyGraphOf` copies a document's graph from a
+  snapshot (`jitnodes::snapshotNetwork` + `restoreSnapshot`): node clones, no text parsed, so no asset definition is registered and any
+  thread may make it while the document is held still. RenderJob now copies its graph this way instead of `graphToText` + `loadNetwork`.
+  `PageCopy` holds such a copy; `cookAt(frame)` gives a `CookedPage` (geometry, `effectsOf`, page size) and leaves the copy's nodes at
+  that frame for a writer to read. The document's playhead never moves.
+- `SketchDocument::runLocked(work)` runs `work` with the document locked the way a save locks it: how an export reads a document held
+  still on a worker (the tests write on a `std::thread` inside it).
+- The writer is `src/io/svg/svgwriter.cpp`: `SvgFormat` is now an `Exporter` too, with a per-call `SvgWriter`. Each shape of the cooked
+  geometry is one `<path>`. Its key's uids give the objects around it. Layers and groups become `<g>` with `id` (the node name, made
+  unique), `inkscape:label`, `inkscape:groupmode="layer"` for layers, their object transform, and their `opacity` / `mix-blend-mode`.
+  A `<path>` carries the shape object's name as `id`, its label when that differs, its own transform, and the cooked points mapped back
+  through the inverse of every transform around it. Stroke widths are divided by the scale of those transforms. Under a stretch that
+  scale is the average, with a warning. Flat: page points, no `<g>` and no transforms; the opacity and blend of layers and groups go on
+  each shape, with a warning.
+- Hidden (bypassed) objects draw nothing, so they are not in the cooked geometry; a shape under a bypassed object is skipped as well.
+- Opacity and blend are SVG attributes, so the only thing drawn into a picture is the splats. `effects: image` draws them, as the painter
+  does, into one PNG `<image>` over the page (2 px per point, at most 4096 px a side). `omit` leaves them out. Either way there is a
+  warning. The option keeps the plan's name `effects`; its label is "Splats".
+- Metadata: `<title>`, `<desc>` and an Inkscape-style `rdf:RDF / cc:Work` block (dc:title, description, creator agents, subject bag,
+  rights, cc:license as a resource when it is a link, dc:date = created). With `includeLocation` it adds `dc:coverage` (the place name)
+  and a W3C `geo:Point` (lat, long, alt). The importer now reads both back. Custom fields are not written: Dublin Core has no place for them.
+- width / height are in the page's unit, using CSS units (`px` is 0.75 pt; meters write as `mm`, feet as `in`). viewBox is the page in
+  points, so a user unit is a point. Coordinates have `precision` decimals (0 to 8, default 3). A matrix's linear part keeps at least 6.
+- `frame` is an int, -1 for the current frame (an option's default cannot depend on the document).
+- From the attic: `num`, `escape` and `pathData` became `svg::formatNumber`, `escapeXml` and `pathText` in `svgsyntax`, and were
+  deleted there. The CSS blend names moved to `svg::cssBlendModes()`, shared with the reader. The rest of the v1 writer (gradients,
+  text, symbols, the `data-*` attributes decision 4 dropped) stays in the attic.
+- Tests: `tests/test_svgexport.cpp` (12). Round trips (export on a worker inside `runLocked`, import, compare each cooked shape's points,
+  colours, stroke width and fill rule) cover `inkscapeLayers.svg`, the three real files, and a curvy document. That document has a layer
+  with a moved, turned, half-opacity Multiply group of a live rect (stretched, stroked) and ellipse, and a layer whose star moves on an
+  animation layer; it is exported at frames 0 and 24. The other tests cover structure kept, flat, metadata on and off, location off by
+  default, a hidden layer left out, splats as an image or omitted, a cancelled write, and the registry writing a file. Export times:
+  floral 45 ms, vortex 2.6 s (30171 shapes, 11.5 MB), chinese 45 ms.
+
+The plan as written:
+
 - Writes **the document as drawn at a frame** (option `frame`, default the current one): the same cooked data the canvas paints
   (`ArtworkPainter`'s geometry and `effectsOf`), so the export matches the screen. Find or add one shared way to get "the page's cooked
   geometry and effects at frame f" (RenderJob, the canvas and the writers end up using it).

@@ -734,6 +734,9 @@ namespace curvy {
 
         // True while the document loads or saves itself, on whatever thread. Its own setters and newBlank throw std::runtime_error then.
         bool isLocked() const { return locked_.load(); }
+        // Runs `work` with the document locked as a save locks it, on the caller's thread: how an export reads the document held still
+        // (docs/io-plan.md section 3). Throws std::runtime_error, without running it, when the document is already locked.
+        void runLocked(const std::function<void(const SketchDocument&)>& work);
 
         // Where load() and save() report how far they are and look for a cancel; a cancelled load leaves the document as it was and a
         // cancelled save writes nothing (both return false). Null (the default) means neither.

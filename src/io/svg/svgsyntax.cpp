@@ -4,6 +4,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -568,6 +569,123 @@ namespace curvy::svg {
             skip();
         }
         return true;
+    }
+
+    std::string formatNumber(double value, int decimals) {
+        decimals = std::clamp(decimals, 0, 12);
+        if (!std::isfinite(value)) {
+            return "0";
+        }
+        char buffer[64];
+        std::snprintf(buffer, sizeof(buffer), "%.*f", decimals, value);
+        std::string text = buffer;
+        if (text.find('.') != std::string::npos) {
+            while (!text.empty() && text.back() == '0') {
+                text.pop_back();
+            }
+            if (!text.empty() && text.back() == '.') {
+                text.pop_back();
+            }
+        }
+        if (text == "-0" || text.empty()) {
+            return "0";
+        }
+        return text;
+    }
+
+    std::string escapeXml(const std::string& text) {
+        std::string out;
+        out.reserve(text.size());
+        for (const char c : text) {
+            switch (c) {
+                case '&':
+                    out += "&amp;";
+                    break;
+                case '<':
+                    out += "&lt;";
+                    break;
+                case '>':
+                    out += "&gt;";
+                    break;
+                case '"':
+                    out += "&quot;";
+                    break;
+                case '\n':
+                    out += "&#10;";
+                    break;
+                default:
+                    out += c;
+                    break;
+            }
+        }
+        return out;
+    }
+
+    std::string hexColor(float r, float g, float b) {
+        const auto byte = [](float v) { return unsigned(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
+        char buffer[8];
+        std::snprintf(buffer, sizeof(buffer), "#%02x%02x%02x", byte(r), byte(g), byte(b));
+        return buffer;
+    }
+
+    std::string pathText(const BLPath& path, int decimals) {
+        std::string d;
+        const std::uint8_t* cmd = path.command_data();
+        const BLPoint* v = path.vertex_data();
+        const std::size_t n = path.size();
+        const auto point = [&](std::size_t i) { return formatNumber(v[i].x, decimals) + " " + formatNumber(v[i].y, decimals); };
+        for (std::size_t i = 0; i < n; ++i) {
+            switch (cmd[i]) {
+                case BL_PATH_CMD_MOVE:
+                    d += "M" + point(i) + " ";
+                    break;
+                case BL_PATH_CMD_ON:
+                    d += "L" + point(i) + " ";
+                    break;
+                case BL_PATH_CMD_QUAD:
+                    if (i + 1 < n) {
+                        d += "Q" + point(i) + " " + point(i + 1) + " ";
+                    }
+                    i += 1;
+                    break;
+                case BL_PATH_CMD_CUBIC:
+                    if (i + 2 < n) {
+                        d += "C" + point(i) + " " + point(i + 1) + " " + point(i + 2) + " ";
+                    }
+                    i += 2;
+                    break;
+                case BL_PATH_CMD_CLOSE:
+                    d += "Z ";
+                    break;
+                default:
+                    break;
+            }
+        }
+        if (!d.empty()) {
+            d.pop_back();
+        }
+        return d;
+    }
+
+    const std::vector<std::string>& cssBlendModes() {
+        static const std::vector<std::string> names = {"normal",      "multiply",   "screen",     "overlay",    "darken",     "lighten",
+                                                       "color-dodge", "color-burn", "hard-light", "soft-light", "difference", "exclusion"};
+        return names;
+    }
+
+    std::string transformText(const jitnodes::Matrix2D& m, int decimals) {
+        const double tiny = 0.5 * std::pow(10.0, -double(std::clamp(decimals, 0, 12)));
+        const bool linearIdentity = std::fabs(m.a - 1.0) < 1e-9 && std::fabs(m.b) < 1e-9 && std::fabs(m.c) < 1e-9 && std::fabs(m.d - 1.0) < 1e-9;
+        if (linearIdentity) {
+            if (std::fabs(m.e) < tiny && std::fabs(m.f) < tiny) {
+                return std::string();
+            }
+            return "translate(" + formatNumber(m.e, decimals) + " " + formatNumber(m.f, decimals) + ")";
+        }
+        // The linear part keeps more decimals than the move: a rounded scale or turn moves far points by more than the precision.
+        const int linear = (std::max)(decimals, 6);
+        return "matrix(" + formatNumber(m.a, linear) + " " + formatNumber(m.b, linear) + " " + formatNumber(m.c, linear) + " " +
+               formatNumber(m.d, linear) + " " + formatNumber(m.e, decimals) + " " + formatNumber(m.f, decimals) + ")";
     }
 
     std::vector<Subpath> subpathsOf(const BLPath& path) {

@@ -39,6 +39,12 @@ namespace curvy {
         static void paint(BLContext& ctx, const jitnodes::Geometry& geometry, double pageWidth, double pageHeight, double originX, double originY,
                           double scale, const EffectMap& effects, const std::function<bool(const std::string&)>& dimmed = {},
                           const BLBox* visible = nullptr);
+        // The splats alone (what paint() draws over the shapes), as paint() places them; nothing when the geometry has none. A writer draws
+        // them into a picture this way.
+        static void paintSplats(BLContext& ctx, const jitnodes::Geometry& geometry, double pageWidth, double pageHeight, double originX,
+                                double originY, double scale);
+        // True when `geometry` has splats paintSplats would draw.
+        static bool hasSplats(const jitnodes::Geometry& geometry);
     };
 
 }

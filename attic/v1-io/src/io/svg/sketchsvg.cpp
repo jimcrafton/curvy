@@ -17,30 +17,8 @@ namespace curvy {
     namespace {
 
         // ------------------------------------------------------------------ writing
-
-        std::string num(double v) {
-            if (std::fabs(v) < 1e-9) {
-                return "0";
-            }
-            char buffer[48];
-            std::snprintf(buffer, sizeof(buffer), "%.6g", v);
-            return buffer;
-        }
-
-        std::string escape(const std::string& text) {
-            std::string out;
-            for (char c : text) {
-                switch (c) {
-                    case '&': out += "&amp;"; break;
-                    case '<': out += "&lt;"; break;
-                    case '>': out += "&gt;"; break;
-                    case '"': out += "&quot;"; break;
-                    case '\n': out += "&#10;"; break;   // a line break inside an attribute (the words of a text object)
-                    default: out += c; break;
-                }
-            }
-            return out;
-        }
+        // num, escape and pathData moved to src/io/svg/svgsyntax.cpp (formatNumber, escapeXml, pathText) with IO-4b; the v2 writer is
+        // src/io/svg/svgwriter.cpp. What is left here (gradients, text, symbols, the data-* attributes) waits for v2 to draw it.
 
         const char* spaceName(ColorSpace space) {
             switch (space) {
@@ -66,34 +44,6 @@ namespace curvy {
                 out += " " + num(color.component(i));
             }
             return out;
-        }
-
-        std::string pathData(const BLPath& path) {
-            std::string d;
-            const uint8_t* cmd = path.command_data();
-            const BLPoint* v = path.vertex_data();
-            std::size_t n = path.size();
-            auto pt = [&](std::size_t i) { return num(v[i].x) + " " + num(v[i].y); };
-            for (std::size_t i = 0; i < n; ++i) {
-                switch (cmd[i]) {
-                    case BL_PATH_CMD_MOVE: d += "M" + pt(i) + " "; break;
-                    case BL_PATH_CMD_ON: d += "L" + pt(i) + " "; break;
-                    case BL_PATH_CMD_QUAD:
-                        if (i + 1 < n) { d += "Q" + pt(i) + " " + pt(i + 1) + " "; }
-                        i += 1;
-                        break;
-                    case BL_PATH_CMD_CUBIC:
-                        if (i + 2 < n) { d += "C" + pt(i) + " " + pt(i + 1) + " " + pt(i + 2) + " "; }
-                        i += 2;
-                        break;
-                    case BL_PATH_CMD_CLOSE: d += "Z "; break;
-                    default: break;
-                }
-            }
-            if (!d.empty()) {
-                d.pop_back();
-            }
-            return d;
         }
 
         void stopAttrs(std::ostringstream& out, const GradientStop& stop) {

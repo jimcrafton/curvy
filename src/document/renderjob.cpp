@@ -1,8 +1,7 @@
 #include "curvy/document/renderjob.h"
 
+#include "curvy/document/pagecopy.h"
 #include "curvy/document/sketchdocument.h"
-
-#include <jitnodes/graph/serialize.h>
 
 #include <filesystem>
 #include <stdexcept>
@@ -39,10 +38,7 @@ namespace curvy {
     }
 
     RenderJob::RenderJob(const SketchDocument& document, jitnodes::NodeId output, const RenderOverrides& overrides) : output_(output) {
-        // Loading registers the asset definitions the graph embeds, which must happen on the thread that owns the registry (this one).
-        network_ = std::make_unique<jitnodes::Network>(1);
-        jitnodes::loadNetwork(*network_, document.graphToText());
-        network_->setFps(document.frameRate());
+        network_ = copyGraphOf(document);
         jitnodes::ImageOutNode& node = imageOutOf(*network_, output_);
         if (network_->inputOf(output_, 0) == jitnodes::invalidNodeId) {
             throw std::runtime_error(node.name() + ": no image is connected");

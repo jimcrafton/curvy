@@ -152,6 +152,7 @@ add_library(curvy_core STATIC
     src/io/fileformat.cpp
     src/io/svg/svgformat.cpp
     src/io/svg/svgsyntax.cpp
+    src/io/svg/svgwriter.cpp
     src/io/svg/svgxml.cpp
     src/ui/dialogs/settingsdialog.cpp
     src/document/graphdocument.cpp
@@ -166,6 +167,7 @@ add_library(curvy_core STATIC
     src/document/itemtransformsession.cpp
     src/document/transformtarget.cpp
     src/document/sketchdocument.cpp
+    src/document/pagecopy.cpp
     src/document/pagesnapshot.cpp
     src/base/backgroundtask.cpp
     src/services/taskcenter.cpp

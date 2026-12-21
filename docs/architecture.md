@@ -423,7 +423,10 @@ scripting layer never includes `ui`. How the wrapper works and what to change wh
   format by extension (any case) or first bytes, checks the options against the format's `FormatOption`s, reads and writes the files
   (an export through a temporary file renamed over the target) and turns `TaskCancelled` into a result; formats work on bytes. SVG import
   (`io/svg/`, IO-4a) is the one format so far: it builds layers, groups and shape objects with object transforms through the same
-  `objecttree` calls the tools use, as one graph edit, then clears the undo stack. Nothing in the editor uses the registry yet (IO-2).
+  `objecttree` calls the tools use, as one graph edit, then clears the undo stack. SVG export (IO-4b) writes the page as drawn at a
+  frame. `document/pagecopy.h` gives that page: `PageCopy` cooks a snapshot copy of the graph (`copyGraphOf`, which RenderJob uses too)
+  at any frame, and `pageGeometryOf` / `rendererOf` are the one rule for what the page draws, which `artwork()` and the canvas follow.
+  An export reads the document inside `SketchDocument::runLocked`. Nothing in the editor uses the registry yet (IO-2).
 - Document metadata (DG-34, `document/documentmetadata.h`): `SketchDocument::metadata()`, setup beside the graph, written into the file's
   `meta` (empty fields left out; the reader drops what it cannot use). Each edit is one undo step through `editMetadata`, which never touches
   `created` / `modified`: `SketchDocument::save` (hiding `newui::Document::save`) stamps those in `writeToFile`, so a `saveCopy` (autosave)
