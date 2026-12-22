@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Import PDF Pages</title>
+<!-- Asked before a PDF or Illustrator file with more than one page is opened or placed (EX-16, docs/io-plan.md section 7; v1's dialog in the
+     current dialogs' style). The drop-down holds All pages, First pages and Specific pages, filled in code. The field is off for All pages,
+     a number for First pages and a list for Specific pages; the caption and the hint follow the choice, and the hint says what is wrong with
+     the field when Import cannot read it.
+     Convert with: html2newui.py pdfpagesdialog.html (dash dash)name pdfpagesdialog, then add defaultControl / cancelControl to the buttons. -->
+<style>
+  body { margin: 0; padding: 12px; width: 420px; height: 310px; box-sizing: border-box; background: #1E1E1E; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+  .label { width: 110px; color: #A0A0A0; }
+  .muted { color: #A0A0A0; }
+  .buttons { display: flex; flex-direction: row; justify-content: flex-end; gap: 8px; }
+  .buttons button { width: 100px; height: 24px; }
+</style>
+</head>
+<body>
+  <span id="dialogTitle" style="font-size:13px">Choose the pages to import</span>
+  <span class="muted">Each page becomes a layer; the pages lie side by side.</span>
+  <div class="row"><span class="label">File</span><span id="pagesFileLabel" style="flex-grow:1">document.pdf</span></div>
+  <div class="row"><span class="label">Pages in file</span><span id="pagesCountLabel" style="flex-grow:1">20</span></div>
+  <div class="row"><span class="label">Import</span><select id="pagesModeCombo" style="flex-grow:1"><option>All pages</option><option>First pages</option><option>Specific pages</option></select></div>
+  <div class="row"><span id="pagesValueCaption" class="label">Number of pages</span><input id="pagesValueField" type="text" value="1" style="flex-grow:1"></div>
+  <span id="pagesHint" class="muted" style="height:34px">Every page of the file becomes a layer.</span>
+  <div style="flex-grow:1"></div>
+  <div class="buttons"><button id="pagesCancelButton">Cancel</button><button id="pagesImportButton">Import</button></div>
+</body>
+</html>
