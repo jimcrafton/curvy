@@ -46,6 +46,7 @@ namespace curvy {
         // document's unsaved changes, reads the file into a scratch document on the worker (progress, Esc cancels), then the shown document
         // adopts it on this thread. The warnings go to the message log and the hint says how many. A cancel or failure leaves the open
         // document as it was. With an empty path the file dialog lists the formats that can be read, or only `formatId`'s when given.
+        // A file of several pages (a PDF) is asked about first (askPages), here and in placeFile.
         void importFile(const std::string& path = std::string(), const std::string& formatId = std::string());
         // Places a file of another format into the open document (docs/io-plan.md IO-9): reads it into a scratch document on the worker
         // (progress, Esc cancels), then pastes its layers on top of the document's layers on this thread as one undo step, "Place
@@ -90,6 +91,9 @@ namespace curvy {
         bool confirmStopTasks();
         // Asks the question confirmStopTasks puts (the answer: stop them); a Yes/No message box unless a listener (a test) returns Handled.
         newui::Delegate<DocumentsController, const std::string&, bool&> askStopTasks;
+        // Asks which pages of a file to read: its name, how many it has, the page numbers chosen (empty: all) and whether to go on. The
+        // page dialog (pdfpagesdialog) unless a listener (a test) returns Handled.
+        newui::Delegate<DocumentsController, const std::string&, std::size_t, std::vector<int>&, bool&> askPages;
         void showTitle();
 
         bool busy() const { return busy_; }
@@ -134,6 +138,13 @@ namespace curvy {
         // The file to import, asked for in a file dialog titled `title` listing the readable formats, or only `formatId`'s when given; empty
         // when cancelled.
         std::string askImportFile(const std::string& title, const std::string& formatId);
+        // Calls `next` with the options to read `file` with: at once, or, for a format with pages, after counting them on the worker and
+        // asking which when there are several. Says `cancelled` instead when the user stops it. `doing` ("Opening ") heads the hint.
+        void choosePages(const std::string& file, const std::string& doing, const std::string& cancelled,
+                         std::function<void(const FormatOptions&)> next);
+        // The part of importFile and placeFile after every question is answered.
+        void startImport(const std::string& file, const FormatOptions& options);
+        void startPlace(const std::string& file, const FormatOptions& options, BLPoint target);
         // Says and logs why an import failed, or says `cancelled`.
         void reportImportFailure(const IoResult& result, const std::string& cancelled, const std::string& failed);
         // The pointer in document units when it is over the page, else the middle of the canvas.

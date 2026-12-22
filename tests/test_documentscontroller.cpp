@@ -90,6 +90,52 @@ namespace {
 
 }
 
+TEST_F(DocumentsControllerTest, aFileOfSeveralPagesAsksWhichToOpenOrPlace) {
+    const std::filesystem::path pdf = curvytest::tempFile("curvyThreePages.pdf");
+    std::ofstream(pdf, std::ios::binary) << "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+                                            "2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 /MediaBox [0 0 90 80] >> endobj\n"
+                                            "3 0 obj << /Type /Page /Contents 6 0 R >> endobj\n4 0 obj << /Type /Page /Contents 6 0 R >> endobj\n"
+                                            "5 0 obj << /Type /Page /Contents 6 0 R >> endobj\n"
+                                            "6 0 obj << /Length 12 >>\nstream\n0 0 9 9 re f\nendstream\nendobj\ntrailer << /Root 1 0 R >>\n";
+    const std::string name = pdf.filename().u8string();
+    std::vector<std::size_t> asked;
+    std::vector<int> answer{2, 3};
+    bool goOn = false;
+    newui::Connection asking = controller().askPages.add(
+        [&](curvy::DocumentsController&, const std::string& file, std::size_t count, std::vector<int>& pages, bool& go) {
+            EXPECT_EQ(file, name);
+            asked.push_back(count);
+            pages = answer;
+            go = goOn;
+            return newui::SyncReturn(newui::SyncReturn::Handled);
+        });
+    const auto layerNames = [this]() {
+        std::vector<std::string> names;
+        for (const curvy::NodeRef& layer : window().document().childrenOf()) {
+            names.push_back(window().document().node(layer).name());
+        }
+        return names;
+    };
+
+    runUntilIdle([this, &pdf]() { controller().importFile(pdf.u8string()); });
+    EXPECT_EQ(said(), "Open cancelled");
+    EXPECT_EQ(asked, std::vector<std::size_t>{3});
+
+    goOn = true;
+    runUntilIdle([this, &pdf]() { controller().importFile(pdf.u8string()); });
+    EXPECT_EQ(said(), "Opened " + name + " with 1 warning: see the log");
+    EXPECT_EQ(layerNames(), std::vector<std::string>({"Page_2", "Page_3"}));
+    EXPECT_FLOAT_EQ(window().document().pageWidth(), 90.0f);
+
+    answer = {1};
+    runUntilIdle([this, &pdf]() { controller().placeFile(pdf.u8string(), BLPoint(20.0, 20.0)); });
+    EXPECT_EQ(said(), "Placed " + name);
+    EXPECT_EQ(layerNames(), std::vector<std::string>({"Page_2", "Page_3", "Page_1"}));
+    EXPECT_EQ(asked.size(), 3u);
+    asking.disconnect();
+    std::filesystem::remove(pdf);
+}
+
 TEST_F(DocumentsControllerTest, aNewDocumentIsAboutToBeShownAndChangesThePage) {
     recordAll();
     window().newDocument("New", 612.0f, 792.0f);

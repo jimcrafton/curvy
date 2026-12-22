@@ -86,6 +86,9 @@ namespace curvy {
         // True when the file's first bytes (up to 1 KB) look like this format: how a file with a missing or wrong extension is read.
         virtual bool recognises(std::string_view head) const = 0;
         virtual std::vector<FormatOption> importOptions() const { return {}; }
+        // For a format with a "pages" option (the pages to read): how many pages the file has, 0 when it cannot be read. Throws
+        // TaskCancelled as read() does.
+        virtual std::size_t pageCount(std::string_view /*data*/, TaskProgress& /*progress*/) const { return 1; }
         // Fills `document`, which is new and empty. Calls progress.set() as it goes and progress.check() between steps (which throws
         // TaskCancelled). Leaves `document` as it found it when it returns !ok.
         virtual IoResult read(std::string_view data, SketchDocument& document, const FormatOptions& options, TaskProgress& progress) = 0;
@@ -132,6 +135,10 @@ namespace curvy {
         FileFormat* readerFor(const std::string& path, std::string_view head) const;
         // True for a file one of the formats reads, as readerFor picks (it reads the first bytes), that is not a .curvy document.
         bool reads(const std::string& path) const;
+        // True for a file whose reader takes a "pages" option, so it may have several pages (it reads the first bytes).
+        bool hasPages(const std::string& path) const;
+        // How many pages such a file has, 0 when it cannot be read. Reads the whole file, so call it on a worker; throws TaskCancelled.
+        std::size_t pageCount(const std::string& path, TaskProgress& progress) const;
         // The format to write `path` in, by its extension. Null when none can.
         FileFormat* writerFor(const std::string& path) const;
 

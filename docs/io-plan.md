@@ -363,13 +363,14 @@ at a time), `doc.place(path, **options)`, `doc.export_file(path, format=None, **
 
 - **FF-09** PDF / Illustrator read (IO-5): **built 2026-12-21** (`src/io/pdf/`, `tests/test_pdf.cpp`; what it reads is in
   `docs/file-formats.md`).
-  - Owner decision, 2026-12-21: several pages become stacked layers, one per page, the first shown and the others hidden; the
-    document's page is the first page's size.
+  - Several pages: decision 7 in section 7 (the page dialog, a layer per page, side by side). `FormatRegistry::hasPages` / `pageCount`
+    (`Importer::pageCount`) count the pages on the worker; `DocumentsController::choosePages` then asks through `askPages`
+    (`ui/dialogs/pdfpagesdialog.h`), for Open, Import and Place alike. The file is parsed twice, once to count and once to read.
   - It follows the thread rules in section 3; the font and object caches live in the per-call reader.
   - Not as planned: no `textAsOutlines` option, as v2 has no text objects. Text in embedded fonts is always outlines, other text is
     left out with a warning.
   - LZW is new (v1 could not read it). The vendored zlib is built with `Z_SOLO`, so a `z_stream` must be given `zalloc` and `zfree`.
-  - The editor and the CLI read every page: a page picker (v1 had a dialog) is not built.
+  - Python gives `pages=[...]` and asks nothing; the CLI reads every page.
   - `io/pathgeometry.h` (paths to `Geometry`) is shared with SVG. `file.importPdf` is wired. `pdfexport` stays in the attic for FF-10.
 - **FF-10** PDF write (IO-6), **FF-11** EPS write (IO-7): writers read the locked document (section 3) through IO-2's export path. An EPS
   *reader* is not planned; if one is added, the same rules apply. **FF-12** retire `attic/v1-io` (IO-8).
@@ -394,6 +395,11 @@ PDF / EPS. IO-4a comes before the editor so there is something to open; MD-1 bef
    for exchange; only `id`, `inkscape:label`, layers and metadata are written. Recommended: none.
 5. **Metadata edits are undoable** (one step per field). Setup changes like units are not undoable today. Recommended: yes.
 6. **Export defaults:** the current frame, structure `layers`, effects as images, metadata on, location off. Recommended: as listed.
+7. **Multi-page PDFs (FF-09): as v1 (EX-16).** Decided 2026-12-21 (owner), in place of the stacked, hidden layers first built. The page
+   dialog is ported (all pages / the first N / a list). Each chosen page becomes a layer "Page N", N its number in the file, and they are
+   placed side by side with a 40 pt gap, as v1's artboards were. The document page takes the first page's size (the first one chosen). When
+   EX-03 (artboards) is built, these layers become artboards. Until then the canvas and the renders clip to the document page, so the pages
+   beside the first are in the document but not seen unless the page is made wider; the import says so in a warning.
 
 ## 8. Tracker
 

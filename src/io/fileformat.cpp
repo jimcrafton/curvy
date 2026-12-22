@@ -136,6 +136,14 @@ namespace curvy {
             return true;
         }
 
+        std::string headOf(const std::string& path) {
+            std::string head(kHeadSize, '\0');
+            std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
+            in.read(head.data(), std::streamsize(head.size()));
+            head.resize(std::size_t(in.gcount()));
+            return head;
+        }
+
         std::filesystem::path temporaryBeside(const std::filesystem::path& target) {
             std::random_device device;
             std::mt19937_64 random((std::uint64_t(device()) << 32) ^ device());
@@ -294,14 +302,25 @@ namespace curvy {
     }
 
     bool FormatRegistry::reads(const std::string& path) const {
-        if (extensionOf(path) == ".curvy") {
+        return extensionOf(path) != ".curvy" && readerFor(path, headOf(path)) != nullptr;
+    }
+
+    bool FormatRegistry::hasPages(const std::string& path) const {
+        FileFormat* reader = extensionOf(path) != ".curvy" ? readerFor(path, headOf(path)) : nullptr;
+        if (reader == nullptr) {
             return false;
         }
-        std::string head(kHeadSize, '\0');
-        std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
-        in.read(head.data(), std::streamsize(head.size()));
-        head.resize(std::size_t(in.gcount()));
-        return readerFor(path, head) != nullptr;
+        const std::vector<FormatOption> options = reader->importer()->importOptions();
+        return std::any_of(options.begin(), options.end(), [](const FormatOption& option) { return option.key == "pages"; });
+    }
+
+    std::size_t FormatRegistry::pageCount(const std::string& path, TaskProgress& progress) const {
+        std::string data;
+        if (!readWhole(std::filesystem::u8path(path), data)) {
+            return 0;
+        }
+        FileFormat* reader = readerFor(path, std::string_view(data).substr(0, kHeadSize));
+        return reader != nullptr ? reader->importer()->pageCount(data, progress) : 0;
     }
 
     FileFormat* FormatRegistry::writerFor(const std::string& path) const {

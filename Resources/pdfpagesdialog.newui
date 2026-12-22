@@ -1,25 +1,24 @@
 {
   meta: {
     author: "",
-    date: "2026-11-07",
+    date: "2026-12-21",
     copyright: "",
     version: "0.1.0.900"
   },
   type: "Frame",
   title: "Import PDF Pages",
   name: "pdfpagesdialog",
-  position: "CenterOnRootView",
   bounds: {
     type: "Rect",
     pos: { type: "Point", x: 40, y: 40 },
-    size: { type: "Size", width: 460, height: 320 }
+    size: { type: "Size", width: 420, height: 310 }
   },
   rootView: {
     type: "RootView",
     bounds: {
       type: "Rect",
       pos: { type: "Point", x: 0, y: 0 },
-      size: { type: "Size", width: 460, height: 340 }
+      size: { type: "Size", width: 420, height: 310 }
     },
     visible: true,
     name: "rootview",
@@ -29,55 +28,61 @@
       spacing: 8,
       padding: 12
     },
+    style: {
+      type: "ViewStyle",
+      backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" }
+    },
     childViews: [
       {
-        type: "SubView",
+        type: "Label",
+        text: "Choose the pages to import",
+        textAlignment: "Left",
         bounds: {
           type: "Rect",
           pos: { type: "Point", x: 12, y: 12 },
-          size: { type: "Size", width: 406, height: 34 }
+          size: { type: "Size", width: 396, height: 19 }
         },
-        visible: true,
-        name: "pagesNote",
-        desiredSize: { type: "Size", width: 406, height: 34 },
-        desiredSizeOverride: true,
-        childViews: [
-          {
-            type: "Label",
-            text: "Choose which pages of the file to import. Each page becomes an artboard.",
-            textAlignment: "Left",
-            bounds: {
-              type: "Rect",
-              pos: { type: "Point", x: 0, y: 0 },
-              size: { type: "Size", width: 406, height: 35 }
-            },
-            style: {
-              type: "LabelStyle",
-              text: "Choose which pages of the file to import. Each page becomes an artboard.",
-              wordWrap: true,
-              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-              textAlignment: "Left"
-            }
-          }
-        ]
+        name: "dialogTitle",
+        style: {
+          type: "LabelStyle",
+          text: "Choose the pages to import",
+          wordWrap: true,
+          font: { type: "Font", name: "", size: 13 },
+          textColor: "#f0f0f0",
+          textAlignment: "Left"
+        }
+      },
+      {
+        type: "Label",
+        text: "Each page becomes a layer; the pages lie side by side.",
+        textAlignment: "Left",
+        bounds: {
+          type: "Rect",
+          pos: { type: "Point", x: 12, y: 39 },
+          size: { type: "Size", width: 396, height: 17 }
+        },
+        style: {
+          type: "LabelStyle",
+          text: "Each page becomes a layer; the pages lie side by side.",
+          wordWrap: true,
+          textColor: "#a0a0a0",
+          textAlignment: "Left"
+        }
       },
       {
         type: "SubView",
         bounds: {
           type: "Rect",
-          pos: { type: "Point", x: 12, y: 54 },
-          size: { type: "Size", width: 406, height: 26 }
+          pos: { type: "Point", x: 12, y: 64 },
+          size: { type: "Size", width: 396, height: 17 }
         },
         visible: true,
-        name: "pagesFileRow",
         layout: {
           type: "FlexLayout",
           orientation: "Horizontal",
           crossAxisAlignment: "Center",
-          spacing: 6
+          spacing: 8
         },
-        desiredSize: { type: "Size", width: 406, height: 26 },
-        desiredSizeOverride: true,
         childViews: [
           {
             type: "Label",
@@ -85,17 +90,17 @@
             textAlignment: "Left",
             bounds: {
               type: "Rect",
-              pos: { type: "Point", x: 0, y: 4 },
-              size: { type: "Size", width: 120, height: 17 }
+              pos: { type: "Point", x: 0, y: 0 },
+              size: { type: "Size", width: 110, height: 17 }
             },
             style: {
               type: "LabelStyle",
               text: "File",
               wordWrap: true,
-              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              textColor: "#a0a0a0",
               textAlignment: "Left"
             },
-            desiredSize: { type: "Size", width: 120, height: 17 },
+            desiredSize: { type: "Size", width: 110, height: 17 },
             desiredSizeOverride: true
           },
           {
@@ -104,8 +109,8 @@
             textAlignment: "Left",
             bounds: {
               type: "Rect",
-              pos: { type: "Point", x: 126, y: 4 },
-              size: { type: "Size", width: 280, height: 17 }
+              pos: { type: "Point", x: 118, y: 0 },
+              size: { type: "Size", width: 278, height: 17 }
             },
             name: "pagesFileLabel",
             layoutParams: { type: "FlexLayoutParams", weight: 1 },
@@ -113,7 +118,7 @@
               type: "LabelStyle",
               text: "document.pdf",
               wordWrap: true,
-              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              textColor: "#f0f0f0",
               textAlignment: "Left"
             }
           }
@@ -123,19 +128,16 @@
         type: "SubView",
         bounds: {
           type: "Rect",
-          pos: { type: "Point", x: 12, y: 88 },
-          size: { type: "Size", width: 406, height: 26 }
+          pos: { type: "Point", x: 12, y: 90 },
+          size: { type: "Size", width: 396, height: 17 }
         },
         visible: true,
-        name: "pagesCountRow",
         layout: {
           type: "FlexLayout",
           orientation: "Horizontal",
           crossAxisAlignment: "Center",
-          spacing: 6
+          spacing: 8
         },
-        desiredSize: { type: "Size", width: 406, height: 26 },
-        desiredSizeOverride: true,
         childViews: [
           {
             type: "Label",
@@ -143,17 +145,17 @@
             textAlignment: "Left",
             bounds: {
               type: "Rect",
-              pos: { type: "Point", x: 0, y: 4 },
-              size: { type: "Size", width: 120, height: 17 }
+              pos: { type: "Point", x: 0, y: 0 },
+              size: { type: "Size", width: 110, height: 17 }
             },
             style: {
               type: "LabelStyle",
               text: "Pages in file",
               wordWrap: true,
-              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              textColor: "#a0a0a0",
               textAlignment: "Left"
             },
-            desiredSize: { type: "Size", width: 120, height: 17 },
+            desiredSize: { type: "Size", width: 110, height: 17 },
             desiredSizeOverride: true
           },
           {
@@ -162,8 +164,8 @@
             textAlignment: "Left",
             bounds: {
               type: "Rect",
-              pos: { type: "Point", x: 126, y: 4 },
-              size: { type: "Size", width: 280, height: 17 }
+              pos: { type: "Point", x: 118, y: 0 },
+              size: { type: "Size", width: 278, height: 17 }
             },
             name: "pagesCountLabel",
             layoutParams: { type: "FlexLayoutParams", weight: 1 },
@@ -171,7 +173,7 @@
               type: "LabelStyle",
               text: "20",
               wordWrap: true,
-              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              textColor: "#f0f0f0",
               textAlignment: "Left"
             }
           }
@@ -181,19 +183,16 @@
         type: "SubView",
         bounds: {
           type: "Rect",
-          pos: { type: "Point", x: 12, y: 122 },
-          size: { type: "Size", width: 406, height: 26 }
+          pos: { type: "Point", x: 12, y: 115 },
+          size: { type: "Size", width: 396, height: 24 }
         },
         visible: true,
-        name: "pagesModeRow",
         layout: {
           type: "FlexLayout",
           orientation: "Horizontal",
           crossAxisAlignment: "Center",
-          spacing: 6
+          spacing: 8
         },
-        desiredSize: { type: "Size", width: 406, height: 26 },
-        desiredSizeOverride: true,
         childViews: [
           {
             type: "Label",
@@ -201,25 +200,25 @@
             textAlignment: "Left",
             bounds: {
               type: "Rect",
-              pos: { type: "Point", x: 0, y: 4 },
-              size: { type: "Size", width: 120, height: 17 }
+              pos: { type: "Point", x: 0, y: 3 },
+              size: { type: "Size", width: 110, height: 17 }
             },
             style: {
               type: "LabelStyle",
               text: "Import",
               wordWrap: true,
-              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              textColor: "#a0a0a0",
               textAlignment: "Left"
             },
-            desiredSize: { type: "Size", width: 120, height: 17 },
+            desiredSize: { type: "Size", width: 110, height: 17 },
             desiredSizeOverride: true
           },
           {
             type: "DropDownList",
             bounds: {
               type: "Rect",
-              pos: { type: "Point", x: 126, y: 1 },
-              size: { type: "Size", width: 280, height: 24 }
+              pos: { type: "Point", x: 118, y: 0 },
+              size: { type: "Size", width: 278, height: 24 }
             },
             name: "pagesModeCombo",
             layoutParams: { type: "FlexLayoutParams", weight: 1 }
@@ -230,19 +229,16 @@
         type: "SubView",
         bounds: {
           type: "Rect",
-          pos: { type: "Point", x: 12, y: 156 },
-          size: { type: "Size", width: 406, height: 26 }
+          pos: { type: "Point", x: 12, y: 147 },
+          size: { type: "Size", width: 396, height: 24 }
         },
         visible: true,
-        name: "pagesValueRow",
         layout: {
           type: "FlexLayout",
           orientation: "Horizontal",
           crossAxisAlignment: "Center",
-          spacing: 6
+          spacing: 8
         },
-        desiredSize: { type: "Size", width: 406, height: 26 },
-        desiredSizeOverride: true,
         childViews: [
           {
             type: "Label",
@@ -250,86 +246,81 @@
             textAlignment: "Left",
             bounds: {
               type: "Rect",
-              pos: { type: "Point", x: 0, y: 4 },
-              size: { type: "Size", width: 120, height: 17 }
+              pos: { type: "Point", x: 0, y: 3 },
+              size: { type: "Size", width: 110, height: 17 }
             },
             name: "pagesValueCaption",
             style: {
               type: "LabelStyle",
               text: "Number of pages",
               wordWrap: true,
-              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+              textColor: "#a0a0a0",
               textAlignment: "Left"
             },
-            desiredSize: { type: "Size", width: 120, height: 17 },
+            desiredSize: { type: "Size", width: 110, height: 17 },
             desiredSizeOverride: true
           },
           {
             type: "TextField",
             text: "1",
-            font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+            textColor: "#f0f0f0",
             bounds: {
               type: "Rect",
-              pos: { type: "Point", x: 126, y: 3 },
-              size: { type: "Size", width: 200, height: 20 }
+              pos: { type: "Point", x: 118, y: 0 },
+              size: { type: "Size", width: 278, height: 24 }
             },
             name: "pagesValueField",
+            layoutParams: { type: "FlexLayoutParams", weight: 1 }
           }
         ]
       },
       {
-        type: "SubView",
+        type: "Label",
+        text: "Every page of the file becomes a layer.",
+        textAlignment: "Left",
         bounds: {
           type: "Rect",
-          pos: { type: "Point", x: 12, y: 190 },
-          size: { type: "Size", width: 406, height: 34 }
+          pos: { type: "Point", x: 12, y: 179 },
+          size: { type: "Size", width: 396, height: 34 }
         },
-        visible: true,
         name: "pagesHint",
-        desiredSize: { type: "Size", width: 406, height: 34 },
-        desiredSizeOverride: true,
-        childViews: [
-          {
-            type: "Label",
-            text: "For specific pages, list page numbers and ranges: 1,5,10 or 2-4,9.",
-            textAlignment: "Left",
-            bounds: {
-              type: "Rect",
-              pos: { type: "Point", x: 0, y: 0 },
-              size: { type: "Size", width: 406, height: 35 }
-            },
-            style: {
-              type: "LabelStyle",
-              text: "For specific pages, list page numbers and ranges: 1,5,10 or 2-4,9.",
-              wordWrap: true,
-              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
-              textAlignment: "Left"
-            }
-          }
-        ]
+        style: {
+          type: "LabelStyle",
+          text: "Every page of the file becomes a layer.",
+          wordWrap: true,
+          textColor: "#a0a0a0",
+          textAlignment: "Left"
+        },
+        desiredSize: { type: "Size", width: 396, height: 34 },
+        desiredSizeOverride: true
       },
       {
         type: "SubView",
         bounds: {
           type: "Rect",
-          pos: { type: "Point", x: 12, y: 232 },
-          size: { type: "Size", width: 406, height: 30 }
+          pos: { type: "Point", x: 12, y: 221 },
+          size: { type: "Size", width: 396, height: 24 }
         },
         visible: true,
-        name: "pagesFooter",
         layout: {
           type: "FlexLayout",
           orientation: "Horizontal",
-          crossAxisAlignment: "Center",
-          spacing: 6
+          mainAxisAlignment: "End",
+          spacing: 8
         },
-        desiredSize: { type: "Size", width: 406, height: 30 },
-        desiredSizeOverride: true,
         childViews: [
           {
-            type: "SubView",
-            visible: true,
-            layoutParams: { type: "FlexLayoutParams", weight: 1 }
+            type: "Button",
+            cancelControl: true,
+            text: "Cancel",
+            bounds: {
+              type: "Rect",
+              pos: { type: "Point", x: 188, y: 0 },
+              size: { type: "Size", width: 100, height: 24 }
+            },
+            name: "pagesCancelButton",
+            desiredSize: { type: "Size", width: 100, height: 24 },
+            desiredSizeOverride: true
           },
           {
             type: "Button",
@@ -337,29 +328,12 @@
             text: "Import",
             bounds: {
               type: "Rect",
-              pos: { type: "Point", x: 0, y: 1 },
-              size: { type: "Size", width: 96, height: 28 }
+              pos: { type: "Point", x: 296, y: 0 },
+              size: { type: "Size", width: 100, height: 24 }
             },
             name: "pagesImportButton",
-            style: {
-              type: "ThemedButtonStyle",
-              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
-            },
-          },
-          {
-            type: "Button",
-            cancelControl: true,
-            text: "Cancel",
-            bounds: {
-              type: "Rect",
-              pos: { type: "Point", x: 102, y: 1 },
-              size: { type: "Size", width: 96, height: 28 }
-            },
-            name: "pagesCancelButton",
-            style: {
-              type: "ThemedButtonStyle",
-              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
-            },
+            desiredSize: { type: "Size", width: 100, height: 24 },
+            desiredSizeOverride: true
           }
         ]
       }

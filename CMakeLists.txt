@@ -72,6 +72,7 @@ add_library(curvy_core STATIC
     src/document/paletteextract.cpp
     src/ui/dialogs/paletteimagedialog.cpp
     src/ui/dialogs/exportoptionsdialog.cpp
+    src/ui/dialogs/pdfpagesdialog.cpp
     src/ui/dialogs/paletteimagemodel.cpp
     src/document/swatchimport.cpp
     src/ui/swatches/swatchestab.cpp

@@ -2,6 +2,7 @@
 
 #include "curvy/ui/dialogs/exportoptionsdialog.h"
 #include "curvy/ui/dialogs/newdocumentdialog.h"
+#include "curvy/ui/dialogs/pdfpagesdialog.h"
 #include "curvy/document/pagesnapshot.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/renderjob.h"
@@ -501,13 +502,49 @@ namespace curvy {
         if (file.empty()) {
             return;
         }
+        choosePages(file, "Placing ", "Place cancelled", [this, file, target](const FormatOptions& options) { startPlace(file, options, target); });
+    }
+
+    void DocumentsController::choosePages(const std::string& file, const std::string& doing, const std::string& cancelled,
+                                          std::function<void(const FormatOptions&)> next) {
+        if (!context_.formats.hasPages(file)) {
+            next(FormatOptions());
+            return;
+        }
+        auto count = std::make_shared<std::size_t>(0);
+        const FormatRegistry& formats = context_.formats;
+        TaskProgress& progress = task_.progress();
+        runTask(doing + fileNameOf(file),
+                [&formats, &progress, file, count]() {
+                    *count = formats.pageCount(file, progress);
+                    return true;
+                },
+                [this, file, cancelled, count, next = std::move(next)](bool) {
+                    FormatOptions options;
+                    bool go = !task_.progress().cancelled();
+                    if (go && *count > 1) {
+                        std::vector<int> pages;
+                        if (!askPages.syncCallFirst(*this, fileNameOf(file), *count, pages, go).handled()) {
+                            go = pdfpagesdialog::run(context_.frame, fileNameOf(file), *count, pages);
+                        }
+                        options.set("pages", pages);
+                    }
+                    if (go) {
+                        next(options);   // a file that cannot be read goes on too: the reader says why
+                    } else {
+                        context_.model.say(cancelled);
+                    }
+                });
+    }
+
+    void DocumentsController::startPlace(const std::string& file, const FormatOptions& options, BLPoint target) {
         SketchDocument* scratch = createOwned<SketchDocument>();
         auto drawing = std::make_shared<ImportedDrawing>();
         const FormatRegistry& formats = context_.formats;
         TaskProgress& progress = task_.progress();
         runTask("Placing " + fileNameOf(file),
-                [&formats, &progress, scratch, file, drawing]() {
-                    *drawing = readDrawing(formats, file, *scratch, FormatOptions(), progress);
+                [&formats, &progress, scratch, file, options, drawing]() {
+                    *drawing = readDrawing(formats, file, *scratch, options, progress);
                     return drawing->result.ok;
                 },
                 [this, scratch, file, drawing, target](bool ok) {
@@ -546,14 +583,18 @@ namespace curvy {
         if (file.empty() || !confirmDiscard()) {
             return;
         }
+        choosePages(file, "Opening ", "Open cancelled", [this, file](const FormatOptions& options) { startImport(file, options); });
+    }
+
+    void DocumentsController::startImport(const std::string& file, const FormatOptions& options) {
         // The reader fills a scratch document nothing shows; the shown document is not touched until it has finished.
         SketchDocument* scratch = createOwned<SketchDocument>();
         auto result = std::make_shared<IoResult>();
         const FormatRegistry& formats = context_.formats;
         TaskProgress& progress = task_.progress();
         runTask("Opening " + fileNameOf(file),
-                [&formats, &progress, scratch, file, result]() {
-                    *result = formats.importFile(file, *scratch, FormatOptions(), progress);
+                [&formats, &progress, scratch, file, options, result]() {
+                    *result = formats.importFile(file, *scratch, options, progress);
                     return result->ok;
                 },
                 [this, scratch, file, result](bool ok) {

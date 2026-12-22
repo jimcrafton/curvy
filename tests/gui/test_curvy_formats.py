@@ -110,17 +110,45 @@ class OpenSvg(FormatsCase):
 
 
 class ImportPdf(FormatsCase):
-    def test_the_import_ring_opens_a_pdf_as_a_new_document(self):
+    def import_pdf(self, name, pages):
+        """A new A4, then Import ring, PDF / AI, of a file with this many pages, a red square on each."""
         self.new_a4()
-        path = os.path.join(self._dir.name, "square.pdf")
+        path = os.path.join(self._dir.name, name)
         content = "1 0 0 rg 10 10 30 30 re f"
+        kids = " ".join("%d 0 R" % (4 + i) for i in range(pages))
         with open(path, "w", newline="\n") as f:
-            f.write("%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
-                    "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 100 100] >> endobj\n"
-                    "3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj\n"
-                    "4 0 obj << /Length %d >>\nstream\n%s\nendstream\nendobj\ntrailer << /Root 1 0 R >>\n" % (len(content), content))
+            f.write("%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n")
+            f.write("2 0 obj << /Type /Pages /Kids [%s] /Count %d /MediaBox [0 0 100 100] >> endobj\n" % (kids, pages))
+            f.write("3 0 obj << /Length %d >>\nstream\n%s\nendstream\nendobj\n" % (len(content), content))
+            for i in range(pages):
+                f.write("%d 0 obj << /Type /Page /Parent 2 0 R /Contents 3 0 R >> endobj\n" % (4 + i))
+            f.write("trailer << /Root 1 0 R >>\n")
         self.document_ring("i", "f")
         self.type_path(path)
+
+    def wait_for_pages(self):
+        self.app.wait_until(lambda: self.present("pagesImportButton") and window_title() == "Import PDF Pages", "the page dialog", timeout=30)
+        self.app.wait_idle()
+        time.sleep(0.5)
+
+    def test_a_pdf_of_several_pages_asks_which_and_enter_imports_them_all(self):
+        self.import_pdf("three.pdf", 3)
+        self.wait_for_pages()
+        self.assertEqual("3", self.app.prop("pagesCountLabel", "text"))
+        self.app.key_raw("enter")
+        self.app.wait_until(lambda: self.hint_keys().startswith("Opened three.pdf"), "the PDF to open", timeout=30)
+        self.assertEqual("Opened three.pdf with 1 warning: see the log", self.hint_keys())
+        self.assertEqual("curvy - three *", window_title())
+
+    def test_cancel_in_the_page_dialog_keeps_the_open_document(self):
+        self.import_pdf("three.pdf", 3)
+        self.wait_for_pages()
+        self.app.click("pagesCancelButton", settle=False)
+        self.app.wait_until(lambda: self.hint_keys() == "Open cancelled", "the import to stop")
+        self.assertEqual("A4", self.doc_name())
+
+    def test_the_import_ring_opens_a_pdf_of_one_page_without_asking(self):
+        self.import_pdf("square.pdf", 1)
         self.app.wait_until(lambda: self.hint_keys().startswith("Opened square.pdf"), "the PDF to open", timeout=30)
         self.app.wait_idle()
         self.assertEqual("Opened square.pdf", self.hint_keys(), "no warnings for this file")

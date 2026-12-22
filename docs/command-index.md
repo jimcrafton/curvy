@@ -36,7 +36,7 @@ disabled). A dimmed command is registered as a disabled `planned` entry, so the 
 | `new.a4` | New document, A4 (595 x 842) | New ring 2 | wired |
 | `new.fullhd` | New document, Full HD (1920 x 1080) | New ring 3 | wired |
 | `new.square` | New document, Square 1080 | New ring 4 | wired |
-| `file.importPdf` | `file.import` with the open dialog listing PDF / Illustrator files only: a new document, one layer per page, the first shown | Import ring F | wired |
+| `file.importPdf` | `file.import` with the open dialog listing PDF / Illustrator files only: a new document, one layer per page, side by side; a file of several pages opens the page dialog first (as do `file.open`, `file.import` and `file.place`) | Import ring F | wired |
 | `file.placeImage` | Place a picture | Import ring P | dimmed |
 | `file.traceImage` | Trace a picture | Import ring T | dimmed |
 | `file.exportImage` | Export image | Export ring I | dimmed (port from `tmp/`) |

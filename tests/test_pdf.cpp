@@ -620,19 +620,19 @@ TEST_F(PdfImport, EncryptedFilesOpenWithTheEmptyPasswordOnly) {
     expectColor(*shapes()[0], 1, 0, 0);
 }
 
-TEST_F(PdfImport, EachPageIsALayerAndOnlyTheFirstShows) {
-    open(threePages(), {"1 page of another size than the first, cut to the first page's"});
+TEST_F(PdfImport, EachPageIsALayerBesideTheOneBefore) {
+    open(threePages(), {"2 pages beside the first, outside the document's page: make the page wider to see them"});
     EXPECT_NEAR(100.0f, doc_.pageWidth(), 0.01f);
+    EXPECT_NEAR(100.0f, doc_.pageHeight(), 0.01f);
     EXPECT_EQ("Page 1", curvy::objectLabel(layer(1)));
     EXPECT_EQ("Page 3", curvy::objectLabel(layer(3)));
-    EXPECT_FALSE(layer(1).bypassed());
-    EXPECT_TRUE(layer(2).bypassed());
-    EXPECT_TRUE(layer(3).bypassed());
-    ASSERT_EQ(1u, shapes(3).size());
-    expectBounds(*shapes(3)[0], 30, 280, 50, 300);
-    const jitnodes::GeometryHandle drawn = doc_.artwork();
-    ASSERT_TRUE(drawn);
-    EXPECT_EQ(4u, drawn->pointCount()) << "the hidden pages draw nothing";
+    for (int page = 1; page <= 3; ++page) {
+        EXPECT_FALSE(layer(page).bypassed()) << page;
+        ASSERT_EQ(1u, shapes(page).size()) << page;
+    }
+    expectBounds(*shapes(1)[0], 10, 80, 30, 100);
+    expectBounds(*shapes(2)[0], 160, 80, 180, 100);   // 100 for the page before, 40 for the gap
+    expectBounds(*shapes(3)[0], 310, 280, 330, 300);
 }
 
 TEST_F(PdfImport, OnlyTheChosenPagesAreReadAndKeepTheirNumbers) {
@@ -640,11 +640,20 @@ TEST_F(PdfImport, OnlyTheChosenPagesAreReadAndKeepTheirNumbers) {
     options.set("pages", std::vector<int>{2, 3});
     ASSERT_TRUE(import(threePages(), options).ok);
     EXPECT_EQ(jitnodes::invalidNodeId, doc_.network().findNode("Page_1"));
-    EXPECT_FALSE(layer(2).bypassed());
-    EXPECT_TRUE(layer(3).bypassed());
+    expectBounds(*shapes(2)[0], 20, 80, 40, 100);   // the first page read is the document's page
+    expectBounds(*shapes(3)[0], 170, 280, 190, 300);
 
     options.set("pages", std::vector<int>{7});
     EXPECT_EQ("it has none of the chosen pages (it has 3 pages)", import(threePages(), options).problem);
+}
+
+TEST_F(PdfImport, ThePagesAreCountedWithoutReadingThem) {
+    EXPECT_EQ(3u, format_.pageCount(threePages(), progress_));
+    EXPECT_EQ(1u, format_.pageCount(pdfOf(""), progress_));
+    EXPECT_EQ(0u, format_.pageCount("not a pdf", progress_));
+    EXPECT_EQ(0u, format_.pageCount(encryptedPdf("0 g", true), progress_));
+    progress_.cancel();
+    EXPECT_THROW(format_.pageCount(threePages(), progress_), curvy::TaskCancelled);
 }
 
 TEST_F(PdfImport, TheDocumentInformationFillsTheMetadata) {

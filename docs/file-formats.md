@@ -12,10 +12,12 @@ Source: `src/io/pdf/` (`pdfobjects` the file's syntax, filters and encryption; `
 the pages and the mapping to the document). Reached through Open, `file.import`, `file.importPdf`, `file.place`, `doc.import_file`,
 `doc.place` and `curvyCli`. An `.ai` file must be saved with "Create PDF Compatible File".
 
-- **Pages:** one layer per page ("Page 1", "Page 2", ...), all at the same place. The first shows and the others are hidden (bypassed); the
-  Outline's eye switches between them. The document's page is the first page's size (media box and `/Rotate`). The `pages` option picks
-  pages by their number in the file (empty: all, at most 500). Only Python can give it (`doc.import_file(path, pages=[1, 3])`): the
-  editor has no page dialog, and the CLI's `--option` belongs to the export.
+- **Pages:** one layer per page, "Page N" with N its number in the file, side by side with a 40 pt gap, tops level (`docs/io-plan.md` section 7,
+  decision 7). The document's page is the size of the first page read (crop or media box, and `/Rotate`). The canvas and the renders clip to it, so
+  the pages beside the first are seen only when the page is made wider (Document setup); a warning says so. They become artboards with EX-03.
+- **Choosing pages:** Open, Import and Place ask first when the file has more than one page (`Resources/pdfpagesdialog.newui`, mockup
+  `docs/mockups/pdfpagesdialog.html`): all pages, the first N, or a list such as `1,5,10` or `2-4,9`. Python gives the `pages` option instead
+  (`doc.import_file(path, pages=[1, 3])`). The CLI reads every page: its `--option` belongs to the export. At most 500 are read.
 - **Drawing:** each painted path is a shape with a fill and / or a stroke, its points in page coordinates. Opacity and blend mode go on the shape; a
   transparency group drawn with either becomes a group object.
 - **Colour:** gray, RGB, CMYK, Lab, ICC (by component count), Separation / DeviceN (function types 0, 2, 3) and Indexed become RGB.

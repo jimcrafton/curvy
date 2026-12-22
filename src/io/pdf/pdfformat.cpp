@@ -32,6 +32,7 @@ namespace curvy {
         using pdf::Object;
 
         constexpr std::size_t kMaxPages = 500;
+        constexpr double kPageGap = 40.0;   // between the pages, in points
         constexpr std::size_t kMaxOperations = 20000000;
         constexpr int kMaxFormDepth = 12;
 
@@ -52,7 +53,8 @@ namespace curvy {
                 };
                 static const Line lines[] = {
                     {"pages", "page after the first 500 left out", "pages after the first 500 left out"},
-                    {"size", "page of another size than the first, cut to the first page's", "pages of another size than the first, cut to the first page's"},
+                    {"beside", "page beside the first, outside the document's page: make the page wider to see it",
+                     "pages beside the first, outside the document's page: make the page wider to see them"},
                     {"hidden", "layer the file hides, drawn as if shown", "layers the file hides, drawn as if shown"},
                     {"font", "run of text in a font the file does not embed, left out", "runs of text in fonts the file does not embed, left out"},
                     {"type3", "run of text in a Type 3 font, left out", "runs of text in Type 3 fonts, left out"},
@@ -374,11 +376,14 @@ namespace curvy {
                 const jitnodes::GraphSnapshot before = document_.snapshotGraph();
                 try {
                     const NodeId rootMerge = objecttree::ensureRootMerge(document_.network());
+                    double left = 0.0;
                     for (std::size_t i = 0; i < pages.size(); ++i) {
                         progressStart_ = 0.1 + 0.85 * double(i) / double(pages.size());
                         progressShare_ = 0.85 / double(pages.size());
-                        readPage(pages[i], pages.front(), rootMerge, i == 0);
+                        readPage(pages[i], left, rootMerge);
+                        left += pages[i].width() + kPageGap;
                     }
+                    tally_.add("beside", pages.size() - 1);
                     wireAll();
                 } catch (...) {
                     document_.restoreGraph(before);
@@ -416,7 +421,8 @@ namespace curvy {
                 }
             }
 
-            void readPage(const Page& page, const Page& first, NodeId rootMerge, bool shown) {
+            // `left` is where the page's left edge goes in the document.
+            void readPage(const Page& page, double left, NodeId rootMerge) {
                 progress_.check();
                 Network& root = document_.network();
                 const std::string label = "Page " + std::to_string(page.number);
@@ -424,10 +430,6 @@ namespace curvy {
                 queueWire(root, rootMerge, id);
                 ObjectNode& layer = *objecttree::asContainer(root.node(id));
                 setLabel(layer, label);
-                layer.setBypassed(!shown);
-                if (std::fabs(page.width() - first.width()) > 0.5 || std::fabs(page.height() - first.height()) > 0.5) {
-                    tally_.add("size");
-                }
 
                 std::string content;
                 for (const Object& ref : page.contents) {
@@ -441,13 +443,14 @@ namespace curvy {
                 }
                 state_ = State();
                 state_.ctm = page.toDocument();
+                state_.ctm.e += left;
                 state_.container = std::make_shared<Container>();
                 state_.container->net = &layer.network();
                 state_.container->merge = layer.mergeId();
                 stack_.clear();
                 path_.reset();
                 pendingClip_ = false;
-                pageBox_ = BLBox(0.0, 0.0, page.width(), page.height());
+                pageBox_ = BLBox(left, 0.0, left + page.width(), page.height());
                 run(content, page.resources != nullptr ? *page.resources : nothing_);
             }
 
@@ -1200,6 +1203,11 @@ namespace curvy {
 
     std::vector<FormatOption> PdfFormat::importOptions() const {
         return {FormatOption{"pages", "Pages", "The pages to read, such as 1,3-5. Empty: every page.", std::vector<int>(), {}, {}}};
+    }
+
+    std::size_t PdfFormat::pageCount(std::string_view data, TaskProgress& progress) const {
+        pdf::File file;
+        return recognises(data) && file.load(std::string(data), progress) ? pagesOf(file).size() : 0;
     }
 
     IoResult PdfFormat::read(std::string_view data, SketchDocument& document, const FormatOptions& options, TaskProgress& progress) {
