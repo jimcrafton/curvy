@@ -1146,6 +1146,7 @@ thread, so a big file freezes the window while it is read or written, like `doc.
 - `doc.export_file(path, format='', **options)`: writes inside `runLocked`; the document's own file and unsaved state stay. Returns the warnings.
 - Options are keywords named as the format names them (`includeLocation=True`). A Python value becomes an `OptionValue` by its type (bool, int,
   float, str, list of int; TypeError for others); the registry refuses unknown keys and wrong types with RuntimeError.
+  A PDF takes `pages=[1, 3]` (the pages to read, by their number in the file) in `import_file` and `place`.
 
 Tests: `ScriptFormats.*`.
 

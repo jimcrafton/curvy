@@ -2,8 +2,38 @@
 
 What Curvy reads and writes, and how much of each format is supported.
 
-This describes the v1 io code (SVG, PDF, EPS), which is not built and not ported to v2: it is parked in `attic/v1-io/`
-(`docs/reorganize-plan.md`). v2 reads and writes its native `.curvy` format (`docs/native-format.md`).
+**v2** reads and writes its native `.curvy` format (`docs/native-format.md`) and SVG, and reads PDF and Illustrator files
+(`docs/io-plan.md`; PDF in the next section). The rest of this page, from "Summary" on, describes the **v1** io code, which is not built:
+what is not ported yet is parked in `attic/v1-io/` (`docs/reorganize-plan.md`), what is ported is in git's history.
+
+## PDF and Illustrator import in v2 (`.pdf`, `.ai`; FF-09, 2026-12-21)
+
+Source: `src/io/pdf/` (`pdfobjects` the file's syntax, filters and encryption; `pdfcolor`; `pdffont` and `fontprogram`; `pdfcrypt`; `pdfformat`
+the pages and the mapping to the document). Reached through Open, `file.import`, `file.importPdf`, `file.place`, `doc.import_file`,
+`doc.place` and `curvyCli`. An `.ai` file must be saved with "Create PDF Compatible File".
+
+- **Pages:** one layer per page ("Page 1", "Page 2", ...), all at the same place. The first shows and the others are hidden (bypassed); the
+  Outline's eye switches between them. The document's page is the first page's size (media box and `/Rotate`). The `pages` option picks
+  pages by their number in the file (empty: all, at most 500). Only Python can give it (`doc.import_file(path, pages=[1, 3])`): the
+  editor has no page dialog, and the CLI's `--option` belongs to the export.
+- **Drawing:** each painted path is a shape with a fill and / or a stroke, its points in page coordinates. Opacity and blend mode go on the shape; a
+  transparency group drawn with either becomes a group object.
+- **Colour:** gray, RGB, CMYK, Lab, ICC (by component count), Separation / DeviceN (function types 0, 2, 3) and Indexed become RGB.
+- **Text** in an embedded TrueType, OpenType, CFF or Type 1 font becomes the font's outlines, one path per run, labelled with its
+  characters. v2 has no text objects, so text in a font the file does not embed is left out, and there is no `textAsOutlines` option.
+- **Files:** objects are found by scanning, so damaged and incrementally updated files open. Filters: Flate, LZW, ASCIIHex, ASCII85, with PNG
+  predictors. RC4 and AES-128 encryption with an empty user password; a file that wants a password, or uses AES-256, is refused with the reason.
+- **Metadata:** title, authors, subject (description), keywords and creation date.
+- **Approximated, with a warning:** gradients (axial and radial) are their average colour; a shape cut by a clip path is drawn whole
+  (one wholly outside it is left out); dashes are solid; caps and joins are butt and miter; soft masks are dropped; Hue, Saturation and
+  the like draw as Normal; layers the file hides are drawn.
+- **Left out, with a warning:** images, tiling patterns, mesh gradients, Type 3 fonts, shapes outside the page, and streams in other
+  filters (RunLength, CCITT, JBIG2, JPEG 2000).
+- **Known limits without a warning of their own:** colours through PostScript (type 4) functions become gray; composite fonts are read with the
+  Identity encodings only.
+
+Tests: `tests/test_pdf.cpp`, on files written in the test. By hand with `curvyCli`: the two papers in `docs/` (one a scan, which arrives
+empty, one of 10 pages with some thousands of drawn strokes, about 4 s to read and write as SVG).
 
 Coverage ratings are judgements, not measurements: **Full** means everything the format normally holds for vector illustration round-trips; **High** means common content works and only rare features are missing; **Partial** means a useful subset; **Minimal** means only the basics. Anything not listed under "Supported" should be assumed unsupported.
 
@@ -64,9 +94,10 @@ Source: `attic/v1-io/include/curvy/io/pdf/pdfexport.h`, `attic/v1-io/src/io/pdf/
 - **Not supported:** live text (no fonts embedded, so text is not searchable), ICC profiles, spot colors, layers (OCG), PDF/A or PDF/X conformance, compression beyond Flate.
 - **Estimate:** High. Visually faithful for nearly all Curvy documents; not suited to prepress workflows.
 
-## PDF and Illustrator import (`.pdf`, `.ai`)
+## PDF and Illustrator import in v1 (`.pdf`, `.ai`)
 
-Source: `attic/v1-io/include/curvy/io/pdf/pdfimport.h`, `attic/v1-io/src/io/pdf/pdfimport.cpp`. File > Import PDF / Illustrator. One artboard per page, laid out left to right with a 40 pt gap. The result is an untitled, modified document.
+Replaced by the v2 reader above; kept for what v2 has no objects for yet (images, gradients, clipping, live text).
+Source, in git's history (up to 4825a19): `attic/v1-io/include/curvy/io/pdf/pdfimport.h`, `attic/v1-io/src/io/pdf/pdfimport.cpp`. File > Import PDF / Illustrator. One artboard per page, laid out left to right with a 40 pt gap. The result is an untitled, modified document.
 
 - **Supported:**
   - File structure: objects found by scanning (works without a cross-reference table, after incremental updates, and on slightly damaged files); object streams; page tree with inherited media box, resources and `/Rotate`.

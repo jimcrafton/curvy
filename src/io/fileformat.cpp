@@ -1,5 +1,6 @@
 #include "curvy/io/fileformat.h"
 
+#include "curvy/io/pdf/pdfformat.h"
 #include "curvy/io/svg/svgformat.h"
 
 #include <algorithm>
@@ -441,6 +442,7 @@ namespace curvy {
 
     void addStandardFormats(FormatRegistry& registry) {
         registry.add(std::make_unique<SvgFormat>());
+        registry.add(std::make_unique<PdfFormat>());
     }
 
     bool parseOptionValue(const FormatOption& option, const std::string& text, OptionValue& value, std::string& problem) {

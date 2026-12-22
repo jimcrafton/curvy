@@ -5,6 +5,7 @@
 #include "curvy/document/documentmetadata.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/sketchdocument.h"
+#include "curvy/io/pathgeometry.h"
 #include "curvy/io/svg/svgsyntax.h"
 #include "curvy/io/svg/svgxml.h"
 
@@ -858,7 +859,7 @@ namespace curvy {
             struct ShapeSpec {
                 std::string type;                      // a generator; empty for a path
                 std::map<std::string, float> params;
-                std::vector<svg::Subpath> subpaths;
+                std::vector<Subpath> subpaths;
             };
 
             double length(const XmlNode& node, const char* name, double base, double fallback = 0.0) const {
@@ -892,7 +893,7 @@ namespace curvy {
                     if (std::fabs(rx - ry) > 1e-9) {
                         BLPath path;
                         path.add_round_rect(BLRoundRect(x, y, w, h, rx, ry));
-                        spec.subpaths = svg::subpathsOf(path);
+                        spec.subpaths = subpathsOf(path);
                         return spec;
                     }
                     spec.type = "rect";
@@ -943,37 +944,11 @@ namespace curvy {
                         }
                     }
                 }
-                spec.subpaths = svg::subpathsOf(path);
+                spec.subpaths = subpathsOf(path);
                 if (spec.subpaths.empty()) {
                     return std::nullopt;
                 }
                 return spec;
-            }
-
-            static jitnodes::GeometryHandle geometryOf(const std::vector<svg::Subpath>& subpaths, const std::string& key) {
-                auto geometry = std::make_shared<jitnodes::Geometry>();
-                std::size_t total = 0;
-                for (const svg::Subpath& subpath : subpaths) {
-                    total += subpath.points.size();
-                }
-                geometry->resizePoints(total);
-                float* x = geometry->x();
-                float* y = geometry->y();
-                std::uint32_t start = 0;
-                for (const svg::Subpath& subpath : subpaths) {
-                    for (std::size_t i = 0; i < subpath.points.size(); ++i) {
-                        x[start + i] = float(subpath.points[i].x);
-                        y[start + i] = float(subpath.points[i].y);
-                    }
-                    jitnodes::Primitive prim;
-                    prim.start = start;
-                    prim.count = std::uint32_t(subpath.points.size());
-                    prim.closed = subpath.closed;
-                    prim.kind = subpath.cubic ? jitnodes::PrimKind::cubic : jitnodes::PrimKind::polyline;
-                    geometry->addShapePrimitive(prim, key);
-                    start += prim.count;
-                }
-                return geometry;
             }
 
             // The live shape's numbers in points (positions through the units matrix, sizes scaled).
@@ -1026,8 +1001,8 @@ namespace curvy {
                         net.node(first).setFloat(param, value);
                     }
                 } else {
-                    std::vector<svg::Subpath> subpaths = spec->subpaths;
-                    for (svg::Subpath& subpath : subpaths) {
+                    std::vector<Subpath> subpaths = spec->subpaths;
+                    for (Subpath& subpath : subpaths) {
                         for (BLPoint& point : subpath.points) {
                             point = toPoints(point.x, point.y);
                         }

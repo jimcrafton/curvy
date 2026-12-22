@@ -361,10 +361,16 @@ at a time), `doc.place(path, **options)`, `doc.export_file(path, format=None, **
 
 ### Later rows (planned when reached)
 
-- **FF-09** PDF / Illustrator read (IO-5): the 2026-12-08 plan stands; its decision (several pages: one layer per page) is asked then.
-  It follows the thread rules in section 3, like SVG: it fills a scratch document on the worker and checks for a cancel between pages
-  and objects; the editor and the scripts get it through IO-2's import path with no change. v1's PDF reader is the one to watch: any
-  font cache or other static state it keeps moves into the per-call reader object.
+- **FF-09** PDF / Illustrator read (IO-5): **built 2026-12-21** (`src/io/pdf/`, `tests/test_pdf.cpp`; what it reads is in
+  `docs/file-formats.md`).
+  - Owner decision, 2026-12-21: several pages become stacked layers, one per page, the first shown and the others hidden; the
+    document's page is the first page's size.
+  - It follows the thread rules in section 3; the font and object caches live in the per-call reader.
+  - Not as planned: no `textAsOutlines` option, as v2 has no text objects. Text in embedded fonts is always outlines, other text is
+    left out with a warning.
+  - LZW is new (v1 could not read it). The vendored zlib is built with `Z_SOLO`, so a `z_stream` must be given `zalloc` and `zfree`.
+  - The editor and the CLI read every page: a page picker (v1 had a dialog) is not built.
+  - `io/pathgeometry.h` (paths to `Geometry`) is shared with SVG. `file.importPdf` is wired. `pdfexport` stays in the attic for FF-10.
 - **FF-10** PDF write (IO-6), **FF-11** EPS write (IO-7): writers read the locked document (section 3) through IO-2's export path. An EPS
   *reader* is not planned; if one is added, the same rules apply. **FF-12** retire `attic/v1-io` (IO-8).
 - SVG on the clipboard (ED-03's second format, for pasting into other programs), animated SVG / Lottie, the PNG / EXR writers as

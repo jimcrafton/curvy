@@ -186,9 +186,12 @@ TEST_F(FileFormats, OpenFiltersStartWithAllReadableFiles) {
     FormatRegistry empty;
     EXPECT_TRUE(empty.openFilters().empty());
     curvy::addStandardFormats(empty);
-    ASSERT_EQ(1u, empty.formats().size());
+    ASSERT_EQ(2u, empty.formats().size());
     EXPECT_EQ("svg", empty.formats()[0]->info().id);
     EXPECT_EQ(empty.formats()[0].get(), empty.readerFor("drawing.SVG", ""));
+    EXPECT_EQ("pdf", empty.formats()[1]->info().id);
+    EXPECT_EQ(empty.formats()[1].get(), empty.readerFor("logo.AI", ""));
+    EXPECT_EQ(nullptr, empty.writerFor("drawing.pdf")) << "PDF is only read so far";
 }
 
 TEST_F(FileFormats, ImportReadsTheFileIntoTheDocument) {

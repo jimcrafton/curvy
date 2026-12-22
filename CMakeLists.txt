@@ -153,6 +153,13 @@ add_library(curvy_core STATIC
     src/services/settings.cpp
     src/io/fileformat.cpp
     src/io/drawingimport.cpp
+    src/io/pathgeometry.cpp
+    src/io/pdf/fontprogram.cpp
+    src/io/pdf/pdfcolor.cpp
+    src/io/pdf/pdfcrypt.cpp
+    src/io/pdf/pdffont.cpp
+    src/io/pdf/pdfformat.cpp
+    src/io/pdf/pdfobjects.cpp
     src/io/svg/svgformat.cpp
     src/io/svg/svgsyntax.cpp
     src/io/svg/svgwriter.cpp

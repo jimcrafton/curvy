@@ -472,7 +472,8 @@ scripting layer never includes `ui`. How the wrapper works and what to change wh
 - Palettes import from `.ase` and `.aco` (`swatchimport.h`); a trace image is placed from PNG, JPEG, BMP or QOI.
 - Frames render to EXR or PNG through the `imageOut` node and `RenderJob`, from the editor or headless with `curvyCli`
   (`render-output.md`, `curvy-cli.md`).
-- PDF and AI import and image, PDF and EPS export are planned commands only; the v1 code for them is in `attic/v1-io` and is not built.
+- PDF and Illustrator files are read by `PdfFormat` (`src/io/pdf/`), one layer per page (`file-formats.md`).
+- Image, PDF and EPS export are planned commands only; the v1 code for PDF and EPS is in `attic/v1-io` and is not built.
 
 ## 11. Services
 

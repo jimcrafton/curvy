@@ -4,6 +4,7 @@
 #include "curvy/document/sketchdocument.h"
 #include "curvy/io/fileformat.h"
 #include "curvy/io/svg/svgformat.h"
+#include "curvy/io/pathgeometry.h"
 #include "curvy/io/svg/svgsyntax.h"
 #include "curvy/io/svg/svgxml.h"
 #include "curvy/ui/panels/outlinetree.h"
@@ -195,7 +196,7 @@ TEST(SvgSyntax, TransformListsNestLikeSvg) {
 TEST(SvgSyntax, PathDataBecomesPolylinesOrCubics) {
     BLPath path;
     ASSERT_TRUE(curvy::svg::parsePathData("M0 0 H10 V10 h-10 z m20 0 l5 5", path));
-    std::vector<curvy::svg::Subpath> parts = curvy::svg::subpathsOf(path);
+    std::vector<curvy::Subpath> parts = curvy::subpathsOf(path);
     ASSERT_EQ(2u, parts.size());
     EXPECT_FALSE(parts[0].cubic);
     EXPECT_TRUE(parts[0].closed);
@@ -206,7 +207,7 @@ TEST(SvgSyntax, PathDataBecomesPolylinesOrCubics) {
 
     BLPath curved;
     ASSERT_TRUE(curvy::svg::parsePathData("M0,0 L10,0 Q20,0 20,10 Z", curved));
-    parts = curvy::svg::subpathsOf(curved);
+    parts = curvy::subpathsOf(curved);
     ASSERT_EQ(1u, parts.size());
     EXPECT_TRUE(parts[0].cubic);
     EXPECT_TRUE(parts[0].closed);
@@ -215,14 +216,14 @@ TEST(SvgSyntax, PathDataBecomesPolylinesOrCubics) {
 
     BLPath arc;
     ASSERT_TRUE(curvy::svg::parsePathData("M0 0 A10 10 0 0 1 20 0", arc));
-    parts = curvy::svg::subpathsOf(arc);
+    parts = curvy::subpathsOf(arc);
     ASSERT_EQ(1u, parts.size());
     EXPECT_TRUE(parts[0].cubic);
     EXPECT_EQ(1u, parts[0].points.size() % 3);
 
     BLPath broken;
     EXPECT_FALSE(curvy::svg::parsePathData("M0 0 L10 10 L oops", broken));
-    EXPECT_EQ(1u, curvy::svg::subpathsOf(broken).size()) << "what came before the error is kept";
+    EXPECT_EQ(1u, curvy::subpathsOf(broken).size()) << "what came before the error is kept";
 }
 
 TEST_F(SvgImport, TheFormatRecognisesSvgByItsFirstBytes) {

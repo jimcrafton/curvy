@@ -92,6 +92,7 @@ namespace curvy {
         };
         commands.add(*this, "file.export", "Export to another format (SVG, ...)", "File", [this] { exportDialog(); });
         commands.add(*this, "file.importSvg", "Import SVG as a new document", "File", [this] { importFile(std::string(), "svg"); });
+        commands.add(*this, "file.importPdf", "Import PDF / AI as a new document", "File", [this] { importFile(std::string(), "pdf"); });
         commands.add(*this, "file.exportSvg", "Export SVG", "File", [this] { exportDialog("svg"); });
         commands.add(*this, "dialog.new", "New document...", "File", [this] { newDocumentDialog(); });
         commands.add(*this, "dialog.setup", "Document setup...", "File", [this] { documentSetup(); });

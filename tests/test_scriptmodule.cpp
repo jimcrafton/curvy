@@ -3189,6 +3189,19 @@ TEST_F(ScriptFormats, importFileReplacesTheDocumentAndReturnsTheWarnings) {
     EXPECT_EQ(document_.undoStack().depth(), 1u) << "what the script did after the import";
 }
 
+TEST_F(ScriptFormats, thePagesOfAPdfAreChosenWithAListOfNumbers) {
+    const std::string pdf = scriptPath("curvyScriptFormats.pdf");
+    std::ofstream(pdf, std::ios::binary) << "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+                                            "2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 /MediaBox [0 0 90 80] >> endobj\n"
+                                            "3 0 obj << /Type /Page /Parent 2 0 R >> endobj\n4 0 obj << /Type /Page /Parent 2 0 R >> endobj\n"
+                                            "5 0 obj << /Type /Page /Parent 2 0 R >> endobj\ntrailer << /Root 1 0 R >>\n";
+    const auto result = runOn(document_, "doc.import_file('" + pdf + "', pages=[1, 3], discard_changes=True)\n"
+                                         "print([layer.name for layer in doc.layers], doc.page_width)");
+    std::filesystem::remove(pdf);
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "['Page_1', 'Page_3'] 90.0\n");
+}
+
 TEST_F(ScriptFormats, aFileThatDoesNotReadOrAWrongOptionChangesNothing) {
     ASSERT_TRUE(runOn(document_, "doc.add_layer('Stay')").ok);
     const std::size_t depth = document_.undoStack().depth();

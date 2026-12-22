@@ -109,6 +109,24 @@ class OpenSvg(FormatsCase):
         self.assertEqual("Select", self.hint_tool())
 
 
+class ImportPdf(FormatsCase):
+    def test_the_import_ring_opens_a_pdf_as_a_new_document(self):
+        self.new_a4()
+        path = os.path.join(self._dir.name, "square.pdf")
+        content = "1 0 0 rg 10 10 30 30 re f"
+        with open(path, "w", newline="\n") as f:
+            f.write("%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+                    "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 100 100] >> endobj\n"
+                    "3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj\n"
+                    "4 0 obj << /Length %d >>\nstream\n%s\nendstream\nendobj\ntrailer << /Root 1 0 R >>\n" % (len(content), content))
+        self.document_ring("i", "f")
+        self.type_path(path)
+        self.app.wait_until(lambda: self.hint_keys().startswith("Opened square.pdf"), "the PDF to open", timeout=30)
+        self.app.wait_idle()
+        self.assertEqual("Opened square.pdf", self.hint_keys(), "no warnings for this file")
+        self.assertEqual("curvy - square *", window_title())
+
+
 class PlaceSvg(FormatsCase):
     def test_place_adds_the_drawing_to_the_open_document_as_one_step(self):
         self.new_a4()
