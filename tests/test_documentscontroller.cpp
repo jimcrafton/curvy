@@ -444,3 +444,51 @@ TEST_F(DocumentsControllerTest, aFailedSaveIsLoggedAsAnError) {
     EXPECT_EQ(said(), log().messages().back().text);
     std::filesystem::remove_all(folder);
 }
+
+// IO-9: file.place.
+TEST_F(DocumentsControllerTest, aPlacedSvgIsCentredWhereAskedSelectedAndOneUndoStep) {
+    const std::filesystem::path svg = curvytest::tempFile("curvyPlaced.svg");
+    std::ofstream(svg) << R"~(<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><title>Boxes</title>)~"
+                          R"~(<rect id="box" x="10" y="20" width="40" height="80"/></svg>)~";
+    window().newDocument("Mine", 612.0f, 792.0f);
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef own = document.addLayer("Own");
+    const std::size_t depth = document.undoStack().depth();
+    const std::uint64_t replaces = document.replaceCount();
+    runUntilIdle([&]() { controller().placeFile(svg.u8string(), BLPoint(300.0, 200.0)); });
+
+    EXPECT_EQ("Placed curvyPlaced.svg", said());
+    EXPECT_EQ("Mine", document.name());
+    EXPECT_EQ(replaces, document.replaceCount()) << "the open document stays";
+    const std::vector<curvy::NodeRef> layers = document.itemsOf(curvy::kNoNode);
+    ASSERT_EQ(2u, layers.size());
+    EXPECT_EQ(own, layers[0]);
+    EXPECT_EQ(std::vector<curvy::NodeRef>{layers[1]}, window().graph().selectionModel().items());
+    double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
+    ASSERT_TRUE(curvy::SketchDocument::copiedItemsBounds(document.copyItems({layers[1]}), x0, y0, x1, y1));
+    EXPECT_NEAR(300.0, (x0 + x1) * 0.5, 0.01);
+    EXPECT_NEAR(200.0, (y0 + y1) * 0.5, 0.01);
+    EXPECT_EQ(depth + 1, document.undoStack().depth());
+    EXPECT_EQ("Place curvyPlaced.svg", document.undoStack().undoDescription());
+    EXPECT_EQ("", document.metadata().title);
+    ASSERT_FALSE(log().messages().empty());
+    EXPECT_NE(std::string::npos, log().messages().back().text.find("metadata")) << "the log says the title was left out";
+    document.undoStack().undo();
+    EXPECT_EQ(std::vector<curvy::NodeRef>{own}, document.itemsOf(curvy::kNoNode));
+    std::filesystem::remove(svg);
+}
+
+TEST_F(DocumentsControllerTest, placingNeedsAnOpenDocumentAndAFileThatReads) {
+    const std::filesystem::path bad = curvytest::tempFile("curvyPlacedBad.svg");
+    std::ofstream(bad) << "not a drawing";
+    controller().placeFile(bad.u8string());
+    EXPECT_FALSE(window().busy());
+    EXPECT_EQ("Nothing is open to place a drawing in", said());
+    window().newDocument("Mine", 612.0f, 792.0f);
+    const std::size_t depth = window().document().undoStack().depth();
+    runUntilIdle([&]() { controller().placeFile(bad.u8string()); });
+    EXPECT_EQ(0u, said().find("Could not place curvyPlacedBad.svg: ")) << said();
+    EXPECT_EQ(depth, window().document().undoStack().depth());
+    EXPECT_FALSE(window().document().isModified());
+    std::filesystem::remove(bad);
+}

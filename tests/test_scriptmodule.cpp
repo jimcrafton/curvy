@@ -11,6 +11,7 @@
 #include "curvy/services/ringset.h"
 #include "curvy/services/scrubset.h"
 #include "curvy/services/taskcenter.h"
+#include "curvy/io/fileformat.h"
 #include "curvy/document/perspectiverig.h"
 #include "curvy/scripting/scriptmodule.h"
 #include "curvy/document/selectionmodel.h"
@@ -3133,6 +3134,112 @@ TEST(ScriptModule, inputAssetsCanBePublishedRevertedDuplicatedAndRestoredFromASc
     jitnodes::AssetLibrary::instance().uninstall("scriptPublished");
     curvy::userassetlibrary::setFolders({}, {});
     std::filesystem::remove_all(folder);
+}
+
+namespace {
+
+    // IO-3: the standard formats as the window hands them to scripts, and a small SVG with a title, a layer and something not read.
+    class ScriptFormats : public ::testing::Test {
+    protected:
+        void SetUp() override {
+            curvy::addStandardFormats(formats_);
+            curvy::setScriptFormatsHost(&formats_);
+            document_.newBlank("Mine", 400.0f, 300.0f);
+            std::ofstream(svg_) << R"~(<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><title>Boxes</title>)~"
+                                   R"~(<rect id="box" x="20" y="20" width="40" height="40"/><foreignObject/></svg>)~";
+        }
+        void TearDown() override {
+            curvytest::sharedConsole().setDocumentFileHook(nullptr);
+            curvy::clearScriptFormatsHost(&formats_);
+            std::filesystem::remove(svg_);
+        }
+
+        curvy::FormatRegistry formats_;
+        TestOwner owner_;
+        curvy::SketchDocument& document_ = *owner_.make<curvy::SketchDocument>();
+        const std::string svg_ = scriptPath("curvyScriptFormats.svg");
+    };
+
+}
+
+TEST_F(ScriptFormats, theFormatsAreListedWithTheirOptions) {
+    const auto result = runOn(document_, "f = [f for f in curvy.formats() if f['id'] == 'svg'][0]\n"
+                                         "print(f['name'], f['extensions'], f['can_read'], f['can_write'], f['import_options'])\n"
+                                         "o = {o['key']: o for o in f['export_options']}\n"
+                                         "print(o['precision']['default'], o['structure']['choices'], o['metadata']['default'])");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "SVG ['.svg'] True True []\n3 ['layers', 'flat'] True\n");
+}
+
+TEST_F(ScriptFormats, importFileReplacesTheDocumentAndReturnsTheWarnings) {
+    std::vector<bool> told;
+    curvytest::sharedConsole().setDocumentFileHook([&told](bool replaced) { told.push_back(replaced); });
+    ASSERT_TRUE(runOn(document_, "doc.add_layer('Old')").ok);
+    auto result = runOn(document_, "doc.import_file('" + svg_ + "')");
+    EXPECT_FALSE(result.ok);
+    EXPECT_NE(result.error.find("unsaved changes"), std::string::npos) << result.error;
+    EXPECT_TRUE(told.empty());
+
+    result = runOn(document_, "w = doc.import_file('" + svg_ + "', discard_changes=True)\n"
+                              "print(doc.name, doc.path, doc.is_modified, doc.page_width, doc.meta.title, len(w), len(doc.layers))\n"
+                              "doc.add_layer('A')\ndoc.add_layer('B')");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "curvyScriptFormats None True 150.0 Boxes 1 1\n");
+    EXPECT_EQ(told, std::vector<bool>{true});
+    EXPECT_EQ(document_.undoStack().depth(), 1u) << "what the script did after the import";
+}
+
+TEST_F(ScriptFormats, aFileThatDoesNotReadOrAWrongOptionChangesNothing) {
+    ASSERT_TRUE(runOn(document_, "doc.add_layer('Stay')").ok);
+    const std::size_t depth = document_.undoStack().depth();
+    for (const std::string& call : {std::string("doc.import_file('x:/no/such.svg', discard_changes=True)"), std::string("doc.place('x:/no/such.svg')"),
+                                    "doc.import_file('" + svg_ + "', format='nope', discard_changes=True)", "doc.place('" + svg_ + "', nope=1)",
+                                    "doc.place('" + svg_ + "', x=3)", "doc.place('" + svg_ + "', pages=['a'])",
+                                    "doc.export_file('" + svg_ + ".xyz')", "doc.export_file('" + svg_ + "', precision='many')"}) {
+        EXPECT_FALSE(runOn(document_, call).ok) << call;
+    }
+    ASSERT_EQ(document_.childrenOf().size(), 1u);
+    EXPECT_EQ(document_.node(document_.childrenOf()[0]).name(), "Stay");
+    EXPECT_EQ(document_.undoStack().depth(), depth);
+}
+
+TEST_F(ScriptFormats, placeAddsTheLayersWhereAskedAsOneStep) {
+    ASSERT_TRUE(runOn(document_, "doc.add_layer('Mine')").ok);
+    const std::size_t depth = document_.undoStack().depth();
+    const auto result = runOn(document_, "layers, warnings = doc.place('" + svg_ + "', 200, 150)\n"
+                                         "print(len(layers), len(warnings), doc.layers[-1].name == layers[0].name, doc.name, doc.meta.title == '')");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "1 1 True Mine True\n");
+    const std::vector<curvy::NodeRef> layers = document_.childrenOf();
+    ASSERT_EQ(layers.size(), 2u);
+    double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
+    ASSERT_TRUE(curvy::SketchDocument::copiedItemsBounds(document_.copyItems({layers[1]}), x0, y0, x1, y1));
+    EXPECT_NEAR((x0 + x1) * 0.5, 200.0, 0.01);
+    EXPECT_NEAR((y0 + y1) * 0.5, 150.0, 0.01);
+    EXPECT_EQ(document_.undoStack().depth(), depth + 1);
+    document_.undoStack().undo();
+    EXPECT_EQ(document_.childrenOf().size(), 1u);
+}
+
+TEST_F(ScriptFormats, exportFileWritesWithTheOptionsAndLeavesTheDocumentAlone) {
+    const std::string out = scriptPath("curvyScriptExport.svg");
+    const auto result = runOn(document_, "doc.add_layer('L').add_circle(50, 50, 10)\nprint(doc.export_file('" + out + "', structure='flat', metadata=False))\n"
+                                         "print(doc.path, doc.is_modified)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "[]\nNone True\n");
+    std::ifstream in(out);
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    EXPECT_NE(text.find("<path"), std::string::npos);
+    EXPECT_EQ(text.find("inkscape:groupmode"), std::string::npos);
+    std::filesystem::remove(out);
+}
+
+TEST_F(ScriptFormats, withoutAWindowTheFormatsAreNotAvailable) {
+    curvy::clearScriptFormatsHost(&formats_);
+    const auto result = runOn(document_, "curvy.formats()");
+    EXPECT_FALSE(result.ok);
+    EXPECT_NE(result.error.find("not available"), std::string::npos) << result.error;
 }
 
 TEST(ScriptModule, scriptsWriteToTheMessageLogAndReadTheBackgroundTasks) {

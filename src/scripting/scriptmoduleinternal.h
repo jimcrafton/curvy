@@ -304,6 +304,7 @@ namespace curvy {
         ScriptRings*& ringsHost();
         ScriptScrubs*& scrubsHost();
         const ScriptActivityHost*& activityHost();
+        const FormatRegistry*& formatsHost();
         const ScriptTimelineHost*& timelineHost();
 
         // The bind functions, in the order registerCurvyModule calls them.
@@ -322,6 +323,8 @@ namespace curvy {
         void bindRings(py::module_& curvy);
         void bindScrubs(py::module_& curvy);
         void bindActivity(py::module_& curvy);
+        // curvy.formats and the Document's import_file, place and export_file.
+        void bindFormats(py::module_& curvy);
         void bindTimeline(py::module_& curvy);
         void bindInput(py::module_& curvy);
 

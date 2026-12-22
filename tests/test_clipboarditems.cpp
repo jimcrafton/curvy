@@ -119,6 +119,21 @@ TEST_F(ClipboardItemsTest, aLayerGoesOnTopOfTheLayersWhateverTheParent) {
     EXPECT_EQ(document_.itemsOf(pasted[0]).size(), 3u);
 }
 
+TEST_F(ClipboardItemsTest, aLayerIsPastedIntoADocumentThatHasNoneAndUndoEmptiesItAgain) {
+    TestOwner owner;
+    curvy::SketchDocument& blank = *owner.make<curvy::SketchDocument>();
+    blank.newBlank("Blank", 300.0f, 200.0f);
+    const std::string before = jitnodes::saveNetwork(blank.network());
+    const std::vector<NodeRef> pasted = blank.pasteItems(document_.copyItems({layerA_}), curvy::kNoNode, 0.0f, 0.0f, "Place A");
+    ASSERT_EQ(pasted.size(), 1u);
+    EXPECT_EQ(blank.itemsOf(curvy::kNoNode), pasted);
+    ASSERT_NE(blank.artwork(), nullptr);
+    EXPECT_GT(blank.artwork()->pointCount(), 0u) << "the page draws it";
+    EXPECT_EQ(blank.undoStack().undoDescription(), "Place A");
+    blank.undoStack().undo();
+    EXPECT_EQ(jitnodes::saveNetwork(blank.network()), before);
+}
+
 TEST_F(ClipboardItemsTest, severalItemsKeepTheDocumentsOrderBottomFirst) {
     const std::vector<NodeRef> shapes = document_.pasteItems(document_.copyItems({a2_, b1_, a1_}), layerB_, 0.0f, 0.0f);
     ASSERT_EQ(shapes.size(), 3u);

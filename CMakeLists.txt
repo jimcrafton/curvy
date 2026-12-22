@@ -152,6 +152,7 @@ add_library(curvy_core STATIC
     src/ui/workspace/panel.cpp
     src/services/settings.cpp
     src/io/fileformat.cpp
+    src/io/drawingimport.cpp
     src/io/svg/svgformat.cpp
     src/io/svg/svgsyntax.cpp
     src/io/svg/svgwriter.cpp
@@ -200,6 +201,7 @@ add_library(curvy_core STATIC
     src/scripting/scriptrings.cpp
     src/scripting/scriptscrubs.cpp
     src/scripting/scriptactivity.cpp
+    src/scripting/scriptformats.cpp
     src/scripting/scripttimeline.cpp
     src/ui/scripting/pyconsolepanel.cpp
     src/ui/scripting/codelanguage.cpp

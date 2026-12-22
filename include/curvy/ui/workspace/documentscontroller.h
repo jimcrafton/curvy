@@ -11,6 +11,7 @@
 
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -24,7 +25,7 @@ namespace curvy {
     public:
         DocumentsController(WorkspaceContext& context, GraphView& graph, TimelineController& timeline);
 
-        // file.open, file.save, file.import, file.export, dialog.new and dialog.setup.
+        // file.open, file.save, file.import, file.place, file.export, dialog.new and dialog.setup.
         void registerFileCommands(CommandRegistry& commands);
         // The new.* page sizes.
         void registerPageCommands(CommandRegistry& commands);
@@ -46,6 +47,13 @@ namespace curvy {
         // adopts it on this thread. The warnings go to the message log and the hint says how many. A cancel or failure leaves the open
         // document as it was. With an empty path the file dialog lists the formats that can be read, or only `formatId`'s when given.
         void importFile(const std::string& path = std::string(), const std::string& formatId = std::string());
+        // Places a file of another format into the open document (docs/io-plan.md IO-9): reads it into a scratch document on the worker
+        // (progress, Esc cancels), then pastes its layers on top of the document's layers on this thread as one undo step, "Place
+        // drawing.svg", and selects them. The middle of what it draws goes to `at` (document units); without it to the pointer when that is
+        // over the page as this is called, else to the middle of the view. The page and metadata stay the document's own. With an empty path
+        // the file dialog lists the formats that can be read.
+        // @reflect ignore=true
+        void placeFile(const std::string& path = std::string(), std::optional<BLPoint> at = std::nullopt);
         // Asks where to export (the file dialog lists the formats that can be written, or only `formatId`; the file's extension picks the
         // format), then the format's options in the export options dialog, then exports as exportFile does.
         void exportDialog(const std::string& formatId = std::string());
@@ -123,6 +131,13 @@ namespace curvy {
         void startDocument(const NewDocumentModel& settings);
         // Puts `file` (made absolute) first in the recent documents and fires onRecentDocumentsChanged.
         void useRecentDocument(const std::string& file);
+        // The file to import, asked for in a file dialog titled `title` listing the readable formats, or only `formatId`'s when given; empty
+        // when cancelled.
+        std::string askImportFile(const std::string& title, const std::string& formatId);
+        // Says and logs why an import failed, or says `cancelled`.
+        void reportImportFailure(const IoResult& result, const std::string& cancelled, const std::string& failed);
+        // The pointer in document units when it is over the page, else the middle of the canvas.
+        BLPoint placePoint() const;
         // Where a new output node writes: beside the saved document, else where the user picks; empty when they cancel.
         std::string defaultOutputPath();
         // The canvas and graph view as they are now, for the file's "view" section; applyView puts a saved one back (no canvas part: fitted;

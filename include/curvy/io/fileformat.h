@@ -130,6 +130,8 @@ namespace curvy {
 
         // The format to read `path` with: by its extension, else by its first bytes. Null when no format can read it.
         FileFormat* readerFor(const std::string& path, std::string_view head) const;
+        // True for a file one of the formats reads, as readerFor picks (it reads the first bytes), that is not a .curvy document.
+        bool reads(const std::string& path) const;
         // The format to write `path` in, by its extension. Null when none can.
         FileFormat* writerFor(const std::string& path) const;
 

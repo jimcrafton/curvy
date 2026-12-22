@@ -4,11 +4,13 @@
 
 #include <ostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace curvy {
 
-    // curvyCli: renders a .curvy document's output node to disk without the editor (see docs/curvy-cli.md).
+    // curvyCli: renders a document's output node to disk, or exports the document to another format, without the editor (see
+    // docs/curvy-cli.md).
 
     // @reflect ignore=true
     enum class CliExit {
@@ -24,6 +26,9 @@ namespace curvy {
         std::string documentPath;
         std::string nodeName;
         RenderOverrides overrides;
+        std::string exportPath;       // not empty: export here instead of rendering
+        std::string exportFormat;     // a format id; empty: by exportPath's extension
+        std::vector<std::pair<std::string, std::string>> exportOptions;   // --option key=value, as typed
         bool quiet = false;
         bool help = false;
     };
@@ -32,9 +37,11 @@ namespace curvy {
     bool parseCliOptions(const std::vector<std::string>& args, CliOptions& options, std::string& error);
     // "a:b" or "a:b:step"; a single frame "a" is a:a.
     bool parseFrameRange(const std::string& text, RenderOverrides& overrides);
-    const char* cliUsage();
+    // With the formats and their options, from the registry.
+    std::string cliUsage();
 
-    // Loads the document, finds the output node (by name, else the one wired from the render node, else a new one at `--out` or
+    // Loads the document (a .curvy file, or one a format imports). With an export path it writes the document there; the export's warnings and
+    // the import's go to `err`. Else it finds the output node (by name, else the one wired from the render node, else a new one at `--out` or
     // RenderJob::defaultPath) and writes its frames, reporting each file to `out` and problems to `err`. The file on disk is never changed.
     CliExit runCli(const CliOptions& options, std::ostream& out, std::ostream& err);
 

@@ -316,12 +316,13 @@ namespace curvy {
         return result;
     }
 
-    std::vector<NodeRef> SketchDocument::pasteItems(const std::string& text, const NodeRef& parent, float dx, float dy) {
-        return pasteCopiedItems(text, parent, dx, dy, true);
+    std::vector<NodeRef> SketchDocument::pasteItems(const std::string& text, const NodeRef& parent, float dx, float dy,
+                                                    const std::string& description) {
+        return pasteCopiedItems(text, parent, dx, dy, true, nullptr, description);
     }
 
     std::vector<NodeRef> SketchDocument::pasteCopiedItems(const std::string& text, const NodeRef& parent, float dx, float dy, bool place,
-                                                          jitnodes::ChainMoves* movesOut) {
+                                                          jitnodes::ChainMoves* movesOut, const std::string& description) {
         CopiedItems copied;
         if (!readCopiedItems(text, copied, true) || copied.items.empty()) {
             return {};
@@ -351,7 +352,7 @@ namespace curvy {
             for (const CopiedItem& item : copied.items) {
                 const bool layer = item.kind == "layer";
                 jitnodes::Network& net = layer ? network() : owner->network();
-                const jitnodes::NodeId merge = layer ? objecttree::rootMergeOf(net) : owner->mergeId();
+                const jitnodes::NodeId merge = layer ? ensureRootMergeWithPage() : owner->mergeId();
                 const std::uint32_t scope = layer ? 0 : scopeOfSubnet(parent);
                 const std::vector<jitnodes::NodeId> added = jitnodes::pasteNodes(net, item.clips);
                 for (const jitnodes::NodeId id : added) {
@@ -424,12 +425,12 @@ namespace curvy {
             throw;
         }
         const std::size_t count = pasted.size();
-        std::string description = "Paste";
-        if (count > 1) {
+        std::string step = description.empty() ? "Paste" : description;
+        if (description.empty() && count > 1) {
             const char* kind = shapes == count ? " shapes" : groups == count ? " groups" : layers == count ? " layers" : " items";
-            description += " " + std::to_string(count) + kind;
+            step += " " + std::to_string(count) + kind;
         }
-        commitGraphEdit(before, description);
+        commitGraphEdit(before, step);
         if (movesOut != nullptr) {
             *movesOut = std::move(moves);
         } else {

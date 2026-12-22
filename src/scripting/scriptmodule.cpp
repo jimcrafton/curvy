@@ -228,6 +228,16 @@ namespace curvy {
         }
     }
 
+    void setScriptFormatsHost(const FormatRegistry* formats) {
+        formatsHost() = formats;
+    }
+
+    void clearScriptFormatsHost(const FormatRegistry* formats) {
+        if (formatsHost() == formats) {
+            formatsHost() = nullptr;
+        }
+    }
+
     void setScriptRingsHost(ScriptRings* host) {
         ringsHost() = host;
     }
@@ -273,6 +283,7 @@ namespace curvy {
         bindRings(module);
         bindScrubs(module);
         bindActivity(module);
+        bindFormats(module);
         bindTimeline(module);
         bindInput(module);
         module.def("progress", [](float fraction, const std::string& message) {
@@ -368,7 +379,7 @@ namespace curvy {
         for (const char* name : {"Selection", "Object", "Transaction", "Document", "Assets"}) {
             guardClass(module.attr(name));
         }
-        for (const char* name : {"log", "messages", "tasks", "ui_text_size", "set_ui_text_size"}) {
+        for (const char* name : {"log", "messages", "tasks", "formats", "ui_text_size", "set_ui_text_size"}) {
             module.attr(name) = guarded(module.attr(name));
         }
         // Input assets come from the process-global asset library, so these run on the main thread as the jitnodes.assets calls do.

@@ -93,7 +93,8 @@ namespace curvy {
         // Moves the selection one nudge (Settings::nudgeDistance, ten with `large`) in the direction (dx, dy), each -1, 0 or 1. A nudge of
         // the same items within a second of the last, with no other step between, joins its undo step. True when something moved.
         bool nudge(int dx, int dy, bool large);
-        // The pivot marks shown with the box (selectedPivots), and during a pivot drag; empty otherwise.
+        // The pivot marks shown with the box of one item (selectedPivots), and during a pivot drag; empty otherwise, and for a selection of
+        // several items.
         std::vector<DimensionEditor::PivotMark> pivotMarks() const;
         bool dragging() const { return drag_ == Drag::Moving || drag_ == Drag::Scaling || drag_ == Drag::Rotating || drag_ == Drag::Pivot; }
         // What the label beside the pointer says during a drag (dx and dy, W x H, or the angle, in document units); empty otherwise.

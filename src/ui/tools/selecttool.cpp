@@ -429,6 +429,10 @@ namespace curvy {
         if (drag_ != Drag::Pivot && !handleBox().has_value()) {
             return {};
         }
+        if (drag_ != Drag::Pivot &&
+            context_.document.transformItemsOf(context_.selection.items(), context_.selection.transformMode()).size() != 1) {
+            return {};   // several items turn about the box's centre: their own pivots are not shown
+        }
         return selectedPivots();
     }
 

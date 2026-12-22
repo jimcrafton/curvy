@@ -292,6 +292,17 @@ namespace curvy {
         return nullptr;
     }
 
+    bool FormatRegistry::reads(const std::string& path) const {
+        if (extensionOf(path) == ".curvy") {
+            return false;
+        }
+        std::string head(kHeadSize, '\0');
+        std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
+        in.read(head.data(), std::streamsize(head.size()));
+        head.resize(std::size_t(in.gcount()));
+        return readerFor(path, head) != nullptr;
+    }
+
     FileFormat* FormatRegistry::writerFor(const std::string& path) const {
         const std::string extension = extensionOf(path);
         for (const std::unique_ptr<FileFormat>& entry : formats_) {

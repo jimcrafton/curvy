@@ -114,7 +114,10 @@ TEST(CurvyCliOptions, theCommandLineIsParsedAndMistakesAreRefused) {
     EXPECT_TRUE(options.quiet);
 
     const std::vector<std::vector<std::string>> bad = {{}, {"a.curvy", "b.curvy"}, {"a.curvy", "--range"}, {"a.curvy", "--range", "9:1"},
-                                                       {"a.curvy", "--frobnicate"}, {"a.curvy", "--out", ""}};
+                                                       {"a.curvy", "--frobnicate"}, {"a.curvy", "--out", ""},
+                                                       {"a.curvy", "--open", "b.curvy"}, {"a.curvy", "--export", ""},
+                                                       {"a.curvy", "--export", "a.svg", "--range", "1"}, {"a.curvy", "--format", "svg"},
+                                                       {"a.curvy", "--export", "a.svg", "--option", "precision"}};
     for (const auto& args : bad) {
         curvy::CliOptions refused;
         error.clear();
@@ -124,6 +127,48 @@ TEST(CurvyCliOptions, theCommandLineIsParsedAndMistakesAreRefused) {
     curvy::CliOptions help;
     EXPECT_TRUE(curvy::parseCliOptions({"--help"}, help, error));
     EXPECT_TRUE(help.help);
+}
+
+TEST(CurvyCliOptions, anExportNamesItsFormatAndOptionsAndHelpListsThem) {
+    curvy::CliOptions options;
+    std::string error;
+    ASSERT_TRUE(curvy::parseCliOptions({"--open", "a.curvy", "--export", "b.svg", "--format", "svg", "--option", "precision=1", "--option", "x=a=b"},
+                                       options, error)) << error;
+    EXPECT_EQ(options.documentPath, "a.curvy");
+    EXPECT_EQ(options.exportPath, "b.svg");
+    EXPECT_EQ(options.exportFormat, "svg");
+    ASSERT_EQ(options.exportOptions.size(), 2u);
+    EXPECT_EQ(options.exportOptions[1], (std::pair<std::string, std::string>("x", "a=b")));
+    const std::string usage = curvy::cliUsage();
+    EXPECT_NE(usage.find("svg (SVG): read, export"), std::string::npos) << usage;
+    EXPECT_NE(usage.find("precision=3"), std::string::npos) << usage;
+}
+
+TEST_F(CurvyCliTest, aDocumentIsExportedWithOptionsAndTheSvgOpensAgain) {
+    const std::string file = saveAnimated(false);
+    const std::string before = fileText(file);
+    EXPECT_EQ(run({file, "--export", path("a.svg"), "--option", "frame=2", "--option", "structure=flat"}), curvy::CliExit::ok) << err_.str();
+    EXPECT_NE(out_.str().find("exported "), std::string::npos);
+    const std::string svg = fileText(folder_ / "a.svg");
+    EXPECT_NE(svg.find("<path"), std::string::npos);
+    EXPECT_EQ(svg.find("inkscape:groupmode"), std::string::npos) << "flat";
+    EXPECT_EQ(fileText(file), before) << "the document file is left alone";
+
+    EXPECT_EQ(run({path("a.svg"), "--export", path("b.out"), "--format", "svg", "--quiet"}), curvy::CliExit::ok) << err_.str();
+    EXPECT_EQ(out_.str(), "");
+    EXPECT_NE(fileText(folder_ / "b.out").find("<path"), std::string::npos);
+}
+
+TEST_F(CurvyCliTest, aWrongExportIsRefusedBeforeAnythingIsWritten) {
+    const std::string file = saveAnimated(false);
+    EXPECT_EQ(run({file, "--export", path("a.xyz")}), curvy::CliExit::usage);
+    EXPECT_EQ(run({file, "--export", path("a.svg"), "--format", "nope"}), curvy::CliExit::usage);
+    EXPECT_EQ(run({file, "--export", path("a.svg"), "--option", "nope=1"}), curvy::CliExit::usage);
+    EXPECT_NE(err_.str().find("has no option nope"), std::string::npos) << err_.str();
+    EXPECT_EQ(run({file, "--export", path("a.svg"), "--option", "precision=lots"}), curvy::CliExit::usage);
+    EXPECT_EQ(run({path("missing.svg"), "--export", path("a.svg")}), curvy::CliExit::cannotOpen);
+    EXPECT_FALSE(std::filesystem::exists(folder_ / "a.svg"));
+    EXPECT_EQ(run({file, "--export", path("no/such/a.svg")}), curvy::CliExit::renderFailed);
 }
 
 TEST_F(CurvyCliTest, theOutputNodeRendersItsOwnFramesAndTheFileIsLeftAlone) {

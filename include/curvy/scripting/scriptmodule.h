@@ -18,6 +18,7 @@ namespace pybind11 {
 namespace curvy {
 
     class CommandRegistry;
+    class FormatRegistry;
     class KeyMap;
     class MessageLog;
     class RingSet;
@@ -92,6 +93,12 @@ namespace curvy {
     void setScriptActivityHost(const ScriptActivityHost* host);
     // Clears the host only if it is still `host`.
     void clearScriptActivityHost(const ScriptActivityHost* host);
+
+    // The file formats curvy.formats, doc.import_file, doc.place and doc.export_file use: the window's registry. Set by the window on the main
+    // thread; the calls run on the main thread.
+    void setScriptFormatsHost(const FormatRegistry* formats);
+    // Clears the host only if it is still `formats`.
+    void clearScriptFormatsHost(const FormatRegistry* formats);
 
     // What curvy.timeline calls on the window's timeline: its rows, the keys picked in it, copy and paste, Curves mode and the full view.
     // TimelineController implements it.

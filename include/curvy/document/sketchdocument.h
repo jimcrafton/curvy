@@ -376,7 +376,8 @@ namespace curvy {
         // ED-03: copyItems of the items `nodes` stand for that removeItems would delete, then removes them as ONE undo step, "Cut" for one
         // item, "Cut 3 shapes" (groups, layers, items) for more. Nothing to cut: no undo step.
         CutResult cutItems(const std::vector<NodeRef>& nodes);
-        // ED-03: pastes text from copyItems as ONE undo step, "Paste" for one item, "Paste 3 shapes" (groups, layers, items) for more, and returns
+        // ED-03: pastes text from copyItems as ONE undo step, `description` or, when that is empty, "Paste" for one item, "Paste 3 shapes"
+        // (groups, layers, items) for more, and returns
         // the new items in the text's order (a shape's generator, a layer's or group's node).
         // - Shapes and groups go into `parent` (a layer or group), on top of what it holds; layers go on top of the document's layers.
         // - The items are moved through their transforms (as duplicateItems moves) so that their box is the copied `bounds` moved by
@@ -387,7 +388,8 @@ namespace curvy {
         //   colour stays), so a paste from another document never ties to an unrelated swatch.
         // - Text that is not copyItems text: nothing changes, empty result. Throws std::runtime_error, and changes nothing, when the text is
         //   damaged, when there are shapes or groups and `parent` is no layer or group, or when `parent` is locked (or inside a locked one).
-        std::vector<NodeRef> pasteItems(const std::string& text, const NodeRef& parent, float dx, float dy);
+        std::vector<NodeRef> pasteItems(const std::string& text, const NodeRef& parent, float dx, float dy,
+                                        const std::string& description = std::string());
         // The `bounds` of copyItems text; false when it has none or is no such text.
         static bool copiedItemsBounds(const std::string& text, double& x0, double& y0, double& x1, double& y1);
         static bool isCopiedItems(const std::string& text);
@@ -845,7 +847,7 @@ namespace curvy {
         // pasteItems; with `place` false the items stay where their nodes put them (a move between parents, which carryItem made exact).
         // `moves`, when given, is set to where each copied node went (from where it was copied, as copyItems wrote it).
         std::vector<NodeRef> pasteCopiedItems(const std::string& text, const NodeRef& parent, float dx, float dy, bool place,
-                                              jitnodes::ChainMoves* moves = nullptr);
+                                              jitnodes::ChainMoves* moves = nullptr, const std::string& description = std::string());
         // The box of what the items (a shape's generator, a layer's or group's node) draw in the cooked artwork; false when nothing.
         bool itemsBounds(const std::vector<NodeRef>& items, double& x0, double& y0, double& x1, double& y1);
         // Locks the document for as long as it lives, so readFromFile / writeToFile set it first and release it on the way out.

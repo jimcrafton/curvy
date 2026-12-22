@@ -13,6 +13,7 @@ import newui_guitest
 from curvyCase import CurvyCase
 
 SAMPLE = os.path.join(curvyPaths.SAMPLES_DIR, "layersAndGroups.curvy")
+SVG = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "svg", "inkscapeLayers.svg"))
 
 
 class PyFiles(CurvyCase):
@@ -50,6 +51,19 @@ class PyFiles(CurvyCase):
         self.assertIn("A script opened layersAndGroups.curvy", self.status())
         self.run_line("print([l.name for l in doc.layers], doc.path.endswith('layersAndGroups.curvy'), doc.is_modified)")
         self.assertTrue(self.transcript().splitlines()[-1].endswith("True False"), self.transcript())
+        self.assertNotIn("Error", self.transcript())
+
+    def test_a_script_imports_places_and_exports_an_svg_and_the_window_follows(self):
+        self.open_console()
+        self.run_line("print(len(doc.import_file('%s', discard_changes=True)), doc.path)" % self.forward(SVG))
+        self.assertIn("3 None", self.transcript())
+        self.assertIn("A script opened inkscapeLayers", self.status())
+        self.assertEqual("inkscapeLayers", self.app.prop("documentName", "text"))
+        self.run_line("n = len(doc.layers); placed = doc.place('%s', 100, 100)[0]; print(len(doc.layers) == n + len(placed))" % self.forward(SVG))
+        self.assertIn("True", self.transcript())
+        target = os.path.join(self.folder.name, "out.svg")
+        self.run_line("doc.export_file('%s', precision=1)" % self.forward(target))
+        self.assertTrue(os.path.exists(target), self.transcript())
         self.assertNotIn("Error", self.transcript())
 
     def test_a_script_saves_a_file_that_opens_again_with_its_layers(self):

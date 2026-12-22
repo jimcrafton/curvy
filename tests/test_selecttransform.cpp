@@ -244,6 +244,15 @@ TEST_F(SelectTransformTest, aSelectedShapeShowsOnlyItsOwnPivot) {
     EXPECT_NEAR(marks.front().at.y, 100.0, 0.01);
 }
 
+TEST_F(SelectTransformTest, aSelectionOfSeveralShapesShowsNoPivots) {
+    selection().set(first_);
+    selection().add(second_);
+    ASSERT_TRUE(tool().handleBox().has_value()) << "the box of both";
+    EXPECT_TRUE(tool().pivotMarks().empty()) << "each shape's pivot would crowd the box; the knob turns them about its centre";
+    selection().set(second_);
+    EXPECT_EQ(tool().pivotMarks().size(), 1u) << "one shape again: its pivot";
+}
+
 TEST_F(SelectTransformTest, aSelectedLayerShowsOnlyItsObjectPivot) {
     selection().set(layer_);
     const std::vector<curvy::DimensionEditor::PivotMark> marks = tool().pivotMarks();

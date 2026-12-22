@@ -1,5 +1,5 @@
 r"""GUI tests for other file formats in the editor (docs/io-plan.md IO-2) through the real file dialogs: Open of an SVG, Esc part way
-through a large one, Export with the options dialog, and the dialog itself.
+through a large one, Place into the open document, Export with the options dialog, and the dialog itself.
 
     python tests\gui\test_curvy_formats.py --exe out\build\x64-release\curvy.exe
 
@@ -107,6 +107,29 @@ class OpenSvg(FormatsCase):
         self.app.wait_until(lambda: self.hint_keys() == "Open cancelled", "the import to stop", timeout=30)
         self.assertEqual("A4", self.doc_name(), "the document that was open is still there")
         self.assertEqual("Select", self.hint_tool())
+
+
+class PlaceSvg(FormatsCase):
+    def test_place_adds_the_drawing_to_the_open_document_as_one_step(self):
+        self.new_a4()
+        path = self.copy_svg("inkscapeLayers.svg")
+        self.document_ring("i", "l")
+        self.type_path(path)
+        self.app.wait_until(lambda: self.hint_keys().startswith("Placed inkscapeLayers.svg"), "the SVG to be placed", timeout=30)
+        self.app.wait_idle()
+        self.assertEqual("Placed inkscapeLayers.svg with 3 warnings: see the log", self.hint_keys())
+        self.assertEqual("A4", self.doc_name(), "the open document stays")
+        self.assertEqual("curvy - A4 *", window_title())
+
+    def test_esc_part_way_through_a_large_place_changes_nothing(self):
+        self.new_a4()
+        path = self.copy_svg("colorfulVortex.svg")
+        self.document_ring("i", "l")
+        self.type_path(path)
+        self.app.wait_until(lambda: self.hint_keys().startswith("Placing colorfulVortex.svg"), "the import to start", interval=0.02)
+        self.app.key_raw("escape")
+        self.app.wait_until(lambda: self.hint_keys() == "Place cancelled", "the import to stop", timeout=30)
+        self.assertEqual("curvy - A4", window_title(), "not even modified")
 
 
 class ExportSvg(FormatsCase):

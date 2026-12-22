@@ -64,6 +64,7 @@
         { label: "Trace", key: "T", command: "file.traceImage" },
         { label: "PDF / AI", key: "F", command: "file.importPdf" },
         { label: "SVG", key: "S", command: "file.importSvg" },
+        { label: "Place", key: "L", command: "file.place" },
       ],
     },
     {

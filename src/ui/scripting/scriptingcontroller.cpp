@@ -117,6 +117,7 @@ namespace curvy {
         activityHost_.log = &context_.log;
         activityHost_.tasks = &context_.tasks;
         setScriptActivityHost(&activityHost_);
+        setScriptFormatsHost(&context_.formats);
         setConsole(console);   // before the panels: the editor checks the file it restores with the console
         if (consolePanel_ != nullptr && editorPanel_ != nullptr) {
             connectPythonPanels();
@@ -126,6 +127,7 @@ namespace curvy {
     void ScriptingController::beforeDestruction() {
         clearScriptCommandHost(this);
         clearScriptActivityHost(&activityHost_);
+        clearScriptFormatsHost(&context_.formats);
         if (console_ != nullptr) {
             console_->abort();   // a background script edits the document that is about to go
             releaseConsole();
@@ -159,7 +161,8 @@ namespace curvy {
             if (contentReplaced) {
                 documents_.showDocument();   // the canvas, graph view and panels show the new file; its saved view is applied
                 const std::size_t damaged = context_.document.objectProblems().size();
-                context_.model.say("A script opened " + DocumentsController::fileNameOf(context_.document.filePath()) +
+                const SketchDocument& shown = context_.document;   // an import has no file
+                context_.model.say("A script opened " + (shown.hasFilePath() ? DocumentsController::fileNameOf(shown.filePath()) : shown.name()) +
                                    (damaged > 0 ? " (" + std::to_string(damaged) + " damaged object(s), not repaired)" : std::string()));
                 assets_.fireLoadedEvents();
             } else {

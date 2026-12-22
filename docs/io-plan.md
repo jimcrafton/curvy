@@ -318,12 +318,42 @@ Threads (section 3; decided 2026-12-20). The same for every format, so PDF and t
 
 ### IO-9 (FF-07) Place
 
+**Built 2026-12-21.** What was built, and the choices made in the code:
+- `file.place` ("Place a drawing (SVG, ...) in this document"): the Import ring's Place slot (L) and the palette; only while a document is
+  open. `DocumentsController::placeFile(path, at)`: the worker imports into a scratch document and makes `copyItems` text of its layers;
+  the UI thread pastes that with `SketchDocument::pasteItems`, which takes the undo step's name now ("Place drawing.svg").
+- An SVG's items are always layers, so they go on top of the document's layers, whatever the active layer is, and are selected.
+- The middle of what the file draws goes to the pointer when that is over the **page** as the command starts (before the file dialog moves
+  it), else to the middle of the view. Paste takes the pointer anywhere on the canvas; the Document ring opens only off the page, so from
+  the ring that rule would always place off the page.
+- Warnings are reported as for Open. When the file has metadata, an info line in the log says it was not added.
+- Tests: `test_svg.cpp` (the paste: order, names, labels, box, undo), `test_documentscontroller.cpp` (the command's outcome, refusals), GUI
+  `test_curvy_formats.py` (the ring slot through the file dialog, Esc part way; 9 of 9 OK 2026-12-21).
+- Found by the real-files test and fixed: `pasteItems` of a layer failed in a document that had no layer yet (no root merge).
+- Known limit: the paste runs on the UI thread. It takes under 0.1 s for 900 shapes and about 4 s for the 30171 of `colorfulVortex.svg`.
+
+The plan as written:
+
 - `file.place` (and the Import ring slot): import into a scratch document, then paste its items into the current one (ED-03's paste,
   carrying names, labels, paths and layers) at the pointer or the view centre, as one undo step "Place drawing.svg"; the placed items
   selected. Its metadata is not merged (a note in the log).
 - Tests: placing an SVG into a document with layers, undo, names kept unique.
 
 ### IO-3 (FF-08) Python and the CLI
+
+**Built 2026-12-21.** What was built, and the choices made in the code:
+- `io/drawingimport.h`: `readDrawing` (import into a scratch document and copy its layers, any thread), `placeDrawing` (paste them, one
+  undo step) and `importInto` (scratch document, then `adoptImport`). The editor's Place, the scripts and the CLI share them.
+  `FormatRegistry::reads(path)` says whether a file is another format's; Open and the CLI ask it.
+- Python (`src/scripting/scriptformats.cpp`): `curvy.formats()`, `doc.import_file(path, format='', discard_changes=False, **options)`,
+  `doc.place(path, x=None, y=None, format='', **options)` and `doc.export_file(path, format='', **options)`. The import is a `Document`
+  method, not `curvy.import_file` as planned: it replaces that document, as `doc.open` does, and needs the script's undo transaction.
+  Details in `docs/py-curvy-module.md`.
+- CLI: `curvyCli <document> --export <path> [--format id] [--option key=value ...]`; `--open <document>` is another way to give the document,
+  and it may be an SVG, for rendering too. `--help` lists the formats and options. Details in `docs/curvy-cli.md`.
+- Tests: `ScriptFormats.*` (`test_scriptmodule.cpp`), `test_curvycli.cpp`, the API snapshot, GUI `test_curvy_pyfiles.py`.
+
+The plan as written:
 
 As the 2026-12-08 plan, in `scriptformats.cpp`: `curvy.formats()`, `curvy.import_file(path, format=None, **options)` (opens, one document
 at a time), `doc.place(path, **options)`, `doc.export_file(path, format=None, **options)`; CLI `--open <file> --export <path> [--format id]

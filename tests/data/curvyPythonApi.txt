@@ -243,6 +243,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | ensure_output_node(self: curvy.Document, path: str) -> object
     | 
     | output_node, or a new one wired from the render node writing `path` ($F4 is the frame) over the frame range, as one undo step.
+  curvy.Document.export_file: instancemethod
+    | export_file(*args, **kwargs) -> object
+    | 
+    | export_file(self: curvy.Document, path: str, format: str = '', **kwargs) -> list[str]
+    | 
+    | Writes the document in another format, which `format` (an id) or the path's extension picks. Other keywords are the format's options, e.g. doc.export_file('a.svg', precision=1, metadata=False). Returns the warnings, a list of str. The document, its own file and its unsaved state stay as they are. RuntimeError for an unknown format or option, or when it cannot be written.
   curvy.Document.extract_offsets: instancemethod
     | extract_offsets(*args, **kwargs) -> object
     | 
@@ -273,6 +279,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | Not undoable.
   curvy.Document.horizon: property(get)
     | The horizon's y in points, or None while there is no vanishing point.
+  curvy.Document.import_file: instancemethod
+    | import_file(*args, **kwargs) -> object
+    | 
+    | import_file(self: curvy.Document, path: str, format: str = '', discard_changes: bool = False, **kwargs) -> list[str]
+    | 
+    | Replaces the document with a file of another format (SVG, ...; see curvy.formats()), as Import does: untitled, modified, named after the file. `format` is a format id; '' picks it by the extension, else the first bytes. Other keywords are the format's options. Returns the warnings, a list of str. Refuses unsaved changes unless discard_changes=True. Not undoable; objects and nodes from before are gone. RuntimeError, with the document left as it was, when the file cannot be read.
   curvy.Document.insert_node: instancemethod
     | insert_node(*args, **kwargs) -> object
     | 
@@ -429,6 +441,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | Degrees between the fan lines drawn from each vanishing point: 0 for none, else 1 to 90 (default 15). One undo step; raises for a non-finite number.
   curvy.Document.perspective_style: property(get/set)
     | How the fan lines are shown: 'active' (the active point's fan only, the default), 'faint' (the others very faint), 'cone' (rays toward the setup box), 'fade' (fading away from the pointer) or 'rays' (one ray per point through the pointer; a script has no pointer, so none are drawn). One undo step; raises for another name.
+  curvy.Document.place: instancemethod
+    | place(*args, **kwargs) -> object
+    | 
+    | place(self: curvy.Document, path: str, x: typing.SupportsFloat | typing.SupportsIndex | None = None, y: typing.SupportsFloat | typing.SupportsIndex | None = None, format: str = '', **kwargs) -> tuple[list, list[str]]
+    | 
+    | Adds a file of another format to the document: its layers go on top of the document's, as one undo step. The middle of what it draws goes to (x, y) in points; without them it keeps its place on the page. `format` and other keywords as for import_file. The document's page and metadata stay. Returns (layers, warnings). RuntimeError, changing nothing, when it cannot be read.
   curvy.Document.points: instancemethod
     | points(*args, **kwargs) -> object
     | 
@@ -1537,6 +1555,8 @@ curvy.check_wrangle: builtin_function_or_method
     | check_wrangle(code: str) -> object
     | 
     | Compiles wrangle code without running it: None when it parses, else (line, column, message), 1-based. What the Node panel's Code editor shows.
+curvy.formats: builtin_function_or_method
+    | (*args, **kwargs) -> object
 curvy.from_points: builtin_function_or_method
     | from_points(points: typing.SupportsFloat | typing.SupportsIndex, unit: str, ppi: typing.SupportsFloat | typing.SupportsIndex = 72.0) -> float
     | 

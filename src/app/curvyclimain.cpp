@@ -1,4 +1,4 @@
-// curvyCli - renders a .curvy document's output node to disk without the editor. See docs/curvy-cli.md.
+// curvyCli - renders a document's output node to disk, or exports it to another format, without the editor. See docs/curvy-cli.md.
 
 #include "curvy/app/curvycli.h"
 

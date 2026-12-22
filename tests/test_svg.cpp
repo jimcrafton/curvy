@@ -688,6 +688,51 @@ TEST_F(SvgImport, TheShownDocumentAdoptsAnImportAsAReplace) {
     EXPECT_NE(jitnodes::invalidNodeId, shown.network().findNode("Ink"));
 }
 
+// IO-9: Place pastes the layers of the scratch document, copied on the worker, into the shown one.
+TEST_F(SvgImport, AnImportIsPlacedOnTopOfTheLayersAsOneStep) {
+    const std::string text = svgOf(
+        R"~(<title>Boxes</title><g inkscape:groupmode="layer" id="Ink" inkscape:label="Ink"><g id="G"><rect id="box" x="10" y="20" width="30" height="40"/></g></g>
+        <g inkscape:groupmode="layer" id="Top" inkscape:label="Top lines"><circle id="dot" cx="80" cy="80" r="4"/></g>)~");
+    IoResult result;
+    std::string items;
+    std::thread worker([&]() {
+        result = import(text);
+        items = doc_.copyItems(doc_.itemsOf(curvy::kNoNode));
+    });
+    worker.join();
+    ASSERT_TRUE(result.ok) << result.problem;
+    double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
+    ASSERT_TRUE(SketchDocument::copiedItemsBounds(items, x0, y0, x1, y1));
+
+    TestOwner owner;
+    SketchDocument& shown = *owner.make<SketchDocument>();
+    shown.newBlank("Mine", 612.0f, 792.0f);
+    const curvy::NodeRef ink = shown.addLayer("Ink");
+    const std::string before = jitnodes::saveNetwork(shown.network());
+    const std::size_t depth = shown.undoStack().depth();
+    const std::vector<curvy::NodeRef> placed = shown.pasteItems(items, curvy::kNoNode, 100.0f, 50.0f, "Place boxes.svg");
+
+    ASSERT_EQ(2u, placed.size());
+    EXPECT_EQ((std::vector<curvy::NodeRef>{ink, placed[0], placed[1]}), shown.itemsOf(curvy::kNoNode)) << "on top, in the file's order";
+    EXPECT_NE("Ink", shown.node(placed[0]).name()) << "the name was taken";
+    EXPECT_EQ("Top lines", curvy::objectLabel(shown.node(placed[1])));
+    EXPECT_NE(nullptr, object("G", &shown.networkOf(shown.scopeOfSubnet(placed[0])))) << "the group inside came along";
+    double px0 = 0.0, py0 = 0.0, px1 = 0.0, py1 = 0.0;
+    ASSERT_TRUE(SketchDocument::copiedItemsBounds(shown.copyItems(placed), px0, py0, px1, py1));
+    EXPECT_NEAR(x0 + 100.0, px0, 0.01);
+    EXPECT_NEAR(y0 + 50.0, py0, 0.01);
+    EXPECT_NEAR(x1 + 100.0, px1, 0.01);
+    EXPECT_NEAR(y1 + 50.0, py1, 0.01);
+    EXPECT_EQ("Mine", shown.name());
+    EXPECT_FLOAT_EQ(612.0f, shown.pageWidth());
+    EXPECT_EQ("", shown.metadata().title) << "the metadata is not merged";
+
+    EXPECT_EQ(depth + 1, shown.undoStack().depth());
+    EXPECT_EQ("Place boxes.svg", shown.undoStack().undoDescription());
+    shown.undoStack().undo();
+    EXPECT_EQ(before, jitnodes::saveNetwork(shown.network()));
+}
+
 TEST_F(SvgImport, ALockedDocumentRefusesToAdoptAnImport) {
     ASSERT_TRUE(import(svgOf(R"~(<rect width="10" height="10"/>)~")).ok);
     TestOwner owner;
@@ -752,6 +797,17 @@ TEST_F(SvgImport, RealFilesOpenWithTheirWarningsAndStayOnTheirPage) {
         EXPECT_EQ(file.warnings, result.warnings) << file.name;
         EXPECT_NEAR(file.pageWidth, doc.pageWidth(), 0.01) << file.name;
         EXPECT_NEAR(file.pageHeight, doc.pageHeight(), 0.01) << file.name;
+        // Placed in another document (IO-9): the copy runs on the worker, the paste on the UI thread.
+        const auto copyStart = std::chrono::steady_clock::now();
+        const std::string items = doc.copyItems(doc.itemsOf(curvy::kNoNode));
+        const auto pasteStart = std::chrono::steady_clock::now();
+        SketchDocument& shown = *owner.make<SketchDocument>();
+        shown.newBlank("Shown", doc.pageWidth(), doc.pageHeight());
+        EXPECT_EQ(doc.itemsOf(curvy::kNoNode).size(), shown.pasteItems(items, curvy::kNoNode, 0.0f, 0.0f).size()) << file.name;
+        const auto pasteEnd = std::chrono::steady_clock::now();
+        EXPECT_EQ(doc.artwork()->pointCount(), shown.artwork()->pointCount()) << file.name;
+        std::cout << "[ time ] " << file.name << ": " << std::chrono::duration_cast<std::chrono::milliseconds>(pasteStart - copyStart).count()
+                  << " ms to copy, " << std::chrono::duration_cast<std::chrono::milliseconds>(pasteEnd - pasteStart).count() << " ms to paste" << std::endl;
         std::size_t containers = 0, shapes = 0;
         countObjects(doc.network(), containers, shapes);
         EXPECT_EQ(file.containers, containers) << file.name;

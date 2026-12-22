@@ -166,6 +166,8 @@ group's (object-level) transform.
   centre (decision 8; several items: the centre). Alt-scale still scales about the box's centre: decision 8 named only the knob. Tests:
   `test_selecttransform.cpp` (6 new, two ED-06 tests now press beside the centre mark), the ScriptModule pivot test; GUI
   `tests/gui/test_curvy_transform.py` (pivot drag; 5 OK) and `test_curvy_canvasselect.py` (15 OK).
+- Owner, 2026-12-20 (screenshot of a many-shape selection covered in crosshairs): the marks show only when the selection transforms as
+  one item; a selection of several shows none (ED-10).
 - Owner, 2026-12-14, after trying it: a canvas pick is the shape's local transform, so it shows only that pivot; picking the object
   transform (the layer or group in the Outline, or its transform node in the graph view) gives the same box and handles, now changing
   the object's transform, and shows only the object's pivot. Built: `SketchDocument::transformItemOf` (an object's own transform node

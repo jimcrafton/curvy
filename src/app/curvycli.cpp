@@ -1,7 +1,9 @@
 #include "curvy/app/curvycli.h"
 
 #include "curvy/document/sketchdocument.h"
+#include "curvy/io/drawingimport.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <exception>
 #include <filesystem>
@@ -39,6 +41,79 @@ namespace curvy {
             }
         }
 
+        void sayWarnings(const std::vector<std::string>& warnings, const CliOptions& options, std::ostream& err) {
+            if (options.quiet) {
+                return;
+            }
+            for (const std::string& warning : warnings) {
+                err << "curvyCli: warning: " << warning << "\n";
+            }
+        }
+
+        bool loadDocument(SketchDocument& document, const FormatRegistry& formats, const CliOptions& options, std::ostream& err) {
+            std::string problem;
+            if (formats.reads(options.documentPath)) {
+                TaskProgress progress;
+                const IoResult result = importInto(formats, options.documentPath, document, FormatOptions(), progress);
+                if (result.ok) {
+                    sayWarnings(result.warnings, options, err);
+                    return true;
+                }
+                problem = result.problem;
+            } else if (document.load(options.documentPath)) {
+                return true;
+            } else {
+                problem = document.lastError();
+            }
+            err << "curvyCli: cannot open " << options.documentPath << (problem.empty() ? "" : ": ") << problem << "\n";
+            return false;
+        }
+
+        // The format --format or the export path names, and the --option values read as it describes them; null, with the reason said, when
+        // the command line is wrong.
+        const FileFormat* exportFormat(const FormatRegistry& formats, const CliOptions& options, FormatOptions& values, std::ostream& err) {
+            FileFormat* format = options.exportFormat.empty() ? formats.writerFor(options.exportPath) : formats.format(options.exportFormat);
+            if (format == nullptr || format->exporter() == nullptr) {
+                err << "curvyCli: no format writes " << (options.exportFormat.empty() ? options.exportPath : options.exportFormat) << "\n";
+                return nullptr;
+            }
+            const std::vector<FormatOption> described = format->exporter()->exportOptions();
+            for (const auto& [key, text] : options.exportOptions) {
+                const std::string& wanted = key;
+                const auto option = std::find_if(described.begin(), described.end(), [&wanted](const FormatOption& entry) { return entry.key == wanted; });
+                if (option == described.end()) {
+                    err << "curvyCli: " << format->info().name << " has no option " << key << "\n";
+                    return nullptr;
+                }
+                OptionValue value;
+                std::string problem;
+                if (!parseOptionValue(*option, text, value, problem)) {
+                    err << "curvyCli: --option " << key << ": " << problem << "\n";
+                    return nullptr;
+                }
+                values.set(key, value);
+            }
+            return format;
+        }
+
+        CliExit exportDocument(SketchDocument& document, const FormatRegistry& formats, const FileFormat& format, const FormatOptions& values,
+                               const CliOptions& options, std::ostream& out, std::ostream& err) {
+            IoResult result;
+            TaskProgress progress;
+            document.runLocked([&](const SketchDocument& locked) {
+                result = formats.exportFile(locked, options.exportPath, values, progress, format.info().id);
+            });
+            if (!result.ok) {
+                err << "curvyCli: cannot export " << options.exportPath << ": " << result.problem << "\n";
+                return CliExit::renderFailed;
+            }
+            sayWarnings(result.warnings, options, err);
+            if (!options.quiet) {
+                out << "exported " << options.exportPath << "\n";
+            }
+            return CliExit::ok;
+        }
+
         NodeRef findOutput(SketchDocument& document, const CliOptions& options, std::ostream& err) {
             const jitnodes::Network& network = document.network();
             if (!options.nodeName.empty()) {
@@ -67,13 +142,34 @@ namespace curvy {
 
     }
 
-    const char* cliUsage() {
-        return "usage: curvyCli <document.curvy> [--node <name>] [--range a:b[:step]] [--out <path>] [--quiet]\n"
+    std::string cliUsage() {
+        std::string text =
+               "usage: curvyCli <document> [--node <name>] [--range a:b[:step]] [--out <path>] [--quiet]\n"
+               "       curvyCli <document> --export <path> [--format <id>] [--option key=value ...] [--quiet]\n"
+               "  <document> is a .curvy file or one of the readable formats below; --open <document> is the same\n"
                "  --node   the image output node to render (default: the one wired from the render node)\n"
                "  --range  the frames to render instead of the node's start/end/step; a single number renders one frame\n"
                "  --out    the file path instead of the node's ($F is the frame number, $F4 padded to 4 digits)\n"
+               "  --export write the document in another format instead of rendering\n"
+               "  --format the format to export; default: by the extension of the path\n"
+               "  --option an option of the format; may be given several times\n"
                "  --quiet  print only errors\n"
-               "exit codes: 0 rendered, 1 the render failed, 2 bad command line, 3 the document cannot be opened, 4 nothing to render\n";
+               "exit codes: 0 done, 1 the render or export failed, 2 bad command line, 3 the document cannot be opened, 4 nothing to render\n"
+               "formats:\n";
+        FormatRegistry formats;
+        addStandardFormats(formats);
+        for (const std::unique_ptr<FileFormat>& format : formats.formats()) {
+            const bool reads = format->importer() != nullptr;
+            const bool writes = format->exporter() != nullptr;
+            text += "  " + format->info().id + " (" + format->info().name + "): " + (reads && writes ? "read, export" : reads ? "read" : "export") + "\n";
+            if (!writes) {
+                continue;
+            }
+            for (const FormatOption& option : format->exporter()->exportOptions()) {
+                text += "    " + option.key + "=" + optionValueText(option.defaultValue) + "  " + option.help + "\n";
+            }
+        }
+        return text;
     }
 
     bool parseFrameRange(const std::string& text, RenderOverrides& overrides) {
@@ -111,7 +207,8 @@ namespace curvy {
                 options.help = true;
             } else if (arg == "--quiet") {
                 options.quiet = true;
-            } else if (arg == "--node" || arg == "--range" || arg == "--out") {
+            } else if (arg == "--node" || arg == "--range" || arg == "--out" || arg == "--open" || arg == "--export" ||
+                       arg == "--format" || arg == "--option") {
                 if (!hasValue) {
                     error = arg + " needs a value";
                     return false;
@@ -125,6 +222,27 @@ namespace curvy {
                         return false;
                     }
                     options.overrides.path = value;
+                } else if (arg == "--open") {
+                    if (!options.documentPath.empty()) {
+                        error = "more than one document given: " + value;
+                        return false;
+                    }
+                    options.documentPath = value;
+                } else if (arg == "--export") {
+                    if (value.empty()) {
+                        error = "--export needs a path";
+                        return false;
+                    }
+                    options.exportPath = value;
+                } else if (arg == "--format") {
+                    options.exportFormat = value;
+                } else if (arg == "--option") {
+                    const std::size_t equals = value.find('=');
+                    if (equals == std::string::npos || equals == 0) {
+                        error = "--option wants key=value, not " + value;
+                        return false;
+                    }
+                    options.exportOptions.emplace_back(value.substr(0, equals), value.substr(equals + 1));
                 } else if (!parseFrameRange(value, options.overrides)) {
                     error = "--range wants a:b or a:b:step with a <= b and step >= 1, not " + value;
                     return false;
@@ -143,18 +261,35 @@ namespace curvy {
             error = "no document given";
             return false;
         }
+        const bool renders = !options.nodeName.empty() || options.overrides.path || options.overrides.start;
+        if (!options.exportPath.empty() && renders) {
+            error = "--export does not go with --node, --range or --out";
+            return false;
+        }
+        if (options.exportPath.empty() && (!options.exportFormat.empty() || !options.exportOptions.empty())) {
+            error = "--format and --option need --export";
+            return false;
+        }
         return true;
     }
 
     CliExit runCli(const CliOptions& options, std::ostream& out, std::ostream& err) {
-        SketchDocument document;
-        if (!document.load(options.documentPath)) {
-            err << "curvyCli: cannot open " << options.documentPath;
-            if (!document.lastError().empty()) {
-                err << ": " << document.lastError();
+        FormatRegistry formats;
+        addStandardFormats(formats);
+        FormatOptions values;
+        const FileFormat* format = nullptr;
+        if (!options.exportPath.empty()) {
+            format = exportFormat(formats, options, values, err);
+            if (format == nullptr) {
+                return CliExit::usage;
             }
-            err << "\n";
+        }
+        SketchDocument document;
+        if (!loadDocument(document, formats, options, err)) {
             return CliExit::cannotOpen;
+        }
+        if (format != nullptr) {
+            return exportDocument(document, formats, *format, values, options, out, err);
         }
         const NodeRef output = findOutput(document, options, err);
         if (!output.valid()) {

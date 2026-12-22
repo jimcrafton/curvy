@@ -9,7 +9,7 @@ jitnodes bindings) and `docs/py_scripting_plan.md` (the whole feature). User-fac
 |---|---|
 | `src/scripting/scriptmodule.cpp`, `include/curvy/scripting/scriptmodule.h` | The `curvy` module: `registerCurvyModule`, the host setters, the main-thread poster and the guards (`callOnMain`, `guarded`, `guardClass`), the file hook and progress. Hand-written pybind11. |
 | `src/scripting/scriptmoduleinternal.h` (private), `scriptmoduleinternal.cpp` | What the module's files share, in `curvy::scripting::detail`: `DocumentGuard`, `HistoryChange`, `ScriptDocument`, `ScriptAssets`, `ScriptObject`, `ScriptSelection`, `ScriptStroke`; the conversions (`refOf`, `wrapNode` / `wrapObject` / `wrapAny`, `keyTuples`, `colorOf` ...); the bind functions' declarations. |
-| `src/scripting/script<area>.cpp` | One bind function each: `scriptswatches` (`Swatch`, `Palette`, `SnapOptions`, `Dimension`, `Guide`, trace items), `scriptselection`, `scriptobject`, `scriptcommands`, `scriptrings`, `scriptscrubs`, `scriptactivity`, `scripttimeline`, `scriptinput`. `curvy.Document` is made in `scriptdocument.cpp` (core: page, files, layers, nodes, assets; then ruler, palettes, undo), which calls the files that add its methods by area, in this order: `scriptdocumentitems` (items, clipboard, groups, transforms, arrange, graph edits), `scriptdocumentshapes` (selection, points, shape transforms, looks, scrubs, finding shapes, dimensions, pivots), `scriptdocumenttrace` (artwork, guides, trace layer, snapping, perspective), `scriptdocumentanimation` (frame range, keys, animation layers, output node, expressions and references, swatch ties, key editing), `scriptdocumentmetadata` (`doc.meta`). Each takes the class with `documentClass(module)`. |
+| `src/scripting/script<area>.cpp` | One bind function each: `scriptswatches` (`Swatch`, `Palette`, `SnapOptions`, `Dimension`, `Guide`, trace items), `scriptselection`, `scriptobject`, `scriptcommands`, `scriptrings`, `scriptscrubs`, `scriptactivity`, `scriptformats`, `scripttimeline`, `scriptinput`. `curvy.Document` is made in `scriptdocument.cpp` (core: page, files, layers, nodes, assets; then ruler, palettes, undo), which calls the files that add its methods by area, in this order: `scriptdocumentitems` (items, clipboard, groups, transforms, arrange, graph edits), `scriptdocumentshapes` (selection, points, shape transforms, looks, scrubs, finding shapes, dimensions, pivots), `scriptdocumenttrace` (artwork, guides, trace layer, snapping, perspective), `scriptdocumentanimation` (frame range, keys, animation layers, output node, expressions and references, swatch ties, key editing), `scriptdocumentmetadata` (`doc.meta`). Each takes the class with `documentClass(module)`. |
 | `tools/dumpPythonApi.py`, `tests/test_scriptapi.cpp`, `tests/data/curvyPythonApi.txt` | The whole module as sorted text (submodules, classes, functions, properties, docstrings with the overload signatures) against a checked-in snapshot. A change to the Python API updates the snapshot on purpose, in the same commit: run `curvyTests` with `CURVY_UPDATE_PYTHON_API=1` and read the snapshot's diff. |
 | `src/scripting/scriptconsole.cpp`, `include/curvy/scripting/scriptconsole.h` | `ScriptConsole`: starts the interpreter, owns the one scope console input runs in, runs code with `doc` and `network` bound. |
 | `src/ui/scripting/pyconsolepanel.cpp`, `include/curvy/ui/scripting/pyconsolepanel.h` | The right-dock panel that feeds `ScriptConsole::run`. |
@@ -1129,6 +1129,25 @@ Tests (`tests/test_scriptmodule.cpp`, `ScrubsHostFixture`, a `ScriptScrubs` over
 `scrubsMoveEntryReordersTheChipAndAvailableListsWhatCanBeAdded`, `scrubsResetPutsATypeOrOneEntryBack`, `scrubsResetAllPutsEveryTypeBack`,
 `scrubsProblemsListWhatTheFilesGetWrong`, `scrubsWithoutAWindowSaySo`, `scrubsDifferencesAndAScrubFileInAndOut`; and
 `aNodesOwnScrubKeysAreReadAndSetAsTheNodePanelsKeyFieldDoes` for `doc.scrub_keys` / `doc.set_scrub_keys`.
+
+### Other file formats: `curvy.formats`, `doc.import_file`, `doc.place`, `doc.export_file` (2026-12-21)
+
+`src/scripting/scriptformats.cpp`. The window's `FormatRegistry`, set with `setScriptFormatsHost` by `ScriptingController` in its constructor
+and cleared in `beforeDestruction`; without it each call raises RuntimeError "... not available here". Everything runs on the main
+thread, so a big file freezes the window while it is read or written, like `doc.open`.
+
+- `curvy.formats()`: dicts with `id`, `name`, `extensions`, `can_read`, `can_write`, `import_options`, `export_options` (each option a dict
+  with `key`, `label`, `help`, `default`, `choices`).
+- `doc.import_file(path, format='', discard_changes=False, **options)`: replaces the document (`importInto`), as `doc.open` does: refuses
+  unsaved changes, starts the undo history again (`HistoryChange`), old objects are gone, and tells the window through the file hook. The
+  document is untitled (`doc.path` is None) and modified. Returns the warnings.
+- `doc.place(path, x=None, y=None, format='', **options)`: adds the file's layers on top (`readDrawing`, `placeDrawing`), centred on (x, y)
+  in points, or where the file has them without. One undo step. Returns `(layers, warnings)`.
+- `doc.export_file(path, format='', **options)`: writes inside `runLocked`; the document's own file and unsaved state stay. Returns the warnings.
+- Options are keywords named as the format names them (`includeLocation=True`). A Python value becomes an `OptionValue` by its type (bool, int,
+  float, str, list of int; TypeError for others); the registry refuses unknown keys and wrong types with RuntimeError.
+
+Tests: `ScriptFormats.*`.
 
 ### Message log and background tasks: `curvy.log`, `curvy.messages`, `curvy.tasks` (2026-11-30)
 

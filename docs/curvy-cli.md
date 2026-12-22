@@ -1,10 +1,12 @@
-# curvyCli (headless render)
+# curvyCli (headless render and export)
 
-A console exe next to `curvy.exe` that renders a `.curvy` document's image output node to disk without opening the editor. Phase 1 of
+A console exe next to `curvy.exe` that renders a document's image output node to disk, or exports the document to another format (SVG), without
+opening the editor. The document is a `.curvy` file or one of the readable formats (`docs/io-plan.md` IO-3). Rendering is phase 1 of
 `docs/animation-plan.md`; the render itself is the one described in `docs/render-output.md`.
 
 ```
-curvyCli <document.curvy> [--node <name>] [--range a:b[:step]] [--out <path>] [--quiet]
+curvyCli <document> [--node <name>] [--range a:b[:step]] [--out <path>] [--quiet]
+curvyCli <document> --export <path> [--format <id>] [--option key=value ...] [--quiet]
 ```
 
 | Option | Meaning |
@@ -12,10 +14,15 @@ curvyCli <document.curvy> [--node <name>] [--range a:b[:step]] [--out <path>] [-
 | `--node <name>` | The `imageOut` node of the root graph to render. Default: the one wired from the render node (`SketchDocument::outputNode`); when there is none, one is made in memory writing `--out`, or `render/<name>.$F4.exr` beside the document (`RenderJob::defaultPath`) |
 | `--range a:b[:step]` | The frames instead of the node's `start`/`end`/`step`. `a` alone is one frame. Refused when `b < a` or `step < 1` |
 | `--out <path>` | The file path instead of the node's `path`. `$F` is the frame, `$F4` padded to 4 digits. The extension picks the format when the node's `format` is `auto` |
-| `--quiet` | Print only errors. Otherwise one `frame N (i/n)` line per frame and a summary |
-| `--help` | The usage text |
+| `--open <document>` | The same as giving the document bare |
+| `--export <path>` | Write the document in another format instead of rendering. Not with `--node`, `--range` or `--out` |
+| `--format <id>` | The format to export. Default: by the path's extension |
+| `--option key=value` | An option of the format (`--option frame=12 --option structure=flat`); may be repeated. Checked before the document is opened |
+| `--quiet` | Print only errors (no import or export warnings either). Otherwise one `frame N (i/n)` line per frame and a summary |
+| `--help` | The usage text, with the formats and their options from the registry |
 
-Exit codes (`curvy::CliExit`): 0 rendered, 1 the render failed part way (the frames before it stay on disk), 2 bad command line,
+Exit codes (`curvy::CliExit`): 0 done, 1 the render failed part way (the frames before it stay on disk) or the export failed, 2 bad command line
+(an unknown format or option too),
 3 the document cannot be opened, 4 nothing to render (no such node, not an `imageOut`, nothing wired into it, no render node, bad path).
 
 The document file is never written: overrides apply to the job's copy of the graph (`RenderOverrides`), and an output node made for a
@@ -34,4 +41,4 @@ document that has none lives only in memory. Resolution is the render node's `ou
 
 `tests/test_curvycli.cpp`: option and range parsing (including a non-ASCII default path), a document's own output node, `--range`/`--out`
 over a keyed `end` (frames read back), the default path for a document with no output node, the exit codes for a missing file, an
-unknown node and a node that is not an output.
+unknown node and a node that is not an output; an export with options, an SVG exported again, and the refusals.

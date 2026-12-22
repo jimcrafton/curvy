@@ -3,17 +3,18 @@
 #include "curvy/ui/dialogs/exportoptionsdialog.h"
 #include "curvy/ui/dialogs/newdocumentdialog.h"
 #include "curvy/document/pagesnapshot.h"
+#include "curvy/document/selectionmodel.h"
 #include "curvy/document/renderjob.h"
+#include "curvy/io/drawingimport.h"
 
 #include <newui/dialogs.h>
 #include <newui/rootview.h>
+#include <newui/uiinputmanager.h>
 
 #include <algorithm>
-#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
-#include <fstream>
 #include <memory>
 #include <utility>
 
@@ -38,20 +39,6 @@ namespace curvy {
             options.defaultExtension = "curvy";
             options.defaultFileName = documentName + ".curvy";
             return options;
-        }
-
-        // A file one of the formats reads (by its extension, else its first bytes), not a .curvy document.
-        bool isForeignFile(const FormatRegistry& formats, const std::string& path) {
-            std::string extension = std::filesystem::u8path(path).extension().u8string();
-            std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-            if (extension == ".curvy") {
-                return false;
-            }
-            std::string head(1024, '\0');
-            std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
-            in.read(head.data(), std::streamsize(head.size()));
-            head.resize(std::size_t(in.gcount()));
-            return formats.readerFor(path, head) != nullptr;
         }
 
         std::string stemOf(const std::string& path) {
@@ -100,6 +87,9 @@ namespace curvy {
         commands.add(*this, "file.open", "Open", "File", [this] { openFile(); });
         commands.add(*this, "file.save", "Save", "File", [this] { saveFile(); });
         commands.add(*this, "file.import", "Import a drawing (SVG, ...) as a new document", "File", [this] { importFile(); });
+        commands.add(*this, "file.place", "Place a drawing (SVG, ...) in this document", "File", [this] { placeFile(); }).enabled = [this] {
+            return context_.model.documentOpen();
+        };
         commands.add(*this, "file.export", "Export to another format (SVG, ...)", "File", [this] { exportDialog(); });
         commands.add(*this, "file.importSvg", "Import SVG as a new document", "File", [this] { importFile(std::string(), "svg"); });
         commands.add(*this, "file.exportSvg", "Export SVG", "File", [this] { exportDialog("svg"); });
@@ -386,7 +376,7 @@ namespace curvy {
                 return;
             }
         }
-        if (isForeignFile(context_.formats, file)) {
+        if (context_.formats.reads(file)) {
             importFile(file);
             return;
         }
@@ -460,26 +450,99 @@ namespace curvy {
         }
     }
 
+    std::string DocumentsController::askImportFile(const std::string& title, const std::string& formatId) {
+        FileDialogOptions options;
+        options.title = title;
+        const FileFormat* only = formatId.empty() ? nullptr : context_.formats.format(formatId);
+        for (const FileFilter& filter : context_.formats.openFilters()) {
+            if (only == nullptr || filter.name == only->info().name) {
+                options.filters.push_back({filter.name, filter.patterns});
+            }
+        }
+        options.filters.push_back({"All Files", "*.*"});
+        std::string file;
+        return Dialog::showOpenFile(context_.frame.frameHandle(), options, file) ? file : std::string();
+    }
+
+    void DocumentsController::reportImportFailure(const IoResult& result, const std::string& cancelled, const std::string& failed) {
+        if (result.cancelled || task_.progress().cancelled()) {
+            context_.model.say(cancelled);
+            return;
+        }
+        const std::string problem = failed + ": " + result.problem;
+        context_.log.error("file", problem);
+        context_.model.say(problem);
+    }
+
+    BLPoint DocumentsController::placePoint() const {
+        const CanvasView& canvas = context_.canvas;
+        const Rect client = canvas.getClientBounds();
+        const Point pointer = canvas.screenToLocal(UIInputManager::instance().pointerScreenPosition());
+        if (client.contains(pointer)) {
+            const BLPoint at = canvas.toDocument(pointer);
+            if (at.x >= 0.0 && at.y >= 0.0 && at.x <= double(context_.document.pageWidth()) && at.y <= double(context_.document.pageHeight())) {
+                return at;
+            }
+        }
+        return canvas.toDocument(Point(client.left() + client.width() * 0.5f, client.top() + client.height() * 0.5f));
+    }
+
+    void DocumentsController::placeFile(const std::string& path, std::optional<BLPoint> at) {
+        if (refuseWhileBusy()) {
+            return;
+        }
+        if (!context_.model.documentOpen()) {
+            context_.model.say("Nothing is open to place a drawing in");
+            return;
+        }
+        const BLPoint target = at ? *at : placePoint();   // before the file dialog moves the pointer
+        const std::string file = path.empty() ? askImportFile("Place", std::string()) : path;
+        if (file.empty()) {
+            return;
+        }
+        SketchDocument* scratch = createOwned<SketchDocument>();
+        auto drawing = std::make_shared<ImportedDrawing>();
+        const FormatRegistry& formats = context_.formats;
+        TaskProgress& progress = task_.progress();
+        runTask("Placing " + fileNameOf(file),
+                [&formats, &progress, scratch, file, drawing]() {
+                    *drawing = readDrawing(formats, file, *scratch, FormatOptions(), progress);
+                    return drawing->result.ok;
+                },
+                [this, scratch, file, drawing, target](bool ok) {
+                    const std::string name = fileNameOf(file);
+                    scratch->free();
+                    std::vector<NodeRef> placed;
+                    if (ok) {
+                        try {
+                            placed = placeDrawing(context_.document, *drawing, file, target);
+                        } catch (const std::exception& problem) {
+                            ok = false;
+                            drawing->result.problem = problem.what();
+                        }
+                    }
+                    if (!ok) {
+                        reportImportFailure(drawing->result, "Place cancelled", "Could not place " + name);
+                        return;
+                    }
+                    if (placed.empty()) {
+                        reportOutcome("Nothing to place in " + name, drawing->result.warnings);
+                        return;
+                    }
+                    graph_.selectionModel().selectNodes(placed, SelectionModel::Combine::Replace);
+                    reportOutcome("Placed " + name, drawing->result.warnings);
+                    if (drawing->hasMetadata) {
+                        context_.log.add(Severity::info, "file", "Placed " + name + ": its title, authors and other metadata were not added to the document");
+                    }
+                });
+    }
+
     void DocumentsController::importFile(const std::string& path, const std::string& formatId) {
         if (refuseWhileBusy()) {
             return;
         }
-        std::string file = path;
-        if (file.empty()) {
-            FileDialogOptions options;
-            options.title = "Import";
-            const FileFormat* only = formatId.empty() ? nullptr : context_.formats.format(formatId);
-            for (const FileFilter& filter : context_.formats.openFilters()) {
-                if (only == nullptr || filter.name == only->info().name) {
-                    options.filters.push_back({filter.name, filter.patterns});
-                }
-            }
-            options.filters.push_back({"All Files", "*.*"});
-            if (!Dialog::showOpenFile(context_.frame.frameHandle(), options, file) || file.empty()) {
-                return;
-            }
-        }
-        if (!confirmDiscard()) {
+        const std::string file = path.empty() ? askImportFile("Import", formatId) : path;
+        if (file.empty() || !confirmDiscard()) {
             return;
         }
         // The reader fills a scratch document nothing shows; the shown document is not touched until it has finished.
@@ -507,12 +570,8 @@ namespace curvy {
                         showDocument();
                         reportOutcome("Opened " + fileNameOf(file), result->warnings);
                         onOpened(*this);
-                    } else if (result->cancelled || task_.progress().cancelled()) {
-                        context_.model.say("Open cancelled");
                     } else {
-                        const std::string problem = "Could not open " + fileNameOf(file) + ": " + result->problem;
-                        context_.log.error("file", problem);
-                        context_.model.say(problem);
+                        reportImportFailure(*result, "Open cancelled", "Could not open " + fileNameOf(file));
                     }
                 });
     }

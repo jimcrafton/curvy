@@ -445,6 +445,7 @@ Opened from `ring.document`, slot 5 (Import). Hub: "Back" -> `ring.document`.
 | 1 | Trace | T | `file.traceImage` |  |
 | 2 | PDF / AI | F | `file.importPdf` |  |
 | 3 | SVG | S | `file.importSvg` |  |
+| 4 | Place | L | `file.place` |  |
 
 ### View (`ring.view`)
 
