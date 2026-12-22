@@ -1,0 +1,597 @@
+#include "curvy/io/pdf/pdfformat.h"
+
+#include "curvy/base/utf8.h"
+#include "curvy/document/artworkpainter.h"
+#include "curvy/document/blendmodes.h"
+#include "curvy/document/documentmetadata.h"
+#include "curvy/document/pagecopy.h"
+#include "curvy/document/shapegeometry.h"
+#include "curvy/document/sketchdocument.h"
+#include "curvy/io/pdf/pdfobjects.h"
+#include "curvy/io/svg/svgsyntax.h"
+
+#include <jitnodes/geo/geometry.h>
+#include <jitnodes/graph/network.h>
+
+#include <algorithm>
+#include <charconv>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <map>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace curvy {
+
+    namespace {
+
+        using Effect = ArtworkPainter::Effect;
+
+        std::string num(double value) {
+            if (!std::isfinite(value)) {
+                return "0";
+            }
+            char buffer[400];
+            const std::to_chars_result end = std::to_chars(buffer, buffer + sizeof(buffer), value, std::chars_format::fixed, 4);
+            std::string text(buffer, end.ptr);
+            text.erase(text.find_last_not_of('0') + 1);
+            if (!text.empty() && text.back() == '.') {
+                text.pop_back();
+            }
+            return text.empty() || text == "-0" ? std::string("0") : text;
+        }
+
+        std::string reference(int id) {
+            return std::to_string(id) + " 0 R";
+        }
+
+        // A text string: as it is when it is ASCII, else UTF-16 with its byte order mark.
+        std::string textString(const std::string& utf8) {
+            const bool ascii = std::all_of(utf8.begin(), utf8.end(), [](char c) { return c >= ' ' && c <= '~'; });
+            if (ascii) {
+                std::string out = "(";
+                for (const char c : utf8) {
+                    if (c == '(' || c == ')' || c == '\\') {
+                        out += '\\';
+                    }
+                    out += c;
+                }
+                return out + ")";
+            }
+            std::string out = "<FEFF";
+            for (const wchar_t unit : utf8ToWide(utf8)) {
+                char hex[8];
+                std::snprintf(hex, sizeof(hex), "%04X", unsigned(unit) & 0xFFFFu);
+                out += hex;
+            }
+            return out + ">";
+        }
+
+        // "2026-12-21T10:00:00Z" or "2026-12-21" as D:20261221100000Z.
+        std::string dateString(const std::string& iso) {
+            std::string out = "(D:";
+            for (const char c : iso) {
+                if ((c >= '0' && c <= '9') || c == 'Z') {
+                    out += c;
+                }
+            }
+            return out + ")";
+        }
+
+        std::string joined(const std::vector<std::string>& parts, const char* separator) {
+            std::string out;
+            for (const std::string& part : parts) {
+                out += (out.empty() ? "" : separator) + part;
+            }
+            return out;
+        }
+
+        BLBox grown(const BLBox& box, double by) {
+            return BLBox(box.x0 - by, box.y0 - by, box.x1 + by, box.y1 + by);
+        }
+
+        // One PDF export: the options, the page at the frame and the objects written so far. Content is in document points, y down; the
+        // page's first operator turns it over.
+        class PdfWriter {
+        public:
+            PdfWriter(const SketchDocument& document, const FormatOptions& options, TaskProgress& progress) : document_(document), progress_(progress) {
+                frame_ = options.get<int>("frame", -1);
+                splatsAsImage_ = options.get<std::string>("effects", "image") != "omit";
+                pageColor_ = options.get<bool>("pageColor", true);
+                metadata_ = options.get<bool>("metadata", true);
+                location_ = options.get<bool>("includeLocation", false);
+            }
+
+            IoResult write(std::string& out) {
+                progress_.set(0.0f);
+                long long frame = frame_;
+                if (frame < 0) {
+                    frame = std::llround(document_.network().time() * document_.frameRate());
+                }
+                PageCopy copy(document_);
+                const CookedPage page = copy.cookAt(frame);
+                progress_.check();
+                pageBox_ = BLBox(0.0, 0.0, page.pageWidth, page.pageHeight);
+
+                const int catalog = reserve();
+                const int pages = reserve();
+                resources_ = reserve();
+
+                std::string content = "1 0 0 -1 0 " + num(page.pageHeight) + " cm\n4 M\n";   // 4: Blend2D's miter limit
+                if (pageColor_) {
+                    writePageColor(content);
+                }
+                if (page.geometry) {
+                    collectShapes(*page.geometry, page.effects);
+                    writeRange(0, shapes_.size(), 0, content);
+                    writeSplats(*page.geometry, content);
+                }
+                progress_.check();
+
+                const int stream = addStream("", content);
+                const int sheet = add("<< /Type /Page /Parent " + reference(pages) + " /MediaBox [0 0 " + num(page.pageWidth) + " " + num(page.pageHeight) +
+                                      "] /Resources " + reference(resources_) + " /Contents " + reference(stream) +
+                                      " /Group << /S /Transparency /CS /DeviceRGB >> >>");
+                set(pages, "<< /Type /Pages /Kids [" + reference(sheet) + "] /Count 1 >>");
+                std::string resources = "<<";
+                resources += states_.empty() ? "" : " /ExtGState << " + states_ + ">>";
+                resources += xobjects_.empty() ? "" : " /XObject << " + xobjects_ + ">>";
+                set(resources_, resources + " >>");
+
+                int info = 0;
+                std::string root = "<< /Type /Catalog /Pages " + reference(pages);
+                if (metadata_) {
+                    info = add(infoText());
+                    root += " /Metadata " + reference(addStream("/Type /Metadata /Subtype /XML", xmpText(), false));
+                }
+                set(catalog, root + " >>");
+                std::string file = fileText(catalog, info);
+
+                IoResult result;
+                result.ok = true;
+                if (outside_ > 0) {
+                    result.warnings.push_back(std::to_string(outside_) + (outside_ == 1 ? " shape" : " shapes") + " outside the page left out");
+                }
+                if (splatsWritten_) {
+                    result.warnings.push_back("splats drawn into a picture");
+                }
+                if (splatsLeftOut_) {
+                    result.warnings.push_back("splats left out");
+                }
+                out = std::move(file);
+                progress_.set(1.0f);
+                return result;
+            }
+
+        private:
+            struct Shape {
+                BLPath path;
+                BLBox box{0.0, 0.0, 0.0, 0.0};   // with its stroke
+                bool filled = false;
+                bool stroked = false;
+                bool evenOdd = false;
+                float fill[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+                float stroke[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+                double width = 0.0;
+                std::vector<Effect> effects;   // of the objects it lies in, outermost first
+            };
+
+            // ---- objects
+
+            int reserve() { return add(std::string()); }
+            int add(const std::string& body) {
+                objects_.push_back(body);
+                return int(objects_.size());
+            }
+            void set(int id, const std::string& body) { objects_[std::size_t(id) - 1] = body; }
+            int addStream(const std::string& entries, const std::string& data, bool compress = true) {
+                const std::string packed = compress ? pdf::deflated(data) : data;
+                return add("<< " + entries + (compress ? " /Filter /FlateDecode" : "") + " /Length " + std::to_string(packed.size()) + " >>\nstream\n" +
+                           packed + "\nendstream");
+            }
+
+            std::string addXObject(int id) {
+                const std::string name = "X" + std::to_string(++xobjectCount_);
+                xobjects_ += "/" + name + " " + reference(id) + " ";
+                return name;
+            }
+
+            std::string stateOf(double fillAlpha, double strokeAlpha, int blend) {
+                const std::vector<std::string>& blends = blendmodes::names();   // named as PDF names them
+                const std::string mode = blend > 0 && std::size_t(blend) < blends.size() ? blends[std::size_t(blend)] : blends.front();
+                const std::string entries = "/ca " + num(fillAlpha) + " /CA " + num(strokeAlpha) + " /BM /" + mode;
+                const auto found = stateNames_.find(entries);
+                if (found != stateNames_.end()) {
+                    return found->second;
+                }
+                const std::string name = "G" + std::to_string(stateNames_.size() + 1);
+                states_ += "/" + name + " " + reference(add("<< /Type /ExtGState " + entries + " >>")) + " ";
+                stateNames_[entries] = name;
+                return name;
+            }
+
+            // ---- shapes, drawn as ArtworkPainter::paint draws them
+
+            void collectShapes(const jitnodes::Geometry& geo, const ArtworkPainter::EffectMap& effects) {
+                if (geo.primitiveCount() == 0 || !geo.hasPointAttrib("x")) {
+                    return;
+                }
+                const auto column = [&](const char* name) -> const float* {
+                    const jitnodes::AttribArray* a = geo.findAttrib(jitnodes::AttribClass::primitive, name);
+                    return a != nullptr ? a->floats().data() : nullptr;
+                };
+                const float* fill[4] = {column("fill.r"), column("fill.g"), column("fill.b"), column("fill.a")};
+                const float* stroke[4] = {column("stroke.r"), column("stroke.g"), column("stroke.b"), column("stroke.a")};
+                const float* width = column("stroke.width");
+                const float* evenOdd = column("fill.evenOdd");
+                const auto colorAt = [](const float* const (&from)[4], std::size_t i, float (&to)[4]) {
+                    for (int c = 0; c < 4; ++c) {
+                        if (from[c] == nullptr) {
+                            return false;
+                        }
+                        to[c] = std::clamp(from[c][i], 0.0f, 1.0f);
+                    }
+                    return to[3] > 0.0f;
+                };
+
+                const ShapeGeometry shapeGeometry(geo);
+                const std::vector<jitnodes::ShapeRange> ranges = geo.shapes();
+                for (std::size_t s = 0; s < ranges.size(); ++s) {
+                    if (s % 256 == 0) {
+                        progress_.check();
+                        progress_.set(0.1f + 0.4f * float(s) / float(ranges.size()));
+                    }
+                    const std::size_t i = ranges[s].first;
+                    Shape shape;
+                    shape.filled = colorAt(fill, i, shape.fill);
+                    shape.stroked = colorAt(stroke, i, shape.stroke) && width != nullptr && width[i] > 0.0f;
+                    shape.width = shape.stroked ? double(width[i]) : 0.0;
+                    shape.evenOdd = evenOdd != nullptr && evenOdd[i] != 0.0f;
+                    shape.path = shapeGeometry.path(ranges[s], 0.0, 0.0, 1.0);
+                    if ((!shape.filled && !shape.stroked) || shape.path.is_empty() || shape.path.get_bounding_box(&shape.box) != BL_SUCCESS) {
+                        continue;
+                    }
+                    shape.box = grown(shape.box, shape.width * 2.0);   // as far as a miter reaches
+                    if (shape.box.x1 < pageBox_.x0 || shape.box.x0 > pageBox_.x1 || shape.box.y1 < pageBox_.y0 || shape.box.y0 > pageBox_.y1) {
+                        ++outside_;
+                        continue;
+                    }
+                    if (!effects.empty()) {
+                        const std::vector<std::uint32_t> uids = SketchDocument::uidsOfShapeKey(std::string(ranges[s].key));
+                        for (std::size_t k = 0; k + 1 < uids.size(); ++k) {   // the last uid is the generator itself
+                            const auto found = effects.find(uids[k]);
+                            if (found != effects.end()) {
+                                shape.effects.push_back(found->second);
+                            }
+                        }
+                    }
+                    shapes_.push_back(std::move(shape));
+                }
+            }
+
+            // Shapes [first, last) at `depth`: a run of shapes in one object with an opacity or blend is a transparency group of its own.
+            void writeRange(std::size_t first, std::size_t last, std::size_t depth, std::string& text) {
+                std::size_t s = first;
+                while (s < last) {
+                    if (shapes_[s].effects.size() <= depth) {
+                        writeShape(shapes_[s], text);
+                        ++s;
+                        if (++written_ % 256 == 0) {
+                            progress_.check();
+                            progress_.set(0.5f + 0.4f * float(written_) / float(shapes_.size()));
+                        }
+                        continue;
+                    }
+                    const Effect effect = shapes_[s].effects[depth];
+                    BLBox box = shapes_[s].box;
+                    std::size_t end = s;
+                    while (end < last && shapes_[end].effects.size() > depth && shapes_[end].effects[depth].uid == effect.uid) {
+                        const BLBox& one = shapes_[end].box;
+                        box = BLBox((std::min)(box.x0, one.x0), (std::min)(box.y0, one.y0), (std::max)(box.x1, one.x1), (std::max)(box.y1, one.y1));
+                        ++end;
+                    }
+                    if (effect.opacity > 0.0f) {
+                        std::string inside;
+                        writeRange(s, end, depth + 1, inside);
+                        const int form = addStream("/Type /XObject /Subtype /Form /BBox [" + num(box.x0) + " " + num(box.y0) + " " + num(box.x1) + " " +
+                                                       num(box.y1) + "] /Group << /S /Transparency /I true >> /Resources " + reference(resources_),
+                                                   inside);
+                        text += "q\n/" + stateOf(effect.opacity, effect.opacity, effect.blend) + " gs\n/" + addXObject(form) + " Do\nQ\n";
+                    }
+                    s = end;
+                }
+            }
+
+            static std::string colorText(const float (&color)[4], const char* op) {
+                return num(color[0]) + " " + num(color[1]) + " " + num(color[2]) + " " + op + "\n";
+            }
+
+            void writeShape(const Shape& shape, std::string& text) {
+                const double fillAlpha = shape.filled ? shape.fill[3] : 1.0;
+                const double strokeAlpha = shape.stroked ? shape.stroke[3] : 1.0;
+                const bool faded = fillAlpha < 1.0 || strokeAlpha < 1.0;
+                if (faded) {
+                    text += "q\n/" + stateOf(fillAlpha, strokeAlpha, 0) + " gs\n";
+                }
+                if (shape.filled) {
+                    text += colorText(shape.fill, "rg");
+                }
+                if (shape.stroked) {
+                    text += colorText(shape.stroke, "RG") + num(shape.width) + " w\n";
+                }
+                std::string path;
+                writePath(shape.path, path);
+                const char* fill = shape.evenOdd ? "f*\n" : "f\n";
+                if (shape.filled && shape.stroked && strokeAlpha < 1.0) {
+                    text += path + fill + path + "S\n";   // a see-through stroke shows the fill below it, which B may not
+                } else if (shape.filled && shape.stroked) {
+                    text += path + (shape.evenOdd ? "B*\n" : "B\n");
+                } else {
+                    text += path + (shape.filled ? fill : "S\n");
+                }
+                if (faded) {
+                    text += "Q\n";
+                }
+            }
+
+            static void writePath(const BLPath& path, std::string& text) {
+                const BLPathView view = path.view();
+                const auto point = [](const BLPoint& p) { return num(p.x) + " " + num(p.y) + " "; };
+                BLPoint current(0.0, 0.0);
+                BLPoint start(0.0, 0.0);
+                for (std::size_t i = 0; i < view.size; ++i) {
+                    const BLPoint p = view.vertex_data[i];
+                    switch (view.command_data[i]) {
+                        case BL_PATH_CMD_MOVE:
+                            text += point(p) + "m\n";
+                            current = start = p;
+                            break;
+                        case BL_PATH_CMD_ON:
+                            text += point(p) + "l\n";
+                            current = p;
+                            break;
+                        case BL_PATH_CMD_QUAD:
+                        case BL_PATH_CMD_CONIC: {   // raised to a cubic; a conic's weight is not kept
+                            const std::size_t last = i + (view.command_data[i] == BL_PATH_CMD_QUAD ? 1 : 2);
+                            if (last < view.size) {
+                                const BLPoint e = view.vertex_data[last];
+                                const auto toward = [&p](const BLPoint& from) {
+                                    return BLPoint(from.x + (p.x - from.x) * 2.0 / 3.0, from.y + (p.y - from.y) * 2.0 / 3.0);
+                                };
+                                text += point(toward(current)) + point(toward(e)) + point(e) + "c\n";
+                                current = e;
+                            }
+                            i = last;
+                            break;
+                        }
+                        case BL_PATH_CMD_CUBIC:
+                            if (i + 2 < view.size) {
+                                text += point(p) + point(view.vertex_data[i + 1]) + point(view.vertex_data[i + 2]) + "c\n";
+                                current = view.vertex_data[i + 2];
+                            }
+                            i += 2;
+                            break;
+                        case BL_PATH_CMD_CLOSE:
+                            text += "h\n";
+                            current = start;
+                            break;
+                        default:
+                            break;
+                    }
+                }
+            }
+
+            // ---- the page's colour and the splats
+
+            void writePageColor(std::string& text) {
+                const newui::Color page = document_.pageColor();
+                if (page.a <= 0.0f || (page.r >= 1.0f && page.g >= 1.0f && page.b >= 1.0f)) {
+                    return;   // see-through or white, as paper is
+                }
+                Shape sheet;
+                sheet.path.add_rect(BLRect(0.0, 0.0, pageBox_.x1, pageBox_.y1));
+                sheet.filled = true;
+                const float color[4] = {page.r, page.g, page.b, page.a};
+                for (int c = 0; c < 4; ++c) {
+                    sheet.fill[c] = std::clamp(color[c], 0.0f, 1.0f);
+                }
+                writeShape(sheet, text);
+            }
+
+            void writeSplats(const jitnodes::Geometry& geo, std::string& text) {
+                if (!ArtworkPainter::hasSplats(geo)) {
+                    return;
+                }
+                splatsLeftOut_ = true;
+                if (!splatsAsImage_) {
+                    return;
+                }
+                progress_.check();
+                // Two pixels to the point, at most 4096 pixels a side, as the SVG writer draws them.
+                const double scale = (std::min)(2.0, 4096.0 / (std::max)({pageBox_.x1, pageBox_.y1, 1.0}));
+                const int w = (std::max)(1, int(std::ceil(pageBox_.x1 * scale)));
+                const int h = (std::max)(1, int(std::ceil(pageBox_.y1 * scale)));
+                BLImage image(w, h, BL_FORMAT_PRGB32);
+                {
+                    BLContext ctx(image);
+                    ctx.clear_all();
+                    ArtworkPainter::paintSplats(ctx, geo, pageBox_.x1, pageBox_.y1, 0.0, 0.0, scale);
+                    ctx.end();
+                }
+                BLImageData data;
+                if (image.get_data(&data) != BL_SUCCESS) {
+                    return;
+                }
+                std::string colors;
+                std::string alphas;
+                colors.reserve(std::size_t(w) * std::size_t(h) * 3);
+                alphas.reserve(std::size_t(w) * std::size_t(h));
+                for (int y = 0; y < h; ++y) {
+                    const auto* row = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(data.pixel_data) + std::ptrdiff_t(y) * data.stride);
+                    for (int x = 0; x < w; ++x) {
+                        const std::uint32_t alpha = row[x] >> 24;
+                        for (const int shift : {16, 8, 0}) {
+                            const std::uint32_t value = (row[x] >> shift) & 255u;
+                            colors += char(alpha == 0 ? 0u : (std::min)(255u, value * 255u / alpha));   // premultiplied to straight
+                        }
+                        alphas += char(alpha);
+                    }
+                }
+                const std::string size = "/Type /XObject /Subtype /Image /Width " + std::to_string(w) + " /Height " + std::to_string(h) + " /BitsPerComponent 8";
+                const int mask = addStream(size + " /ColorSpace /DeviceGray", alphas);
+                const int picture = addStream(size + " /ColorSpace /DeviceRGB /SMask " + reference(mask), colors);
+                // A picture fills the unit square with its top at y = 1.
+                text += "q\n" + num(pageBox_.x1) + " 0 0 " + num(-pageBox_.y1) + " 0 " + num(pageBox_.y1) + " cm\n/" + addXObject(picture) + " Do\nQ\n";
+                splatsLeftOut_ = false;
+                splatsWritten_ = true;
+            }
+
+            // ---- metadata: the document information, and all of it as XMP
+
+            std::string infoText() const {
+                const DocumentMetadata& meta = document_.metadata();
+                std::string text = "<< /Producer (curvy)";
+                const auto entry = [&text](const char* key, const std::string& value) {
+                    if (!value.empty()) {
+                        text += std::string(" /") + key + " " + textString(value);
+                    }
+                };
+                entry("Title", meta.title);
+                entry("Author", joined(meta.authors, "; "));
+                entry("Subject", meta.description);
+                entry("Keywords", joined(meta.keywords, ", "));
+                if (!meta.created.empty()) {
+                    text += " /CreationDate " + dateString(meta.created);
+                }
+                if (!meta.modified.empty()) {
+                    text += " /ModDate " + dateString(meta.modified);
+                }
+                return text + " >>";
+            }
+
+            // Degrees as XMP's Exif writes them: "52,22.3700N".
+            static std::string gpsText(double degrees, char positive, char negative) {
+                const double size = std::fabs(degrees);
+                const double whole = std::floor(size);
+                return num(whole) + "," + num((size - whole) * 60.0) + (degrees < 0.0 ? negative : positive);
+            }
+
+            std::string xmpText() const {
+                const DocumentMetadata& meta = document_.metadata();
+                std::string text = "<?xpacket begin=\"\xEF\xBB\xBF\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n"
+                                   " <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\""
+                                   " xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\""
+                                   " xmlns:xmpRights=\"http://ns.adobe.com/xap/1.0/rights/\" xmlns:pdf=\"http://ns.adobe.com/pdf/1.3/\""
+                                   " xmlns:exif=\"http://ns.adobe.com/exif/1.0/\">\n";
+                const auto simple = [&text](const char* name, const std::string& value) {
+                    if (!value.empty()) {
+                        text += std::string("   <") + name + ">" + svg::escapeXml(value) + "</" + name + ">\n";
+                    }
+                };
+                const auto list = [&text](const char* name, const char* kind, const std::vector<std::string>& values) {
+                    if (values.empty()) {
+                        return;
+                    }
+                    text += std::string("   <") + name + "><rdf:" + kind + ">";
+                    for (const std::string& value : values) {
+                        text += "<rdf:li>" + svg::escapeXml(value) + "</rdf:li>";
+                    }
+                    text += std::string("</rdf:") + kind + "></" + name + ">\n";
+                };
+                const auto translated = [&text](const char* name, const std::string& value) {
+                    if (!value.empty()) {
+                        text += std::string("   <") + name + "><rdf:Alt><rdf:li xml:lang=\"x-default\">" + svg::escapeXml(value) + "</rdf:li></rdf:Alt></" +
+                                name + ">\n";
+                    }
+                };
+                simple("dc:format", "application/pdf");
+                translated("dc:title", meta.title);
+                list("dc:creator", "Seq", meta.authors);
+                translated("dc:description", meta.description);
+                list("dc:subject", "Bag", meta.keywords);
+                translated("dc:rights", meta.copyright);
+                if (meta.licence.find("://") != std::string::npos) {
+                    simple("xmpRights:WebStatement", meta.licence);
+                } else {
+                    translated("xmpRights:UsageTerms", meta.licence);
+                }
+                simple("pdf:Keywords", joined(meta.keywords, ", "));   // the document information and this must agree
+                simple("pdf:Producer", "curvy");
+                simple("xmp:CreateDate", meta.created);
+                simple("xmp:ModifyDate", meta.modified);
+                if (location_ && meta.location) {
+                    const GeoLocation& location = *meta.location;
+                    simple("exif:GPSLatitude", gpsText(location.latitude, 'N', 'S'));
+                    simple("exif:GPSLongitude", gpsText(location.longitude, 'E', 'W'));
+                    if (location.altitude) {
+                        simple("exif:GPSAltitude", std::to_string(std::llround(std::fabs(*location.altitude) * 100.0)) + "/100");
+                        simple("exif:GPSAltitudeRef", *location.altitude < 0.0 ? "1" : "0");
+                    }
+                    if (!location.placeName.empty()) {
+                        list("dc:coverage", "Bag", {location.placeName});
+                    }
+                }
+                return text + "  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>";
+            }
+
+            // ---- the file
+
+            std::string fileText(int catalog, int info) const {
+                std::string file = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+                std::string table;
+                for (std::size_t i = 0; i < objects_.size(); ++i) {
+                    char line[32];
+                    std::snprintf(line, sizeof(line), "%010llu 00000 n \n", static_cast<unsigned long long>(file.size()));
+                    table += line;
+                    file += std::to_string(i + 1) + " 0 obj\n" + objects_[i] + "\nendobj\n";
+                }
+                const std::string start = std::to_string(file.size());
+                const std::string size = std::to_string(objects_.size() + 1);
+                file += "xref\n0 " + size + "\n0000000000 65535 f \n" + table;
+                file += "trailer\n<< /Size " + size + " /Root " + reference(catalog) + (info != 0 ? " /Info " + reference(info) : std::string()) + " >>\n";
+                return file + "startxref\n" + start + "\n%%EOF\n";
+            }
+
+            const SketchDocument& document_;
+            TaskProgress& progress_;
+            int frame_ = -1;
+            bool splatsAsImage_ = true;
+            bool pageColor_ = true;
+            bool metadata_ = true;
+            bool location_ = false;
+
+            BLBox pageBox_{0.0, 0.0, 0.0, 0.0};
+            std::vector<Shape> shapes_;
+            std::vector<std::string> objects_;   // by number, from 1
+            int resources_ = 0;                  // one dictionary for the page and every form
+            std::string states_;
+            std::map<std::string, std::string> stateNames_;
+            std::string xobjects_;
+            int xobjectCount_ = 0;
+            std::size_t written_ = 0;
+            std::size_t outside_ = 0;
+            bool splatsWritten_ = false;
+            bool splatsLeftOut_ = false;
+        };
+
+    }
+
+    std::vector<FormatOption> PdfFormat::exportOptions() const {
+        return {
+            {"frame", "Frame", "The frame to write, -1 for the current one.", OptionValue(-1), {}},
+            {"effects", "Splats", "image: splats drawn into a picture over the shapes; omit: left out.", OptionValue(std::string("image")),
+             {"image", "omit"}, {"Draw splats as a picture", "Leave splats out"}},
+            {"pageColor", "Page colour", "Fill the page with the document's page colour, unless that is white or see-through.", OptionValue(true), {}},
+            {"metadata", "Metadata", "Write the title, authors, description, keywords, rights and dates.", OptionValue(true), {}},
+            {"includeLocation", "Include location", "Write the document's location with the metadata.", OptionValue(false), {}},
+        };
+    }
+
+    IoResult PdfFormat::write(const SketchDocument& document, const FormatOptions& options, std::string& out, TaskProgress& progress) {
+        return PdfWriter(document, options, progress).write(out);
+    }
+
+}
