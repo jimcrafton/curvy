@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <stdexcept>
 
 namespace curvy::pdf {
 
@@ -911,6 +912,36 @@ namespace curvy::pdf {
         for (const char c : bytes) {
             const unsigned code = (unsigned char)c;
             appendUtf8(out, code >= 0x80 && code <= 0xA0 ? high[code - 0x80] : code);
+        }
+        return out;
+    }
+
+    std::string deflated(const std::string& data) {
+        z_stream stream = {};
+        stream.zalloc = [](voidpf, uInt items, uInt size) -> voidpf { return std::calloc(items, size); };
+        stream.zfree = [](voidpf, voidpf address) { std::free(address); };
+        if (deflateInit(&stream, Z_DEFAULT_COMPRESSION) != Z_OK) {
+            throw std::runtime_error("the PDF's data could not be compressed");
+        }
+        std::string out;
+        std::vector<char> buffer(64 * 1024);
+        std::size_t given = 0;
+        int status = Z_OK;
+        while (status == Z_OK) {
+            if (stream.avail_in == 0 && given < data.size()) {
+                const std::size_t part = (std::min)(data.size() - given, std::size_t(1) << 30);
+                stream.next_in = reinterpret_cast<Bytef*>(const_cast<char*>(data.data() + given));
+                stream.avail_in = uInt(part);
+                given += part;
+            }
+            stream.next_out = reinterpret_cast<Bytef*>(buffer.data());
+            stream.avail_out = uInt(buffer.size());
+            status = deflate(&stream, given == data.size() ? Z_FINISH : Z_NO_FLUSH);
+            out.append(buffer.data(), buffer.size() - stream.avail_out);
+        }
+        deflateEnd(&stream);
+        if (status != Z_STREAM_END) {
+            throw std::runtime_error("the PDF's data could not be compressed");
         }
         return out;
     }

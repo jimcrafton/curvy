@@ -161,6 +161,7 @@ add_library(curvy_core STATIC
     src/io/pdf/pdffont.cpp
     src/io/pdf/pdfformat.cpp
     src/io/pdf/pdfobjects.cpp
+    src/io/pdf/pdfwriter.cpp
     src/io/svg/svgformat.cpp
     src/io/svg/svgsyntax.cpp
     src/io/svg/svgwriter.cpp

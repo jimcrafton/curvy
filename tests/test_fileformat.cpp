@@ -191,7 +191,10 @@ TEST_F(FileFormats, OpenFiltersStartWithAllReadableFiles) {
     EXPECT_EQ(empty.formats()[0].get(), empty.readerFor("drawing.SVG", ""));
     EXPECT_EQ("pdf", empty.formats()[1]->info().id);
     EXPECT_EQ(empty.formats()[1].get(), empty.readerFor("logo.AI", ""));
-    EXPECT_EQ(nullptr, empty.writerFor("drawing.pdf")) << "PDF is only read so far";
+    EXPECT_EQ(empty.formats()[1].get(), empty.writerFor("drawing.pdf"));
+    EXPECT_EQ(nullptr, empty.writerFor("logo.ai")) << "Illustrator files are only read";
+    EXPECT_EQ("*.pdf", empty.exportFilters()[1].patterns);
+    EXPECT_EQ("*.pdf;*.ai", empty.openFilters()[2].patterns);
 }
 
 TEST_F(FileFormats, ImportReadsTheFileIntoTheDocument) {

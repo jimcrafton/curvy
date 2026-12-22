@@ -371,8 +371,13 @@ at a time), `doc.place(path, **options)`, `doc.export_file(path, format=None, **
     left out with a warning.
   - LZW is new (v1 could not read it). The vendored zlib is built with `Z_SOLO`, so a `z_stream` must be given `zalloc` and `zfree`.
   - Python gives `pages=[...]` and asks nothing; the CLI reads every page.
-  - `io/pathgeometry.h` (paths to `Geometry`) is shared with SVG. `file.importPdf` is wired. `pdfexport` stays in the attic for FF-10.
-- **FF-10** PDF write (IO-6), **FF-11** EPS write (IO-7): writers read the locked document (section 3) through IO-2's export path. An EPS
+  - `io/pathgeometry.h` (paths to `Geometry`) is shared with SVG. `file.importPdf` is wired.
+- **FF-10** PDF write (IO-6): **built 2026-12-21** (`src/io/pdf/pdfwriter.cpp`, `tests/test_pdfexport.cpp`; what it writes is in
+  `docs/file-formats.md`). `file.exportPdf` is wired.
+  - `PdfFormat` reads `.pdf` and `.ai` but writes `.pdf` only: `FormatInfo::writeExtensions`, used by `writerFor` and the export filters.
+  - Colours are RGB, as v2 keeps no others; v1's gradients, patterns, dashes and clips have nothing to write yet.
+  - One page until EX-03 (artboards). v1's `pdfexport` is deleted from the attic.
+- **FF-11** EPS write (IO-7): writers read the locked document (section 3) through IO-2's export path. An EPS
   *reader* is not planned; if one is added, the same rules apply. **FF-12** retire `attic/v1-io` (IO-8).
 - SVG on the clipboard (ED-03's second format, for pasting into other programs), animated SVG / Lottie, the PNG / EXR writers as
   `Exporter`s, mappings that replace warnings as v2 gains gradients, dashes, caps and joins, text and clipping.

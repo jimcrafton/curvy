@@ -212,6 +212,26 @@ class ExportSvg(FormatsCase):
         self.app.wait_until(lambda: window_title() != OPTIONS_TITLE, "the options dialog to close")
 
 
+class ExportPdf(FormatsCase):
+    def test_the_export_ring_writes_a_pdf_with_the_options_chosen(self):
+        self.open_svg("inkscapeLayers.svg")
+        out = os.path.join(self._dir.name, "out.pdf")
+        self.document_ring("e", "p")
+        self.type_path(out)
+        self.app.wait_until(lambda: self.present("option_pageColor") and window_title() == OPTIONS_TITLE, "the options dialog")
+        self.app.wait_idle()
+        time.sleep(0.5)
+        self.app.click("option_metadata", settle=False)         # on by default: off
+        self.app.click("ok", settle=False)
+        self.app.wait_until(lambda: self.hint_keys().startswith("Exported out.pdf"), "the export to finish", timeout=30)
+        with open(out, "rb") as f:
+            data = f.read()
+        self.assertTrue(data.startswith(b"%PDF-1.4"))
+        self.assertTrue(data.endswith(b"%%EOF\n"))
+        self.assertNotIn(b"/Info", data, "metadata was turned off")
+        self.assertEqual("inkscapeLayers", self.doc_name(), "an export does not rename the document")
+
+
 class OptionsDialog(FormatsCase):
     def test_the_dialog_has_a_row_per_option_inside_its_window_and_cancel_writes_nothing(self):
         self.new_a4()

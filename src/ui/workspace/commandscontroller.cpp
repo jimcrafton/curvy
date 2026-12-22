@@ -34,7 +34,7 @@ namespace curvy {
             {"tool.lasso", "Lasso", "Tools"}, {"tool.artboard", "Artboard", "Tools"}, {"tool.rotate", "Rotate", "Tools"}, {"tool.scale", "Scale", "Tools"},
             {"tool.reflect", "Reflect", "Tools"}, {"tool.hand", "Hand", "Tools"}, {"tool.zoom", "Zoom", "Tools"},
             {"file.placeImage", "Place a picture", "File"}, {"file.traceImage", "Trace a picture", "File"},
-            {"file.exportImage", "Export image", "File"}, {"file.exportPdf", "Export PDF", "File"}, {"file.exportEps", "Export EPS", "File"},
+            {"file.exportImage", "Export image", "File"}, {"file.exportEps", "Export EPS", "File"},
             {"file.exportArtboards", "Export artboards", "File"}, {"doc.newArtboard", "New artboard", "File"},
             {"dialog.object", "Object properties...", "Object"},
             {"object.flipHorizontal", "Flip horizontally", "Object"}, {"object.lock", "Lock the selection", "Object"},

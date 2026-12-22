@@ -22,6 +22,9 @@ namespace curvy {
         std::string id;                       // "svg", "pdf", "eps": what the CLI and scripts name it by
         std::string name;                     // "SVG", "PDF / Illustrator": what the dialogs show
         std::vector<std::string> extensions;  // ".svg"; the first is the one Export adds
+        std::vector<std::string> writeExtensions;   // the ones it is written with, when that is not all of them
+
+        const std::vector<std::string>& writable() const { return writeExtensions.empty() ? extensions : writeExtensions; }
     };
 
     // A value a format's option can take. A page or artboard list is 1-based numbers.

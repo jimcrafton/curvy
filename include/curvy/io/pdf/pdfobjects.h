@@ -116,4 +116,7 @@ namespace curvy::pdf {
     std::string utf16beToUtf8(const std::string& bytes, unsigned add = 0);
     std::string textOf(const std::string& bytes);
 
+    // `data` packed for a FlateDecode stream; throws std::runtime_error when it cannot be.
+    std::string deflated(const std::string& data);
+
 }

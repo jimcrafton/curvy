@@ -1296,10 +1296,11 @@ TEST_F(RingChoiceTest, onlyWhatIsRegisteredIsWired) {
     for (const char* command : {"file.open", "file.save", "new.a4", "ring.create", "tool.select", "options.select", "select.by",
                                 "dialog.settings", "graph.bypass", "view.theme", "view.toggleRulers", "trace.toggleGuides", "trace.lock", "trace.clear",
                                 "edit.delete", "arrange.bringToFront", "arrange.sendToBack", "edit.duplicate", "object.group", "tool.rect",
-                                "tool.ellipse", "options.rect", "tool.polygon", "tool.star", "tool.line", "options.polygon", "options.star"}) {
+                                "tool.ellipse", "options.rect", "tool.polygon", "tool.star", "tool.line", "options.polygon", "options.star",
+                                "file.exportPdf"}) {
         EXPECT_TRUE(window().commandWired(command)) << command;
     }
-    for (const char* command : {"ring.select", "ring.traceSnap", "tool.text", "tool.pen", "file.exportPdf", "doc.newArtboard", "dialog.shape",
+    for (const char* command : {"ring.select", "ring.traceSnap", "tool.text", "tool.pen", "file.exportEps","doc.newArtboard", "dialog.shape",
                                 "dialog.object", ""}) {
         EXPECT_FALSE(window().commandWired(command)) << command;
     }
@@ -1346,7 +1347,7 @@ TEST_F(RingChoiceTest, everyRingSlotHubAndOptionBoxCommandIsRegisteredAndTheUnbu
         }
         window().menu().handleEscape();
     }
-    for (const char* command : {"tool.text", "file.exportPdf", "doc.newArtboard", "dialog.shape"}) {
+    for (const char* command : {"tool.text", "file.exportEps", "doc.newArtboard", "dialog.shape"}) {
         EXPECT_TRUE(planned.count(command) == 1) << command;
     }
     EXPECT_EQ(planned.count("tool.rect"), 0u) << "built in TC-14";
@@ -1367,8 +1368,8 @@ TEST_F(RingChoiceTest, runningAPlannedCommandOnlySaysItIsNotBuilt) {
     window().runCommand("tool.text");
     EXPECT_EQ(window().tools().current()->id(), "select");
     EXPECT_EQ(window().workspace().hintKeys(), "The text tool is not built yet");
-    window().runCommand("file.exportPdf");
-    EXPECT_EQ(window().workspace().hintKeys(), "Export PDF is not built yet");
+    window().runCommand("file.exportEps");
+    EXPECT_EQ(window().workspace().hintKeys(), "Export EPS is not built yet");
 }
 
 TEST_F(RingChoiceTest, runCommandRunsARegisteredHandlerAndAnUnknownOneIsHarmless) {

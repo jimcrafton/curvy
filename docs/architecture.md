@@ -475,7 +475,8 @@ scripting layer never includes `ui`. How the wrapper works and what to change wh
 - PDF and Illustrator files are read by `PdfFormat` (`src/io/pdf/`), one layer per page, side by side (`file-formats.md`). For a file of
   several pages `DocumentsController::choosePages` counts them on the worker, then asks which to read (`askPages`, the page dialog) before
   the import or place task starts.
-- Image, PDF and EPS export are planned commands only; the v1 code for PDF and EPS is in `attic/v1-io` and is not built.
+- PDF is written by the same `PdfFormat` (`pdfwriter.cpp`) from the page as drawn at a frame, like SVG (`file-formats.md`).
+- Image and EPS export are planned commands only; the v1 code for EPS is in `attic/v1-io` and is not built.
 
 ## 11. Services
 

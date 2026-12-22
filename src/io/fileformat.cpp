@@ -31,11 +31,11 @@ namespace curvy {
             return lowered(std::filesystem::u8path(path).extension().u8string());
         }
 
-        bool hasExtension(const FileFormat& format, const std::string& extension) {
+        bool hasExtension(const std::vector<std::string>& extensions, const std::string& extension) {
             if (extension.empty()) {
                 return false;
             }
-            for (const std::string& own : format.info().extensions) {
+            for (const std::string& own : extensions) {
                 if (lowered(own) == extension) {
                     return true;
                 }
@@ -43,9 +43,9 @@ namespace curvy {
             return false;
         }
 
-        std::string patternsOf(const FileFormat& format) {
+        std::string patternsOf(const std::vector<std::string>& extensions) {
             std::string patterns;
-            for (const std::string& extension : format.info().extensions) {
+            for (const std::string& extension : extensions) {
                 if (!patterns.empty()) {
                     patterns += ';';
                 }
@@ -288,7 +288,7 @@ namespace curvy {
     FileFormat* FormatRegistry::readerFor(const std::string& path, std::string_view head) const {
         const std::string extension = extensionOf(path);
         for (const std::unique_ptr<FileFormat>& entry : formats_) {
-            if (entry->importer() != nullptr && hasExtension(*entry, extension)) {
+            if (entry->importer() != nullptr && hasExtension(entry->info().extensions, extension)) {
                 return entry.get();
             }
         }
@@ -326,7 +326,7 @@ namespace curvy {
     FileFormat* FormatRegistry::writerFor(const std::string& path) const {
         const std::string extension = extensionOf(path);
         for (const std::unique_ptr<FileFormat>& entry : formats_) {
-            if (entry->exporter() != nullptr && hasExtension(*entry, extension)) {
+            if (entry->exporter() != nullptr && hasExtension(entry->info().writable(), extension)) {
                 return entry.get();
             }
         }
@@ -340,7 +340,7 @@ namespace curvy {
             if (entry->importer() == nullptr || entry->info().extensions.empty()) {
                 continue;
             }
-            const std::string patterns = patternsOf(*entry);
+            const std::string patterns = patternsOf(entry->info().extensions);
             filters.push_back(FileFilter{entry->info().name, patterns});
             all += (all.empty() ? "" : ";") + patterns;
         }
@@ -354,7 +354,7 @@ namespace curvy {
         std::vector<FileFilter> filters;
         for (const std::unique_ptr<FileFormat>& entry : formats_) {
             if (entry->exporter() != nullptr && !entry->info().extensions.empty()) {
-                filters.push_back(FileFilter{entry->info().name, patternsOf(*entry)});
+                filters.push_back(FileFilter{entry->info().name, patternsOf(entry->info().writable())});
             }
         }
         return filters;

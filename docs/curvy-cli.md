@@ -1,6 +1,6 @@
 # curvyCli (headless render and export)
 
-A console exe next to `curvy.exe` that renders a document's image output node to disk, or exports the document to another format (SVG), without
+A console exe next to `curvy.exe` that renders a document's image output node to disk, or exports the document to another format (SVG, PDF), without
 opening the editor. The document is a `.curvy` file or one of the readable formats, SVG and PDF / Illustrator (`docs/io-plan.md` IO-3); every
 page of a PDF is read, and the first is the one drawn. Rendering is phase 1 of
 `docs/animation-plan.md`; the render itself is the one described in `docs/render-output.md`.

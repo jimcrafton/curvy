@@ -2,8 +2,8 @@
 
 What Curvy reads and writes, and how much of each format is supported.
 
-**v2** reads and writes its native `.curvy` format (`docs/native-format.md`) and SVG, and reads PDF and Illustrator files
-(`docs/io-plan.md`; PDF in the next section). The rest of this page, from "Summary" on, describes the **v1** io code, which is not built:
+**v2** reads and writes its native `.curvy` format (`docs/native-format.md`), SVG and PDF, and reads Illustrator files
+(`docs/io-plan.md`; PDF in the next two sections). The rest of this page, from "Summary" on, describes the **v1** io code, which is not built:
 what is not ported yet is parked in `attic/v1-io/` (`docs/reorganize-plan.md`), what is ported is in git's history.
 
 ## PDF and Illustrator import in v2 (`.pdf`, `.ai`; FF-09, 2026-12-21)
@@ -36,6 +36,25 @@ the pages and the mapping to the document). Reached through Open, `file.import`,
 
 Tests: `tests/test_pdf.cpp`, on files written in the test. By hand with `curvyCli`: the two papers in `docs/` (one a scan, which arrives
 empty, one of 10 pages with some thousands of drawn strokes, about 4 s to read and write as SVG).
+
+## PDF export in v2 (`.pdf`; FF-10, 2026-12-21)
+
+Source: `src/io/pdf/pdfwriter.cpp`. Reached through `file.export`, `file.exportPdf` (Export ring P), `doc.export_file` and
+`curvyCli --export`. `.ai` is not written (`FormatInfo::writeExtensions`).
+
+- **Page:** PDF 1.4, one page of the document page's size, as drawn at one frame. Shapes wholly outside it are left out, with a warning.
+- **Drawing:** each shape is a path with its fill, even-odd rule and stroke, in RGB (v2 keeps every colour as RGB). Alphas are graphics states;
+  each layer, group or object with an opacity or blend mode is a transparency group, nested as the objects are. Hidden objects are left out.
+- **Splats:** a picture with a soft mask over the shapes, two pixels to the point and at most 4096 pixels a side, with a warning. Additive
+  splats are added to each other in it, but laid over the shapes as a normal picture.
+- **Metadata:** title, authors, description, keywords and dates in the document information, and those plus copyright, licence and
+  (only when asked) the location as XMP. Custom fields are not written.
+- **Options:** `frame` (-1: the current one), `effects` (`image` / `omit`), `pageColor`, `metadata`, `includeLocation`. White and see-through
+  page colours are never written.
+- **Not written:** object and layer names (no optional content), live text, colour profiles, PDF/A or PDF/X conformance.
+
+Tests: `tests/test_pdfexport.cpp` compares the painted page with the same page read back. By hand: two files drawn with Windows' own PDF
+renderer (`Windows.Data.Pdf`), so not only with curvy's reader.
 
 Coverage ratings are judgements, not measurements: **Full** means everything the format normally holds for vector illustration round-trips; **High** means common content works and only rare features are missing; **Partial** means a useful subset; **Minimal** means only the basics. Anything not listed under "Supported" should be assumed unsupported.
 
@@ -86,9 +105,9 @@ Source: `sketchbin.h`, `sketchbin.cpp`. Chunked little-endian binary (`SKB1`), g
 - **Coverage:** Full for the document model (page, objects, appearance, text, graphic styles, groups). Geometry is stored as float32 steps, so values match to float precision, not exactly.
 - Corrupt or truncated files are rejected without changing the open document.
 
-## PDF export (`.pdf`)
+## PDF export in v1 (`.pdf`)
 
-Source: `attic/v1-io/include/curvy/io/pdf/pdfexport.h`, `attic/v1-io/src/io/pdf/pdfexport.cpp`. PDF 1.4, one page per artboard.
+Source, in git's history (up to 6406572): `attic/v1-io/include/curvy/io/pdf/pdfexport.h`, `attic/v1-io/src/io/pdf/pdfexport.cpp`. PDF 1.4, one page per artboard.
 
 - **Supported:** vector paths; RGB, CMYK and gray color; axial and radial gradients (with stitched stops); tiling pattern fills; dashes, caps, joins, miter limit; clipping masks; group and object opacity and blend modes; symbols; pictures (with soft mask); text as outlines; brush strokes and variable-width strokes as outlines.
 - **Pages and pictures:** a page holds only the objects whose bounds touch its artboard, so export time and size grow with the content, not with pages times content. A picture is stored once however often it is placed; a baseline JPEG (gray or RGB) is written as its own bytes, any other picture as Flate-compressed RGB (level 1) with a soft mask when it has transparency.
