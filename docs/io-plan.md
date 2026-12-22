@@ -213,8 +213,8 @@ syntax, the v1 mapping and v1's readers of its own data-* attributes) and `docum
 - Metadata: `<title>`, `<desc>` and an Inkscape-style `rdf:RDF / cc:Work` block (dc:title, description, creator agents, subject bag,
   rights, cc:license as a resource when it is a link, dc:date = created). With `includeLocation` it adds `dc:coverage` (the place name)
   and a W3C `geo:Point` (lat, long, alt). The importer now reads both back. Custom fields are not written: Dublin Core has no place for them.
-- width / height are in the page's unit, using CSS units (`px` is 0.75 pt; meters write as `mm`, feet as `in`). viewBox is the page in
-  points, so a user unit is a point. Coordinates have `precision` decimals (0 to 8, default 3). A matrix's linear part keeps at least 6.
+- width / height are in the page's unit, using CSS units (`px` is 0.75 pt; meters write as `mm`, feet as `in`). viewBox is the page (since
+  EX-20 the active artboard's rectangle, so it may start away from 0, 0; the PDF writer takes the same one) in points, so a user unit is a point. Coordinates have `precision` decimals (0 to 8, default 3). A matrix's linear part keeps at least 6.
 - `frame` is an int, -1 for the current frame (an option's default cannot depend on the document).
 - From the attic: `num`, `escape` and `pathData` became `svg::formatNumber`, `escapeXml` and `pathText` in `svgsyntax`, and were
   deleted there. The CSS blend names moved to `svg::cssBlendModes()`, shared with the reader. The rest of the v1 writer (gradients,

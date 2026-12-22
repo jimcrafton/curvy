@@ -9,7 +9,7 @@ jitnodes bindings) and `docs/py_scripting_plan.md` (the whole feature). User-fac
 |---|---|
 | `src/scripting/scriptmodule.cpp`, `include/curvy/scripting/scriptmodule.h` | The `curvy` module: `registerCurvyModule`, the host setters, the main-thread poster and the guards (`callOnMain`, `guarded`, `guardClass`), the file hook and progress. Hand-written pybind11. |
 | `src/scripting/scriptmoduleinternal.h` (private), `scriptmoduleinternal.cpp` | What the module's files share, in `curvy::scripting::detail`: `DocumentGuard`, `HistoryChange`, `ScriptDocument`, `ScriptAssets`, `ScriptObject`, `ScriptSelection`, `ScriptStroke`; the conversions (`refOf`, `wrapNode` / `wrapObject` / `wrapAny`, `keyTuples`, `colorOf` ...); the bind functions' declarations. |
-| `src/scripting/script<area>.cpp` | One bind function each: `scriptswatches` (`Swatch`, `Palette`, `SnapOptions`, `Dimension`, `Guide`, trace items), `scriptselection`, `scriptobject`, `scriptcommands`, `scriptrings`, `scriptscrubs`, `scriptactivity`, `scriptformats`, `scripttimeline`, `scriptinput`. `curvy.Document` is made in `scriptdocument.cpp` (core: page, files, layers, nodes, assets; then ruler, palettes, undo), which calls the files that add its methods by area, in this order: `scriptdocumentitems` (items, clipboard, groups, transforms, arrange, graph edits), `scriptdocumentshapes` (selection, points, shape transforms, looks, scrubs, finding shapes, dimensions, pivots), `scriptdocumenttrace` (artwork, guides, trace layer, snapping, perspective), `scriptdocumentanimation` (frame range, keys, animation layers, output node, expressions and references, swatch ties, key editing), `scriptdocumentmetadata` (`doc.meta`). Each takes the class with `documentClass(module)`. |
+| `src/scripting/script<area>.cpp` | One bind function each: `scriptswatches` (`Swatch`, `Palette`, `SnapOptions`, `Dimension`, `Guide`, trace items), `scriptselection`, `scriptobject`, `scriptcommands`, `scriptrings`, `scriptscrubs`, `scriptactivity`, `scriptformats`, `scripttimeline`, `scriptinput`. `curvy.Document` is made in `scriptdocument.cpp` (core: page, files, layers, nodes, assets; then ruler, palettes, undo), which calls the files that add its methods by area, in this order: `scriptdocumentitems` (items, clipboard, groups, transforms, arrange, graph edits), `scriptdocumentshapes` (selection, points, shape transforms, looks, scrubs, finding shapes, dimensions, pivots), `scriptdocumenttrace` (artwork, guides, trace layer, snapping, perspective), `scriptdocumentanimation` (frame range, keys, animation layers, output node, expressions and references, swatch ties, key editing), `scriptdocumentmetadata` (`doc.meta`). `scriptartboards` (`Artboard` and the document's artboards) is called by `registerCurvyModule` after those. Each takes the class with `documentClass(module)`. |
 | `tools/dumpPythonApi.py`, `tests/test_scriptapi.cpp`, `tests/data/curvyPythonApi.txt` | The whole module as sorted text (submodules, classes, functions, properties, docstrings with the overload signatures) against a checked-in snapshot. A change to the Python API updates the snapshot on purpose, in the same commit: run `curvyTests` with `CURVY_UPDATE_PYTHON_API=1` and read the snapshot's diff. |
 | `src/scripting/scriptconsole.cpp`, `include/curvy/scripting/scriptconsole.h` | `ScriptConsole`: starts the interpreter, owns the one scope console input runs in, runs code with `doc` and `network` bound. |
 | `src/ui/scripting/pyconsolepanel.cpp`, `include/curvy/ui/scripting/pyconsolepanel.h` | The right-dock panel that feeds `ScriptConsole::run`. |
@@ -92,9 +92,17 @@ transaction. So `add B, add C, undo, add D` undoes the B+C step and leaves D as 
 rewinds the history needs the same `HistoryChange` line.
 
 Setters that the C++ side documents as not undoable stay that way (`ppi`, `unit`, `angle_unit`, `new_blank`); they are not part of the step.
-`set_page_size` and `page_color` are different since the page became parameters of the document's render node (2026-11-23): while the document
-has a render node they are one graph edit and one undo step like any other, and before the first layer exists (no node yet) they just keep the
-value. `doc.proxy_renderer` (bool; `SketchDocument::rendererIsProxy` / `setRendererProxy`) swaps the render node between the full Render node and
+`set_page_size` and `page_color` are graph edits like any other: they write the active artboard's node.
+
+**Artboards (EX-20, 2026-12-22, `scriptartboards.cpp`).** `doc.artboards` is the list of `curvy.Artboard` in page order, `doc.active_artboard`
+(get and set, not undoable) the one `page_width`, `page_height`, `page_color` and `set_page_size` mean. `doc.add_artboard(x, y, width,
+height, name='')`, `doc.remove_artboard(a)` (`RuntimeError` for the last one) and `doc.reorder_artboards([...])` (`ValueError` unless every
+artboard is named once). An `Artboard` has `name` (the label; `ValueError` for a blank one), `rect` (x, y, width, height), `background`,
+`bleed`, `id` and `node` (key its parameters to animate it). It holds the document guard and its `NodeRef` like `Object`, and raises
+"the artboard no longer exists" once it is deleted or the document was replaced; two are equal when they are the same node. To render
+one that is not active, set the render node's `artboard` string to its node name.
+
+`doc.proxy_renderer` (bool; `SketchDocument::rendererIsProxy` / `setRendererProxy`) swaps the render node between the full Render node and
 the outline-only Proxy Renderer as one undo step, and raises `RuntimeError` when the document has no render node.
 
 ### Sub-transactions: `with doc.transaction(name):`

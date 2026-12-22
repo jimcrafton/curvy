@@ -76,7 +76,7 @@ namespace curvy {
             return std::nullopt;
         }
         const BLPoint at = toDocument(viewPoint);
-        if (at.x < 0.0 || at.y < 0.0 || at.x > double(document_->pageWidth()) || at.y > double(document_->pageHeight())) {
+        if (!document_->onPage(at)) {
             return std::nullopt;   // the artwork is clipped to the page, so what lies beyond it is not drawn and cannot be clicked
         }
         return ShapeGeometry(*artwork).hitAt(float(at.x), float(at.y), tolerancePx / zoom_);
@@ -119,9 +119,16 @@ namespace curvy {
 
     // The page is centred (and pinned near the top when it is taller than the view) until the first pan or zoom by hand.
     void CanvasView::centre(const Rect& client) {
-        const float w = document_->pageWidth() * zoom_, h = document_->pageHeight() * zoom_;
-        panX_ = (client.width() - w) * 0.5f;
-        panY_ = h < client.height() - 40.0f ? (client.height() - h) * 0.5f : 20.0f;
+        const BLRect page = document_->pageRect();
+        const float w = float(page.w) * zoom_, h = float(page.h) * zoom_;
+        panX_ = (client.width() - w) * 0.5f - float(page.x) * zoom_;
+        panY_ = (h < client.height() - 40.0f ? (client.height() - h) * 0.5f : 20.0f) - float(page.y) * zoom_;
+    }
+
+    BLRect CanvasView::pageInView(const Rect& client) const {
+        const BLRect page = document_->pageRect();
+        const double zoom = double(zoom_);
+        return BLRect(double(client.left()) + double(panX_) + page.x * zoom, double(client.top()) + double(panY_) + page.y * zoom, page.w * zoom, page.h * zoom);
     }
 
     SyncReturn CanvasView::handleMouseWheel(View&, const Point& pt, float delta) {
@@ -142,9 +149,8 @@ namespace curvy {
     }
 
     void CanvasView::paintPage(BLContext& ctx, const Rect& client) const {
-        const double w = double(document_->pageWidth()) * double(zoom_), h = double(document_->pageHeight()) * double(zoom_);
-        const double x = double(client.left()) + double(panX_);
-        const double y = double(client.top()) + double(panY_);
+        const BLRect page = pageInView(client);
+        const double x = page.x, y = page.y, w = page.w, h = page.h;
 
         ctx.set_fill_style(BLRgba32(0x40000000u));
         ctx.fill_rect(BLRect(x + 3.0, y + 4.0, w, h));
@@ -189,8 +195,8 @@ namespace curvy {
     }
 
     void CanvasView::paintNoRenderer(BLContext& ctx, const Rect& client) {
-        const double x = double(client.left()) + double(panX_), y = double(client.top()) + double(panY_);
-        const double w = double(document_->pageWidth()) * double(zoom_), h = double(document_->pageHeight()) * double(zoom_);
+        const BLRect page = pageInView(client);
+        const double x = page.x, y = page.y, w = page.w, h = page.h;
         const Theme& theme = Theme::current();
         ctx.save();
         ctx.clip_to_rect(BLRect(double(client.left()), double(client.top()), double(client.width()), double(client.height())));
@@ -206,12 +212,13 @@ namespace curvy {
     }
 
     void CanvasView::paintRenderError(BLContext& ctx, const Rect& client, const std::string& message) const {
-        const double x = double(client.left()) + double(panX_), y = double(client.top()) + double(panY_);
+        const BLRect page = pageInView(client);
+        const double x = page.x, y = page.y;
         const Theme& theme = Theme::current();
         ctx.save();
         ctx.clip_to_rect(BLRect(double(client.left()), double(client.top()), double(client.width()), double(client.height())));
         ctx.set_fill_style(BLRgba32(Theme::argb(theme.bgSurface)));
-        ctx.fill_rect(BLRect(x, y, double(document_->pageWidth()) * double(zoom_), double(document_->pageHeight()) * double(zoom_)));
+        ctx.fill_rect(page);
         drawLabel(ctx, "The render node could not draw:", x + 16.0, y + 28.0, 13.0f, BLRgba32(Theme::argb(theme.textPrimary)));
         drawLabel(ctx, message.substr(0, message.find('\n')), x + 16.0, y + 48.0, 12.0f, BLRgba32(Theme::argb(theme.textMuted)));
         ctx.restore();
@@ -223,12 +230,11 @@ namespace curvy {
         const jitnodes::NodeId id = document_->rendererNode();
         auto* renderer = id != jitnodes::invalidNodeId ? dynamic_cast<jitnodes::RendererNode*>(&document_->network().node(id)) : nullptr;
         if (renderer == nullptr) {
-            if (document_->network().nodeCount() == 0) {
-                // A document with an empty graph has nothing to draw and no reason to complain: the blank page is the page colour. The render node
+            if (document_->graphIsEmpty()) {
+                // A document with only artboards has nothing to draw and no reason to complain: the blank page is the page colour. The render node
                 // is made with the first layer.
-                const double x = double(client.left()) + double(panX_), y = double(client.top()) + double(panY_);
                 ctx.set_fill_style(document_->pageColor().toBLRgba32());
-                ctx.fill_rect(BLRect(x, y, double(document_->pageWidth()) * double(zoom_), double(document_->pageHeight()) * double(zoom_)));
+                ctx.fill_rect(pageInView(client));
                 return;
             }
             paintNoRenderer(ctx, client);

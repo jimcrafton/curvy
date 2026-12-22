@@ -35,11 +35,9 @@ namespace curvy {
             }
         }
 
-        void paintShapes(BLContext& ctx, const jitnodes::Geometry& geo, double pageWidth, double pageHeight, double originX, double originY,
-                         double scale, const ArtworkPainter::EffectMap& effectMap, const std::function<bool(const std::string&)>& dimmed,
-                         const BLBox* visible);
-        void drawSplats(BLContext& ctx, const jitnodes::Geometry& geo, double pageWidth, double pageHeight, double originX, double originY,
-                        double scale);
+        void paintShapes(BLContext& ctx, const jitnodes::Geometry& geo, const BLRect& page, double originX, double originY, double scale,
+                         const ArtworkPainter::EffectMap& effectMap, const std::function<bool(const std::string&)>& dimmed, const BLBox* visible);
+        void drawSplats(BLContext& ctx, const jitnodes::Geometry& geo, const BLRect& page, double originX, double originY, double scale);
 
     }
 
@@ -49,15 +47,14 @@ namespace curvy {
         return effects;
     }
 
-    void ArtworkPainter::paint(BLContext& ctx, const jitnodes::Geometry& geo, double pageWidth, double pageHeight, double originX, double originY,
-                               double scale, const EffectMap& effectMap, const std::function<bool(const std::string&)>& dimmed, const BLBox* visible) {
-        paintShapes(ctx, geo, pageWidth, pageHeight, originX, originY, scale, effectMap, dimmed, visible);
-        drawSplats(ctx, geo, pageWidth, pageHeight, originX, originY, scale);
+    void ArtworkPainter::paint(BLContext& ctx, const jitnodes::Geometry& geo, const BLRect& page, double originX, double originY, double scale,
+                               const EffectMap& effectMap, const std::function<bool(const std::string&)>& dimmed, const BLBox* visible) {
+        paintShapes(ctx, geo, page, originX, originY, scale, effectMap, dimmed, visible);
+        drawSplats(ctx, geo, page, originX, originY, scale);
     }
 
-    void ArtworkPainter::paintSplats(BLContext& ctx, const jitnodes::Geometry& geo, double pageWidth, double pageHeight, double originX,
-                                     double originY, double scale) {
-        drawSplats(ctx, geo, pageWidth, pageHeight, originX, originY, scale);
+    void ArtworkPainter::paintSplats(BLContext& ctx, const jitnodes::Geometry& geo, const BLRect& page, double originX, double originY, double scale) {
+        drawSplats(ctx, geo, page, originX, originY, scale);
     }
 
     bool ArtworkPainter::hasSplats(const jitnodes::Geometry& geo) {
@@ -73,16 +70,20 @@ namespace curvy {
         return pool;
     }
 
-    void drawSplats(BLContext& ctx, const jitnodes::Geometry& geo, double pageWidth, double pageHeight, double originX, double originY,
-                    double scale) {
+    BLRect inPixels(const BLRect& page, double originX, double originY, double scale) {
+        return BLRect(originX + page.x * scale, originY + page.y * scale, page.w * scale, page.h * scale);
+    }
+
+    void drawSplats(BLContext& ctx, const jitnodes::Geometry& geo, const BLRect& page, double originX, double originY, double scale) {
         if (!jitnodes::hasRenderSettings(geo) || geo.findAttrib(jitnodes::AttribClass::point, "radius") == nullptr || !(scale > 0.0)) {
             return;
         }
         // The page's pixels inside the target: the sprites are drawn for those only, so a page zoomed far past the window costs nothing more.
-        const int x0 = int((std::max)(std::floor(originX), 0.0));
-        const int y0 = int((std::max)(std::floor(originY), 0.0));
-        const int x1 = int((std::min)(std::ceil(originX + pageWidth * scale), ctx.target_width()));
-        const int y1 = int((std::min)(std::ceil(originY + pageHeight * scale), ctx.target_height()));
+        const BLRect sheet = inPixels(page, originX, originY, scale);
+        const int x0 = int((std::max)(std::floor(sheet.x), 0.0));
+        const int y0 = int((std::max)(std::floor(sheet.y), 0.0));
+        const int x1 = int((std::min)(std::ceil(sheet.x + sheet.w), ctx.target_width()));
+        const int y1 = int((std::min)(std::ceil(sheet.y + sheet.h), ctx.target_height()));
         if (x1 <= x0 || y1 <= y0) {
             return;
         }
@@ -107,15 +108,14 @@ namespace curvy {
                         std::size_t(sprites.width) * sizeof(std::uint32_t));
         }
         ctx.save();
-        ctx.clip_to_rect(BLRect(originX, originY, pageWidth * scale, pageHeight * scale));
+        ctx.clip_to_rect(sheet);
         ctx.set_comp_op(settings.additive ? BL_COMP_OP_PLUS : BL_COMP_OP_SRC_OVER);
         ctx.blit_image(BLPointI(x0, y0), image);
         ctx.restore();
     }
 
-    void paintShapes(BLContext& ctx, const jitnodes::Geometry& geo, double pageWidth, double pageHeight, double originX, double originY,
-                     double scale, const ArtworkPainter::EffectMap& effectMap, const std::function<bool(const std::string&)>& dimmed,
-                     const BLBox* visible) {
+    void paintShapes(BLContext& ctx, const jitnodes::Geometry& geo, const BLRect& page, double originX, double originY, double scale,
+                     const ArtworkPainter::EffectMap& effectMap, const std::function<bool(const std::string&)>& dimmed, const BLBox* visible) {
         using Effect = ArtworkPainter::Effect;
         if (geo.primitiveCount() == 0 || !geo.hasPointAttrib("x")) {
             return;
@@ -135,7 +135,7 @@ namespace curvy {
         const float* strokeW = column("stroke.width");
         const float* evenOdd = column("fill.evenOdd");
 
-        const double w = pageWidth * scale, h = pageHeight * scale;
+        const BLRect sheet = inPixels(page, originX, originY, scale);
         const auto packed = [](float r, float g, float b, float a) {
             const auto byte = [](float v) { return std::uint32_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
             return BLRgba32((byte(a) << 24) | (byte(r) << 16) | (byte(g) << 8) | byte(b));
@@ -255,14 +255,14 @@ namespace curvy {
             };
 
         ctx.save();
-        ctx.clip_to_rect(BLRect(originX, originY, w, h));
+        ctx.clip_to_rect(sheet);
         if (!anyEffect) {
             for (std::size_t s = 0; s < shapes.size(); ++s) {
                 paintShape(ctx, s);
             }
         } else {
             // Layers are kept inside the page and the target's own pixels; the page is what the clip shows anyway.
-            paintRange(ctx, 0, shapes.size(), 0, BLBox(originX, originY, originX + w, originY + h));
+            paintRange(ctx, 0, shapes.size(), 0, BLBox(sheet.x, sheet.y, sheet.x + sheet.w, sheet.y + sheet.h));
         }
         ctx.restore();
     }

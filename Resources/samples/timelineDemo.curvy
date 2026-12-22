@@ -1,6 +1,6 @@
 {
   format: "curvy",
-  version: 4,
+  version: 5,
   meta: {
     app: "curvy",
     appVersion: "0.1.0",
@@ -9,7 +9,7 @@
   },
   document: {
     name: "Timeline demo",
-    page: { width: 800, height: 600, ppi: 72, colorMode: "rgb", background: [1, 1, 1, 1] },
+    page: { ppi: 72, colorMode: "rgb" },
     units: { length: "px", angle: "deg" },
     palettes: {
       active: 0,
@@ -44,7 +44,7 @@
     display: 2,
     nodes: [
       { id: 1, type: "merge", name: "layers", uid: 1, tags: ["document:merge"], inputs: [3, 4, 5, 6, 0] },
-      { id: 2, type: "curvyRender", name: "render", uid: 2, tags: ["document:render"], floats: { pageHeight: 600, pageWidth: 800 }, inputs: [1] },
+      { id: 2, type: "curvyRender", name: "render", uid: 2, tags: ["document:render"], inputs: [1] },
       {
         id: 3,
         type: "curvyObject",
@@ -359,7 +359,8 @@
             }
           ]
         }
-      }
+      },
+      { id: 7, type: "curvyArtboard", name: "Artboard_1", uid: 65, tags: ["label:Artboard 1", "order:1"], floats: { height: 600, width: 800 } }
     ]
   }
 }

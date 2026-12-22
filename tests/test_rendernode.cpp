@@ -41,7 +41,7 @@ namespace {
             BLContext ctx(image);
             ctx.clear_all();
             ctx.fill_rect(BLRect(0.0, 0.0, double(document_.pageWidth()), double(document_.pageHeight())), document_.pageColor().toBLRgba32());
-            curvy::ArtworkPainter::paint(ctx, *document_.artwork(), double(document_.pageWidth()), double(document_.pageHeight()), 0.0, 0.0, 1.0,
+            curvy::ArtworkPainter::paint(ctx, *document_.artwork(), document_.pageRect(), 0.0, 0.0, 1.0,
                                          curvy::ArtworkPainter::effectsOf(document_.network()));
             ctx.end();
             jitnodes::Image out;
@@ -78,14 +78,15 @@ TEST_F(RenderNodeTest, theDocumentsRenderNodeIsAnImageNodeAndTheArtworkIsWhatIsW
     EXPECT_EQ(artwork->shapes().size(), 2u);
 }
 
-TEST_F(RenderNodeTest, thePageIsParametersOfTheNodeAndTheBackgroundColourIsOneOfThem) {
-    jitnodes::Node& node = renderNode();
-    EXPECT_FLOAT_EQ(node.getFloat("pageWidth"), 120.0f);
-    EXPECT_FLOAT_EQ(node.getFloat("pageHeight"), 80.0f);
+TEST_F(RenderNodeTest, thePageIsParametersOfTheActiveArtboardAndTheRenderNodeFollowsThem) {
+    jitnodes::Node& node = document_.node(document_.activeArtboard());
+    EXPECT_FALSE(renderNode().hasFloat("pageWidth"));
+    EXPECT_FLOAT_EQ(node.getFloat("width"), 120.0f);
+    EXPECT_FLOAT_EQ(node.getFloat("height"), 80.0f);
     EXPECT_FLOAT_EQ(node.getFloat("bgAlpha"), 1.0f);
 
     document_.setPageSize(60.0f, 30.0f);
-    EXPECT_FLOAT_EQ(node.getFloat("pageWidth"), 60.0f);
+    EXPECT_FLOAT_EQ(node.getFloat("width"), 60.0f);
     EXPECT_FLOAT_EQ(document_.pageHeight(), 30.0f);
     const jitnodes::Image shrunk = render();
     EXPECT_EQ(shrunk.width, 60);
@@ -96,8 +97,9 @@ TEST_F(RenderNodeTest, thePageIsParametersOfTheNodeAndTheBackgroundColourIsOneOf
     EXPECT_FLOAT_EQ(node.getFloat("bgR"), 0.0f);
     EXPECT_EQ(at(render(), 1, 1) & 0xFFFFFFu, 0x00FF00u);
 
-    node.setFloat("pageWidth", 200.0f);   // editing the node's own parameter is editing the page
+    node.setFloat("width", 200.0f);   // editing the node's own parameter is editing the page
     EXPECT_FLOAT_EQ(document_.pageWidth(), 200.0f);
+    EXPECT_EQ(render().width, 200);
 }
 
 TEST_F(RenderNodeTest, aTransparentBackgroundKeepsRealAlpha) {
@@ -186,8 +188,6 @@ TEST_F(RenderNodeTest, theProxyRendererDrawsOnlyHairlineOutlinesOnTheSamePage) {
     document_.network().replaceNode(full, std::move(proxy));
     EXPECT_EQ(document_.network().node(full).typeName(), std::string(curvy::proxyRenderNodeType));
     EXPECT_EQ(document_.network().node(full).outputType(), jitnodes::PortType::image);
-    document_.network().node(full).setFloat("pageWidth", 120.0f);
-    document_.network().node(full).setFloat("pageHeight", 80.0f);
 
     const jitnodes::Image drawn = render();
     ASSERT_EQ(drawn.width, 120);
@@ -275,7 +275,7 @@ TEST_F(RenderNodeTest, withNoRenderNodeNothingIsDrawnAndThereIsNoArtwork) {
     EXPECT_EQ(document_.artwork(), nullptr);
 }
 
-TEST_F(RenderNodeTest, thePageSurvivesSavingAndOpeningAndAFileWithoutTheParametersGetsThemFromItsHeader) {
+TEST_F(RenderNodeTest, thePageSurvivesSavingAndOpening) {
     document_.setPageSize(150.0f, 90.0f);
     document_.setPageColor(newui::Color(0.25f, 0.5f, 0.75f, 1.0f));
     const std::string path = (std::filesystem::temp_directory_path() / "curvyRenderNodePage.curvy").string();
@@ -287,7 +287,6 @@ TEST_F(RenderNodeTest, thePageSurvivesSavingAndOpeningAndAFileWithoutTheParamete
     EXPECT_FLOAT_EQ(loaded.pageWidth(), 150.0f);
     EXPECT_FLOAT_EQ(loaded.pageHeight(), 90.0f);
     EXPECT_NEAR(loaded.pageColor().g, 0.5f, 1e-6f);
-    const jitnodes::Node& node = loaded.network().node(curvy::objecttree::rootRenderOf(loaded.network()));
-    EXPECT_FLOAT_EQ(node.getFloat("pageWidth"), 150.0f);
+    EXPECT_EQ(loaded.artboards().size(), 1u);
     std::filesystem::remove(path);
 }

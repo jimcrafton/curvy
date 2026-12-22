@@ -50,7 +50,7 @@ class TopBar(KeyboardCase):
         lines = self.lines("viewButton")
         self.under()
         self.escape_closes_the_menu()
-        self.assertEqual(["Toolbox", "Graph", "Timeline"], list(lines))
+        self.assertEqual(["Draw workspace", "Animate workspace", "Toolbox", "Graph", "Timeline"], list(lines))
         self.assertFalse(lines["Graph"])
         self.toggle_graph()
         self.app.wait_until(self.graph_shown, "the graph to show")

@@ -19,6 +19,15 @@ namespace curvy {
         return label.has_value() && !label->empty() ? *label : node.name();
     }
 
+    std::string trimmedLabel(const std::string& label) {
+        const std::size_t first = label.find_first_not_of(" \t");
+        const std::string text = first == std::string::npos ? std::string() : label.substr(first, label.find_last_not_of(" \t") - first + 1);
+        if (text.empty()) {
+            throw std::runtime_error("a name cannot be empty");
+        }
+        return text;
+    }
+
     std::string identifierOf(const std::string& label) {
         std::string name;
         bool gap = false;

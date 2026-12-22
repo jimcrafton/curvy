@@ -467,8 +467,7 @@ namespace curvy {
             return;
         }
         const BLPoint world = context_.canvas.toDocument(at);
-        const bool onPage = world.x >= 0.0 && world.y >= 0.0 && world.x <= double(document.pageWidth()) && world.y <= double(document.pageHeight());
-        showContext(onPage ? "page" : "workspace", at, byPress);
+        showContext(document.onPage(world) ? "page" : "workspace", at, byPress);
     }
 
     void RingsController::handleKey(std::uint32_t vk, bool shift, const std::function<void()>& refocus) {

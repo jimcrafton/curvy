@@ -22,7 +22,7 @@ namespace {
             BLImage image(200, 100, BL_FORMAT_PRGB32);
             BLContext ctx(image);
             ctx.fill_all(BLRgba32(0xFFFFFFFFu));
-            curvy::ArtworkPainter::paint(ctx, *document_.artwork(), double(document_.pageWidth()), double(document_.pageHeight()), 0.0, 0.0, 1.0,
+            curvy::ArtworkPainter::paint(ctx, *document_.artwork(), document_.pageRect(), 0.0, 0.0, 1.0,
                                          curvy::ArtworkPainter::effectsOf(document_.network()), {}, visible);
             ctx.end();
             BLImageData data;

@@ -19,6 +19,8 @@ namespace curvy {
 
     // The label a node shows (Outline, graph view, timeline, hints): its label tag, else its name. Expressions use the name.
     std::string objectLabel(const jitnodes::Node& node);
+    // `label` without the spaces around it; std::runtime_error when nothing is left.
+    std::string trimmedLabel(const std::string& label);
     // A node name for `label`: letters, digits and underscores (every other run of characters one underscore, ends trimmed), not starting
     // with a digit (an underscore goes first); "object" when nothing is left. "Rectangle 1" -> "Rectangle_1".
     std::string identifierOf(const std::string& label);

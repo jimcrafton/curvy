@@ -4,9 +4,11 @@ Phase 1 of `docs/animation-plan.md`. The model follows Houdini: one node says ho
 
 ## Nodes
 
-- **Render node** (`curvyRender`, `include/curvy/document/rendernode.h`): the page (size, background) and `outputScale`, the pixels per point of a
-  render to disk. The canvas sets a view on the node and ignores `outputScale`; a node with no view (the copy a render works on) draws the
-  whole page at `outputScale`. Whatever is wired in is drawn, so a document switched to the Proxy Renderer renders outlines.
+- **Render node** (`curvyRender`, `include/curvy/document/rendernode.h`): `outputScale`, the pixels per point of a render to
+  disk, and `artboard`, the node name of the artboard to render (empty: the active one; a name that is not there stops the render with a
+  message). The canvas sets a view on the node, ignores both and shows the active artboard; a node with no view (the copy a render works on)
+  draws the whole artboard at `outputScale`. The artboard's x and y may be keyed (a camera move); a keyed width or height changes the
+  size of the pictures from frame to frame. Whatever is wired in is drawn, so a document switched to the Proxy Renderer renders outlines.
 - **Image output** (jitnodes `imageOut`, `3rdparty/jitnodes/include/jitnodes/graph/imageOut.h`), wired from the render node:
   - `path`: `$F` is the frame, `$F4` the frame padded to 4 digits (`render/shot.$F4.exr`).
   - `format`: `auto` (from the extension), `exr` or `png`.

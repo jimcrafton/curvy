@@ -54,8 +54,20 @@ namespace curvy {
         return target.hasTag(rootRenderTag) ? "the input of the document's render is fixed" : std::string();
     }
 
+    std::string SketchDocument::refuseGraphRemoval(const std::vector<NodeRef>& nodes) const {
+        const std::vector<NodeRef> all = artboards();
+        const bool some = std::any_of(nodes.begin(), nodes.end(), [&](const NodeRef& ref) { return std::find(all.begin(), all.end(), ref) != all.end(); });
+        const bool every = std::all_of(all.begin(), all.end(), [&](const NodeRef& ref) { return std::find(nodes.begin(), nodes.end(), ref) != nodes.end(); });
+        if (some && every) {
+            return "a document keeps at least one artboard";
+        }
+        return GraphDocument::refuseGraphRemoval(nodes);
+    }
+
     std::string SketchDocument::refuseGraphAdd(std::uint32_t scope, const std::string& type) const {
-        (void)type;
+        if (scope != 0 && type == artboardNodeType) {
+            return "an artboard belongs in the document's own graph, not inside a layer, a group or a shape";
+        }
         for (NodeRef owner = parentOfScope(scope); owner.valid(); owner = parentOfScope(owner.scope)) {
             const jitnodes::Node& subnet = node(owner);
             if (dynamic_cast<const ObjectNode*>(&subnet) != nullptr && subnet.getFloat("locked") >= 0.5f) {
@@ -155,6 +167,9 @@ namespace curvy {
         }
         for (const NodeId id : members) {
             const jitnodes::Node& member = net.node(id);
+            if (member.typeName() == artboardNodeType) {
+                throw std::runtime_error("an artboard cannot be put in a group");
+            }
             if (NodeUsers::isStructural(member) || objecttree::asContainer(member) != nullptr) {
                 throw std::runtime_error("layers, groups and their merge cannot be put in a group this way");
             }

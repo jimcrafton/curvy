@@ -352,7 +352,7 @@ namespace curvy {
             for (const CopiedItem& item : copied.items) {
                 const bool layer = item.kind == "layer";
                 jitnodes::Network& net = layer ? network() : owner->network();
-                const jitnodes::NodeId merge = layer ? ensureRootMergeWithPage() : owner->mergeId();
+                const jitnodes::NodeId merge = layer ? objecttree::ensureRootMerge(net) : owner->mergeId();
                 const std::uint32_t scope = layer ? 0 : scopeOfSubnet(parent);
                 const std::vector<jitnodes::NodeId> added = jitnodes::pasteNodes(net, item.clips);
                 for (const jitnodes::NodeId id : added) {

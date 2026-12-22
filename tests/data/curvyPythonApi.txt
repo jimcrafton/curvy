@@ -1,4 +1,27 @@
 module curvy
+class curvy.Artboard(pybind11_builtins.pybind11_object)
+    | A named rectangle of the document that a render or an export shows. Edits are undo steps of the document.
+  curvy.Artboard.__eq__: instancemethod
+    | __eq__(self: curvy.Artboard, other: object) -> bool
+  curvy.Artboard.__hash__: instancemethod
+    | __hash__(self: curvy.Artboard) -> int
+  curvy.Artboard.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.Artboard.__repr__: instancemethod
+    | __repr__(self: curvy.Artboard) -> str
+  curvy.Artboard._pybind11_conduit_v1_: instancemethod
+  curvy.Artboard.background: property(get/set)
+    | (r, g, b, a) in 0..1; alpha 0 is transparent.
+  curvy.Artboard.bleed: property(get/set)
+    | The bleed around it in points, 0 or more.
+  curvy.Artboard.id: property(get)
+    | (arg0: curvy.Artboard) -> int
+  curvy.Artboard.name: property(get/set)
+    | What people see ('Artboard 1'). Its node is named after it, made into an identifier.
+  curvy.Artboard.node: property(get)
+    | Its node in the root graph, as a jitnodes node: key its x, y, width, height, bgR, bgG, bgB, bgAlpha and bleed to animate it.
+  curvy.Artboard.rect: property(get/set)
+    | (x, y, width, height) in document points at the current time; the size is made at least 1 by 1.
 class curvy.Assets(pybind11_builtins.pybind11_object)
     | doc.assets: update_instances and unlock as undo steps of the document.
   curvy.Assets.__init__: wrapper_descriptor
@@ -57,6 +80,8 @@ class curvy.Document(pybind11_builtins.pybind11_object)
   curvy.Document._pybind11_conduit_v1_: instancemethod
   curvy.Document.active_anim_layer: property(get/set)
     | The id of the layer keys and edits go into, 0 the base; set it by id or name (None or 'Base' for the base). One undo step. Edits the layer cannot take (locked, muted, weight 0, a mode that cannot reach the value, a layer above animating the parameter too) raise RuntimeError with the reason and change nothing.
+  curvy.Document.active_artboard: property(get/set)
+    | The artboard that page_width, page_height, page_color and set_page_size mean, and that is rendered. Not undoable.
   curvy.Document.active_palette: property(get/set)
     | (*args, **kwargs) -> object
   curvy.Document.add_anim_layer: instancemethod
@@ -71,6 +96,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | add_anim_layer_above(self: curvy.Document, layer: object, name: str = 'Layer') -> int
     | 
     | Adds a layer directly above `layer` (id or name; None or 'Base' for the bottom) and makes it the active layer, as the Anim Layers panel's + does; returns its id. One undo step.
+  curvy.Document.add_artboard: instancemethod
+    | add_artboard(*args, **kwargs) -> object
+    | 
+    | add_artboard(self: curvy.Document, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex, width: typing.SupportsFloat | typing.SupportsIndex, height: typing.SupportsFloat | typing.SupportsIndex, name: str = '') -> curvy.Artboard
+    | 
+    | Adds a white artboard after the others and returns it; without a name it is 'Artboard <n>'. The active one stays.
   curvy.Document.add_guide: instancemethod
     | add_guide(*args, **kwargs) -> object
     | 
@@ -135,6 +166,8 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | arrange(self: curvy.Document, items: collections.abc.Iterable, how: str) -> tuple[int, int]
     | 
     | Moves shapes, groups or layers within their own layer or group as the Arrange commands do: how is 'front', 'forward', 'backward' or 'back'. One undo step; locked ones are left. Returns (moved, skipped).
+  curvy.Document.artboards: property(get)
+    | The document's artboards, in page order; there is always at least one.
   curvy.Document.artwork: instancemethod
     | artwork(*args, **kwargs) -> object
     | 
@@ -479,6 +512,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | remove_anim_layer(self: curvy.Document, layer: object) -> None
     | 
     | Removes the layer (id or name) and every parameter's animation on it. One undo step.
+  curvy.Document.remove_artboard: instancemethod
+    | remove_artboard(*args, **kwargs) -> object
+    | 
+    | remove_artboard(self: curvy.Document, artboard: curvy.Artboard) -> None
+    | 
+    | Deletes the artboard, not the artwork on it. Raises for the last one.
   curvy.Document.remove_guide: instancemethod
     | remove_guide(*args, **kwargs) -> object
     | 
@@ -543,6 +582,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | render_output(self: curvy.Document, node: object = None, *, path: str | None = None, start: typing.SupportsInt | typing.SupportsIndex | None = None, end: typing.SupportsInt | typing.SupportsIndex | None = None, step: typing.SupportsInt | typing.SupportsIndex | None = None) -> list[str]
     | 
     | Renders the output node's frames (start..end every step) to its path from a copy of the graph, so the time and the document stay as they are; returns the paths written. path/start/end/step, when given, replace the node's own for this render only (the node is not changed). Blocks until done. Not an undo step.
+  curvy.Document.reorder_artboards: instancemethod
+    | reorder_artboards(*args, **kwargs) -> object
+    | 
+    | reorder_artboards(self: curvy.Document, order: collections.abc.Sequence[curvy.Artboard]) -> None
+    | 
+    | Sets the page order; `order` names every artboard once.
   curvy.Document.reorder_items: instancemethod
     | reorder_items(*args, **kwargs) -> object
     | 

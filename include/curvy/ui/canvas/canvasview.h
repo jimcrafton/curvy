@@ -146,6 +146,8 @@ namespace curvy {
         newui::SyncReturn handleKeyDown(newui::View& sender, std::uint32_t keyMask, int keyChar, int repeatCount, std::uint32_t vkCode);
 
         void centre(const newui::Rect& client);
+        // The active artboard in view pixels.
+        BLRect pageInView(const newui::Rect& client) const;
         newui::SyncReturn handleMouseWheel(newui::View& sender, const newui::Point& pt, float delta);
 
         SketchDocument* document_ = nullptr;

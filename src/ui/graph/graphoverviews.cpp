@@ -58,8 +58,9 @@ namespace curvy {
         GraphView* graph = this->graph();
         SketchDocument* document = graph != nullptr ? graph->sketchDocument() : nullptr;
         const Rect client = getClientBounds();
-        if (document != nullptr && document->pageWidth() > 0.0f && document->pageHeight() > 0.0f) {
-            const double pageW = double(document->pageWidth()), pageH = double(document->pageHeight());
+        if (document != nullptr && document->activeArtboard().valid()) {
+            const Artboard artboard = document->artboard(document->activeArtboard());
+            const double pageW = artboard.rect.w, pageH = artboard.rect.h;
             const double scale = (std::min)((double(client.width()) - 2.0 * kMargin) / pageW, (double(client.height()) - 2.0 * kMargin) / pageH);
             if (scale > 0.0) {
                 const double x = double(client.left()) + (double(client.width()) - pageW * scale) * 0.5;
@@ -81,9 +82,9 @@ namespace curvy {
                     }
                     const jitnodes::GeometryHandle artwork = document->artwork();
                     if (picture_.is_empty() || pictureGeometry_ != std::shared_ptr<const void>(artwork) || pictureScale_ != scale ||
-                        pictureRevision_ != renderer->revision()) {
+                        pictureRevision_ != renderer->revision() || pictureArtboard_ != artboard) {
                         jitnodes::RenderView view;
-                        view.transform = jitnodes::Matrix2D::scaling(scale);
+                        view.transform = jitnodes::Matrix2D::translation(-artboard.rect.x, -artboard.rect.y).then(jitnodes::Matrix2D::scaling(scale));
                         view.width = int(std::ceil(pageW * scale)) + 1;
                         view.height = int(std::ceil(pageH * scale)) + 1;
                         try {
@@ -94,6 +95,7 @@ namespace curvy {
                         pictureGeometry_ = artwork;
                         pictureScale_ = scale;
                         pictureRevision_ = renderer->revision();
+                        pictureArtboard_ = artboard;
                     }
                     if (!picture_.is_empty()) {
                         ctx.save();

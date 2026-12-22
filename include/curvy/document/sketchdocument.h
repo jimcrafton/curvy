@@ -3,6 +3,7 @@
 #include "curvy/base/backgroundtask.h"
 #include "curvy/base/colorspace.h"
 #include "curvy/base/framerange.h"
+#include "curvy/document/artboardnode.h"
 #include "curvy/document/documentmetadata.h"
 #include "curvy/document/graphdocument.h"
 #include "curvy/document/guides.h"
@@ -29,28 +30,55 @@ namespace curvy {
     struct ScrubEntry;
     class SelectionModel;
 
-    // The format version a .curvy file is written in (4: a layer's or group's transform is the subnet's own).
-    inline constexpr int kCurvyFileVersion = 4;
+    // The format version a .curvy file is written in (5: the page is an artboard, a node of the graph).
+    inline constexpr int kCurvyFileVersion = 5;
 
     // The generator types addShape makes, and the name a person sees for each ("Rectangle"); shapeTitle is empty for another type.
     const std::vector<std::string>& shapeTypes();
     std::string shapeTitle(const std::string& type);
 
-    // A vector document: the graph of GraphDocument (its layers, groups and objects are nodes) plus one page (no artboards), the colour
-    // mode, units, palettes and the trace layer.
+    // A vector document: the graph of GraphDocument (its layers, groups, objects and artboards are nodes) plus the colour mode, units,
+    // palettes and the trace layer.
     // @reflect ignore=true
     class SketchDocument : public GraphDocument {
     public:
-        SketchDocument() = default;
+        SketchDocument();
 
-        // The page size in points (1/72 in) and the pixel density used when exporting or previewing.
-        // The page is a setting of the document's render node (pageWidth, pageHeight and the background colour), so the picture it renders matches
-        // the page and the node's own parameters edit it. A document that has no render node yet (no layer was added) keeps the values itself and
-        // gives them to the node when it is made.
-        float pageWidth() const;
-        float pageHeight() const;
+        // ---- Artboards ----
+        // docs/artboards-plan.md EX-20. An artboard is a node of the root graph (ArtboardNode): a named rectangle, background and bleed that a
+        // render or an export shows of the shared artwork. A document has at least one; its parameters are keyed and driven like any node's.
+        // Each change below is one undo step. A node that is not an artboard throws std::runtime_error, and so does a locked document.
+        // The artboards in page order.
+        std::vector<NodeRef> artboards() const;
+        // The artboard's values at the current time.
+        Artboard artboard(const NodeRef& node) const;
+        // Adds one after the others, white and without bleed; an empty name gives "Artboard <n>". The size is made at least 1 x 1 point.
+        // The active artboard stays.
+        NodeRef addArtboard(const BLRect& rect, const std::string& name = std::string());
+        // Refused (std::runtime_error) for the last artboard. When it was the active one, the first becomes active.
+        void removeArtboard(const NodeRef& node);
+        // What people see is objectLabel(); the node is named after it as renameObject does. Refused for a blank name.
+        void renameArtboard(const NodeRef& node, const std::string& name);
+        // The page order; `order` must name every artboard once.
+        void reorderArtboards(const std::vector<NodeRef>& order);
+        // These three write the values that differ as any parameter edit (writeGraphFloat): a keyed one gets a key at the current time.
+        void setArtboardRect(const NodeRef& node, const BLRect& rect);
+        void setArtboardBackground(const NodeRef& node, const newui::Color& color);
+        void setArtboardBleed(const NodeRef& node, double bleed);
+        // The artboard "the page" means everywhere. Kept with the view: saved, but no undo step and not a modification.
+        NodeRef activeArtboard() const;
+        void setActiveArtboard(const NodeRef& node);
+        // True when the root graph holds nothing but artboards: no layer, no render node.
+        bool graphIsEmpty() const;
+
+        // The page is the active artboard at the current time, in points (1/72 in); ppi is the pixel density used when exporting or previewing.
+        BLRect pageRect() const { return page().rect; }
+        float pageWidth() const { return float(page().rect.w); }
+        float pageHeight() const { return float(page().rect.h); }
+        // Whether a document point lies on the page, its edges included.
+        bool onPage(const BLPoint& at) const { return page().contains(at); }
         float ppi() const { return ppi_; }
-        // Sizes are made at least 1 point. One undo step when the render node holds the page.
+        // Resizes the active artboard, its top-left stays. Sizes are made at least 1 point. One undo step.
         void setPageSize(float width, float height);
         void setPpi(float ppi);
 
@@ -61,7 +89,7 @@ namespace curvy {
         void setUnits(const DocumentUnits& units);
 
         // The page's fill: opaque white by default. A color with alpha 0 is a transparent page, drawn as a checkerboard.
-        newui::Color pageColor() const;
+        newui::Color pageColor() const { return page().background; }
         void setPageColor(const newui::Color& color);
         bool pageTransparent() const { return pageColor().a <= 0.0f; }
 
@@ -755,14 +783,18 @@ namespace curvy {
         // The nodes that hold a layer, a group and the document together (a layer's or group's own transform and merge, the root merge and the
         // render node) cannot be deleted, and the transform's and the render node's input is fixed. Wiring into a merge stays free: that is how shapes join.
         std::string refuseGraphEdit(const NodeRef& node, bool removing) const override;
+        // Also refuses a removal that would leave no artboard.
+        std::string refuseGraphRemoval(const std::vector<NodeRef>& nodes) const override;
         std::string refuseGraphCopy(const NodeRef& node) const override;
-        // Nothing is added inside a locked layer, group or shape object, or one inside a locked one.
+        // Hands the render nodes the active artboard before anything draws.
+        void graphChanged() override;
+        // Nothing is added inside a locked layer, group or shape object, or one inside a locked one, and an artboard only at the root.
         std::string refuseGraphAdd(std::uint32_t scope, const std::string& type) const override;
         // AN-22: a `transform` added inside a shape object is named after the shape, "<shape>_xform" (then _xform2 ...).
         std::string defaultNodeName(std::uint32_t scope, const std::string& type) const override;
         // The tags that mark layers, groups and the document's own nodes cannot be added to or taken off a node: the document finds them by tag.
         std::string refuseTagEdit(const NodeRef& node, const std::vector<std::string>& tags) const override;
-        // The .curvy file (format version 3): meta, then the page and other non-node information, the optional view, then the node graph.
+        // The .curvy file (docs/native-format.md): meta, then the page setup and other non-node information, the optional view, then the node graph.
         bool readFromFile(const std::string& path) override;
         bool writeToFile(const std::string& path) override;
 
@@ -899,20 +931,19 @@ namespace curvy {
         TaskProgress* taskProgress_ = nullptr;
         std::string lastError_;
 
-        // Copies the page held in the members to the render node (a new node, or after a file load).
-        void pushPageToRenderer();
-        // objecttree::ensureRootMerge, and when it had to make the render node, gives the node the page the members hold.
-        jitnodes::NodeId ensureRootMergeWithPage();
-        const jitnodes::Node* pageRenderNode() const;
-        mutable jitnodes::NodeId pageRenderId_ = jitnodes::invalidNodeId;
+        // The active artboard's values; the default page for a graph without artboards (one loaded with graphFromText).
+        Artboard page() const;
+        void requireArtboard(const NodeRef& node) const;
+        // setGraphFloats when there is something to write.
+        void editArtboard(const NodeRef& node, const std::map<std::string, float>& values, const std::string& description);
+        // Gives a graph without artboards its page, as one undo step.
+        void addPage(const BLRect& rect, const newui::Color& color, const std::string& description);
+        mutable jitnodes::NodeId activeArtboard_ = jitnodes::invalidNodeId;   // activeArtboard() picks the first when it is gone
 
         std::string name_ = "Untitled";
-        float pageWidth_ = 612.0f;
-        float pageHeight_ = 792.0f;
         float ppi_ = 72.0f;
         DocumentUnits units_;
         ColorSpace colorMode_ = ColorSpace::RGB;
-        newui::Color pageColor_{1.0f, 1.0f, 1.0f, 1.0f};
         std::vector<Palette> palettes_ = {makeDefaultPalette()};
         std::size_t activePalette_ = 0;
         std::vector<Swatch> recent_;

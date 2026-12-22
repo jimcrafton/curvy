@@ -141,14 +141,14 @@ namespace curvy {
     }
 
     BLImage renderPageSnapshot(SketchDocument& document, int side) {
-        const double width = document.pageWidth();
-        const double height = document.pageHeight();
+        const BLRect sheet = document.pageRect();
+        const double width = sheet.w, height = sheet.h;
         if (!(width > 0.0) || !(height > 0.0) || side <= 0) {
             return BLImage();
         }
         const double scale = double(side) / (std::max)(width, height);
         jitnodes::RenderView view;
-        view.transform = jitnodes::Matrix2D::scaling(scale);
+        view.transform = jitnodes::Matrix2D::translation(-sheet.x, -sheet.y).then(jitnodes::Matrix2D::scaling(scale));
         view.width = (std::max)(1, int(std::lround(width * scale)));
         view.height = (std::max)(1, int(std::lround(height * scale)));
         const jitnodes::NodeId id = document.rendererNode();

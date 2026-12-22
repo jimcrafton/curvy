@@ -33,16 +33,14 @@ namespace curvy {
         // The effects of every object in `root` and the subnets inside it.
         static EffectMap effectsOf(const jitnodes::Network& root);
 
-        // Draws `geometry` with the page's top-left at (originX, originY) and `scale` pixels per point, clipped to the page (`pageWidth` x
-        // `pageHeight` points). `dimmed` (optional) names the shapes drawn faded, by key. `visible` (optional, in the page origin's pixel space)
-        // skips the shapes that lie wholly outside it.
-        static void paint(BLContext& ctx, const jitnodes::Geometry& geometry, double pageWidth, double pageHeight, double originX, double originY,
-                          double scale, const EffectMap& effects, const std::function<bool(const std::string&)>& dimmed = {},
-                          const BLBox* visible = nullptr);
+        // Draws `geometry` with the document's origin (point 0, 0) at pixel (originX, originY) and `scale` pixels per point, clipped to `page`
+        // (a rectangle of the document, in points: an artboard's). `dimmed` (optional) names the shapes drawn faded, by key. `visible`
+        // (optional, in the target's pixels) skips the shapes that lie wholly outside it.
+        static void paint(BLContext& ctx, const jitnodes::Geometry& geometry, const BLRect& page, double originX, double originY, double scale,
+                          const EffectMap& effects, const std::function<bool(const std::string&)>& dimmed = {}, const BLBox* visible = nullptr);
         // The splats alone (what paint() draws over the shapes), as paint() places them; nothing when the geometry has none. A writer draws
         // them into a picture this way.
-        static void paintSplats(BLContext& ctx, const jitnodes::Geometry& geometry, double pageWidth, double pageHeight, double originX,
-                                double originY, double scale);
+        static void paintSplats(BLContext& ctx, const jitnodes::Geometry& geometry, const BLRect& page, double originX, double originY, double scale);
         // True when `geometry` has splats paintSplats would draw.
         static bool hasSplats(const jitnodes::Geometry& geometry);
     };

@@ -1,6 +1,7 @@
 #include "curvy/document/graphdocument.h"
 
 #include "curvy/document/appearancenode.h"
+#include "curvy/document/artboardnode.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/rendernode.h"
 #include "curvy/document/swatchpalettes.h"
@@ -21,6 +22,7 @@ namespace curvy {
         registerObjectNodes();
         registerAppearanceNodes();
         registerRenderNode();
+        registerArtboardNode();
     }
 
     void GraphDocument::graphChanged() {
@@ -1132,6 +1134,11 @@ namespace curvy {
         if (clips.empty()) {
             return {};
         }
+        for (const jitnodes::NodeClip& clip : clips) {
+            if (const std::string why = refuseGraphAdd(scope, clip.type); !why.empty()) {
+                throw std::runtime_error(why);
+            }
+        }
         jitnodes::Network& network = networkOf(scope);
         const jitnodes::GraphSnapshot before = snapshotGraph();
         const std::vector<jitnodes::NodeId> added = jitnodes::pasteNodes(network, clips);
@@ -1147,11 +1154,20 @@ namespace curvy {
         return refs;
     }
 
+    std::string GraphDocument::refuseGraphRemoval(const std::vector<NodeRef>& nodes) const {
+        for (const NodeRef& ref : nodes) {
+            if (std::string why = refuseGraphEdit(ref, true); !why.empty()) {
+                return why;
+            }
+        }
+        return {};
+    }
+
     void GraphDocument::removeGraphNode(const NodeRef& ref) {
         if (!hasNode(ref)) {
             throw std::runtime_error("no such node");
         }
-        if (const std::string why = refuseGraphEdit(ref, true); !why.empty()) {
+        if (const std::string why = refuseGraphRemoval({ref}); !why.empty()) {
             throw std::runtime_error(why);
         }
         beforeRemove(*this, {ref});
@@ -1168,12 +1184,12 @@ namespace curvy {
             if (!hasNode(ref)) {
                 throw std::runtime_error("no such node");
             }
-            if (const std::string why = refuseGraphEdit(ref, true); !why.empty()) {
-                throw std::runtime_error(why);
-            }
         }
         if (refs.empty()) {
             return;
+        }
+        if (const std::string why = refuseGraphRemoval(refs); !why.empty()) {
+            throw std::runtime_error(why);
         }
         beforeRemove(*this, refs);
         const jitnodes::GraphSnapshot before = snapshotGraph();
@@ -1580,11 +1596,6 @@ namespace curvy {
             return false;
         }
         return true;
-    }
-
-    void GraphDocument::clearGraph() {
-        network_->clear();
-        onGraphChanged(*this);
     }
 
 }

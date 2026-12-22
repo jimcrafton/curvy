@@ -1,6 +1,6 @@
 {
   format: "curvy",
-  version: 4,
+  version: 5,
   meta: {
     app: "curvy",
     appVersion: "0.1.0",
@@ -9,7 +9,7 @@
   },
   document: {
     name: "dnaWave",
-    page: { width: 1400, height: 778, ppi: 72, colorMode: "rgb", background: [0, 0, 0, 1] },
+    page: { ppi: 72, colorMode: "rgb" },
     units: { length: "px", angle: "deg" },
     palettes: {
       active: 0,
@@ -43,7 +43,7 @@
     display: 2,
     nodes: [
       { id: 1, type: "merge", name: "layers", uid: 1, tags: ["document:merge"], inputs: [3, 0] },
-      { id: 2, type: "curvyRender", name: "render", uid: 2, tags: ["document:render"], floats: { bgB: 0, bgG: 0, bgR: 0, pageHeight: 778, pageWidth: 1400 }, inputs: [1] },
+      { id: 2, type: "curvyRender", name: "render", uid: 2, tags: ["document:render"], inputs: [1] },
       {
         id: 3,
         type: "curvyObject",
@@ -99,7 +99,8 @@
             }
           ]
         }
-      }
+      },
+      { id: 4, type: "curvyArtboard", name: "Artboard_1", uid: 64, tags: ["label:Artboard 1", "order:1"], floats: { bgB: 0, bgG: 0, bgR: 0, height: 778, width: 1400 } }
     ]
   }
 }

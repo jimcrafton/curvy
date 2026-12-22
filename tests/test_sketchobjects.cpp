@@ -83,13 +83,13 @@ TEST_F(SketchObjectsTest, layersGetNumberedNamesAndStackInOrder) {
 
 TEST_F(SketchObjectsTest, addingIsOneUndoStepAndUndoRemovesTheRootMergeAndRenderToo) {
     document_.addLayer();
-    EXPECT_EQ(document_.network().nodeCount(), 3u);
+    EXPECT_EQ(document_.network().nodeCount(), 4u) << "the artboard, the merge, the render node and the layer";
     const jitnodes::NodeId render = curvy::objecttree::rootRenderOf(document_.network());
     ASSERT_NE(render, jitnodes::invalidNodeId);
     EXPECT_EQ(document_.network().displayNode(), render);
     EXPECT_EQ(document_.network().inputOf(render, 0), curvy::objecttree::rootMergeOf(document_.network()));
     document_.undoStack().undo();
-    EXPECT_EQ(document_.network().nodeCount(), 0u);
+    EXPECT_TRUE(document_.graphIsEmpty());
     document_.undoStack().redo();
     EXPECT_EQ(document_.childrenOf().size(), 1u);
 }
@@ -154,7 +154,7 @@ TEST_F(SketchObjectsTest, theSampleLayersAreBuiltAsOneStep) {
     EXPECT_EQ(namesOf(document_, layers[2]), (std::vector<std::string>{"GroupA"}));
 
     document_.undoStack().undo();
-    EXPECT_EQ(document_.network().nodeCount(), 0u);
+    EXPECT_TRUE(document_.graphIsEmpty());
 }
 
 TEST_F(SketchObjectsTest, theArtworkIsTheCookedShapesOfEveryLayerWithTheirFills) {

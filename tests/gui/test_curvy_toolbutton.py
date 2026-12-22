@@ -53,15 +53,15 @@ class ToolButton(KeyboardCase):
 
     def test_the_tool_used_most_comes_first(self):
         for _ in range(3):
-            self.choose_from("toolButton", "Freehand")
-            self.app.wait_until(lambda: self.tool_name() == "Freehand", "Freehand")
+            self.choose_from("toolButton", "Ellipse")                 # one of the first five of the toolbox, which fill the menu at first
+            self.app.wait_until(lambda: self.tool_name() == "Ellipse", "the Ellipse")
             self.choose_from("toolButton", "Select")
             self.app.wait_until(lambda: self.tool_name() == "Select", "Select")
-        self.choose_from("toolButton", "Freehand")
-        self.app.wait_until(lambda: self.tool_name() == "Freehand", "Freehand")
+        self.choose_from("toolButton", "Ellipse")
+        self.app.wait_until(lambda: self.tool_name() == "Ellipse", "the Ellipse")
         lines = self.menu_lines()
         self.close_menu()
-        self.assertEqual(("Freehand", True), lines[0], lines)
+        self.assertEqual(("Ellipse", True), lines[0], lines)
         self.assertEqual("Select", lines[1][0], lines)
 
     def test_all_tools_opens_the_palette_on_the_tools(self):

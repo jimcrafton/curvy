@@ -114,13 +114,14 @@ namespace curvy {
                 PageCopy copy(document_);
                 const CookedPage page = copy.cookAt(frame);
                 progress_.check();
-                pageBox_ = BLBox(0.0, 0.0, page.pageWidth, page.pageHeight);
+                page_ = page.artboard;
 
                 const int catalog = reserve();
                 const int pages = reserve();
                 resources_ = reserve();
 
-                std::string content = "1 0 0 -1 0 " + num(page.pageHeight) + " cm\n4 M\n";   // 4: Blend2D's miter limit
+                const BLRect& box = page_.rect;
+                std::string content = "1 0 0 -1 " + num(-box.x) + " " + num(box.y + box.h) + " cm\n4 M\n";   // 4: Blend2D's miter limit
                 if (pageColor_) {
                     writePageColor(content);
                 }
@@ -132,7 +133,7 @@ namespace curvy {
                 progress_.check();
 
                 const int stream = addStream("", content);
-                const int sheet = add("<< /Type /Page /Parent " + reference(pages) + " /MediaBox [0 0 " + num(page.pageWidth) + " " + num(page.pageHeight) +
+                const int sheet = add("<< /Type /Page /Parent " + reference(pages) + " /MediaBox [0 0 " + num(box.w) + " " + num(box.h) +
                                       "] /Resources " + reference(resources_) + " /Contents " + reference(stream) +
                                       " /Group << /S /Transparency /CS /DeviceRGB >> >>");
                 set(pages, "<< /Type /Pages /Kids [" + reference(sheet) + "] /Count 1 >>");
@@ -255,7 +256,8 @@ namespace curvy {
                         continue;
                     }
                     shape.box = grown(shape.box, shape.width * 2.0);   // as far as a miter reaches
-                    if (shape.box.x1 < pageBox_.x0 || shape.box.x0 > pageBox_.x1 || shape.box.y1 < pageBox_.y0 || shape.box.y0 > pageBox_.y1) {
+                    const BLRect& sheet = page_.rect;
+                    if (shape.box.x1 < sheet.x || shape.box.x0 > sheet.x + sheet.w || shape.box.y1 < sheet.y || shape.box.y0 > sheet.y + sheet.h) {
                         ++outside_;
                         continue;
                     }
@@ -387,12 +389,12 @@ namespace curvy {
             // ---- the page's colour and the splats
 
             void writePageColor(std::string& text) {
-                const newui::Color page = document_.pageColor();
-                if (page.a <= 0.0f || (page.r >= 1.0f && page.g >= 1.0f && page.b >= 1.0f)) {
+                const newui::Color& page = page_.background;
+                if (page_.transparent() || (page.r >= 1.0f && page.g >= 1.0f && page.b >= 1.0f)) {
                     return;   // see-through or white, as paper is
                 }
                 Shape sheet;
-                sheet.path.add_rect(BLRect(0.0, 0.0, pageBox_.x1, pageBox_.y1));
+                sheet.path.add_rect(page_.rect);
                 sheet.filled = true;
                 const float color[4] = {page.r, page.g, page.b, page.a};
                 for (int c = 0; c < 4; ++c) {
@@ -411,14 +413,15 @@ namespace curvy {
                 }
                 progress_.check();
                 // Two pixels to the point, at most 4096 pixels a side, as the SVG writer draws them.
-                const double scale = (std::min)(2.0, 4096.0 / (std::max)({pageBox_.x1, pageBox_.y1, 1.0}));
-                const int w = (std::max)(1, int(std::ceil(pageBox_.x1 * scale)));
-                const int h = (std::max)(1, int(std::ceil(pageBox_.y1 * scale)));
+                const BLRect& box = page_.rect;
+                const double scale = (std::min)(2.0, 4096.0 / (std::max)({box.w, box.h, 1.0}));
+                const int w = (std::max)(1, int(std::ceil(box.w * scale)));
+                const int h = (std::max)(1, int(std::ceil(box.h * scale)));
                 BLImage image(w, h, BL_FORMAT_PRGB32);
                 {
                     BLContext ctx(image);
                     ctx.clear_all();
-                    ArtworkPainter::paintSplats(ctx, geo, pageBox_.x1, pageBox_.y1, 0.0, 0.0, scale);
+                    ArtworkPainter::paintSplats(ctx, geo, box, -box.x * scale, -box.y * scale, scale);
                     ctx.end();
                 }
                 BLImageData data;
@@ -444,7 +447,7 @@ namespace curvy {
                 const int mask = addStream(size + " /ColorSpace /DeviceGray", alphas);
                 const int picture = addStream(size + " /ColorSpace /DeviceRGB /SMask " + reference(mask), colors);
                 // A picture fills the unit square with its top at y = 1.
-                text += "q\n" + num(pageBox_.x1) + " 0 0 " + num(-pageBox_.y1) + " 0 " + num(pageBox_.y1) + " cm\n/" + addXObject(picture) + " Do\nQ\n";
+                text += "q\n" + num(box.w) + " 0 0 " + num(-box.h) + " " + num(box.x) + " " + num(box.y + box.h) + " cm\n/" + addXObject(picture) + " Do\nQ\n";
                 splatsLeftOut_ = false;
                 splatsWritten_ = true;
             }
@@ -563,7 +566,7 @@ namespace curvy {
             bool metadata_ = true;
             bool location_ = false;
 
-            BLBox pageBox_{0.0, 0.0, 0.0, 0.0};
+            Artboard page_;
             std::vector<Shape> shapes_;
             std::vector<std::string> objects_;   // by number, from 1
             int resources_ = 0;                  // one dictionary for the page and every form

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "curvy/document/artboardnode.h"
 #include "curvy/document/artworkpainter.h"
 
 #include <jitnodes/geo/geometry.h>
@@ -17,14 +18,16 @@ namespace curvy {
     // The geometry the page draws in `root` at its current time: a geometry node shown on purpose (Display Node on a layer) as it is,
     // otherwise what is wired into the renderer. Cooks `root`; null when there is nothing or the cook fails.
     jitnodes::GeometryHandle pageGeometryOf(jitnodes::Network& root);
+    // Tells every render node of `root` which artboard is the active one (invalidNodeId: the first).
+    void pushActiveArtboard(jitnodes::Network& root, jitnodes::NodeId active);
 
-    // What the page draws at one frame: the cooked geometry (in page points, as ArtworkPainter paints it) and the effects of the objects.
+    // What the page draws at one frame: the cooked geometry (in document points, as ArtworkPainter paints it), the effects of the objects and
+    // the active artboard as it is at that frame.
     // @reflect ignore=true
     struct CookedPage {
         jitnodes::GeometryHandle geometry;   // null when the page draws nothing
         ArtworkPainter::EffectMap effects;
-        double pageWidth = 0.0;
-        double pageHeight = 0.0;
+        Artboard artboard;
         long long frame = 0;
     };
 
@@ -48,11 +51,10 @@ namespace curvy {
 
     private:
         std::unique_ptr<jitnodes::Network> network_;
-        double pageWidth_ = 0.0;
-        double pageHeight_ = 0.0;
+        jitnodes::NodeId artboard_ = jitnodes::invalidNodeId;
     };
 
-    // The copy of a document's graph PageCopy and RenderJob cook: the same nodes, wiring, animation layers and frame rate.
+    // The copy of a document's graph PageCopy and RenderJob cook: the same nodes, wiring, animation layers, frame rate and active artboard.
     std::unique_ptr<jitnodes::Network> copyGraphOf(const SketchDocument& document);
 
 }

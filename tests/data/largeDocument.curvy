@@ -1,10 +1,10 @@
 {
   format: "curvy",
-  version: 4,
+  version: 5,
   meta: { app: "curvy", appVersion: "0.1.0", saved: "2026-12-16T01:54:45Z" },
   document: {
     name: "Large",
-    page: { width: 1920, height: 1080, ppi: 72, colorMode: "rgb", background: [1, 1, 1, 1] },
+    page: { ppi: 72, colorMode: "rgb" },
     units: { length: "px", angle: "deg" },
     palettes: {
       active: 0,
@@ -38,7 +38,7 @@
     display: 2,
     nodes: [
       { id: 1, type: "merge", name: "layers", uid: 1, tags: ["document:merge"], inputs: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 0] },
-      { id: 2, type: "curvyRender", name: "render", uid: 2, tags: ["document:render"], floats: { pageHeight: 1080, pageWidth: 1920 }, inputs: [1] },
+      { id: 2, type: "curvyRender", name: "render", uid: 2, tags: ["document:render"], inputs: [1] },
       {
         id: 3,
         type: "curvyObject",
@@ -109328,7 +109328,8 @@
             }
           ]
         }
-      }
+      },
+      { id: 33, type: "curvyArtboard", name: "Artboard_1", uid: 53493, tags: ["label:Artboard 1", "order:1"], floats: { height: 1080, width: 1920 } }
     ]
   }
 }

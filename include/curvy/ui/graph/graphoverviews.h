@@ -1,5 +1,7 @@
 #pragma once
 
+#include "curvy/document/artboardnode.h"
+
 #include <newui/subview.h>
 
 #include <cstdint>
@@ -34,11 +36,12 @@ namespace curvy {
         newui::SyncReturn handleMouseDoubleClick(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
 
         // The picture the document's renderer made for this box (RenderNode::renderAt at the box's own scale), kept until the artwork, the box's
-        // scale or the render node changes.
+        // scale, the render node or the active artboard changes.
         BLImage picture_;
         std::shared_ptr<const void> pictureGeometry_;
         double pictureScale_ = 0.0;
         std::uint64_t pictureRevision_ = 0;
+        Artboard pictureArtboard_;
     };
 
     // A press or drag recentres the graph view on that spot.

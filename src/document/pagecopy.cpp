@@ -1,6 +1,7 @@
 #include "curvy/document/pagecopy.h"
 
 #include "curvy/document/objectnode.h"
+#include "curvy/document/rendernode.h"
 #include "curvy/document/sketchdocument.h"
 
 #include <jitnodes/graph/serialize.h>
@@ -33,24 +34,34 @@ namespace curvy {
         }
     }
 
+    void pushActiveArtboard(jitnodes::Network& root, jitnodes::NodeId active) {
+        const std::string name = artboards::isArtboard(root, active) ? root.node(active).name() : std::string();
+        for (const jitnodes::NodeId id : root.nodeIds()) {
+            if (auto* render = dynamic_cast<RenderNode*>(&root.node(id))) {
+                render->setActiveArtboard(name);
+            }
+        }
+    }
+
     std::unique_ptr<jitnodes::Network> copyGraphOf(const SketchDocument& document) {
         auto copy = std::make_unique<jitnodes::Network>(1);
         const jitnodes::GraphSnapshot snapshot = jitnodes::snapshotNetwork(document.network());
         jitnodes::restoreSnapshot(*copy, snapshot);
         copy->setFps(document.frameRate());
+        pushActiveArtboard(*copy, document.activeArtboard().id);
         return copy;
     }
 
-    PageCopy::PageCopy(const SketchDocument& document)
-        : network_(copyGraphOf(document)), pageWidth_(document.pageWidth()), pageHeight_(document.pageHeight()) {}
+    PageCopy::PageCopy(const SketchDocument& document) : network_(copyGraphOf(document)), artboard_(document.activeArtboard().id) {}
 
     CookedPage PageCopy::cookAt(long long frame) {
         const double fps = network_->fps() > 0.0 ? network_->fps() : 24.0;
         network_->setTime(double(frame) / fps);
         CookedPage page;
         page.frame = frame;
-        page.pageWidth = pageWidth_;
-        page.pageHeight = pageHeight_;
+        if (artboards::isArtboard(*network_, artboard_)) {
+            page.artboard = artboards::read(*network_, artboard_);
+        }
         page.geometry = pageGeometryOf(*network_);
         page.effects = ArtworkPainter::effectsOf(*network_);
         return page;

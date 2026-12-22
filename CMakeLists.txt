@@ -100,6 +100,8 @@ add_library(curvy_core STATIC
     src/ui/graph/pointtable.cpp
     src/document/sketchnodes.cpp
     src/document/rendernode.cpp
+    src/document/artboardnode.cpp
+    src/document/sketchartboards.cpp
     src/ui/workspace/radialmenu.cpp
     src/ui/workspace/workspacemodel.cpp
     src/ui/dialogs/newdocumentmodel.cpp
@@ -200,6 +202,7 @@ add_library(curvy_core STATIC
     src/scripting/scriptselection.cpp
     src/scripting/scriptobject.cpp
     src/scripting/scriptdocument.cpp
+    src/scripting/scriptartboards.cpp
     src/scripting/scriptdocumentitems.cpp
     src/scripting/scriptdocumentshapes.cpp
     src/scripting/scriptdocumenttrace.cpp

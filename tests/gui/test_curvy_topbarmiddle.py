@@ -46,7 +46,7 @@ class TopBarMiddle(KeyboardCase):
     def test_typing_a_shapes_name_opens_the_palette_and_choosing_it_selects_it(self):
         self.run_line("sky = doc.add_layer('Sky')")
         self.run_line("sun = sky.add_ellipse(150, 150, 40, 40, fill=(1, 0.8, 0, 1))")
-        self.run_line("selection.set(sun); doc.rename_node(selection.shape, 'Sun'); selection.clear()")   # the Outline names a shape by its shape node
+        self.run_line("doc.item_of(sun).label = 'Sun'; selection.clear()")   # the palette lists a shape by its label, as the Outline does
         self.show_path()
         self.app.click("pathSearch")
         self.app.type("sun")
@@ -55,7 +55,7 @@ class TopBarMiddle(KeyboardCase):
         self.app.wait_until(lambda: "Enter selects Sun" in self.app.prop("paletteHint", "text"), "the hint to name the shape")
         self.app.key("enter")
         self.app.wait_until(lambda: not self.present("paletteSearch"), "the palette to close")
-        self.assertEqual("Sun", self.read("selection.primary.name()"))   # a shape's node: name is a method (a layer's or group's is a property)
+        self.assertEqual("Sun", self.read("doc.item_of(selection.primary).label"))
         self.assertEqual("", self.app.prop("pathSearch", "text"))
 
     def test_a_link_of_the_path_goes_up_out_of_the_group(self):

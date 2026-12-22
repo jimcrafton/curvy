@@ -101,15 +101,17 @@ namespace curvy {
                         text += " xmlns:geo=\"http://www.w3.org/2003/01/geo/wgs84_pos#\"";
                     }
                 }
-                text += " width=\"" + svg::formatNumber(page.pageWidth / unit.pointsPerUnit, 4) + unit.suffix + "\"";
-                text += " height=\"" + svg::formatNumber(page.pageHeight / unit.pointsPerUnit, 4) + unit.suffix + "\"";
-                text += " viewBox=\"0 0 " + svg::formatNumber(page.pageWidth, decimals_) + " " + svg::formatNumber(page.pageHeight, decimals_) + "\">\n";
+                const BLRect& sheet = page.artboard.rect;
+                text += " width=\"" + svg::formatNumber(sheet.w / unit.pointsPerUnit, 4) + unit.suffix + "\"";
+                text += " height=\"" + svg::formatNumber(sheet.h / unit.pointsPerUnit, 4) + unit.suffix + "\"";
+                text += " viewBox=\"" + svg::formatNumber(sheet.x, decimals_) + " " + svg::formatNumber(sheet.y, decimals_) + " " +
+                        svg::formatNumber(sheet.w, decimals_) + " " + svg::formatNumber(sheet.h, decimals_) + "\">\n";
                 text += metadataText;
 
                 if (page.geometry) {
                     writeShapes(*page.geometry, page.effects, text);
                     closeGroups(0, text);
-                    writeSplats(*page.geometry, page.pageWidth, page.pageHeight, text);
+                    writeSplats(*page.geometry, sheet, text);
                 }
                 text += "</svg>\n";
 
@@ -361,7 +363,7 @@ namespace curvy {
                 }
             }
 
-            void writeSplats(const jitnodes::Geometry& geo, double pageWidth, double pageHeight, std::string& text) {
+            void writeSplats(const jitnodes::Geometry& geo, const BLRect& sheet, std::string& text) {
                 if (!ArtworkPainter::hasSplats(geo)) {
                     return;
                 }
@@ -371,14 +373,14 @@ namespace curvy {
                 }
                 progress_.check();
                 // Two pixels to the point, at most 4096 pixels a side.
-                const double scale = (std::min)(2.0, 4096.0 / (std::max)({pageWidth, pageHeight, 1.0}));
-                const int w = (std::max)(1, int(std::ceil(pageWidth * scale)));
-                const int h = (std::max)(1, int(std::ceil(pageHeight * scale)));
+                const double scale = (std::min)(2.0, 4096.0 / (std::max)({sheet.w, sheet.h, 1.0}));
+                const int w = (std::max)(1, int(std::ceil(sheet.w * scale)));
+                const int h = (std::max)(1, int(std::ceil(sheet.h * scale)));
                 BLImage image(w, h, BL_FORMAT_PRGB32);
                 {
                     BLContext ctx(image);
                     ctx.clear_all();
-                    ArtworkPainter::paintSplats(ctx, geo, pageWidth, pageHeight, 0.0, 0.0, scale);
+                    ArtworkPainter::paintSplats(ctx, geo, sheet, -sheet.x * scale, -sheet.y * scale, scale);
                     ctx.end();
                 }
                 const std::string png = encodePng(image);
@@ -386,8 +388,8 @@ namespace curvy {
                     splatsLeftOut_ = true;
                     return;
                 }
-                text += "  <image id=\"" + uniqueId("splats") + "\" x=\"0\" y=\"0\" width=\"" + svg::formatNumber(pageWidth, decimals_) +
-                        "\" height=\"" + svg::formatNumber(pageHeight, decimals_) + "\" preserveAspectRatio=\"none\" xlink:href=\"data:image/png;base64," +
+                text += "  <image id=\"" + uniqueId("splats") + "\" x=\"" + svg::formatNumber(sheet.x, decimals_) + "\" y=\"" + svg::formatNumber(sheet.y, decimals_) +
+                        "\" width=\"" + svg::formatNumber(sheet.w, decimals_) + "\" height=\"" + svg::formatNumber(sheet.h, decimals_) + "\" preserveAspectRatio=\"none\" xlink:href=\"data:image/png;base64," +
                         encodeBase64(png) + "\"/>\n";
                 splatsWritten_ = true;
             }

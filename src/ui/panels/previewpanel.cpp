@@ -89,14 +89,16 @@ namespace curvy {
             return BLPoint(double(client.left()) + panX_, double(client.top()) + panY_);
         }
         const double s = scale();
-        return BLPoint(double(client.left()) + (double(client.width()) - double(document_.pageWidth()) * s) * 0.5,
-                       double(client.top()) + (double(client.height()) - double(document_.pageHeight()) * s) * 0.5);
+        const BLRect page = document_.pageRect();
+        return BLPoint(double(client.left()) + (double(client.width()) - page.w * s) * 0.5 - page.x * s,
+                       double(client.top()) + (double(client.height()) - page.h * s) * 0.5 - page.y * s);
     }
 
     void PreviewView::setZoom(Zoom zoom) {
         zoom_ = zoom;
         if (zoom == Zoom::Actual) {
-            double cx = double(document_.pageWidth()) * 0.5, cy = double(document_.pageHeight()) * 0.5;
+            const BLRect page = document_.pageRect();
+            double cx = page.x + page.w * 0.5, cy = page.y + page.h * 0.5;
             const jitnodes::GeometryHandle artwork = selection_.empty() ? nullptr : document_.artwork();
             if (artwork != nullptr) {
                 const ShapeGeometry shapes(*artwork);
@@ -133,7 +135,7 @@ namespace curvy {
         const double s = scale();
         const BLPoint o = origin();
         const double x = (double(at.x) - o.x) / s, y = (double(at.y) - o.y) / s;
-        if (x < 0.0 || y < 0.0 || x > double(document_.pageWidth()) || y > double(document_.pageHeight())) {
+        if (!document_.onPage(BLPoint(x, y))) {
             return std::nullopt;
         }
         const std::optional<ShapeHit> hit = ShapeGeometry(*artwork).hitAt(float(x), float(y), float(3.0 / s));
@@ -150,14 +152,14 @@ namespace curvy {
         ctx.clip_to_rect(BLRect(client.left(), client.top(), client.width(), client.height()));
         ctx.set_fill_style(colour(theme.bgCanvas));
         ctx.fill_rect(BLRect(client.left(), client.top(), client.width(), client.height()));
-        const double pageW = double(document_.pageWidth()), pageH = double(document_.pageHeight());
-        if (pageW <= 0.0 || pageH <= 0.0 || document_.network().nodeCount() == 0 || client.width() < 1.0f || client.height() < 1.0f) {
+        const Artboard artboard = document_.artboard(document_.activeArtboard());
+        if (document_.graphIsEmpty() || client.width() < 1.0f || client.height() < 1.0f) {
             ctx.restore();
             return;
         }
         const double s = scale();
         const BLPoint o = origin();
-        const BLRect page(o.x, o.y, pageW * s, pageH * s);
+        const BLRect page(o.x + artboard.rect.x * s, o.y + artboard.rect.y * s, artboard.rect.w * s, artboard.rect.h * s);
         ctx.set_fill_style(BLRgba32(0x55000000u));
         ctx.fill_rect(BLRect(page.x + 2.0, page.y + 3.0, page.w, page.h));
         const jitnodes::NodeId id = document_.rendererNode();
@@ -176,7 +178,7 @@ namespace curvy {
             const BLPoint local(o.x - double(client.left()), o.y - double(client.top()));
             if (picture_.is_empty() || pictureGeometry_ != std::shared_ptr<const void>(artwork) || pictureScale_ != s || pictureOrigin_.x != local.x ||
                 pictureOrigin_.y != local.y || pictureSize_.width != size.width || pictureSize_.height != size.height ||
-                pictureRevision_ != renderer->revision()) {
+                pictureRevision_ != renderer->revision() || pictureArtboard_ != artboard) {
                 jitnodes::RenderView view;
                 view.transform = jitnodes::Matrix2D::scaling(s).then(jitnodes::Matrix2D::translation(local.x, local.y));
                 view.width = (std::max)(1, int(std::ceil(size.width)));
@@ -191,6 +193,7 @@ namespace curvy {
                 pictureOrigin_ = local;
                 pictureSize_ = size;
                 pictureRevision_ = renderer->revision();
+                pictureArtboard_ = artboard;
             }
             if (!picture_.is_empty()) {
                 ctx.blit_image(BLPoint(client.left(), client.top()), picture_);

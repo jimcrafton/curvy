@@ -1,5 +1,12 @@
 # Native file format: `.curvy` (design note, 2026-11-06)
 
+**File version 5 (2026-12-22, EX-20, docs/artboards-plan.md).** The page's size and colour are no longer in `document.page` (which keeps
+`ppi` and `colorMode`) nor in the render node: they are the parameters of `curvyArtboard` nodes in the root graph (`x y width height bgR bgG
+bgB bgAlpha bleed`, left out at their defaults: 0, 0, 612 x 792, white, no bleed), with the page order in a tag `order:<n>` and the name in
+`label:<text>`. `view.activeArtboard` is the id of the active artboard, written only when it is not the first; an id that is no artboard is
+ignored. A file without an artboard opens with a default one. Version 4 files are refused, not converted; the repo's sample and test files
+were changed to version 5 by hand. Tests: `tests/test_artboards.cpp`, `SampleFiles.everyShippedFileIsWhatTheWriterWritesForIt`.
+
 **Smaller files (2026-12-16, DG-43, file version stays 4).** The text is still JSON5 and diffable, written by jitnodes' `tidyJson5`
 (`jitnodes/core/tidyJson.h`), which the graph, clips, asset definitions, the clipboard (`curvy-items 1`) and the settings, key map and ring
 files use too: an object or array on one line when it fits in 120 columns from its indent, each node's record on one line however long, long
@@ -63,7 +70,7 @@ rows tied to it are the nodes tagged `swatch:<n>:<group>` in the graph. A missin
 (symbols, patterns, brushes, and `images` each with `name`, `key` = `ImageData::key`, and base64 `data`) and `graph`; the reader builds the objects from the graph with
 `SketchDocument::objectsFromGraph`, finding pictures by `key`. Group opacity, blend and clip live on the group subnets, so there is no `groups` section either. Version 1
 files (with `objects`) still open through the old reader path; `tests/data/skyDreamerV1.curvy` keeps one as a fixture (no longer true: v2
-reads only version 4; `skyDreamerV1.curvy` and `Resources/samples/skyDreamer.curvy`, made of v1 node types, were deleted 2026-12-15). Looks are floats in the file (a saved opacity of
+reads only its current version; `skyDreamerV1.curvy` and `Resources/samples/skyDreamer.curvy`, made of v1 node types, were deleted 2026-12-15). Looks are floats in the file (a saved opacity of
 0.37 reads back as the float 0.37). There are no generator-backed live shapes any more (see `docs/node-only-plan.md`), so every object has a shape node that holds its name and flags. The sections
 below describe version 1 where they mention `objects`. Plan: `docs/node-only-plan.md` (tracker DG-17 to DG-20).
 

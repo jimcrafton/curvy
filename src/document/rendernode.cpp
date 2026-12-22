@@ -45,27 +45,7 @@ namespace curvy {
     RenderNode::RenderNode() : RenderNode(renderNodeType) {}
 
     RenderNode::RenderNode(const char* typeName) : RendererNode(typeName, 1) {
-        declareFloat("pageWidth", 612.0f);
-        declareFloat("pageHeight", 792.0f);
-        declareFloat("bgR", 1.0f);
-        declareFloat("bgG", 1.0f);
-        declareFloat("bgB", 1.0f);
-        declareFloat("bgAlpha", 1.0f);
-        for (const char* size : {"pageWidth", "pageHeight"}) {
-            tagParam(size, "min:1");
-            tagParam(size, "quantity:length");
-        }
-        for (const char* channel : {"bgR", "bgG", "bgB", "bgAlpha"}) {
-            tagParam(channel, "group:background");
-            tagParam(channel, "kind:color");
-            tagParam(channel, "unit:0.01");
-            tagParam(channel, "min:0");
-            tagParam(channel, "max:1");
-        }
-        tagParam("bgR", "channel:r");
-        tagParam("bgG", "channel:g");
-        tagParam("bgB", "channel:b");
-        tagParam("bgAlpha", "channel:a");
+        declareString("artboard", "");
         declareFloat("outputScale", 1.0f);
         tagParam("outputScale", "min:0.01");
         tagParam("outputScale", "max:64");
@@ -80,7 +60,7 @@ namespace curvy {
     void RenderNode::setPreview(const jitnodes::GeometryHandle& geometry) {
         bool changed = false;
         {
-            std::lock_guard<std::mutex> lock(previewMutex_);
+            std::lock_guard<std::mutex> lock(viewStateMutex_);
             changed = preview_ != geometry;
             preview_ = geometry;
         }
@@ -89,42 +69,103 @@ namespace curvy {
         }
     }
 
+    void RenderNode::setActiveArtboard(const std::string& name) {
+        {
+            std::lock_guard<std::mutex> lock(viewStateMutex_);
+            if (activeArtboard_ == name) {
+                return;
+            }
+            activeArtboard_ = name;
+        }
+        readNodesChanged();
+        invalidateCook();
+    }
+
+    std::string RenderNode::activeArtboardName() const {
+        std::lock_guard<std::mutex> lock(viewStateMutex_);
+        return activeArtboard_;
+    }
+
+    void RenderNode::readNodes(std::set<std::string>& names) const {
+        for (const std::string& name : {activeArtboardName(), getString("artboard")}) {
+            if (!name.empty()) {
+                names.insert(name);
+            }
+        }
+    }
+
+    void RenderNode::readNodeRenamed(const std::string& from, const std::string& to) {
+        if (activeArtboardName() == from) {
+            setActiveArtboard(to);
+        }
+        if (getString("artboard") == from) {
+            setString("artboard", to);
+        }
+    }
+
+    void RenderNode::stringChanged(const std::string& name) {
+        if (name == "artboard") {
+            readNodesChanged();
+        }
+    }
+
+    Artboard RenderNode::activeArtboardIn(const jitnodes::Network* root) const {
+        if (root == nullptr) {
+            return Artboard();
+        }
+        const jitnodes::NodeId active = root->findNode(activeArtboardName());
+        if (artboards::isArtboard(*root, active)) {
+            return artboards::read(*root, active);
+        }
+        const std::vector<jitnodes::NodeId> all = artboards::idsOf(*root);
+        return all.empty() ? Artboard() : artboards::read(*root, all.front());
+    }
+
     jitnodes::Value RenderNode::cookValue(jitnodes::CookContext& context, const std::vector<jitnodes::Value>& inputs) {
         jitnodes::GeometryHandle geometry = inputs.empty() ? nullptr : inputs.front().geometry;
         {
-            std::lock_guard<std::mutex> lock(previewMutex_);
+            std::lock_guard<std::mutex> lock(viewStateMutex_);
             if (preview_ != nullptr) {
                 geometry = preview_;
             }
-        }
-        const double pageWidth = std::max(1.0, double(getFloat("pageWidth")));
-        const double pageHeight = std::max(1.0, double(getFloat("pageHeight")));
-
-        jitnodes::RenderView window = renderView();
-        jitnodes::RenderView view;
-        if (window.valid()) {
-            view = viewToRender(window);
-        } else {
-            const double scale = std::clamp(double(getFloat("outputScale")), 0.01, 64.0);
-            view.transform = jitnodes::Matrix2D::scaling(scale);
-            view.width = int(std::ceil(pageWidth * scale - 1e-6));
-            view.height = int(std::ceil(pageHeight * scale - 1e-6));
-            view.transparentPage = getFloat("bgAlpha") <= 0.0f;
         }
         const jitnodes::Network* root = context.network;
         while (root != nullptr && root->parent() != nullptr) {
             root = root->parent();
         }
+
+        Artboard page = activeArtboardIn(root);
+        const jitnodes::RenderView window = renderView();
+        jitnodes::RenderView view;
+        if (window.valid()) {
+            view = viewToRender(window);
+        } else {
+            if (const std::string& wanted = getString("artboard"); !wanted.empty()) {
+                const jitnodes::NodeId id = root != nullptr ? root->findNode(wanted) : jitnodes::invalidNodeId;
+                if (id == jitnodes::invalidNodeId || !artboards::isArtboard(*root, id)) {
+                    throw std::runtime_error(name() + ": there is no artboard named '" + wanted + "'");
+                }
+                page = artboards::read(*root, id);
+            }
+            const double scale = std::clamp(double(getFloat("outputScale")), 0.01, 64.0);
+            view.transform = jitnodes::Matrix2D::translation(-page.rect.x, -page.rect.y).then(jitnodes::Matrix2D::scaling(scale));
+            view.width = int(std::ceil(page.rect.w * scale - 1e-6));
+            view.height = int(std::ceil(page.rect.h * scale - 1e-6));
+            view.transparentPage = page.transparent();
+        }
         jitnodes::Value value;
-        value.image = renderAt(geometry, view, root, isolated());
+        value.image = draw(geometry, view, page, root, isolated());
         setResult(value.image);
         return value;
     }
 
     std::shared_ptr<const BlendRenderResult> RenderNode::renderAt(const jitnodes::GeometryHandle& geometry, const jitnodes::RenderView& view,
                                                                   const jitnodes::Network* root, std::uint32_t isolated) const {
-        const double pageWidth = std::max(1.0, double(getFloat("pageWidth")));
-        const double pageHeight = std::max(1.0, double(getFloat("pageHeight")));
+        return draw(geometry, view, activeArtboardIn(root), root, isolated);
+    }
+
+    std::shared_ptr<const BlendRenderResult> RenderNode::draw(const jitnodes::GeometryHandle& geometry, const jitnodes::RenderView& view,
+                                                              const Artboard& page, const jitnodes::Network* root, std::uint32_t isolated) const {
         if (view.width <= 0 || view.height <= 0 || view.width > maxRenderSide || view.height > maxRenderSide) {
             throw std::runtime_error(name() + ": cannot render a " + std::to_string(view.width) + " x " + std::to_string(view.height) + " picture");
         }
@@ -137,20 +178,19 @@ namespace curvy {
         ctx.clear_all();
         const double scale = view.transform.a;
         const double originX = view.transform.e, originY = view.transform.f;
-        const float alpha = getFloat("bgAlpha");
-        if (alpha > 0.0f) {
-            ctx.fill_rect(BLRect(originX, originY, pageWidth * scale, pageHeight * scale),
-                          BLRgba32(packedColour(getFloat("bgR"), getFloat("bgG"), getFloat("bgB"), alpha)));
+        if (!page.transparent()) {
+            ctx.fill_rect(BLRect(originX + page.rect.x * scale, originY + page.rect.y * scale, page.rect.w * scale, page.rect.h * scale),
+                          BLRgba32(packedColour(page.background.r, page.background.g, page.background.b, page.background.a)));
         }
         if (geometry != nullptr) {
-            paintArtwork(ctx, *geometry, pageWidth, pageHeight, originX, originY, scale, root, isolated);
+            paintArtwork(ctx, *geometry, page.rect, originX, originY, scale, root, isolated);
         }
         ctx.end();
         return std::make_shared<BlendRenderResult>(view, std::move(image));
     }
 
-    void RenderNode::paintArtwork(BLContext& ctx, const jitnodes::Geometry& geometry, double pageWidth, double pageHeight, double originX,
-                                  double originY, double scale, const jitnodes::Network* root, std::uint32_t isolated) const {
+    void RenderNode::paintArtwork(BLContext& ctx, const jitnodes::Geometry& geometry, const BLRect& page, double originX, double originY,
+                                  double scale, const jitnodes::Network* root, std::uint32_t isolated) const {
         const ArtworkPainter::EffectMap effects = root != nullptr ? ArtworkPainter::effectsOf(*root) : ArtworkPainter::EffectMap();
         std::function<bool(const std::string&)> dimmed;
         if (const std::uint32_t uid = isolated; uid != 0) {
@@ -159,13 +199,13 @@ namespace curvy {
                 return std::find(uids.begin(), uids.end(), uid) == uids.end();
             };
         }
-        ArtworkPainter::paint(ctx, geometry, pageWidth, pageHeight, originX, originY, scale, effects, dimmed);
+        ArtworkPainter::paint(ctx, geometry, page, originX, originY, scale, effects, dimmed);
     }
 
     ProxyRenderNode::ProxyRenderNode() : RenderNode(proxyRenderNodeType) {}
 
-    void ProxyRenderNode::paintArtwork(BLContext& ctx, const jitnodes::Geometry& geometry, double pageWidth, double pageHeight, double originX,
-                                       double originY, double scale, const jitnodes::Network*, std::uint32_t) const {
+    void ProxyRenderNode::paintArtwork(BLContext& ctx, const jitnodes::Geometry& geometry, const BLRect& page, double originX, double originY,
+                                       double scale, const jitnodes::Network*, std::uint32_t) const {
         if (geometry.primitiveCount() == 0 || !geometry.hasPointAttrib("x")) {
             return;
         }
@@ -186,7 +226,7 @@ namespace curvy {
         };
 
         ctx.save();
-        ctx.clip_to_rect(BLRect(originX, originY, pageWidth * scale, pageHeight * scale));
+        ctx.clip_to_rect(BLRect(originX + page.x * scale, originY + page.y * scale, page.w * scale, page.h * scale));
         ctx.set_stroke_width(1.0);
         const ShapeGeometry shapeGeometry(geometry);
         for (const jitnodes::ShapeRange& shape : geometry.shapes()) {

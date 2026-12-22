@@ -418,7 +418,7 @@ TEST_F(StoredSnapshotTest, aFileThatChangedOnDiskOrIsNotThisFormatsOwnTextIsLeft
     const std::string commented = "// kept by hand\n" + original;
     EXPECT_EQ(curvy::storeSnapshotInFile(document, file.u8string(), commented, written, png), curvy::StoredSnapshot::NotRoundTrip);
     std::string older = original;
-    older.replace(older.find("version: 4"), 10, "version: 3");
+    older.replace(older.find("version: 5"), 10, "version: 4");
     EXPECT_EQ(curvy::storeSnapshotInFile(document, file.u8string(), older, written, png), curvy::StoredSnapshot::OtherVersion);
     EXPECT_EQ(fileText(file), original);
 }

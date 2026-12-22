@@ -1,12 +1,17 @@
 #pragma once
 
+#include "curvy/document/artboardnode.h"
+
 #include <jitnodes/graph/renderer.h>
 
 #include <blend2d/blend2d.h>
 
 #include <atomic>
 #include <cstdint>
+#include <memory>
 #include <mutex>
+#include <set>
+#include <string>
 #include <vector>
 
 namespace curvy {
@@ -31,11 +36,12 @@ namespace curvy {
         BLImage image_;
     };
 
-    // The document's renderer: geometry in, a picture out. It draws the page (a rectangle of `pageWidth` x `pageHeight` points filled with the
-    // background colour, transparent when its alpha is 0) and the shapes of the geometry wired in, each from its fill.* and stroke.* attributes,
+    // The document's renderer: geometry in, a picture out. It draws an artboard of the graph (its rectangle filled with its background colour,
+    // transparent when its alpha is 0) and, clipped to it, the shapes of the geometry wired in, each from its fill.* and stroke.* attributes,
     // with the opacity and blend of the layers and groups they lie in (read from the object nodes by uid, so nothing is stamped on the geometry).
-    // The picture is as big as the render view says; a node whose view was never set (a render to disk, on a copy of the graph) draws the
-    // whole page at `outputScale` pixels per point.
+    // On a view (the canvas) it draws the active artboard, in a picture as big as the render view says. A node whose view was never set (a
+    // render to disk, on a copy of the graph) draws the whole artboard named by its `artboard` parameter, empty for the active one, at
+    // `outputScale` pixels per point. It reads the artboards by name (readNodes), so an edit, a key or a rename of one reaches it.
     //
     // The transform of the view must only move and scale (the canvas never turns the page).
     // @reflect ignore=true
@@ -54,9 +60,14 @@ namespace curvy {
         // document's renderer. View state like the above; null draws the wired-in geometry again. The picture is dropped when the handle changes.
         void setPreview(const jitnodes::GeometryHandle& geometry);
 
-        // Draws `geometry` (null draws the empty page) as this node would at `view`, with the node's page settings and kind (full or proxy), and
+        // The document's active artboard, by node name: what the page is. View state like the above; SketchDocument keeps it up to date. Empty,
+        // or a name no artboard has, is the first artboard.
+        void setActiveArtboard(const std::string& name);
+
+        // Draws `geometry` (null draws the empty page) as this node would at `view`, with the active artboard and the node's kind (full or proxy), and
         // returns the picture without touching the node's cooked result or cache: how something with a transform of its own (the graph view's
-        // page preview) asks the renderer for a picture, the second render view of decision D. `root` is the root network the object nodes (for
+        // page preview) asks the renderer for a picture, the second render view of decision D. The view maps document points to pixels, so an
+        // artboard's top-left lands where the view puts it. `root` is the root network the artboard and the object nodes (for
         // opacity and blend) are looked up in; `isolated` is the uid of the group shown on its own, or 0. Throws std::runtime_error for a view
         // that is empty, too big or turned.
         std::shared_ptr<const BlendRenderResult> renderAt(const jitnodes::GeometryHandle& geometry, const jitnodes::RenderView& view,
@@ -65,14 +76,25 @@ namespace curvy {
     protected:
         RenderNode(const char* typeName);
 
-        // Draws the geometry into the page. The full renderer fills and strokes each shape with the effects of the objects it lies in.
-        virtual void paintArtwork(BLContext& ctx, const jitnodes::Geometry& geometry, double pageWidth, double pageHeight, double originX,
-                                  double originY, double scale, const jitnodes::Network* root, std::uint32_t isolated) const;
+        // Draws the geometry clipped to `page` (document points), the document's origin at pixel (originX, originY). The full renderer fills and
+        // strokes each shape with the effects of the objects it lies in.
+        virtual void paintArtwork(BLContext& ctx, const jitnodes::Geometry& geometry, const BLRect& page, double originX, double originY,
+                                  double scale, const jitnodes::Network* root, std::uint32_t isolated) const;
+
+        void readNodes(std::set<std::string>& names) const override;
+        void readNodeRenamed(const std::string& from, const std::string& to) override;
+        void stringChanged(const std::string& name) override;
 
     private:
+        std::string activeArtboardName() const;
+        Artboard activeArtboardIn(const jitnodes::Network* root) const;
+        std::shared_ptr<const BlendRenderResult> draw(const jitnodes::GeometryHandle& geometry, const jitnodes::RenderView& view, const Artboard& page,
+                                                      const jitnodes::Network* root, std::uint32_t isolated) const;
+
         std::atomic<std::uint32_t> isolated_{0};
-        mutable std::mutex previewMutex_;
+        mutable std::mutex viewStateMutex_;
         jitnodes::GeometryHandle preview_;
+        std::string activeArtboard_;
     };
 
     inline const char* const proxyRenderNodeType = "curvyProxyRender";
@@ -85,8 +107,8 @@ namespace curvy {
         ProxyRenderNode();
 
     protected:
-        void paintArtwork(BLContext& ctx, const jitnodes::Geometry& geometry, double pageWidth, double pageHeight, double originX, double originY,
-                          double scale, const jitnodes::Network* root, std::uint32_t isolated) const override;
+        void paintArtwork(BLContext& ctx, const jitnodes::Geometry& geometry, const BLRect& page, double originX, double originY, double scale,
+                          const jitnodes::Network* root, std::uint32_t isolated) const override;
     };
 
     void registerRenderNode();

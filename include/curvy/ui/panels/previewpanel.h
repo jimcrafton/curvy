@@ -46,7 +46,7 @@ namespace curvy {
         SketchDocument& document_;
         const SelectionModel& selection_;
         Zoom zoom_ = Zoom::Fit;
-        double panX_ = 0.0, panY_ = 0.0;   // Actual: where the page's top left sits, from the view's top left
+        double panX_ = 0.0, panY_ = 0.0;   // Actual: where the document's origin sits, from the view's top left
         newui::Point pressAt_;
         bool pressed_ = false;
         bool panning_ = false;
@@ -58,6 +58,7 @@ namespace curvy {
         BLPoint pictureOrigin_;
         newui::Size pictureSize_;
         std::uint64_t pictureRevision_ = 0;
+        Artboard pictureArtboard_;
     };
 
     // The Preview panel of the right dock (mockup docs/mockups/previewPanel.html, Resources/previewPanel.newui): a PreviewView, Fit / 100%

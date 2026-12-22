@@ -41,11 +41,12 @@ namespace {
     BLImage painted(SketchDocument& document, long long frame, BLRgba32 paper) {
         curvy::PageCopy copy(document);
         const curvy::CookedPage page = copy.cookAt(frame);
-        BLImage image(int(std::ceil(page.pageWidth * 2.0)), int(std::ceil(page.pageHeight * 2.0)), BL_FORMAT_PRGB32);
+        const BLRect& sheet = page.artboard.rect;
+        BLImage image(int(std::ceil(sheet.w * 2.0)), int(std::ceil(sheet.h * 2.0)), BL_FORMAT_PRGB32);
         BLContext ctx(image);
         ctx.fill_all(paper);
         if (page.geometry) {
-            ArtworkPainter::paint(ctx, *page.geometry, page.pageWidth, page.pageHeight, 0.0, 0.0, 2.0, page.effects);
+            ArtworkPainter::paint(ctx, *page.geometry, sheet, -sheet.x * 2.0, -sheet.y * 2.0, 2.0, page.effects);
         }
         ctx.end();
         return image;

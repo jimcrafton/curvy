@@ -279,6 +279,7 @@ namespace curvy {
         bindSelection(module);
         bindObject(module);
         bindDocument(module);
+        bindArtboards(module);
         bindCommands(module);
         bindRings(module);
         bindScrubs(module);

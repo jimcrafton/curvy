@@ -35,7 +35,7 @@ namespace curvy {
     NodeRef SketchDocument::addLayer(const std::string& name) {
         const jitnodes::GraphSnapshot before = snapshotGraph();
         Network& root = network();
-        const NodeRef ref(0, objecttree::addObject(root, ensureRootMergeWithPage(), layerTag, name));
+        const NodeRef ref(0, objecttree::addObject(root, objecttree::ensureRootMerge(root), layerTag, name));
         commitGraphEdit(before, "Add Layer");
         return ref;
     }
@@ -444,7 +444,7 @@ namespace curvy {
     void SketchDocument::buildSampleLayers() {
         const jitnodes::GraphSnapshot before = snapshotGraph();
         Network& root = network();
-        const NodeId rootMerge = ensureRootMergeWithPage();
+        const NodeId rootMerge = objecttree::ensureRootMerge(root);
         float shift = 0.0f;
         const auto layer = [&](const char* name, std::initializer_list<const char*> groups) {
             ObjectNode& object = *objecttree::objectAt(root, objecttree::addObject(root, rootMerge, layerTag, name));
@@ -1448,19 +1448,6 @@ namespace curvy {
         return shape;
     }
 
-    namespace {
-
-        std::string trimmedLabel(const std::string& label) {
-            const std::size_t first = label.find_first_not_of(" \t");
-            const std::string text = first == std::string::npos ? std::string() : label.substr(first, label.find_last_not_of(" \t") - first + 1);
-            if (text.empty()) {
-                throw std::runtime_error("a name cannot be empty");
-            }
-            return text;
-        }
-
-    }
-
     NodeRef SketchDocument::setObjectLabel(const NodeRef& node, const std::string& label) {
         return relabelObject(node, trimmedLabel(label), false);
     }
@@ -1696,13 +1683,12 @@ namespace curvy {
             return existing;
         }
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        ensureRootMergeWithPage();
+        objecttree::ensureRootMerge(network());
         NodeId render = objecttree::rootRenderOf(network());
         if (proxy && render != jitnodes::invalidNodeId) {
             auto replacement = std::make_unique<ProxyRenderNode>();
             replacement->addTag(rootRenderTag);
             network().replaceNode(render, std::move(replacement));
-            pushPageToRenderer();
         }
         if (render != jitnodes::invalidNodeId) {
             network().setDisplayNode(render);
@@ -1771,9 +1757,8 @@ namespace curvy {
         } else {
             replacement = std::make_unique<RenderNode>();
         }
-        for (const char* name : {"pageWidth", "pageHeight", "bgR", "bgG", "bgB", "bgAlpha"}) {
-            replacement->setFloat(name, old.baseFloat(name));
-        }
+        replacement->setString("artboard", old.getString("artboard"));
+        replacement->setFloat("outputScale", old.baseFloat("outputScale"));
         replacement->setTags(old.tags());
         network().replaceNode(render, std::move(replacement));
         commitGraphEdit(before, proxy ? "Use Proxy Renderer" : "Use Render Node");

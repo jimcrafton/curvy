@@ -319,6 +319,8 @@ namespace curvy {
         void bindDocumentTrace(py::module_& module);
         void bindDocumentAnimation(py::module_& module);
         void bindDocumentMetadata(py::module_& module);
+        // Artboard, and the Document's artboards.
+        void bindArtboards(py::module_& module);
         void bindCommands(py::module_& curvy);
         void bindRings(py::module_& curvy);
         void bindScrubs(py::module_& curvy);

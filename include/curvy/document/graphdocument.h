@@ -187,7 +187,8 @@ namespace curvy {
         std::string copyGraphNodes(std::uint32_t scope, const std::vector<jitnodes::NodeId>& ids, std::size_t* skipped = nullptr) const;
         // Adds copies of the nodes in `text` to `scope` as one undo step, moved by `offset` in the editor when they have a layout position (so they
         // do not sit on the originals). Returns the new nodes. Text that is not a copy of nodes adds nothing and returns none; throws
-        // std::runtime_error (and changes nothing) for a copy that cannot be pasted, such as an asset that is not installed.
+        // std::runtime_error (and changes nothing) for a copy that cannot be pasted, such as an asset that is not installed or a node the
+        // document refuses there (refuseGraphAdd).
         std::vector<NodeRef> pasteGraphNodes(const std::string& text, std::uint32_t scope, float offset = 30.0f);
 
         // Each of the three throws std::runtime_error when the document refuses it (see refuseGraphEdit), and changes nothing then.
@@ -408,8 +409,6 @@ namespace curvy {
         // For a loader that replaced the network itself (jitnodes::loadNetworkValue on network()): refreshes what depends on the graph, as
         // graphFromText does after it loads.
         void graphReplaced() { graphChanged(); }
-        // Replaces the graph with an empty one without an undo step (a load, New).
-        void clearGraph();
 
     protected:
         // Why the document will not delete `node` (`removing`) or change what feeds it (not `removing`); empty when it is allowed. A derived
@@ -419,6 +418,8 @@ namespace curvy {
             (void)removing;
             return {};
         }
+        // Why the document will not delete these nodes together; empty when it is allowed. By default the first refusal of refuseGraphEdit.
+        virtual std::string refuseGraphRemoval(const std::vector<NodeRef>& nodes) const;
         // Why the document will not add a node of `type` to `scope`; empty when it is allowed.
         virtual std::string refuseGraphAdd(std::uint32_t scope, const std::string& type) const {
             (void)scope;

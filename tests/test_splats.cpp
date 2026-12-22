@@ -50,7 +50,7 @@ namespace {
         BLImage image(100, 50, BL_FORMAT_PRGB32);
         BLContext ctx(image);
         ctx.fill_all(BLRgba32(page));
-        curvy::ArtworkPainter::paint(ctx, geometry, 100.0, 50.0, 0.0, 0.0, 1.0, curvy::ArtworkPainter::EffectMap());
+        curvy::ArtworkPainter::paint(ctx, geometry, BLRect(0.0, 0.0, 100.0, 50.0), 0.0, 0.0, 1.0, curvy::ArtworkPainter::EffectMap());
         ctx.end();
         return image;
     }

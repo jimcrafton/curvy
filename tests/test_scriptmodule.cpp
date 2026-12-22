@@ -100,6 +100,31 @@ TEST(ScriptModule, pageSettings) {
     EXPECT_FALSE(runOn(document, "doc.color_mode = 'lab'").ok);
 }
 
+TEST(ScriptModule, artboards) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Boards", 100.0f, 80.0f);
+    const std::size_t depth = document.undoStack().depth();
+    auto result = runOn(document, "a = doc.artboards[0]\nprint(a.name, a.rect, a.background, a.bleed, a == doc.active_artboard, len({a, doc.active_artboard}))\n"
+                                  "b = doc.add_artboard(120, 0, 50, 60, 'Cover')\nb.rect = (130, 10, 40, 30)\nb.background = (1, 0, 0, 1)\nb.bleed = 9\n"
+                                  "print(b, b.rect, b.background, b.bleed, b.node.name())\nb.name = 'Back cover'\n"
+                                  "doc.reorder_artboards([b, a])\nprint([x.name for x in doc.artboards])\n"
+                                  "doc.active_artboard = b\nprint(doc.page_width, doc.page_height, doc.page_color)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "Artboard 1 (0.0, 0.0, 100.0, 80.0) (1.0, 1.0, 1.0, 1.0) 0.0 True 1\n"
+                             "<curvy.Artboard 'Cover'> (130.0, 10.0, 40.0, 30.0) (1.0, 0.0, 0.0, 1.0) 9.0 Cover\n"
+                             "['Back cover', 'Artboard 1']\n40.0 30.0 (1.0, 0.0, 0.0, 1.0)\n");
+    EXPECT_EQ(document.undoStack().depth(), depth + 1) << "a run is one undo step";
+
+    result = runOn(document, "b = doc.artboards[0]\ndoc.remove_artboard(b)\nprint(len(doc.artboards))\n"
+                             "try:\n    b.rect\nexcept RuntimeError as e:\n    print(e)\n"
+                             "try:\n    doc.remove_artboard(doc.artboards[0])\nexcept RuntimeError as e:\n    print(e)\n"
+                             "try:\n    doc.reorder_artboards([])\nexcept ValueError as e:\n    print(e)\n"
+                             "try:\n    doc.artboards[0].name = ' '\nexcept ValueError:\n    print('blank')");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "1\nthe artboard no longer exists\na document keeps at least one artboard\nthe new order must name every artboard once\nblank\n");
+}
+
 TEST(ScriptModule, theRendererCanBeSwitchedToTheProxyAndBack) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();
