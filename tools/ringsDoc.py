@@ -26,7 +26,8 @@ CONTEXTS = [
     ("noDocument", "no document open"),
     ("tracing", "a trace tool is current"),
     ("overShape", "pointer over a shape"),
-    ("page", "pointer on the page"),
+    ("artboard", "pointer over an artboard with the Artboard tool; else on an artboard's name, or on the selected artboard"),
+    ("page", "pointer on another artboard"),
     ("workspace", "pointer on the grey workspace"),
 ]
 

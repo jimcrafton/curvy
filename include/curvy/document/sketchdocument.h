@@ -54,6 +54,7 @@ namespace curvy {
         Artboard artboard(const NodeRef& node) const;
         // The artboard under a document point, the last in page order (drawn on top) where they overlap.
         std::optional<NodeRef> artboardAt(const BLPoint& at) const;
+        bool isArtboard(const NodeRef& node) const { return node.scope == 0 && artboards::isArtboard(network(), node.id); }
         // Adds one after the others, white and without bleed; an empty name gives "Artboard <n>". The size is made at least 1 x 1 point.
         // The active artboard stays.
         NodeRef addArtboard(const BLRect& rect, const std::string& name = std::string());
@@ -67,9 +68,30 @@ namespace curvy {
         void setArtboardRect(const NodeRef& node, const BLRect& rect);
         void setArtboardBackground(const NodeRef& node, const newui::Color& color);
         void setArtboardBleed(const NodeRef& node, double bleed);
+        // EX-22. The items directly in a layer (whole groups, not what is in them) whose middle lies on the artboard at the current time,
+        // locked ones too. One that draws nothing has no middle and is on no artboard.
+        std::vector<NodeRef> artworkOn(const NodeRef& node);
+        // Moves the artboard, and with `withArtwork` what artworkOn gives except locked items, by their object transforms. Refused, and
+        // nothing changed, when a value is driven by an expression or its animation layer cannot take it.
+        void moveArtboard(const NodeRef& node, double dx, double dy, bool withArtwork = true);
+        struct ArtboardCopy {
+            NodeRef artboard;
+            std::vector<NodeRef> artwork;   // the copied items, as DuplicateResult::copies
+        };
+        // A copy named "<name> copy", last in page order, with its keys and expressions; `withArtwork` as moveArtboard.
+        ArtboardCopy duplicateArtboard(const NodeRef& node, double dx, double dy, bool withArtwork = true);
+        // Makes it the box of the artwork on it, out to whole points. Refused without artwork.
+        void fitArtboardToArt(const NodeRef& node);
+        // Swaps its width and height; its top left and the artwork stay.
+        void turnArtboard(const NodeRef& node);
+        // `rect`, moved right past every artboard it would overlap.
+        BLRect freeArtboardPlace(BLRect rect) const;
+        static constexpr double kArtboardGap = 60.0;   // between artboards placed side by side (points)
         // The artboard "the page" means everywhere. Kept with the view: saved, but no undo step and not a modification.
         NodeRef activeArtboard() const;
         void setActiveArtboard(const NodeRef& node);
+        // Fired by setActiveArtboard when another one became active.
+        newui::Delegate<SketchDocument> onActiveArtboardChanged;
         // True when the root graph holds nothing but artboards: no layer, no render node.
         bool graphIsEmpty() const;
 
@@ -847,6 +869,7 @@ namespace curvy {
         // Writes them (writeGraphFloat): the changed values, and those written before that are back to what was read. No event.
         void writeItemTarget(ItemTarget& target, const jitnodes::TransformValues& values, const bool changed[6]);
         friend class ItemTransformSession;
+        friend class ArtboardSession;
         // Gives the transform node `xform` the offset `offset` and rewrites its values so that offset x values(t) is wanted(t) at every time:
         // plain values are set, keyed ones get keys at the key times (else a key on every frame), checked at every frame and key. `rotationShift`
         // says how far the new rotation is from the old one at a time, to choose among the rotations that give the same matrix; `moreKeyTimes`
@@ -887,6 +910,8 @@ namespace curvy {
                                               jitnodes::ChainMoves* moves = nullptr, const std::string& description = std::string());
         // The box of what the items (a shape's generator, a layer's or group's node) draw in the cooked artwork; false when nothing.
         bool itemsBounds(const std::vector<NodeRef>& items, double& x0, double& y0, double& x1, double& y1);
+        // The box of each item, in their order; none for one that draws nothing.
+        std::vector<std::optional<BLBox>> itemBoxes(const std::vector<NodeRef>& items);
         // Locks the document for as long as it lives, so readFromFile / writeToFile set it first and release it on the way out.
         class LockGuard {
         public:
@@ -941,6 +966,9 @@ namespace curvy {
         void requireArtboard(const NodeRef& node) const;
         // setGraphFloats when there is something to write.
         void editArtboard(const NodeRef& node, const std::map<std::string, float>& values, const std::string& description);
+        // Why the artboard cannot be given `rect` now, "" when it can; and giving it, with no undo step and nothing fired.
+        std::string refuseArtboardRect(const NodeRef& node, const BLRect& rect);
+        void writeArtboardRect(const NodeRef& node, const BLRect& rect);
         // Gives a graph without artboards its page, as one undo step.
         void addPage(const BLRect& rect, const newui::Color& color, const std::string& description);
         mutable jitnodes::NodeId activeArtboard_ = jitnodes::invalidNodeId;   // activeArtboard() picks the first when it is gone

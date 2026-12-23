@@ -70,6 +70,10 @@ namespace curvy {
         // @reflect ignore=true
         ShapePart partAt(const ShapeHit& hit, const newui::Point& viewPoint, float tolerancePx = 4.0f) const;
 
+        // The artboard whose name, drawn above its frame, is under the view point; the one drawn last where names overlap.
+        // @reflect ignore=true
+        std::optional<NodeRef> artboardNameAt(const newui::Point& viewPoint) const;
+
         // The rulers along the top and left edge (in the document's unit, zero at SketchDocument::rulerZero) and the document's guides, painted over
         // the artwork. Visible rulers cover a strip of rulers::kThickness pixels of the view.
         bool rulersVisible() const { return rulersVisible_; }
@@ -156,7 +160,7 @@ namespace curvy {
         newui::SyncReturn handleKeyDown(newui::View& sender, std::uint32_t keyMask, int keyChar, int repeatCount, std::uint32_t vkCode);
 
         void fit(float largest);
-        // What the last fit was for, in document points.
+        // What a fit is for, in document points, as the artboards are now.
         BLRect fittedRect() const;
         void centre(const newui::Rect& client);
         // A rectangle of the document in view pixels.
@@ -169,6 +173,7 @@ namespace curvy {
         bool centered_ = true;
         bool fittedAll_ = false;
         NodeRef fitted_;   // the artboard fitted last; an invalid or missing one is the active artboard
+        std::optional<BLRect> fittedBox_;   // fittedRect() at the last fit: the view stays there while an artboard is moved or resized
         RulerView* topRuler_ = nullptr;    // children, owned by the view tree
         RulerView* leftRuler_ = nullptr;
         bool rulersVisible_ = false;

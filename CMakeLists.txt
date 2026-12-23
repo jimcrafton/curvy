@@ -102,6 +102,7 @@ add_library(curvy_core STATIC
     src/document/rendernode.cpp
     src/document/artboardnode.cpp
     src/document/sketchartboards.cpp
+    src/document/artboardsession.cpp
     src/ui/workspace/radialmenu.cpp
     src/ui/workspace/workspacemodel.cpp
     src/ui/dialogs/newdocumentmodel.cpp
@@ -134,6 +135,7 @@ add_library(curvy_core STATIC
     src/ui/canvas/canvasinputcontroller.cpp
     src/ui/canvas/duplicatecontroller.cpp
     src/ui/workspace/ringscontroller.cpp
+    src/ui/workspace/artboardscontroller.cpp
     src/ui/workspace/scrubscontroller.cpp
     src/ui/workspace/topbarmiddlecontroller.cpp
     src/ui/workspace/topbarmiddle.cpp
@@ -148,6 +150,7 @@ add_library(curvy_core STATIC
     src/ui/scripting/scriptingcontroller.cpp
     src/ui/swatches/swatchescontroller.cpp
     src/ui/panels/documentpanel.cpp
+    src/ui/panels/artboardlist.cpp
     src/ui/panels/metadatatab.cpp
     src/ui/workspace/panelframe.cpp
     src/ui/workspace/paneldock.cpp
@@ -232,6 +235,8 @@ add_library(curvy_core STATIC
     src/ui/tools/boxhandles.cpp
     src/ui/tools/boxdragtool.cpp
     src/ui/tools/shapetool.cpp
+    src/ui/tools/artboarddrag.cpp
+    src/ui/tools/artboardtool.cpp
     src/ui/tools/selectscrub.cpp
     src/ui/tools/dimensiontool.cpp
     src/document/tracelayer.cpp

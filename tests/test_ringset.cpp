@@ -36,12 +36,13 @@ namespace {
 TEST(RingSet, theShippedFileLoadsWithoutProblems) {
     const curvy::RingSet set = shipped();
     EXPECT_TRUE(set.problems().empty()) << set.problems().front().message;
-    EXPECT_EQ(set.rings().size(), 30u);
+    EXPECT_EQ(set.rings().size(), 32u);
     for (const curvy::RadialRing& ring : set.rings()) {
         EXPECT_EQ(ring.slots.empty(), !ring.dynamic.empty()) << ring.id << ": only a ring the editor fills ships empty";
         const bool timeline = ring.id.rfind("ring.timeline", 0) == 0;
         const bool category = ring.id.rfind("ring.nodes.", 0) == 0;
-        EXPECT_EQ(ring.openAtParent, timeline || category) << ring.id;
+        const bool places = ring.id == "ring.newArtboard";   // the artboard goes where the document ring opened
+        EXPECT_EQ(ring.openAtParent, timeline || category || places) << ring.id;
     }
     ASSERT_NE(set.find("ring.nodes.assets"), nullptr);
     EXPECT_EQ(set.find("ring.nodes.assets")->dynamic, "assets");
@@ -106,7 +107,7 @@ TEST(RingSet, eachContextOpensTheRingOpenRingShowedBefore) {
     const curvy::RingSet set = shipped();
     const std::vector<std::pair<std::string, std::string>> expected = {
         {"timeline", "ring.timeline"}, {"node", "ring.node"}, {"noDocument", "ring.new"}, {"tracing", "ring.trace"},
-        {"overShape", "ring.object"}, {"page", "ring.create"}, {"workspace", "ring.document"}, {"graphEmpty", "ring.nodes"}};
+        {"overShape", "ring.object"}, {"artboard", "ring.artboard"}, {"page", "ring.create"}, {"workspace", "ring.document"}, {"graphEmpty", "ring.nodes"}};
     for (const auto& [context, id] : expected) {
         const curvy::RadialRing* ring = set.ringFor(context);
         ASSERT_NE(ring, nullptr) << context;

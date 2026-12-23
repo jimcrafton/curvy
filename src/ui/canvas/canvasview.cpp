@@ -116,11 +116,12 @@ namespace curvy {
         if (document_ == nullptr) {
             return;
         }
+        fittedBox_ = fittedRect();
         constexpr float margin = 40.0f;
         const Rect client = getClientBounds();
         const float availW = client.width() - 2.0f * margin, availH = client.height() - 2.0f * margin;
         if (availW > 0.0f && availH > 0.0f) {
-            const BLRect shown = fittedRect();
+            const BLRect shown = *fittedBox_;
             setZoom((std::min)((std::min)(availW / float(shown.w), availH / float(shown.h)), largest));
         }
         style().markDirty();
@@ -151,7 +152,7 @@ namespace curvy {
 
     // What was fitted is centred (and pinned near the top when it is taller than the view) until the first pan or zoom by hand.
     void CanvasView::centre(const Rect& client) {
-        const BLRect page = fittedRect();
+        const BLRect page = fittedBox_.value_or(fittedRect());
         const float w = float(page.w) * zoom_, h = float(page.h) * zoom_;
         panX_ = (client.width() - w) * 0.5f - float(page.x) * zoom_;
         panY_ = (h < client.height() - 40.0f ? (client.height() - h) * 0.5f : 20.0f) - float(page.y) * zoom_;
@@ -177,6 +178,7 @@ namespace curvy {
     void CanvasView::setDocument(SketchDocument* document) {
         document_ = document;
         fitted_ = NodeRef();
+        fittedBox_.reset();
         fittedAll_ = false;
         updateRulers();
     }
@@ -206,6 +208,11 @@ namespace curvy {
     }
 
     namespace {
+
+        // An artboard's name above its frame, in screen pixels.
+        constexpr double kNameHeight = 16.0;
+        constexpr double kNarrowestNamed = 24.0;
+        constexpr float kNameSize = 11.0f;
 
         void drawLabel(BLContext& ctx, const std::string& text, double x, double baseline, float size, BLRgba32 colour) {
             const Font font = uiFont(size);
@@ -264,13 +271,32 @@ namespace curvy {
             const double bleed = artboard.bleed;
             strokeDashed(ctx, around(BLRect(rect.x - bleed, rect.y - bleed, rect.w + 2.0 * bleed, rect.h + 2.0 * bleed)), visible);
         }
-        constexpr double nameHeight = 16.0, narrowest = 24.0;
-        if (frame.w >= narrowest) {
-            ctx.clip_to_rect(BLRect(frame.x, frame.y - nameHeight, frame.w, nameHeight));   // a name does not run over the next artboard's
-            drawLabel(ctx, objectLabel(document_->node(NodeRef(artboard.node))), frame.x, frame.y - 5.0, 11.0f,
+        if (frame.w >= kNarrowestNamed) {
+            ctx.clip_to_rect(BLRect(frame.x, frame.y - kNameHeight, frame.w, kNameHeight));   // a name does not run over the next artboard's
+            drawLabel(ctx, objectLabel(document_->node(NodeRef(artboard.node))), frame.x, frame.y - 5.0, kNameSize,
                       BLRgba32(Theme::argb(active ? theme.accent : theme.textMuted)));
         }
         ctx.restore();
+    }
+
+    std::optional<NodeRef> CanvasView::artboardNameAt(const Point& viewPoint) const {
+        if (document_ == nullptr) {
+            return std::nullopt;
+        }
+        const Font font = uiFont(kNameSize);
+        std::vector<NodeRef> boards = document_->artboards();
+        std::reverse(boards.begin(), boards.end());
+        for (const NodeRef& board : boards) {
+            const BLRect frame = inView(document_->artboard(board).rect);
+            if (frame.w < kNarrowestNamed || double(viewPoint.y) < frame.y - kNameHeight || double(viewPoint.y) >= frame.y) {
+                continue;
+            }
+            const double width = (std::min)(double(font.measureText(objectLabel(document_->node(board))).width), frame.w);
+            if (double(viewPoint.x) >= frame.x && double(viewPoint.x) <= frame.x + width) {
+                return board;
+            }
+        }
+        return std::nullopt;
     }
 
     void CanvasView::paintNoRenderer(BLContext& ctx, const Rect& client) {

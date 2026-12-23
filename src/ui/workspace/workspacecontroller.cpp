@@ -1,6 +1,7 @@
 #include "curvy/ui/workspace/workspacecontroller.h"
 
 #include "curvy/ui/workspace/aboutcard.h"
+#include "curvy/ui/workspace/artboardscontroller.h"
 #include "curvy/ui/swatches/colorcontroller.h"
 #include "curvy/ui/tools/toolbox.h"
 #include "curvy/ui/widgets/placeholder.h"
@@ -170,6 +171,7 @@ namespace curvy {
         scripting_ = nullptr;
         swatches_ = nullptr;
         input_ = nullptr;
+        artboards_ = nullptr;
         rings_ = nullptr;
         panels_ = nullptr;
         activity_ = nullptr;
@@ -283,6 +285,13 @@ namespace curvy {
             graph_->browseNodes(letter, std::string(), settings_.recentNodes, settings_.favouriteNodes, settings_.nodeBrowserTiles);
         });
         listen(rings_->onUnitsChanged, [this]() { documentPanel_->refresh(); });
+        artboards_ = frame_.rootView().createOwned<ArtboardsController>(*context_, graphView_->selectionModel(), *commands_, *rings_, *settingsController_,
+                                                                        *documentPanel_);
+        listen(artboards_->onListRequested, [this]() {
+            showDockPanel(documentPanel_);
+            documentPanel_->tabs().selectTab(0);
+        });
+        listen(artboards_->onFocusReleased, [this]() { focusSurface(); });
     }
 
     void WorkspaceController::focusSurface() {
@@ -1038,6 +1047,7 @@ namespace curvy {
         scrubs_->registerScrubCommands();
 
         registerFitCommands();
+        artboards_->registerCommands();
         commands_->add(*this, "view.toolbar", "Show / hide the left dock", "View", [this] { panels_->toggle(DockSide::Left); }).checked = [this] {
             return panels_ != nullptr && !panels_->dockCollapsed(DockSide::Left);
         };

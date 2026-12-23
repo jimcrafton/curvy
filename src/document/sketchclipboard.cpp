@@ -124,6 +124,14 @@ namespace curvy {
             return true;
         }
 
+        void grow(std::optional<BLBox>& box, const BLBox& by) {
+            if (!box) {
+                box = by;
+                return;
+            }
+            *box = BLBox((std::min)(box->x0, by.x0), (std::min)(box->y0, by.y0), (std::max)(box->x1, by.x1), (std::max)(box->y1, by.y1));
+        }
+
         unsigned byte(float channel) { return unsigned(std::lround(std::clamp(channel, 0.0f, 1.0f) * 255.0f)); }
 
         // Unties the swatch ties of `node` (and of what a subnet holds) that this document cannot honour: no swatch with that link, or one
@@ -182,31 +190,53 @@ namespace curvy {
     }
 
     bool SketchDocument::itemsBounds(const std::vector<NodeRef>& items, double& x0, double& y0, double& x1, double& y1) {
-        std::set<std::uint32_t> uids;
-        for (const NodeRef& item : items) {
-            if (!hasNode(item)) {
-                continue;
-            }
-            if (dynamic_cast<const ObjectNode*>(&node(item)) != nullptr) {
-                uids.insert(node(item).uid());
-                continue;
-            }
-            for (const NodeRef& part : shapeChainOf(*this, item)) {
-                uids.insert(node(part).uid());
+        std::optional<BLBox> all;
+        for (const std::optional<BLBox>& box : itemBoxes(items)) {
+            if (box) {
+                grow(all, *box);
             }
         }
-        const jitnodes::GeometryHandle drawn = uids.empty() ? nullptr : artwork();
+        if (all) {
+            x0 = all->x0;
+            y0 = all->y0;
+            x1 = all->x1;
+            y1 = all->y1;
+        }
+        return all.has_value();
+    }
+
+    std::vector<std::optional<BLBox>> SketchDocument::itemBoxes(const std::vector<NodeRef>& items) {
+        std::vector<std::optional<BLBox>> boxes(items.size());
+        std::multimap<std::uint32_t, std::size_t> itemOfUid;
+        for (std::size_t i = 0; i < items.size(); ++i) {
+            if (!hasNode(items[i])) {
+                continue;
+            }
+            if (dynamic_cast<const ObjectNode*>(&node(items[i])) != nullptr) {
+                itemOfUid.emplace(node(items[i]).uid(), i);
+                continue;
+            }
+            for (const NodeRef& part : shapeChainOf(*this, items[i])) {
+                itemOfUid.emplace(node(part).uid(), i);
+            }
+        }
+        const jitnodes::GeometryHandle drawn = itemOfUid.empty() ? nullptr : artwork();
         if (drawn == nullptr) {
-            return false;
+            return boxes;
         }
-        bool any = false;
         const ShapeGeometry shapeGeometry(*drawn);
         for (const jitnodes::ShapeRange& shape : drawn->shapes()) {
             if (shape.key.empty()) {
                 continue;
             }
-            const std::vector<std::uint32_t> keyUids = uidsOfShapeKey(std::string(shape.key));
-            if (std::none_of(keyUids.begin(), keyUids.end(), [&uids](std::uint32_t uid) { return uids.count(uid) != 0; })) {
+            std::set<std::size_t> in;
+            for (const std::uint32_t uid : uidsOfShapeKey(std::string(shape.key))) {
+                const auto [first, last] = itemOfUid.equal_range(uid);
+                for (auto it = first; it != last; ++it) {
+                    in.insert(it->second);
+                }
+            }
+            if (in.empty()) {
                 continue;
             }
             const BLPath path = shapeGeometry.path(shape, 0.0, 0.0, 1.0);
@@ -214,20 +244,11 @@ namespace curvy {
             if (path.is_empty() || path.get_bounding_box(&one) != BL_SUCCESS) {
                 continue;
             }
-            if (!any) {
-                x0 = one.x0;
-                y0 = one.y0;
-                x1 = one.x1;
-                y1 = one.y1;
-                any = true;
-            } else {
-                x0 = (std::min)(x0, one.x0);
-                y0 = (std::min)(y0, one.y0);
-                x1 = (std::max)(x1, one.x1);
-                y1 = (std::max)(y1, one.y1);
+            for (const std::size_t i : in) {
+                grow(boxes[i], one);
             }
         }
-        return any;
+        return boxes;
     }
 
     std::string SketchDocument::copyItems(const std::vector<NodeRef>& nodes) {

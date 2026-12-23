@@ -1,6 +1,7 @@
 #include "curvy/services/scrubset.h"
 
 #include "curvy/document/appearancenode.h"
+#include "curvy/document/artboardnode.h"
 #include "curvy/document/swatchpalettes.h"
 
 #include <jitnodes/graph/network.h>
@@ -267,6 +268,11 @@ namespace curvy {
         enum class ChainRole { Stroke, Fill, Generator };
         ChainRole chainRoleOf(const std::string& type) {
             return type == strokeNodeType ? ChainRole::Stroke : type == fillNodeType ? ChainRole::Fill : ChainRole::Generator;
+        }
+
+        // Whether nodes of both types can be in one shape's chain; an artboard is in none.
+        bool shareChain(const std::string& a, const std::string& b) {
+            return a != artboardNodeType && b != artboardNodeType && chainRoleOf(a) != chainRoleOf(b);
         }
 
         // The keys the entries of a node of `type` put on `part`.
@@ -1108,7 +1114,7 @@ namespace curvy {
             mine.push_back(probe);   // a key not given yet: where an entry of the type would show it
         }
         for (const auto& [other, entries] : *types_) {
-            if (other == type || chainRoleOf(other) == chainRoleOf(type)) {
+            if (!shareChain(other, type)) {
                 continue;
             }
             for (const ScrubParts part : {ScrubParts::Outline, ScrubParts::Fill}) {
@@ -1122,11 +1128,10 @@ namespace curvy {
     }
 
     void ScrubSet::checkChains(const ScrubTypes& types, std::vector<Problem>& problems) const {
-        const auto roleOf = chainRoleOf;
         for (auto a = types.begin(); a != types.end(); ++a) {
             for (auto b = std::next(a); b != types.end(); ++b) {
-                if (roleOf(a->first) == roleOf(b->first)) {
-                    continue;   // one chain holds one stroke, one fill and one generator
+                if (!shareChain(a->first, b->first)) {
+                    continue;
                 }
                 for (const ScrubParts part : {ScrubParts::Outline, ScrubParts::Fill}) {
                     const std::string first = keysOn(a->first, a->second, part);

@@ -162,7 +162,7 @@ TEST(RingDesignModel, theOutlineListsRingsByContextWithTheRingsTheyOpen) {
     for (const curvy::RingOutlineRow& row : curvy::ringOutline(set)) {
         rows.push_back(!row.heading.empty() ? "# " + row.heading : std::string(std::size_t(row.depth), '.') + row.ring + (row.again ? " again" : ""));
     }
-    // contexts() order: timeline, node, noDocument, tracing, overShape, page, workspace.
+    // contexts() order: timeline, node, noDocument, tracing, overShape, artboard, page, workspace.
     EXPECT_EQ(rows, (std::vector<std::string>{"# tracing", "ring.a", ".ring.c", "# page", "ring.a again", "# workspace", "ring.b", ".ring.e",
                                               "# nothing opens these", "ring.d"}));
 }

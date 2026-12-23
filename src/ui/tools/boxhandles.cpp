@@ -40,7 +40,21 @@ namespace curvy::boxhandles {
                        handle.hy < 0 ? box.y0 : handle.hy > 0 ? box.y1 : (box.y0 + box.y1) / 2.0);
     }
 
-    BoxHandle at(const BLBox& box, const BLPoint& document, double zoom) {
+    std::vector<BLPoint> snapPoints(const BLBox& b) {
+        const double mx = (b.x0 + b.x1) / 2.0, my = (b.y0 + b.y1) / 2.0;
+        return {BLPoint(b.x0, b.y0), BLPoint(mx, b.y0), BLPoint(b.x1, b.y0), BLPoint(b.x0, my), BLPoint(mx, my),
+                BLPoint(b.x1, my),   BLPoint(b.x0, b.y1), BLPoint(mx, b.y1), BLPoint(b.x1, b.y1)};
+    }
+
+    BLPoint steppedTravel(const BLPoint& travel) {
+        constexpr double step = kPi / 4.0;
+        const double length = std::hypot(travel.x, travel.y);
+        const double angle = std::round(std::atan2(travel.y, travel.x) / step) * step;
+        const double along = length * std::cos(std::atan2(travel.y, travel.x) - angle);
+        return BLPoint(along * std::cos(angle), along * std::sin(angle));
+    }
+
+    BoxHandle at(const BLBox& box, const BLPoint& document, double zoom, bool withKnob) {
         const double reach = kHandleReach / zoom;
         const auto closeTo = [&](const BoxHandle& h) {
             const BLPoint p = point(box, h, zoom);
@@ -49,7 +63,7 @@ namespace curvy::boxhandles {
         BoxHandle knob;
         knob.rotate = true;
         knob.valid = true;
-        if (closeTo(knob)) {
+        if (withKnob && closeTo(knob)) {
             return knob;
         }
         // Corners before edges, so that on a small box the corner wins.
@@ -73,18 +87,22 @@ namespace curvy::boxhandles {
         return BoxHandle();
     }
 
-    void paint(BLContext& ctx, const BLBox& box, const BLPoint& origin, double zoom, std::uint32_t tone) {
+    void paint(BLContext& ctx, const BLBox& box, const BLPoint& origin, double zoom, std::uint32_t tone, bool withKnob) {
         const BLRgba32 accent(Theme::argb(tone));
         const BLRect outline(origin.x + box.x0 * zoom, origin.y + box.y0 * zoom, (box.x1 - box.x0) * zoom, (box.y1 - box.y0) * zoom);
         ctx.set_stroke_width(1.0);
         ctx.set_stroke_style(BLRgba32((Theme::argb(tone) & 0x00FFFFFFu) | 0x90000000u));
         ctx.stroke_rect(outline);
         const BLPoint knob(origin.x + (box.x0 + box.x1) / 2.0 * zoom, origin.y + box.y0 * zoom - kRotateOffset);
-        ctx.stroke_line(BLPoint(knob.x, outline.y), knob);
+        if (withKnob) {
+            ctx.stroke_line(BLPoint(knob.x, outline.y), knob);
+        }
         ctx.set_fill_style(BLRgba32(0xFFFFFFFFu));
         ctx.set_stroke_style(accent);
-        ctx.fill_circle(BLCircle(knob.x, knob.y, kHandlePixels / 2.0 + 1.0));
-        ctx.stroke_circle(BLCircle(knob.x, knob.y, kHandlePixels / 2.0 + 1.0));
+        if (withKnob) {
+            ctx.fill_circle(BLCircle(knob.x, knob.y, kHandlePixels / 2.0 + 1.0));
+            ctx.stroke_circle(BLCircle(knob.x, knob.y, kHandlePixels / 2.0 + 1.0));
+        }
         for (int hy = -1; hy <= 1; ++hy) {
             for (int hx = -1; hx <= 1; ++hx) {
                 if (!offered(box, hx, hy)) {

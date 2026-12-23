@@ -133,7 +133,32 @@ namespace curvy {
     }
 
     bool SelectScrub::mayShow() const {
-        return context_.settings.scrubKeys && context_.documentOpen() && !context_.graphShown() && !context_.menuOpen();
+        return context_.settings.scrubKeys && context_.documentOpen() && !context_.graphShown() && !context_.menuOpen() &&
+               (!artboard_.valid() || artboardSelected(artboard_));
+    }
+
+    bool SelectScrub::artboardSelected(const NodeRef& artboard) const {
+        const std::vector<NodeRef>& items = context_.selection.items();
+        return items.size() == 1 && items.front() == artboard && context_.document.isArtboard(artboard);
+    }
+
+    NodeRef SelectScrub::artboardUnder(const Point& view, bool overShape) const {
+        std::optional<NodeRef> under = context_.canvas.artboardNameAt(view);
+        if (!under && !overShape) {
+            under = context_.document.artboardAt(context_.canvas.toDocument(view));
+        }
+        return under && artboardSelected(*under) ? *under : NodeRef();
+    }
+
+    std::vector<ScrubEntry> SelectScrub::readEntries() const {
+        if (!node_.valid() || !context_.document.hasNode(node_)) {
+            return {};
+        }
+        return artboard_.valid() ? scrubEntriesOf(context_.document, node_) : scrubEntries(context_.document, node_, part_, mode_);
+    }
+
+    std::string SelectScrub::targetName() const {
+        return artboard_.valid() ? "Artboard" : partName(part_);
     }
 
     void SelectScrub::restartRest() {
@@ -166,11 +191,13 @@ namespace curvy {
         }
         const std::optional<ShapeHit> hit = pickableShapeAt(context_, view);
         const ShapePart part = hit.has_value() && !hit->key.empty() ? context_.canvas.partAt(*hit, view) : ShapePart::None;
-        if (part == ShapePart::None) {
+        const NodeRef artboard = part == ShapePart::None ? artboardUnder(view, hit.has_value()) : NodeRef();
+        if (part == ShapePart::None && !artboard.valid()) {
             hide();
             return;
         }
-        if (hit->key == shapeKey_ && part == part_) {
+        const std::string key = artboard.valid() ? std::string() : hit->key;
+        if (key == shapeKey_ && part == part_ && artboard == artboard_) {
             if (chip_ && mode_ != context_.selection.transformMode()) {
                 settle();   // the mode changed while the chip showed
             } else if (chip_) {
@@ -178,9 +205,10 @@ namespace curvy {
             }
             return;
         }
-        shapeKey_ = hit->key;
-        shape_ = hit->shape;
+        shapeKey_ = key;
+        shape_ = artboard.valid() ? 0 : hit->shape;
         part_ = part;
+        artboard_ = artboard;
         chip_ = false;
         entries_.clear();
         context_.canvas.style().markDirty();
@@ -188,23 +216,24 @@ namespace curvy {
     }
 
     void SelectScrub::settle() {
-        if (scrubbing_ || part_ == ShapePart::None || !mayShow()) {
+        if (scrubbing_ || !hasTarget() || !mayShow()) {
             return;
         }
-        node_ = context_.document.nodeForShapeKey(shapeKey_);
+        node_ = artboard_.valid() ? artboard_ : context_.document.nodeForShapeKey(shapeKey_);
         mode_ = context_.selection.transformMode();
-        entries_ = node_.valid() ? scrubEntries(context_.document, node_, part_, mode_) : std::vector<ScrubEntry>();
+        entries_ = readEntries();
         chip_ = !entries_.empty();
         context_.canvas.style().markDirty();
     }
 
     void SelectScrub::hide() {
         stopRest();
-        if (chip_ || part_ != ShapePart::None) {
+        if (chip_ || hasTarget()) {
             context_.canvas.style().markDirty();
         }
         chip_ = false;
         part_ = ShapePart::None;
+        artboard_ = NodeRef();
         shapeKey_.clear();
         node_ = NodeRef();
         entries_.clear();
@@ -269,7 +298,7 @@ namespace curvy {
         drag_.start(float(travel(pointer_)), startValue_);
         scrubbing_ = true;
         hidePointer();
-        context_.say(std::string(partName(part_)) + ": " + entry.label + transformNote(entry) + " " + entry.format(value_) +
+        context_.say(targetName() + ": " + entry.label + transformNote(entry) + " " + entry.format(value_) +
                      std::string(context_.settings.scrubAxis == Settings::ScrubAxis::Vertical ? " - move up or down" : " - move sideways") +
                      ", Shift snaps, release keeps, Esc puts it back");
         context_.canvas.style().markDirty();
@@ -310,7 +339,7 @@ namespace curvy {
         }
         before_ = jitnodes::GraphSnapshot();
         if (chip_ && node_.valid() && document.hasNode(node_)) {
-            entries_ = scrubEntries(document, node_, part_, mode_);
+            entries_ = readEntries();
         }
         context_.canvas.style().markDirty();
     }
@@ -321,7 +350,7 @@ namespace curvy {
     }
 
     void SelectScrub::paint(BLContext& ctx) const {
-        if (part_ == ShapePart::None || (!scrubbing_ && (!chip_ || !mayShow()))) {
+        if (!hasTarget() || (!scrubbing_ && (!chip_ || !mayShow()))) {
             return;
         }
         paintPart(ctx);
@@ -333,6 +362,9 @@ namespace curvy {
     }
 
     void SelectScrub::paintPart(BLContext& ctx) const {
+        if (artboard_.valid()) {
+            return;   // the Select tool outlines the selected artboard
+        }
         const jitnodes::GeometryHandle artwork = context_.document.artwork();
         if (artwork == nullptr || shape_ >= artwork->shapes().size() || std::string(artwork->shapes()[shape_].key) != shapeKey_) {
             return;
@@ -357,7 +389,7 @@ namespace curvy {
         const Theme& theme = Theme::current();
         const Font font = uiFont(11.0f);
         const bool full = context_.settings.scrubHints == Settings::ScrubHints::Full;
-        const std::string title = partName(part_);
+        const std::string title = targetName();
 
         float width = kChipPad;
         if (full) {
@@ -460,7 +492,7 @@ namespace curvy {
         const float baseline = y + 20.0f;
         if (context_.settings.scrubHints == Settings::ScrubHints::Full) {
             ctx.set_fill_style(rgb(theme.textPrimary));
-            text(ctx, font, x + 12.0f, baseline, std::string(partName(part_)) + " \xC2\xB7 " + scrubbed_.label + transformNote(scrubbed_));
+            text(ctx, font, x + 12.0f, baseline, targetName() + "\xC2\xB7 " + scrubbed_.label + transformNote(scrubbed_));
         } else {
             const std::string key(1, scrubbed_.key);
             ctx.set_fill_style(rgb(theme.highlight));

@@ -10,18 +10,36 @@ class curvy.Artboard(pybind11_builtins.pybind11_object)
   curvy.Artboard.__repr__: instancemethod
     | __repr__(self: curvy.Artboard) -> str
   curvy.Artboard._pybind11_conduit_v1_: instancemethod
+  curvy.Artboard.artwork: property(get)
+    | The items (whole groups and shapes, an Object or a node each) whose middle lies on it at the current time.
   curvy.Artboard.background: property(get/set)
     | (r, g, b, a) in 0..1; alpha 0 is transparent.
   curvy.Artboard.bleed: property(get/set)
     | The bleed around it in points, 0 or more.
+  curvy.Artboard.duplicate: instancemethod
+    | duplicate(self: curvy.Artboard, dx: typing.SupportsFloat | typing.SupportsIndex, dy: typing.SupportsFloat | typing.SupportsIndex, with_artwork: bool = True) -> curvy.Artboard
+    | 
+    | Copies it, and the artwork on it unless with_artwork is False, (dx, dy) points away and returns the copy. One undo step.
+  curvy.Artboard.fit_to_art: instancemethod
+    | fit_to_art(self: curvy.Artboard) -> None
+    | 
+    | Makes it the box of the artwork on it, out to whole points. Raises when there is none.
   curvy.Artboard.id: property(get)
     | (arg0: curvy.Artboard) -> int
+  curvy.Artboard.move: instancemethod
+    | move(self: curvy.Artboard, dx: typing.SupportsFloat | typing.SupportsIndex, dy: typing.SupportsFloat | typing.SupportsIndex, with_artwork: bool = True) -> None
+    | 
+    | Moves it by (dx, dy) points, with the artwork on it (locked items stay) unless with_artwork is False. One undo step.
   curvy.Artboard.name: property(get/set)
     | What people see ('Artboard 1'). Its node is named after it, made into an identifier.
   curvy.Artboard.node: property(get)
     | Its node in the root graph, as a jitnodes node: key its x, y, width, height, bgR, bgG, bgB, bgAlpha and bleed to animate it.
   curvy.Artboard.rect: property(get/set)
     | (x, y, width, height) in document points at the current time; the size is made at least 1 by 1.
+  curvy.Artboard.turn: instancemethod
+    | turn(self: curvy.Artboard) -> None
+    | 
+    | Swaps its width and height; its top left stays.
 class curvy.Assets(pybind11_builtins.pybind11_object)
     | doc.assets: update_instances and unlock as undo steps of the document.
   curvy.Assets.__init__: wrapper_descriptor

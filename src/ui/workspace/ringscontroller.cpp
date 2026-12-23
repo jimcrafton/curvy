@@ -216,6 +216,16 @@ namespace curvy {
         }
     }
 
+    void RingsController::openRingAt(const std::string& id, const Point& at) {
+        if (const RadialRing* ring = rings_.find(id); ring != nullptr) {
+            showRing(*ring, at, false);
+        }
+    }
+
+    Point RingsController::commandPoint() const {
+        return runningSlot_ && openedAt_ ? *openedAt_ : ringPoint();
+    }
+
     void RingsController::openAddAfter() {
         bool graph = false;
         graphShown.syncCallFirst(*this, graph);
@@ -269,11 +279,13 @@ namespace curvy {
         menu_->setBounds(Rect(0.0f, 0.0f, canvas.bounds().size().width, canvas.bounds().size().height));
         connect(menu_->onCommand, [this](RadialMenu&, const std::string& command) {
             context_.model.setRing(std::string());
+            runningSlot_ = true;
             commands_.run(command);
+            runningSlot_ = false;
             if (!menu_->isOpen() && command.rfind("graph.browseNodes", 0) != 0) {
                 graph_.cancelAdd();   // a pending add lasts while one ring leads to the next (or to the node browser); addNode used it up already
             }
-            if (command != "graph.rename") {   // the name field keeps the keyboard
+            if (command != "graph.rename" && command != "artboard.rename") {   // the name field keeps the keyboard
                 onCommandDone(*this);
             }
             return SyncReturn::Handled;
@@ -407,6 +419,26 @@ namespace curvy {
         Controller::notification(component, operation);
     }
 
+    std::optional<NodeRef> RingsController::artboardForRing(const Point& at, bool overShape) const {
+        const SketchDocument& document = context_.document;
+        if (document.isLocked()) {
+            return std::nullopt;
+        }
+        const std::optional<NodeRef> named = context_.canvas.artboardNameAt(at);
+        const std::optional<NodeRef> under = document.artboardAt(context_.canvas.toDocument(at));
+        const Tool* tool = input_.tools().current();
+        if (tool != nullptr && tool->id() == "artboard") {
+            return named ? named : under;
+        }
+        if (overShape) {
+            return std::nullopt;
+        }
+        if (named) {
+            return named;
+        }
+        return under && graph_.selectionModel().contains(*under) ? under : std::nullopt;
+    }
+
     void RingsController::openRing(bool byPress) {
         SketchDocument& document = context_.document;
         std::optional<Point> overTimeline;
@@ -458,7 +490,14 @@ namespace curvy {
         // Over an artboard: the creation ring. Over the grey workspace around them: the document ring.
         const Point at = ringPoint();
         const std::optional<ShapeHit> hit = context_.canvas.shapeAt(at);
-        if (hit.has_value() && !hit->key.empty() && !graph_.selectionModel().isShapeKeyDimmed(hit->key)) {
+        const bool overShape = hit.has_value() && !hit->key.empty() && !graph_.selectionModel().isShapeKeyDimmed(hit->key);
+        if (const std::optional<NodeRef> artboard = artboardForRing(at, overShape); artboard && rings_.ringFor("artboard") != nullptr) {
+            document.setActiveArtboard(*artboard);
+            graph_.selectionModel().set(*artboard);
+            showContext("artboard", at, byPress);
+            return;
+        }
+        if (overShape) {
             SelectionModel& selection = graph_.selectionModel();
             if (!selection.isShapeKeySelected(hit->key)) {
                 selection.set(selection.pickShapeKey(hit->key));

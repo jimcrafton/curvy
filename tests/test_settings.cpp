@@ -31,6 +31,7 @@ namespace {
         changed.duplicateOffset = -4.5;
         changed.nudgeDistance = 2.5;
         changed.scaleShapeSize = true;
+        changed.artboardsMoveArtwork = false;
         changed.snap ={false, false, false, true, false, false, false, true};
         changed.traceLook.lineColor = 0x112233;
         changed.traceLook.lineOpacity = 0.5;
@@ -110,6 +111,8 @@ TEST(SettingsFile, EverySettingRoundTrips) {
     EXPECT_EQ(2.5, back.nudgeDistance);
     EXPECT_TRUE(back.scaleShapeSize);
     EXPECT_FALSE(Settings().scaleShapeSize) << "off by default";
+    EXPECT_FALSE(back.artboardsMoveArtwork);
+    EXPECT_TRUE(Settings().artboardsMoveArtwork) << "on by default";
     EXPECT_FALSE(back.snap.enabled);
     EXPECT_FALSE(back.snap.points);
     EXPECT_FALSE(back.snap.edges);

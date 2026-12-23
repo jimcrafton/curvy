@@ -98,7 +98,9 @@ Setters that the C++ side documents as not undoable stay that way (`ppi`, `unit`
 (get and set, not undoable) the one `page_width`, `page_height`, `page_color` and `set_page_size` mean. `doc.add_artboard(x, y, width,
 height, name='')`, `doc.remove_artboard(a)` (`RuntimeError` for the last one) and `doc.reorder_artboards([...])` (`ValueError` unless every
 artboard is named once). An `Artboard` has `name` (the label; `ValueError` for a blank one), `rect` (x, y, width, height), `background`,
-`bleed`, `id` and `node` (key its parameters to animate it). It holds the document guard and its `NodeRef` like `Object`, and raises
+`bleed`, `id` and `node` (key its parameters to animate it). Since EX-22 also `artwork` (the items whose middle is on it), `move(dx, dy,
+with_artwork=True)`, `duplicate(dx, dy, with_artwork=True)` (returns the copy), `fit_to_art()` and `turn()`; a refused one raises
+`RuntimeError` and changes nothing. `with_artwork` does not follow the editor's "Artwork moves with its artboard" switch. It holds the document guard and its `NodeRef` like `Object`, and raises
 "the artboard no longer exists" once it is deleted or the document was replaced; two are equal when they are the same node. To render
 one that is not active, set the render node's `artboard` string to its node name.
 

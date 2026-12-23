@@ -6,6 +6,7 @@
 
 #include "curvy/ui/swatches/fillstrokecard.h"
 #include "curvy/ui/workspace/aboutcard.h"
+#include "curvy/ui/tools/artboardtool.h"
 #include "curvy/ui/tools/dimensiontool.h"
 #include "curvy/ui/tools/freehandtool.h"
 #include "curvy/ui/tools/shapetool.h"
@@ -120,6 +121,7 @@ namespace curvy {
         context.editInputAsset = [this](const std::string& type) { onEditInputAsset(*this, type); };
         context.strokeRecorded = [this](const StrokeData& stroke) { onStrokeRecorded(*this, stroke); };
         context.duplicatedByDrag = [this](const std::vector<NodeRef>& copies, float dx, float dy) { duplicate_->remember(copies, dx, dy); };
+        context.runCommand = [this](const std::string& command) { commands_.run(command); };
         context.pickPerspective = [this]() {
             // Called from the Setup button of the options card, whose close deletes that button, so while the run loop is pumping the work
             // waits until the click handler has returned.
@@ -138,6 +140,7 @@ namespace curvy {
         tools_.add(std::make_unique<FreehandTool>(context));
         tools_.add(std::make_unique<FreehandTool>(context, FreehandTool::Mode::Paintbrush));
         tools_.add(std::make_unique<FreehandTool>(context, FreehandTool::Mode::Scatter));
+        tools_.add(std::make_unique<ArtboardTool>(context));
         tools_.add(std::make_unique<DimensionTool>(context));
         tools_.add(std::make_unique<ShapeTool>(context, rectangleShape()));
         tools_.add(std::make_unique<ShapeTool>(context, ellipseShape()));
@@ -217,6 +220,10 @@ namespace curvy {
         const std::vector<NodeRef> items = selection.items();
         if (items.empty()) {
             context_.model.say("Nothing is selected to delete");
+            return;
+        }
+        if (items.size() == 1 && context_.document.isArtboard(items.front())) {
+            commands_.run("artboard.delete");
             return;
         }
         SketchDocument::RemoveResult result;
@@ -417,6 +424,10 @@ namespace curvy {
             context_.model.say("Nothing is selected to duplicate");
             return;
         }
+        if (const std::vector<NodeRef>& items = graph_.selectionModel().items(); items.size() == 1 && context_.document.isArtboard(items.front())) {
+            commands_.run("artboard.duplicate");
+            return;
+        }
         const float offset = float(context_.settings.duplicateOffset);
         SketchDocument::DuplicateResult result;
         try {
@@ -593,6 +604,9 @@ namespace curvy {
         options("options.paintbrush", "Paintbrush options", "paintbrush");
         tool("tool.scatter", "Scatter Brush", "scatter", "Scatter brush: drag to stand copies of a small shape along a stroke (shape, size, spacing and scatter are in its options)");
         options("options.scatter", "Scatter Brush options", "scatter");
+        tool("tool.artboard", "Artboard", "artboard",
+             "Artboard: drag on the grey for a new one, drag one to move it (Alt copies), drag its handles to resize it (Shift keeps proportions)").bindings = {{"canvas", vkLetterO, kmUndefined}};
+        options("options.artboard", "Artboard tool options", "artboard");
         tool("tool.dimension", "Dimension", "dimension",
              "Dimension: click a shape to show its sizes, drag a size to change it, double-click one to type a value").bindings = {{"canvas", vkLetterM, kmUndefined}};
         tool("tool.rect", "Rectangle", "rect", "Rectangle: drag a box (Shift square, Alt from the centre, Ctrl no snapping)").bindings = {{"canvas", vkLetterR, kmUndefined}};

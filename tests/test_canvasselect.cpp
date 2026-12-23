@@ -1300,7 +1300,7 @@ TEST_F(RingChoiceTest, onlyWhatIsRegisteredIsWired) {
                                 "file.exportPdf"}) {
         EXPECT_TRUE(window().commandWired(command)) << command;
     }
-    for (const char* command : {"ring.select", "ring.traceSnap", "tool.text", "tool.pen", "file.exportEps","doc.newArtboard", "dialog.shape",
+    for (const char* command : {"ring.select", "ring.traceSnap", "tool.text", "tool.pen", "file.exportEps", "file.exportArtboards", "dialog.shape",
                                 "dialog.object", ""}) {
         EXPECT_FALSE(window().commandWired(command)) << command;
     }
@@ -1325,7 +1325,7 @@ TEST_F(RingChoiceTest, everyRingSlotHubAndOptionBoxCommandIsRegisteredAndTheUnbu
     std::set<std::string> planned;
     for (const char* ring : {"ring.new", "ring.create", "ring.document", "ring.export", "ring.import", "ring.view", "ring.object", "ring.arrange",
                              "ring.rulers", "ring.trace", "ring.traceDraw", "ring.traceLayer", "ring.timeline", "ring.timelineEase",
-                             "ring.timelineScale", "ring.timelineRows"}) {
+                             "ring.timelineScale", "ring.timelineRows", "ring.newArtboard", "ring.artboard"}) {
         window().runCommand(ring);
         const curvy::RadialRing& open = window().menu().ring();
         std::vector<std::string> commands = {open.hubCommand};
@@ -1347,9 +1347,10 @@ TEST_F(RingChoiceTest, everyRingSlotHubAndOptionBoxCommandIsRegisteredAndTheUnbu
         }
         window().menu().handleEscape();
     }
-    for (const char* command : {"tool.text", "file.exportEps", "doc.newArtboard", "dialog.shape"}) {
+    for (const char* command : {"tool.text", "file.exportEps", "file.exportArtboards", "dialog.shape"}) {
         EXPECT_TRUE(planned.count(command) == 1) << command;
     }
+    EXPECT_EQ(planned.count("doc.newArtboard"), 0u) << "built in EX-22";
     EXPECT_EQ(planned.count("tool.rect"), 0u) << "built in TC-14";
     for (const char* command : {"tool.polygon", "tool.star", "tool.line", "options.polygon", "options.star"}) {
         EXPECT_EQ(planned.count(command), 0u) << command << " built in TC-15";

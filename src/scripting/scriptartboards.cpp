@@ -25,6 +25,7 @@ namespace curvy {
                     return doc;
                 }
                 const NodeRef& ref() const { return ref_; }
+                const std::shared_ptr<DocumentGuard>& guard() const { return guard_; }
                 Artboard values() const { return document().artboard(ref_); }
                 bool same(const ScriptArtboard& other) const {
                     return &guard_->get() == &other.guard_->get() && ref_ == other.ref_ && replaceCount_ == other.replaceCount_;
@@ -83,6 +84,30 @@ namespace curvy {
                 .def_property_readonly("id", [](const ScriptArtboard& a) { return a.ref().id; })
                 .def_property_readonly("node", [](const ScriptArtboard& a) { return wrapNode(a.document(), a.ref()); },
                                        "Its node in the root graph, as a jitnodes node: key its x, y, width, height, bgR, bgG, bgB, bgAlpha and bleed to animate it.")
+                .def_property_readonly("artwork", [](const ScriptArtboard& a) {
+                                           SketchDocument& doc = a.document();
+                                           py::list items;
+                                           for (const NodeRef& item : doc.artworkOn(a.ref())) {
+                                               if (dynamic_cast<const ObjectNode*>(&doc.node(item)) != nullptr) {
+                                                   items.append(wrapObject(a.guard(), item));
+                                               } else {
+                                                   items.append(wrapNode(doc, item));
+                                               }
+                                           }
+                                           return items;
+                                       },
+                                       "The items (whole groups and shapes, an Object or a node each) whose middle lies on it at the current time.")
+                .def("move", [](const ScriptArtboard& a, double dx, double dy, bool withArtwork) {
+                         a.document().moveArtboard(a.ref(), dx, dy, withArtwork);
+                     }, py::arg("dx"), py::arg("dy"), py::arg("with_artwork") = true,
+                     "Moves it by (dx, dy) points, with the artwork on it (locked items stay) unless with_artwork is False. One undo step.")
+                .def("duplicate", [](const ScriptArtboard& a, double dx, double dy, bool withArtwork) {
+                         return ScriptArtboard(a.guard(), a.document().duplicateArtboard(a.ref(), dx, dy, withArtwork).artboard);
+                     }, py::arg("dx"), py::arg("dy"), py::arg("with_artwork") = true,
+                     "Copies it, and the artwork on it unless with_artwork is False, (dx, dy) points away and returns the copy. One undo step.")
+                .def("fit_to_art", [](const ScriptArtboard& a) { a.document().fitArtboardToArt(a.ref()); },
+                     "Makes it the box of the artwork on it, out to whole points. Raises when there is none.")
+                .def("turn", [](const ScriptArtboard& a) { a.document().turnArtboard(a.ref()); }, "Swaps its width and height; its top left stays.")
                 .def("__eq__", [](const ScriptArtboard& a, const py::object& other) {
                     return py::isinstance<ScriptArtboard>(other) && a.same(other.cast<const ScriptArtboard&>());
                 }, py::arg("other"))

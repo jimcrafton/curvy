@@ -18,4 +18,8 @@ namespace curvy::newdocdialog {
     // The name box is editable only when `nameEditable` (an unsaved document; a saved one is named by its file).
     bool runSetup(newui::Frame& owner, NewDocumentModel& model, bool nameEditable);
 
+    // New Artboard: the same dialog asking for an artboard's name, size and background; what belongs to the document (the starting
+    // shapes, colour mode and resolution) is disabled.
+    bool runArtboard(newui::Frame& owner, NewDocumentModel& model);
+
 }

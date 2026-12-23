@@ -5,6 +5,7 @@
 #include "curvy/document/noderef.h"
 #include "curvy/document/shapegeometry.h"
 #include "curvy/document/snapper.h"
+#include "curvy/ui/tools/artboarddrag.h"
 #include "curvy/ui/tools/boxhandles.h"
 #include "curvy/ui/tools/selectscrub.h"
 #include "curvy/ui/tools/tool.h"
@@ -42,18 +43,20 @@ namespace curvy {
     // ED-07: the pivot of what is selected shows with the box: a shape's local transform a ring; a layer's or group's own transform (the
     // object selected, or its transform node picked in the graph view, which the box then moves, scales and turns) a diamond. Dragging one moves that pivot without moving anything (DimensionEditor's pivot move, one undo step "Move Pivot"; it snaps to
     // the box's corners, edge midpoints and centre, then as Snapper says, Ctrl not at all); a double-click puts it back at its owner's centre.
+    // EX-22: a press on an artboard's name selects the artboard and a drag from there moves it (ArtboardDrag); in Object mode a click on an
+    // artboard where there is no artwork selects it too. The arrow keys nudge a selected artboard.
     // @reflect ignore=true
     class SelectTool : public Tool {
     public:
         explicit SelectTool(ToolContext context)
-            : context_(std::move(context)), scrub_(context_), session_(context_.document), pivotEditor_(context_.document, context_.selection),
+            : context_(std::move(context)), scrub_(context_), session_(context_.document), pivotEditor_(context_.document, context_.selection), artboardDrag_(context_),
               snapper_(context_.document, &context_.settings.snap) {}
 
         std::string id() const override { return "select"; }
         std::string title() const override { return "Select"; }
 
         void cancel() override;
-        bool busy() const override { return marquee_.active() || scrub_.scrubbing() || drag_ != Drag::None; }
+        bool busy() const override { return marquee_.active() || scrub_.scrubbing() || drag_ != Drag::None || artboardDrag_.pressed(); }
         std::optional<newui::CursorKind> cursorAt(const ToolEvent& event) const override;
         bool inputDown(const ToolEvent& event) override;
         // On a group enters it; on empty canvas inside a group leaves it; anything else is not used (an ordinary press follows).
@@ -123,6 +126,8 @@ namespace curvy {
         void beginMarquee(const newui::Point& pt, bool secondary, std::uint32_t keys);
         void updateMarqueeHits();
         void finishMarquee();
+        // The selected artboard, when nothing else is selected; invalid otherwise.
+        NodeRef selectedArtboard() const;
 
         ToolContext context_;
         Marquee marquee_;
@@ -131,6 +136,7 @@ namespace curvy {
 
         ItemTransformSession session_;
         DimensionEditor pivotEditor_;
+        ArtboardDrag artboardDrag_;
         std::optional<DimensionEditor::PivotMark> pivotPress_;   // the mark pressed; none for any other press
         Snapper snapper_;
         SnapResult lastSnap_;

@@ -219,6 +219,15 @@ TEST_F(SnapperTest, aPointLinesUpWithAnArtboardsCentreAlsoWhileItIsOnAnEdge) {
     EXPECT_EQ(2060.0, both.point.y) << "and y still lines up with the trace shape";
 }
 
+TEST_F(SnapperTest, theArtboardLeftOutDoesNotAttract) {
+    const curvy::NodeRef other = document_.addArtboard(BLRect(4000.0, 2000.0, 100.0, 80.0));
+    Snapper snapper(document_);
+    EXPECT_EQ(Kind::Corner, snapper.snap(BLPoint(4002.0, 2001.0), 1.0).kind);
+    snapper.leaveOutArtboard(other);
+    EXPECT_EQ(Kind::None, snapper.snap(BLPoint(4002.0, 2001.0), 1.0).kind);
+    EXPECT_EQ(Kind::Corner, snapper.snap(BLPoint(3002.0, 2001.0), 1.0).kind) << "the others still do";
+}
+
 TEST_F(SnapperTest, aRayStopsAtAnArtboardsEdge) {
     const SnapResult result = Snapper(document_).snapOnRay(BLPoint(2900.0, 2050.0), BLPoint(1.0, 0.0), BLPoint(2996.0, 2050.0), 1.0);
     EXPECT_EQ(Kind::Intersection, result.kind);

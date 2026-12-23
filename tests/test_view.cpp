@@ -126,6 +126,28 @@ TEST_F(ViewTest, FitAllShowsEveryArtboard) {
     EXPECT_NEAR((std::min)((client.width() - 80.0f) / 1312.0f, (client.height() - 80.0f) / 792.0f), canvas().zoom(), 1e-4f);
 }
 
+TEST_F(ViewTest, AFittedViewStaysWhereItIsWhileAnArtboardChanges) {
+    curvy::SketchDocument& document = window().document();
+    document.addArtboard(BLRect(700.0, 0.0, 612.0, 792.0));
+    const newui::Rect client = canvas().getClientBounds();
+    BLImage image(int(client.width()), int(client.height()), BL_FORMAT_PRGB32);
+    const auto corner = [&] {
+        BLContext ctx(image);
+        canvas().paint(ctx);
+        ctx.end();
+        return canvas().toView(BLPoint(0.0, 0.0));
+    };
+    for (const char* fit : {"view.fitAll", "view.fitPage"}) {
+        window().runCommand(fit);
+        const BLPoint before = corner();
+        const BLRect was = document.pageRect();
+        document.setArtboardRect(document.activeArtboard(), BLRect(was.x - 200.0, was.y + 300.0, was.w, was.h + 500.0));
+        const BLPoint after = corner();
+        EXPECT_DOUBLE_EQ(before.x, after.x) << fit;
+        EXPECT_DOUBLE_EQ(before.y, after.y) << fit;
+    }
+}
+
 TEST_F(ViewTest, NextAndPreviousArtboardGoRoundThePageOrder) {
     curvy::SketchDocument& document = window().document();
     EXPECT_FALSE(window().commands().enabled("view.nextArtboard")) << "there is one";

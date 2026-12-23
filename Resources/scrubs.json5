@@ -32,5 +32,9 @@
     line: [
       { key: "C", param: "count", name: "Points", range: [2, 1000], rate: 0.05, digits: 0, part: "both" },
     ],
+    curvyArtboard: [
+      { key: "W", param: "width", name: "Width", low: 1, rate: 1, unit: " pt", digits: 0, snaps: [595, 612, 792, 842, 1080, 1920] },
+      { key: "H", param: "height", name: "Height", low: 1, rate: 1, unit: " pt", digits: 0, snaps: [595, 612, 792, 842, 1080, 1920] },
+    ],
   },
 }

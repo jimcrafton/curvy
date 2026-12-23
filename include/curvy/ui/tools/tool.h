@@ -77,6 +77,7 @@ namespace curvy {
         std::function<void()> pickPerspective;
         // The Select tool's Alt-drag made these copies, now (dx, dy) from their originals, as one undo step (DuplicateController::remember).
         std::function<void(const std::vector<NodeRef>& copies, float dx, float dy)> duplicatedByDrag;
+        std::function<void(const std::string& command)> runCommand;
     };
 
     // A canvas tool: it owns its gesture state, turns input into document or selection changes and paints its own overlay. The controller

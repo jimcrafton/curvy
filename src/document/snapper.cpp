@@ -83,6 +83,9 @@ namespace curvy {
         std::vector<TraceItem> outlines;
         if (on().artboards) {
             for (const NodeRef& node : document_.artboards()) {
+                if (node == leftOut_) {
+                    continue;
+                }
                 const BLRect rect = document_.artboard(node).rect;
                 outlines.push_back(TraceItem::rect(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h));
             }

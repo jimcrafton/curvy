@@ -119,6 +119,7 @@ namespace curvy {
         // TC-16 (Drawing page, "Scaling a live shape changes its size"): a handle scale of a rect, ellipse, polygon or star in Local mode
         // writes its size parameters instead of its transform where the shape keeps its kind (ItemTransformSession::setScaleShapeSize).
         bool scaleShapeSize = false;
+        bool artboardsMoveArtwork = true;   // moving or duplicating an artboard takes the artwork whose middle is on it (EX-22)
         SnapOptions snap;   // the trace snaps: master switch and the individual ones (snap.guides is the Drawing page's "snap to guides")
         TraceLook traceLook;   // trace outline, perspective guide and snap marker colours, opacity and size
         bool toolDefaultsInDocument = false;

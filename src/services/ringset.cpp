@@ -154,7 +154,7 @@ namespace curvy {
     }
 
     const std::vector<std::string>& RingSet::contexts() {
-        static const std::vector<std::string> names = {"timeline", "node", "graphEmpty", "noDocument", "tracing", "overShape", "page", "workspace"};
+        static const std::vector<std::string> names = {"timeline", "node", "graphEmpty", "noDocument", "tracing", "overShape", "artboard", "page", "workspace"};
         return names;
     }
 
@@ -869,6 +869,9 @@ namespace curvy {
             for (const RadialSlot& slot : ring->slots) {
                 targets.push_back(slot.command);
                 targets.push_back(slot.optionsCommand);
+                if (slot.command == "doc.newArtboard") {
+                    targets.push_back("ring.newArtboard");   // the command opens it
+                }
             }
             for (const std::string& target : targets) {
                 if (find(target) != nullptr && reached.insert(target).second) {

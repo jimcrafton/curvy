@@ -399,6 +399,12 @@ namespace curvy {
         return true;
     }
 
+    void ItemTransformSession::finish() {
+        before_.reset();
+        targets_.clear();
+        changed_ = false;
+    }
+
     void ItemTransformSession::cancel() {
         if (!active()) {
             return;

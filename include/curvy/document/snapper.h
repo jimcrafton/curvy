@@ -1,5 +1,6 @@
 #pragma once
 
+#include "curvy/document/noderef.h"
 #include "curvy/document/snapoptions.h"
 #include "curvy/document/tracelayer.h"
 
@@ -34,7 +35,7 @@ namespace curvy {
 
     // Pulls a point (or a set of moving points) onto the document's guide geometry: the shapes of the trace layer (their corners, edge midpoints
     // and centres, then the nearest point of an edge), the artboards (the same points and edges of their rectangles) and the ruler guides. It
-    // only reads the document and keeps no state, so any tool can make one and ask. Nothing hidden snaps: a hidden trace layer or hidden guides
+    // only reads the document, so any tool can make one and ask. Nothing hidden snaps: a hidden trace layer or hidden guides
     // are skipped.
     //
     // Order: a point target (corner, midpoint, centre, or the crossing of two shapes' edges) within reach wins outright, the nearest one first. Otherwise the point goes onto the
@@ -47,6 +48,9 @@ namespace curvy {
 
         // `options` is read at every query (not copied), so a toggle takes effect at once; null means everything on.
         explicit Snapper(const SketchDocument& document, const SnapOptions* options = nullptr) : document_(document), options_(options) {}
+
+        // An artboard that does not attract, from now on: the one being moved or resized. An invalid reference: all of them do.
+        void leaveOutArtboard(const NodeRef& artboard) { leftOut_ = artboard; }
 
         // `exclude` names trace shapes that do not attract (the ones being moved).
         // `useRig` false leaves the perspective rig out (horizon, vanishing points, fan), for dragging the rig's own points.
@@ -101,6 +105,7 @@ namespace curvy {
 
         const SketchDocument& document_;
         const SnapOptions* options_ = nullptr;
+        NodeRef leftOut_;
     };
 
 }

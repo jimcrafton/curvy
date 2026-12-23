@@ -34,6 +34,8 @@ namespace curvy {
         // ends the session; when nothing changed it cancels instead. True when a step was made.
         bool commit(const std::string& description);
         void cancel();
+        // Ends the session with the last preview in place and no undo step: the caller records the step, from a snapshot it took before begin.
+        void finish();
 
         // The items (a shape's last node, a layer's or group's node) being transformed.
         std::vector<NodeRef> items() const;

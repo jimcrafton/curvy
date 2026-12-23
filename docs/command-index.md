@@ -4,7 +4,7 @@ The master list of editor commands (the strings `WorkspaceController::runCommand
 renamed, rebound, wired or removed.** Tools are described in `docs/tool-index.md`, the rings in `docs/ring-menus.md`, the planned command
 registry and Keyboard settings page in `docs/actions-plan.md` (tracker AC-01).
 
-Last updated 2026-12-21 (IO-6: `file.exportPdf` wired (Export ring P); before that IO-5: `file.importPdf` wired (Import ring F); before that IO-9: `file.place` (Import ring L); before that 2026-12-20 IO-2: `file.import` (New ring I, instead of `file.importPdf`), `file.export`, `file.importSvg` (Import ring S), `file.exportSvg` (Export ring S); `file.open` reads the other formats too; before that AN-22: `param.copyReference`, `param.pasteReference`, `param.pasteReferenceAbsolute`; before that AN-19: `layers.add`, `layers.remove`, `layers.mergeDown`, `layers.bake`, `layers.next`, `layers.previous`,
+Last updated 2026-12-22 (EX-22: `tool.artboard` (O, canvas), `doc.newArtboard` wired, `options.artboard`, `artboard.*`, `ring.artboard`, `ring.newArtboard`); before that 2026-12-21 (IO-6: `file.exportPdf` wired (Export ring P); before that IO-5: `file.importPdf` wired (Import ring F); before that IO-9: `file.place` (Import ring L); before that 2026-12-20 IO-2: `file.import` (New ring I, instead of `file.importPdf`), `file.export`, `file.importSvg` (Import ring S), `file.exportSvg` (Export ring S); `file.open` reads the other formats too; before that AN-22: `param.copyReference`, `param.pasteReference`, `param.pasteReferenceAbsolute`; before that AN-19: `layers.add`, `layers.remove`, `layers.mergeDown`, `layers.bake`, `layers.next`, `layers.previous`,
 `layers.toggleMute`, `layers.toggleSolo`, `layers.toggleLock`, `panels.animLayers`; before that 2026-12-19 TC-15: `tool.polygon` (Y, canvas), `tool.star` (Shift+Y, canvas), `tool.line` (\, canvas), `options.polygon` and `options.star` wired and out of the planned list; GD-17: `graph.browseNodes.favourites`, Ctrl+B in the node browser, six Add node ring keys changed with the new labels; GD-16: `graph.browseNodes` wired, `graph.browseNodes.<category>`, Ctrl+L in the node browser; before that GD-15: `graph.addAfter` (A), `graph.browseNodes` planned, `ring.nodes` and its category rings; before that GD-14: the `node.add.<type>` family; before that 2026-12-16 DG-39: `select.transformMode` (`` ` ``, canvas), `select.objectMode`, `select.localMode`, `workspace.draw`,
 `workspace.animate`; before that 2026-12-14 TC-14: `tool.rect` (R, canvas) and `tool.ellipse` (E, canvas) wired and out of the planned list, `options.rect` added; before that ED-06: `edit.duplicate` repeats a Select tool Alt-drag; before that 2026-12-13 scrub designer stage 3: `scrubs.designer`; stage 1: `scrubs.reload`; before that 2026-12-12 the Outline panel, shell plan S6: `panels.outline`, `outline.newLayer`, `outline.newGroup`, `outline.delete`; before that the colour button, shell plan S3: `card.color` and `card.stroke` wired, `color.swap` (X) added; before that the shell S1/S4 review: `panel.activity`, `panel.preview`, `panel.xsheet` removed, `panels.<id>` expands the panel it shows,
 the Timeline panel is titled "Frame range"; before that the toolbox, shell plan S4: planned `tool.directSelect`, `tool.pen`, `tool.scissors`, `tool.eraser`, `tool.shapeBuilder`,
@@ -42,10 +42,27 @@ disabled). A dimmed command is registered as a disabled `planned` entry, so the 
 | `file.exportImage` | Export image | Export ring I | dimmed (port from `tmp/`) |
 | `file.exportPdf` | Export PDF: `file.export` with the save dialog on PDF, then the options dialog | Export ring P | wired |
 | `file.exportEps` | Export EPS | Export ring E | dimmed |
-| `file.exportArtboards` | Export artboards | Export ring A | dimmed |
+| `file.exportArtboards` | Export artboards | Export ring A; Artboard ring E | dimmed |
 | `file.renderOutput` | Render output to disk: the frames of the document's image output node (made beside the saved document, or where a save dialog says, when there is none), from a copy of the graph, queued on the TaskCenter so the document stays free; the outcome goes to the message log (see `docs/render-output.md`, `docs/task-center.md`); the Node panel's Render frames to disk button does the same for the output node it shows | Export ring R | wired |
 | `tasks.cancelAll` | Cancel all background tasks (renders): the queued ones are dropped, the running one stops between frames; says how many (allowed while busy; see `docs/task-center.md`) | - (Activity panel's Cancel all button) | wired |
-| `doc.newArtboard` | New artboard | Document ring A | dimmed |
+
+## Artboards
+
+`artboard.*` act on the selected artboard, else on the active one (`ArtboardsController`, EX-22).
+
+| Command | What it does | Hotkey / ring | Status |
+| --- | --- | --- | --- |
+| `doc.newArtboard` | Opens the New artboard ring where the Document ring opened (else at the pointer) | Document ring A | wired |
+| `artboard.new.letter` / `artboard.new.a4` / `artboard.new.fullhd` / `artboard.new.square` | A new artboard 612 x 792, 595 x 842, 1920 x 1080 or 1080 x 1080 points, centred on that point and moved right past what it would overlap | New artboard ring 1 / 2 / 3 / 4 | wired |
+| `artboard.new.same` | The same, the size of the selected or active artboard | New artboard ring S | wired |
+| `artboard.new.custom` | The New Artboard dialog: name, size, background | New artboard ring C | wired |
+| `artboard.fitToArt` | Makes it the box of the artwork on it | Artboard ring F | wired |
+| `artboard.duplicate` | A copy to its right, with its artwork while `artboard.moveArtwork` is on (`edit.duplicate`, Ctrl+D, does this for a selected artboard) | Artboard ring D | wired |
+| `artboard.rename` | Shows the Document panel and renames it there in place | Artboard ring N | wired |
+| `artboard.orientation` | Swaps its width and height | Artboard ring O | wired |
+| `artboard.background` | White, transparent, dark, and white again | Artboard ring B | wired |
+| `artboard.delete` | Deletes it; the artwork stays (`edit.delete` does this for a selected artboard) | Artboard ring X; Delete / Backspace in the Artboard tool | wired |
+| `artboard.moveArtwork` | Switch (setting `artboardsMoveArtwork`): moving or duplicating an artboard takes the artwork whose middle is on it | Document panel; the Artboard tool's options | wired |
 
 ## Rings (open another ring)
 
@@ -132,7 +149,8 @@ Details of each tool are in `docs/tool-index.md`. `tool.*` makes the tool curren
 | `tool.shapeBuilder` | Shape builder | toolbox | dimmed |
 | `tool.eyedropper` | Eyedropper | toolbox | dimmed |
 | `tool.lasso` | Lasso | toolbox | dimmed |
-| `tool.artboard` | Artboard | toolbox | dimmed |
+| `tool.artboard` | Artboard tool | O (canvas); toolbox | wired |
+| `options.artboard` | Artboard tool options | - | wired |
 | `tool.rotate` | Rotate | toolbox | dimmed |
 | `tool.scale` | Scale | toolbox | dimmed |
 | `tool.reflect` | Reflect | toolbox | dimmed |

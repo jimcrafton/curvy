@@ -32,9 +32,14 @@ Checked in this order, first match wins:
 | 1b | Node graph shown, the pointer not over it, a node selected | **Node** | Data... |
 | 1c | Node graph shown, the pointer not over it, no node selected | none ("Select a node first") | |
 | 2 | No document open | **New** | Create... (new-document dialog) |
+| 2a | Artboard tool current, pointer over an artboard or its name (also over artwork) | **Artboard** (`ring.artboard`; the artboard is selected and becomes active) | Create... |
 | 3 | Pointer over a shape that is not dimmed | **Object** (selects the shape first unless it is already selected) | Properties... |
-| 4 | Pointer on the page, no shape | **Create** | Shape options... |
-| 5 | Pointer on the grey workspace around the page | **Document** | Setup... |
+| 3a | Pointer on an artboard's name, or on the selected artboard, no shape | **Artboard** | Create... |
+| 4 | Pointer on another artboard, no shape | **Create** | Shape options... |
+| 5 | Pointer on the grey workspace around the artboards | **Document** | Setup... |
+
+The Document ring's New artboard slot opens `ring.newArtboard`; the size chosen there is centred on the point the Document ring opened at,
+moved right past an artboard that is in the way.
 
 The trace layer takes no part in this: its tools return `false` for a right press, so the ring opens by the table above. Trace shapes are not
 "shapes" (rule 3 only sees artwork), so over a trace line you get Create or Document.
@@ -53,7 +58,8 @@ Which ring each context opens (in the order `openRing` checks them):
 | `noDocument` | no document open | `ring.new` |
 | `tracing` | a trace tool is current | `ring.trace` |
 | `overShape` | pointer over a shape | `ring.object` |
-| `page` | pointer on the page | `ring.create` |
+| `artboard` | pointer over an artboard with the Artboard tool; else on an artboard's name, or on the selected artboard | `ring.artboard` |
+| `page` | pointer on another artboard | `ring.create` |
 | `workspace` | pointer on the grey workspace | `ring.document` |
 
 Slots are listed clockwise from the top (slot 0). A gap is an empty position. A `ring.*` command opens that ring.
@@ -391,9 +397,23 @@ Opened from `ring.object`, slot 0 (Arrange). Hub: "Back" -> `ring.object`.
 | 2 | Backward | B | `arrange.sendBackward` |  |
 | 3 | To back | K | `arrange.sendToBack` |  |
 
+### Artboard (`ring.artboard`)
+
+Opened by the context `artboard`. Hub: "Create..." -> `ring.create`.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | Export | E | `file.exportArtboards` |  |
+| 1 | Fit to art | F | `artboard.fitToArt` |  |
+| 2 | Duplicate | D | `artboard.duplicate` |  |
+| 3 | Rename | N | `artboard.rename` |  |
+| 4 | Orientation | O | `artboard.orientation` |  |
+| 5 | Background | B | `artboard.background` |  |
+| 6 | Delete | X | `artboard.delete` |  |
+
 ### Create (`ring.create`)
 
-Opened by the context `page`. Hub: "Shape options..." -> `dialog.shape`.
+Opened by the context `page`. Opened from `ring.artboard`, the hub. Hub: "Shape options..." -> `dialog.shape`.
 
 | # | Slot | Key | Command | Option box |
 |---|---|---|---|---|
@@ -475,6 +495,19 @@ Opened from `ring.view`, slot 2 (Rulers). Hub: "Back" -> `ring.view`.
 | 2 | Lock guides | L | `view.lockGuides` |  |
 | 3 | Clear guides | C | `view.clearGuides` |  |
 | 4 | Reset origin | O | `view.resetRulerOrigin` |  |
+
+### New artboard (`ring.newArtboard`)
+
+No context and no other ring's slot opens it. Hub: "Back" -> `ring.document`. Opens where the ring that opened it opened.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | Letter | 1 | `artboard.new.letter` |  |
+| 1 | A4 | 2 | `artboard.new.a4` |  |
+| 2 | Full HD | 3 | `artboard.new.fullhd` |  |
+| 3 | Square | 4 | `artboard.new.square` |  |
+| 4 | Same size | S | `artboard.new.same` |  |
+| 5 | Custom | C | `artboard.new.custom` |  |
 
 ## 3. Problems to fix
 

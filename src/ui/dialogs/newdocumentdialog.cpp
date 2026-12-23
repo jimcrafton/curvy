@@ -9,12 +9,16 @@
 #include <newui/controls.h>
 #include <newui/dialogs.h>
 
+#include <vector>
+
 namespace curvy {
 
     using namespace newui;
 
     namespace {
-        bool showDialog(Frame& owner, NewDocumentModel& model, bool setup, bool nameEditable = false) {
+        enum class Use { NewDocument, Setup, Artboard };
+
+        bool showDialog(Frame& owner, NewDocumentModel& model, Use use, bool nameEditable = true) {
             Dialog dialog;
             dialog.setName("newdocument");
             if (!Bundle::instance().loadDialog(dialog)) {
@@ -25,12 +29,17 @@ namespace curvy {
             newdocdialog::Session session(dialog.rootView(), working);
             session.wire([&dialog](DialogResult result) { dialog.close(result); });
             session.start();
-            if (setup) {
-                dialog.setTitle("Document Setup");
-                if (auto* ok = dynamic_cast<Button*>(dialog.rootView().findView("createButton"))) {
+            if (use != Use::NewDocument) {
+                dialog.setTitle(use == Use::Setup ? "Document Setup" : "New Artboard");
+                auto* ok = dynamic_cast<Button*>(dialog.rootView().findView("createButton"));
+                if (ok != nullptr && use == Use::Setup) {
                     ok->setText("OK");
                 }
-                for (const char* name : {"categoryControl", "presetList"}) {
+                std::vector<const char*> disabled = {"categoryControl", "presetList"};
+                if (use == Use::Artboard) {
+                    disabled.insert(disabled.end(), {"colorModeControl", "ppiField", "ppiPresetCombo"});
+                }
+                for (const char* name : disabled) {
                     if (auto* control = dynamic_cast<Control*>(dialog.rootView().findView(name))) {
                         control->setEnabled(false);
                     }
@@ -52,11 +61,15 @@ namespace curvy {
     }
 
     bool newdocdialog::runSetup(Frame& owner, NewDocumentModel& model, bool nameEditable) {
-        return showDialog(owner, model, true, nameEditable);
+        return showDialog(owner, model, Use::Setup, nameEditable);
+    }
+
+    bool newdocdialog::runArtboard(Frame& owner, NewDocumentModel& model) {
+        return showDialog(owner, model, Use::Artboard);
     }
 
     bool newdocdialog::run(Frame& owner, NewDocumentModel& model) {
-        return showDialog(owner, model, false);
+        return showDialog(owner, model, Use::NewDocument);
     }
 
 }

@@ -40,6 +40,9 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   `pageColor`, `onPage`): it need not start at 0, 0, so code that draws or hit-tests the page uses `pageRect()`; `artboardAt` finds the
   artboard at any point. The active artboard is view state: saved in the file's `view`, no undo step. The rulers read zero at its top left
   plus `rulerOrigin` (`rulerZero()`); guides are kept in document points and stay when another becomes active. A graph with nothing but artboards is an empty document (`graphIsEmpty`).
+  Moving one (EX-22) is an `ArtboardSession`: its rectangle and, when asked, the items `artworkOn` gives, each by its own transform
+  (`ItemTransformSession`), previewed live and committed as one undo step; `moveArtboard`, `duplicateArtboard` and the tools' `ArtboardDrag`
+  use it. `ArtboardsController` has the `artboard.*` commands and serves the Document panel's `ArtboardList`.
 - **Shapes** are chains inside a shape object (below) on top of its layer's or group's merge: a source, then a local transform, fill and
   stroke when they have one. `addShape`, `addCircle`, `addPath`, `addStroke` (and so Freehand, the shape tools and the Python `add_*`)
   make the shape object and return the chain's last node; `itemOf(node)` gives the shape object. A bare chain wired into a merge by hand

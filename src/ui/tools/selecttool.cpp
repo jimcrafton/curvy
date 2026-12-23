@@ -67,6 +67,7 @@ namespace curvy {
 
     void SelectTool::cancel() {
         cancelDrag();
+        artboardDrag_.cancel();
         scrub_.cancel();
         marquee_.cancel();
         marqueeHits_.clear();
@@ -167,6 +168,13 @@ namespace curvy {
         }
         handle_ = BoxHandle();
         const bool mayStart = marqueeMayStart(pt);
+        if (mayStart && (event.keys & (kmShift | kmCtrl)) == 0) {
+            if (const std::optional<NodeRef> named = context_.canvas.artboardNameAt(pt)) {
+                chooseArtboard(context_, *named);
+                artboardDrag_.press(*named, BoxHandle(), event);
+                return true;
+            }
+        }
         const bool subtract = (event.keys & kmAlt) != 0;
         const bool additive = (event.keys & kmShift) != 0;
         const bool innermost = (event.keys & kmCtrl) != 0;
@@ -258,19 +266,12 @@ namespace curvy {
         BLPoint travel(event.document.x - pressAt_.x, event.document.y - pressAt_.y);
         lastSnap_ = SnapResult();
         if ((event.keys & kmShift) != 0) {
-            constexpr double kStep = 3.14159265358979323846 / 4.0;
-            const double length = std::hypot(travel.x, travel.y);
-            const double angle = std::round(std::atan2(travel.y, travel.x) / kStep) * kStep;
-            const double along = length * std::cos(std::atan2(travel.y, travel.x) - angle);
-            return BLPoint(along * std::cos(angle), along * std::sin(angle));
+            return boxhandles::steppedTravel(travel);
         }
         if ((event.keys & kmCtrl) != 0) {
             return travel;
         }
-        const BLBox& b = gestureBox_;
-        const double mx = (b.x0 + b.x1) / 2.0, my = (b.y0 + b.y1) / 2.0;
-        const std::vector<BLPoint> points = {BLPoint(b.x0, b.y0), BLPoint(mx, b.y0), BLPoint(b.x1, b.y0), BLPoint(b.x0, my), BLPoint(mx, my),
-                                             BLPoint(b.x1, my),   BLPoint(b.x0, b.y1), BLPoint(mx, b.y1), BLPoint(b.x1, b.y1)};
+        const std::vector<BLPoint> points = boxhandles::snapPoints(gestureBox_);
         const double zoom = double(context_.canvas.zoom());
         Snapper::MoveResult result = snapper_.snapMove(points, travel, zoom);
         if (!result.hit.snapped()) {
@@ -465,7 +466,15 @@ namespace curvy {
         return box.has_value() ? boxhandles::at(*box, document, double(context_.canvas.zoom())) : BoxHandle();
     }
 
+    NodeRef SelectTool::selectedArtboard() const {
+        const std::vector<NodeRef>& items = context_.selection.items();
+        return items.size() == 1 && context_.document.isArtboard(items.front()) ? items.front() : NodeRef();
+    }
+
     std::optional<CursorKind> SelectTool::cursorAt(const ToolEvent& event) const {
+        if (artboardDrag_.dragging()) {
+            return artboardDrag_.cursor();
+        }
         if (drag_ == Drag::Moving || drag_ == Drag::Pivot || (drag_ == Drag::Pressed && pivotPress_.has_value())) {
             return CursorKind::SizeAll;
         }
@@ -497,7 +506,12 @@ namespace curvy {
         const std::size_t mark = inRun ? nudgeMark_ : stack.depth();
         SketchDocument::TransformResult result;
         try {
-            result = document.transformItems(items, jitnodes::Matrix2D::translation(dx * step, dy * step), "Nudge", context_.selection.transformMode());
+            if (const NodeRef artboard = selectedArtboard(); artboard.valid()) {
+                document.moveArtboard(artboard, dx * step, dy * step, context_.settings.artboardsMoveArtwork);
+                result.changed = 1;
+            } else {
+                result = document.transformItems(items, jitnodes::Matrix2D::translation(dx * step, dy * step), "Nudge", context_.selection.transformMode());
+            }
         } catch (const std::runtime_error& problem) {
             context_.say(problem.what());
             return false;
@@ -540,6 +554,10 @@ namespace curvy {
             scrub_.move(event.view, event.keys);
             return;
         }
+        if (artboardDrag_.pressed()) {
+            artboardDrag_.move(event);
+            return;
+        }
         if (drag_ != Drag::None) {
             pointerView_ = event.view;
             if ((event.buttons & mbmLeftButton) == 0) {
@@ -572,6 +590,10 @@ namespace curvy {
     }
 
     void SelectTool::inputUp(const ToolEvent& event) {
+        if (artboardDrag_.pressed()) {
+            artboardDrag_.release(event);
+            return;
+        }
         if (drag_ == Drag::Pressed) {
             drag_ = Drag::None;
             pivotPress_.reset();
@@ -597,6 +619,11 @@ namespace curvy {
         cancel();
         if (ring) {
             context_.openRing();
+        } else if ((pressKeys_ & (kmShift | kmCtrl | kmAlt)) == 0 && context_.selection.transformMode() == TransformMode::Object &&
+                   !context_.selection.isolation().valid()) {
+            if (const std::optional<NodeRef> artboard = context_.document.artboardAt(event.document)) {
+                chooseArtboard(context_, *artboard);
+            }
         }
     }
 
@@ -609,6 +636,13 @@ namespace curvy {
             return true;
         }
         const bool shift = (event.mask & kmShift) != 0;
+        if (artboardDrag_.dragging()) {
+            if (event.vk == vkEscape) {
+                artboardDrag_.cancel();
+                context_.say("Cancelled");
+            }
+            return true;
+        }
         if (dragging()) {
             if (event.vk == vkEscape) {
                 cancelDrag();
@@ -788,6 +822,14 @@ namespace curvy {
             const Theme& theme = Theme::current();
             boxhandles::paint(ctx, *box, documentOrigin, zoom, context_.selection.transformMode() == TransformMode::Object ? theme.objectMode : theme.accent);
         }
+        if (const NodeRef artboard = selectedArtboard(); artboard.valid() && context_.documentOpen() && !context_.graphShown()) {
+            const BLRect rect = context_.document.artboard(artboard).rect;
+            ctx.set_stroke_width(2.0);
+            ctx.stroke_rect(BLRect(documentOrigin.x + rect.x * zoom, documentOrigin.y + rect.y * zoom, rect.w * zoom, rect.h * zoom),
+                            rgb(Theme::current().objectMode));
+            ctx.set_stroke_width(1.0);
+        }
+        artboardDrag_.paint(ctx);
         boxhandles::paintPivots(ctx, pivotMarks(), documentOrigin, zoom);
         if (dragging()) {
             Snapper::paintMarker(ctx, lastSnap_, documentOrigin, zoom);

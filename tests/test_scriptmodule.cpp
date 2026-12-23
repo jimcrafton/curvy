@@ -125,6 +125,21 @@ TEST(ScriptModule, artboards) {
     EXPECT_EQ(result.output, "1\nthe artboard no longer exists\na document keeps at least one artboard\nthe new order must name every artboard once\nblank\n");
 }
 
+TEST(ScriptModule, artboardsMoveDuplicateFitAndTurn) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Boards", 100.0f, 80.0f);
+    document.addCircle(document.addLayer(), 50.0f, 40.0f, 20.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+    auto result = runOn(document, "a = doc.artboards[0]\nprint(len(a.artwork))\na.move(10, 5)\nprint(a.rect, len(a.artwork))\n"
+                                  "b = a.duplicate(200, 0)\nprint(b.name, b.rect, len(b.artwork), len(a.artwork))\n"
+                                  "b.fit_to_art()\nprint(b.rect)\na.turn()\nprint(a.rect)\n"
+                                  "a.move(0, 500, with_artwork=False)\nprint(len(a.artwork))\n"
+                                  "try:\n    a.fit_to_art()\nexcept RuntimeError as e:\n    print(e)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "1\n(10.0, 5.0, 100.0, 80.0) 1\nArtboard 1 copy (210.0, 5.0, 100.0, 80.0) 1 1\n(240.0, 25.0, 40.0, 40.0)\n"
+                             "(10.0, 5.0, 80.0, 100.0)\n0\nthere is no artwork on Artboard 1 to fit it to\n");
+}
+
 TEST(ScriptModule, theRendererCanBeSwitchedToTheProxyAndBack) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

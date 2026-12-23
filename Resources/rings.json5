@@ -4,7 +4,7 @@
   version: 1,
   contexts: {
     timeline: "ring.timeline", node: "ring.node", graphEmpty: "ring.nodes", noDocument: "ring.new", tracing: "ring.trace",
-    overShape: "ring.object", page: "ring.create", workspace: "ring.document",
+    overShape: "ring.object", artboard: "ring.artboard", page: "ring.create", workspace: "ring.document",
   },
   rings: [
     {
@@ -44,6 +44,29 @@
         { label: "Import", key: "I", command: "ring.import" },
         { label: "View", key: "V", command: "ring.view" },
         { label: "Trace", key: "T", command: "tool.traceLine" },
+      ],
+    },
+    {
+      id: "ring.newArtboard", title: "New artboard", caption: "Back", hub: "ring.document", openAt: "parent",
+      slots: [
+        { label: "Letter", key: "1", command: "artboard.new.letter" },
+        { label: "A4", key: "2", command: "artboard.new.a4" },
+        { label: "Full HD", key: "3", command: "artboard.new.fullhd" },
+        { label: "Square", key: "4", command: "artboard.new.square" },
+        { label: "Same size", key: "S", command: "artboard.new.same" },
+        { label: "Custom", key: "C", command: "artboard.new.custom" },
+      ],
+    },
+    {
+      id: "ring.artboard", title: "Artboard", caption: "Create...", hub: "ring.create",
+      slots: [
+        { label: "Export", key: "E", command: "file.exportArtboards" },
+        { label: "Fit to art", key: "F", command: "artboard.fitToArt" },
+        { label: "Duplicate", key: "D", command: "artboard.duplicate" },
+        { label: "Rename", key: "N", command: "artboard.rename" },
+        { label: "Orientation", key: "O", command: "artboard.orientation" },
+        { label: "Background", key: "B", command: "artboard.background" },
+        { label: "Delete", key: "X", command: "artboard.delete" },
       ],
     },
     {

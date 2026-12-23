@@ -161,7 +161,7 @@ namespace curvy {
                "ValueError for a shipped ring (use reset) or an unknown one.");
             rings.def("contexts", []() { return requireRings().ringSet().contextRings(); },
                       "Which ring each place opens: {context: ring id}. The contexts, in the order the editor checks them: 'timeline', 'node', "
-                      "'noDocument', 'tracing', 'overShape', 'page', 'workspace'.");
+                      "'noDocument', 'tracing', 'overShape', 'artboard', 'page', 'workspace'.");
             rings.def("set_context", [](const std::string& context, const std::string& ring) {
                 ScriptRings& host = requireRings();
                 requireDone(host.ringSet().setContext(context, ring));

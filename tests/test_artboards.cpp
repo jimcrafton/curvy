@@ -351,3 +351,112 @@ TEST_F(Artboards, oneCannotGoInsideAGroup) {
     document_.undoStack().undo();
     EXPECT_EQ(document_.artboards().size(), 1u);
 }
+
+// ---- EX-22 ----
+
+TEST_F(Artboards, movingOneTakesTheArtworkWhoseMiddleIsOnItAsOneUndoStep) {
+    const NodeRef other = document_.addArtboard(BLRect(200.0, 0.0, 100.0, 80.0));
+    const NodeRef edge = document_.addCircle(layer_, 95.0f, 40.0f, 10.0f, green);     // hangs over the edge, its middle on it
+    const NodeRef outside = document_.addCircle(layer_, 250.0f, 40.0f, 10.0f, green);
+    EXPECT_EQ(document_.artworkOn(first_).size(), 2u);
+    EXPECT_EQ(document_.artworkOn(other).size(), 1u);
+    const auto middle = [this](const NodeRef& shape) {
+        double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
+        EXPECT_TRUE(document_.itemsBox({document_.itemOf(shape)}, x0, y0, x1, y1));
+        return BLPoint((x0 + x1) * 0.5, (y0 + y1) * 0.5);
+    };
+
+    const std::size_t depth = document_.undoStack().depth();
+    document_.moveArtboard(first_, 10.0, -5.0);
+    expectRect(first_, 10.0, -5.0, 100.0, 80.0);
+    expectRect(other, 200.0, 0.0, 100.0, 80.0);
+    EXPECT_NEAR(middle(edge).x, 105.0, 0.01);
+    EXPECT_NEAR(middle(edge).y, 35.0, 0.01);
+    EXPECT_NEAR(middle(outside).x, 250.0, 0.01);
+    EXPECT_EQ(document_.undoStack().depth(), depth + 1);
+    EXPECT_EQ(document_.undoStack().undoDescription(), "Move Artboard");
+    document_.undoStack().undo();
+    expectRect(first_, 0.0, 0.0, 100.0, 80.0);
+    EXPECT_NEAR(middle(edge).x, 95.0, 0.01);
+
+    document_.moveArtboard(first_, 10.0, 0.0, false);
+    expectRect(first_, 10.0, 0.0, 100.0, 80.0);
+    EXPECT_NEAR(middle(edge).x, 95.0, 0.01) << "without the artwork";
+}
+
+TEST_F(Artboards, movingAnEmptyOneOrOneWithLockedArtworkMovesTheArtboardAlone) {
+    const NodeRef empty = document_.addArtboard(BLRect(200.0, 0.0, 100.0, 80.0));
+    document_.moveArtboard(empty, 5.0, 5.0);
+    expectRect(empty, 205.0, 5.0, 100.0, 80.0);
+    document_.setObjectLocked(layer_, true);
+    const auto before = document_.artwork()->shapes().size();
+    document_.moveArtboard(first_, 5.0, 5.0);
+    expectRect(first_, 5.0, 5.0, 100.0, 80.0);
+    EXPECT_EQ(document_.artwork()->shapes().size(), before);
+    EXPECT_TRUE(document_.artworkOn(first_).size() == 1u) << "the circle stayed at 50, 40";
+}
+
+TEST_F(Artboards, aMoveIsRefusedWhileAnExpressionDrivesThePlace) {
+    document_.setGraphExpression(first_, "x", "10+5");
+    const std::size_t depth = document_.undoStack().depth();
+    EXPECT_THROW(document_.moveArtboard(first_, 10.0, 0.0), std::runtime_error);
+    EXPECT_EQ(document_.undoStack().depth(), depth);
+    document_.moveArtboard(first_, 0.0, 10.0);
+    EXPECT_DOUBLE_EQ(document_.artboard(first_).rect.y, 10.0) << "y is free";
+    EXPECT_THROW(document_.duplicateArtboard(first_, 10.0, 0.0), std::runtime_error);
+    EXPECT_EQ(document_.artboards().size(), 1u) << "the copy went again";
+    EXPECT_EQ(document_.artworkOn(first_).size(), 1u);
+}
+
+TEST_F(Artboards, aDuplicateHasItsOwnNameAndArtworkAndIsOneUndoStep) {
+    const std::size_t depth = document_.undoStack().depth();
+    const auto copy = document_.duplicateArtboard(first_, 160.0, 0.0);
+    expectRect(copy.artboard, 160.0, 0.0, 100.0, 80.0);
+    expectRect(first_, 0.0, 0.0, 100.0, 80.0);
+    EXPECT_EQ(copy.artwork.size(), 1u);
+    EXPECT_EQ(document_.artworkOn(first_).size(), 1u);
+    EXPECT_EQ(document_.artworkOn(copy.artboard).size(), 1u);
+    EXPECT_EQ(labels(), (std::vector<std::string>{"Artboard 1", "Artboard 1 copy"}));
+    EXPECT_EQ(document_.undoStack().depth(), depth + 1);
+    EXPECT_EQ(document_.undoStack().undoDescription(), "Duplicate Artboard");
+    const auto bare = document_.duplicateArtboard(first_, 0.0, 200.0, false);
+    EXPECT_TRUE(bare.artwork.empty());
+    EXPECT_EQ(labels().back(), "Artboard 1 copy 2");
+    document_.undoStack().undo();
+    document_.undoStack().undo();
+    EXPECT_EQ(labels(), (std::vector<std::string>{"Artboard 1"}));
+    ASSERT_NE(document_.artwork(), nullptr);
+    EXPECT_EQ(document_.artwork()->shapes().size(), 1u);
+}
+
+TEST_F(Artboards, fittingAndTurningAreOneUndoStepEach) {
+    document_.fitArtboardToArt(first_);
+    expectRect(first_, 30.0, 20.0, 40.0, 40.0);
+    EXPECT_EQ(document_.undoStack().undoDescription(), "Fit Artboard");
+    document_.undoStack().undo();
+    document_.turnArtboard(first_);
+    expectRect(first_, 0.0, 0.0, 80.0, 100.0);
+    document_.undoStack().undo();
+    expectRect(first_, 0.0, 0.0, 100.0, 80.0);
+    const NodeRef empty = document_.addArtboard(BLRect(200.0, 0.0, 100.0, 80.0));
+    EXPECT_THROW(document_.fitArtboardToArt(empty), std::runtime_error);
+}
+
+TEST_F(Artboards, aFreePlaceLiesRightOfWhatIsInTheWay) {
+    document_.addArtboard(BLRect(150.0, 0.0, 100.0, 80.0));
+    const BLRect free = document_.freeArtboardPlace(BLRect(20.0, 10.0, 50.0, 50.0));
+    EXPECT_DOUBLE_EQ(free.x, 310.0);
+    EXPECT_DOUBLE_EQ(free.y, 10.0);
+    EXPECT_DOUBLE_EQ(document_.freeArtboardPlace(BLRect(0.0, 500.0, 50.0, 50.0)).x, 0.0);
+}
+
+TEST_F(Artboards, anActiveArtboardChangeIsFired) {
+    const NodeRef other = document_.addArtboard(BLRect(200.0, 0.0, 100.0, 80.0));
+    int fired = 0;
+    document_.onActiveArtboardChanged.add([&fired](SketchDocument&) {
+        ++fired;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
+    document_.setActiveArtboard(other);
+    EXPECT_EQ(fired, 1);
+}

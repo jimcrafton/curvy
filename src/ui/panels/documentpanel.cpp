@@ -72,6 +72,16 @@ namespace curvy {
         };
         lengthUnit_->onSelectionChanged += commit;
         angleUnit_->onSelectionChanged += commit;
+        artboards_ = new ArtboardList(document_);
+        documentPage->addChild(artboards_);
+        connect(document_.onGraphChanged, [this](GraphDocument&) {
+            showArtboards();
+            return SyncReturn(SyncReturn::Ignored);
+        });
+        connect(document_.onActiveArtboardChanged, [this](SketchDocument&) {
+            showArtboards();
+            return SyncReturn(SyncReturn::Ignored);
+        });
 
         auto* swatchTab = new TabPage();
         swatchTab->setTitle("Swatches");
@@ -104,9 +114,9 @@ namespace curvy {
     }
 
     void DocumentPanel::fitHeight() {
-        constexpr float kDocumentTab = 250.0f;   // the name, the page, the colour mode and the units
+        constexpr float kDocumentRows = 190.0f;   // the name, the page, the colour mode and the units
         constexpr float kMostSwatches = 560.0f;   // beyond this the page scrolls
-        float content = kDocumentTab;
+        float content = kDocumentRows + artboards_->preferredHeight() + kPad;
         float swatches = 0.0f;
         if (tabs_->selectedIndex() == 1 && swatchesContentHeight.syncCallFirst(*this, swatches).handled()) {
             content = (std::min)(swatches, kMostSwatches);
@@ -117,12 +127,27 @@ namespace curvy {
         setPreferredBodyHeight(kTabStripHeight + content);
     }
 
-    void DocumentPanel::refresh() {
-        name_->setText(document_.name());
+    void DocumentPanel::showPage() {
         const DocumentUnits& units = document_.units();
         const double ppi = double(document_.ppi());
         page_->setText(units::number(units::fromPoints(double(document_.pageWidth()), units.length, ppi)) + " x " +
                        units::number(units::fromPoints(double(document_.pageHeight()), units.length, ppi)) + " " + units::name(units.length));
+    }
+
+    void DocumentPanel::showArtboards() {
+        const float was = artboards_->preferredHeight();
+        showPage();
+        artboards_->refresh();
+        if (artboards_->preferredHeight() != was) {
+            layoutParts();
+        }
+    }
+
+    void DocumentPanel::refresh() {
+        name_->setText(document_.name());
+        const DocumentUnits& units = document_.units();
+        showPage();
+        artboards_->refresh();
         refreshing_ = true;
         lengthUnit_->setSelectedIndex(std::size_t(units.length));
         angleUnit_->setSelectedIndex(std::size_t(units.angle));
@@ -166,6 +191,8 @@ namespace curvy {
         const float lengthWidth = std::floor(width * 0.58f);
         lengthUnit_->setBounds(Rect(kPad, y, lengthWidth, kLine + 4.0f));
         angleUnit_->setBounds(Rect(kPad + lengthWidth + 6.0f, y, (std::max)(20.0f, width - lengthWidth - 6.0f), kLine + 4.0f));
+        y += kLine + 4.0f + kPad;
+        artboards_->setBounds(Rect(kPad, y, width, artboards_->preferredHeight()));
         style().markDirty();
     }
 

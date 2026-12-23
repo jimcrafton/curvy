@@ -318,6 +318,7 @@ namespace curvy {
                 duplicateOffset = defaults.duplicateOffset;
                 nudgeDistance = defaults.nudgeDistance;
                 scaleShapeSize = defaults.scaleShapeSize;
+                artboardsMoveArtwork = defaults.artboardsMoveArtwork;
                 snap = defaults.snap;
                 traceLook = defaults.traceLook;
                 toolDefaultsInDocument = defaults.toolDefaultsInDocument;
@@ -419,6 +420,7 @@ namespace curvy {
         number("duplicateOffset", duplicateOffset);
         number("nudgeDistance", nudgeDistance);
         flag("scaleShapeSize", scaleShapeSize);
+        flag("artboardsMoveArtwork", artboardsMoveArtwork);
         flag("snapEnabled", snap.enabled);
         flag("snapPoints", snap.points);
         flag("snapEdges", snap.edges);
@@ -617,6 +619,7 @@ namespace curvy {
             readReal(g, "duplicateOffset", duplicateOffset, -1000.0, 1000.0);
             readReal(g, "nudgeDistance", nudgeDistance, 0.001, 1000.0);
             readBool(g, "scaleShapeSize", scaleShapeSize);
+            readBool(g, "artboardsMoveArtwork", artboardsMoveArtwork);
             readBool(g, "snapEnabled", snap.enabled);
             readBool(g, "snapPoints", snap.points);
             readBool(g, "snapEdges", snap.edges);

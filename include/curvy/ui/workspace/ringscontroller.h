@@ -51,13 +51,19 @@ namespace curvy {
         std::string contextKeyCommand(const std::string& context, const std::string& key) const;
         // Opens a ring of the set: at the point the last ring opened when it opens there (RadialRing::openAtParent), else at the pointer.
         void openRingById(const std::string& id);
+        void openRingAt(const std::string& id, const newui::Point& at);
+        // Where on the canvas a command that places something puts it: where the ring opened while one of its slots runs, else the pointer,
+        // else the middle.
+        newui::Point commandPoint() const;
         // Puts the menu over the canvas's views that are there by now. The controller owns it: it leaves the canvas when the controller goes.
         void attachMenu();
         // Keeps the menu the canvas's size and runs what its slots name.
         void bindViews();
 
         // The ring that belongs where the pointer is: over the graph the node ring (over a node) or the Add node ring (graphEmpty: empty
-        // graph or a wire, adding where it opened); else one for the document, tool, shape or page.
+        // graph or a wire, adding where it opened); else one for the document, tool, shape, artboard or page. The artboard ring (EX-22) opens
+        // over an artboard with the Artboard tool, on an artboard's name, and on the selected artboard where there is no artwork; its
+        // artboard is selected and becomes the active one.
         void openRing(bool byPress);
         // graph.addAfter: the Add node ring at the pointer, its node going right of the selected one and wired from its output.
         void openAddAfter();
@@ -109,6 +115,8 @@ namespace curvy {
         void notification(newui::Component& component, Operation operation) override;
 
     private:
+        // The artboard whose ring opens at `at`, `overShape` with artwork there; none for another ring.
+        std::optional<NodeRef> artboardForRing(const newui::Point& at, bool overShape) const;
         newui::Point ringPoint() const;
         void showRing(const RadialRing& ring, const newui::Point& at, bool byPress);
         // Shows the ring `context` opens; says so when the ring file sets none.
@@ -126,6 +134,7 @@ namespace curvy {
         RadialMenu* menu_ = nullptr;
         RingSet rings_;
         std::optional<newui::Point> openedAt_;   // where the last ring opened
+        bool runningSlot_ = false;               // a slot's command is running
         newui::ToolFrame* designerFrame_ = nullptr;   // owned by this
         RingDesigner* designer_ = nullptr;            // the designer window's root view owns it
     };

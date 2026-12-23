@@ -1,6 +1,6 @@
 # Artboards plan (EX-03)
 
-Status: decided 2026-12-21 (section 6). **EX-20 and EX-21 are built (2026-12-22)**, see "As built" there; next EX-22. Written against curvy `v2` at
+Status: decided 2026-12-21 (section 6). **EX-20, EX-21 and EX-22 are built (2026-12-22)**, see "As built" there; next EX-23. Written against curvy `v2` at
 `ea9a153` (SVG and PDF read and write done, FF-03 to FF-10). A working brief for Claude. **The owner makes all commits: Claude never commits or pushes.** One step per session. Tracker rows EX-20 to EX-26 (section 8).
 Updated 2026-12-21 with the owner's camera idea (section 2, EX-25).
 Earlier design: `docs/mockups/artboards.html` (v1 era, its "How it works" and "What this means for the graph" sections); this plan keeps
@@ -88,7 +88,7 @@ message when it cannot apply, reachable from Python; no compatibility work (file
 - With a view (the canvas) `RenderNode` draws every artboard's background in page order and the artwork over them, unclipped. Without one
   (a render to disk, an export, the snapshot) it still draws one artboard, clipped to it. `CanvasView` adds each artboard's outline, name
   and dashed bleed. Artwork outside the artboards can be picked too.
-- Overlapping artboards: the last in page order is on top (`SketchDocument::artboardAt`). A press over any artboard opens the Create ring.
+- Overlapping artboards: the last in page order is on top (`SketchDocument::artboardAt`). A press over any artboard opens the Create ring (since EX-22 the Artboard ring over the selected one, a name, or with the Artboard tool).
 - `view.fitPage` keeps its id and is titled "Fit artboard" (View ring A); `view.fitAll` "Fit all artboards" has the ring's 0;
   `view.nextArtboard` / `view.previousArtboard` are Page Down / Page Up on the canvas (the mockup names no keys), go round, make the
   artboard active and fit it. All four are in the View menu. A document without a saved view still opens with its active artboard fitted.
@@ -113,6 +113,25 @@ message when it cannot apply, reachable from Python; no compatibility work (file
   Delete) as the mockup.
 - Document panel: an Artboards list (name, size, order by drag, the active one marked), the "artwork moves with its artboard" switch.
 - Tests and GUI: create, move with and without artwork, duplicate, resize, rename, reorder, delete, undo each.
+
+**As built (2026-12-22)**
+
+- Document: `ArtboardSession` (live move and resize, one undo step), `artworkOn`, `moveArtboard`, `duplicateArtboard`, `fitArtboardToArt`,
+  `turnArtboard`, `freeArtboardPlace`, `onActiveArtboardChanged`; Python `Artboard.artwork`, `move`, `duplicate`, `fit_to_art`, `turn`.
+- What goes with an artboard is the items directly in the layers (a group as a whole) whose middle is on it at the current time. Locked
+  ones stay. A place driven by an expression refuses the move.
+- `ArtboardTool` (key O) and the Select tool share `ArtboardDrag`. The Select tool moves an artboard only by its name; a click on an
+  empty part selects it in Object mode only, because in Local mode (Draw) that click clears the selection. It draws no resize handles.
+- The switch is the setting `artboardsMoveArtwork` (command `artboard.moveArtwork`), on by default: Document panel and tool options. It
+  also decides whether a duplicate takes the artwork.
+- Rings: `ring.artboard` opens over any artboard with the Artboard tool; with another tool only on a name or on the selected artboard,
+  so the Create ring still opens over the others (its hub also leads there). Export is dimmed until EX-23 / EX-24. `ring.newArtboard`
+  centres the new one where the Document ring opened and moves it right past artboards in the way. Custom is the New Document dialog
+  with the document's own settings disabled.
+- The parameters show in the Node panel. The Transform panel is for object transforms, which an artboard does not have.
+- A fitted view stays centred on what it was fitted to (`CanvasView::fittedBox_`), so it does not move while an artboard is dragged. It
+  used to follow the artboards, also when a page size changed; now a fit command does that.
+- Tests: `test_artboards`, `test_artboardtool`, `test_view`, `test_snapper`, `test_scriptmodule`; GUI `tests/gui/test_curvy_artboards.py`.
 
 ### EX-23 Artboards in imports, exports and renders
 
