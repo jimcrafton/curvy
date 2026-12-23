@@ -39,6 +39,10 @@ namespace curvy {
                     return "layer";
                 case TimelineRowKind::Group:
                     return "group";
+                case TimelineRowKind::Camera:
+                    return "camera";
+                case TimelineRowKind::Artboard:
+                    return "artboard";
                 case TimelineRowKind::Weights:
                     return "weights";
                 case TimelineRowKind::Weight:
@@ -52,10 +56,10 @@ namespace curvy {
         void bindTimeline(py::module_& curvy) {
             py::module_ timeline = curvy.def_submodule("timeline", "The editor's timeline: its rows and the keys picked in it.");
             py::class_<ScriptTimelineRow>(timeline, "Row", "One row of the timeline (a snapshot).")
-                .def_readonly("kind", &ScriptTimelineRow::kind, "'document', 'layer', 'group', 'param', 'weights' (the Layer weights group) or 'weight' (a layer's keyed weight; `layer` says which).")
+                .def_readonly("kind", &ScriptTimelineRow::kind, "'document', 'layer', 'group', 'camera', 'artboard' (one with keys), 'param', 'weights' (the Layer weights group) or 'weight' (a layer's keyed weight; `layer` says which).")
                 .def_readonly("depth", &ScriptTimelineRow::depth)
                 .def_readonly("label", &ScriptTimelineRow::label)
-                .def_readonly("object", &ScriptTimelineRow::object, "The layer or group (a node handle); None for the document.")
+                .def_readonly("object", &ScriptTimelineRow::object, "The layer, group, camera or artboard (a node handle); None for the document.")
                 .def_readonly("node", &ScriptTimelineRow::node, "A parameter row's node (a node handle), else None.")
                 .def_readonly("param", &ScriptTimelineRow::param)
                 .def_readonly("layer", &ScriptTimelineRow::layer, "The animation layer whose keys a parameter row shows (its id; 0 the base).")

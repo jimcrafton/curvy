@@ -135,7 +135,14 @@ namespace curvy {
                 case TimelineView::Action::LeaveFullView:
                     setFullView(false);
                     break;
+                case TimelineView::Action::CameraView:
+                    context_.commands.run("camera.view");
+                    break;
             }
+            return SyncReturn::Handled;
+        });
+        connect(context_.canvas.onCameraViewChanged, [this](CanvasView&) {
+            refresh();
             return SyncReturn::Handled;
         });
         connect(view_.onFrameChosen, [this](TimelineView&, int frame) {
@@ -160,9 +167,7 @@ namespace curvy {
             bool can = true;
             canMoveTime.syncCall(*this, can);
             if (!context_.document.isLocked() && can) {
-                refresh();
-                rows_->rebuild();
-                pruneKeys();
+                documentChanged();
             }
             return SyncReturn::Handled;
         });
@@ -202,13 +207,13 @@ namespace curvy {
 
     void TimelineController::keySelection() {
         if (selection_.empty()) {
-            context_.model.say("Select a shape, layer or group to key it");
+            context_.model.say("Select a shape, layer, group or camera to key it");
             return;
         }
         try {
             const std::size_t keyed = context_.document.keyTransforms(selection_.items(), selection_.transformMode());
             if (keyed == 0) {
-                context_.model.say("Nothing to key: it is keyed at this frame already, or is not a shape, layer or group");
+                context_.model.say("Nothing to key: it is keyed at this frame already, or is not a shape, layer, group or camera");
             } else {
                 context_.model.say("Keyed " + std::to_string(keyed) + (keyed == 1 ? " transform" : " transforms") + " at frame " +
                                    std::to_string(frame()));
@@ -221,7 +226,7 @@ namespace curvy {
 
     void TimelineController::unkeySelection() {
         if (selection_.empty()) {
-            context_.model.say("Select a shape, layer or group to remove its key");
+            context_.model.say("Select a shape, layer, group or camera to remove its key");
             return;
         }
         try {
@@ -573,6 +578,12 @@ namespace curvy {
     void TimelineController::setLooping(bool on) {
         loop_ = on;
         refresh();
+    }
+
+    void TimelineController::documentChanged() {
+        refresh();
+        rows_->rebuild();
+        pruneKeys();
     }
 
     void TimelineController::documentShown() {
@@ -983,7 +994,8 @@ namespace curvy {
 
     void TimelineController::refresh() {
         const TimelineState state{frame(), context_.document.frameRange(), context_.document.workRange(), fps(), isPlaying(),
-                                  context_.document.autoKey(), loop_, context_.model.documentOpen()};
+                                  context_.document.autoKey(), loop_, context_.model.documentOpen(), context_.document.activeCamera().valid(),
+                                  context_.canvas.isCameraView()};
         documentOpen_ = state.documentOpen;
         view_.show(state);
         panel_.show(state);

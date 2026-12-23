@@ -2,6 +2,7 @@
 
 #include "curvy/ui/workspace/aboutcard.h"
 #include "curvy/ui/workspace/artboardscontroller.h"
+#include "curvy/ui/workspace/camerascontroller.h"
 #include "curvy/ui/swatches/colorcontroller.h"
 #include "curvy/ui/tools/toolbox.h"
 #include "curvy/ui/widgets/placeholder.h"
@@ -172,6 +173,7 @@ namespace curvy {
         swatches_ = nullptr;
         input_ = nullptr;
         artboards_ = nullptr;
+        cameras_ = nullptr;
         rings_ = nullptr;
         panels_ = nullptr;
         activity_ = nullptr;
@@ -253,6 +255,9 @@ namespace curvy {
             nodePanel_->show(graphView_->selectionModel().primary());
             transformPanel_->refresh();
             selectPanel_->refresh();
+            if (timeline_ != nullptr) {
+                timeline_->documentChanged();
+            }
         });
     }
 
@@ -292,6 +297,7 @@ namespace curvy {
             documentPanel_->tabs().selectTab(0);
         });
         listen(artboards_->onFocusReleased, [this]() { focusSurface(); });
+        cameras_ = frame_.rootView().createOwned<CamerasController>(*context_, graphView_->selectionModel(), *commands_);
     }
 
     void WorkspaceController::focusSurface() {
@@ -849,7 +855,8 @@ namespace curvy {
                 commands_->menuEntry("view.toolbar", "Toolbox"), commands_->menuEntry("view.graph", "Graph"),
                 commands_->menuEntry("view.timeline", "Timeline"), line, commands_->menuEntry("view.fitPage", "Fit artboard"),
                 commands_->menuEntry("view.fitAll", "Fit all artboards"), commands_->menuEntry("view.nextArtboard", "Next artboard"),
-                commands_->menuEntry("view.previousArtboard", "Previous artboard")};
+                commands_->menuEntry("view.previousArtboard", "Previous artboard"), line, commands_->menuEntry("camera.view", "Camera view"),
+                commands_->menuEntry("camera.add", "New camera")};
     }
 
     void WorkspaceController::registerWorkspaceCommands() {
@@ -1048,6 +1055,7 @@ namespace curvy {
 
         registerFitCommands();
         artboards_->registerCommands();
+        cameras_->registerCommands();
         commands_->add(*this, "view.toolbar", "Show / hide the left dock", "View", [this] { panels_->toggle(DockSide::Left); }).checked = [this] {
             return panels_ != nullptr && !panels_->dockCollapsed(DockSide::Left);
         };
@@ -1310,6 +1318,10 @@ namespace curvy {
         }
         if (vk == vkTab && !shift && timeline_ != nullptr && (timeline_->isFullView() || timelineView_->pointer())) {
             timeline_->setFullView(!timeline_->isFullView());
+            return true;
+        }
+        if (vk == vkEscape && canvas_->isCameraView() && !graphShown()) {
+            cameras_->showView(false);
             return true;
         }
         if (input_->toolKeyDown(vk, mask)) {

@@ -243,7 +243,7 @@ namespace curvy {
     }
 
     NodeRef SketchDocument::itemOf(const NodeRef& ref) {
-        if (!ref.valid() || !hasNode(ref)) {
+        if (!ref.valid() || !hasNode(ref) || isArtboard(ref) || isCamera(ref)) {
             return kNoNode;
         }
         if (dynamic_cast<const ObjectNode*>(&node(ref)) != nullptr) {
@@ -745,13 +745,13 @@ namespace curvy {
         std::size_t keyed = 0;
         try {
             for (const NodeRef& node : nodes) {
-                const NodeRef xform = transformToKey(*this, node, true, mode);
+                const NodeRef xform = isCamera(node) ? node : transformToKey(*this, node, true, mode);
                 if (!xform.valid() || std::find(done.begin(), done.end(), xform) != done.end()) {
                     continue;
                 }
                 done.push_back(xform);
                 std::vector<ParamRef> params;
-                for (const std::string& name : keyedTransformParams()) {
+                for (const std::string& name : isCamera(xform) ? cameras::framingParams() : keyedTransformParams()) {
                     params.emplace_back(xform, name);
                 }
                 if (keyGraphParamsLive(params) > 0) {
@@ -773,7 +773,7 @@ namespace curvy {
         std::vector<ParamRef> params;
         std::vector<NodeRef> done;
         for (const NodeRef& node : nodes) {
-            const NodeRef xform = transformToKey(*this, node, false, mode);
+            const NodeRef xform = isCamera(node) ? node : transformToKey(*this, node, false, mode);
             if (!xform.valid() || std::find(done.begin(), done.end(), xform) != done.end()) {
                 continue;
             }
@@ -782,7 +782,7 @@ namespace curvy {
         std::size_t unkeyed = 0;
         for (const NodeRef& xform : done) {
             bool any = false;
-            for (const std::string& name : keyedTransformParams()) {
+            for (const std::string& name : isCamera(xform) ? cameras::framingParams() : keyedTransformParams()) {
                 any = any || hasKeyAtTime(xform, name);
                 params.emplace_back(xform, name);
             }
@@ -1757,8 +1757,10 @@ namespace curvy {
         } else {
             replacement = std::make_unique<RenderNode>();
         }
-        replacement->setString("artboard", old.getString("artboard"));
-        replacement->setFloat("outputScale", old.baseFloat("outputScale"));
+        replacement->setString("source", old.getString("source"));
+        for (const char* size : {"outputScale", "outputWidth", "outputHeight"}) {
+            replacement->setFloat(size, old.baseFloat(size));
+        }
         replacement->setTags(old.tags());
         network().replaceNode(render, std::move(replacement));
         commitGraphEdit(before, proxy ? "Use Proxy Renderer" : "Use Render Node");

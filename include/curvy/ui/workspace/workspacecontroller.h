@@ -58,6 +58,7 @@ namespace curvy {
     class ScriptEditorPanel;
     class ScrubsController;
     class ArtboardsController;
+    class CamerasController;
     class TopBarMiddleController;
     class RecentDocumentsController;
     class AutosaveController;
@@ -516,6 +517,7 @@ namespace curvy {
         CanvasInputController* input_ = nullptr;
         RingsController* rings_ = nullptr;
         ArtboardsController* artboards_ = nullptr;
+        CamerasController* cameras_ = nullptr;
         ScrubsController* scrubs_ = nullptr;
         TopBarMiddleController* topBarMiddle_ = nullptr;
         RecentDocumentsController* recentDocuments_ = nullptr;

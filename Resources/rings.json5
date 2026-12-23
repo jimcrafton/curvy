@@ -103,6 +103,8 @@
         { label: "Timeline", key: "M", command: "view.timeline" },
         { label: "Settings", key: "S", command: "dialog.settings" },
         { label: "Dimensions", key: "D", command: "view.toggleDimensions" },
+        { label: "Camera view", key: "C", command: "camera.view" },
+        { label: "New camera", key: "W", command: "camera.add" },
       ],
     },
     {
@@ -385,6 +387,8 @@
         { label: "Pin", key: "P", command: "timeline.pin" },
         { label: "Normalise", key: "N", command: "timeline.normalise" },
         { label: "Fit", key: "T", command: "timeline.fit" },
+        { label: "Camera view", key: "C", command: "camera.view" },
+        { label: "New camera", key: "W", command: "camera.add" },
       ],
     },
   ],

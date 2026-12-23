@@ -118,6 +118,8 @@ TEST(CurvyCliOptions, theCommandLineIsParsedAndMistakesAreRefused) {
                                                        {"a.curvy", "--open", "b.curvy"}, {"a.curvy", "--export", ""},
                                                        {"a.curvy", "--export", "a.svg", "--range", "1"}, {"a.curvy", "--format", "svg"},
                                                        {"a.curvy", "--artboard", ""}, {"a.curvy", "--export", "a.svg", "--artboard", "Back"},
+                                                       {"a.curvy", "--camera", ""}, {"a.curvy", "--export", "a.svg", "--camera", "Shot"},
+                                                       {"a.curvy", "--camera", "Shot", "--artboard", "Back"},
                                                        {"a.curvy", "--export", "a.svg", "--option", "precision"}};
     for (const auto& args : bad) {
         curvy::CliOptions refused;
@@ -207,6 +209,21 @@ TEST_F(CurvyCliTest, rangeAndOutOverrideTheNodeIncludingAKeyedEnd) {
     const std::size_t at = (std::size_t(15) * 40 + 8) * 4 + 1;
     EXPECT_LT(first.rgba[at], 0.1f);
     EXPECT_GT(last.rgba[at], 0.9f);
+}
+
+TEST_F(CurvyCliTest, aNamedCameraIsRenderedInsteadOfTheRenderNodesSource) {
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef back = document.addArtboard(BLRect(100.0, 0.0, 16.0, 12.0), "Back side");
+    document.addCamera(document.activeArtboard(), "Wide");
+    document.addCamera(back, "Close up");
+    const std::string file = saveAnimated(false);
+    const auto width = [&](const char* name) { return jitnodes::ExrImage::read(path(frameName(name, 0))).toFloatImage().width; };
+    EXPECT_EQ(run({file, "--range", "0", "--out", path("auto.$F4.exr")}), curvy::CliExit::ok) << err_.str();
+    EXPECT_EQ(width("auto"), 40);
+    EXPECT_EQ(run({file, "--camera", "Close up", "--range", "0", "--out", path("near.$F4.exr")}), curvy::CliExit::ok) << err_.str();
+    EXPECT_EQ(width("near"), 16);
+    EXPECT_EQ(run({file, "--camera", "Nope", "--range", "0"}), curvy::CliExit::nothingToRender);
+    EXPECT_NE(err_.str().find("there is no camera named \"Nope\""), std::string::npos) << err_.str();
 }
 
 TEST_F(CurvyCliTest, aNamedArtboardIsRenderedAndEachOneExported) {

@@ -295,7 +295,8 @@ namespace curvy {
         // The optional "view" section. Reading is lenient: a view is a convenience, so a part that is missing or malformed is dropped and the
         // file still opens (the page is then fitted as for any file without a view).
         // `artboard` is the active one, invalidNodeId when it is the first (what a file without it opens with).
-        void writeViewSection(json5::builder& b, const ViewState& view, jitnodes::NodeId artboard) {
+        // `camera` likewise.
+        void writeViewSection(json5::builder& b, const ViewState& view, jitnodes::NodeId artboard, jitnodes::NodeId camera) {
             b.push_object();
             if (view.canvas) {
                 b.push_object();
@@ -330,13 +331,17 @@ namespace curvy {
             if (artboard != jitnodes::invalidNodeId) {
                 b["activeArtboard"] = json5::value(double(artboard));
             }
+            if (camera != jitnodes::invalidNodeId) {
+                b["activeCamera"] = json5::value(double(camera));
+            }
             b["view"] = b.pop();
         }
 
-        jitnodes::NodeId readActiveArtboard(const json5::value& root) {
+        // The node the view section keeps under `key`; invalidNodeId when there is none.
+        jitnodes::NodeId readActive(const json5::value& root, const char* key) {
             json5::value part;
             double id = 0.0;
-            const bool given = find(root, "view", part) && part.is_object() && readViewNumber(part, "activeArtboard", id) && id >= 1.0 && id < 4e9;
+            const bool given = find(root, "view", part) && part.is_object() && readViewNumber(part, key, id) && id >= 1.0 && id < 4e9;
             return given ? jitnodes::NodeId(id) : jitnodes::invalidNodeId;
         }
 
@@ -1474,6 +1479,7 @@ namespace curvy {
         ++replaceCount_;
         network().clear();
         activeArtboard_ = artboards::add(network(), BLRect(0.0, 0.0, double(width), double(height)), pageColor);
+        activeCamera_ = jitnodes::invalidNodeId;
         onGraphChanged(*this);
         network().setTime(0.0);   // clearing the graph keeps its time and frame rate
         network().setFps(kDefaultFrameRate);
@@ -1524,6 +1530,7 @@ namespace curvy {
         jitnodes::restoreSnapshot(network(), graph);
         network().setTime(0.0);
         activeArtboard_ = scratch.activeArtboard().id;
+        activeCamera_ = scratch.activeCamera().id;
         std::vector<jitnodes::NodeId> path;
         findObjectProblems(network(), path);
         graphReplaced();
@@ -1736,8 +1743,11 @@ namespace curvy {
             b["document"] = b.pop();
             const std::vector<NodeRef> boards = artboards();
             const jitnodes::NodeId chosen = !boards.empty() && activeArtboard() != boards.front() ? activeArtboard().id : jitnodes::invalidNodeId;
-            if (viewState_.canvas || viewState_.graph || viewState_.activeLayer.valid() || chosen != jitnodes::invalidNodeId) {
-                writeViewSection(b, viewState_, chosen);
+            const std::vector<NodeRef> all = cameras();
+            const jitnodes::NodeId camera = !all.empty() && activeCamera() != all.front() ? activeCamera().id : jitnodes::invalidNodeId;
+            if (viewState_.canvas || viewState_.graph || viewState_.activeLayer.valid() || chosen != jitnodes::invalidNodeId ||
+                camera != jitnodes::invalidNodeId) {
+                writeViewSection(b, viewState_, chosen, camera);
             }
             step(taskProgress_, 0.05f);
 
@@ -2081,7 +2091,8 @@ namespace curvy {
             if (artboards::idsOf(network()).empty()) {
                 artboards::add(network(), blank.rect, blank.background);
             }
-            activeArtboard_ = readActiveArtboard(root);
+            activeArtboard_ = readActive(root, "activeArtboard");
+            activeCamera_ = readActive(root, "activeCamera");
             std::vector<jitnodes::NodeId> path;
             findObjectProblems(network(), path);
             graphReplaced();

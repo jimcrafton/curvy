@@ -319,8 +319,43 @@ namespace curvy {
         void bindDocumentTrace(py::module_& module);
         void bindDocumentAnimation(py::module_& module);
         void bindDocumentMetadata(py::module_& module);
+        // `curvy.Artboard`: an artboard of a document, by its node.
+        class ScriptArtboard {
+        public:
+            ScriptArtboard(std::shared_ptr<DocumentGuard> guard, NodeRef ref)
+                : guard_(std::move(guard)), ref_(ref), replaceCount_(guard_->get().replaceCount()) {}
+
+            // Raises when the artboard was deleted, or the whole document replaced (ids start again then).
+            SketchDocument& document() const {
+                SketchDocument& doc = guard_->get();
+                if (doc.replaceCount() != replaceCount_ || !artboards::isArtboard(doc.network(), ref_.id)) {
+                    throw std::runtime_error("the artboard no longer exists");
+                }
+                return doc;
+            }
+            const NodeRef& ref() const { return ref_; }
+            const std::shared_ptr<DocumentGuard>& guard() const { return guard_; }
+            Artboard values() const { return document().artboard(ref_); }
+            bool same(const ScriptArtboard& other) const {
+                return &guard_->get() == &other.guard_->get() && ref_ == other.ref_ && replaceCount_ == other.replaceCount_;
+            }
+
+        private:
+            std::shared_ptr<DocumentGuard> guard_;
+            NodeRef ref_;
+            std::uint64_t replaceCount_;
+        };
+        // The artboard's reference, checked to be one of this document.
+        inline NodeRef artboardRef(const ScriptDocument& d, const ScriptArtboard& artboard) {
+            if (&artboard.document() != &d.get()) {
+                throw std::invalid_argument("the artboard belongs to another document");
+            }
+            return artboard.ref();
+        }
         // Artboard, and the Document's artboards.
         void bindArtboards(py::module_& module);
+        // Camera, the Document's cameras and what its render shows.
+        void bindCameras(py::module_& module);
         void bindCommands(py::module_& curvy);
         void bindRings(py::module_& curvy);
         void bindScrubs(py::module_& curvy);

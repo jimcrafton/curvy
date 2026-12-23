@@ -19,8 +19,8 @@ namespace curvy {
     // The geometry the page draws in `root` at its current time: a geometry node shown on purpose (Display Node on a layer) as it is,
     // otherwise what is wired into the renderer. Cooks `root`; null when there is nothing or the cook fails.
     jitnodes::GeometryHandle pageGeometryOf(jitnodes::Network& root);
-    // Tells every render node of `root` its artboards and which one is active (invalidNodeId: the first).
-    void pushArtboards(jitnodes::Network& root, jitnodes::NodeId active);
+    // Tells every render node of `root` its artboards, which one is active (invalidNodeId: the first) and the active camera (invalidNodeId: none).
+    void pushSheets(jitnodes::Network& root, jitnodes::NodeId active, jitnodes::NodeId camera);
 
     // What the page draws at one frame: the cooked geometry (in document points, as ArtworkPainter paints it), the effects of the objects and
     // the artboards as they are at that frame.
@@ -56,7 +56,7 @@ namespace curvy {
         jitnodes::NodeId artboard_ = jitnodes::invalidNodeId;
     };
 
-    // The copy of a document's graph PageCopy and RenderJob cook: the same nodes, wiring, animation layers, frame rate and active artboard.
+    // The copy of a document's graph PageCopy and RenderJob cook: the same nodes, wiring, animation layers, frame rate, active artboard and active camera.
     std::unique_ptr<jitnodes::Network> copyGraphOf(const SketchDocument& document);
 
 }

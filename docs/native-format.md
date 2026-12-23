@@ -4,7 +4,8 @@
 `ppi` and `colorMode`) nor in the render node: they are the parameters of `curvyArtboard` nodes in the root graph (`x y width height bgR bgG
 bgB bgAlpha bleed`, left out at their defaults: 0, 0, 612 x 792, white, no bleed), with the page order in a tag `order:<n>` and the name in
 `label:<text>`. `view.activeArtboard` is the id of the active artboard, written only when it is not the first; an id that is no artboard is
-ignored. A file without an artboard opens with a default one. Version 4 files are refused, not converted; the repo's sample and test files
+ignored. Cameras (EX-25) are `curvyCamera` nodes beside them (`artboard` by node name, `x y zoom rotation outside`), `view.activeCamera`
+likewise, and the render node's `source` names what it renders. A file without an artboard opens with a default one. Version 4 files are refused, not converted; the repo's sample and test files
 were changed to version 5 by hand. Tests: `tests/test_artboards.cpp`, `SampleFiles.everyShippedFileIsWhatTheWriterWritesForIt`.
 
 **Smaller files (2026-12-16, DG-43, file version stays 4).** The text is still JSON5 and diffable, written by jitnodes' `tidyJson5`

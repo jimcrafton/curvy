@@ -4,6 +4,7 @@
 #include "curvy/base/colorspace.h"
 #include "curvy/base/framerange.h"
 #include "curvy/document/artboardnode.h"
+#include "curvy/document/cameranode.h"
 #include "curvy/document/documentmetadata.h"
 #include "curvy/document/graphdocument.h"
 #include "curvy/document/guides.h"
@@ -92,7 +93,38 @@ namespace curvy {
         void setActiveArtboard(const NodeRef& node);
         // Fired by setActiveArtboard when another one became active.
         newui::Delegate<SketchDocument> onActiveArtboardChanged;
-        // True when the root graph holds nothing but artboards: no layer, no render node.
+
+        // ---- Cameras ----
+        // docs/artboards-plan.md EX-25. A camera is a node of the root graph (CameraNode) that frames part of one artboard for a render. A
+        // document has none until one is added. Each change below is one undo step; a node that is not a camera throws std::runtime_error.
+        std::vector<NodeRef> cameras() const;
+        // The camera's values at the current time.
+        Camera camera(const NodeRef& node) const;
+        bool isCamera(const NodeRef& node) const { return node.scope == 0 && cameras::isCamera(network(), node.id); }
+        // Adds one that frames `artboard` exactly; an empty name gives "Camera <n>". The active camera stays, unless it is the first.
+        NodeRef addCamera(const NodeRef& artboard, const std::string& name = std::string());
+        void removeCamera(const NodeRef& node);
+        void renameCamera(const NodeRef& node, const std::string& name);
+        // Points it at another artboard; its centre keeps its numbers.
+        void setCameraArtboard(const NodeRef& node, const NodeRef& artboard);
+        // The centre is in points from the artboard's top left. Writes the values that differ as setArtboardRect does.
+        void setCameraFraming(const NodeRef& node, const BLPoint& centre, double zoom, double rotation, const std::string& description = "Move Camera");
+        void setCameraOutside(const NodeRef& node, CameraOutside outside);
+        // Why the framing cannot be given now, "" when it can.
+        std::string refuseCameraFraming(const NodeRef& node, const BLPoint& centre, double zoom, double rotation);
+        // The picture the document's render node makes through the camera, in pixels.
+        BLSizeI outputSize(const NodeRef& camera) const;
+        // What the camera sees in that picture, as cameras::frame.
+        std::array<BLPoint, 4> cameraFrame(const NodeRef& node) const;
+        // The camera a render shows when its source is Auto; not valid when the document has none. Kept with the view as activeArtboard.
+        NodeRef activeCamera() const;
+        void setActiveCamera(const NodeRef& node);
+        newui::Delegate<SketchDocument> onActiveCameraChanged;
+        // What the document's render node draws to disk: an artboard or a camera, or (not valid) Auto. One undo step.
+        NodeRef renderSource() const;
+        void setRenderSource(const NodeRef& source);
+
+        // True when the root graph holds nothing but artboards and cameras: no layer, no render node.
         bool graphIsEmpty() const;
 
         // The page is the active artboard at the current time, in points (1/72 in); ppi is the pixel density used when exporting or previewing.
@@ -553,7 +585,8 @@ namespace curvy {
         // Keys the move, turn, scale and skew (keyedTransformParams) of each node's transform at the current time, as one undo step: a layer's
         // or group's object transform, or a shape's local transform, which a shape without one is given first. Any node of a shape's chain
         // stands for the shape; a node that is neither is skipped, and so is a parameter driven by an expression. Returns how many
-        // transforms gained a key. In Object mode (DG-39) a shape's keys go on the object transform of the shape object it is in.
+        // transforms gained a key. In Object mode (DG-39) a shape's keys go on the object transform of the shape object it is in. A camera's
+        // are its framing (cameras::framingParams).
         std::size_t keyTransforms(const std::vector<NodeRef>& nodes, TransformMode mode = TransformMode::Local);
         // Removes those parameters' keys at the current time, as one undo step; returns how many transforms lost one.
         std::size_t unkeyTransforms(const std::vector<NodeRef>& nodes, TransformMode mode = TransformMode::Local);
@@ -870,6 +903,7 @@ namespace curvy {
         void writeItemTarget(ItemTarget& target, const jitnodes::TransformValues& values, const bool changed[6]);
         friend class ItemTransformSession;
         friend class ArtboardSession;
+        friend class CameraSession;
         // Gives the transform node `xform` the offset `offset` and rewrites its values so that offset x values(t) is wanted(t) at every time:
         // plain values are set, keyed ones get keys at the key times (else a key on every frame), checked at every frame and key. `rotationShift`
         // says how far the new rotation is from the old one at a time, to choose among the rotations that give the same matrix; `moreKeyTimes`
@@ -972,6 +1006,12 @@ namespace curvy {
         // Gives a graph without artboards its page, as one undo step.
         void addPage(const BLRect& rect, const newui::Color& color, const std::string& description);
         mutable jitnodes::NodeId activeArtboard_ = jitnodes::invalidNodeId;   // activeArtboard() picks the first when it is gone
+        void requireCamera(const NodeRef& node) const;
+        // The changed values, with no undo step or event.
+        void writeCameraFraming(const NodeRef& node, const BLPoint& centre, double zoom, double rotation);
+        // Tells the render nodes the active artboard and camera.
+        void pushActive();
+        mutable jitnodes::NodeId activeCamera_ = jitnodes::invalidNodeId;     // activeCamera() picks the first when it is gone
 
         std::string name_ = "Untitled";
         float ppi_ = 72.0f;

@@ -19,12 +19,44 @@ namespace curvy {
     namespace {
 
         constexpr int maxRenderSide = 16384;
+        constexpr std::uint32_t pasteboardColour = 0xFF535353u;
 
         std::uint32_t packedColour(float r, float g, float b, float a) {
             const auto byte = [](float v) { return std::uint32_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
             return (byte(a) << 24) | (byte(r) << 16) | (byte(g) << 8) | byte(b);
         }
 
+        // `geometry` with its points turned by `turn`; its widths, radii and colours stay.
+        jitnodes::GeometryHandle turned(const jitnodes::GeometryHandle& geometry, const jitnodes::Matrix2D& turn) {
+            if (geometry == nullptr || geometry->pointCount() == 0 || !geometry->hasPointAttrib("x")) {
+                return geometry;
+            }
+            auto copy = std::make_shared<jitnodes::Geometry>(*geometry);
+            float* x = copy->x();
+            float* y = copy->y();
+            for (std::size_t i = 0; i < copy->pointCount(); ++i) {
+                const auto at = turn.apply(double(x[i]), double(y[i]));
+                x[i] = float(at.first);
+                y[i] = float(at.second);
+            }
+            return copy;
+        }
+
+    }
+
+    BLSizeI outputSizeOf(const jitnodes::Node& render, const Artboard& artboard) {
+        double width = std::round(double(render.getFloat("outputWidth")));
+        double height = std::round(double(render.getFloat("outputHeight")));
+        if (width < 1.0 && height < 1.0) {
+            const double scale = std::clamp(double(render.getFloat("outputScale")), 0.01, 64.0);
+            width = std::ceil(artboard.rect.w * scale - 1e-6);
+            height = std::ceil(artboard.rect.h * scale - 1e-6);
+        } else if (width < 1.0) {
+            width = std::round(height * artboard.rect.w / artboard.rect.h);
+        } else if (height < 1.0) {
+            height = std::round(width * artboard.rect.h / artboard.rect.w);
+        }
+        return BLSizeI(int(std::clamp(width, 1.0, 1e6)), int(std::clamp(height, 1.0, 1e6)));
     }
 
     bool BlendRenderResult::readPixels(jitnodes::Image& out) const {
@@ -45,10 +77,15 @@ namespace curvy {
     RenderNode::RenderNode() : RenderNode(renderNodeType) {}
 
     RenderNode::RenderNode(const char* typeName) : RendererNode(typeName, 1) {
-        declareString("artboard", "");
+        declareString("source", "");
         declareFloat("outputScale", 1.0f);
         tagParam("outputScale", "min:0.01");
         tagParam("outputScale", "max:64");
+        for (const char* side : {"outputWidth", "outputHeight"}) {
+            declareFloat(side, 0.0f);
+            tagParam(side, "min:0");
+            tagParam(side, "max:" + std::to_string(maxRenderSide));
+        }
     }
 
     void RenderNode::setIsolated(std::uint32_t uid) {
@@ -69,14 +106,15 @@ namespace curvy {
         }
     }
 
-    void RenderNode::setArtboards(const std::string& active, const std::vector<std::string>& all) {
+    void RenderNode::setSheets(const std::string& active, const std::vector<std::string>& all, const std::string& camera) {
         {
             std::lock_guard<std::mutex> lock(viewStateMutex_);
-            if (activeArtboard_ == active && artboards_ == all) {
+            if (activeArtboard_ == active && artboards_ == all && activeCamera_ == camera) {
                 return;
             }
             activeArtboard_ = active;
             artboards_ = all;
+            activeCamera_ = camera;
         }
         readNodesChanged();
         invalidateCook();
@@ -87,8 +125,13 @@ namespace curvy {
         return activeArtboard_;
     }
 
+    std::string RenderNode::activeCameraName() const {
+        std::lock_guard<std::mutex> lock(viewStateMutex_);
+        return activeCamera_;
+    }
+
     void RenderNode::readNodes(std::set<std::string>& names) const {
-        for (const std::string& name : {activeArtboardName(), getString("artboard")}) {
+        for (const std::string& name : {activeArtboardName(), activeCameraName(), getString("source")}) {
             if (!name.empty()) {
                 names.insert(name);
             }
@@ -99,21 +142,23 @@ namespace curvy {
 
     void RenderNode::readNodeRenamed(const std::string& from, const std::string& to) {
         std::string active;
+        std::string camera;
         std::vector<std::string> all;
         {
             std::lock_guard<std::mutex> lock(viewStateMutex_);
             active = activeArtboard_ == from ? to : activeArtboard_;
+            camera = activeCamera_ == from ? to : activeCamera_;
             all = artboards_;
         }
         std::replace(all.begin(), all.end(), from, to);
-        setArtboards(active, all);
-        if (getString("artboard") == from) {
-            setString("artboard", to);
+        setSheets(active, all, camera);
+        if (getString("source") == from) {
+            setString("source", to);
         }
     }
 
     void RenderNode::stringChanged(const std::string& name) {
-        if (name == "artboard") {
+        if (name == "source") {
             readNodesChanged();
         }
     }
@@ -155,13 +200,21 @@ namespace curvy {
             }
             value.image = draw(geometry, viewToRender(window), pages, nullptr, root, isolated());
         } else {
+            const std::string& wanted = getString("source");
+            const jitnodes::NodeId source = root != nullptr ? root->findNode(wanted.empty() ? activeCameraName() : wanted) : jitnodes::invalidNodeId;
+            if (root != nullptr && cameras::isCamera(*root, source)) {
+                const Camera camera = cameras::read(*root, source);
+                const BLSizeI size = outputSizeOf(*this, camera.artboard);
+                value.image = renderCamera(geometry, camera, size.w, size.h, root, isolated());
+                setResult(value.image);
+                return value;
+            }
             Artboard page = activeArtboardIn(root);
-            if (const std::string& wanted = getString("artboard"); !wanted.empty()) {
-                const jitnodes::NodeId id = root != nullptr ? root->findNode(wanted) : jitnodes::invalidNodeId;
-                if (id == jitnodes::invalidNodeId || !artboards::isArtboard(*root, id)) {
-                    throw std::runtime_error(name() + ": there is no artboard named '" + wanted + "'");
+            if (!wanted.empty()) {
+                if (root == nullptr || !artboards::isArtboard(*root, source)) {
+                    throw std::runtime_error(name() + ": there is no artboard or camera named '" + wanted + "'");
                 }
-                page = artboards::read(*root, id);
+                page = artboards::read(*root, source);
             }
             const double scale = std::clamp(double(getFloat("outputScale")), 0.01, 64.0);
             jitnodes::RenderView view;
@@ -181,12 +234,58 @@ namespace curvy {
         return draw(geometry, view, {drawn}, &drawn.rect, root, isolated);
     }
 
+    void RenderNode::checkSize(int width, int height) const {
+        if (width <= 0 || height <= 0 || width > maxRenderSide || height > maxRenderSide) {
+            throw std::runtime_error(name() + ": cannot render a " + std::to_string(width) + " x " + std::to_string(height) + " picture");
+        }
+    }
+
+    std::shared_ptr<const BlendRenderResult> RenderNode::renderCamera(const jitnodes::GeometryHandle& geometry, const Camera& camera, int width,
+                                                                      int height, const jitnodes::Network* root, std::uint32_t isolated) const {
+        checkSize(width, height);
+        jitnodes::RenderView view;
+        view.transform = cameras::view(camera, double(width), double(height));
+        view.width = width;
+        view.height = height;
+        view.transparentPage = camera.artboard.transparent() || camera.outside == CameraOutside::Transparent;
+
+        const Artboard& board = camera.artboard;
+        const BLRgba32 background(packedColour(board.background.r, board.background.g, board.background.b, board.background.a));
+        BLImage image(width, height, BL_FORMAT_PRGB32);
+        BLContext ctx(image);
+        ctx.clear_all();
+        if (camera.outside == CameraOutside::Background) {
+            ctx.fill_all(background);
+        } else {
+            const jitnodes::Matrix2D& m = view.transform;
+            const auto corner = [&](double x, double y) {
+                const auto at = m.apply(x, y);
+                return BLPoint(at.first, at.second);
+            };
+            const BLRect& r = board.rect;
+            const BLPoint sheet[4] = {corner(r.x, r.y), corner(r.x + r.w, r.y), corner(r.x + r.w, r.y + r.h), corner(r.x, r.y + r.h)};
+            if (camera.outside == CameraOutside::Pasteboard) {
+                ctx.fill_all(BLRgba32(pasteboardColour));
+            }
+            ctx.fill_polygon(sheet, 4, background);
+        }
+        if (geometry != nullptr) {
+            // The painters only move and scale, so a turn goes into the points and the rest of the view into the origin and the scale.
+            const double scale = view.transform.scaleX();
+            const jitnodes::Matrix2D& m = view.transform;
+            const jitnodes::Matrix2D turn{m.a / scale, m.b / scale, m.c / scale, m.d / scale, 0.0, 0.0};
+            const jitnodes::GeometryHandle drawn = turn.isTranslateScale(1e-12) ? geometry : turned(geometry, turn);
+            const BLRect whole(-m.e / scale, -m.f / scale, double(width) / scale, double(height) / scale);
+            paintArtwork(ctx, *drawn, whole, m.e, m.f, scale, root, isolated);
+        }
+        ctx.end();
+        return std::make_shared<BlendRenderResult>(view, std::move(image));
+    }
+
     std::shared_ptr<const BlendRenderResult> RenderNode::draw(const jitnodes::GeometryHandle& geometry, const jitnodes::RenderView& view,
                                                               const std::vector<Artboard>& pages, const BLRect* clip, const jitnodes::Network* root,
                                                               std::uint32_t isolated) const {
-        if (view.width <= 0 || view.height <= 0 || view.width > maxRenderSide || view.height > maxRenderSide) {
-            throw std::runtime_error(name() + ": cannot render a " + std::to_string(view.width) + " x " + std::to_string(view.height) + " picture");
-        }
+        checkSize(view.width, view.height);
         if (!view.transform.isTranslateScale(1e-6)) {
             throw std::runtime_error(name() + ": the render view may only move and scale");
         }

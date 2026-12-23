@@ -116,5 +116,5 @@
     ] },
     { id: "assets", label: "Assets", key: "K", color: "#ffb454", icon: "asset", assets: true, nodes: [] },
   ],
-  hidden: ["subnet0", "subnet2", "subnet3", "subnet4", "subnetInput", "curvyProxyRender", "curvyObject", "curvyArtboard"],
+  hidden: ["subnet0", "subnet2", "subnet3", "subnet4", "subnetInput", "curvyProxyRender", "curvyObject", "curvyArtboard", "curvyCamera"],
 }

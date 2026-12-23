@@ -6,18 +6,19 @@ page of a PDF is read, each an artboard, and the first is the one rendered unles
 `docs/animation-plan.md`; the render itself is the one described in `docs/render-output.md`.
 
 ```
-curvyCli <document> [--node <name>] [--artboard <name>] [--range a:b[:step]] [--out <path>] [--quiet]
+curvyCli <document> [--node <name>] [--artboard <name> | --camera <name>] [--range a:b[:step]] [--out <path>] [--quiet]
 curvyCli <document> --export <path> [--format <id>] [--option key=value ...] [--quiet]
 ```
 
 | Option | Meaning |
 |---|---|
 | `--node <name>` | The `imageOut` node of the root graph to render. Default: the one wired from the render node (`SketchDocument::outputNode`); when there is none, one is made in memory writing `--out`, or `render/<name>.$F4.exr` beside the document (`RenderJob::defaultPath`) |
-| `--artboard <name>` | The artboard to render, by its name (else its node's name). Default: the render node's `artboard`, else the active one. A name that is not there exits with 4 |
+| `--artboard <name>` | The artboard to render, by its name (else its node's name). Default: the render node's `source`. A name that is not there exits with 4 |
+| `--camera <name>` | The camera to render through, likewise. Not with `--artboard` |
 | `--range a:b[:step]` | The frames instead of the node's `start`/`end`/`step`. `a` alone is one frame. Refused when `b < a` or `step < 1` |
 | `--out <path>` | The file path instead of the node's `path`. `$F` is the frame, `$F4` padded to 4 digits. The extension picks the format when the node's `format` is `auto` |
 | `--open <document>` | The same as giving the document bare |
-| `--export <path>` | Write the document in another format instead of rendering. Not with `--node`, `--artboard`, `--range` or `--out`. A PDF has a page per artboard (`--option artboards=1,3`); an SVG is the active artboard, or a file for each with `--option artboard=each` (`--option fileName={doc}-{artboard}`). Existing files are replaced |
+| `--export <path>` | Write the document in another format instead of rendering. Not with `--node`, `--artboard`, `--camera`, `--range` or `--out`. A PDF has a page per artboard (`--option artboards=1,3`); an SVG is the active artboard, or a file for each with `--option artboard=each` (`--option fileName={doc}-{artboard}`). Existing files are replaced |
 | `--format <id>` | The format to export. Default: by the path's extension |
 | `--option key=value` | An option of the format (`--option frame=12 --option structure=flat`); may be repeated. Checked before the document is opened |
 | `--quiet` | Print only errors (no import or export warnings either). Otherwise one `frame N (i/n)` line per frame and a summary |
@@ -28,7 +29,8 @@ Exit codes (`curvy::CliExit`): 0 done, 1 the render failed part way (the frames 
 3 the document cannot be opened, 4 nothing to render (no such node, not an `imageOut`, nothing wired into it, no render node, bad path).
 
 The document file is never written: overrides apply to the job's copy of the graph (`RenderOverrides`), and an output node made for a
-document that has none lives only in memory. Resolution is the render node's `outputScale`, as in the editor.
+document that has none lives only in memory. Resolution is the render node's `outputScale` (through a camera `outputWidth` and
+`outputHeight`), as in the editor.
 
 ## Code
 
@@ -37,7 +39,7 @@ document that has none lives only in memory. Resolution is the render node's `ou
 - `src/app/curvyclimain.cpp`: `wmain` on Windows (arguments converted to UTF-8, so non-ASCII paths work), calls the above.
 - CMake target `curvyCli`, linked to `curvy_core`; `curvyCopyPython` puts the Python DLLs next to it because `curvy_core` links Python.
   It needs no window, no reflection registration and no Python start-up: `GraphDocument` registers curvy's node types itself.
-- Python scripts get the same overrides: `doc.render_output(path=..., start=..., end=..., step=..., artboard=...)`.
+- Python scripts get the same overrides: `doc.render_output(path=..., start=..., end=..., step=..., artboard=..., camera=...)`.
 
 ## Tests
 

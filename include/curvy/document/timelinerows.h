@@ -20,7 +20,12 @@ namespace curvy {
 
     // @reflect ignore=true
     // Weights is the "Layer weights" group, Weight one animation layer's keyed weight in it (shown only; its keys are not picked).
-    enum class TimelineRowKind { Document, Layer, Group, Param, Weights, Weight };
+    enum class TimelineRowKind { Document, Layer, Group, Camera, Artboard, Param, Weights, Weight };
+
+    // A row that opens and closes over its parameters.
+    inline bool opensOverParams(TimelineRowKind kind) {
+        return kind == TimelineRowKind::Layer || kind == TimelineRowKind::Group || kind == TimelineRowKind::Camera || kind == TimelineRowKind::Artboard;
+    }
 
     // Which objects the timeline lists: those of the selection (with the layers and groups around them), or every one.
     // @reflect ignore=true
@@ -42,7 +47,7 @@ namespace curvy {
         TimelineRowKind kind = TimelineRowKind::Param;
         int depth = 0;
         std::string label;
-        NodeRef object;                  // the layer or group the row is, or holds the parameter; kNoNode for the document
+        NodeRef object;                  // the layer, group, camera or artboard the row is, or holds the parameter; kNoNode for the document
         NodeRef node;                    // a parameter row's node
         std::string param;               // a parameter row's float parameter
         std::uint32_t layer = 0;         // the animation layer whose keys (or expression) a parameter row shows; 0 the base
@@ -73,7 +78,8 @@ namespace curvy {
     // front first, as on the canvas; after them a "Layer weights" group with a row per animation layer whose weight is keyed (every
     // scope lists it). With TimelineScope::Selected and something
     // selected, only the objects the selection is in (and the layers and groups around and inside them) are listed; with nothing
-    // selected every object is. A closed object keeps its summary row and hides what is under it. rebuild() reads the document again.
+    // selected every object is. EX-25: the cameras and the animated artboards come before the layers, each over its animated parameters; one
+    // that is selected is listed as an object is (an artboard only when it is animated). A closed object keeps its summary row and hides what is under it. rebuild() reads the document again.
     // @reflect ignore=true
     class TimelineRowModel : public newui::Model {
     public:
@@ -112,6 +118,10 @@ namespace curvy {
         std::vector<std::pair<double, float>> sampleExpression(const NodeRef& node, const std::string& param);
         std::vector<double> keyFramesUnder(const NodeRef& object);
         void addWeightRows();
+        // The cameras and the animated artboards; only those of `selected` when it is not empty.
+        void addSheetRows(const std::set<NodeRef>& selected);
+        std::vector<NodeRef> sheets() const;
+        bool isSheet(const NodeRef& node) const;
 
         SketchDocument& document_;
         const SelectionModel& selection_;

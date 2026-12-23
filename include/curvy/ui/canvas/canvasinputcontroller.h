@@ -152,6 +152,8 @@ namespace curvy {
         bool pressedOnCanvas(const newui::PenState& pen, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         ToolEvent toolEvent(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys, bool secondary) const;
         bool isGraphShown();
+        // Something is selected and the canvas shows it: in Camera view the artwork is not edited.
+        bool canEditSelection() const;
         bool isRingOpen();
         newui::Point ringAnchorPoint();
 

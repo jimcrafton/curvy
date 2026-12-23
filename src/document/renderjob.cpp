@@ -1,6 +1,7 @@
 #include "curvy/document/renderjob.h"
 
 #include "curvy/document/artboardnode.h"
+#include "curvy/document/cameranode.h"
 #include "curvy/document/pagecopy.h"
 #include "curvy/document/rendernode.h"
 #include "curvy/document/sketchdocument.h"
@@ -37,14 +38,13 @@ namespace curvy {
             overrideFloat(node, "step", overrides.step);
         }
 
-        void renderArtboard(jitnodes::Network& root, const std::string& name) {
-            const jitnodes::NodeId artboard = artboards::named(root, name);
-            if (artboard == jitnodes::invalidNodeId) {
-                throw std::runtime_error("there is no artboard named \"" + name + "\"");
+        void renderFrom(jitnodes::Network& root, jitnodes::NodeId source, const char* kind, const std::string& name) {
+            if (source == jitnodes::invalidNodeId) {
+                throw std::runtime_error("there is no " + std::string(kind) + " named \"" + name + "\"");
             }
             for (const jitnodes::NodeId id : root.nodeIds()) {
                 if (auto* render = dynamic_cast<RenderNode*>(&root.node(id))) {
-                    render->setString("artboard", root.node(artboard).name());
+                    render->setString("source", root.node(source).name());
                 }
             }
         }
@@ -58,8 +58,14 @@ namespace curvy {
             throw std::runtime_error(node.name() + ": no image is connected");
         }
         applyOverrides(node, overrides);
+        if (overrides.artboard && overrides.camera) {
+            throw std::runtime_error("a render shows an artboard or a camera, not both");
+        }
         if (overrides.artboard) {
-            renderArtboard(*network_, *overrides.artboard);
+            renderFrom(*network_, artboards::named(*network_, *overrides.artboard), "artboard", *overrides.artboard);
+        }
+        if (overrides.camera) {
+            renderFrom(*network_, cameras::named(*network_, *overrides.camera), "camera", *overrides.camera);
         }
         frames_ = node.frames();
         firstPath_ = node.settings(double(frames_.front()) / network_->fps(), network_.get()).path;

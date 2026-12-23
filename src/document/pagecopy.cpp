@@ -34,15 +34,16 @@ namespace curvy {
         }
     }
 
-    void pushArtboards(jitnodes::Network& root, jitnodes::NodeId active) {
+    void pushSheets(jitnodes::Network& root, jitnodes::NodeId active, jitnodes::NodeId camera) {
         const std::string name = artboards::isArtboard(root, active) ? root.node(active).name() : std::string();
+        const std::string cameraName = cameras::isCamera(root, camera) ? root.node(camera).name() : std::string();
         std::vector<std::string> all;
         for (const jitnodes::NodeId id : artboards::idsOf(root)) {
             all.push_back(root.node(id).name());
         }
         for (const jitnodes::NodeId id : root.nodeIds()) {
             if (auto* render = dynamic_cast<RenderNode*>(&root.node(id))) {
-                render->setArtboards(name, all);
+                render->setSheets(name, all, cameraName);
             }
         }
     }
@@ -52,7 +53,7 @@ namespace curvy {
         const jitnodes::GraphSnapshot snapshot = jitnodes::snapshotNetwork(document.network());
         jitnodes::restoreSnapshot(*copy, snapshot);
         copy->setFps(document.frameRate());
-        pushArtboards(*copy, document.activeArtboard().id);
+        pushSheets(*copy, document.activeArtboard().id, document.activeCamera().id);
         return copy;
     }
 

@@ -2,6 +2,7 @@
 
 #include "curvy/document/appearancenode.h"
 #include "curvy/document/artboardnode.h"
+#include "curvy/document/cameranode.h"
 #include "curvy/document/swatchpalettes.h"
 
 #include <jitnodes/graph/network.h>
@@ -270,9 +271,10 @@ namespace curvy {
             return type == strokeNodeType ? ChainRole::Stroke : type == fillNodeType ? ChainRole::Fill : ChainRole::Generator;
         }
 
-        // Whether nodes of both types can be in one shape's chain; an artboard is in none.
+        // Whether nodes of both types can be in one shape's chain; an artboard or a camera is in none.
         bool shareChain(const std::string& a, const std::string& b) {
-            return a != artboardNodeType && b != artboardNodeType && chainRoleOf(a) != chainRoleOf(b);
+            const auto apart = [](const std::string& type) { return type == artboardNodeType || type == cameraNodeType; };
+            return !apart(a) && !apart(b) && chainRoleOf(a) != chainRoleOf(b);
         }
 
         // The keys the entries of a node of `type` put on `part`.

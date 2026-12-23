@@ -488,7 +488,12 @@ namespace curvy {
         }
         // Over a shape: the object ring (the shape is selected first, unless it already is, so Group and Arrange act on the whole selection).
         // Over an artboard: the creation ring. Over the grey workspace around them: the document ring.
+        // In Camera view, where nothing under the pointer can be picked, the document ring too.
         const Point at = ringPoint();
+        if (context_.canvas.isCameraView()) {
+            showContext("workspace", at, byPress);
+            return;
+        }
         const std::optional<ShapeHit> hit = context_.canvas.shapeAt(at);
         const bool overShape = hit.has_value() && !hit->key.empty() && !graph_.selectionModel().isShapeKeyDimmed(hit->key);
         if (const std::optional<NodeRef> artboard = artboardForRing(at, overShape); artboard && rings_.ringFor("artboard") != nullptr) {

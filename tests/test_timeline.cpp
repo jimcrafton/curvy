@@ -751,7 +751,7 @@ TEST_F(TimelineTest, theNodePanelsKeyDiamondShowsAndTogglesTheKeyOfANumber) {
 TEST_F(TimelineTest, keyWithNothingSelectedSaysWhatToDo) {
     window().graph().selectionModel().clear();
     window().runCommand("timeline.key");
-    EXPECT_EQ(window().workspace().hintKeys(), "Select a shape, layer or group to key it");
+    EXPECT_EQ(window().workspace().hintKeys(), "Select a shape, layer, group or camera to key it");
 }
 
 TEST_F(TimelineTest, autoKeyMakesAnEditAKeyAndANumberReplacesAnExpression) {

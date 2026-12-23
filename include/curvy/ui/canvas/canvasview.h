@@ -2,6 +2,8 @@
 
 #include "curvy/document/guides.h"
 #include "curvy/base/rulers.h"
+#include "curvy/document/camerapicture.h"
+#include "curvy/ui/canvas/cameraframe.h"
 #include "curvy/ui/canvas/rulerview.h"
 #include "curvy/document/shapegeometry.h"
 #include "curvy/document/sketchdocument.h"
@@ -13,6 +15,7 @@
 #include <newui/cursor.h>
 
 #include <optional>
+#include <vector>
 
 namespace curvy {
 
@@ -74,6 +77,22 @@ namespace curvy {
         // @reflect ignore=true
         std::optional<NodeRef> artboardNameAt(const newui::Point& viewPoint) const;
 
+        // Every camera's frame at the current time, in view pixels, the active camera's first.
+        // @reflect ignore=true
+        std::vector<CameraFrame> cameraFrames() const;
+        // The first of them whose edge or name is under the view point; the edge gives way to an artboard's name.
+        // @reflect ignore=true
+        std::optional<CameraFrame> cameraAt(const newui::Point& viewPoint) const;
+
+        // Camera view: the active camera's picture fitted into the view, with nothing over it, in place of the document. It shows while it is
+        // asked for and the document has a camera.
+        void setCameraView(bool shown);
+        bool cameraViewAsked() const { return cameraView_; }
+        bool isCameraView() const { return cameraView_ && document_ != nullptr && document_->activeCamera().valid(); }
+        // Where the picture goes, in whole view pixels.
+        // @reflect ignore=true
+        BLRectI cameraViewBox() const;
+
         // The rulers along the top and left edge (in the document's unit, zero at SketchDocument::rulerZero) and the document's guides, painted over
         // the artwork. Visible rulers cover a strip of rulers::kThickness pixels of the view.
         bool rulersVisible() const { return rulersVisible_; }
@@ -112,6 +131,8 @@ namespace curvy {
         // Fired whenever zoom() changes.
         typedef newui::Delegate<CanvasView> ViewChangedDelegate;
         ViewChangedDelegate onZoomChanged;
+        // Fired when Camera view is asked for or left.
+        ViewChangedDelegate onCameraViewChanged;
 
         // A press or double click (point, buttons, keys); a listener that used it returns Handled.
         newui::Delegate<CanvasView, const newui::Point&, std::uint32_t, std::uint32_t> onPressFilter;
@@ -147,6 +168,8 @@ namespace curvy {
         void paintSheet(BLContext& ctx, const Artboard& artboard) const;
         // Over the artwork: its outline, bleed and name.
         void paintArtboardFrame(BLContext& ctx, const Artboard& artboard, const newui::Rect& client) const;
+        void paintDocument(BLContext& ctx, const newui::Rect& client);
+        void paintCameraView(BLContext& ctx);
         void paintGuides(BLContext& ctx, const newui::Rect& client) const;
         void updateRulers();
         // Shows the picture the document's render node made: tells the node the window (the zoom and pan, the size of the view), cooks it (a pan
@@ -177,6 +200,8 @@ namespace curvy {
         RulerView* topRuler_ = nullptr;    // children, owned by the view tree
         RulerView* leftRuler_ = nullptr;
         bool rulersVisible_ = false;
+        bool cameraView_ = false;
+        CameraPicture cameraPicture_;
         std::optional<GuidePreview> guidePreview_;
         std::optional<newui::Point> pointer_;
         std::optional<BLPoint> originPreview_;

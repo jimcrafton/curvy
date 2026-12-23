@@ -161,6 +161,9 @@ namespace curvy {
 
         // Another document is on show (New or an open): playback stops and the strip reads it.
         void documentShown();
+        // The document's graph changed: the bar, the rows and the picked keys follow. A graph change calls it, except while a script runs; the
+        // workspace calls it when the script is done.
+        void documentChanged();
 
         // Asked before every move, besides there being an open, unlocked document. The answer starts true and every listener is asked;
         // any of them may set it false, none sets it back to true.

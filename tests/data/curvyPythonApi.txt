@@ -75,6 +75,41 @@ class curvy.Assets(pybind11_builtins.pybind11_object)
     | update_instances(self: curvy.Assets, name: str | None = None) -> int
     | 
     | Rebuilds the instances built from an older version of their asset (all assets, or one); returns how many. One undo step.
+class curvy.Camera(pybind11_builtins.pybind11_object)
+    | Frames part of one artboard for a render. Edits are undo steps of the document.
+  curvy.Camera.__eq__: instancemethod
+    | __eq__(self: curvy.Camera, other: object) -> bool
+  curvy.Camera.__hash__: instancemethod
+    | __hash__(self: curvy.Camera) -> int
+  curvy.Camera.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.Camera.__repr__: instancemethod
+    | __repr__(self: curvy.Camera) -> str
+  curvy.Camera._pybind11_conduit_v1_: instancemethod
+  curvy.Camera.artboard: property(get/set)
+    | The Artboard it looks at.
+  curvy.Camera.center: property(get/set)
+    | (x, y): the middle of the picture, in points from the artboard's top left.
+  curvy.Camera.frame: property(get)
+    | The document points it sees at the picture's top left, top right, bottom right and bottom left.
+  curvy.Camera.id: property(get)
+    | (arg0: curvy.Camera) -> int
+  curvy.Camera.name: property(get/set)
+    | What people see ('Camera 1'). Its node is named after it, made into an identifier.
+  curvy.Camera.node: property(get)
+    | Its node in the root graph, as a jitnodes node: key its x, y, zoom and rotation to animate it.
+  curvy.Camera.output_size: property(get)
+    | (width, height) of the rendered picture in pixels: the render node's outputWidth and outputHeight.
+  curvy.Camera.outside: property(get/set)
+    | What fills the picture off the artboard: 'background' (the artboard's colour), 'pasteboard' or 'transparent'.
+  curvy.Camera.rotation: property(get/set)
+    | The camera's turn in degrees, clockwise; the picture turns the other way.
+  curvy.Camera.set_framing: instancemethod
+    | set_framing(self: curvy.Camera, center: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, zoom: typing.SupportsFloat | typing.SupportsIndex | None = None, rotation: typing.SupportsFloat | typing.SupportsIndex | None = None) -> None
+    | 
+    | Sets what is given as one undo step.
+  curvy.Camera.zoom: property(get/set)
+    | 1 fits the whole artboard into the picture, 2 shows half as much; above 0.
 class curvy.Cancelled(builtins.BaseException)
 class curvy.Dimension(pybind11_builtins.pybind11_object)
     | One measurement of the selection, as the canvas labels it. Values are in points.
@@ -100,6 +135,8 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | The id of the layer keys and edits go into, 0 the base; set it by id or name (None or 'Base' for the base). One undo step. Edits the layer cannot take (locked, muted, weight 0, a mode that cannot reach the value, a layer above animating the parameter too) raise RuntimeError with the reason and change nothing.
   curvy.Document.active_artboard: property(get/set)
     | The artboard that page_width, page_height, page_color and set_page_size mean, and that is rendered. Not undoable.
+  curvy.Document.active_camera: property(get/set)
+    | The camera a render shows when render_source is None; None without cameras. Not undoable.
   curvy.Document.active_palette: property(get/set)
     | (*args, **kwargs) -> object
   curvy.Document.add_anim_layer: instancemethod
@@ -120,6 +157,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | add_artboard(self: curvy.Document, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex, width: typing.SupportsFloat | typing.SupportsIndex, height: typing.SupportsFloat | typing.SupportsIndex, name: str = '') -> curvy.Artboard
     | 
     | Adds a white artboard after the others and returns it; without a name it is 'Artboard <n>'. The active one stays.
+  curvy.Document.add_camera: instancemethod
+    | add_camera(*args, **kwargs) -> object
+    | 
+    | add_camera(self: curvy.Document, artboard: curvy.Artboard | None = None, name: str = '') -> curvy.Camera
+    | 
+    | Adds a camera that frames the artboard (None: the active one) exactly and returns it; without a name it is 'Camera <n>'.
   curvy.Document.add_guide: instancemethod
     | add_guide(*args, **kwargs) -> object
     | 
@@ -202,6 +245,8 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | bake_anim_layer(self: curvy.Document, layer: object) -> dict
     | 
     | Merges the layer down step by step until the base holds the result of it and of every layer below it; returns {params, every_frame} over the steps. One undo step; RuntimeError with the reason when any step cannot.
+  curvy.Document.cameras: property(get)
+    | The document's cameras, in the order they were added; a new document has none.
   curvy.Document.can_redo: instancemethod
     | can_redo(*args, **kwargs) -> object
     | 
@@ -536,6 +581,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | remove_artboard(self: curvy.Document, artboard: curvy.Artboard) -> None
     | 
     | Deletes the artboard, not the artwork on it. Raises for the last one.
+  curvy.Document.remove_camera: instancemethod
+    | remove_camera(*args, **kwargs) -> object
+    | 
+    | remove_camera(self: curvy.Document, camera: curvy.Camera) -> None
+    | 
+    | Deletes the camera.
   curvy.Document.remove_guide: instancemethod
     | remove_guide(*args, **kwargs) -> object
     | 
@@ -597,9 +648,11 @@ class curvy.Document(pybind11_builtins.pybind11_object)
   curvy.Document.render_output: instancemethod
     | render_output(*args, **kwargs) -> object
     | 
-    | render_output(self: curvy.Document, node: object = None, *, path: str | None = None, start: typing.SupportsInt | typing.SupportsIndex | None = None, end: typing.SupportsInt | typing.SupportsIndex | None = None, step: typing.SupportsInt | typing.SupportsIndex | None = None, artboard: str | None = None) -> list[str]
+    | render_output(self: curvy.Document, node: object = None, *, path: str | None = None, start: typing.SupportsInt | typing.SupportsIndex | None = None, end: typing.SupportsInt | typing.SupportsIndex | None = None, step: typing.SupportsInt | typing.SupportsIndex | None = None, artboard: str | None = None, camera: str | None = None) -> list[str]
     | 
-    | Renders the output node's frames (start..end every step) to its path from a copy of the graph, so the time and the document stay as they are; returns the paths written. path/start/end/step, when given, replace the node's own for this render only (the node is not changed); artboard is the name of the artboard to render. Blocks until done. Not an undo step.
+    | Renders the output node's frames (start..end every step) to its path from a copy of the graph, so the time and the document stay as they are; returns the paths written. path/start/end/step, when given, replace the node's own for this render only (the node is not changed); artboard or camera is the name of the one to render instead of render_source. Blocks until done. Not an undo step.
+  curvy.Document.render_source: property(get/set)
+    | What the document's render node draws to disk: a Camera, an Artboard, or None for the active camera, else the active artboard.
   curvy.Document.reorder_artboards: instancemethod
     | reorder_artboards(*args, **kwargs) -> object
     | 
@@ -1945,7 +1998,7 @@ class curvy.timeline.Row(pybind11_builtins.pybind11_object)
   curvy.timeline.Row.frames: property(get)
     | The frames that hold a key (summary rows: every key under the row).
   curvy.timeline.Row.kind: property(get)
-    | 'document', 'layer', 'group', 'param', 'weights' (the Layer weights group) or 'weight' (a layer's keyed weight; `layer` says which).
+    | 'document', 'layer', 'group', 'camera', 'artboard' (one with keys), 'param', 'weights' (the Layer weights group) or 'weight' (a layer's keyed weight; `layer` says which).
   curvy.timeline.Row.label: property(get)
     | (self: curvy.timeline.Row) -> str
   curvy.timeline.Row.layer: property(get)
@@ -1957,7 +2010,7 @@ class curvy.timeline.Row(pybind11_builtins.pybind11_object)
   curvy.timeline.Row.node: property(get)
     | A parameter row's node (a node handle), else None.
   curvy.timeline.Row.object: property(get)
-    | The layer or group (a node handle); None for the document.
+    | The layer, group, camera or artboard (a node handle); None for the document.
   curvy.timeline.Row.open: property(get)
     | (self: curvy.timeline.Row) -> bool
   curvy.timeline.Row.param: property(get)

@@ -102,6 +102,10 @@ add_library(curvy_core STATIC
     src/document/rendernode.cpp
     src/document/artboardnode.cpp
     src/document/sketchartboards.cpp
+    src/document/cameranode.cpp
+    src/document/sketchcameras.cpp
+    src/document/camerasession.cpp
+    src/document/camerapicture.cpp
     src/document/artboardsession.cpp
     src/ui/workspace/radialmenu.cpp
     src/ui/workspace/workspacemodel.cpp
@@ -136,6 +140,7 @@ add_library(curvy_core STATIC
     src/ui/canvas/duplicatecontroller.cpp
     src/ui/workspace/ringscontroller.cpp
     src/ui/workspace/artboardscontroller.cpp
+    src/ui/workspace/camerascontroller.cpp
     src/ui/workspace/scrubscontroller.cpp
     src/ui/workspace/topbarmiddlecontroller.cpp
     src/ui/workspace/topbarmiddle.cpp
@@ -206,6 +211,7 @@ add_library(curvy_core STATIC
     src/scripting/scriptobject.cpp
     src/scripting/scriptdocument.cpp
     src/scripting/scriptartboards.cpp
+    src/scripting/scriptcameras.cpp
     src/scripting/scriptdocumentitems.cpp
     src/scripting/scriptdocumentshapes.cpp
     src/scripting/scriptdocumenttrace.cpp
@@ -236,6 +242,8 @@ add_library(curvy_core STATIC
     src/ui/tools/boxdragtool.cpp
     src/ui/tools/shapetool.cpp
     src/ui/tools/artboarddrag.cpp
+    src/ui/tools/cameradrag.cpp
+    src/ui/canvas/cameraframe.cpp
     src/ui/tools/artboardtool.cpp
     src/ui/tools/selectscrub.cpp
     src/ui/tools/dimensiontool.cpp

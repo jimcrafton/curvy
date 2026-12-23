@@ -68,6 +68,7 @@ namespace curvy {
     void SelectTool::cancel() {
         cancelDrag();
         artboardDrag_.cancel();
+        cameraDrag_.cancel();
         scrub_.cancel();
         marquee_.cancel();
         marqueeHits_.clear();
@@ -165,6 +166,13 @@ namespace curvy {
             gestureBox_ = *handleBox();
             drag_ = Drag::Pressed;
             return true;
+        }
+        if ((event.keys & (kmShift | kmCtrl | kmAlt)) == 0) {
+            if (const auto [camera, part] = cameraPartAt(pt); part != CameraPart::None) {
+                chooseCamera(context_, camera);
+                cameraDrag_.press(camera, part, event);
+                return true;
+            }
         }
         handle_ = BoxHandle();
         const bool mayStart = marqueeMayStart(pt);
@@ -471,9 +479,42 @@ namespace curvy {
         return items.size() == 1 && context_.document.isArtboard(items.front()) ? items.front() : NodeRef();
     }
 
+    std::optional<CameraFrame> SelectTool::selectedCamera() const {
+        const std::vector<NodeRef>& items = context_.selection.items();
+        if (items.size() != 1 || !context_.document.isCamera(items.front()) || !context_.documentOpen() || context_.graphShown()) {
+            return std::nullopt;
+        }
+        for (const CameraFrame& frame : context_.canvas.cameraFrames()) {
+            if (frame.camera == items.front()) {
+                return frame;
+            }
+        }
+        return std::nullopt;
+    }
+
+    std::pair<NodeRef, CameraPart> SelectTool::cameraPartAt(const Point& pt) const {
+        if (!context_.documentOpen() || context_.graphShown() || context_.menuOpen()) {
+            return {NodeRef(), CameraPart::None};
+        }
+        const BLPoint at(double(pt.x), double(pt.y));
+        if (context_.selection.transformMode() == TransformMode::Object) {
+            if (const std::optional<CameraFrame> chosen = selectedCamera()) {
+                const CameraPart part = cameraframe::partAt(*chosen, at, true);
+                if (part == CameraPart::Zoom || part == CameraPart::Turn) {
+                    return {chosen->camera, part};
+                }
+            }
+        }
+        const std::optional<CameraFrame> under = context_.canvas.cameraAt(pt);
+        return under ? std::make_pair(under->camera, cameraframe::partAt(*under, at, false)) : std::make_pair(NodeRef(), CameraPart::None);
+    }
+
     std::optional<CursorKind> SelectTool::cursorAt(const ToolEvent& event) const {
         if (artboardDrag_.dragging()) {
             return artboardDrag_.cursor();
+        }
+        if (cameraDrag_.dragging()) {
+            return cameraDrag_.cursor();
         }
         if (drag_ == Drag::Moving || drag_ == Drag::Pivot || (drag_ == Drag::Pressed && pivotPress_.has_value())) {
             return CursorKind::SizeAll;
@@ -488,7 +529,11 @@ namespace curvy {
             return CursorKind::SizeAll;
         }
         const BoxHandle under = handleAt(event.document);
-        return under.valid ? std::optional<CursorKind>(boxhandles::cursor(under)) : std::nullopt;
+        if (under.valid) {
+            return boxhandles::cursor(under);
+        }
+        const CameraPart part = context_.selection.transformMode() == TransformMode::Object ? cameraPartAt(event.view).second : CameraPart::None;
+        return part != CameraPart::None ? std::optional<CursorKind>(CameraDrag::cursorFor(part)) : std::nullopt;
     }
 
     bool SelectTool::nudge(int dx, int dy, bool large) {
@@ -508,6 +553,14 @@ namespace curvy {
         try {
             if (const NodeRef artboard = selectedArtboard(); artboard.valid()) {
                 document.moveArtboard(artboard, dx * step, dy * step, context_.settings.artboardsMoveArtwork);
+                result.changed = 1;
+            } else if (items.size() == 1 && document.isCamera(items.front())) {
+                if (context_.selection.transformMode() != TransformMode::Object) {
+                    context_.say("Object mode (`) moves a camera");
+                    return false;
+                }
+                const Camera camera = document.camera(items.front());
+                document.setCameraFraming(items.front(), BLPoint(camera.centre.x + dx * step, camera.centre.y + dy * step), camera.zoom, camera.rotation);
                 result.changed = 1;
             } else {
                 result = document.transformItems(items, jitnodes::Matrix2D::translation(dx * step, dy * step), "Nudge", context_.selection.transformMode());
@@ -558,6 +611,10 @@ namespace curvy {
             artboardDrag_.move(event);
             return;
         }
+        if (cameraDrag_.pressed()) {
+            cameraDrag_.move(event);
+            return;
+        }
         if (drag_ != Drag::None) {
             pointerView_ = event.view;
             if ((event.buttons & mbmLeftButton) == 0) {
@@ -592,6 +649,10 @@ namespace curvy {
     void SelectTool::inputUp(const ToolEvent& event) {
         if (artboardDrag_.pressed()) {
             artboardDrag_.release(event);
+            return;
+        }
+        if (cameraDrag_.pressed()) {
+            cameraDrag_.release(event);
             return;
         }
         if (drag_ == Drag::Pressed) {
@@ -636,9 +697,10 @@ namespace curvy {
             return true;
         }
         const bool shift = (event.mask & kmShift) != 0;
-        if (artboardDrag_.dragging()) {
+        if (artboardDrag_.dragging() || cameraDrag_.dragging()) {
             if (event.vk == vkEscape) {
                 artboardDrag_.cancel();
+                cameraDrag_.cancel();
                 context_.say("Cancelled");
             }
             return true;
@@ -815,6 +877,15 @@ namespace curvy {
     }
 
     void SelectTool::paintOverlay(BLContext& ctx) const {
+        if (const std::optional<CameraFrame> camera = selectedCamera()) {
+            const Rect client = context_.canvas.getClientBounds();
+            const std::uint32_t tone = Theme::current().objectMode;
+            cameraframe::paintOutside(ctx, *camera, BLRect(client.left(), client.top(), client.width(), client.height()));
+            cameraframe::paint(ctx, *camera, tone, true);
+            if (context_.selection.transformMode() == TransformMode::Object) {
+                cameraframe::paintHandles(ctx, *camera, tone);
+            }
+        }
         scrub_.paint(ctx);
         const BLPoint documentOrigin = context_.canvas.toView(BLPoint(0.0, 0.0));
         const double zoom = double(context_.canvas.zoom());
@@ -830,6 +901,7 @@ namespace curvy {
             ctx.set_stroke_width(1.0);
         }
         artboardDrag_.paint(ctx);
+        cameraDrag_.paint(ctx);
         boxhandles::paintPivots(ctx, pivotMarks(), documentOrigin, zoom);
         if (dragging()) {
             Snapper::paintMarker(ctx, lastSnap_, documentOrigin, zoom);

@@ -4,7 +4,7 @@ The master list of editor commands (the strings `WorkspaceController::runCommand
 renamed, rebound, wired or removed.** Tools are described in `docs/tool-index.md`, the rings in `docs/ring-menus.md`, the planned command
 registry and Keyboard settings page in `docs/actions-plan.md` (tracker AC-01).
 
-Last updated 2026-12-22 (EX-22: `tool.artboard` (O, canvas), `doc.newArtboard` wired, `options.artboard`, `artboard.*`, `ring.artboard`, `ring.newArtboard`); before that 2026-12-21 (IO-6: `file.exportPdf` wired (Export ring P); before that IO-5: `file.importPdf` wired (Import ring F); before that IO-9: `file.place` (Import ring L); before that 2026-12-20 IO-2: `file.import` (New ring I, instead of `file.importPdf`), `file.export`, `file.importSvg` (Import ring S), `file.exportSvg` (Export ring S); `file.open` reads the other formats too; before that AN-22: `param.copyReference`, `param.pasteReference`, `param.pasteReferenceAbsolute`; before that AN-19: `layers.add`, `layers.remove`, `layers.mergeDown`, `layers.bake`, `layers.next`, `layers.previous`,
+Last updated 2026-12-23 (EX-25: `camera.add`, `camera.view`, `camera.delete`); before that 2026-12-22 (EX-22: `tool.artboard` (O, canvas), `doc.newArtboard` wired, `options.artboard`, `artboard.*`, `ring.artboard`, `ring.newArtboard`); before that 2026-12-21 (IO-6: `file.exportPdf` wired (Export ring P); before that IO-5: `file.importPdf` wired (Import ring F); before that IO-9: `file.place` (Import ring L); before that 2026-12-20 IO-2: `file.import` (New ring I, instead of `file.importPdf`), `file.export`, `file.importSvg` (Import ring S), `file.exportSvg` (Export ring S); `file.open` reads the other formats too; before that AN-22: `param.copyReference`, `param.pasteReference`, `param.pasteReferenceAbsolute`; before that AN-19: `layers.add`, `layers.remove`, `layers.mergeDown`, `layers.bake`, `layers.next`, `layers.previous`,
 `layers.toggleMute`, `layers.toggleSolo`, `layers.toggleLock`, `panels.animLayers`; before that 2026-12-19 TC-15: `tool.polygon` (Y, canvas), `tool.star` (Shift+Y, canvas), `tool.line` (\, canvas), `options.polygon` and `options.star` wired and out of the planned list; GD-17: `graph.browseNodes.favourites`, Ctrl+B in the node browser, six Add node ring keys changed with the new labels; GD-16: `graph.browseNodes` wired, `graph.browseNodes.<category>`, Ctrl+L in the node browser; before that GD-15: `graph.addAfter` (A), `graph.browseNodes` planned, `ring.nodes` and its category rings; before that GD-14: the `node.add.<type>` family; before that 2026-12-16 DG-39: `select.transformMode` (`` ` ``, canvas), `select.objectMode`, `select.localMode`, `workspace.draw`,
 `workspace.animate`; before that 2026-12-14 TC-14: `tool.rect` (R, canvas) and `tool.ellipse` (E, canvas) wired and out of the planned list, `options.rect` added; before that ED-06: `edit.duplicate` repeats a Select tool Alt-drag; before that 2026-12-13 scrub designer stage 3: `scrubs.designer`; stage 1: `scrubs.reload`; before that 2026-12-12 the Outline panel, shell plan S6: `panels.outline`, `outline.newLayer`, `outline.newGroup`, `outline.delete`; before that the colour button, shell plan S3: `card.color` and `card.stroke` wired, `color.swap` (X) added; before that the shell S1/S4 review: `panel.activity`, `panel.preview`, `panel.xsheet` removed, `panels.<id>` expands the panel it shows,
 the Timeline panel is titled "Frame range"; before that the toolbox, shell plan S4: planned `tool.directSelect`, `tool.pen`, `tool.scissors`, `tool.eraser`, `tool.shapeBuilder`,
@@ -63,6 +63,16 @@ disabled). A dimmed command is registered as a disabled `planned` entry, so the 
 | `artboard.background` | White, transparent, dark, and white again | Artboard ring B | wired |
 | `artboard.delete` | Deletes it; the artwork stays (`edit.delete` does this for a selected artboard) | Artboard ring X; Delete / Backspace in the Artboard tool | wired |
 | `artboard.moveArtwork` | Switch (setting `artboardsMoveArtwork`): moving or duplicating an artboard takes the artwork whose middle is on it | Document panel; the Artboard tool's options | wired |
+
+## Cameras
+
+`CamerasController`, EX-25. A document has no camera until `camera.add`.
+
+| Command | What it does | Hotkey / ring | Status |
+| --- | --- | --- | --- |
+| `camera.add` | "New camera": one that frames the active artboard exactly; it is selected and becomes the active camera. The top bar's View menu | View ring W; Timeline rows ring W | wired |
+| `camera.view` | "Camera view", a switch: the canvas shows what the active camera sees, and nothing can be picked or edited there; Esc leaves it too. Disabled without a camera. The top bar's View menu; the timeline bar's button (shown while there is a camera) | 0, on the number pad or the top row (canvas); View ring C; Timeline rows ring C | wired |
+| `camera.delete` | Deletes the selected camera, else the active one (`edit.delete` does this for a selected camera) | Delete / Backspace with a camera selected | wired |
 
 ## Rings (open another ring)
 

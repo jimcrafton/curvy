@@ -102,7 +102,16 @@ artboard is named once). An `Artboard` has `name` (the label; `ValueError` for a
 with_artwork=True)`, `duplicate(dx, dy, with_artwork=True)` (returns the copy), `fit_to_art()` and `turn()`; a refused one raises
 `RuntimeError` and changes nothing. `with_artwork` does not follow the editor's "Artwork moves with its artboard" switch. It holds the document guard and its `NodeRef` like `Object`, and raises
 "the artboard no longer exists" once it is deleted or the document was replaced; two are equal when they are the same node. To render
-one that is not active, set the render node's `artboard` string to its node name.
+one that is not active, set `doc.render_source` to it.
+
+**Cameras (EX-25, 2026-12-23, `scriptcameras.cpp`).** `doc.cameras` is the list of `curvy.Camera` (a new document has none),
+`doc.active_camera` (get and set, not undoable; `None` without cameras), `doc.add_camera(artboard=None, name='')` (frames the artboard, the
+active one by default, exactly) and `doc.remove_camera(c)`. A `Camera` has `name`, `artboard`, `center` (points from the artboard's top
+left), `zoom` (1 fits the whole artboard), `rotation` (degrees), `outside` (`'background'`, `'pasteboard'` or `'transparent'`),
+`set_framing(center=None, zoom=None, rotation=None)` (one undo step), `frame` (the four document points at the picture's corners),
+`output_size`, `id` and `node` (key its `x`, `y`, `zoom` and `rotation`). Its lifetime rule is the Artboard's. `doc.render_source` is what the
+document's render node draws to disk: a `Camera`, an `Artboard`, or `None` for Auto. `ScriptArtboard` is in `scriptmoduleinternal.h`
+because both files use it.
 
 `doc.proxy_renderer` (bool; `SketchDocument::rendererIsProxy` / `setRendererProxy`) swaps the render node between the full Render node and
 the outline-only Proxy Renderer as one undo step, and raises `RuntimeError` when the document has no render node.
@@ -888,7 +897,7 @@ Test: `ScriptModule.keysTransformsAndSwitchesAutoKey`.
 while it renders (Python nodes in the copy take it to cook), does not move the time and is not an undo step. Set the frames and format on the
 node (`out['end'] = 12`, `out['half'] = 1`) and the resolution on the render node (`outputScale`). Keyword-only `path`, `start`, `end`,
 `step` replace the node's own for that one render (`doc.render_output(path='x/$F4.exr', start=3, end=7)`), as `curvyCli --out/--range` do,
-and `artboard` (a name) picks the artboard, as `--artboard` does (RuntimeError when it is not there); the nodes are not changed (C++ `RenderOverrides`). See `docs/render-output.md`. C++:
+and `artboard` or `camera` (a name) picks what is rendered, as `--artboard` and `--camera` do (RuntimeError when it is not there); the nodes are not changed (C++ `RenderOverrides`). See `docs/render-output.md`. C++:
 `SketchDocument::outputNode` / `ensureOutputNode`, `RenderJob`. Test: `ScriptModule.makesAnOutputNodeAndRendersItsFramesToDisk`.
 
 **Key edits (2026-12-01).** A key is named by a `(node, param, frame)` tuple (node: a node handle or an Object; frames at the document's
@@ -924,7 +933,7 @@ whether anything changed; `ValueError` for `last < first` or an unknown paramete
 an interface in `scriptmodule.h` with exactly the calls the submodule makes; `TimelineController` implements it, so `scripttimeline.cpp`
 does not include the controller (2026-12-07, `docs/reorganize-plan.md` R4). A call the submodule needs from the timeline goes on that
 interface first. Test with a stand-in timeline: `ScriptModule.theTimelineModuleWorksThroughTheScriptTimelineInterface`. Every call runs on the main thread
-(`guarded`). `rows()` gives `curvy.timeline.Row` snapshots (`kind` 'document' / 'layer' / 'group' / 'param', `depth`, `label`, `object` and
+(`guarded`). `rows()` gives `curvy.timeline.Row` snapshots (`kind` 'document' / 'layer' / 'group' / 'camera' / 'artboard' (one with keys) / 'param', `depth`, `label`, `object` and
 `node` as node handles or None, `param`, `open`, `frames`, `expression`, `stepped`); `scope()` / `set_scope('selected' | 'all')`;
 `set_open(object, bool)`; `selected_keys()` and `select_keys(keys)` read and set the keys picked in the timeline (keys that do not exist are
 left out). C++: `TimelineRowModel`, `TimelineController::selectedKeys` / `setSelectedKeys`. Test: `TimelineKeysTest.scriptsReadTheRowsAndPickKeys`.

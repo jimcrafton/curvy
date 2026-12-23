@@ -1,6 +1,6 @@
 # Artboards plan (EX-03)
 
-Status: decided 2026-12-21 (section 6). **EX-20 to EX-23 are built (2026-12-22)**, see "As built" there; next EX-25. Written against curvy `v2` at
+Status: decided 2026-12-21 (section 6). **EX-20 to EX-23 (2026-12-22) and EX-25 (2026-12-23) are built**, see "As built" there; next EX-26. Written against curvy `v2` at
 `ea9a153` (SVG and PDF read and write done, FF-03 to FF-10). A working brief for Claude. **The owner makes all commits: Claude never commits or pushes.** One step per session. Tracker rows EX-20 to EX-26 (section 8).
 Updated 2026-12-21 with the owner's camera idea (section 2, EX-25).
 Earlier design: `docs/mockups/artboards.html` (v1 era, its "How it works" and "What this means for the graph" sections); this plan keeps
@@ -194,6 +194,25 @@ message when it cannot apply, reachable from Python; no compatibility work (file
 - Built so EX-26 fits: the camera's framing is computed in one place (a function from the camera's parameters and a layer's depth to
   that layer's view transform), with depth 0 meaning "on the artboard plane" so EX-25 is EX-26 with every layer at depth 0.
 - Later rows, not here: several cameras with cuts over time (a camera switcher), motion blur from camera movement, lens effects.
+
+**As built (2026-12-23)** (mockup `docs/mockups/camera.html`; the owner chose look B, the timeline bar button and the Preview panel):
+
+- Zoom 1 fits the whole artboard into the picture, whichever side is the tighter. Output width and height are the render node's
+  (`outputWidth`, `outputHeight`; 0 follows from the other and the artboard). Off the artboard: its background, the pasteboard's grey or
+  transparent; artwork there is drawn whichever it is.
+- `cameras::view(camera, width, height, depth)` is the one place the framing is worked out; a depth other than 0 throws until EX-26.
+- The frame: grey when not selected; the selected one in the Object-mode colour, with everything outside it dimmed. A click on the edge or
+  the name selects it, a click inside picks artwork. Handles in Object mode only. The name is raised where it would cover another's.
+- Camera view: `0` (newui does not tell Numpad 0 from the top row's), View menu, View and Timeline rows rings, the timeline bar. No
+  editing in it; the ring opened there is the Document ring. It is not saved.
+- The Preview panel shows the active camera's picture. The timeline has a row per camera, and one per artboard that has keys (left from
+  EX-20). K and Shift+K key a selected camera's centre, zoom and rotation.
+- Limits: a sprite (splat) longer than wide keeps its own direction when the camera is turned; a `source` that names nothing stops the
+  render with a message; an artboard a camera looks at cannot be deleted; a camera cannot be copied or duplicated.
+- `SketchDocument::itemOf` no longer takes an artboard or a camera for an item of artwork: Cut used to remove a selected artboard without
+  copying it.
+- The timeline catches up when a script is done (`TimelineController::documentChanged`): what a script did to the graph used to show in its
+  rows only after the next change.
 
 ### EX-26 Multiplane camera (2.5D)
 

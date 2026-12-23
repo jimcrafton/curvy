@@ -32,6 +32,7 @@ Checked in this order, first match wins:
 | 1b | Node graph shown, the pointer not over it, a node selected | **Node** | Data... |
 | 1c | Node graph shown, the pointer not over it, no node selected | none ("Select a node first") | |
 | 2 | No document open | **New** | Create... (new-document dialog) |
+| 2b | Camera view on (EX-25), wherever the pointer is on the canvas | **Document** | Setup... |
 | 2a | Artboard tool current, pointer over an artboard or its name (also over artwork) | **Artboard** (`ring.artboard`; the artboard is selected and becomes active) | Create... |
 | 3 | Pointer over a shape that is not dimmed | **Object** (selects the shape first unless it is already selected) | Properties... |
 | 3a | Pointer on an artboard's name, or on the selected artboard, no shape | **Artboard** | Create... |
@@ -89,6 +90,8 @@ Opened from `ring.timeline`, the hub. Hub: "Back" -> `ring.timeline`. Opens wher
 | 1 | Pin | P | `timeline.pin` |  |
 | 2 | Normalise | N | `timeline.normalise` |  |
 | 3 | Fit | T | `timeline.fit` |  |
+| 4 | Camera view | C | `camera.view` |  |
+| 5 | New camera | W | `camera.add` |  |
 
 ### Ease (`ring.timelineEase`)
 
@@ -483,6 +486,8 @@ Opened from `ring.document`, slot 6 (View). Hub: "Back" -> `ring.document`.
 | 7 | Timeline | M | `view.timeline` |  |
 | 8 | Settings | S | `dialog.settings` |  |
 | 9 | Dimensions | D | `view.toggleDimensions` |  |
+| 10 | Camera view | C | `camera.view` |  |
+| 11 | New camera | W | `camera.add` |  |
 
 ### Rulers (`ring.rulers`)
 

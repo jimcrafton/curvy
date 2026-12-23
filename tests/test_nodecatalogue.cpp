@@ -127,6 +127,7 @@ TEST(NodeCatalogue, theShippedFileCataloguesOrHidesEveryRegisteredType) {
     curvy::registerObjectNodes();
     curvy::registerRenderNode();
     curvy::registerArtboardNode();
+    curvy::registerCameraNode();
     curvy::NodeCatalogue catalogue;
     ASSERT_TRUE(catalogue.load(catalogueFile()));
     EXPECT_TRUE(catalogue.problems().empty()) << catalogue.problems().front().where << ": " << catalogue.problems().front().message;

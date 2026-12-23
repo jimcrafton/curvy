@@ -70,12 +70,39 @@ namespace curvy {
         });
     }
 
+    Artboard PreviewView::shown() const {
+        const NodeRef camera = document_.activeCamera();
+        return camera.valid() ? document_.camera(camera).artboard : document_.artboard(document_.activeArtboard());
+    }
+
+    BLRect PreviewView::box() const {
+        const double s = scale();
+        const BLPoint o = origin();
+        const BLRect page = shown().rect;
+        const BLRect box(o.x + page.x * s, o.y + page.y * s, page.w * s, page.h * s);
+        if (!document_.activeCamera().valid()) {
+            return box;
+        }
+        return BLRect(std::round(box.x), std::round(box.y), (std::max)(1.0, std::round(box.w)), (std::max)(1.0, std::round(box.h)));
+    }
+
+    jitnodes::Matrix2D PreviewView::toView() const {
+        const NodeRef camera = document_.activeCamera();
+        if (camera.valid()) {
+            const BLRect area = box();
+            return cameras::view(document_.camera(camera), area.w, area.h).then(jitnodes::Matrix2D::translation(area.x, area.y));
+        }
+        const BLPoint o = origin();
+        return jitnodes::Matrix2D::scaling(scale()).then(jitnodes::Matrix2D::translation(o.x, o.y));
+    }
+
     double PreviewView::scale() const {
         if (zoom_ == Zoom::Actual) {
             return 1.0;
         }
         const Rect client = getClientBounds();
-        const double pageW = double(document_.pageWidth()), pageH = double(document_.pageHeight());
+        const BLRect page = shown().rect;
+        const double pageW = page.w, pageH = page.h;
         if (pageW <= 0.0 || pageH <= 0.0) {
             return 1.0;
         }
@@ -89,7 +116,7 @@ namespace curvy {
             return BLPoint(double(client.left()) + panX_, double(client.top()) + panY_);
         }
         const double s = scale();
-        const BLRect page = document_.pageRect();
+        const BLRect page = shown().rect;
         return BLPoint(double(client.left()) + (double(client.width()) - page.w * s) * 0.5 - page.x * s,
                        double(client.top()) + (double(client.height()) - page.h * s) * 0.5 - page.y * s);
     }
@@ -97,7 +124,7 @@ namespace curvy {
     void PreviewView::setZoom(Zoom zoom) {
         zoom_ = zoom;
         if (zoom == Zoom::Actual) {
-            const BLRect page = document_.pageRect();
+            const BLRect page = shown().rect;
             double cx = page.x + page.w * 0.5, cy = page.y + page.h * 0.5;
             const jitnodes::GeometryHandle artwork = selection_.empty() ? nullptr : document_.artwork();
             if (artwork != nullptr) {
@@ -118,6 +145,11 @@ namespace curvy {
                 if (around.x0 <= around.x1) {
                     cx = (around.x0 + around.x1) * 0.5;
                     cy = (around.y0 + around.y1) * 0.5;
+                    if (const NodeRef camera = document_.activeCamera(); camera.valid()) {
+                        const auto [x, y] = cameras::view(document_.camera(camera), page.w, page.h).apply(cx, cy);
+                        cx = page.x + x;
+                        cy = page.y + y;
+                    }
                 }
             }
             const Rect client = getClientBounds();
@@ -132,13 +164,14 @@ namespace curvy {
         if (artwork == nullptr) {
             return std::nullopt;
         }
-        const double s = scale();
-        const BLPoint o = origin();
-        const double x = (double(at.x) - o.x) / s, y = (double(at.y) - o.y) / s;
-        if (!document_.onPage(BLPoint(x, y))) {
+        const jitnodes::Matrix2D view = toView();
+        const auto [x, y] = view.inverse().apply(double(at.x), double(at.y));
+        const BLRect area = box();
+        const bool inPicture = at.x >= area.x && at.y >= area.y && at.x <= area.x + area.w && at.y <= area.y + area.h;
+        if (document_.activeCamera().valid() ? !inPicture : !document_.onPage(BLPoint(x, y))) {
             return std::nullopt;
         }
-        const std::optional<ShapeHit> hit = ShapeGeometry(*artwork).hitAt(float(x), float(y), float(3.0 / s));
+        const std::optional<ShapeHit> hit = ShapeGeometry(*artwork).hitAt(float(x), float(y), float(3.0 / view.scaleX()));
         if (!hit || hit->key.empty()) {
             return std::nullopt;
         }
@@ -152,28 +185,37 @@ namespace curvy {
         ctx.clip_to_rect(BLRect(client.left(), client.top(), client.width(), client.height()));
         ctx.set_fill_style(colour(theme.bgCanvas));
         ctx.fill_rect(BLRect(client.left(), client.top(), client.width(), client.height()));
-        const Artboard artboard = document_.artboard(document_.activeArtboard());
+        const NodeRef camera = document_.activeCamera();
+        const Artboard artboard = shown();
+        const bool seeThrough = artboard.transparent() || (camera.valid() && document_.camera(camera).outside == CameraOutside::Transparent);
         if (document_.graphIsEmpty() || client.width() < 1.0f || client.height() < 1.0f) {
             ctx.restore();
             return;
         }
         const double s = scale();
         const BLPoint o = origin();
-        const BLRect page(o.x + artboard.rect.x * s, o.y + artboard.rect.y * s, artboard.rect.w * s, artboard.rect.h * s);
+        const BLRect page = box();
         ctx.set_fill_style(BLRgba32(0x55000000u));
         ctx.fill_rect(BLRect(page.x + 2.0, page.y + 3.0, page.w, page.h));
         const jitnodes::NodeId id = document_.rendererNode();
         auto* renderer = id != jitnodes::invalidNodeId && document_.network().hasNode(id) ? dynamic_cast<RenderNode*>(&document_.network().node(id)) : nullptr;
         const jitnodes::GeometryHandle artwork = document_.artwork();
         if (renderer == nullptr) {
-            ctx.set_fill_style(document_.pageTransparent() ? BLRgba32(0xFFFFFFFFu) : document_.pageColor().toBLRgba32());
+            ctx.set_fill_style(artboard.transparent() ? BLRgba32(0xFFFFFFFFu) : artboard.background.toBLRgba32());
             ctx.fill_rect(page);
             picture_.reset();
         } else {
-            if (document_.pageTransparent()) {
+            if (seeThrough) {
                 ctx.set_fill_style(BLRgba32(0xFFFFFFFFu));   // the renderer leaves a transparent page transparent
                 ctx.fill_rect(page);
             }
+        }
+        if (renderer != nullptr && camera.valid()) {
+            const BLImage& picture = cameraPicture_.at(document_, camera, int(page.w), int(page.h));
+            if (!picture.is_empty()) {
+                ctx.blit_image(BLPoint(page.x, page.y), picture);
+            }
+        } else if (renderer != nullptr) {
             const Size size(client.width(), client.height());
             const BLPoint local(o.x - double(client.left()), o.y - double(client.top()));
             if (picture_.is_empty() || pictureGeometry_ != std::shared_ptr<const void>(artwork) || pictureScale_ != s || pictureOrigin_.x != local.x ||
@@ -201,11 +243,18 @@ namespace curvy {
         }
         if (artwork != nullptr && !selection_.empty()) {
             const ShapeGeometry shapes(*artwork);
+            const jitnodes::Matrix2D view = toView();
+            const BLMatrix2D matrix(view.a, view.b, view.c, view.d, view.e, view.f);
+            if (camera.valid()) {
+                ctx.clip_to_rect(page);
+            }
             ctx.set_stroke_style(colour(theme.accent));
             ctx.set_stroke_width(1.5);
             for (const jitnodes::ShapeRange& shape : artwork->shapes()) {
                 if (!shape.key.empty() && selection_.isShapeKeySelected(std::string(shape.key))) {
-                    ctx.stroke_path(shapes.path(shape, o.x, o.y, s));
+                    BLPath path = shapes.path(shape, 0.0, 0.0, 1.0);
+                    path.transform(matrix);
+                    ctx.stroke_path(path);
                 }
             }
         }

@@ -134,12 +134,17 @@ namespace curvy {
 
     bool SelectScrub::mayShow() const {
         return context_.settings.scrubKeys && context_.documentOpen() && !context_.graphShown() && !context_.menuOpen() &&
-               (!artboard_.valid() || artboardSelected(artboard_));
+               (!sheet_.valid() || sheetSelected(sheet_));
     }
 
-    bool SelectScrub::artboardSelected(const NodeRef& artboard) const {
+    bool SelectScrub::sheetSelected(const NodeRef& sheet) const {
         const std::vector<NodeRef>& items = context_.selection.items();
-        return items.size() == 1 && items.front() == artboard && context_.document.isArtboard(artboard);
+        return items.size() == 1 && items.front() == sheet && (context_.document.isArtboard(sheet) || context_.document.isCamera(sheet));
+    }
+
+    NodeRef SelectScrub::cameraUnder(const Point& view) const {
+        const std::optional<CameraFrame> under = context_.canvas.cameraAt(view);
+        return under && sheetSelected(under->camera) ? under->camera : NodeRef();
     }
 
     NodeRef SelectScrub::artboardUnder(const Point& view, bool overShape) const {
@@ -147,18 +152,21 @@ namespace curvy {
         if (!under && !overShape) {
             under = context_.document.artboardAt(context_.canvas.toDocument(view));
         }
-        return under && artboardSelected(*under) ? *under : NodeRef();
+        return under && sheetSelected(*under) ? *under : NodeRef();
     }
 
     std::vector<ScrubEntry> SelectScrub::readEntries() const {
         if (!node_.valid() || !context_.document.hasNode(node_)) {
             return {};
         }
-        return artboard_.valid() ? scrubEntriesOf(context_.document, node_) : scrubEntries(context_.document, node_, part_, mode_);
+        return sheet_.valid() ? scrubEntriesOf(context_.document, node_) : scrubEntries(context_.document, node_, part_, mode_);
     }
 
     std::string SelectScrub::targetName() const {
-        return artboard_.valid() ? "Artboard" : partName(part_);
+        if (sheet_.valid()) {
+            return context_.document.isCamera(sheet_) ? "Camera" : "Artboard";
+        }
+        return partName(part_);
     }
 
     void SelectScrub::restartRest() {
@@ -190,14 +198,17 @@ namespace curvy {
             return;
         }
         const std::optional<ShapeHit> hit = pickableShapeAt(context_, view);
-        const ShapePart part = hit.has_value() && !hit->key.empty() ? context_.canvas.partAt(*hit, view) : ShapePart::None;
-        const NodeRef artboard = part == ShapePart::None ? artboardUnder(view, hit.has_value()) : NodeRef();
-        if (part == ShapePart::None && !artboard.valid()) {
+        NodeRef sheet = cameraUnder(view);
+        const ShapePart part = !sheet.valid() && hit.has_value() && !hit->key.empty() ? context_.canvas.partAt(*hit, view) : ShapePart::None;
+        if (!sheet.valid() && part == ShapePart::None) {
+            sheet = artboardUnder(view, hit.has_value());
+        }
+        if (part == ShapePart::None && !sheet.valid()) {
             hide();
             return;
         }
-        const std::string key = artboard.valid() ? std::string() : hit->key;
-        if (key == shapeKey_ && part == part_ && artboard == artboard_) {
+        const std::string key = sheet.valid() ? std::string() : hit->key;
+        if (key == shapeKey_ && part == part_ && sheet == sheet_) {
             if (chip_ && mode_ != context_.selection.transformMode()) {
                 settle();   // the mode changed while the chip showed
             } else if (chip_) {
@@ -206,9 +217,9 @@ namespace curvy {
             return;
         }
         shapeKey_ = key;
-        shape_ = artboard.valid() ? 0 : hit->shape;
+        shape_ = sheet.valid() ? 0 : hit->shape;
         part_ = part;
-        artboard_ = artboard;
+        sheet_ = sheet;
         chip_ = false;
         entries_.clear();
         context_.canvas.style().markDirty();
@@ -219,7 +230,7 @@ namespace curvy {
         if (scrubbing_ || !hasTarget() || !mayShow()) {
             return;
         }
-        node_ = artboard_.valid() ? artboard_ : context_.document.nodeForShapeKey(shapeKey_);
+        node_ = sheet_.valid() ? sheet_ : context_.document.nodeForShapeKey(shapeKey_);
         mode_ = context_.selection.transformMode();
         entries_ = readEntries();
         chip_ = !entries_.empty();
@@ -233,7 +244,7 @@ namespace curvy {
         }
         chip_ = false;
         part_ = ShapePart::None;
-        artboard_ = NodeRef();
+        sheet_ = NodeRef();
         shapeKey_.clear();
         node_ = NodeRef();
         entries_.clear();
@@ -362,8 +373,8 @@ namespace curvy {
     }
 
     void SelectScrub::paintPart(BLContext& ctx) const {
-        if (artboard_.valid()) {
-            return;   // the Select tool outlines the selected artboard
+        if (sheet_.valid()) {
+            return;   // the Select tool outlines the selected artboard or camera
         }
         const jitnodes::GeometryHandle artwork = context_.document.artwork();
         if (artwork == nullptr || shape_ >= artwork->shapes().size() || std::string(artwork->shapes()[shape_].key) != shapeKey_) {

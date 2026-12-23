@@ -142,8 +142,7 @@ namespace curvy {
     }
 
     bool TimelineHeaders::onTwirl(std::size_t row, float x) const {
-        if (shown_ == nullptr || row >= shown_->rows.size() ||
-            (shown_->rows[row].kind != TimelineRowKind::Layer && shown_->rows[row].kind != TimelineRowKind::Group)) {
+        if (shown_ == nullptr || row >= shown_->rows.size() || !opensOverParams(shown_->rows[row].kind)) {
             return false;
         }
         const float left = getClientBounds().left() + 4.0f + float(shown_->rows[row].depth) * kIndent;
@@ -172,7 +171,7 @@ namespace curvy {
                 continue;
             }
             double x = bounds.left() + 4.0 + double(row.depth) * kIndent;
-            if (row.kind == TimelineRowKind::Layer || row.kind == TimelineRowKind::Group) {
+            if (opensOverParams(row.kind)) {
                 BLPath twirl;
                 if (row.open) {
                     twirl.move_to(x + 2.0, cy - 2.5);

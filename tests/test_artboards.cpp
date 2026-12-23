@@ -235,12 +235,12 @@ TEST_F(Artboards, aRenderToDiskDrawsTheActiveOneOrTheOneNamed) {
     EXPECT_EQ(width(), 100);
     document_.setActiveArtboard(second);
     EXPECT_EQ(width(), 50);
-    renderNode().setString("artboard", document_.node(first_).name());
+    renderNode().setString("source", document_.node(first_).name());
     EXPECT_EQ(width(), 100);
     document_.renameArtboard(first_, "Poster");
-    EXPECT_EQ(renderNode().getString("artboard"), "Poster") << "a rename follows";
+    EXPECT_EQ(renderNode().getString("source"), "Poster") << "a rename follows";
     EXPECT_EQ(width(), 100);
-    renderNode().setString("artboard", "Nowhere");
+    renderNode().setString("source", "Nowhere");
     EXPECT_THROW(curvy::RenderJob(document_, output.id).run(nullptr), std::exception);
     std::filesystem::remove_all(folder);
 }

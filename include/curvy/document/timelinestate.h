@@ -18,6 +18,9 @@ namespace curvy {
         bool loop = true;
         // False while no document is open: the timeline's controls are disabled and it draws no playhead.
         bool documentOpen = true;
+        // EX-25: the document has a camera (the bar's Camera view button shows), and the canvas shows what it sees.
+        bool hasCamera = false;
+        bool cameraView = false;
     };
 
 }

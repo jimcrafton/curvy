@@ -1,6 +1,7 @@
 #pragma once
 
 #include "curvy/ui/workspace/panel.h"
+#include "curvy/document/camerapicture.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/sketchdocument.h"
 
@@ -20,6 +21,7 @@ namespace curvy {
     // The page at the playhead, drawn by the document's renderer through its second render view (RenderNode::renderAt), so the canvas's
     // own picture is not touched: the whole page fitted to the view, or at 100% (panned by dragging, centred on the selection when chosen).
     // The selected shapes are outlined in the accent. A click on a shape asks for it to be selected (Shift: added).
+    // EX-25: with a camera in the document it shows what the active camera sees, in the box its artboard would have.
     // @reflect ignore=true
     class PreviewView : public newui::SubView {
     public:
@@ -33,9 +35,12 @@ namespace curvy {
         Zoom zoom() const { return zoom_; }
         // Actual centres the selection (the page without one).
         void setZoom(Zoom zoom);
-        // Page points to view pixels: view = origin + point * scale.
+        // Page points to view pixels: view = origin + point * scale. The camera's picture fills the artboard's box instead (toView).
         double scale() const;
         BLPoint origin() const;
+        // Where document points show, through the camera when there is one.
+        // @reflect ignore=true
+        jitnodes::Matrix2D toView() const;
         // The key of the topmost shape under a point of this view, if any (as the canvas's shapeAt).
         std::optional<std::string> shapeKeyAt(const newui::Point& at) const;
 
@@ -43,8 +48,14 @@ namespace curvy {
         newui::Delegate<PreviewView, const std::string&, bool> onShapePicked;
 
     private:
+        // The artboard shown: the active camera's, else the active one.
+        Artboard shown() const;
+        // Its box in view pixels; whole pixels when a camera's picture fills it.
+        BLRect box() const;
+
         SketchDocument& document_;
         const SelectionModel& selection_;
+        CameraPicture cameraPicture_;
         Zoom zoom_ = Zoom::Fit;
         double panX_ = 0.0, panY_ = 0.0;   // Actual: where the document's origin sits, from the view's top left
         newui::Point pressAt_;

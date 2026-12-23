@@ -2,6 +2,7 @@
 
 #include "curvy/document/appearancenode.h"
 #include "curvy/document/artboardnode.h"
+#include "curvy/document/cameranode.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/rendernode.h"
 #include "curvy/document/swatchpalettes.h"
@@ -23,6 +24,7 @@ namespace curvy {
         registerAppearanceNodes();
         registerRenderNode();
         registerArtboardNode();
+        registerCameraNode();
     }
 
     void GraphDocument::graphChanged() {

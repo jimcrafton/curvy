@@ -127,6 +127,34 @@ TEST(ScriptModule, artboards) {
     EXPECT_EQ(result.output, "1\nthe artboard no longer exists\na document keeps at least one artboard\nthe new order must name every artboard once\nblank\n");
 }
 
+TEST(ScriptModule, cameras) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Shots", 100.0f, 80.0f);
+    document.addLayer();
+    auto result = runOn(document, "print(doc.cameras, doc.active_camera, doc.render_source)\n"
+                                  "c = doc.add_camera()\nprint(c, c.center, c.zoom, c.rotation, c.outside, c.output_size, c.artboard == doc.active_artboard)\n"
+                                  "print([(round(x), round(y)) for x, y in c.frame])\n"
+                                  "b = doc.add_artboard(120, 0, 50, 60, 'Cover')\nd = doc.add_camera(b, 'Close up')\n"
+                                  "d.set_framing(center=(10, 20), zoom=2)\nd.rotation = 30\nd.outside = 'transparent'\n"
+                                  "print(d.center, d.zoom, d.rotation, d.outside, d.artboard.name)\n"
+                                  "print(doc.active_camera == c)\ndoc.active_camera = d\ndoc.render_source = b\n"
+                                  "print(doc.active_camera.name, doc.render_source)\ndoc.render_source = c\nprint(doc.render_source)\ndoc.render_source = None\n"
+                                  "print(doc.render_source, len({c, d, doc.active_camera}))");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "[] None None\n"
+                             "<curvy.Camera 'Camera 1'> (50.0, 40.0) 1.0 0.0 background (100, 80) True\n"
+                             "[(0, 0), (100, 0), (100, 80), (0, 80)]\n"
+                             "(10.0, 20.0) 2.0 30.0 transparent Cover\nTrue\nClose up <curvy.Artboard 'Cover'>\n<curvy.Camera 'Camera 1'>\nNone 2\n");
+
+    result = runOn(document, "c = doc.cameras[0]\nfor bad in (lambda: c.set_framing(zoom=0), lambda: setattr(c, 'outside', 'sky'), lambda: setattr(c, 'name', ' ')):\n"
+                             "    try:\n        bad()\n    except ValueError as e:\n        print(e)\n"
+                             "doc.remove_camera(c)\ntry:\n    c.zoom\nexcept RuntimeError as e:\n    print(e)\nprint(len(doc.cameras))");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "a camera's zoom must be above 0\noutside is 'background', 'pasteboard' or 'transparent', not 'sky'\n"
+                             "a name cannot be empty\nthe camera no longer exists\n1\n");
+}
+
 TEST(ScriptModule, artboardsMoveDuplicateFitAndTurn) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();
@@ -3442,6 +3470,9 @@ TEST(ScriptModule, theTimelineModuleWorksThroughTheScriptTimelineInterface) {
                         "print(t.mode(), t.normalised(), t.copy_keys(), t.paste_keys(7), t.edited_curve())");
     EXPECT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output, "True keys True []\ncurves False 3 [] None\n");
+    document.addCamera(document.activeArtboard());
+    rows.rebuild();
+    EXPECT_EQ(runOn(document, "print([r.kind for r in curvy.timeline.rows()])").output, "['document', 'camera']\n");
     EXPECT_EQ(timeline.pastedAt, 7);
     EXPECT_EQ(timeline.fits, 1);
     EXPECT_FALSE(runOn(document, "curvy.timeline.set_full_view(True)").ok) << "the timeline refused the full view";

@@ -86,6 +86,23 @@ TEST_F(ScriptingControllerTest, aRunWithoutPythonEndsWithItsExitCode) {
     EXPECT_FALSE(controller().closingAfterRun());
 }
 
+TEST_F(ScriptingControllerTest, theTimelineCatchesUpWhenAScriptIsDone) {
+    window().newDocument("Script", 100.0f, 100.0f);
+    curvy::SketchDocument& document = window().document();
+    bool running = true;
+    window().timeline().canMoveTime += [&running](curvy::TimelineController&, bool& can) {
+        can = can && !running;
+        return newui::SyncReturn::Ignored;
+    };
+    const std::size_t rows = window().timeline().rows().rows().size();
+    document.addCamera(document.activeArtboard());
+    EXPECT_EQ(window().timeline().rows().rows().size(), rows) << "not while it runs";
+    running = false;
+    controller().onScriptExecuted(controller());
+    EXPECT_EQ(window().timeline().rows().rows().size(), rows + 1);
+    EXPECT_TRUE(window().timeline().view().cameraButton().isVisible());
+}
+
 TEST_F(ScriptingControllerTest, theScriptsMenuAlwaysOffersTheUsersFolder) {
     EXPECT_FALSE(controller().menuEntries().empty());
 }

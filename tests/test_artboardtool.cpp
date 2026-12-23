@@ -242,6 +242,18 @@ TEST_F(ArtboardToolTest, theSelectToolPicksAnArtboardInObjectModeAndByItsName) {
     EXPECT_EQ(undo().depth(), depth + 1) << "a run of nudges is one step";
 }
 
+TEST_F(ArtboardToolTest, cutAndCopyLeaveASelectedArtboard) {
+    document().addArtboard(BLRect(300.0, 0.0, 50.0, 50.0));
+    window().runCommand("tool.select");
+    const std::size_t depth = undo().depth();
+    for (const char* command : {"edit.copy", "edit.cut"}) {
+        selection().set(first_);
+        window().runCommand(command);
+        EXPECT_EQ(document().artboards().size(), 2u) << command;
+        EXPECT_EQ(undo().depth(), depth) << command;
+    }
+}
+
 TEST_F(ArtboardToolTest, theScrubChipOffersTheSelectedArtboardsSize) {
     window().runCommand("tool.select");
     selection().clear();

@@ -448,6 +448,20 @@
               },
               desiredSize: { type: "Size", width: 140, height: 17 },
               desiredSizeOverride: true
+            },
+            {
+              type: "Button",
+              text: "Camera view",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 1305, y: 4 },
+                size: { type: "Size", width: 100, height: 26 }
+              },
+              name: "timelineCamera",
+              style: {
+                type: "ThemedButtonStyle",
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              }
             }
           ]
         },

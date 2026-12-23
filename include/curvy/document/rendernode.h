@@ -1,6 +1,7 @@
 #pragma once
 
 #include "curvy/document/artboardnode.h"
+#include "curvy/document/cameranode.h"
 
 #include <jitnodes/graph/renderer.h>
 
@@ -40,9 +41,10 @@ namespace curvy {
     // transparent when its alpha is 0) and, clipped to it, the shapes of the geometry wired in, each from its fill.* and stroke.* attributes,
     // with the opacity and blend of the layers and groups they lie in (read from the object nodes by uid, so nothing is stamped on the geometry).
     // On a view (the canvas) it draws the background of every artboard, in page order, and the artwork everywhere, clipped to nothing but the
-    // picture, which is as big as the render view says. A node whose view was never set (a render to disk, on a copy of the graph) draws the
-    // whole artboard named by its `artboard` parameter, empty for the active one, at `outputScale` pixels per point. It reads the artboards by
-    // name (readNodes), so an edit, a key or a rename of one reaches it.
+    // picture, which is as big as the render view says. A node whose view was never set (a render to disk, on a copy of the graph) draws its
+    // `source`: the artboard (whole, at `outputScale` pixels per point) or the camera (renderCamera, at outputSizeOf) of that node name, or when
+    // it is empty (Auto) the active camera, else the active artboard. It reads the artboards and cameras by name (readNodes), so an edit, a key
+    // or a rename of one reaches it.
     //
     // The transform of the view must only move and scale (the canvas never turns the page).
     // @reflect ignore=true
@@ -62,8 +64,8 @@ namespace curvy {
         void setPreview(const jitnodes::GeometryHandle& geometry);
 
         // The document's artboards by node name: the active one (what the page is; empty, or a name no artboard has, is the first) and all of
-        // them in page order. View state like the above; SketchDocument keeps it up to date.
-        void setArtboards(const std::string& active, const std::vector<std::string>& all);
+        // them in page order, and the active camera's (empty: there is none). View state like the above; SketchDocument keeps it up to date.
+        void setSheets(const std::string& active, const std::vector<std::string>& all, const std::string& camera);
 
         // Draws `geometry` (null draws the empty page) as this node would at `view`, clipped to one artboard (`page`; null is the active one) and
         // in the node's kind (full or proxy), and
@@ -74,6 +76,11 @@ namespace curvy {
         // that is empty, too big or turned.
         std::shared_ptr<const BlendRenderResult> renderAt(const jitnodes::GeometryHandle& geometry, const jitnodes::RenderView& view,
                                                           const jitnodes::Network* root, std::uint32_t isolated = 0, const Artboard* page = nullptr) const;
+
+        // Draws what `camera` sees into a picture of width x height pixels, as renderAt does otherwise: how a render, the camera view and
+        // the camera preview get it.
+        std::shared_ptr<const BlendRenderResult> renderCamera(const jitnodes::GeometryHandle& geometry, const Camera& camera, int width, int height,
+                                                              const jitnodes::Network* root, std::uint32_t isolated = 0) const;
 
     protected:
         RenderNode(const char* typeName);
@@ -89,6 +96,8 @@ namespace curvy {
 
     private:
         std::string activeArtboardName() const;
+        std::string activeCameraName() const;
+        void checkSize(int width, int height) const;
         Artboard activeArtboardIn(const jitnodes::Network* root) const;
         // Draws the backgrounds of `pages` and the geometry over them, clipped to `clip` (document points; null: the whole picture).
         std::shared_ptr<const BlendRenderResult> draw(const jitnodes::GeometryHandle& geometry, const jitnodes::RenderView& view,
@@ -100,7 +109,12 @@ namespace curvy {
         jitnodes::GeometryHandle preview_;
         std::string activeArtboard_;
         std::vector<std::string> artboards_;
+        std::string activeCamera_;
     };
+
+    // The size in pixels of the picture a render node makes through a camera on `artboard`: its `outputWidth` and `outputHeight`. One that is 0
+    // follows from the other by the artboard's aspect; both 0: the artboard's size at `outputScale`.
+    BLSizeI outputSizeOf(const jitnodes::Node& render, const Artboard& artboard);
 
     inline const char* const proxyRenderNodeType = "curvyProxyRender";
 

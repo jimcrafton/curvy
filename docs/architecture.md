@@ -43,6 +43,18 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   Moving one (EX-22) is an `ArtboardSession`: its rectangle and, when asked, the items `artworkOn` gives, each by its own transform
   (`ItemTransformSession`), previewed live and committed as one undo step; `moveArtboard`, `duplicateArtboard` and the tools' `ArtboardDrag`
   use it. `ArtboardsController` has the `artboard.*` commands and serves the Document panel's `ArtboardList`.
+- **Cameras** (EX-25) are `curvyCamera` nodes of the root network (`CameraNode`, `cameranode.h`; the document's operations in
+  `sketchcameras.cpp`): the artboard looked at (a node name that follows renames), centre in points from its top left, zoom (1 fits the
+  whole artboard into the picture), rotation, and what fills the picture off the artboard. A document has none until one is added. The
+  framing is worked out in one place, `cameras::view(camera, width, height, depth)`; depth is 0 until EX-26. An artboard a camera looks at
+  cannot be removed. `activeCamera` is view state like `activeArtboard` (saved as `view.activeCamera` when it is not the first).
+  `CameraSession` previews a pan, zoom or turn and commits it as one undo step; `CameraPicture` keeps the picture a camera sees now.
+  In the UI: `CamerasController` has the `camera.*` commands; `CanvasView::cameraFrames` lays the frames out (`cameraframe.h` hits and
+  paints them); the Select tool selects one by its edge or name and drags it with `CameraDrag`, in Object mode only. **Camera view**
+  (`CanvasView::setCameraView`) paints the active camera's `CameraPicture` instead of the document; `CanvasInputController` then keeps
+  presses, moves and keys from the tools, and commands on the selection are disabled (`canEditSelection`). It ends with the last camera
+  and with `setDocument`. The Preview panel shows the active camera's picture in the box of its artboard (`PreviewView::toView`). The
+  timeline has a row per camera and per artboard with keys (`TimelineRowKind::Camera`, `Artboard`), before the layers.
 - **Shapes** are chains inside a shape object (below) on top of its layer's or group's merge: a source, then a local transform, fill and
   stroke when they have one. `addShape`, `addCircle`, `addPath`, `addStroke` (and so Freehand, the shape tools and the Python `add_*`)
   make the shape object and return the chain's last node; `itemOf(node)` gives the shape object. A bare chain wired into a merge by hand
@@ -216,8 +228,10 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
 `CanvasView` (`ui/canvas/canvasview.h`, a `newui::SubView`) paints the pasteboard, the cooked picture and each artboard's outline (the active
 one's in the accent colour), name and dashed bleed. `paintRender` gives the render node the visible window, cooks it and blits the
 picture; without a render node it shows a notice. `RenderNode` (a `jitnodes::RendererNode`) draws, for that window, every artboard's
-background and the artwork over them, not clipped; with no window (a render to disk) one artboard (the active one, or the one its
-`artboard` parameter names) with the artwork clipped to it. The document gives it the artboards in `graphChanged`. It draws the shapes from their fill and stroke attributes, with layer opacity and blend, and supports
+background and the artwork over them, not clipped; with no window (a render to disk) its
+`source`: an artboard with the artwork clipped to it, or what a camera sees (`renderCamera`); empty is Auto, the active camera, else the
+active artboard. For a turned camera the points of a copy of the geometry are turned, since the painters only move and scale; a sprite
+longer than wide keeps its own direction. The document gives it the artboards and the active camera in `graphChanged`. It draws the shapes from their fill and stroke attributes, with layer opacity and blend, and supports
 isolation and a preview mode; geometry a jitnodes `render` node set up also has its points drawn as soft sprites (`docs/splats.md`).
 The proxy renderer draws outlines only. Tool overlays, guides and the trace layer are painted by the
 canvas and the tools on top; the rulers are views of their own (`RulerView`).

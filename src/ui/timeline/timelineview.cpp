@@ -63,6 +63,9 @@ namespace curvy {
         autoKey_ = find<Button>(*content_, "timelineAutoKey");
         layer_ = find<Button>(*content_, "timelineLayer");
         key_ = find<Button>(*content_, "timelineKey");
+        camera_ = find<Button>(*content_, "timelineCamera");
+        camera_->setToggleButton(true);
+        camera_->setVisible(false);
         field_ = find<TextField>(*content_, "timelineFrame");
         range_ = find<Label>(*content_, "timelineRange");
         loop_->setToggleButton(true);
@@ -156,7 +159,7 @@ namespace curvy {
                                        Binding{"timelineLast", Action::Last}, Binding{"timelineLoop", Action::Loop},
                                        Binding{"timelineKey", Action::Key}, Binding{"timelineAutoKey", Action::AutoKey},
                                        Binding{"timelineNormalise", Action::Normalise}, Binding{"timelineFit", Action::Fit},
-                                       Binding{"timelineLayer", Action::ChooseLayer}}) {
+                                       Binding{"timelineLayer", Action::ChooseLayer}, Binding{"timelineCamera", Action::CameraView}}) {
             connect(find<Button>(*content_,binding.button)->onClick, [this, action = binding.action](Control&) {
                 onAction(*this, action);
                 show(state_);   // a toggle button flips itself on the click; the state says what it is
@@ -208,6 +211,12 @@ namespace curvy {
         play_->setText(state.playing ? "Stop" : "Play");
         loop_->setChecked(state.loop);
         autoKey_->setChecked(state.autoKey);
+        camera_->setChecked(state.cameraView);
+        const bool cameraShown = state.documentOpen && state.hasCamera;
+        if (camera_->isVisible() != cameraShown) {
+            camera_->setVisible(cameraShown);
+            camera_->parent()->updateLayout();
+        }
         for (Control* control : barControls_) {
             control->setEnabled(state.documentOpen);
         }

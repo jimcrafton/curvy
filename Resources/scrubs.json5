@@ -36,5 +36,11 @@
       { key: "W", param: "width", name: "Width", low: 1, rate: 1, unit: " pt", digits: 0, snaps: [595, 612, 792, 842, 1080, 1920] },
       { key: "H", param: "height", name: "Height", low: 1, rate: 1, unit: " pt", digits: 0, snaps: [595, 612, 792, 842, 1080, 1920] },
     ],
+    curvyCamera: [
+      { key: "Z", param: "zoom", name: "Zoom", low: 0.01, rate: 0.01, digits: 2, snaps: [0.5, 1, 1.5, 2, 3, 4] },
+      { key: "R", param: "rotation", name: "Rotation", rate: 0.5, unit: "°", digits: 1, snaps: [-90, -45, 0, 45, 90] },
+      { key: "X", param: "x", name: "Centre X", rate: 1, unit: " pt", digits: 0 },
+      { key: "Y", param: "y", name: "Centre Y", rate: 1, unit: " pt", digits: 0 },
+    ],
   },
 }

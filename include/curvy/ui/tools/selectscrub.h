@@ -24,6 +24,7 @@ namespace curvy {
     // stays where the key went down. DG-45: the move, rotate and scale keys follow the Select tool's Object / Local mode (scrubEntries with
     // the mode): their key boxes are drawn in the handles' colour of that mode and the hint names "(object)" or "(local)".
     // EX-22: with an artboard selected, resting on its name or on it where there is no artwork shows the artboard's own keys (scrubEntriesOf).
+    // EX-25: with a camera selected, resting on its edge or name shows the camera's.
     // @reflect ignore=true
     // @ui role=tool: the Select tool's scrub chip and card: handles the held key and the pointer while scrubbing, paints the part's outline, the chip and the card
     class SelectScrub {
@@ -45,8 +46,8 @@ namespace curvy {
 
         bool chipShown() const { return chip_; }
         ShapePart part() const { return part_; }
-        // The artboard whose keys the chip is for; invalid when it is for a part of a shape.
-        const NodeRef& artboard() const { return artboard_; }
+        // The artboard or camera whose keys the chip is for; invalid when it is for a part of a shape.
+        const NodeRef& sheet() const { return sheet_; }
         // What the chip offers, in chain order (an expression-driven entry is listed but never scrubbed).
         const std::vector<ScrubEntry>& entries() const { return entries_; }
 
@@ -87,10 +88,12 @@ namespace curvy {
         std::optional<double> fraction(double value) const;
         const ScrubEntry* entryFor(const ToolKeyEvent& key) const;
         bool mayShow() const;
-        bool hasTarget() const { return part_ != ShapePart::None || artboard_.valid(); }
+        bool hasTarget() const { return part_ != ShapePart::None || sheet_.valid(); }
         // The selected artboard when `view` is on it or its name; `overShape`: only its name counts.
         NodeRef artboardUnder(const newui::Point& view, bool overShape) const;
-        bool artboardSelected(const NodeRef& artboard) const;
+        // The selected camera when `view` is on its edge or name.
+        NodeRef cameraUnder(const newui::Point& view) const;
+        bool sheetSelected(const NodeRef& sheet) const;
         std::vector<ScrubEntry> readEntries() const;
         std::string targetName() const;
         void begin(const ScrubEntry& entry);
@@ -106,7 +109,7 @@ namespace curvy {
         std::string shapeKey_;
         std::size_t shape_ = 0;
         ShapePart part_ = ShapePart::None;
-        NodeRef artboard_;
+        NodeRef sheet_;
         NodeRef node_;
         std::vector<ScrubEntry> entries_;
         TransformMode mode_ = TransformMode::Local;   // the Select tool's mode the entries were read for

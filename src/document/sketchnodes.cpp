@@ -61,12 +61,21 @@ namespace curvy {
         if (some && every) {
             return "a document keeps at least one artboard";
         }
+        for (const NodeRef& camera : some ? cameras() : std::vector<NodeRef>()) {
+            const NodeRef target(network().findNode(node(camera).getString("artboard")));
+            if (std::find(nodes.begin(), nodes.end(), target) != nodes.end() && std::find(nodes.begin(), nodes.end(), camera) == nodes.end()) {
+                return objectLabel(node(camera)) + " looks at " + objectLabel(node(target)) + ": point it at another artboard or remove it first";
+            }
+        }
         return GraphDocument::refuseGraphRemoval(nodes);
     }
 
     std::string SketchDocument::refuseGraphAdd(std::uint32_t scope, const std::string& type) const {
         if (scope != 0 && type == artboardNodeType) {
             return "an artboard belongs in the document's own graph, not inside a layer, a group or a shape";
+        }
+        if (scope != 0 && type == cameraNodeType) {
+            return "a camera belongs in the document's own graph, not inside a layer, a group or a shape";
         }
         for (NodeRef owner = parentOfScope(scope); owner.valid(); owner = parentOfScope(owner.scope)) {
             const jitnodes::Node& subnet = node(owner);
@@ -169,6 +178,9 @@ namespace curvy {
             const jitnodes::Node& member = net.node(id);
             if (member.typeName() == artboardNodeType) {
                 throw std::runtime_error("an artboard cannot be put in a group");
+            }
+            if (member.typeName() == cameraNodeType) {
+                throw std::runtime_error("a camera cannot be put in a group");
             }
             if (NodeUsers::isStructural(member) || objecttree::asContainer(member) != nullptr) {
                 throw std::runtime_error("layers, groups and their merge cannot be put in a group this way");

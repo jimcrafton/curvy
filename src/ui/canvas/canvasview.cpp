@@ -164,6 +164,9 @@ namespace curvy {
     }
 
     SyncReturn CanvasView::handleMouseWheel(View&, const Point& pt, float delta) {
+        if (isCameraView()) {
+            return SyncReturn::Handled;
+        }
         const float notches = delta / 120.0f;   // WM_MOUSEWHEEL: 120 per notch, positive away from the user
         if ((::GetKeyState(VK_CONTROL) & 0x8000) != 0) {
             zoomAt(pt, zoom_ * std::pow(1.15f, notches));
@@ -180,7 +183,28 @@ namespace curvy {
         fitted_ = NodeRef();
         fittedBox_.reset();
         fittedAll_ = false;
+        setCameraView(false);
         updateRulers();
+    }
+
+    namespace {
+
+        // What a transparent page or picture lies on.
+        void paintChecker(BLContext& ctx, const BLRect& box) {
+            constexpr double cell = 8.0;
+            ctx.save();
+            ctx.clip_to_rect(box);
+            ctx.set_fill_style(BLRgba32(0xFFFFFFFFu));
+            ctx.fill_rect(box);
+            ctx.set_fill_style(BLRgba32(0xFFD0D0D0u));
+            for (double row = 0.0; row * cell < box.h; row += 1.0) {
+                for (double col = std::fmod(row, 2.0); col * cell < box.w; col += 2.0) {
+                    ctx.fill_rect(BLRect(box.x + col * cell, box.y + row * cell, cell, cell));
+                }
+            }
+            ctx.restore();
+        }
+
     }
 
     void CanvasView::paintSheet(BLContext& ctx, const Artboard& artboard) const {
@@ -191,18 +215,7 @@ namespace curvy {
         ctx.fill_rect(BLRect(x + 3.0, y + 4.0, w, h));
 
         if (artboard.transparent()) {
-            constexpr double cell = 8.0;
-            ctx.save();
-            ctx.clip_to_rect(BLRect(x, y, w, h));
-            ctx.set_fill_style(BLRgba32(0xFFFFFFFFu));
-            ctx.fill_rect(BLRect(x, y, w, h));
-            ctx.set_fill_style(BLRgba32(0xFFD0D0D0u));
-            for (double row = 0.0; row * cell < h; row += 1.0) {
-                for (double col = std::fmod(row, 2.0); col * cell < w; col += 2.0) {
-                    ctx.fill_rect(BLRect(x + col * cell, y + row * cell, cell, cell));
-                }
-            }
-            ctx.restore();
+            paintChecker(ctx, page);
         }
         // An opaque artboard is drawn by the render node, into its picture; nothing is painted here.
     }
@@ -297,6 +310,104 @@ namespace curvy {
             }
         }
         return std::nullopt;
+    }
+
+    std::vector<CameraFrame> CanvasView::cameraFrames() const {
+        std::vector<CameraFrame> frames;
+        if (document_ == nullptr) {
+            return frames;
+        }
+        std::vector<NodeRef> cameras = document_->cameras();
+        const auto active = std::find(cameras.begin(), cameras.end(), document_->activeCamera());
+        if (active != cameras.end()) {
+            std::rotate(cameras.begin(), active, active + 1);
+        }
+        if (cameras.empty()) {
+            return frames;
+        }
+        // Names that would cover one another are stacked; the artboards' stay where they are.
+        std::vector<BLRect> names;
+        const Font font = uiFont(kNameSize);
+        for (const NodeRef& board : document_->artboards()) {
+            const BLRect box = inView(document_->artboard(board).rect);
+            const double width = (std::min)(double(font.measureText(objectLabel(document_->node(board))).width), box.w);
+            names.push_back(BLRect(box.x, box.y - kNameHeight, width, kNameHeight));
+        }
+        for (const NodeRef& camera : cameras) {
+            std::array<BLPoint, 4> corners = document_->cameraFrame(camera);
+            for (BLPoint& corner : corners) {
+                corner = toView(corner);
+            }
+            CameraFrame frame = cameraframe::place(camera, corners, objectLabel(document_->node(camera)));
+            BLRect name(frame.corner.x, frame.corner.y - cameraframe::kNameHeight, frame.nameWidth, cameraframe::kNameHeight);
+            const auto covers = [&name](const BLRect& other) {
+                return name.x < other.x + other.w && other.x < name.x + name.w && name.y < other.y + other.h - 0.5 && other.y < name.y + name.h - 0.5;
+            };
+            for (std::size_t tries = names.size(); tries > 0 && std::any_of(names.begin(), names.end(), covers); --tries) {
+                name.y -= cameraframe::kNameHeight;
+                frame.lift += cameraframe::kNameHeight;
+            }
+            names.push_back(name);
+            frames.push_back(std::move(frame));
+        }
+        return frames;
+    }
+
+    std::optional<CameraFrame> CanvasView::cameraAt(const Point& viewPoint) const {
+        const BLPoint at(double(viewPoint.x), double(viewPoint.y));
+        for (const CameraFrame& frame : cameraFrames()) {
+            const CameraPart part = cameraframe::partAt(frame, at, false);
+            if (part == CameraPart::Name || (part == CameraPart::Edge && !artboardNameAt(viewPoint).has_value())) {
+                return frame;
+            }
+        }
+        return std::nullopt;
+    }
+
+    void CanvasView::setCameraView(bool shown) {
+        if (cameraView_ == shown) {
+            return;
+        }
+        cameraView_ = shown;
+        updateRulers();
+        onCameraViewChanged(*this);
+    }
+
+    BLRectI CanvasView::cameraViewBox() const {
+        constexpr double margin = 20.0;
+        const Rect client = getClientBounds();
+        if (document_ == nullptr || !document_->activeCamera().valid()) {
+            return BLRectI(0, 0, 0, 0);
+        }
+        const BLSizeI size = document_->outputSize(document_->activeCamera());
+        const double fit = (std::min)((double(client.width()) - 2.0 * margin) / double(size.w), (double(client.height()) - 2.0 * margin) / double(size.h));
+        const int w = (std::max)(1, int(std::lround(double(size.w) * fit))), h = (std::max)(1, int(std::lround(double(size.h) * fit)));
+        return BLRectI(int(std::lround(double(client.left()) + (double(client.width()) - w) * 0.5)),
+                       int(std::lround(double(client.top()) + (double(client.height()) - h) * 0.5)), w, h);
+    }
+
+    void CanvasView::paintCameraView(BLContext& ctx) {
+        const NodeRef ref = document_->activeCamera();
+        const Camera camera = document_->camera(ref);
+        const BLRectI box = cameraViewBox();
+        const BLRect area(box.x, box.y, box.w, box.h);
+        if (camera.artboard.transparent() || camera.outside == CameraOutside::Transparent) {
+            paintChecker(ctx, area);
+        }
+        std::uint32_t isolated = 0u;
+        isolatedUid.syncCallFirst(*this, isolated);
+        const BLImage& picture = cameraPicture_.at(*document_, ref, box.w, box.h, isolated);
+        if (picture.is_empty()) {
+            ctx.set_fill_style(camera.artboard.background.toBLRgba32());
+            ctx.fill_rect(area);
+        } else {
+            ctx.blit_image(BLPointI(box.x, box.y), picture);
+        }
+        const std::uint32_t tone = Theme::current().objectMode;
+        ctx.set_stroke_width(1.0);
+        ctx.set_stroke_style(BLRgba32(Theme::argb(tone)));
+        ctx.stroke_rect(BLRect(area.x - 0.5, area.y - 0.5, area.w + 1.0, area.h + 1.0));
+        drawLabel(ctx, objectLabel(document_->node(ref)), area.x, area.y - 5.0, kNameSize, BLRgba32(Theme::argb(tone)));
     }
 
     void CanvasView::paintNoRenderer(BLContext& ctx, const Rect& client) {
@@ -457,7 +568,7 @@ namespace curvy {
 
     rulers::Region CanvasView::rulerAt(const Point& viewPoint) const {
         const Rect client = getClientBounds();
-        return rulers::regionAt(viewPoint.x - client.left(), viewPoint.y - client.top(), rulersVisible_ && document_ != nullptr);
+        return rulers::regionAt(viewPoint.x - client.left(), viewPoint.y - client.top(), rulersVisible_ && !isCameraView() && document_ != nullptr);
     }
 
     std::optional<std::size_t> CanvasView::guideAt(const Point& viewPoint, float tolerancePx) const {
@@ -533,7 +644,7 @@ namespace curvy {
     }
 
     void CanvasView::updateRulers() {
-        const bool show = rulersVisible_ && document_ != nullptr;
+        const bool show = rulersVisible_ && !isCameraView() && document_ != nullptr;
         const Size size = bounds().size();
         constexpr float t = rulers::kThickness;
         topRuler_->setBounds(Rect(t, 0.0f, (std::max)(0.0f, size.width - t), t));
@@ -558,38 +669,54 @@ namespace curvy {
         }
     }
 
+    void CanvasView::paintDocument(BLContext& ctx, const Rect& client) {
+        if (centered_) {
+            centre(client);
+        }
+        std::vector<Artboard> boards;
+        for (const NodeRef& board : document_->artboards()) {
+            boards.push_back(document_->artboard(board));
+        }
+        for (const Artboard& board : boards) {
+            paintSheet(ctx, board);
+        }
+        paintRender(ctx, client);
+        for (const Artboard& board : boards) {
+            paintArtboardFrame(ctx, board, client);
+        }
+        const std::vector<CameraFrame> frames = cameraFrames();
+        for (auto frame = frames.rbegin(); frame != frames.rend(); ++frame) {
+            const bool active = frame->camera == document_->activeCamera();
+            cameraframe::paint(ctx, *frame, active ? Theme::current().textMuted : Theme::current().border, false);
+        }
+        const TraceLayer& trace = document_->trace();
+        if (!trace.empty() || !trace.images().empty() || isTraceSheetActive()) {
+            trace.paintSheet(ctx, BLRect(client.left(), client.top(), client.width(), client.height()));
+        }
+        trace.paintImages(ctx, toView(BLPoint(0.0, 0.0)), double(zoom_));
+        bool rigByTool = false;
+        traceRigByTool.syncCallFirst(*this, rigByTool);
+        trace.paint(ctx, toView(BLPoint(0.0, 0.0)), double(zoom_), !rigByTool);
+        paintGuides(ctx, client);
+    }
+
     void CanvasView::paint(BLContext& ctx) {
         const auto started = std::chrono::steady_clock::now();
         const Rect client = getClientBounds();
         ctx.set_fill_style(newui::UIColorManager::colorFor(newui::UIColorRole::ContentBackground).toBLRgba32());
         ctx.fill_rect(BLRect(client.left(), client.top(), client.width(), client.height()));
-        if (document_ != nullptr) {
-            if (centered_) {
-                centre(client);
+        const bool throughCamera = isCameraView();
+        if (throughCamera) {
+            createRenderButton_.reset();
+            createProxyButton_.reset();
+            paintCameraView(ctx);
+        } else {
+            if (document_ != nullptr) {
+                paintDocument(ctx, client);
             }
-            std::vector<Artboard> boards;
-            for (const NodeRef& board : document_->artboards()) {
-                boards.push_back(document_->artboard(board));
-            }
-            for (const Artboard& board : boards) {
-                paintSheet(ctx, board);
-            }
-            paintRender(ctx, client);
-            for (const Artboard& board : boards) {
-                paintArtboardFrame(ctx, board, client);
-            }
-            const TraceLayer& trace = document_->trace();
-            if (!trace.empty() || !trace.images().empty() || isTraceSheetActive()) {
-                trace.paintSheet(ctx, BLRect(client.left(), client.top(), client.width(), client.height()));
-            }
-            trace.paintImages(ctx, toView(BLPoint(0.0, 0.0)), double(zoom_));
-            bool rigByTool = false;
-            traceRigByTool.syncCallFirst(*this, rigByTool);
-            trace.paint(ctx, toView(BLPoint(0.0, 0.0)), double(zoom_), !rigByTool);
-            paintGuides(ctx, client);
+            onPaintTop(*this, ctx);
         }
-        onPaintTop(*this, ctx);
-        if (document_ != nullptr && rulersVisible_) {
+        if (document_ != nullptr && rulersVisible_ && !throughCamera) {
             ctx.set_fill_style(BLRgba32(Theme::argb(Theme::current().slot)));
             ctx.fill_rect(BLRect(client.left(), client.top(), rulers::kThickness, rulers::kThickness));
         }

@@ -7,6 +7,7 @@
 #include "curvy/document/snapper.h"
 #include "curvy/ui/tools/artboarddrag.h"
 #include "curvy/ui/tools/boxhandles.h"
+#include "curvy/ui/tools/cameradrag.h"
 #include "curvy/ui/tools/selectscrub.h"
 #include "curvy/ui/tools/tool.h"
 
@@ -15,6 +16,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace curvy {
@@ -45,18 +47,20 @@ namespace curvy {
     // the box's corners, edge midpoints and centre, then as Snapper says, Ctrl not at all); a double-click puts it back at its owner's centre.
     // EX-22: a press on an artboard's name selects the artboard and a drag from there moves it (ArtboardDrag); in Object mode a click on an
     // artboard where there is no artwork selects it too. The arrow keys nudge a selected artboard.
+    // EX-25: a press on a camera's edge or name selects it. In Object mode a drag from there pans it, and the selected camera has handles that
+    // zoom and turn it (CameraDrag); the arrow keys move its centre. What it does not see is dimmed while it is selected.
     // @reflect ignore=true
     class SelectTool : public Tool {
     public:
         explicit SelectTool(ToolContext context)
-            : context_(std::move(context)), scrub_(context_), session_(context_.document), pivotEditor_(context_.document, context_.selection), artboardDrag_(context_),
+            : context_(std::move(context)), scrub_(context_), session_(context_.document), pivotEditor_(context_.document, context_.selection), artboardDrag_(context_), cameraDrag_(context_),
               snapper_(context_.document, &context_.settings.snap) {}
 
         std::string id() const override { return "select"; }
         std::string title() const override { return "Select"; }
 
         void cancel() override;
-        bool busy() const override { return marquee_.active() || scrub_.scrubbing() || drag_ != Drag::None || artboardDrag_.pressed(); }
+        bool busy() const override { return marquee_.active() || scrub_.scrubbing() || drag_ != Drag::None || artboardDrag_.pressed() || cameraDrag_.pressed(); }
         std::optional<newui::CursorKind> cursorAt(const ToolEvent& event) const override;
         bool inputDown(const ToolEvent& event) override;
         // On a group enters it; on empty canvas inside a group leaves it; anything else is not used (an ordinary press follows).
@@ -128,6 +132,11 @@ namespace curvy {
         void finishMarquee();
         // The selected artboard, when nothing else is selected; invalid otherwise.
         NodeRef selectedArtboard() const;
+        // The selected camera's frame, when nothing else is selected.
+        std::optional<CameraFrame> selectedCamera() const;
+        // The camera and the part of its frame that a press at `pt` takes: the selected one's handles (Object mode), then any one's edge or
+        // name. The part is None where there is none.
+        std::pair<NodeRef, CameraPart> cameraPartAt(const newui::Point& pt) const;
 
         ToolContext context_;
         Marquee marquee_;
@@ -137,6 +146,7 @@ namespace curvy {
         ItemTransformSession session_;
         DimensionEditor pivotEditor_;
         ArtboardDrag artboardDrag_;
+        CameraDrag cameraDrag_;
         std::optional<DimensionEditor::PivotMark> pivotPress_;   // the mark pressed; none for any other press
         Snapper snapper_;
         SnapResult lastSnap_;

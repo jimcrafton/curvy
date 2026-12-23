@@ -98,6 +98,12 @@ namespace curvy {
         connect(canvas.onMouseUp, [this](View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
             return mouseReleased(pt, buttons, keys);
         });
+        connect(canvas.onCameraViewChanged, [this](CanvasView& view) {
+            if (view.isCameraView() && tools_.current() != nullptr) {
+                tools_.current()->cancel();
+            }
+            return SyncReturn(SyncReturn::Ignored);
+        });
         // The held key's release goes to whatever has the keys now: a scrub ends here, putting its value and the pointer back.
         connect(canvas.onLostFocus, [this](View&) {
             if (selectTool_ != nullptr && selectTool_->scrub().scrubbing()) {
@@ -211,7 +217,7 @@ namespace curvy {
 
     void CanvasInputController::registerDeleteCommand() {
         CommandRegistry::Entry& entry = commands_.add(*this, "edit.delete", "Delete", "Edit", [this] { deleteSelection(); });
-        entry.enabled = [this] { return context_.model.documentOpen() && !graph_.selectionModel().empty(); };
+        entry.enabled = [this] { return canEditSelection(); };
         entry.bindings = {{"canvas", vkDelete, kmUndefined}, {"canvas", vkBackSpace, kmUndefined}};
     }
 
@@ -224,6 +230,10 @@ namespace curvy {
         }
         if (items.size() == 1 && context_.document.isArtboard(items.front())) {
             commands_.run("artboard.delete");
+            return;
+        }
+        if (items.size() == 1 && context_.document.isCamera(items.front())) {
+            commands_.run("camera.delete");
             return;
         }
         SketchDocument::RemoveResult result;
@@ -261,7 +271,7 @@ namespace curvy {
         for (const Entry& e : entries) {
             const SketchDocument::Arrange how = e.how;
             CommandRegistry::Entry& entry = commands_.add(*this, e.id, e.title, "Arrange", [this, how] { arrangeSelection(how); });
-            entry.enabled = [this] { return context_.model.documentOpen() && !graph_.selectionModel().empty(); };
+            entry.enabled = [this] { return canEditSelection(); };
             entry.bindings = {{"canvas", e.vk, e.mask}};
         }
     }
@@ -294,10 +304,10 @@ namespace curvy {
 
     void CanvasInputController::registerGroupCommands() {
         CommandRegistry::Entry& group = commands_.add(*this, "object.group", "Group the selected items", "Object", [this] { groupSelection(); });
-        group.enabled = [this] { return context_.model.documentOpen() && !graph_.selectionModel().empty(); };
+        group.enabled = [this] { return canEditSelection(); };
         group.bindings = {{"canvas", vkLetterG, kmCtrl}};
         CommandRegistry::Entry& ungroup = commands_.add(*this, "object.ungroup", "Ungroup the selected groups", "Object", [this] { ungroupSelection(); });
-        ungroup.enabled = [this] { return context_.model.documentOpen() && !graph_.selectionModel().empty(); };
+        ungroup.enabled = [this] { return canEditSelection(); };
         ungroup.bindings = {{"canvas", vkLetterG, kmCtrl | kmShift}};
     }
 
@@ -375,7 +385,7 @@ namespace curvy {
         for (const Entry& e : entries) {
             const std::string what = e.what;
             CommandRegistry::Entry& entry = commands_.add(*this, e.id, e.title, "Transform", [this, what] { offsetSelection(what); });
-            entry.enabled = [this] { return context_.model.documentOpen() && !graph_.selectionModel().empty(); };
+            entry.enabled = [this] { return canEditSelection(); };
         }
     }
 
@@ -415,7 +425,7 @@ namespace curvy {
 
     void CanvasInputController::registerDuplicateCommand() {
         CommandRegistry::Entry& entry = commands_.add(*this, "edit.duplicate", "Duplicate", "Edit", [this] { duplicateSelection(); });
-        entry.enabled = [this] { return context_.model.documentOpen() && !graph_.selectionModel().empty(); };
+        entry.enabled = [this] { return canEditSelection(); };
         entry.bindings = {{"canvas", vkLetterD, kmCtrl}};
     }
 
@@ -426,6 +436,10 @@ namespace curvy {
         }
         if (const std::vector<NodeRef>& items = graph_.selectionModel().items(); items.size() == 1 && context_.document.isArtboard(items.front())) {
             commands_.run("artboard.duplicate");
+            return;
+        }
+        if (const std::vector<NodeRef>& items = graph_.selectionModel().items(); items.size() == 1 && context_.document.isCamera(items.front())) {
+            context_.model.say("A camera cannot be duplicated: New camera adds another");
             return;
         }
         const float offset = float(context_.settings.duplicateOffset);
@@ -445,7 +459,7 @@ namespace curvy {
     }
 
     void CanvasInputController::registerClipboardCommands() {
-        const auto selected = [this] { return context_.model.documentOpen() && !graph_.selectionModel().empty(); };
+        const auto selected = [this] { return canEditSelection(); };
         CommandRegistry::Entry& cut = commands_.add(*this, "edit.cut", "Cut", "Edit", [this] { copySelection(true); });
         cut.enabled = selected;
         cut.bindings = {{"canvas", vkLetterX, kmCtrl}};
@@ -698,6 +712,10 @@ namespace curvy {
         return shown;
     }
 
+    bool CanvasInputController::canEditSelection() const {
+        return context_.model.documentOpen() && !context_.canvas.isCameraView() && !graph_.selectionModel().empty();
+    }
+
     bool CanvasInputController::isRingOpen() {
         bool open = false;
         ringOpen.syncCallFirst(*this, open);
@@ -716,7 +734,7 @@ namespace curvy {
 
     bool CanvasInputController::doubleClicked(const PenState& pen, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
         const bool plainLeft = (buttons & mbmLeftButton) != 0 && (buttons & mbmRightButton) == 0 && !spaceDown_ && !pen.eraser &&
-                               context_.model.documentOpen() && !isGraphShown() && !isRingOpen();
+                               context_.model.documentOpen() && !context_.canvas.isCameraView() && !isGraphShown() && !isRingOpen();
         if (plainLeft && tools_.current()->inputDoubleClick(toolEvent(pt, buttons, keys, false))) {
             setPointer(pt);
             return true;
@@ -764,6 +782,14 @@ namespace curvy {
                     break;
                 case Settings::EraserAction::Nothing:
                     break;
+            }
+            return true;
+        }
+        if (context_.canvas.isCameraView() && !isGraphShown()) {
+            if ((buttons & mbmRightButton) != 0) {
+                onRingRequested(*this, true);
+            } else {
+                context_.model.say("Camera view: 0 or Esc leaves it to edit the artwork");
             }
             return true;
         }
@@ -861,7 +887,7 @@ namespace curvy {
             } else {
                 guideDrag_->cancel(canvas);
             }
-        } else if (tools_.current() != nullptr && !panning_ && !zooming_) {
+        } else if (tools_.current() != nullptr && !panning_ && !zooming_ && !canvas.isCameraView()) {
             const ToolEvent event = toolEvent(pt, buttons, keys, false);
             tools_.current()->inputMove(event);
             if (context_.model.documentOpen() && !isGraphShown() && !isRingOpen()) {
@@ -880,7 +906,7 @@ namespace curvy {
         if (guideDrag_->end(context_.canvas, pt)) {
             return SyncReturn::Handled;
         }
-        if (tools_.current() != nullptr) {
+        if (tools_.current() != nullptr && !context_.canvas.isCameraView()) {
             tools_.current()->inputUp(toolEvent(pt, buttons, keys, (buttons & mbmRightButton) != 0));
         }
         syncOptionsCard();
@@ -903,6 +929,9 @@ namespace curvy {
     }
 
     bool CanvasInputController::toolKeyDown(std::uint32_t vk, std::uint32_t mask) {
+        if (context_.canvas.isCameraView()) {
+            return false;
+        }
         ToolKeyEvent keyEvent;
         keyEvent.vk = vk;
         keyEvent.mask = mask;

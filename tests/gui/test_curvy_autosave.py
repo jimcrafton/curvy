@@ -8,6 +8,7 @@ import ctypes
 import os
 import shutil
 import sys
+from ctypes import wintypes
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -44,12 +45,23 @@ class Recovery(CurvyCase):
         except newui_guitest.GuiTestError:
             self.fail("timed out waiting for %s; the hint bar says %r" % (what, self.hint_keys()))
 
+    def click_question(self):
+        """Raises the question over the other windows and clicks its title bar: a real click always gets the foreground."""
+        user32 = ctypes.windll.user32
+        question = ctypes.c_void_p(user32.FindWindowW(None, QUESTION))
+        HWND_TOPMOST, SWP_NOSIZE, SWP_NOMOVE, SWP_NOACTIVATE = ctypes.c_void_p(-1), 0x1, 0x2, 0x10
+        user32.SetWindowPos(question, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE)
+        box = wintypes.RECT()
+        user32.GetWindowRect(question, ctypes.byref(box))
+        self.app.click_at((box.left + 60, box.top + 15), to_front=False, settle=False)
+
     def answer(self, key):
+        self.app.wait_until(lambda: ctypes.windll.user32.FindWindowW(None, QUESTION) != 0, "the recovery question")
         try:
-            self.app.wait_until(lambda: foreground_title() == QUESTION, "the recovery question")
+            self.app.wait_until(lambda: foreground_title() == QUESTION, "the question to be in front", timeout=1.0)
         except newui_guitest.GuiTestError:
-            asked = ctypes.windll.user32.FindWindowW(None, QUESTION) != 0
-            self.fail("the recovery question is not in front: %r is; the question %s" % (foreground_title(), "is open behind it" if asked else "was not asked"))
+            self.click_question()                                # Windows may refuse the foreground to an app that was just started
+            self.app.wait_until(lambda: foreground_title() == QUESTION, "the question to be in front")
         self.app.key_raw(key)
         self.app.wait_until(lambda: foreground_title() != QUESTION, "the question to close")
         self.app.wait_idle()

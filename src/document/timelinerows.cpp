@@ -27,6 +27,18 @@ namespace curvy {
             std::sort(frames.begin(), frames.end());
             frames.erase(std::unique(frames.begin(), frames.end()), frames.end());
         }
+
+        std::string sheetCaptionOf(const std::string& param, bool camera) {
+            static const char* const captions[][2] = {{"x", "X"}, {"y", "Y"}, {"width", "Width"}, {"height", "Height"}, {"bleed", "Bleed"},
+                                                      {"zoom", "Zoom"}, {"rotation", "Rotation"}, {"outside", "Outside"}, {"bgR", "Background R"},
+                                                      {"bgG", "Background G"}, {"bgB", "Background B"}, {"bgAlpha", "Background alpha"}};
+            for (const auto& caption : captions) {
+                if (param == caption[0]) {
+                    return camera && (param == "x" || param == "y") ? std::string("Centre ") + caption[1] : caption[1];
+                }
+            }
+            return param;
+        }
     }
 
     TimelineRowModel::TimelineRowModel(SketchDocument& document, const SelectionModel& selection) : document_(document), selection_(selection) {}
@@ -79,6 +91,10 @@ namespace curvy {
             if (!document_.hasNode(item)) {
                 continue;
             }
+            if (isSheet(item)) {
+                objects.insert(item);
+                continue;
+            }
             const bool isObject = objecttree::asContainer(document_.node(item)) != nullptr;
             const NodeRef object = isObject ? item : selection_.enclosing(item);
             if (object.valid()) {
@@ -117,8 +133,12 @@ namespace curvy {
         for (const NodeRef& layer : layers) {
             addFrames(document.keyFrames, keyFramesUnder(layer));
         }
+        for (const NodeRef& sheet : sheets()) {
+            addFrames(document.keyFrames, keyFramesUnder(sheet));
+        }
         sortUnique(document.keyFrames);
         rows_.push_back(std::move(document));
+        addSheetRows(selected);
 
         // Walks the tree; `inside` is true under an object that was selected, where everything is listed.
         struct Walk {
@@ -162,6 +182,55 @@ namespace curvy {
         }
         addWeightRows();
         onChanged(*this);
+    }
+
+    bool TimelineRowModel::isSheet(const NodeRef& node) const {
+        if (document_.isCamera(node)) {
+            return true;
+        }
+        if (!document_.isArtboard(node)) {
+            return false;
+        }
+        const jitnodes::Node& artboard = document_.node(node);
+        const std::vector<std::string>& names = artboard.floatNames();
+        return std::any_of(names.begin(), names.end(), [&artboard](const std::string& name) { return artboard.isAnimated(name); });
+    }
+
+    std::vector<NodeRef> TimelineRowModel::sheets() const {
+        std::vector<NodeRef> found = document_.cameras();
+        for (const NodeRef& artboard : document_.artboards()) {
+            if (isSheet(artboard)) {
+                found.push_back(artboard);
+            }
+        }
+        return found;
+    }
+
+    void TimelineRowModel::addSheetRows(const std::set<NodeRef>& selected) {
+        for (const NodeRef& sheet : sheets()) {
+            if (!selected.empty() && selected.count(sheet) == 0) {
+                continue;
+            }
+            const jitnodes::Node& node = document_.node(sheet);
+            TimelineRow row;
+            row.kind = document_.isCamera(sheet) ? TimelineRowKind::Camera : TimelineRowKind::Artboard;
+            row.depth = 1;
+            row.label = objectLabel(node);
+            row.object = sheet;
+            row.open = isOpen(sheet);
+            row.colour = kLabelColours[node.uid() % std::size(kLabelColours)];
+            row.keyFrames = keyFramesUnder(sheet);
+            const bool open = row.open;
+            const std::uint32_t colour = row.colour;
+            rows_.push_back(std::move(row));
+            if (!open) {
+                continue;
+            }
+            for (TimelineRow& param : paramRowsOf(sheet, 2, true)) {
+                param.colour = colour;
+                rows_.push_back(std::move(param));
+            }
+        }
     }
 
     void TimelineRowModel::addWeightRows() {
@@ -232,7 +301,8 @@ namespace curvy {
                     TimelineRow row;
                     row.kind = TimelineRowKind::Param;
                     row.depth = depth;
-                    row.label = captionOnly ? captionOf(name) : objectLabel(node) + " " + captionOf(name);
+                    row.label = isSheet(ref) ? sheetCaptionOf(name, document_.isCamera(ref))
+                                             : captionOnly ? captionOf(name) : objectLabel(node) + " " + captionOf(name);
                     if (layer != 0) {
                         row.label += " [" + document_.animLayerName(layer) + "]";
                         row.layerColour = document_.animLayerColour(layer);
@@ -260,6 +330,9 @@ namespace curvy {
             }
         };
         addNode(object, true);   // its own parameters, its transform among them
+        if (isSheet(object)) {
+            return rows;
+        }
         const std::uint32_t scope = document_.scopeOfSubnet(object);
         const jitnodes::Network& network = document_.networkOf(scope);
         for (jitnodes::NodeId id : network.nodeIds()) {
@@ -331,6 +404,8 @@ namespace curvy {
         std::vector<NodeRef> objects;
         if (row.kind == TimelineRowKind::Document) {
             objects = document_.childrenOf();
+            const std::vector<NodeRef> beside = sheets();
+            objects.insert(objects.end(), beside.begin(), beside.end());
         } else {
             objects.push_back(row.object);
         }
@@ -342,6 +417,9 @@ namespace curvy {
             }
             for (const TimelineRow& param : paramRowsOf(object, 0)) {
                 addRow(param);
+            }
+            if (isSheet(object)) {
+                continue;
             }
             for (const NodeRef& group : document_.childrenOf(object)) {
                 objects.push_back(group);
@@ -370,8 +448,10 @@ namespace curvy {
         for (const TimelineRow& row : paramRowsOf(object, 0)) {
             addFrames(frames, row.keyFrames);
         }
-        for (const NodeRef& group : document_.childrenOf(object)) {
-            addFrames(frames, keyFramesUnder(group));
+        if (!isSheet(object)) {
+            for (const NodeRef& group : document_.childrenOf(object)) {
+                addFrames(frames, keyFramesUnder(group));
+            }
         }
         sortUnique(frames);
         return frames;

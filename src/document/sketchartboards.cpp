@@ -105,18 +105,18 @@ namespace curvy {
             return;
         }
         activeArtboard_ = node.id;
-        pushArtboards(network(), activeArtboard_);
+        pushActive();
         updateAllViews();
         onActiveArtboardChanged(*this);
     }
 
     bool SketchDocument::graphIsEmpty() const {
         const std::vector<NodeId> ids = network().nodeIds();
-        return std::all_of(ids.begin(), ids.end(), [&](NodeId id) { return artboards::isArtboard(network(), id); });
+        return std::all_of(ids.begin(), ids.end(), [&](NodeId id) { return artboards::isArtboard(network(), id) || cameras::isCamera(network(), id); });
     }
 
     void SketchDocument::graphChanged() {
-        pushArtboards(network(), activeArtboard().id);
+        pushActive();
         GraphDocument::graphChanged();
     }
 

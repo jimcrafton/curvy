@@ -21,7 +21,7 @@ namespace curvy {
     class TimelineView : public newui::SubView {
     public:
         // @reflect ignore=true
-        enum class Action { First, Previous, PlayStop, Next, Last, Loop, Key, AutoKey, Normalise, Fit, LeaveFullView, ChooseLayer };
+        enum class Action { First, Previous, PlayStop, Next, Last, Loop, Key, AutoKey, Normalise, Fit, LeaveFullView, ChooseLayer, CameraView };
 
         // Loads timeline.newui as its own child and fills the space its parent's layout gives it. Throws std::runtime_error when the
         // resource does not load.
@@ -48,6 +48,8 @@ namespace curvy {
         void showLayer(const std::string& name, std::optional<std::uint32_t> colour, bool locked);
         newui::Button& layerChooser() { return *layer_; }
         newui::Button& keyButton() { return *key_; }
+        // Camera view on or off; shown while the document has a camera.
+        newui::Button& cameraButton() { return *camera_; }
 
         // Curves mode, Normalise on or off. Entering Curves frames the curves (fitCurves).
         void showCurves(bool curves, bool normalise);
@@ -91,6 +93,7 @@ namespace curvy {
         newui::Button* autoKey_ = nullptr;
         newui::Button* layer_ = nullptr;
         newui::Button* key_ = nullptr;
+        newui::Button* camera_ = nullptr;
         std::optional<std::uint32_t> layerColour_;
         newui::TextField* field_ = nullptr;
         newui::Label* range_ = nullptr;

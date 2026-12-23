@@ -151,12 +151,12 @@ TEST_F(RenderJobTest, aNamedArtboardIsRenderedAndItsKeysMoveTheCamera) {
     const curvy::NodeRef output = document.ensureOutputNode(pattern());
     document.node(output).setFloat("start", 0.0f);
     document.node(output).setFloat("end", 2.0f);
-    const std::string own = renderNode().getString("artboard");
+    const std::string own = renderNode().getString("source");
 
     curvy::RenderOverrides overrides;
     overrides.artboard = "Shot B";
     ASSERT_EQ(curvy::RenderJob(document, output.id, overrides).run().size(), 3u);
-    EXPECT_EQ(renderNode().getString("artboard"), own) << "the override is the copy's";
+    EXPECT_EQ(renderNode().getString("source"), own) << "the override is the copy's";
     const jitnodes::FloatImage first = jitnodes::ExrImage::read(frameFile(0)).toFloatImage();
     const jitnodes::FloatImage last = jitnodes::ExrImage::read(frameFile(2)).toFloatImage();
     ASSERT_EQ(first.width, 32);
