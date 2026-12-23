@@ -1,0 +1,183 @@
+#include "scriptmoduleinternal.h"
+
+#include "curvy/document/objectnode.h"
+
+#include <utility>
+
+namespace curvy {
+
+    namespace scripting::detail {
+
+        namespace {
+
+            using Point = std::pair<double, double>;
+
+            // `curvy.Camera`: a camera of a document, by its node.
+            class ScriptCamera {
+            public:
+                ScriptCamera(std::shared_ptr<DocumentGuard> guard, NodeRef ref)
+                    : guard_(std::move(guard)), ref_(ref), replaceCount_(guard_->get().replaceCount()) {}
+
+                // Raises when the camera was deleted, or the whole document replaced (ids start again then).
+                SketchDocument& document() const {
+                    SketchDocument& doc = guard_->get();
+                    if (doc.replaceCount() != replaceCount_ || !doc.isCamera(ref_)) {
+                        throw std::runtime_error("the camera no longer exists");
+                    }
+                    return doc;
+                }
+                const NodeRef& ref() const { return ref_; }
+                const std::shared_ptr<DocumentGuard>& guard() const { return guard_; }
+                Camera values() const { return document().camera(ref_); }
+                bool same(const ScriptCamera& other) const {
+                    return &guard_->get() == &other.guard_->get() && ref_ == other.ref_ && replaceCount_ == other.replaceCount_;
+                }
+                // Gives it these values as one undo step; the ones left out stay.
+                void frame(const std::optional<Point>& centre, const std::optional<double>& zoom, const std::optional<double>& rotation) const {
+                    const Camera now = values();
+                    const BLPoint at = centre ? BLPoint(centre->first, centre->second) : now.centre;
+                    try {
+                        document().setCameraFraming(ref_, at, zoom.value_or(now.zoom), rotation.value_or(now.rotation));
+                    } catch (const std::runtime_error& error) {
+                        throw py::value_error(error.what());
+                    }
+                }
+
+            private:
+                std::shared_ptr<DocumentGuard> guard_;
+                NodeRef ref_;
+                std::uint64_t replaceCount_;
+            };
+
+            NodeRef cameraRef(const ScriptDocument& d, const ScriptCamera& camera) {
+                if (&camera.document() != &d.get()) {
+                    throw std::invalid_argument("the camera belongs to another document");
+                }
+                return camera.ref();
+            }
+
+            const std::vector<std::string>& outsideNames() {
+                static const std::vector<std::string> names = {"background", "pasteboard", "transparent"};
+                return names;
+            }
+
+            CameraOutside outsideNamed(const std::string& name) {
+                const std::vector<std::string>& names = outsideNames();
+                const auto found = std::find(names.begin(), names.end(), name);
+                if (found == names.end()) {
+                    throw py::value_error("outside is 'background', 'pasteboard' or 'transparent', not '" + name + "'");
+                }
+                return CameraOutside(found - names.begin());
+            }
+
+        }
+
+        void bindCameras(py::module_& module) {
+            py::class_<ScriptCamera>(module, "Camera", "Frames part of one artboard for a render. Edits are undo steps of the document.")
+                .def_property("name", [](const ScriptCamera& c) { return objectLabel(c.document().node(c.ref())); },
+                              [](const ScriptCamera& c, const std::string& name) {
+                                  SketchDocument& doc = c.document();
+                                  try {
+                                      doc.renameCamera(c.ref(), name);
+                                  } catch (const std::runtime_error& error) {
+                                      throw py::value_error(error.what());
+                                  }
+                              },
+                              "What people see ('Camera 1'). Its node is named after it, made into an identifier.")
+                .def_property("artboard", [](const ScriptCamera& c) { return ScriptArtboard(c.guard(), NodeRef(c.values().artboard.node)); },
+                              [](const ScriptCamera& c, const ScriptArtboard& artboard) {
+                                  if (&artboard.document() != &c.document()) {
+                                      throw std::invalid_argument("the artboard belongs to another document");
+                                  }
+                                  c.document().setCameraArtboard(c.ref(), artboard.ref());
+                              },
+                              "The Artboard it looks at.")
+                .def_property("center", [](const ScriptCamera& c) {
+                                  const BLPoint at = c.values().centre;
+                                  return Point(at.x, at.y);
+                              },
+                              [](const ScriptCamera& c, const Point& center) { c.frame(center, std::nullopt, std::nullopt); },
+                              "(x, y): the middle of the picture, in points from the artboard's top left.")
+                .def_property("zoom", [](const ScriptCamera& c) { return c.values().zoom; },
+                              [](const ScriptCamera& c, double zoom) { c.frame(std::nullopt, zoom, std::nullopt); },
+                              "1 fits the whole artboard into the picture, 2 shows half as much; above 0.")
+                .def_property("rotation", [](const ScriptCamera& c) { return c.values().rotation; },
+                              [](const ScriptCamera& c, double rotation) { c.frame(std::nullopt, std::nullopt, rotation); },
+                              "The camera's turn in degrees, clockwise; the picture turns the other way.")
+                .def_property("outside", [](const ScriptCamera& c) { return outsideNames()[std::size_t(c.values().outside)]; },
+                              [](const ScriptCamera& c, const std::string& outside) {
+                                  c.document().setCameraOutside(c.ref(), outsideNamed(outside));
+                              },
+                              "What fills the picture off the artboard: 'background' (the artboard's colour), 'pasteboard' or 'transparent'.")
+                .def_property_readonly("frame", [](const ScriptCamera& c) {
+                                           std::vector<Point> corners;
+                                           for (const BLPoint& at : c.document().cameraFrame(c.ref())) {
+                                               corners.emplace_back(at.x, at.y);
+                                           }
+                                           return corners;
+                                       },
+                                       "The document points it sees at the picture's top left, top right, bottom right and bottom left.")
+                .def_property_readonly("output_size", [](const ScriptCamera& c) {
+                                           const BLSizeI size = c.document().outputSize(c.ref());
+                                           return std::pair<int, int>(size.w, size.h);
+                                       },
+                                       "(width, height) of the rendered picture in pixels: the render node's outputWidth and outputHeight.")
+                .def_property_readonly("id", [](const ScriptCamera& c) { return c.ref().id; })
+                .def_property_readonly("node", [](const ScriptCamera& c) { return wrapNode(c.document(), c.ref()); },
+                                       "Its node in the root graph, as a jitnodes node: key its x, y, zoom and rotation to animate it.")
+                .def("set_framing", [](const ScriptCamera& c, const std::optional<Point>& center, const std::optional<double>& zoom,
+                                       const std::optional<double>& rotation) { c.frame(center, zoom, rotation); },
+                     py::arg("center") = py::none(), py::arg("zoom") = py::none(), py::arg("rotation") = py::none(),
+                     "Sets what is given as one undo step.")
+                .def("__eq__", [](const ScriptCamera& c, const py::object& other) {
+                    return py::isinstance<ScriptCamera>(other) && c.same(other.cast<const ScriptCamera&>());
+                }, py::arg("other"))
+                .def("__hash__", [](const ScriptCamera& c) { return std::size_t(c.ref().id); })
+                .def("__repr__", [](const ScriptCamera& c) { return "<curvy.Camera '" + objectLabel(c.document().node(c.ref())) + "'>"; });
+
+            documentClass(module)
+                .def_property_readonly("cameras", [](const ScriptDocument& d) {
+                                           std::vector<ScriptCamera> result;
+                                           for (const NodeRef& ref : d.get().cameras()) {
+                                               result.emplace_back(d.guard(), ref);
+                                           }
+                                           return result;
+                                       },
+                                       "The document's cameras, in the order they were added; a new document has none.")
+                .def_property("active_camera", [](const ScriptDocument& d) -> std::optional<ScriptCamera> {
+                                  const NodeRef active = d.get().activeCamera();
+                                  return active.valid() ? std::optional<ScriptCamera>(ScriptCamera(d.guard(), active)) : std::nullopt;
+                              },
+                              [](const ScriptDocument& d, const ScriptCamera& camera) { d.get().setActiveCamera(cameraRef(d, camera)); },
+                              "The camera a render shows when render_source is None; None without cameras. Not undoable.")
+                .def_property("render_source", [](const ScriptDocument& d) -> py::object {
+                                  const NodeRef source = d.get().renderSource();
+                                  if (d.get().isCamera(source)) {
+                                      return py::cast(ScriptCamera(d.guard(), source));
+                                  }
+                                  return source.valid() ? py::cast(ScriptArtboard(d.guard(), source)) : py::none();
+                              },
+                              [](const ScriptDocument& d, const py::object& source) {
+                                  if (source.is_none()) {
+                                      d.get().setRenderSource(NodeRef());
+                                  } else if (py::isinstance<ScriptCamera>(source)) {
+                                      d.get().setRenderSource(cameraRef(d, source.cast<const ScriptCamera&>()));
+                                  } else if (py::isinstance<ScriptArtboard>(source)) {
+                                      d.get().setRenderSource(artboardRef(d, source.cast<const ScriptArtboard&>()));
+                                  } else {
+                                      throw py::type_error("render_source is a Camera, an Artboard or None");
+                                  }
+                              },
+                              "What the document's render node draws to disk: a Camera, an Artboard, or None for the active camera, else the active artboard.")
+                .def("add_camera", [](const ScriptDocument& d, const std::optional<ScriptArtboard>& artboard, const std::string& name) {
+                         const NodeRef target = artboard ? artboardRef(d, *artboard) : d.get().activeArtboard();
+                         return ScriptCamera(d.guard(), d.get().addCamera(target, name));
+                     }, py::arg("artboard") = py::none(), py::arg("name") = "",
+                     "Adds a camera that frames the artboard (None: the active one) exactly and returns it; without a name it is 'Camera <n>'.")
+                .def("remove_camera", [](const ScriptDocument& d, const ScriptCamera& camera) { d.get().removeCamera(cameraRef(d, camera)); },
+                     py::arg("camera"), "Deletes the camera.");
+        }
+
+    }
+
+}

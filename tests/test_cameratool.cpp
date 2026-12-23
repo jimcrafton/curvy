@@ -1,0 +1,386 @@
+#include "curvy/document/objectnode.h"
+#include "curvy/document/rendernode.h"
+#include "curvy/document/selectionmodel.h"
+#include "curvy/document/timelinerows.h"
+#include "curvy/ui/canvas/canvasinputcontroller.h"
+#include "curvy/ui/panels/previewpanel.h"
+#include "curvy/ui/workspace/ringscontroller.h"
+#include "testsupport.h"
+
+#include <newui/keyboard_constants.h>
+#include <newui/mouse_constants.h>
+#include <newui/pen.h>
+#include <newui/rootview.h>
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace {
+
+    using curvy::NodeRef;
+    using curvy::TransformMode;
+
+    // EX-25. A 200 x 100 artboard at the origin with a circle (radius 20) in its middle, seen at zoom 1 with room around it.
+    class CameraToolTest : public curvytest::WorkspaceTest {
+    protected:
+        void SetUp() override {
+            WorkspaceTest::SetUp();
+            window().newDocument("Cameras", 200.0f, 100.0f);
+            frame_.rootView().updateLayout();
+            canvas().setZoom(1.0f);
+            canvas().setPan(150.0f, 150.0f);
+            layer_ = document().addLayer();
+            circle_ = document().addCircle(layer_, 100.0f, 50.0f, 20.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+            selection().setTransformMode(TransformMode::Object);
+        }
+
+        template <typename T>
+        T& component() {
+            for (newui::Component* each : frame_.rootView().components()) {
+                if (auto* found = dynamic_cast<T*>(each)) {
+                    return *found;
+                }
+            }
+            throw std::runtime_error("the window has no such controller");
+        }
+
+        curvy::CanvasView& canvas() { return window().canvas(); }
+        curvy::SketchDocument& document() { return window().document(); }
+        curvy::SelectionModel& selection() { return window().graph().selectionModel(); }
+        newui::UndoStack& undo() { return document().undoStack(); }
+        curvy::SelectTool& tool() { return component<curvy::CanvasInputController>().selectTool(); }
+        newui::Button& timelineButton() { return window().timeline().view().cameraButton(); }
+
+        NodeRef addCamera() {
+            window().runCommand("camera.add");
+            return document().activeCamera();
+        }
+        newui::Point at(double x, double y) {
+            const BLPoint p = canvas().toView(BLPoint(x, y));
+            return newui::Point(float(p.x), float(p.y));
+        }
+        // Presses with no key; `keys` are held for the drag itself.
+        void drag(const newui::Point& from, const newui::Point& to, std::uint32_t keys = newui::kmCtrl) {
+            press(from);
+            moveTo(newui::Point((from.x + to.x) * 0.5f, (from.y + to.y) * 0.5f), keys);
+            moveTo(to, keys);
+            release(to, keys);
+        }
+        void press(const newui::Point& p) { window().pressed(pen_, p, newui::mbmLeftButton, 0); }
+        void moveTo(const newui::Point& p, std::uint32_t keys = 0) { canvas().onMouseMove(canvas(), p, newui::mbmLeftButton, keys); }
+        void release(const newui::Point& p, std::uint32_t keys = 0) { canvas().onMouseUp(canvas(), p, newui::mbmLeftButton, keys); }
+        void click(const newui::Point& p) {
+            press(p);
+            release(p);
+        }
+        void rest(const newui::Point& p) { component<curvy::CanvasInputController>().mouseMoved(p, 0, 0); }
+        void expectFraming(const NodeRef& ref, double x, double y, double zoom, double rotation) {
+            const curvy::Camera camera = document().camera(ref);
+            EXPECT_NEAR(camera.centre.x, x, 0.05);
+            EXPECT_NEAR(camera.centre.y, y, 0.05);
+            EXPECT_NEAR(camera.zoom, zoom, 0.005);
+            EXPECT_NEAR(camera.rotation, rotation, 0.05);
+        }
+        BLImage paintCanvas() {
+            const newui::Rect client = canvas().getClientBounds();
+            BLImage image(int(client.width()), int(client.height()), BL_FORMAT_PRGB32);
+            BLContext ctx(image);
+            canvas().paint(ctx);
+            ctx.end();
+            return image;
+        }
+        static std::uint32_t pixel(const BLImage& image, int x, int y) {
+            BLImageData data;
+            image.get_data(&data);
+            return *reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(data.pixel_data) + data.stride * y + x * 4);
+        }
+
+        newui::PenState pen_;
+        NodeRef layer_, circle_;
+    };
+
+}
+
+TEST_F(CameraToolTest, newCameraFramesTheActiveArtboardAndIsSelected) {
+    EXPECT_FALSE(document().activeCamera().valid());
+    EXPECT_FALSE(timelineButton().isVisible());
+    EXPECT_TRUE(canvas().cameraFrames().empty());
+    const std::size_t depth = undo().depth();
+    const NodeRef camera = addCamera();
+    ASSERT_TRUE(camera.valid());
+    expectFraming(camera, 100.0, 50.0, 1.0, 0.0);
+    EXPECT_EQ(selection().items(), std::vector<NodeRef>{camera});
+    EXPECT_EQ(undo().depth(), depth + 1);
+    EXPECT_TRUE(timelineButton().isVisible());
+
+    const NodeRef second = document().addArtboard(BLRect(300.0, 0.0, 60.0, 40.0), "Second");
+    document().setActiveArtboard(second);
+    const NodeRef other = addCamera();
+    EXPECT_NE(other, camera);
+    EXPECT_EQ(document().camera(other).artboard.node, second.id);
+    window().runCommand("camera.delete");
+    EXPECT_EQ(document().cameras(), std::vector<NodeRef>{camera});
+    EXPECT_TRUE(selection().empty());
+}
+
+TEST_F(CameraToolTest, aClickOnTheEdgeOrNameSelectsItAndInsideStillPicksArtwork) {
+    const NodeRef camera = addCamera();
+    document().setCameraFraming(camera, BLPoint(100.0, 50.0), 2.0, 0.0);   // 50,25 .. 150,75
+    selection().clear();
+    click(at(50.0, 40.0));
+    EXPECT_EQ(selection().items(), std::vector<NodeRef>{camera});
+    click(at(100.0, 50.0));
+    EXPECT_FALSE(selection().empty());
+    EXPECT_FALSE(selection().contains(camera));
+    const newui::Point corner = at(50.0, 25.0);
+    click(newui::Point(corner.x + 5.0f, corner.y - 8.0f));
+    EXPECT_EQ(selection().items(), std::vector<NodeRef>{camera});
+}
+
+TEST_F(CameraToolTest, theNameIsLiftedOverTheArtboardsName) {
+    addCamera();
+    const std::vector<curvy::CameraFrame> frames = canvas().cameraFrames();
+    ASSERT_EQ(frames.size(), 1u);
+    EXPECT_DOUBLE_EQ(frames[0].lift, curvy::cameraframe::kNameHeight);
+    const newui::Point corner = at(0.0, 0.0);
+    EXPECT_TRUE(canvas().artboardNameAt(newui::Point(corner.x + 5.0f, corner.y - 8.0f)).has_value());
+    EXPECT_FALSE(canvas().cameraAt(newui::Point(corner.x + 5.0f, corner.y - 8.0f)).has_value());
+    EXPECT_TRUE(canvas().cameraAt(newui::Point(corner.x + 5.0f, corner.y - 24.0f)).has_value());
+}
+
+TEST_F(CameraToolTest, dragsPanZoomAndTurnEachAsOneStep) {
+    const NodeRef camera = addCamera();
+    std::size_t depth = undo().depth();
+    drag(at(200.0, 60.0), at(230.0, 80.0));
+    expectFraming(camera, 130.0, 70.0, 1.0, 0.0);
+    EXPECT_EQ(undo().depth(), depth + 1);
+    EXPECT_EQ(undo().undoDescription(), "Move Camera");
+    undo().undo();
+    expectFraming(camera, 100.0, 50.0, 1.0, 0.0);
+
+    depth = undo().depth();
+    drag(at(200.0, 100.0), at(150.0, 75.0));
+    expectFraming(camera, 100.0, 50.0, 2.0, 0.0);
+    EXPECT_EQ(undo().depth(), depth + 1);
+    EXPECT_EQ(undo().undoDescription(), "Zoom Camera");
+    undo().undo();
+
+    const newui::Point top = at(100.0, 0.0);
+    const newui::Point knob(top.x, top.y - 28.0f);
+    drag(knob, at(178.0, 50.0));
+    expectFraming(camera, 100.0, 50.0, 1.0, 90.0);
+    EXPECT_EQ(undo().undoDescription(), "Turn Camera");
+    undo().undo();
+    drag(knob, at(178.0, 56.0), newui::kmShift);
+    expectFraming(camera, 100.0, 50.0, 1.0, 90.0);
+    undo().undo();
+
+    press(at(200.0, 60.0));
+    moveTo(at(230.0, 80.0), newui::kmCtrl);
+    expectFraming(camera, 130.0, 70.0, 1.0, 0.0);
+    EXPECT_TRUE(tool().busy());
+    depth = undo().depth();
+    EXPECT_TRUE(canvas().filterKey(0, newui::vkEscape));
+    expectFraming(camera, 100.0, 50.0, 1.0, 0.0);
+    EXPECT_EQ(undo().depth(), depth);
+    EXPECT_FALSE(tool().busy());
+}
+
+TEST_F(CameraToolTest, aPanSnapsToTheArtboard) {
+    const NodeRef camera = addCamera();
+    document().setCameraFraming(camera, BLPoint(100.0, 50.0), 2.0, 0.0);
+    drag(at(50.0, 40.0), at(2.0, 40.0), 0);   // the left edge comes within reach of the artboard's
+    expectFraming(camera, 50.0, 50.0, 2.0, 0.0);
+}
+
+TEST_F(CameraToolTest, inLocalModeItIsSelectedButNotMoved) {
+    const NodeRef camera = addCamera();
+    selection().clear();
+    selection().setTransformMode(TransformMode::Local);
+    const std::size_t depth = undo().depth();
+    drag(at(200.0, 60.0), at(230.0, 80.0));
+    EXPECT_EQ(selection().items(), std::vector<NodeRef>{camera});
+    expectFraming(camera, 100.0, 50.0, 1.0, 0.0);
+    canvas().filterKey(0, newui::vkRightArrow);
+    expectFraming(camera, 100.0, 50.0, 1.0, 0.0);
+    EXPECT_EQ(undo().depth(), depth);
+}
+
+TEST_F(CameraToolTest, theArrowKeysMoveIt) {
+    const NodeRef camera = addCamera();
+    canvas().filterKey(0, newui::vkRightArrow);
+    expectFraming(camera, 100.0 + window().settings().nudgeDistance, 50.0, 1.0, 0.0);
+}
+
+TEST_F(CameraToolTest, aDragOfAKeyedCameraSetsKeys) {
+    const NodeRef camera = addCamera();
+    window().timeline().setFrame(0);
+    window().runCommand("timeline.key");
+    for (const std::string& name : curvy::cameras::framingParams()) {
+        EXPECT_TRUE(document().hasKeyAtTime(camera, name)) << name;
+    }
+    window().timeline().setFrame(10);
+    drag(at(200.0, 60.0), at(240.0, 60.0));
+    expectFraming(camera, 140.0, 50.0, 1.0, 0.0);
+    EXPECT_TRUE(document().hasKeyAtTime(camera, "x"));
+    window().timeline().setFrame(0);
+    expectFraming(camera, 100.0, 50.0, 1.0, 0.0);
+    window().timeline().setFrame(5);
+    const double between = document().camera(camera).centre.x;
+    EXPECT_GT(between, 101.0);
+    EXPECT_LT(between, 139.0);
+}
+
+TEST_F(CameraToolTest, theScrubChipOffersItsFraming) {
+    const NodeRef camera = addCamera();
+    curvy::SelectScrub& scrub = tool().scrub();
+    rest(at(200.0, 60.0));
+    scrub.settle();
+    ASSERT_TRUE(scrub.chipShown());
+    EXPECT_EQ(scrub.sheet(), camera);
+    std::string keys;
+    for (const curvy::ScrubEntry& entry : scrub.entries()) {
+        keys += entry.key;
+    }
+    EXPECT_EQ(keys, "ZRXY");
+    ASSERT_TRUE(canvas().filterKey(0, newui::vkLetterX));
+    rest(at(230.0, 60.0));
+    component<curvy::CanvasInputController>().keyUp(newui::vkLetterX);
+    expectFraming(camera, 130.0, 50.0, 1.0, 0.0);
+    undo().undo();
+    expectFraming(camera, 100.0, 50.0, 1.0, 0.0);
+}
+
+TEST_F(CameraToolTest, cameraViewShowsWhatTheRenderDoes) {
+    ASSERT_NE(document().rendererNode(), jitnodes::invalidNodeId);
+    const NodeRef camera = addCamera();
+    document().setCameraFraming(camera, BLPoint(90.0, 45.0), 1.6, 20.0);
+    window().runCommand("camera.view");
+    ASSERT_TRUE(canvas().isCameraView());
+    EXPECT_TRUE(timelineButton().isChecked());
+    const BLRectI box = canvas().cameraViewBox();
+    const BLImage shown = paintCanvas();
+    auto& renderer = dynamic_cast<curvy::RenderNode&>(document().network().node(document().rendererNode()));
+    const BLImage drawn = renderer.renderCamera(document().artwork(), document().camera(camera), box.w, box.h, &document().network())->image();
+    ASSERT_EQ(drawn.width(), box.w);
+    int different = 0;
+    for (int y = 0; y < box.h; ++y) {
+        for (int x = 0; x < box.w; ++x) {
+            different += pixel(shown, box.x + x, box.y + y) != pixel(drawn, x, y) ? 1 : 0;
+        }
+    }
+    EXPECT_EQ(different, 0) << "nothing is drawn over the picture, the selected camera's handles neither";
+    window().runCommand("camera.view");
+    EXPECT_FALSE(canvas().isCameraView());
+    EXPECT_FALSE(timelineButton().isChecked());
+}
+
+TEST_F(CameraToolTest, inCameraViewNothingIsPickedOrEdited) {
+    addCamera();
+    selection().clear();
+    timelineButton().onClick(timelineButton());
+    ASSERT_TRUE(canvas().isCameraView());
+    const std::size_t depth = undo().depth();
+    const BLRectI box = canvas().cameraViewBox();
+    const newui::Point middle(float(box.x + box.w / 2), float(box.y + box.h / 2));
+    drag(middle, newui::Point(middle.x + 40.0f, middle.y));
+    click(at(100.0, 50.0));
+    EXPECT_TRUE(selection().empty());
+    selection().set(document().itemOf(circle_));
+    EXPECT_FALSE(window().commands().enabled("edit.delete"));
+    canvas().filterKey(0, newui::vkDelete);
+    canvas().filterKey(0, newui::vkRightArrow);
+    EXPECT_EQ(undo().depth(), depth);
+    curvy::RingsController& rings = component<curvy::RingsController>();
+    rest(at(100.0, 50.0));
+    rings.openRing(false);
+    ASSERT_TRUE(rings.menu().isOpen());
+    EXPECT_EQ(rings.menu().ring().id, "ring.document");
+    rings.menu().handleEscape();
+    EXPECT_TRUE(canvas().filterKey(0, newui::vkEscape));
+    EXPECT_FALSE(canvas().isCameraView());
+    click(at(100.0, 50.0));
+    EXPECT_FALSE(selection().empty());
+}
+
+TEST_F(CameraToolTest, cameraViewEndsWithTheLastCameraOrTheDocument) {
+    window().runCommand("camera.view");
+    EXPECT_FALSE(canvas().isCameraView()) << "no camera";
+    addCamera();
+    window().runCommand("camera.view");
+    ASSERT_TRUE(canvas().isCameraView());
+    undo().undo();
+    EXPECT_FALSE(canvas().isCameraView());
+    EXPECT_FALSE(timelineButton().isVisible());
+    undo().redo();
+    EXPECT_FALSE(canvas().isCameraView()) << "it does not come back by itself";
+    window().runCommand("camera.view");
+    ASSERT_TRUE(canvas().isCameraView());
+    canvas().setDocument(&document());   // what New, Open and a recovery end with
+    EXPECT_FALSE(canvas().cameraViewAsked());
+}
+
+TEST_F(CameraToolTest, deleteTakesItAndCopyCutAndDuplicateLeaveIt) {
+    const NodeRef camera = addCamera();
+    const std::size_t depth = undo().depth();
+    for (const char* command : {"edit.copy", "edit.cut", "edit.duplicate", "object.group", "arrange.bringToFront"}) {
+        window().runCommand(command);
+        EXPECT_EQ(document().cameras(), std::vector<NodeRef>{camera}) << command;
+        EXPECT_EQ(undo().depth(), depth) << command;
+        selection().set(camera);
+    }
+    window().runCommand("edit.delete");
+    EXPECT_TRUE(document().cameras().empty());
+    EXPECT_EQ(undo().depth(), depth + 1);
+}
+
+TEST_F(CameraToolTest, thePreviewPanelLooksThroughTheCamera) {
+    curvy::PreviewView& preview = window().previewPanel().view();
+    preview.setBounds(newui::Rect(0.0f, 0.0f, 216.0f, 116.0f));
+    const auto [plainX, plainY] = preview.toView().apply(100.0, 50.0);
+    const NodeRef camera = addCamera();
+    const auto [framedX, framedY] = preview.toView().apply(100.0, 50.0);
+    EXPECT_NEAR(framedX, plainX, 0.6);
+    EXPECT_NEAR(framedY, plainY, 0.6);
+    document().setCameraFraming(camera, BLPoint(80.0, 50.0), 2.0, 0.0);
+    const auto [x, y] = preview.toView().apply(100.0, 50.0);
+    EXPECT_NEAR(x, plainX + 40.0, 0.6);
+    EXPECT_NEAR(y, plainY, 0.6);
+    EXPECT_TRUE(preview.shapeKeyAt(newui::Point(float(x), float(y))).has_value());
+    EXPECT_FALSE(preview.shapeKeyAt(newui::Point(float(x) - 60.0f, float(y))).has_value());
+}
+
+TEST_F(CameraToolTest, theTimelineHasARowForACameraAndForAnAnimatedArtboard) {
+    using Kind = curvy::TimelineRowKind;
+    curvy::TimelineRowModel& model = window().timeline().rows();
+    const auto rowOf = [&model](Kind kind) -> const curvy::TimelineRow* {
+        for (const curvy::TimelineRow& row : model.rows()) {
+            if (row.kind == kind) {
+                return &row;
+            }
+        }
+        return nullptr;
+    };
+    EXPECT_EQ(rowOf(Kind::Camera), nullptr);
+    EXPECT_EQ(rowOf(Kind::Artboard), nullptr);
+    const NodeRef camera = addCamera();
+    selection().clear();
+    ASSERT_NE(rowOf(Kind::Camera), nullptr);
+    EXPECT_EQ(rowOf(Kind::Camera)->object, camera);
+    window().timeline().setFrame(0);
+    document().setGraphKey(camera, "x", 100.0f);
+    window().timeline().setFrame(12);
+    document().setGraphKey(camera, "x", 150.0f);
+    EXPECT_EQ(rowOf(Kind::Camera)->keyFrames.size(), 2u);
+    EXPECT_TRUE(std::any_of(model.rows().begin(), model.rows().end(),
+                            [&](const curvy::TimelineRow& row) { return row.node == camera && row.param == "x" && row.label == "Centre X"; }));
+    const NodeRef board = document().activeArtboard();
+    document().setGraphKey(board, "width", 200.0f);
+    ASSERT_NE(rowOf(Kind::Artboard), nullptr);
+    EXPECT_EQ(rowOf(Kind::Artboard)->object, board);
+    undo().undo();
+    EXPECT_EQ(rowOf(Kind::Artboard), nullptr);
+}
