@@ -1,6 +1,6 @@
 # Artboards plan (EX-03)
 
-Status: decided 2026-12-21 (section 6). **EX-20, EX-21 and EX-22 are built (2026-12-22)**, see "As built" there; next EX-23. Written against curvy `v2` at
+Status: decided 2026-12-21 (section 6). **EX-20 to EX-23 are built (2026-12-22)**, see "As built" there; next EX-25. Written against curvy `v2` at
 `ea9a153` (SVG and PDF read and write done, FF-03 to FF-10). A working brief for Claude. **The owner makes all commits: Claude never commits or pushes.** One step per session. Tracker rows EX-20 to EX-26 (section 8).
 Updated 2026-12-21 with the owner's camera idea (section 2, EX-25).
 Earlier design: `docs/mockups/artboards.html` (v1 era, its "How it works" and "What this means for the graph" sections); this plan keeps
@@ -125,7 +125,7 @@ message when it cannot apply, reachable from Python; no compatibility work (file
 - The switch is the setting `artboardsMoveArtwork` (command `artboard.moveArtwork`), on by default: Document panel and tool options. It
   also decides whether a duplicate takes the artwork.
 - Rings: `ring.artboard` opens over any artboard with the Artboard tool; with another tool only on a name or on the selected artboard,
-  so the Create ring still opens over the others (its hub also leads there). Export is dimmed until EX-23 / EX-24. `ring.newArtboard`
+  so the Create ring still opens over the others (its hub also leads there). Export is dimmed until EX-24. `ring.newArtboard`
   centres the new one where the Document ring opened and moves it right past artboards in the way. Custom is the New Document dialog
   with the document's own settings disabled.
 - The parameters show in the Node panel. The Transform panel is for object transforms, which an artboard does not have.
@@ -146,6 +146,26 @@ message when it cannot apply, reachable from Python; no compatibility work (file
 - Python: `doc.export_file(..., artboards=...)`.
 - Tests: a three-page PDF round trip keeps three pages and their sizes; SVG each-artboard export; render of a named artboard; an
   animated artboard renders a camera move.
+
+**As built (2026-12-22)**
+
+- Several files from one export: `Exporter::parts` names them, `writeParts` writes their texts, `FormatRegistry::exportPaths` gives the
+  paths. Every file is written to a temporary one first, then all are renamed; `IoResult::files` lists them. A rename that fails part way
+  leaves the files already renamed.
+- File names: `{doc}` is the name typed in the save dialog, `{artboard}` the label. What a file name cannot hold becomes `_`, a name used
+  twice gets `-2`. The editor asks before it replaces existing ones (`DocumentsController::askReplaceFiles`); the CLI and Python replace.
+- PDF export writes every artboard by default, artwork that overhangs two artboards on both pages. The bleed enlarges the MediaBox (and
+  BleedBox); the TrimBox is the artboard. PDF import does not read a TrimBox back: the page's whole size becomes the artboard.
+- PDF import: the artboards are the nodes `Artboard_N`, so the layers keep the names `Page_N`; both have the label "Page N". Place still adds
+  layers only.
+- SVG: in a document with several artboards a file leaves out the shapes that do not reach its artboard. With one artboard everything is
+  written, as before.
+- Render: `RenderOverrides::artboard` (a label, else a node name), `curvyCli --artboard`, `doc.render_output(artboard=...)`. The spec's
+  `curvyCli --render` does not exist: rendering is what it does without `--export`. `file.exportImage` is still a planned command (EX-24).
+- The options dialog reads a list option with ranges (`1,3-5`), as the CLI does; Python takes a list of numbers.
+  It grows by its title bar too (`Session::overflow(chrome)`): a `Dialog`'s bounds are its outer window, so the buttons covered the last row.
+- Tests: `test_fileformat`, `test_pdf`, `test_pdfexport`, `test_svgexport`, `test_renderjob`, `test_curvycli`, `test_scriptmodule`,
+  `test_documentscontroller`, `test_exportoptions`; GUI `tests/gui/test_curvy_formats.py`.
 
 ### EX-25 Cameras
 

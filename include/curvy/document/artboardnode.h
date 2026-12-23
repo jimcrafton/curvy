@@ -24,6 +24,8 @@ namespace curvy {
         newui::Color background = newui::Color(1.0f, 1.0f, 1.0f, 1.0f);
         double bleed = 0.0;
 
+        // The rectangle with the bleed around it: what an export writes.
+        BLRect withBleed() const { return BLRect(rect.x - bleed, rect.y - bleed, rect.w + 2.0 * bleed, rect.h + 2.0 * bleed); }
         bool transparent() const { return background.a <= 0.0f; }
         // Whether a document point lies on it, the edges included.
         bool contains(const BLPoint& at) const {
@@ -52,6 +54,8 @@ namespace curvy {
         bool isArtboard(const jitnodes::Network& root, jitnodes::NodeId id);
         // The artboards of a document's root network, in page order.
         std::vector<jitnodes::NodeId> idsOf(const jitnodes::Network& root);
+        // The first artboard in page order with this label, else the one whose node has this name; invalidNodeId when there is none.
+        jitnodes::NodeId named(const jitnodes::Network& root, const std::string& name);
         // The artboard's values at the network's current time. Changes nothing in the network. An expression that cannot be evaluated gives
         // the parameter's stored value. The size is at least 1 x 1 point.
         Artboard read(const jitnodes::Network& root, jitnodes::NodeId id);

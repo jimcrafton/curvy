@@ -24,6 +24,7 @@ namespace curvy {
         std::optional<long long> start;
         std::optional<long long> end;
         std::optional<long long> step;
+        std::optional<std::string> artboard;   // the artboard's label or node name; unset: what the render node says, else the active one
     };
 
     // One render to disk of an image output node (jitnodes imageOut) of the document's root graph: its frames, to its path, in its format
@@ -32,8 +33,8 @@ namespace curvy {
     // @reflect ignore=true
     class RenderJob {
     public:
-        // Throws std::runtime_error when `output` is not an image output node of the root graph, nothing is wired into it, or its path,
-        // format or frames are refused.
+        // Throws std::runtime_error when `output` is not an image output node of the root graph, nothing is wired into it, its path,
+        // format or frames are refused, or there is no artboard of the name asked for.
         RenderJob(const SketchDocument& document, jitnodes::NodeId output, const RenderOverrides& overrides = {});
         ~RenderJob();
 

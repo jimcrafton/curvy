@@ -155,8 +155,11 @@ namespace curvy::exportoptionsdialog {
         const FormatOptions& values() const { return values_; }
         const std::string& problem() const { return problem_; }
         std::size_t rowCount() const { return rows_.size(); }
-        // How much taller than its place in the dialog the rows are (0 when they fit): what the dialog grows by.
-        float overflow() const { return area_ != nullptr ? (std::max)(0.0f, rowsHeight_ - area_->bounds().height()) : 0.0f; }
+        // How much taller than its place in the dialog the rows are (0 when they fit): what the dialog grows by. `chrome` is what the title
+        // bar and borders will take from that place.
+        float overflow(float chrome = 0.0f) const {
+            return area_ != nullptr ? (std::max)(0.0f, rowsHeight_ + chrome - area_->bounds().height()) : 0.0f;
+        }
         // The control of the option called `key`, for tests.
         Toggle* toggle(const std::string& key) const { return rowOf(key) != nullptr ? rowOf(key)->toggle : nullptr; }
         DropDownList* choices(const std::string& key) const { return rowOf(key) != nullptr ? rowOf(key)->choices : nullptr; }

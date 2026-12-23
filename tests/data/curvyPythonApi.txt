@@ -299,7 +299,7 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | 
     | export_file(self: curvy.Document, path: str, format: str = '', **kwargs) -> list[str]
     | 
-    | Writes the document in another format, which `format` (an id) or the path's extension picks. Other keywords are the format's options, e.g. doc.export_file('a.svg', precision=1, metadata=False). Returns the warnings, a list of str. The document, its own file and its unsaved state stay as they are. RuntimeError for an unknown format or option, or when it cannot be written.
+    | Writes the document in another format, which `format` (an id) or the path's extension picks. Other keywords are the format's options, e.g. doc.export_file('a.svg', precision=1, metadata=False). A PDF gets a page per artboard, or those of artboards=[1, 3]; an SVG the active artboard, or with artboard='each' a file per artboard, named by fileName. Returns the warnings, a list of str. The document, its own file and its unsaved state stay as they are. RuntimeError for an unknown format or option, or when it cannot be written.
   curvy.Document.extract_offsets: instancemethod
     | extract_offsets(*args, **kwargs) -> object
     | 
@@ -597,9 +597,9 @@ class curvy.Document(pybind11_builtins.pybind11_object)
   curvy.Document.render_output: instancemethod
     | render_output(*args, **kwargs) -> object
     | 
-    | render_output(self: curvy.Document, node: object = None, *, path: str | None = None, start: typing.SupportsInt | typing.SupportsIndex | None = None, end: typing.SupportsInt | typing.SupportsIndex | None = None, step: typing.SupportsInt | typing.SupportsIndex | None = None) -> list[str]
+    | render_output(self: curvy.Document, node: object = None, *, path: str | None = None, start: typing.SupportsInt | typing.SupportsIndex | None = None, end: typing.SupportsInt | typing.SupportsIndex | None = None, step: typing.SupportsInt | typing.SupportsIndex | None = None, artboard: str | None = None) -> list[str]
     | 
-    | Renders the output node's frames (start..end every step) to its path from a copy of the graph, so the time and the document stay as they are; returns the paths written. path/start/end/step, when given, replace the node's own for this render only (the node is not changed). Blocks until done. Not an undo step.
+    | Renders the output node's frames (start..end every step) to its path from a copy of the graph, so the time and the document stay as they are; returns the paths written. path/start/end/step, when given, replace the node's own for this render only (the node is not changed); artboard is the name of the artboard to render. Blocks until done. Not an undo step.
   curvy.Document.reorder_artboards: instancemethod
     | reorder_artboards(*args, **kwargs) -> object
     | 

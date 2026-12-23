@@ -1,6 +1,7 @@
 #include "curvy/io/pdf/pdfformat.h"
 
 #include "curvy/document/appearancenode.h"
+#include "curvy/document/artboardnode.h"
 #include "curvy/document/blendmodes.h"
 #include "curvy/document/documentmetadata.h"
 #include "curvy/document/objectnode.h"
@@ -53,8 +54,6 @@ namespace curvy {
                 };
                 static const Line lines[] = {
                     {"pages", "page after the first 500 left out", "pages after the first 500 left out"},
-                    {"beside", "page beside the first, outside the document's page: make the page wider to see it",
-                     "pages beside the first, outside the document's page: make the page wider to see them"},
                     {"hidden", "layer the file hides, drawn as if shown", "layers the file hides, drawn as if shown"},
                     {"font", "run of text in a font the file does not embed, left out", "runs of text in fonts the file does not embed, left out"},
                     {"type3", "run of text in a Type 3 font, left out", "runs of text in Type 3 fonts, left out"},
@@ -383,14 +382,13 @@ namespace curvy {
                         readPage(pages[i], left, rootMerge);
                         left += pages[i].width() + kPageGap;
                     }
-                    tally_.add("beside", pages.size() - 1);
                     wireAll();
+                    makeArtboards(pages);
                 } catch (...) {
                     document_.restoreGraph(before);
                     throw;
                 }
                 document_.commitGraphEdit(before, "Import PDF");
-                document_.setPageSize(float(pages.front().width()), float(pages.front().height()));
                 document_.installMetadata(metadataOf(file_));
                 document_.undoStack().clear();
                 progress_.set(1.0f);
@@ -415,6 +413,31 @@ namespace curvy {
                 wires_.clear();
             }
 
+            static std::string labelOf(const Page& page) { return "Page " + std::to_string(page.number); }
+
+            // An artboard per page, where readPage put its artwork; the document's own artboard is the first page's.
+            void makeArtboards(const std::vector<Page>& pages) {
+                Network& root = document_.network();
+                const std::vector<NodeId> own = artboards::idsOf(root);
+                double left = 0.0;
+                for (std::size_t i = 0; i < pages.size(); ++i) {
+                    const BLRect rect(left, 0.0, pages[i].width(), pages[i].height());
+                    NodeId id = own.empty() ? jitnodes::invalidNodeId : own.front();
+                    if (i == 0 && id != jitnodes::invalidNodeId) {
+                        jitnodes::Node& artboard = root.node(id);
+                        artboard.setFloat("x", float(rect.x));
+                        artboard.setFloat("y", float(rect.y));
+                        artboard.setFloat("width", float(rect.w));
+                        artboard.setFloat("height", float(rect.h));
+                        artboards::setLabel(root, id, labelOf(pages[i]));
+                    } else {
+                        id = artboards::add(root, rect, newui::Color(1.0f, 1.0f, 1.0f, 1.0f), labelOf(pages[i]));
+                    }
+                    root.renameNode(id, root.uniqueName("Artboard_" + std::to_string(i + 1)));   // the layers are the nodes Page_N
+                    left += rect.w + kPageGap;
+                }
+            }
+
             static void setLabel(ObjectNode& object, const std::string& label) {
                 if (!label.empty() && label != object.name()) {
                     object.addTag(std::string(labelTagKey) + ":" + label);
@@ -425,7 +448,7 @@ namespace curvy {
             void readPage(const Page& page, double left, NodeId rootMerge) {
                 progress_.check();
                 Network& root = document_.network();
-                const std::string label = "Page " + std::to_string(page.number);
+                const std::string label = labelOf(page);
                 const NodeId id = objecttree::makeObject(root, layerTag, identifierOf(label));
                 queueWire(root, rootMerge, id);
                 ObjectNode& layer = *objecttree::asContainer(root.node(id));

@@ -78,6 +78,7 @@ namespace curvy {
         bool cancelled = false;
         std::string problem;                  // when !ok: a reason the user can act on ("needs a password to open")
         std::vector<std::string> warnings;    // what was skipped or approximated ("2 Type 3 fonts skipped")
+        std::vector<std::string> files;       // FormatRegistry::exportFile: the files written
     };
 
     // Reads a format into a document. Works on bytes, never on files: FormatRegistry does the file, the extension and the
@@ -105,6 +106,14 @@ namespace curvy {
         virtual std::vector<FormatOption> exportOptions() const { return {}; }
         // Writes `document` into `out`. Progress and cancelling as for Importer::read().
         virtual IoResult write(const SketchDocument& document, const FormatOptions& options, std::string& out, TaskProgress& progress) = 0;
+        // The artboards' names when `options` ask for a file per artboard; empty when they ask for one file. A format with such an option
+        // also has the string option "fileName", the template of the files' names (FormatRegistry::exportPaths).
+        virtual std::vector<std::string> parts(const SketchDocument& /*document*/, const FormatOptions& /*options*/) const { return {}; }
+        // Writes the files parts() names, in that order. Called instead of write() when there are any.
+        virtual IoResult writeParts(const SketchDocument& /*document*/, const FormatOptions& /*options*/, std::vector<std::string>& /*out*/,
+                                    TaskProgress& /*progress*/) {
+            return {};
+        }
     };
 
     // One file format: its description, and the reader and writer it has. SVG has both, PDF both, EPS only a writer.
@@ -153,8 +162,13 @@ namespace curvy {
         // and values of the wrong type are refused before the format runs. TaskCancelled becomes a result with `cancelled`.
         IoResult importFile(const std::string& path, SketchDocument& document, const FormatOptions& options, TaskProgress& progress,
                             const std::string& formatId = std::string()) const;
-        // Writes `document` to `path` in the format writerFor() picks, or `formatId`; written to a temporary file next to `path` and
-        // renamed over it, so a failed or cancelled export never leaves half a file.
+        // The files exportFile would write: `path`, or with an option that makes a file per artboard one each beside it, named by the option
+        // "fileName" ({doc} is path's name, {artboard} the artboard's; what a file name cannot hold becomes _, a name used twice gets a
+        // number) with path's extension.
+        std::vector<std::string> exportPaths(const SketchDocument& document, const std::string& path, const FormatOptions& options,
+                                             const std::string& formatId = std::string()) const;
+        // Writes `document` to `path` (or the files exportPaths gives) in the format writerFor() picks, or `formatId`; written to temporary
+        // files beside them that are renamed when all are complete, so a failed or cancelled export never leaves half a file.
         IoResult exportFile(const SketchDocument& document, const std::string& path, const FormatOptions& options, TaskProgress& progress,
                             const std::string& formatId = std::string()) const;
 

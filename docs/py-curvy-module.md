@@ -887,8 +887,8 @@ Test: `ScriptModule.keysTransformsAndSwitchesAutoKey`.
 `doc.render_output(node=None)` renders that node's frames to disk from a copy of the graph and returns the paths; it blocks, releases the GIL
 while it renders (Python nodes in the copy take it to cook), does not move the time and is not an undo step. Set the frames and format on the
 node (`out['end'] = 12`, `out['half'] = 1`) and the resolution on the render node (`outputScale`). Keyword-only `path`, `start`, `end`,
-`step` replace the node's own for that one render (`doc.render_output(path='x/$F4.exr', start=3, end=7)`), as `curvyCli --out/--range` do;
-the node is not changed (C++ `RenderOverrides`). See `docs/render-output.md`. C++:
+`step` replace the node's own for that one render (`doc.render_output(path='x/$F4.exr', start=3, end=7)`), as `curvyCli --out/--range` do,
+and `artboard` (a name) picks the artboard, as `--artboard` does (RuntimeError when it is not there); the nodes are not changed (C++ `RenderOverrides`). See `docs/render-output.md`. C++:
 `SketchDocument::outputNode` / `ensureOutputNode`, `RenderJob`. Test: `ScriptModule.makesAnOutputNodeAndRendersItsFramesToDisk`.
 
 **Key edits (2026-12-01).** A key is named by a `(node, param, frame)` tuple (node: a node handle or an Object; frames at the document's
@@ -1154,6 +1154,8 @@ thread, so a big file freezes the window while it is read or written, like `doc.
 - `doc.place(path, x=None, y=None, format='', **options)`: adds the file's layers on top (`readDrawing`, `placeDrawing`), centred on (x, y)
   in points, or where the file has them without. One undo step. Returns `(layers, warnings)`.
 - `doc.export_file(path, format='', **options)`: writes inside `runLocked`; the document's own file and unsaved state stay. Returns the warnings.
+  A PDF gets a page per artboard, or those of `artboards=[1, 3]` (from 1, in page order). An SVG is the active artboard; `artboard='each'` writes a file
+  per artboard beside `path`, named by `fileName` (`'{doc}-{artboard}'`), and replaces existing ones without asking.
 - Options are keywords named as the format names them (`includeLocation=True`). A Python value becomes an `OptionValue` by its type (bool, int,
   float, str, list of int; TypeError for others); the registry refuses unknown keys and wrong types with RuntimeError.
   A PDF takes `pages=[1, 3]` (the pages to read, by their number in the file) in `import_file` and `place`.

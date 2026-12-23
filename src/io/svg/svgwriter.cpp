@@ -2,6 +2,7 @@
 
 #include "curvy/base/base64.h"
 #include "curvy/base/units.h"
+#include "curvy/document/artboardnode.h"
 #include "curvy/document/artworkpainter.h"
 #include "curvy/document/documentmetadata.h"
 #include "curvy/document/objectnode.h"
@@ -64,6 +65,20 @@ namespace curvy {
             return BLMatrix2D(m.a, m.b, m.c, m.d, m.e, m.f);
         }
 
+        bool isBlank(const BLImage& image) {
+            BLImageData data;
+            if (image.get_data(&data) != BL_SUCCESS) {
+                return false;
+            }
+            for (int y = 0; y < data.size.h; ++y) {
+                const auto* row = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(data.pixel_data) + std::ptrdiff_t(y) * data.stride);
+                if (std::any_of(row, row + data.size.w, [](std::uint32_t pixel) { return (pixel >> 24) != 0; })) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         // One write: the options, the copy of the page at the frame, and what is written so far.
         class SvgWriter {
         public:
@@ -77,7 +92,8 @@ namespace curvy {
                 decimals_ = std::clamp(options.get<int>("precision", 3), 0, 8);
             }
 
-            IoResult write(std::string& out) {
+            // The active artboard, or `each` one in page order, a text each.
+            IoResult write(std::vector<std::string>& out, bool each) {
                 progress_.set(0.0f);
                 long long frame = frame_;
                 if (frame < 0) {
@@ -87,33 +103,16 @@ namespace curvy {
                 const CookedPage page = copy.cookAt(frame);
                 progress_.check();
                 indexNodes(copy.network());
+                leaveOutOutside_ = page.artboards.size() > 1;
 
-                const PageUnit unit = svgUnitOf(document_.units().length);
-                std::string text;
-                text += "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-                text += "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"";
-                text += " xmlns:inkscape=\"http://www.inkscape.org/namespaces/inkscape\"";
-                const std::string metadataText = metadata_ ? metadataBlock() : std::string();
-                if (!metadataText.empty()) {
-                    text += " xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" xmlns:cc=\"http://creativecommons.org/ns#\"";
-                    text += " xmlns:dc=\"http://purl.org/dc/elements/1.1/\"";
-                    if (location_ && document_.metadata().location) {
-                        text += " xmlns:geo=\"http://www.w3.org/2003/01/geo/wgs84_pos#\"";
-                    }
+                const std::vector<Artboard> written = each ? page.artboards : std::vector<Artboard>{page.artboard};
+                std::vector<std::string> texts;
+                for (std::size_t i = 0; i < written.size(); ++i) {
+                    progress_.check();
+                    progressStart_ = 0.1f + 0.8f * float(i) / float(written.size());
+                    progressShare_ = 0.8f / float(written.size());
+                    texts.push_back(textOf(page, written[i]));
                 }
-                const BLRect& sheet = page.artboard.rect;
-                text += " width=\"" + svg::formatNumber(sheet.w / unit.pointsPerUnit, 4) + unit.suffix + "\"";
-                text += " height=\"" + svg::formatNumber(sheet.h / unit.pointsPerUnit, 4) + unit.suffix + "\"";
-                text += " viewBox=\"" + svg::formatNumber(sheet.x, decimals_) + " " + svg::formatNumber(sheet.y, decimals_) + " " +
-                        svg::formatNumber(sheet.w, decimals_) + " " + svg::formatNumber(sheet.h, decimals_) + "\">\n";
-                text += metadataText;
-
-                if (page.geometry) {
-                    writeShapes(*page.geometry, page.effects, text);
-                    closeGroups(0, text);
-                    writeSplats(*page.geometry, sheet, text);
-                }
-                text += "</svg>\n";
 
                 IoResult result;
                 result.ok = true;
@@ -130,7 +129,7 @@ namespace curvy {
                 if (splatsLeftOut_) {
                     result.warnings.push_back("splats left out");
                 }
-                out = std::move(text);
+                out = std::move(texts);
                 progress_.set(1.0f);
                 return result;
             }
@@ -139,6 +138,48 @@ namespace curvy {
             struct OpenGroup {
                 std::uint32_t uid;
             };
+
+            std::string textOf(const CookedPage& page, const Artboard& artboard) {
+                ids_.clear();
+                sheet_ = artboard.withBleed();
+                const PageUnit unit = svgUnitOf(document_.units().length);
+                std::string text;
+                text += "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+                text += "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"";
+                text += " xmlns:inkscape=\"http://www.inkscape.org/namespaces/inkscape\"";
+                const std::string metadataText = metadata_ ? metadataBlock() : std::string();
+                if (!metadataText.empty()) {
+                    text += " xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" xmlns:cc=\"http://creativecommons.org/ns#\"";
+                    text += " xmlns:dc=\"http://purl.org/dc/elements/1.1/\"";
+                    if (location_ && document_.metadata().location) {
+                        text += " xmlns:geo=\"http://www.w3.org/2003/01/geo/wgs84_pos#\"";
+                    }
+                }
+                const BLRect& sheet = sheet_;
+                text += " width=\"" + svg::formatNumber(sheet.w / unit.pointsPerUnit, 4) + unit.suffix + "\"";
+                text += " height=\"" + svg::formatNumber(sheet.h / unit.pointsPerUnit, 4) + unit.suffix + "\"";
+                text += " viewBox=\"" + svg::formatNumber(sheet.x, decimals_) + " " + svg::formatNumber(sheet.y, decimals_) + " " +
+                        svg::formatNumber(sheet.w, decimals_) + " " + svg::formatNumber(sheet.h, decimals_) + "\">\n";
+                text += metadataText;
+
+                if (page.geometry) {
+                    writeShapes(*page.geometry, page.effects, text);
+                    closeGroups(0, text);
+                    writeSplats(*page.geometry, sheet, text);
+                }
+                text += "</svg>\n";
+                return text;
+            }
+
+            // Whether the shape, with its stroke, reaches the artboard being written.
+            bool onSheet(const BLPath& path, double strokeWidth) const {
+                BLBox box;
+                if (path.get_bounding_box(&box) != BL_SUCCESS) {
+                    return false;
+                }
+                const double by = strokeWidth * 2.0;   // as far as a miter reaches
+                return box.x1 + by >= sheet_.x && box.x0 - by <= sheet_.x + sheet_.w && box.y1 + by >= sheet_.y && box.y0 - by <= sheet_.y + sheet_.h;
+            }
 
             void indexNodes(jitnodes::Network& network) {
                 for (const jitnodes::NodeId id : network.nodeIds()) {
@@ -209,7 +250,7 @@ namespace curvy {
                 for (std::size_t s = 0; s < shapes.size(); ++s) {
                     if (s % 256 == 0) {
                         progress_.check();
-                        progress_.set(0.1f + 0.8f * float(s) / float(shapes.size()));
+                        progress_.set(progressStart_ + progressShare_ * float(s) / float(shapes.size()));
                     }
                     const jitnodes::ShapeRange& shape = shapes[s];
                     const std::uint32_t i = shape.first;
@@ -228,6 +269,10 @@ namespace curvy {
                         }
                     }
                     if (hidden) {
+                        continue;
+                    }
+                    BLPath path = shapeGeometry.path(shape, 0.0, 0.0, 1.0);
+                    if (leaveOutOutside_ && !onSheet(path, strokeW != nullptr ? double(strokeW[i]) : 0.0)) {
                         continue;
                     }
 
@@ -304,7 +349,6 @@ namespace curvy {
                         }
                     }
 
-                    BLPath path = shapeGeometry.path(shape, 0.0, 0.0, 1.0);
                     if (path.is_empty()) {
                         continue;
                     }
@@ -382,6 +426,9 @@ namespace curvy {
                     ctx.clear_all();
                     ArtworkPainter::paintSplats(ctx, geo, sheet, -sheet.x * scale, -sheet.y * scale, scale);
                     ctx.end();
+                }
+                if (leaveOutOutside_ && isBlank(image)) {
+                    return;
                 }
                 const std::string png = encodePng(image);
                 if (png.empty()) {
@@ -467,6 +514,10 @@ namespace curvy {
             bool metadata_ = true;
             bool location_ = false;
             int decimals_ = 3;
+            BLRect sheet_{0.0, 0.0, 0.0, 0.0};   // the artboard being written, with its bleed
+            bool leaveOutOutside_ = false;       // several artboards: a file has only the shapes that reach its own
+            float progressStart_ = 0.1f;
+            float progressShare_ = 0.8f;
             std::unordered_map<std::uint32_t, const jitnodes::Node*> byUid_;
             std::set<std::string> ids_;
             std::vector<OpenGroup> open_;
@@ -481,6 +532,10 @@ namespace curvy {
     std::vector<FormatOption> SvgFormat::exportOptions() const {
         return {
             {"frame", "Frame", "The frame to write, -1 for the current one.", OptionValue(-1), {}},
+            {"artboard", "Artboard", "active: the active artboard; each: a file for every artboard, named by fileName.",
+             OptionValue(std::string("active")), {"active", "each"}, {"The active artboard", "Each artboard, a file each"}},
+            {"fileName", "File names", "The files' names with artboard=each: {doc} is the name exported to, {artboard} the artboard's.",
+             OptionValue(std::string("{doc}-{artboard}")), {}, {}},
             {"structure", "Structure", "layers: a group per layer and group with its transform; flat: every shape on the page.",
              OptionValue(std::string("layers")), {"layers", "flat"}, {"Keep layers and groups", "Flatten"}},
             {"effects", "Splats", "image: splats drawn into a picture over the shapes; omit: left out.", OptionValue(std::string("image")),
@@ -492,7 +547,26 @@ namespace curvy {
     }
 
     IoResult SvgFormat::write(const SketchDocument& document, const FormatOptions& options, std::string& out, TaskProgress& progress) {
-        return SvgWriter(document, options, progress).write(out);
+        std::vector<std::string> texts;
+        IoResult result = SvgWriter(document, options, progress).write(texts, false);
+        if (result.ok) {
+            out = std::move(texts.front());
+        }
+        return result;
+    }
+
+    std::vector<std::string> SvgFormat::parts(const SketchDocument& document, const FormatOptions& options) const {
+        std::vector<std::string> names;
+        if (options.get<std::string>("artboard", "active") == "each") {
+            for (const jitnodes::NodeId id : artboards::idsOf(document.network())) {
+                names.push_back(objectLabel(document.network().node(id)));
+            }
+        }
+        return names;
+    }
+
+    IoResult SvgFormat::writeParts(const SketchDocument& document, const FormatOptions& options, std::vector<std::string>& out, TaskProgress& progress) {
+        return SvgWriter(document, options, progress).write(out, true);
     }
 
 }

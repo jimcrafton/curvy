@@ -14,6 +14,7 @@
 #include <iomanip>
 #include <iterator>
 #include <random>
+#include <set>
 #include <sstream>
 
 namespace curvy {
@@ -21,6 +22,7 @@ namespace curvy {
     namespace {
 
         constexpr std::size_t kHeadSize = 1024;
+        const std::string defaultPartName = "{doc}-{artboard}";
 
         std::string lowered(std::string text) {
             std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return char(std::tolower(c)); });
@@ -161,6 +163,54 @@ namespace curvy {
             return fallback;
         }
 
+        bool writeWhole(const std::filesystem::path& target, const std::string& data) {
+            std::ofstream file(target, std::ios::binary | std::ios::trunc);
+            if (file) {
+                file.write(data.data(), std::streamsize(data.size()));
+                file.flush();
+            }
+            return bool(file);
+        }
+
+        // Puts `values` in for {doc} and {artboard}, and _ for what a file name cannot hold.
+        std::string fileNameFrom(const std::string& pattern, const std::string& doc, const std::string& artboard) {
+            std::string name;
+            for (std::size_t i = 0; i < pattern.size();) {
+                if (pattern.compare(i, 5, "{doc}") == 0) {
+                    name += doc;
+                    i += 5;
+                } else if (pattern.compare(i, 10, "{artboard}") == 0) {
+                    name += artboard;
+                    i += 10;
+                } else {
+                    name += pattern[i++];
+                }
+            }
+            for (char& c : name) {
+                if ((c >= 0 && c < 32) || std::string_view("<>:\"/\\|?*").find(c) != std::string_view::npos) {
+                    c = '_';
+                }
+            }
+            name.erase(name.find_last_not_of(" .") + 1);   // Windows drops them from the end of a name
+            return name.empty() ? std::string("artboard") : name;
+        }
+
+        std::vector<std::string> partPaths(const std::string& path, const std::string& pattern, const std::vector<std::string>& parts) {
+            const std::filesystem::path chosen = std::filesystem::u8path(path);
+            const std::string doc = chosen.stem().u8string(), extension = chosen.extension().u8string();
+            std::vector<std::string> paths;
+            std::set<std::string> used;
+            for (const std::string& part : parts) {
+                const std::string name = fileNameFrom(pattern, doc, part);
+                std::string one = name;
+                for (int number = 2; !used.insert(lowered(one)).second; ++number) {
+                    one = name + "-" + std::to_string(number);
+                }
+                paths.push_back((chosen.parent_path() / std::filesystem::u8path(one + extension)).u8string());
+            }
+            return paths;
+        }
+
     }
 
     std::string choiceLabel(const FormatOption& option, const std::string& value) {
@@ -239,31 +289,8 @@ namespace curvy {
                 break;
         }
         std::vector<int> pages;
-        std::string number;
-        const auto flush = [&]() {
-            if (number.empty()) {
-                return true;
-            }
-            const long page = std::strtol(number.c_str(), nullptr, 10);
-            number.clear();
-            if (page < 1 || page > INT_MAX) {
-                return false;
-            }
-            pages.push_back(int(page));
-            return true;
-        };
-        for (const char c : trimmed) {
-            if (c >= '0' && c <= '9') {
-                number += c;
-            } else if (c == ',' || c == ' ' || c == ';') {
-                if (!flush()) {
-                    return false;
-                }
-            } else {
-                return false;
-            }
-        }
-        if (!flush()) {
+        std::string problem;
+        if (!trimmed.empty() && !parsePageList(trimmed, 0, pages, problem)) {
             return false;
         }
         out = pages;
@@ -421,11 +448,20 @@ namespace curvy {
         if (!problem.empty()) {
             return failed(problem);
         }
-        std::string out;
+        std::vector<std::string> out;
+        std::vector<std::string> paths;
         IoResult result;
         try {
             progress.check();
-            result = exporter.write(document, checked, out, progress);
+            const std::vector<std::string> parts = exporter.parts(document, checked);
+            if (parts.empty()) {
+                paths.push_back(path);
+                out.emplace_back();
+                result = exporter.write(document, checked, out.front(), progress);
+            } else {
+                paths = partPaths(path, checked.get<std::string>("fileName", defaultPartName), parts);
+                result = exporter.writeParts(document, checked, out, progress);
+            }
             progress.check();
         } catch (const TaskCancelled&) {
             return cancelledResult();
@@ -436,27 +472,44 @@ namespace curvy {
             return result;
         }
 
-        const std::filesystem::path target = std::filesystem::u8path(path);
-        const std::filesystem::path temporary = temporaryBeside(target);
-        std::error_code error;
-        {
-            std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-            if (file) {
-                file.write(out.data(), std::streamsize(out.size()));
-                file.flush();
+        if (out.size() != paths.size()) {
+            return failed("the format did not write every file");
+        }
+
+        std::vector<std::filesystem::path> temporaries;
+        const auto giveUp = [&temporaries](const std::string& file) {
+            std::error_code ignored;
+            for (const std::filesystem::path& temporary : temporaries) {
+                std::filesystem::remove(temporary, ignored);
             }
-            if (!file) {
-                file.close();
-                std::filesystem::remove(temporary, error);
-                return failed("the file could not be written");
+            return failed(file.empty() ? std::string("the file could not be written") : "\"" + file + "\" could not be written");
+        };
+        const auto nameOf = [&paths](std::size_t i) {   // which one, when there are several
+            return paths.size() > 1 ? std::filesystem::u8path(paths[i]).filename().u8string() : std::string();
+        };
+        for (std::size_t i = 0; i < paths.size(); ++i) {
+            temporaries.push_back(temporaryBeside(std::filesystem::u8path(paths[i])));
+            if (!writeWhole(temporaries.back(), out[i])) {
+                return giveUp(nameOf(i));
             }
         }
-        std::filesystem::rename(temporary, target, error);
-        if (error) {
-            std::filesystem::remove(temporary, error);
-            return failed("the file could not be written");
+        for (std::size_t i = 0; i < paths.size(); ++i) {
+            std::error_code error;
+            std::filesystem::rename(temporaries[i], std::filesystem::u8path(paths[i]), error);
+            if (error) {
+                return giveUp(nameOf(i));
+            }
         }
+        result.files = std::move(paths);
         return result;
+    }
+
+    std::vector<std::string> FormatRegistry::exportPaths(const SketchDocument& document, const std::string& path, const FormatOptions& options,
+                                                         const std::string& formatId) const {
+        FileFormat* chosen = formatId.empty() ? writerFor(path) : format(formatId);
+        const Exporter* exporter = chosen != nullptr ? chosen->exporter() : nullptr;
+        const std::vector<std::string> parts = exporter != nullptr ? exporter->parts(document, options) : std::vector<std::string>();
+        return parts.empty() ? std::vector<std::string>{path} : partPaths(path, options.get<std::string>("fileName", defaultPartName), parts);
     }
 
     void addStandardFormats(FormatRegistry& registry) {

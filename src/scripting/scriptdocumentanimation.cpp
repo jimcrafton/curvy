@@ -190,7 +190,8 @@ namespace curvy {
                      }, py::arg("path"),
                      "output_node, or a new one wired from the render node writing `path` ($F4 is the frame) over the frame range, as one undo step.")
                 .def("render_output", [](const ScriptDocument& d, const py::object& node, std::optional<std::string> path,
-                                         std::optional<long long> start, std::optional<long long> end, std::optional<long long> step) {
+                                         std::optional<long long> start, std::optional<long long> end, std::optional<long long> step,
+                                         std::optional<std::string> artboard) {
                          SketchDocument& doc = d.get();
                          const NodeRef output = node.is_none() ? doc.outputNode() : refOf(doc, node);
                          if (!output.valid()) {
@@ -204,6 +205,7 @@ namespace curvy {
                          overrides.start = start;
                          overrides.end = end;
                          overrides.step = step;
+                         overrides.artboard = std::move(artboard);
                          RenderJob job(doc, output.id, overrides);
                          std::vector<std::string> written;
                          {
@@ -212,10 +214,10 @@ namespace curvy {
                          }
                          return written;
                      }, py::arg("node") = py::none(), py::kw_only(), py::arg("path") = py::none(), py::arg("start") = py::none(),
-                     py::arg("end") = py::none(), py::arg("step") = py::none(),
+                     py::arg("end") = py::none(), py::arg("step") = py::none(), py::arg("artboard") = py::none(),
                      "Renders the output node's frames (start..end every step) to its path from a copy of the graph, so the time and the "
                      "document stay as they are; returns the paths written. path/start/end/step, when given, replace the node's own for this "
-                     "render only (the node is not changed). Blocks until done. Not an undo step.")
+                     "render only (the node is not changed); artboard is the name of the artboard to render. Blocks until done. Not an undo step.")
 
                 .def("keys", [](const ScriptDocument& d, const py::object& node, const std::string& param, const py::object& layer) {
                          SketchDocument& doc = d.get();

@@ -139,6 +139,45 @@ TEST_F(RenderJobTest, threeFramesMatchTheOnScreenRenderAndLeaveThePlayheadAlone)
     EXPECT_LT(last.rgba[end], 0.1f);
 }
 
+TEST_F(RenderJobTest, aNamedArtboardIsRenderedAndItsKeysMoveTheCamera) {
+    curvy::SketchDocument& document = window().document();
+    document.addCircle(document.addLayer(), 108.0f, 15.0f, 6.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+    const curvy::NodeRef camera = document.addArtboard(BLRect(100.0, 0.0, 32.0, 24.0), "Shot B");
+    document.setTime(0.0);
+    document.setGraphKey(camera, "x", 100.0f);
+    document.setTime(2.0 / document.frameRate());
+    document.setGraphKey(camera, "x", 80.0f);
+    document.setTime(0.0);
+    const curvy::NodeRef output = document.ensureOutputNode(pattern());
+    document.node(output).setFloat("start", 0.0f);
+    document.node(output).setFloat("end", 2.0f);
+    const std::string own = renderNode().getString("artboard");
+
+    curvy::RenderOverrides overrides;
+    overrides.artboard = "Shot B";
+    ASSERT_EQ(curvy::RenderJob(document, output.id, overrides).run().size(), 3u);
+    EXPECT_EQ(renderNode().getString("artboard"), own) << "the override is the copy's";
+    const jitnodes::FloatImage first = jitnodes::ExrImage::read(frameFile(0)).toFloatImage();
+    const jitnodes::FloatImage last = jitnodes::ExrImage::read(frameFile(2)).toFloatImage();
+    ASSERT_EQ(first.width, 32);
+    ASSERT_EQ(first.height, 24);
+    ASSERT_EQ(last.width, 32);
+    // The camera goes 20 points left, so the still circle goes from x 8 to x 28 of the picture; green tells red (0) from white (1).
+    const std::size_t left = (std::size_t(15) * 32 + 8) * 4 + 1, right = (std::size_t(15) * 32 + 28) * 4 + 1;
+    EXPECT_LT(first.rgba[left], 0.1f);
+    EXPECT_GT(first.rgba[right], 0.9f);
+    EXPECT_GT(last.rgba[left], 0.9f);
+    EXPECT_LT(last.rgba[right], 0.1f);
+
+    overrides.artboard = "Nowhere";
+    try {
+        curvy::RenderJob refused(document, output.id, overrides);
+        ADD_FAILURE() << "an artboard that is not there is refused";
+    } catch (const std::exception& problem) {
+        EXPECT_EQ(std::string(problem.what()), "there is no artboard named \"Nowhere\"");
+    }
+}
+
 TEST_F(RenderJobTest, aCancelStopsBetweenFramesAndLeavesNoPartialFile) {
     animate();
     curvy::SketchDocument& document = window().document();

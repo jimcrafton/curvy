@@ -261,14 +261,54 @@ TEST_F(SvgExport, TheFormatOffersItsOptionsWithThePlannedDefaults) {
     for (const curvy::FormatOption& option : options) {
         keys.push_back(option.key);
     }
-    EXPECT_EQ((std::vector<std::string>{"frame", "structure", "effects", "metadata", "includeLocation", "precision"}), keys);
+    EXPECT_EQ((std::vector<std::string>{"frame", "artboard", "fileName", "structure", "effects", "metadata", "includeLocation", "precision"}), keys);
     EXPECT_EQ(-1, std::get<int>(options[0].defaultValue));
-    EXPECT_EQ("layers", std::get<std::string>(options[1].defaultValue));
-    EXPECT_EQ("image", std::get<std::string>(options[2].defaultValue));
-    EXPECT_TRUE(std::get<bool>(options[3].defaultValue));
-    EXPECT_FALSE(std::get<bool>(options[4].defaultValue));
-    EXPECT_EQ(3, std::get<int>(options[5].defaultValue));
+    EXPECT_EQ("active", std::get<std::string>(options[1].defaultValue));
+    EXPECT_EQ("{doc}-{artboard}", std::get<std::string>(options[2].defaultValue));
+    EXPECT_EQ("layers", std::get<std::string>(options[3].defaultValue));
+    EXPECT_EQ("image", std::get<std::string>(options[4].defaultValue));
+    EXPECT_TRUE(std::get<bool>(options[5].defaultValue));
+    EXPECT_FALSE(std::get<bool>(options[6].defaultValue));
+    EXPECT_EQ(3, std::get<int>(options[7].defaultValue));
     EXPECT_NE(nullptr, format_.exporter());
+}
+
+TEST_F(SvgExport, AnArtboardIsWrittenWithItsBleedAndWithoutTheOthersArtwork) {
+    TestOwner owner;
+    SketchDocument& document = *owner.make<SketchDocument>();
+    document.newBlank("Cards", 100.0f, 80.0f);
+    const NodeRef back = document.addArtboard(BLRect(200.0, 0.0, 60.0, 40.0), "Back");
+    document.setArtboardBleed(back, 5.0);
+    const newui::Color red(1.0f, 0.0f, 0.0f, 1.0f);
+    document.addCircle(document.addLayer("Front art"), 50.0f, 40.0f, 10.0f, red);
+    document.addCircle(document.addLayer("Back art"), 230.0f, 20.0f, 10.0f, red);
+
+    std::string text;
+    ASSERT_TRUE(exportOf(document, text).ok);
+    EXPECT_NE(std::string::npos, text.find("viewBox=\"0 0 100 80\""));
+    EXPECT_NE(std::string::npos, text.find("Front art"));
+    EXPECT_EQ(std::string::npos, text.find("Back art"));
+    document.setActiveArtboard(back);
+    ASSERT_TRUE(exportOf(document, text).ok);
+    EXPECT_NE(std::string::npos, text.find("viewBox=\"195 -5 70 50\""));
+    EXPECT_EQ(std::string::npos, text.find("Front art"));
+
+    FormatOptions options;
+    options.set("artboard", std::string("each"));
+    EXPECT_EQ((std::vector<std::string>{"Artboard 1", "Back"}), format_.parts(document, options));
+    EXPECT_TRUE(format_.parts(document, FormatOptions()).empty());
+    std::vector<std::string> texts;
+    ASSERT_TRUE(format_.writeParts(document, options, texts, progress_).ok);
+    ASSERT_EQ(2u, texts.size());
+    EXPECT_EQ(text, texts[1]) << "the same as that artboard alone";
+    EXPECT_NE(std::string::npos, texts[0].find("Front art"));
+
+    TestOwner backOwner;
+    SketchDocument& read = *backOwner.make<SketchDocument>();
+    ASSERT_TRUE(importInto(read, texts[1]).ok);
+    ASSERT_EQ(1u, read.artboards().size()) << "an SVG is one artboard of its size";
+    EXPECT_NEAR(70.0, read.artboard(read.activeArtboard()).rect.w, 0.01);
+    EXPECT_NEAR(50.0, read.artboard(read.activeArtboard()).rect.h, 0.01);
 }
 
 TEST_F(SvgExport, ACurvyDocumentRoundTripsWithItsGroupsLiveShapesAndEffects) {

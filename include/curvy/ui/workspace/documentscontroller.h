@@ -60,7 +60,7 @@ namespace curvy {
         void exportDialog(const std::string& formatId = std::string());
         // Writes the open document to `path` in the format its extension picks, with `options`, on the worker, the document locked for the
         // whole write (SketchDocument::runLocked): the document's own file and unsaved state stay as they are. The warnings go to the
-        // message log; the outcome is said.
+        // message log; the outcome is said. Options that make a file per artboard ask first (askReplaceFiles) when some of them exist.
         void exportFile(const std::string& path, const FormatOptions& options);
         void saveFile(const std::string& path = std::string());
         // Writes the open document to `path` on the worker without making it the document's file: its own file, path and unsaved state stay
@@ -94,6 +94,9 @@ namespace curvy {
         // Asks which pages of a file to read: its name, how many it has, the page numbers chosen (empty: all) and whether to go on. The
         // page dialog (pdfpagesdialog) unless a listener (a test) returns Handled.
         newui::Delegate<DocumentsController, const std::string&, std::size_t, std::vector<int>&, bool&> askPages;
+        // Asks whether an export that makes several files may replace those that exist (the question, the answer); a Yes/No message box
+        // unless a listener (a test) returns Handled.
+        newui::Delegate<DocumentsController, const std::string&, bool&> askReplaceFiles;
         void showTitle();
 
         bool busy() const { return busy_; }
@@ -103,6 +106,7 @@ namespace curvy {
         void setBusy(bool busy, const std::string& label);
         // While busy: says what is running and returns true.
         bool refuseWhileBusy();
+        bool confirmReplaceFiles(const std::string& chosen, const std::vector<std::string>& paths);
         void cancelTask() { task_.cancel(); }
 
         static std::string fileNameOf(const std::string& path);

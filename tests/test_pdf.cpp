@@ -620,10 +620,21 @@ TEST_F(PdfImport, EncryptedFilesOpenWithTheEmptyPasswordOnly) {
     expectColor(*shapes()[0], 1, 0, 0);
 }
 
-TEST_F(PdfImport, EachPageIsALayerBesideTheOneBefore) {
-    open(threePages(), {"2 pages beside the first, outside the document's page: make the page wider to see them"});
+TEST_F(PdfImport, EachPageIsAnArtboardWithItsLayerBesideTheOneBefore) {
+    open(threePages());
     EXPECT_NEAR(100.0f, doc_.pageWidth(), 0.01f);
     EXPECT_NEAR(100.0f, doc_.pageHeight(), 0.01f);
+    const std::vector<curvy::NodeRef> pages = doc_.artboards();
+    ASSERT_EQ(3u, pages.size());
+    EXPECT_EQ(pages[0], doc_.activeArtboard());
+    const double heights[] = {100.0, 100.0, 300.0};
+    for (std::size_t i = 0; i < pages.size(); ++i) {
+        EXPECT_EQ("Page " + std::to_string(i + 1), curvy::objectLabel(doc_.node(pages[i])));
+        const BLRect rect = doc_.artboard(pages[i]).rect;
+        EXPECT_NEAR(double(i == 0 ? 0 : i == 1 ? 140 : 280), rect.x, 0.01) << i;
+        EXPECT_NEAR(0.0, rect.y, 0.01) << i;
+        EXPECT_NEAR(heights[i], rect.h, 0.01) << i;
+    }
     EXPECT_EQ("Page 1", curvy::objectLabel(layer(1)));
     EXPECT_EQ("Page 3", curvy::objectLabel(layer(3)));
     for (int page = 1; page <= 3; ++page) {
@@ -639,8 +650,13 @@ TEST_F(PdfImport, OnlyTheChosenPagesAreReadAndKeepTheirNumbers) {
     FormatOptions options;
     options.set("pages", std::vector<int>{2, 3});
     ASSERT_TRUE(import(threePages(), options).ok);
-    EXPECT_EQ(jitnodes::invalidNodeId, doc_.network().findNode("Page_1"));
-    expectBounds(*shapes(2)[0], 20, 80, 40, 100);   // the first page read is the document's page
+    EXPECT_EQ(2u, doc_.childrenOf().size());
+    const std::vector<curvy::NodeRef> boards = doc_.artboards();
+    ASSERT_EQ(2u, boards.size());
+    EXPECT_EQ(jitnodes::invalidNodeId, doc_.network().findNode("Page_1")) << "nothing is called after a page that was not read";
+    EXPECT_EQ("Page 2", curvy::objectLabel(doc_.node(boards[0])));
+    EXPECT_EQ("Page 3", curvy::objectLabel(doc_.node(boards[1])));
+    expectBounds(*shapes(2)[0], 20, 80, 40, 100);   // the first page read starts at 0, 0
     expectBounds(*shapes(3)[0], 170, 280, 190, 300);
 
     options.set("pages", std::vector<int>{7});

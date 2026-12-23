@@ -243,6 +243,30 @@ namespace curvy {
         return stop;
     }
 
+    // The file dialog has asked about `chosen` itself.
+    bool DocumentsController::confirmReplaceFiles(const std::string& chosen, const std::vector<std::string>& paths) {
+        std::vector<std::string> existing;
+        for (const std::string& path : paths) {
+            std::error_code problem;
+            if (path != chosen && std::filesystem::exists(std::filesystem::u8path(path), problem)) {
+                existing.push_back(fileNameOf(path));
+            }
+        }
+        if (existing.empty()) {
+            return true;
+        }
+        const std::string question = existing.size() == 1
+                                         ? existing.front() + " already exists. Replace it?"
+                                         : std::to_string(existing.size()) + " of the " + std::to_string(paths.size()) + " files already exist (" +
+                                               existing.front() + (existing.size() == 2 ? " and " + existing.back() : ", ...") + "). Replace them?";
+        bool replace = false;
+        if (!askReplaceFiles.syncCallFirst(*this, question, replace).handled()) {
+            replace = Dialog::showMessageBox(context_.frame.frameHandle(), question, "Export", MessageBoxButtons::YesNo, MessageBoxIcon::Warning) ==
+                      DialogResult::Yes;
+        }
+        return replace;
+    }
+
     void DocumentsController::setBusy(bool busy, const std::string& label) {
         busy_ = busy;
         busyLabel_ = label;
@@ -683,6 +707,10 @@ namespace curvy {
             context_.model.say("Nothing is open to export");
             return;
         }
+        if (!confirmReplaceFiles(path, context_.formats.exportPaths(context_.document, path, options))) {
+            context_.model.say("Export cancelled");
+            return;
+        }
         auto result = std::make_shared<IoResult>();
         const FormatRegistry& formats = context_.formats;
         TaskProgress& progress = task_.progress();
@@ -695,7 +723,10 @@ namespace curvy {
                 [this, path, result](bool ok) {
                     showTitle();
                     if (ok) {
-                        reportOutcome("Exported " + fileNameOf(path), result->warnings);
+                        const std::size_t count = result->files.size();
+                        reportOutcome(count > 1 ? "Exported " + std::to_string(count) + " files, " + fileNameOf(result->files.front()) + " the first"
+                                                : "Exported " + fileNameOf(count == 1 ? result->files.front() : path),
+                                      result->warnings);
                     } else if (result->cancelled || task_.progress().cancelled()) {
                         context_.model.say("Export cancelled");
                     } else {

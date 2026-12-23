@@ -77,7 +77,11 @@ TEST(FormatOptionText, ValuesReadAndWriteAsTheyAreTyped) {
     EXPECT_TRUE(curvy::parseOptionValue(pages, "1, 3 4", value));
     EXPECT_EQ((std::vector<int>{1, 3, 4}), std::get<std::vector<int>>(value));
     EXPECT_FALSE(curvy::parseOptionValue(pages, "0", value));
-    EXPECT_FALSE(curvy::parseOptionValue(pages, "1-3", value));
+    EXPECT_TRUE(curvy::parseOptionValue(pages, "1,3-5", value));
+    EXPECT_EQ((std::vector<int>{1, 3, 4, 5}), std::get<std::vector<int>>(value));
+    EXPECT_FALSE(curvy::parseOptionValue(pages, "1-", value));
+    EXPECT_TRUE(curvy::parseOptionValue(pages, "", value));
+    EXPECT_TRUE(std::get<std::vector<int>>(value).empty()) << "no list: every page";
 
     EXPECT_EQ("true", curvy::optionValueText(curvy::OptionValue(true)));
     EXPECT_EQ("-1", curvy::optionValueText(curvy::OptionValue(-1)));
@@ -87,7 +91,9 @@ TEST(FormatOptionText, ValuesReadAndWriteAsTheyAreTyped) {
 
 TEST_F(ExportOptionsDialogTest, EveryOptionGetsARowOfItsKindShowingItsDefault) {
     open();
-    EXPECT_EQ(6u, session_->rowCount());
+    EXPECT_EQ(8u, session_->rowCount());
+    ASSERT_NE(nullptr, session_->field("fileName"));
+    EXPECT_EQ(L"{doc}-{artboard}", session_->field("fileName")->text());
     EXPECT_EQ(nullptr, find<newui::View>("sampleFrame")) << "the mockup's sample rows are replaced";
     EXPECT_EQ("SVG options", find<newui::Label>("dialogTitle")->text());
     EXPECT_EQ("drawing.svg", find<newui::Label>("target")->text());
@@ -101,6 +107,12 @@ TEST_F(ExportOptionsDialogTest, EveryOptionGetsARowOfItsKindShowingItsDefault) {
     EXPECT_FALSE(session_->toggle("includeLocation")->isChecked());
     EXPECT_EQ(L"3", session_->field("precision")->text());
     EXPECT_EQ(session_->toggle("metadata"), find<newui::Toggle>("option_metadata")) << "a GUI test finds a row's control by its key";
+    const float grow = session_->overflow();
+    EXPECT_LT(grow, 100.0f);
+    EXPECT_FLOAT_EQ(grow + 39.0f, session_->overflow(39.0f)) << "the title bar takes its height from the rows";
+    const newui::Rect bounds = dialog_.rootView().bounds();
+    dialog_.rootView().setBounds(newui::Rect(bounds.left(), bounds.top(), bounds.width(), bounds.height() + grow));   // as run() grows it
+    dialog_.rootView().updateLayout();
     EXPECT_FLOAT_EQ(0.0f, session_->overflow()) << "the SVG options fit the dialog";
 }
 
@@ -145,7 +157,7 @@ TEST_F(ExportOptionsDialogTest, TheValuesGivenAreShownAndTheEditsReadBack) {
     EXPECT_TRUE(values.get<bool>("metadata", false));
     EXPECT_TRUE(values.get<bool>("includeLocation", false));
     EXPECT_EQ(5, values.get<int>("precision", 0));
-    EXPECT_EQ(6u, values.values().size()) << "every option is given, so the export does what the dialog showed";
+    EXPECT_EQ(8u, values.values().size()) << "every option is given, so the export does what the dialog showed";
 }
 
 TEST_F(ExportOptionsDialogTest, ANumberThatDoesNotReadKeepsTheDialogOpenAndSaysWhy) {

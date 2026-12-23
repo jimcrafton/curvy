@@ -177,7 +177,7 @@ TEST_F(PdfExport, TheFormatOffersItsOptions) {
     for (const curvy::FormatOption& option : format_.exportOptions()) {
         keys.push_back(option.key + "=" + curvy::optionValueText(option.defaultValue));
     }
-    EXPECT_EQ((Lines{"frame=-1", "effects=image", "pageColor=true", "metadata=true", "includeLocation=false"}), keys);
+    EXPECT_EQ((Lines{"frame=-1", "artboards=", "effects=image", "pageColor=true", "metadata=true", "includeLocation=false"}), keys);
 }
 
 TEST_F(PdfExport, ThePageLooksTheSameReadBackAtEveryFrame) {
@@ -236,6 +236,71 @@ TEST_F(PdfExport, HiddenObjectsAndShapesOutsideThePageAreLeftOut) {
     const IoResult written = exportOf(document_, pdf);
     ASSERT_TRUE(written.ok);
     EXPECT_EQ(Lines{"2 shapes outside the page left out"}, written.warnings);
+}
+
+TEST_F(PdfExport, ThreeArtboardsAreThreePagesOfTheirSizesAndComeBack) {
+    document_.newBlank("Book", 100.0f, 80.0f);
+    document_.addArtboard(BLRect(200.0, 0.0, 60.0, 90.0), "Wide");
+    document_.addArtboard(BLRect(300.0, -50.0, 40.0, 30.0), "Small");
+    SketchDocument::PathLook look;
+    look.fill = newui::Color(0.8f, 0.1f, 0.1f, 1.0f);
+    const NodeRef layer = document_.addLayer("Art");
+    const double at[][2] = {{50, 40}, {230, 45}, {320, -35}, {1000, 1000}};
+    for (const auto& place : at) {
+        document_.addCircle(layer, float(place[0]), float(place[1]), 10.0f, look.fill);
+    }
+    std::string pdf;
+    const IoResult written = exportOf(document_, pdf);
+    ASSERT_TRUE(written.ok) << written.problem;
+    EXPECT_EQ(Lines{"1 shape outside every artboard left out"}, written.warnings);
+    EXPECT_NE(std::string::npos, pdf.find("/Count 3"));
+    EXPECT_EQ(std::string::npos, pdf.find("/TrimBox")) << "no bleed";
+
+    TestOwner owner;
+    SketchDocument& back = *owner.make<SketchDocument>();
+    const IoResult read = importInto(back, pdf);
+    ASSERT_TRUE(read.ok) << read.problem;
+    EXPECT_EQ(Lines(), read.warnings);
+    const std::vector<NodeRef> before = document_.artboards(), after = back.artboards();
+    ASSERT_EQ(3u, after.size());
+    ASSERT_EQ(3u, back.childrenOf().size()) << "a layer per page";
+    for (std::size_t i = 0; i < after.size(); ++i) {
+        EXPECT_NEAR(document_.artboard(before[i]).rect.w, back.artboard(after[i]).rect.w, 0.01) << i;
+        EXPECT_NEAR(document_.artboard(before[i]).rect.h, back.artboard(after[i]).rect.h, 0.01) << i;
+        EXPECT_EQ(1u, back.itemsOf(back.childrenOf()[i]).size()) << "each page has only its own circle " << i;
+        document_.setActiveArtboard(before[i]);
+        back.setActiveArtboard(after[i]);
+        EXPECT_EQ(0, differentPixels(painted(document_, 0, BLRgba32(0xFFFFFFFFu)), painted(back, 0, BLRgba32(0xFFFFFFFFu)), 3)) << i;
+    }
+}
+
+TEST_F(PdfExport, TheChosenArtboardsOnlyAndOneThatIsNotThereIsAProblem) {
+    document_.newBlank("Book", 100.0f, 80.0f);
+    document_.addArtboard(BLRect(200.0, 0.0, 60.0, 90.0));
+    document_.addArtboard(BLRect(300.0, 0.0, 40.0, 30.0));
+    FormatOptions options;
+    options.set("artboards", std::vector<int>{1, 3});
+    std::string pdf;
+    ASSERT_TRUE(exportOf(document_, pdf, options).ok);
+    EXPECT_NE(std::string::npos, pdf.find("/Count 2"));
+    EXPECT_NE(std::string::npos, pdf.find("[0 0 40 30]"));
+    EXPECT_EQ(std::string::npos, pdf.find("[0 0 60 90]"));
+    options.set("artboards", std::vector<int>{2, 5});
+    const IoResult refused = exportOf(document_, pdf, options);
+    EXPECT_FALSE(refused.ok);
+    EXPECT_EQ("there is no artboard 5 (the document has 3 artboards)", refused.problem);
+}
+
+TEST_F(PdfExport, TheBleedIsAroundThePageAndTheTrimBoxIsTheArtboard) {
+    document_.newBlank("Bleed", 100.0f, 80.0f);
+    document_.setArtboardBleed(document_.activeArtboard(), 9.0);
+    const NodeRef layer = document_.addLayer("Art");
+    document_.addCircle(layer, -5.0f, 40.0f, 3.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));   // in the bleed only
+    std::string pdf;
+    const IoResult written = exportOf(document_, pdf);
+    ASSERT_TRUE(written.ok);
+    EXPECT_EQ(Lines(), written.warnings);
+    EXPECT_NE(std::string::npos, pdf.find("/MediaBox [0 0 118 98] /BleedBox [0 0 118 98] /TrimBox [9 9 109 89]"));
 }
 
 TEST_F(PdfExport, ThePageColourIsAFillUnlessTurnedOffWhiteOrClear) {

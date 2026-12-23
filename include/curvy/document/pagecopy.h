@@ -7,6 +7,7 @@
 #include <jitnodes/graph/network.h>
 
 #include <memory>
+#include <vector>
 
 namespace curvy {
 
@@ -22,12 +23,13 @@ namespace curvy {
     void pushArtboards(jitnodes::Network& root, jitnodes::NodeId active);
 
     // What the page draws at one frame: the cooked geometry (in document points, as ArtworkPainter paints it), the effects of the objects and
-    // the active artboard as it is at that frame.
+    // the artboards as they are at that frame.
     // @reflect ignore=true
     struct CookedPage {
         jitnodes::GeometryHandle geometry;   // null when the page draws nothing
         ArtworkPainter::EffectMap effects;
-        Artboard artboard;
+        Artboard artboard;                   // the active one
+        std::vector<Artboard> artboards;     // all of them in page order, at least one
         long long frame = 0;
     };
 

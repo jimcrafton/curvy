@@ -19,6 +19,8 @@
 #include "curvy/document/timelinerows.h"
 
 #include <gtest/gtest.h>
+#include <jitnodes/geo/exrFile.h>
+#include <jitnodes/geo/floatImage.h>
 #include <jitnodes/graph/assetLibrary.h>
 
 #include <algorithm>
@@ -2369,6 +2371,12 @@ TEST(ScriptModule, makesAnOutputNodeAndRendersItsFramesToDisk) {
                              "print(doc.output_node['end'], doc.output_node['path'] == '" + pattern + "')");
     EXPECT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output, "['t.0003.exr', 't.0005.exr', 't.0007.exr']\n1.0 True\n") << "the overrides leave the node alone";
+    document.addArtboard(BLRect(50.0, 0.0, 7.0, 5.0), "Back");
+    result = runOn(document, "doc.render_output(path='" + other + "', start=0, end=0, artboard='Back')\n"
+                             "try:\n    doc.render_output(artboard='Nope')\nexcept RuntimeError as e:\n    print(e)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "there is no artboard named \"Nope\"\n");
+    EXPECT_EQ(jitnodes::ExrImage::read((folder / "t.0000.exr").u8string()).toFloatImage().width, 7);
     EXPECT_FALSE(runOn(document, "doc.output_node['step'] = 0\ndoc.render_output()").ok);
     std::filesystem::remove_all(folder);
 }
@@ -3286,6 +3294,26 @@ TEST_F(ScriptFormats, exportFileWritesWithTheOptionsAndLeavesTheDocumentAlone) {
     EXPECT_NE(text.find("<path"), std::string::npos);
     EXPECT_EQ(text.find("inkscape:groupmode"), std::string::npos);
     std::filesystem::remove(out);
+}
+
+TEST_F(ScriptFormats, exportFileTakesTheArtboards) {
+    document_.addArtboard(BLRect(500.0, 0.0, 30.0, 20.0), "Back");
+    const std::string pdf = scriptPath("curvyScriptBoards.pdf");
+    const std::string svg = scriptPath("curvyScriptBoards.svg");
+    const auto result = runOn(document_, "doc.export_file('" + pdf + "', artboards=[2])\n"
+                                         "doc.export_file('" + svg + "', artboard='each', fileName='{doc}_{artboard}')\n"
+                                         "try:\n    doc.export_file('" + pdf + "', artboards=[9])\nexcept RuntimeError as e:\n    print('no artboard 9' in str(e))");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "True\n");
+    std::ifstream in(pdf, std::ios::binary);
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    EXPECT_NE(text.find("[0 0 30 20]"), std::string::npos);
+    EXPECT_NE(text.find("/Count 1"), std::string::npos);
+    const std::string stem = svg.substr(0, svg.size() - 4);
+    EXPECT_TRUE(std::filesystem::remove(stem + "_Artboard 1.svg"));
+    EXPECT_TRUE(std::filesystem::remove(stem + "_Back.svg"));
+    std::filesystem::remove(pdf);
 }
 
 TEST_F(ScriptFormats, withoutAWindowTheFormatsAreNotAvailable) {

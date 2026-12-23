@@ -109,7 +109,9 @@ namespace curvy {
             }
             sayWarnings(result.warnings, options, err);
             if (!options.quiet) {
-                out << "exported " << options.exportPath << "\n";
+                for (const std::string& file : result.files) {
+                    out << "exported " << file << "\n";
+                }
             }
             return CliExit::ok;
         }
@@ -144,10 +146,11 @@ namespace curvy {
 
     std::string cliUsage() {
         std::string text =
-               "usage: curvyCli <document> [--node <name>] [--range a:b[:step]] [--out <path>] [--quiet]\n"
+               "usage: curvyCli <document> [--node <name>] [--artboard <name>] [--range a:b[:step]] [--out <path>] [--quiet]\n"
                "       curvyCli <document> --export <path> [--format <id>] [--option key=value ...] [--quiet]\n"
                "  <document> is a .curvy file or one of the readable formats below; --open <document> is the same\n"
                "  --node   the image output node to render (default: the one wired from the render node)\n"
+               "  --artboard  the artboard to render, by its name (default: the render node's, else the active one)\n"
                "  --range  the frames to render instead of the node's start/end/step; a single number renders one frame\n"
                "  --out    the file path instead of the node's ($F is the frame number, $F4 padded to 4 digits)\n"
                "  --export write the document in another format instead of rendering\n"
@@ -207,7 +210,7 @@ namespace curvy {
                 options.help = true;
             } else if (arg == "--quiet") {
                 options.quiet = true;
-            } else if (arg == "--node" || arg == "--range" || arg == "--out" || arg == "--open" || arg == "--export" ||
+            } else if (arg == "--node" || arg == "--artboard" || arg == "--range" || arg == "--out" || arg == "--open" || arg == "--export" ||
                        arg == "--format" || arg == "--option") {
                 if (!hasValue) {
                     error = arg + " needs a value";
@@ -216,6 +219,12 @@ namespace curvy {
                 const std::string& value = args[++i];
                 if (arg == "--node") {
                     options.nodeName = value;
+                } else if (arg == "--artboard") {
+                    if (value.empty()) {
+                        error = "--artboard needs a name";
+                        return false;
+                    }
+                    options.overrides.artboard = value;
                 } else if (arg == "--out") {
                     if (value.empty()) {
                         error = "--out needs a path";
@@ -261,9 +270,9 @@ namespace curvy {
             error = "no document given";
             return false;
         }
-        const bool renders = !options.nodeName.empty() || options.overrides.path || options.overrides.start;
+        const bool renders = !options.nodeName.empty() || options.overrides.path || options.overrides.start || options.overrides.artboard;
         if (!options.exportPath.empty() && renders) {
-            error = "--export does not go with --node, --range or --out";
+            error = "--export does not go with --node, --artboard, --range or --out";
             return false;
         }
         if (options.exportPath.empty() && (!options.exportFormat.empty() || !options.exportOptions.empty())) {

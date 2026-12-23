@@ -108,6 +108,16 @@ namespace curvy {
         return ids;
     }
 
+    NodeId artboards::named(const Network& root, const std::string& name) {
+        const std::vector<NodeId> all = idsOf(root);
+        const auto labelled = std::find_if(all.begin(), all.end(), [&](NodeId id) { return objectLabel(root.node(id)) == name; });
+        if (labelled != all.end()) {
+            return *labelled;
+        }
+        const NodeId node = root.findNode(name);
+        return isArtboard(root, node) ? node : jitnodes::invalidNodeId;
+    }
+
     Artboard artboards::read(const Network& root, NodeId id) {
         if (!isArtboard(root, id)) {
             throw std::runtime_error("no such artboard");

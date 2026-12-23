@@ -117,6 +117,7 @@ TEST(CurvyCliOptions, theCommandLineIsParsedAndMistakesAreRefused) {
                                                        {"a.curvy", "--frobnicate"}, {"a.curvy", "--out", ""},
                                                        {"a.curvy", "--open", "b.curvy"}, {"a.curvy", "--export", ""},
                                                        {"a.curvy", "--export", "a.svg", "--range", "1"}, {"a.curvy", "--format", "svg"},
+                                                       {"a.curvy", "--artboard", ""}, {"a.curvy", "--export", "a.svg", "--artboard", "Back"},
                                                        {"a.curvy", "--export", "a.svg", "--option", "precision"}};
     for (const auto& args : bad) {
         curvy::CliOptions refused;
@@ -206,6 +207,25 @@ TEST_F(CurvyCliTest, rangeAndOutOverrideTheNodeIncludingAKeyedEnd) {
     const std::size_t at = (std::size_t(15) * 40 + 8) * 4 + 1;
     EXPECT_LT(first.rgba[at], 0.1f);
     EXPECT_GT(last.rgba[at], 0.9f);
+}
+
+TEST_F(CurvyCliTest, aNamedArtboardIsRenderedAndEachOneExported) {
+    window().document().addArtboard(BLRect(100.0, 0.0, 16.0, 12.0), "Back side");
+    const std::string file = saveAnimated(false);
+    EXPECT_EQ(run({file, "--artboard", "Back side", "--range", "0", "--out", path("b.$F4.exr")}), curvy::CliExit::ok) << err_.str();
+    const jitnodes::FloatImage picture = jitnodes::ExrImage::read(path(frameName("b", 0))).toFloatImage();
+    EXPECT_EQ(picture.width, 16);
+    EXPECT_EQ(picture.height, 12);
+    EXPECT_EQ(run({file, "--artboard", "Nope", "--range", "0"}), curvy::CliExit::nothingToRender);
+    EXPECT_NE(err_.str().find("there is no artboard named \"Nope\""), std::string::npos) << err_.str();
+
+    EXPECT_EQ(run({file, "--export", path("s.svg"), "--option", "artboard=each", "--option", "fileName={artboard} of {doc}"}), curvy::CliExit::ok)
+        << err_.str();
+    EXPECT_TRUE(std::filesystem::exists(folder_ / "Artboard 1 of s.svg"));
+    EXPECT_TRUE(std::filesystem::exists(folder_ / "Back side of s.svg"));
+    EXPECT_NE(out_.str().find("Back side of s.svg"), std::string::npos) << out_.str();
+    EXPECT_EQ(run({file, "--export", path("s.pdf"), "--option", "artboards=2"}), curvy::CliExit::ok) << err_.str();
+    EXPECT_NE(fileText(folder_ / "s.pdf").find("[0 0 16 12]"), std::string::npos);
 }
 
 TEST_F(CurvyCliTest, aDocumentWithoutAnOutputNodeRendersBesideItsFile) {

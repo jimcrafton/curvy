@@ -71,7 +71,18 @@ namespace {
             return result;
         }
 
+        std::vector<std::string> parts(const SketchDocument&, const FormatOptions&) const override { return partNames; }
+        IoResult writeParts(const SketchDocument&, const FormatOptions&, std::vector<std::string>& out, TaskProgress&) override {
+            for (const std::string& name : partNames) {
+                out.push_back("PART:" + name);
+            }
+            IoResult result;
+            result.ok = true;
+            return result;
+        }
+
         FormatOptions seen;
+        std::vector<std::string> partNames;   // not empty: an export makes these files
         bool failWriting = false;
         bool throwWhileWriting = false;
         bool cancelWhileWriting = false;
@@ -84,6 +95,7 @@ namespace {
                 FormatOption{"scale", "Scale", "A factor.", 1.0, {}},
                 FormatOption{"structure", "Structure", "How groups are kept.", std::string("layers"), {"layers", "flat"}},
                 FormatOption{"pages", "Pages", "Which pages.", std::vector<int>(), {}},
+                FormatOption{"fileName", "File names", "The parts' names.", std::string("{doc}-{artboard}"), {}},
             };
         }
 
@@ -302,6 +314,39 @@ TEST_F(FileFormats, AFailedOrCancelledExportLeavesTheOldFile) {
     EXPECT_TRUE(result.cancelled);
     EXPECT_EQ("old", readFile("out.fake"));
     EXPECT_EQ(1u, filesInFolder()) << "no temporary file is left behind";
+}
+
+TEST_F(FileFormats, AnExportOfSeveralFilesNamesThemByTheTemplate) {
+    EXPECT_EQ(std::vector<std::string>{pathOf("out.fake")}, registry_.exportPaths(doc_, pathOf("out.fake"), FormatOptions()));
+    const auto names = [this](const FormatOptions& options) {
+        std::vector<std::string> found;
+        for (const std::string& path : registry_.exportPaths(doc_, pathOf("out.fake"), options)) {
+            found.push_back(std::filesystem::u8path(path).filename().u8string());
+        }
+        return found;
+    };
+    fake_->partNames = {"Front", "a/b: c?", "front", "Größe."};
+    EXPECT_EQ((std::vector<std::string>{"out-Front.fake", "out-a_b_ c_.fake", "out-front-2.fake", "out-Größe.fake"}), names(FormatOptions()));
+    FormatOptions plain;
+    plain.set("fileName", std::string("{artboard}"));
+    fake_->partNames = {"...", "{doc}"};
+    EXPECT_EQ((std::vector<std::string>{"artboard.fake", "{doc}.fake"}), names(plain)) << "a name is not a template";
+
+    fake_->partNames = {"Front", "Back"};
+    const IoResult result = registry_.exportFile(doc_, pathOf("out.fake"), FormatOptions(), progress_);
+    ASSERT_TRUE(result.ok) << result.problem;
+    EXPECT_EQ((std::vector<std::string>{pathOf("out-Front.fake"), pathOf("out-Back.fake")}), result.files);
+    EXPECT_EQ("PART:Back", readFile("out-Back.fake"));
+    EXPECT_EQ(2u, filesInFolder()) << "no out.fake and no temporary file";
+}
+
+TEST_F(FileFormats, AFileThatCannotBeReplacedStopsAnExportOfSeveralAndLeavesNoTemporaryFile) {
+    std::filesystem::create_directories(std::filesystem::u8path(pathOf("out-Back.fake")) / "inside");
+    fake_->partNames = {"Front", "Back"};
+    const IoResult result = registry_.exportFile(doc_, pathOf("out.fake"), FormatOptions(), progress_);
+    EXPECT_FALSE(result.ok);
+    EXPECT_EQ("\"out-Back.fake\" could not be written", result.problem);
+    EXPECT_EQ(2u, filesInFolder()) << "out-Front.fake and the folder";
 }
 
 TEST_F(FileFormats, AnExportIntoAFolderThatIsMissingFailsCleanly) {

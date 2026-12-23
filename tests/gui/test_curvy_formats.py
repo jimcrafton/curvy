@@ -137,7 +137,7 @@ class ImportPdf(FormatsCase):
         self.assertEqual("3", self.app.prop("pagesCountLabel", "text"))
         self.app.key_raw("enter")
         self.app.wait_until(lambda: self.hint_keys().startswith("Opened three.pdf"), "the PDF to open", timeout=30)
-        self.assertEqual("Opened three.pdf with 1 warning: see the log", self.hint_keys())
+        self.assertEqual("Opened three.pdf", self.hint_keys(), "every page is an artboard: nothing to warn about")
         self.assertEqual("curvy - three *", window_title())
 
     def test_cancel_in_the_page_dialog_keeps_the_open_document(self):
@@ -199,6 +199,34 @@ class ExportSvg(FormatsCase):
         self.assertEqual("inkscapeLayers", self.doc_name(), "an export does not rename the document")
         self.assertTrue(window_title().endswith("*"), "nor save it")
 
+    def test_each_page_of_a_pdf_is_exported_as_its_own_svg(self):
+        self.new_a4()
+        path = os.path.join(self._dir.name, "two.pdf")
+        with open(path, "w", newline="\n") as f:
+            f.write("%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+                    "2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 100 100] >> endobj\n"
+                    "3 0 obj << /Type /Page /Parent 2 0 R >> endobj\n4 0 obj << /Type /Page /Parent 2 0 R >> endobj\n"
+                    "trailer << /Root 1 0 R >>\n")
+        self.document_ring("i", "f")
+        self.type_path(path)
+        self.app.wait_until(lambda: self.present("pagesImportButton") and window_title() == "Import PDF Pages", "the page dialog", timeout=30)
+        self.app.wait_idle()
+        time.sleep(0.5)
+        self.app.key_raw("enter")
+        self.app.wait_until(lambda: self.hint_keys() == "Opened two.pdf", "the PDF to open", timeout=30)
+        self.app.wait_idle()
+        self.open_options(os.path.join(self._dir.name, "card.svg"))
+        self.app.click("option_artboard", settle=False)
+        time.sleep(0.5)
+        self.app.key_raw("down")
+        self.app.key_raw("enter")
+        time.sleep(0.5)
+        self.app.click("ok", settle=False)
+        self.app.wait_until(lambda: self.hint_keys().startswith("Exported 2 files"), "both files", timeout=30)
+        for name in ("card-Page 1.svg", "card-Page 2.svg"):
+            self.assertTrue(os.path.exists(os.path.join(self._dir.name, name)), name)
+        self.assertFalse(os.path.exists(os.path.join(self._dir.name, "card.svg")))
+
     def test_the_dialog_remembers_the_options_for_the_next_export(self):
         self.open_svg("chinesePaintings.svg")
         first = os.path.join(self._dir.name, "first.svg")
@@ -237,7 +265,7 @@ class OptionsDialog(FormatsCase):
         self.new_a4()
         out = os.path.join(self._dir.name, "never.svg")
         self.open_options(out)
-        for key in ("frame", "structure", "effects", "metadata", "includeLocation", "precision"):
+        for key in ("frame", "artboard", "fileName", "structure", "effects", "metadata", "includeLocation", "precision"):
             self.assertTrue(self.present("option_" + key), key)
         self.assertEqual("SVG options", self.app.prop("dialogTitle", "text"))
         self.assertEqual("never.svg", self.app.prop("target", "text"))

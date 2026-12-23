@@ -442,7 +442,8 @@ scripting layer never includes `ui`. How the wrapper works and what to change wh
   takes it on the UI thread with `SketchDocument::adoptImport`. `placeFile` (IO-9) uses `io/drawingimport.h`: `readDrawing` reads the same
   way and copies the scratch document's layers on the worker, `placeDrawing` pastes them into the open document as one undo step. Scripts
   (`doc.import_file`, `doc.place`, `doc.export_file`) and `curvyCli --export` use the same functions on the main thread (IO-3). `exportFile` writes inside `runLocked` on the worker, after the export
-  options dialog (`ui/dialogs/exportoptionsdialog.h`) built from the format's `FormatOption`s.
+  options dialog (`ui/dialogs/exportoptionsdialog.h`) built from the format's `FormatOption`s. An export may make several files (EX-23, an SVG
+  per artboard): `Exporter::parts` / `writeParts`, named by `FormatRegistry::exportPaths`; `askReplaceFiles` asks about those that exist.
 - Document metadata (DG-34, `document/documentmetadata.h`): `SketchDocument::metadata()`, setup beside the graph, written into the file's
   `meta` (empty fields left out; the reader drops what it cannot use). Each edit is one undo step through `editMetadata`, which never touches
   `created` / `modified`: `SketchDocument::save` (hiding `newui::Document::save`) stamps those in `writeToFile`, so a `saveCopy` (autosave)
@@ -483,10 +484,10 @@ scripting layer never includes `ui`. How the wrapper works and what to change wh
 - Palettes import from `.ase` and `.aco` (`swatchimport.h`); a trace image is placed from PNG, JPEG, BMP or QOI.
 - Frames render to EXR or PNG through the `imageOut` node and `RenderJob`, from the editor or headless with `curvyCli`
   (`render-output.md`, `curvy-cli.md`).
-- PDF and Illustrator files are read by `PdfFormat` (`src/io/pdf/`), one layer per page, side by side (`file-formats.md`). For a file of
+- PDF and Illustrator files are read by `PdfFormat` (`src/io/pdf/`), an artboard and a layer per page, side by side (`file-formats.md`). For a file of
   several pages `DocumentsController::choosePages` counts them on the worker, then asks which to read (`askPages`, the page dialog) before
   the import or place task starts.
-- PDF is written by the same `PdfFormat` (`pdfwriter.cpp`) from the page as drawn at a frame, like SVG (`file-formats.md`).
+- PDF is written by the same `PdfFormat` (`pdfwriter.cpp`), a page per artboard as drawn at a frame (`file-formats.md`).
 - Image and EPS export are planned commands only; the v1 code for EPS is in `attic/v1-io` and is not built.
 
 ## 11. Services

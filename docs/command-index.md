@@ -36,11 +36,11 @@ disabled). A dimmed command is registered as a disabled `planned` entry, so the 
 | `new.a4` | New document, A4 (595 x 842) | New ring 2 | wired |
 | `new.fullhd` | New document, Full HD (1920 x 1080) | New ring 3 | wired |
 | `new.square` | New document, Square 1080 | New ring 4 | wired |
-| `file.importPdf` | `file.import` with the open dialog listing PDF / Illustrator files only: a new document, one layer per page, side by side; a file of several pages opens the page dialog first (as do `file.open`, `file.import` and `file.place`) | Import ring F | wired |
+| `file.importPdf` | `file.import` with the open dialog listing PDF / Illustrator files only: a new document, an artboard and a layer per page, side by side; a file of several pages opens the page dialog first (as do `file.open`, `file.import` and `file.place`) | Import ring F | wired |
 | `file.placeImage` | Place a picture | Import ring P | dimmed |
 | `file.traceImage` | Trace a picture | Import ring T | dimmed |
 | `file.exportImage` | Export image | Export ring I | dimmed (port from `tmp/`) |
-| `file.exportPdf` | Export PDF: `file.export` with the save dialog on PDF, then the options dialog | Export ring P | wired |
+| `file.exportPdf` | Export PDF, a page per artboard: `file.export` with the save dialog on PDF, then the options dialog | Export ring P | wired |
 | `file.exportEps` | Export EPS | Export ring E | dimmed |
 | `file.exportArtboards` | Export artboards | Export ring A; Artboard ring E | dimmed |
 | `file.renderOutput` | Render output to disk: the frames of the document's image output node (made beside the saved document, or where a save dialog says, when there is none), from a copy of the graph, queued on the TaskCenter so the document stays free; the outcome goes to the message log (see `docs/render-output.md`, `docs/task-center.md`); the Node panel's Render frames to disk button does the same for the output node it shows | Export ring R | wired |

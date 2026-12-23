@@ -12,9 +12,9 @@ Source: `src/io/pdf/` (`pdfobjects` the file's syntax, filters and encryption; `
 the pages and the mapping to the document). Reached through Open, `file.import`, `file.importPdf`, `file.place`, `doc.import_file`,
 `doc.place` and `curvyCli`. An `.ai` file must be saved with "Create PDF Compatible File".
 
-- **Pages:** one layer per page, "Page N" with N its number in the file, side by side with a 40 pt gap, tops level (`docs/io-plan.md` section 7,
-  decision 7). The document's page is the size of the first page read (crop or media box, and `/Rotate`). The canvas and the renders clip to it, so
-  the pages beside the first are seen only when the page is made wider (Document setup); a warning says so. They become artboards with EX-03.
+- **Pages:** an artboard and a layer per page, both "Page N" with N its number in the file, side by side with a 40 pt gap, tops level
+  (`docs/io-plan.md` section 7, decision 7). An artboard has its page's size (crop or media box, and `/Rotate`), a white background and no bleed (a
+  trim box is not read). The first page read is the active artboard.
 - **Choosing pages:** Open, Import and Place ask first when the file has more than one page (`Resources/pdfpagesdialog.newui`, mockup
   `docs/mockups/pdfpagesdialog.html`): all pages, the first N, or a list such as `1,5,10` or `2-4,9`. Python gives the `pages` option instead
   (`doc.import_file(path, pages=[1, 3])`). The CLI reads every page: its `--option` belongs to the export. At most 500 are read.
@@ -42,14 +42,15 @@ empty, one of 10 pages with some thousands of drawn strokes, about 4 s to read a
 Source: `src/io/pdf/pdfwriter.cpp`. Reached through `file.export`, `file.exportPdf` (Export ring P), `doc.export_file` and
 `curvyCli --export`. `.ai` is not written (`FormatInfo::writeExtensions`).
 
-- **Page:** PDF 1.4, one page of the document page's size, as drawn at one frame. Shapes wholly outside it are left out, with a warning.
+- **Pages:** PDF 1.4, one page per artboard in page order, as drawn at one frame. A page has its artboard's size; a bleed is added around it, and
+  the trim box is then the artboard. A shape is written on every page it reaches; shapes on no artboard are left out, with a warning.
 - **Drawing:** each shape is a path with its fill, even-odd rule and stroke, in RGB (v2 keeps every colour as RGB). Alphas are graphics states;
   each layer, group or object with an opacity or blend mode is a transparency group, nested as the objects are. Hidden objects are left out.
 - **Splats:** a picture with a soft mask over the shapes, two pixels to the point and at most 4096 pixels a side, with a warning. Additive
   splats are added to each other in it, but laid over the shapes as a normal picture.
 - **Metadata:** title, authors, description, keywords and dates in the document information, and those plus copyright, licence and
   (only when asked) the location as XMP. Custom fields are not written.
-- **Options:** `frame` (-1: the current one), `effects` (`image` / `omit`), `pageColor`, `metadata`, `includeLocation`. White and see-through
+- **Options:** `frame` (-1: the current one), `artboards` (their numbers in page order, `1,3-5`; empty: all), `effects` (`image` / `omit`), `pageColor`, `metadata`, `includeLocation`. White and see-through
   page colours are never written.
 - **Not written:** object and layer names (no optional content), live text, colour profiles, PDF/A or PDF/X conformance.
 

@@ -214,7 +214,7 @@ syntax, the v1 mapping and v1's readers of its own data-* attributes) and `docum
   rights, cc:license as a resource when it is a link, dc:date = created). With `includeLocation` it adds `dc:coverage` (the place name)
   and a W3C `geo:Point` (lat, long, alt). The importer now reads both back. Custom fields are not written: Dublin Core has no place for them.
 - width / height are in the page's unit, using CSS units (`px` is 0.75 pt; meters write as `mm`, feet as `in`). viewBox is the page (since
-  EX-20 the active artboard's rectangle, so it may start away from 0, 0; the PDF writer takes the same one) in points, so a user unit is a point. Coordinates have `precision` decimals (0 to 8, default 3). A matrix's linear part keeps at least 6.
+  EX-20 the active artboard's rectangle, so it may start away from 0, 0; since EX-23 with its bleed, or a file per artboard) in points, so a user unit is a point. Coordinates have `precision` decimals (0 to 8, default 3). A matrix's linear part keeps at least 6.
 - `frame` is an int, -1 for the current frame (an option's default cannot depend on the document).
 - From the attic: `num`, `escape` and `pathData` became `svg::formatNumber`, `escapeXml` and `pathText` in `svgsyntax`, and were
   deleted there. The CSS blend names moved to `svg::cssBlendModes()`, shared with the reader. The rest of the v1 writer (gradients,
@@ -363,7 +363,7 @@ at a time), `doc.place(path, **options)`, `doc.export_file(path, format=None, **
 
 - **FF-09** PDF / Illustrator read (IO-5): **built 2026-12-21** (`src/io/pdf/`, `tests/test_pdf.cpp`; what it reads is in
   `docs/file-formats.md`).
-  - Several pages: decision 7 in section 7 (the page dialog, a layer per page, side by side). `FormatRegistry::hasPages` / `pageCount`
+  - Several pages: decision 7 in section 7 (the page dialog, an artboard and a layer per page, side by side). `FormatRegistry::hasPages` / `pageCount`
     (`Importer::pageCount`) count the pages on the worker; `DocumentsController::choosePages` then asks through `askPages`
     (`ui/dialogs/pdfpagesdialog.h`), for Open, Import and Place alike. The file is parsed twice, once to count and once to read.
   - It follows the thread rules in section 3; the font and object caches live in the per-call reader.
@@ -376,7 +376,7 @@ at a time), `doc.place(path, **options)`, `doc.export_file(path, format=None, **
   `docs/file-formats.md`). `file.exportPdf` is wired.
   - `PdfFormat` reads `.pdf` and `.ai` but writes `.pdf` only: `FormatInfo::writeExtensions`, used by `writerFor` and the export filters.
   - Colours are RGB, as v2 keeps no others; v1's gradients, patterns, dashes and clips have nothing to write yet.
-  - One page until EX-03 (artboards). v1's `pdfexport` is deleted from the attic.
+  - A page per artboard since EX-23 (`docs/artboards-plan.md`). v1's `pdfexport` is deleted from the attic.
 - **FF-11** EPS write (IO-7): writers read the locked document (section 3) through IO-2's export path. An EPS
   *reader* is not planned; if one is added, the same rules apply. **FF-12** retire `attic/v1-io` (IO-8).
 - SVG on the clipboard (ED-03's second format, for pasting into other programs), animated SVG / Lottie, the PNG / EXR writers as
@@ -402,9 +402,9 @@ PDF / EPS. IO-4a comes before the editor so there is something to open; MD-1 bef
 6. **Export defaults:** the current frame, structure `layers`, effects as images, metadata on, location off. Recommended: as listed.
 7. **Multi-page PDFs (FF-09): as v1 (EX-16).** Decided 2026-12-21 (owner), in place of the stacked, hidden layers first built. The page
    dialog is ported (all pages / the first N / a list). Each chosen page becomes a layer "Page N", N its number in the file, and they are
-   placed side by side with a 40 pt gap, as v1's artboards were. The document page takes the first page's size (the first one chosen). When
-   EX-03 (artboards) is built, these layers become artboards. Until then the canvas and the renders clip to the document page, so the pages
-   beside the first are in the document but not seen unless the page is made wider; the import says so in a warning.
+   placed side by side with a 40 pt gap, as v1's artboards were. Since EX-23
+   (2026-12-22) each page is also an artboard "Page N" of its size, the first one active; the artwork stays in the layers. The warning about
+   pages outside the document's page is gone.
 
 ## 8. Tracker
 

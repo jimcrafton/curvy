@@ -103,6 +103,7 @@ namespace curvy {
                 pageColor_ = options.get<bool>("pageColor", true);
                 metadata_ = options.get<bool>("metadata", true);
                 location_ = options.get<bool>("includeLocation", false);
+                chosen_ = options.get<std::vector<int>>("artboards", {});
             }
 
             IoResult write(std::string& out) {
@@ -112,31 +113,39 @@ namespace curvy {
                     frame = std::llround(document_.network().time() * document_.frameRate());
                 }
                 PageCopy copy(document_);
-                const CookedPage page = copy.cookAt(frame);
+                const CookedPage cooked = copy.cookAt(frame);
                 progress_.check();
-                page_ = page.artboard;
+
+                IoResult result;
+                std::vector<Artboard> written;
+                for (const int number : chosen_) {
+                    if (number < 1 || std::size_t(number) > cooked.artboards.size()) {
+                        const std::size_t count = cooked.artboards.size();
+                        result.problem = "there is no artboard " + std::to_string(number) + " (the document has " + std::to_string(count) +
+                                         (count == 1 ? " artboard)" : " artboards)");
+                        return result;
+                    }
+                    written.push_back(cooked.artboards[std::size_t(number) - 1]);
+                }
+                if (written.empty()) {
+                    written = cooked.artboards;
+                }
 
                 const int catalog = reserve();
                 const int pages = reserve();
                 resources_ = reserve();
-
-                const BLRect& box = page_.rect;
-                std::string content = "1 0 0 -1 " + num(-box.x) + " " + num(box.y + box.h) + " cm\n4 M\n";   // 4: Blend2D's miter limit
-                if (pageColor_) {
-                    writePageColor(content);
+                if (cooked.geometry) {
+                    collectShapes(*cooked.geometry, cooked.effects, cooked.artboards);
                 }
-                if (page.geometry) {
-                    collectShapes(*page.geometry, page.effects);
-                    writeRange(0, shapes_.size(), 0, content);
-                    writeSplats(*page.geometry, content);
-                }
-                progress_.check();
 
-                const int stream = addStream("", content);
-                const int sheet = add("<< /Type /Page /Parent " + reference(pages) + " /MediaBox [0 0 " + num(box.w) + " " + num(box.h) +
-                                      "] /Resources " + reference(resources_) + " /Contents " + reference(stream) +
-                                      " /Group << /S /Transparency /CS /DeviceRGB >> >>");
-                set(pages, "<< /Type /Pages /Kids [" + reference(sheet) + "] /Count 1 >>");
+                std::string kids;
+                for (std::size_t i = 0; i < written.size(); ++i) {
+                    progress_.check();
+                    progressStart_ = 0.5f + 0.4f * float(i) / float(written.size());
+                    progressShare_ = 0.4f / float(written.size());
+                    kids += (kids.empty() ? "" : " ") + reference(writePage(written[i], cooked.geometry.get(), pages));
+                }
+                set(pages, "<< /Type /Pages /Kids [" + kids + "] /Count " + std::to_string(written.size()) + " >>");
                 std::string resources = "<<";
                 resources += states_.empty() ? "" : " /ExtGState << " + states_ + ">>";
                 resources += xobjects_.empty() ? "" : " /XObject << " + xobjects_ + ">>";
@@ -151,10 +160,10 @@ namespace curvy {
                 set(catalog, root + " >>");
                 std::string file = fileText(catalog, info);
 
-                IoResult result;
                 result.ok = true;
                 if (outside_ > 0) {
-                    result.warnings.push_back(std::to_string(outside_) + (outside_ == 1 ? " shape" : " shapes") + " outside the page left out");
+                    result.warnings.push_back(std::to_string(outside_) + (outside_ == 1 ? " shape" : " shapes") +
+                                              (cooked.artboards.size() == 1 ? " outside the page left out" : " outside every artboard left out"));
                 }
                 if (splatsWritten_) {
                     result.warnings.push_back("splats drawn into a picture");
@@ -179,6 +188,40 @@ namespace curvy {
                 double width = 0.0;
                 std::vector<Effect> effects;   // of the objects it lies in, outermost first
             };
+
+            // One artboard's page object, its bleed included; the trim box is then the artboard itself.
+            int writePage(const Artboard& artboard, const jitnodes::Geometry* geometry, int pages) {
+                page_ = artboard;
+                const BLRect box = page_.withBleed();
+                std::string content = "1 0 0 -1 " + num(-box.x) + " " + num(box.y + box.h) + " cm\n4 M\n";   // 4: Blend2D's miter limit
+                if (pageColor_) {
+                    writePageColor(content);
+                }
+                if (geometry != nullptr) {
+                    onPage_.clear();
+                    for (const Shape& shape : shapes_) {
+                        if (touches(shape.box, box)) {
+                            onPage_.push_back(&shape);
+                        }
+                    }
+                    written_ = 0;
+                    writeRange(0, onPage_.size(), 0, content);
+                    writeSplats(*geometry, content);
+                }
+                const std::string whole = "[0 0 " + num(box.w) + " " + num(box.h) + "]";
+                std::string boxes = " /MediaBox " + whole;
+                if (page_.bleed > 0.0) {
+                    boxes += " /BleedBox " + whole + " /TrimBox [" + num(page_.bleed) + " " + num(page_.bleed) + " " + num(page_.bleed + page_.rect.w) + " " +
+                             num(page_.bleed + page_.rect.h) + "]";
+                }
+                const int stream = addStream("", content);
+                return add("<< /Type /Page /Parent " + reference(pages) + boxes + " /Resources " + reference(resources_) + " /Contents " +
+                           reference(stream) + " /Group << /S /Transparency /CS /DeviceRGB >> >>");
+            }
+
+            static bool touches(const BLBox& box, const BLRect& sheet) {
+                return box.x1 >= sheet.x && box.x0 <= sheet.x + sheet.w && box.y1 >= sheet.y && box.y0 <= sheet.y + sheet.h;
+            }
 
             // ---- objects
 
@@ -216,7 +259,7 @@ namespace curvy {
 
             // ---- shapes, drawn as ArtworkPainter::paint draws them
 
-            void collectShapes(const jitnodes::Geometry& geo, const ArtworkPainter::EffectMap& effects) {
+            void collectShapes(const jitnodes::Geometry& geo, const ArtworkPainter::EffectMap& effects, const std::vector<Artboard>& artboards) {
                 if (geo.primitiveCount() == 0 || !geo.hasPointAttrib("x")) {
                     return;
                 }
@@ -256,8 +299,7 @@ namespace curvy {
                         continue;
                     }
                     shape.box = grown(shape.box, shape.width * 2.0);   // as far as a miter reaches
-                    const BLRect& sheet = page_.rect;
-                    if (shape.box.x1 < sheet.x || shape.box.x0 > sheet.x + sheet.w || shape.box.y1 < sheet.y || shape.box.y0 > sheet.y + sheet.h) {
+                    if (std::none_of(artboards.begin(), artboards.end(), [&](const Artboard& one) { return touches(shape.box, one.withBleed()); })) {
                         ++outside_;
                         continue;
                     }
@@ -278,20 +320,20 @@ namespace curvy {
             void writeRange(std::size_t first, std::size_t last, std::size_t depth, std::string& text) {
                 std::size_t s = first;
                 while (s < last) {
-                    if (shapes_[s].effects.size() <= depth) {
-                        writeShape(shapes_[s], text);
+                    if (onPage_[s]->effects.size() <= depth) {
+                        writeShape(*onPage_[s], text);
                         ++s;
                         if (++written_ % 256 == 0) {
                             progress_.check();
-                            progress_.set(0.5f + 0.4f * float(written_) / float(shapes_.size()));
+                            progress_.set(progressStart_ + progressShare_ * float(written_) / float(onPage_.size()));
                         }
                         continue;
                     }
-                    const Effect effect = shapes_[s].effects[depth];
-                    BLBox box = shapes_[s].box;
+                    const Effect effect = onPage_[s]->effects[depth];
+                    BLBox box = onPage_[s]->box;
                     std::size_t end = s;
-                    while (end < last && shapes_[end].effects.size() > depth && shapes_[end].effects[depth].uid == effect.uid) {
-                        const BLBox& one = shapes_[end].box;
+                    while (end < last && onPage_[end]->effects.size() > depth && onPage_[end]->effects[depth].uid == effect.uid) {
+                        const BLBox& one = onPage_[end]->box;
                         box = BLBox((std::min)(box.x0, one.x0), (std::min)(box.y0, one.y0), (std::max)(box.x1, one.x1), (std::max)(box.y1, one.y1));
                         ++end;
                     }
@@ -394,7 +436,7 @@ namespace curvy {
                     return;   // see-through or white, as paper is
                 }
                 Shape sheet;
-                sheet.path.add_rect(page_.rect);
+                sheet.path.add_rect(page_.withBleed());
                 sheet.filled = true;
                 const float color[4] = {page.r, page.g, page.b, page.a};
                 for (int c = 0; c < 4; ++c) {
@@ -407,13 +449,13 @@ namespace curvy {
                 if (!ArtworkPainter::hasSplats(geo)) {
                     return;
                 }
-                splatsLeftOut_ = true;
                 if (!splatsAsImage_) {
+                    splatsLeftOut_ = true;
                     return;
                 }
                 progress_.check();
                 // Two pixels to the point, at most 4096 pixels a side, as the SVG writer draws them.
-                const BLRect& box = page_.rect;
+                const BLRect box = page_.withBleed();
                 const double scale = (std::min)(2.0, 4096.0 / (std::max)({box.w, box.h, 1.0}));
                 const int w = (std::max)(1, int(std::ceil(box.w * scale)));
                 const int h = (std::max)(1, int(std::ceil(box.h * scale)));
@@ -426,6 +468,7 @@ namespace curvy {
                 }
                 BLImageData data;
                 if (image.get_data(&data) != BL_SUCCESS) {
+                    splatsLeftOut_ = true;
                     return;
                 }
                 std::string colors;
@@ -443,12 +486,14 @@ namespace curvy {
                         alphas += char(alpha);
                     }
                 }
+                if (alphas.find_first_not_of('\0') == std::string::npos) {
+                    return;   // none on this page
+                }
                 const std::string size = "/Type /XObject /Subtype /Image /Width " + std::to_string(w) + " /Height " + std::to_string(h) + " /BitsPerComponent 8";
                 const int mask = addStream(size + " /ColorSpace /DeviceGray", alphas);
                 const int picture = addStream(size + " /ColorSpace /DeviceRGB /SMask " + reference(mask), colors);
                 // A picture fills the unit square with its top at y = 1.
                 text += "q\n" + num(box.w) + " 0 0 " + num(-box.h) + " " + num(box.x) + " " + num(box.y + box.h) + " cm\n/" + addXObject(picture) + " Do\nQ\n";
-                splatsLeftOut_ = false;
                 splatsWritten_ = true;
             }
 
@@ -565,9 +610,13 @@ namespace curvy {
             bool pageColor_ = true;
             bool metadata_ = true;
             bool location_ = false;
+            std::vector<int> chosen_;            // the artboards to write, from 1; empty: all
 
-            Artboard page_;
-            std::vector<Shape> shapes_;
+            Artboard page_;                      // the one being written
+            std::vector<Shape> shapes_;          // of every artboard
+            std::vector<const Shape*> onPage_;   // those of page_, in drawing order
+            float progressStart_ = 0.5f;
+            float progressShare_ = 0.4f;
             std::vector<std::string> objects_;   // by number, from 1
             int resources_ = 0;                  // one dictionary for the page and every form
             std::string states_;
@@ -585,9 +634,10 @@ namespace curvy {
     std::vector<FormatOption> PdfFormat::exportOptions() const {
         return {
             {"frame", "Frame", "The frame to write, -1 for the current one.", OptionValue(-1), {}},
+            {"artboards", "Artboards", "The artboards to write, a page each, such as 1,3-5 (by page order). Empty: every artboard.", std::vector<int>(), {}, {}},
             {"effects", "Splats", "image: splats drawn into a picture over the shapes; omit: left out.", OptionValue(std::string("image")),
              {"image", "omit"}, {"Draw splats as a picture", "Leave splats out"}},
-            {"pageColor", "Page colour", "Fill the page with the document's page colour, unless that is white or see-through.", OptionValue(true), {}},
+            {"pageColor", "Page colour", "Fill each page with its artboard's background, unless that is white or see-through.", OptionValue(true), {}},
             {"metadata", "Metadata", "Write the title, authors, description, keywords, rights and dates.", OptionValue(true), {}},
             {"includeLocation", "Include location", "Write the document's location with the metadata.", OptionValue(false), {}},
         };

@@ -37,10 +37,11 @@ EXR files are written with tinyexr, vendored in jitnodes (`3rdparty/jitnodes/3rd
   attributes..." (row `graphRenderRow`, from `docs/mockups/graphView.html`). It renders that node (`NodePanel::onRenderOutput` ->
   `DocumentsController::renderOutput(node)`), the same way as `file.renderOutput`. Hidden for other nodes, for one inside a layer or group,
   and in the library graph.
-- `RenderOverrides` (path, start, end, step) passed to `RenderJob` replace the node's settings on the copy only; an override beats an
-  expression or keys on that parameter. `RenderJob::defaultPath(file)` is `render/<name>.$F4.exr` beside the file.
-- Headless: `curvyCli doc.curvy [--node n] [--range a:b[:step]] [--out path]` (see `docs/curvy-cli.md`).
-- Python: `doc.output_node`, `doc.ensure_output_node(path)`, `doc.render_output(node=None, *, path, start, end, step)` (see
+- `RenderOverrides` (path, start, end, step, artboard) passed to `RenderJob` replace the node's settings on the copy only; an override beats an
+  expression or keys on that parameter. `artboard` is an artboard's label or node name and sets the render node's `artboard`; one that is not
+  there throws. `RenderJob::defaultPath(file)` is `render/<name>.$F4.exr` beside the file.
+- Headless: `curvyCli doc.curvy [--node n] [--artboard name] [--range a:b[:step]] [--out path]` (see `docs/curvy-cli.md`).
+- Python: `doc.output_node`, `doc.ensure_output_node(path)`, `doc.render_output(node=None, *, path, start, end, step, artboard)` (see
   `docs/py-curvy-module.md`).
 
 ## Tests

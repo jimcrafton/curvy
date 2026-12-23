@@ -66,6 +66,12 @@ namespace curvy {
         if (artboards::isArtboard(*network_, artboard_)) {
             page.artboard = artboards::read(*network_, artboard_);
         }
+        for (const jitnodes::NodeId id : artboards::idsOf(*network_)) {
+            page.artboards.push_back(artboards::read(*network_, id));
+        }
+        if (page.artboards.empty()) {
+            page.artboards.push_back(page.artboard);
+        }
         page.geometry = pageGeometryOf(*network_);
         page.effects = ArtworkPainter::effectsOf(*network_);
         return page;

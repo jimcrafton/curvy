@@ -45,7 +45,11 @@ class Recovery(CurvyCase):
             self.fail("timed out waiting for %s; the hint bar says %r" % (what, self.hint_keys()))
 
     def answer(self, key):
-        self.app.wait_until(lambda: foreground_title() == QUESTION, "the recovery question")
+        try:
+            self.app.wait_until(lambda: foreground_title() == QUESTION, "the recovery question")
+        except newui_guitest.GuiTestError:
+            asked = ctypes.windll.user32.FindWindowW(None, QUESTION) != 0
+            self.fail("the recovery question is not in front: %r is; the question %s" % (foreground_title(), "is open behind it" if asked else "was not asked"))
         self.app.key_raw(key)
         self.app.wait_until(lambda: foreground_title() != QUESTION, "the question to close")
         self.app.wait_idle()

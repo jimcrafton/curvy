@@ -144,8 +144,9 @@ namespace curvy {
                          return result.warnings;
                      }, py::arg("path"), py::arg("format") = "",
                      "Writes the document in another format, which `format` (an id) or the path's extension picks. Other keywords are the format's "
-                     "options, e.g. doc.export_file('a.svg', precision=1, metadata=False). Returns the warnings, a list of str. The document, its own "
-                     "file and its unsaved state stay as they are. RuntimeError for an unknown format or option, or when it cannot be written.");
+                     "options, e.g. doc.export_file('a.svg', precision=1, metadata=False). A PDF gets a page per artboard, or those of "
+                     "artboards=[1, 3]; an SVG the active artboard, or with artboard='each' a file per artboard, named by fileName. "
+                     "Returns the warnings, a list of str. The document, its own file and its unsaved state stay as they are. RuntimeError for an unknown format or option, or when it cannot be written.");
         }
 
     }

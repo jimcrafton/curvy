@@ -123,9 +123,10 @@ TEST_F(DocumentsControllerTest, aFileOfSeveralPagesAsksWhichToOpenOrPlace) {
 
     goOn = true;
     runUntilIdle([this, &pdf]() { controller().importFile(pdf.u8string()); });
-    EXPECT_EQ(said(), "Opened " + name + " with 1 warning: see the log");
+    EXPECT_EQ(said(), "Opened " + name);
     EXPECT_EQ(layerNames(), std::vector<std::string>({"Page_2", "Page_3"}));
     EXPECT_FLOAT_EQ(window().document().pageWidth(), 90.0f);
+    EXPECT_EQ(window().document().artboards().size(), 2u);
 
     answer = {1};
     runUntilIdle([this, &pdf]() { controller().placeFile(pdf.u8string(), BLPoint(20.0, 20.0)); });
@@ -134,6 +135,44 @@ TEST_F(DocumentsControllerTest, aFileOfSeveralPagesAsksWhichToOpenOrPlace) {
     EXPECT_EQ(asked.size(), 3u);
     asking.disconnect();
     std::filesystem::remove(pdf);
+}
+
+TEST_F(DocumentsControllerTest, anExportOfEachArtboardAsksBeforeItReplacesFiles) {
+    const std::filesystem::path folder = curvytest::tempFile("curvyExportEach");
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder);
+    window().newDocument("Each", 60.0f, 40.0f);
+    window().document().addArtboard(BLRect(100.0, 0.0, 30.0, 20.0), "Back");
+    std::vector<std::string> asked;
+    bool replace = false;
+    newui::Connection asking = controller().askReplaceFiles.add([&](curvy::DocumentsController&, const std::string& question, bool& answer) {
+        asked.push_back(question);
+        answer = replace;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
+    curvy::FormatOptions options;
+    options.set("artboard", std::string("each"));
+    const std::string target = (folder / "card.svg").u8string();
+    const auto exportIt = [&]() { runUntilIdle([&]() { controller().exportFile(target, options); }); };
+
+    exportIt();
+    EXPECT_TRUE(asked.empty()) << "nothing to replace";
+    EXPECT_EQ(said(), "Exported 2 files, card-Artboard 1.svg the first");
+    const std::filesystem::path back = folder / "card-Back.svg";
+    ASSERT_TRUE(std::filesystem::exists(back));
+    EXPECT_FALSE(std::filesystem::exists(folder / "card.svg"));
+
+    std::ofstream(back, std::ios::trunc) << "mine";
+    exportIt();
+    EXPECT_EQ(asked, std::vector<std::string>({"2 of the 2 files already exist (card-Artboard 1.svg and card-Back.svg). Replace them?"}));
+    EXPECT_EQ(said(), "Export cancelled");
+    EXPECT_EQ(std::filesystem::file_size(back), 4u);
+
+    replace = true;
+    exportIt();
+    EXPECT_GT(std::filesystem::file_size(back), 4u);
+    asking.disconnect();
+    std::filesystem::remove_all(folder);
 }
 
 TEST_F(DocumentsControllerTest, aNewDocumentIsAboutToBeShownAndChangesThePage) {
