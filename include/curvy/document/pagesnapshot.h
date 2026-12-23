@@ -14,8 +14,8 @@ namespace curvy {
     // side is the largest the recent documents' hover preview shows, so a preview never scales one up.
     inline constexpr int kSnapshotSide = 256;
 
-    // The page and its artwork as the document's renderer draws them, the longest side `side` pixels (the page colour alone when there is no
-    // renderer; a transparent page stays transparent). Empty when nothing is open. Cooks the graph, so it runs where the canvas paints, not on
+    // The first artboard and its artwork as the document's renderer draws them, the longest side `side` pixels (its background alone when there
+    // is no renderer; a transparent one stays transparent). Empty when nothing is open. Cooks the graph, so it runs where the canvas paints, not on
     // the save worker.
     BLImage renderPageSnapshot(SketchDocument& document, int side = kSnapshotSide);
     // PNG bytes of `image`; empty when it is empty or cannot be encoded.

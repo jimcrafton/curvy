@@ -152,3 +152,70 @@ TEST_F(CanvasRenderTest, isolatingAGroupFadesTheRestOnTheCanvas) {
     isolating.disconnect();
     EXPECT_EQ(at(paint(), 90 + 40, 60 + 40) & 0xFFFFFFu, 0xFF0000u);
 }
+
+TEST_F(CanvasRenderTest, everyArtboardIsDrawnWithItsOutlineTheActiveOneInTheAccentColour) {
+    const std::uint32_t accent = curvy::Theme::current().accent & 0xFFFFFFu, border = curvy::Theme::current().border & 0xFFFFFFu;
+    const curvy::NodeRef second = document_.addArtboard(BLRect(130.0, 0.0, 40.0, 80.0));
+    document_.setArtboardBackground(second, newui::Color(0.0f, 1.0f, 0.0f, 1.0f));
+    const curvy::NodeRef third = document_.addArtboard(BLRect(-40.0, 0.0, 30.0, 80.0));
+    document_.setArtboardBackground(third, newui::Color(0.0f, 0.0f, 1.0f, 1.0f));
+    std::vector<std::uint32_t> pixels = paint();
+    EXPECT_EQ(at(pixels, 90 + 5, 60 + 40) & 0xFFFFFFu, 0xFFFFFFu);
+    EXPECT_EQ(at(pixels, 90 + 150, 60 + 40) & 0xFFFFFFu, 0x00FF00u);
+    EXPECT_EQ(at(pixels, 90 - 25, 60 + 40) & 0xFFFFFFu, 0x0000FFu);
+    EXPECT_EQ(at(pixels, 90 - 1, 60 + 60) & 0xFFFFFFu, accent) << "the pixel left of the active one";
+    EXPECT_EQ(at(pixels, 90 + 129, 60 + 60) & 0xFFFFFFu, border);
+
+    document_.setActiveArtboard(second);
+    canvas_.setPan(90.0f, 60.0f);
+    pixels = paint();
+    EXPECT_EQ(at(pixels, 90 - 1, 60 + 60) & 0xFFFFFFu, border);
+    EXPECT_EQ(at(pixels, 90 + 129, 60 + 60) & 0xFFFFFFu, accent);
+}
+
+TEST_F(CanvasRenderTest, aBleedIsADashedOutlineAroundTheArtboard) {
+    const std::uint32_t accent = curvy::Theme::current().accent & 0xFFFFFFu;
+    document_.setArtboardBleed(document_.activeArtboard(), 10.0);
+    const std::vector<std::uint32_t> pixels = paint();
+    int drawn = 0;
+    for (int y = 50; y < 150; ++y) {
+        drawn += (at(pixels, 79, y) & 0xFFFFFFu) == accent ? 1 : 0;
+    }
+    EXPECT_GT(drawn, 40);
+    EXPECT_LT(drawn, 80) << "with gaps";
+}
+
+TEST_F(CanvasRenderTest, artworkOutsideEveryArtboardShowsAndCanBePicked) {
+    document_.addCircle(layer_, 160.0f, 40.0f, 15.0f, newui::Color(0.0f, 0.0f, 1.0f, 1.0f));
+    EXPECT_EQ(at(paint(), 90 + 160, 60 + 40) & 0xFFFFFFu, 0x0000FFu);
+    EXPECT_TRUE(canvas_.shapeAt(newui::Point(90.0f + 160.0f, 60.0f + 40.0f)).has_value());
+}
+
+TEST_F(CanvasRenderTest, aFadedLayerOutsideTheArtboardsIsCompositedWhereItWasDrawn) {
+    document_.addCircle(layer_, 160.0f, 40.0f, 15.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+    document_.setGraphParam(layer_, "opacity", 0.5f);
+    const std::vector<std::uint32_t> pixels = paint();
+    EXPECT_NEAR(int((at(pixels, 90 + 40, 60 + 40) >> 8) & 0xFFu), 128, 3);
+    EXPECT_NE(at(pixels, 90 + 160, 60 + 40), at(pixels, 90 + 190, 60 + 40)) << "it shows on the pasteboard";
+}
+
+TEST_F(CanvasRenderTest, fittingAllShowsEveryArtboardAndFittingOneCentresTheActiveOne) {
+    const curvy::NodeRef second = document_.addArtboard(BLRect(400.0, 300.0, 100.0, 100.0));
+    canvas_.zoomToFitAll();
+    paint();
+    const BLPoint from = canvas_.toView(BLPoint(0.0, 0.0)), to = canvas_.toView(BLPoint(500.0, 400.0));
+    EXPECT_NEAR(from.y, 40.0, 0.5);
+    EXPECT_NEAR(to.y, 160.0, 0.5);
+    EXPECT_NEAR((from.x + to.x) * 0.5, 150.0, 0.5);
+
+    document_.setActiveArtboard(second);
+    canvas_.zoomToFit();
+    paint();
+    const BLPoint centre = canvas_.toView(BLPoint(450.0, 350.0));
+    EXPECT_NEAR(centre.x, 150.0, 0.5);
+    EXPECT_NEAR(centre.y, 100.0, 0.5);
+
+    document_.setActiveArtboard(document_.artboards().front());
+    paint();
+    EXPECT_NEAR(canvas_.toView(BLPoint(450.0, 350.0)).x, 150.0, 0.5) << "another becoming active does not move the view";
+}

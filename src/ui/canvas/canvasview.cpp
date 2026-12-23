@@ -1,5 +1,6 @@
 #include "curvy/ui/canvas/canvasview.h"
 
+#include "curvy/document/objectnode.h"
 #include "curvy/document/rendernode.h"
 #include "curvy/document/shapegeometry.h"
 #include "curvy/ui/workspace/theme.h"
@@ -76,9 +77,6 @@ namespace curvy {
             return std::nullopt;
         }
         const BLPoint at = toDocument(viewPoint);
-        if (!document_->onPage(at)) {
-            return std::nullopt;   // the artwork is clipped to the page, so what lies beyond it is not drawn and cannot be clicked
-        }
         return ShapeGeometry(*artwork).hitAt(float(at.x), float(at.y), tolerancePx / zoom_);
     }
 
@@ -103,6 +101,17 @@ namespace curvy {
     }
 
     void CanvasView::zoomToFit(float largest) {
+        fittedAll_ = false;
+        fitted_ = document_ != nullptr ? document_->activeArtboard() : NodeRef();
+        fit(largest);
+    }
+
+    void CanvasView::zoomToFitAll(float largest) {
+        fittedAll_ = true;
+        fit(largest);
+    }
+
+    void CanvasView::fit(float largest) {
         centered_ = true;
         if (document_ == nullptr) {
             return;
@@ -111,24 +120,46 @@ namespace curvy {
         const Rect client = getClientBounds();
         const float availW = client.width() - 2.0f * margin, availH = client.height() - 2.0f * margin;
         if (availW > 0.0f && availH > 0.0f) {
-            const float fit = (std::min)(availW / document_->pageWidth(), availH / document_->pageHeight());
-            setZoom((std::min)(fit, largest));
+            const BLRect shown = fittedRect();
+            setZoom((std::min)((std::min)(availW / float(shown.w), availH / float(shown.h)), largest));
         }
         style().markDirty();
     }
 
-    // The page is centred (and pinned near the top when it is taller than the view) until the first pan or zoom by hand.
+    BLRect CanvasView::fittedRect() const {
+        const std::vector<NodeRef> boards = document_->artboards();
+        if (!fittedAll_ || boards.empty()) {
+            const bool there = std::find(boards.begin(), boards.end(), fitted_) != boards.end();
+            return there ? document_->artboard(fitted_).rect : document_->pageRect();
+        }
+        BLBox around(1e300, 1e300, -1e300, -1e300);
+        for (const NodeRef& board : boards) {
+            const BLRect rect = document_->artboard(board).rect;
+            around.x0 = (std::min)(around.x0, rect.x);
+            around.y0 = (std::min)(around.y0, rect.y);
+            around.x1 = (std::max)(around.x1, rect.x + rect.w);
+            around.y1 = (std::max)(around.y1, rect.y + rect.h);
+        }
+        return BLRect(around.x0, around.y0, around.x1 - around.x0, around.y1 - around.y0);
+    }
+
+    BLRect CanvasView::visibleRect() const {
+        const Rect client = getClientBounds();
+        const BLPoint corner = toDocument(Point(client.left(), client.top()));
+        return BLRect(corner.x, corner.y, double(client.width()) / double(zoom_), double(client.height()) / double(zoom_));
+    }
+
+    // What was fitted is centred (and pinned near the top when it is taller than the view) until the first pan or zoom by hand.
     void CanvasView::centre(const Rect& client) {
-        const BLRect page = document_->pageRect();
+        const BLRect page = fittedRect();
         const float w = float(page.w) * zoom_, h = float(page.h) * zoom_;
         panX_ = (client.width() - w) * 0.5f - float(page.x) * zoom_;
         panY_ = (h < client.height() - 40.0f ? (client.height() - h) * 0.5f : 20.0f) - float(page.y) * zoom_;
     }
 
-    BLRect CanvasView::pageInView(const Rect& client) const {
-        const BLRect page = document_->pageRect();
-        const double zoom = double(zoom_);
-        return BLRect(double(client.left()) + double(panX_) + page.x * zoom, double(client.top()) + double(panY_) + page.y * zoom, page.w * zoom, page.h * zoom);
+    BLRect CanvasView::inView(const BLRect& rect) const {
+        const BLPoint corner = toView(BLPoint(rect.x, rect.y));
+        return BLRect(corner.x, corner.y, rect.w * double(zoom_), rect.h * double(zoom_));
     }
 
     SyncReturn CanvasView::handleMouseWheel(View&, const Point& pt, float delta) {
@@ -145,17 +176,19 @@ namespace curvy {
 
     void CanvasView::setDocument(SketchDocument* document) {
         document_ = document;
+        fitted_ = NodeRef();
+        fittedAll_ = false;
         updateRulers();
     }
 
-    void CanvasView::paintPage(BLContext& ctx, const Rect& client) const {
-        const BLRect page = pageInView(client);
+    void CanvasView::paintSheet(BLContext& ctx, const Artboard& artboard) const {
+        const BLRect page = inView(artboard.rect);
         const double x = page.x, y = page.y, w = page.w, h = page.h;
 
         ctx.set_fill_style(BLRgba32(0x40000000u));
         ctx.fill_rect(BLRect(x + 3.0, y + 4.0, w, h));
 
-        if (document_->pageTransparent()) {
+        if (artboard.transparent()) {
             constexpr double cell = 8.0;
             ctx.save();
             ctx.clip_to_rect(BLRect(x, y, w, h));
@@ -169,7 +202,7 @@ namespace curvy {
             }
             ctx.restore();
         }
-        // An opaque page is the render node's own colour, drawn into its picture; nothing is painted here.
+        // An opaque artboard is drawn by the render node, into its picture; nothing is painted here.
     }
 
     namespace {
@@ -192,16 +225,65 @@ namespace curvy {
             return box;
         }
 
+        // Blend2D draws no dashes of its own.
+        void strokeDashed(BLContext& ctx, const BLRect& box, const BLRect& visible) {
+            constexpr double dash = 6.0, step = 10.0;
+            const auto along = [&](double from, double to, double low, double high, const auto& piece) {
+                for (double at = from + (std::max)(0.0, std::floor((low - from) / step)) * step; at < (std::min)(to, high); at += step) {
+                    piece(at, (std::min)(at + dash, to));
+                }
+            };
+            for (const double y : {box.y, box.y + box.h}) {
+                along(box.x, box.x + box.w, visible.x, visible.x + visible.w, [&](double a, double b) { ctx.stroke_line(BLPoint(a, y), BLPoint(b, y)); });
+            }
+            for (const double x : {box.x, box.x + box.w}) {
+                along(box.y, box.y + box.h, visible.y, visible.y + visible.h, [&](double a, double b) { ctx.stroke_line(BLPoint(x, a), BLPoint(x, b)); });
+            }
+        }
+
+    }
+
+    void CanvasView::paintArtboardFrame(BLContext& ctx, const Artboard& artboard, const Rect& client) const {
+        const Theme& theme = Theme::current();
+        const bool active = NodeRef(artboard.node) == document_->activeArtboard();
+        const BLRgba32 line(Theme::argb(active ? theme.accent : theme.border));
+        const auto around = [this](const BLRect& rect) {
+            const BLRect box = inView(rect);
+            const double x = std::floor(box.x) - 0.5, y = std::floor(box.y) - 0.5;
+            return BLRect(x, y, std::ceil(box.x + box.w) + 0.5 - x, std::ceil(box.y + box.h) + 0.5 - y);
+        };
+        const BLRect visible(double(client.left()), double(client.top()), double(client.width()), double(client.height()));
+        const BLRect frame = around(artboard.rect);
+        ctx.save();
+        ctx.clip_to_rect(visible);
+        ctx.set_stroke_width(1.0);
+        ctx.set_stroke_style(line);
+        ctx.stroke_rect(frame);
+        if (artboard.bleed > 0.0) {
+            const BLRect& rect = artboard.rect;
+            const double bleed = artboard.bleed;
+            strokeDashed(ctx, around(BLRect(rect.x - bleed, rect.y - bleed, rect.w + 2.0 * bleed, rect.h + 2.0 * bleed)), visible);
+        }
+        constexpr double nameHeight = 16.0, narrowest = 24.0;
+        if (frame.w >= narrowest) {
+            ctx.clip_to_rect(BLRect(frame.x, frame.y - nameHeight, frame.w, nameHeight));   // a name does not run over the next artboard's
+            drawLabel(ctx, objectLabel(document_->node(NodeRef(artboard.node))), frame.x, frame.y - 5.0, 11.0f,
+                      BLRgba32(Theme::argb(active ? theme.accent : theme.textMuted)));
+        }
+        ctx.restore();
     }
 
     void CanvasView::paintNoRenderer(BLContext& ctx, const Rect& client) {
-        const BLRect page = pageInView(client);
+        const BLRect page = inView(document_->pageRect());
         const double x = page.x, y = page.y, w = page.w, h = page.h;
         const Theme& theme = Theme::current();
         ctx.save();
         ctx.clip_to_rect(BLRect(double(client.left()), double(client.top()), double(client.width()), double(client.height())));
         ctx.set_fill_style(BLRgba32(Theme::argb(theme.bgSurface)));
-        ctx.fill_rect(BLRect(x, y, w, h));
+        for (const NodeRef& board : document_->artboards()) {
+            ctx.fill_rect(inView(document_->artboard(board).rect));
+        }
+        ctx.fill_rect(page);
         const double left = x + (std::max)(16.0, (std::min)(w * 0.5 - 150.0, 80.0));
         const double top = y + (std::max)(24.0, (std::min)(h * 0.5 - 40.0, 80.0));
         drawLabel(ctx, "There is no render node, so nothing is displayed.", left, top, 14.0f, BLRgba32(Theme::argb(theme.textPrimary)));
@@ -212,7 +294,7 @@ namespace curvy {
     }
 
     void CanvasView::paintRenderError(BLContext& ctx, const Rect& client, const std::string& message) const {
-        const BLRect page = pageInView(client);
+        const BLRect page = inView(document_->pageRect());
         const double x = page.x, y = page.y;
         const Theme& theme = Theme::current();
         ctx.save();
@@ -231,10 +313,13 @@ namespace curvy {
         auto* renderer = id != jitnodes::invalidNodeId ? dynamic_cast<jitnodes::RendererNode*>(&document_->network().node(id)) : nullptr;
         if (renderer == nullptr) {
             if (document_->graphIsEmpty()) {
-                // A document with only artboards has nothing to draw and no reason to complain: the blank page is the page colour. The render node
-                // is made with the first layer.
-                ctx.set_fill_style(document_->pageColor().toBLRgba32());
-                ctx.fill_rect(pageInView(client));
+                // A document with only artboards has nothing to draw and no reason to complain: each blank one is its background colour. The
+                // render node is made with the first layer.
+                for (const NodeRef& board : document_->artboards()) {
+                    const Artboard artboard = document_->artboard(board);
+                    ctx.set_fill_style(artboard.background.toBLRgba32());
+                    ctx.fill_rect(inView(artboard.rect));
+                }
                 return;
             }
             paintNoRenderer(ctx, client);
@@ -456,8 +541,17 @@ namespace curvy {
             if (centered_) {
                 centre(client);
             }
-            paintPage(ctx, client);
+            std::vector<Artboard> boards;
+            for (const NodeRef& board : document_->artboards()) {
+                boards.push_back(document_->artboard(board));
+            }
+            for (const Artboard& board : boards) {
+                paintSheet(ctx, board);
+            }
             paintRender(ctx, client);
+            for (const Artboard& board : boards) {
+                paintArtboardFrame(ctx, board, client);
+            }
             const TraceLayer& trace = document_->trace();
             if (!trace.empty() || !trace.images().empty() || isTraceSheetActive()) {
                 trace.paintSheet(ctx, BLRect(client.left(), client.top(), client.width(), client.height()));

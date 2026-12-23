@@ -28,6 +28,7 @@ namespace curvy {
         add("snapEdges", "Edges", &SnapOptions::edges);
         add("snapCrossings", "Crossings", &SnapOptions::crossings);
         add("snapGuides", "Guides", &SnapOptions::guides);
+        add("snapArtboards", "Artboards", &SnapOptions::artboards);
         add("snapLineUp", "Line-up", &SnapOptions::lineUp);
         add("snapPerspective", "Perspective rays", &SnapOptions::perspective);
         return list;

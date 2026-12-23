@@ -171,7 +171,7 @@ TEST(ShapeKeyTest, theCanvasHandsBackTheKeyOfTheShapeUnderThePointer) {
     EXPECT_FALSE(canvas.shapeAt(newui::Point(400.0f, 400.0f)).has_value());
 }
 
-TEST(ShapeKeyTest, aShapeBeyondThePageCannotBeClickedWhereItIsNotDrawn) {
+TEST(ShapeKeyTest, aShapeBeyondThePageCanBeClickedThereToo) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();
     const curvy::NodeRef layer = document.addLayer();
@@ -181,5 +181,5 @@ TEST(ShapeKeyTest, aShapeBeyondThePageCannotBeClickedWhereItIsNotDrawn) {
     canvas.setZoom(1.0f);
     canvas.setPan(100.0f, 100.0f);
     EXPECT_TRUE(canvas.shapeAt(newui::Point(150.0f, 150.0f)).has_value());     // on the page
-    EXPECT_FALSE(canvas.shapeAt(newui::Point(50.0f, 50.0f)).has_value());      // left of and above the page, still inside the circle
+    EXPECT_TRUE(canvas.shapeAt(newui::Point(50.0f, 50.0f)).has_value());       // left of and above the page, still inside the circle
 }

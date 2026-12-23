@@ -141,7 +141,9 @@ namespace curvy {
     }
 
     BLImage renderPageSnapshot(SketchDocument& document, int side) {
-        const BLRect sheet = document.pageRect();
+        const std::vector<NodeRef> boards = document.artboards();
+        const Artboard first = boards.empty() ? Artboard() : document.artboard(boards.front());
+        const BLRect sheet = first.rect;
         const double width = sheet.w, height = sheet.h;
         if (!(width > 0.0) || !(height > 0.0) || side <= 0) {
             return BLImage();
@@ -155,15 +157,15 @@ namespace curvy {
         auto* renderer = id != jitnodes::invalidNodeId && document.network().hasNode(id) ? dynamic_cast<RenderNode*>(&document.network().node(id)) : nullptr;
         if (renderer != nullptr) {
             try {
-                return renderer->renderAt(document.artwork(), view, &document.network())->image();
+                return renderer->renderAt(document.artwork(), view, &document.network(), 0, &first)->image();
             } catch (const std::exception&) {
             }
         }
         BLImage page(view.width, view.height, BL_FORMAT_PRGB32);
         BLContext ctx(page);
         ctx.clear_all();
-        if (!document.pageTransparent()) {
-            ctx.fill_all(document.pageColor().toBLRgba32());
+        if (!first.transparent()) {
+            ctx.fill_all(first.background.toBLRgba32());
         }
         ctx.end();
         return page;

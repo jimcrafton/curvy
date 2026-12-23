@@ -541,6 +541,10 @@ namespace curvy {
         // Shows the right dock and the Select by panel (the ring's "By..." slot).
         void showSelectPanel();
         void registerCommands();
+        // view.fitPage, view.fitAll, view.nextArtboard, view.previousArtboard.
+        void registerFitCommands();
+        // Makes the artboard `step` places on in page order the active one (past the end it starts over) and fits it in the canvas.
+        void stepArtboard(int step);
         // The param.* reference commands: 0 copy, 1 paste, 2 paste absolute, on the number field used last (Node or Transform panel).
         void useReference(int what);
         bool referenceInTransform_ = false;   // a Transform panel field had the keyboard after the Node panel's

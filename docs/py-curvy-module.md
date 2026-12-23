@@ -939,7 +939,7 @@ handles from a script stays with `doc.set_key_handles` and retiming with `doc.re
 value as the Curves drag does. Test:
 `TimelineCurvesTest.scriptsSwitchModesAndPickCurves`.
 
-`doc.ruler_origin` is an `(x, y)` pair, the point the rulers read zero at (points from the page's top left, default `(0, 0)`; set it from a tuple; raises
+`doc.ruler_origin` is an `(x, y)` pair, the point the rulers read zero at (points from the active artboard's top left, while a guide's position is in document points; default `(0, 0)`; set it from a tuple; raises
 for a non-finite number; not undoable, saved as `document.rulerOrigin`). The C++ side is `SketchDocument::guides()` and friends (`include/curvy/document/guides.h`); the file keeps them in `document.guides`
 (`{ list: [["v", 120.5], ["h", 40]], locked, visible }`, lenient reader: bad entries are dropped). Tests: `ScriptModule.guides`, `tests/test_guides.cpp`.
 
@@ -956,7 +956,7 @@ the three) and `curvy.TraceItem.arc_from_centre(centre, start, end, clockwise=Fa
 `x`, `y` is the start, `width`, `height` the vector to the end, and `end_x`, `end_y` the end). `doc.add_trace_item(item)` (returns the index),
 `doc.set_trace_item(i, item)`, `doc.remove_trace_item(i)`, `doc.move_trace_items([i, ...], dx, dy)`, `doc.remove_trace_items([i, ...])` (several in one step; a bad
 index changes nothing) and `doc.clear_trace()` (False when empty) are one undo step each and raise on a bad
-index, a shape with no size or a locked layer. `doc.snap_point(x, y, zoom=1.0)` returns `(x, y, kind)`: the point pulled onto the visible trace shapes and ruler guides within 8 screen pixels at that zoom
+index, a shape with no size or a locked layer. `doc.snap_point(x, y, zoom=1.0)` returns `(x, y, kind)`: the point pulled onto the visible trace shapes, the artboards and ruler guides within 8 screen pixels at that zoom
 (`kind` is `'none'`, `'corner'`, `'midpoint'`, `'center'`, `'intersection'`, `'edge'` or `'guide'`; for `'none'` the point comes back as given).
 `doc.trace_visible`, `doc.trace_guides_visible` (the perspective guides alone), `doc.trace_locked` and `doc.trace_opacity` (0.05 to 1, default 0.6) are view choices like the guides': not undoable. The layer
 is guide geometry for snapping and tracing, never a node: see `docs/trace-layer.md`. Tests: `ScriptModule.traceLayer`, `tests/test_trace.cpp`.
@@ -981,8 +981,8 @@ variant 1 to 3, the setup box centred on `(x, y)`, sizes in pixels times `scale`
 nothing for it) and `doc.perspective_active` (the point the guides come from; not undoable, not saved, raises for an index with no point). Test:
 `ScriptModule.perspectiveSetupAndGuideStyle`.
 
-Snap flags (2026-11-21): `curvy.SnapOptions` is a plain value (a copy) with `enabled` (the master switch), `points`, `edges`, `crossings`, `guides`, `line_up` and
-`perspective`, all True by default. `doc.snap_options` returns a copy of the editor's flags, the ones the Trace ring's Snap card shows, and assigning a
+Snap flags (2026-11-21): `curvy.SnapOptions` is a plain value (a copy) with `enabled` (the master switch), `points`, `edges`, `crossings`, `guides`, `artboards`, `line_up`
+and `perspective`, all True by default. `doc.snap_options` returns a copy of the editor's flags, the ones the Trace ring's Snap card shows, and assigning a
 `SnapOptions` writes them back (not an undo step; the settings file is written the next time the editor saves its settings). It is the one place the
 wrapper reaches `Settings`: `ScriptConsole::setSnapOptions(&settings.snap)` hands the console the pointer, `makeScriptDocument` passes it to
 `ScriptDocument`, and the controller clears it when it goes away (a shared test console must not keep a pointer into a dead window). Without it (a plain

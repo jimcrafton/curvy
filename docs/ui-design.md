@@ -527,7 +527,7 @@ start), property text size (10-20, default 11), scrub axis (horizontal default, 
 with the html-mockup-to-newui skill; the top bar's two toggle buttons are in `workspace.html`). The toolbar is the old palette's order and icons in two columns; clicking a button picks the
 tool and the buttons follow the tool when it changes elsewhere. The property dock hosts the Transform, Colour, Text, Shape, Stroke and Opacity boxes (`DockContext::boxesFor` picks them). The **Shape** box (`ShapePanel`) appears for a lone star, polygon, rounded rectangle or arc still in its parameter form (`recogniseLiveShape`, `liveshape.h`: recognised from the outline, nothing extra stored) and edits the numbers the canvas handles drag: Points or Sides, Inner %, Corner, and an arc's Start and Sweep in degrees. Each entry is one undo step; Return followed by losing focus does not make a second one. Both docks
 are off by default, flush to the edges under the rulers, full height, translucent (bgSurface at 60%, retaken from `Theme::current()` when the theme changes), and are switched by the
-**Tools** and **Panels** buttons in the top bar or by the **View** ring (Toolbar T, Properties P, Rulers G, Fit page 0, Theme L), which replaces the Document ring's Fit and Rulers
+**Tools** and **Panels** buttons in the top bar or by the **View** ring (Toolbar T, Properties P, Rulers G, Fit all 0, Fit artboard A, Theme L), which replaces the Document ring's Fit and Rulers
 slots. Blur behind the panels is not done (see above). Headless tests: `curvyTests.exe` (GoogleTest); real-input tests: `tests/gui/test_curvy_workspace.py` and the other `tests/gui/test_curvy_*.py` suites (see the newui-gui-driver skill).
 
 ### Implemented so far (WorkspaceController)

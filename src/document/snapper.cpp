@@ -79,6 +79,17 @@ namespace curvy {
         }
     }
 
+    std::vector<TraceItem> Snapper::artboardOutlines() const {
+        std::vector<TraceItem> outlines;
+        if (on().artboards) {
+            for (const NodeRef& node : document_.artboards()) {
+                const BLRect rect = document_.artboard(node).rect;
+                outlines.push_back(TraceItem::rect(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h));
+            }
+        }
+        return outlines;
+    }
+
     SnapResult Snapper::snap(const BLPoint& point, double zoom, const std::vector<std::size_t>& exclude, bool useRig) const {
         SnapResult result;
         result.point = point;
@@ -93,19 +104,25 @@ namespace curvy {
         const double reach = kPixels / zoom;
         const TraceLayer& trace = document_.trace();
 
-        if (trace.visible()) {
-            double best = reach;
-            for (std::size_t i = 0; i < trace.items().size() && on.points; ++i) {
-                if (excluded(exclude, i)) {
-                    continue;
+        double best = reach;
+        const auto takePoints = [&](const TraceItem& item) {
+            for (const TraceSnapPoint& target : item.snapPoints()) {
+                const double d = distance(point, target.point);
+                if (d <= best) {
+                    best = d;
+                    result.point = target.point;
+                    result.kind = kindOf(target.kind);
                 }
-                for (const TraceSnapPoint& target : trace.items()[i].snapPoints()) {
-                    const double d = distance(point, target.point);
-                    if (d <= best) {
-                        best = d;
-                        result.point = target.point;
-                        result.kind = kindOf(target.kind);
-                    }
+            }
+        };
+        const std::vector<TraceItem> boards = artboardOutlines();
+        for (const TraceItem& board : boards) {
+            takePoints(board);
+        }
+        if (trace.visible()) {
+            for (std::size_t i = 0; i < trace.items().size() && on.points; ++i) {
+                if (!excluded(exclude, i)) {
+                    takePoints(trace.items()[i]);
                 }
             }
             for (const BLPoint& vanishing : useRig ? trace.perspective().points() : std::vector<BLPoint>()) {
@@ -135,10 +152,26 @@ namespace curvy {
                     }
                 }
             }
-            if (result.snapped()) {
-                result.heldX = result.heldY = true;
-                return result;
+        }
+        if (result.snapped()) {
+            result.heldX = result.heldY = true;
+            return result;
+        }
+
+        for (const TraceItem& board : boards) {
+            for (const TraceSegment& segment : board.segments()) {
+                const BLPoint onEdge = nearestOnSegment(segment, point);
+                const double d = distance(point, onEdge);
+                if (d <= best) {
+                    best = d;
+                    result.point = onEdge;
+                    result.kind = SnapResult::Kind::Edge;
+                    result.heldX = segment.a.x == segment.b.x;
+                    result.heldY = !result.heldX;
+                }
             }
+        }
+        if (trace.visible()) {
             for (std::size_t i = 0; i < trace.items().size() && on.edges; ++i) {
                 if (excluded(exclude, i)) {
                     continue;
@@ -150,6 +183,7 @@ namespace curvy {
                         best = d;
                         result.point = onEdge;
                         result.kind = SnapResult::Kind::Edge;
+                        result.heldX = result.heldY = true;
                     }
                 }
             }
@@ -157,10 +191,10 @@ namespace curvy {
             if (useRig && trace.perspective().nearestFanPoint(point, best, onFan) && distance(point, onFan) <= best) {
                 result.point = onFan;
                 result.kind = SnapResult::Kind::Edge;
+                result.heldX = result.heldY = true;
             }
         }
 
-        result.heldX = result.heldY = result.snapped();
         const bool horizon = useRig && trace.visible() && trace.perspective().hasHorizon();
         const bool guidesOn = document_.guidesVisible() && on.guides;
         if (guidesOn || horizon) {
@@ -253,6 +287,11 @@ namespace curvy {
                 matchY = target;
             }
         };
+        for (const TraceItem& board : artboardOutlines()) {
+            for (const TraceSnapPoint& target : board.snapPoints()) {
+                consider(target.point);
+            }
+        }
         const TraceLayer& trace = document_.trace();
         if (trace.visible()) {
             for (std::size_t i = 0; i < trace.items().size(); ++i) {
@@ -339,18 +378,34 @@ namespace curvy {
             }
         };
         const TraceLayer& trace = document_.trace();
-        if (trace.visible() && on.crossings) {
-            const TraceSegment ray{origin, BLPoint(origin.x + direction.x * 1e6, origin.y + direction.y * 1e6)};
-            for (std::size_t i = 0; i < trace.items().size(); ++i) {
-                if (excluded(exclude, i)) {
-                    continue;
+        const TraceSegment ray{origin, BLPoint(origin.x + direction.x * 1e6, origin.y + direction.y * 1e6)};
+        const auto takeCrossings = [&](const TraceItem& item) {
+            for (const TraceSegment& segment : item.segments()) {
+                BLPoint at;
+                if (crossing(ray, segment, at)) {
+                    consider(at, SnapResult::Kind::Intersection);
                 }
-                for (const TraceSegment& segment : trace.items()[i].segments()) {
-                    BLPoint at;
-                    if (crossing(ray, segment, at)) {
-                        consider(at, SnapResult::Kind::Intersection);
-                    }
+            }
+        };
+        const auto takeLineUps = [&](const TraceItem& item) {
+            for (const TraceSnapPoint& target : item.snapPoints()) {
+                if (direction.y != 0.0) {
+                    const double t = (target.point.y - origin.y) / direction.y;
+                    consider(BLPoint(origin.x + direction.x * t, target.point.y), SnapResult::Kind::Align, &target.point);
                 }
+                if (direction.x != 0.0) {
+                    const double t = (target.point.x - origin.x) / direction.x;
+                    consider(BLPoint(target.point.x, origin.y + direction.y * t), SnapResult::Kind::Align, &target.point);
+                }
+            }
+        };
+        const std::vector<TraceItem> boards = artboardOutlines();
+        for (const TraceItem& board : boards) {
+            takeCrossings(board);
+        }
+        for (std::size_t i = 0; i < trace.items().size() && trace.visible() && on.crossings; ++i) {
+            if (!excluded(exclude, i)) {
+                takeCrossings(trace.items()[i]);
             }
         }
         if (document_.guidesVisible() && on.guides) {
@@ -363,21 +418,12 @@ namespace curvy {
                 consider(BLPoint(origin.x + direction.x * t, origin.y + direction.y * t), SnapResult::Kind::Guide);
             }
         }
-        if (trace.visible() && on.lineUp) {
-            for (std::size_t i = 0; i < trace.items().size(); ++i) {
-                if (excluded(exclude, i)) {
-                    continue;
-                }
-                for (const TraceSnapPoint& target : trace.items()[i].snapPoints()) {
-                    if (direction.y != 0.0) {
-                        const double t = (target.point.y - origin.y) / direction.y;
-                        consider(BLPoint(origin.x + direction.x * t, target.point.y), SnapResult::Kind::Align, &target.point);
-                    }
-                    if (direction.x != 0.0) {
-                        const double t = (target.point.x - origin.x) / direction.x;
-                        consider(BLPoint(target.point.x, origin.y + direction.y * t), SnapResult::Kind::Align, &target.point);
-                    }
-                }
+        for (std::size_t i = 0; i < boards.size() && on.lineUp; ++i) {
+            takeLineUps(boards[i]);
+        }
+        for (std::size_t i = 0; i < trace.items().size() && trace.visible() && on.lineUp; ++i) {
+            if (!excluded(exclude, i)) {
+                takeLineUps(trace.items()[i]);
             }
         }
         return result;

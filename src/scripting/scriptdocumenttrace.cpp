@@ -16,7 +16,7 @@ namespace curvy {
 
                 .def_property_readonly("guides", [](const ScriptDocument& d) { return d.get().guides(); }, "Copies of the ruler guides, in the order they were added.")
                 .def("add_guide", [](const ScriptDocument& d, bool vertical, double position) { return d.get().addGuide(vertical, position); },
-                     py::arg("vertical"), py::arg("position"), "Adds a guide (position in points from the page's top left) and returns its index. One undo step.")
+                     py::arg("vertical"), py::arg("position"), "Adds a guide (position in document points, whichever artboard is active) and returns its index. One undo step.")
                 .def("move_guide", [](const ScriptDocument& d, std::size_t index, double position) { d.get().moveGuide(index, position); },
                      "Raises when the guides are locked.")
                 .def("remove_guide", [](const ScriptDocument& d, std::size_t index) { d.get().removeGuide(index); }, "Raises when the guides are locked.")
@@ -38,7 +38,7 @@ namespace curvy {
                          return py::make_tuple(hit.point.x, hit.point.y, std::string(SnapResult::kindName(hit.kind)));
                      },
                      py::arg("x"), py::arg("y"), py::arg("zoom") = 1.0, py::arg("options") = py::none(),
-                     "Pulls a point (document points) onto the visible trace shapes and ruler guides within 8 screen pixels at `zoom`. Returns (x, y, kind); kind is 'none' "
+                     "Pulls a point (document points) onto the visible trace shapes, the artboards and ruler guides within 8 screen pixels at `zoom`. Returns (x, y, kind); kind is 'none' "
                      "(the point comes back as it was), 'corner', 'midpoint', 'center', 'edge' or 'guide'. Follows `options` (a SnapOptions) when given, else the "
                      "editor's `snap_options`, else has every snap on.")
                 .def_property("snap_options", [](const ScriptDocument& d) {

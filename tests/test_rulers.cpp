@@ -278,6 +278,22 @@ TEST_F(GuideDragTest, draggingFromTheCornerSetsTheRulerOriginOnReleaseAndPreview
     EXPECT_TRUE(doc().guides().empty());
 }
 
+TEST_F(GuideDragTest, theDraggedOriginIsKeptFromTheActiveArtboardsCornerAndAGuideInTheDocument) {
+    doc().setArtboardRect(doc().activeArtboard(), BLRect(50.0, 30.0, 612.0, 792.0));
+    EXPECT_TRUE(press(onTopRuler(4.0f)));
+    drag(at(120.0, 80.0));
+    release(at(120.0, 80.0));
+    EXPECT_NEAR(70.0, doc().rulerOrigin().x, 0.01);
+    EXPECT_NEAR(50.0, doc().rulerOrigin().y, 0.01);
+    EXPECT_NEAR(120.0, doc().rulerZero().x, 0.01);
+
+    EXPECT_TRUE(press(onTopRuler(200.0f)));
+    drag(at(200.0, 300.0));
+    release(at(200.0, 300.0));
+    ASSERT_EQ(1u, doc().guides().size());
+    EXPECT_NEAR(300.0, doc().guides()[0].position, 0.01);
+}
+
 TEST_F(GuideDragTest, aCornerClickOpensTheRulerMenuInsteadOfMovingTheOrigin) {
     std::size_t shown = 0;
     const newui::ScopedConnection menu = window().panels().onPresentMenu.add(

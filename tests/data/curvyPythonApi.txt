@@ -107,7 +107,7 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | 
     | add_guide(self: curvy.Document, vertical: bool, position: typing.SupportsFloat | typing.SupportsIndex) -> int
     | 
-    | Adds a guide (position in points from the page's top left) and returns its index. One undo step.
+    | Adds a guide (position in document points, whichever artboard is active) and returns its index. One undo step.
   curvy.Document.add_layer: instancemethod
     | add_layer(*args, **kwargs) -> object
     | 
@@ -637,7 +637,7 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | 
     | Rotates several trace shapes by `degrees` (clockwise on the page) about the point `pivot` (x, y) in one undo step. A rect becomes a closed polyline and an ellipse a closed curve. Raises on a bad index, a non-finite value or a locked layer.
   curvy.Document.ruler_origin: property(get/set)
-    | Where the rulers read zero, an (x, y) pair in points from the page's top left (0, 0 by default). Not undoable; raises for a non-finite number.
+    | Where the rulers read zero, an (x, y) pair in points from the active artboard's top left (0, 0 by default). Not undoable; raises for a non-finite number.
   curvy.Document.save: instancemethod
     | save(*args, **kwargs) -> object
     | 
@@ -887,7 +887,7 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | 
     | snap_point(self: curvy.Document, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex, zoom: typing.SupportsFloat | typing.SupportsIndex = 1.0, options: curvy.SnapOptions | None = None) -> tuple[float, float, str]
     | 
-    | Pulls a point (document points) onto the visible trace shapes and ruler guides within 8 screen pixels at `zoom`. Returns (x, y, kind); kind is 'none' (the point comes back as it was), 'corner', 'midpoint', 'center', 'edge' or 'guide'. Follows `options` (a SnapOptions) when given, else the editor's `snap_options`, else has every snap on.
+    | Pulls a point (document points) onto the visible trace shapes, the artboards and ruler guides within 8 screen pixels at `zoom`. Returns (x, y, kind); kind is 'none' (the point comes back as it was), 'corner', 'midpoint', 'center', 'edge' or 'guide'. Follows `options` (a SnapOptions) when given, else the editor's `snap_options`, else has every snap on.
   curvy.Document.stroke: instancemethod
     | stroke(*args, **kwargs) -> object
     | 
@@ -977,7 +977,7 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | 
     | Zeroes part of each item's transform ('all', 'move', 'rotate' or 'scale', which is scale and skew) as it is at the current time, keeping it as the item's offset, so nothing moves on any frame (keys are rewritten and checked). One undo step. Returns (changed, refused): refused lists each item left as it was, with why.
 class curvy.Guide(pybind11_builtins.pybind11_object)
-    | A ruler guide (a copy: edit through the document). `vertical` is True for a line at x = position, False for y = position; position is in points from the page's top left.
+    | A ruler guide (a copy: edit through the document). `vertical` is True for a line at x = position, False for y = position; position is in document points.
   curvy.Guide.__eq__: instancemethod
     | __eq__(self: curvy.Guide, arg0: curvy.Guide) -> bool
   curvy.Guide.__hash__ = None
@@ -1344,12 +1344,14 @@ class curvy.Selection(pybind11_builtins.pybind11_object)
   curvy.Selection.transform_mode: property(get/set)
     | What the Select tool's drags, the Transform panel's active page, the dimensions and K change: 'local' (a shape's local transform) or 'object' (the shape object's own transform). The editor's, shared with the canvas (` switches it).
 class curvy.SnapOptions(pybind11_builtins.pybind11_object)
-    | Which snaps are on (a copy: assign it back to `doc.snap_options`). `enabled` is the master switch; points (corners, midpoints, centres), edges, crossings, guides, line_up and perspective switch one kind each. All default to True.
+    | Which snaps are on (a copy: assign it back to `doc.snap_options`). `enabled` is the master switch; points (corners, midpoints, centres), edges, crossings, guides, artboards, line_up and perspective switch one kind each. All default to True.
   curvy.SnapOptions.__init__: instancemethod
     | __init__(self: curvy.SnapOptions) -> None
   curvy.SnapOptions.__repr__: instancemethod
     | __repr__(self: curvy.SnapOptions) -> str
   curvy.SnapOptions._pybind11_conduit_v1_: instancemethod
+  curvy.SnapOptions.artboards: property(get/set)
+    | (self: curvy.SnapOptions) -> bool
   curvy.SnapOptions.crossings: property(get/set)
     | (self: curvy.SnapOptions) -> bool
   curvy.SnapOptions.edges: property(get/set)

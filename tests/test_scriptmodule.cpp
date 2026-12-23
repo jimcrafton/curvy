@@ -48,7 +48,7 @@ TEST(ScriptModule, theSnapFlagsAreSharedWithTheEditorAndSnapPointFollowsThem) {
     curvytest::sharedConsole().setSnapOptions(&editor);
     auto result = runOn(document,
                         "o = doc.snap_options\n"
-                        "print(o.enabled, o.points, o.edges, o.crossings, o.guides, o.line_up, o.perspective)\n"
+                        "print(o.enabled, o.points, o.edges, o.crossings, o.guides, o.artboards, o.line_up, o.perspective)\n"
                         "o.points = False\n"
                         "doc.snap_options = o\n"
                         "print(doc.snap_point(103, 98)[2])\n"
@@ -58,7 +58,7 @@ TEST(ScriptModule, theSnapFlagsAreSharedWithTheEditorAndSnapPointFollowsThem) {
                         "print(doc.snap_point(103, 98)[2], doc.snap_options.enabled)");
     curvytest::sharedConsole().setSnapOptions(nullptr);
     EXPECT_TRUE(result.ok) << result.error;
-    EXPECT_EQ(result.output, "True True True True True True True\nedge\ncorner\nnone False\n");
+    EXPECT_EQ(result.output, "True True True True True True True True\nedge\ncorner\nnone False\n");
     EXPECT_FALSE(editor.enabled) << "the script wrote the editor's flags";
     EXPECT_FALSE(editor.points);
     EXPECT_TRUE(editor.edges);

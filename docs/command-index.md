@@ -159,7 +159,9 @@ button is dimmed and takes no click.
 
 | Command | Description | Hotkey | Status |
 | --- | --- | --- | --- |
-| `view.fitPage` | Zoom to fit the page | View ring 0 | wired |
+| `view.fitPage` | "Fit artboard": zoom to fit the active artboard. The top bar's View menu | View ring A | wired |
+| `view.fitAll` | "Fit all artboards": zoom to show every artboard. The top bar's View menu | View ring 0 | wired |
+| `view.nextArtboard` / `view.previousArtboard` | Make the next / previous artboard in page order active and fit it, going round at the ends; disabled with one artboard. The top bar's View menu | Page Down / Page Up (canvas) | wired |
 | `view.toolbar` | Show / hide the left dock, which holds the toolbox and shows by default; a switch (ticked while the dock shows). The top bar's View menu, "Toolbox" | View ring T | wired |
 | `view.properties` | Show / hide the right dock | View ring P | wired |
 | `topBar.middle.path` | The middle of the top bar shows Path and search (the isolation path, or the subnet path while the graph shows, and a search field that opens the command palette); a switch, saved as `workspace.topBarMiddle`. The top bar's mode button, "Path and search" | none | wired |
@@ -204,7 +206,7 @@ button is dimmed and takes no click.
 | `view.toggleGuides` | Show / hide guides | Rulers ring G | wired |
 | `view.lockGuides` | Lock / unlock guides | Rulers ring L | wired |
 | `view.clearGuides` | Delete all guides | Rulers ring C | wired |
-| `view.resetRulerOrigin` | Ruler origin back to the page corner | Rulers ring O | wired |
+| `view.resetRulerOrigin` | Ruler origin back to the active artboard's top left corner | Rulers ring O | wired |
 
 ## Scripts
 

@@ -24,7 +24,7 @@ namespace curvy {
         BLPoint reference;
         BLPoint reference2;
         int references = 0;
-        // Axes already fixed by a trace edge or a guide, so a line-up may only take the others.
+        // Axes already fixed by an edge or a guide, so a line-up may only take the others. An artboard's edge fixes only the axis it is square to.
         bool heldX = false;
         bool heldY = false;
         bool snapped() const { return kind != Kind::None; }
@@ -33,8 +33,9 @@ namespace curvy {
     };
 
     // Pulls a point (or a set of moving points) onto the document's guide geometry: the shapes of the trace layer (their corners, edge midpoints
-    // and centres, then the nearest point of an edge) and the ruler guides. It only reads the document and keeps no state, so any tool can make
-    // one and ask. Nothing hidden snaps: a hidden trace layer or hidden guides are skipped.
+    // and centres, then the nearest point of an edge), the artboards (the same points and edges of their rectangles) and the ruler guides. It
+    // only reads the document and keeps no state, so any tool can make one and ask. Nothing hidden snaps: a hidden trace layer or hidden guides
+    // are skipped.
     //
     // Order: a point target (corner, midpoint, centre, or the crossing of two shapes' edges) within reach wins outright, the nearest one first. Otherwise the point goes onto the
     // nearest edge, and then onto a guide on each axis (a vertical guide sets x, a horizontal one sets y; a guide wins over an edge on its own
@@ -51,17 +52,17 @@ namespace curvy {
         // `useRig` false leaves the perspective rig out (horizon, vanishing points, fan), for dragging the rig's own points.
         SnapResult snap(const BLPoint& point, double zoom, const std::vector<std::size_t>& exclude = {}, bool useRig = true) const;
 
-        // Lines a free point up with the x and/or y of the corners, midpoints and centres of the visible trace shapes (and of `extra`, such as
-        // the start of the line being drawn) within reach: Align when either axis matched, else None. For a point nothing else snapped.
+        // Lines a free point up with the x and/or y of the corners, midpoints and centres of the visible trace shapes and the artboards (and of
+        // `extra`, such as the start of the line being drawn) within reach: Align when either axis matched, else None. For a point nothing else snapped.
         SnapResult align(const BLPoint& point, double zoom, const std::vector<BLPoint>& extra = {}, const std::vector<std::size_t>& exclude = {}) const;
 
         // snap(), then line-up on whichever axis is still free (a guide fixes only one axis, so the other can still line up with a shape).
         SnapResult snapAligned(const BLPoint& point, double zoom, const std::vector<BLPoint>& extra = {}, const std::vector<std::size_t>& exclude = {}) const;
 
         // For a point that is held on a ray (a line locked square to an edge): `point` is where the pointer put it on the ray from `origin` in
-        // unit direction `direction`. It is pulled to where the ray crosses a trace shape's edge or a ruler guide ahead of the origin, when that is
-        // within reach of `point`; Intersection for an edge, Guide for a guide. It also lines up with the x or y of any corner, midpoint or
-        // centre of a trace shape (Align, with `reference` set): the spot on the ray at that point's x or that point's y. The result stays on
+        // unit direction `direction`. It is pulled to where the ray crosses an edge of a trace shape or an artboard, or a ruler guide, ahead of the origin,
+        // when that is within reach of `point`; Intersection for an edge, Guide for a guide. It also lines up with the x or y of any corner,
+        // midpoint or centre of a trace shape or an artboard (Align, with `reference` set): the spot on the ray at that point's x or that point's y. The result stays on
         // the ray; not snapped returns `point`.
         SnapResult snapOnRay(const BLPoint& origin, const BLPoint& direction, const BLPoint& point, double zoom, const std::vector<std::size_t>& exclude = {}) const;
 
@@ -95,6 +96,8 @@ namespace curvy {
 
     private:
         SnapOptions on() const { return options_ != nullptr ? *options_ : SnapOptions(); }
+        // The artboards as rectangles, for their snap points and edges; none while snapping to them is off.
+        std::vector<TraceItem> artboardOutlines() const;
 
         const SketchDocument& document_;
         const SnapOptions* options_ = nullptr;

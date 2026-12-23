@@ -29,22 +29,24 @@ namespace curvy {
                     return "Swatch(" + std::to_string(s.r) + ", " + std::to_string(s.g) + ", " + std::to_string(s.b) + ", " + std::to_string(s.a) + ", '" + s.name + "')";
                 });
 
-            py::class_<SnapOptions>(module, "SnapOptions", "Which snaps are on (a copy: assign it back to `doc.snap_options`). `enabled` is the master switch; points (corners, midpoints, centres), edges, crossings, guides, line_up and perspective switch one kind each. All default to True.")
+            py::class_<SnapOptions>(module, "SnapOptions", "Which snaps are on (a copy: assign it back to `doc.snap_options`). `enabled` is the master switch; points (corners, midpoints, centres), edges, crossings, guides, artboards, line_up and perspective switch one kind each. All default to True.")
                 .def(py::init<>())
                 .def_readwrite("enabled", &SnapOptions::enabled)
                 .def_readwrite("points", &SnapOptions::points)
                 .def_readwrite("edges", &SnapOptions::edges)
                 .def_readwrite("crossings", &SnapOptions::crossings)
                 .def_readwrite("guides", &SnapOptions::guides)
+                .def_readwrite("artboards", &SnapOptions::artboards)
                 .def_readwrite("line_up", &SnapOptions::lineUp)
                 .def_readwrite("perspective", &SnapOptions::perspective)
                 .def("__repr__", [](const SnapOptions& o) {
                     return std::string("SnapOptions(enabled=") + (o.enabled ? "True" : "False") + ", points=" + (o.points ? "True" : "False") + ", edges=" + (o.edges ? "True" : "False") +
-                           ", crossings=" + (o.crossings ? "True" : "False") + ", guides=" + (o.guides ? "True" : "False") + ", line_up=" + (o.lineUp ? "True" : "False") +
+                           ", crossings=" + (o.crossings ? "True" : "False") + ", guides=" + (o.guides ? "True" : "False") +
+                           ", artboards=" + (o.artboards ? "True" : "False") + ", line_up=" + (o.lineUp ? "True" : "False") +
                            ", perspective=" + (o.perspective ? "True" : "False") + ")";
                 });
 
-            py::class_<Guide>(module, "Guide", "A ruler guide (a copy: edit through the document). `vertical` is True for a line at x = position, False for y = position; position is in points from the page's top left.")
+            py::class_<Guide>(module, "Guide", "A ruler guide (a copy: edit through the document). `vertical` is True for a line at x = position, False for y = position; position is in document points.")
                 .def(py::init([](bool vertical, double position) { return Guide{vertical, position}; }), py::arg("vertical"), py::arg("position"))
                 .def_readonly("vertical", &Guide::vertical)
                 .def_readonly("position", &Guide::position)

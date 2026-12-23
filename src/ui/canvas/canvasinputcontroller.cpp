@@ -660,7 +660,7 @@ namespace curvy {
                 context_.model.say(document.clearGuides() ? "Guides cleared" : "No guides to clear");
             } else {
                 document.setRulerOrigin(RulerOrigin());
-                context_.model.say("Ruler origin reset to the page corner");
+                context_.model.say("Ruler origin reset to the artboard's corner");
             }
         } catch (const std::runtime_error& error) {
             context_.model.say(error.what());

@@ -52,6 +52,8 @@ namespace curvy {
         std::vector<NodeRef> artboards() const;
         // The artboard's values at the current time.
         Artboard artboard(const NodeRef& node) const;
+        // The artboard under a document point, the last in page order (drawn on top) where they overlap.
+        std::optional<NodeRef> artboardAt(const BLPoint& at) const;
         // Adds one after the others, white and without bleed; an empty name gives "Artboard <n>". The size is made at least 1 x 1 point.
         // The active artboard stays.
         NodeRef addArtboard(const BLRect& rect, const std::string& name = std::string());
@@ -130,7 +132,8 @@ namespace curvy {
 
         // ---- Guides ----
         // Ruler guides, kept beside the graph (saved as document.guides, never a node). Each edit below is one undo step and throws
-        // std::runtime_error when refused (a bad index or a position that is not a finite number). Positions are points from the page's top left.
+        // std::runtime_error when refused (a bad index or a position that is not a finite number). Positions are document points, whichever
+        // artboard is active.
         // Locking and hiding are view choices: not undoable, and they do not mark the document modified, but they are saved with the guides.
         // Locked guides cannot be moved, removed or cleared (adding one is still allowed, as in Illustrator); the refusal is here, so scripts
         // and tools obey the same lock.
@@ -144,10 +147,12 @@ namespace curvy {
         void setGuidesLocked(bool locked);
         bool guidesVisible() const { return guidesVisible_; }
         void setGuidesVisible(bool visible);
-        // Where the rulers read zero. Like the units it is setup, not content: not undoable, but it marks the document modified, repaints and is
-        // saved (document.rulerOrigin). Not a finite number is refused with std::runtime_error.
+        // Where the rulers read zero, from the active artboard's top left. Like the units it is setup, not content: not undoable, but it marks
+        // the document modified, repaints and is saved (document.rulerOrigin). Not a finite number is refused with std::runtime_error.
         const RulerOrigin& rulerOrigin() const { return rulerOrigin_; }
         void setRulerOrigin(const RulerOrigin& origin);
+        // The same place in document points, at the current time.
+        BLPoint rulerZero() const;
         // Called after the guides, their lock or visibility, or the ruler origin changed by an edit, undo, redo or the setters (on the caller's thread). Not called
         // by New or a load: whoever shows the guides reads them again then.
         newui::Delegate<SketchDocument> onGuidesChanged;

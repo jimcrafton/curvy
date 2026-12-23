@@ -456,12 +456,13 @@ Opened from `ring.document`, slot 6 (View). Hub: "Back" -> `ring.document`.
 | 0 | Toolbar | T | `view.toolbar` |  |
 | 1 | Properties | P | `view.properties` |  |
 | 2 | Rulers | G | `ring.rulers` |  |
-| 3 | Fit page | 0 | `view.fitPage` |  |
-| 4 | Theme | L | `view.theme` |  |
-| 5 | Graph | N | `view.graph` |  |
-| 6 | Timeline | M | `view.timeline` |  |
-| 7 | Settings | S | `dialog.settings` |  |
-| 8 | Dimensions | D | `view.toggleDimensions` |  |
+| 3 | Fit all | 0 | `view.fitAll` |  |
+| 4 | Fit artboard | A | `view.fitPage` |  |
+| 5 | Theme | L | `view.theme` |  |
+| 6 | Graph | N | `view.graph` |  |
+| 7 | Timeline | M | `view.timeline` |  |
+| 8 | Settings | S | `dialog.settings` |  |
+| 9 | Dimensions | D | `view.toggleDimensions` |  |
 
 ### Rulers (`ring.rulers`)
 
@@ -569,7 +570,7 @@ Image tool `tool.traceImage` key I with option box `options.traceImage`; there i
 not a slot, and the Layer ring has five slots.
 Sub-rings: Draw (Line, Rect, Ellipse, Curve, Arc, PolyLine) and Layer, each with hub Back -> TRACE. **Snap is not a sub-ring** (changed 2026-11-21, mockup
 `docs/mockups/selectShortcutsAndSnap.html`): the Snap slot is `snap.toggle` (master on/off, ring closes) with an option box `options.snap` that opens the
-Snap card (`SnapTool`, never current: Snapping, Points, Edges, Crossings, Guides, Line-up, Perspective rays; the rows grey out while the master is off).
+Snap card (`SnapTool`, never current: Snapping, Points, Edges, Crossings, Guides, Artboards, Line-up, Perspective rays; the rows grey out while the master is off).
 The flags are `Settings::snap` (`SnapOptions`, `include/curvy/document/snapoptions.h`), saved in the Drawing group of the settings file; `Snapper` reads them at every query.
 Slots whose tool or switch is not built (Dimension was built 2026-11-20 as `traceDimension`; Ellipse, PolyLine, Curve and Arc were built 2026-11-20, the PolyLine and Curve slots' option boxes open their "Close the shape" card, the Arc slot's its "Place by" / "Clockwise" card) are dead until the command is registered (`WorkspaceController::registerCommands` or a feature controller's block that it calls).
 The Document ring's `Select` slot became `Trace` (-> `tool.traceLine`); the Rulers ring is back to five slots. `ring.select` (By..., Similar) is still

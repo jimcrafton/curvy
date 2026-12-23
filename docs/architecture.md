@@ -37,8 +37,9 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
 - **Artboards** (EX-20, `docs/artboards-plan.md`) are `curvyArtboard` nodes of the root network (`ArtboardNode`, `artboardnode.h`; the
   document's operations in `sketchartboards.cpp`): a rectangle, a background and a bleed as ordinary keyable parameters, wired to nothing.
   There is always at least one. **"The page" is the active artboard** at the current time (`pageRect`, `pageWidth`, `setPageSize`,
-  `pageColor`, `onPage`): it need not start at 0, 0, so code that draws or hit-tests the page uses `pageRect()`. The active artboard is
-  view state: saved in the file's `view`, no undo step. A graph with nothing but artboards is an empty document (`graphIsEmpty`).
+  `pageColor`, `onPage`): it need not start at 0, 0, so code that draws or hit-tests the page uses `pageRect()`; `artboardAt` finds the
+  artboard at any point. The active artboard is view state: saved in the file's `view`, no undo step. The rulers read zero at its top left
+  plus `rulerOrigin` (`rulerZero()`); guides are kept in document points and stay when another becomes active. A graph with nothing but artboards is an empty document (`graphIsEmpty`).
 - **Shapes** are chains inside a shape object (below) on top of its layer's or group's merge: a source, then a local transform, fill and
   stroke when they have one. `addShape`, `addCircle`, `addPath`, `addStroke` (and so Freehand, the shape tools and the Python `add_*`)
   make the shape object and return the chain's last node; `itemOf(node)` gives the shape object. A bare chain wired into a merge by hand
@@ -209,10 +210,11 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
 
 ## 5. Drawing: the canvas cooks the graph
 
-`CanvasView` (`ui/canvas/canvasview.h`, a `newui::SubView`) paints the pasteboard, the page and the cooked artwork. `paintRender` gives
-the render node the visible window, cooks it and blits the picture; without a render node it shows a notice. `RenderNode` (a
-`jitnodes::RendererNode`) draws an artboard (the active one, which the document gives it in `graphChanged`; a render to disk may name another
-in its `artboard` parameter) and, clipped to it, the shapes from their fill and stroke attributes, with layer opacity and blend, and supports
+`CanvasView` (`ui/canvas/canvasview.h`, a `newui::SubView`) paints the pasteboard, the cooked picture and each artboard's outline (the active
+one's in the accent colour), name and dashed bleed. `paintRender` gives the render node the visible window, cooks it and blits the
+picture; without a render node it shows a notice. `RenderNode` (a `jitnodes::RendererNode`) draws, for that window, every artboard's
+background and the artwork over them, not clipped; with no window (a render to disk) one artboard (the active one, or the one its
+`artboard` parameter names) with the artwork clipped to it. The document gives it the artboards in `graphChanged`. It draws the shapes from their fill and stroke attributes, with layer opacity and blend, and supports
 isolation and a preview mode; geometry a jitnodes `render` node set up also has its points drawn as soft sprites (`docs/splats.md`).
 The proxy renderer draws outlines only. Tool overlays, guides and the trace layer are painted by the
 canvas and the tools on top; the rulers are views of their own (`RulerView`).

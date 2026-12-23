@@ -261,8 +261,9 @@ namespace curvy {
                 paintShape(ctx, s);
             }
         } else {
-            // Layers are kept inside the page and the target's own pixels; the page is what the clip shows anyway.
-            paintRange(ctx, 0, shapes.size(), 0, BLBox(sheet.x, sheet.y, sheet.x + sheet.w, sheet.y + sheet.h));
+            // Layers are kept inside the page, which is what the clip shows anyway, on whole pixels so each lands where it was drawn.
+            paintRange(ctx, 0, shapes.size(), 0,
+                       BLBox(std::floor(sheet.x), std::floor(sheet.y), std::ceil(sheet.x + sheet.w), std::ceil(sheet.y + sheet.h)));
         }
         ctx.restore();
     }

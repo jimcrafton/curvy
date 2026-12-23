@@ -69,13 +69,14 @@ namespace curvy {
         }
     }
 
-    void RenderNode::setActiveArtboard(const std::string& name) {
+    void RenderNode::setArtboards(const std::string& active, const std::vector<std::string>& all) {
         {
             std::lock_guard<std::mutex> lock(viewStateMutex_);
-            if (activeArtboard_ == name) {
+            if (activeArtboard_ == active && artboards_ == all) {
                 return;
             }
-            activeArtboard_ = name;
+            activeArtboard_ = active;
+            artboards_ = all;
         }
         readNodesChanged();
         invalidateCook();
@@ -92,12 +93,20 @@ namespace curvy {
                 names.insert(name);
             }
         }
+        std::lock_guard<std::mutex> lock(viewStateMutex_);
+        names.insert(artboards_.begin(), artboards_.end());
     }
 
     void RenderNode::readNodeRenamed(const std::string& from, const std::string& to) {
-        if (activeArtboardName() == from) {
-            setActiveArtboard(to);
+        std::string active;
+        std::vector<std::string> all;
+        {
+            std::lock_guard<std::mutex> lock(viewStateMutex_);
+            active = activeArtboard_ == from ? to : activeArtboard_;
+            all = artboards_;
         }
+        std::replace(all.begin(), all.end(), from, to);
+        setArtboards(active, all);
         if (getString("artboard") == from) {
             setString("artboard", to);
         }
@@ -134,12 +143,19 @@ namespace curvy {
             root = root->parent();
         }
 
-        Artboard page = activeArtboardIn(root);
         const jitnodes::RenderView window = renderView();
-        jitnodes::RenderView view;
+        jitnodes::Value value;
         if (window.valid()) {
-            view = viewToRender(window);
+            std::vector<Artboard> pages;
+            for (const jitnodes::NodeId id : root != nullptr ? artboards::idsOf(*root) : std::vector<jitnodes::NodeId>()) {
+                pages.push_back(artboards::read(*root, id));
+            }
+            if (pages.empty()) {
+                pages.push_back(Artboard());
+            }
+            value.image = draw(geometry, viewToRender(window), pages, nullptr, root, isolated());
         } else {
+            Artboard page = activeArtboardIn(root);
             if (const std::string& wanted = getString("artboard"); !wanted.empty()) {
                 const jitnodes::NodeId id = root != nullptr ? root->findNode(wanted) : jitnodes::invalidNodeId;
                 if (id == jitnodes::invalidNodeId || !artboards::isArtboard(*root, id)) {
@@ -148,24 +164,26 @@ namespace curvy {
                 page = artboards::read(*root, id);
             }
             const double scale = std::clamp(double(getFloat("outputScale")), 0.01, 64.0);
+            jitnodes::RenderView view;
             view.transform = jitnodes::Matrix2D::translation(-page.rect.x, -page.rect.y).then(jitnodes::Matrix2D::scaling(scale));
             view.width = int(std::ceil(page.rect.w * scale - 1e-6));
             view.height = int(std::ceil(page.rect.h * scale - 1e-6));
             view.transparentPage = page.transparent();
+            value.image = draw(geometry, view, {page}, &page.rect, root, isolated());
         }
-        jitnodes::Value value;
-        value.image = draw(geometry, view, page, root, isolated());
         setResult(value.image);
         return value;
     }
 
     std::shared_ptr<const BlendRenderResult> RenderNode::renderAt(const jitnodes::GeometryHandle& geometry, const jitnodes::RenderView& view,
-                                                                  const jitnodes::Network* root, std::uint32_t isolated) const {
-        return draw(geometry, view, activeArtboardIn(root), root, isolated);
+                                                                  const jitnodes::Network* root, std::uint32_t isolated, const Artboard* page) const {
+        const Artboard drawn = page != nullptr ? *page : activeArtboardIn(root);
+        return draw(geometry, view, {drawn}, &drawn.rect, root, isolated);
     }
 
     std::shared_ptr<const BlendRenderResult> RenderNode::draw(const jitnodes::GeometryHandle& geometry, const jitnodes::RenderView& view,
-                                                              const Artboard& page, const jitnodes::Network* root, std::uint32_t isolated) const {
+                                                              const std::vector<Artboard>& pages, const BLRect* clip, const jitnodes::Network* root,
+                                                              std::uint32_t isolated) const {
         if (view.width <= 0 || view.height <= 0 || view.width > maxRenderSide || view.height > maxRenderSide) {
             throw std::runtime_error(name() + ": cannot render a " + std::to_string(view.width) + " x " + std::to_string(view.height) + " picture");
         }
@@ -178,12 +196,15 @@ namespace curvy {
         ctx.clear_all();
         const double scale = view.transform.a;
         const double originX = view.transform.e, originY = view.transform.f;
-        if (!page.transparent()) {
-            ctx.fill_rect(BLRect(originX + page.rect.x * scale, originY + page.rect.y * scale, page.rect.w * scale, page.rect.h * scale),
-                          BLRgba32(packedColour(page.background.r, page.background.g, page.background.b, page.background.a)));
+        for (const Artboard& page : pages) {
+            if (!page.transparent()) {
+                ctx.fill_rect(BLRect(originX + page.rect.x * scale, originY + page.rect.y * scale, page.rect.w * scale, page.rect.h * scale),
+                              BLRgba32(packedColour(page.background.r, page.background.g, page.background.b, page.background.a)));
+            }
         }
         if (geometry != nullptr) {
-            paintArtwork(ctx, *geometry, page.rect, originX, originY, scale, root, isolated);
+            const BLRect whole(-originX / scale, -originY / scale, double(view.width) / scale, double(view.height) / scale);
+            paintArtwork(ctx, *geometry, clip != nullptr ? *clip : whole, originX, originY, scale, root, isolated);
         }
         ctx.end();
         return std::make_shared<BlendRenderResult>(view, std::move(image));

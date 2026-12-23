@@ -455,7 +455,7 @@ namespace curvy {
             return;
         }
         // Over a shape: the object ring (the shape is selected first, unless it already is, so Group and Arrange act on the whole selection).
-        // Over the page: the creation ring. Over the grey workspace around it: the document ring.
+        // Over an artboard: the creation ring. Over the grey workspace around them: the document ring.
         const Point at = ringPoint();
         const std::optional<ShapeHit> hit = context_.canvas.shapeAt(at);
         if (hit.has_value() && !hit->key.empty() && !graph_.selectionModel().isShapeKeyDimmed(hit->key)) {
@@ -467,7 +467,7 @@ namespace curvy {
             return;
         }
         const BLPoint world = context_.canvas.toDocument(at);
-        showContext(document.onPage(world) ? "page" : "workspace", at, byPress);
+        showContext(document.artboardAt(world) ? "page" : "workspace", at, byPress);
     }
 
     void RingsController::handleKey(std::uint32_t vk, bool shift, const std::function<void()>& refocus) {

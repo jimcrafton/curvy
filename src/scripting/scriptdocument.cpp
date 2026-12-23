@@ -197,7 +197,7 @@ namespace curvy {
             documentClass(module)
                 .def_property("ruler_origin",[](const ScriptDocument& d) { return std::make_pair(d.get().rulerOrigin().x, d.get().rulerOrigin().y); },
                               [](const ScriptDocument& d, const std::pair<double, double>& origin) { d.get().setRulerOrigin(RulerOrigin{origin.first, origin.second}); },
-                              "Where the rulers read zero, an (x, y) pair in points from the page's top left (0, 0 by default). Not undoable; raises for a non-finite number.")
+                              "Where the rulers read zero, an (x, y) pair in points from the active artboard's top left (0, 0 by default). Not undoable; raises for a non-finite number.")
 
                 .def_property_readonly("palettes", [](const ScriptDocument& d) { return d.get().palettes(); }, "Copies of the palettes.")
                 .def_property("active_palette", [](const ScriptDocument& d) { return d.get().activePalette(); },

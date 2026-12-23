@@ -124,11 +124,11 @@ class Palette(KeyboardCase):
     def test_a_typed_filter_and_enter_run_the_command(self):
         self.open_document()
         self.open_palette()
-        self.app.type("fit page")
-        self.app.wait_until(lambda: "Fit page" in self.app.prop("paletteHint", "text"), "the hint to name the first match")
+        self.app.type("fit artboard")
+        self.app.wait_until(lambda: "Fit artboard" in self.app.prop("paletteHint", "text"), "the hint to name the first match")
         self.app.key("enter")
         self.app.wait_until(lambda: not self.palette_open(), "the palette to close")
-        self.expect_hint("Fit page")
+        self.expect_hint("Fit artboard")
 
     def test_escape_closes_the_palette_without_running_anything(self):
         self.open_document()
@@ -302,7 +302,7 @@ class KeyboardPage(KeyboardCase):
 
     def test_then_key_builds_a_key_sequence_that_then_works(self):
         self.open_keyboard_page()
-        self.choose_command("fit page", "Fit page")
+        self.choose_command("fit artboard", "Fit artboard")
         self.capture("ctrl+k")
         self.app.click("keyboardSecondKey")
         self.app.wait_until(lambda: self.app.prop("keyboardCapture", "text") == "Ctrl+K, ...", "the field to wait for the second key")
@@ -317,7 +317,7 @@ class KeyboardPage(KeyboardCase):
         self.focus_pasteboard()
         self.app.key("ctrl+k")
         self.app.key("q")
-        self.expect_hint("Fit page", "the key sequence to run Fit page")
+        self.expect_hint("Fit artboard", "the key sequence to run Fit artboard")
 
     def test_cancel_throws_the_edit_away_and_ok_keeps_it_and_writes_the_file(self):
         self.open_keyboard_page()
@@ -351,7 +351,7 @@ class ScriptShortcuts(KeyboardCase):
         self.run_line("curvy.commands.set_shortcut('view.fitPage', 'Ctrl+K')")
         self.focus_pasteboard()
         self.app.key("ctrl+k")
-        self.expect_hint("Fit page", "Ctrl+K to run Fit page")
+        self.expect_hint("Fit artboard", "Ctrl+K to run Fit artboard")
 
     def test_a_script_registered_command_runs_its_callback_from_its_key(self):
         self.run_line("curvy.commands.register('my.hello', 'Say hello', lambda d: print('hello from my.hello'), shortcut='Ctrl+K')")

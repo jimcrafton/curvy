@@ -424,6 +424,7 @@ namespace curvy {
         flag("snapEdges", snap.edges);
         flag("snapCrossings", snap.crossings);
         flag("snapGuides", snap.guides);
+        flag("snapArtboards", snap.artboards);
         flag("snapLineUp", snap.lineUp);
         flag("snapPerspective", snap.perspective);
         text("traceLineColor", hexColor(traceLook.lineColor));
@@ -621,6 +622,7 @@ namespace curvy {
             readBool(g, "snapEdges", snap.edges);
             readBool(g, "snapCrossings", snap.crossings);
             readBool(g, "snapGuides", snap.guides);
+            readBool(g, "snapArtboards", snap.artboards);
             readBool(g, "snapLineUp", snap.lineUp);
             readBool(g, "snapPerspective", snap.perspective);
             readColor(g, "traceLineColor", traceLook.lineColor);

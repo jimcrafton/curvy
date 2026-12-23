@@ -218,7 +218,7 @@ TEST_F(RingsOverridesTest, theDesignerEditsADraftThatSaveMakesTheRingsInUse) {
     ASSERT_EQ(model.selectedRing(), "ring.create");
     EXPECT_TRUE(designer->preview().designing());
 
-    designer->setSearch("fit page");
+    designer->setSearch("fit artboard");
     model.selectSlot(0);
     const std::vector<std::string>& listed = designer->listedCommands();
     const auto fit = std::find(listed.begin(), listed.end(), "view.fitPage");

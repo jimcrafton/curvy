@@ -245,6 +245,70 @@ TEST_F(Artboards, aRenderToDiskDrawsTheActiveOneOrTheOneNamed) {
     std::filesystem::remove_all(folder);
 }
 
+TEST_F(Artboards, onAViewTheRenderNodeDrawsAllOfThemAndTheArtworkBesideThem) {
+    const NodeRef second = document_.addArtboard(BLRect(140.0, 0.0, 50.0, 80.0), "Second");
+    document_.setArtboardBackground(second, green);
+    document_.addCircle(layer_, 120.0f, 40.0f, 10.0f, red);   // in the gap, touching neither
+    jitnodes::RenderView window;
+    window.transform = jitnodes::Matrix2D::scaling(1.0);
+    window.width = 200;
+    window.height = 80;
+    renderNode().setView(window);
+    const auto pixel = [&](int x, int y) {
+        jitnodes::Image pixels;
+        const jitnodes::ImageHandle result = document_.network().cookImage(document_.rendererNode());
+        EXPECT_TRUE(result != nullptr && result->readPixels(pixels));
+        const auto place = result->drawnAt().transform.apply(x, y);
+        return pixels.pixels[std::size_t(place.second) * std::size_t(pixels.width) + std::size_t(place.first)];
+    };
+    EXPECT_EQ(pixel(5, 5), 0xFFFFFFFFu);
+    EXPECT_EQ(pixel(50, 40), 0xFFFF0000u);
+    EXPECT_EQ(pixel(150, 5), 0xFF00FF00u) << "one that is not active";
+    EXPECT_EQ(pixel(120, 40), 0xFFFF0000u) << "artwork on the pasteboard";
+    EXPECT_EQ(pixel(120, 5), 0u) << "the pasteboard is the canvas's to paint";
+
+    document_.setArtboardBackground(second, red);
+    EXPECT_EQ(pixel(150, 5), 0xFFFF0000u) << "an edit of one that is not active draws again";
+    document_.renameArtboard(second, "Banner");
+    document_.setArtboardRect(second, BLRect(160.0, 0.0, 30.0, 80.0));
+    EXPECT_EQ(pixel(150, 5), 0u) << "also after a rename";
+    const NodeRef third = document_.addArtboard(BLRect(145.0, 0.0, 10.0, 10.0));
+    EXPECT_EQ(pixel(150, 5), 0xFFFFFFFFu);
+    document_.removeArtboard(third);
+    EXPECT_EQ(pixel(150, 5), 0u);
+    document_.undoStack().undo();
+    EXPECT_EQ(pixel(150, 5), 0xFFFFFFFFu);
+}
+
+TEST_F(Artboards, theLastInOrderIsTheOneOnTop) {
+    const NodeRef second = document_.addArtboard(BLRect(50.0, 0.0, 100.0, 80.0));
+    EXPECT_EQ(document_.artboardAt(BLPoint(10.0, 10.0)), first_);
+    EXPECT_EQ(document_.artboardAt(BLPoint(60.0, 10.0)), second);
+    document_.reorderArtboards({second, first_});
+    EXPECT_EQ(document_.artboardAt(BLPoint(60.0, 10.0)), first_);
+    EXPECT_FALSE(document_.artboardAt(BLPoint(60.0, 100.0)).has_value());
+}
+
+TEST_F(Artboards, theSnapshotIsTheFirstOneWhicheverIsActive) {
+    const NodeRef second = document_.addArtboard(BLRect(200.0, 0.0, 50.0, 100.0));
+    document_.setActiveArtboard(second);
+    const BLImage picture = curvy::renderPageSnapshot(document_, 100);
+    EXPECT_EQ(picture.width(), 100);
+    EXPECT_EQ(picture.height(), 80);
+}
+
+TEST_F(Artboards, theRulersReadZeroAtTheActiveOneAndGuidesStay) {
+    document_.addGuide(true, 30.0);
+    const NodeRef second = document_.addArtboard(BLRect(200.0, 50.0, 50.0, 100.0));
+    document_.setRulerOrigin(curvy::RulerOrigin{5.0, 6.0});
+    EXPECT_DOUBLE_EQ(document_.rulerZero().x, 5.0);
+    document_.setActiveArtboard(second);
+    EXPECT_DOUBLE_EQ(document_.rulerZero().x, 205.0);
+    EXPECT_DOUBLE_EQ(document_.rulerZero().y, 56.0);
+    EXPECT_EQ((curvy::RulerOrigin{5.0, 6.0}), document_.rulerOrigin());
+    EXPECT_DOUBLE_EQ(document_.guides().front().position, 30.0);
+}
+
 TEST_F(Artboards, oneAwayFromTheOriginExportsAndSnapshotsItsOwnArea) {
     document_.setArtboardRect(first_, BLRect(40.0, 30.0, 50.0, 60.0));
     const BLImage picture = curvy::renderPageSnapshot(document_, 60);

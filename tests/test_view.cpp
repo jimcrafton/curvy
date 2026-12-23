@@ -118,3 +118,27 @@ TEST_F(ViewTest, FitPagePutsTheZoomBack) {
     window().runCommand("view.fitPage");
     EXPECT_NEAR(fitZoom_, canvas().zoom(), 1e-4f);
 }
+
+TEST_F(ViewTest, FitAllShowsEveryArtboard) {
+    window().document().addArtboard(BLRect(700.0, 0.0, 612.0, 792.0));
+    window().runCommand("view.fitAll");
+    const newui::Rect client = canvas().getClientBounds();
+    EXPECT_NEAR((std::min)((client.width() - 80.0f) / 1312.0f, (client.height() - 80.0f) / 792.0f), canvas().zoom(), 1e-4f);
+}
+
+TEST_F(ViewTest, NextAndPreviousArtboardGoRoundThePageOrder) {
+    curvy::SketchDocument& document = window().document();
+    EXPECT_FALSE(window().commands().enabled("view.nextArtboard")) << "there is one";
+    const curvy::NodeRef first = document.activeArtboard();
+    const curvy::NodeRef second = document.addArtboard(BLRect(700.0, 0.0, 100.0, 100.0));
+    const curvy::NodeRef third = document.addArtboard(BLRect(900.0, 0.0, 100.0, 100.0));
+    EXPECT_TRUE(window().commands().enabled("view.nextArtboard"));
+    window().runCommand("view.nextArtboard");
+    EXPECT_EQ(document.activeArtboard(), second);
+    EXPECT_GT(canvas().zoom(), fitZoom_) << "and it is fitted";
+    window().runCommand("view.nextArtboard");
+    window().runCommand("view.nextArtboard");
+    EXPECT_EQ(document.activeArtboard(), first);
+    window().runCommand("view.previousArtboard");
+    EXPECT_EQ(document.activeArtboard(), third);
+}

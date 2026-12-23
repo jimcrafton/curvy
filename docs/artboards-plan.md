@@ -1,6 +1,6 @@
 # Artboards plan (EX-03)
 
-Status: decided 2026-12-21 (section 6). **EX-20 is built (2026-12-22)**, see "As built" there; next EX-21. Written against curvy `v2` at
+Status: decided 2026-12-21 (section 6). **EX-20 and EX-21 are built (2026-12-22)**, see "As built" there; next EX-22. Written against curvy `v2` at
 `ea9a153` (SVG and PDF read and write done, FF-03 to FF-10). A working brief for Claude. **The owner makes all commits: Claude never commits or pushes.** One step per session. Tracker rows EX-20 to EX-26 (section 8).
 Updated 2026-12-21 with the owner's camera idea (section 2, EX-25).
 Earlier design: `docs/mockups/artboards.html` (v1 era, its "How it works" and "What this means for the graph" sections); this plan keeps
@@ -64,16 +64,15 @@ message when it cannot apply, reachable from Python; no compatibility work (file
   the name people see in the `label:` tag, as objects have it. Pasting or adding an artboard inside a layer is refused, and so is
   deleting all of them.
 - The render node has a string parameter `artboard`, a node name, used by a render to disk only: empty is the active one, and a name
-  that is not there stops the render with a message. A rename follows. EX-25's Source takes its place. The canvas always shows the
-  active one.
-- The document tells every root render node which artboard is active (view state, not saved in the node). The render node names the
-  artboard it reads through jitnodes' new `Node::readNodes`, so an edit, a key, the time or a rename of it redraws the page.
+  that is not there stops the render with a message. A rename follows. EX-25's Source takes its place. The canvas shows them all
+  (EX-21).
+- The document tells every root render node which artboards there are and which is active (view state, not saved in the node). The render
+  node names the artboards it reads through jitnodes' new `Node::readNodes`, so an edit, a key, the time or a rename of it redraws the page.
 - The active artboard is saved in the file's `view` (`activeArtboard`, a node id) when it is not the first. Undoing the removal of the
   active artboard brings it back, but the first one stays active.
-- The snapshot, the SVG and the PDF take the active artboard's own area, also when it is not at 0, 0; the PDF page starts at its corner.
+- The SVG and the PDF take the active artboard's own area (the snapshot the first one's, EX-21), also when it is not at 0, 0; the PDF page starts at its corner.
 - Keying an artboard's width or height changes the size of the pictures from frame to frame; keying x and y is the camera move.
-- Left for later steps: the timeline has no row for an artboard's keys (the Node panel and the graph view key them), and guides and the
-  ruler origin still count from the document's 0, 0, not from the active artboard.
+- Left for later steps: the timeline has no row for an artboard's keys (the Node panel and the graph view key them).
 
 ### EX-21 The canvas shows the artboards
 
@@ -83,6 +82,24 @@ message when it cannot apply, reachable from Python; no compatibility work (file
 - Thumbnail and recent-documents snapshot: the first artboard.
 - Snapping: artboard edges and centres are snap targets.
 - Tests and GUI: a document with three artboards draws all three; overhanging artwork shows outside; fit commands.
+
+**As built (2026-12-22):**
+
+- With a view (the canvas) `RenderNode` draws every artboard's background in page order and the artwork over them, unclipped. Without one
+  (a render to disk, an export, the snapshot) it still draws one artboard, clipped to it. `CanvasView` adds each artboard's outline, name
+  and dashed bleed. Artwork outside the artboards can be picked too.
+- Overlapping artboards: the last in page order is on top (`SketchDocument::artboardAt`). A press over any artboard opens the Create ring.
+- `view.fitPage` keeps its id and is titled "Fit artboard" (View ring A); `view.fitAll` "Fit all artboards" has the ring's 0;
+  `view.nextArtboard` / `view.previousArtboard` are Page Down / Page Up on the canvas (the mockup names no keys), go round, make the
+  artboard active and fit it. All four are in the View menu. A document without a saved view still opens with its active artboard fitted.
+  Another artboard becoming active does not move the view by itself.
+- The snapshot (thumbnails, recent documents) is the first artboard, whichever is active.
+- Snapping: corners, side midpoints and the centre of every artboard, its edges, lining up with its edges and centre, and ray crossings; one
+  flag, `SnapOptions::artboards` (Snap card "Artboards", setting `snapArtboards`, Python `SnapOptions.artboards`), on by default. It does
+  not depend on the trace layer being visible.
+- **Rulers and guides:** the rulers read zero at the active artboard's top left plus `rulerOrigin` (`SketchDocument::rulerZero`), so they
+  follow the active artboard. A guide's position stays in document points: another active artboard, or moving one, leaves it in place.
+- Tests: `test_artboards`, `test_canvasrender`, `test_snapper`, `test_view`, `test_rulers`; GUI `tests/gui/test_curvy_artboards.py`.
 
 ### EX-22 The Artboard tool and editing
 

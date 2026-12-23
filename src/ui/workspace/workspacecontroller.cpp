@@ -14,6 +14,7 @@
 #include "curvy/ui/panels/nodepanel.h"
 #include "curvy/ui/scripting/pyconsolepanel.h"
 #include "curvy/ui/scripting/scripteditorpanel.h"
+#include "curvy/document/objectnode.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/ui/panels/outlinepanel.h"
 #include "curvy/ui/panels/selectpanel.h"
@@ -837,7 +838,9 @@ namespace curvy {
         line.separator = true;
         return {commands_->menuEntry("workspace.draw", "Draw workspace"), commands_->menuEntry("workspace.animate", "Animate workspace"), line,
                 commands_->menuEntry("view.toolbar", "Toolbox"), commands_->menuEntry("view.graph", "Graph"),
-                commands_->menuEntry("view.timeline", "Timeline")};
+                commands_->menuEntry("view.timeline", "Timeline"), line, commands_->menuEntry("view.fitPage", "Fit artboard"),
+                commands_->menuEntry("view.fitAll", "Fit all artboards"), commands_->menuEntry("view.nextArtboard", "Next artboard"),
+                commands_->menuEntry("view.previousArtboard", "Previous artboard")};
     }
 
     void WorkspaceController::registerWorkspaceCommands() {
@@ -985,6 +988,46 @@ namespace curvy {
         model_->say("Click a number field in the Node or Transform panel first");
     }
 
+    void WorkspaceController::stepArtboard(int step) {
+        const std::vector<NodeRef> boards = document_.artboards();
+        const auto active = std::find(boards.begin(), boards.end(), document_.activeArtboard());
+        if (active == boards.end()) {
+            return;
+        }
+        const int count = int(boards.size());
+        const int next = (int(active - boards.begin()) + step + count) % count;
+        try {
+            document_.setActiveArtboard(boards[std::size_t(next)]);
+        } catch (const std::exception& problem) {
+            model_->say(problem.what());
+            return;
+        }
+        canvas_->zoomToFit();
+        model_->say(objectLabel(document_.node(boards[std::size_t(next)])) + " (" + std::to_string(next + 1) + " of " + std::to_string(count) + ")");
+    }
+
+    void WorkspaceController::registerFitCommands() {
+        commands_->add(*this, "view.fitPage", "Fit artboard", "View", [this] {
+            if (model_->documentOpen()) {
+                canvas_->zoomToFit();
+                model_->say("Fit artboard");
+            }
+        });
+        commands_->add(*this, "view.fitAll", "Fit all artboards", "View", [this] {
+            if (model_->documentOpen()) {
+                canvas_->zoomToFitAll();
+                model_->say("Fit all artboards");
+            }
+        });
+        const auto step = [this](const char* id, const char* title, int by, std::uint32_t key) {
+            CommandRegistry::Entry& entry = commands_->add(*this, id, title, "View", [this, by] { stepArtboard(by); });
+            entry.enabled = [this] { return model_->documentOpen() && document_.artboards().size() > 1; };
+            entry.bindings = {{"canvas", key, kmUndefined}};
+        };
+        step("view.nextArtboard", "Next artboard", 1, vkPgDown);
+        step("view.previousArtboard", "Previous artboard", -1, vkPgUp);
+    }
+
     void WorkspaceController::registerCommands() {
         documentsController_->registerFileCommands(commands_->registry());
         settingsController_->registerDialogCommand(*commands_, *model_, rings_, scrubs_);
@@ -994,12 +1037,7 @@ namespace curvy {
         scrubs_->loadScrubs();
         scrubs_->registerScrubCommands();
 
-        commands_->add(*this, "view.fitPage", "Fit page", "View", [this] {
-            if (model_->documentOpen()) {
-                canvas_->zoomToFit();
-                model_->say("Fit page");
-            }
-        });
+        registerFitCommands();
         commands_->add(*this, "view.toolbar", "Show / hide the left dock", "View", [this] { panels_->toggle(DockSide::Left); }).checked = [this] {
             return panels_ != nullptr && !panels_->dockCollapsed(DockSide::Left);
         };

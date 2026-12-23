@@ -69,8 +69,9 @@ namespace curvy {
         const BLPoint page = canvas_.toView(BLPoint(0.0, 0.0));
         const double offset = horizontal_ ? page.x - double(bounds().left()) : page.y - double(bounds().top());
         const double extent = horizontal_ ? width : height;
+        const BLPoint zero = document->rulerZero();
         const std::vector<rulers::Tick> ticks = rulers::ticks(-offset / zoom, (extent - offset) / zoom, zoom, document->units().length, double(document->ppi()), 5.0,
-                                                                    horizontal_ ? document->rulerOrigin().x : document->rulerOrigin().y);
+                                                                    horizontal_ ? zero.x : zero.y);
 
         const Font font = uiFont(*this, 9.0f);
         const BLFont* blFont = font.blFont();

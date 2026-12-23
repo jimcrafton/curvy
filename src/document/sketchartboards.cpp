@@ -63,6 +63,21 @@ namespace curvy {
         return artboards::read(network(), node.id);
     }
 
+    std::optional<NodeRef> SketchDocument::artboardAt(const BLPoint& at) const {
+        std::optional<NodeRef> top;
+        for (const NodeRef& node : artboards()) {
+            if (artboard(node).contains(at)) {
+                top = node;
+            }
+        }
+        return top;
+    }
+
+    BLPoint SketchDocument::rulerZero() const {
+        const BLRect sheet = pageRect();
+        return BLPoint(sheet.x + rulerOrigin_.x, sheet.y + rulerOrigin_.y);
+    }
+
     Artboard SketchDocument::page() const {
         const NodeRef active = activeArtboard();
         return active.valid() ? artboards::read(network(), active.id) : Artboard();
@@ -83,7 +98,7 @@ namespace curvy {
             return;
         }
         activeArtboard_ = node.id;
-        pushActiveArtboard(network(), activeArtboard_);
+        pushArtboards(network(), activeArtboard_);
         updateAllViews();
     }
 
@@ -93,7 +108,7 @@ namespace curvy {
     }
 
     void SketchDocument::graphChanged() {
-        pushActiveArtboard(network(), activeArtboard().id);
+        pushArtboards(network(), activeArtboard().id);
         GraphDocument::graphChanged();
     }
 

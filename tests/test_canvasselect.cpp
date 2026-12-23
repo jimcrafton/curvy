@@ -1249,7 +1249,7 @@ TEST_F(RingChoiceTest, theSnapSlotSwitchesSnappingAndItsOptionBoxOpensTheSnapCar
 
     ASSERT_TRUE(window().showToolOptions("snap", newui::Point(10.0f, 10.0f)));
     curvy::ToolOptionsCard& card = window().optionsCard();
-    EXPECT_EQ(card.rowCount(), 7u);
+    EXPECT_EQ(card.rowCount(), 8u);
     card.apply(0, 0.0);   // master off
     EXPECT_FALSE(window().settings().snap.enabled);
     card.apply(2, 0.0);   // greyed while snapping is off: refused
@@ -1262,7 +1262,7 @@ TEST_F(RingChoiceTest, theSnapSlotSwitchesSnappingAndItsOptionBoxOpensTheSnapCar
 TEST_F(RingChoiceTest, everyControlOnTheSnapCardHasAStandardSize) {
     ASSERT_TRUE(window().showToolOptions("snap", newui::Point(10.0f, 10.0f)));
     curvy::ToolOptionsCard& card = window().optionsCard();
-    ASSERT_EQ(card.rowCount(), 7u);
+    ASSERT_EQ(card.rowCount(), 8u);
     for (std::size_t row = 0; row < card.rowCount(); ++row) {
         const newui::View* toggle = card.controlOf(row);
         ASSERT_NE(toggle, nullptr);

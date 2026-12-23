@@ -16,8 +16,9 @@
 
 namespace curvy {
 
-    // The drawing surface. It paints the pasteboard, the document's page and the document's cooked artwork at its zoom and pan (the wheel pans,
-    // Ctrl+wheel zooms at the pointer); the hooks let the workspace see presses and keys first.
+    // The drawing surface. It paints the pasteboard, every artboard (its background, outline, name and bleed; the active one's outline is the
+    // accent colour) and the document's cooked artwork, on the artboards and beside them, at its zoom and pan (the wheel pans, Ctrl+wheel zooms
+    // at the pointer); the hooks let the workspace see presses and keys first.
     // @reflect category=basic
     class CanvasView : public newui::SubView {
     public:
@@ -32,21 +33,28 @@ namespace curvy {
         // @reflect ignore=true
         const SketchDocument* document() const { return document_; }
 
-        // Where the page's top-left sits in the view, in pixels from the view's own top-left, and how big a document unit (a point) is on
-        // screen. Until the first pan or zoom by hand the page stays centred as the view is resized.
+        // Where the document's 0, 0 sits in the view, in pixels from the view's own top-left, and how big a document unit (a point) is on
+        // screen. Until the first pan or zoom by hand what was fitted last (the active artboard before that) stays centred as the view is
+        // resized.
         float zoom() const { return zoom_; }
         void setZoom(float zoom);
         float panX() const { return panX_; }
         float panY() const { return panY_; }
         void setPan(float x, float y);
         void panBy(float dx, float dy) { setPan(panX_ + dx, panY_ + dy); }
-        // True until the first pan or zoom by hand (or after zoomToFit): the page is centred, so there is no pan worth remembering.
+        // True until the first pan or zoom by hand (or after a fit): what was fitted is centred, so there is no pan worth remembering.
         bool centered() const { return centered_; }
         // Sets zoom so the document point under view point `anchor` stays put (wheel zoom).
         // @reflect ignore=true
         void zoomAt(const newui::Point& anchor, float newZoom);
-        // Zoom so the whole page fits with a margin (no bigger than `largest`), and centre it again.
+        // Zoom so the whole active artboard fits with a margin (no bigger than `largest`), and centre it. It stays the one centred when another
+        // becomes active.
         void zoomToFit(float largest = kMaxZoom);
+        // The same for the box around every artboard.
+        void zoomToFitAll(float largest = kMaxZoom);
+        // The part of the document the view shows, in document points.
+        // @reflect ignore=true
+        BLRect visibleRect() const;
 
         // View pixels <-> document units (points), for the current zoom and pan.
         // @reflect ignore=true
@@ -55,7 +63,6 @@ namespace curvy {
         BLPoint toView(const BLPoint& documentPoint) const;
 
         // The topmost shape of the cooked artwork under a view point: inside its fill, or within `tolerancePx` screen pixels of its stroke.
-        // Nothing outside the page is hit (the artwork is clipped to it).
         // The key in the hit names the node that made the shape (see GraphDocument::nodeForShapeKey).
         // @reflect ignore=true
         std::optional<ShapeHit> shapeAt(const newui::Point& viewPoint, float tolerancePx = 3.0f) const;
@@ -63,7 +70,7 @@ namespace curvy {
         // @reflect ignore=true
         ShapePart partAt(const ShapeHit& hit, const newui::Point& viewPoint, float tolerancePx = 4.0f) const;
 
-        // The rulers along the top and left edge (in the document's unit, zero at the page's top left) and the document's guides, painted over
+        // The rulers along the top and left edge (in the document's unit, zero at SketchDocument::rulerZero) and the document's guides, painted over
         // the artwork. Visible rulers cover a strip of rulers::kThickness pixels of the view.
         bool rulersVisible() const { return rulersVisible_; }
         void setRulersVisible(bool visible);
@@ -132,7 +139,10 @@ namespace curvy {
 
     private:
         double lastPaintMillis_ = 0.0;
-        void paintPage(BLContext& ctx, const newui::Rect& client) const;
+        // Below the artwork: an artboard's shadow, and the checkerboard of a transparent one.
+        void paintSheet(BLContext& ctx, const Artboard& artboard) const;
+        // Over the artwork: its outline, bleed and name.
+        void paintArtboardFrame(BLContext& ctx, const Artboard& artboard, const newui::Rect& client) const;
         void paintGuides(BLContext& ctx, const newui::Rect& client) const;
         void updateRulers();
         // Shows the picture the document's render node made: tells the node the window (the zoom and pan, the size of the view), cooks it (a pan
@@ -145,15 +155,20 @@ namespace curvy {
         newui::SyncReturn handleMouseDoubleClick(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         newui::SyncReturn handleKeyDown(newui::View& sender, std::uint32_t keyMask, int keyChar, int repeatCount, std::uint32_t vkCode);
 
+        void fit(float largest);
+        // What the last fit was for, in document points.
+        BLRect fittedRect() const;
         void centre(const newui::Rect& client);
-        // The active artboard in view pixels.
-        BLRect pageInView(const newui::Rect& client) const;
+        // A rectangle of the document in view pixels.
+        BLRect inView(const BLRect& rect) const;
         newui::SyncReturn handleMouseWheel(newui::View& sender, const newui::Point& pt, float delta);
 
         SketchDocument* document_ = nullptr;
         float zoom_ = 1.0f;
         float panX_ = 0.0f, panY_ = 0.0f;
         bool centered_ = true;
+        bool fittedAll_ = false;
+        NodeRef fitted_;   // the artboard fitted last; an invalid or missing one is the active artboard
         RulerView* topRuler_ = nullptr;    // children, owned by the view tree
         RulerView* leftRuler_ = nullptr;
         bool rulersVisible_ = false;

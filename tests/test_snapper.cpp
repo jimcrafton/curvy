@@ -15,6 +15,7 @@ namespace {
     protected:
         void SetUp() override {
             document_.newBlank("Snap", 612.0f, 792.0f);
+            document_.setArtboardRect(document_.activeArtboard(), BLRect(3000.0, 2000.0, 400.0, 300.0));   // out of the way of the trace tests
             document_.setGuidesVisible(true);
             document_.addTraceItem(TraceItem::rect(100.0, 100.0, 200.0, 180.0));
         }
@@ -177,6 +178,51 @@ TEST_F(SnapperTest, aDraggedShapeIsPulledByTheSmallestPullOfAnyOfItsPoints) {
     EXPECT_FALSE(result.hit.snapped());
     EXPECT_EQ(500.0, result.delta.x);
     EXPECT_EQ(500.0, result.delta.y);
+}
+
+TEST_F(SnapperTest, everyArtboardsCornersCentreAndEdgesAttract) {
+    document_.addArtboard(BLRect(4000.0, 2000.0, 100.0, 80.0));
+    SnapResult result = snap(3003.0, 1998.0);
+    EXPECT_EQ(Kind::Corner, result.kind);
+    EXPECT_EQ(3000.0, result.point.x);
+    EXPECT_EQ(2000.0, result.point.y);
+    result = snap(4053.0, 2038.0);
+    EXPECT_EQ(Kind::Center, result.kind) << "one that is not active attracts too";
+    EXPECT_EQ(4050.0, result.point.x);
+    EXPECT_EQ(2040.0, result.point.y);
+    result = snap(3004.0, 2100.0);
+    EXPECT_EQ(Kind::Edge, result.kind);
+    EXPECT_EQ(3000.0, result.point.x);
+    EXPECT_EQ(2100.0, result.point.y);
+
+    document_.setTraceVisible(false);
+    EXPECT_EQ(Kind::Edge, snap(3004.0, 2100.0).kind) << "they do not hide with the trace layer";
+
+    curvy::SnapOptions options;
+    options.artboards = false;
+    EXPECT_EQ(Kind::None, Snapper(document_, &options).snapAligned(BLPoint(3003.0, 1998.0), 1.0).kind);
+    options.artboards = true;
+    options.enabled = false;
+    EXPECT_EQ(Kind::None, Snapper(document_, &options).snapAligned(BLPoint(3003.0, 1998.0), 1.0).kind);
+}
+
+TEST_F(SnapperTest, aPointLinesUpWithAnArtboardsCentreAlsoWhileItIsOnAnEdge) {
+    const SnapResult lined = Snapper(document_).snapAligned(BLPoint(3203.0, 2050.0), 1.0);
+    EXPECT_EQ(Kind::Align, lined.kind);
+    EXPECT_EQ(3200.0, lined.point.x);
+    EXPECT_EQ(2050.0, lined.point.y);
+
+    document_.addTraceItem(TraceItem::rect(2500.0, 2060.0, 2600.0, 2100.0));
+    const SnapResult both = Snapper(document_).snapAligned(BLPoint(3004.0, 2057.0), 1.0);
+    EXPECT_EQ(Kind::Align, both.kind);
+    EXPECT_EQ(3000.0, both.point.x) << "the edge holds x";
+    EXPECT_EQ(2060.0, both.point.y) << "and y still lines up with the trace shape";
+}
+
+TEST_F(SnapperTest, aRayStopsAtAnArtboardsEdge) {
+    const SnapResult result = Snapper(document_).snapOnRay(BLPoint(2900.0, 2050.0), BLPoint(1.0, 0.0), BLPoint(2996.0, 2050.0), 1.0);
+    EXPECT_EQ(Kind::Intersection, result.kind);
+    EXPECT_NEAR(3000.0, result.point.x, 1e-6);
 }
 
 TEST(TraceItemGeometry, aRectHasNineSnapPointsAndFourEdges) {

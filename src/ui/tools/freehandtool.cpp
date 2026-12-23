@@ -426,7 +426,7 @@ namespace curvy {
         }
         if (session_ && session_->preview() && session_->preview()->primitiveCount() > 0) {
             const BLPoint origin = context_.canvas.toView(BLPoint(0.0, 0.0));
-            ArtworkPainter::paint(ctx, *session_->preview(), context_.document.pageRect(), origin.x, origin.y, double(context_.canvas.zoom()), {});
+            ArtworkPainter::paint(ctx, *session_->preview(), context_.canvas.visibleRect(), origin.x, origin.y, double(context_.canvas.zoom()), {});
             return;
         }
         if (samples_.size() < 2) {

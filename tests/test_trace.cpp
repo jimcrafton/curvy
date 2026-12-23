@@ -204,6 +204,7 @@ namespace {
             window().newDocument("Trace", 612.0f, 792.0f);
             frame_.rootView().updateLayout();
             canvas().zoomToFit(1.0f);
+            window().settings().snap.artboards = false;   // the points drawn below are near the artboard's centre
             window().runCommand("tool.traceRect");
         }
 
@@ -961,6 +962,7 @@ namespace {
             window().newDocument("Trace", 612.0f, 792.0f);
             frame_.rootView().updateLayout();
             canvas().zoomToFit(1.0f);
+            window().settings().snap.artboards = false;
             window().runCommand("tool.traceLine");
         }
 

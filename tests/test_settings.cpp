@@ -31,7 +31,7 @@ namespace {
         changed.duplicateOffset = -4.5;
         changed.nudgeDistance = 2.5;
         changed.scaleShapeSize = true;
-        changed.snap ={false, false, false, true, false, false, true};
+        changed.snap ={false, false, false, true, false, false, false, true};
         changed.traceLook.lineColor = 0x112233;
         changed.traceLook.lineOpacity = 0.5;
         changed.traceLook.guideColor = 0x445566;
@@ -115,6 +115,7 @@ TEST(SettingsFile, EverySettingRoundTrips) {
     EXPECT_FALSE(back.snap.edges);
     EXPECT_TRUE(back.snap.crossings);
     EXPECT_FALSE(back.snap.guides);
+    EXPECT_FALSE(back.snap.artboards);
     EXPECT_FALSE(back.snap.lineUp);
     EXPECT_TRUE(back.snap.perspective);
     EXPECT_EQ(0x112233u, back.traceLook.lineColor);

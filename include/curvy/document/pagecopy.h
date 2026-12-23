@@ -18,8 +18,8 @@ namespace curvy {
     // The geometry the page draws in `root` at its current time: a geometry node shown on purpose (Display Node on a layer) as it is,
     // otherwise what is wired into the renderer. Cooks `root`; null when there is nothing or the cook fails.
     jitnodes::GeometryHandle pageGeometryOf(jitnodes::Network& root);
-    // Tells every render node of `root` which artboard is the active one (invalidNodeId: the first).
-    void pushActiveArtboard(jitnodes::Network& root, jitnodes::NodeId active);
+    // Tells every render node of `root` its artboards and which one is active (invalidNodeId: the first).
+    void pushArtboards(jitnodes::Network& root, jitnodes::NodeId active);
 
     // What the page draws at one frame: the cooked geometry (in document points, as ArtworkPainter paints it), the effects of the objects and
     // the active artboard as it is at that frame.

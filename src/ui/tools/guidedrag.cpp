@@ -82,8 +82,9 @@ namespace curvy {
                 onCornerClick(*this);
             } else if (canvas.rulerAt(viewPoint) == rulers::Region::None) {
                 const BLPoint at = canvas.toDocument(viewPoint);
+                const BLRect page = document_.pageRect();
                 try {
-                    document_.setRulerOrigin(RulerOrigin{at.x, at.y});
+                    document_.setRulerOrigin(RulerOrigin{at.x - page.x, at.y - page.y});
                 } catch (const std::runtime_error&) {
                     // not a finite point: the origin stays
                 }

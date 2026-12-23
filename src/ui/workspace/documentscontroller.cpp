@@ -483,7 +483,7 @@ namespace curvy {
         const Point pointer = canvas.screenToLocal(UIInputManager::instance().pointerScreenPosition());
         if (client.contains(pointer)) {
             const BLPoint at = canvas.toDocument(pointer);
-            if (context_.document.onPage(at)) {
+            if (context_.document.artboardAt(at)) {
                 return at;
             }
         }
