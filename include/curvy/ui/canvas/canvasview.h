@@ -93,6 +93,18 @@ namespace curvy {
         // @reflect ignore=true
         BLRectI cameraViewBox() const;
 
+        // Parallax: the normal view with each layer where the active camera sees it at the current time (cameras::parallax). The artwork is
+        // then not where it is drawn from, so shapeAt finds none. It shows while it is asked for, the document has a camera and Camera view
+        // is off.
+        void setParallax(bool shown);
+        bool parallaxAsked() const { return parallax_; }
+        bool isParallax() const { return parallax_ && !isCameraView() && document_ != nullptr && document_->activeCamera().valid(); }
+        // False in Camera view and while the parallax shows.
+        bool canEditArtwork() const { return !isCameraView() && !isParallax(); }
+        // The document's artwork as the normal view draws it; null when there is none.
+        // @reflect ignore=true
+        jitnodes::GeometryHandle shownArtwork() const;
+
         // The rulers along the top and left edge (in the document's unit, zero at SketchDocument::rulerZero) and the document's guides, painted over
         // the artwork. Visible rulers cover a strip of rulers::kThickness pixels of the view.
         bool rulersVisible() const { return rulersVisible_; }
@@ -133,6 +145,8 @@ namespace curvy {
         ViewChangedDelegate onZoomChanged;
         // Fired when Camera view is asked for or left.
         ViewChangedDelegate onCameraViewChanged;
+        // Fired when the parallax is asked for or turned off.
+        ViewChangedDelegate onParallaxChanged;
 
         // A press or double click (point, buttons, keys); a listener that used it returns Handled.
         newui::Delegate<CanvasView, const newui::Point&, std::uint32_t, std::uint32_t> onPressFilter;
@@ -202,6 +216,11 @@ namespace curvy {
         bool rulersVisible_ = false;
         bool cameraView_ = false;
         CameraPicture cameraPicture_;
+        bool parallax_ = false;
+        // The last shownArtwork() of the parallax and what it was made from.
+        mutable jitnodes::GeometryHandle parallaxArtwork_;
+        mutable jitnodes::GeometryHandle parallaxOf_;
+        mutable Camera parallaxCamera_;
         std::optional<GuidePreview> guidePreview_;
         std::optional<newui::Point> pointer_;
         std::optional<BLPoint> originPreview_;

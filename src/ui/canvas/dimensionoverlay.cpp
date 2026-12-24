@@ -70,7 +70,7 @@ namespace curvy {
     }
 
     bool DimensionOverlay::shown() const {
-        return context_.documentOpen() && !context_.graphShown() && !context_.selection.empty();
+        return context_.documentOpen() && !context_.graphShown() && !context_.selection.empty() && context_.canvas.canEditArtwork();
     }
 
     std::string DimensionOverlay::textFor(const DimensionItem& item) const {

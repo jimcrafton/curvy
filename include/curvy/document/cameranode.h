@@ -29,18 +29,20 @@ namespace curvy {
         double zoom = 1.0;                          // 1 fits the whole artboard into the picture
         double rotation = 0.0;                      // the camera's turn in degrees, clockwise on the screen; the picture turns the other way
         CameraOutside outside = CameraOutside::Background;
+        double distance = 1000.0;                   // points from the camera to the artboard's plane, at least 1
+        double focal = 1000.0;                      // focal length in points: a plane that far from the camera is seen at `zoom`
 
         BLPoint centreInDocument() const { return BLPoint(artboard.rect.x + centre.x, artboard.rect.y + centre.y); }
         bool operator==(const Camera& other) const {
             return node == other.node && artboard == other.artboard && centre.x == other.centre.x && centre.y == other.centre.y &&
-                   zoom == other.zoom && rotation == other.rotation && outside == other.outside;
+                   zoom == other.zoom && rotation == other.rotation && outside == other.outside && distance == other.distance && focal == other.focal;
         }
         bool operator!=(const Camera& other) const { return !(*this == other); }
     };
 
     // A camera (docs/artboards-plan.md EX-25): it looks at one artboard of the root graph, named by its `artboard` string (empty, or a name no
-    // artboard has: the first one). It holds parameters only (x, y, zoom, rotation, outside), is wired to nothing and cooks to nothing; the
-    // render node reads it by name. Its name for people is its label (objectLabel).
+    // artboard has: the first one). It holds parameters only (x, y, zoom, rotation, outside, distance, focal), is wired to nothing and cooks
+    // to nothing; the render node reads it by name. Its name for people is its label (objectLabel).
     // @reflect ignore=true
     class CameraNode : public jitnodes::Node {
     public:
@@ -57,7 +59,7 @@ namespace curvy {
     namespace cameras {
 
         bool isCamera(const jitnodes::Network& root, jitnodes::NodeId id);
-        // x, y, zoom and rotation: what keying a camera keys.
+        // x, y, zoom, rotation, distance and focal: what keying a camera keys.
         const std::vector<std::string>& framingParams();
         // The cameras of a document's root network, in the order they were added.
         std::vector<jitnodes::NodeId> idsOf(const jitnodes::Network& root);
@@ -68,9 +70,16 @@ namespace curvy {
         // Adds a camera that frames `artboard` exactly, with no undo step. An empty label gives "Camera <n>".
         jitnodes::NodeId add(jitnodes::Network& root, jitnodes::NodeId artboard, const std::string& label = std::string());
 
+        // False for a plane at the camera (nearer than 0.01 points) or behind it, which is not drawn. `depth` is in points from the
+        // artboard's plane: above 0 farther from the camera, below 0 nearer. The artboard's own plane is always seen.
+        bool sees(const Camera& camera, double depth);
         // Where the camera puts the document points of a layer at `depth` in a picture of width x height pixels. This is the only place a
-        // camera's framing is worked out. Depth 0 is the artboard's plane, the only one until EX-26: another throws std::invalid_argument.
+        // camera's framing is worked out. Throws std::invalid_argument for a plane the camera does not see.
         jitnodes::Matrix2D view(const Camera& camera, double width, double height, double depth = 0.0);
+        // `geometry` as the camera sees its planes, on the artboard's plane: what view() at depth 0 then puts where view() at each plane's
+        // depth would. The points move, stroke widths and sprite radii scale with them, and what the camera does not see is left out. The
+        // depths are the points' planeDepthAttrib; geometry without one (or all 0) is returned as it is.
+        jitnodes::GeometryHandle parallax(const jitnodes::GeometryHandle& geometry, const Camera& camera);
         // What the camera sees, as the document points at the picture's corners: top left, top right, bottom right, bottom left of the picture.
         std::array<BLPoint, 4> frame(const Camera& camera, double width, double height);
 

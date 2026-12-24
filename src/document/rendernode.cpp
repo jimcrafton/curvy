@@ -274,7 +274,8 @@ namespace curvy {
             const double scale = view.transform.scaleX();
             const jitnodes::Matrix2D& m = view.transform;
             const jitnodes::Matrix2D turn{m.a / scale, m.b / scale, m.c / scale, m.d / scale, 0.0, 0.0};
-            const jitnodes::GeometryHandle drawn = turn.isTranslateScale(1e-12) ? geometry : turned(geometry, turn);
+            const jitnodes::GeometryHandle placed = cameras::parallax(geometry, camera);
+            const jitnodes::GeometryHandle drawn = turn.isTranslateScale(1e-12) ? placed : turned(placed, turn);
             const BLRect whole(-m.e / scale, -m.f / scale, double(width) / scale, double(height) / scale);
             paintArtwork(ctx, *drawn, whole, m.e, m.f, scale, root, isolated);
         }

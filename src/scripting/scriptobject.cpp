@@ -30,6 +30,15 @@ namespace curvy {
                 .def_property("opacity", [](const ScriptObject& o) { return o.node().getFloat("opacity"); },
                               [](const ScriptObject& o, float opacity) { o.document().setGraphParam(o.ref(), "opacity", std::clamp(opacity, 0.0f, 1.0f)); },
                               "0 to 1; the object's shapes fade together.")
+                .def_property("depth", [](const ScriptObject& o) { return o.node().getFloat("depth"); },
+                              [](const ScriptObject& o, float depth) {
+                                  if (!std::isfinite(depth)) {
+                                      throw py::value_error("a depth is a finite number");
+                                  }
+                                  o.document().setGraphParam(o.ref(), "depth", depth);
+                              },
+                              "How far it lies behind the artboard, in points: above 0 farther from a camera, below 0 nearer. Counts from the object "
+                              "it is in. Only what a camera sees shows it.")
                 .def_property("blend", [](const ScriptObject& o) {
                                   const auto& names = blendmodes::names();
                                   const long index = std::lround(o.node().getFloat("blend"));

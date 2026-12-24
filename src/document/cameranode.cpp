@@ -2,6 +2,8 @@
 
 #include "curvy/document/objectnode.h"
 
+#include <jitnodes/geo/topology.h>
+
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -17,7 +19,14 @@ namespace curvy {
     namespace {
 
         constexpr double kMinZoom = 0.001;
+        constexpr double kMinLens = 1.0;       // of the distance and the focal length
+        constexpr double kNearestSeen = 0.01;
         constexpr double kDegrees = 3.14159265358979323846 / 180.0;
+
+        // How much bigger the plane at `depth` is seen than the artboard's.
+        double planeScale(const Camera& camera, double depth) {
+            return camera.distance / (camera.distance + depth);
+        }
 
     }
 
@@ -29,6 +38,12 @@ namespace curvy {
         declareFloat("zoom", float(defaults.zoom));
         declareFloat("rotation", float(defaults.rotation));
         declareFloat("outside", float(defaults.outside));
+        declareFloat("distance", float(defaults.distance));
+        declareFloat("focal", float(defaults.focal));
+        for (const char* lens : {"distance", "focal"}) {
+            tagParam(lens, "quantity:length");
+            tagParam(lens, "min:1");
+        }
         tagParam("x", "quantity:length");
         tagParam("y", "quantity:length");
         tagParam("zoom", "min:0.001");
@@ -66,7 +81,7 @@ namespace curvy {
     }
 
     const std::vector<std::string>& cameras::framingParams() {
-        static const std::vector<std::string> names = {"x", "y", "zoom", "rotation"};
+        static const std::vector<std::string> names = {"x", "y", "zoom", "rotation", "distance", "focal"};
         return names;
     }
 
@@ -114,6 +129,8 @@ namespace curvy {
         camera.centre = BLPoint(value("x"), value("y"));
         camera.zoom = (std::max)(value("zoom"), kMinZoom);
         camera.rotation = value("rotation");
+        camera.distance = (std::max)(value("distance"), kMinLens);
+        camera.focal = (std::max)(value("focal"), kMinLens);
         camera.outside = CameraOutside(std::clamp(int(std::lround(value("outside"))), 0, 2));
         return camera;
     }
@@ -138,16 +155,84 @@ namespace curvy {
         return id;
     }
 
+    bool cameras::sees(const Camera& camera, double depth) {
+        return camera.distance + depth >= kNearestSeen;
+    }
+
     Matrix2D cameras::view(const Camera& camera, double width, double height, double depth) {
-        if (depth != 0.0) {
-            throw std::invalid_argument("a camera sees only the artboard's plane, depth 0");
+        if (!sees(camera, depth)) {
+            throw std::invalid_argument("the plane is at or behind the camera");
         }
         const BLPoint at = camera.centreInDocument();
         const double fit = (std::min)(width / camera.artboard.rect.w, height / camera.artboard.rect.h);
+        const double scale = fit * camera.zoom * (camera.focal / camera.distance) * planeScale(camera, depth);
         return Matrix2D::translation(-at.x, -at.y)
             .then(Matrix2D::rotation(-camera.rotation * kDegrees))
-            .then(Matrix2D::scaling(fit * camera.zoom))
+            .then(Matrix2D::scaling(scale))
             .then(Matrix2D::translation(width * 0.5, height * 0.5));
+    }
+
+    jitnodes::GeometryHandle cameras::parallax(const jitnodes::GeometryHandle& geometry, const Camera& camera) {
+        using jitnodes::AttribClass;
+        const auto* depths = geometry != nullptr ? geometry->findPointAttrib(planeDepthAttrib) : nullptr;
+        const std::size_t points = geometry != nullptr ? geometry->pointCount() : 0;
+        if (depths == nullptr || !geometry->hasPointAttrib("x") || std::all_of(depths->data(), depths->data() + points, [](float depth) { return depth == 0.0f; })) {
+            return geometry;
+        }
+
+        const std::vector<jitnodes::Primitive>& primitives = geometry->primitives();
+        std::vector<std::uint32_t> seen;
+        std::vector<double> scales;
+        for (std::size_t i = 0; i < primitives.size(); ++i) {
+            const double depth = primitives[i].count > 0 ? double((*depths)[primitives[i].start]) : 0.0;
+            if (sees(camera, depth)) {
+                seen.push_back(std::uint32_t(i));
+                scales.push_back(planeScale(camera, depth));
+            }
+        }
+
+        std::shared_ptr<jitnodes::Geometry> placed;
+        if (seen.size() == primitives.size()) {
+            placed = std::make_shared<jitnodes::Geometry>(*geometry);
+        } else {
+            std::vector<jitnodes::PointSample> all(points);
+            for (std::size_t i = 0; i < points; ++i) {
+                all[i] = {std::uint32_t(i), std::uint32_t(i), 0.0f};
+            }
+            placed = std::make_shared<jitnodes::Geometry>(jitnodes::gatherPoints(*geometry, all));
+            for (const std::uint32_t i : seen) {
+                placed->addPrimitive(primitives[i]);
+            }
+            jitnodes::transferPrimAttribs(*geometry, *placed, seen);
+        }
+
+        const BLPoint at = camera.centreInDocument();
+        float* x = placed->x();
+        float* y = placed->y();
+        float* radius = placed->hasPointAttrib("radius") ? placed->pointAttrib("radius").data() : nullptr;
+        for (std::size_t i = 0; i < points; ++i) {
+            const double depth = double((*depths)[i]);
+            if (depth == 0.0) {
+                continue;
+            }
+            const bool drawn = sees(camera, depth);
+            const double scale = drawn ? planeScale(camera, depth) : 0.0;
+            if (drawn) {
+                x[i] = float(at.x + (double(x[i]) - at.x) * scale);
+                y[i] = float(at.y + (double(y[i]) - at.y) * scale);
+            }
+            if (radius != nullptr) {
+                radius[i] = float(double(radius[i]) * scale);
+            }
+        }
+        if (placed->hasAttrib(AttribClass::primitive, "stroke.width")) {
+            float* widths = placed->attrib(AttribClass::primitive, "stroke.width").floats().data();
+            for (std::size_t i = 0; i < scales.size(); ++i) {
+                widths[i] = float(double(widths[i]) * scales[i]);
+            }
+        }
+        placed->removeAttrib(AttribClass::point, planeDepthAttrib);
+        return placed;
     }
 
     std::array<BLPoint, 4> cameras::frame(const Camera& camera, double width, double height) {

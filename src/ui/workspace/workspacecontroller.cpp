@@ -33,6 +33,7 @@
 #include "curvy/ui/timeline/timelinecontroller.h"
 #include "curvy/ui/timeline/timelinepanel.h"
 #include "curvy/ui/panels/previewpanel.h"
+#include "curvy/ui/panels/sideviewpanel.h"
 #include "curvy/ui/timeline/xsheetpanel.h"
 #include "curvy/ui/timeline/animlayerscontroller.h"
 #include "curvy/ui/timeline/animlayerspanel.h"
@@ -128,6 +129,7 @@ namespace curvy {
         previewPanel_ = makePanel<PreviewPanel>(document_, graphView_->selectionModel());
         xsheetPanel_ = makePanel<XsheetPanel>();
         animLayersPanel_ = makePanel<AnimLayersPanel>(document_);
+        sideViewPanel_ = makePanel<SideViewPanel>(document_, graphView_->selectionModel());
         auto* bottom = dynamic_cast<SubView*>(frame_.rootView().findView("bottomAreaBody"));
         if (bottom == nullptr) {
             throw std::runtime_error("WorkspaceController: the window has no view named \"bottomAreaBody\"");
@@ -164,6 +166,7 @@ namespace curvy {
         previewPanel_ = nullptr;
         xsheetPanel_ = nullptr;
         animLayersPanel_ = nullptr;
+        sideViewPanel_ = nullptr;
         animLayersCard_ = nullptr;
         timeline_ = nullptr;
         animLayers_ = nullptr;
@@ -297,7 +300,7 @@ namespace curvy {
             documentPanel_->tabs().selectTab(0);
         });
         listen(artboards_->onFocusReleased, [this]() { focusSurface(); });
-        cameras_ = frame_.rootView().createOwned<CamerasController>(*context_, graphView_->selectionModel(), *commands_);
+        cameras_ = frame_.rootView().createOwned<CamerasController>(*context_, graphView_->selectionModel(), *commands_, *panels_, *sideViewPanel_);
     }
 
     void WorkspaceController::focusSurface() {
@@ -323,6 +326,7 @@ namespace curvy {
         listen(nodePanel_->onRenderOutput, [this](const NodeRef& node) { documentsController_->renderOutput(node); });
         listen(documentsController_->onPageChanged, [this]() {
             documentPanel_->refresh();
+            cameras_->documentShown();
             if (swatches_) {
                 swatches_->tab().setDocumentOpen(true);   // New, Open and Setup change the palettes without telling the tab
             }
@@ -567,6 +571,9 @@ namespace curvy {
         panels_->add({"outline", "Outline", DockSide::Right, false, outlinePanel_});
         // AN-19, last for the same reason; the Animate workspace shows it, Draw hides it.
         panels_->add({"animLayers", "Anim Layers", DockSide::Right, true, animLayersPanel_});
+        // EX-26, last for the same reason; CamerasController shows it while the document has a camera.
+        panels_->add({"sideView", "Side view", DockSide::Right, true, sideViewPanel_});
+        panels_->layout().setContextVisible("sideView", false);
     }
 
     void WorkspaceController::createPanels() {
@@ -856,6 +863,7 @@ namespace curvy {
                 commands_->menuEntry("view.timeline", "Timeline"), line, commands_->menuEntry("view.fitPage", "Fit artboard"),
                 commands_->menuEntry("view.fitAll", "Fit all artboards"), commands_->menuEntry("view.nextArtboard", "Next artboard"),
                 commands_->menuEntry("view.previousArtboard", "Previous artboard"), line, commands_->menuEntry("camera.view", "Camera view"),
+                commands_->menuEntry("camera.parallax", "Show parallax"),
                 commands_->menuEntry("camera.add", "New camera")};
     }
 
@@ -1355,7 +1363,7 @@ namespace curvy {
     void WorkspaceController::paintTop(BLContext& ctx) const {
         if (model_->documentOpen()) {
             const SelectionModel& selection = graphView_->selectionModel();
-            const jitnodes::GeometryHandle artwork = selection.empty() ? nullptr : document_.artwork();
+            const jitnodes::GeometryHandle artwork = selection.empty() ? nullptr : canvas_->shownArtwork();
             if (artwork != nullptr) {
                 const BLPoint origin = canvas_->toView(BLPoint(0.0, 0.0));
                 ctx.set_stroke_width(2.0);
@@ -1366,7 +1374,9 @@ namespace curvy {
                     }
                 }
             }
-            if (input_ && input_->tools().current() != nullptr) {
+            // With the parallax shown only the Select tool has something to handle, the camera's frame.
+            if (input_ && input_->tools().current() != nullptr &&
+                (!canvas_->isParallax() || input_->tools().current() == &input_->selectTool())) {
                 input_->tools().current()->paintOverlay(ctx);
             }
             if (animLayers_ != nullptr) {

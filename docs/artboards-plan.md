@@ -1,6 +1,6 @@
 # Artboards plan (EX-03)
 
-Status: decided 2026-12-21 (section 6). **EX-20 to EX-23 (2026-12-22) and EX-25 (2026-12-23) are built**, see "As built" there; next EX-26. Written against curvy `v2` at
+Status: decided 2026-12-21 (section 6). **EX-20 to EX-23 (2026-12-22) and EX-25, EX-26 (2026-12-23) are built**, see "As built" there. Written against curvy `v2` at
 `ea9a153` (SVG and PDF read and write done, FF-03 to FF-10). A working brief for Claude. **The owner makes all commits: Claude never commits or pushes.** One step per session. Tracker rows EX-20 to EX-26 (section 8).
 Updated 2026-12-21 with the owner's camera idea (section 2, EX-25).
 Earlier design: `docs/mockups/artboards.html` (v1 era, its "How it works" and "What this means for the graph" sections); this plan keeps
@@ -232,6 +232,26 @@ The owner's aim for cameras (2026-12-21): depth and parallax, the classic multip
 - **Tests:** two layers at different depths move by different amounts under a pan; a push-in scales near layers more; depth 0 matches
   EX-25 exactly; keyed depth over time; a plane behind the camera is not drawn; Camera view matches a render.
 - Left out: tilting the camera (perspective of the planes: curves would need re-sampling), depth of field blur (a later effect).
+
+**As built (2026-12-23):** the document, renders, Camera view and the Preview panel, Python, the Side view panel and Show parallax. Tests:
+`tests/test_cameradepth.cpp`, `tests/test_sideview.cpp`, `tests/gui/test_curvy_sideview.py`. The owner's answers to
+`docs/mockups/cameraDepth.html`: 1 side view B (the drawing plus a list), 2 Show parallax as proposed, 3 layer order, 4 "keep size" later.
+
+- `depth` on every object, in points, counted from the object it is in: a group's adds to its layer's. A shape object has one too, as it
+  has an opacity.
+- A camera's `distance` and `focal`, both 1000 points by default and at least 1. A plane is seen at zoom x focal / (distance + depth), so
+  depth 0 with the defaults is EX-25 to the last bit. The camera's frame on the canvas is what it sees of the artboard's plane. K keys both
+  with the framing.
+- A plane nearer than 0.01 points or behind the camera is not drawn, by either renderer.
+- What is in front follows the layer order, whatever the depths are (question 3 of the mockup).
+- **Show parallax** (`camera.parallax`; View menu, the panel's button): off by default, not saved. While it shows, artwork cannot be picked
+  or edited; the Select tool still moves the camera's frame (Object mode). Camera view goes before it; both end with the last camera.
+- **Side view panel** (`sideView`, only while the document has a camera, starts collapsed; mockup `docs/mockups/sideViewPanel.html`): the
+  drawing drags a plane's depth, the camera and the edge of its field of view, each drag one undo step, and a key at the current time when
+  the number is animated. A plane within 5 pixels of the artboard goes onto it (Ctrl: no snapping), Shift takes steps ten times as big, a
+  click selects the layer. The list has the camera's distance and focal length and the depth of every layer and group, with key diamonds,
+  to scrub or type; at most 200 rows. What the camera does not see is struck out.
+- Later: "keep size" (a drag that changes the depth and scales the layer so that it looks the same through the camera; question 4).
 
 ### EX-24 The export card (later)
 

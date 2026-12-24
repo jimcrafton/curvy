@@ -75,6 +75,11 @@ namespace curvy {
         return camera.valid() ? document_.camera(camera).artboard : document_.artboard(document_.activeArtboard());
     }
 
+    jitnodes::GeometryHandle PreviewView::seenArtwork() const {
+        const NodeRef camera = document_.activeCamera();
+        return camera.valid() ? cameras::parallax(document_.artwork(), document_.camera(camera)) : document_.artwork();
+    }
+
     BLRect PreviewView::box() const {
         const double s = scale();
         const BLPoint o = origin();
@@ -126,7 +131,7 @@ namespace curvy {
         if (zoom == Zoom::Actual) {
             const BLRect page = shown().rect;
             double cx = page.x + page.w * 0.5, cy = page.y + page.h * 0.5;
-            const jitnodes::GeometryHandle artwork = selection_.empty() ? nullptr : document_.artwork();
+            const jitnodes::GeometryHandle artwork = selection_.empty() ? nullptr : seenArtwork();
             if (artwork != nullptr) {
                 const ShapeGeometry shapes(*artwork);
                 BLBox around(1e300, 1e300, -1e300, -1e300);
@@ -160,7 +165,7 @@ namespace curvy {
     }
 
     std::optional<std::string> PreviewView::shapeKeyAt(const Point& at) const {
-        const jitnodes::GeometryHandle artwork = document_.artwork();
+        const jitnodes::GeometryHandle artwork = seenArtwork();
         if (artwork == nullptr) {
             return std::nullopt;
         }
@@ -242,7 +247,8 @@ namespace curvy {
             }
         }
         if (artwork != nullptr && !selection_.empty()) {
-            const ShapeGeometry shapes(*artwork);
+            const jitnodes::GeometryHandle seen = seenArtwork();
+            const ShapeGeometry shapes(*seen);
             const jitnodes::Matrix2D view = toView();
             const BLMatrix2D matrix(view.a, view.b, view.c, view.d, view.e, view.f);
             if (camera.valid()) {
@@ -250,7 +256,7 @@ namespace curvy {
             }
             ctx.set_stroke_style(colour(theme.accent));
             ctx.set_stroke_width(1.5);
-            for (const jitnodes::ShapeRange& shape : artwork->shapes()) {
+            for (const jitnodes::ShapeRange& shape : seen->shapes()) {
                 if (!shape.key.empty() && selection_.isShapeKeySelected(std::string(shape.key))) {
                     BLPath path = shapes.path(shape, 0.0, 0.0, 1.0);
                     path.transform(matrix);

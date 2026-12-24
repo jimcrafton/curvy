@@ -16,7 +16,6 @@
 namespace curvy {
 
     namespace {
-        // Label colours of layers and groups, picked by the node's uid so a row keeps its colour while the rows around it change.
         constexpr std::uint32_t kLabelColours[] = {0xE8604C, 0x46B07A, 0xF2C14E, 0x6FA8DC, 0xB48CFF, 0xC9A27A, 0x7FD1B9, 0xD98EBF};
 
         void addFrames(std::vector<double>& to, const std::vector<double>& from) {
@@ -30,7 +29,8 @@ namespace curvy {
 
         std::string sheetCaptionOf(const std::string& param, bool camera) {
             static const char* const captions[][2] = {{"x", "X"}, {"y", "Y"}, {"width", "Width"}, {"height", "Height"}, {"bleed", "Bleed"},
-                                                      {"zoom", "Zoom"}, {"rotation", "Rotation"}, {"outside", "Outside"}, {"bgR", "Background R"},
+                                                      {"zoom", "Zoom"}, {"rotation", "Rotation"}, {"outside", "Outside"},
+                                                      {"distance", "Distance"}, {"focal", "Focal length"}, {"bgR", "Background R"},
                                                       {"bgG", "Background G"}, {"bgB", "Background B"}, {"bgAlpha", "Background alpha"}};
             for (const auto& caption : captions) {
                 if (param == caption[0]) {
@@ -41,11 +41,16 @@ namespace curvy {
         }
     }
 
+    std::uint32_t labelColourOf(const jitnodes::Node& node) {
+        return kLabelColours[node.uid() % std::size(kLabelColours)];
+    }
+
     TimelineRowModel::TimelineRowModel(SketchDocument& document, const SelectionModel& selection) : document_(document), selection_(selection) {}
 
     std::string TimelineRowModel::captionOf(const std::string& param) {
         static const char* const captions[][2] = {{"tx", "Move X"}, {"ty", "Move Y"}, {"rot", "Rotate"}, {"sx", "Scale X"}, {"sy", "Scale Y"},
-                                                  {"skew", "Skew"}, {"px", "Pivot X"}, {"py", "Pivot Y"}, {"opacity", "Opacity"}, {"blend", "Blend"}};
+                                                  {"skew", "Skew"}, {"px", "Pivot X"}, {"py", "Pivot Y"}, {"opacity", "Opacity"}, {"blend", "Blend"},
+                                                  {"depth", "Depth"}};
         for (const auto& caption : captions) {
             if (param == caption[0]) {
                 return caption[1];
@@ -158,7 +163,7 @@ namespace curvy {
                 row.label = objectLabel(node);
                 row.object = object;
                 row.open = open;
-                row.colour = kLabelColours[node.uid() % std::size(kLabelColours)];
+                row.colour = labelColourOf(node);
                 row.keyFrames = model.keyFramesUnder(object);
                 model.rows_.push_back(std::move(row));
                 if (!open) {
@@ -218,7 +223,7 @@ namespace curvy {
             row.label = objectLabel(node);
             row.object = sheet;
             row.open = isOpen(sheet);
-            row.colour = kLabelColours[node.uid() % std::size(kLabelColours)];
+            row.colour = labelColourOf(node);
             row.keyFrames = keyFramesUnder(sheet);
             const bool open = row.open;
             const std::uint32_t colour = row.colour;

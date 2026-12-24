@@ -27,6 +27,9 @@ namespace curvy {
         return kind == TimelineRowKind::Layer || kind == TimelineRowKind::Group || kind == TimelineRowKind::Camera || kind == TimelineRowKind::Artboard;
     }
 
+    // The label colour (0xRRGGBB) of a layer, group, camera or artboard: it goes by the node's uid, so it stays while others come and go.
+    std::uint32_t labelColourOf(const jitnodes::Node& node);
+
     // Which objects the timeline lists: those of the selection (with the layers and groups around them), or every one.
     // @reflect ignore=true
     enum class TimelineScope { Selected, All };

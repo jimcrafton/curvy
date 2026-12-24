@@ -152,8 +152,10 @@ namespace curvy {
         bool pressedOnCanvas(const newui::PenState& pen, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         ToolEvent toolEvent(const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys, bool secondary) const;
         bool isGraphShown();
-        // Something is selected and the canvas shows it: in Camera view the artwork is not edited.
+        // Something is selected and the canvas shows it: in Camera view nothing is edited, with the parallax shown only a camera.
         bool canEditSelection() const;
+        // The current tool gets the pointer: not in Camera view, and with the parallax shown only the Select tool, for the camera's frame.
+        bool toolTakesPointer() const;
         bool isRingOpen();
         newui::Point ringAnchorPoint();
 

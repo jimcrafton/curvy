@@ -46,8 +46,12 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
 - **Cameras** (EX-25) are `curvyCamera` nodes of the root network (`CameraNode`, `cameranode.h`; the document's operations in
   `sketchcameras.cpp`): the artboard looked at (a node name that follows renames), centre in points from its top left, zoom (1 fits the
   whole artboard into the picture), rotation, and what fills the picture off the artboard. A document has none until one is added. The
-  framing is worked out in one place, `cameras::view(camera, width, height, depth)`; depth is 0 until EX-26. An artboard a camera looks at
-  cannot be removed. `activeCamera` is view state like `activeArtboard` (saved as `view.activeCamera` when it is not the first).
+  framing is worked out in one place, `cameras::view(camera, width, height, depth)`. An artboard a camera looks at
+  cannot be removed. **Depth** (EX-26): objects have a `depth` (points behind the artboard's plane, counted from the object they are in),
+  cameras a `distance` and a `focal` length. `ObjectNode::cook` adds a depth that is not 0 to its points' `plane.depth` attribute; only
+  `cameras::parallax` reads it. That gives the artwork as the camera sees it on the artboard's plane (points, stroke widths and sprite
+  radii scaled, what is at or behind the camera left out), and everything through a camera draws and picks that geometry; the canvas (unless Show parallax is on), the
+  exports and a render of an artboard use the artwork as it is. What is in front follows the layer order, not the depth. `activeCamera` is view state like `activeArtboard` (saved as `view.activeCamera` when it is not the first).
   `CameraSession` previews a pan, zoom or turn and commits it as one undo step; `CameraPicture` keeps the picture a camera sees now.
   In the UI: `CamerasController` has the `camera.*` commands; `CanvasView::cameraFrames` lays the frames out (`cameraframe.h` hits and
   paints them); the Select tool selects one by its edge or name and drags it with `CameraDrag`, in Object mode only. **Camera view**
@@ -55,6 +59,12 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   presses, moves and keys from the tools, and commands on the selection are disabled (`canEditSelection`). It ends with the last camera
   and with `setDocument`. The Preview panel shows the active camera's picture in the box of its artboard (`PreviewView::toView`). The
   timeline has a row per camera and per artboard with keys (`TimelineRowKind::Camera`, `Artboard`), before the layers.
+  **Show parallax** (`CanvasView::setParallax`, `camera.parallax`, view state, off by default) draws `cameras::parallax` in the normal view:
+  `shownArtwork()` is what the canvas paints, and `canEditArtwork()` is false, so nothing is picked and the tools get no presses except
+  `SelectTool::pressCamera`; commands on the selection work only for a selected camera. It ends as Camera view does, which goes before it.
+  The **Side view panel** (`SideViewPanel`, shown while there is a camera) has a drawing of the planes from the side (`SideView`: drags a
+  plane's depth, the camera's distance, the focal length) and a list of the same numbers. Both read `depthPlanes(document)` and change
+  one number through a `FloatSession` (live, then one undo step; keys an animated one at the current time).
 - **Shapes** are chains inside a shape object (below) on top of its layer's or group's merge: a source, then a local transform, fill and
   stroke when they have one. `addShape`, `addCircle`, `addPath`, `addStroke` (and so Freehand, the shape tools and the Python `add_*`)
   make the shape object and return the chain's last node; `itemOf(node)` gives the shape object. A bare chain wired into a merge by hand

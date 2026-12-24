@@ -153,6 +153,14 @@ TEST(ScriptModule, cameras) {
     EXPECT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output, "a camera's zoom must be above 0\noutside is 'background', 'pasteboard' or 'transparent', not 'sky'\n"
                              "a name cannot be empty\nthe camera no longer exists\n1\n");
+
+    result = runOn(document, "c = doc.cameras[0]\nlayer = doc.layers[0]\nprint(layer.depth, c.distance, c.focal_length)\n"
+                             "layer.depth = -120.5\nc.distance = 800\nc.focal_length = 1200\nprint(layer.depth, c.distance, c.focal_length)\n"
+                             "for bad in (lambda: setattr(c, 'distance', 0), lambda: setattr(layer, 'depth', float('nan'))):\n"
+                             "    try:\n        bad()\n    except ValueError as e:\n        print(e)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "0.0 1000.0 1000.0\n-120.5 800.0 1200.0\na camera's distance and focal length must be at least 1\n"
+                             "a depth is a finite number\n");
 }
 
 TEST(ScriptModule, artboardsMoveDuplicateFitAndTurn) {

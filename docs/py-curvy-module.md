@@ -109,7 +109,9 @@ one that is not active, set `doc.render_source` to it.
 active one by default, exactly) and `doc.remove_camera(c)`. A `Camera` has `name`, `artboard`, `center` (points from the artboard's top
 left), `zoom` (1 fits the whole artboard), `rotation` (degrees), `outside` (`'background'`, `'pasteboard'` or `'transparent'`),
 `set_framing(center=None, zoom=None, rotation=None)` (one undo step), `frame` (the four document points at the picture's corners),
-`output_size`, `id` and `node` (key its `x`, `y`, `zoom` and `rotation`). Its lifetime rule is the Artboard's. `doc.render_source` is what the
+`output_size`, `id` and `node` (key its `x`, `y`, `zoom`, `rotation`, `distance` and `focal`). EX-26: `distance` (points to the
+artboard's plane) and `focal_length`, both 1000 and at least 1 (`ValueError`); `Object.depth` is how far a layer or group lies behind the
+artboard, in points, counted from the object it is in. Its lifetime rule is the Artboard's. `doc.render_source` is what the
 document's render node draws to disk: a `Camera`, an `Artboard`, or `None` for Auto. `ScriptArtboard` is in `scriptmoduleinternal.h`
 because both files use it.
 

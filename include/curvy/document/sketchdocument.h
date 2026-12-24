@@ -110,6 +110,8 @@ namespace curvy {
         // The centre is in points from the artboard's top left. Writes the values that differ as setArtboardRect does.
         void setCameraFraming(const NodeRef& node, const BLPoint& centre, double zoom, double rotation, const std::string& description = "Move Camera");
         void setCameraOutside(const NodeRef& node, CameraOutside outside);
+        // How far the camera is from the artboard's plane and its focal length, in points and at least 1 each (std::runtime_error).
+        void setCameraLens(const NodeRef& node, double distance, double focal, const std::string& description = "Camera Lens");
         // Why the framing cannot be given now, "" when it can.
         std::string refuseCameraFraming(const NodeRef& node, const BLPoint& centre, double zoom, double rotation);
         // The picture the document's render node makes through the camera, in pixels.
@@ -523,6 +525,8 @@ namespace curvy {
         bool itemLocked(const NodeRef& node);
         // The box of what the items `nodes` stand for (transformItemOf) draw (their paths, not their strokes) in document units; false when nothing.
         bool itemsBox(const std::vector<NodeRef>& nodes, double& x0, double& y0, double& x1, double& y1, TransformMode mode = TransformMode::Local);
+        // The box of what each item (a shape's generator, a layer's or group's node) draws, in their order; none for one that draws nothing.
+        std::vector<std::optional<BLBox>> itemBoxes(const std::vector<NodeRef>& items);
 
         // ---- Node operations of the graph view ----
         // Each is one undo step and throws std::runtime_error when refused.
@@ -944,8 +948,6 @@ namespace curvy {
                                               jitnodes::ChainMoves* moves = nullptr, const std::string& description = std::string());
         // The box of what the items (a shape's generator, a layer's or group's node) draw in the cooked artwork; false when nothing.
         bool itemsBounds(const std::vector<NodeRef>& items, double& x0, double& y0, double& x1, double& y1);
-        // The box of each item, in their order; none for one that draws nothing.
-        std::vector<std::optional<BLBox>> itemBoxes(const std::vector<NodeRef>& items);
         // Locks the document for as long as it lives, so readFromFile / writeToFile set it first and release it on the way out.
         class LockGuard {
         public:

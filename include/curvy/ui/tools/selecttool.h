@@ -91,6 +91,8 @@ namespace curvy {
         // change sets it again (WorkspaceController).
         void setTransformMode(TransformMode mode);
         void toggleTransformMode();
+        // Selects the camera whose edge, name or handle is under the pointer and starts its drag; false when there is none.
+        bool pressCamera(const ToolEvent& event);
 
         // The box the handles are on (the selected items' paths, not their strokes) while they show: no drag, marquee or scrub running and
         // something unlocked selected.

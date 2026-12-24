@@ -90,6 +90,10 @@ class curvy.Camera(pybind11_builtins.pybind11_object)
     | The Artboard it looks at.
   curvy.Camera.center: property(get/set)
     | (x, y): the middle of the picture, in points from the artboard's top left.
+  curvy.Camera.distance: property(get/set)
+    | How far it is from the artboard's plane, in points (1000; at least 1). Less pushes in: near layers grow faster than far ones.
+  curvy.Camera.focal_length: property(get/set)
+    | In points (1000; at least 1): a layer that far from the camera is seen at the camera's zoom.
   curvy.Camera.frame: property(get)
     | The document points it sees at the picture's top left, top right, bottom right and bottom left.
   curvy.Camera.id: property(get)
@@ -97,7 +101,7 @@ class curvy.Camera(pybind11_builtins.pybind11_object)
   curvy.Camera.name: property(get/set)
     | What people see ('Camera 1'). Its node is named after it, made into an identifier.
   curvy.Camera.node: property(get)
-    | Its node in the root graph, as a jitnodes node: key its x, y, zoom and rotation to animate it.
+    | Its node in the root graph, as a jitnodes node: key its x, y, zoom, rotation, distance and focal to animate it.
   curvy.Camera.output_size: property(get)
     | (width, height) of the rendered picture in pixels: the render node's outputWidth and outputHeight.
   curvy.Camera.outside: property(get/set)
@@ -1210,6 +1214,8 @@ class curvy.Object(pybind11_builtins.pybind11_object)
     | Adds a curvy.input.Stroke as a path drawn by a round nib whose width follows the stroke's `w` attribute, and returns the last node of its chain. With `asset` (an input asset's node type, see curvy.input.assets()) the raw samples go through an instance of it in the graph; with none, a stroke that went through curvy.input.process is added as it came out. ValueError for fewer than two samples or an asset that is not installed.
   curvy.Object.blend: property(get/set)
     | The blend mode's name, one of curvy.blend_modes() (case does not matter).
+  curvy.Object.depth: property(get/set)
+    | How far it lies behind the artboard, in points: above 0 farther from a camera, below 0 nearer. Counts from the object it is in. Only what a camera sees shows it.
   curvy.Object.group: instancemethod
     | group(*args, **kwargs) -> object
     | 

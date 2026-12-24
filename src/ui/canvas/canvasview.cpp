@@ -69,7 +69,7 @@ namespace curvy {
     }
 
     std::optional<ShapeHit> CanvasView::shapeAt(const Point& viewPoint, float tolerancePx) const {
-        if (document_ == nullptr) {
+        if (document_ == nullptr || isParallax()) {
             return std::nullopt;
         }
         const jitnodes::GeometryHandle artwork = document_->artwork();
@@ -184,6 +184,7 @@ namespace curvy {
         fittedBox_.reset();
         fittedAll_ = false;
         setCameraView(false);
+        setParallax(false);
         updateRulers();
     }
 
@@ -373,6 +374,35 @@ namespace curvy {
         onCameraViewChanged(*this);
     }
 
+    void CanvasView::setParallax(bool shown) {
+        if (parallax_ == shown) {
+            return;
+        }
+        parallax_ = shown;
+        parallaxArtwork_ = nullptr;
+        parallaxOf_ = nullptr;
+        style().markDirty();
+        onParallaxChanged(*this);
+    }
+
+    jitnodes::GeometryHandle CanvasView::shownArtwork() const {
+        if (document_ == nullptr) {
+            return nullptr;
+        }
+        const jitnodes::GeometryHandle artwork = document_->artwork();
+        if (artwork == nullptr || !isParallax()) {
+            return artwork;
+        }
+        // The render node draws again whenever it is handed other geometry, so the same picture has to stay the same handle.
+        const Camera camera = document_->camera(document_->activeCamera());
+        if (parallaxArtwork_ == nullptr || parallaxOf_ != artwork || parallaxCamera_ != camera) {
+            parallaxArtwork_ = cameras::parallax(artwork, camera);
+            parallaxOf_ = artwork;
+            parallaxCamera_ = camera;
+        }
+        return parallaxArtwork_;
+    }
+
     BLRectI CanvasView::cameraViewBox() const {
         constexpr double margin = 20.0;
         const Rect client = getClientBounds();
@@ -471,7 +501,7 @@ namespace curvy {
             const jitnodes::NodeId shown = document_->network().displayNode();
             const bool geometryShown = shown != jitnodes::invalidNodeId && document_->network().hasNode(shown) &&
                                        document_->network().node(shown).outputType() == jitnodes::PortType::geometry;
-            full->setPreview(geometryShown ? document_->artwork() : nullptr);
+            full->setPreview(geometryShown || isParallax() ? shownArtwork() : nullptr);
         }
 
         jitnodes::RenderView window;

@@ -145,6 +145,20 @@ namespace curvy {
         }
     }
 
+    void SketchDocument::setCameraLens(const NodeRef& node, double distance, double focal, const std::string& description) {
+        requireUnlocked();
+        const Camera now = camera(node);
+        if (!(distance >= 1.0) || !(focal >= 1.0)) {
+            throw std::runtime_error("a camera's distance and focal length must be at least 1");
+        }
+        std::map<std::string, float> values;
+        setChanged(values, "distance", now.distance, distance);
+        setChanged(values, "focal", now.focal, focal);
+        if (!values.empty()) {
+            setGraphFloats(node, values, description);
+        }
+    }
+
     std::string SketchDocument::refuseCameraFraming(const NodeRef& node, const BLPoint& centre, double zoom, double rotation) {
         const jitnodes::Node& cameraNode = this->node(node);
         for (const auto& [name, value] : framingChanges(camera(node), centre, zoom, rotation)) {

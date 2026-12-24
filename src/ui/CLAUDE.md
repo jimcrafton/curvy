@@ -7,7 +7,7 @@ Views and controllers, one folder per feature. A new UI file goes in the folder 
 - `widgets`: small reusable controls (colour wheel, number scrubber, key diamond).
 - `tools`: the tools, their options card and panel, the perspective picker.
 - `graph`: the node graph view, its controller, crumbs and tables.
-- `panels`: the Document, Node, Transform, Select and Preview panels.
+- `panels`: the Document, Node, Transform, Select, Preview and Side view panels.
 - `swatches`: swatches, palettes, the colour picker and ramp editor cards.
 - `timeline`: the timeline, its controller, lanes, ruler, panel and the Xsheet.
 - `assets`: the asset list, manager, properties dialog and library controller.

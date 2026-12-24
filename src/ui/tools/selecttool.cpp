@@ -127,6 +127,16 @@ namespace curvy {
         return true;
     }
 
+    bool SelectTool::pressCamera(const ToolEvent& event) {
+        const auto [camera, part] = cameraPartAt(event.view);
+        if (part == CameraPart::None) {
+            return false;
+        }
+        chooseCamera(context_, camera);
+        cameraDrag_.press(camera, part, event);
+        return true;
+    }
+
     bool SelectTool::inputDown(const ToolEvent& event) {
         if (scrub_.scrubbing()) {
             return true;   // the held key owns the pointer until it is let go
@@ -167,12 +177,8 @@ namespace curvy {
             drag_ = Drag::Pressed;
             return true;
         }
-        if ((event.keys & (kmShift | kmCtrl | kmAlt)) == 0) {
-            if (const auto [camera, part] = cameraPartAt(pt); part != CameraPart::None) {
-                chooseCamera(context_, camera);
-                cameraDrag_.press(camera, part, event);
-                return true;
-            }
+        if ((event.keys & (kmShift | kmCtrl | kmAlt)) == 0 && pressCamera(event)) {
+            return true;
         }
         handle_ = BoxHandle();
         const bool mayStart = marqueeMayStart(pt);
@@ -418,7 +424,8 @@ namespace curvy {
     }
 
     std::optional<BLBox> SelectTool::handleBox() const {
-        if (drag_ != Drag::None || marquee_.active() || scrub_.scrubbing() || !context_.documentOpen() || context_.graphShown()) {
+        if (drag_ != Drag::None || marquee_.active() || scrub_.scrubbing() || !context_.documentOpen() || context_.graphShown() ||
+            context_.canvas.isParallax()) {
             return std::nullopt;
         }
         std::vector<NodeRef> unlocked;
@@ -632,7 +639,7 @@ namespace curvy {
             return;
         }
         if (!marquee_.active()) {
-            if (event.buttons == 0) {
+            if (event.buttons == 0 && !context_.canvas.isParallax()) {
                 scrub_.hover(event.view);
             } else {
                 scrub_.hide();

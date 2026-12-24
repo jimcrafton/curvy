@@ -104,6 +104,12 @@ namespace curvy {
             }
             return SyncReturn(SyncReturn::Ignored);
         });
+        connect(canvas.onParallaxChanged, [this](CanvasView&) {
+            if (tools_.current() != nullptr) {
+                tools_.current()->cancel();
+            }
+            return SyncReturn(SyncReturn::Ignored);
+        });
         // The held key's release goes to whatever has the keys now: a scrub ends here, putting its value and the pointer back.
         connect(canvas.onLostFocus, [this](View&) {
             if (selectTool_ != nullptr && selectTool_->scrub().scrubbing()) {
@@ -713,7 +719,16 @@ namespace curvy {
     }
 
     bool CanvasInputController::canEditSelection() const {
-        return context_.model.documentOpen() && !context_.canvas.isCameraView() && !graph_.selectionModel().empty();
+        const std::vector<NodeRef>& items = graph_.selectionModel().items();
+        if (!context_.model.documentOpen() || context_.canvas.isCameraView() || items.empty()) {
+            return false;
+        }
+        return !context_.canvas.isParallax() || (items.size() == 1 && context_.document.isCamera(items.front()));
+    }
+
+    bool CanvasInputController::toolTakesPointer() const {
+        return tools_.current() != nullptr && !context_.canvas.isCameraView() &&
+               (!context_.canvas.isParallax() || tools_.current() == selectTool_);
     }
 
     bool CanvasInputController::isRingOpen() {
@@ -734,7 +749,7 @@ namespace curvy {
 
     bool CanvasInputController::doubleClicked(const PenState& pen, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
         const bool plainLeft = (buttons & mbmLeftButton) != 0 && (buttons & mbmRightButton) == 0 && !spaceDown_ && !pen.eraser &&
-                               context_.model.documentOpen() && !context_.canvas.isCameraView() && !isGraphShown() && !isRingOpen();
+                               context_.model.documentOpen() && context_.canvas.canEditArtwork() && !isGraphShown() && !isRingOpen();
         if (plainLeft && tools_.current()->inputDoubleClick(toolEvent(pt, buttons, keys, false))) {
             setPointer(pt);
             return true;
@@ -802,7 +817,7 @@ namespace curvy {
             if (barrel && context_.settings.barrelButton == Settings::PenButton::Pan) {
                 panning_ = true;
             } else if (!barrel || context_.settings.barrelButton == Settings::PenButton::Rings) {
-                if (!tools_.current()->inputDown(toolEvent(pt, buttons, keys, true))) {
+                if (context_.canvas.isParallax() || !tools_.current()->inputDown(toolEvent(pt, buttons, keys, true))) {
                     onRingRequested(*this, true);
                 }
             }
@@ -828,6 +843,12 @@ namespace curvy {
         }
         // A trace tool snaps to guides, so a press on one must start the tool's stroke, not move the guide.
         if (!isGraphShown() && !isRingOpen() && guideDrag_->begin(context_.canvas, pt, !traceToolCurrent())) {
+            return true;
+        }
+        if (context_.canvas.isParallax() && !isGraphShown()) {
+            if (!toolTakesPointer() || !selectTool_->pressCamera(toolEvent(pt, buttons, keys, false))) {
+                context_.model.say("Parallax shown: turn it off to edit the artwork (View menu); the Select tool still moves the camera");
+            }
             return true;
         }
         return tools_.current()->inputDown(toolEvent(pt, buttons, keys, false));
@@ -887,7 +908,7 @@ namespace curvy {
             } else {
                 guideDrag_->cancel(canvas);
             }
-        } else if (tools_.current() != nullptr && !panning_ && !zooming_ && !canvas.isCameraView()) {
+        } else if (toolTakesPointer() && !panning_ && !zooming_) {
             const ToolEvent event = toolEvent(pt, buttons, keys, false);
             tools_.current()->inputMove(event);
             if (context_.model.documentOpen() && !isGraphShown() && !isRingOpen()) {
@@ -906,7 +927,7 @@ namespace curvy {
         if (guideDrag_->end(context_.canvas, pt)) {
             return SyncReturn::Handled;
         }
-        if (tools_.current() != nullptr && !context_.canvas.isCameraView()) {
+        if (toolTakesPointer()) {
             tools_.current()->inputUp(toolEvent(pt, buttons, keys, (buttons & mbmRightButton) != 0));
         }
         syncOptionsCard();
@@ -929,7 +950,7 @@ namespace curvy {
     }
 
     bool CanvasInputController::toolKeyDown(std::uint32_t vk, std::uint32_t mask) {
-        if (context_.canvas.isCameraView()) {
+        if (!toolTakesPointer() || (context_.canvas.isParallax() && !canEditSelection())) {
             return false;
         }
         ToolKeyEvent keyEvent;

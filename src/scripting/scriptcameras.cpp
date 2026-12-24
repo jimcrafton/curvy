@@ -32,6 +32,14 @@ namespace curvy {
                 bool same(const ScriptCamera& other) const {
                     return &guard_->get() == &other.guard_->get() && ref_ == other.ref_ && replaceCount_ == other.replaceCount_;
                 }
+                void lens(const std::optional<double>& distance, const std::optional<double>& focal) const {
+                    const Camera now = values();
+                    try {
+                        document().setCameraLens(ref_, distance.value_or(now.distance), focal.value_or(now.focal));
+                    } catch (const std::runtime_error& error) {
+                        throw py::value_error(error.what());
+                    }
+                }
                 // Gives it these values as one undo step; the ones left out stay.
                 void frame(const std::optional<Point>& centre, const std::optional<double>& zoom, const std::optional<double>& rotation) const {
                     const Camera now = values();
@@ -109,6 +117,12 @@ namespace curvy {
                                   c.document().setCameraOutside(c.ref(), outsideNamed(outside));
                               },
                               "What fills the picture off the artboard: 'background' (the artboard's colour), 'pasteboard' or 'transparent'.")
+                .def_property("distance", [](const ScriptCamera& c) { return c.values().distance; },
+                              [](const ScriptCamera& c, double distance) { c.lens(distance, std::nullopt); },
+                              "How far it is from the artboard's plane, in points (1000; at least 1). Less pushes in: near layers grow faster than far ones.")
+                .def_property("focal_length", [](const ScriptCamera& c) { return c.values().focal; },
+                              [](const ScriptCamera& c, double focal) { c.lens(std::nullopt, focal); },
+                              "In points (1000; at least 1): a layer that far from the camera is seen at the camera's zoom.")
                 .def_property_readonly("frame", [](const ScriptCamera& c) {
                                            std::vector<Point> corners;
                                            for (const BLPoint& at : c.document().cameraFrame(c.ref())) {
@@ -124,7 +138,7 @@ namespace curvy {
                                        "(width, height) of the rendered picture in pixels: the render node's outputWidth and outputHeight.")
                 .def_property_readonly("id", [](const ScriptCamera& c) { return c.ref().id; })
                 .def_property_readonly("node", [](const ScriptCamera& c) { return wrapNode(c.document(), c.ref()); },
-                                       "Its node in the root graph, as a jitnodes node: key its x, y, zoom and rotation to animate it.")
+                                       "Its node in the root graph, as a jitnodes node: key its x, y, zoom, rotation, distance and focal to animate it.")
                 .def("set_framing", [](const ScriptCamera& c, const std::optional<Point>& center, const std::optional<double>& zoom,
                                        const std::optional<double>& rotation) { c.frame(center, zoom, rotation); },
                      py::arg("center") = py::none(), py::arg("zoom") = py::none(), py::arg("rotation") = py::none(),

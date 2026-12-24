@@ -66,7 +66,23 @@ namespace curvy {
         tagParam("blend", "min:0");
         tagParam("blend", "max:" + std::to_string(blendmodes::names().size() - 1));
         tagParam("blend", "choices:" + blendmodes::choicesText());
+        declareFloat("depth", 0.0f);
+        tagParam("depth", "quantity:length");
         repair();
+    }
+
+    jitnodes::GeometryHandle ObjectNode::cook(jitnodes::CookContext& context, const std::vector<jitnodes::GeometryHandle>& inputs) {
+        const jitnodes::GeometryHandle result = SubnetNode::cook(context, inputs);
+        const float depth = getFloat("depth");
+        if (depth == 0.0f || result == nullptr || result->pointCount() == 0) {
+            return result;
+        }
+        auto placed = std::make_shared<jitnodes::Geometry>(*result);
+        float* depths = placed->pointAttrib(planeDepthAttrib).data();
+        for (std::size_t i = 0; i < placed->pointCount(); ++i) {
+            depths[i] += depth;
+        }
+        return placed;
     }
 
     NodeId ObjectNode::findByTag(const char* tag, int& count) const {

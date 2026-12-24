@@ -105,6 +105,8 @@ add_library(curvy_core STATIC
     src/document/cameranode.cpp
     src/document/sketchcameras.cpp
     src/document/camerasession.cpp
+    src/document/floatsession.cpp
+    src/document/depthplanes.cpp
     src/document/camerapicture.cpp
     src/document/artboardsession.cpp
     src/ui/workspace/radialmenu.cpp
@@ -122,6 +124,7 @@ add_library(curvy_core STATIC
     src/base/timelinescale.cpp
     src/document/timelinerows.cpp
     src/ui/panels/previewpanel.cpp
+    src/ui/panels/sideviewpanel.cpp
     src/ui/timeline/xsheetpanel.cpp
     src/ui/timeline/animlayerlist.cpp
     src/ui/timeline/animlayerspanel.cpp

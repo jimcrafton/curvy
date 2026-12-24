@@ -82,7 +82,6 @@ TEST_F(Cameras, aDocumentHasNoneAndTheFirstFramesItsArtboardExactly) {
     EXPECT_NEAR(frame[2].y, 80.0, 1e-6);
     const Camera values = document_.camera(camera);
     EXPECT_EQ(curvy::cameras::view(values, 100.0, 80.0, 0.0), curvy::cameras::view(values, 100.0, 80.0));
-    EXPECT_THROW(curvy::cameras::view(values, 100.0, 80.0, 10.0), std::invalid_argument) << "until EX-26";
 
     document_.removeCamera(camera);
     EXPECT_FALSE(document_.activeCamera().valid());

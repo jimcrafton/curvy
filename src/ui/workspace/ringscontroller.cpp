@@ -488,9 +488,9 @@ namespace curvy {
         }
         // Over a shape: the object ring (the shape is selected first, unless it already is, so Group and Arrange act on the whole selection).
         // Over an artboard: the creation ring. Over the grey workspace around them: the document ring.
-        // In Camera view, where nothing under the pointer can be picked, the document ring too.
+        // In Camera view and with the parallax shown, where nothing under the pointer can be picked, the document ring too.
         const Point at = ringPoint();
-        if (context_.canvas.isCameraView()) {
+        if (!context_.canvas.canEditArtwork()) {
             showContext("workspace", at, byPress);
             return;
         }

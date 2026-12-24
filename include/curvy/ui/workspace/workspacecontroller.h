@@ -70,6 +70,7 @@ namespace curvy {
     class TimelineController;
     class TimelinePanel;
     class PreviewPanel;
+    class SideViewPanel;
     class XsheetPanel;
     class AnimLayersPanel;
     class AnimLayersCard;
@@ -199,6 +200,8 @@ namespace curvy {
         // and goes back to how it was afterwards. showDockPanel shows the dock and the panel, expanded.
         // @reflect ignore=true
         PreviewPanel& previewPanel() { return *previewPanel_; }
+        // @reflect ignore=true
+        SideViewPanel& sideViewPanel() { return *sideViewPanel_; }
         // @reflect ignore=true
         XsheetPanel& xsheetPanel() { return *xsheetPanel_; }
         // @reflect ignore=true
@@ -494,6 +497,7 @@ namespace curvy {
         TimelineView* timelineView_ = nullptr;
         ActivityPanel* activityPanel_ = nullptr;
         PreviewPanel* previewPanel_ = nullptr;
+        SideViewPanel* sideViewPanel_ = nullptr;
         XsheetPanel* xsheetPanel_ = nullptr;
         AnimLayersPanel* animLayersPanel_ = nullptr;
         AnimLayersCard* animLayersCard_ = nullptr;   // owned by the canvas

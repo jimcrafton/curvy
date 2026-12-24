@@ -50,6 +50,8 @@ namespace curvy {
     private:
         // The artboard shown: the active camera's, else the active one.
         Artboard shown() const;
+        // The artwork toView() goes with: with a camera, each layer where the camera sees it (cameras::parallax).
+        jitnodes::GeometryHandle seenArtwork() const;
         // Its box in view pixels; whole pixels when a camera's picture fills it.
         BLRect box() const;
 

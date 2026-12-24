@@ -25,6 +25,10 @@ namespace curvy {
     // with a digit (an underscore goes first); "object" when nothing is left. "Rectangle 1" -> "Rectangle_1".
     std::string identifierOf(const std::string& label);
 
+    // Point attribute: how far a point's plane lies behind the artboard's, the sum of the `depth` of the objects around it. Only there when one
+    // of them is not 0. Only a camera reads it (cameras::parallax).
+    inline const char* const planeDepthAttrib = "plane.depth";
+
     // On the root network's merge, which holds the layers in z-order and is the root's display node.
     inline const char* const rootMergeTag = "document:merge";
 
@@ -46,6 +50,9 @@ namespace curvy {
         // Makes validate() empty: adds a missing merge and shows it. A shape object's merges go (an input of one takes its place) and a node
         // no other node reads is shown. Returns whether anything changed.
         bool repair();
+
+        // The subnet's result, with `depth` added to its points' planeDepthAttrib.
+        jitnodes::GeometryHandle cook(jitnodes::CookContext& context, const std::vector<jitnodes::GeometryHandle>& inputs) override;
 
     private:
         jitnodes::NodeId findByTag(const char* tag, int& count) const;

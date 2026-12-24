@@ -26,7 +26,8 @@ clouds) as part of the artwork. Built 2026-12-20 to port `nebula.json` and `dnaW
 - Sprites are drawn over all the shapes of the picture, whatever their place in the layer order.
 - A group's opacity and blend, and the faded look of isolation mode, do not apply to sprites.
 - The proxy renderer (`ProxyRenderNode`) draws outlines only and skips sprites.
-- A point's `radius` is in page points: an object's transform moves and scales the points but not their radius.
+- A point's `radius` is in page points: an object's transform moves and scales the points but not their radius. A camera scales the radius
+  with the layer's depth, but not the bloom.
 - Cost: a redraw of `dnaWave` (1.9 million points) at 1400 px takes about 630 ms, `nebula` (646 000 points) about 115 ms; the same as
   jitnodes itself (`Splats.DISABLED_howLongASampleTakesToDraw`).
 
