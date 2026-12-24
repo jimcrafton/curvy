@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy side view panel</title>
+<!-- The body of the right dock's Side view panel (docs/mockups/cameraDepth.html, look B; owner, 2026-12-23). sideDrawing is drawn in code (SideView): the
+     camera, its field of view and a line per layer and group at its depth. sideValues is filled in code: Camera distance, Focal length, a rule, then a row
+     per layer and group; the panel gives each part its place (SideViewPanel::layoutParts). Colours come from the theme at run time.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/sideViewPanel.html -o Resources/sideViewPanel.newui --name sideViewPanel --fragment -->
+<style>
+  body { width: 304px; height: 400px; margin: 0; font-family: "Segoe UI", sans-serif; font-size: 12px; }
+  #sideViewPanelBox { display: flex; flex-direction: column; gap: 6px; padding: 8px; width: 304px; height: 400px; }
+  #sideParallax { width: 110px; }
+  #sideDrawing { height: 210px; }
+  #sideValues { flex-grow: 1; }
+</style>
+</head>
+<body>
+  <div id="sideViewPanelBox">
+    <button id="sideParallax">Show parallax</button>
+    <canvas id="sideDrawing"></canvas>
+    <div id="sideValues"><span id="sideMore">12 more are not listed</span></div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>curvy camera depth and the side view (EX-26)</title>
+<!-- For the owner to approve before any UI code (docs/artboards-plan.md EX-26). Design exploration, not converted to .newui. Colours are Theme::dark(). -->
+<style>
+  :root { --app: #121212; --surface: #1E1E1E; --canvas: #2A2A2A; --slot: #2E2E2E; --border: #4A4A4A; --text: #F0F0F0; --muted: #A0A0A0;
+          --accent: #FFB454; --onAccent: #101010; --object: #F48FB1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 18px 0 40px; background: var(--app); color: var(--text); font: 13px/1.45 "Segoe UI", system-ui, sans-serif; }
+  main { width: 1180px; margin: 0 auto; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  h2 { font-size: 13px; margin: 20px 0 6px; }
+  p { margin: 0 0 10px; color: var(--muted); max-width: 1000px; }
+  p b, li b { color: var(--text); }
+  li { color: var(--muted); margin: 3px 0; max-width: 1080px; }
+  .options { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 9px 12px; margin-bottom: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .options > div { display: flex; align-items: center; gap: 6px; }
+  .options span { color: var(--muted); }
+  button { height: 24px; padding: 0 9px; background: var(--slot); color: var(--text); border: 1px solid var(--border); border-radius: 5px; font: 12px "Segoe UI", sans-serif; cursor: pointer; }
+  button.on { background: var(--accent); border-color: var(--accent); color: var(--onAccent); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+  .app { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .work { display: flex; height: 500px; }
+  #stage { flex: 1; min-width: 0; background: var(--canvas); display: block; touch-action: none; }
+  .dock { width: 320px; background: var(--surface); border-left: 1px solid var(--border); padding: 8px; }
+  .title { display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: 12px; margin-bottom: 6px; }
+  #side { width: 100%; height: 210px; background: var(--canvas); display: block; touch-action: none; }
+  .values { display: grid; grid-template-columns: 1fr 78px; gap: 3px 8px; margin-top: 8px; font-size: 12px; align-items: center; }
+  .values .name { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
+  .values .chip { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+  .values input { width: 78px; height: 21px; padding: 0 6px; text-align: right; background: var(--slot); color: var(--text); border: 1px solid var(--border); border-radius: 4px; font: 12px "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+  .values .unseen { color: var(--muted); text-decoration: line-through; }
+  .values .rule { grid-column: 1 / -1; height: 1px; background: var(--border); margin: 3px 0; }
+  .bar { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; background: var(--surface); border-top: 1px solid var(--border); font-size: 12px; }
+  .bar input { flex: 1; accent-color: var(--accent); }
+  .bar .frame { min-width: 52px; font-variant-numeric: tabular-nums; }
+  .hint { height: 24px; padding: 3px 10px; background: var(--surface); border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+  svg text { font-family: "Segoe UI", sans-serif; user-select: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Layer depth and the side view</h1>
+  <p>In the <b>Side view</b> panel, drag a plane left or right to change its depth, the camera to push in or pull out, and an edge of its field of view to change
+    the focal length. Press <b>Play</b> for a pan and watch the near layers slide faster. The questions for you are at the bottom.</p>
+
+  <div class="options">
+    <div><span>1. Side view</span><button data-set="list:no">A Names on the planes</button><button data-set="list:yes">B With a list of depths</button></div>
+    <div><span>3. What is in front</span><button data-set="order:layers">Layer order</button><button data-set="order:depth">Nearest first</button></div>
+    <div><button id="reset">Reset</button></div>
+  </div>
+
+  <div class="app">
+    <div class="work">
+      <svg id="stage" viewBox="0 0 858 500"></svg>
+      <div class="dock">
+        <div class="title"><span>Side view</span><button data-toggle="parallax">Show parallax</button></div>
+        <svg id="side" viewBox="0 0 304 210"></svg>
+        <div class="values" id="values"></div>
+      </div>
+    </div>
+    <div class="bar">
+      <button id="play">Play</button>
+      <input id="time" type="range" min="0" max="48" step="1" aria-label="Frame">
+      <span class="frame" id="frame"></span>
+      <button data-toggle="view">Camera view</button>
+    </div>
+    <div class="hint" id="hint"></div>
+  </div>
+
+  <h2>What each part does</h2>
+  <ul>
+    <li><b>Depth</b> is a number on every layer and group, in document units: 0 is the artboard, more is farther away, less is nearer. A group's depth counts from its
+      layer's (the bird below is 150 in front of the sky). It can be keyed and has a row in the timeline.</li>
+    <li><b>Side view:</b> a panel in the right dock, there when the document has a camera. The camera looks to the right; the shaded wedge is what it sees; each upright line is a layer,
+      thicker where it has artwork; the amber line is the artboard. The height is stretched to fill the panel. A layer at or behind the camera is greyed: it is not drawn.</li>
+    <li><b>Drags</b> are one undo step each and set keys as any object does. Shift moves in steps of 10; near 0 a plane snaps to the artboard (Ctrl turns that off).
+      A click on a plane selects its layer.</li>
+    <li><b>Camera view</b> and renders always show the depth. SVG and PDF exports never do.</li>
+  </ul>
+
+  <h2>For you to decide</h2>
+  <ol>
+    <li><b>The panel:</b> A, only the drawing, the names on the planes; or B, the same with a list of the depths under it to type or scrub. Recommended: B, since planes at almost the
+      same depth are hard to grab.</li>
+    <li><b>Show parallax in the normal view:</b> off by default; a button in the panel and a View menu entry. While it is on, artwork is not where it is drawn, so it cannot be picked or edited; the camera's
+      frame still can be moved, which shows the parallax as you pan. Recommended: yes, as here.</li>
+    <li><b>What is in front:</b> the layer order, as in the Outline, whatever the depths are; or the nearest layer always in front. Recommended: layer order, so the camera shows the
+      same stacking as the canvas and the exports.</li>
+    <li><b>Keep size:</b> a layer pushed back looks smaller. A later step could add a drag that also scales the layer so it looks the same from the camera.
+      Recommended: a later step.</li>
+  </ol>
+</main>
+<script>
+const SVG = 'http://www.w3.org/2000/svg';
+const board = { x: 189, y: 115, w: 480, h: 270 };
+// Bottom first. `z` is the depth from the parent; top and bottom are the artwork's extent on the artboard.
+const layers = [
+  { id: 'sky', name: 'Sky', z: 600, colour: '#6FA8DC', top: -160, bottom: 430 },
+  { id: 'bird', name: 'Bird', parent: 'sky', z: -150, colour: '#B48CFF', top: 48, bottom: 74 },
+  { id: 'hills', name: 'Hills', z: 250, colour: '#46B07A', top: 120, bottom: 420 },
+  { id: 'hero', name: 'Hero', z: 0, colour: '#E8604C', top: 118, bottom: 222 },
+  { id: 'grass', name: 'Grass', z: -350, colour: '#F2C14E', top: 205, bottom: 400 },
+];
+const start = { list: 'yes', order: 'layers', view: false, parallax: false, frame: 24, playing: false, distance: 1000, focal: 1000, shift: 0, picked: 'hero' };
+const startDepths = Object.fromEntries(layers.map(l => [l.id, l.z]));
+let state = { ...start }, depths = { ...startDepths }, drag = null, range = null;
+const $ = id => document.getElementById(id);
+
+function el(parent, tag, attrs, text) {
+  const node = document.createElementNS(SVG, tag);
+  for (const name in attrs) { node.setAttribute(name, attrs[name]); }
+  if (text !== undefined) { node.textContent = text; }
+  parent.appendChild(node);
+  return node;
+}
+
+const depthOf = layer => depths[layer.id] + (layer.parent ? depths[layer.parent] : 0);
+const seen = depth => state.distance + depth > 0.01;
+const centre = () => ({ x: board.w / 2 + (state.frame - 24) * 5 + state.shift, y: board.h / 2 });
+const zoom = () => state.focal / state.distance;
+
+function art(parent, id) {
+  if (id === 'sky') {
+    el(parent, 'rect', { x: -700, y: -160, width: 1900, height: 590, fill: '#BFE0F2' });
+    el(parent, 'circle', { cx: 360, cy: 62, r: 34, fill: '#FFF1B8' });
+  } else if (id === 'bird') {
+    el(parent, 'path', { d: 'M130 52q12 -10 20 8q8 -18 20 -8', fill: 'none', stroke: '#33415C', 'stroke-width': 5 });
+  } else if (id === 'hills') {
+    el(parent, 'path', { d: 'M-600 420V230C-420 120 -300 210 -160 190S60 130 160 180S380 120 500 190S800 120 1080 220V420Z', fill: '#4E8D7C' });
+  } else if (id === 'hero') {
+    el(parent, 'rect', { x: 216, y: 160, width: 48, height: 62, rx: 14, fill: '#D1495B' });
+    el(parent, 'circle', { cx: 240, cy: 140, r: 22, fill: '#EDAE9A' });
+  } else {
+    let d = 'M-300 400V240';
+    for (let x = -300; x < 780; x += 36) { d += `L${x + 9} ${205 + (x * 7 % 13)}L${x + 18} 238L${x + 27} ${212 + (x * 5 % 11)}L${x + 36} 240`; }
+    el(parent, 'path', { d: d + 'V400Z', fill: '#2F5D3A' });
+  }
+}
+
+function artwork(parent, throughCamera) {
+  const c = centre();
+  const all = throughCamera && state.order === 'depth' ? [...layers].sort((a, b) => depthOf(b) - depthOf(a)) : layers;
+  for (const layer of all) {
+    const depth = depthOf(layer);
+    if (throughCamera && !seen(depth)) { continue; }
+    const k = throughCamera ? state.distance / (state.distance + depth) : 1;
+    art(el(parent, 'g', { transform: `translate(${c.x * (1 - k)} ${c.y * (1 - k)}) scale(${k})` }), layer.id);
+  }
+}
+
+function drawStage() {
+  const svg = $('stage'), c = centre();
+  svg.replaceChildren();
+  if (state.view) {
+    const box = { x: 45, y: 34, w: 768, h: 432 }, k = box.w / board.w * zoom();
+    el(el(el(svg, 'defs', {}), 'clipPath', { id: 'clip' }), 'rect', { x: box.x, y: box.y, width: box.w, height: box.h });
+    const g = el(svg, 'g', { 'clip-path': 'url(#clip)' });
+    el(g, 'rect', { x: box.x, y: box.y, width: box.w, height: box.h, fill: '#FFFFFF' });
+    artwork(el(g, 'g', { transform: `translate(${box.x + box.w / 2} ${box.y + box.h / 2}) scale(${k}) translate(${-c.x} ${-c.y})` }), true);
+    el(svg, 'rect', { x: box.x - .5, y: box.y - .5, width: box.w + 1, height: box.h + 1, fill: 'none', stroke: '#F48FB1' });
+    el(svg, 'text', { x: box.x, y: box.y - 6, fill: '#F48FB1', 'font-size': 11 }, 'Camera 1');
+    return;
+  }
+  const g = el(svg, 'g', { transform: `translate(${board.x} ${board.y})` });
+  el(g, 'rect', { width: board.w, height: board.h, fill: '#FFFFFF' });
+  artwork(g, state.parallax);
+  el(g, 'rect', { x: -.5, y: -.5, width: board.w + 1, height: board.h + 1, fill: 'none', stroke: '#FFB454' });
+  el(g, 'text', { x: 0, y: -6, fill: '#FFB454', 'font-size': 11 }, 'Artboard 1');
+  const w = board.w / zoom(), h = board.h / zoom(), x = c.x - w / 2, y = c.y - h / 2;
+  el(g, 'path', { d: `M-3000 -3000H3000V3000H-3000Z M${x} ${y}v${h}h${w}v${-h}Z`, 'fill-rule': 'evenodd', fill: '#121212', opacity: .5, 'pointer-events': 'none' });
+  el(g, 'rect', { x, y, width: w, height: h, fill: 'none', stroke: '#F48FB1', 'stroke-width': 2 });
+  el(g, 'text', { x, y: y - 6, fill: '#F48FB1', 'font-size': 11 }, 'Camera 1');
+  el(g, 'rect', { x, y, width: w, height: h, fill: 'none', stroke: 'transparent', 'stroke-width': 14, 'pointer-events': 'stroke', 'data-pan': '1', style: 'cursor:move' });
+}
+
+// Depth to the panel's x. The range stays as it was during a drag, so nothing slides away under the pointer.
+function fitRange() {
+  const all = layers.map(depthOf);
+  return { low: Math.min(-state.distance, ...all) - 90, high: Math.max(100, ...all) + 130 };
+}
+const sideX = z => 8 + (z - range.low) / (range.high - range.low) * 288;
+const sideZ = x => range.low + (x - 8) / 288 * (range.high - range.low);
+
+function drawSide() {
+  if (!drag) { range = fitRange(); }
+  const svg = $('side'), mid = 118, c = centre(), from = -state.distance;
+  svg.replaceChildren();
+  const half = z => board.h / 2 / state.focal * (z - from);   // half the height the camera sees at a depth
+  const high = 78 / Math.max(half(range.high), board.h / 2);
+  const y = v => mid + (v - c.y) * high;
+  const endX = sideX(range.high), endHalf = half(range.high) * high;
+  el(svg, 'path', { d: `M${sideX(from)} ${mid}L${endX} ${mid - endHalf}V${mid + endHalf}Z`, fill: '#F48FB1', opacity: .12 });
+  for (const sign of [-1, 1]) {
+    el(svg, 'line', { x1: sideX(from), y1: mid, x2: endX, y2: mid + sign * endHalf, stroke: '#F48FB1' });
+    el(svg, 'line', { x1: sideX(from), y1: mid, x2: endX, y2: mid + sign * endHalf, stroke: 'transparent', 'stroke-width': 10, 'data-grab': 'focal', style: 'cursor:ns-resize' });
+  }
+  el(svg, 'line', { x1: sideX(0), y1: 30, x2: sideX(0), y2: 200, stroke: '#FFB454', 'stroke-dasharray': '3 3' });
+  const lastAt = [-100, -100, -100];
+  for (const layer of [...layers].sort((a, b) => depthOf(a) - depthOf(b))) {
+    const depth = depthOf(layer), x = sideX(depth), on = seen(depth), tone = on ? layer.colour : '#6A6A6A', picked = state.picked === layer.id;
+    const top = Math.max(32, y(layer.top)), bottom = Math.min(200, y(layer.bottom));
+    el(svg, 'line', { x1: x, y1: 32, x2: x, y2: 200, stroke: tone, opacity: .55 });
+    el(svg, 'line', { x1: x, y1: Math.min(top, 197), x2: x, y2: Math.max(bottom, top + 3), stroke: tone, 'stroke-width': picked ? 6 : 4 });
+    if (state.list === 'no' || picked) {
+      const row = lastAt.findIndex(end => x - 16 > end), at = row < 0 ? 0 : row;
+      lastAt[at] = x + layer.name.length * 6;
+      el(svg, 'text', { x, y: 10 + at * 10, fill: picked ? '#F0F0F0' : tone, 'font-size': 10, 'text-anchor': 'middle' }, layer.name);
+    }
+    el(svg, 'line', { x1: x, y1: 14, x2: x, y2: 200, stroke: 'transparent', 'stroke-width': 11, 'data-grab': layer.id, style: 'cursor:ew-resize' });
+  }
+  const x = sideX(from);
+  el(svg, 'path', { d: `M${x - 17} ${mid - 7}h12v4l6 -4v14l-6 -4v4h-12Z`, fill: '#F48FB1' });
+  el(svg, 'rect', { x: x - 20, y: mid - 12, width: 26, height: 24, fill: 'transparent', 'data-grab': 'camera', style: 'cursor:ew-resize' });
+}
+
+function row(parent, name, colour, value, unseen, set) {
+  const label = document.createElement('div');
+  label.className = 'name' + (unseen ? ' unseen' : '');
+  if (colour) {
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.style.background = colour;
+    label.append(chip);
+  }
+  label.append(name);
+  const box = document.createElement('input');
+  box.value = Math.round(value) + ' pt';
+  box.setAttribute('aria-label', name.trim());
+  box.addEventListener('change', () => { const wanted = parseFloat(box.value); if (Number.isFinite(wanted)) { set(wanted); } draw(); });
+  parent.append(label, box);
+}
+
+function drawValues() {
+  const values = $('values');
+  values.replaceChildren();
+  row(values, 'Camera distance', '', state.distance, false, v => { state.distance = Math.max(1, v); });
+  row(values, 'Focal length', '', state.focal, false, v => { state.focal = Math.max(1, v); });
+  if (state.list === 'yes') {
+    values.append(Object.assign(document.createElement('div'), { className: 'rule' }));
+    for (const layer of [...layers].reverse()) {
+      row(values, (layer.parent ? '\u00A0\u00A0\u00A0' : '') + layer.name, layer.colour, depths[layer.id], !seen(depthOf(layer)), v => { depths[layer.id] = v; });
+    }
+  }
+}
+
+function draw() {
+  drawStage();
+  drawSide();
+  drawValues();
+  $('time').value = state.frame;
+  $('frame').textContent = state.frame + ' / 48';
+  $('play').textContent = state.playing ? 'Stop' : 'Play';
+  $('hint').textContent = state.view ? 'Camera view: what the render shows.'
+    : state.parallax ? 'Parallax shown: artwork cannot be edited until it is off. Drag the camera\u2019s edge to pan.' : 'The artwork as it is drawn and exported, flat.';
+  document.querySelectorAll('[data-set]').forEach(b => {
+    const [name, value] = b.dataset.set.split(':');
+    b.classList.toggle('on', state[name] === value);
+  });
+  document.querySelectorAll('[data-toggle]').forEach(b => b.classList.toggle('on', state[b.dataset.toggle]));
+}
+
+function pointIn(svg, event) {
+  const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  return { x: p.x, y: p.y };
+}
+
+$('side').addEventListener('pointerdown', event => {
+  const grab = event.target.dataset.grab;
+  if (!grab) { return; }
+  const at = pointIn($('side'), event);
+  drag = { grab, at, z: sideZ(at.x), depth: depths[grab], distance: state.distance, focal: state.focal };
+  if (grab in depths) { state.picked = grab; }
+  $('side').setPointerCapture(event.pointerId);
+  draw();
+});
+$('side').addEventListener('pointermove', event => {
+  if (!drag) { return; }
+  const at = pointIn($('side'), event), moved = sideZ(at.x) - drag.z, step = v => event.shiftKey ? Math.round(v / 10) * 10 : Math.round(v);
+  if (drag.grab === 'camera') {
+    state.distance = Math.max(1, step(drag.distance - moved));
+  } else if (drag.grab === 'focal') {
+    const was = Math.max(3, Math.abs(drag.at.y - 118)), now = Math.max(3, Math.abs(at.y - 118));
+    state.focal = Math.min(20000, Math.max(50, step(drag.focal * was / now)));
+  } else {
+    const layer = layers.find(l => l.id === drag.grab), base = layer.parent ? depths[layer.parent] : 0;
+    let depth = step(drag.depth + moved);
+    if (!event.ctrlKey && Math.abs(sideX(depth + base) - sideX(0)) < 5) { depth = -base; }
+    depths[drag.grab] = depth;
+  }
+  draw();
+});
+$('side').addEventListener('pointerup', () => { drag = null; draw(); });
+$('stage').addEventListener('pointerdown', event => {
+  if (event.target.dataset.pan) {
+    drag = { grab: 'pan', at: pointIn($('stage'), event), shift: state.shift };
+    $('stage').setPointerCapture(event.pointerId);
+  }
+});
+$('stage').addEventListener('pointermove', event => {
+  if (drag && drag.grab === 'pan') { state.shift = drag.shift + pointIn($('stage'), event).x - drag.at.x; draw(); }
+});
+$('stage').addEventListener('pointerup', () => { drag = null; draw(); });
+document.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => {
+  const [name, value] = b.dataset.set.split(':');
+  state[name] = value;
+  draw();
+}));
+document.querySelectorAll('[data-toggle]').forEach(b => b.addEventListener('click', () => { state[b.dataset.toggle] = !state[b.dataset.toggle]; draw(); }));
+$('time').addEventListener('input', () => { state.frame = Number($('time').value); state.playing = false; draw(); });
+$('play').addEventListener('click', () => { state.playing = !state.playing; draw(); });
+$('reset').addEventListener('click', () => { state = { ...start }; depths = { ...startDepths }; draw(); });
+setInterval(() => { if (state.playing) { state.frame = (state.frame + 1) % 49; draw(); } }, 1000 / 24);
+draw();
+</script>
+</body>
+</html>

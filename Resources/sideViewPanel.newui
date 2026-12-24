@@ -1,0 +1,97 @@
+{
+  meta: {
+    author: "",
+    date: "2026-12-23",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 304, height: 400 }
+  },
+  visible: true,
+  name: "sideViewPanel",
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 304, height: 400 }
+      },
+      visible: true,
+      name: "sideViewPanelBox",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Vertical",
+        spacing: 6,
+        padding: 8
+      },
+      desiredSize: { type: "Size", width: 304, height: 400 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Button",
+          text: "Show parallax",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 8, y: 8 },
+            size: { type: "Size", width: 110, height: 26 }
+          },
+          name: "sideParallax",
+          desiredSize: { type: "Size", width: 110, height: 26 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 8, y: 40 },
+            size: { type: "Size", width: 288, height: 210 }
+          },
+          visible: true,
+          name: "sideDrawing",
+          style: {
+            type: "ViewStyle",
+            backgroundFill: { type: "Fill", kind: "Color", color: "#8080801a" }
+          },
+          desiredSize: { type: "Size", width: 288, height: 210 },
+          desiredSizeOverride: true,
+          childViews: []
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 8, y: 256 },
+            size: { type: "Size", width: 288, height: 136 }
+          },
+          visible: true,
+          name: "sideValues",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          childViews: [
+            {
+              type: "Label",
+              text: "12 more are not listed",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 0 },
+                size: { type: "Size", width: 150, height: 17 }
+              },
+              name: "sideMore",
+              style: {
+                type: "LabelStyle",
+                text: "12 more are not listed",
+                wordWrap: true,
+                textAlignment: "Left"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
