@@ -96,9 +96,11 @@ namespace curvy {
                                                           const jitnodes::Network* root, std::uint32_t isolated = 0, const Artboard* page = nullptr) const;
 
         // Draws what `camera` sees into a picture of width x height pixels, as renderAt does otherwise: how a render, the camera view and
-        // the camera preview get it.
-        std::shared_ptr<const BlendRenderResult> renderCamera(const jitnodes::GeometryHandle& geometry, const Camera& camera, int width, int height,
-                                                              const jitnodes::Network* root, std::uint32_t isolated = 0) const;
+        // the camera preview get it. In one pass (a BlendRenderResult) unless the camera's haze or a brightness changes a plane: then plane by
+        // plane, put together in float (planecompositor). Neighbouring planes that nothing changes are drawn together. Without `boosted` the
+        // highlight boost is left out.
+        jitnodes::ImageHandle renderCamera(const jitnodes::GeometryHandle& geometry, const Camera& camera, int width, int height,
+                                           const jitnodes::Network* root, std::uint32_t isolated = 0, bool boosted = true) const;
 
     protected:
         RenderNode(const char* typeName);
@@ -107,6 +109,8 @@ namespace curvy {
         // strokes each shape with the effects of the objects it lies in.
         virtual void paintArtwork(BLContext& ctx, const jitnodes::Geometry& geometry, const BLRect& clip, double originX, double originY,
                                   double scale, const jitnodes::Network* root, std::uint32_t isolated) const;
+        // False for a renderer that always draws in one pass.
+        virtual bool drawsPlanes() const { return true; }
 
         void readNodes(std::set<std::string>& names) const override;
         void readNodeRenamed(const std::string& from, const std::string& to) override;
@@ -147,6 +151,7 @@ namespace curvy {
     protected:
         void paintArtwork(BLContext& ctx, const jitnodes::Geometry& geometry, const BLRect& page, double originX, double originY, double scale,
                           const jitnodes::Network* root, std::uint32_t isolated) const override;
+        bool drawsPlanes() const override { return false; }
     };
 
     void registerRenderNode();

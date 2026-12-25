@@ -162,6 +162,49 @@ TEST_F(SideViewTest, aLayerTheCameraDoesNotSeeIsStruckOut) {
     EXPECT_FALSE(panel().caption(far_, "depth")->style().font().strikeThrough());
 }
 
+TEST_F(SideViewTest, hazeShowsItsStartAndColoursThePlanesWithTheirDistance) {
+    open();
+    const auto planeOf = [&](const NodeRef& node) {
+        for (const curvy::DepthPlane& plane : curvy::depthPlanes(document())) {
+            if (plane.node == node) {
+                return plane;
+            }
+        }
+        throw std::runtime_error("no such plane");
+    };
+    const auto painted = [&] {
+        BLImage image(300, 210, BL_FORMAT_PRGB32);
+        BLContext ctx(image);
+        ctx.clear_all();
+        side().paint(ctx);
+        ctx.end();
+        return image;
+    };
+    const auto pixel = [](const BLImage& image, double x, int y) {
+        BLImageData data;
+        image.get_data(&data);
+        return *reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(data.pixel_data) + data.stride * y + int(x) * 4);
+    };
+    EXPECT_EQ(side().toneOf(planeOf(far_)), planeOf(far_).colour);
+    curvy::CameraHaze haze;
+    haze.on = true;
+    haze.colour = newui::Color(1.0f, 1.0f, 1.0f, 1.0f);
+    haze.density = 0.005;
+    haze.start = 1200.0;
+    const BLImage before = painted();
+    document().setCameraHaze(camera_, haze);
+    EXPECT_EQ(side().toneOf(planeOf(near_)), planeOf(near_).colour) << "800 points away, before the haze";
+    EXPECT_NE(side().toneOf(planeOf(far_)), planeOf(far_).colour) << "1400";
+    EXPECT_GT(side().toneOf(planeOf(far_)) & 0xFF00u, planeOf(far_).colour & 0xFF00u) << "lighter";
+    const BLImage after = painted();
+    const double start = side().xOf(200.0);
+    EXPECT_NE(pixel(after, start, 40), pixel(before, start, 40)) << "where it starts";
+    EXPECT_EQ(pixel(after, start - 20.0, 40), pixel(before, start - 20.0, 40));
+    haze.start = 3000.0;
+    document().setCameraHaze(camera_, haze);
+    EXPECT_LT(side().xOf(2000.0), 300.0) << "a start behind every plane is in view";
+}
+
 TEST_F(SideViewTest, aPressOnAPlaneSelectsItsLayer) {
     open();
     const std::size_t steps = undo().depth();

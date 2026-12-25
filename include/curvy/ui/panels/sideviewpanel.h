@@ -25,7 +25,8 @@ namespace curvy {
     // The active camera and the layers and groups from the side (docs/artboards-plan.md EX-26): the camera at the left, its field of view as
     // a wedge, the artboard's plane dashed and a line per layer and group at its depth, thicker where it has artwork. A plane is dragged to
     // change its depth, the camera to change its distance and an edge of the wedge to change the focal length; each drag is one undo step.
-    // A press on a plane selects its layer. Shift: steps of ten; a plane near the artboard's snaps to it, unless Ctrl is held.
+    // A press on a plane selects its layer. Shift: steps of ten; a plane near the artboard's snaps to it, unless Ctrl is held. With the
+    // camera's haze on, a line shows where it starts and the planes take on its colour with their distance.
     // @reflect ignore=true
     class SideView : public newui::SubView {
     public:
@@ -42,6 +43,8 @@ namespace curvy {
         // The camera's place, and the upper edge of its field of view at a depth.
         BLPoint cameraPoint() const;
         BLPoint edgeAt(double depth) const;
+        // The colour (0xRRGGBB) a plane is drawn in: its label colour, mixed toward the camera's haze as far as the plane is hazed.
+        std::uint32_t toneOf(const DepthPlane& plane) const;
         bool dragging() const { return session_.active(); }
         // The layer or group the selection is, or is in.
         NodeRef pickedPlane() const;

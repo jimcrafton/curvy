@@ -108,6 +108,7 @@ add_library(curvy_core STATIC
     src/document/floatsession.cpp
     src/document/depthplanes.cpp
     src/document/camerapicture.cpp
+    src/document/planecompositor.cpp
     src/document/effectnodes.cpp
     src/document/imagechain.cpp
     src/document/sketcheffects.cpp

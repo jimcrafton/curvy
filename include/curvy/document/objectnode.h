@@ -28,6 +28,8 @@ namespace curvy {
     // Point attribute: how far a point's plane lies behind the artboard's, the sum of the `depth` of the objects around it. Only there when one
     // of them is not 0. Only a camera reads it (cameras::parallax).
     inline const char* const planeDepthAttrib = "plane.depth";
+    // Point attribute, as the depth: how many stops brighter a camera sees a point's plane, the sum of the `brightness` of the objects around it.
+    inline const char* const planeBrightnessAttrib = "plane.brightness";
 
     // On the root network's merge, which holds the layers in z-order and is the root's display node.
     inline const char* const rootMergeTag = "document:merge";
@@ -51,7 +53,7 @@ namespace curvy {
         // no other node reads is shown. Returns whether anything changed.
         bool repair();
 
-        // The subnet's result, with `depth` added to its points' planeDepthAttrib.
+        // The subnet's result, with `depth` added to its points' planeDepthAttrib and `brightness` to their planeBrightnessAttrib.
         jitnodes::GeometryHandle cook(jitnodes::CookContext& context, const std::vector<jitnodes::GeometryHandle>& inputs) override;
 
     private:

@@ -35,8 +35,9 @@ namespace curvy {
             }
         }
 
-        void paintShapes(BLContext& ctx, const jitnodes::Geometry& geo, const BLRect& page, double originX, double originY, double scale,
-                         const ArtworkPainter::EffectMap& effectMap, const std::function<bool(const std::string&)>& dimmed, const BLBox* visible);
+        void drawShapes(BLContext& ctx, const jitnodes::Geometry& geo, const std::vector<jitnodes::ShapeRange>& shapes, const BLRect& page,
+                        double originX, double originY, double scale, const ArtworkPainter::EffectMap& effectMap,
+                        const std::function<bool(const std::string&)>& dimmed, const BLBox* visible);
         void drawSplats(BLContext& ctx, const jitnodes::Geometry& geo, const BLRect& page, double originX, double originY, double scale);
 
     }
@@ -49,8 +50,53 @@ namespace curvy {
 
     void ArtworkPainter::paint(BLContext& ctx, const jitnodes::Geometry& geo, const BLRect& page, double originX, double originY, double scale,
                                const EffectMap& effectMap, const std::function<bool(const std::string&)>& dimmed, const BLBox* visible) {
-        paintShapes(ctx, geo, page, originX, originY, scale, effectMap, dimmed, visible);
+        drawShapes(ctx, geo, geo.shapes(), page, originX, originY, scale, effectMap, dimmed, visible);
         drawSplats(ctx, geo, page, originX, originY, scale);
+    }
+
+    void ArtworkPainter::paintShapes(BLContext& ctx, const jitnodes::Geometry& geo, const std::vector<jitnodes::ShapeRange>& shapes, const BLRect& page,
+                                     double originX, double originY, double scale, const EffectMap& effectMap,
+                                     const std::function<bool(const std::string&)>& dimmed) {
+        drawShapes(ctx, geo, shapes, page, originX, originY, scale, effectMap, dimmed, nullptr);
+    }
+
+    std::optional<BLBox> ArtworkPainter::boundsOf(const jitnodes::Geometry& geo, const std::vector<jitnodes::ShapeRange>& shapes, double originX,
+                                                  double originY, double scale) {
+        if (geo.primitiveCount() == 0 || !geo.hasPointAttrib("x")) {
+            return std::nullopt;
+        }
+        const jitnodes::AttribArray* widths = geo.findAttrib(jitnodes::AttribClass::primitive, "stroke.width");
+        const ShapeGeometry shapeGeometry(geo);
+        std::optional<BLBox> box;
+        for (const jitnodes::ShapeRange& shape : shapes) {
+            const BLPath path = shapeGeometry.path(shape, originX, originY, scale);
+            BLBox one;
+            if (path.is_empty() || path.get_bounding_box(&one) != BL_SUCCESS) {
+                continue;
+            }
+            const double grow = widths != nullptr ? double((std::max)(widths->floats()[shape.first], 0.0f)) * scale : 0.0;
+            one = BLBox(one.x0 - grow, one.y0 - grow, one.x1 + grow, one.y1 + grow);
+            box = box ? BLBox((std::min)(box->x0, one.x0), (std::min)(box->y0, one.y0), (std::max)(box->x1, one.x1), (std::max)(box->y1, one.y1)) : one;
+        }
+        return box;
+    }
+
+    std::vector<std::vector<ArtworkPainter::Effect>> ArtworkPainter::effectsAround(const std::vector<jitnodes::ShapeRange>& shapes,
+                                                                                   const EffectMap& effectMap) {
+        std::vector<std::vector<Effect>> effects(shapes.size());
+        if (effectMap.empty()) {
+            return effects;
+        }
+        for (std::size_t s = 0; s < shapes.size(); ++s) {
+            const std::vector<std::uint32_t> uids = SketchDocument::uidsOfShapeKey(std::string(shapes[s].key));
+            for (std::size_t k = 0; k + 1 < uids.size(); ++k) {   // the last uid is the generator itself
+                const auto found = effectMap.find(uids[k]);
+                if (found != effectMap.end()) {
+                    effects[s].push_back(found->second);
+                }
+            }
+        }
+        return effects;
     }
 
     void ArtworkPainter::paintSplats(BLContext& ctx, const jitnodes::Geometry& geo, const BLRect& page, double originX, double originY, double scale) {
@@ -114,8 +160,9 @@ namespace curvy {
         ctx.restore();
     }
 
-    void paintShapes(BLContext& ctx, const jitnodes::Geometry& geo, const BLRect& page, double originX, double originY, double scale,
-                     const ArtworkPainter::EffectMap& effectMap, const std::function<bool(const std::string&)>& dimmed, const BLBox* visible) {
+    void drawShapes(BLContext& ctx, const jitnodes::Geometry& geo, const std::vector<jitnodes::ShapeRange>& shapes, const BLRect& page,
+                    double originX, double originY, double scale, const ArtworkPainter::EffectMap& effectMap,
+                    const std::function<bool(const std::string&)>& dimmed, const BLBox* visible) {
         using Effect = ArtworkPainter::Effect;
         if (geo.primitiveCount() == 0 || !geo.hasPointAttrib("x")) {
             return;
@@ -143,7 +190,6 @@ namespace curvy {
 
         // One path per shape, so the primitives of a compound shape (a ring and its counter) fill together and leave the hole open; the shape
         // takes the look of its first primitive.
-        const std::vector<jitnodes::ShapeRange> shapes = geo.shapes();
         std::vector<BLPath> paths;
         paths.reserve(shapes.size());
         const ShapeGeometry shapeGeometry(geo);
@@ -151,21 +197,8 @@ namespace curvy {
             paths.push_back(shapeGeometry.path(shape, originX, originY, scale));
         }
 
-        // The effects each shape lies in, outermost first.
-        std::vector<std::vector<Effect>> effects(shapes.size());
-        bool anyEffect = false;
-        if (!effectMap.empty()) {
-            for (std::size_t s = 0; s < shapes.size(); ++s) {
-                const std::vector<std::uint32_t> uids = SketchDocument::uidsOfShapeKey(std::string(shapes[s].key));
-                for (std::size_t k = 0; k + 1 < uids.size(); ++k) {   // the last uid is the generator itself
-                    const auto found = effectMap.find(uids[k]);
-                    if (found != effectMap.end()) {
-                        effects[s].push_back(found->second);
-                        anyEffect = true;
-                    }
-                }
-            }
-        }
+        const std::vector<std::vector<Effect>> effects = ArtworkPainter::effectsAround(shapes, effectMap);
+        const bool anyEffect = std::any_of(effects.begin(), effects.end(), [](const std::vector<Effect>& around) { return !around.empty(); });
 
         std::vector<char> faded;
         if (dimmed) {

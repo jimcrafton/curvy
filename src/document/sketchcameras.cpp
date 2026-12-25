@@ -159,6 +159,25 @@ namespace curvy {
         }
     }
 
+    void SketchDocument::setCameraHaze(const NodeRef& node, const CameraHaze& haze, const std::string& description) {
+        requireUnlocked();
+        const CameraHaze now = camera(node).haze;
+        if (!(haze.density >= 0.0) || !(haze.start >= 0.0)) {
+            throw std::runtime_error("a haze's density and start must be at least 0");
+        }
+        std::map<std::string, float> values;
+        setChanged(values, "haze", now.on ? 1.0 : 0.0, haze.on ? 1.0 : 0.0);
+        setChanged(values, "hazeR", now.colour.r, haze.colour.r);
+        setChanged(values, "hazeG", now.colour.g, haze.colour.g);
+        setChanged(values, "hazeB", now.colour.b, haze.colour.b);
+        setChanged(values, "hazeDensity", now.density, haze.density);
+        setChanged(values, "hazeStart", now.start, haze.start);
+        setChanged(values, "hazeFill", now.fill ? 1.0 : 0.0, haze.fill ? 1.0 : 0.0);
+        if (!values.empty()) {
+            setGraphFloats(node, values, description);
+        }
+    }
+
     std::string SketchDocument::refuseCameraFraming(const NodeRef& node, const BLPoint& centre, double zoom, double rotation) {
         const jitnodes::Node& cameraNode = this->node(node);
         for (const auto& [name, value] : framingChanges(camera(node), centre, zoom, rotation)) {

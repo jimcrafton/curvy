@@ -63,7 +63,7 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   `shownArtwork()` is what the canvas paints, and `canEditArtwork()` is false, so nothing is picked and the tools get no presses except
   `SelectTool::pressCamera`; commands on the selection work only for a selected camera. It ends as Camera view does, which goes before it.
   The **Side view panel** (`SideViewPanel`, shown while there is a camera) has a drawing of the planes from the side (`SideView`: drags a
-  plane's depth, the camera's distance, the focal length) and a list of the same numbers. Both read `depthPlanes(document)` and change
+  plane's depth, the camera's distance, the focal length; shows where the haze starts and tints the planes with it) and a list of the same numbers. Both read `depthPlanes(document)` and change
   one number through a `FloatSession` (live, then one undo step; keys an animated one at the current time).
 - **Image effects** (EX-27, `docs/image-effects-plan.md`): the picture goes render node -> image nodes (jitnodes `ImageNode`, linear float)
   -> image display node (`Network::imageDisplayNode`, tagged `document:image`). The graph is the only store: `imagechain::of` reads the chain
@@ -73,6 +73,10 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   result through `imagechain::apply` (stages 2 and 4, no Blend2D) and only then makes dithered 8-bit sRGB of it
   (`FloatImage::toArgb8Dithered`, stage 5). A picture no effect changes stays the renderer's own. The normal canvas view never shows effects.
   The render node's highlight boost (EX-29) is applied when its 8-bit picture is read as float (`BlendRenderResult::readFloatPixels`, stage 2).
+  **Planes** (EX-30): with haze on the camera or a `brightness` on an object (the points' `plane.brightness`, added by `ObjectNode::cook` as
+  `plane.depth` is), `renderCamera` draws a picture per run of shapes with one look (`PlanePictures` in `rendernode.cpp`, stage 1) and
+  `planecompositor::putTogether` (stages 2 and 3, no Blend2D) hazes, brightens and stacks them in linear light, blend modes in sRGB-encoded
+  float, giving a `FloatImageResult`. When nothing changes a plane it is one pass and a `BlendRenderResult`.
   Filters shared by effects are jitnodes' `imageFilters`; an effect that reads the time says so with `dependsOnPlayhead` (grain).
   UI: `EffectsPanel` lists the chain, `EffectsController` has `view.cameraEffects` and sets `CanvasView::setEffectsDraft` (half size) while the
   time moves.
@@ -249,7 +253,7 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
 `CanvasView` (`ui/canvas/canvasview.h`, a `newui::SubView`) paints the pasteboard, the cooked picture and each artboard's outline (the active
 one's in the accent colour), name and dashed bleed. `paintRender` gives the render node the visible window, cooks it and blits the
 picture; without a render node it shows a notice. `RenderNode` (a `jitnodes::RendererNode`) draws, for that window, every artboard's
-background and the artwork over them, not clipped; with no window (a render to disk) its
+background and the artwork over them, not clipped, without haze or brightness; with no window (a render to disk) its
 `source`: an artboard with the artwork clipped to it, or what a camera sees (`renderCamera`); empty is Auto, the active camera, else the
 active artboard. For a turned camera the points of a copy of the geometry are turned, since the painters only move and scale; a sprite
 longer than wide keeps its own direction. The document gives it the artboards and the active camera in `graphChanged`. It draws the shapes from their fill and stroke attributes, with layer opacity and blend, and supports

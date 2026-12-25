@@ -47,7 +47,8 @@ namespace curvy {
                scale == other.scale && isolated == other.isolated && revision == other.revision && boost == other.boost;
     }
 
-    bool CameraPicture::keyOf(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, Key& key) {
+    bool CameraPicture::keyOf(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, bool effects,
+                              Key& key) {
         const RenderNode* renderer = rendererIn(document);
         if (renderer == nullptr) {
             return false;
@@ -58,13 +59,15 @@ namespace curvy {
         key.height = height;
         key.isolated = isolated;
         key.revision = renderer->revision();
-        key.boost = highlightBoostOf(document.network(), document.rendererNode());
+        if (effects) {
+            key.boost = highlightBoostOf(document.network(), document.rendererNode());
+        }
         return true;
     }
 
     const BLImage& CameraPicture::at(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, bool effects) {
         Key key;
-        if (!keyOf(document, camera, width, height, isolated, key)) {
+        if (!keyOf(document, camera, width, height, isolated, effects, key)) {
             image_.reset();
             drawn_.reset();
             return image_;
@@ -93,7 +96,7 @@ namespace curvy {
 
     bool CameraPicture::holds(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, bool effects) const {
         Key key;
-        return !image_.is_empty() && keyOf(document, camera, width, height, isolated, key) && key == key_ &&
+        return !image_.is_empty() && keyOf(document, camera, width, height, isolated, effects, key) && key == key_ &&
                effects_ == (effects ? imagechain::stateOf(document.network()) : std::vector<double>());
     }
 
@@ -111,7 +114,7 @@ namespace curvy {
                 const RenderNode& renderer = *rendererIn(document);
                 const jitnodes::GeometryHandle geometry = document.artwork();
                 if (key.ofCamera) {
-                    drawn_ = renderer.renderCamera(geometry, key.camera, key.width, key.height, &document.network(), key.isolated);
+                    drawn_ = renderer.renderCamera(geometry, key.camera, key.width, key.height, &document.network(), key.isolated, effects);
                 } else {
                     const Artboard& board = key.camera.artboard;
                     jitnodes::RenderView view;

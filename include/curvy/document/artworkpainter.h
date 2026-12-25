@@ -8,7 +8,9 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace curvy {
 
@@ -43,6 +45,16 @@ namespace curvy {
         static void paintSplats(BLContext& ctx, const jitnodes::Geometry& geometry, const BLRect& page, double originX, double originY, double scale);
         // True when `geometry` has splats paintSplats would draw.
         static bool hasSplats(const jitnodes::Geometry& geometry);
+
+        // Some of the shapes of `geometry` (a run of geometry.shapes()), without the splats, as paint() draws them; how a camera's planes are drawn.
+        static void paintShapes(BLContext& ctx, const jitnodes::Geometry& geometry, const std::vector<jitnodes::ShapeRange>& shapes, const BLRect& page,
+                                double originX, double originY, double scale, const EffectMap& effects,
+                                const std::function<bool(const std::string&)>& dimmed = {});
+        // The target's pixels those shapes reach, strokes included; nothing for shapes without a path.
+        static std::optional<BLBox> boundsOf(const jitnodes::Geometry& geometry, const std::vector<jitnodes::ShapeRange>& shapes, double originX,
+                                             double originY, double scale);
+        // The effects each of the shapes lies in, outermost first.
+        static std::vector<std::vector<Effect>> effectsAround(const std::vector<jitnodes::ShapeRange>& shapes, const EffectMap& effects);
     };
 
 }

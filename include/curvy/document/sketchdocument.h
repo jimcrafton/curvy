@@ -112,6 +112,8 @@ namespace curvy {
         void setCameraOutside(const NodeRef& node, CameraOutside outside);
         // How far the camera is from the artboard's plane and its focal length, in points and at least 1 each (std::runtime_error).
         void setCameraLens(const NodeRef& node, double distance, double focal, const std::string& description = "Camera Lens");
+        // Writes the values of its haze that differ, as one undo step. The density and the start are at least 0 (std::runtime_error).
+        void setCameraHaze(const NodeRef& node, const CameraHaze& haze, const std::string& description = "Camera Haze");
         // Why the framing cannot be given now, "" when it can.
         std::string refuseCameraFraming(const NodeRef& node, const BLPoint& centre, double zoom, double rotation);
         // The picture the document's render node makes through the camera, in pixels.

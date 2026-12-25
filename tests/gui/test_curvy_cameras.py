@@ -3,6 +3,7 @@ r"""GUI check of cameras (docs/artboards-plan.md, EX-25), with the real keyboard
     python tests\gui\test_curvy_cameras.py --exe C:\code\curvy\out\build\x64-release\curvy.exe
 
 The View ring adds a camera, 0 and the ring switch Camera view and Esc leaves it, and a drag of the frame's edge pans a keyed camera.
+The camera's haze and a layer's brightness, set in the Node panel, show in Camera view (docs/image-effects-plan.md, EX-30).
 """
 import os
 import sys
@@ -11,7 +12,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import curvyPaths
 import newui_guitest
+from curvyCase import CurvyCase
 from test_curvy_artboards import GREEN, RED, ArtboardsCase
+from test_curvy_keyboard import KeyboardCase
 
 WHITE = (255, 255, 255)
 VIEW_MARGIN = 20.0
@@ -105,6 +108,98 @@ class Cameras(ArtboardsCase):
         self.expect_hint("Camera view: Camera 1")
         self.app.click("timelineCamera")
         self.expect_hint("Left the camera view")
+
+
+class Haze(KeyboardCase):
+    """docs/image-effects-plan.md, EX-30: the haze of the camera and the brightness of a layer, set in the Node panel."""
+
+    def setUp(self):
+        self.make_settings_file("{ " + CurvyCase.TALL_WINDOW + "panels: { node: {}, outline: { hidden: true }, pyconsole: {}, "
+                                "pyeditor: { hidden: true }, document: { hidden: true }, transform: { hidden: true }, toolOptions: { hidden: true }, "
+                                "select: { hidden: true }, assets: { hidden: true }, timeline: { hidden: true }, activity: { hidden: true }, "
+                                "preview: { hidden: true }, xsheet: { hidden: true }, sideView: { hidden: true }, effects: { hidden: true }, "
+                                "animLayers: { hidden: true } } }")
+        CurvyCase.setUp(self)
+        self.open_document()
+        self.run_line("doc.artboards[0].rect = (0, 0, 300, 300)")
+        self.run_line("back = doc.add_layer('Back'); back.add_circle(150, 150, 100, (0.5, 0.5, 0.5, 1))")
+        self.run_line("c = doc.add_camera(doc.artboards[0])")
+        self.focus_pasteboard()
+        self.app.key("0")
+        self.expect_hint("Camera view: Camera 1")
+
+    def expect_pixel(self, point, colour, what):
+        def there():
+            return not newui_guitest.screenshot.differs(self.app.screenshot().pixel(*point), colour)
+        self.app.wait_until(there, what)
+
+    def middle(self):
+        canvas = self.app.find("canvas")
+        return (int(canvas.x + canvas.w / 2.0), int(canvas.y + canvas.h / 2.0))
+
+    def scroll_to(self, row):
+        """The parameter rows scroll; find gives a row's place even when it is scrolled out."""
+        for _ in range(20):
+            rows, caption = self.app.find("graphParamScroll"), self.app.find("nodeCaption%d" % row)
+            if caption.y >= rows.y and caption.y + caption.h <= rows.y + rows.h:
+                return
+            self.app.wheel(rows.center, 1 if caption.y < rows.y else -1)
+        self.fail("row %d does not scroll into view" % row)
+
+    def show(self, node, param):
+        """Selects a node and brings its row of the Node panel into view; returns the row."""
+        self.run_line("selection.set(%s)" % node)
+        self.app.wait_idle()
+        for i in range(40):
+            try:
+                if self.app.prop("nodeCaption%d" % i, "text") == param:
+                    self.scroll_to(i)
+                    return i
+            except newui_guitest.GuiTestError:
+                break
+        self.fail("no Node panel row " + param)
+
+    def type_in(self, row, text):
+        self.app.click("nodeField%d" % row)
+        self.app.key("ctrl+a")
+        self.app.type(text)
+        self.app.key("enter")
+        self.app.wait_idle()
+
+    def undo(self):
+        self.focus_pasteboard()
+        self.app.key("ctrl+z")
+        self.app.wait_idle()
+
+    def test_the_cameras_haze_is_switched_on_in_the_node_panel_and_undone(self):
+        self.expect_pixel(self.middle(), (128, 128, 128), "the grey circle")
+        self.run_line("c.haze_colour = (1, 0, 0, 1); c.haze_density = 1; back.depth = 500")
+        self.expect_pixel(self.middle(), (128, 128, 128), "no haze yet")
+        row = self.show("c.node", "haze")
+        self.app.click("nodeChoice%d" % row)
+        self.app.key("down")
+        self.app.key("enter")
+        self.app.wait_idle()
+        self.assertEqual("True", self.read("c.haze"))
+        self.expect_pixel(self.middle(), RED, "the circle lost in red haze")
+        row = self.show("c.node", "hazeStart")
+        self.type_in(row, "2000")
+        self.expect_pixel(self.middle(), (128, 128, 128), "the haze starts behind it")
+        self.undo()
+        self.expect_pixel(self.middle(), RED, "the haze from where it was")
+        self.undo()
+        self.assertEqual("False", self.read("c.haze"))
+        self.expect_pixel(self.middle(), (128, 128, 128), "the haze off again")
+
+    def test_a_layers_brightness_is_typed_in_the_node_panel_and_undone(self):
+        self.expect_pixel(self.middle(), (128, 128, 128), "the grey circle")
+        row = self.show("back", "brightness")
+        self.type_in(row, "1")
+        self.assertEqual("1.0", self.read("back.brightness"))
+        self.expect_pixel(self.middle(), (176, 176, 176), "twice the light")
+        self.undo()
+        self.assertEqual("0.0", self.read("back.brightness"))
+        self.expect_pixel(self.middle(), (128, 128, 128), "as it was")
 
 
 if __name__ == "__main__":

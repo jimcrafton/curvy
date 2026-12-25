@@ -20,6 +20,23 @@ namespace curvy {
     // What fills the part of a camera's picture that lies off its artboard. The artwork is drawn there whichever it is.
     enum class CameraOutside { Background, Pasteboard, Transparent };
 
+    // A camera's haze: what it sees farther than `start` is mixed toward `colour`, more with every point.
+    // @reflect ignore=true
+    struct CameraHaze {
+        bool on = false;
+        newui::Color colour = newui::Color(0.75f, 0.82f, 0.9f, 1.0f);   // sRGB; its alpha is not used
+        double density = 0.0005;                    // per point: at 1 / density points past the start, 63% haze
+        double start = 1000.0;                      // points from the camera
+        bool fill = false;                          // the background is hazed too, as much as the farthest plane
+
+        // How much of a plane this far from the camera is haze, 0 to 1.
+        double amountAt(double distance) const;
+        bool operator==(const CameraHaze& other) const {
+            return on == other.on && colour.r == other.colour.r && colour.g == other.colour.g && colour.b == other.colour.b &&
+                   density == other.density && start == other.start && fill == other.fill;
+        }
+    };
+
     // One camera's values at one time.
     // @reflect ignore=true
     struct Camera {
@@ -31,17 +48,19 @@ namespace curvy {
         CameraOutside outside = CameraOutside::Background;
         double distance = 1000.0;                   // points from the camera to the artboard's plane, at least 1
         double focal = 1000.0;                      // focal length in points: a plane that far from the camera is seen at `zoom`
+        CameraHaze haze;
 
         BLPoint centreInDocument() const { return BLPoint(artboard.rect.x + centre.x, artboard.rect.y + centre.y); }
         bool operator==(const Camera& other) const {
             return node == other.node && artboard == other.artboard && centre.x == other.centre.x && centre.y == other.centre.y &&
-                   zoom == other.zoom && rotation == other.rotation && outside == other.outside && distance == other.distance && focal == other.focal;
+                   zoom == other.zoom && rotation == other.rotation && outside == other.outside && distance == other.distance && focal == other.focal &&
+                   haze == other.haze;
         }
         bool operator!=(const Camera& other) const { return !(*this == other); }
     };
 
     // A camera (docs/artboards-plan.md EX-25): it looks at one artboard of the root graph, named by its `artboard` string (empty, or a name no
-    // artboard has: the first one). It holds parameters only (x, y, zoom, rotation, outside, distance, focal), is wired to nothing and cooks
+    // artboard has: the first one). It holds parameters only (x, y, zoom, rotation, outside, distance, focal, haze...), is wired to nothing and cooks
     // to nothing; the render node reads it by name. Its name for people is its label (objectLabel).
     // @reflect ignore=true
     class CameraNode : public jitnodes::Node {
@@ -78,8 +97,8 @@ namespace curvy {
         jitnodes::Matrix2D view(const Camera& camera, double width, double height, double depth = 0.0);
         // `geometry` as the camera sees its planes, on the artboard's plane: what view() at depth 0 then puts where view() at each plane's
         // depth would. The points move, stroke widths and sprite radii scale with them, and what the camera does not see is left out. The
-        // depths are the points' planeDepthAttrib; geometry without one (or all 0) is returned as it is.
-        jitnodes::GeometryHandle parallax(const jitnodes::GeometryHandle& geometry, const Camera& camera);
+        // depths are the points' planeDepthAttrib, which goes unless `keepDepths`; geometry without one (or all 0) is returned as it is.
+        jitnodes::GeometryHandle parallax(const jitnodes::GeometryHandle& geometry, const Camera& camera, bool keepDepths = false);
         // What the camera sees, as the document points at the picture's corners: top left, top right, bottom right, bottom left of the picture.
         std::array<BLPoint, 4> frame(const Camera& camera, double width, double height);
 

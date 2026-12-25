@@ -69,20 +69,31 @@ namespace curvy {
         tagParam("blend", "choices:" + blendmodes::choicesText());
         declareFloat("depth", 0.0f);
         tagParam("depth", "quantity:length");
+        declareFloat("brightness", 0.0f);
+        tagParam("brightness", "unit:0.01");
+        tagParam("brightness", "min:-10");
+        tagParam("brightness", "max:10");
         repair();
     }
 
     jitnodes::GeometryHandle ObjectNode::cook(jitnodes::CookContext& context, const std::vector<jitnodes::GeometryHandle>& inputs) {
         const jitnodes::GeometryHandle result = SubnetNode::cook(context, inputs);
-        const float depth = getFloat("depth");
-        if (depth == 0.0f || result == nullptr || result->pointCount() == 0) {
+        const float depth = getFloat("depth"), brightness = getFloat("brightness");
+        if ((depth == 0.0f && brightness == 0.0f) || result == nullptr || result->pointCount() == 0) {
             return result;
         }
         auto placed = std::make_shared<jitnodes::Geometry>(*result);
-        float* depths = placed->pointAttrib(planeDepthAttrib).data();
-        for (std::size_t i = 0; i < placed->pointCount(); ++i) {
-            depths[i] += depth;
-        }
+        const auto addTo = [&](const char* name, float value) {
+            if (value == 0.0f) {
+                return;
+            }
+            float* values = placed->pointAttrib(name).data();
+            for (std::size_t i = 0; i < placed->pointCount(); ++i) {
+                values[i] += value;
+            }
+        };
+        addTo(planeDepthAttrib, depth);
+        addTo(planeBrightnessAttrib, brightness);
         return placed;
     }
 

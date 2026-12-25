@@ -187,6 +187,18 @@ TEST(ScriptModule, cameras) {
     EXPECT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output, "0.0 1000.0 1000.0\n-120.5 800.0 1200.0\na camera's distance and focal length must be at least 1\n"
                              "a depth is a finite number\n");
+
+    result = runOn(document, "c = doc.cameras[0]\nlayer = doc.layers[0]\n"
+                             "print(c.haze, [round(v, 2) for v in c.haze_colour], round(c.haze_density, 6), c.haze_start, c.haze_fill, layer.brightness)\n"
+                             "c.haze = True\nc.haze_colour = (1, 0.5, 0, 0.3)\nc.haze_density = 0.25\nc.haze_start = 40\nc.haze_fill = True\nlayer.brightness = 1.5\n"
+                             "print(c.haze, c.haze_colour, c.haze_density, c.haze_start, c.haze_fill, layer.brightness)\n"
+                             "for bad in (lambda: setattr(c, 'haze_density', -1), lambda: setattr(c, 'haze_start', float('nan')),\n"
+                             "            lambda: setattr(layer, 'brightness', float('inf'))):\n"
+                             "    try:\n        bad()\n    except ValueError as e:\n        print(e)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "False [0.75, 0.82, 0.9, 1.0] 0.0005 1000.0 False 0.0\nTrue (1.0, 0.5, 0.0, 1.0) 0.25 40.0 True 1.5\n"
+                             "a haze's density and start must be at least 0\na haze's density and start must be at least 0\n"
+                             "a brightness is a finite number\n");
 }
 
 TEST(ScriptModule, artboardsMoveDuplicateFitAndTurn) {

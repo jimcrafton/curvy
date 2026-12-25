@@ -1,17 +1,29 @@
+#include "curvy/document/blendmodes.h"
 #include "curvy/document/cameranode.h"
 #include "curvy/document/camerapicture.h"
 #include "curvy/document/objectnode.h"
+#include "curvy/document/planecompositor.h"
+#include "curvy/document/renderjob.h"
 #include "curvy/document/rendernode.h"
 #include "curvy/document/shapegeometry.h"
 #include "curvy/document/sketchdocument.h"
 #include "curvy/io/pdf/pdfformat.h"
 #include "curvy/io/svg/svgformat.h"
 
+#include <jitnodes/core/threadPool.h>
+#include <jitnodes/geo/exrFile.h>
+
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
+#include <memory>
 #include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 using curvy::Camera;
 using curvy::NodeRef;
@@ -253,4 +265,479 @@ TEST_F(CameraDepth, eachChangeIsOneUndoStepAndTheFileKeepsThem) {
     std::filesystem::remove(file);
     EXPECT_EQ(loaded.camera(loaded.activeCamera()), document_.camera(camera_));
     EXPECT_FLOAT_EQ(loaded.node(loaded.childrenOf(curvy::kNoNode)[0]).getFloat("depth"), 250.0f);
+}
+
+namespace {
+
+    using jitnodes::FloatImage;
+
+    const float* at(const FloatImage& image, int x, int y) {
+        return image.rgba.data() + (std::size_t(y) * std::size_t(image.width) + std::size_t(x)) * 4u;
+    }
+
+    void expectLight(const FloatImage& image, int x, int y, float r, float g, float b, float alpha = 1.0f, float within = 2e-3f) {
+        const float* px = at(image, x, y);
+        EXPECT_NEAR(px[0], r, within) << x << ", " << y;
+        EXPECT_NEAR(px[1], g, within) << x << ", " << y;
+        EXPECT_NEAR(px[2], b, within) << x << ", " << y;
+        EXPECT_NEAR(px[3], alpha, within) << x << ", " << y;
+    }
+
+    // One pixel, of straight sRGB values.
+    jitnodes::ImageHandle dot(float r, float g, float b, float alpha) {
+        FloatImage image;
+        image.width = image.height = 1;
+        image.rgba = {r * alpha, g * alpha, b * alpha, alpha};
+        jitnodes::RenderView view;
+        view.width = view.height = 1;
+        return std::make_shared<jitnodes::FloatImageResult>(view, std::move(image));
+    }
+
+    curvy::RenderedPlane planeOf(jitnodes::ImageHandle picture, double depth = 0.0) {
+        curvy::RenderedPlane plane;
+        plane.picture = std::move(picture);
+        plane.depth = depth;
+        return plane;
+    }
+
+    // EX-30. A 40 x 40 white page seen one pixel per point, with the artwork on whole pixels, so only what a test asks for is see-through.
+    class CameraPlanes : public ::testing::Test {
+    protected:
+        void SetUp() override {
+            document_.newBlank("Planes", 40.0f, 40.0f);
+            camera_ = document_.addCamera(document_.activeArtboard());
+        }
+
+        NodeRef rect(const NodeRef& object, float x, float y, float width, float height, const newui::Color& fill) {
+            SketchDocument::PathLook look;
+            look.fill = fill;
+            return document_.addShape(object, "rect", {{"x", x}, {"y", y}, {"width", width}, {"height", height}}, look);
+        }
+        // A layer with one rectangle.
+        NodeRef layer(float x, float y, float width, float height, const newui::Color& fill) {
+            const NodeRef added = document_.addLayer();
+            rect(added, x, y, width, height, fill);
+            return added;
+        }
+        void set(const NodeRef& node, const char* name, float value) { document_.setGraphParam(node, name, value); }
+        void setHaze(double density, double start, bool fill = false, const newui::Color& colour = newui::Color(0.0f, 0.0f, 1.0f, 1.0f)) {
+            curvy::CameraHaze haze;
+            haze.on = true;
+            haze.colour = colour;
+            haze.density = density;
+            haze.start = start;
+            haze.fill = fill;
+            document_.setCameraHaze(camera_, haze);
+        }
+
+        jitnodes::ImageHandle result(std::uint32_t isolated = 0) {
+            auto& renderer = dynamic_cast<curvy::RenderNode&>(document_.network().node(document_.rendererNode()));
+            return renderer.renderCamera(document_.artwork(), document_.camera(camera_), 40, 40, &document_.network(), isolated);
+        }
+        bool onePass() { return dynamic_cast<const curvy::BlendRenderResult*>(result().get()) != nullptr; }
+        jitnodes::Image bytes(std::uint32_t isolated = 0) {
+            jitnodes::Image image;
+            EXPECT_TRUE(result(isolated)->readPixels(image));
+            return image;
+        }
+        FloatImage light() {
+            FloatImage image;
+            EXPECT_TRUE(result()->readFloatPixels(image));
+            image.convert(true);
+            return image;
+        }
+        // Brightness too small to see, so that every one of these is a plane of its own.
+        void separate(const std::vector<NodeRef>& objects) {
+            float tiny = 1e-5f;
+            for (const NodeRef& object : objects) {
+                set(object, "brightness", tiny);
+                tiny += 1e-6f;
+            }
+        }
+
+        static int furthest(const jitnodes::Image& a, const jitnodes::Image& b) {
+            int most = a.pixels.size() == b.pixels.size() ? 0 : 255;
+            for (std::size_t i = 0; most < 255 && i < a.pixels.size(); ++i) {
+                for (int shift = 0; shift < 32; shift += 8) {
+                    most = (std::max)(most, std::abs(int((a.pixels[i] >> shift) & 255u) - int((b.pixels[i] >> shift) & 255u)));
+                }
+            }
+            return most;
+        }
+
+        SketchDocument document_;
+        NodeRef camera_;
+    };
+
+}
+
+TEST(PlaneCompositor, plainPlanesGoOverEachOtherInLinearLight) {
+    const FloatImage image = curvy::planecompositor::putTogether({planeOf(dot(0.0f, 0.0f, 0.0f, 1.0f)), planeOf(dot(1.0f, 1.0f, 1.0f, 0.5f))}, 1, 1, 1000.0, {});
+    ASSERT_TRUE(image.linear);
+    expectLight(image, 0, 0, 0.5f, 0.5f, 0.5f);
+    EXPECT_EQ(image.toArgb8().pixels[0], 0xFFBCBCBCu);
+}
+
+TEST(PlaneCompositor, blendModesMixAsBlend2dDoes) {
+    const newui::Color below(0.8f, 0.3f, 0.6f, 1.0f), above(0.4f, 0.9f, 0.7f, 1.0f);
+    for (int mode = 1; mode < int(curvy::blendmodes::names().size()); ++mode) {
+        for (const float behind : {1.0f, 0.6f, 0.0f}) {
+            for (const float alpha : {1.0f, 0.5f}) {
+                const auto coloured = [](const newui::Color& c, float a) {
+                    BLImage image(1, 1, BL_FORMAT_PRGB32);
+                    BLContext ctx(image);
+                    ctx.clear_all();
+                    ctx.fill_all(BLRgba(c.r, c.g, c.b, a));
+                    ctx.end();
+                    return image;
+                };
+                BLImage expected = coloured(below, behind);
+                const BLImage source = coloured(above, alpha);
+                const curvy::BlendRenderResult first({}, BLImage(expected)), second({}, BLImage(source));
+                std::vector<curvy::RenderedPlane> planes;
+                for (const curvy::BlendRenderResult* each : {&first, &second}) {
+                    jitnodes::Image pixels;
+                    ASSERT_TRUE(each->readPixels(pixels));
+                    jitnodes::RenderView view;
+                    view.width = view.height = 1;
+                    planes.push_back(planeOf(std::make_shared<jitnodes::ImageResult>(view, pixels)));
+                }
+                planes[1].blend = mode;
+                planes[1].opacity = 0.8f;
+                const std::uint32_t got = curvy::planecompositor::putTogether(planes, 1, 1, 1000.0, {}).toArgb8().pixels[0];
+
+                BLImage mixed(1, 1, BL_FORMAT_PRGB32);
+                BLContext ctx(mixed);
+                ctx.clear_all();
+                ctx.blit_image(BLPointI(0, 0), expected);
+                ctx.set_comp_op(curvy::blendmodes::compOp(mode));
+                ctx.set_global_alpha(0.8);
+                ctx.blit_image(BLPointI(0, 0), source);
+                ctx.end();
+                jitnodes::Image wanted;
+                ASSERT_TRUE(curvy::BlendRenderResult({}, mixed).readPixels(wanted));
+                for (int shift = 0; shift < 32; shift += 8) {
+                    EXPECT_NEAR(int((got >> shift) & 255u), int((wanted.pixels[0] >> shift) & 255u), 2)
+                        << curvy::blendmodes::names()[std::size_t(mode)] << " over " << behind << " with " << alpha << ", bits " << shift;
+                }
+            }
+        }
+    }
+}
+
+TEST(PlaneCompositor, hazeFollowsItsFormulaAndLeavesTheAlphaAlone) {
+    curvy::CameraHaze haze;
+    haze.on = true;
+    haze.colour = newui::Color(0.0f, 0.0f, 1.0f, 1.0f);
+    haze.density = 0.001;
+    haze.start = 1200.0;
+    EXPECT_EQ(haze.amountAt(1200.0), 0.0);
+    EXPECT_EQ(haze.amountAt(300.0), 0.0);
+    const float amount = float(1.0 - std::exp(-0.8));
+    EXPECT_NEAR(haze.amountAt(2000.0), amount, 1e-6);
+
+    curvy::RenderedPlane plane = planeOf(dot(1.0f, 0.0f, 0.0f, 0.5f), 1000.0);
+    const auto shown = [&] { return curvy::planecompositor::putTogether({plane}, 1, 1, 1000.0, haze); };
+    expectLight(shown(), 0, 0, 0.5f * (1.0f - amount), 0.0f, 0.5f * amount, 0.5f);
+    plane.brightness = 1.0f;
+    expectLight(shown(), 0, 0, 1.0f - amount, 0.0f, 0.5f * amount, 0.5f);
+    plane.brightness = 0.0f;
+    plane.additive = true;
+    EXPECT_NEAR(at(shown(), 0, 0)[2], 0.0f, 1e-6f) << "haze takes from added light, it adds none";
+
+    plane = planeOf(dot(0.0f, 0.0f, 0.0f, 0.0f), 1000.0);
+    plane.background = true;
+    expectLight(shown(), 0, 0, 0.0f, 0.0f, 0.0f, 0.0f);
+    haze.fill = true;
+    expectLight(shown(), 0, 0, 0.0f, 0.0f, amount, amount);
+    haze.on = false;
+    expectLight(shown(), 0, 0, 0.0f, 0.0f, 0.0f, 0.0f);
+}
+
+TEST(PlaneCompositor, aPoolGivesTheSamePixels) {
+    FloatImage picture;
+    picture.width = picture.height = 32;
+    for (int i = 0; i < 32 * 32; ++i) {
+        const float alpha = float(i % 7) / 6.0f;
+        for (const float channel : {float(i % 5) / 4.0f, float(i % 11) / 10.0f, 0.3f}) {
+            picture.rgba.push_back(channel * alpha);
+        }
+        picture.rgba.push_back(alpha);
+    }
+    jitnodes::RenderView view;
+    view.width = view.height = 32;
+    curvy::RenderedPlane plane = planeOf(std::make_shared<jitnodes::FloatImageResult>(view, picture), 500.0);
+    curvy::RenderedPlane moved = plane;
+    moved.x = -5;
+    moved.y = 9;
+    moved.blend = 3;
+    curvy::CameraHaze haze;
+    haze.on = true;
+    jitnodes::ThreadPool pool(3);
+    EXPECT_EQ(curvy::planecompositor::putTogether({plane, moved}, 40, 30, 1000.0, haze, &pool).rgba,
+              curvy::planecompositor::putTogether({plane, moved}, 40, 30, 1000.0, haze).rgba);
+}
+
+TEST_F(CameraPlanes, withoutHazeOrBrightnessACameraDrawsInOnePass) {
+    const NodeRef distant = layer(5.0f, 5.0f, 20.0f, 20.0f, red);
+    set(distant, "depth", 300.0f);
+    EXPECT_TRUE(onePass());
+    const jitnodes::Image plain = bytes();
+    setHaze(0.001, 5000.0);
+    EXPECT_TRUE(onePass()) << "nothing is as far as the haze starts";
+    setHaze(0.0, 0.0, true);
+    EXPECT_TRUE(onePass()) << "no density";
+    EXPECT_EQ(bytes().pixels, plain.pixels);
+    setHaze(0.001, 0.0);
+    EXPECT_FALSE(onePass());
+    document_.setCameraHaze(camera_, curvy::CameraHaze());
+    set(distant, "brightness", 1.0f);
+    EXPECT_FALSE(onePass());
+    set(distant, "brightness", 0.0f);
+    EXPECT_TRUE(onePass());
+    EXPECT_EQ(bytes().pixels, plain.pixels);
+    set(distant, "brightness", 1.0f);
+    document_.setRendererProxy(true);
+    EXPECT_TRUE(onePass()) << "the proxy renderer always does";
+}
+
+// The regression test that matters most: planes that nothing visibly changes look as they do in one pass.
+TEST_F(CameraPlanes, planeByPlaneLooksLikeOnePass) {
+    const NodeRef first = layer(2.0f, 2.0f, 30.0f, 30.0f, newui::Color(0.2f, 0.5f, 0.8f, 1.0f));
+    const NodeRef second = layer(10.0f, 6.0f, 20.0f, 25.0f, newui::Color(0.9f, 0.7f, 0.1f, 1.0f));
+    const NodeRef multiply = layer(5.0f, 15.0f, 30.0f, 10.0f, newui::Color(0.6f, 0.8f, 0.4f, 1.0f));
+    set(multiply, "blend", 1.0f);
+    const NodeRef group = document_.addGroup(second);
+    rect(group, 12.0f, 20.0f, 10.0f, 15.0f, newui::Color(0.3f, 0.1f, 0.5f, 1.0f));
+    const NodeRef screen = document_.addGroup(second);
+    rect(screen, 14.0f, 8.0f, 12.0f, 18.0f, newui::Color(0.2f, 0.3f, 0.2f, 1.0f));
+    set(screen, "blend", 2.0f);
+    const NodeRef top = layer(20.0f, 20.0f, 15.0f, 15.0f, newui::Color(0.1f, 0.6f, 0.3f, 1.0f));
+    ASSERT_TRUE(onePass());
+    const jitnodes::Image together = bytes();
+
+    separate({first, second, multiply, group, screen, top});
+    ASSERT_FALSE(onePass());
+    EXPECT_LE(furthest(bytes(), together), 1);
+    set(top, "brightness", 0.0f);
+    set(first, "brightness", 0.0f);
+    ASSERT_FALSE(onePass());
+    EXPECT_LE(furthest(bytes(), together), 1) << "with neighbours that share a picture";
+
+    document_.setCameraFraming(camera_, BLPoint(25.0, 15.0), 2.0, 90.0);
+    const jitnodes::Image turned = bytes();
+    for (const NodeRef& each : {second, multiply, group, screen}) {
+        set(each, "brightness", 0.0f);
+    }
+    ASSERT_TRUE(onePass());
+    EXPECT_LE(furthest(turned, bytes()), 1) << "through a camera that moved, zoomed and turned";
+}
+
+TEST_F(CameraPlanes, everyBlendModeLooksTheSamePlaneByPlaneAndOnTheCanvas) {
+    const NodeRef below = layer(0.0f, 0.0f, 40.0f, 25.0f, newui::Color(0.7f, 0.4f, 0.2f, 1.0f));
+    const NodeRef above = layer(10.0f, 5.0f, 20.0f, 30.0f, newui::Color(0.5f, 0.8f, 0.3f, 1.0f));
+    set(above, "opacity", 0.7f);
+    for (std::size_t mode = 1; mode < curvy::blendmodes::names().size(); ++mode) {
+        set(above, "blend", float(mode));
+        separate({below, above});
+        ASSERT_FALSE(onePass());
+        const jitnodes::Image apart = bytes();
+        set(below, "brightness", 0.0f);
+        set(above, "brightness", 0.0f);
+        ASSERT_TRUE(onePass());
+        EXPECT_LE(furthest(apart, bytes()), 1) << curvy::blendmodes::names()[mode];
+
+        auto& renderer = dynamic_cast<curvy::RenderNode&>(document_.network().node(document_.rendererNode()));
+        jitnodes::RenderView view;
+        view.width = view.height = 40;
+        jitnodes::Image canvas;
+        ASSERT_TRUE(renderer.renderAt(document_.artwork(), view, &document_.network())->readPixels(canvas));
+        EXPECT_LE(furthest(apart, canvas), 1) << curvy::blendmodes::names()[mode];
+    }
+}
+
+TEST_F(CameraPlanes, brightnessDoublesTheLightPerStopAndIsKeptAboveWhite) {
+    const NodeRef lamp = layer(5.0f, 5.0f, 10.0f, 10.0f, newui::Color(1.0f, 0.5f, 0.0f, 1.0f));
+    const NodeRef group = document_.addGroup(lamp);
+    rect(group, 20.0f, 5.0f, 10.0f, 10.0f, newui::Color(1.0f, 1.0f, 1.0f, 1.0f));
+    const float half = at(light(), 10, 10)[1];
+    set(lamp, "brightness", 1.0f);
+    expectLight(light(), 10, 10, 2.0f, 2.0f * half, 0.0f);
+    expectLight(light(), 25, 10, 2.0f, 2.0f, 2.0f);
+    expectLight(light(), 35, 35, 1.0f, 1.0f, 1.0f);
+    set(group, "brightness", 2.0f);
+    expectLight(light(), 25, 10, 8.0f, 8.0f, 8.0f);
+    expectLight(light(), 10, 10, 2.0f, 2.0f * half, 0.0f);
+
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "curvyCameraPlanes";
+    std::filesystem::create_directories(folder);
+    const NodeRef output = document_.ensureOutputNode((folder / "lamp.$F4.exr").u8string());
+    curvy::RenderOverrides overrides;
+    overrides.start = overrides.end = 1;
+    curvy::RenderJob job(document_, output.id, overrides);
+    const std::vector<std::string> written = job.run(nullptr);
+    ASSERT_EQ(written.size(), 1u);
+    expectLight(jitnodes::ExrImage::read(written.front()).toFloatImage(), 25, 10, 8.0f, 8.0f, 8.0f, 1.0f, 0.01f);
+    std::filesystem::remove_all(folder);
+
+    document_.setTime(0.0);
+    document_.setGraphKey(group, "brightness", 0.0f);
+    document_.setTime(1.0);
+    document_.setGraphKey(group, "brightness", 1.0f);
+    expectLight(light(), 25, 10, 4.0f, 4.0f, 4.0f);
+    document_.setTime(0.0);
+    expectLight(light(), 25, 10, 2.0f, 2.0f, 2.0f);
+}
+
+TEST_F(CameraPlanes, hazeThickensWithTheDistanceFromTheCamera) {
+    layer(0.0f, 0.0f, 10.0f, 40.0f, red);
+    const NodeRef distant = layer(15.0f, 15.0f, 10.0f, 10.0f, red);
+    set(distant, "depth", 1000.0f);   // seen half as big, in the middle: 17.5 to 22.5
+    setHaze(0.001, 1000.0);
+    const float amount = float(1.0 - std::exp(-1.0));
+    expectLight(light(), 5, 20, 1.0f, 0.0f, 0.0f);
+    expectLight(light(), 20, 20, 1.0f - amount, 0.0f, amount);
+    expectLight(light(), 35, 5, 1.0f, 1.0f, 1.0f);
+    document_.setCameraLens(camera_, 2000.0, 2000.0);
+    expectLight(light(), 5, 20, 1.0f - amount, 0.0f, amount);
+    expectLight(light(), 35, 5, 1.0f, 1.0f, 1.0f);
+
+    document_.setCameraLens(camera_, 1000.0, 1000.0);
+    setHaze(0.001, 1000.0, true);
+    expectLight(light(), 35, 5, 1.0f - amount, 1.0f - amount, 1.0f);
+    expectLight(light(), 5, 20, 1.0f, 0.0f, 0.0f);
+
+    document_.setArtboardBackground(document_.activeArtboard(), newui::Color(1.0f, 1.0f, 1.0f, 0.0f));
+    expectLight(light(), 35, 5, 0.0f, 0.0f, amount, amount);
+    setHaze(0.001, 1000.0, false);
+    expectLight(light(), 35, 5, 0.0f, 0.0f, 0.0f, 0.0f);
+    expectLight(light(), 20, 20, 1.0f - amount, 0.0f, amount);
+}
+
+TEST_F(CameraPlanes, planesKeepTheLayerOrderAndFadeWithTheObjectAroundThem) {
+    const NodeRef low = layer(0.0f, 0.0f, 40.0f, 40.0f, blue);
+    const NodeRef group = document_.addGroup(low);
+    rect(group, 0.0f, 0.0f, 40.0f, 20.0f, red);
+    set(group, "depth", 200.0f);
+    const NodeRef top = layer(0.0f, 0.0f, 20.0f, 40.0f, newui::Color(0.0f, 1.0f, 0.0f, 1.0f));
+    set(top, "depth", 100.0f);
+    set(low, "depth", -100.0f);
+    setHaze(1e-9, 0.0);
+    ASSERT_FALSE(onePass());
+    expectLight(light(), 10, 10, 0.0f, 1.0f, 0.0f);
+    expectLight(light(), 30, 10, 1.0f, 0.0f, 0.0f);   // the group over what is under it in its layer, though it is farther
+    expectLight(light(), 30, 30, 0.0f, 0.0f, 1.0f);
+
+    set(low, "opacity", 0.5f);
+    expectLight(light(), 30, 10, 1.0f, 0.5f, 0.5f, 1.0f, 5e-3f);
+    expectLight(light(), 30, 30, 0.5f, 0.5f, 1.0f, 1.0f, 5e-3f);
+}
+
+TEST_F(CameraPlanes, isolationFadesTheOtherPlanes) {
+    const NodeRef left = layer(0.0f, 0.0f, 10.0f, 40.0f, newui::Color(0.0f, 0.0f, 0.0f, 1.0f));
+    const NodeRef right = layer(20.0f, 0.0f, 10.0f, 40.0f, newui::Color(0.0f, 0.0f, 0.0f, 1.0f));
+    separate({left, right});
+    ASSERT_FALSE(onePass());
+    const jitnodes::Image image = bytes(document_.node(right).uid());
+    EXPECT_EQ(image.pixels[20u * 40u + 25u], 0xFF000000u);
+    const int faded = int(image.pixels[20u * 40u + 5u] & 255u);
+    EXPECT_NEAR(faded, 218, 1) << "30% black over white in linear light";
+}
+
+TEST_F(CameraPlanes, aPlaneOutsideThePictureChangesNothing) {
+    layer(5.0f, 5.0f, 20.0f, 20.0f, red);
+    const jitnodes::Image alone = bytes();
+    const NodeRef away = layer(500.0f, 5.0f, 20.0f, 20.0f, blue);
+    set(away, "brightness", 3.0f);
+    ASSERT_FALSE(onePass());
+    EXPECT_EQ(furthest(bytes(), alone), 0);
+    document_.addLayer();
+    EXPECT_EQ(furthest(bytes(), alone), 0);
+}
+
+TEST_F(CameraPlanes, theCameraPictureFollowsHazeAndBrightnessWithTheEffectsOffToo) {
+    const NodeRef box = layer(0.0f, 0.0f, 20.0f, 40.0f, newui::Color(0.5f, 0.5f, 0.5f, 1.0f));
+    curvy::CameraPicture picture;
+    const auto grey = [&](bool effects) {
+        jitnodes::Image shown;
+        EXPECT_TRUE(curvy::BlendRenderResult(jitnodes::RenderView(), picture.at(document_, camera_, 40, 40, 0, effects)).readPixels(shown));
+        return int(shown.pixels[20u * 40u + 10u] & 255u);
+    };
+    EXPECT_EQ(grey(true), 128);
+    set(box, "brightness", 1.0f);
+    for (const bool effects : {true, false}) {
+        EXPECT_FALSE(picture.holds(document_, camera_, 40, 40, 0, effects));
+        EXPECT_NEAR(grey(effects), 176, 1);
+        EXPECT_TRUE(picture.holds(document_, camera_, 40, 40, 0, effects) || effects != true);
+    }
+    set(NodeRef(document_.rendererNode()), "highlightThreshold", 0.0f);
+    set(NodeRef(document_.rendererNode()), "highlightGain", 1.0f);
+    EXPECT_GT(grey(true), 180);
+    EXPECT_NEAR(grey(false), 176, 1) << "without the highlight boost";
+    set(box, "brightness", 0.0f);
+    setHaze(1.0, 0.0);
+    EXPECT_EQ(grey(false), 255) << "blue, the haze's colour";
+}
+
+TEST_F(CameraPlanes, splatsAreHazedAndBrightenedByTheirPlane) {
+    document_.addLayer();
+    document_.setArtboardBackground(document_.activeArtboard(), newui::Color(1.0f, 1.0f, 1.0f, 0.0f));
+    jitnodes::Geometry sprites;
+    sprites.resizePoints(2);
+    sprites.x()[0] = 10.0f;
+    sprites.x()[1] = 30.0f;
+    sprites.y()[0] = sprites.y()[1] = 20.0f;
+    for (std::size_t i = 0; i < 2; ++i) {
+        sprites.pointAttrib("radius")[i] = 6.0f;
+        sprites.pointAttrib("alpha")[i] = 1.0f;
+        sprites.pointAttrib("Cd.x")[i] = 0.5f;
+        sprites.pointAttrib("Cd.y")[i] = 0.5f;
+        sprites.pointAttrib("Cd.z")[i] = 0.5f;
+    }
+    sprites.setDetail("render.enabled", 1.0f);
+    sprites.setDetail("render.additive", 0.0f);
+    sprites.setDetail("render.exposure", 1.0f);
+    sprites.setDetail("render.gamma", 1.0f);
+    auto& renderer = dynamic_cast<curvy::RenderNode&>(document_.network().node(document_.rendererNode()));
+    const auto shown = [&] {
+        FloatImage image;
+        const auto handle = std::make_shared<const jitnodes::Geometry>(sprites);
+        EXPECT_TRUE(renderer.renderCamera(handle, document_.camera(camera_), 40, 40, &document_.network())->readFloatPixels(image));
+        image.convert(true);
+        return image;
+    };
+    const float plain = at(shown(), 30, 20)[0];
+    ASSERT_GT(plain, 0.05f);
+    ASSERT_LT(plain, 0.9f);
+    sprites.pointAttrib(curvy::planeBrightnessAttrib)[1] = 2.0f;
+    const FloatImage lit = shown();
+    EXPECT_NEAR(at(lit, 30, 20)[0], plain * 4.0f, 0.05f);
+    EXPECT_NEAR(at(lit, 10, 20)[0], plain, 0.02f) << "the other one stays";
+}
+
+TEST_F(CameraPlanes, hazeAndBrightnessAreUndoStepsAndSaved) {
+    const NodeRef box = layer(0.0f, 0.0f, 20.0f, 40.0f, red);
+    const std::size_t depth = document_.undoStack().depth();
+    setHaze(0.002, 300.0, true);
+    EXPECT_EQ(document_.undoStack().depth(), depth + 1);
+    setHaze(0.002, 300.0, true);
+    EXPECT_EQ(document_.undoStack().depth(), depth + 1) << "nothing changed, no step";
+    curvy::CameraHaze bad = document_.camera(camera_).haze;
+    bad.density = -1.0;
+    EXPECT_THROW(document_.setCameraHaze(camera_, bad), std::runtime_error);
+    set(box, "brightness", 1.5f);
+    document_.undoStack().undo();
+    document_.undoStack().undo();
+    EXPECT_FALSE(document_.camera(camera_).haze.on);
+    document_.undoStack().redo();
+    document_.undoStack().redo();
+
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "curvyCameraPlanes.curvy";
+    ASSERT_TRUE(document_.save(file.u8string()));
+    SketchDocument loaded;
+    ASSERT_TRUE(loaded.load(file.u8string())) << loaded.lastError();
+    std::filesystem::remove(file);
+    EXPECT_EQ(loaded.camera(loaded.activeCamera()), document_.camera(camera_));
+    EXPECT_TRUE(loaded.camera(loaded.activeCamera()).haze.fill);
+    EXPECT_FLOAT_EQ(loaded.node(loaded.childrenOf(curvy::kNoNode)[0]).getFloat("brightness"), 1.5f);
 }

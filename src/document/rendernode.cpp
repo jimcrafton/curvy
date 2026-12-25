@@ -2,8 +2,12 @@
 
 #include "curvy/document/artworkpainter.h"
 #include "curvy/document/graphdocument.h"
+#include "curvy/document/objectnode.h"
+#include "curvy/document/planecompositor.h"
 #include "curvy/document/shapegeometry.h"
 
+#include <jitnodes/geo/raster.h>
+#include <jitnodes/geo/topology.h>
 #include <jitnodes/graph/network.h>
 
 #include <algorithm>
@@ -12,8 +16,11 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace curvy {
 
@@ -42,6 +49,237 @@ namespace curvy {
             }
             return copy;
         }
+
+        // Which shapes isolating the object `uid` fades; nothing for 0.
+        std::function<bool(const std::string&)> outsideOf(std::uint32_t uid) {
+            if (uid == 0) {
+                return {};
+            }
+            return [uid](const std::string& key) {
+                const std::vector<std::uint32_t> uids = GraphDocument::uidsOfShapeKey(key);
+                return std::find(uids.begin(), uids.end(), uid) == uids.end();
+            };
+        }
+
+        // Stage 1 of docs/image-effects-plan.md 2a for a camera whose haze, or a brightness, changes some plane: the pictures of the planes, for
+        // the plane compositor. The geometry is placed for the camera (cameras::parallax) and still has its planes' depths.
+        class PlanePictures {
+        public:
+            PlanePictures(const jitnodes::Geometry& geometry, const Camera& camera, int width, int height, double originX, double originY, double scale)
+                : geometry_(geometry), camera_(camera), width_(width), height_(height), originX_(originX), originY_(originY), scale_(scale),
+                  page_(-originX / scale, -originY / scale, double(width) / scale, double(height) / scale), shapes_(geometry.shapes()) {
+                if (const auto* depths = geometry.findPointAttrib(planeDepthAttrib)) {
+                    depths_ = depths->data();
+                }
+                if (const auto* stops = geometry.findPointAttrib(planeBrightnessAttrib)) {
+                    stops_ = stops->data();
+                }
+                for (std::size_t point = 0; depths_ != nullptr && point < geometry.pointCount(); ++point) {
+                    if (cameras::sees(camera, double(depths_[point]))) {
+                        farthest_ = (std::max)(farthest_, double(depths_[point]));
+                    }
+                }
+                looks_.reserve(shapes_.size());
+                for (const jitnodes::ShapeRange& shape : shapes_) {
+                    const jitnodes::Primitive& first = geometry.primitives()[shape.first];
+                    looks_.push_back(first.count > 0 ? lookOf(first.start) : Look());
+                }
+                if (ArtworkPainter::hasSplats(geometry)) {
+                    sortSplats();
+                }
+            }
+
+            bool changesAny() const {
+                return backgroundChanges() || std::any_of(looks_.begin(), looks_.end(), [](const Look& look) { return look.changed; }) ||
+                       std::any_of(splats_.begin(), splats_.end(), [](const auto& group) { return group.first.changed; });
+            }
+
+            // Back to front. The background is drawn by `paintBackground`, with the planes that follow it as long as nothing changes them.
+            std::vector<RenderedPlane> draw(const std::function<void(BLContext&)>& paintBackground, const ArtworkPainter::EffectMap& effects,
+                                            const std::function<bool(const std::string&)>& dimmed, const HighlightBoost& boost) {
+                effects_ = effects;
+                around_ = ArtworkPainter::effectsAround(shapes_, effects);
+                dimmed_ = dimmed;
+                boost_ = boost;
+
+                std::size_t unchanged = 0;
+                while (!backgroundChanges() && unchanged < shapes_.size()) {
+                    const std::size_t end = endOfObject(unchanged, shapes_.size(), 0);
+                    if (std::any_of(looks_.begin() + std::ptrdiff_t(unchanged), looks_.begin() + std::ptrdiff_t(end), [](const Look& look) { return look.changed; })) {
+                        break;
+                    }
+                    unchanged = end;
+                }
+                RenderedPlane background;
+                background.background = true;
+                background.depth = farthest_;
+                background.picture = picture(0, 0, width_, height_, [&](BLContext& ctx) {
+                    paintBackground(ctx);
+                    ArtworkPainter::paintShapes(ctx, geometry_, run(0, unchanged), page_, originX_, originY_, scale_, effects_, dimmed_);
+                });
+                std::vector<RenderedPlane> planes;
+                planes.push_back(std::move(background));
+                split(unchanged, shapes_.size(), 0, planes);
+                addSplats(planes);
+                return planes;
+            }
+
+        private:
+            // What sets a plane apart.
+            struct Look {
+                float depth = 0.0f, stops = 0.0f;
+                bool changed = false;   // by haze or its brightness
+                bool sameAs(const Look& other) const {
+                    return changed == other.changed && (!changed || (depth == other.depth && stops == other.stops));
+                }
+            };
+
+            Look lookOf(std::size_t point) const {
+                Look look;
+                look.depth = depths_ != nullptr ? depths_[point] : 0.0f;
+                look.stops = stops_ != nullptr ? stops_[point] : 0.0f;
+                look.changed = look.stops != 0.0f || camera_.haze.amountAt(camera_.distance + double(look.depth)) > 0.0;
+                return look;
+            }
+
+            bool backgroundChanges() const { return camera_.haze.fill && camera_.haze.amountAt(camera_.distance + farthest_) > 0.0; }
+
+            std::vector<jitnodes::ShapeRange> run(std::size_t first, std::size_t last) const {
+                return std::vector<jitnodes::ShapeRange>(shapes_.begin() + std::ptrdiff_t(first), shapes_.begin() + std::ptrdiff_t(last));
+            }
+
+            // Past the last shape that shares the object with an effect which `first` lies in at `level`; the next shape when it is in none.
+            std::size_t endOfObject(std::size_t first, std::size_t last, std::size_t level) const {
+                std::size_t end = first + 1;
+                if (around_[first].size() > level) {
+                    while (end < last && around_[end].size() > level && around_[end][level].uid == around_[first][level].uid) {
+                        ++end;
+                    }
+                }
+                return end;
+            }
+
+            jitnodes::ImageHandle picture(int x, int y, int width, int height, const std::function<void(BLContext&)>& paint) const {
+                BLImage image(width, height, BL_FORMAT_PRGB32);
+                BLContext ctx(image);
+                ctx.clear_all();
+                paint(ctx);
+                ctx.end();
+                jitnodes::RenderView view;
+                view.transform = jitnodes::Matrix2D::scaling(scale_).then(jitnodes::Matrix2D::translation(originX_ - x, originY_ - y));
+                view.width = width;
+                view.height = height;
+                view.transparentPage = true;
+                return std::make_shared<BlendRenderResult>(view, std::move(image), boost_);
+            }
+
+            // Shapes [first, last) in one picture, no bigger than they are; the first `level` effects around them are the compositor's to apply.
+            // Not drawn when they do not reach the picture.
+            bool drawn(std::size_t first, std::size_t last, std::size_t level, RenderedPlane& plane) const {
+                const std::vector<jitnodes::ShapeRange> shapes = run(first, last);
+                const std::optional<BLBox> box = ArtworkPainter::boundsOf(geometry_, shapes, originX_, originY_, scale_);
+                if (!box) {
+                    return false;
+                }
+                const auto pixel = [](double value, int most) { return int(std::clamp(value, 0.0, double(most))); };
+                const int x0 = pixel(std::floor(box->x0) - 1.0, width_), x1 = pixel(std::ceil(box->x1) + 1.0, width_);
+                const int y0 = pixel(std::floor(box->y0) - 1.0, height_), y1 = pixel(std::ceil(box->y1) + 1.0, height_);
+                if (x1 <= x0 || y1 <= y0) {
+                    return false;
+                }
+                ArtworkPainter::EffectMap inner = effects_;
+                for (std::size_t outer = 0; outer < level; ++outer) {
+                    inner.erase(around_[first][outer].uid);
+                }
+                plane.x = x0;
+                plane.y = y0;
+                plane.depth = double(looks_[first].depth);
+                plane.brightness = looks_[first].stops;
+                plane.picture = picture(x0, y0, x1 - x0, y1 - y0, [&](BLContext& ctx) {
+                    ArtworkPainter::paintShapes(ctx, geometry_, shapes, page_, originX_ - x0, originY_ - y0, scale_, inner, dimmed_);
+                });
+                return true;
+            }
+
+            // Adds shapes [first, last), all inside the same `level` effects, as planes: neighbours with one look share a picture, an object with a
+            // blend mode goes on by itself, and one that fades but holds several looks is put together first.
+            void split(std::size_t first, std::size_t last, std::size_t level, std::vector<RenderedPlane>& planes) const {
+                std::size_t from = first;   // of the run not drawn yet, which ends at `s`
+                const auto flush = [&](std::size_t to) {
+                    RenderedPlane plane;
+                    if (from < to && drawn(from, to, level, plane)) {
+                        planes.push_back(std::move(plane));
+                    }
+                };
+                for (std::size_t s = first; s < last;) {
+                    const std::size_t end = endOfObject(s, last, level);
+                    const bool alike = std::all_of(looks_.begin() + std::ptrdiff_t(s), looks_.begin() + std::ptrdiff_t(end),
+                                                   [&](const Look& look) { return look.sameAs(looks_[s]); });
+                    const bool inEffect = around_[s].size() > level;
+                    if (inEffect && (!alike || around_[s][level].blend != 0)) {
+                        flush(s);
+                        RenderedPlane object;
+                        if (alike ? drawn(s, end, level + 1, object) : (split(s, end, level + 1, object.inside), !object.inside.empty())) {
+                            object.opacity = around_[s][level].opacity;
+                            object.blend = around_[s][level].blend;
+                            planes.push_back(std::move(object));
+                        }
+                        from = end;
+                    } else if (from < s && !looks_[from].sameAs(looks_[s])) {
+                        flush(s);
+                        from = s;
+                    }
+                    s = end;
+                }
+                flush(last);
+            }
+
+            void sortSplats() {
+                const auto* radii = geometry_.findPointAttrib("radius");
+                for (std::size_t point = 0; radii != nullptr && point < geometry_.pointCount(); ++point) {
+                    if ((*radii)[point] <= 0.0f) {
+                        continue;
+                    }
+                    const Look look = lookOf(point);
+                    auto group = std::find_if(splats_.begin(), splats_.end(), [&](const auto& each) { return each.first.sameAs(look); });
+                    if (group == splats_.end()) {
+                        group = splats_.insert(splats_.end(), {look, {}});
+                    }
+                    group->second.push_back({std::uint32_t(point), std::uint32_t(point), 0.0f});
+                }
+            }
+
+            // Over all the shapes, as in one pass.
+            void addSplats(std::vector<RenderedPlane>& planes) const {
+                for (const auto& [look, points] : splats_) {
+                    const jitnodes::Geometry sprites = jitnodes::gatherPoints(geometry_, points);
+                    RenderedPlane plane;
+                    plane.depth = double(look.depth);
+                    plane.brightness = look.stops;
+                    plane.additive = jitnodes::renderSettingsFromDetails(geometry_).additive;
+                    plane.picture = picture(0, 0, width_, height_, [&](BLContext& ctx) {
+                        ArtworkPainter::paintSplats(ctx, sprites, page_, originX_, originY_, scale_);
+                    });
+                    planes.push_back(std::move(plane));
+                }
+            }
+
+            const jitnodes::Geometry& geometry_;
+            const Camera& camera_;
+            int width_, height_;
+            double originX_, originY_, scale_;
+            BLRect page_;
+            std::vector<jitnodes::ShapeRange> shapes_;
+            const float* depths_ = nullptr;
+            const float* stops_ = nullptr;
+            double farthest_ = 0.0;   // the depth of the farthest plane, at least the artboard's
+            std::vector<Look> looks_;
+            std::vector<std::pair<Look, std::vector<jitnodes::PointSample>>> splats_;
+            ArtworkPainter::EffectMap effects_;
+            std::vector<std::vector<ArtworkPainter::Effect>> around_;
+            std::function<bool(const std::string&)> dimmed_;
+            HighlightBoost boost_;
+        };
 
     }
 
@@ -305,8 +543,8 @@ namespace curvy {
         }
     }
 
-    std::shared_ptr<const BlendRenderResult> RenderNode::renderCamera(const jitnodes::GeometryHandle& geometry, const Camera& camera, int width,
-                                                                      int height, const jitnodes::Network* root, std::uint32_t isolated) const {
+    jitnodes::ImageHandle RenderNode::renderCamera(const jitnodes::GeometryHandle& geometry, const Camera& camera, int width, int height,
+                                                   const jitnodes::Network* root, std::uint32_t isolated, bool boosted) const {
         checkSize(width, height);
         jitnodes::RenderView view;
         view.transform = cameras::view(camera, double(width), double(height));
@@ -316,12 +554,11 @@ namespace curvy {
 
         const Artboard& board = camera.artboard;
         const BLRgba32 background(packedColour(board.background.r, board.background.g, board.background.b, board.background.a));
-        BLImage image(width, height, BL_FORMAT_PRGB32);
-        BLContext ctx(image);
-        ctx.clear_all();
-        if (camera.outside == CameraOutside::Background) {
-            ctx.fill_all(background);
-        } else {
+        const auto paintBackground = [&](BLContext& ctx) {
+            if (camera.outside == CameraOutside::Background) {
+                ctx.fill_all(background);
+                return;
+            }
             const jitnodes::Matrix2D& m = view.transform;
             const auto corner = [&](double x, double y) {
                 const auto at = m.apply(x, y);
@@ -333,19 +570,35 @@ namespace curvy {
                 ctx.fill_all(BLRgba32(pasteboardColour));
             }
             ctx.fill_polygon(sheet, 4, background);
+        };
+
+        const HighlightBoost boost = boosted ? this->boost() : HighlightBoost();
+        const jitnodes::GeometryHandle artwork = geometry != nullptr ? geometry : std::make_shared<const jitnodes::Geometry>();
+        const bool planes = drawsPlanes() && (camera.haze.on || artwork->findPointAttrib(planeBrightnessAttrib) != nullptr);
+        // The painters only move and scale, so a turn goes into the points and the rest of the view into the origin and the scale.
+        const double scale = view.transform.scaleX();
+        const jitnodes::Matrix2D& m = view.transform;
+        const jitnodes::Matrix2D turn{m.a / scale, m.b / scale, m.c / scale, m.d / scale, 0.0, 0.0};
+        const jitnodes::GeometryHandle placed = cameras::parallax(artwork, camera, planes);
+        const jitnodes::GeometryHandle drawn = turn.isTranslateScale(1e-12) ? placed : turned(placed, turn);
+        if (planes) {
+            PlanePictures pictures(*drawn, camera, width, height, m.e, m.f, scale);
+            if (pictures.changesAny()) {
+                const ArtworkPainter::EffectMap effects = root != nullptr ? ArtworkPainter::effectsOf(*root) : ArtworkPainter::EffectMap();
+                return std::make_shared<jitnodes::FloatImageResult>(
+                    view, planecompositor::putTogether(pictures.draw(paintBackground, effects, outsideOf(isolated), boost), width, height,
+                                                       camera.distance, camera.haze, root != nullptr ? root->pool() : nullptr));
+            }
         }
-        if (geometry != nullptr) {
-            // The painters only move and scale, so a turn goes into the points and the rest of the view into the origin and the scale.
-            const double scale = view.transform.scaleX();
-            const jitnodes::Matrix2D& m = view.transform;
-            const jitnodes::Matrix2D turn{m.a / scale, m.b / scale, m.c / scale, m.d / scale, 0.0, 0.0};
-            const jitnodes::GeometryHandle placed = cameras::parallax(geometry, camera);
-            const jitnodes::GeometryHandle drawn = turn.isTranslateScale(1e-12) ? placed : turned(placed, turn);
-            const BLRect whole(-m.e / scale, -m.f / scale, double(width) / scale, double(height) / scale);
-            paintArtwork(ctx, *drawn, whole, m.e, m.f, scale, root, isolated);
-        }
+
+        BLImage image(width, height, BL_FORMAT_PRGB32);
+        BLContext ctx(image);
+        ctx.clear_all();
+        paintBackground(ctx);
+        const BLRect whole(-m.e / scale, -m.f / scale, double(width) / scale, double(height) / scale);
+        paintArtwork(ctx, *drawn, whole, m.e, m.f, scale, root, isolated);
         ctx.end();
-        return std::make_shared<BlendRenderResult>(view, std::move(image), boost());
+        return std::make_shared<BlendRenderResult>(view, std::move(image), boost);
     }
 
     std::shared_ptr<const BlendRenderResult> RenderNode::draw(const jitnodes::GeometryHandle& geometry, const jitnodes::RenderView& view,
@@ -378,14 +631,7 @@ namespace curvy {
     void RenderNode::paintArtwork(BLContext& ctx, const jitnodes::Geometry& geometry, const BLRect& page, double originX, double originY,
                                   double scale, const jitnodes::Network* root, std::uint32_t isolated) const {
         const ArtworkPainter::EffectMap effects = root != nullptr ? ArtworkPainter::effectsOf(*root) : ArtworkPainter::EffectMap();
-        std::function<bool(const std::string&)> dimmed;
-        if (const std::uint32_t uid = isolated; uid != 0) {
-            dimmed = [uid](const std::string& key) {
-                const std::vector<std::uint32_t> uids = GraphDocument::uidsOfShapeKey(key);
-                return std::find(uids.begin(), uids.end(), uid) == uids.end();
-            };
-        }
-        ArtworkPainter::paint(ctx, geometry, page, originX, originY, scale, effects, dimmed);
+        ArtworkPainter::paint(ctx, geometry, page, originX, originY, scale, effects, outsideOf(isolated));
     }
 
     ProxyRenderNode::ProxyRenderNode() : RenderNode(proxyRenderNodeType) {}

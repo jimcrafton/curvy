@@ -18,7 +18,7 @@ namespace curvy {
     class CameraPicture {
     public:
         // The picture in width x height pixels; empty when the document has no render node or it could not draw. Without `effects` it is as the
-        // render node draws it, its highlight boost left out.
+        // render node draws it, with the camera's haze and the layers' brightness, its highlight boost left out.
         const BLImage& at(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated = 0, bool effects = true);
         // The active artboard, whole, at `scale` pixels per point, always with the effects.
         const BLImage& page(SketchDocument& document, double scale);
@@ -38,7 +38,7 @@ namespace curvy {
             HighlightBoost boost;
             bool operator==(const Key& other) const;
         };
-        static bool keyOf(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, Key& key);
+        static bool keyOf(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, bool effects, Key& key);
         const BLImage& show(SketchDocument& document, const Key& key, bool effects);
 
         BLImage image_;

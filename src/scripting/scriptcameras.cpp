@@ -40,6 +40,17 @@ namespace curvy {
                         throw py::value_error(error.what());
                     }
                 }
+                // Its haze as `change` leaves it, as one undo step.
+                template <typename Change>
+                void haze(Change change) const {
+                    CameraHaze haze = values().haze;
+                    change(haze);
+                    try {
+                        document().setCameraHaze(ref_, haze);
+                    } catch (const std::runtime_error& error) {
+                        throw py::value_error(error.what());
+                    }
+                }
                 // Gives it these values as one undo step; the ones left out stay.
                 void frame(const std::optional<Point>& centre, const std::optional<double>& zoom, const std::optional<double>& rotation) const {
                     const Camera now = values();
@@ -123,6 +134,21 @@ namespace curvy {
                 .def_property("focal_length", [](const ScriptCamera& c) { return c.values().focal; },
                               [](const ScriptCamera& c, double focal) { c.lens(std::nullopt, focal); },
                               "In points (1000; at least 1): a layer that far from the camera is seen at the camera's zoom.")
+                .def_property("haze", [](const ScriptCamera& c) { return c.values().haze.on; },
+                              [](const ScriptCamera& c, bool on) { c.haze([&](CameraHaze& haze) { haze.on = on; }); },
+                              "Whether layers far from the camera fade toward haze_colour in what it shows; False at first.")
+                .def_property("haze_colour", [](const ScriptCamera& c) { return rgbaOf(c.values().haze.colour); },
+                              [](const ScriptCamera& c, const Rgba& colour) { c.haze([&](CameraHaze& haze) { haze.colour = colorOf(colour); }); },
+                              "(r, g, b, a), each 0 to 1; the alpha is always 1.")
+                .def_property("haze_density", [](const ScriptCamera& c) { return c.values().haze.density; },
+                              [](const ScriptCamera& c, double density) { c.haze([&](CameraHaze& haze) { haze.density = density; }); },
+                              "How fast it thickens, per point (0.0005; at least 0): a layer is 1 - exp(-haze_density * (its distance - haze_start)) haze.")
+                .def_property("haze_start", [](const ScriptCamera& c) { return c.values().haze.start; },
+                              [](const ScriptCamera& c, double start) { c.haze([&](CameraHaze& haze) { haze.start = start; }); },
+                              "How far from the camera it begins, in points (1000; at least 0).")
+                .def_property("haze_fill", [](const ScriptCamera& c) { return c.values().haze.fill; },
+                              [](const ScriptCamera& c, bool fill) { c.haze([&](CameraHaze& haze) { haze.fill = fill; }); },
+                              "Whether it also covers the background, as much as the farthest layer; False at first.")
                 .def_property_readonly("frame", [](const ScriptCamera& c) {
                                            std::vector<Point> corners;
                                            for (const BLPoint& at : c.document().cameraFrame(c.ref())) {
@@ -138,7 +164,8 @@ namespace curvy {
                                        "(width, height) of the rendered picture in pixels: the render node's outputWidth and outputHeight.")
                 .def_property_readonly("id", [](const ScriptCamera& c) { return c.ref().id; })
                 .def_property_readonly("node", [](const ScriptCamera& c) { return wrapNode(c.document(), c.ref()); },
-                                       "Its node in the root graph, as a jitnodes node: key its x, y, zoom, rotation, distance and focal to animate it.")
+                                       "Its node in the root graph, as a jitnodes node: key its x, y, zoom, rotation, distance and focal to animate it, "
+                                       "or haze, hazeR, hazeG, hazeB, hazeDensity, hazeStart and hazeFill.")
                 .def("set_framing", [](const ScriptCamera& c, const std::optional<Point>& center, const std::optional<double>& zoom,
                                        const std::optional<double>& rotation) { c.frame(center, zoom, rotation); },
                      py::arg("center") = py::none(), py::arg("zoom") = py::none(), py::arg("rotation") = py::none(),

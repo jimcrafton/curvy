@@ -28,6 +28,7 @@ namespace curvy {
         constexpr float kClickPixels = 3.0f;    // a press that moves less is a click
         constexpr double kMinFocal = 50.0;      // what a drag of the field of view stops at
         constexpr double kMaxFocal = 20000.0;
+        constexpr double kMostHazed = 0.85;     // of a plane's colour, so a layer can still be told from the next
 
         constexpr float kPad = 8.0f;
         constexpr float kGap = 6.0f;
@@ -129,11 +130,27 @@ namespace curvy {
             low = (std::min)(low, plane.total);
             high = (std::max)(high, plane.total);
         }
+        if (now->haze.on) {
+            high = (std::max)(high, now->haze.start - now->distance);
+        }
         const double span = high - low;   // at least the camera's distance, so above 0
         range.low = low - span * 0.08;
         range.high = high + span * 0.12;
         range.rise = area().h * 0.46 / (std::max)(halfSeen(*now, range.high), now->artboard.rect.h * 0.5);
         return range;
+    }
+
+    std::uint32_t SideView::toneOf(const DepthPlane& plane) const {
+        const std::optional<Camera> now = camera();
+        if (!now || !cameras::sees(*now, plane.total)) {
+            return Theme::current().border;
+        }
+        const double amount = now->haze.amountAt(now->distance + plane.total) * kMostHazed;
+        const auto mixed = [&](int shift, float haze) {
+            const double own = double((plane.colour >> shift) & 255u);
+            return std::uint32_t(std::lround(own + (double(haze) * 255.0 - own) * amount)) << shift;
+        };
+        return mixed(16, now->haze.colour.r) | mixed(8, now->haze.colour.g) | mixed(0, now->haze.colour.b);
     }
 
     double SideView::xOf(double depth) const {
@@ -333,6 +350,27 @@ namespace curvy {
         ctx.stroke_line(eye, end, colour(theme.objectMode));
         ctx.stroke_line(eye, BLPoint(end.x, below), colour(theme.objectMode));
 
+        if (now->haze.on) {
+            const double start = (std::max)(across(now->haze.start - now->distance), eye.x), right = box.x + box.w;
+            const auto part = [](float v) { return std::uint32_t(std::lround(v * 255.0f)); };
+            const std::uint32_t haze = (part(now->haze.colour.r) << 16) | (part(now->haze.colour.g) << 8) | part(now->haze.colour.b);
+            constexpr int kSteps = 24;
+            for (int i = 0; i < kSteps; ++i) {
+                const double from = start + (right - start) * i / kSteps, to = start + (right - start) * (i + 1) / kSteps;
+                const double amount = now->haze.amountAt(now->distance + placed.low + ((from + to) * 0.5 - box.x) / box.w * (placed.high - placed.low));
+                ctx.fill_rect(BLRect(from, box.y, to - from, box.h), colour(haze, std::uint32_t(std::lround(amount * 110.0))));
+            }
+            ctx.stroke_line(start, box.y, start, floor, colour(haze));
+            const Font font = uiFont(*this, 10.0f);
+            const BLFont* face = font.blFont();
+            if (face != nullptr && face->is_valid()) {
+                const std::string text = "Haze";
+                const double x = (std::min)(start + 4.0, right - double(font.measureText(text).width));
+                ctx.set_fill_style(colour(theme.textMuted));
+                ctx.fill_utf8_text(pixelSnappedText(ctx, BLPoint(x, floor - 3.0)), *face, text.c_str(), text.size());
+            }
+        }
+
         const double artboard = across(0.0);
         for (double y = box.y; y < floor; y += 6.0) {
             ctx.stroke_line(artboard, y, artboard, (std::min)(y + 3.0, floor), colour(theme.accent));
@@ -345,7 +383,7 @@ namespace curvy {
         const auto paintPlane = [&](std::size_t i) {
             const DepthPlane& plane = planes[i];
             const double x = across(plane.total);
-            const std::uint32_t tone = cameras::sees(*now, plane.total) ? plane.colour : theme.border;
+            const std::uint32_t tone = toneOf(plane);
             ctx.set_stroke_width(1.0);
             ctx.stroke_line(x, box.y, x, floor, colour(tone, 140));
             if (drawn[i].box) {

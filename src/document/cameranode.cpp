@@ -9,6 +9,7 @@
 #include <memory>
 #include <mutex>
 #include <stdexcept>
+#include <utility>
 
 namespace curvy {
 
@@ -52,6 +53,34 @@ namespace curvy {
         tagParam("outside", "min:0");
         tagParam("outside", "max:2");
         tagParam("outside", "choices:Background,Pasteboard,Transparent");
+        declareFloat("haze", defaults.haze.on ? 1.0f : 0.0f);
+        declareFloat("hazeR", defaults.haze.colour.r);
+        declareFloat("hazeG", defaults.haze.colour.g);
+        declareFloat("hazeB", defaults.haze.colour.b);
+        declareFloat("hazeDensity", float(defaults.haze.density));
+        declareFloat("hazeStart", float(defaults.haze.start));
+        declareFloat("hazeFill", defaults.haze.fill ? 1.0f : 0.0f);
+        for (const char* choice : {"haze", "hazeFill"}) {
+            tagParam(choice, "min:0");
+            tagParam(choice, "max:1");
+            tagParam(choice, "choices:Off,On");
+        }
+        for (const auto& [name, channel] : {std::pair("hazeR", "channel:r"), std::pair("hazeG", "channel:g"), std::pair("hazeB", "channel:b")}) {
+            tagParam(name, "group:hazeColour");
+            tagParam(name, "kind:color");
+            tagParam(name, "unit:0.01");
+            tagParam(name, "min:0");
+            tagParam(name, "max:1");
+            tagParam(name, channel);
+        }
+        tagParam("hazeDensity", "min:0");
+        tagParam("hazeDensity", "unit:0.0001");
+        tagParam("hazeStart", "quantity:length");
+        tagParam("hazeStart", "min:0");
+    }
+
+    double CameraHaze::amountAt(double distance) const {
+        return on && density > 0.0 && distance > start ? 1.0 - std::exp(-density * (distance - start)) : 0.0;
     }
 
     jitnodes::GeometryHandle CameraNode::cook(jitnodes::CookContext&, const std::vector<jitnodes::GeometryHandle>&) {
@@ -132,6 +161,12 @@ namespace curvy {
         camera.distance = (std::max)(value("distance"), kMinLens);
         camera.focal = (std::max)(value("focal"), kMinLens);
         camera.outside = CameraOutside(std::clamp(int(std::lround(value("outside"))), 0, 2));
+        const auto channel = [&](const char* name) { return float(std::clamp(value(name), 0.0, 1.0)); };
+        camera.haze.on = value("haze") >= 0.5;
+        camera.haze.colour = newui::Color(channel("hazeR"), channel("hazeG"), channel("hazeB"), 1.0f);
+        camera.haze.density = (std::max)(value("hazeDensity"), 0.0);
+        camera.haze.start = (std::max)(value("hazeStart"), 0.0);
+        camera.haze.fill = value("hazeFill") >= 0.5;
         return camera;
     }
 
@@ -172,7 +207,7 @@ namespace curvy {
             .then(Matrix2D::translation(width * 0.5, height * 0.5));
     }
 
-    jitnodes::GeometryHandle cameras::parallax(const jitnodes::GeometryHandle& geometry, const Camera& camera) {
+    jitnodes::GeometryHandle cameras::parallax(const jitnodes::GeometryHandle& geometry, const Camera& camera, bool keepDepths) {
         using jitnodes::AttribClass;
         const auto* depths = geometry != nullptr ? geometry->findPointAttrib(planeDepthAttrib) : nullptr;
         const std::size_t points = geometry != nullptr ? geometry->pointCount() : 0;
@@ -231,7 +266,9 @@ namespace curvy {
                 widths[i] = float(double(widths[i]) * scales[i]);
             }
         }
-        placed->removeAttrib(AttribClass::point, planeDepthAttrib);
+        if (!keepDepths) {
+            placed->removeAttrib(AttribClass::point, planeDepthAttrib);
+        }
         return placed;
     }
 

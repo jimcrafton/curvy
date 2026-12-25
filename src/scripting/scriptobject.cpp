@@ -39,6 +39,15 @@ namespace curvy {
                               },
                               "How far it lies behind the artboard, in points: above 0 farther from a camera, below 0 nearer. Counts from the object "
                               "it is in. Only what a camera sees shows it.")
+                .def_property("brightness", [](const ScriptObject& o) { return o.node().getFloat("brightness"); },
+                              [](const ScriptObject& o, float brightness) {
+                                  if (!std::isfinite(brightness)) {
+                                      throw py::value_error("a brightness is a finite number");
+                                  }
+                                  o.document().setGraphParam(o.ref(), "brightness", std::clamp(brightness, -10.0f, 10.0f));
+                              },
+                              "How much brighter a camera sees it, in stops (0; -10 to 10): 1 doubles its light, which may go above white. Adds to that of "
+                              "the object it is in.")
                 .def_property("blend", [](const ScriptObject& o) {
                                   const auto& names = blendmodes::names();
                                   const long index = std::lround(o.node().getFloat("blend"));

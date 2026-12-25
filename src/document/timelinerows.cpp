@@ -31,7 +31,9 @@ namespace curvy {
             static const char* const captions[][2] = {{"x", "X"}, {"y", "Y"}, {"width", "Width"}, {"height", "Height"}, {"bleed", "Bleed"},
                                                       {"zoom", "Zoom"}, {"rotation", "Rotation"}, {"outside", "Outside"},
                                                       {"distance", "Distance"}, {"focal", "Focal length"}, {"bgR", "Background R"},
-                                                      {"bgG", "Background G"}, {"bgB", "Background B"}, {"bgAlpha", "Background alpha"}};
+                                                      {"bgG", "Background G"}, {"bgB", "Background B"}, {"bgAlpha", "Background alpha"},
+                                                      {"haze", "Haze"}, {"hazeR", "Haze R"}, {"hazeG", "Haze G"}, {"hazeB", "Haze B"},
+                                                      {"hazeDensity", "Haze density"}, {"hazeStart", "Haze start"}, {"hazeFill", "Haze fill"}};
             for (const auto& caption : captions) {
                 if (param == caption[0]) {
                     return camera && (param == "x" || param == "y") ? std::string("Centre ") + caption[1] : caption[1];
@@ -50,7 +52,7 @@ namespace curvy {
     std::string TimelineRowModel::captionOf(const std::string& param) {
         static const char* const captions[][2] = {{"tx", "Move X"}, {"ty", "Move Y"}, {"rot", "Rotate"}, {"sx", "Scale X"}, {"sy", "Scale Y"},
                                                   {"skew", "Skew"}, {"px", "Pivot X"}, {"py", "Pivot Y"}, {"opacity", "Opacity"}, {"blend", "Blend"},
-                                                  {"depth", "Depth"}};
+                                                  {"depth", "Depth"}, {"brightness", "Brightness"}};
         for (const auto& caption : captions) {
             if (param == caption[0]) {
                 return caption[1];

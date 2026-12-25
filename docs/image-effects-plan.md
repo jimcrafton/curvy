@@ -151,6 +151,29 @@ writers and the views. Stages 2 to 5 never call Blend2D.
   A layer with a brightness of its own is drawn as its own plane even without depth of field or haze. Python: `Object.brightness`.
 - Side view panel: shows the haze start and gets lighter with distance.
 
+**As built (2026-12-25):**
+
+- `RenderNode::renderCamera` draws in one pass when nothing in the picture is changed by haze (off, no density, or starting behind every
+  plane) or brightness; its result is then the 8-bit picture as before. Otherwise stage 1 makes a picture per plane and
+  `planecompositor::putTogether` (stages 2 and 3, no Blend2D) returns a linear float one. The proxy renderer always draws in one pass.
+- **Planes are split only where the look differs:** neighbours in the layer order with the same haze and brightness share a picture, cropped
+  to what they cover, and what lies unchanged on the background is drawn with it. An object with a blend mode is a picture of its own, and
+  a fading object whose content has several looks is put together first, then faded. What is in front follows the layer order, as in EX-26,
+  not the depth.
+- **Stacking is in linear light** (owner, 2026-12-25), as compositors do it. So a see-through colour or a soft edge between two planes that
+  are drawn apart is lighter than in one pass (half white over black is 188, not 128); opaque parts and blend modes are the same within one
+  8-bit step. Layers with a blend mode, and additive splats, go on in sRGB-encoded float.
+- **Haze:** `haze`, `hazeR`, `hazeG`, `hazeB`, `hazeDensity` (0.0005 per point), `hazeStart` (1000 points from the camera, the artboard's
+  plane for a new camera) and `hazeFill` on the camera node. `fill` covers the background as much as the farthest plane, so that plane does
+  not stand out from it. `K` (key the framing) does not key them; `SketchDocument::setCameraHaze` sets them in one undo step.
+- **Brightness** (-10 to 10 stops) travels in the points' `plane.brightness` attribute, added up through nested objects as depth is. It
+  shows through a camera only; the drawing view, a render of an artboard and the exports leave it out.
+- Haze and brightness belong to the camera and the layers, not to the image nodes, so Camera view shows them with the effects off too.
+- Side view panel: a line and a soft edge at the haze start, and a plane's colour mixed toward the haze colour by its haze (at most 85%).
+- Cost: a 595 x 842 frame of four planes took about 45 ms with haze and 15 ms without, writing the PNG included.
+- Tests: `PlaneCompositor` and `CameraPlanes` in `tests/test_cameradepth.cpp`, `SideViewTest.hazeShowsItsStartAndColoursThePlanesWithTheirDistance`,
+  `ScriptModule.cameras`, the `Haze` tests of `tests/gui/test_curvy_cameras.py`.
+
 ### EX-31 Depth of field and bokeh
 
 - Camera parameters (section **Lens**): `focus` (distance from the camera; default the camera's distance, so the artboard is sharp),

@@ -264,7 +264,10 @@ TEST_F(CameraToolTest, cameraViewShowsWhatTheRenderDoes) {
     const BLRectI box = canvas().cameraViewBox();
     const BLImage shown = paintCanvas();
     auto& renderer = dynamic_cast<curvy::RenderNode&>(document().network().node(document().rendererNode()));
-    const BLImage drawn = renderer.renderCamera(document().artwork(), document().camera(camera), box.w, box.h, &document().network())->image();
+    const jitnodes::ImageHandle result = renderer.renderCamera(document().artwork(), document().camera(camera), box.w, box.h, &document().network());
+    const auto* onePass = dynamic_cast<const curvy::BlendRenderResult*>(result.get());
+    ASSERT_NE(onePass, nullptr);
+    const BLImage drawn = onePass->image();
     ASSERT_EQ(drawn.width(), box.w);
     int different = 0;
     for (int y = 0; y < box.h; ++y) {
