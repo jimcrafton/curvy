@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>curvy Effects list (EX-27)</title>
+<!-- For the owner to choose a layout before any UI code (docs/image-effects-plan.md EX-27). Design exploration, not converted to .newui. Colours are Theme::dark(). -->
+<style>
+  :root { --app: #121212; --surface: #1E1E1E; --canvas: #2A2A2A; --slot: #2E2E2E; --border: #4A4A4A; --text: #F0F0F0; --muted: #A0A0A0;
+          --accent: #FFB454; --onAccent: #101010; --picked: #5C3D12; --camera: #F48FB1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 18px 0 40px; background: var(--app); color: var(--text); font: 13px/1.45 "Segoe UI", system-ui, sans-serif; }
+  main { width: 1180px; margin: 0 auto; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  h2 { font-size: 13px; margin: 20px 0 6px; }
+  p { margin: 0 0 10px; color: var(--muted); max-width: 1000px; }
+  p b, li b { color: var(--text); }
+  li { color: var(--muted); margin: 3px 0; max-width: 1080px; }
+  button { height: 24px; padding: 0 9px; background: var(--slot); color: var(--text); border: 1px solid var(--border); border-radius: 5px; font: 12px "Segoe UI", sans-serif; cursor: pointer; }
+  button.on { background: var(--accent); border-color: var(--accent); color: var(--onAccent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+  .options { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 9px 12px; margin-bottom: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .options .gap { width: 16px; }
+  .app { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .work { display: flex; height: 640px; }
+  .stage { flex: 1; min-width: 0; background: var(--canvas); display: flex; align-items: center; justify-content: center; }
+  .frame { position: relative; }
+  .frame span { position: absolute; left: 0; top: -20px; color: var(--camera); font-size: 11px; }
+  #picture { display: block; width: 768px; height: 432px; outline: 1px solid var(--camera); }
+  .dock { width: 320px; background: var(--surface); border-left: 1px solid var(--border); overflow-y: auto; }
+  .panel { border-bottom: 1px solid var(--border); padding: 0 8px 8px; }
+  .title { display: flex; align-items: center; gap: 6px; height: 28px; font-weight: 600; font-size: 12px; }
+  .title.closed { color: var(--muted); font-weight: 400; margin-bottom: -8px; }
+  .title i { font-style: normal; color: var(--muted); font-size: 10px; }
+  .head { display: flex; align-items: center; justify-content: space-between; height: 26px; margin-bottom: 4px; font-size: 12px; }
+  .tools { display: flex; gap: 4px; }
+  .rule { height: 1px; background: var(--border); margin: 8px 0; }
+  .rows { background: var(--app); font-size: 12px; }
+  .row { display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 6px; border-bottom: 1px solid #2A2A2A; cursor: pointer; position: relative; }
+  .row.picked { background: var(--picked); }
+  .row.off .name { color: var(--muted); text-decoration: line-through; }
+  .row.dropBefore::before, .row.dropAfter::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); }
+  .row.dropBefore::before { top: -1px; }
+  .row.dropAfter::after { bottom: -1px; }
+  .row.dragged { opacity: .45; }
+  .grip { color: var(--muted); font-size: 11px; letter-spacing: -2px; width: 10px; cursor: grab; touch-action: none; user-select: none; }
+  .row input { accent-color: var(--accent); margin: 0; }
+  .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: none; }
+  .row .remove { width: 20px; height: 20px; padding: 0; background: none; border: none; color: var(--muted); }
+  .row .remove:hover { color: var(--text); }
+  .empty { padding: 7px 8px; color: var(--muted); }
+  .flow .end { display: flex; align-items: center; justify-content: space-between; height: 24px; padding: 0 8px; color: var(--muted); background: var(--slot); font-size: 12px; }
+  .flow .rows { border-left: 2px solid var(--accent); margin-left: 12px; }
+  .flow.bypassed .rows { border-left-style: dashed; border-left-color: var(--border); }
+  .flow .row { height: 40px; }
+  .flow .text { flex: 1; min-width: 0; user-select: none; }
+  .flow .text .name { display: block; line-height: 16px; }
+  .flow .text small { display: block; color: var(--muted); font-size: 11px; line-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .menu { position: absolute; z-index: 5; min-width: 150px; padding: 4px 0; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 6px 18px #000C; }
+  .menu button { display: block; width: 100%; text-align: left; background: none; border: none; border-radius: 0; }
+  .menu button:hover, .menu button:focus-visible { background: var(--picked); }
+  .value { display: grid; grid-template-columns: 84px 1fr 46px; gap: 8px; align-items: center; height: 24px; font-size: 12px; }
+  .value input[type=range] { width: 100%; accent-color: var(--accent); }
+  .value output { text-align: right; font-variant-numeric: tabular-nums; }
+  .value .swatch { width: 100%; height: 16px; border: 1px solid var(--border); border-radius: 3px; background: #808080; }
+  .value input[type=color] { width: 100%; height: 20px; padding: 0; border: 1px solid var(--border); background: none; }
+  .side { display: block; width: 100%; height: 84px; background: var(--canvas); margin-bottom: 6px; }
+  .plain { display: flex; justify-content: space-between; font-size: 12px; height: 22px; align-items: center; }
+  .bar { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; background: var(--surface); border-top: 1px solid var(--border); font-size: 12px; }
+  .bar .grow { flex: 1; }
+  .hint { height: 24px; padding: 3px 10px; background: var(--surface); border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The Effects list</h1>
+  <p>Effects change the finished picture, one after another, from the top of the list down. Add one, drag it by its grip to move it, switch it off with its tick, and click it to see
+    its settings in the <b>Node</b> panel. The picture is worked out live. The questions for you are at the bottom.</p>
+
+  <div class="options">
+    <span>Layout</span>
+    <button data-layout="A">A In the camera&rsquo;s panel</button>
+    <button data-layout="B">B A panel of its own</button>
+    <span class="gap"></span>
+    <button id="undo">Undo</button>
+    <button id="reset">Reset</button>
+  </div>
+
+  <div class="app">
+    <div class="work">
+      <div class="stage"><div class="frame"><span id="label"></span><canvas id="picture" width="512" height="288"></canvas></div></div>
+      <div class="dock" id="dock"></div>
+    </div>
+    <div class="bar">
+      <span>Frame 24 / 48</span><span class="grow"></span>
+      <button id="effects">Effects</button>
+      <button id="view">Camera view</button>
+    </div>
+    <div class="hint" id="hint"></div>
+  </div>
+
+  <h2>The two layouts</h2>
+  <ul>
+    <li><b>curvy has no Camera panel today.</b> The camera&rsquo;s distance and focal length are in the Side view panel, which is only there while the document has a camera.</li>
+    <li><b>A</b> renames Side view to <b>Camera</b> and puts the list at its top, as short one-line rows. It is what the plan describes. The list can only be reached once there is
+      a camera, although effects also change renders made without one.</li>
+    <li><b>B</b> leaves Side view as it is and adds an <b>Effects</b> panel that is always available. It shows the whole path, from the render to the output, and each row says what its effect
+      is set to.</li>
+  </ul>
+
+  <h2>The same in both</h2>
+  <ul>
+    <li><b>The graph stays the truth:</b> each row is an image node between the render node and the image display node. The tick is the node&rsquo;s bypass; wiring them by hand in the graph
+      changes the list.</li>
+    <li><b>Add</b> lists the image nodes there are: Colour grade and Vignette in this step. The new one goes at the end, is picked, and can be added more than once.</li>
+    <li><b>Add, remove, on/off and each drag</b> are one undo step each. Removing one joins its neighbours.</li>
+    <li><b>The Effects button</b> (command <b>view.cameraEffects</b>, also in the View menu) shows the plain render in Camera view, to work fast. It changes no node and nothing in a render.
+      It stands beside the Camera view button and works only in Camera view. The normal view never shows effects.</li>
+  </ul>
+
+  <h2>For you to decide</h2>
+  <ol>
+    <li><b>Layout A or B?</b> Recommended: B. Effects belong to the picture and not to a camera, and the camera&rsquo;s panel will need its room for the lens, haze and shutter settings
+      (EX-30 to EX-33). It does change decision 3 of the plan, which puts the list in the Camera panel.</li>
+    <li><b>Does the Effects button also switch the Preview panel?</b> Recommended: no. The Preview panel always shows the finished picture, so you can work without effects in Camera view and
+      still see them there.</li>
+    <li><b>Do image outputs follow the list?</b> When an effect is added at the end, an output that took its picture from the old end is wired to the new one, so renders to disk match what
+      is shown. An output wired elsewhere by hand stays. Recommended: yes.</li>
+  </ol>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const kinds = {
+  grade: { name: 'Colour grade', values: { exposure: 0, contrast: 1, pivot: 0.18, saturation: 1, temperature: 0, tint: 0 },
+    rows: [['exposure', 'Exposure', -3, 3], ['contrast', 'Contrast', 0, 2], ['pivot', 'Pivot', 0.02, 1], ['saturation', 'Saturation', 0, 2], ['temperature', 'Temperature', -1, 1], ['tint', 'Tint', -1, 1]] },
+  vignette: { name: 'Vignette', values: { amount: 0.7, size: 0.6, roundness: 0, softness: 0.6, x: 0.5, y: 0.5, colour: '#000000' },
+    rows: [['amount', 'Amount', 0, 1], ['size', 'Size', 0, 1.5], ['roundness', 'Roundness', 0, 1], ['softness', 'Softness', 0, 1.5], ['x', 'Centre X', 0, 1], ['y', 'Centre Y', 0, 1]] },
+};
+const start = () => ({
+  chain: [
+    { id: 1, kind: 'grade', on: true, values: { ...kinds.grade.values, exposure: 0.4, contrast: 1.15, saturation: 1.2, temperature: 0.35 } },
+    { id: 2, kind: 'vignette', on: true, values: { ...kinds.vignette.values } },
+  ], picked: 1, next: 3 });
+let state = start(), layout = 'A', effects = true, view = true, undo = [], drag = null;
+
+const copy = value => JSON.parse(JSON.stringify(value));
+function change(edit) { undo.push(copy(state)); edit(); draw(); }
+const find = id => state.chain.find(e => e.id === id);
+
+function label(effect) {
+  const same = state.chain.filter(e => e.kind === effect.kind).sort((a, b) => a.id - b.id);
+  const at = same.indexOf(effect);
+  return kinds[effect.kind].name + (at > 0 ? ' ' + (at + 1) : '');
+}
+
+function summary(effect) {
+  const v = effect.values;
+  if (effect.kind === 'vignette') { return `amount ${v.amount.toFixed(2)}, size ${v.size.toFixed(2)}`; }
+  const parts = [];
+  if (v.exposure) { parts.push(`exposure ${v.exposure > 0 ? '+' : ''}${v.exposure.toFixed(2)}`); }
+  if (v.contrast !== 1) { parts.push(`contrast ${v.contrast.toFixed(2)}`); }
+  if (v.saturation !== 1) { parts.push(`saturation ${v.saturation.toFixed(2)}`); }
+  if (v.temperature) { parts.push(v.temperature > 0 ? 'warmer' : 'cooler'); }
+  return parts.join(', ') || 'changes nothing yet';
+}
+
+// The picture: linear float, clamped only when it is shown.
+const canvas = $('picture'), pen = canvas.getContext('2d', { willReadFrequently: true }), W = canvas.width, H = canvas.height;
+const toLinear = v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+const toSrgb = v => v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055;
+let scene = null;
+function paintScene() {
+  pen.setTransform(W / 480, 0, 0, H / 270, 0, 0);
+  pen.fillStyle = '#BFE0F2'; pen.fillRect(0, 0, 480, 270);
+  const shape = (colour, path) => { pen.fillStyle = colour; pen.fill(new Path2D(path)); };
+  const disc = (colour, x, y, r) => { pen.fillStyle = colour; pen.beginPath(); pen.arc(x, y, r, 0, 7); pen.fill(); };
+  disc('#FFF1B8', 360, 62, 34);
+  shape('#7FB3A5', 'M0 270V170C80 110 150 190 240 160S400 120 480 175V270Z');
+  shape('#4E8D7C', 'M0 270V205C100 160 170 220 260 200S410 170 480 215V270Z');
+  pen.fillStyle = '#D1495B'; pen.beginPath(); pen.roundRect(216, 160, 48, 62, 14); pen.fill();
+  disc('#EDAE9A', 240, 140, 22);
+  shape('#2F5D3A', 'M0 270V238L20 215L38 240L60 212L80 238L110 218L130 240L170 222L200 240L240 226L280 240L320 220L350 240L390 214L420 238L450 216L480 236V270Z');
+  const bytes = pen.getImageData(0, 0, W, H).data;
+  scene = new Float32Array(W * H * 3);
+  for (let i = 0; i < W * H; i++) { for (let c = 0; c < 3; c++) { scene[i * 3 + c] = toLinear(bytes[i * 4 + c] / 255); } }
+}
+
+function grade(image, v) {
+  const gain = 2 ** v.exposure, red = gain * 2 ** (v.temperature * 0.4), green = gain * 2 ** (-v.tint * 0.4), blue = gain * 2 ** (-v.temperature * 0.4);
+  const curve = x => v.pivot * (Math.max(x, 0) / v.pivot) ** v.contrast;
+  for (let i = 0; i < image.length; i += 3) {
+    const r = curve(image[i] * red), g = curve(image[i + 1] * green), b = curve(image[i + 2] * blue), grey = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    image[i] = grey + (r - grey) * v.saturation; image[i + 1] = grey + (g - grey) * v.saturation; image[i + 2] = grey + (b - grey) * v.saturation;
+  }
+}
+
+function vignette(image, v) {
+  const colour = [1, 3, 5].map(at => toLinear(parseInt(v.colour.slice(at, at + 2), 16) / 255));
+  const small = Math.min(W, H) / 2, halfW = W / 2 + (small - W / 2) * v.roundness, halfH = H / 2 + (small - H / 2) * v.roundness;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const far = Math.hypot((x + 0.5 - v.x * W) / halfW, (y + 0.5 - v.y * H) / halfH);
+      let t = Math.min(1, Math.max(0, (far - v.size) / Math.max(v.softness, 0.001)));
+      t = t * t * (3 - 2 * t) * v.amount;
+      const i = (y * W + x) * 3;
+      for (let c = 0; c < 3; c++) { image[i + c] += (colour[c] - image[i + c]) * t; }
+    }
+  }
+}
+
+function drawPicture() {
+  const image = scene.slice();
+  if (view && effects) {
+    for (const effect of state.chain) { if (effect.on) { (effect.kind === 'grade' ? grade : vignette)(image, effect.values); } }
+  }
+  const out = pen.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) {
+    for (let c = 0; c < 3; c++) { out.data[i * 4 + c] = 255 * toSrgb(Math.min(1, Math.max(0, image[i * 3 + c]))); }
+    out.data[i * 4 + 3] = 255;
+  }
+  pen.putImageData(out, 0, 0);
+}
+
+function node(tag, className, text) {
+  const made = document.createElement(tag);
+  if (className) { made.className = className; }
+  if (text !== undefined) { made.textContent = text; }
+  return made;
+}
+
+function button(text, action, className) {
+  const made = node('button', className, text);
+  made.addEventListener('click', event => { event.stopPropagation(); action(made); });
+  return made;
+}
+
+function openMenu(anchor) {
+  closeMenu();
+  const menu = node('div', 'menu'), at = anchor.getBoundingClientRect();
+  for (const kind in kinds) {
+    menu.append(button(kinds[kind].name, () => {
+      closeMenu();
+      change(() => {
+        const id = state.next++;
+        state.chain.push({ id, kind, on: true, values: { ...kinds[kind].values } });
+        state.picked = id;
+      });
+    }));
+  }
+  document.body.append(menu);
+  menu.style.left = Math.min(at.left, innerWidth - menu.offsetWidth - 8) + scrollX + 'px';
+  menu.style.top = at.bottom + 3 + scrollY + 'px';
+  menu.firstChild.focus();
+}
+function closeMenu() { document.querySelectorAll('.menu').forEach(m => m.remove()); }
+
+function remove(id) {
+  change(() => {
+    const at = state.chain.findIndex(e => e.id === id);
+    state.chain.splice(at, 1);
+    if (state.picked === id) { state.picked = (state.chain[at] || state.chain[at - 1] || { id: 0 }).id; }
+  });
+}
+
+function effectRows(detailed) {
+  const rows = node('div', 'rows');
+  if (!state.chain.length) { rows.append(node('div', 'empty', 'No effects: the picture is shown as it is drawn.')); }
+  for (const effect of state.chain) {
+    const row = node('div', 'row' + (effect.id === state.picked ? ' picked' : '') + (effect.on ? '' : ' off'));
+    row.dataset.id = effect.id;
+    const grip = node('span', 'grip', '\u22EE\u22EE'), tick = node('input');
+    grip.title = 'Drag to change the order';
+    grip.addEventListener('pointerdown', event => startDrag(event, effect.id, rows));
+    tick.type = 'checkbox';
+    tick.checked = effect.on;
+    tick.setAttribute('aria-label', label(effect) + ' on');
+    tick.addEventListener('click', event => event.stopPropagation());
+    tick.addEventListener('change', () => change(() => { effect.on = tick.checked; }));
+    row.append(grip, tick);
+    if (detailed) {
+      const text = node('div', 'text');
+      text.append(node('span', 'name', label(effect)), node('small', '', effect.on ? summary(effect) : 'off'));
+      row.append(text);
+    } else {
+      row.append(node('span', 'name', label(effect)));
+    }
+    const cross = button('\u2715', () => remove(effect.id), 'remove');
+    cross.title = 'Remove ' + label(effect);
+    row.append(cross);
+    row.addEventListener('click', () => { state.picked = effect.id; draw(); });
+    rows.append(row);
+  }
+  return rows;
+}
+
+function startDrag(event, id, rows) {
+  event.preventDefault();
+  const all = [...rows.querySelectorAll('.row')], from = state.chain.findIndex(e => e.id === id);
+  drag = { to: from };
+  all[from].classList.add('dragged');
+  const move = e => {
+    let to = 0;
+    for (const row of all) { const box = row.getBoundingClientRect(); if (e.clientY > box.top + box.height / 2) { to++; } }
+    all.forEach(row => row.classList.remove('dropBefore', 'dropAfter'));
+    if (to < all.length) { all[to].classList.add('dropBefore'); } else { all[all.length - 1].classList.add('dropAfter'); }
+    drag.to = to > from ? to - 1 : to;
+  };
+  const stop = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('keydown', key); drag = null; };
+  const up = () => {
+    const to = drag.to;
+    stop();
+    if (to !== from) { change(() => { state.chain.splice(to, 0, state.chain.splice(from, 1)[0]); state.picked = id; }); } else { state.picked = id; draw(); }
+  };
+  const key = e => { if (e.key === 'Escape') { stop(); draw(); } };
+  addEventListener('pointermove', move);
+  addEventListener('pointerup', up);
+  addEventListener('keydown', key);
+}
+
+function panel(title, open, suffix) {
+  const made = node('div', 'panel'), bar = node('div', 'title' + (open ? '' : ' closed'));
+  bar.append(node('i', '', open ? '\u25BE' : '\u25B8'), title + (suffix || ''));
+  made.append(bar);
+  return made;
+}
+
+function sideView(parent) {
+  const box = node('div');
+  box.innerHTML = '<svg class="side" viewBox="0 0 304 84"><path d="M30 42L296 6V78Z" fill="#F48FB1" opacity=".15"/><path d="M12 36h12v4l6 -4v12l-6 -4v4h-12Z" fill="#F48FB1"/>' +
+    '<g stroke-width="4"><path d="M120 34V62" stroke="#F2C14E"/><path d="M176 30V54" stroke="#E8604C"/><path d="M216 28V64" stroke="#46B07A"/><path d="M270 14V72" stroke="#6FA8DC"/></g></svg>' +
+    '<div class="plain"><span>Camera distance</span><span>1000 pt</span></div><div class="plain"><span>Focal length</span><span>1000 pt</span></div>';
+  parent.append(box);
+}
+
+function nodePanel() {
+  const effect = find(state.picked), made = panel('Node', true, effect ? ': ' + label(effect) : '');
+  if (!effect) { made.append(node('div', 'empty', 'Nothing is picked.')); return made; }
+  for (const [key, name, low, high] of kinds[effect.kind].rows) {
+    const row = node('label', 'value'), slider = node('input'), number = node('output', '', effect.values[key].toFixed(2));
+    let before = null;
+    slider.type = 'range'; slider.min = low; slider.max = high; slider.step = 0.01; slider.value = effect.values[key];
+    slider.addEventListener('input', () => {
+      before = before || copy(state);
+      effect.values[key] = Number(slider.value);
+      number.textContent = effect.values[key].toFixed(2);
+      drawPicture();
+    });
+    slider.addEventListener('change', () => { if (before) { undo.push(before); before = null; } draw(); });
+    row.append(node('span', '', name), slider, number);
+    made.append(row);
+  }
+  if (effect.kind === 'vignette') {
+    const row = node('label', 'value'), colour = node('input');
+    colour.type = 'color'; colour.value = effect.values.colour;
+    colour.addEventListener('change', () => change(() => { effect.values.colour = colour.value; }));
+    row.append(node('span', '', 'Colour'), colour, node('span'));
+    made.append(row);
+  } else {
+    for (const name of ['Lift', 'Gamma', 'Gain']) {
+      const row = node('div', 'value');
+      row.append(node('span', '', name), node('span', 'swatch'), node('span'));
+      made.append(row);
+    }
+    made.append(node('div', 'empty', 'Lift, gamma and gain are a colour each; they do nothing in this mockup.'));
+  }
+  return made;
+}
+
+function drawDock() {
+  const dock = $('dock'), add = () => button('+ Add', openMenu);
+  dock.replaceChildren();
+  if (layout === 'A') {
+    const camera = panel('Camera', true), head = node('div', 'head');
+    head.append(node('span', '', 'Effects'), add());
+    camera.append(head, effectRows(false), node('div', 'rule'));
+    sideView(camera);
+    dock.append(camera);
+  } else {
+    const own = panel('Effects', true), flow = node('div', 'flow' + (view && effects ? '' : ' bypassed')), first = node('div', 'end'), last = node('div', 'end'), foot = node('div', 'head');
+    first.append(node('span', '', 'Render'), node('span', '', 'as drawn'));
+    last.append(node('span', '', 'Output'), node('span', '', 'Camera view, Preview, renders'));
+    flow.append(first, effectRows(true), last);
+    foot.style.margin = '6px 0 0';
+    foot.append(add());
+    own.append(flow, foot);
+    dock.append(own, panel('Side view', false));
+  }
+  dock.append(nodePanel());
+}
+
+function draw() {
+  closeMenu();
+  drawPicture();
+  drawDock();
+  document.querySelectorAll('[data-layout]').forEach(b => b.classList.toggle('on', b.dataset.layout === layout));
+  $('undo').disabled = !undo.length;
+  $('view').classList.toggle('on', view);
+  $('effects').classList.toggle('on', view && effects);
+  $('effects').disabled = !view;
+  $('label').textContent = view ? 'Camera 1' : 'Normal view';
+  $('hint').textContent = !view ? 'Normal view: the artwork as it is drawn, never with effects.'
+    : effects ? 'Camera view with effects: what the render shows.' : 'Camera view without effects. Renders still have them.';
+}
+
+document.querySelectorAll('[data-layout]').forEach(b => b.addEventListener('click', () => { layout = b.dataset.layout; draw(); }));
+$('undo').addEventListener('click', () => { state = undo.pop(); draw(); });
+$('reset').addEventListener('click', () => { state = start(); undo = []; effects = view = true; draw(); });
+$('effects').addEventListener('click', () => { effects = !effects; draw(); });
+$('view').addEventListener('click', () => { view = !view; draw(); });
+addEventListener('pointerdown', event => { if (!event.target.closest('.menu')) { closeMenu(); } });
+addEventListener('keydown', event => { if (event.key === 'Escape') { closeMenu(); } });
+paintScene();
+draw();
+</script>
+</body>
+</html>

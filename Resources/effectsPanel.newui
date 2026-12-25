@@ -1,0 +1,122 @@
+{
+  meta: {
+    author: "",
+    date: "2026-12-24",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 300, height: 200 }
+  },
+  visible: true,
+  name: "effectsPanel",
+  style: {
+    type: "ViewStyle",
+    backgroundFill: { type: "Fill", kind: "Color", color: "#121212" }
+  },
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 300, height: 184 }
+      },
+      visible: true,
+      name: "effectsBox",
+      layout: { type: "FlexLayout", orientation: "Vertical" },
+      childViews: [
+        {
+          type: "Label",
+          text: "Render: as drawn",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 0 },
+            size: { type: "Size", width: 300, height: 22 }
+          },
+          name: "effectsFrom",
+          style: {
+            type: "LabelStyle",
+            text: "Render: as drawn",
+            wordWrap: true,
+            font: { type: "Font", name: "", size: 11 },
+            textColor: "#9a9a9a",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 300, height: 22 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 22 },
+            size: { type: "Size", width: 300, height: 80 }
+          },
+          visible: true,
+          name: "effectRows",
+          desiredSize: { type: "Size", width: 300, height: 80 },
+          desiredSizeOverride: true,
+          childViews: []
+        },
+        {
+          type: "Label",
+          text: "No effects: the picture is shown as it is drawn.",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 102 },
+            size: { type: "Size", width: 300, height: 36 }
+          },
+          name: "effectsNote",
+          style: {
+            type: "LabelStyle",
+            text: "No effects: the picture is shown as it is drawn.",
+            wordWrap: true,
+            textColor: "#9a9a9a",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 300, height: 36 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "Label",
+          text: "Output: Camera view, Preview, renders",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 138 },
+            size: { type: "Size", width: 300, height: 22 }
+          },
+          name: "effectsTo",
+          style: {
+            type: "LabelStyle",
+            text: "Output: Camera view, Preview, renders",
+            wordWrap: true,
+            font: { type: "Font", name: "", size: 11 },
+            textColor: "#9a9a9a",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 300, height: 22 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "Button",
+          text: "+ Add",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 160 },
+            size: { type: "Size", width: 70, height: 24 }
+          },
+          name: "effectsAdd",
+          desiredSize: { type: "Size", width: 70, height: 24 },
+          desiredSizeOverride: true
+        }
+      ]
+    }
+  ]
+}

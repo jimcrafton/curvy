@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy effect row (static layout for conversion)</title>
+<!-- EX-27: one row of the Effects panel (effectsPanel.html). EffectRow (src/ui/panels/effectspanel.cpp) fills and places it: the grip (drag to
+     reorder), the tick (off: the node is bypassed), the node's name over what it does, and the remove button.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/effectRow.html -o Resources/effectRow.newui --name effectRow --fragment -->
+<link rel="stylesheet" href="preview.css">
+<style>
+  body { margin: 0; width: 300px; background: #121212; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
+  #effectRowBox { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 40px; padding: 0 6px; }
+  #effectGrip { width: 12px; color: #6A6A6A; font-size: 10px; }
+  #effectTick { width: 18px; height: 18px; }
+  #effectName { width: 90px; }
+  #effectSummary { flex-grow: 1; font-size: 11px; color: #9A9A9A; }
+  #effectRemove { width: 22px; height: 22px; }
+</style>
+</head>
+<body>
+  <div id="effectRowBox">
+    <span id="effectGrip">⋮⋮</span>
+    <input id="effectTick" type="checkbox" checked>
+    <span id="effectName">Colour grade</span>
+    <span id="effectSummary">exposure +0.40, contrast 1.15</span>
+    <canvas id="effectRemove" data-newui-type="ToolbarButton"></canvas>
+  </div>
+</body>
+</html>
