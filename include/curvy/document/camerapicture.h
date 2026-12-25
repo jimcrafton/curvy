@@ -6,25 +6,43 @@
 
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 namespace curvy {
 
-    // The picture a camera sees now, drawn by the document's render node (RenderNode::renderCamera) and kept until something in it changes:
-    // what the canvas's Camera view and the Preview panel show.
+    // What a camera, or the active artboard, looks like now: drawn by the document's render node (RenderNode::renderCamera, renderAt), sent
+    // through its chain of image nodes (imagechain), and kept until something in it changes. What the canvas's Camera view and the Preview
+    // panel show.
     // @reflect ignore=true
     class CameraPicture {
     public:
-        // The picture in width x height pixels; empty when the document has no render node or it could not draw.
-        const BLImage& at(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated = 0);
+        // The picture in width x height pixels; empty when the document has no render node or it could not draw. Without `effects` it is as the
+        // render node draws it.
+        const BLImage& at(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated = 0, bool effects = true);
+        // The active artboard, whole, at `scale` pixels per point, always with the effects.
+        const BLImage& page(SketchDocument& document, double scale);
+        // True when `at` with the same arguments would give the picture it has.
+        bool holds(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated = 0, bool effects = true) const;
 
     private:
+        struct Key {
+            std::shared_ptr<const void> geometry;
+            bool ofCamera = true;
+            Camera camera;
+            int width = 0;
+            int height = 0;
+            double scale = 0.0;
+            std::uint32_t isolated = 0;
+            std::uint64_t revision = 0;
+            bool operator==(const Key& other) const;
+        };
+        static bool keyOf(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, Key& key);
+        const BLImage& show(SketchDocument& document, const Key& key, bool effects);
+
         BLImage image_;
-        std::shared_ptr<const void> geometry_;
-        Camera camera_;
-        int width_ = 0;
-        int height_ = 0;
-        std::uint32_t isolated_ = 0;
-        std::uint64_t revision_ = 0;
+        jitnodes::ImageHandle drawn_;   // before the effects, so a change of an effect draws nothing again
+        Key key_;
+        std::vector<double> effects_;   // imagechain::stateOf; empty without effects
     };
 
 }

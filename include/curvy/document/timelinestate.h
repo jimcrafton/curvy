@@ -21,6 +21,8 @@ namespace curvy {
         // EX-25: the document has a camera (the bar's Camera view button shows), and the canvas shows what it sees.
         bool hasCamera = false;
         bool cameraView = false;
+        // EX-27: Camera view shows the image effects (the bar's Effects button, enabled in Camera view).
+        bool effects = true;
     };
 
 }

@@ -95,14 +95,16 @@
       { type: "null", label: "Null", key: "N" },
       { type: "subnet", label: "Subnet", key: "B" },
       { type: "render", label: "Render", key: "R" },
-      { type: "curvyRender", label: "Curvy render", key: "C" },
-      { type: "imageOut", label: "Image out", key: "I" },
-    ] },
-    { id: "files", label: "Files", key: "F", color: "#8d6e63", icon: "fileRead", nodes: [
       { type: "geometry", label: "Stored geometry", key: "G" },
-      { type: "fileRead", label: "Read file", key: "R" },
+      { type: "fileRead", label: "Read file", key: "F" },
       { type: "fileCache", label: "File cache", key: "C" },
       { type: "fileTrail", label: "File trail", key: "T" },
+    ] },
+    { id: "image", label: "Image", key: "I", color: "#8d6e63", icon: "image", nodes: [
+      { type: "curvyGrade", label: "Colour grade", key: "G" },
+      { type: "curvyVignette", label: "Vignette", key: "V" },
+      { type: "curvyRender", label: "Curvy render", key: "C" },
+      { type: "imageOut", label: "Image out", key: "O" },
     ] },
     { id: "audio", label: "Audio", key: "O", color: "#ab47bc", icon: "adsr", nodes: [
       { type: "samplePlayer", label: "Sample player", key: "P" },

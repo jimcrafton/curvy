@@ -138,10 +138,17 @@ namespace curvy {
                 case TimelineView::Action::CameraView:
                     context_.commands.run("camera.view");
                     break;
+                case TimelineView::Action::Effects:
+                    context_.commands.run("view.cameraEffects");
+                    break;
             }
             return SyncReturn::Handled;
         });
         connect(context_.canvas.onCameraViewChanged, [this](CanvasView&) {
+            refresh();
+            return SyncReturn::Handled;
+        });
+        connect(context_.canvas.onEffectsShownChanged, [this](CanvasView&) {
             refresh();
             return SyncReturn::Handled;
         });
@@ -995,7 +1002,7 @@ namespace curvy {
     void TimelineController::refresh() {
         const TimelineState state{frame(), context_.document.frameRange(), context_.document.workRange(), fps(), isPlaying(),
                                   context_.document.autoKey(), loop_, context_.model.documentOpen(), context_.document.activeCamera().valid(),
-                                  context_.canvas.isCameraView()};
+                                  context_.canvas.isCameraView(), context_.canvas.effectsShown()};
         documentOpen_ = state.documentOpen;
         view_.show(state);
         panel_.show(state);

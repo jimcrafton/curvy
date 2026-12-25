@@ -52,6 +52,29 @@ namespace curvy {
         return scroll_ != before || notches != 0.0f;
     }
 
+    void PanelDock::scrollTo(float offset) {
+        const float before = scroll_;
+        scroll_ = offset;
+        layoutPanels();
+        if (scroll_ != before) {
+            updateHint();
+        }
+    }
+
+    void PanelDock::scrollToPanel(const std::string& id) {
+        const Panel* shown = panel(id);
+        if (shown == nullptr || shown->parent() != this || !shown->isVisible()) {
+            return;
+        }
+        const float top = shown->bounds().top() - kSpacing;
+        const float below = shown->bounds().bottom() + kSpacing - bounds().height();
+        if (top < 0.0f) {
+            scrollTo(scroll_ + top);
+        } else if (below > 0.0f) {
+            scrollTo(scroll_ + (std::min)(top, below));
+        }
+    }
+
     void PanelDock::updateHint() {
         const float height = bounds().height();
         if (contentHeight_ <= height || height <= 0.0f) {

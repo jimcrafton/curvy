@@ -178,6 +178,16 @@ namespace curvy {
                      }, py::arg("layer"),
                      "Merges the layer down step by step until the base holds the result of it and of every layer below it; returns {params, "
                      "every_frame} over the steps. One undo step; RuntimeError with the reason when any step cannot.")
+                .def_property("image_display", [](const ScriptDocument& d) -> py::object {
+                         SketchDocument& doc = d.get();
+                         const NodeRef shown = doc.imageDisplay();
+                         return shown.valid() ? wrapNode(doc, shown) : py::none();
+                     }, [](const ScriptDocument& d, const py::object& node) {
+                         SketchDocument& doc = d.get();
+                         doc.setImageDisplay(node.is_none() ? NodeRef() : refOf(doc, node));
+                     },
+                     "The node whose picture Camera view, the Preview panel and new outputs take: the end of the chain of image nodes after the "
+                     "render node, or the render node itself. Set it to one of those, or None for the render node; one undo step.")
                 .def_property_readonly("output_node", [](const ScriptDocument& d) -> py::object {
                          SketchDocument& doc = d.get();
                          const NodeRef output = doc.outputNode();

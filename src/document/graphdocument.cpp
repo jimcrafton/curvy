@@ -3,6 +3,8 @@
 #include "curvy/document/appearancenode.h"
 #include "curvy/document/artboardnode.h"
 #include "curvy/document/cameranode.h"
+#include "curvy/document/effectnodes.h"
+#include "curvy/document/imagechain.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/rendernode.h"
 #include "curvy/document/swatchpalettes.h"
@@ -25,6 +27,7 @@ namespace curvy {
         registerRenderNode();
         registerArtboardNode();
         registerCameraNode();
+        registerEffectNodes();
     }
 
     void GraphDocument::graphChanged() {
@@ -1147,6 +1150,7 @@ namespace curvy {
         std::vector<NodeRef> refs;
         for (const jitnodes::NodeId id : added) {
             jitnodes::Node& node = network.node(id);
+            node.removeTag(imageDisplayTag);   // the copied one keeps it
             if (node.hasPosition()) {
                 node.setPosition(node.posX() + offset, node.posY() + offset);
             }
@@ -1175,6 +1179,7 @@ namespace curvy {
         beforeRemove(*this, {ref});
         const jitnodes::GraphSnapshot before = snapshotGraph();
         if (networkOf(ref.scope).hasNode(ref.id)) {   // an event may have removed it
+            mendBeforeRemoval(ref);
             networkOf(ref.scope).removeNode(ref.id);
         }
         commitGraphEdit(before, "Delete Node");
@@ -1197,6 +1202,7 @@ namespace curvy {
         const jitnodes::GraphSnapshot before = snapshotGraph();
         for (const NodeRef& ref : refs) {
             if (hasNode(ref)) {   // removing a subnet takes its contents with it
+                mendBeforeRemoval(ref);
                 networkOf(ref.scope).removeNode(ref.id);
             }
         }

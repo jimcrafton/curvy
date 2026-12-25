@@ -1,35 +1,137 @@
 #include "curvy/document/camerapicture.h"
 
+#include "curvy/document/imagechain.h"
 #include "curvy/document/rendernode.h"
 
+#include <cmath>
+#include <cstddef>
+#include <cstring>
 #include <exception>
 
 namespace curvy {
 
-    const BLImage& CameraPicture::at(SketchDocument& document, const NodeRef& ref, int width, int height, std::uint32_t isolated) {
-        const jitnodes::NodeId id = document.rendererNode();
-        const auto* renderer = id != jitnodes::invalidNodeId ? dynamic_cast<const RenderNode*>(&document.network().node(id)) : nullptr;
+    namespace {
+
+        const RenderNode* rendererIn(SketchDocument& document) {
+            const jitnodes::NodeId id = document.rendererNode();
+            return id != jitnodes::invalidNodeId ? dynamic_cast<const RenderNode*>(&document.network().node(id)) : nullptr;
+        }
+
+        // Stage 5 of docs/image-effects-plan.md 2a: clamped, dithered 8-bit sRGB, in the picture type the views paint. A picture no effect
+        // changed is the renderer's own.
+        BLImage forScreen(const jitnodes::RenderResult& result, jitnodes::ThreadPool* pool) {
+            if (const auto* drawn = dynamic_cast<const BlendRenderResult*>(&result)) {
+                return drawn->image();
+            }
+            jitnodes::FloatImage floats;
+            if (!result.readFloatPixels(floats)) {
+                return BLImage();
+            }
+            const jitnodes::Image pixels = floats.toArgb8Dithered(pool);
+            BLImage image(pixels.width, pixels.height, BL_FORMAT_PRGB32);
+            BLImageData data;
+            if (image.make_mutable(&data) != BL_SUCCESS) {
+                return BLImage();
+            }
+            const std::size_t across = std::size_t(pixels.width);
+            for (int y = 0; y < pixels.height; ++y) {
+                std::memcpy(static_cast<char*>(data.pixel_data) + std::ptrdiff_t(y) * data.stride, pixels.pixels.data() + std::size_t(y) * across, across * 4u);
+            }
+            return image;
+        }
+
+    }
+
+    bool CameraPicture::Key::operator==(const Key& other) const {
+        return geometry == other.geometry && ofCamera == other.ofCamera && camera == other.camera && width == other.width && height == other.height &&
+               scale == other.scale && isolated == other.isolated && revision == other.revision;
+    }
+
+    bool CameraPicture::keyOf(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, Key& key) {
+        const RenderNode* renderer = rendererIn(document);
+        if (renderer == nullptr) {
+            return false;
+        }
+        key.geometry = document.artwork();
+        key.camera = document.camera(camera);
+        key.width = width;
+        key.height = height;
+        key.isolated = isolated;
+        key.revision = renderer->revision();
+        return true;
+    }
+
+    const BLImage& CameraPicture::at(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, bool effects) {
+        Key key;
+        if (!keyOf(document, camera, width, height, isolated, key)) {
+            image_.reset();
+            drawn_.reset();
+            return image_;
+        }
+        return show(document, key, effects);
+    }
+
+    const BLImage& CameraPicture::page(SketchDocument& document, double scale) {
+        const RenderNode* renderer = rendererIn(document);
         if (renderer == nullptr) {
             image_.reset();
+            drawn_.reset();
             return image_;
         }
-        const Camera camera = document.camera(ref);
-        const jitnodes::GeometryHandle geometry = document.artwork();
-        if (!image_.is_empty() && geometry_ == std::shared_ptr<const void>(geometry) && camera_ == camera && width_ == width && height_ == height &&
-            isolated_ == isolated && revision_ == renderer->revision()) {
+        Key key;
+        key.geometry = document.artwork();
+        key.ofCamera = false;
+        key.camera.artboard = document.artboard(document.activeArtboard());
+        key.width = int(std::ceil(key.camera.artboard.rect.w * scale - 1e-6));
+        key.height = int(std::ceil(key.camera.artboard.rect.h * scale - 1e-6));
+        key.scale = scale;
+        key.revision = renderer->revision();
+        return show(document, key, true);
+    }
+
+    bool CameraPicture::holds(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, bool effects) const {
+        Key key;
+        return !image_.is_empty() && keyOf(document, camera, width, height, isolated, key) && key == key_ &&
+               effects_ == (effects ? imagechain::stateOf(document.network()) : std::vector<double>());
+    }
+
+    const BLImage& CameraPicture::show(SketchDocument& document, const Key& key, bool effects) {
+        const bool drawnAlready = drawn_ != nullptr && key == key_;
+        const std::vector<double> state = effects ? imagechain::stateOf(document.network()) : std::vector<double>();
+        if (drawnAlready && !image_.is_empty() && state == effects_) {
             return image_;
         }
+        key_ = key;
+        effects_ = state;
         try {
-            image_ = renderer->renderCamera(geometry, camera, width, height, &document.network(), isolated)->image();
+            if (!drawnAlready) {
+                drawn_.reset();
+                const RenderNode& renderer = *rendererIn(document);
+                const jitnodes::GeometryHandle geometry = document.artwork();
+                if (key.ofCamera) {
+                    drawn_ = renderer.renderCamera(geometry, key.camera, key.width, key.height, &document.network(), key.isolated);
+                } else {
+                    const Artboard& board = key.camera.artboard;
+                    jitnodes::RenderView view;
+                    view.transform = jitnodes::Matrix2D::translation(-board.rect.x, -board.rect.y).then(jitnodes::Matrix2D::scaling(key.scale));
+                    view.width = key.width;
+                    view.height = key.height;
+                    drawn_ = renderer.renderAt(geometry, view, &document.network(), 0, &board);
+                }
+            }
         } catch (const std::exception&) {
             image_.reset();
+            return image_;
         }
-        geometry_ = geometry;
-        camera_ = camera;
-        width_ = width;
-        height_ = height;
-        isolated_ = isolated;
-        revision_ = renderer->revision();
+        jitnodes::ImageHandle shown = drawn_;
+        if (effects) {
+            try {
+                shown = imagechain::apply(document.network(), drawn_);
+            } catch (const std::exception&) {
+                shown = drawn_;   // the Effects list says what is wrong
+            }
+        }
+        image_ = forScreen(*shown, document.network().pool());
         return image_;
     }
 

@@ -500,7 +500,8 @@ TEST(RingSet, toTextWritesTheRingsInUseAsAShippedFile) {
     EXPECT_EQ(reread.rings().size(), shipped().rings().size()) << "your own rings are left out";
     EXPECT_EQ(reread.find("ring.create")->slots[0].command, "view.fitPage");
     EXPECT_EQ(reread.contextRings(), shipped().contextRings());
-    for (const curvy::RadialRing& ring : shipped().rings()) {
+    const curvy::RingSet original = shipped();
+    for (const curvy::RadialRing& ring : original.rings()) {
         const curvy::RadialRing* back = reread.find(ring.id);
         ASSERT_NE(back, nullptr) << ring.id;
         EXPECT_EQ(back->openAtParent, ring.openAtParent) << ring.id;

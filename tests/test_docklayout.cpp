@@ -71,6 +71,14 @@ TEST(DockLayout, movingReordersWithinTheDock) {
     EXPECT_EQ(f.right(), (Ids{"b", "d", "a", "c"}));
 }
 
+TEST(DockLayout, theEndIsAfterAHiddenPanelToo) {
+    Layout f;
+    f.dock.setContextVisible("d", false);
+    f.dock.move("a", DockLayout::kEnd);
+    f.dock.setContextVisible("d", true);
+    EXPECT_EQ(f.right(), (Ids{"b", "c", "d", "a"}));
+}
+
 TEST(DockLayout, movingToWhereItIsChangesNothingAndSaysNothing) {
     Layout f;
     f.dock.move("b", 1);

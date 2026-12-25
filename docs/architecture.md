@@ -65,6 +65,15 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   The **Side view panel** (`SideViewPanel`, shown while there is a camera) has a drawing of the planes from the side (`SideView`: drags a
   plane's depth, the camera's distance, the focal length) and a list of the same numbers. Both read `depthPlanes(document)` and change
   one number through a `FloatSession` (live, then one undo step; keys an animated one at the current time).
+- **Image effects** (EX-27, `docs/image-effects-plan.md`): the picture goes render node -> image nodes (jitnodes `ImageNode`, linear float)
+  -> image display node (`Network::imageDisplayNode`, tagged `document:image`). The graph is the only store: `imagechain::of` reads the chain
+  from the wires each time. `SketchDocument::addImageEffect` / `removeImageEffect` / `moveImageEffect` / `setImageDisplay` edit it, one undo
+  step each; image outputs at the old end follow the new one, one wired elsewhere stays; deleting an effect in the graph view joins its
+  neighbours too (`mendBeforeRemoval`). `CameraPicture` (Camera view and the Preview panel) draws with the render node (stage 1), sends the
+  result through `imagechain::apply` (stages 2 and 4, no Blend2D) and only then makes dithered 8-bit sRGB of it
+  (`FloatImage::toArgb8Dithered`, stage 5). A picture no effect changes stays the renderer's own. The normal canvas view never shows effects.
+  UI: `EffectsPanel` lists the chain, `EffectsController` has `view.cameraEffects` and sets `CanvasView::setEffectsDraft` (half size) while the
+  time moves.
 - **Shapes** are chains inside a shape object (below) on top of its layer's or group's merge: a source, then a local transform, fill and
   stroke when they have one. `addShape`, `addCircle`, `addPath`, `addStroke` (and so Freehand, the shape tools and the Python `add_*`)
   make the shape object and return the chain's last node; `itemOf(node)` gives the shape object. A bare chain wired into a merge by hand

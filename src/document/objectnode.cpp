@@ -2,6 +2,7 @@
 
 #include "curvy/document/appearancenode.h"
 #include "curvy/document/blendmodes.h"
+#include "curvy/document/imagechain.h"
 #include "curvy/document/rendernode.h"
 
 #include <jitnodes/graph/network.h>
@@ -238,6 +239,7 @@ namespace curvy {
             network.node(render).addTag(rootRenderTag);
             network.connect(merge, render);
             network.setDisplayNode(render);
+            imagechain::setDisplay(network, render);
         }
         return merge;
     }

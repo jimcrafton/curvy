@@ -59,6 +59,7 @@ namespace curvy {
     class ScrubsController;
     class ArtboardsController;
     class CamerasController;
+    class EffectsController;
     class TopBarMiddleController;
     class RecentDocumentsController;
     class AutosaveController;
@@ -71,6 +72,7 @@ namespace curvy {
     class TimelinePanel;
     class PreviewPanel;
     class SideViewPanel;
+    class EffectsPanel;
     class XsheetPanel;
     class AnimLayersPanel;
     class AnimLayersCard;
@@ -197,11 +199,12 @@ namespace curvy {
         // Shows the right dock and the Activity panel, expanded: the hint bar's badge (panels.activity does it from the menus).
         void showActivityPanel();
         // The timeline's panels in the right dock (stage 6). The Preview panel also opens while the timeline's full view has the canvas area,
-        // and goes back to how it was afterwards. showDockPanel shows the dock and the panel, expanded.
+        // and goes back to how it was afterwards. showDockPanel shows the dock and the panel, expanded and in view.
         // @reflect ignore=true
         PreviewPanel& previewPanel() { return *previewPanel_; }
         // @reflect ignore=true
         SideViewPanel& sideViewPanel() { return *sideViewPanel_; }
+        EffectsPanel& effectsPanel() { return *effectsPanel_; }
         // @reflect ignore=true
         XsheetPanel& xsheetPanel() { return *xsheetPanel_; }
         // @reflect ignore=true
@@ -498,6 +501,7 @@ namespace curvy {
         ActivityPanel* activityPanel_ = nullptr;
         PreviewPanel* previewPanel_ = nullptr;
         SideViewPanel* sideViewPanel_ = nullptr;
+        EffectsPanel* effectsPanel_ = nullptr;
         XsheetPanel* xsheetPanel_ = nullptr;
         AnimLayersPanel* animLayersPanel_ = nullptr;
         AnimLayersCard* animLayersCard_ = nullptr;   // owned by the canvas
@@ -507,6 +511,7 @@ namespace curvy {
             bool collapsed = true;
             bool hidden = false;
             bool dockCollapsed = false;
+            float scroll = 0.0f;
         };
         std::optional<PreviewBefore> previewBefore_;
         // What the feature controllers refer to.
@@ -522,6 +527,7 @@ namespace curvy {
         RingsController* rings_ = nullptr;
         ArtboardsController* artboards_ = nullptr;
         CamerasController* cameras_ = nullptr;
+        EffectsController* effects_ = nullptr;
         ScrubsController* scrubs_ = nullptr;
         TopBarMiddleController* topBarMiddle_ = nullptr;
         RecentDocumentsController* recentDocuments_ = nullptr;

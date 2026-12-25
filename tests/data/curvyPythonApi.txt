@@ -379,6 +379,8 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | Not undoable.
   curvy.Document.horizon: property(get)
     | The horizon's y in points, or None while there is no vanishing point.
+  curvy.Document.image_display: property(get/set)
+    | The node whose picture Camera view, the Preview panel and new outputs take: the end of the chain of image nodes after the render node, or the render node itself. Set it to one of those, or None for the render node; one undo step.
   curvy.Document.import_file: instancemethod
     | import_file(*args, **kwargs) -> object
     | 

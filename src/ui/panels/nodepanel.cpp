@@ -482,7 +482,7 @@ namespace curvy {
             renderRow_->setVisible(rendersToDisk());
             layoutContent();
         }
-        const bool displayed = have && node.scope == 0 && graph().network().displayNode() == node.id;
+        const bool displayed = have && node.scope == 0 && (graph().network().displayNode() == node.id || graph().network().imageDisplayNode() == node.id);
         flag("graphDisplayButton", displayed ? "Displayed" : "Display");
         flag("graphBypassButton", shown != nullptr && shown->bypassed() ? "Enable" : "Bypass");
         flag("graphFreezeButton", shown != nullptr && shown->frozen() ? "Unfreeze" : "Freeze");

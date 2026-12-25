@@ -27,18 +27,8 @@ class SideView(ArtboardsCase):
         self.run_line("curvy.commands.run('panels.sideView')")
         self.app.wait_until(lambda: self.app.find("sideDepths").visible and self.app.find("sideDepths").h > 100, "the Side view panel")
         self.app.wait_idle()
-        self.scroll_to("sideDepth0")
-
-    def scroll_to(self, name):
-        """The panel is the last in the right dock, below its end (as low as the canvas's) until the wheel scrolls the dock."""
-        canvas = self.app.find("canvas")
-        for _ in range(20):
-            view = self.app.find(name)
-            if view.y + view.h <= canvas.y + canvas.h:
-                return
-            self.app.wheel((canvas.x + canvas.w + 120, canvas.y + canvas.h // 2), -1)
-            self.app.wait_idle()
-        self.fail("could not scroll the dock to " + name)
+        last, canvas = self.app.find("sideDepth0"), self.app.find("canvas")
+        self.assertLessEqual(last.y + last.h, canvas.y + canvas.h, "the dock scrolls to a panel it shows, the last one too")
 
     def depth(self):
         return float(self.read("near.depth"))

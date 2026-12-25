@@ -127,6 +127,17 @@ TEST(ScriptModule, artboards) {
     EXPECT_EQ(result.output, "1\nthe artboard no longer exists\na document keeps at least one artboard\nthe new order must name every artboard once\nblank\n");
 }
 
+TEST(ScriptModule, imageDisplayIsTheEndOfTheEffects) {
+    curvy::SketchDocument document;
+    document.newBlank("Script", 100.0f, 100.0f);
+    const curvy::NodeRef grade = document.addImageEffect("curvyGrade");
+    const auto result = runOn(document, "a = doc.image_display\nprint(a.type_name())\ndoc.image_display = None\nprint(doc.image_display.type_name())\n"
+                                        "doc.image_display = a\nprint(doc.image_display.id == a.id)");
+    ASSERT_TRUE(result.ok) << result.output;
+    EXPECT_NE(result.output.find("curvyGrade\ncurvyRender\nTrue"), std::string::npos) << result.output;
+    EXPECT_EQ(document.imageDisplay(), grade);
+}
+
 TEST(ScriptModule, cameras) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

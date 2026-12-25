@@ -811,11 +811,29 @@ namespace curvy {
         // ---- Render output ----
         // The image output node (jitnodes imageOut) that a render to disk writes, Houdini style: the render node says how the page is drawn
         // (its outputScale is the resolution), the output node where the frames go, in which format and which frames. outputNode is the first
-        // one at the root wired from the render node; invalid when there is none.
+        // one at the root wired from the end of the image chain, else from a node before it; invalid when there is none.
         NodeRef outputNode() const;
-        // outputNode, or a new one wired from the render node with `path` and the frame range as its frames, as one undo step. Throws
+        // outputNode, or a new one wired from the image display node with `path` and the frame range as its frames, as one undo step. Throws
         // std::runtime_error when the document has no render node.
         NodeRef ensureOutputNode(const std::string& path);
+
+        // ---- Image effects (EX-27, docs/image-effects-plan.md) ----
+        // The picture goes from the render node through image nodes to the image display node (jitnodes Network::imageDisplayNode, tagged
+        // document:image). All of it is graph: these read the wires and edit nodes and wires, so an edit in the graph view shows here too.
+        // Each edit is one undo step and throws std::runtime_error when refused.
+        // The image nodes in the order the picture goes through them.
+        std::vector<NodeRef> imageEffects() const;
+        // False when the wires do not lead from the render node to the image display node.
+        bool imageEffectsJoined() const;
+        // The node whose picture Camera view and the Preview panel show; the render node when none was set, invalid without one.
+        NodeRef imageDisplay() const;
+        // The render node (or an invalid ref) or an image node of the document's own graph.
+        void setImageDisplay(const NodeRef& node);
+        // Adds an effect (a type of effectTypes()) at the end; in an empty document it makes the render node too. The image outputs wired to the old end follow it.
+        NodeRef addImageEffect(const std::string& type);
+        // Deletes it and joins its neighbours, as deleting it in the graph view does.
+        void removeImageEffect(const NodeRef& effect);
+        void moveImageEffect(const NodeRef& effect, std::size_t index);
 
         // A layer or group whose structure is not what the document expects (a missing or doubled merge, a merge that is not shown), found
         // when a file loads. Loading changes nothing: the user decides whether to repair, because the odd structure may be deliberate.
@@ -858,6 +876,7 @@ namespace curvy {
         std::string defaultNodeName(std::uint32_t scope, const std::string& type) const override;
         // The tags that mark layers, groups and the document's own nodes cannot be added to or taken off a node: the document finds them by tag.
         std::string refuseTagEdit(const NodeRef& node, const std::vector<std::string>& tags) const override;
+        void mendBeforeRemoval(const NodeRef& node) override;
         // The .curvy file (docs/native-format.md): meta, then the page setup and other non-node information, the optional view, then the node graph.
         bool readFromFile(const std::string& path) override;
         bool writeToFile(const std::string& path) override;
@@ -1009,6 +1028,7 @@ namespace curvy {
         void addPage(const BLRect& rect, const newui::Color& color, const std::string& description);
         mutable jitnodes::NodeId activeArtboard_ = jitnodes::invalidNodeId;   // activeArtboard() picks the first when it is gone
         void requireCamera(const NodeRef& node) const;
+        void requireImageEffect(const NodeRef& node) const;
         // The changed values, with no undo step or event.
         void writeCameraFraming(const NodeRef& node, const BLPoint& centre, double zoom, double rotation);
         // Tells the render nodes the active artboard and camera.

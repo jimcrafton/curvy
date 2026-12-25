@@ -108,6 +108,9 @@ add_library(curvy_core STATIC
     src/document/floatsession.cpp
     src/document/depthplanes.cpp
     src/document/camerapicture.cpp
+    src/document/effectnodes.cpp
+    src/document/imagechain.cpp
+    src/document/sketcheffects.cpp
     src/document/artboardsession.cpp
     src/ui/workspace/radialmenu.cpp
     src/ui/workspace/workspacemodel.cpp
@@ -125,6 +128,7 @@ add_library(curvy_core STATIC
     src/document/timelinerows.cpp
     src/ui/panels/previewpanel.cpp
     src/ui/panels/sideviewpanel.cpp
+    src/ui/panels/effectspanel.cpp
     src/ui/timeline/xsheetpanel.cpp
     src/ui/timeline/animlayerlist.cpp
     src/ui/timeline/animlayerspanel.cpp
@@ -144,6 +148,7 @@ add_library(curvy_core STATIC
     src/ui/workspace/ringscontroller.cpp
     src/ui/workspace/artboardscontroller.cpp
     src/ui/workspace/camerascontroller.cpp
+    src/ui/workspace/effectscontroller.cpp
     src/ui/workspace/scrubscontroller.cpp
     src/ui/workspace/topbarmiddlecontroller.cpp
     src/ui/workspace/topbarmiddle.cpp

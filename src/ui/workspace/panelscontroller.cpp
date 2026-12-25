@@ -93,6 +93,18 @@ namespace curvy {
                 layout_.move(state.id, DockLayout::kEnd);   // in the saved order, one after another
             }
         }
+        // The panels added to the table since the layout was saved go after the saved ones.
+        const auto lastSaved = std::find_if(specs_.rbegin(), specs_.rend(), [this](const PanelSpec& spec) {
+            return std::any_of(settings_.panels.begin(), settings_.panels.end(), [&spec](const Settings::PanelState& state) { return state.id == spec.id; });
+        });
+        if (lastSaved == specs_.rend()) {
+            return;
+        }
+        for (auto spec = lastSaved.base(); spec != specs_.end(); ++spec) {
+            if (layout_.find(spec->id)->canTearOff) {
+                layout_.move(spec->id, DockLayout::kEnd);
+            }
+        }
     }
 
     void PanelsController::capture() {
@@ -425,6 +437,16 @@ namespace curvy {
                     spec.panel->setCollapsed(false);
                 }
             }
+            scrollToPanel(id);
+        }
+    }
+
+    void PanelsController::scrollToPanel(const std::string& id) {
+        const PanelInfo* info = layout_.find(id);
+        PanelDock* dock = info == nullptr || info->floating ? nullptr : dockFor(info->side);
+        if (dock != nullptr) {
+            frame_.rootView().updateLayout();
+            dock->scrollToPanel(id);
         }
     }
 

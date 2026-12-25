@@ -220,6 +220,11 @@ namespace curvy {
             if (!picture.is_empty()) {
                 ctx.blit_image(BLPoint(page.x, page.y), picture);
             }
+        } else if (renderer != nullptr && !document_.imageEffects().empty() && document_.imageEffectsJoined()) {
+            const BLImage& picture = cameraPicture_.page(document_, s);
+            if (!picture.is_empty()) {
+                ctx.blit_image(BLPoint(page.x, page.y), picture);
+            }
         } else if (renderer != nullptr) {
             const Size size(client.width(), client.height());
             const BLPoint local(o.x - double(client.left()), o.y - double(client.top()));

@@ -50,6 +50,10 @@ namespace curvy {
         float contentHeight() const { return contentHeight_; }
         // `notches` as the wheel reports them (positive = away from the user = content moves down). Returns whether the dock scrolled.
         bool scrollBy(float notches);
+        // Clamped to what there is to scroll. scrollToPanel scrolls no farther than it takes to see the whole panel, or its title and what
+        // fits below it when the panel is taller than the dock; nothing for one that is not shown in this dock.
+        void scrollTo(float offset);
+        void scrollToPanel(const std::string& id);
         bool positionHintShowing() const { return hint_->isVisible(); }
 
         // A floating panel's window is being dragged: when the pointer is over this dock, outlines it and shows the line where the panel would land.

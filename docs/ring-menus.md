@@ -150,7 +150,7 @@ Opened by the context `graphEmpty`. Hub: "Browse..." -> `graph.browseNodes`.
 | 6 | Simulate | M | `ring.nodes.simulate` |  |
 | 7 | Attributes | A | `ring.nodes.attributes` |  |
 | 8 | Utility | U | `ring.nodes.utility` |  |
-| 9 | Files | F | `ring.nodes.files` |  |
+| 9 | Image | I | `ring.nodes.image` |  |
 | 10 | Audio | O | `ring.nodes.audio` |  |
 | 11 | Assets | K | `ring.nodes.assets` |  |
 
@@ -285,19 +285,21 @@ Opened from `ring.nodes`, slot 8 (Utility). Hub: "Back" -> `ring.nodes`. Opens w
 | 3 | Null | N | `node.add.null` |  |
 | 4 | Subnet | B | `node.add.subnet` |  |
 | 5 | Render | R | `node.add.render` |  |
-| 6 | Curvy render | C | `node.add.curvyRender` |  |
-| 7 | Image out | I | `node.add.imageOut` |  |
+| 6 | Stored geometry | G | `node.add.geometry` |  |
+| 7 | Read file | F | `node.add.fileRead` |  |
+| 8 | File cache | C | `node.add.fileCache` |  |
+| 9 | File trail | T | `node.add.fileTrail` |  |
 
-### Files (`ring.nodes.files`)
+### Image (`ring.nodes.image`)
 
-Opened from `ring.nodes`, slot 9 (Files). Hub: "Back" -> `ring.nodes`. Opens where the ring that opened it opened.
+Opened from `ring.nodes`, slot 9 (Image). Hub: "Back" -> `ring.nodes`. Opens where the ring that opened it opened.
 
 | # | Slot | Key | Command | Option box |
 |---|---|---|---|---|
-| 0 | Stored geometry | G | `node.add.geometry` |  |
-| 1 | Read file | R | `node.add.fileRead` |  |
-| 2 | File cache | C | `node.add.fileCache` |  |
-| 3 | File trail | T | `node.add.fileTrail` |  |
+| 0 | Colour grade | G | `node.add.curvyGrade` |  |
+| 1 | Vignette | V | `node.add.curvyVignette` |  |
+| 2 | Curvy render | C | `node.add.curvyRender` |  |
+| 3 | Image out | O | `node.add.imageOut` |  |
 
 ### Audio (`ring.nodes.audio`)
 

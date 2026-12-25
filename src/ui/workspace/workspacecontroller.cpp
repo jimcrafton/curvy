@@ -3,6 +3,7 @@
 #include "curvy/ui/workspace/aboutcard.h"
 #include "curvy/ui/workspace/artboardscontroller.h"
 #include "curvy/ui/workspace/camerascontroller.h"
+#include "curvy/ui/workspace/effectscontroller.h"
 #include "curvy/ui/swatches/colorcontroller.h"
 #include "curvy/ui/tools/toolbox.h"
 #include "curvy/ui/widgets/placeholder.h"
@@ -33,6 +34,7 @@
 #include "curvy/ui/timeline/timelinecontroller.h"
 #include "curvy/ui/timeline/timelinepanel.h"
 #include "curvy/ui/panels/previewpanel.h"
+#include "curvy/ui/panels/effectspanel.h"
 #include "curvy/ui/panels/sideviewpanel.h"
 #include "curvy/ui/timeline/xsheetpanel.h"
 #include "curvy/ui/timeline/animlayerscontroller.h"
@@ -130,6 +132,7 @@ namespace curvy {
         xsheetPanel_ = makePanel<XsheetPanel>();
         animLayersPanel_ = makePanel<AnimLayersPanel>(document_);
         sideViewPanel_ = makePanel<SideViewPanel>(document_, graphView_->selectionModel());
+        effectsPanel_ = makePanel<EffectsPanel>(document_, graphView_->selectionModel());
         auto* bottom = dynamic_cast<SubView*>(frame_.rootView().findView("bottomAreaBody"));
         if (bottom == nullptr) {
             throw std::runtime_error("WorkspaceController: the window has no view named \"bottomAreaBody\"");
@@ -167,6 +170,7 @@ namespace curvy {
         xsheetPanel_ = nullptr;
         animLayersPanel_ = nullptr;
         sideViewPanel_ = nullptr;
+        effectsPanel_ = nullptr;
         animLayersCard_ = nullptr;
         timeline_ = nullptr;
         animLayers_ = nullptr;
@@ -177,6 +181,7 @@ namespace curvy {
         input_ = nullptr;
         artboards_ = nullptr;
         cameras_ = nullptr;
+        effects_ = nullptr;
         rings_ = nullptr;
         panels_ = nullptr;
         activity_ = nullptr;
@@ -301,6 +306,7 @@ namespace curvy {
         });
         listen(artboards_->onFocusReleased, [this]() { focusSurface(); });
         cameras_ = frame_.rootView().createOwned<CamerasController>(*context_, graphView_->selectionModel(), *commands_, *panels_, *sideViewPanel_);
+        effects_ = frame_.rootView().createOwned<EffectsController>(*context_, *commands_, *panels_, *effectsPanel_);
     }
 
     void WorkspaceController::focusSurface() {
@@ -327,6 +333,7 @@ namespace curvy {
         listen(documentsController_->onPageChanged, [this]() {
             documentPanel_->refresh();
             cameras_->documentShown();
+            effects_->documentShown();
             if (swatches_) {
                 swatches_->tab().setDocumentOpen(true);   // New, Open and Setup change the palettes without telling the tab
             }
@@ -498,12 +505,13 @@ namespace curvy {
                 if (previewPanel_ != nullptr && panels_ != nullptr && !previewBefore_) {
                     const PanelInfo* info = panels_->layout().find("preview");
                     previewBefore_ = PreviewBefore{previewPanel_->collapsed(), info != nullptr && info->userHidden,
-                                                   panels_->dockCollapsed(DockSide::Right)};
+                                                   panels_->dockCollapsed(DockSide::Right), panels_->rightDock().scrollOffset()};
                     showDockPanel(previewPanel_);
                 }
             } else if (previewBefore_ && previewPanel_ != nullptr && panels_ != nullptr) {
                 previewPanel_->setCollapsed(previewBefore_->collapsed);
                 panels_->layout().setUserHidden("preview", previewBefore_->hidden);
+                panels_->rightDock().scrollTo(previewBefore_->scroll);
                 if (previewBefore_->dockCollapsed) {
                     panels_->setDockCollapsed(DockSide::Right, true);
                 }
@@ -574,6 +582,8 @@ namespace curvy {
         // EX-26, last for the same reason; CamerasController shows it while the document has a camera.
         panels_->add({"sideView", "Side view", DockSide::Right, true, sideViewPanel_});
         panels_->layout().setContextVisible("sideView", false);
+        // EX-27, last for the same reason.
+        panels_->add({"effects", "Effects", DockSide::Right, true, effectsPanel_});
     }
 
     void WorkspaceController::createPanels() {
@@ -863,6 +873,7 @@ namespace curvy {
                 commands_->menuEntry("view.timeline", "Timeline"), line, commands_->menuEntry("view.fitPage", "Fit artboard"),
                 commands_->menuEntry("view.fitAll", "Fit all artboards"), commands_->menuEntry("view.nextArtboard", "Next artboard"),
                 commands_->menuEntry("view.previousArtboard", "Previous artboard"), line, commands_->menuEntry("camera.view", "Camera view"),
+                commands_->menuEntry("view.cameraEffects", "Effects in Camera view"),
                 commands_->menuEntry("camera.parallax", "Show parallax"),
                 commands_->menuEntry("camera.add", "New camera")};
     }
@@ -1064,6 +1075,7 @@ namespace curvy {
         registerFitCommands();
         artboards_->registerCommands();
         cameras_->registerCommands();
+        effects_->registerCommands();
         commands_->add(*this, "view.toolbar", "Show / hide the left dock", "View", [this] { panels_->toggle(DockSide::Left); }).checked = [this] {
             return panels_ != nullptr && !panels_->dockCollapsed(DockSide::Left);
         };
@@ -1220,12 +1232,16 @@ namespace curvy {
         ensureDockShown(DockSide::Right);
         panels_->layout().setUserHidden(panel->id(), false);
         panel->setCollapsed(false);
+        panels_->scrollToPanel(panel->id());
     }
 
     void WorkspaceController::showSelectPanel() {
         ensureDockShown(DockSide::Right);
         selectPanel_->setCollapsed(false);
         selectPanel_->refresh();
+        if (panels_) {
+            panels_->scrollToPanel(selectPanel_->id());
+        }
         model_->say("Select by: choose a property, then a value");
     }
 

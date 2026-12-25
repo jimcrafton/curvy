@@ -1,5 +1,6 @@
 #include "curvy/document/sketchdocument.h"
 
+#include "curvy/document/imagechain.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/rendernode.h"
 
@@ -95,7 +96,7 @@ namespace curvy {
     }
 
     std::string SketchDocument::refuseTagEdit(const NodeRef& ref, const std::vector<std::string>& tags) const {
-        const std::set<std::string> reserved = {objectMergeTag, layerTag, groupTag, shapeTag, rootMergeTag, rootRenderTag};
+        const std::set<std::string> reserved = {objectMergeTag, layerTag, groupTag, shapeTag, rootMergeTag, rootRenderTag, imageDisplayTag};
         const auto reservedOf = [&](const std::vector<std::string>& all) {
             std::set<std::string> found;
             for (const std::string& tag : all) {
@@ -106,7 +107,7 @@ namespace curvy {
             return found;
         };
         return reservedOf(node(ref).tags()) == reservedOf(tags)
-            ? std::string() : "the tags layer, group, shape, object:merge, document:merge and document:render mark what the document relies on";
+            ? std::string() : "the tags layer, group, shape, object:merge, document:merge, document:render and document:image mark what the document relies on";
     }
 
     void SketchDocument::setNodeBypassed(const NodeRef& ref, bool bypassed) {
@@ -140,6 +141,10 @@ namespace curvy {
         }
         if (ref.scope != 0 && objecttree::asShapeObject(node(parentOfScope(ref.scope))) == nullptr) {
             throw std::runtime_error("the display node of a layer or group is its merge; only the document's graph and a shape object can show another node");
+        }
+        if (const jitnodes::Node& shown = node(ref); shown.outputType() == jitnodes::PortType::image && dynamic_cast<const jitnodes::RendererNode*>(&shown) == nullptr) {
+            setImageDisplay(ref);
+            return;
         }
         const jitnodes::GraphSnapshot before = snapshotGraph();
         networkOf(ref.scope).setDisplayNode(ref.id);

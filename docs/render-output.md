@@ -29,7 +29,8 @@ EXR files are written with tinyexr, vendored in jitnodes (`3rdparty/jitnodes/3rd
   finished before it stay.
 - `curvy::RenderJob` (`include/curvy/document/renderjob.h`) copies the document's graph in its constructor (on the UI thread: loading registers the
   asset definitions the graph embeds) and runs `renderRange` on the copy, so the document and its playhead are never touched.
-- `SketchDocument::outputNode()` finds the first `imageOut` at the root wired from the render node; `ensureOutputNode(path)` makes one in one
+- `SketchDocument::outputNode()` finds the first `imageOut` at the root wired from the end of the image effects (`docs/image-effects-plan.md`),
+  else from a node before it back to the render node; `ensureOutputNode(path)` makes one in one
   undo step.
 - `file.renderOutput` (File, Export ring R; `DocumentsController::renderOutput`) queues the render on the workspace's `TaskCenter`
   (`docs/task-center.md`): the document stays free for edits, open and save meanwhile; a second render waits for the first. The outcome

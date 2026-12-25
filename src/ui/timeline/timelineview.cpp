@@ -66,6 +66,9 @@ namespace curvy {
         camera_ = find<Button>(*content_, "timelineCamera");
         camera_->setToggleButton(true);
         camera_->setVisible(false);
+        effects_ = find<Button>(*content_, "timelineEffects");
+        effects_->setToggleButton(true);
+        effects_->setVisible(false);
         field_ = find<TextField>(*content_, "timelineFrame");
         range_ = find<Label>(*content_, "timelineRange");
         loop_->setToggleButton(true);
@@ -159,7 +162,8 @@ namespace curvy {
                                        Binding{"timelineLast", Action::Last}, Binding{"timelineLoop", Action::Loop},
                                        Binding{"timelineKey", Action::Key}, Binding{"timelineAutoKey", Action::AutoKey},
                                        Binding{"timelineNormalise", Action::Normalise}, Binding{"timelineFit", Action::Fit},
-                                       Binding{"timelineLayer", Action::ChooseLayer}, Binding{"timelineCamera", Action::CameraView}}) {
+                                       Binding{"timelineLayer", Action::ChooseLayer}, Binding{"timelineCamera", Action::CameraView},
+                                       Binding{"timelineEffects", Action::Effects}}) {
             connect(find<Button>(*content_,binding.button)->onClick, [this, action = binding.action](Control&) {
                 onAction(*this, action);
                 show(state_);   // a toggle button flips itself on the click; the state says what it is
@@ -215,11 +219,14 @@ namespace curvy {
         const bool cameraShown = state.documentOpen && state.hasCamera;
         if (camera_->isVisible() != cameraShown) {
             camera_->setVisible(cameraShown);
+            effects_->setVisible(cameraShown);
             camera_->parent()->updateLayout();
         }
         for (Control* control : barControls_) {
             control->setEnabled(state.documentOpen);
         }
+        effects_->setChecked(state.effects);
+        effects_->setEnabled(state.documentOpen && state.cameraView);
         const std::wstring text = utf8ToWide(std::to_string(state.frame));
         if (field_->text() != text) {
             field_->setText(text);

@@ -87,6 +87,12 @@ namespace curvy {
         // Camera view: the active camera's picture fitted into the view, with nothing over it, in place of the document. It shows while it is
         // asked for and the document has a camera.
         void setCameraView(bool shown);
+        // Whether Camera view sends the picture through the document's image effects; on by default, not saved. The normal view never does.
+        void setEffectsShown(bool shown);
+        bool effectsShown() const { return effectsShown_; }
+        // Camera view draws a picture with effects at half size (while the time moves).
+        void setEffectsDraft(bool draft);
+        bool effectsDraft() const { return effectsDraft_; }
         bool cameraViewAsked() const { return cameraView_; }
         bool isCameraView() const { return cameraView_ && document_ != nullptr && document_->activeCamera().valid(); }
         // Where the picture goes, in whole view pixels.
@@ -145,6 +151,8 @@ namespace curvy {
         ViewChangedDelegate onZoomChanged;
         // Fired when Camera view is asked for or left.
         ViewChangedDelegate onCameraViewChanged;
+        // Fired when the effects are shown or hidden in Camera view.
+        ViewChangedDelegate onEffectsShownChanged;
         // Fired when the parallax is asked for or turned off.
         ViewChangedDelegate onParallaxChanged;
 
@@ -215,6 +223,8 @@ namespace curvy {
         RulerView* leftRuler_ = nullptr;
         bool rulersVisible_ = false;
         bool cameraView_ = false;
+        bool effectsShown_ = true;
+        bool effectsDraft_ = false;
         CameraPicture cameraPicture_;
         bool parallax_ = false;
         // The last shownArtwork() of the parallax and what it was made from.

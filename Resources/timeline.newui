@@ -462,6 +462,20 @@
                 type: "ThemedButtonStyle",
                 font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
               }
+            },
+            {
+              type: "Button",
+              text: "Effects",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 1409, y: 4 },
+                size: { type: "Size", width: 70, height: 26 }
+              },
+              name: "timelineEffects",
+              style: {
+                type: "ThemedButtonStyle",
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              }
             }
           ]
         },

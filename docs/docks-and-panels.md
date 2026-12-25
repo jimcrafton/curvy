@@ -24,6 +24,14 @@ without being a view or a controller and kept a `Connections` member; `PanelsMen
   changed elsewhere; saves nothing), `ensureShown`, `toggle` (also says "Left area hidden" in the status), `setRightDockWidened`, `dockSplitter`,
   `dockArea`.
 
+## Scrolling to a panel
+
+A panel that is shown is also scrolled into view (WR-38): from the Panels menu or its `panels.<id>` command (`togglePanel`), and from
+`WorkspaceController::showDockPanel` / `showSelectPanel`. `PanelsController::scrollToPanel` lays the window out first, since the dock may
+have just opened and the panel just expanded; `PanelDock::scrollToPanel` then scrolls no farther than it takes to see the whole panel, or
+from its title when it is taller than the dock. The timeline's full view shows the Preview panel this way and puts the dock's scroll back when
+it ends.
+
 ## Floating windows
 
 One `PanelFrame` (a `ToolFrame`) for every panel `DockLayout` says is floating, made on its first tear-off and owned by the controller.
@@ -42,7 +50,7 @@ Menus are built as `PanelMenuEntry` lists and shown with `presentMenu`, which is
 popup that blocks until the user picks) unless a test replaces it.
 
 - The top bar's Panels button (`WorkspaceController::panelsMenuEntries`, shell plan S1): every panel with a tick on the shown ones, each line
-  the panel's `panels.<id>` command (`togglePanel`: a panel shown from it is expanded, and a docked one opens the dock), the one command per
+  the panel's `panels.<id>` command (`togglePanel`: a panel shown from it is expanded, and a docked one opens the dock and is scrolled into view), the one command per
   panel (the Scripts menu's Console and Script editor run the same `panels.pyconsole` / `panels.pyeditor`; the timeline's side panel is
   titled "Frame range", so "Timeline" is only the View menu's bottom timeline); then Show / Hide panel dock
   (`view.properties`) and Reset panel layout (`panels.resetLayout`, `resetLayout()`: docked in the table's order, shown, collapsed as its row
@@ -53,3 +61,4 @@ popup that blocks until the user picks) unless a test replaces it.
 
 `restore()` applies `Settings::panels` (order, hidden, collapsed, floating position, a height the user dragged); from then on every
 layout change is captured back (`capture()`) and reported through `onSettingsChanged`.
+Panels added to the table since the layout was saved (those after the last saved one in the table) go after the saved ones.

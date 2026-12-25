@@ -930,7 +930,7 @@ namespace curvy {
 
         ctx.set_fill_style(BLRgba32(Theme::argb(isSubnet ? theme.slot : theme.bgSurface, alpha)));
         ctx.fill_round_rect(BLRoundRect(topLeft.x, topLeft.y, w, h, 5.0 * zoom_));
-        const bool isDisplay = network.displayNode() == box.id;
+        const bool isDisplay = network.displayNode() == box.id || network.imageDisplayNode() == box.id;
         ctx.set_stroke_style(BLRgba32(Theme::argb(isSelected || isDisplay ? theme.accent : theme.border, alpha)));
         ctx.set_stroke_width(isSelected ? 2.0 : 1.0);
         ctx.stroke_round_rect(BLRoundRect(topLeft.x, topLeft.y, w, h, 5.0 * zoom_));

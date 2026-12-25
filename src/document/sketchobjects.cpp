@@ -2,6 +2,7 @@
 
 #include "curvy/document/appearancenode.h"
 #include "curvy/document/dimensions.h"
+#include "curvy/document/imagechain.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/pagecopy.h"
 #include "curvy/document/rendernode.h"
@@ -1692,19 +1693,23 @@ namespace curvy {
         }
         if (render != jitnodes::invalidNodeId) {
             network().setDisplayNode(render);
+            imagechain::setDisplay(network(), imagechain::displayOf(network()));
         }
         commitGraphEdit(before, "Add Render Node");
         return render;
     }
 
     NodeRef SketchDocument::outputNode() const {
-        const NodeId render = objecttree::rootRenderOf(network());
-        if (render == jitnodes::invalidNodeId) {
-            return NodeRef();
+        const ImageChain chain = imagechain::of(network());
+        std::vector<NodeId> sources(chain.effects.rbegin(), chain.effects.rend());
+        if (chain.render != jitnodes::invalidNodeId) {
+            sources.push_back(chain.render);
         }
-        for (const NodeId id : network().consumersOf(render)) {
-            if (network().node(id).typeName() == imageOutNodeType && network().inputOf(id, 0) == render) {
-                return NodeRef(id);
+        for (const NodeId source : sources) {
+            for (const NodeId id : network().consumersOf(source)) {
+                if (network().node(id).typeName() == imageOutNodeType && network().inputOf(id, 0) == source) {
+                    return NodeRef(id);
+                }
             }
         }
         return NodeRef();
@@ -1730,7 +1735,7 @@ namespace curvy {
         if (renderer.hasPosition()) {
             node.setPosition(renderer.posX(), renderer.posY() + 120.0f);
         }
-        net.connect(render, id);
+        net.connect(imagechain::displayOf(net), id);
         commitGraphEdit(before, "Add Image Output");
         return NodeRef(id);
     }

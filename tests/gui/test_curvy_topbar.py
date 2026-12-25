@@ -51,7 +51,7 @@ class TopBar(KeyboardCase):
         self.under()
         self.escape_closes_the_menu()
         self.assertEqual(["Draw workspace", "Animate workspace", "Toolbox", "Graph", "Timeline", "Fit artboard", "Fit all artboards",
-                          "Next artboard", "Previous artboard", "Camera view", "Show parallax", "New camera"], list(lines))
+                          "Next artboard", "Previous artboard", "Camera view", "Effects in Camera view", "Show parallax", "New camera"], list(lines))
         self.assertFalse(lines["Graph"])
         self.toggle_graph()
         self.app.wait_until(self.graph_shown, "the graph to show")
@@ -71,6 +71,16 @@ class TopBar(KeyboardCase):
         self.assertFalse(self.lines("panelsButton")["Python Console"])
         self.choose_in_menu("Python Console")
         self.app.wait_until(lambda: self.in_dock("pyconsole"), "the console to come back")
+
+    def test_a_panel_shown_from_the_menu_is_scrolled_into_view(self):
+        self.choose_from("panelsButton", "Xsheet")
+        self.app.wait_until(lambda: not self.in_dock("xsheet"), "the Xsheet panel to go")
+        self.choose_from("panelsButton", "Xsheet")
+        self.app.wait_until(lambda: self.in_dock("xsheet"), "the Xsheet panel to come back")
+        self.app.wait_idle()
+        panel, dock = self.app.find("xsheet"), self.app.find("rightArea")
+        self.assertGreaterEqual(panel.y, dock.y)
+        self.assertLessEqual(panel.y + min(panel.h, dock.h - 40), dock.y + dock.h)
 
     def test_reset_panel_layout_brings_a_hidden_panel_back(self):
         self.choose_from("panelsButton", "Node")

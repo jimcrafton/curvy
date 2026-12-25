@@ -72,10 +72,10 @@ namespace curvy {
             }
         }
         std::size_t position = panels_.size();
-        if (!shownAt.empty()) {
+        if (!shownAt.empty() && index != kEnd) {
             position = index < shownAt.size() ? shownAt[index] : shownAt.back() + 1;
         } else {
-            // Nothing shown in this dock: go after the dock's last panel, so the order of the hidden ones is kept.
+            // After the dock's last panel, a hidden one too, so the order of the hidden ones is kept.
             for (std::size_t i = 0; i < panels_.size(); ++i) {
                 if (panels_[i].side == moved.side) {
                     position = i + 1;

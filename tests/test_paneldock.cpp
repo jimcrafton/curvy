@@ -26,6 +26,7 @@ namespace {
             layout().setUserHidden("xsheet", true);
             layout().setUserHidden("outline", true);
             layout().setUserHidden("animLayers", true);
+            layout().setUserHidden("effects", true);
             window().panels().setDockCollapsed(DockSide::Right, false);   // the dock must have a size for "outside it" to mean something
             frame_.rootView().updateLayout();
         }
@@ -371,4 +372,52 @@ TEST_F(PanelDockTest, ShrinkingThePanelsBringsTheScrollBack) {
     document.setBodyHeight(40.0f);
     dock().sync();
     EXPECT_FLOAT_EQ(0.0f, dock().scrollOffset());
+}
+
+TEST_F(PanelDockTest, AShownPanelIsScrolledIntoViewAndNoFarther) {
+    curvy::Panel& document = window().documentPanel();
+    document.restoreBodyHeight(dock().bounds().height() + 300.0f);
+    curvy::Panel& sample = addSample();
+    sample.restoreBodyHeight(100.0f);
+    dock().sync();
+    ASSERT_GT(sample.bounds().top(), dock().bounds().height());
+    window().showDockPanel(&sample);
+    EXPECT_NEAR(sample.bounds().bottom() + curvy::PanelDock::kSpacing, dock().bounds().height(), 0.01f);
+    const float there = dock().scrollOffset();
+    window().showDockPanel(&sample);
+    EXPECT_FLOAT_EQ(there, dock().scrollOffset()) << "in view already";
+    window().showDockPanel(&document);
+    EXPECT_NEAR(document.bounds().top(), curvy::PanelDock::kSpacing, 0.01f) << "taller than the dock: from its title";
+}
+
+TEST_F(PanelDockTest, ThePanelsCommandScrollsToThePanelItShows) {
+    window().documentPanel().restoreBodyHeight(dock().bounds().height() + 300.0f);
+    dock().sync();
+    window().panels().setDockCollapsed(DockSide::Right, true);
+    window().runCommand("panels.outline");
+    const curvy::Panel* outline = dock().panel("outline");
+    EXPECT_FALSE(window().panels().dockCollapsed(DockSide::Right));
+    EXPECT_GE(outline->bounds().top(), 0.0f);
+    EXPECT_LE(outline->bounds().bottom(), dock().bounds().height());
+    const float there = dock().scrollOffset();
+    EXPECT_GT(there, 0.0f);
+    window().runCommand("panels.outline");
+    EXPECT_LE(dock().scrollOffset(), there);
+    layout().tearOff("document", 300.0f, 300.0f);
+    dock().scrollToPanel("document");
+    dock().scrollToPanel("nothing");
+    EXPECT_FLOAT_EQ(0.0f, dock().scrollOffset());
+}
+
+TEST_F(PanelDockTest, TheTimelinesFullViewPutsTheScrollBack) {
+    window().newDocument("Full view", 100.0f, 100.0f);
+    window().documentPanel().restoreBodyHeight(dock().bounds().height() + 300.0f);
+    dock().sync();
+    dock().scrollBy(-2.0f);
+    const float before = dock().scrollOffset();
+    window().timeline().setFullView(true);
+    ASSERT_TRUE(window().timeline().isFullView());
+    EXPECT_GT(dock().scrollOffset(), before) << "the Preview panel is brought into view";
+    window().timeline().setFullView(false);
+    EXPECT_FLOAT_EQ(before, dock().scrollOffset());
 }

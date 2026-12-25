@@ -49,6 +49,9 @@ browser on that category.
 | O | Audio | samplePlayer, voices, adsr, biquad, fir, delay, fbSource, fbSink |
 | K | Assets | filled when the ring opens: recently used assets, then "More..." |
 
+Since EX-27 (2026-12-24) **Image** (I: curvyGrade, curvyVignette, curvyRender, imageOut) has the place of Files, whose four nodes are in
+Utility: a ring has twelve slots.
+
 Hidden (never offered): `subnet0`, `subnet2`, `subnet3`, `subnet4`, `subnetInput`, `proxyRender`, `curvyObject` (made by Group and the
 shape tools; Utility offers `subnet`). Labels in the rings and browser may be friendlier than type names ("Fill" for `curvyFill`):
 decide in GD-14.

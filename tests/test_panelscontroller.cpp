@@ -66,6 +66,17 @@ TEST_F(PanelStartupStateTest, theSavedStateWinsOverTheDefault) {
     EXPECT_TRUE(window().rightDock().panel("timeline")->collapsed()) << "not saved, so the default";
 }
 
+TEST_F(PanelStartupStateTest, panelsNewerThanTheSavedLayoutGoAfterTheSavedOnes) {
+    const std::vector<std::string> expected = {
+        "node", "transform", "toolOptions", "select", "assets", "document", "pyconsole", "pyeditor", "timeline", "activity", "preview", "xsheet",
+        "outline", "animLayers", "sideView", "effects"};
+    std::vector<std::string> ids;
+    for (const curvy::PanelInfo& info : window().panelLayout().panels()) {
+        ids.push_back(info.id);
+    }
+    EXPECT_EQ(ids, expected);
+}
+
 TEST_F(PanelTableTest, hasThePanelsInOrderWithTheirDefaults) {
     const std::vector<std::string> expected = {
         "document | Document",
@@ -82,7 +93,8 @@ TEST_F(PanelTableTest, hasThePanelsInOrderWithTheirDefaults) {
         "xsheet | Xsheet | collapsed",
         "outline | Outline",
         "animLayers | Anim Layers | collapsed",
-        "sideView | Side view | collapsed"};
+        "sideView | Side view | collapsed",
+        "effects | Effects | collapsed"};
     EXPECT_EQ(lines(), expected);
     for (const curvy::PanelInfo& info : window().panelLayout().panels()) {
         EXPECT_EQ(info.side, curvy::DockSide::Right) << info.id;
@@ -124,6 +136,7 @@ TEST_F(PanelTableTest, savesEveryPanelAsTheUserLeftIt) {
         "xsheet collapsed",
         "outline",
         "animLayers collapsed",
-        "sideView collapsed"};
+        "sideView collapsed",
+        "effects collapsed"};
     EXPECT_EQ(saved(), expected);
 }
