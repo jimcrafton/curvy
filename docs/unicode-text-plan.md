@@ -1,6 +1,6 @@
 # Unicode text plan (TX-05 to TX-09)
 
-Status: **decided 2026-12-25** (section 6, all as recommended); **TX-05 built 2026-12-25**, next TX-07. Written against curvy `v2` at `d1bc7d0`, newui `20eebf9`. A
+Status: **decided 2026-12-25** (section 6, all as recommended); **TX-05 and TX-07 built 2026-12-25**, next TX-06. Written against curvy `v2` at `d1bc7d0`, newui `20eebf9`. A
 working brief for Claude. **The owner makes all commits: Claude never commits or pushes.** One step per session. Most of the work is in
 **newui** (commit and push newui first, then curvy's submodule pointer).
 
@@ -110,6 +110,18 @@ Strings themselves are already fine: newui and curvy keep UTF-8 `std::string`, t
   they are right; any place that converts with `CP_ACP` by hand changes to UTF-8.
 - Tests: open, save, autosave, import and export a document named `日本 Ω.curvy` in a folder named `Ж`; the CLI renders it; recent files
   show its name.
+
+**As built (2026-12-25).**
+
+- The manifest is `cmake/utf8CodePage.manifest` in newui, an interface source of the `newui` target: every executable that links newui gets
+  it (curvy, curvyCli, curvyTests, newui_tests, the demos and the examples), merged with the Common-Controls one. An app does not add it itself.
+- The audit found no conversion with `CP_ACP` left (TX-05 took the last). The narrow openings that were wrong before and are right now:
+  jitnodes' files (`fopen` for PNG, streams for EXR, `.geo` and assets, `path::string()`), `main`'s arguments (`--open`, `--run`,
+  `--settings`), and the script panel's open, save and file names. `u8path` / `u8string` calls stay: they are right with either code page.
+- curvyCli's `wmain` and its conversion are gone: a plain `main`, as in curvy.
+- When `GetACP()` is not 65001, curvy logs a warning at start (source "startup").
+- Python's `open()` without an `encoding` is UTF-8 in curvy's scripts now.
+- jitnodesTests and jitnodesStress do not link newui and have no manifest; their file names are ASCII.
 
 ### TX-08 Font fallback for Blend2D text (newui)
 

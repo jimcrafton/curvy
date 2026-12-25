@@ -360,6 +360,9 @@ export to scripts therefore means porting the exporters to read the v2 graph doc
 - Sample: `Resources/samples/scripts/fileRoundTrip.py`. Tests: `ScriptModule.*` (save, Save As, open, refusals, failures, stale objects, the hook) and
   `tests/gui/test_curvy_pyfiles.py`.
 
+The process code page is UTF-8, so Python's `open(path)` with no `encoding` reads and writes UTF-8 text (it was the Windows code page
+before TX-07); a script that needs another encoding names it.
+
 ## Running a script from the command line
 
 `curvy.exe --run script.py [--exit-after-run] [-- arg ...]` (main.cpp, `ScriptingController::runFile` through

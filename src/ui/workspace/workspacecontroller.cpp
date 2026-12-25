@@ -1205,6 +1205,10 @@ namespace curvy {
         commands_->add(*this, "trace.placeImage", "Place a reference image", "Trace", [this] { placeTraceImage(); });
         input_->registerSnapCommands();
 
+        if (::GetACP() != CP_UTF8) {
+            activity_->log().warning("startup", "This Windows cannot use UTF-8 file names here (it needs Windows 10 1903 or later): files whose "
+                                                "names have characters outside its own code page may not open or save");
+        }
         graph_->registerNodeCommands(*commands_);
         graph_->loadNodeCatalogue(*commands_, activity_->log());
         graph_->registerAddNodeCommands(*commands_);
