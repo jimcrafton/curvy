@@ -101,7 +101,7 @@ writers and the views. Stages 2 to 5 never call Blend2D.
 - Stages (2a): `ImageNode::apply` makes the render linear float (2) and runs the node (4); `CameraPicture` makes 8-bit sRGB with a light
   dither for Camera view and the Preview panel (5, `FloatImage::toArgb8Dithered`). Stages 2 to 5 do not call Blend2D; the views paint the
   finished bytes. When no effect changes the picture it stays the renderer's 8-bit one, without a trip through float. PNG files are
-  clamped and converted without the dither so far.
+  dithered too since EX-29.
 - Camera view draws at half size while the time moves and in full 0.2 s after it stops.
 - Lift, gamma and gain are colours where 0.5 changes nothing (up to 0.1 for lift, one stop for gamma and gain).
 - **Image** has the place of Files in the Add node ring (twelve slots at most); the file nodes went to Utility.
@@ -116,6 +116,26 @@ writers and the views. Stages 2 to 5 never call Blend2D.
 - Light above white comes from layer brightness (EX-30), lights (EX-32) and the float renderer (EX-34). For artwork without any of
   those, **highlight boost** on the render node (threshold and gain: colour above the threshold is raised when the picture becomes
   float, as After Effects' Lens Blur does with its specular settings), off by default. Decision 2.
+
+**As built (2026-12-24):**
+
+- jitnodes `geo/imageFilters.h` (for EX-30 and EX-31 too): `blur` (three box passes each way with fractional ends, so the variance is exactly
+  sigma squared at any size and cost does not grow with it; the peak is an eighth below a true Gaussian's), `halved`, `doubled`,
+  `addWeighted`. `ImageCook` has the frame rate and `frame()`.
+- **Bloom**: five blurs, each half as wide as the one before, added with equal weight; the wide ones run on halved pictures. `radius` is a
+  fraction of the height (the widest blur's sigma is half of it). `threshold` and `knee` are in linear light, on the brightest channel. Over a
+  see-through part the glow brings its own alpha.
+- **Chromatic aberration** (`curvyFringe`): red is drawn `1 + amount` as large and blue `1 - amount`, around the centre.
+- **Grain**: added to the square root of the light, so it looks as strong in dark and light at a `response` of 0. The noise lies on a grid
+  measured in the picture's height, so half size shows the same pattern. `dependsOnPlayhead`, so a still drawing gets new grain each frame.
+- **Highlight boost** (`highlightThreshold`, `highlightGain` on the render node): `gain` is in stops, reached at white. It happens when the
+  8-bit picture is read as float (`BlendRenderResult::readFloatPixels`, stage 2), so EXR files, Camera view and the Preview panel show it even
+  without an effect; the drawing view and Camera view with the effects off do not.
+- PNG: `imageOut` dithers a picture that holds float (`RenderResult::holdsFloat`), the same pixels Camera view shows; one no effect or boost
+  changed is written as drawn.
+- Half size against full (bloom): under 0.6% of the light (RMS); up to 5% in the pixels at a hard edge, where the narrowest blurs are under a pixel wide.
+- Tests: `tests/test_effects.cpp`, `ScriptModule.imageEffectsThroughTheGraph`, the `imageFilter*` tests and
+  `imageOutDithersAPngOfAFloatPictureOnly` of `jitnodesTests`, `tests/gui/test_curvy_effects.py`.
 
 ### EX-30 Plane rendering and haze
 
@@ -225,7 +245,7 @@ renderer, filters for imported bitmaps.
 
 ## 8. Tracker
 
-- EX-27 (existing row): rename to "Image chain: image display node, Effects list in the Camera panel, colour grade, vignette".
+- EX-27 (existing row): "Image chain: image display node, Effects panel, colour grade, vignette".
 - New: EX-29 bloom, grain, chromatic aberration, highlight boost; EX-30 plane rendering, haze and brightness; EX-31 depth of field and
   bokeh; EX-32 lights and lens flare; EX-33 motion blur; EX-34 float renderer on the GPU Blend2D. Ids checked with `nextId` on 2026-12-24 (EX-29 is next).
 - The notes of EX-27 keep the owner's asks (lens flare, bokeh, rack focus, vector bokeh optional).

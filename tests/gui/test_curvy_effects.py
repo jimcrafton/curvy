@@ -1,8 +1,9 @@
-r"""GUI check of the image effects (docs/image-effects-plan.md, EX-27), with the real keyboard and mouse.
+r"""GUI check of the image effects (docs/image-effects-plan.md, EX-27 and EX-29), with the real keyboard and mouse.
 
     python tests\gui\test_curvy_effects.py --exe C:\code\curvy\out\build\x64-release\curvy.exe
 
-A colour grade added from the Effects panel's menu, the timeline bar's Effects button in Camera view, the grip that reorders, and undo.
+A colour grade added from the Effects panel's menu, the timeline bar's Effects button in Camera view, the grip that reorders, and undo;
+bloom and grain added the same way, the grain changing while the ruler is scrubbed.
 """
 import os
 import sys
@@ -92,6 +93,68 @@ class Effects(ArtboardsCase):
         self.undo()
         self.assertEqual("Colour grade", self.app.prop("effectName0", "text"))
         self.assertEqual("curvyVignette", self.end())
+
+    def camera_pixels(self):
+        """A patch of Camera view's white, as the app draws it now."""
+        x, y = self.picture_point()
+        shot = self.app.screenshot()
+        return [shot.pixel(x + i % 12, y + i // 12) for i in range(144)]
+
+    def settled(self):
+        """The patch once the picture is back in full size after the time moved."""
+        self.app.wait_idle()
+        last = [self.camera_pixels()]
+
+        def still():
+            before, last[0] = last[0], self.camera_pixels()
+            return before == last[0]
+        self.app.wait_until(still, "the picture to settle", interval=0.4)
+        return last[0]
+
+    def type_frame(self, frame):
+        field = self.app.find("timelineFrame")
+        self.app.click_at((field.x + field.w - 4, field.y + field.h // 2))
+        self.app.key("ctrl+a")
+        self.app.type(str(frame))
+        self.app.key("enter")
+        self.app.wait_until(lambda: self.app.prop("timelineFrame", "text") == str(frame), "frame %d" % frame)
+
+    def test_bloom_and_grain_are_added_and_the_grain_changes_while_scrubbing(self):
+        self.add("Bloom")
+        self.assertEqual("curvyBloom", self.end())
+        self.add("Grain")
+        self.assertEqual("curvyGrain", self.end())
+        self.assertEqual("Bloom", self.app.prop("effectName0", "text"))
+        self.assertEqual("Grain", self.app.prop("effectName1", "text"))
+        self.run_line("n = doc.image_display; n['amount'] = 1; n['response'] = 0; n['size'] = 0.01")
+        self.run_line("curvy.commands.run('view.timeline')")
+        self.app.wait_until(lambda: self.app.find("timelineCamera").visible, "the timeline")
+        self.app.click("timelineCamera")
+        self.expect_hint("Camera view: Camera 1")
+        self.type_frame(3)
+        third = self.settled()
+        self.assertGreater(len(set(third)), 1, "there is grain on the white")
+        self.type_frame(4)
+        self.assertNotEqual(third, self.settled(), "another frame, other grain")
+        ruler = self.app.find("timelineRuler")
+        middle = ruler.y + ruler.h // 2
+        self.app.drag((ruler.x + ruler.w // 4, middle), (ruler.x + ruler.w // 2, middle), steps=12)
+        self.assertNotEqual("4", self.app.prop("timelineFrame", "text"))
+        self.assertNotEqual(third, self.settled(), "the scrubbed frame")
+        self.type_frame(3)
+        self.assertEqual(third, self.settled(), "the same frame looks the same again")
+        self.app.click("timelineCamera")
+        self.expect_hint("Left the camera view")
+
+    def test_undo_takes_grain_and_bloom_away_one_by_one(self):
+        self.add("Bloom")
+        self.add("Grain")
+        self.undo()
+        self.assertEqual("curvyBloom", self.end())
+        self.assertFalse(self.app.find("effectRow1").visible)
+        self.undo()
+        self.assertEqual("curvyRender", self.end())
+        self.assertFalse(self.app.find("effectRow0").visible)
 
     def test_the_cross_removes_one_and_joins_the_rest(self):
         self.add("Colour grade")

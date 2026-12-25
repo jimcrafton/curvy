@@ -72,6 +72,8 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   neighbours too (`mendBeforeRemoval`). `CameraPicture` (Camera view and the Preview panel) draws with the render node (stage 1), sends the
   result through `imagechain::apply` (stages 2 and 4, no Blend2D) and only then makes dithered 8-bit sRGB of it
   (`FloatImage::toArgb8Dithered`, stage 5). A picture no effect changes stays the renderer's own. The normal canvas view never shows effects.
+  The render node's highlight boost (EX-29) is applied when its 8-bit picture is read as float (`BlendRenderResult::readFloatPixels`, stage 2).
+  Filters shared by effects are jitnodes' `imageFilters`; an effect that reads the time says so with `dependsOnPlayhead` (grain).
   UI: `EffectsPanel` lists the chain, `EffectsController` has `view.cameraEffects` and sets `CanvasView::setEffectsDraft` (half size) while the
   time moves.
 - **Shapes** are chains inside a shape object (below) on top of its layer's or group's merge: a source, then a local transform, fill and

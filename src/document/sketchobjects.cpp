@@ -1763,7 +1763,7 @@ namespace curvy {
             replacement = std::make_unique<RenderNode>();
         }
         replacement->setString("source", old.getString("source"));
-        for (const char* size : {"outputScale", "outputWidth", "outputHeight"}) {
+        for (const char* size : {"outputScale", "outputWidth", "outputHeight", "highlightThreshold", "highlightGain"}) {
             replacement->setFloat(size, old.baseFloat(size));
         }
         replacement->setTags(old.tags());

@@ -327,7 +327,10 @@
       id: "ring.nodes.image", title: "Image", caption: "Back", hub: "ring.nodes", openAt: "parent",
       slots: [
         { label: "Colour grade", key: "G", command: "node.add.curvyGrade" },
+        { label: "Bloom", key: "B", command: "node.add.curvyBloom" },
+        { label: "Chromatic aberration", key: "A", command: "node.add.curvyFringe" },
         { label: "Vignette", key: "V", command: "node.add.curvyVignette" },
+        { label: "Grain", key: "N", command: "node.add.curvyGrain" },
         { label: "Curvy render", key: "C", command: "node.add.curvyRender" },
         { label: "Image out", key: "O", command: "node.add.imageOut" },
       ],

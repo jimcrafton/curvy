@@ -902,12 +902,14 @@ node (`out['end'] = 12`, `out['half'] = 1`) and the resolution on the render nod
 and `artboard` or `camera` (a name) picks what is rendered, as `--artboard` and `--camera` do (RuntimeError when it is not there); the nodes are not changed (C++ `RenderOverrides`). See `docs/render-output.md`. C++:
 `SketchDocument::outputNode` / `ensureOutputNode`, `RenderJob`. Test: `ScriptModule.makesAnOutputNodeAndRendersItsFramesToDisk`.
 
-**Image effects (2026-12-24, EX-27).** The picture goes from the render node through image nodes (`curvyGrade`, `curvyVignette`) to the
+**Image effects (2026-12-24, EX-27).** The picture goes from the render node through image nodes (`curvyGrade`, `curvyBloom`, `curvyFringe`, `curvyVignette`, `curvyGrain`) to the
 image display node. The nodes are ordinary graph nodes. `doc.image_display` is the end of that chain (the render node itself without
 effects, `None` without a render node); set it to an image node of the document's own graph, the render node or `None` (the render node):
 one undo step, RuntimeError for another node. `ensure_output_node` wires a new output from it, and `output_node` looks for one from the end
 of the chain back to the render node. C++: `SketchDocument::imageDisplay` / `setImageDisplay`. Test:
-`ScriptModule.imageDisplayIsTheEndOfTheEffects`.
+`ScriptModule.imageDisplayIsTheEndOfTheEffects`. To add one: `n = doc.add_node('curvyBloom')`, `doc.connect(doc.image_display, n)`,
+`doc.image_display = n`, then its parameters (`n['radius'] = 0.2`). The highlight boost is two parameters of the render node,
+`highlightThreshold` and `highlightGain` (EX-29). Test: `ScriptModule.imageEffectsThroughTheGraph`.
 
 **Key edits (2026-12-01).** A key is named by a `(node, param, frame)` tuple (node: a node handle or an Object; frames at the document's
 frame rate). `doc.keys(node, param)` lists a float parameter's keys as `(frame, value, interpolation)` tuples, interpolation `'constant'`

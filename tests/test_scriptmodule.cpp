@@ -138,6 +138,21 @@ TEST(ScriptModule, imageDisplayIsTheEndOfTheEffects) {
     EXPECT_EQ(document.imageDisplay(), grade);
 }
 
+TEST(ScriptModule, imageEffectsThroughTheGraph) {
+    curvy::SketchDocument document;
+    document.newBlank("Script", 100.0f, 100.0f);
+    document.addLayer();
+    const auto result = runOn(document, "end = doc.image_display\nend['highlightGain'] = 1.5\n"
+                                        "for kind, name, value in (('curvyBloom', 'radius', 0.25), ('curvyFringe', 'amount', 0.01), ('curvyGrain', 'seed', 7)):\n"
+                                        "    n = doc.add_node(kind)\n    n[name] = value\n    doc.connect(end, n)\n    end = n\n"
+                                        "doc.image_display = end\nprint(doc.image_display.type_name(), end['seed'], end['size'] < 0.01)");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "curvyGrain 7.0 True\n");
+    ASSERT_EQ(document.imageEffects().size(), 3u);
+    EXPECT_TRUE(document.imageEffectsJoined());
+    EXPECT_FLOAT_EQ(document.node(document.imageEffects().front()).getFloat("radius"), 0.25f);
+}
+
 TEST(ScriptModule, cameras) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

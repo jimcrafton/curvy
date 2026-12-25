@@ -1,5 +1,6 @@
 #pragma once
 
+#include "curvy/document/rendernode.h"
 #include "curvy/document/sketchdocument.h"
 
 #include <blend2d/blend2d.h>
@@ -17,7 +18,7 @@ namespace curvy {
     class CameraPicture {
     public:
         // The picture in width x height pixels; empty when the document has no render node or it could not draw. Without `effects` it is as the
-        // render node draws it.
+        // render node draws it, its highlight boost left out.
         const BLImage& at(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated = 0, bool effects = true);
         // The active artboard, whole, at `scale` pixels per point, always with the effects.
         const BLImage& page(SketchDocument& document, double scale);
@@ -34,6 +35,7 @@ namespace curvy {
             double scale = 0.0;
             std::uint32_t isolated = 0;
             std::uint64_t revision = 0;
+            HighlightBoost boost;
             bool operator==(const Key& other) const;
         };
         static bool keyOf(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, Key& key);

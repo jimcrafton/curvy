@@ -21,20 +21,38 @@ namespace curvy {
     // On the root network's render node, the document's display node: the end of the graph, after the layers' merge.
     inline const char* const rootRenderTag = "document:render";
 
+    // Highlight boost, for pictures drawn in 8 bits: when one becomes float, colour above `threshold` (linear light, the brightest channel) is raised
+    // by up to `gain` stops, reached at white. Off at a gain of 0.
+    // @reflect ignore=true
+    struct HighlightBoost {
+        float threshold = 0.8f;
+        float gain = 0.0f;
+        bool on() const { return gain > 0.0f; }
+        // What a colour whose brightest channel is `brightest` is multiplied by.
+        float factorAt(float brightest) const;
+        bool operator==(const HighlightBoost& other) const { return threshold == other.threshold && gain == other.gain; }
+    };
+    // The `highlightThreshold` and `highlightGain` of a render node at the network's time; off for another node or none.
+    HighlightBoost highlightBoostOf(jitnodes::Network& network, jitnodes::NodeId render);
+
     // A picture a Blend2D renderer made: the BLImage itself (premultiplied ARGB), shared and never changed after the render, so a viewer that knows
     // this type blits it without a copy and anything else reads the pixels.
     // @reflect ignore=true
     class BlendRenderResult : public jitnodes::RenderResult {
     public:
-        BlendRenderResult(jitnodes::RenderView view, BLImage image) : view_(view), image_(std::move(image)) {}
+        // `boost` is what readFloatPixels applies; the image and readPixels stay as drawn.
+        BlendRenderResult(jitnodes::RenderView view, BLImage image, HighlightBoost boost = {}) : view_(view), image_(std::move(image)), boost_(boost) {}
 
         const jitnodes::RenderView& drawnAt() const override { return view_; }
         bool readPixels(jitnodes::Image& out) const override;
+        bool holdsFloat() const override { return boost_.on(); }
+        bool readFloatPixels(jitnodes::FloatImage& out) const override;
         const BLImage& image() const { return image_; }
 
     private:
         jitnodes::RenderView view_;
         BLImage image_;
+        HighlightBoost boost_;
     };
 
     // The document's renderer: geometry in, a picture out. It draws an artboard of the graph (its rectangle filled with its background colour,
@@ -95,6 +113,7 @@ namespace curvy {
         void stringChanged(const std::string& name) override;
 
     private:
+        HighlightBoost boost() const { return {getFloat("highlightThreshold"), getFloat("highlightGain")}; }
         std::string activeArtboardName() const;
         std::string activeCameraName() const;
         void checkSize(int width, int height) const;

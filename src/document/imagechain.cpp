@@ -158,6 +158,10 @@ namespace curvy {
             const jitnodes::Node& node = root.node(id);
             state.push_back(double(id));
             state.push_back(double(node.revision()));
+            if (node.dependsOnPlayhead() && !node.bypassed()) {
+                state.push_back(root.time());
+                state.push_back(root.fps());
+            }
             for (const std::string& name : node.floatNames()) {
                 state.push_back(double(root.paramValue(id, name)));
             }
@@ -171,7 +175,7 @@ namespace curvy {
         if (!chain.joined) {
             return result;
         }
-        const jitnodes::ImageCook cook{root.time(), root.pool()};
+        const jitnodes::ImageCook cook{root.time(), root.pool(), root.fps()};
         for (const NodeId id : chain.effects) {
             for (const std::string& name : root.node(id).floatNames()) {
                 root.paramValue(id, name);

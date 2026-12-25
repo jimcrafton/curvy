@@ -7,6 +7,7 @@
 #include <jitnodes/graph/network.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <memory>
@@ -59,6 +60,61 @@ namespace curvy {
         return BLSizeI(int(std::clamp(width, 1.0, 1e6)), int(std::clamp(height, 1.0, 1e6)));
     }
 
+    float HighlightBoost::factorAt(float brightest) const {
+        const float start = std::clamp(threshold, 0.0f, 0.99f);
+        return std::exp2(gain * std::clamp((brightest - start) / (1.0f - start), 0.0f, 1.0f));
+    }
+
+    HighlightBoost highlightBoostOf(jitnodes::Network& network, jitnodes::NodeId render) {
+        if (render == jitnodes::invalidNodeId || !network.hasNode(render) || !network.node(render).hasFloat("highlightGain")) {
+            return HighlightBoost();
+        }
+        return {network.paramValue(render, "highlightThreshold"), network.paramValue(render, "highlightGain")};
+    }
+
+    bool BlendRenderResult::readFloatPixels(jitnodes::FloatImage& out) const {
+        if (!boost_.on()) {
+            return RenderResult::readFloatPixels(out);
+        }
+        jitnodes::Image pixels;
+        if (!readPixels(pixels)) {
+            return false;
+        }
+        std::array<float, 256> light{}, raised{};   // of a level of an opaque pixel
+        for (std::size_t i = 0; i < light.size(); ++i) {
+            light[i] = jitnodes::FloatImage::srgbToLinear(float(i) / 255.0f);
+            raised[i] = boost_.factorAt(light[i]);
+        }
+        out.width = pixels.width;
+        out.height = pixels.height;
+        out.linear = true;
+        out.rgba.assign(pixels.pixels.size() * 4u, 0.0f);
+        for (std::size_t i = 0; i < pixels.pixels.size(); ++i) {
+            const std::uint32_t px = pixels.pixels[i], alpha = px >> 24;
+            const std::array<std::uint32_t, 3> bytes = {(px >> 16) & 255u, (px >> 8) & 255u, px & 255u};
+            float* to = out.rgba.data() + i * 4u;
+            if (alpha == 0u) {
+                continue;
+            }
+            to[3] = float(alpha) / 255.0f;
+            if (alpha == 255u) {
+                const float factor = raised[(std::max)({bytes[0], bytes[1], bytes[2]})];
+                for (std::size_t c = 0; c < 3; ++c) {
+                    to[c] = light[bytes[c]] * factor;
+                }
+                continue;
+            }
+            for (std::size_t c = 0; c < 3; ++c) {
+                to[c] = jitnodes::FloatImage::srgbToLinear(float(bytes[c]) / float(alpha));
+            }
+            const float factor = boost_.factorAt((std::max)({to[0], to[1], to[2]})) * to[3];
+            for (std::size_t c = 0; c < 3; ++c) {
+                to[c] *= factor;
+            }
+        }
+        return true;
+    }
+
     bool BlendRenderResult::readPixels(jitnodes::Image& out) const {
         BLImageData data;
         if (image_.get_data(&data) != BL_SUCCESS || data.pixel_data == nullptr) {
@@ -86,6 +142,15 @@ namespace curvy {
             tagParam(side, "min:0");
             tagParam(side, "max:" + std::to_string(maxRenderSide));
         }
+        const HighlightBoost usual;
+        declareFloat("highlightThreshold", usual.threshold);
+        tagParam("highlightThreshold", "min:0");
+        tagParam("highlightThreshold", "max:0.99");
+        tagParam("highlightThreshold", "unit:0.01");
+        declareFloat("highlightGain", usual.gain);
+        tagParam("highlightGain", "min:0");
+        tagParam("highlightGain", "max:10");
+        tagParam("highlightGain", "unit:0.01");
     }
 
     void RenderNode::setIsolated(std::uint32_t uid) {
@@ -280,7 +345,7 @@ namespace curvy {
             paintArtwork(ctx, *drawn, whole, m.e, m.f, scale, root, isolated);
         }
         ctx.end();
-        return std::make_shared<BlendRenderResult>(view, std::move(image));
+        return std::make_shared<BlendRenderResult>(view, std::move(image), boost());
     }
 
     std::shared_ptr<const BlendRenderResult> RenderNode::draw(const jitnodes::GeometryHandle& geometry, const jitnodes::RenderView& view,
@@ -307,7 +372,7 @@ namespace curvy {
             paintArtwork(ctx, *geometry, clip != nullptr ? *clip : whole, originX, originY, scale, root, isolated);
         }
         ctx.end();
-        return std::make_shared<BlendRenderResult>(view, std::move(image));
+        return std::make_shared<BlendRenderResult>(view, std::move(image), boost());
     }
 
     void RenderNode::paintArtwork(BLContext& ctx, const jitnodes::Geometry& geometry, const BLRect& page, double originX, double originY,

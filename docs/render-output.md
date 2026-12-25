@@ -13,11 +13,14 @@ Phase 1 of `docs/animation-plan.md`. The model follows Houdini: one node says ho
   A camera's picture is `outputWidth` x `outputHeight` pixels; one that is 0 follows from the other by the artboard's aspect, both 0 is the
   artboard's size at `outputScale`. Artwork past the artboard's edge is drawn; the camera's `outside` says what is behind it there: the
   artboard's background, the pasteboard's grey or nothing. The frame rate is the document's. Whatever is wired in is drawn, so a document switched to the Proxy Renderer renders outlines.
+  `highlightGain` (stops, 0 is off) raises colour above `highlightThreshold` (linear light) when the picture becomes float: for EXR files and
+  the image effects.
 - **Image output** (jitnodes `imageOut`, `3rdparty/jitnodes/include/jitnodes/graph/imageOut.h`), wired from the render node:
   - `path`: `$F` is the frame, `$F4` the frame padded to 4 digits (`render/shot.$F4.exr`).
   - `format`: `auto` (from the extension), `exr` or `png`.
   - `linear` (EXR, on): converts the 8-bit sRGB picture to linear light. Colour stays **premultiplied** by alpha (the OpenEXR convention).
   - `half` (EXR, off): 16-bit float channels instead of 32-bit. `compress` (EXR, on): ZIP. `alpha` (PNG, on): RGBA with straight colour.
+    A picture the image effects or the highlight boost made is dithered lightly in a PNG, as on the screen.
   - `start`, `end`, `step`: the frames `renderRange` writes. A new node gets the document's frame range.
 
 EXR files are written with tinyexr, vendored in jitnodes (`3rdparty/jitnodes/3rdparty/tinyexr`, `src/geo/exrFile.cpp`).

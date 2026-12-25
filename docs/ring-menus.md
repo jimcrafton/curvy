@@ -297,9 +297,12 @@ Opened from `ring.nodes`, slot 9 (Image). Hub: "Back" -> `ring.nodes`. Opens whe
 | # | Slot | Key | Command | Option box |
 |---|---|---|---|---|
 | 0 | Colour grade | G | `node.add.curvyGrade` |  |
-| 1 | Vignette | V | `node.add.curvyVignette` |  |
-| 2 | Curvy render | C | `node.add.curvyRender` |  |
-| 3 | Image out | O | `node.add.imageOut` |  |
+| 1 | Bloom | B | `node.add.curvyBloom` |  |
+| 2 | Chromatic aberration | A | `node.add.curvyFringe` |  |
+| 3 | Vignette | V | `node.add.curvyVignette` |  |
+| 4 | Grain | N | `node.add.curvyGrain` |  |
+| 5 | Curvy render | C | `node.add.curvyRender` |  |
+| 6 | Image out | O | `node.add.imageOut` |  |
 
 ### Audio (`ring.nodes.audio`)
 

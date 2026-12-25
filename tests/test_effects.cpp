@@ -9,13 +9,16 @@
 #include <jitnodes/core/threadPool.h>
 #include <jitnodes/geo/exrFile.h>
 #include <jitnodes/geo/floatImage.h>
+#include <jitnodes/geo/imageFilters.h>
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using curvy::NodeRef;
@@ -48,6 +51,37 @@ namespace {
         const auto* floats = dynamic_cast<const jitnodes::FloatImageResult*>(result.get());
         EXPECT_NE(floats, nullptr);
         return floats != nullptr ? floats->image() : FloatImage();
+    }
+
+    // A black picture with a square of light in the middle, `part` of its height across.
+    FloatImage lit(int width, int height, float light, float part) {
+        FloatImage image = filled(width, height, 0.0f, 0.0f, 0.0f);
+        const int side = int(std::lround(float(height) * part)), left = (width - side) / 2, top = (height - side) / 2;
+        for (int y = top; y < top + side; ++y) {
+            for (int x = left; x < left + side; ++x) {
+                float* px = image.rgba.data() + (std::size_t(y) * std::size_t(width) + std::size_t(x)) * 4;
+                px[0] = px[1] = px[2] = light;
+            }
+        }
+        return image;
+    }
+
+    FloatImage atFrame(const jitnodes::ImageNode& node, const FloatImage& picture, int frame, jitnodes::ThreadPool* pool = nullptr) {
+        FloatImage out;
+        EXPECT_TRUE(node.apply(handleOf(picture), jitnodes::ImageCook{double(frame) / 24.0, pool, 24.0})->readFloatPixels(out));
+        return out;
+    }
+
+    // The mean and the deviation of the square root of a channel.
+    std::pair<double, double> grainOf(const FloatImage& image, int channel = 0) {
+        double sum = 0.0, squares = 0.0;
+        const double count = double(image.width) * double(image.height);
+        for (std::size_t i = std::size_t(channel); i < image.rgba.size(); i += 4) {
+            const double v = std::sqrt(double(image.rgba[i]));
+            sum += v;
+            squares += v * v;
+        }
+        return {sum / count, std::sqrt((std::max)(squares / count - (sum / count) * (sum / count), 0.0))};
     }
 
     void expectColour(const FloatImage& image, float r, float g, float b, int x = 0, int y = 0) {
@@ -148,6 +182,241 @@ TEST(VignetteNode, mixesTowardsItsColourInLinearLightAndKeepsTheAlpha) {
     const FloatImage result = through(vignette, filled(10, 10, 1.0f, 1.0f, 1.0f, 0.5f));
     expectColour(result, FloatImage::srgbToLinear(0.5f) * 0.5f, 0.0f, 0.0f);
     EXPECT_FLOAT_EQ(at(result, 0, 0)[3], 0.5f);
+}
+
+TEST(BloomNode, keepsValuesAboveOneAndGlowsMoreFromBrighterLight) {
+    curvy::BloomNode bloom;
+    const FloatImage white = through(bloom, lit(240, 160, 1.0f, 0.1f)), bright = through(bloom, lit(240, 160, 8.0f, 0.1f));
+    EXPECT_GT(at(bright, 120, 80)[0], 8.0f);
+    EXPECT_GT(at(white, 120, 95)[0], 0.0f) << "outside the light";
+    EXPECT_GT(at(bright, 120, 95)[0], at(white, 120, 95)[0] * 8.0f) << "more than in proportion: less of it lies under the threshold";
+    const auto reach = [](const FloatImage& image) {
+        int x = 120;
+        while (x < 239 && at(image, x, 80)[0] > 0.01f) {
+            ++x;
+        }
+        return x;
+    };
+    EXPECT_GT(reach(bright), reach(white) + 5) << "a bigger glow";
+    EXPECT_FLOAT_EQ(at(bright, 0, 0)[3], 1.0f);
+}
+
+TEST(BloomNode, addsTheLightAboveTheThresholdAndNoMore) {
+    curvy::BloomNode bloom;
+    bloom.setFloat("threshold", 1.0f);
+    bloom.setFloat("knee", 0.0f);
+    bloom.setFloat("radius", 0.1f);
+    bloom.setFloat("intensity", 0.5f);
+    const FloatImage before = lit(300, 300, 5.0f, 0.1f), after = through(bloom, before);
+    double added = 0.0;
+    for (std::size_t i = 0; i < before.rgba.size(); i += 4) {
+        added += double(after.rgba[i]) - double(before.rgba[i]);
+    }
+    EXPECT_NEAR(added, 30.0 * 30.0 * 4.0 * 0.5, 5.0);
+    const FloatImage dim = lit(50, 50, 0.9f, 0.2f);
+    EXPECT_EQ(through(bloom, dim).rgba, dim.rgba) << "nothing above the threshold";
+}
+
+TEST(BloomNode, theKneeSetsInSoftlyBelowTheThreshold) {
+    curvy::BloomNode bloom;
+    bloom.setFloat("threshold", 1.0f);
+    bloom.setFloat("knee", 0.5f);
+    bloom.setFloat("radius", 0.0f);
+    expectColour(through(bloom, filled(4, 4, 0.4f, 0.4f, 0.4f)), 0.4f, 0.4f, 0.4f);
+    expectColour(through(bloom, filled(4, 4, 1.0f, 1.0f, 1.0f)), 1.125f, 1.125f, 1.125f);
+    expectColour(through(bloom, filled(4, 4, 3.0f, 3.0f, 3.0f)), 5.0f, 5.0f, 5.0f);
+}
+
+TEST(BloomNode, theTintColoursTheGlowOnly) {
+    curvy::BloomNode bloom;
+    bloom.setFloat("tintG", 0.0f);
+    bloom.setFloat("tintB", 0.0f);
+    const FloatImage result = through(bloom, lit(100, 100, 4.0f, 0.1f));
+    EXPECT_GT(at(result, 50, 60)[0], 0.0f);
+    EXPECT_EQ(at(result, 50, 60)[1], 0.0f);
+    EXPECT_FLOAT_EQ(at(result, 50, 50)[2], 4.0f);
+}
+
+TEST(BloomNode, halfSizeLooksLikeFullSizeMadeSmall) {
+    curvy::BloomNode bloom;
+    for (const float radius : {0.02f, 0.15f, 0.6f}) {
+        bloom.setFloat("radius", radius);
+        const FloatImage full = lit(480, 320, 6.0f, 0.125f);
+        const FloatImage shrunk = jitnodes::imageFilters::halved(through(bloom, full));
+        const FloatImage half = through(bloom, jitnodes::imageFilters::halved(full));
+        ASSERT_EQ(half.rgba.size(), shrunk.rgba.size());
+        float worst = 0.0f;
+        double squares = 0.0;
+        for (std::size_t i = 0; i < half.rgba.size(); ++i) {
+            const float difference = std::fabs(half.rgba[i] - shrunk.rgba[i]);
+            worst = (std::max)(worst, difference);
+            squares += double(difference) * double(difference);
+        }
+        EXPECT_LT(std::sqrt(squares / double(half.rgba.size())), 0.006 * 6.0) << "radius " << radius;
+        EXPECT_LT(worst, 0.05f * 6.0f) << "at the hard edge of the light, where the narrowest blurs are under a pixel; radius " << radius;
+    }
+}
+
+TEST(BloomNode, theGlowShowsWhereThePictureIsSeeThrough) {
+    curvy::BloomNode bloom;
+    FloatImage picture = lit(100, 100, 4.0f, 0.1f);
+    for (std::size_t i = 0; i < picture.rgba.size(); i += 4) {
+        picture.rgba[i + 3] = picture.rgba[i] > 0.0f ? 1.0f : 0.0f;
+    }
+    const FloatImage result = through(bloom, picture);
+    const float* px = at(result, 50, 60);
+    EXPECT_GT(px[3], 0.0f);
+    EXPECT_NEAR(px[3], (std::min)(px[0], 1.0f), 1e-5f);
+}
+
+TEST(FringeNode, movesRedOutAndBlueInAndLeavesTheCentreAlone) {
+    curvy::FringeNode fringe;
+    fringe.setFloat("amount", 0.1f);
+    FloatImage picture = filled(201, 101, 0.2f, 0.2f, 0.2f);
+    for (const int x : {100, 150}) {
+        float* px = picture.rgba.data() + (std::size_t(50) * 201u + std::size_t(x)) * 4;
+        px[0] = px[1] = px[2] = 3.0f;
+    }
+    const FloatImage result = through(fringe, picture);
+    expectColour(result, 3.0f, 3.0f, 3.0f, 100, 50);
+    EXPECT_NEAR(at(result, 155, 50)[0], 3.0f, 0.4f) << "red: 50 pixels from the centre to 55";
+    EXPECT_NEAR(at(result, 145, 50)[2], 3.0f, 0.4f) << "blue: to 45";
+    expectColour(result, 0.2f, 3.0f, 0.2f, 150, 50);
+    EXPECT_FLOAT_EQ(at(result, 0, 0)[3], 1.0f);
+}
+
+TEST(GrainNode, isTheSameForAFrameAndChangesWithTheFrameAndTheSeed) {
+    jitnodes::ThreadPool pool(4);
+    curvy::GrainNode grain;
+    const FloatImage grey = filled(120, 80, 0.2f, 0.2f, 0.2f);
+    const FloatImage first = atFrame(grain, grey, 7);
+    EXPECT_EQ(first.rgba, atFrame(grain, grey, 7, &pool).rgba);
+    EXPECT_NE(first.rgba, atFrame(grain, grey, 8).rgba);
+    grain.setFloat("seed", 1.0f);
+    EXPECT_NE(first.rgba, atFrame(grain, grey, 7).rgba);
+    EXPECT_TRUE(grain.dependsOnPlayhead());
+}
+
+TEST(GrainNode, isAsStrongAsItsAmountWhateverItsSize) {
+    curvy::GrainNode grain;
+    grain.setFloat("response", 0.0f);
+    grain.setFloat("amount", 0.2f);
+    const FloatImage grey = filled(400, 400, 0.25f, 0.25f, 0.25f);
+    for (const float size : {0.005f, 0.0125f, 0.02f}) {
+        grain.setFloat("size", size);
+        const auto [mean, deviation] = grainOf(atFrame(grain, grey, 1));
+        EXPECT_NEAR(mean, 0.5, 0.005) << size;
+        EXPECT_NEAR(deviation, 0.05, 0.008) << size;
+    }
+}
+
+TEST(GrainNode, theResponseTakesItOutOfTheLights) {
+    curvy::GrainNode grain;
+    grain.setFloat("response", 1.0f);
+    const auto deviation = [&](float light) { return grainOf(atFrame(grain, filled(200, 200, light, light, light), 1)).second; };
+    EXPECT_GT(deviation(0.04f), deviation(0.5f) * 2.0);
+    EXPECT_NEAR(deviation(1.0f), 0.0, 1e-4);
+    EXPECT_NEAR(deviation(9.0f), 0.0, 1e-4) << "above white";
+}
+
+TEST(GrainNode, isGreyOrColoured) {
+    curvy::GrainNode grain;
+    const FloatImage grey = filled(50, 50, 0.2f, 0.2f, 0.2f);
+    const auto channelsDiffer = [&] {
+        const FloatImage result = atFrame(grain, grey, 3);
+        for (std::size_t i = 0; i < result.rgba.size(); i += 4) {
+            if (std::fabs(result.rgba[i] - result.rgba[i + 1]) > 1e-6f) {
+                return true;
+            }
+        }
+        return false;
+    };
+    EXPECT_FALSE(channelsDiffer());
+    grain.setFloat("colour", 1.0f);
+    EXPECT_TRUE(channelsDiffer());
+}
+
+TEST(GrainNode, thePatternIsTheSameAtHalfTheSize) {
+    curvy::GrainNode grain;
+    grain.setFloat("size", 0.02f);
+    const FloatImage half = atFrame(grain, filled(200, 150, 0.25f, 0.25f, 0.25f), 5);
+    const FloatImage shrunk = jitnodes::imageFilters::halved(atFrame(grain, filled(400, 300, 0.25f, 0.25f, 0.25f), 5));
+    double difference = 0.0;
+    for (std::size_t i = 0; i < half.rgba.size(); i += 4) {
+        const double d = std::sqrt(double(half.rgba[i])) - std::sqrt(double(shrunk.rgba[i]));
+        difference += d * d;
+    }
+    difference = std::sqrt(difference / (200.0 * 150.0));
+    EXPECT_LT(difference, grainOf(half).second * 0.25);
+}
+
+TEST(HighlightBoost, raisesOnlyWhatIsAboveTheThreshold) {
+    BLImage image(4, 1, BL_FORMAT_PRGB32);
+    BLImageData data;
+    ASSERT_EQ(image.make_mutable(&data), BL_SUCCESS);
+    auto* pixels = static_cast<std::uint32_t*>(data.pixel_data);
+    pixels[0] = 0xFFFFFFFFu;
+    pixels[1] = 0xFF808080u;
+    pixels[2] = 0x80800000u;   // full red under half an alpha
+    pixels[3] = 0u;
+    FloatImage plain, boosted;
+    const curvy::BlendRenderResult off(jitnodes::RenderView(), image);
+    EXPECT_FALSE(off.holdsFloat());
+    ASSERT_TRUE(off.readFloatPixels(plain));
+    EXPECT_FALSE(plain.linear) << "as every 8-bit picture is read";
+    EXPECT_FLOAT_EQ(plain.rgba[0], 1.0f);
+
+    curvy::HighlightBoost boost;
+    boost.gain = 2.0f;
+    const curvy::BlendRenderResult on(jitnodes::RenderView(), image, boost);
+    EXPECT_TRUE(on.holdsFloat());
+    ASSERT_TRUE(on.readFloatPixels(boosted));
+    ASSERT_TRUE(boosted.linear);
+    plain = plain.asLinear();
+    EXPECT_NEAR(boosted.rgba[0], 4.0f, 1e-4f) << "white, two stops up";
+    EXPECT_NEAR(boosted.rgba[4], plain.rgba[4], 1e-5f) << "under the threshold";
+    EXPECT_NEAR(boosted.rgba[8], 4.0f * 128.0f / 255.0f, 1e-3f);
+    EXPECT_EQ(boosted.rgba[9], 0.0f);
+    EXPECT_NEAR(boosted.rgba[11], 128.0f / 255.0f, 1e-5f);
+    EXPECT_EQ(boosted.rgba[12], 0.0f);
+    jitnodes::Image bytes;
+    ASSERT_TRUE(on.readPixels(bytes));
+    EXPECT_EQ(bytes.pixels[0], 0xFFFFFFFFu);
+    EXPECT_EQ(bytes.pixels[1], 0xFF808080u);
+    EXPECT_FLOAT_EQ(boost.factorAt(0.8f), 1.0f);
+    EXPECT_FLOAT_EQ(boost.factorAt(0.9f), 2.0f);
+    EXPECT_FLOAT_EQ(boost.factorAt(7.0f), 4.0f);
+}
+
+TEST(EffectNodes, theNewOnesAtZeroOrBypassedHandOnTheSamePicture) {
+    const jitnodes::ImageHandle picture = handleOf(filled(8, 8, 0.5f, 2.0f, 0.1f));
+    curvy::BloomNode bloom;
+    curvy::FringeNode fringe;
+    curvy::GrainNode grain;
+    const std::vector<std::pair<jitnodes::ImageNode*, const char*>> all = {{&bloom, "intensity"}, {&fringe, "amount"}, {&grain, "amount"}};
+    for (const auto& [node, strength] : all) {
+        EXPECT_NE(node->apply(picture, {}), picture) << node->typeName();
+        node->setBypassed(true);
+        EXPECT_EQ(node->apply(picture, {}), picture) << node->typeName();
+        node->setBypassed(false);
+        node->setFloat(strength, 0.0f);
+        EXPECT_EQ(node->apply(picture, {}), picture) << node->typeName();
+    }
+}
+
+TEST(EffectNodes, theNewOnesWorkOnTinyPicturesAndTheSameOnAPool) {
+    jitnodes::ThreadPool pool(4);
+    curvy::BloomNode bloom;
+    curvy::FringeNode fringe;
+    for (const jitnodes::ImageNode* node : std::vector<const jitnodes::ImageNode*>{&bloom, &fringe}) {
+        const FloatImage picture = lit(211, 133, 5.0f, 0.3f);
+        EXPECT_EQ(through(*node, picture).rgba, through(*node, picture, &pool).rgba) << node->typeName();
+        for (const auto& [width, height] : std::vector<std::pair<int, int>>{{1, 1}, {2, 1}, {1, 300}, {3, 5}}) {
+            const FloatImage tiny = through(*node, filled(width, height, 2.0f, 2.0f, 2.0f));
+            EXPECT_EQ(tiny.rgba.size(), std::size_t(width * height * 4)) << node->typeName();
+            EXPECT_TRUE(std::isfinite(tiny.rgba[0]));
+        }
+    }
 }
 
 TEST(EffectNodes, aNodeWithNothingToDoOrBypassedHandsOnTheSamePicture) {
@@ -398,6 +667,103 @@ TEST_F(Effects, anExrRenderGoesThroughTheChainAndKeepsValuesAboveOne) {
     const FloatImage image = jitnodes::ExrImage::read(written.front()).toFloatImage();
     EXPECT_NEAR(at(image, image.width * 8 / 10, image.height / 8)[0], 4.0f, 0.01f) << "white, two stops up";
     std::filesystem::remove_all(folder);
+}
+
+TEST_F(Effects, grainChangesFromFrameToFrameAndComesBack) {
+    const NodeRef camera = document_.addCamera(document_.activeArtboard());
+    const NodeRef grain = document_.addImageEffect(curvy::grainNodeType);
+    document_.setGraphParam(grain, "response", 0.0f);
+    document_.setGraphParam(grain, "size", 0.02f);
+    curvy::CameraPicture picture;
+    const auto rowAt = [&](int frame) {
+        document_.setTime(double(frame) / document_.frameRate());
+        const BLImage& image = picture.at(document_, camera, 100, 80);
+        std::vector<std::uint32_t> row;
+        for (int x = 0; x < 100; ++x) {
+            row.push_back(pixel(image, x, 5));
+        }
+        return row;
+    };
+    const std::vector<std::uint32_t> first = rowAt(1), second = rowAt(2);
+    EXPECT_NE(first, second);
+    EXPECT_EQ(rowAt(1), first);
+    document_.setNodeBypassed(grain, true);
+    const std::vector<std::uint32_t> plain = rowAt(1);
+    EXPECT_EQ(plain, rowAt(2));
+}
+
+TEST_F(Effects, theHighlightBoostReachesTheEffectsAndNotThePlainPicture) {
+    const NodeRef camera = document_.addCamera(document_.activeArtboard());
+    const NodeRef dark = document_.addImageEffect(curvy::gradeNodeType);
+    document_.setGraphParam(dark, "exposure", -2.0f);
+    curvy::CameraPicture picture;
+    const std::uint32_t quarter = pixel(picture.at(document_, camera, 100, 80), 80, 10) & 0xFFu;
+    document_.setGraphParam(render_, "highlightGain", 2.0f);
+    EXPECT_GT(quarter, 100u);
+    EXPECT_LT(quarter, 200u);
+    EXPECT_EQ(pixel(picture.at(document_, camera, 100, 80), 80, 10), 0xFFFFFFFFu) << "two stops up, two down";
+    EXPECT_EQ(pixel(picture.at(document_, camera, 100, 80, 0, false), 80, 10), 0xFFFFFFFFu);
+    document_.setTime(0.0);
+    document_.setGraphKey(render_, "highlightGain", 0.0f);
+    document_.setTime(1.0);
+    document_.setGraphKey(render_, "highlightGain", 2.0f);
+    EXPECT_EQ(pixel(picture.at(document_, camera, 100, 80), 80, 10), 0xFFFFFFFFu);
+    document_.setTime(0.0);
+    EXPECT_NEAR(pixel(picture.at(document_, camera, 100, 80), 80, 10) & 0xFFu, quarter, 1.0) << "keyed";
+}
+
+TEST_F(Effects, aPngThroughTheChainIsDitheredLikeTheScreen) {
+    const NodeRef grade = document_.addImageEffect(curvy::gradeNodeType);
+    document_.setGraphParam(grade, "exposure", -0.77f);
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "curvyEffectsPngTest";
+    std::filesystem::create_directories(folder);
+    const auto rendered = [&](const char* name) {
+        const NodeRef output = document_.ensureOutputNode((folder / "f.$F4.png").u8string());
+        curvy::RenderOverrides overrides;
+        overrides.start = 1;
+        overrides.end = 1;
+        overrides.path = (folder / name).u8string();
+        curvy::RenderJob job(document_, output.id, overrides);
+        BLImage image;
+        const std::vector<std::string> written = job.run(nullptr);
+        EXPECT_EQ(image.read_from_file(written.at(0).c_str()), BL_SUCCESS);
+        return image;
+    };
+    curvy::CameraPicture picture;
+    const auto levels = [&](const BLImage& image) {
+        std::vector<std::uint32_t> all;
+        for (int y = 0; y < 20; ++y) {
+            for (int x = 60; x < 100; ++x) {
+                all.push_back(pixel(image, x, y) & 0xFFFFFFu);
+            }
+        }
+        return all;
+    };
+    const std::vector<std::uint32_t> file = levels(rendered("dithered.png"));
+    EXPECT_EQ(file, levels(picture.page(document_, 1.0)));
+    EXPECT_NE(*std::min_element(file.begin(), file.end()), *std::max_element(file.begin(), file.end())) << "between two levels";
+    document_.setNodeBypassed(grade, true);
+    const std::vector<std::uint32_t> plain = levels(rendered("plain.png"));
+    EXPECT_EQ(plain, std::vector<std::uint32_t>(plain.size(), 0xFFFFFFu));
+    std::filesystem::remove_all(folder);
+}
+
+TEST_F(Effects, theProxyRendererKeepsTheHighlightBoost) {
+    document_.setGraphParam(render_, "highlightGain", 1.5f);
+    document_.setGraphParam(render_, "highlightThreshold", 0.5f);
+    document_.setRendererProxy(true);
+    document_.setRendererProxy(false);
+    EXPECT_FLOAT_EQ(document_.node(NodeRef(document_.rendererNode())).getFloat("highlightGain"), 1.5f);
+    EXPECT_FLOAT_EQ(document_.node(NodeRef(document_.rendererNode())).getFloat("highlightThreshold"), 0.5f);
+}
+
+TEST_F(Effects, theSummaryShowsStrengthsAndSmallNumbers) {
+    const NodeRef grain = document_.addImageEffect(curvy::grainNodeType);
+    EXPECT_EQ(curvy::effectSummary(net(), grain.id), "amount 0.20");
+    document_.setGraphParam(grain, "size", 0.005f);
+    EXPECT_NE(curvy::effectSummary(net(), grain.id).find("size 0.005"), std::string::npos) << curvy::effectSummary(net(), grain.id);
+    const NodeRef bloom = document_.addImageEffect(curvy::bloomNodeType);
+    EXPECT_EQ(curvy::effectSummary(net(), bloom.id), "intensity 1.00");
 }
 
 TEST_F(Effects, theSummarySaysWhatIsSet) {

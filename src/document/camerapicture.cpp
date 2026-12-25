@@ -17,10 +17,10 @@ namespace curvy {
             return id != jitnodes::invalidNodeId ? dynamic_cast<const RenderNode*>(&document.network().node(id)) : nullptr;
         }
 
-        // Stage 5 of docs/image-effects-plan.md 2a: clamped, dithered 8-bit sRGB, in the picture type the views paint. A picture no effect
-        // changed is the renderer's own.
-        BLImage forScreen(const jitnodes::RenderResult& result, jitnodes::ThreadPool* pool) {
-            if (const auto* drawn = dynamic_cast<const BlendRenderResult*>(&result)) {
+        // Stage 5 of docs/image-effects-plan.md 2a: clamped, dithered 8-bit sRGB, in the picture type the views paint. A picture with
+        // no more than 8 bits is the renderer's own.
+        BLImage forScreen(const jitnodes::RenderResult& result, jitnodes::ThreadPool* pool, bool effects) {
+            if (const auto* drawn = dynamic_cast<const BlendRenderResult*>(&result); drawn != nullptr && (!effects || !drawn->holdsFloat())) {
                 return drawn->image();
             }
             jitnodes::FloatImage floats;
@@ -44,7 +44,7 @@ namespace curvy {
 
     bool CameraPicture::Key::operator==(const Key& other) const {
         return geometry == other.geometry && ofCamera == other.ofCamera && camera == other.camera && width == other.width && height == other.height &&
-               scale == other.scale && isolated == other.isolated && revision == other.revision;
+               scale == other.scale && isolated == other.isolated && revision == other.revision && boost == other.boost;
     }
 
     bool CameraPicture::keyOf(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, Key& key) {
@@ -58,6 +58,7 @@ namespace curvy {
         key.height = height;
         key.isolated = isolated;
         key.revision = renderer->revision();
+        key.boost = highlightBoostOf(document.network(), document.rendererNode());
         return true;
     }
 
@@ -86,6 +87,7 @@ namespace curvy {
         key.height = int(std::ceil(key.camera.artboard.rect.h * scale - 1e-6));
         key.scale = scale;
         key.revision = renderer->revision();
+        key.boost = highlightBoostOf(document.network(), document.rendererNode());
         return show(document, key, true);
     }
 
@@ -131,7 +133,7 @@ namespace curvy {
                 shown = drawn_;   // the Effects list says what is wrong
             }
         }
-        image_ = forScreen(*shown, document.network().pool());
+        image_ = forScreen(*shown, document.network().pool(), effects);
         return image_;
     }
 

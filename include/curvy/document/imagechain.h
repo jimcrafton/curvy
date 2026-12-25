@@ -39,7 +39,8 @@ namespace curvy {
         // Wires what `id` feeds to what feeds it, and hands on the image display when it is that. The node itself stays.
         void splice(jitnodes::Network& root, jitnodes::NodeId id);
 
-        // Whatever the chain's result depends on besides the picture: its nodes, their state and their parameters now.
+        // Whatever the chain's result depends on besides the picture: its nodes, their state and their parameters now,
+        // and the time when one of them reads it.
         std::vector<double> stateOf(jitnodes::Network& root);
         // `picture` sent through the chain, without touching what its nodes have cooked. The same picture when the chain is not joined.
         jitnodes::ImageHandle apply(jitnodes::Network& root, const jitnodes::ImageHandle& picture);

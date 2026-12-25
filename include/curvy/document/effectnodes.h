@@ -9,7 +9,10 @@
 namespace curvy {
 
     inline const char* const gradeNodeType = "curvyGrade";
+    inline const char* const bloomNodeType = "curvyBloom";
+    inline const char* const fringeNodeType = "curvyFringe";
     inline const char* const vignetteNodeType = "curvyVignette";
+    inline const char* const grainNodeType = "curvyGrain";
 
     // The image nodes a document's picture can go through, in the order menus list them.
     // @reflect ignore=true
@@ -29,6 +32,44 @@ namespace curvy {
     class GradeNode : public jitnodes::ImageNode {
     public:
         GradeNode();
+
+    protected:
+        bool changesPicture() const override;
+        void cookImage(jitnodes::FloatImage& picture, const jitnodes::ImageCook& cook) const override;
+    };
+
+    // Bloom: the light above `threshold` spreads into a glow that is added to the picture. `knee` is how far around the threshold it sets in softly,
+    // `radius` how far the glow reaches as a fraction of the picture's height, `intensity` how much of it is added, `tint` its colour. Light above 1
+    // counts in full. Where the picture is see-through the glow brings the alpha it needs to show.
+    // @reflect ignore=true
+    class BloomNode : public jitnodes::ImageNode {
+    public:
+        BloomNode();
+
+    protected:
+        bool changesPicture() const override;
+        void cookImage(jitnodes::FloatImage& picture, const jitnodes::ImageCook& cook) const override;
+    };
+
+    // Chromatic aberration: red is drawn larger and blue smaller around the centre by `amount`, a fraction of the distance from it.
+    // @reflect ignore=true
+    class FringeNode : public jitnodes::ImageNode {
+    public:
+        FringeNode();
+
+    protected:
+        bool changesPicture() const override;
+        void cookImage(jitnodes::FloatImage& picture, const jitnodes::ImageCook& cook) const override;
+    };
+
+    // Film grain: noise of `size` (a fraction of the picture's height), from one for all channels (`colour` 0) to one for each (1). `response` takes it
+    // out of the lights: at 0 it is as strong everywhere, at 1 white has none. It follows from the frame and `seed` alone.
+    // @reflect ignore=true
+    class GrainNode : public jitnodes::ImageNode {
+    public:
+        GrainNode();
+
+        bool dependsOnPlayhead() const override { return true; }
 
     protected:
         bool changesPicture() const override;

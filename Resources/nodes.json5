@@ -102,7 +102,10 @@
     ] },
     { id: "image", label: "Image", key: "I", color: "#8d6e63", icon: "image", nodes: [
       { type: "curvyGrade", label: "Colour grade", key: "G" },
+      { type: "curvyBloom", label: "Bloom", key: "B" },
+      { type: "curvyFringe", label: "Chromatic aberration", key: "A" },
       { type: "curvyVignette", label: "Vignette", key: "V" },
+      { type: "curvyGrain", label: "Grain", key: "N" },
       { type: "curvyRender", label: "Curvy render", key: "C" },
       { type: "imageOut", label: "Image out", key: "O" },
     ] },
