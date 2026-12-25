@@ -405,12 +405,12 @@ TEST_F(AddNodeTest, draggingALooseNodeOntoAWireLightsItAndLettingGoInsertsTheNod
     };
 
     const std::size_t steps = undo().depth();
-    ::SendMessage(target, WM_LBUTTONDOWN, MK_LBUTTON, at(*grab));
-    ::SendMessage(target, WM_MOUSEMOVE, MK_LBUTTON, at(newui::Point(grab->x + 10.0f, grab->y - 10.0f)));
+    ::SendMessageW(target, WM_LBUTTONDOWN, MK_LBUTTON, at(*grab));
+    ::SendMessageW(target, WM_MOUSEMOVE, MK_LBUTTON, at(newui::Point(grab->x + 10.0f, grab->y - 10.0f)));
     EXPECT_FALSE(view().dropWire().isWire());
-    ::SendMessage(target, WM_MOUSEMOVE, MK_LBUTTON, at(*onWire));
+    ::SendMessageW(target, WM_MOUSEMOVE, MK_LBUTTON, at(*onWire));
     EXPECT_EQ(view().dropWire().into, last.id) << "the wire under the pointer is lit";
-    ::SendMessage(target, WM_LBUTTONUP, 0, at(*onWire));
+    ::SendMessageW(target, WM_LBUTTONUP, 0, at(*onWire));
 
     EXPECT_FALSE(view().dropWire().isWire());
     EXPECT_EQ(network.inputOf(twist.id, 0), circle.id);
@@ -427,11 +427,11 @@ TEST_F(AddNodeTest, draggingALooseNodeOntoAWireLightsItAndLettingGoInsertsTheNod
     frame_.rootView().updateLayout();
     const std::optional<newui::Point> grabAgain = spot([this, twist](const newui::Point& pt) { return view().nodeAt(pt) == twist; });
     ASSERT_TRUE(grabAgain.has_value());
-    ::SendMessage(target, WM_LBUTTONDOWN, MK_LBUTTON, at(*grabAgain));
-    ::SendMessage(target, WM_MOUSEMOVE, MK_LBUTTON, at(newui::Point(grabAgain->x + 10.0f, grabAgain->y - 10.0f)));
-    ::SendMessage(target, WM_MOUSEMOVE, MK_LBUTTON, at(*onWire));
+    ::SendMessageW(target, WM_LBUTTONDOWN, MK_LBUTTON, at(*grabAgain));
+    ::SendMessageW(target, WM_MOUSEMOVE, MK_LBUTTON, at(newui::Point(grabAgain->x + 10.0f, grabAgain->y - 10.0f)));
+    ::SendMessageW(target, WM_MOUSEMOVE, MK_LBUTTON, at(*onWire));
     EXPECT_FALSE(view().dropWire().isWire()) << "nothing is lit for a node that cannot go in";
-    ::SendMessage(target, WM_LBUTTONUP, 0, at(*onWire));
+    ::SendMessageW(target, WM_LBUTTONUP, 0, at(*onWire));
     EXPECT_EQ(network.inputOf(last.id, 0), circle.id);
     EXPECT_EQ(undo().undoDescription(), "Move Node");
 }

@@ -98,7 +98,7 @@ TEST_F(UnsavedChanges, aCancelledSaveAsKeepsTheDocumentOpen) {
 TEST_F(UnsavedChanges, closingTheWindowAsksAndCancelKeepsItOpen) {
     edit();
     answer_ = UnsavedChangesChoice::Cancel;
-    ::SendMessage(frame_.frameHandle(), WM_CLOSE, 0, 0);
+    ::SendMessageW(frame_.frameHandle(), WM_CLOSE, 0, 0);
     EXPECT_EQ(asked_, 1);
     EXPECT_TRUE(::IsWindow(frame_.frameHandle()));
 }

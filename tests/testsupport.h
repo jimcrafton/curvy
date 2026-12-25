@@ -152,7 +152,7 @@ namespace curvytest {
                 freeFrame();
             }
             MSG quit;
-            while (::PeekMessage(&quit, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE)) {   // destroying the main Frame posts WM_QUIT; later tests must not see it
+            while (::PeekMessageW(&quit, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE)) {   // destroying the main Frame posts WM_QUIT; later tests must not see it
             }
             newui::Application::instance().setFrame(nullptr);
         }

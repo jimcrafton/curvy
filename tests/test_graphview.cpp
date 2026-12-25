@@ -743,7 +743,7 @@ TEST_F(GraphOverlayTest, keysOneToEightApplyTheRecentColoursWhileTheColourCardIs
     const HWND target = frame_.rootView().windowHandle();
     frame_.rootView().setFocusedSubView(&window().graph());
 
-    ::SendMessage(target, WM_KEYDOWN, '1', 0);   // the card is closed: the key does nothing
+    ::SendMessageW(target, WM_KEYDOWN, '1', 0);   // the card is closed: the key does nothing
     EXPECT_TRUE(document.recentColors().empty());
 
     panel.toggleColorPicker(0);
@@ -754,7 +754,7 @@ TEST_F(GraphOverlayTest, keysOneToEightApplyTheRecentColoursWhileTheColourCardIs
     ASSERT_NE(newest.r, older.r);
     EXPECT_FLOAT_EQ(document.node(fill).getFloat("r"), newest.r);
 
-    ::SendMessage(target, WM_KEYDOWN, '2', 0);
+    ::SendMessageW(target, WM_KEYDOWN, '2', 0);
     EXPECT_FLOAT_EQ(document.node(fill).getFloat("r"), older.r);
     EXPECT_FLOAT_EQ(document.node(fill).getFloat("g"), older.g);
     EXPECT_EQ(document.recentColors()[0].r, older.r);   // applying it makes it the newest again
@@ -950,10 +950,10 @@ TEST_F(GraphOverlayTest, draggingANodeMovesOnlyThatNodeAndIsOneUndoStep) {
     const double grabX = first.x + first.w * 0.5, grabY = first.y + first.h * 0.5;
     const double dragX = 60.0 / zoom, dragY = 30.0 / zoom;
 
-    ::SendMessage(target, WM_LBUTTONDOWN, MK_LBUTTON, rootPoint(grabX, grabY));
-    ::SendMessage(target, WM_MOUSEMOVE, MK_LBUTTON, rootPoint(grabX + dragX * 0.5, grabY + dragY * 0.5));
-    ::SendMessage(target, WM_MOUSEMOVE, MK_LBUTTON, rootPoint(grabX + dragX, grabY + dragY));
-    ::SendMessage(target, WM_LBUTTONUP, 0, rootPoint(grabX + dragX, grabY + dragY));
+    ::SendMessageW(target, WM_LBUTTONDOWN, MK_LBUTTON, rootPoint(grabX, grabY));
+    ::SendMessageW(target, WM_MOUSEMOVE, MK_LBUTTON, rootPoint(grabX + dragX * 0.5, grabY + dragY * 0.5));
+    ::SendMessageW(target, WM_MOUSEMOVE, MK_LBUTTON, rootPoint(grabX + dragX, grabY + dragY));
+    ::SendMessageW(target, WM_LBUTTONUP, 0, rootPoint(grabX + dragX, grabY + dragY));
 
     const std::vector<BLRect> after = graph.nodeRects();
     ASSERT_EQ(after.size(), before.size());
@@ -992,9 +992,9 @@ TEST_F(GraphOverlayTest, aClickOnANodeSelectsItWithoutMovingOrRecordingAnything)
     const newui::Point inRoot = graph.mapTo(frame_.rootView(), local);
     const LPARAM at = MAKELPARAM(int(inRoot.x), int(inRoot.y));
     const HWND target = frame_.rootView().windowHandle();
-    ::SendMessage(target, WM_LBUTTONDOWN, MK_LBUTTON, at);
-    ::SendMessage(target, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(int(inRoot.x) + 2, int(inRoot.y)));
-    ::SendMessage(target, WM_LBUTTONUP, 0, at);
+    ::SendMessageW(target, WM_LBUTTONDOWN, MK_LBUTTON, at);
+    ::SendMessageW(target, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(int(inRoot.x) + 2, int(inRoot.y)));
+    ::SendMessageW(target, WM_LBUTTONUP, 0, at);
 
     EXPECT_EQ(document.undoStack().undoDescription(), lastStep);
     const std::vector<BLRect> after = graph.nodeRects();
@@ -1022,10 +1022,10 @@ TEST_F(GraphOverlayTest, aRealDoubleClickOnALayerBoxEntersIt) {
         const newui::Point inRoot = graph.mapTo(frame_.rootView(), local);
         const HWND target = frame_.rootView().windowHandle();
         const LPARAM at = MAKELPARAM(int(inRoot.x), int(inRoot.y));
-        ::SendMessage(target, WM_LBUTTONDOWN, MK_LBUTTON, at);
-        ::SendMessage(target, WM_LBUTTONUP, 0, at);
-        ::SendMessage(target, WM_LBUTTONDBLCLK, MK_LBUTTON, at);
-        ::SendMessage(target, WM_LBUTTONUP, 0, at);
+        ::SendMessageW(target, WM_LBUTTONDOWN, MK_LBUTTON, at);
+        ::SendMessageW(target, WM_LBUTTONUP, 0, at);
+        ::SendMessageW(target, WM_LBUTTONDBLCLK, MK_LBUTTON, at);
+        ::SendMessageW(target, WM_LBUTTONUP, 0, at);
         if (graph.scope() != 0u) {
             entered = true;
             break;
@@ -1050,11 +1050,11 @@ TEST_F(GraphOverlayTest, aRealDoubleClickOnThePreviewHidesTheGraph) {
     const newui::Point inRoot = preview->mapTo(frame_.rootView(), centre);
     const HWND target = frame_.rootView().windowHandle();
     const LPARAM at = MAKELPARAM(int(inRoot.x), int(inRoot.y));
-    ::SendMessage(target, WM_LBUTTONDOWN, MK_LBUTTON, at);
-    ::SendMessage(target, WM_LBUTTONUP, 0, at);
+    ::SendMessageW(target, WM_LBUTTONDOWN, MK_LBUTTON, at);
+    ::SendMessageW(target, WM_LBUTTONUP, 0, at);
     EXPECT_TRUE(window().graphShown()) << "a single click does nothing";
-    ::SendMessage(target, WM_LBUTTONDBLCLK, MK_LBUTTON, at);
-    ::SendMessage(target, WM_LBUTTONUP, 0, at);
+    ::SendMessageW(target, WM_LBUTTONDBLCLK, MK_LBUTTON, at);
+    ::SendMessageW(target, WM_LBUTTONUP, 0, at);
     EXPECT_FALSE(window().graphShown());
     EXPECT_EQ(graph.scope(), 0u);
 }

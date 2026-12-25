@@ -1,5 +1,6 @@
 #include "curvy/document/effectnodes.h"
 #include "curvy/document/appearancenode.h"
+#include "curvy/document/lightnode.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/rendernode.h"
 #include "curvy/scripting/scriptconsole.h"
@@ -130,6 +131,7 @@ TEST(NodeCatalogue, theShippedFileCataloguesOrHidesEveryRegisteredType) {
     curvy::registerArtboardNode();
     curvy::registerCameraNode();
     curvy::registerEffectNodes();
+    curvy::registerLightNode();
     curvy::NodeCatalogue catalogue;
     ASSERT_TRUE(catalogue.load(catalogueFile()));
     EXPECT_TRUE(catalogue.problems().empty()) << catalogue.problems().front().where << ": " << catalogue.problems().front().message;

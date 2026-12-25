@@ -25,8 +25,8 @@ namespace {
         void clickRoot(const newui::Point& at) {
             const HWND target = frame_.rootView().windowHandle();
             const LPARAM where = MAKELPARAM(int(at.x), int(at.y));
-            ::SendMessage(target, WM_LBUTTONDOWN, MK_LBUTTON, where);
-            ::SendMessage(target, WM_LBUTTONUP, 0, where);
+            ::SendMessageW(target, WM_LBUTTONDOWN, MK_LBUTTON, where);
+            ::SendMessageW(target, WM_LBUTTONUP, 0, where);
         }
 
         void clickCanvas(const newui::Point& at) { clickRoot(window().canvas().mapTo(frame_.rootView(), at)); }

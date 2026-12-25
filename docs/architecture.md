@@ -459,6 +459,9 @@ Subscriptions go through `connect()`. No weak references: a reference that could
 (views derive from `SubView`, models from `newui::Model`, events are Delegates) are in `CLAUDE.md` and enforced by
 `tools/checkViewOwnership.py`; `view-ownership-plan.md` and `cleanup-plan.md` track what is not fixed yet.
 
+newui's Win32 calls name their W form: `3rdparty/newui/tools/checkWin32Wide.py` fails its build otherwise. Every window is a Unicode window, a
+key press carries a whole code point, and text fields move and delete by whole characters (`unicode-text-plan.md`).
+
 ## 9. Scripting
 
 `registerCurvyModule()` (`scripting/scriptmodule.cpp`, hand-written pybind11) registers `curvy` (Document, Object, Selection, Swatch,

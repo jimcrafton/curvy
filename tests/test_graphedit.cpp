@@ -55,15 +55,15 @@ namespace {
         HWND target() const { return frame_.rootView().windowHandle(); }
 
         void drag(double fromX, double fromY, double toX, double toY, WPARAM keys = 0) {
-            ::SendMessage(target(), WM_LBUTTONDOWN, MK_LBUTTON | keys, at(fromX, fromY));
-            ::SendMessage(target(), WM_MOUSEMOVE, MK_LBUTTON | keys, at((fromX + toX) * 0.5, (fromY + toY) * 0.5));
-            ::SendMessage(target(), WM_MOUSEMOVE, MK_LBUTTON | keys, at(toX, toY));
-            ::SendMessage(target(), WM_LBUTTONUP, keys, at(toX, toY));
+            ::SendMessageW(target(), WM_LBUTTONDOWN, MK_LBUTTON | keys, at(fromX, fromY));
+            ::SendMessageW(target(), WM_MOUSEMOVE, MK_LBUTTON | keys, at((fromX + toX) * 0.5, (fromY + toY) * 0.5));
+            ::SendMessageW(target(), WM_MOUSEMOVE, MK_LBUTTON | keys, at(toX, toY));
+            ::SendMessageW(target(), WM_LBUTTONUP, keys, at(toX, toY));
         }
 
         void click(double x, double y, WPARAM keys = 0) {
-            ::SendMessage(target(), WM_LBUTTONDOWN, MK_LBUTTON | keys, at(x, y));
-            ::SendMessage(target(), WM_LBUTTONUP, keys, at(x, y));
+            ::SendMessageW(target(), WM_LBUTTONDOWN, MK_LBUTTON | keys, at(x, y));
+            ::SendMessageW(target(), WM_LBUTTONUP, keys, at(x, y));
         }
 
         void dragOutputToInput(jitnodes::NodeId from, jitnodes::NodeId to, int input) {

@@ -252,9 +252,9 @@ TEST_F(RampEditorTest, aClickOnTheCloseButtonClosesTheCard) {
     const newui::Point inRoot = close->mapTo(frame_.rootView(), newui::Point(close->bounds().width() * 0.5f, close->bounds().height() * 0.5f));
     const LPARAM at = MAKELPARAM(int(inRoot.x), int(inRoot.y));
     const HWND target = frame_.rootView().windowHandle();
-    ::SendMessage(target, WM_MOUSEMOVE, 0, at);
-    ::SendMessage(target, WM_LBUTTONDOWN, MK_LBUTTON, at);
-    ::SendMessage(target, WM_LBUTTONUP, 0, at);
+    ::SendMessageW(target, WM_MOUSEMOVE, 0, at);
+    ::SendMessageW(target, WM_LBUTTONDOWN, MK_LBUTTON, at);
+    ::SendMessageW(target, WM_LBUTTONUP, 0, at);
     EXPECT_FALSE(panel().rampEditorOpen());
     EXPECT_FALSE(panel().rampEditor()->isVisible()) << "the card view (rampEditorCard) hides, not only its loaded content";
 }

@@ -202,7 +202,7 @@ namespace curvy {
         } else {
             // Maximized or minimized: the normal rectangle is in workspace coordinates, relative to the primary work area.
             RECT work = {};
-            ::SystemParametersInfo(SPI_GETWORKAREA, 0, &work, 0);
+            ::SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
             rect = placement.rcNormalPosition;
             placed.x = rect.left + work.left;
             placed.y = rect.top + work.top;
